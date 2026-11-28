@@ -13,6 +13,12 @@ internal class HttpRequestDeadline(
 ) {
     private val deadline = nanoTime() + unit.toNanos(timeout)
 
+    val isExpired: Boolean
+        get() = deadline - nanoTime() <= 0
+
+    val remainingNanos: Long
+        get() = deadline - nanoTime()
+
     internal fun applyTo(call: Call): Call {
         if (deadline - nanoTime() <= 0) throw InterruptedIOException("HTTP operation timed out")
         call.timeout().deadlineNanoTime(deadline)
