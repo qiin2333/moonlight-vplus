@@ -1821,14 +1821,19 @@ class PerformanceOverlayManager(
             (isPortrait() && !hasRelativePosition()) || !hasCustomLegacyPosition()
         ) return
 
+        // A hidden overlay has no laid-out bounds. Persisting ratios from zero would
+        // overwrite the legacy position, so leave it for a retry after layout.
+        if (!overlay.isLaidOut || overlay.width <= 0 || overlay.height <= 0 ||
+            parent.width <= 0 || parent.height <= 0
+        ) return
+
         val sideInset = if (isHudStyle()) dp(HUD_EDGE_INSET_DP) else 0
         val topInset = if (isStickyBar()) 0 else sideInset
-        val lp = overlay.layoutParams as? FrameLayout.LayoutParams ?: return
         val availableWidth = maxOf(
-            0, parent.width - parent.paddingLeft - parent.paddingRight - lp.rightMargin - overlay.width
+            0, parent.width - parent.paddingLeft - parent.paddingRight - overlay.width
         )
         val availableHeight = maxOf(
-            0, parent.height - parent.paddingTop - parent.paddingBottom - lp.bottomMargin - overlay.height
+            0, parent.height - parent.paddingTop - parent.paddingBottom - overlay.height
         )
         val horizontal = inferLegacyAnchor(
             overlay.left - parent.paddingLeft, availableWidth, sideInset, sideInset

@@ -341,6 +341,43 @@ class PerformanceOverlayStylePositionTest {
         }
     }
 
+    @Test
+    fun legacyRightEdgeInfersAnEndGuideAcrossStyleChanges() = withOverlay(PerfHudDensity.MINI) {
+        scenario.onActivity {
+            val inset = (8 * it.resources.displayMetrics.density).toInt()
+            val lp = overlay.layoutParams as FrameLayout.LayoutParams
+            lp.gravity = Gravity.NO_GRAVITY
+            lp.leftMargin = container.width - container.paddingLeft - container.paddingRight -
+                overlay.width - inset
+            lp.topMargin = container.paddingTop + inset
+            lp.rightMargin = inset
+            lp.bottomMargin = inset
+            overlay.layoutParams = lp
+
+            // Old versions persisted the absolute margins including temporary edge insets.
+            overlayPrefs.edit().putBoolean("has_custom_position", true)
+                .putInt("left_margin", lp.leftMargin).putInt("top_margin", lp.topMargin).commit()
+        }
+
+        waitForLayout()
+        scenario.onActivity { checkNotNull(manager).setPerfOverlayStyle(PerfHudDensity.DETAILED) }
+        waitForLayout()
+        scenario.onActivity {
+            assertEquals("END", overlayPrefs.getString("guide_x", null))
+            assertEquals(1f, overlayPrefs.getFloat("relative_x", 0f), 0.01f)
+        }
+
+        scenario.onActivity { checkNotNull(manager).setPerfOverlayStyle(PerfHudDensity.MINI) }
+        waitForLayout()
+        scenario.onActivity {
+            val inset = (8 * it.resources.displayMetrics.density).toInt()
+            assertTrue(
+                "the right-edge anchor must retain its safe inset: right=${overlay.right}, parent=${container.width}, inset=$inset",
+                abs(container.width - overlay.right - inset) <= 1
+            )
+        }
+    }
+
     private fun dragToFreePosition(fixture: OverlayFixture): Pair<Float, Float> = with(fixture) {
         var targetLeft = 0
         var targetTop = 0
