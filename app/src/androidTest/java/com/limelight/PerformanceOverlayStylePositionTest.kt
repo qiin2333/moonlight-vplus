@@ -24,6 +24,7 @@ import com.limelight.perfhud.PerfHudDensity
 import com.limelight.perfhud.PerfHudView
 import com.limelight.preferences.PreferenceConfiguration
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -307,6 +308,36 @@ class PerformanceOverlayStylePositionTest {
             scenario.onActivity { checkNotNull(manager).onConfigurationChanged() }
             waitForLayout()
             scenario.onActivity { assertRelativePosition(container, overlay, relativeX, relativeY) }
+        }
+    }
+
+    @Test
+    fun legacyTopPositionReturnsToStickyBarAfterStyleChanges() = withOverlay(PerfHudDensity.STANDARD) {
+        scenario.onActivity {
+            assertEquals(0, overlay.top)
+            assertTrue(hud.stickTop)
+
+            // Versions before relative positions stored the sticky bar as a bare zero margin.
+            overlayPrefs.edit().putBoolean("has_custom_position", true)
+                .putInt("left_margin", overlay.left).putInt("top_margin", 0).commit()
+        }
+
+        for (style in listOf(PerfHudDensity.DETAILED, PerfHudDensity.MINI, PerfHudDensity.STANDARD)) {
+            scenario.onActivity { checkNotNull(manager).setPerfOverlayStyle(style) }
+            waitForLayout()
+            scenario.onActivity {
+                if (style == PerfHudDensity.STANDARD) {
+                    assertEquals("the top-edge intent must restore the sticky bar", 0, overlay.top)
+                    assertTrue(hud.stickTop)
+                } else {
+                    val inset = (8 * it.resources.displayMetrics.density).toInt()
+                    assertTrue(
+                        "other styles should keep the top-edge anchor with a safe inset: top=${overlay.top}, inset=$inset",
+                        abs(overlay.top - inset) <= 1
+                    )
+                    assertFalse(hud.stickTop)
+                }
+            }
         }
     }
 
