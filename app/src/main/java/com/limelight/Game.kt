@@ -2240,7 +2240,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             externalDisplayManager?.isUsingExternalDisplay() != true
         if (!canSwitch || connection == null || renderer == null) {
             Toast.makeText(this, R.string.display_settings_reconnecting, Toast.LENGTH_SHORT).show()
-            changeResolution()
+            changeResolution(restartHostApp = previous.screenCombinationMode != requested.screenCombinationMode)
             return
         }
         displaySettingsCommitted = true
@@ -2251,21 +2251,22 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         }
     }
 
-    fun changeResolution() {
+    fun changeResolution(restartHostApp: Boolean = false) {
         runOnUiThread {
             if (isChangingResolution) return@runOnUiThread
             isChangingResolution = true
             displaySettingsCommitted = true
             activeGameMenu?.dismiss()
             activeGameMenu = null
+            val finishTransition = if (restartHostApp) ::restartHostAppForScreenMode else ::recreateAfterResolutionChange
             val backdrop = resolutionSwitchController.takeBackdrop()
             if (backdrop != null) {
                 StreamReconnectBackdrop.stage(backdrop)
-                recreateAfterResolutionChange()
+                finishTransition()
             } else if (activeStreamView == null) {
-                recreateAfterResolutionChange()
+                finishTransition()
             } else {
-                stageReconnectBackdrop(::recreateAfterResolutionChange)
+                stageReconnectBackdrop(finishTransition)
             }
         }
     }
@@ -2289,6 +2290,28 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                 StreamReconnectBackdrop.clear()
             }
         }
+    }
+
+    /** Ends the host app first so a screen-mode change reconnects with /launch. */
+    private fun restartHostAppForScreenMode() {
+        val connection = conn
+        if (connection == null) {
+            recreateAfterResolutionChange()
+            return
+        }
+
+        val stopThread = stopConnection(StreamStopReason.USER_REQUEST)
+        Thread {
+            stopThread?.join(HOST_APP_STOP_JOIN_TIMEOUT_MS)
+            connection.stopAndQuitHost(HOST_APP_EXIT_TIMEOUT_MS)
+            runOnUiThread {
+                if (!isFinishing && !destroying && isChangingResolution) {
+                    recreateAfterResolutionChange()
+                } else {
+                    StreamReconnectBackdrop.clear()
+                }
+            }
+        }.start()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -2720,7 +2743,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
      * 停止连接并清理相关资源。
      * 后台恢复保留保活服务，Surface 销毁和 onStop 的先后顺序不影响该决定。
      */
-    private fun stopConnection(reason: StreamStopReason) {
+    private fun stopConnection(reason: StreamStopReason): Thread? {
         if (::touchInputHandler.isInitialized) {
             touchInputHandler.releaseMouseNavigationButtons()
         }
@@ -2772,7 +2795,11 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
         // A pending startup also needs teardown, even before connectionStarted().
         // Native shutdown remains off the UI thread.
-        if (connection != null) Thread { connection.stop() }.start()
+        return if (connection != null) {
+            Thread { connection.stop() }.apply { start() }
+        } else {
+            null
+        }
     }
 
     override fun connectionStarted() {
@@ -4252,6 +4279,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     companion object {
         private const val STATE_DISPLAY_SETTINGS_COMMITTED = "display_settings_committed"
+        private const val HOST_APP_STOP_JOIN_TIMEOUT_MS = 5_000L
+        private const val HOST_APP_EXIT_TIMEOUT_MS = 10_000L
         val REFERENCE_HORIZ_RES = 1280
         val REFERENCE_VERT_RES = 720
 

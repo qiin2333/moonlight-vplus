@@ -786,6 +786,48 @@ open class NvConnection(
         }.start()
     }
 
+    /**
+     * Stops the local stream, cancels the host app, and waits until the host is idle.
+     * Display-topology changes need this before reconnecting so the next request uses
+     * /launch instead of preserving the old display layout through /resume.
+     */
+    fun stopAndQuitHost(timeoutMs: Long): Boolean {
+        stop()
+
+        val h = createNvHttp()
+        try {
+            // A 599 from quitApp means the host was still busy immediately after /cancel.
+            // It may finish asynchronously, so keep polling below instead of failing early.
+            try {
+                if (h.quitApp()) return true
+            } catch (e: HostHttpResponseException) {
+                if (e.getErrorCode() != 599) throw e
+            }
+
+            val deadline = System.currentTimeMillis() + timeoutMs
+            while (System.currentTimeMillis() < deadline) {
+                try {
+                    if (h.getCurrentGame(h.getServerInfo(true)) == 0) return true
+                } catch (e: IOException) {
+                    LimeLog.warning("Waiting for host app to exit: " + e.message)
+                }
+                Thread.sleep(100)
+            }
+            LimeLog.warning("Host app did not become idle within $timeoutMs ms")
+            return false
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            LimeLog.info("Waiting for host app exit interrupted")
+            return false
+        } catch (e: IOException) {
+            LimeLog.warning("Failed to quit host app: " + e.message)
+            return false
+        } catch (e: XmlPullParserException) {
+            LimeLog.warning("Failed to parse host state while quitting app: " + e.message)
+            return false
+        }
+    }
+
     @Throws(IOException::class, XmlPullParserException::class)
     fun sendSuperCmd(cmdId: String) {
         Thread {
