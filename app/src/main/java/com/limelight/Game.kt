@@ -2309,9 +2309,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             return
         }
 
-        val stopThread = stopConnection(StreamStopReason.USER_REQUEST)
+        stopConnection(StreamStopReason.USER_REQUEST)
         Thread {
-            stopThread?.join(HOST_APP_STOP_JOIN_TIMEOUT_MS)
             val hostIdle = connection.stopAndQuitHost(HOST_APP_EXIT_TIMEOUT_MS)
             runOnUiThread {
                 if (!isFinishing && !destroying && isChangingResolution) {
@@ -2754,7 +2753,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
      * 停止连接并清理相关资源。
      * 后台恢复保留保活服务，Surface 销毁和 onStop 的先后顺序不影响该决定。
      */
-    private fun stopConnection(reason: StreamStopReason): Thread? {
+    private fun stopConnection(reason: StreamStopReason) {
         if (::touchInputHandler.isInitialized) {
             touchInputHandler.releaseMouseNavigationButtons()
         }
@@ -2806,11 +2805,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
         // A pending startup also needs teardown, even before connectionStarted().
         // Native shutdown remains off the UI thread.
-        return if (connection != null) {
-            Thread { connection.stop() }.apply { start() }
-        } else {
-            null
-        }
+        if (connection != null) Thread { connection.stop() }.start()
     }
 
     override fun connectionStarted() {
@@ -4290,7 +4285,6 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     companion object {
         private const val STATE_DISPLAY_SETTINGS_COMMITTED = "display_settings_committed"
-        private const val HOST_APP_STOP_JOIN_TIMEOUT_MS = 5_000L
         private const val HOST_APP_EXIT_TIMEOUT_MS = 10_000L
         val REFERENCE_HORIZ_RES = 1280
         val REFERENCE_VERT_RES = 720

@@ -22,6 +22,7 @@ import java.security.cert.X509Certificate
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.locks.ReentrantLock
 
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -70,6 +71,7 @@ open class NvConnection(
     @Volatile
     private var stopped = false
     private val connectionSlotOwned = AtomicBoolean(false)
+    private val stopLock = ReentrantLock()
 
     @Volatile
     var serverVersion: String? = null
@@ -106,8 +108,28 @@ open class NvConnection(
         stopped = true
     }
 
-    @Synchronized
     fun stop() {
+        stopLock.lock()
+        try {
+            performStop()
+        } finally {
+            stopLock.unlock()
+        }
+    }
+
+    /** Waits for an in-progress shutdown for the remaining deadline, then stops if acquired. */
+    private fun stop(deadline: HttpRequestDeadline): Boolean {
+        val remainingNanos = deadline.remainingNanos
+        if (remainingNanos <= 0 || !stopLock.tryLock(remainingNanos, TimeUnit.NANOSECONDS)) return false
+        try {
+            performStop()
+        } finally {
+            stopLock.unlock()
+        }
+        return true
+    }
+
+    private fun performStop() {
         // Activity teardown and disconnect-and-quit can both stop this connection.
         // A second stop must not interrupt a newer native session or release its slot.
         requestStop()
@@ -394,7 +416,9 @@ open class NvConnection(
                 if (context.hostRestartFailed) {
                     LimeLog.warning("Screen-mode restart failed to confirm host idle; quitting before launch")
                 }
-                return timeConnectionStep("quit and launch app") { quitAndLaunch(h, context) }
+                return timeConnectionStep("quit and launch app") {
+                    quitAndLaunch(h, context, HOST_APP_RECOVERY_QUIT_TIMEOUT_MS)
+                }
             }
             return timeConnectionStep("launch app") { launchNotRunningApp(h, context) }
         }
@@ -451,15 +475,16 @@ open class NvConnection(
     }
 
     @Throws(IOException::class, XmlPullParserException::class, InterruptedException::class)
-    protected fun quitAndLaunch(h: NvHTTP, context: ConnectionContext): Boolean {
+    protected fun quitAndLaunch(h: NvHTTP, context: ConnectionContext, quitTimeoutMs: Long? = null): Boolean {
         val connListener = context.connListener
+        val quitDeadline = quitTimeoutMs?.let { HttpRequestDeadline(it, TimeUnit.MILLISECONDS) }
 
         if (!ensureDesktopSpecialAppSupported(context, context.streamConfig.app.appId)) {
             return false
         }
 
         try {
-            if (!h.quitApp()) {
+            if (!h.quitApp(quitDeadline)) {
                 connListener.displayMessage(appContext.getString(R.string.connection_quit_failed))
                 return false
             }
@@ -806,12 +831,17 @@ open class NvConnection(
      * Stops the local stream, cancels the host app, and waits until the host is idle.
      * Display-topology changes need this before reconnecting so the next request uses
      * /launch instead of preserving the old display layout through /resume.
+     * The deadline starts before acquiring the stop lock, so an in-progress native
+     * shutdown cannot extend the host-restart wait indefinitely.
      */
     fun stopAndQuitHost(timeoutMs: Long): Boolean {
-        stop()
+        val deadline = HttpRequestDeadline(timeoutMs, TimeUnit.MILLISECONDS)
+        if (!stop(deadline)) {
+            LimeLog.warning("Timed out waiting for existing connection shutdown before quitting host")
+            return false
+        }
 
         val h = createNvHttp()
-        val deadline = HttpRequestDeadline(timeoutMs, TimeUnit.MILLISECONDS)
         try {
             // A 599 from quitApp means the host was still busy immediately after /cancel.
             // It may finish asynchronously, so keep polling below instead of failing early.
@@ -969,6 +999,7 @@ open class NvConnection(
         get() = context.streamConfig.bitrate
 
     companion object {
+        private const val HOST_APP_RECOVERY_QUIT_TIMEOUT_MS = 10_000L
         private val connectionAllowed = Semaphore(1)
 
         fun findExternalAddressForMdns(stunHostname: String, stunPort: Int): String {
