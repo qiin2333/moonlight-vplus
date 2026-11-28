@@ -20,6 +20,7 @@ import java.security.NoSuchAlgorithmException
 import java.security.SecureRandom
 import java.security.cert.X509Certificate
 import java.util.concurrent.Semaphore
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 import javax.crypto.KeyGenerator
@@ -37,6 +38,7 @@ import com.limelight.nvstream.http.LimelightCryptoProvider
 import com.limelight.nvstream.http.NvApp
 import com.limelight.nvstream.http.NvHTTP
 import com.limelight.nvstream.http.PairingManager
+import com.limelight.nvstream.http.HttpRequestDeadline
 import com.limelight.nvstream.input.MouseButtonPacket
 import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.utils.HdrCapabilityHelper
@@ -52,7 +54,9 @@ open class NvConnection(
     serverCert: X509Certificate?,
     outputDisplay: Display,
     displayName: String? = null,
-    forceResumeCurrentSession: Boolean = false
+    forceResumeCurrentSession: Boolean = false,
+    forceLaunchCurrentSession: Boolean = false,
+    hostRestartFailed: Boolean = false
 ) {
     private val clientName: String =
         pairName.ifEmpty {
@@ -78,6 +82,8 @@ open class NvConnection(
         context.serverCert = serverCert
         context.displayName = displayName
         context.forceResumeCurrentSession = forceResumeCurrentSession
+        context.forceLaunchCurrentSession = forceLaunchCurrentSession
+        context.hostRestartFailed = hostRestartFailed
 
         context.riKey = generateRiAesKey()
         context.riKeyId = generateRiKeyId()
@@ -382,6 +388,16 @@ open class NvConnection(
         }
 
         val currentGameId = h.getCurrentGame(serverInfo)
+
+        if (context.forceLaunchCurrentSession) {
+            if (currentGameId != 0) {
+                if (context.hostRestartFailed) {
+                    LimeLog.warning("Screen-mode restart failed to confirm host idle; quitting before launch")
+                }
+                return timeConnectionStep("quit and launch app") { quitAndLaunch(h, context) }
+            }
+            return timeConnectionStep("launch app") { launchNotRunningApp(h, context) }
+        }
 
         if (context.forceResumeCurrentSession) {
             val resumeAppId = if (currentGameId != 0) currentGameId else app.appId
@@ -795,22 +811,23 @@ open class NvConnection(
         stop()
 
         val h = createNvHttp()
+        val deadline = HttpRequestDeadline(timeoutMs, TimeUnit.MILLISECONDS)
         try {
             // A 599 from quitApp means the host was still busy immediately after /cancel.
             // It may finish asynchronously, so keep polling below instead of failing early.
             try {
-                if (h.quitApp()) return true
+                if (h.quitApp(deadline)) return true
             } catch (e: HostHttpResponseException) {
                 if (e.getErrorCode() != 599) throw e
             }
 
-            val deadline = System.currentTimeMillis() + timeoutMs
-            while (System.currentTimeMillis() < deadline) {
+            while (!deadline.isExpired) {
                 try {
-                    if (h.getCurrentGame(h.getServerInfo(true)) == 0) return true
+                    if (h.getCurrentGame(h.getServerInfo(true, deadline)) == 0) return true
                 } catch (e: IOException) {
                     LimeLog.warning("Waiting for host app to exit: " + e.message)
                 }
+                if (deadline.isExpired) return false
                 Thread.sleep(100)
             }
             LimeLog.warning("Host app did not become idle within $timeoutMs ms")

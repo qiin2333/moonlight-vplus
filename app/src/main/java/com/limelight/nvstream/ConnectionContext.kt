@@ -39,4 +39,6 @@ class ConnectionContext {
     // 选择的显示器名称
     var displayName: String? = null
     var forceResumeCurrentSession: Boolean = false
+    var forceLaunchCurrentSession: Boolean = false
+    var hostRestartFailed: Boolean = false
 }

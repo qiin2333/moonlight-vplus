@@ -422,14 +422,19 @@ class NvHTTP(
 
     @Throws(IOException::class, XmlPullParserException::class, InterruptedException::class)
     fun getServerInfo(likelyOnline: Boolean): String {
+        return getServerInfo(likelyOnline, null)
+    }
+
+    @Throws(IOException::class, XmlPullParserException::class, InterruptedException::class)
+    internal fun getServerInfo(likelyOnline: Boolean, deadline: HttpRequestDeadline?): String {
         val client = if (likelyOnline) httpClientLongConnectTimeout else httpClientShortConnectTimeout
         lastServerInfoTrustedByCert = false
         lastPairStateTrusted = false
 
         if (serverCert != null) {
-            val httpsUrl = getHttpsUrl(likelyOnline)
+            val httpsUrl = getHttpsUrl(likelyOnline, deadline)
             try {
-                val resp = openHttpConnectionToString(client, httpsUrl, "serverinfo")
+                val resp = openHttpConnectionToString(client, httpsUrl, "serverinfo", deadline = deadline)
                 getServerVersion(resp)
                 lastServerInfoTrustedByCert = true
                 lastPairStateTrusted = true
@@ -437,14 +442,14 @@ class NvHTTP(
             } catch (e: HostHttpResponseException) {
                 if (e.getErrorCode() == 401) {
                     // The pinned HTTPS response authenticates NOT_PAIRED; HTTP only supplies details.
-                    val resp = openHttpConnectionToString(client, baseUrlHttp, "serverinfo")
+                    val resp = openHttpConnectionToString(client, baseUrlHttp, "serverinfo", deadline = deadline)
                     lastPairStateTrusted = true
                     return resp
                 }
                 throw e
             }
         } else {
-            return openHttpConnectionToString(client, baseUrlHttp, "serverinfo")
+            return openHttpConnectionToString(client, baseUrlHttp, "serverinfo", deadline = deadline)
         }
     }
 
@@ -960,12 +965,21 @@ class NvHTTP(
 
     @Throws(IOException::class, XmlPullParserException::class, InterruptedException::class)
     fun quitApp(): Boolean {
-        val xmlStr = openHttpConnectionToString(httpClientLongConnectNoReadTimeout, getHttpsUrl(true), "cancel")
+        return quitApp(null)
+    }
+
+    /** Shares one monotonic deadline with cancel, discovery, and the first idle check. */
+    @Throws(IOException::class, XmlPullParserException::class, InterruptedException::class)
+    internal fun quitApp(deadline: HttpRequestDeadline?): Boolean {
+        val xmlStr = openHttpConnectionToString(
+            httpClientLongConnectNoReadTimeout, getHttpsUrl(true, deadline), "cancel",
+            deadline = deadline
+        )
         if (getXmlString(xmlStr, "cancel", true) == "0") {
             return false
         }
 
-        if (getCurrentGame(getServerInfo(true)) != 0) {
+        if (getCurrentGame(getServerInfo(true, deadline)) != 0) {
             throw HostHttpResponseException(599, "")
         }
 

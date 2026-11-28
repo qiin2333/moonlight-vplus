@@ -946,7 +946,13 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         }
         val displayName = intent.getStringExtra(EXTRA_DISPLAY_NAME)
         val forceResumeCurrentSession = intent.getBooleanExtra(EXTRA_FORCE_RESUME_CURRENT_SESSION, false)
+        val forceLaunchCurrentSession = intent.getBooleanExtra(EXTRA_FORCE_LAUNCH_CURRENT_APP, false)
+        val hostRestartFailed = intent.getBooleanExtra(EXTRA_HOST_RESTART_FAILED, false)
         val serverCert = parseServerCert()
+
+        // These flags describe only the first connection after a host restart.
+        if (forceLaunchCurrentSession) intent.removeExtra(EXTRA_FORCE_LAUNCH_CURRENT_APP)
+        if (hostRestartFailed) intent.removeExtra(EXTRA_HOST_RESTART_FAILED)
 
         prepareExternalDisplay()
         if (prefConfig.isNativeResolution) {
@@ -966,8 +972,11 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         conn = NvConnection(
             connectionContext,
             ComputerDetails.AddressTuple(host, port),
-            httpsPort, uniqueId, pairName, config,
-            PlatformBinding.getCryptoProvider(this), serverCert, currentTargetDisplay, displayName, forceResumeCurrentSession
+            httpsPort, uniqueId, pairName, config, PlatformBinding.getCryptoProvider(this), serverCert,
+            currentTargetDisplay, displayName,
+            forceResumeCurrentSession = forceResumeCurrentSession,
+            forceLaunchCurrentSession = forceLaunchCurrentSession,
+            hostRestartFailed = hostRestartFailed
         )
         val connection = conn!!
         if (::streamConnectionListener.isInitialized) {
@@ -2303,9 +2312,11 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         val stopThread = stopConnection(StreamStopReason.USER_REQUEST)
         Thread {
             stopThread?.join(HOST_APP_STOP_JOIN_TIMEOUT_MS)
-            connection.stopAndQuitHost(HOST_APP_EXIT_TIMEOUT_MS)
+            val hostIdle = connection.stopAndQuitHost(HOST_APP_EXIT_TIMEOUT_MS)
             runOnUiThread {
                 if (!isFinishing && !destroying && isChangingResolution) {
+                    intent.putExtra(EXTRA_FORCE_LAUNCH_CURRENT_APP, true)
+                    intent.putExtra(EXTRA_HOST_RESTART_FAILED, !hostIdle)
                     recreateAfterResolutionChange()
                 } else {
                     StreamReconnectBackdrop.clear()
@@ -4300,6 +4311,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         val EXTRA_DISPLAY_NAME = "DisplayName"
         val EXTRA_SCREEN_COMBINATION_MODE = "Screen combination mode"
         val EXTRA_FORCE_RESUME_CURRENT_SESSION = "ForceResumeCurrentSession"
+        val EXTRA_FORCE_LAUNCH_CURRENT_APP = "ForceLaunchCurrentApp"
+        val EXTRA_HOST_RESTART_FAILED = "HostRestartFailed"
 
         private const val KEEP_ALIVE_NOTIFICATION_ID = 1001
 
