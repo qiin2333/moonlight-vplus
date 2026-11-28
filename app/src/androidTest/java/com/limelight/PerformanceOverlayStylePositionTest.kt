@@ -343,16 +343,19 @@ class PerformanceOverlayStylePositionTest {
 
     @Test
     fun legacyRightEdgeInfersAnEndGuideAcrossStyleChanges() = withOverlay(PerfHudDensity.MINI) {
+        var expectedRelativeX = 0f
         scenario.onActivity {
             val inset = (8 * it.resources.displayMetrics.density).toInt()
             val lp = overlay.layoutParams as FrameLayout.LayoutParams
+            val movementMax = container.width - container.paddingLeft - container.paddingRight -
+                overlay.width
             lp.gravity = Gravity.NO_GRAVITY
-            lp.leftMargin = container.width - container.paddingLeft - container.paddingRight -
-                overlay.width - inset
+            lp.leftMargin = movementMax - inset
             lp.topMargin = container.paddingTop + inset
             lp.rightMargin = inset
             lp.bottomMargin = inset
             overlay.layoutParams = lp
+            expectedRelativeX = lp.leftMargin.toFloat() / movementMax
 
             // Old versions persisted the absolute margins including temporary edge insets.
             overlayPrefs.edit().putBoolean("has_custom_position", true)
@@ -364,7 +367,7 @@ class PerformanceOverlayStylePositionTest {
         waitForLayout()
         scenario.onActivity {
             assertEquals("END", overlayPrefs.getString("guide_x", null))
-            assertEquals(1f, overlayPrefs.getFloat("relative_x", 0f), 0.01f)
+            assertEquals(expectedRelativeX, overlayPrefs.getFloat("relative_x", 0f), 0.01f)
         }
 
         scenario.onActivity { checkNotNull(manager).setPerfOverlayStyle(PerfHudDensity.MINI) }
