@@ -442,4 +442,5 @@
     <string name="special_key_remove_badge">Retirer</string>
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d ajoutées, %2$d mises à jour</string>
+    <!-- Special key panel: list edit hint -->
 </resources>

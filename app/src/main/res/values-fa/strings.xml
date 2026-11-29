@@ -156,4 +156,5 @@
     <string name="special_key_remove_badge">حذف</string>
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d افزوده، %2$d به‌روزرسانی شد</string>
+    <!-- Special key panel: list edit hint -->
 </resources>

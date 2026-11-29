@@ -368,6 +368,7 @@ internal fun GameMenuScreen(
                 handledHardwareFocusRequestToken = handledHardwareFocusRequestToken,
                 guideActive = guideActive,
                 hasFocusTarget = state.options.isNotEmpty() ||
+                    state.pageLayout == GameMenuPageLayout.SPECIAL_KEYS ||
                     state.pageLayout == GameMenuPageLayout.TOUCH_MODE,
                 menuContentLaidOut = menuContentLaidOut,
                 menuHasFocus = menuHasFocus
@@ -667,7 +668,6 @@ private fun GameMenuContent(
         if (specialKeysPage) {
             SpecialKeyPanel(
                 state = state,
-                callbacks = callbacks,
                 specialKeys = specialKeyCallbacks,
                 initialFocusRequester = initialFocusRequester,
                 initialFocusModifier = initialFocusModifier,

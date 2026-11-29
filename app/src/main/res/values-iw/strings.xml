@@ -308,4 +308,5 @@
     <string name="special_key_remove_badge">הסרה</string>
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d נוספו, %2$d עודכנו</string>
+    <!-- Special key panel: list edit hint -->
 </resources>

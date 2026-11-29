@@ -405,4 +405,5 @@
     <string name="special_key_remove_badge">Odebrat</string>
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Přidáno: %1$d, aktualizováno: %2$d</string>
+    <!-- Special key panel: list edit hint -->
 </resources>

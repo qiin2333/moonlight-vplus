@@ -429,4 +429,5 @@
     <string name="special_key_remove_badge">Ta bort</string>
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Lade till %1$d, uppdaterade %2$d</string>
+    <!-- Special key panel: list edit hint -->
 </resources>

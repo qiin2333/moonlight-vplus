@@ -2003,14 +2003,7 @@ class GameMenu(
         composeUiState?.let { state ->
             val keys = getSavedCustomKeys()
             val current = state.value
-            state.value = current.copy(
-                customKeys = keys,
-                options = if (current.pageLayout == GameMenuPageLayout.SPECIAL_KEYS) {
-                    buildSpecialKeyOptions(keys)
-                } else {
-                    current.options
-                }
-            )
+            state.value = current.copy(customKeys = keys)
         }
     }
 
@@ -2298,16 +2291,10 @@ class GameMenu(
     private fun showSpecialKeysMenu() {
         showSubMenu(
             getString(R.string.game_menu_send_keys),
-            buildSpecialKeyOptions(getSavedCustomKeys()).toTypedArray(),
+            emptyArray(),
             GameMenuPageLayout.SPECIAL_KEYS
         )
     }
-
-    private fun buildSpecialKeyOptions(keys: List<CustomKeyData>): List<MenuOption> =
-        buildSpecialKeyMenuOptions(
-            keys = keys,
-            onSend = ::sendKeys
-        )
 
     private fun buildSpecialKeyPanelCallbacks() = SpecialKeyPanelCallbacks(
         onSend = { index ->
@@ -2339,13 +2326,12 @@ class GameMenu(
             val current = state.value
             val entering = !current.specialKeyReorderMode
             if (entering) {
-                // 编辑模式强制矩阵视图；模式互斥，进入编辑同时退出勾选。
+                // 编辑模式与勾选互斥，进入编辑同时退出勾选。
                 commitSpecialKeys()
                 state.value = current.copy(
                     specialKeyReorderMode = true,
                     specialKeySelectMode = false,
-                    specialKeyCheckedIndexes = emptySet(),
-                    specialKeyGridViewToken = current.specialKeyGridViewToken + 1
+                    specialKeyCheckedIndexes = emptySet()
                 )
                 return@let
             }
@@ -2380,8 +2366,7 @@ class GameMenu(
                     specialKeySelectMode = true,
                     specialKeyCheckedIndexes = emptySet(),
                     specialKeyReorderMode = false,
-                    specialKeyPickedIndex = -1,
-                    specialKeyGridViewToken = current.specialKeyGridViewToken + 1
+                    specialKeyPickedIndex = -1
                 )
                 return@let
             }
@@ -2497,10 +2482,7 @@ class GameMenu(
     private fun previewSpecialKeys(updated: List<CustomKeyData>) {
         pendingSpecialKeys = updated
         composeUiState?.let { state ->
-            state.value = state.value.copy(
-                customKeys = updated,
-                options = buildSpecialKeyOptions(updated)
-            )
+            state.value = state.value.copy(customKeys = updated)
         }
     }
 
@@ -3251,6 +3233,11 @@ class GameMenu(
             { sendKeys(shortArrayOf(KeyboardTranslator.VK_LWIN.s(), KeyboardTranslator.VK_LCONTROL.s(), KeyboardTranslator.VK_O.s())) },
             "game_menu_toggle_host_keyboard", true))
 
+        normalOptions.add(MenuOption(getString(R.string.game_menu_send_keys),
+            false, { showSpecialKeysMenu() }, "game_menu_send_keys", isShowIcon = true, isKeepDialog = true,
+            showChevron = true
+        ))
+
         normalOptions.add(MenuOption(
             label = getString(R.string.game_menu_control).trim(),
             isWithGameFocus = false,
@@ -3317,11 +3304,6 @@ class GameMenu(
                 inlineControl = InlineControl.Toggle(game.isVirtualControllerVisible())
             ))
         }
-
-        normalOptions.add(MenuOption(getString(R.string.game_menu_send_keys),
-            false, { showSpecialKeysMenu() }, "game_menu_send_keys", isShowIcon = true, isKeepDialog = true,
-            showChevron = true
-        ))
 
         if (game.prefConfig.enableMic) {
             normalOptions.add(MenuOption(getString(R.string.mic_button), false,

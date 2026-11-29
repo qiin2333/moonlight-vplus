@@ -360,4 +360,5 @@
     <string name="special_key_remove_badge">Αφαίρεση</string>
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Προστέθηκαν %1$d, ενημερώθηκαν %2$d</string>
+    <!-- Special key panel: list edit hint -->
 </resources>

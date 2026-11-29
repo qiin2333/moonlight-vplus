@@ -59,6 +59,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
@@ -195,11 +196,12 @@ private val TILE_MEDALLION = 34.dp
 private const val DRAG_SCALE = 1.05f
 private const val SLIDE_MILLIS = 170
 
+internal const val SPECIAL_KEY_ADD_FOCUS_KEY = "special-key-add"
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SpecialKeyPanel(
     state: GameMenuComposeUiState,
-    callbacks: GameMenuCallbacks,
     specialKeys: SpecialKeyPanelCallbacks,
     initialFocusRequester: FocusRequester,
     initialFocusModifier: Modifier,
@@ -212,20 +214,6 @@ internal fun SpecialKeyPanel(
     val checkedIndexes = state.specialKeyCheckedIndexes
     val scrollState = rememberScrollState()
     var viewportHeightPx by remember { mutableStateOf(0) }
-    var managedViewBackup by rememberSaveable { mutableStateOf(true) }
-
-    // 编辑/勾选模式只能配合矩阵手势使用，进入时记住当前视图并强制矩阵。
-    LaunchedEffect(state.specialKeyGridViewToken) {
-        if (state.specialKeyGridViewToken > 0) {
-            managedViewBackup = gridMode
-            gridMode = true
-        }
-    }
-
-    // 退出管理模式后恢复进入前的列表/矩阵视图偏好。
-    LaunchedEffect(editMode, selectMode) {
-        if (!editMode && !selectMode && !managedViewBackup) gridMode = false
-    }
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val columns = specialKeyColumnCount(
@@ -235,13 +223,14 @@ internal fun SpecialKeyPanel(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(scrollState)
-                .onSizeChanged { viewportHeightPx = it.height },
+                .onSizeChanged { viewportHeightPx = it.height }
+                .verticalScroll(scrollState),
             verticalArrangement = Arrangement.spacedBy(GameMenuDimens.section)
         ) {
             when {
                 editMode -> SpecialKeyEditBar(
                     picked = state.specialKeyPickedIndex >= 0,
+                    gridMode = gridMode,
                     onDone = specialKeys.onReorderToggle,
                     onBatchDelete = specialKeys.onSelectToggle,
                     barFocusModifier = initialFocusModifier,
@@ -259,6 +248,7 @@ internal fun SpecialKeyPanel(
                     gridMode = gridMode,
                     hasKeys = keys.isNotEmpty(),
                     initialFocusModifier = initialFocusModifier,
+                    initialFocusRequester = initialFocusRequester,
                     onViewModeToggle = { gridMode = !gridMode },
                     onAdd = specialKeys.onAdd,
                     onEdit = specialKeys.onReorderToggle,
@@ -299,16 +289,35 @@ internal fun SpecialKeyPanel(
                     onMove = specialKeys.onMove,
                     onDragEnd = { specialKeys.onDragCommit() }
                 )
-                else -> MenuOptionColumn(
-                    options = state.options,
-                    iconForOption = callbacks.iconForOption,
-                    onOptionClick = callbacks.onOptionClick,
-                    onInlineToggle = callbacks.onInlineToggle,
-                    onSegmentClick = callbacks.onSegmentClick,
+                else -> SpecialKeyGrid(
+                    keys = keys,
+                    columns = 1,
+                    editMode = editMode,
+                    selectMode = selectMode,
+                    pickedIndex = state.specialKeyPickedIndex,
+                    checkedIndexes = checkedIndexes,
                     initialFocusRequester = initialFocusRequester,
-                    initialFocusOptionKey = state.initialFocusOptionKey,
-                    optionFocusModifier = initialFocusModifier,
-                    stableFocusKeys = true
+                    scrollState = scrollState,
+                    viewportHeightPx = viewportHeightPx,
+                    onTileKey = specialKeysTileKeyHandler(
+                        itemCount = keys.size,
+                        columns = 1,
+                        editMode = editMode,
+                        selectMode = selectMode,
+                        pickedIndex = state.specialKeyPickedIndex,
+                        specialKeys = specialKeys
+                    ),
+                    onTileClick = { index ->
+                        when {
+                            editMode -> specialKeys.onEdit(index)
+                            selectMode -> specialKeys.onCheck(index)
+                            else -> specialKeys.onSend(index)
+                        }
+                    },
+                    onRemoveBadge = specialKeys.onRemoveKey,
+                    onPick = specialKeys.onPick,
+                    onMove = specialKeys.onMove,
+                    onDragEnd = { specialKeys.onDragCommit() }
                 )
             }
         }
@@ -408,6 +417,7 @@ private fun SpecialKeyToolbar(
     gridMode: Boolean,
     hasKeys: Boolean,
     initialFocusModifier: Modifier,
+    initialFocusRequester: FocusRequester,
     onViewModeToggle: () -> Unit,
     onAdd: () -> Unit,
     onEdit: () -> Unit,
@@ -428,7 +438,15 @@ private fun SpecialKeyToolbar(
         SpecialKeyToolbarChip(
             label = stringResource(R.string.special_key_action_add),
             onClick = onAdd,
-            modifier = Modifier.then(initialFocusModifier)
+            modifier = Modifier
+                .then(
+                    if (!hasKeys) {
+                        Modifier.focusRequester(initialFocusRequester)
+                    } else {
+                        Modifier
+                    }
+                )
+                .then(initialFocusModifier)
         )
         if (hasKeys) {
             SpecialKeyToolbarChip(
@@ -450,6 +468,7 @@ private fun SpecialKeyToolbar(
 @Composable
 private fun SpecialKeyEditBar(
     picked: Boolean,
+    gridMode: Boolean,
     onDone: () -> Unit,
     onBatchDelete: () -> Unit,
     barFocusModifier: Modifier,
@@ -468,22 +487,34 @@ private fun SpecialKeyEditBar(
                 .focusRequester(barFocusRequester)
                 .then(barFocusModifier)
         )
-        SpecialKeyToolbarChip(
-            label = stringResource(R.string.special_key_action_delete),
-            onClick = onBatchDelete,
-            destructive = true
-        )
-        Text(
-            text = stringResource(
-                if (picked) R.string.special_key_reorder_picked_hint
-                else R.string.special_key_edit_mode_hint
-            ),
-            color = colorResource(R.color.game_menu_text_secondary),
-            fontSize = 10.sp,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
+        // 批量删除依赖矩阵勾选手势，仅矩阵视图提供；列表用单行移除。
+        if (gridMode) {
+            SpecialKeyToolbarChip(
+                label = stringResource(R.string.special_key_action_delete),
+                onClick = onBatchDelete,
+                destructive = true
+            )
+            Text(
+                text = stringResource(
+                    if (picked) R.string.special_key_reorder_picked_hint
+                    else R.string.special_key_edit_mode_hint
+                ),
+                color = colorResource(R.color.game_menu_text_secondary),
+                fontSize = 10.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+        } else {
+            Text(
+                text = stringResource(R.string.special_key_edit_mode_hint),
+                color = colorResource(R.color.game_menu_text_secondary),
+                fontSize = 10.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+        }
     }
 }
 
@@ -614,6 +645,7 @@ private fun SpecialKeyGrid(
     onDragEnd: () -> Unit
 ) {
     var gridSize by remember { mutableStateOf(IntSize.Zero) }
+    var gridTopPx by remember { mutableStateOf(0f) }
     var dragActive by remember { mutableStateOf(false) }
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
     val tileFocusRequesters = remember(keys.size) {
@@ -626,6 +658,7 @@ private fun SpecialKeyGrid(
     val latestPickedIndex by rememberUpdatedState(pickedIndex)
     val latestMove by rememberUpdatedState(onMove)
     val latestDragEnd by rememberUpdatedState(onDragEnd)
+    val latestItemCount by rememberUpdatedState(keys.size)
     val density = LocalDensity.current
     val spacingPx = with(density) { GameMenuDimens.tight.toPx() }
     val tileHeightPx = with(density) { TILE_HEIGHT.toPx() }
@@ -683,7 +716,8 @@ private fun SpecialKeyGrid(
         while (true) {
             val picked = latestPickedIndex
             if (picked !in keys.indices) break
-            val pointerY = cellTopLeft(picked).y + dragOffset.y + tileHeightPx / 2f
+            val pointerY = gridTopPx +
+                cellTopLeft(picked).y + dragOffset.y + tileHeightPx / 2f
             val top = scrollState.value
             val bottom = scrollState.value + viewportHeightPx
             val delta = when {
@@ -704,7 +738,10 @@ private fun SpecialKeyGrid(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .onGloballyPositioned { gridSize = it.size },
+            .onGloballyPositioned { coordinates ->
+                gridSize = coordinates.size
+                gridTopPx = coordinates.positionInParent().y
+            },
         verticalArrangement = Arrangement.spacedBy(GameMenuDimens.tight)
     ) {
         keys.chunked(columns).forEachIndexed { rowIndex, rowKeys ->
@@ -742,7 +779,7 @@ private fun SpecialKeyGrid(
                                 if (rowDelta != 0 || columnDelta != 0) {
                                     val target = specialKeyDragTarget(
                                         startIndex = latestPickedIndex,
-                                        itemCount = keys.size,
+                                        itemCount = latestItemCount,
                                         columnCount = columns,
                                         rowDelta = rowDelta,
                                         columnDelta = columnDelta
