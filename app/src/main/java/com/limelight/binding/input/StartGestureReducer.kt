@@ -328,8 +328,9 @@ internal class StartGestureReducer(
         val source = inputSource
         if (source != null && isHeldDirection(source) && !releaseHeldDirection(source, x, y)) {
             // Pushed before the wheel appeared: the player is moving, not choosing. The direction keeps
-            // reaching the game and nothing is captured until it is let go or clearly turned.
-            return clearHighlight()
+            // reaching the game and nothing is captured until it is let go or clearly turned. An item
+            // that another control pointed at fades here as it does when that control comes back.
+            return startReturn()
         }
         val candidate = sectorForAxis(x, y)
         if (candidate < 0) {
@@ -648,26 +649,20 @@ internal class StartGestureReducer(
         forgetDirectionCandidate()
     }
 
-    /** Nothing is pointed at and nothing was about to run: the highlight goes at once. */
-    private fun clearHighlight(): Update {
-        val hadSlot = selectedSlot >= 0 || returning
-        forgetDirectionCandidate()
-        selectedSlot = -1
-        returning = false
-        return snapshot(actions = if (hadSlot) listOf(EventAction.SELECTION_CHANGED) else emptyList())
-    }
-
     /**
-     * The control left the item it pointed at. The item fades from here and is gone once the time is
-     * up; until then releasing Start still runs it.
+     * The control left the item it pointed at. An item that can run fades from here and is gone once
+     * the time is up; until then releasing Start still runs it. Nothing can run from an empty sector,
+     * so its highlight goes at once.
      */
     private fun startReturn(): Update {
         if (returning || selectedSlot < 0) return snapshot()
-        // Nothing can run from an empty sector, so there is nothing to keep a moment longer.
-        if (highlightedItem() == null) return clearHighlight()
+        forgetDirectionCandidate()
+        if (highlightedItem() == null) {
+            selectedSlot = -1
+            return snapshot(actions = listOf(EventAction.SELECTION_CHANGED))
+        }
         returning = true
         returnDeadlineMs = lastEventTimeMs + returnDurationMs
-        forgetDirectionCandidate()
         return snapshot(actions = listOf(EventAction.SELECTION_CHANGED, EventAction.RETURN_STARTED))
     }
 

@@ -336,11 +336,15 @@ private fun Wheel(
                 when {
                     sector != slot -> fill.animateTo(0f, tween(SELECTION_MS))
                     // The light holds on, then lets go: thumbs letting go of Start and the stick
-                    // together never leave in the same instant.
-                    wheel.returning -> fill.animateTo(
-                        0f,
-                        tween(StartWheelLayout.RETURN_MS.toInt(), easing = HoldThenLetGo)
-                    )
+                    // together never leave in the same instant. A press and its release can land in
+                    // one frame, before the light ever came on, so what fades is lit first.
+                    wheel.returning -> {
+                        fill.snapTo(1f)
+                        fill.animateTo(
+                            0f,
+                            tween(StartWheelLayout.RETURN_MS.toInt(), easing = HoldThenLetGo)
+                        )
+                    }
                     else -> fill.animateTo(1f, tween(SELECTION_MS))
                 }
             }
@@ -349,10 +353,13 @@ private fun Wheel(
             when {
                 slot < 0 -> ring.animateTo(0f, tween(SELECTION_MS))
                 // The ring is the clock: it drains evenly, so it says when the item is really gone.
-                wheel.returning -> ring.animateTo(
-                    0f,
-                    tween(StartWheelLayout.RETURN_MS.toInt(), easing = LinearEasing)
-                )
+                wheel.returning -> {
+                    ring.snapTo(1f)
+                    ring.animateTo(
+                        0f,
+                        tween(StartWheelLayout.RETURN_MS.toInt(), easing = LinearEasing)
+                    )
+                }
                 else -> ring.animateTo(1f, tween(SELECTION_MS))
             }
         }

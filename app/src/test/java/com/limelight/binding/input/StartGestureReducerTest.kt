@@ -311,6 +311,22 @@ class StartGestureReducerTest {
     }
 
     @Test
+    fun aHeldStickThatTakesOverOnlyFadesTheItem() {
+        // Walking with the left stick and pointing with the right, which is the one let go first.
+        val reducer = wheel(heldLeftY = -0.9f)
+        assertEquals(StartWheelAction.MOUSE, reducer.pull(0f, -0.9f, rightX = 0.9f).wheel.highlighted)
+
+        val takenOver = reducer.pull(0f, -0.9f, frames = 1)
+
+        assertTrue(takenOver.wheel.returning)
+        assertEquals(StartWheelAction.MOUSE, takenOver.wheel.highlighted)
+        assertTrue(takenOver.actions.contains(StartGestureReducer.EventAction.RETURN_STARTED))
+        // The walking stick keeps reporting; that must not cut the fade short.
+        assertTrue(reducer.pull(0f, -0.9f, frames = 1, at = 1200).wheel.returning)
+        assertEquals(StartWheelAction.MOUSE, reducer.onStartUp(1300, leftStickY = -0.9f).committedAction)
+    }
+
+    @Test
     fun anEmptySectorDoesNotLingerWhenAHeldStickTakesOver() {
         val reducer = wheel(heldStickX = 0.9f, isItemAvailable = { it != StartWheelAction.GAME_BAR })
         assertEquals(3, reducer.pull(0.9f, 0f, rightX = 0.9f, rightY = 0.9f).wheel.slot)
