@@ -283,6 +283,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private var pipOverlayRestoreGeneration = 0L
     private var autoEnterPip = false
     private var surfaceCreated = false
+    private val surfaceRecoveryHandler = Handler(Looper.getMainLooper())
+    private val surfaceRecoveryTimeout = Runnable { finishSurfaceRecoveryGrace() }
+    private var surfaceRecoveryPending = false
     var analyticsManager: AnalyticsManager? = null
     var streamStartTime: Long = 0
     var accumulatedStreamTime: Long = 0
@@ -2094,6 +2097,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         }
 
         super.onDestroy()
+        cancelSurfaceRecoveryGrace()
 
         usbDriverServiceManager?.stopAndUnbind()
 
@@ -2754,6 +2758,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
      * 后台恢复保留保活服务，Surface 销毁和 onStop 的先后顺序不影响该决定。
      */
     private fun stopConnection(reason: StreamStopReason) {
+        cancelSurfaceRecoveryGrace()
         if (::touchInputHandler.isInitialized) {
             touchInputHandler.releaseMouseNavigationButtons()
         }
@@ -3289,16 +3294,78 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         }
     }
 
+    private fun cancelSurfaceRecoveryGrace(): Boolean {
+        surfaceRecoveryHandler.removeCallbacks(surfaceRecoveryTimeout)
+        val wasPending = surfaceRecoveryPending
+        surfaceRecoveryPending = false
+        return wasPending
+    }
+
+    private fun beginSurfaceRecoveryGrace() {
+        if (surfaceRecoveryPending) return
+        surfaceRecoveryPending = true
+
+        // The decoder is paused because MediaCodec cannot safely follow an
+        // Android Surface across a transient destroy/recreate cycle.
+        val globalPrefs = PreferenceManager.getDefaultSharedPreferences(this)
+        if (!globalPrefs.getBoolean("checkbox_background_audio", false)) {
+            audioRenderer?.pauseProcessing()
+        }
+        decoderRenderer?.pauseProcessing()
+        releaseFramegenCapture()
+
+        val resumed = lifecycle.currentState.isAtLeast(
+            androidx.lifecycle.Lifecycle.State.RESUMED
+        )
+        LimeLog.info(
+            "Transient surface loss: waiting " + SURFACE_RECOVERY_TIMEOUT_MS + " ms " +
+                "(foreground=" + streamInForeground +
+                ", resumed=" + resumed +
+                ", pip=" + (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isInPictureInPictureMode) + ")"
+        )
+        surfaceRecoveryHandler.postDelayed(surfaceRecoveryTimeout, SURFACE_RECOVERY_TIMEOUT_MS)
+    }
+
+    private fun resumeSurfaceRecoveryGrace(recoveredDuringGrace: Boolean) {
+        if (!recoveredDuringGrace || !connected) return
+        LimeLog.info("Surface restored during recovery grace; resuming decoders")
+        audioRenderer?.resumeProcessing()
+        decoderRenderer?.resumeProcessing()
+    }
+
+    private fun finishSurfaceRecoveryGrace() {
+        if (!surfaceRecoveryPending) return
+        surfaceRecoveryPending = false
+
+        if (!connected || streamSession.isTerminal || isFinishing || destroying) {
+            LimeLog.info("Surface recovery grace finished without an active stream")
+            return
+        }
+
+        LimeLog.info("Surface recovery grace timed out; using the existing stop policy")
+        decoderRenderer?.prepareForStop()
+        releaseFramegenCapture()
+        val resumeAfterSurfaceLoss = !streamInForeground &&
+            streamSession.shouldKeepAliveForBackgroundStop(isFinishing, isResumeStreamEnabled)
+        stopConnection(
+            if (resumeAfterSurfaceLoss) StreamStopReason.BACKGROUND_RESUME
+            else StreamStopReason.SURFACE_DESTROYED
+        )
+    }
+
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         if (!surfaceCreated) {
             throw IllegalStateException("Surface changed before creation!")
         }
         if (destroying || isFinishing || streamSession.isTerminal || streamSession.shouldResumeSession) return
 
+        val surfaceRecoveredDuringGrace = surfaceRecoveryPending
+        cancelSurfaceRecoveryGrace()
         val shouldPrepareFramegen =
             streamSession.canStartConnection || (connected && framegenCapture == null && shouldUseFramegen())
 
         decoderRenderer?.setRenderTarget(holder)
+        resumeSurfaceRecoveryGrace(surfaceRecoveredDuringGrace)
 
         if (shouldPrepareFramegen) {
             prepareFramegenSurface(holder.surface, streamSession.canStartConnection)
@@ -3381,6 +3448,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                     isExtremeResumeEnabled, isFinishing, isResumeStreamEnabled
                 )
             ) {
+                cancelSurfaceRecoveryGrace()
                 val globalPrefs = PreferenceManager.getDefaultSharedPreferences(this)
                 if (!globalPrefs.getBoolean("checkbox_background_audio", false)) {
                     audioRenderer?.pauseProcessing()
@@ -3388,6 +3456,18 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                 }
                 decoderRenderer?.pauseProcessing()
                 releaseFramegenCapture()
+                return
+            } else if (streamSession.shouldUseSurfaceRecoveryGrace(
+                    isConnected = connected,
+                    isFinishing = isFinishing,
+                    isResumed = lifecycle.currentState.isAtLeast(
+                        androidx.lifecycle.Lifecycle.State.RESUMED
+                    ),
+                    isReconfigurationInProgress = isChangingResolution || isApplyingDisplaySettings,
+                    extremeResumeEnabled = isExtremeResumeEnabled,
+                    resumeEnabled = isResumeStreamEnabled,
+                )) {
+                beginSurfaceRecoveryGrace()
                 return
             } else {
                 decoderRenderer?.prepareForStop()
@@ -4297,6 +4377,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     companion object {
         private const val STATE_DISPLAY_SETTINGS_COMMITTED = "display_settings_committed"
         private const val HOST_APP_EXIT_TIMEOUT_MS = 10_000L
+        private const val SURFACE_RECOVERY_TIMEOUT_MS = 1_000L
         val REFERENCE_HORIZ_RES = 1280
         val REFERENCE_VERT_RES = 720
 

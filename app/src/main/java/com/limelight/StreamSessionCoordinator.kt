@@ -59,6 +59,29 @@ internal class StreamSessionCoordinator {
         return true
     }
 
+    /**
+     * A vendor screenshot or overlay can briefly tear down the Surface without
+     * stopping the Activity. Keep the connection for a short window so normal
+     * recreation does not terminate an established stream.
+     */
+    fun shouldUseSurfaceRecoveryGrace(
+        isConnected: Boolean,
+        isFinishing: Boolean,
+        isResumed: Boolean,
+        isReconfigurationInProgress: Boolean,
+        extremeResumeEnabled: Boolean,
+        resumeEnabled: Boolean,
+    ): Boolean =
+        isConnected &&
+            !isFinishing &&
+            isResumed &&
+            !isReconfigurationInProgress &&
+            !shouldKeepConnectionInBackground(
+                extremeResumeEnabled,
+                isFinishing,
+                resumeEnabled,
+            )
+
     fun shouldKeepConnectionInBackground(
         extremeResumeEnabled: Boolean,
         isFinishing: Boolean,

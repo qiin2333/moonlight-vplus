@@ -109,6 +109,68 @@ class StreamSessionCoordinatorTest {
     }
 
     @Test
+    fun foregroundSurfaceLossGetsShortRecoveryGrace() {
+        val session = connectedSession()
+
+        assertTrue(
+            session.shouldUseSurfaceRecoveryGrace(
+                isConnected = true,
+                isFinishing = false,
+                isResumed = true,
+                isReconfigurationInProgress = false,
+                extremeResumeEnabled = false,
+                resumeEnabled = false,
+            )
+        )
+    }
+
+    @Test
+    fun lifecycleStopsReconfigurationAndExistingKeepAliveBypassSurfaceGrace() {
+        val session = connectedSession()
+
+        assertFalse(
+            session.shouldUseSurfaceRecoveryGrace(
+                isConnected = true,
+                isFinishing = false,
+                isResumed = false,
+                isReconfigurationInProgress = false,
+                extremeResumeEnabled = false,
+                resumeEnabled = false,
+            )
+        )
+        assertFalse(
+            session.shouldUseSurfaceRecoveryGrace(
+                isConnected = true,
+                isFinishing = true,
+                isResumed = true,
+                isReconfigurationInProgress = false,
+                extremeResumeEnabled = false,
+                resumeEnabled = false,
+            )
+        )
+        assertFalse(
+            session.shouldUseSurfaceRecoveryGrace(
+                isConnected = true,
+                isFinishing = false,
+                isResumed = true,
+                isReconfigurationInProgress = true,
+                extremeResumeEnabled = false,
+                resumeEnabled = false,
+            )
+        )
+        assertFalse(
+            session.shouldUseSurfaceRecoveryGrace(
+                isConnected = true,
+                isFinishing = false,
+                isResumed = true,
+                isReconfigurationInProgress = false,
+                extremeResumeEnabled = true,
+                resumeEnabled = true,
+            )
+        )
+    }
+
+    @Test
     fun finishOrDisabledResumeEndsSession() {
         val finishing = connectedSession()
         assertFalse(finishing.beginStop(StreamStopReason.BACKGROUND_RESUME, true, true).keepAliveService)
