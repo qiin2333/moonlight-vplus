@@ -124,7 +124,13 @@ data class StartWheelSnapshot(
      * True while the control has left [slot] but the item can still be run: it fades for
      * [StartWheelLayout.RETURN_MS], and releasing Start meanwhile runs it.
      */
-    val returning: Boolean = false
+    val returning: Boolean = false,
+    /**
+     * When [returning] ends and nothing runs from [slot] any more, on the clock of the input events;
+     * zero unless [returning]. The overlay counts down to it, which also tells a fade that began
+     * again from one that was already running.
+     */
+    val returnDeadlineMs: Long = 0L
 )
 
 // Moonlight host stick coordinates are positive-up; wheel selection follows Android's positive-down axes.
@@ -655,8 +661,10 @@ internal class StartGestureReducer(
      * so its highlight goes at once.
      */
     private fun startReturn(): Update {
-        if (returning || selectedSlot < 0) return snapshot()
+        // Nothing is pointed at now, so a direction that was one report short of selecting is broken
+        // off, whether or not anything is highlighted.
         forgetDirectionCandidate()
+        if (returning || selectedSlot < 0) return snapshot()
         if (highlightedItem() == null) {
             selectedSlot = -1
             return snapshot(actions = listOf(EventAction.SELECTION_CHANGED))
@@ -893,7 +901,8 @@ internal class StartGestureReducer(
                 slot = selectedSlot,
                 highlighted = highlighted,
                 emptySlot = wheelVisible && selectedSlot >= 0 && highlighted == null,
-                returning = wheelVisible && returning
+                returning = wheelVisible && returning,
+                returnDeadlineMs = if (wheelVisible && returning) returnDeadlineMs else 0L
             ),
             consumeAllInput = consumeAllInput,
             sendNeutralState = sendNeutralState,

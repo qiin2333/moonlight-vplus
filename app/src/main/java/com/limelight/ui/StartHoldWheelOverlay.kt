@@ -1,10 +1,12 @@
 package com.limelight.ui
 
+import android.os.SystemClock
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -329,8 +331,20 @@ private fun Wheel(
     // left. Both are read while drawing, so no frame of them recomposes anything.
     val fills = remember { List(SECTOR_COUNT) { Animatable(0f) } }
     val ring = remember { Animatable(0f) }
-    LaunchedEffect(wheel.slot, wheel.returning) {
+    LaunchedEffect(wheel.slot, wheel.returning, wheel.returnDeadlineMs) {
         val slot = wheel.slot
+        // A fade runs to the moment the item really stops running, not for a fixed time from this
+        // frame: one that reaches the overlay late shows only what is left of it. The deadline is part
+        // of the key, so a fade that begins again is a new one even if nothing else changed.
+        val fadeMs = StartWheelLayout.RETURN_MS
+        val gone = if (wheel.returnDeadlineMs > 0L) {
+            (SystemClock.uptimeMillis() - (wheel.returnDeadlineMs - fadeMs)).coerceIn(0L, fadeMs).toFloat() / fadeMs
+        } else {
+            0f
+        }
+        val leftMs = (fadeMs * (1f - gone)).toInt()
+        // The rest of the fade's curve, from where the fade already is.
+        val rest = Easing { fraction -> HoldThenLetGo.transform(gone + fraction * (1f - gone)) }
         fills.forEachIndexed { sector, fill ->
             launch {
                 when {
@@ -339,11 +353,8 @@ private fun Wheel(
                     // together never leave in the same instant. A press and its release can land in
                     // one frame, before the light ever came on, so what fades is lit first.
                     wheel.returning -> {
-                        fill.snapTo(1f)
-                        fill.animateTo(
-                            0f,
-                            tween(StartWheelLayout.RETURN_MS.toInt(), easing = HoldThenLetGo)
-                        )
+                        fill.snapTo(1f - HoldThenLetGo.transform(gone))
+                        fill.animateTo(0f, tween(leftMs, easing = rest))
                     }
                     else -> fill.animateTo(1f, tween(SELECTION_MS))
                 }
@@ -354,11 +365,8 @@ private fun Wheel(
                 slot < 0 -> ring.animateTo(0f, tween(SELECTION_MS))
                 // The ring is the clock: it drains evenly, so it says when the item is really gone.
                 wheel.returning -> {
-                    ring.snapTo(1f)
-                    ring.animateTo(
-                        0f,
-                        tween(StartWheelLayout.RETURN_MS.toInt(), easing = LinearEasing)
-                    )
+                    ring.snapTo(1f - gone)
+                    ring.animateTo(0f, tween(leftMs, easing = LinearEasing))
                 }
                 else -> ring.animateTo(1f, tween(SELECTION_MS))
             }

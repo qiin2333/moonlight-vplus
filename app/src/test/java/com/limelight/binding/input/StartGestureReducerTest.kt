@@ -327,6 +327,44 @@ class StartGestureReducerTest {
     }
 
     @Test
+    fun aDirectionNeedsTwoReportsInARow() {
+        val reducer = wheel()
+
+        // One report towards the mouse, back in the middle, then one more: not two in a row.
+        assertNull(reducer.pull(0.9f, 0f, frames = 1).wheel.highlighted)
+        assertNull(reducer.letGo().wheel.highlighted)
+        assertNull(reducer.pull(0.9f, 0f, frames = 1).wheel.highlighted)
+        assertEquals(StartWheelAction.MOUSE, reducer.pull(0.9f, 0f, frames = 1).wheel.highlighted)
+    }
+
+    @Test
+    fun aHeldStickTakingOverInterruptsAPendingDirection() {
+        val reducer = wheel(heldLeftY = -0.9f)
+        assertNull(reducer.pull(0f, -0.9f, rightX = 0.9f, frames = 1).wheel.highlighted)
+
+        // The pointing stick relaxes, so the walking stick is what is left: it must not choose.
+        assertNull(reducer.pull(0f, -0.9f, frames = 1).wheel.highlighted)
+        assertNull(reducer.pull(0f, 0f, frames = 1).wheel.highlighted)
+        // The report before the walking stick took over no longer counts.
+        assertNull(reducer.pull(0f, 0f, rightX = 0.9f, frames = 1).wheel.highlighted)
+        assertEquals(StartWheelAction.MOUSE, reducer.pull(0f, 0f, rightX = 0.9f, frames = 1).wheel.highlighted)
+    }
+
+    @Test
+    fun theSnapshotSaysWhenTheFadeEnds() {
+        val reducer = wheel().also { it.pull(0.9f, 0f) }
+        assertEquals(0L, reducer.pull(0.9f, 0f, frames = 1).wheel.returnDeadlineMs)
+
+        val leaving = reducer.letGo(1100)
+
+        assertEquals(1550L, leaving.wheel.returnDeadlineMs)
+        // Pointed at again, so nothing fades; left once more, and the fade ends later than the first.
+        assertEquals(0L, reducer.pull(0.9f, 0f, at = 1440).wheel.returnDeadlineMs)
+        assertEquals(1890L, reducer.letGo(at = 1440).wheel.returnDeadlineMs)
+        assertEquals(0L, reducer.expire(1890).wheel.returnDeadlineMs)
+    }
+
+    @Test
     fun anEmptySectorDoesNotLingerWhenAHeldStickTakesOver() {
         val reducer = wheel(heldStickX = 0.9f, isItemAvailable = { it != StartWheelAction.GAME_BAR })
         assertEquals(3, reducer.pull(0.9f, 0f, rightX = 0.9f, rightY = 0.9f).wheel.slot)
