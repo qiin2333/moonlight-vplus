@@ -377,6 +377,32 @@ class StartGestureReducerTest {
     }
 
     @Test
+    fun aDirectionThatIsNotAcceptedYetBringsNothingBack() {
+        val reducer = wheel().also { it.pull(0.9f, 0f) }
+        assertTrue(reducer.letGo(1100).wheel.returning)
+
+        // One report towards the menu while the mouse item fades: not enough to select it, so it is no
+        // reason to keep the mouse either. The stick then rests short of a push.
+        val towardsMenu = reducer.pull(0f, -0.9f, frames = 1, at = 1500)
+        assertTrue(towardsMenu.wheel.returning)
+        assertEquals(StartWheelAction.MOUSE, towardsMenu.wheel.highlighted)
+        assertTrue(reducer.pull(0f, -0.45f, frames = 1, at = 1520).wheel.returning)
+
+        assertNull(reducer.onStartUp(1600).committedAction)
+    }
+
+    @Test
+    fun pointingAtTheFadingItemAgainEndsTheFadeAtOnce() {
+        val reducer = wheel().also { it.pull(0.9f, 0f) }
+        assertTrue(reducer.letGo(1100).wheel.returning)
+
+        val again = reducer.pull(0.9f, 0f, frames = 1, at = 1200)
+
+        assertFalse(again.wheel.returning)
+        assertEquals(StartWheelAction.MOUSE, reducer.onStartUp(1600).committedAction)
+    }
+
+    @Test
     fun anEmptySectorDoesNotLingerWhenAHeldStickTakesOver() {
         val reducer = wheel(heldStickX = 0.9f, isItemAvailable = { it != StartWheelAction.GAME_BAR })
         assertEquals(3, reducer.pull(0.9f, 0f, rightX = 0.9f, rightY = 0.9f).wheel.slot)

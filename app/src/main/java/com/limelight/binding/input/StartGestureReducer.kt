@@ -353,8 +353,12 @@ internal class StartGestureReducer(
         val digitalTransition = inputSource == InputSource.DPAD
         val next = stabilize(candidate, immediate = digitalTransition)
         val wasReturning = returning
-        returning = false
-        if (next == selectedSlot && !wasReturning) return snapshot(sendNeutralState = captureStarted)
+        // Pointing at the item again, or at another one that is now selected, ends its fade. A direction
+        // that is still one report short of selecting brings nothing back.
+        if (candidate == selectedSlot || next != selectedSlot) returning = false
+        if (next == selectedSlot && returning == wasReturning) {
+            return snapshot(sendNeutralState = captureStarted)
+        }
         selectedSlot = next
         // An item faded out earlier is not what releasing Start would run any more.
         fadedSlot = -1
