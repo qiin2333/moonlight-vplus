@@ -375,4 +375,75 @@
     <string name="toast_relative_mouse_mode_enabled">상대 마우스 모드가 활성화되었습니다</string>
     <string name="error_vdd_unsupported">이 호스트는 가상 디스플레이 스트리밍을 지원하지 않습니다.</string>
     <string name="error_vdd_unavailable">호스트의 가상 디스플레이 드라이버를 사용할 수 없습니다. 호스트에 Foundation Sunshine\'s ZakoVDD를 설치하거나 복구한 후 다시 시도하세요.</string>
+    <!-- Special key panel: matrix view, reorder, import/share -->
+    <string name="special_key_action_grid">매트릭스 보기</string>
+    <string name="special_key_action_list">목록 보기</string>
+    <string name="special_key_action_add">추가</string>
+    <string name="special_key_action_delete">삭제</string>
+    <string name="special_key_action_reorder">순서 변경</string>
+    <string name="special_key_action_done">완료</string>
+    <string name="special_key_action_import">가져오기</string>
+    <string name="special_key_action_share">공유</string>
+    <string name="special_key_reorder_hint">길게 눌러 드래그하여 순서 변경. 게임패드: A 선택, 방향키 이동, A 배치, B 취소</string>
+    <string name="special_key_reorder_picked_hint">선택됨: A로 배치, B로 취소</string>
+    <string name="special_key_empty_hint">특수 키가 없습니다. 추가에서 만들어 주세요.</string>
+    <string name="dialog_title_edit_custom_key">특수 키 편집</string>
+    <string name="dialog_hint_short_label">짧은 라벨(선택)</string>
+    <string name="special_key_import_title">특수 키 가져오기</string>
+    <string name="special_key_import_scan">QR 코드 스캔</string>
+    <string name="special_key_import_gallery">QR 이미지 선택</string>
+    <string name="special_key_import_paste">텍스트 붙여넣기</string>
+    <string name="special_key_import_paste_hint">여기에 가져오기 텍스트를 붙여넣으세요</string>
+    <string name="special_key_import_preview_title">가져오기 미리보기</string>
+    <string name="special_key_import_preview_count">키 %1$d개</string>
+    <string name="special_key_import_choose_strategy">가져오기 방식 선택…</string>
+    <string name="special_key_import_strategy_title">가져오기 방식</string>
+    <string name="special_key_import_merge">병합</string>
+    <string name="special_key_import_merge_description">기존 키를 유지하고 새 키만 추가</string>
+    <string name="special_key_import_update">같은 항목 업데이트</string>
+    <string name="special_key_import_update_description">이름과 키 코드가 같은 항목을 업데이트</string>
+    <string name="special_key_import_duplicate">사본으로 추가</string>
+    <string name="special_key_import_duplicate_description">사본으로 가져오며 같은 이름 허용</string>
+    <string name="special_key_import_replace">모두 바꾸기</string>
+    <string name="special_key_import_replace_description">기존 키를 지우고 이 팩을 가져옴(되돌릴 수 없음)</string>
+    <string name="special_key_import_replace_confirm_title">모든 키를 바꿀까요?</string>
+    <string name="special_key_import_replace_confirm">기존 특수 키를 모두 바꾸기</string>
+    <string name="special_key_import_success">키 %1$d개를 가져왔습니다</string>
+    <string name="special_key_import_invalid">가져오기 내용이 잘못되었습니다</string>
+    <string name="special_key_import_invalid_empty">가져오기 내용이 비어 있습니다</string>
+    <string name="special_key_import_invalid_json">가져오기 내용 형식이 잘못되었습니다</string>
+    <string name="special_key_import_invalid_type">지원하지 않는 가져오기 형식입니다</string>
+    <string name="special_key_import_invalid_version">지원하지 않는 공유 팩 버전입니다</string>
+    <string name="special_key_import_invalid_count">팩의 키 개수가 범위를 벗어났습니다</string>
+    <string name="special_key_import_invalid_name">키 이름이 비어 있거나 너무 깁니다</string>
+    <string name="special_key_import_invalid_short_label">짧은 라벨이 너무 깁니다</string>
+    <string name="special_key_import_invalid_keys">각 키에는 1~8개의 키 코드가 필요합니다</string>
+    <string name="special_key_import_invalid_keycode">키 코드가 잘못되었습니다</string>
+    <string name="special_key_import_invalid_qr">QR 코드가 잘못되었거나 손상되었습니다</string>
+    <string name="special_key_share_title">특수 키 공유</string>
+    <string name="special_key_share_all">모두 공유</string>
+    <string name="special_key_share_selected">선택 항목 공유</string>
+    <string name="special_key_share_qr_title">특수 키 QR 코드</string>
+    <string name="special_key_share_qr_too_large">내용이 너무 길어 QR 코드를 만들 수 없습니다. 텍스트를 복사했습니다</string>
+    <string name="special_key_share_image">이미지 공유</string>
+    <string name="special_key_save_image">갤러리에 저장</string>
+    <string name="special_key_copy_text">텍스트 복사</string>
+    <string name="special_key_text_copied">텍스트를 복사했습니다</string>
+    <string name="special_key_qr_saved">QR 코드를 갤러리에 저장했습니다</string>
+    <string name="special_key_qr_save_failed">QR 코드 저장에 실패했습니다</string>
+    <string name="special_key_qr_permission_retry">저장 공간 권한을 허용한 후 다시 시도하세요</string>
+    <string name="special_key_pack_default_name">특수 키</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">%1$d개 선택됨</string>
+    <string name="special_key_select_all">모두 선택</string>
+    <string name="special_key_delete_success">키 %1$d개를 삭제했습니다</string>
+    <string name="special_key_edit_hint">키 조합을 수정하지 않으면 기존 키 코드가 유지됩니다</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">편집</string>
+    <string name="special_key_edit_mode_hint">드래그로 순서 변경 · 탭하여 편집 · − 삭제</string>
+    <string name="special_key_key_removed">%1$s 삭제됨</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">삭제</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">%1$d개 추가, %2$d개 업데이트</string>
 </resources>

@@ -256,4 +256,75 @@
     <string name="toast_relative_mouse_mode_enabled">Modul mouse relativ activat</string>
     <string name="error_vdd_unsupported">Această gazdă nu acceptă transmiterea în flux către un afișaj virtual.</string>
     <string name="error_vdd_unavailable">Driverul afișajului virtual al gazdei nu este disponibil. Instalează sau repară Foundation Sunshine\'s ZakoVDD pe gazdă, apoi încearcă din nou.</string>
+    <!-- Special key panel: matrix view, reorder, import/share -->
+    <string name="special_key_action_grid">Grilă</string>
+    <string name="special_key_action_list">Listă</string>
+    <string name="special_key_action_add">Adaugă</string>
+    <string name="special_key_action_delete">Șterge</string>
+    <string name="special_key_action_reorder">Sortează</string>
+    <string name="special_key_action_done">Gata</string>
+    <string name="special_key_action_import">Importă</string>
+    <string name="special_key_action_share">Partajează</string>
+    <string name="special_key_reorder_hint">Apasă lung și trage pentru sortare. Gamepad: A ridică, cruciuliță mută, A lasă, B anulează</string>
+    <string name="special_key_reorder_picked_hint">Ridicat: A pentru a lăsa, B pentru a anula</string>
+    <string name="special_key_empty_hint">Nu există încă taste speciale. Atinge Adaugă pentru a crea.</string>
+    <string name="dialog_title_edit_custom_key">Editează tasta specială</string>
+    <string name="dialog_hint_short_label">Titlu scurt (opțional)</string>
+    <string name="special_key_import_title">Importă taste speciale</string>
+    <string name="special_key_import_scan">Scanează codul QR</string>
+    <string name="special_key_import_gallery">Alege imaginea QR</string>
+    <string name="special_key_import_paste">Lipește textul</string>
+    <string name="special_key_import_paste_hint">Lipește aici textul de import</string>
+    <string name="special_key_import_preview_title">Previzualizare import</string>
+    <string name="special_key_import_preview_count">%1$d taste</string>
+    <string name="special_key_import_choose_strategy">Alege modul de import…</string>
+    <string name="special_key_import_strategy_title">Modul de import</string>
+    <string name="special_key_import_merge">Îmbină</string>
+    <string name="special_key_import_merge_description">Păstrează tastele existente și adaugă doar cele noi</string>
+    <string name="special_key_import_update">Actualizează identicele</string>
+    <string name="special_key_import_update_description">Actualizează intrările cu același nume și coduri</string>
+    <string name="special_key_import_duplicate">Dublează</string>
+    <string name="special_key_import_duplicate_description">Importă ca copii; nume identice permise</string>
+    <string name="special_key_import_replace">Înlocuiește tot</string>
+    <string name="special_key_import_replace_description">Șterge tastele existente și importă acest pachet (ireversibil)</string>
+    <string name="special_key_import_replace_confirm_title">Înlocuiești toate tastele?</string>
+    <string name="special_key_import_replace_confirm">Înlocuiește toate tastele speciale existente</string>
+    <string name="special_key_import_success">Importate %1$d taste</string>
+    <string name="special_key_import_invalid">Conținut de import invalid</string>
+    <string name="special_key_import_invalid_empty">Conținutul de import este gol</string>
+    <string name="special_key_import_invalid_json">Conținutul de import este corupt</string>
+    <string name="special_key_import_invalid_type">Tip de import nesuportat</string>
+    <string name="special_key_import_invalid_version">Versiune de pachet nesuportată</string>
+    <string name="special_key_import_invalid_count">Numărul de taste este în afara intervalului</string>
+    <string name="special_key_import_invalid_name">Numele este gol sau prea lung</string>
+    <string name="special_key_import_invalid_short_label">Titlul scurt este prea lung</string>
+    <string name="special_key_import_invalid_keys">Fiecare tastă necesită 1-8 coduri</string>
+    <string name="special_key_import_invalid_keycode">Cod de tastă invalid</string>
+    <string name="special_key_import_invalid_qr">Codul QR este invalid sau corupt</string>
+    <string name="special_key_share_title">Partajează tastele speciale</string>
+    <string name="special_key_share_all">Partajează tot</string>
+    <string name="special_key_share_selected">Partajează selecția</string>
+    <string name="special_key_share_qr_title">Codul QR al tastelor speciale</string>
+    <string name="special_key_share_qr_too_large">Conținutul este prea mare pentru QR; textul de import a fost copiat</string>
+    <string name="special_key_share_image">Partajează imaginea</string>
+    <string name="special_key_save_image">Salvează în galerie</string>
+    <string name="special_key_copy_text">Copiază textul</string>
+    <string name="special_key_text_copied">Textul a fost copiat</string>
+    <string name="special_key_qr_saved">Codul QR a fost salvat în galerie</string>
+    <string name="special_key_qr_save_failed">Salvarea codului QR a eșuat</string>
+    <string name="special_key_qr_permission_retry">Acordă permisiunea de stocare și încearcă din nou</string>
+    <string name="special_key_pack_default_name">Taste speciale</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">%1$d selectate</string>
+    <string name="special_key_select_all">Selectează tot</string>
+    <string name="special_key_delete_success">Șterse %1$d taste</string>
+    <string name="special_key_edit_hint">Combinația rămâne neschimbată dacă nu o editezi</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Editează</string>
+    <string name="special_key_edit_mode_hint">Trage pentru sortare · Atinge pentru editare · − Elimină</string>
+    <string name="special_key_key_removed">S-a eliminat %1$s</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">Elimină</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">Adăugate: %1$d, actualizate: %2$d</string>
 </resources>

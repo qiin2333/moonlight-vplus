@@ -47,6 +47,7 @@
                     android:orientation="vertical">
 
                     <TextView
+                        android:id="@+id/text_view_custom_key_title"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:gravity="center"
@@ -56,6 +57,7 @@
                         android:textStyle="bold" />
 
                     <TextView
+                        android:id="@+id/text_view_custom_key_hint"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:gravity="center"
@@ -141,6 +143,20 @@
                     android:textColor="?attr/appAccent" />
 
             </LinearLayout>
+
+            <!-- 短标题（可选）：矩阵图块优先显示短标题 -->
+            <EditText
+                android:id="@+id/edit_text_key_short_label"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                android:autofillHints=""
+                android:hint="@string/dialog_hint_short_label"
+                android:imeOptions="actionDone"
+                android:inputType="text"
+                android:maxLines="1"
+                android:textColor="#FFFFFF"
+                android:textColorHint="#888888" />
 
             <!-- 虚拟键盘容器 -->
             <FrameLayout

@@ -85,4 +85,75 @@
     <string name="toast_relative_mouse_mode_enabled">حالت ماوس نسبی فعال شد</string>
     <string name="error_vdd_unsupported">این میزبان پخش جریانی نمایشگر مجازی را پشتیبانی نمی‌کند.</string>
     <string name="error_vdd_unavailable">درایور نمایشگر مجازی میزبان در دسترس نیست. Foundation Sunshine\'s ZakoVDD را روی میزبان نصب یا تعمیر کنید و دوباره تلاش کنید.</string>
+    <!-- Special key panel: matrix view, reorder, import/share -->
+    <string name="special_key_action_grid">نمای شبکه‌ای</string>
+    <string name="special_key_action_list">نمای فهرستی</string>
+    <string name="special_key_action_add">افزودن</string>
+    <string name="special_key_action_delete">حذف</string>
+    <string name="special_key_action_reorder">مرتب‌سازی</string>
+    <string name="special_key_action_done">انجام شد</string>
+    <string name="special_key_action_import">ورود</string>
+    <string name="special_key_action_share">اشتراک</string>
+    <string name="special_key_reorder_hint">برای مرتب‌سازی نگه دارید و بکشید. دسته: A برداشتن، جهت‌نما جابه‌جایی، A گذاشتن، B لغو</string>
+    <string name="special_key_reorder_picked_hint">برداشته شد: A برای گذاشتن، B برای لغو</string>
+    <string name="special_key_empty_hint">هنوز کلید ویژه‌ای نیست. برای ساخت، افزودن را لمس کنید.</string>
+    <string name="dialog_title_edit_custom_key">ویرایش کلید ویژه</string>
+    <string name="dialog_hint_short_label">عنوان کوتاه (اختیاری)</string>
+    <string name="special_key_import_title">ورود کلیدهای ویژه</string>
+    <string name="special_key_import_scan">اسکن کد QR</string>
+    <string name="special_key_import_gallery">انتخاب تصویر QR</string>
+    <string name="special_key_import_paste">چسباندن متن</string>
+    <string name="special_key_import_paste_hint">متن ورود را اینجا بچسبانید</string>
+    <string name="special_key_import_preview_title">پیش‌نمایش ورود</string>
+    <string name="special_key_import_preview_count">%1$d کلید</string>
+    <string name="special_key_import_choose_strategy">انتخاب حالت ورود…</string>
+    <string name="special_key_import_strategy_title">حالت ورود</string>
+    <string name="special_key_import_merge">ادغام</string>
+    <string name="special_key_import_merge_description">کلیدهای موجود حفظ و فقط موارد جدید اضافه می‌شود</string>
+    <string name="special_key_import_update">به‌روزرسانی یکسان‌ها</string>
+    <string name="special_key_import_update_description">موارد با نام و کدهای یکسان به‌روزرسانی می‌شوند</string>
+    <string name="special_key_import_duplicate">کپی</string>
+    <string name="special_key_import_duplicate_description">به‌صورت نسخه وارد می‌شود؛ نام یکسان مجاز است</string>
+    <string name="special_key_import_replace">جایگزینی همه</string>
+    <string name="special_key_import_replace_description">کلیدهای موجود پاک و این بسته وارد می‌شود (غیرقابل بازگشت)</string>
+    <string name="special_key_import_replace_confirm_title">جایگزینی همه کلیدها؟</string>
+    <string name="special_key_import_replace_confirm">جایگزینی همه کلیدهای ویژه موجود</string>
+    <string name="special_key_import_success">%1$d کلید وارد شد</string>
+    <string name="special_key_import_invalid">محتوای ورود نامعتبر است</string>
+    <string name="special_key_import_invalid_empty">محتوای ورود خالی است</string>
+    <string name="special_key_import_invalid_json">قالب محتوای ورود نادرست است</string>
+    <string name="special_key_import_invalid_type">نوع ورود پشتیبانی نمی‌شود</string>
+    <string name="special_key_import_invalid_version">نسخه بسته پشتیبانی نمی‌شود</string>
+    <string name="special_key_import_invalid_count">تعداد کلیدهای بسته خارج از محدوده است</string>
+    <string name="special_key_import_invalid_name">نام خالی یا بیش از حد طولانی است</string>
+    <string name="special_key_import_invalid_short_label">عنوان کوتاه بیش از حد طولانی است</string>
+    <string name="special_key_import_invalid_keys">هر کلید به ۱ تا ۸ کد نیاز دارد</string>
+    <string name="special_key_import_invalid_keycode">کد کلید نامعتبر است</string>
+    <string name="special_key_import_invalid_qr">کد QR نامعتبر یا آسیب‌دیده است</string>
+    <string name="special_key_share_title">اشتراک کلیدهای ویژه</string>
+    <string name="special_key_share_all">اشتراک همه</string>
+    <string name="special_key_share_selected">اشتراک انتخاب‌شده‌ها</string>
+    <string name="special_key_share_qr_title">کد QR کلیدهای ویژه</string>
+    <string name="special_key_share_qr_too_large">محتوا برای QR بیش از حد بزرگ است؛ متن کپی شد</string>
+    <string name="special_key_share_image">اشتراک تصویر</string>
+    <string name="special_key_save_image">ذخیره در گالری</string>
+    <string name="special_key_copy_text">کپی متن</string>
+    <string name="special_key_text_copied">متن کپی شد</string>
+    <string name="special_key_qr_saved">کد QR در گالری ذخیره شد</string>
+    <string name="special_key_qr_save_failed">ذخیره کد QR ناموفق بود</string>
+    <string name="special_key_qr_permission_retry">مجوز حافظه را بدهید و دوباره تلاش کنید</string>
+    <string name="special_key_pack_default_name">کلیدهای ویژه</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">%1$d مورد انتخاب شده</string>
+    <string name="special_key_select_all">انتخاب همه</string>
+    <string name="special_key_delete_success">%1$d کلید حذف شد</string>
+    <string name="special_key_edit_hint">اگر ترکیب را ویرایش نکنید، بدون تغییر می‌ماند</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">ویرایش</string>
+    <string name="special_key_edit_mode_hint">برای مرتب‌سازی بکشید · برای ویرایش لمس کنید · − حذف</string>
+    <string name="special_key_key_removed">%1$s حذف شد</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">حذف</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">%1$d افزوده، %2$d به‌روزرسانی شد</string>
 </resources>

@@ -2539,4 +2539,75 @@
     <string name="perf_sheet_previous_page">上一页</string>
     <string name="perf_sheet_next_page">下一页</string>
     <string name="perf_sheet_settings">设置</string>
+    <!-- Special key panel: matrix view, reorder, import/share -->
+    <string name="special_key_action_grid">矩阵视图</string>
+    <string name="special_key_action_list">列表视图</string>
+    <string name="special_key_action_add">添加</string>
+    <string name="special_key_action_delete">删除</string>
+    <string name="special_key_action_reorder">排序</string>
+    <string name="special_key_action_done">完成</string>
+    <string name="special_key_action_import">导入</string>
+    <string name="special_key_action_share">分享</string>
+    <string name="special_key_reorder_hint">长按拖动调整顺序；手柄：A 选中，方向键移动，A 放置，B 取消</string>
+    <string name="special_key_reorder_picked_hint">已选中：按 A 放置，B 取消</string>
+    <string name="special_key_empty_hint">暂无特殊按键，点击「添加」创建。</string>
+    <string name="dialog_title_edit_custom_key">编辑特殊按键</string>
+    <string name="dialog_hint_short_label">短标题（可选）</string>
+    <string name="special_key_import_title">导入特殊按键</string>
+    <string name="special_key_import_scan">扫描二维码</string>
+    <string name="special_key_import_gallery">选择二维码图片</string>
+    <string name="special_key_import_paste">粘贴导入文本</string>
+    <string name="special_key_import_paste_hint">在此粘贴导入文本</string>
+    <string name="special_key_import_preview_title">导入预览</string>
+    <string name="special_key_import_preview_count">%1$d 个按键</string>
+    <string name="special_key_import_choose_strategy">选择导入方式…</string>
+    <string name="special_key_import_strategy_title">导入方式</string>
+    <string name="special_key_import_merge">合并</string>
+    <string name="special_key_import_merge_description">保留现有按键，仅追加新按键</string>
+    <string name="special_key_import_update">更新同名项</string>
+    <string name="special_key_import_update_description">更新名称与键码相同的条目</string>
+    <string name="special_key_import_duplicate">新建副本</string>
+    <string name="special_key_import_duplicate_description">以副本导入，允许同名共存</string>
+    <string name="special_key_import_replace">替换全部</string>
+    <string name="special_key_import_replace_description">清空现有按键并导入该分享包，不可撤销</string>
+    <string name="special_key_import_replace_confirm_title">确定替换全部按键？</string>
+    <string name="special_key_import_replace_confirm">替换全部现有特殊按键</string>
+    <string name="special_key_import_success">已导入 %1$d 个按键</string>
+    <string name="special_key_import_invalid">导入内容无效</string>
+    <string name="special_key_import_invalid_empty">导入内容为空</string>
+    <string name="special_key_import_invalid_json">导入内容格式错误</string>
+    <string name="special_key_import_invalid_type">不支持的导入类型</string>
+    <string name="special_key_import_invalid_version">不支持的分享包版本</string>
+    <string name="special_key_import_invalid_count">分享包按键数量超出限制</string>
+    <string name="special_key_import_invalid_name">按键名称为空或过长</string>
+    <string name="special_key_import_invalid_short_label">短标题过长</string>
+    <string name="special_key_import_invalid_keys">每个按键需要 1-8 个键码</string>
+    <string name="special_key_import_invalid_keycode">键码无效</string>
+    <string name="special_key_import_invalid_qr">二维码无效或已损坏</string>
+    <string name="special_key_share_title">分享特殊按键</string>
+    <string name="special_key_share_all">分享全部</string>
+    <string name="special_key_share_selected">分享选中项</string>
+    <string name="special_key_share_qr_title">特殊按键二维码</string>
+    <string name="special_key_share_qr_too_large">内容过长，无法生成二维码，已复制导入文本</string>
+    <string name="special_key_share_image">分享图片</string>
+    <string name="special_key_save_image">保存到相册</string>
+    <string name="special_key_copy_text">复制导入文本</string>
+    <string name="special_key_text_copied">导入文本已复制</string>
+    <string name="special_key_qr_saved">二维码已保存到相册</string>
+    <string name="special_key_qr_save_failed">二维码保存失败</string>
+    <string name="special_key_qr_permission_retry">请授予存储权限后重试</string>
+    <string name="special_key_pack_default_name">特殊按键</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">已选 %1$d 项</string>
+    <string name="special_key_select_all">全选</string>
+    <string name="special_key_delete_success">已删除 %1$d 个按键</string>
+    <string name="special_key_edit_hint">不修改按键组合时，原有键码保持不变</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">编辑</string>
+    <string name="special_key_edit_mode_hint">拖动调整顺序 · 点按编辑 · − 移除</string>
+    <string name="special_key_key_removed">已移除 %1$s</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">移除</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">新增 %1$d 个，更新 %2$d 个</string>
 </resources>

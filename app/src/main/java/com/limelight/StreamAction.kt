@@ -9,6 +9,7 @@ import androidx.core.content.edit
 import com.limelight.binding.input.KeyboardTranslator
 import com.limelight.nvstream.NvConnection
 import com.limelight.nvstream.input.KeyboardPacket
+import org.json.JSONArray
 import org.json.JSONObject
 
 private fun Int.toShortKey(): Short = toShort()
@@ -24,7 +25,11 @@ data class StreamAction(
     val isWithGameFocus: Boolean = false
 )
 
-data class CustomKeyData(val name: String, val keys: ShortArray)
+data class CustomKeyData(
+    val name: String,
+    val keys: ShortArray,
+    val shortLabel: String? = null
+)
 
 object CustomKeyRepository {
     const val PREF_NAME = "custom_special_keys"
@@ -54,7 +59,8 @@ object CustomKeyRepository {
                 val keys = ShortArray(codesArray.length()) { j ->
                     codesArray.getString(j).substring(2).toInt(16).toShort()
                 }
-                result.add(CustomKeyData(name, keys))
+                val shortLabel = keyObject.optString("shortLabel").takeIf { it.isNotBlank() }
+                result.add(CustomKeyData(name, keys, shortLabel))
             }
         } catch (e: Exception) {
             LimeLog.warning("Exception while loading custom keys: ${e.message}")
@@ -74,6 +80,34 @@ object CustomKeyRepository {
         } catch (e: Exception) {
             LimeLog.warning("Failed to read default custom keys: ${e.message}")
             ""
+        }
+    }
+
+    /**
+     * Persists the full list in array order. Order in this array is the shared
+     * order of the shortcut card, the special key menu and the matrix view.
+     */
+    fun save(context: Context, keys: List<CustomKeyData>): Boolean {
+        return try {
+            val dataArray = JSONArray()
+            for (key in keys) {
+                val entry = JSONObject()
+                entry.put("name", key.name)
+                val codes = JSONArray()
+                for (code in key.keys) {
+                    codes.put(String.format("0x%02X", code.toInt() and 0xFF))
+                }
+                entry.put("data", codes)
+                key.shortLabel?.takeIf { it.isNotBlank() }?.let { entry.put("shortLabel", it) }
+                dataArray.put(entry)
+            }
+            val root = JSONObject().put("data", dataArray)
+            context.getSharedPreferences(PREF_NAME, Activity.MODE_PRIVATE)
+                .edit { putString(KEY_NAME, root.toString()) }
+            true
+        } catch (e: Exception) {
+            LimeLog.warning("Exception while saving custom keys: ${e.message}")
+            false
         }
     }
 }

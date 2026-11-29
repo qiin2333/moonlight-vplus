@@ -358,4 +358,75 @@
     <string name="toast_relative_mouse_mode_enabled">Włączono tryb myszy względnej</string>
     <string name="error_vdd_unsupported">Ten host nie obsługuje strumieniowania na wirtualny ekran.</string>
     <string name="error_vdd_unavailable">Sterownik wirtualnego ekranu hosta jest niedostępny. Zainstaluj lub napraw Foundation Sunshine\'s ZakoVDD na hoście i spróbuj ponownie.</string>
+    <!-- Special key panel: matrix view, reorder, import/share -->
+    <string name="special_key_action_grid">Siatka</string>
+    <string name="special_key_action_list">Lista</string>
+    <string name="special_key_action_add">Dodaj</string>
+    <string name="special_key_action_delete">Usuń</string>
+    <string name="special_key_action_reorder">Sortuj</string>
+    <string name="special_key_action_done">Gotowe</string>
+    <string name="special_key_action_import">Importuj</string>
+    <string name="special_key_action_share">Udostępnij</string>
+    <string name="special_key_reorder_hint">Przytrzymaj i przeciągnij, aby sortować. Pad: A chwyć, krzyżak przesuń, A upuść, B anuluj</string>
+    <string name="special_key_reorder_picked_hint">Chwycono: A aby upuścić, B aby anulować</string>
+    <string name="special_key_empty_hint">Brak specjalnych klawiszy. Dotknij Dodaj, aby utworzyć.</string>
+    <string name="dialog_title_edit_custom_key">Edytuj klawisz specjalny</string>
+    <string name="dialog_hint_short_label">Krótki tytuł (opcjonalnie)</string>
+    <string name="special_key_import_title">Importuj klawisze specjalne</string>
+    <string name="special_key_import_scan">Skanuj kod QR</string>
+    <string name="special_key_import_gallery">Wybierz obraz QR</string>
+    <string name="special_key_import_paste">Wklej tekst</string>
+    <string name="special_key_import_paste_hint">Wklej tutaj tekst importu</string>
+    <string name="special_key_import_preview_title">Podgląd importu</string>
+    <string name="special_key_import_preview_count">Klawiszy: %1$d</string>
+    <string name="special_key_import_choose_strategy">Wybierz tryb importu…</string>
+    <string name="special_key_import_strategy_title">Tryb importu</string>
+    <string name="special_key_import_merge">Scal</string>
+    <string name="special_key_import_merge_description">Zachowuje istniejące klawisze i dodaje tylko nowe</string>
+    <string name="special_key_import_update">Aktualizuj identyczne</string>
+    <string name="special_key_import_update_description">Aktualizuje wpisy o tej samej nazwie i kodach</string>
+    <string name="special_key_import_duplicate">Duplikuj</string>
+    <string name="special_key_import_duplicate_description">Importuje jako kopie; te same nazwy dozwolone</string>
+    <string name="special_key_import_replace">Zamień wszystko</string>
+    <string name="special_key_import_replace_description">Usuwa istniejące klawisze i importuje ten zestaw (nieodwracalne)</string>
+    <string name="special_key_import_replace_confirm_title">Zamienić wszystkie klawisze?</string>
+    <string name="special_key_import_replace_confirm">Zamienia wszystkie istniejące klawisze specjalne</string>
+    <string name="special_key_import_success">Zaimportowano klawiszy: %1$d</string>
+    <string name="special_key_import_invalid">Nieprawidłowa zawartość importu</string>
+    <string name="special_key_import_invalid_empty">Zawartość importu jest pusta</string>
+    <string name="special_key_import_invalid_json">Zawartość importu jest uszkodzona</string>
+    <string name="special_key_import_invalid_type">Nieobsługiwany typ importu</string>
+    <string name="special_key_import_invalid_version">Nieobsługiwana wersja zestawu</string>
+    <string name="special_key_import_invalid_count">Liczba klawiszy w zestawie poza zakresem</string>
+    <string name="special_key_import_invalid_name">Nazwa jest pusta lub za długa</string>
+    <string name="special_key_import_invalid_short_label">Krótki tytuł jest za długi</string>
+    <string name="special_key_import_invalid_keys">Każdy klawisz wymaga 1–8 kodów</string>
+    <string name="special_key_import_invalid_keycode">Nieprawidłowy kod klawisza</string>
+    <string name="special_key_import_invalid_qr">Kod QR jest nieprawidłowy lub uszkodzony</string>
+    <string name="special_key_share_title">Udostępnij klawisze specjalne</string>
+    <string name="special_key_share_all">Udostępnij wszystko</string>
+    <string name="special_key_share_selected">Udostępnij wybrane</string>
+    <string name="special_key_share_qr_title">Kod QR klawiszy specjalnych</string>
+    <string name="special_key_share_qr_too_large">Zawartość za duża dla kodu QR; tekst importu skopiowany</string>
+    <string name="special_key_share_image">Udostępnij obraz</string>
+    <string name="special_key_save_image">Zapisz do galerii</string>
+    <string name="special_key_copy_text">Kopiuj tekst</string>
+    <string name="special_key_text_copied">Tekst skopiowany</string>
+    <string name="special_key_qr_saved">Kod QR zapisany w galerii</string>
+    <string name="special_key_qr_save_failed">Nie udało się zapisać kodu QR</string>
+    <string name="special_key_qr_permission_retry">Nadaj uprawnienia do pamięci i spróbuj ponownie</string>
+    <string name="special_key_pack_default_name">Klawisze specjalne</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">Wybrano: %1$d</string>
+    <string name="special_key_select_all">Zaznacz wszystko</string>
+    <string name="special_key_delete_success">Usunięto klawiszy: %1$d</string>
+    <string name="special_key_edit_hint">Kombinacja pozostaje bez zmian, jeśli jej nie edytujesz</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Edytuj</string>
+    <string name="special_key_edit_mode_hint">Przeciągnij, aby sortować · Dotknij, aby edytować · − Usuń</string>
+    <string name="special_key_key_removed">Usunięto klawisz %1$s</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">Usuń</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">Dodano: %1$d, zaktualizowano: %2$d</string>
 </resources>

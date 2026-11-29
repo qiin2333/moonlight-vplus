@@ -334,4 +334,75 @@
     <string name="toast_relative_mouse_mode_enabled">Režim relativní myši zapnut</string>
     <string name="error_vdd_unsupported">Tento hostitel nepodporuje streamování virtuálního displeje.</string>
     <string name="error_vdd_unavailable">Ovladač virtuálního displeje hostitele není dostupný. Nainstalujte nebo opravte Foundation Sunshine\'s ZakoVDD na hostiteli a zkuste to znovu.</string>
+    <!-- Special key panel: matrix view, reorder, import/share -->
+    <string name="special_key_action_grid">Mřížka</string>
+    <string name="special_key_action_list">Seznam</string>
+    <string name="special_key_action_add">Přidat</string>
+    <string name="special_key_action_delete">Smazat</string>
+    <string name="special_key_action_reorder">Řazení</string>
+    <string name="special_key_action_done">Hotovo</string>
+    <string name="special_key_action_import">Import</string>
+    <string name="special_key_action_share">Sdílet</string>
+    <string name="special_key_reorder_hint">Podržte a táhněte pro řazení. Gamepad: A vezme, směry přesunou, A položí, B zruší</string>
+    <string name="special_key_reorder_picked_hint">Vzato: A položí, B zruší</string>
+    <string name="special_key_empty_hint">Žádné speciální klávesy. Klepněte na Přidat pro vytvoření.</string>
+    <string name="dialog_title_edit_custom_key">Upravit speciální klávesu</string>
+    <string name="dialog_hint_short_label">Krátký titulek (nepovinné)</string>
+    <string name="special_key_import_title">Import speciálních kláves</string>
+    <string name="special_key_import_scan">Naskenovat QR kód</string>
+    <string name="special_key_import_gallery">Vybrat QR obrázek</string>
+    <string name="special_key_import_paste">Vložit text</string>
+    <string name="special_key_import_paste_hint">Sem vložte text pro import</string>
+    <string name="special_key_import_preview_title">Náhled importu</string>
+    <string name="special_key_import_preview_count">Kláves: %1$d</string>
+    <string name="special_key_import_choose_strategy">Zvolit způsob importu…</string>
+    <string name="special_key_import_strategy_title">Způsob importu</string>
+    <string name="special_key_import_merge">Sloučit</string>
+    <string name="special_key_import_merge_description">Zachová stávající klávesy a přidá pouze nové</string>
+    <string name="special_key_import_update">Aktualizovat shodné</string>
+    <string name="special_key_import_update_description">Aktualizuje položky se stejným názvem a kódy</string>
+    <string name="special_key_import_duplicate">Duplikovat</string>
+    <string name="special_key_import_duplicate_description">Importuje jako kopie; stejné názvy povoleny</string>
+    <string name="special_key_import_replace">Nahradit vše</string>
+    <string name="special_key_import_replace_description">Smaže stávající klávesy a importuje tento balíček (nevratné)</string>
+    <string name="special_key_import_replace_confirm_title">Nahradit všechny klávesy?</string>
+    <string name="special_key_import_replace_confirm">Nahradí všechny existující speciální klávesy</string>
+    <string name="special_key_import_success">Importováno kláves: %1$d</string>
+    <string name="special_key_import_invalid">Neplatný obsah importu</string>
+    <string name="special_key_import_invalid_empty">Obsah importu je prázdný</string>
+    <string name="special_key_import_invalid_json">Obsah importu je poškozený</string>
+    <string name="special_key_import_invalid_type">Nepodporovaný typ importu</string>
+    <string name="special_key_import_invalid_version">Nepodporovaná verze balíčku</string>
+    <string name="special_key_import_invalid_count">Počet kláves v balíčku je mimo rozsah</string>
+    <string name="special_key_import_invalid_name">Název je prázdný nebo příliš dlouhý</string>
+    <string name="special_key_import_invalid_short_label">Krátký titulek je příliš dlouhý</string>
+    <string name="special_key_import_invalid_keys">Každá klávesa potřebuje 1–8 kódů</string>
+    <string name="special_key_import_invalid_keycode">Neplatný kód klávesy</string>
+    <string name="special_key_import_invalid_qr">QR kód je neplatný nebo poškozený</string>
+    <string name="special_key_share_title">Sdílet speciální klávesy</string>
+    <string name="special_key_share_all">Sdílet vše</string>
+    <string name="special_key_share_selected">Sdílet vybrané</string>
+    <string name="special_key_share_qr_title">QR kód speciálních kláves</string>
+    <string name="special_key_share_qr_too_large">Obsah je příliš velký pro QR; text importu byl zkopírován</string>
+    <string name="special_key_share_image">Sdílet obrázek</string>
+    <string name="special_key_save_image">Uložit do galerie</string>
+    <string name="special_key_copy_text">Kopírovat text</string>
+    <string name="special_key_text_copied">Text zkopírován</string>
+    <string name="special_key_qr_saved">QR kód uložen do galerie</string>
+    <string name="special_key_qr_save_failed">Uložení QR kódu se nezdařilo</string>
+    <string name="special_key_qr_permission_retry">Udělte oprávnění k úložišti a zkuste to znovu</string>
+    <string name="special_key_pack_default_name">Speciální klávesy</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">Vybráno: %1$d</string>
+    <string name="special_key_select_all">Vybrat vše</string>
+    <string name="special_key_delete_success">Smazáno kláves: %1$d</string>
+    <string name="special_key_edit_hint">Kombinace zůstane nezměněna, pokud ji neupravíte</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Upravit</string>
+    <string name="special_key_edit_mode_hint">Tažením řadíte · Klepnutím upravíte · − Odebrat</string>
+    <string name="special_key_key_removed">Klávesa %1$s odebrána</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">Odebrat</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">Přidáno: %1$d, aktualizováno: %2$d</string>
 </resources>

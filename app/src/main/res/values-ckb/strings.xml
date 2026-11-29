@@ -85,4 +85,75 @@
     <string name="toast_relative_mouse_mode_enabled">دۆخی ماوسی ڕێژەیی چالاک کرا</string>
     <string name="error_vdd_unsupported">ئەم هۆستە پشتگیری پەخشکردنی شاشەی خەیاڵی ناکات.</string>
     <string name="error_vdd_unavailable">درایڤەری شاشەی خەیاڵی هۆستەکە بەردەست نییە. لەسەر هۆستەکە Foundation Sunshine\'s ZakoVDD دابنێ یان چاکاری بکە و دووبارە هەوڵ بدەوە.</string>
+    <!-- Special key panel: matrix view, reorder, import/share -->
+    <string name="special_key_action_grid">بینینی تۆری</string>
+    <string name="special_key_action_list">بینینی لیستە</string>
+    <string name="special_key_action_add">زیادکردن</string>
+    <string name="special_key_action_delete">سڕینەوە</string>
+    <string name="special_key_action_reorder">ڕیزکردن</string>
+    <string name="special_key_action_done">تەواو</string>
+    <string name="special_key_action_import">هێنانەناو</string>
+    <string name="special_key_action_share">هاوبەشی</string>
+    <string name="special_key_reorder_hint">داگرتنی درێژ و ڕاکێشان بۆ ڕیزکردن. دەستبەست: A هەڵگرتن، ئاراستەکان جوڵاندن، A دانان، B پاشگەزبوونەوە</string>
+    <string name="special_key_reorder_picked_hint">هەڵگیراو: A بۆ دانان، B بۆ پاشگەزبوونەوە</string>
+    <string name="special_key_empty_hint">هێشتا هیچ کلیلێکی تایبەت نییە. لە زیادکردن دروستی بکە.</string>
+    <string name="dialog_title_edit_custom_key">دەستکاری کلیلی تایبەت</string>
+    <string name="dialog_hint_short_label">ناونیشانی کورت (ئارەزوومەندانە)</string>
+    <string name="special_key_import_title">هێنانی کلیلە تایبەتەکان</string>
+    <string name="special_key_import_scan">سکانی QR</string>
+    <string name="special_key_import_gallery">هەڵبژاردنی وێنەی QR</string>
+    <string name="special_key_import_paste">لکاندنی دەق</string>
+    <string name="special_key_import_paste_hint">دەقی هێنانەناو لێرە بلکێنە</string>
+    <string name="special_key_import_preview_title">پێشبینینی هێنانەناو</string>
+    <string name="special_key_import_preview_count">%1$d کلیل</string>
+    <string name="special_key_import_choose_strategy">شێوازی هێنانەناو هەڵبژێرە…</string>
+    <string name="special_key_import_strategy_title">شێوازی هێنانەناو</string>
+    <string name="special_key_import_merge">تێکەڵکردن</string>
+    <string name="special_key_import_merge_description">پاراستنی کلیلەکانی ئێستا و تەنها زیادکردنی نوێ</string>
+    <string name="special_key_import_update">نوێکردنەوەی هاوشێوەکان</string>
+    <string name="special_key_import_update_description">نوێکردنەوەی تۆمارە هاوشێوەکان بە ناو و کۆد</string>
+    <string name="special_key_import_duplicate">وەکوەڵا</string>
+    <string name="special_key_import_duplicate_description">هێنانەناو وەک کۆپی؛ ناوی یەکسان ڕێگەپێدراوە</string>
+    <string name="special_key_import_replace">گۆڕینی هەموو</string>
+    <string name="special_key_import_replace_description">سڕینەوەی کلیلەکانی ئێستا و هێنانی ئەم پاکەتە (گەڕانەوە نییە)</string>
+    <string name="special_key_import_replace_confirm_title">گۆڕینی هەموو کلیلەکان؟</string>
+    <string name="special_key_import_replace_confirm">گۆڕینی هەموو کلیلە تایبەتەکانی ئێستا</string>
+    <string name="special_key_import_success">%1$d کلیل هێنرا</string>
+    <string name="special_key_import_invalid">ناوەڕۆکی هێنانەناو نەگونجاوە</string>
+    <string name="special_key_import_invalid_empty">ناوەڕۆکی هێنانەناو بەتاڵە</string>
+    <string name="special_key_import_invalid_json">فۆرماتی ناوەڕۆک هەڵەیە</string>
+    <string name="special_key_import_invalid_type">جۆری هێنانەناو پشتگیرى نەکراوە</string>
+    <string name="special_key_import_invalid_version">وەشانی پاکەت پشتگیرى نەکراوە</string>
+    <string name="special_key_import_invalid_count">ژمارەی کلیل لە دەرەوەی سنوورە</string>
+    <string name="special_key_import_invalid_name">ناو بەتاڵە یان زۆر درێژە</string>
+    <string name="special_key_import_invalid_short_label">ناونیشانی کورت زۆر درێژە</string>
+    <string name="special_key_import_invalid_keys">هەر کلیل پێویستی بە ١ تا ٨ کۆدە</string>
+    <string name="special_key_import_invalid_keycode">کۆدی کلیل نەگونجاوە</string>
+    <string name="special_key_import_invalid_qr">QR نەگونجاوە یان تێکچووە</string>
+    <string name="special_key_share_title">هاوبەشی کلیلە تایبەتەکان</string>
+    <string name="special_key_share_all">هاوبەشی هەموو</string>
+    <string name="special_key_share_selected">هاوبەشی هەڵبژێردراوەکان</string>
+    <string name="special_key_share_qr_title">QRی کلیلە تایبەتەکان</string>
+    <string name="special_key_share_qr_too_large">ناوەڕۆک زۆر گەورەیە بۆ QR؛ دەق کۆپی کرا</string>
+    <string name="special_key_share_image">هاوبەشی وێنە</string>
+    <string name="special_key_save_image">پاشەکەوت لە گەلەری</string>
+    <string name="special_key_copy_text">کۆپی دەق</string>
+    <string name="special_key_text_copied">دەق کۆپی کرا</string>
+    <string name="special_key_qr_saved">QR پاشەکەوت کرا لە گەلەری</string>
+    <string name="special_key_qr_save_failed">پاشەکەوتی QR سەرکەوتوو نەبوو</string>
+    <string name="special_key_qr_permission_retry">مۆڵەتی کۆگا بدە و دووبارە هەوڵبدە</string>
+    <string name="special_key_pack_default_name">کلیلە تایبەتەکان</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">%1$d هەڵبژێردراوە</string>
+    <string name="special_key_select_all">هەموو هەڵبژێرە</string>
+    <string name="special_key_delete_success">%1$d کلیل سڕدرانەوە</string>
+    <string name="special_key_edit_hint">ئەگەر تێوەڕێ نەکەیت، تێکەڵەی کلیل دەمێنێتەوە</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">دەستکاری</string>
+    <string name="special_key_edit_mode_hint">ڕاکێشان بۆ ڕیزکردن · دەست لێدان بۆ دەستکاری · − لابردن</string>
+    <string name="special_key_key_removed">کلیل %1$s لابرا</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">لابردن</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">%1$d zêdekirin, %2$d nûkirin</string>
 </resources>

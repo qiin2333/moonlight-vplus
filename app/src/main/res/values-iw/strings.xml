@@ -237,4 +237,75 @@
     <string name="toast_relative_mouse_mode_enabled">מצב עכבר יחסי הופעל</string>
     <string name="error_vdd_unsupported">מחשב המארח הזה אינו תומך בסטרימינג לצג וירטואלי.</string>
     <string name="error_vdd_unavailable">מנהל ההתקן של הצג הווירטואלי במחשב המארח אינו זמין. התקין או תקן את Foundation Sunshine\'s ZakoVDD במחשב המארח ונסה שוב.</string>
+    <!-- Special key panel: matrix view, reorder, import/share -->
+    <string name="special_key_action_grid">תצוגת רשת</string>
+    <string name="special_key_action_list">תצוגת רשימה</string>
+    <string name="special_key_action_add">הוספה</string>
+    <string name="special_key_action_delete">מחיקה</string>
+    <string name="special_key_action_reorder">סידור</string>
+    <string name="special_key_action_done">סיום</string>
+    <string name="special_key_action_import">ייבוא</string>
+    <string name="special_key_action_share">שיתוף</string>
+    <string name="special_key_reorder_hint">לחיצה ארוכה וגרירה לסידור. גיימפד: A לתפיסה, החצים להזזה, A להנחה, B לביטול</string>
+    <string name="special_key_reorder_picked_hint">נתפס: A להנחה, B לביטול</string>
+    <string name="special_key_empty_hint">אין עדיין מקשים מיוחדים. הקש על הוספה ליצירה.</string>
+    <string name="dialog_title_edit_custom_key">עריכת מקש מיוחד</string>
+    <string name="dialog_hint_short_label">תווית קצרה (אופציונלי)</string>
+    <string name="special_key_import_title">ייבוא מקשים מיוחדים</string>
+    <string name="special_key_import_scan">סריקת QR</string>
+    <string name="special_key_import_gallery">בחירת תמונת QR</string>
+    <string name="special_key_import_paste">הדבקת טקסט</string>
+    <string name="special_key_import_paste_hint">הדבק כאן את טקסט הייבוא</string>
+    <string name="special_key_import_preview_title">תצוגה מקדימה</string>
+    <string name="special_key_import_preview_count">%1$d מקשים</string>
+    <string name="special_key_import_choose_strategy">בחר אופן ייבוא…</string>
+    <string name="special_key_import_strategy_title">אופן ייבוא</string>
+    <string name="special_key_import_merge">מיזוג</string>
+    <string name="special_key_import_merge_description">שמירת המקשים הקיימים והוספת חדשים בלבד</string>
+    <string name="special_key_import_update">עדכון זהים</string>
+    <string name="special_key_import_update_description">עדכון רשומות עם אותו שם וקודים</string>
+    <string name="special_key_import_duplicate">שכפול</string>
+    <string name="special_key_import_duplicate_description">ייבוא כעותקים; שמות זהים מותרים</string>
+    <string name="special_key_import_replace">החלפת הכל</string>
+    <string name="special_key_import_replace_description">מחיקת המקשים הקיימים וייבוא החבילה (בלתי הפיך)</string>
+    <string name="special_key_import_replace_confirm_title">להחליף את כל המקשים?</string>
+    <string name="special_key_import_replace_confirm">החלפת כל המקשים המיוחדים הקיימים</string>
+    <string name="special_key_import_success">יובאו %1$d מקשים</string>
+    <string name="special_key_import_invalid">תוכן ייבוא לא תקין</string>
+    <string name="special_key_import_invalid_empty">תוכן הייבוא ריק</string>
+    <string name="special_key_import_invalid_json">תוכן הייבוא פגום</string>
+    <string name="special_key_import_invalid_type">סוג ייבוא לא נתמך</string>
+    <string name="special_key_import_invalid_version">גרסת חבילה לא נתמכת</string>
+    <string name="special_key_import_invalid_count">מספר המקשים בחבילה מחוץ לטווח</string>
+    <string name="special_key_import_invalid_name">השם ריק או ארוך מדי</string>
+    <string name="special_key_import_invalid_short_label">התווית הקצרה ארוכה מדי</string>
+    <string name="special_key_import_invalid_keys">לכל מקש נדרשים 1-8 קודים</string>
+    <string name="special_key_import_invalid_keycode">קוד מקש לא תקין</string>
+    <string name="special_key_import_invalid_qr">קוד QR לא תקין או פגום</string>
+    <string name="special_key_share_title">שיתוף מקשים מיוחדים</string>
+    <string name="special_key_share_all">שיתוף הכל</string>
+    <string name="special_key_share_selected">שיתוף הנבחרים</string>
+    <string name="special_key_share_qr_title">QR של המקשים המיוחדים</string>
+    <string name="special_key_share_qr_too_large">התוכן גדול מדי ל-QR; טקסט הייבוא הועתק</string>
+    <string name="special_key_share_image">שיתוף תמונה</string>
+    <string name="special_key_save_image">שמירה לגלריה</string>
+    <string name="special_key_copy_text">העתקת טקסט</string>
+    <string name="special_key_text_copied">הטקסט הועתק</string>
+    <string name="special_key_qr_saved">קוד ה-QR נשמר לגלריה</string>
+    <string name="special_key_qr_save_failed">שמירת ה-QR נכשלה</string>
+    <string name="special_key_qr_permission_retry">הענק הרשאת אחסון ונסה שוב</string>
+    <string name="special_key_pack_default_name">מקשים מיוחדים</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">%1$d נבחרו</string>
+    <string name="special_key_select_all">בחר הכל</string>
+    <string name="special_key_delete_success">%1$d מקשים נמחקו</string>
+    <string name="special_key_edit_hint">צירוף המקשים נשמר אם לא תערוך אותו</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">עריכה</string>
+    <string name="special_key_edit_mode_hint">גרירה לסידור · הקשה לעריכה · − הסרה</string>
+    <string name="special_key_key_removed">%1$s הוסר</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">הסרה</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">%1$d נוספו, %2$d עודכנו</string>
 </resources>

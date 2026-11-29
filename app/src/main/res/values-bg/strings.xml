@@ -241,4 +241,75 @@
     <string name="toast_relative_mouse_mode_enabled">Относителният режим на мишката е включен</string>
     <string name="error_vdd_unsupported">Този хост не поддържа стрийминг на виртуален дисплей.</string>
     <string name="error_vdd_unavailable">Драйверът за виртуален дисплей на хоста е недостъпен. Инсталирайте или поправете Foundation Sunshine\'s ZakoVDD на хоста и опитайте отново.</string>
+    <!-- Special key panel: matrix view, reorder, import/share -->
+    <string name="special_key_action_grid">Мрежа</string>
+    <string name="special_key_action_list">Списък</string>
+    <string name="special_key_action_add">Добавяне</string>
+    <string name="special_key_action_delete">Изтриване</string>
+    <string name="special_key_action_reorder">Подреждане</string>
+    <string name="special_key_action_done">Готово</string>
+    <string name="special_key_action_import">Импорт</string>
+    <string name="special_key_action_share">Споделяне</string>
+    <string name="special_key_reorder_hint">Задръжте и плъзнете за подреждане. Геймпад: A за хващане, стрелки за местене, A за пускане, B за отказ</string>
+    <string name="special_key_reorder_picked_hint">Хванато: A за пускане, B за отказ</string>
+    <string name="special_key_empty_hint">Все още няма специални клавиши. Докоснете Добавяне, за да създадете.</string>
+    <string name="dialog_title_edit_custom_key">Редактиране на специална клавиша</string>
+    <string name="dialog_hint_short_label">Кратко заглавие (по желание)</string>
+    <string name="special_key_import_title">Импорт на специални клавиши</string>
+    <string name="special_key_import_scan">Сканиране на QR код</string>
+    <string name="special_key_import_gallery">Избор на QR изображение</string>
+    <string name="special_key_import_paste">Поставяне на текст</string>
+    <string name="special_key_import_paste_hint">Поставете текста за импорт тук</string>
+    <string name="special_key_import_preview_title">Преглед преди импорт</string>
+    <string name="special_key_import_preview_count">%1$d клавиши</string>
+    <string name="special_key_import_choose_strategy">Избор на режим на импорт…</string>
+    <string name="special_key_import_strategy_title">Режим на импорт</string>
+    <string name="special_key_import_merge">Обединяване</string>
+    <string name="special_key_import_merge_description">Запазва съществуващите клавиши и добавя само нови</string>
+    <string name="special_key_import_update">Обновяване на съвпадения</string>
+    <string name="special_key_import_update_description">Обновява записите със същото име и кодове</string>
+    <string name="special_key_import_duplicate">Дублиране</string>
+    <string name="special_key_import_duplicate_description">Импортира като копия; еднакви имена са разрешени</string>
+    <string name="special_key_import_replace">Замяна на всички</string>
+    <string name="special_key_import_replace_description">Изтрива съществуващите клавиши и импортира този пакет (необратимо)</string>
+    <string name="special_key_import_replace_confirm_title">Да се заменят ли всички клавиши?</string>
+    <string name="special_key_import_replace_confirm">Замяна на всички съществуващи специални клавиши</string>
+    <string name="special_key_import_success">Импортирани клавиши: %1$d</string>
+    <string name="special_key_import_invalid">Невалидно съдържание за импорт</string>
+    <string name="special_key_import_invalid_empty">Съдържанието за импорт е празно</string>
+    <string name="special_key_import_invalid_json">Съдържанието за импорт е повредено</string>
+    <string name="special_key_import_invalid_type">Неподдържан тип импорт</string>
+    <string name="special_key_import_invalid_version">Неподдържана версия на пакета</string>
+    <string name="special_key_import_invalid_count">Броят клавиши в пакета е извън диапазона</string>
+    <string name="special_key_import_invalid_name">Името е празно или твърде дълго</string>
+    <string name="special_key_import_invalid_short_label">Краткото заглавие е твърде дълго</string>
+    <string name="special_key_import_invalid_keys">Всяка клавиша трябва да има от 1 до 8 кода</string>
+    <string name="special_key_import_invalid_keycode">Невалиден код на клавиша</string>
+    <string name="special_key_import_invalid_qr">QR кодът е невалиден или повреден</string>
+    <string name="special_key_share_title">Споделяне на специални клавиши</string>
+    <string name="special_key_share_all">Споделяне на всички</string>
+    <string name="special_key_share_selected">Споделяне на избраните</string>
+    <string name="special_key_share_qr_title">QR код на специалните клавиши</string>
+    <string name="special_key_share_qr_too_large">Съдържанието е твърде голямо за QR код; текстът за импорт е копиран</string>
+    <string name="special_key_share_image">Споделяне на изображение</string>
+    <string name="special_key_save_image">Запазване в галерията</string>
+    <string name="special_key_copy_text">Копиране на текста</string>
+    <string name="special_key_text_copied">Текстът е копиран</string>
+    <string name="special_key_qr_saved">QR кодът е запазен в галерията</string>
+    <string name="special_key_qr_save_failed">Запазването на QR кода не успя</string>
+    <string name="special_key_qr_permission_retry">Разрешете достъпа до хранилището и опитайте отново</string>
+    <string name="special_key_pack_default_name">Специални клавиши</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">Избрани: %1$d</string>
+    <string name="special_key_select_all">Избери всички</string>
+    <string name="special_key_delete_success">Изтрити клавиши: %1$d</string>
+    <string name="special_key_edit_hint">Комбинацията се запазва, ако не я променяте</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Редактиране</string>
+    <string name="special_key_edit_mode_hint">Плъзнете за подреждане · Докоснете за редакция · − Премахване</string>
+    <string name="special_key_key_removed">Премахната клавиша %1$s</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">Премахване</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">Добавени: %1$d, обновени: %2$d</string>
 </resources>

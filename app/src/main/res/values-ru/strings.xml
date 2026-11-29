@@ -2273,4 +2273,75 @@
     <string name="crown_config_segment_feedback">Вибрация</string>
     <string name="toast_absolute_mouse_mode_enabled">Включен абсолютный режим мыши</string>
     <string name="toast_relative_mouse_mode_enabled">Включен относительный режим мыши</string>
+    <!-- Special key panel: matrix view, reorder, import/share -->
+    <string name="special_key_action_grid">Сетка</string>
+    <string name="special_key_action_list">Список</string>
+    <string name="special_key_action_add">Добавить</string>
+    <string name="special_key_action_delete">Удалить</string>
+    <string name="special_key_action_reorder">Сортировка</string>
+    <string name="special_key_action_done">Готово</string>
+    <string name="special_key_action_import">Импорт</string>
+    <string name="special_key_action_share">Поделиться</string>
+    <string name="special_key_reorder_hint">Удерживайте и перетаскивайте для сортировки. Геймпад: A — взять, крестовина — двигать, A — положить, B — отмена</string>
+    <string name="special_key_reorder_picked_hint">Взято: нажмите A, чтобы положить, B — отмена</string>
+    <string name="special_key_empty_hint">Специальных клавиш пока нет. Нажмите «Добавить», чтобы создать.</string>
+    <string name="dialog_title_edit_custom_key">Изменить специальную клавишу</string>
+    <string name="dialog_hint_short_label">Короткое название (необязательно)</string>
+    <string name="special_key_import_title">Импорт специальных клавиш</string>
+    <string name="special_key_import_scan">Сканировать QR-код</string>
+    <string name="special_key_import_gallery">Выбрать QR-изображение</string>
+    <string name="special_key_import_paste">Вставить текст</string>
+    <string name="special_key_import_paste_hint">Вставьте сюда текст импорта</string>
+    <string name="special_key_import_preview_title">Предпросмотр импорта</string>
+    <string name="special_key_import_preview_count">Клавиш: %1$d</string>
+    <string name="special_key_import_choose_strategy">Выберите режим импорта…</string>
+    <string name="special_key_import_strategy_title">Режим импорта</string>
+    <string name="special_key_import_merge">Объединить</string>
+    <string name="special_key_import_merge_description">Сохранить существующие клавиши и добавить только новые</string>
+    <string name="special_key_import_update">Обновить совпадения</string>
+    <string name="special_key_import_update_description">Обновить записи с тем же именем и кодами</string>
+    <string name="special_key_import_duplicate">Дублировать</string>
+    <string name="special_key_import_duplicate_description">Импортировать как копии; одинаковые имена разрешены</string>
+    <string name="special_key_import_replace">Заменить всё</string>
+    <string name="special_key_import_replace_description">Удалить существующие клавиши и импортировать этот набор (необратимо)</string>
+    <string name="special_key_import_replace_confirm_title">Заменить все клавиши?</string>
+    <string name="special_key_import_replace_confirm">Заменить все существующие специальные клавиши</string>
+    <string name="special_key_import_success">Импортировано клавиш: %1$d</string>
+    <string name="special_key_import_invalid">Недопустимое содержимое импорта</string>
+    <string name="special_key_import_invalid_empty">Содержимое импорта пусто</string>
+    <string name="special_key_import_invalid_json">Некорректный формат содержимого импорта</string>
+    <string name="special_key_import_invalid_type">Неподдерживаемый тип импорта</string>
+    <string name="special_key_import_invalid_version">Неподдерживаемая версия набора</string>
+    <string name="special_key_import_invalid_count">Количество клавиш в наборе вне допустимого диапазона</string>
+    <string name="special_key_import_invalid_name">Имя клавиши пустое или слишком длинное</string>
+    <string name="special_key_import_invalid_short_label">Короткое название слишком длинное</string>
+    <string name="special_key_import_invalid_keys">Для каждой клавиши нужно от 1 до 8 кодов</string>
+    <string name="special_key_import_invalid_keycode">Недопустимый код клавиши</string>
+    <string name="special_key_import_invalid_qr">QR-код недействителен или повреждён</string>
+    <string name="special_key_share_title">Поделиться специальными клавишами</string>
+    <string name="special_key_share_all">Поделиться всеми</string>
+    <string name="special_key_share_selected">Поделиться выбранными</string>
+    <string name="special_key_share_qr_title">QR-код специальных клавиш</string>
+    <string name="special_key_share_qr_too_large">Содержимое слишком велико для QR-кода; текст импорта скопирован</string>
+    <string name="special_key_share_image">Поделиться изображением</string>
+    <string name="special_key_save_image">Сохранить в галерею</string>
+    <string name="special_key_copy_text">Скопировать текст</string>
+    <string name="special_key_text_copied">Текст скопирован</string>
+    <string name="special_key_qr_saved">QR-код сохранён в галерею</string>
+    <string name="special_key_qr_save_failed">Не удалось сохранить QR-код</string>
+    <string name="special_key_qr_permission_retry">Выдайте разрешение на хранение и повторите попытку</string>
+    <string name="special_key_pack_default_name">Специальные клавиши</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">Выбрано: %1$d</string>
+    <string name="special_key_select_all">Выбрать все</string>
+    <string name="special_key_delete_success">Удалено клавиш: %1$d</string>
+    <string name="special_key_edit_hint">Комбинация клавиш сохраняется, если её не изменять</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Правка</string>
+    <string name="special_key_edit_mode_hint">Перетащите для сортировки · Коснитесь для правки · − удалить</string>
+    <string name="special_key_key_removed">Клавиша %1$s удалена</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">Удалить</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">Добавлено: %1$d, обновлено: %2$d</string>
 </resources>

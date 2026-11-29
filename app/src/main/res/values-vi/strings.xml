@@ -307,4 +307,75 @@
     <string name="toast_relative_mouse_mode_enabled">Đã bật chế độ chuột tương đối</string>
     <string name="error_vdd_unsupported">Máy chủ này không hỗ trợ phát trực tuyến tới màn hình ảo.</string>
     <string name="error_vdd_unavailable">Trình điều khiển màn hình ảo trên máy chủ không khả dụng. Cài đặt hoặc sửa chữa Foundation Sunshine\'s ZakoVDD trên máy chủ rồi thử lại.</string>
+    <!-- Special key panel: matrix view, reorder, import/share -->
+    <string name="special_key_action_grid">Dạng lưới</string>
+    <string name="special_key_action_list">Dạng danh sách</string>
+    <string name="special_key_action_add">Thêm</string>
+    <string name="special_key_action_delete">Xóa</string>
+    <string name="special_key_action_reorder">Sắp xếp</string>
+    <string name="special_key_action_done">Xong</string>
+    <string name="special_key_action_import">Nhập</string>
+    <string name="special_key_action_share">Chia sẻ</string>
+    <string name="special_key_reorder_hint">Nhấn giữ và kéo để sắp xếp. Tay cầm: A chọn, phím hướng di chuyển, A thả, B hủy</string>
+    <string name="special_key_reorder_picked_hint">Đã chọn: nhấn A để thả, B để hủy</string>
+    <string name="special_key_empty_hint">Chưa có phím đặc biệt. Chạm Thêm để tạo.</string>
+    <string name="dialog_title_edit_custom_key">Sửa phím đặc biệt</string>
+    <string name="dialog_hint_short_label">Nhãn ngắn (không bắt buộc)</string>
+    <string name="special_key_import_title">Nhập phím đặc biệt</string>
+    <string name="special_key_import_scan">Quét mã QR</string>
+    <string name="special_key_import_gallery">Chọn ảnh QR</string>
+    <string name="special_key_import_paste">Dán văn bản</string>
+    <string name="special_key_import_paste_hint">Dán văn bản nhập tại đây</string>
+    <string name="special_key_import_preview_title">Xem trước khi nhập</string>
+    <string name="special_key_import_preview_count">%1$d phím</string>
+    <string name="special_key_import_choose_strategy">Chọn cách nhập…</string>
+    <string name="special_key_import_strategy_title">Cách nhập</string>
+    <string name="special_key_import_merge">Gộp</string>
+    <string name="special_key_import_merge_description">Giữ các phím hiện có và chỉ thêm phím mới</string>
+    <string name="special_key_import_update">Cập nhật trùng khớp</string>
+    <string name="special_key_import_update_description">Cập nhật mục trùng tên và mã phím</string>
+    <string name="special_key_import_duplicate">Tạo bản sao</string>
+    <string name="special_key_import_duplicate_description">Nhập dưới dạng bản sao; cho phép tên trùng</string>
+    <string name="special_key_import_replace">Thay thế tất cả</string>
+    <string name="special_key_import_replace_description">Xóa các phím hiện có và nhập gói này (không thể hoàn tác)</string>
+    <string name="special_key_import_replace_confirm_title">Thay thế tất cả phím?</string>
+    <string name="special_key_import_replace_confirm">Thay thế tất cả phím đặc biệt hiện có</string>
+    <string name="special_key_import_success">Đã nhập %1$d phím</string>
+    <string name="special_key_import_invalid">Nội dung nhập không hợp lệ</string>
+    <string name="special_key_import_invalid_empty">Nội dung nhập đang trống</string>
+    <string name="special_key_import_invalid_json">Nội dung nhập bị lỗi định dạng</string>
+    <string name="special_key_import_invalid_type">Loại nhập không được hỗ trợ</string>
+    <string name="special_key_import_invalid_version">Phiên bản gói không được hỗ trợ</string>
+    <string name="special_key_import_invalid_count">Số phím trong gói nằm ngoài giới hạn</string>
+    <string name="special_key_import_invalid_name">Tên trống hoặc quá dài</string>
+    <string name="special_key_import_invalid_short_label">Nhãn ngắn quá dài</string>
+    <string name="special_key_import_invalid_keys">Mỗi phím cần 1-8 mã</string>
+    <string name="special_key_import_invalid_keycode">Mã phím không hợp lệ</string>
+    <string name="special_key_import_invalid_qr">Mã QR không hợp lệ hoặc bị hỏng</string>
+    <string name="special_key_share_title">Chia sẻ phím đặc biệt</string>
+    <string name="special_key_share_all">Chia sẻ tất cả</string>
+    <string name="special_key_share_selected">Chia sẻ mục đã chọn</string>
+    <string name="special_key_share_qr_title">Mã QR phím đặc biệt</string>
+    <string name="special_key_share_qr_too_large">Nội dung quá lớn cho mã QR; đã sao chép văn bản nhập</string>
+    <string name="special_key_share_image">Chia sẻ ảnh</string>
+    <string name="special_key_save_image">Lưu vào thư viện</string>
+    <string name="special_key_copy_text">Sao chép văn bản</string>
+    <string name="special_key_text_copied">Đã sao chép văn bản</string>
+    <string name="special_key_qr_saved">Đã lưu mã QR vào thư viện</string>
+    <string name="special_key_qr_save_failed">Không thể lưu mã QR</string>
+    <string name="special_key_qr_permission_retry">Cấp quyền lưu trữ rồi thử lại</string>
+    <string name="special_key_pack_default_name">Phím đặc biệt</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">Đã chọn %1$d mục</string>
+    <string name="special_key_select_all">Chọn tất cả</string>
+    <string name="special_key_delete_success">Đã xóa %1$d phím</string>
+    <string name="special_key_edit_hint">Tổ hợp phím giữ nguyên nếu bạn không chỉnh sửa</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Sửa</string>
+    <string name="special_key_edit_mode_hint">Kéo để sắp xếp · Chạm để sửa · − Xóa</string>
+    <string name="special_key_key_removed">Đã xóa %1$s</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">Xóa</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">Đã thêm %1$d, cập nhật %2$d</string>
 </resources>

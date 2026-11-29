@@ -358,4 +358,75 @@
     <string name="toast_relative_mouse_mode_enabled">Relativt musläge aktiverat</string>
     <string name="error_vdd_unsupported">Den här värden stöder inte strömning till en virtuell skärm.</string>
     <string name="error_vdd_unavailable">Drivrutinen för den virtuella skärmen på värden är inte tillgänglig. Installera eller reparera Foundation Sunshine\'s ZakoVDD på värden och försök igen.</string>
+    <!-- Special key panel: matrix view, reorder, import/share -->
+    <string name="special_key_action_grid">Matrisvy</string>
+    <string name="special_key_action_list">Listvy</string>
+    <string name="special_key_action_add">Lägg till</string>
+    <string name="special_key_action_delete">Ta bort</string>
+    <string name="special_key_action_reorder">Sortera</string>
+    <string name="special_key_action_done">Klar</string>
+    <string name="special_key_action_import">Importera</string>
+    <string name="special_key_action_share">Dela</string>
+    <string name="special_key_reorder_hint">Håll och dra för att sortera. Gamepad: A för att ta, pilknappar för att flytta, A för att släppa, B för att avbryta</string>
+    <string name="special_key_reorder_picked_hint">Tagen: tryck A för att släppa, B för att avbryta</string>
+    <string name="special_key_empty_hint">Inga specialtangenter än. Tryck på Lägg till för att skapa.</string>
+    <string name="dialog_title_edit_custom_key">Redigera specialtangent</string>
+    <string name="dialog_hint_short_label">Kort titel (valfritt)</string>
+    <string name="special_key_import_title">Importera specialtangenter</string>
+    <string name="special_key_import_scan">Skanna QR-kod</string>
+    <string name="special_key_import_gallery">Välj QR-bild</string>
+    <string name="special_key_import_paste">Klistra in text</string>
+    <string name="special_key_import_paste_hint">Klistra in importtexten här</string>
+    <string name="special_key_import_preview_title">Förhandsvisning</string>
+    <string name="special_key_import_preview_count">%1$d tangenter</string>
+    <string name="special_key_import_choose_strategy">Välj importläge…</string>
+    <string name="special_key_import_strategy_title">Importläge</string>
+    <string name="special_key_import_merge">Slå ihop</string>
+    <string name="special_key_import_merge_description">Behåller befintliga tangenter och lägger bara till nya</string>
+    <string name="special_key_import_update">Uppdatera identiska</string>
+    <string name="special_key_import_update_description">Uppdaterar poster med samma namn och koder</string>
+    <string name="special_key_import_duplicate">Duplicera</string>
+    <string name="special_key_import_duplicate_description">Importerar som kopior; samma namn tillåts</string>
+    <string name="special_key_import_replace">Ersätt alla</string>
+    <string name="special_key_import_replace_description">Raderar befintliga tangenter och importerar paketet (oåterkalleligt)</string>
+    <string name="special_key_import_replace_confirm_title">Ersätta alla tangenter?</string>
+    <string name="special_key_import_replace_confirm">Ersätter alla befintliga specialtangenter</string>
+    <string name="special_key_import_success">Importerade %1$d tangenter</string>
+    <string name="special_key_import_invalid">Ogiltigt importinnehåll</string>
+    <string name="special_key_import_invalid_empty">Importinnehållet är tomt</string>
+    <string name="special_key_import_invalid_json">Importinnehållet är felformaterat</string>
+    <string name="special_key_import_invalid_type">Importtyp stöds inte</string>
+    <string name="special_key_import_invalid_version">Paketversion stöds inte</string>
+    <string name="special_key_import_invalid_count">Antal tangenter i paketet utanför intervallet</string>
+    <string name="special_key_import_invalid_name">Namnet är tomt eller för långt</string>
+    <string name="special_key_import_invalid_short_label">Kort titel är för lång</string>
+    <string name="special_key_import_invalid_keys">Varje tangent behöver 1–8 koder</string>
+    <string name="special_key_import_invalid_keycode">Ogiltig tangentkod</string>
+    <string name="special_key_import_invalid_qr">QR-koden är ogiltig eller skadad</string>
+    <string name="special_key_share_title">Dela specialtangenter</string>
+    <string name="special_key_share_all">Dela alla</string>
+    <string name="special_key_share_selected">Dela valda</string>
+    <string name="special_key_share_qr_title">QR-kod för specialtangenter</string>
+    <string name="special_key_share_qr_too_large">Innehållet är för stort för QR; importtext kopierad</string>
+    <string name="special_key_share_image">Dela bild</string>
+    <string name="special_key_save_image">Spara i galleriet</string>
+    <string name="special_key_copy_text">Kopiera text</string>
+    <string name="special_key_text_copied">Text kopierad</string>
+    <string name="special_key_qr_saved">QR-kod sparad i galleriet</string>
+    <string name="special_key_qr_save_failed">Kunde inte spara QR-koden</string>
+    <string name="special_key_qr_permission_retry">Bevilja lagringsbehörighet och försök igen</string>
+    <string name="special_key_pack_default_name">Specialtangenter</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">%1$d valda</string>
+    <string name="special_key_select_all">Markera alla</string>
+    <string name="special_key_delete_success">Tog bort %1$d tangenter</string>
+    <string name="special_key_edit_hint">Kombinationen behålls om du inte ändrar den</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Redigera</string>
+    <string name="special_key_edit_mode_hint">Dra för att sortera · Tryck för att redigera · − Ta bort</string>
+    <string name="special_key_key_removed">Tog bort %1$s</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">Ta bort</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">Lade till %1$d, uppdaterade %2$d</string>
 </resources>

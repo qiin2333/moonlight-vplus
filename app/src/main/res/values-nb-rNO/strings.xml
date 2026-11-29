@@ -284,4 +284,75 @@
     <string name="toast_relative_mouse_mode_enabled">Relativ musemodus aktivert</string>
     <string name="error_vdd_unsupported">Denne verten støtter ikke strømming til en virtuell skjerm.</string>
     <string name="error_vdd_unavailable">Driveren for den virtuelle skjermen på verten er utilgjengelig. Installer eller reparer Foundation Sunshine\'s ZakoVDD på verten, og prøv på nytt.</string>
+    <!-- Special key panel: matrix view, reorder, import/share -->
+    <string name="special_key_action_grid">Matrisevisning</string>
+    <string name="special_key_action_list">Listevisning</string>
+    <string name="special_key_action_add">Legg til</string>
+    <string name="special_key_action_delete">Slett</string>
+    <string name="special_key_action_reorder">Sorter</string>
+    <string name="special_key_action_done">Ferdig</string>
+    <string name="special_key_action_import">Importer</string>
+    <string name="special_key_action_share">Del</string>
+    <string name="special_key_reorder_hint">Hold og dra for å sortere. Gamepad: A for å ta, piltaster for å flytte, A for å slippe, B for å avbryte</string>
+    <string name="special_key_reorder_picked_hint">Tatt: trykk A for å slippe, B for å avbryte</string>
+    <string name="special_key_empty_hint">Ingen spesialtaster ennå. Trykk Legg til for å opprette.</string>
+    <string name="dialog_title_edit_custom_key">Rediger spesialtast</string>
+    <string name="dialog_hint_short_label">Kort tittel (valgfritt)</string>
+    <string name="special_key_import_title">Importer spesialtaster</string>
+    <string name="special_key_import_scan">Skann QR-kode</string>
+    <string name="special_key_import_gallery">Velg QR-bilde</string>
+    <string name="special_key_import_paste">Lim inn tekst</string>
+    <string name="special_key_import_paste_hint">Lim inn importteksten her</string>
+    <string name="special_key_import_preview_title">Forhåndsvisning</string>
+    <string name="special_key_import_preview_count">%1$d taster</string>
+    <string name="special_key_import_choose_strategy">Velg importmodus…</string>
+    <string name="special_key_import_strategy_title">Importmodus</string>
+    <string name="special_key_import_merge">Slå sammen</string>
+    <string name="special_key_import_merge_description">Beholder eksisterende taster og legger bare til nye</string>
+    <string name="special_key_import_update">Oppdater like</string>
+    <string name="special_key_import_update_description">Oppdaterer oppføringer med samme navn og koder</string>
+    <string name="special_key_import_duplicate">Dupliser</string>
+    <string name="special_key_import_duplicate_description">Importer som kopier; like navn tillatt</string>
+    <string name="special_key_import_replace">Erstatt alle</string>
+    <string name="special_key_import_replace_description">Sletter eksisterende taster og importerer pakken (uopprettelig)</string>
+    <string name="special_key_import_replace_confirm_title">Erstatt alle taster?</string>
+    <string name="special_key_import_replace_confirm">Erstatt alle eksisterende spesialtaster</string>
+    <string name="special_key_import_success">Importerte %1$d taster</string>
+    <string name="special_key_import_invalid">Ugyldig importinnhold</string>
+    <string name="special_key_import_invalid_empty">Importinnholdet er tomt</string>
+    <string name="special_key_import_invalid_json">Importinnholdet er feilformatert</string>
+    <string name="special_key_import_invalid_type">Importtype støttes ikke</string>
+    <string name="special_key_import_invalid_version">Pakkeversjon støttes ikke</string>
+    <string name="special_key_import_invalid_count">Antall taster i pakken er utenfor området</string>
+    <string name="special_key_import_invalid_name">Navnet er tomt eller for langt</string>
+    <string name="special_key_import_invalid_short_label">Kort tittel er for lang</string>
+    <string name="special_key_import_invalid_keys">Hver tast trenger 1–8 koder</string>
+    <string name="special_key_import_invalid_keycode">Ugyldig tastekode</string>
+    <string name="special_key_import_invalid_qr">QR-koden er ugyldig eller skadet</string>
+    <string name="special_key_share_title">Del spesialtaster</string>
+    <string name="special_key_share_all">Del alle</string>
+    <string name="special_key_share_selected">Del valgte</string>
+    <string name="special_key_share_qr_title">QR-kode for spesialtaster</string>
+    <string name="special_key_share_qr_too_large">Innholdet er for stort for QR; importtekst kopiert</string>
+    <string name="special_key_share_image">Del bilde</string>
+    <string name="special_key_save_image">Lagre i galleriet</string>
+    <string name="special_key_copy_text">Kopier tekst</string>
+    <string name="special_key_text_copied">Tekst kopiert</string>
+    <string name="special_key_qr_saved">QR-kode lagret i galleriet</string>
+    <string name="special_key_qr_save_failed">Kunne ikke lagre QR-koden</string>
+    <string name="special_key_qr_permission_retry">Gi lagringstillatelse og prøv igjen</string>
+    <string name="special_key_pack_default_name">Spesialtaster</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">%1$d valgt</string>
+    <string name="special_key_select_all">Velg alle</string>
+    <string name="special_key_delete_success">Slettet %1$d taster</string>
+    <string name="special_key_edit_hint">Kombinasjonen beholdes hvis du ikke endrer den</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Rediger</string>
+    <string name="special_key_edit_mode_hint">Dra for å sortere · Trykk for å redigere · − Fjern</string>
+    <string name="special_key_key_removed">Fjernet %1$s</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">Fjern</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">La til %1$d, oppdaterte %2$d</string>
 </resources>

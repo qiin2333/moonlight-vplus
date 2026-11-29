@@ -3765,6 +3765,14 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         return showGameMenuInternal(device, openedFromUsbShortcut = true)
     }
 
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        // 特殊按键导入：二维码扫描与相册选图结果转发给当前游戏菜单。
+        if (activeGameMenu?.handleExternalActivityResult(requestCode, resultCode, data) == true) {
+            return
+        }
+    }
+
     override fun dispatchUsbControllerMenuKey(event: KeyEvent): Boolean {
         if (startWheelDisconnectPending) {
             // The prompt holds the input: B calls the disconnect off, everything else is swallowed.

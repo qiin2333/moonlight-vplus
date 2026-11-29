@@ -271,4 +271,75 @@
     <string name="toast_relative_mouse_mode_enabled">Göreli fare modu etkinleştirildi</string>
     <string name="error_vdd_unsupported">Bu ana makine sanal ekran akışını desteklemiyor.</string>
     <string name="error_vdd_unavailable">Ana makinenin sanal ekran sürücüsü kullanılamıyor. Foundation Sunshine\'s ZakoVDD\'yi ana makineye yükleyin veya onarın ve yeniden deneyin.</string>
+    <!-- Special key panel: matrix view, reorder, import/share -->
+    <string name="special_key_action_grid">Izgara görünümü</string>
+    <string name="special_key_action_list">Liste görünümü</string>
+    <string name="special_key_action_add">Ekle</string>
+    <string name="special_key_action_delete">Sil</string>
+    <string name="special_key_action_reorder">Sırala</string>
+    <string name="special_key_action_done">Tamam</string>
+    <string name="special_key_action_import">İçe aktar</string>
+    <string name="special_key_action_share">Paylaş</string>
+    <string name="special_key_reorder_hint">Sıralamak için basılı tutun ve sürükleyin. Gamepad: A al, yön tuşları taşı, A bırak, B iptal</string>
+    <string name="special_key_reorder_picked_hint">Alındı: bırakmak için A, iptal için B</string>
+    <string name="special_key_empty_hint">Henüz özel tuş yok. Oluşturmak için Ekle\'ye dokunun.</string>
+    <string name="dialog_title_edit_custom_key">Özel tuşu düzenle</string>
+    <string name="dialog_hint_short_label">Kısa başlık (isteğe bağlı)</string>
+    <string name="special_key_import_title">Özel tuşları içe aktar</string>
+    <string name="special_key_import_scan">QR kodu tara</string>
+    <string name="special_key_import_gallery">QR görseli seç</string>
+    <string name="special_key_import_paste">Metni yapıştır</string>
+    <string name="special_key_import_paste_hint">İçe aktarma metnini buraya yapıştırın</string>
+    <string name="special_key_import_preview_title">İçe aktarma önizlemesi</string>
+    <string name="special_key_import_preview_count">%1$d tuş</string>
+    <string name="special_key_import_choose_strategy">İçe aktarma modunu seç…</string>
+    <string name="special_key_import_strategy_title">İçe aktarma modu</string>
+    <string name="special_key_import_merge">Birleştir</string>
+    <string name="special_key_import_merge_description">Mevcut tuşları korur, yalnızca yenileri ekler</string>
+    <string name="special_key_import_update">Aynı olanları güncelle</string>
+    <string name="special_key_import_update_description">Aynı ad ve kodlara sahip girdileri günceller</string>
+    <string name="special_key_import_duplicate">Kopya olarak ekle</string>
+    <string name="special_key_import_duplicate_description">Kopya olarak içe aktarır; aynı adlara izin verilir</string>
+    <string name="special_key_import_replace">Tümünü değiştir</string>
+    <string name="special_key_import_replace_description">Mevcut tuşları siler ve bu paketi içe aktarır (geri alınamaz)</string>
+    <string name="special_key_import_replace_confirm_title">Tüm tuşlar değiştirilsin mi?</string>
+    <string name="special_key_import_replace_confirm">Mevcut tüm özel tuşları değiştirir</string>
+    <string name="special_key_import_success">%1$d tuş içe aktarıldı</string>
+    <string name="special_key_import_invalid">İçe aktarma içeriği geçersiz</string>
+    <string name="special_key_import_invalid_empty">İçe aktarma içeriği boş</string>
+    <string name="special_key_import_invalid_json">İçe aktarma içeriğinin biçimi bozuk</string>
+    <string name="special_key_import_invalid_type">İçe aktarma türü desteklenmiyor</string>
+    <string name="special_key_import_invalid_version">Paket sürümü desteklenmiyor</string>
+    <string name="special_key_import_invalid_count">Paketteki tuş sayısı aralık dışında</string>
+    <string name="special_key_import_invalid_name">Ad boş veya çok uzun</string>
+    <string name="special_key_import_invalid_short_label">Kısa başlık çok uzun</string>
+    <string name="special_key_import_invalid_keys">Her tuş 1-8 kod gerektirir</string>
+    <string name="special_key_import_invalid_keycode">Geçersiz tuş kodu</string>
+    <string name="special_key_import_invalid_qr">QR kodu geçersiz veya bozuk</string>
+    <string name="special_key_share_title">Özel tuşları paylaş</string>
+    <string name="special_key_share_all">Tümünü paylaş</string>
+    <string name="special_key_share_selected">Seçilenleri paylaş</string>
+    <string name="special_key_share_qr_title">Özel tuşlar QR kodu</string>
+    <string name="special_key_share_qr_too_large">İçerik QR için çok büyük; içe aktarma metni kopyalandı</string>
+    <string name="special_key_share_image">Görseli paylaş</string>
+    <string name="special_key_save_image">Galeriye kaydet</string>
+    <string name="special_key_copy_text">Metni kopyala</string>
+    <string name="special_key_text_copied">Metin kopyalandı</string>
+    <string name="special_key_qr_saved">QR kodu galeriye kaydedildi</string>
+    <string name="special_key_qr_save_failed">QR kodu kaydedilemedi</string>
+    <string name="special_key_qr_permission_retry">Depolama iznini verip tekrar deneyin</string>
+    <string name="special_key_pack_default_name">Özel tuşlar</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">%1$d seçildi</string>
+    <string name="special_key_select_all">Tümünü seç</string>
+    <string name="special_key_delete_success">%1$d tuş silindi</string>
+    <string name="special_key_edit_hint">Düzenlemezsen tuş kombinasyonu korunur</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Düzenle</string>
+    <string name="special_key_edit_mode_hint">Sıralamak için sürükleyin · Düzenlemek için dokunun · − Kaldır</string>
+    <string name="special_key_key_removed">%1$s kaldırıldı</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">Kaldır</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">%1$d eklendi, %2$d güncellendi</string>
 </resources>

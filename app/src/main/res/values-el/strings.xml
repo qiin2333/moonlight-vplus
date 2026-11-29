@@ -289,4 +289,75 @@
     <string name="toast_relative_mouse_mode_enabled">Η λειτουργία σχετικού ποντικιού ενεργοποιήθηκε</string>
     <string name="error_vdd_unsupported">Αυτός ο host δεν υποστηρίζει ροή σε εικονική οθόνη.</string>
     <string name="error_vdd_unavailable">Ο οδηγός εικονικής οθόνης του host δεν είναι διαθέσιμος. Εγκαταστήστε ή επιδιορθώστε το Foundation Sunshine\'s ZakoVDD στον host και δοκιμάστε ξανά.</string>
+    <!-- Special key panel: matrix view, reorder, import/share -->
+    <string name="special_key_action_grid">Πλέγμα</string>
+    <string name="special_key_action_list">Λίστα</string>
+    <string name="special_key_action_add">Προσθήκη</string>
+    <string name="special_key_action_delete">Διαγραφή</string>
+    <string name="special_key_action_reorder">Ταξινόμηση</string>
+    <string name="special_key_action_done">Τέλος</string>
+    <string name="special_key_action_import">Εισαγωγή</string>
+    <string name="special_key_action_share">Κοινή χρήση</string>
+    <string name="special_key_reorder_hint">Πατήστε παρατεταμένα και σύρετε για ταξινόμηση. Χειριστήριο: A για σύλληψη, d-pad για κίνηση, A για απόθεση, B για ακύρωση</string>
+    <string name="special_key_reorder_picked_hint">Σε σύλληψη: A για απόθεση, B για ακύρωση</string>
+    <string name="special_key_empty_hint">Δεν υπάρχουν ειδικά πλήκτρα. Αγγίξτε Προσθήκη για δημιουργία.</string>
+    <string name="dialog_title_edit_custom_key">Επεξεργασία ειδικού πλήκτρου</string>
+    <string name="dialog_hint_short_label">Σύντομος τίτλος (προαιρετικό)</string>
+    <string name="special_key_import_title">Εισαγωγή ειδικών πλήκτρων</string>
+    <string name="special_key_import_scan">Σάρωση QR</string>
+    <string name="special_key_import_gallery">Επιλογή εικόνας QR</string>
+    <string name="special_key_import_paste">Επικόλληση κειμένου</string>
+    <string name="special_key_import_paste_hint">Επικολλήστε εδώ το κείμενο εισαγωγής</string>
+    <string name="special_key_import_preview_title">Προεπισκόπηση εισαγωγής</string>
+    <string name="special_key_import_preview_count">%1$d πλήκτρα</string>
+    <string name="special_key_import_choose_strategy">Επιλογή τρόπου εισαγωγής…</string>
+    <string name="special_key_import_strategy_title">Τρόπος εισαγωγής</string>
+    <string name="special_key_import_merge">Συγχώνευση</string>
+    <string name="special_key_import_merge_description">Διατήρηση υπαρχόντων πλήκτρων, προσθήκη μόνο νέων</string>
+    <string name="special_key_import_update">Ενημέρωση όμοιων</string>
+    <string name="special_key_import_update_description">Ενημέρωση εγγραφών με ίδιο όνομα και κωδικούς</string>
+    <string name="special_key_import_duplicate">Αντιγραφή</string>
+    <string name="special_key_import_duplicate_description">Εισαγωγή ως αντίγραφα· επιτρέπονται ίδια ονόματα</string>
+    <string name="special_key_import_replace">Αντικατάσταση όλων</string>
+    <string name="special_key_import_replace_description">Διαγραφή υπαρχόντων πλήκτρων και εισαγωγή αυτού του πακέτου (ανεπανόρθωτο)</string>
+    <string name="special_key_import_replace_confirm_title">Αντικατάσταση όλων των πλήκτρων;</string>
+    <string name="special_key_import_replace_confirm">Αντικαθιστά όλα τα υπάρχοντα ειδικά πλήκτρα</string>
+    <string name="special_key_import_success">Εισήχθησαν %1$d πλήκτρα</string>
+    <string name="special_key_import_invalid">Μη έγκυρο περιεχόμενο εισαγωγής</string>
+    <string name="special_key_import_invalid_empty">Το περιεχόμενο εισαγωγής είναι κενό</string>
+    <string name="special_key_import_invalid_json">Κατεστραμμένο περιεχόμενο εισαγωγής</string>
+    <string name="special_key_import_invalid_type">Μη υποστηριζόμενος τύπος εισαγωγής</string>
+    <string name="special_key_import_invalid_version">Μη υποστηριζόμενη έκδοση πακέτου</string>
+    <string name="special_key_import_invalid_count">Ο αριθμός πλήκτρων είναι εκτός ορίων</string>
+    <string name="special_key_import_invalid_name">Το όνομα είναι κενό ή πολύ μακρύ</string>
+    <string name="special_key_import_invalid_short_label">Ο σύντομος τίτλος είναι πολύ μακρύς</string>
+    <string name="special_key_import_invalid_keys">Κάθε πλήκτρο χρειάζεται 1-8 κωδικούς</string>
+    <string name="special_key_import_invalid_keycode">Μη έγκυρος κωδικός πλήκτρου</string>
+    <string name="special_key_import_invalid_qr">Μη έγκυρο ή κατεστραμμένο QR</string>
+    <string name="special_key_share_title">Κοινή χρήση ειδικών πλήκτρων</string>
+    <string name="special_key_share_all">Κοινή χρήση όλων</string>
+    <string name="special_key_share_selected">Κοινή χρήση επιλεγμένων</string>
+    <string name="special_key_share_qr_title">QR ειδικών πλήκτρων</string>
+    <string name="special_key_share_qr_too_large">Πολύ μεγάλο περιεχόμενο για QR· το κείμενο αντιγράφηκε</string>
+    <string name="special_key_share_image">Κοινή χρήση εικόνας</string>
+    <string name="special_key_save_image">Αποθήκευση στη συλλογή</string>
+    <string name="special_key_copy_text">Αντιγραφή κειμένου</string>
+    <string name="special_key_text_copied">Το κείμενο αντιγράφηκε</string>
+    <string name="special_key_qr_saved">Το QR αποθηκεύτηκε στη συλλογή</string>
+    <string name="special_key_qr_save_failed">Αποτυχία αποθήκευσης QR</string>
+    <string name="special_key_qr_permission_retry">Χορηγήστε άδεια αποθήκευσης και δοκιμάστε ξανά</string>
+    <string name="special_key_pack_default_name">Ειδικά πλήκτρα</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">Επιλεγμένα: %1$d</string>
+    <string name="special_key_select_all">Επιλογή όλων</string>
+    <string name="special_key_delete_success">Διαγράφηκαν %1$d πλήκτρα</string>
+    <string name="special_key_edit_hint">Ο συνδυασμός δεν αλλάζει εκτός αν τον επεξεργαστείς</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Επεξεργασία</string>
+    <string name="special_key_edit_mode_hint">Σύρετε για σειρά · Αγγίξτε για επεξεργασία · − Αφαίρεση</string>
+    <string name="special_key_key_removed">Αφαιρέθηκε το %1$s</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">Αφαίρεση</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">Προστέθηκαν %1$d, ενημερώθηκαν %2$d</string>
 </resources>
