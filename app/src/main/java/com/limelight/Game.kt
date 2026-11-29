@@ -3018,6 +3018,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         }
         FramegenInterceptor.configureHdrMode(framegenHdrMode, shouldUseFullRangeHdr(framegenHdrMode))
 
+        // Do not darken the overlay for frame-generation sessions that still present SDR.
+        performanceOverlayManager?.setHdrPresentationOutputEnabled(enabled && !willFramegenOutputSdr())
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             notifySystemHdrStatus(enabled)
         }

@@ -45,6 +45,7 @@ import com.limelight.utils.AppSwitchView
 import com.limelight.binding.video.PerformanceInfo
 import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.perfhud.LatencyChain
+import com.limelight.perfhud.PerfHudBackgroundPolicy
 import com.limelight.perfhud.PerfHudDensity
 import com.limelight.perfhud.PerfHudInfoSheets
 import com.limelight.perfhud.PerfOverlayGestures
@@ -155,6 +156,9 @@ class PerformanceOverlayManager(
     private var classicAnchorOnly = false
     private var overlayTemporarilyHidden = false
     private var destroyed = false
+    private var hdrPresentationOutputEnabled = false
+    private var hdrStreamActive = false
+    private var hdrBackgroundActive = false
 
     private enum class SnapGuide { START, CENTER, END }
     private data class GuidedPosition(val margin: Int, val guide: SnapGuide?)
@@ -582,6 +586,7 @@ class PerformanceOverlayManager(
         activity.runOnUiThread {
             if (destroyed) return@runOnUiThread
             currentPerformanceInfo = performanceInfo
+            updateHdrBackgroundState(performanceInfo.isHdrActive)
             showOverlayIfNeeded()
             if (requestedPerformanceOverlayVisibility != View.VISIBLE || overlayTemporarilyHidden) return@runOnUiThread
             updateBatteryDisplayIfNeeded()
@@ -595,6 +600,44 @@ class PerformanceOverlayManager(
 
     fun setActualDisplayRefreshRate(refreshRate: Float) {
         this.actualDisplayRefreshRate = refreshRate
+    }
+
+    private fun updateHdrBackgroundState(active: Boolean) {
+        if (hdrStreamActive == active) return
+        hdrStreamActive = active
+        updateHdrBackgroundOpacity()
+    }
+
+    private fun updateHdrBackgroundOpacity() {
+        val active = hdrPresentationOutputEnabled && hdrStreamActive
+        if (hdrBackgroundActive == active) return
+        hdrBackgroundActive = active
+        applyOverlayBackground()
+    }
+
+    /** HDR highlights can bleed through translucent SDR chrome; enforce a legibility floor. */
+    private fun effectiveBackgroundOpacity(): Float {
+        return PerfHudBackgroundPolicy.resolve(
+            prefConfig.perfOverlayBgOpacity.coerceIn(0, 100) / 100f,
+            hdrBackgroundActive
+        )
+    }
+
+    private fun applyOverlayBackground() {
+        if (isHudStyle()) {
+            hudView?.setBackgroundOpacity(effectiveBackgroundOpacity())
+        } else {
+            performanceOverlayView?.setBackgroundColor(getOverlayBackgroundColor())
+        }
+    }
+
+    /** Tracks whether the output pipeline may present HDR; decoder observation decides the drawing state. */
+    fun setHdrPresentationOutputEnabled(active: Boolean) {
+        activity.runOnUiThread {
+            if (destroyed || hdrPresentationOutputEnabled == active) return@runOnUiThread
+            hdrPresentationOutputEnabled = active
+            updateHdrBackgroundOpacity()
+        }
     }
 
     fun recordStreamStart() {
@@ -611,6 +654,7 @@ class PerformanceOverlayManager(
             if (destroyed) return@runOnUiThread
             currentPerformanceInfo = null
             lastHudSnapshot = null
+            updateHdrBackgroundState(false)
             hudView?.clearHistory()
             configureDisplayItems()
             updateBatteryViewIfVisible()
@@ -1090,7 +1134,7 @@ class PerformanceOverlayManager(
     }
 
     private fun getOverlayBackgroundColor(): Int {
-        val alpha = prefConfig.perfOverlayBgOpacity.coerceIn(0, 100) * 255 / 100
+        val alpha = (effectiveBackgroundOpacity() * 255).toInt()
         return Color.argb(alpha, OVERLAY_BACKGROUND_RGB, OVERLAY_BACKGROUND_RGB, OVERLAY_BACKGROUND_RGB)
     }
 
@@ -1903,7 +1947,7 @@ class PerformanceOverlayManager(
         configureDisplayItems()
         hudView?.apply {
             setBaseTextSizePx(getAdaptiveTextSizePx(HUD_BASE_TEXT_SP))
-            setBackgroundOpacity(prefConfig.perfOverlayBgOpacity.coerceIn(0, 100) / 100f)
+            setBackgroundOpacity(effectiveBackgroundOpacity())
             accentColor = UiHelper.accentColor(activity)
         }
         applyHudPlacement(overlay, force = true)
