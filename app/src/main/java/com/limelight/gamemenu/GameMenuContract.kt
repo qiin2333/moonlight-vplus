@@ -40,7 +40,6 @@ internal data class GameMenuComposeUiState(
     val specialKeyPickedIndex: Int = -1,
     val specialKeySelectMode: Boolean = false,
     val specialKeyCheckedIndexes: Set<Int> = emptySet(),
-    val specialKeyGridViewToken: Int = 0,
     val usbForwardingEnabled: Boolean = false,
     val isSubmenu: Boolean = false,
     val pageLayout: GameMenuPageLayout = GameMenuPageLayout.STANDARD,

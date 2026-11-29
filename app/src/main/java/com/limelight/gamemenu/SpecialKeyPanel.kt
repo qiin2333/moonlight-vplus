@@ -212,20 +212,6 @@ internal fun SpecialKeyPanel(
     val checkedIndexes = state.specialKeyCheckedIndexes
     val scrollState = rememberScrollState()
     var viewportHeightPx by remember { mutableStateOf(0) }
-    var managedViewBackup by rememberSaveable { mutableStateOf(true) }
-
-    // 编辑/勾选模式只能配合矩阵手势使用，进入时记住当前视图并强制矩阵。
-    LaunchedEffect(state.specialKeyGridViewToken) {
-        if (state.specialKeyGridViewToken > 0) {
-            managedViewBackup = gridMode
-            gridMode = true
-        }
-    }
-
-    // 退出管理模式后恢复进入前的列表/矩阵视图偏好。
-    LaunchedEffect(editMode, selectMode) {
-        if (!editMode && !selectMode && !managedViewBackup) gridMode = false
-    }
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val columns = specialKeyColumnCount(
@@ -242,6 +228,7 @@ internal fun SpecialKeyPanel(
             when {
                 editMode -> SpecialKeyEditBar(
                     picked = state.specialKeyPickedIndex >= 0,
+                    gridMode = gridMode,
                     onDone = specialKeys.onReorderToggle,
                     onBatchDelete = specialKeys.onSelectToggle,
                     barFocusModifier = initialFocusModifier,
@@ -450,6 +437,7 @@ private fun SpecialKeyToolbar(
 @Composable
 private fun SpecialKeyEditBar(
     picked: Boolean,
+    gridMode: Boolean,
     onDone: () -> Unit,
     onBatchDelete: () -> Unit,
     barFocusModifier: Modifier,
@@ -468,22 +456,34 @@ private fun SpecialKeyEditBar(
                 .focusRequester(barFocusRequester)
                 .then(barFocusModifier)
         )
-        SpecialKeyToolbarChip(
-            label = stringResource(R.string.special_key_action_delete),
-            onClick = onBatchDelete,
-            destructive = true
-        )
-        Text(
-            text = stringResource(
-                if (picked) R.string.special_key_reorder_picked_hint
-                else R.string.special_key_edit_mode_hint
-            ),
-            color = colorResource(R.color.game_menu_text_secondary),
-            fontSize = 10.sp,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
+        // 批量删除依赖矩阵勾选手势，仅矩阵视图提供；列表视图点按即编辑。
+        if (gridMode) {
+            SpecialKeyToolbarChip(
+                label = stringResource(R.string.special_key_action_delete),
+                onClick = onBatchDelete,
+                destructive = true
+            )
+            Text(
+                text = stringResource(
+                    if (picked) R.string.special_key_reorder_picked_hint
+                    else R.string.special_key_edit_mode_hint
+                ),
+                color = colorResource(R.color.game_menu_text_secondary),
+                fontSize = 10.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+        } else {
+            Text(
+                text = stringResource(R.string.special_key_edit_list_hint),
+                color = colorResource(R.color.game_menu_text_secondary),
+                fontSize = 10.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+        }
     }
 }
 

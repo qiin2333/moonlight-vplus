@@ -327,4 +327,6 @@
     <string name="special_key_remove_badge">Elimină</string>
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Adăugate: %1$d, actualizate: %2$d</string>
+    <!-- Special key panel: list edit hint -->
+    <string name="special_key_edit_list_hint">Atinge pentru editare</string>
 </resources>

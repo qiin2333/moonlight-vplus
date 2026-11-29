@@ -378,4 +378,6 @@
     <string name="special_key_remove_badge">Xóa</string>
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Đã thêm %1$d, cập nhật %2$d</string>
+    <!-- Special key panel: list edit hint -->
+    <string name="special_key_edit_list_hint">Chạm để sửa</string>
 </resources>

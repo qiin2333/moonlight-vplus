@@ -446,4 +446,6 @@
     <string name="special_key_remove_badge">삭제</string>
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d개 추가, %2$d개 업데이트</string>
+    <!-- Special key panel: list edit hint -->
+    <string name="special_key_edit_list_hint">탭하여 편집</string>
 </resources>

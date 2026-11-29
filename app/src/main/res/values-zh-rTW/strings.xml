@@ -1346,4 +1346,6 @@
     <string name="special_key_remove_badge">移除</string>
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">新增 %1$d 個，更新 %2$d 個</string>
+    <!-- Special key panel: list edit hint -->
+    <string name="special_key_edit_list_hint">點擊按鍵進行編輯</string>
 </resources>
