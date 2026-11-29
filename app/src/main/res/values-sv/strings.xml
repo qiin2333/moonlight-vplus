@@ -356,4 +356,6 @@
     <string name="crown_config_segment_feedback">Vibration</string>
     <string name="toast_absolute_mouse_mode_enabled">Absolut musläge aktiverat</string>
     <string name="toast_relative_mouse_mode_enabled">Relativt musläge aktiverat</string>
+    <string name="error_vdd_unsupported">Den här värden stöder inte strömning till en virtuell skärm.</string>
+    <string name="error_vdd_unavailable">Drivrutinen för den virtuella skärmen på värden är inte tillgänglig. Installera eller reparera Foundation Sunshine\'s ZakoVDD på värden och försök igen.</string>
 </resources>

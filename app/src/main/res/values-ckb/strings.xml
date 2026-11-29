@@ -83,4 +83,6 @@
     <string name="crown_config_segment_feedback">لەرزین</string>
     <string name="toast_absolute_mouse_mode_enabled">دۆخی ماوسی ڕەها چالاک کرا</string>
     <string name="toast_relative_mouse_mode_enabled">دۆخی ماوسی ڕێژەیی چالاک کرا</string>
+    <string name="error_vdd_unsupported">ئەم هۆستە پشتگیری پەخشکردنی شاشەی خەیاڵی ناکات.</string>
+    <string name="error_vdd_unavailable">درایڤەری شاشەی خەیاڵی هۆستەکە بەردەست نییە. لەسەر هۆستەکە Foundation Sunshine\'s ZakoVDD دابنێ یان چاکاری بکە و دووبارە هەوڵ بدەوە.</string>
 </resources>

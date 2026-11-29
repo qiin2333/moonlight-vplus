@@ -139,7 +139,7 @@
     <string name="quick_start_load_app_list_first">Список приложений ещё не сохранён. Открываем его для загрузки.</string>
     <string name="error_desktop_special_app_unsupported">ПК не поддерживает быстрый запуск рабочего стола. Откройте список приложений для кеширования или обновите Foundation Sunshine.</string>
     <string name="error_vdd_unsupported">ПК не поддерживает трансляцию виртуального экрана.</string>
-    <string name="error_vdd_unavailable">Драйвер виртуального экрана на ПК недоступен. Установите или восстановите ZakoVDD и повторите попытку.</string>
+    <string name="error_vdd_unavailable">Драйвер виртуального экрана на ПК недоступен. Установите или восстановите Foundation Sunshine\'s ZakoVDD на ПК и повторите попытку.</string>
     <string name="applist_quit_app">Завершение</string>
     <string name="applist_quit_success">Успешно завершено</string>
     <string name="applist_quit_fail">Не удалось завершить</string>

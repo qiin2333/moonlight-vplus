@@ -610,4 +610,6 @@
     <string name="crown_config_segment_feedback">Vibración</string>
     <string name="toast_absolute_mouse_mode_enabled">Modo de ratón absoluto activado</string>
     <string name="toast_relative_mouse_mode_enabled">Modo de ratón relativo activado</string>
+    <string name="error_vdd_unsupported">Este host no admite transmisión de pantalla virtual.</string>
+    <string name="error_vdd_unavailable">El controlador de pantalla virtual del host no está disponible. Instala o repara Foundation Sunshine\'s ZakoVDD en el host y vuelve a intentarlo.</string>
 </resources>

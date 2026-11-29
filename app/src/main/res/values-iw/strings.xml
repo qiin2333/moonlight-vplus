@@ -235,4 +235,6 @@
     <string name="crown_config_segment_feedback">רטט</string>
     <string name="toast_absolute_mouse_mode_enabled">מצב עכבר מוחלט הופעל</string>
     <string name="toast_relative_mouse_mode_enabled">מצב עכבר יחסי הופעל</string>
+    <string name="error_vdd_unsupported">מחשב המארח הזה אינו תומך בסטרימינג לצג וירטואלי.</string>
+    <string name="error_vdd_unavailable">מנהל ההתקן של הצג הווירטואלי במחשב המארח אינו זמין. התקין או תקן את Foundation Sunshine\'s ZakoVDD במחשב המארח ונסה שוב.</string>
 </resources>
