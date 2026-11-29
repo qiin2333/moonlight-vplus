@@ -554,33 +554,25 @@ class MicrophoneManager(
         val prefConfig = PreferenceConfiguration.readPreferences(context)
         val colorScheme = prefConfig.micIconColor ?: "solid_white"
 
-        val resourceName = if (isActive)
-            getEnabledIconResourceName(colorScheme)
-        else
-            getDisabledIconResourceName(colorScheme)
-
-        return context.resources.getIdentifier(resourceName, "drawable", context.packageName)
-    }
-
-    private fun getEnabledIconResourceName(colorScheme: String): String {
-        return when (colorScheme) {
-            "gradient_blue" -> "ic_btn_mic_gradient_blue"
-            "gradient_purple" -> "ic_btn_mic_gradient_purple"
-            "gradient_green" -> "ic_btn_mic_gradient_green"
-            "gradient_orange" -> "ic_btn_mic_gradient_orange"
-            "gradient_red" -> "ic_btn_mic_gradient_red"
-            else -> "ic_btn_mic"
-        }
-    }
-
-    private fun getDisabledIconResourceName(colorScheme: String): String {
-        return when (colorScheme) {
-            "gradient_blue" -> "ic_btn_mic_gradient_blue_disabled"
-            "gradient_purple" -> "ic_btn_mic_gradient_purple_disabled"
-            "gradient_green" -> "ic_btn_mic_gradient_green_disabled"
-            "gradient_orange" -> "ic_btn_mic_gradient_orange_disabled"
-            "gradient_red" -> "ic_btn_mic_gradient_red_disabled"
-            else -> "ic_btn_mic_disabled"
+        // Explicit references let the resource shrinker retain every selectable icon.
+        return if (isActive) {
+            when (colorScheme) {
+                "gradient_blue" -> R.drawable.ic_btn_mic_gradient_blue
+                "gradient_purple" -> R.drawable.ic_btn_mic_gradient_purple
+                "gradient_green" -> R.drawable.ic_btn_mic_gradient_green
+                "gradient_orange" -> R.drawable.ic_btn_mic_gradient_orange
+                "gradient_red" -> R.drawable.ic_btn_mic_gradient_red
+                else -> R.drawable.ic_btn_mic
+            }
+        } else {
+            when (colorScheme) {
+                "gradient_blue" -> R.drawable.ic_btn_mic_gradient_blue_disabled
+                "gradient_purple" -> R.drawable.ic_btn_mic_gradient_purple_disabled
+                "gradient_green" -> R.drawable.ic_btn_mic_gradient_green_disabled
+                "gradient_orange" -> R.drawable.ic_btn_mic_gradient_orange_disabled
+                "gradient_red" -> R.drawable.ic_btn_mic_gradient_red_disabled
+                else -> R.drawable.ic_btn_mic_disabled
+            }
         }
     }
 
