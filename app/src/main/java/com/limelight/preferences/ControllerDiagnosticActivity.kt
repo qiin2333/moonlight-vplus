@@ -122,6 +122,7 @@ import com.limelight.binding.input.ControllerHandler
 import com.limelight.binding.input.DriverControllerShortcutStateMachine
 import com.limelight.binding.input.StartGestureReducer
 import com.limelight.binding.input.StartWheelAction
+import com.limelight.binding.input.StartWheelLayout
 import com.limelight.binding.input.driver.AbstractController
 import com.limelight.binding.input.driver.UsbDriverListener
 import com.limelight.binding.input.driver.UsbDriverService
@@ -190,6 +191,14 @@ class ControllerDiagnosticActivity : ThemedComponentActivity(), UsbDriverListene
                     startKeyActionEnabled
                 )
             )
+        }
+    }
+    private val simulatorReturnRunnable = Runnable {
+        // Ends the fade of an item the stick has left, as the handler's own clock does in the stream.
+        if (simulatorUiState.inputPath == ControllerDiagnostics.InputPath.SYSTEM) {
+            applySystemReducerUpdate(systemSimulatorGesture.onSelectionExpired(SystemClock.uptimeMillis()))
+        } else {
+            applySimulatorUpdate(simulatorStateMachine.onSelectionExpired(SystemClock.uptimeMillis()))
         }
     }
     private val testCountdownRunnable = object : Runnable {
@@ -343,6 +352,8 @@ class ControllerDiagnosticActivity : ThemedComponentActivity(), UsbDriverListene
 
     private fun resetShortcutTest() {
         simulatorHandler.removeCallbacks(simulatorLongPressRunnable)
+
+        simulatorHandler.removeCallbacks(simulatorReturnRunnable)
         simulatorStateMachine.reset()
         systemSimulatorGesture.reset()
         simulatorPressedFlags = 0
@@ -839,6 +850,8 @@ class ControllerDiagnosticActivity : ThemedComponentActivity(), UsbDriverListene
         if (!shortcutTestActive) return
         if (simulatorInputSource != source) {
             simulatorHandler.removeCallbacks(simulatorLongPressRunnable)
+
+            simulatorHandler.removeCallbacks(simulatorReturnRunnable)
             simulatorStateMachine.reset()
             systemSimulatorGesture.reset()
             simulatorPressedFlags = 0
@@ -896,7 +909,8 @@ class ControllerDiagnosticActivity : ThemedComponentActivity(), UsbDriverListene
                     simulatorUiState.leftStickX,
                     simulatorUiState.leftStickY,
                     simulatorUiState.rightStickX,
-                    simulatorUiState.rightStickY
+                    simulatorUiState.rightStickY,
+                    SystemClock.uptimeMillis()
                 )
             )
         }
@@ -953,7 +967,8 @@ class ControllerDiagnosticActivity : ThemedComponentActivity(), UsbDriverListene
                 leftStickY,
                 rightStickX,
                 rightStickY,
-                simulatorPressedFlags
+                simulatorPressedFlags,
+                SystemClock.uptimeMillis()
             )
             if (selectionUpdate.actions.isNotEmpty()) {
                 applySystemReducerUpdate(selectionUpdate)
@@ -994,6 +1009,10 @@ class ControllerDiagnosticActivity : ThemedComponentActivity(), UsbDriverListene
                         wheelVisible = false
                         if (result == ShortcutSimulatorResult.HINT) result = ShortcutSimulatorResult.IDLE
                     }
+                DriverControllerShortcutStateMachine.Action.RETURN_STARTED -> {
+                    simulatorHandler.removeCallbacks(simulatorReturnRunnable)
+                    simulatorHandler.postDelayed(simulatorReturnRunnable, StartWheelLayout.RETURN_MS)
+                }
                 DriverControllerShortcutStateMachine.Action.UPDATE_SELECTION -> Unit
                 DriverControllerShortcutStateMachine.Action.COMMIT_ACTION ->
                     result = simulatorResultFor(update.committedAction, result)
@@ -1036,6 +1055,10 @@ class ControllerDiagnosticActivity : ThemedComponentActivity(), UsbDriverListene
                 StartGestureReducer.EventAction.HIDE_WHEEL -> {
                     wheelVisible = false
                     if (result == ShortcutSimulatorResult.HINT) result = ShortcutSimulatorResult.IDLE
+                }
+                StartGestureReducer.EventAction.RETURN_STARTED -> {
+                    simulatorHandler.removeCallbacks(simulatorReturnRunnable)
+                    simulatorHandler.postDelayed(simulatorReturnRunnable, StartWheelLayout.RETURN_MS)
                 }
                 StartGestureReducer.EventAction.SELECTION_CHANGED -> Unit
                 StartGestureReducer.EventAction.COMMIT_ACTION -> {

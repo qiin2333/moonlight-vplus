@@ -1011,6 +1011,15 @@ class ControllerHandler(
         backgroundHandlerThread.quitSafely()
     }
 
+    /** The clock that ends a fade on the USB path; nothing happens if the item was pointed at again. */
+    internal fun onDriverReturnElapsed(context: DriverControllerContext) {
+        if (!isContextUsable(context)) return
+        handleDriverShortcutUpdate(
+            context,
+            context.shortcutState.onSelectionExpired(android.os.SystemClock.uptimeMillis())
+        )
+    }
+
     internal fun onDriverShortcutLongPress(context: DriverControllerContext) {
         if (!isContextUsable(context) || !startWheelOwnerGate.tryClaim(context)) return
         val update = context.shortcutState.onLongPressTimeout(
@@ -1024,6 +1033,15 @@ class ControllerHandler(
         if (update.sendNeutralState) {
             sendNeutralControllerState(context)
         }
+    }
+
+    /** The clock that ends a fade on the system path; nothing happens if the item was pointed at again. */
+    internal fun onSystemStartReturnElapsed(context: InputDeviceContext) {
+        if (!isContextUsable(context)) return
+        handleSystemStartGestureUpdate(
+            context,
+            context.startGesture.onSelectionExpired(SystemClock.uptimeMillis())
+        )
     }
 
     internal fun onSystemStartLongPress(context: InputDeviceContext) {
@@ -1047,6 +1065,7 @@ class ControllerHandler(
 
     internal fun resetSystemStartGesture(context: InputDeviceContext) {
         mainThreadHandler.removeCallbacks(context.startLongPressRunnable)
+        mainThreadHandler.removeCallbacks(context.startReturnRunnable)
         handleSystemStartGestureUpdate(context, context.startGesture.reset())
         if (startWheelOwnerGate.release(context)) {
             gestures.hideStartHoldWheel()
@@ -1068,6 +1087,11 @@ class ControllerHandler(
                 }
                 StartGestureReducer.EventAction.CANCEL_LONG_PRESS ->
                     mainThreadHandler.removeCallbacks(context.startLongPressRunnable)
+                StartGestureReducer.EventAction.RETURN_STARTED -> {
+                    // A stick at rest reports nothing more, so it is the clock that ends the fade.
+                    mainThreadHandler.removeCallbacks(context.startReturnRunnable)
+                    mainThreadHandler.postDelayed(context.startReturnRunnable, StartWheelLayout.RETURN_MS)
+                }
                 StartGestureReducer.EventAction.SHOW_WHEEL -> {
                     if (startWheelOwnerGate.isOwner(context)) {
                         gestures.showStartHoldWheel(context)
@@ -1230,6 +1254,7 @@ class ControllerHandler(
 
     internal fun releaseDriverShortcutState(context: DriverControllerContext) {
         mainThreadHandler.removeCallbacks(context.shortcutLongPressRunnable)
+        mainThreadHandler.removeCallbacks(context.shortcutReturnRunnable)
         val update = context.shortcutState.reset()
         handleDriverShortcutUpdate(context, update)
         if (startWheelOwnerGate.release(context)) {
@@ -2671,7 +2696,8 @@ class ControllerHandler(
                 leftStickY = axes.leftY,
                 rightStickX = axes.rightX,
                 rightStickY = axes.rightY,
-                dpadFlags = context.inputMap
+                dpadFlags = context.inputMap,
+                eventTimeMs = SystemClock.uptimeMillis()
             )
         )
     }
@@ -3487,6 +3513,11 @@ class ControllerHandler(
                 }
                 DriverControllerShortcutStateMachine.Action.CANCEL_LONG_PRESS ->
                     mainThreadHandler.removeCallbacks(context.shortcutLongPressRunnable)
+                DriverControllerShortcutStateMachine.Action.RETURN_STARTED -> {
+                    // Kept on the clock like the system side, so both paths fade for the same time.
+                    mainThreadHandler.removeCallbacks(context.shortcutReturnRunnable)
+                    mainThreadHandler.postDelayed(context.shortcutReturnRunnable, StartWheelLayout.RETURN_MS)
+                }
                 DriverControllerShortcutStateMachine.Action.SHOW_WHEEL -> {
                     mainThreadHandler.post {
                         if (isContextUsable(context) && startWheelOwnerGate.isOwner(context)) {
@@ -3691,7 +3722,8 @@ class ControllerHandler(
                 leftStickX,
                 leftStickY,
                 rightStickX,
-                rightStickY
+                rightStickY,
+                android.os.SystemClock.uptimeMillis()
             )
         } else {
             null

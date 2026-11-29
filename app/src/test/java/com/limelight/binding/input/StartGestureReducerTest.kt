@@ -7,10 +7,12 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
- * The system-controller side of the wheel: one ring of eight sectors, and whichever control is let
- * go first runs the item it points at.
+ * The system-controller side of the wheel: one ring of eight sectors. Pushing highlights, releasing
+ * Start runs, and an item that was just left fades for a moment first.
  */
 class StartGestureReducerTest {
     /** Slot, stick vector and action, spelled out rather than read back from the table under test. */
@@ -53,18 +55,21 @@ class StartGestureReducerTest {
 
             assertEquals("slot $slot", slot, selected.wheel.slot)
             assertEquals("slot $slot", action, selected.wheel.highlighted)
+            assertFalse("slot $slot", selected.wheel.returning)
             assertTrue("slot $slot", selected.actions.contains(StartGestureReducer.EventAction.SELECTION_CHANGED))
         }
     }
 
     @Test
-    fun analogSelectionNeedsTwoStableFramesAndKeepsThroughHysteresis() {
+    fun analogSelectionNeedsTwoStableFramesAndKeepsUntilTheStickIsNearlyCentred() {
         val reducer = wheel()
 
         assertNull(reducer.pull(0.9f, 0f, frames = 1).wheel.highlighted)
         assertEquals(StartWheelAction.MOUSE, reducer.pull(0.9f, 0f, frames = 1).wheel.highlighted)
-        // Inside the release band the highlight stays.
-        assertEquals(StartWheelAction.MOUSE, reducer.pull(0.40f, 0f, frames = 1).wheel.highlighted)
+        // Between the two thresholds an item that is pointed at stays pointed at.
+        assertEquals(StartWheelAction.MOUSE, reducer.pull(0.45f, 0f, frames = 1).wheel.highlighted)
+        assertEquals(StartWheelAction.MOUSE, reducer.pull(0.41f, 0f, frames = 1).wheel.highlighted)
+        assertTrue(reducer.pull(0.39f, 0f, frames = 1).wheel.returning)
     }
 
     @Test
@@ -75,22 +80,105 @@ class StartGestureReducerTest {
 
         assertNull(drifting.wheel.highlighted)
         assertFalse(drifting.consumeAllInput)
-        assertNull(reducer.letGo().committedAction)
-        assertEquals(StartGestureReducer.State.WHEEL_VISIBLE, reducer.state())
+        assertNull(reducer.onStartUp(1200).committedAction)
+        assertEquals(StartGestureReducer.State.IDLE, reducer.state())
     }
 
     @Test
-    fun releasingTheStickRunsTheItemAndClosesTheWheel() {
+    fun lettingTheStickGoOnlyFadesTheItemAndStartStillRunsIt() {
         val reducer = wheel().also { it.pull(0.9f, 0f) }
 
         val letGo = reducer.letGo()
 
-        assertEquals(StartWheelAction.MOUSE, letGo.committedAction)
-        assertTrue(letGo.actions.contains(StartGestureReducer.EventAction.HIDE_WHEEL))
-        assertTrue(letGo.actions.contains(StartGestureReducer.EventAction.COMMIT_ACTION))
-        assertEquals(StartGestureReducer.State.WAIT_FOR_RELEASE, reducer.state())
-        assertNull(reducer.onStartUp(900).committedAction)
+        // Nothing runs on the stick: the item waits for Start, and keeps the input until then.
+        assertNull(letGo.committedAction)
+        assertEquals(StartWheelAction.MOUSE, letGo.wheel.highlighted)
+        assertTrue(letGo.wheel.returning)
+        assertTrue(letGo.actions.contains(StartGestureReducer.EventAction.RETURN_STARTED))
+        assertTrue(letGo.consumeAllInput)
+        assertEquals(StartGestureReducer.State.WHEEL_VISIBLE, reducer.state())
+
+        val release = reducer.onStartUp(1170)
+
+        // 70 ms after the stick: thumbs letting go of both never leave in the same instant.
+        assertEquals(StartWheelAction.MOUSE, release.committedAction)
+        // Nothing is held any more, so the game has its input back at once.
         assertEquals(StartGestureReducer.State.IDLE, reducer.state())
+    }
+
+    @Test
+    fun theItemIsGoneOnceItsTimeHasRunOut() {
+        val reducer = wheel().also { it.pull(0.9f, 0f) }
+        reducer.letGo(1100)
+
+        assertEquals(StartWheelAction.MOUSE, reducer.expire(1549).wheel.highlighted)
+
+        val gone = reducer.expire(1550)
+
+        assertEquals(-1, gone.wheel.slot)
+        assertNull(gone.wheel.highlighted)
+        assertFalse(gone.wheel.returning)
+        assertTrue(gone.actions.contains(StartGestureReducer.EventAction.SELECTION_CHANGED))
+        val release = reducer.onStartUp(1600)
+        assertFalse(release.actions.contains(StartGestureReducer.EventAction.COMMIT_ACTION))
+        assertEquals(StartGestureReducer.State.IDLE, reducer.state())
+    }
+
+    @Test
+    fun pointingAgainDuringTheFadeKeepsTheItem() {
+        val reducer = wheel().also { it.pull(0.9f, 0f) }
+        assertTrue(reducer.letGo(1100).wheel.returning)
+
+        val again = reducer.pull(0.9f, 0f, at = 1300)
+
+        assertEquals(StartWheelAction.MOUSE, again.wheel.highlighted)
+        assertFalse(again.wheel.returning)
+        assertEquals(StartWheelAction.MOUSE, reducer.expire(1550).wheel.highlighted)
+        assertEquals(StartWheelAction.MOUSE, reducer.onStartUp(1600).committedAction)
+    }
+
+    @Test
+    fun anotherItemCanBePickedWhileTheFirstFades() {
+        val reducer = wheel().also { it.pull(0.9f, 0f) }
+        reducer.letGo(1100)
+
+        assertEquals(StartWheelAction.PERFORMANCE_TOGGLE, reducer.pull(-0.9f, 0f, at = 1300).wheel.highlighted)
+        assertEquals(StartWheelAction.PERFORMANCE_TOGGLE, reducer.onStartUp(1400).committedAction)
+    }
+
+    @Test
+    fun aLateTimerChangesNothingOnceTheWheelIsGone() {
+        val reducer = wheel().also { it.pull(0.9f, 0f) }
+        reducer.letGo(1100)
+        assertEquals(StartWheelAction.MOUSE, reducer.onStartUp(1200).committedAction)
+
+        val late = reducer.expire(1600)
+
+        assertTrue(late.actions.isEmpty())
+        assertFalse(late.wheel.visible)
+    }
+
+    @Test
+    fun anInputThatArrivesAfterTheTimeEndsTheFadeItself() {
+        val reducer = wheel().also { it.pull(0.9f, 0f) }
+        assertTrue(reducer.letGo(1100).wheel.returning)
+
+        // No timer ran; the only thing that reported was the stick wobbling in the middle.
+        val wobble = reducer.pull(0.05f, 0.05f, frames = 1, at = 1700)
+
+        assertEquals(-1, wobble.wheel.slot)
+        assertFalse(wobble.wheel.returning)
+        assertNull(reducer.onStartUp(1750).committedAction)
+    }
+
+    @Test
+    fun turningOntoTheCutBetweenTwoSectorsFadesTheItem() {
+        val reducer = wheel().also { it.pull(0.9f, 0f) }
+        val cut = direction(112.5f)
+        val justInside = direction(107f)
+
+        assertTrue(reducer.pull(cut.first, cut.second, frames = 1).wheel.returning)
+        assertEquals(StartWheelAction.MOUSE, reducer.pull(justInside.first, justInside.second, frames = 1).wheel.highlighted)
     }
 
     @Test
@@ -107,7 +195,7 @@ class StartGestureReducerTest {
     }
 
     @Test
-    fun releasingWithNothingHighlightedRunsNothing() {
+    fun releasingWithNothingPointedAtRunsNothing() {
         val reducer = wheel()
 
         val release = reducer.onStartUp(900)
@@ -129,10 +217,10 @@ class StartGestureReducerTest {
         assertFalse(held.consumeAllInput)
         assertFalse(held.sendNeutralState)
 
-        val letGo = reducer.letGo()
-        assertNull(letGo.committedAction)
-        reducer.pull(0.9f, 0f)
-        assertEquals(StartWheelAction.MOUSE, reducer.letGo().committedAction)
+        assertNull(reducer.letGo().committedAction)
+        assertEquals(StartWheelAction.MOUSE, reducer.pull(0.9f, 0f).wheel.highlighted)
+        assertTrue(reducer.letGo().wheel.returning)
+        assertEquals(StartWheelAction.MOUSE, reducer.onStartUp(1200).committedAction)
     }
 
     @Test
@@ -153,7 +241,7 @@ class StartGestureReducerTest {
 
         assertEquals(-1, relaxed.wheel.slot)
         assertFalse(relaxed.consumeAllInput)
-        assertNull(reducer.onStartUp(900, leftStickY = -0.9f).committedAction)
+        assertNull(reducer.onStartUp(1200, leftStickY = -0.9f).committedAction)
 
         // Once it has rested, the same stick chooses as usual.
         val rested = wheel(heldLeftY = -0.9f, heldRightX = 0.9f)
@@ -162,7 +250,7 @@ class StartGestureReducerTest {
     }
 
     @Test
-    fun aHighlightDoesNotLingerWhenAHeldStickTakesOver() {
+    fun anEmptySectorDoesNotLingerWhenAHeldStickTakesOver() {
         val reducer = wheel(heldStickX = 0.9f, isItemAvailable = { it != StartWheelAction.GAME_BAR })
         assertEquals(3, reducer.pull(0.9f, 0f, rightX = 0.9f, rightY = 0.9f).wheel.slot)
 
@@ -170,12 +258,13 @@ class StartGestureReducerTest {
         val leftBehind = reducer.pull(0.9f, 0f, frames = 1)
 
         assertEquals(-1, leftBehind.wheel.slot)
+        assertFalse(leftBehind.wheel.returning)
         assertTrue(leftBehind.actions.contains(StartGestureReducer.EventAction.SELECTION_CHANGED))
-        assertNull(reducer.onStartUp(900, leftStickX = 0.9f).committedAction)
+        assertNull(reducer.onStartUp(1200, leftStickX = 0.9f).committedAction)
     }
 
     @Test
-    fun aTappedDpadDirectionRunsOnReleaseAndCanChangeFirst() {
+    fun aTappedDpadDirectionPointsAndCanChangeBeforeStartIsReleased() {
         val changing = wheel()
         assertEquals(
             StartWheelAction.MENU,
@@ -185,7 +274,8 @@ class StartGestureReducerTest {
             StartWheelAction.MOUSE,
             changing.pull(0f, 0f, dpad = ControllerPacket.RIGHT_FLAG, frames = 1).wheel.highlighted
         )
-        assertEquals(StartWheelAction.MOUSE, changing.letGo().committedAction)
+        assertTrue(changing.letGo().wheel.returning)
+        assertEquals(StartWheelAction.MOUSE, changing.onStartUp(1170).committedAction)
 
         val diagonal = wheel()
         assertEquals(
@@ -196,22 +286,28 @@ class StartGestureReducerTest {
                 frames = 1
             ).wheel.highlighted
         )
-        assertEquals(StartWheelAction.DISCONNECT, diagonal.letGo().committedAction)
+        assertEquals(StartWheelAction.DISCONNECT, diagonal.onStartUp(1100).committedAction)
     }
 
     @Test
-    fun theControlThatChoseRunsWhenItIsReleasedEvenIfAnotherIsHeld() {
-        // The right stick chooses; the left stick keeps walking.
+    fun theHighlightFollowsWhicheverControlSteers() {
+        // The right stick chooses while the left one is pushed elsewhere.
         val sticks = wheel()
         sticks.pull(0.5f, -0.9f, rightX = 0.9f)
-        assertEquals(StartWheelAction.MOUSE, sticks.pull(0.5f, -0.9f, rightX = 0f, frames = 1).committedAction)
+        assertEquals(StartWheelAction.MOUSE, sticks.pull(0.5f, -0.9f, rightX = 0.9f).wheel.highlighted)
 
-        // The D-pad chooses while a stick is pushed.
+        // The right stick is let go: the left one, still pushed, is what steers now.
+        assertEquals(StartWheelAction.GYRO, sticks.pull(0.5f, -0.9f, rightX = 0f).wheel.highlighted)
+
+        // The D-pad wins while it is held, and the stick takes over again once it is not.
         val dpad = wheel().also { it.pull(0f, 0f, rightX = 0.9f) }
-        dpad.pull(0f, 0f, rightX = 0.9f, frames = 1, dpad = ControllerPacket.UP_FLAG)
         assertEquals(
             StartWheelAction.MENU,
-            dpad.pull(0f, 0f, rightX = 0.9f, frames = 1).committedAction
+            dpad.pull(0f, 0f, rightX = 0.9f, frames = 1, dpad = ControllerPacket.UP_FLAG).wheel.highlighted
+        )
+        assertEquals(
+            StartWheelAction.MOUSE,
+            dpad.pull(0f, 0f, rightX = 0.9f).wheel.highlighted
         )
     }
 
@@ -224,15 +320,16 @@ class StartGestureReducerTest {
         assertEquals(1, empty.wheel.slot)
         assertTrue(empty.wheel.emptySlot)
         assertNull(empty.wheel.highlighted)
-        assertNull(reducer.letGo().committedAction)
+        // There was nothing there to run, so nothing is kept a moment longer.
+        assertEquals(-1, reducer.letGo().wheel.slot)
         assertEquals(StartGestureReducer.State.WHEEL_VISIBLE, reducer.state())
-        assertFalse(reducer.onStartUp(900).actions.contains(StartGestureReducer.EventAction.COMMIT_ACTION))
+        assertFalse(reducer.onStartUp(1200).actions.contains(StartGestureReducer.EventAction.COMMIT_ACTION))
     }
 
     @Test
     fun theMenuRunsThroughItsOwnRequestAndAFailureRollsBack() {
         val opening = wheel().also { it.pull(0f, -0.9f) }
-        val request = opening.letGo()
+        val request = opening.onStartUp(1100)
         assertEquals(StartWheelAction.MENU, request.committedAction)
         assertTrue(request.actions.contains(StartGestureReducer.EventAction.OPEN_GAME_MENU))
         assertNotNull(request.menuOpenRequestId)
@@ -241,8 +338,9 @@ class StartGestureReducerTest {
         assertEquals(StartGestureReducer.State.MENU_ACTIVE, opening.state())
         assertTrue(opened.consumeAllInput)
 
+        // Start is let go while the stick still points at the menu.
         val failing = wheel().also { it.pull(0f, -0.9f) }
-        val failedRequest = failing.letGo()
+        val failedRequest = failing.onStartUp(1100, leftStickY = -0.9f)
         val failed = failing.onGameMenuOpenResult(requireNotNull(failedRequest.menuOpenRequestId), false)
         assertEquals(StartGestureReducer.State.WAIT_FOR_RELEASE, failing.state())
         assertTrue(failed.consumeAllInput)
@@ -312,21 +410,31 @@ class StartGestureReducerTest {
         it.onLongPressTimeout(850, true, leftStickX = heldStickX, leftStickY = heldLeftY, rightStickX = heldRightX)
     }
 
-    /** Holds a direction for [frames] reports; analog selection needs two stable frames. */
+    /** A stick pushed fully in [degrees], clockwise from up. */
+    private fun direction(degrees: Float): Pair<Float, Float> {
+        val angle = Math.toRadians(degrees.toDouble())
+        return sin(angle).toFloat() to -cos(angle).toFloat()
+    }
+
+    /** Holds a direction for [frames] reports at the time [at]; analog selection needs two stable frames. */
     private fun StartGestureReducer.pull(
         leftX: Float,
         leftY: Float,
         rightX: Float = 0f,
         rightY: Float = 0f,
         dpad: Int = 0,
-        frames: Int = 2
+        frames: Int = 2,
+        at: Long = 1000
     ): StartGestureReducer.Update {
-        var update = onSelection(leftX, leftY, rightX, rightY, dpad)
-        repeat(frames - 1) { update = onSelection(leftX, leftY, rightX, rightY, dpad) }
+        var update = onSelection(leftX, leftY, rightX, rightY, dpad, at)
+        repeat(frames - 1) { update = onSelection(leftX, leftY, rightX, rightY, dpad, at) }
         return update
     }
 
-    /** Back to the middle: the release that runs the highlighted item. */
-    private fun StartGestureReducer.letGo(): StartGestureReducer.Update =
-        onSelection(0f, 0f, 0f, 0f, 0)
+    /** Back to the middle at the time [at]: what was pointed at starts to fade. */
+    private fun StartGestureReducer.letGo(at: Long = 1100): StartGestureReducer.Update =
+        onSelection(0f, 0f, 0f, 0f, 0, at)
+
+    /** The timer that ends a fade goes off at [at]. */
+    private fun StartGestureReducer.expire(at: Long): StartGestureReducer.Update = onSelectionExpired(at)
 }

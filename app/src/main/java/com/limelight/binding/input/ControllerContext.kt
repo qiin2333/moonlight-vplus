@@ -172,6 +172,9 @@ class InputDeviceContext internal constructor(
     internal val startLongPressRunnable = Runnable {
         handler.onSystemStartLongPress(this)
     }
+    internal val startReturnRunnable = Runnable {
+        handler.onSystemStartReturnElapsed(this)
+    }
 
     override fun isLocalInputCaptureActive(): Boolean = startGesture.isLocalInputCaptureActive()
     var name: String? = null
@@ -577,6 +580,9 @@ class DriverControllerContext(handler: ControllerHandler) : GenericControllerCon
     )
     internal val shortcutLongPressRunnable = Runnable {
         handler.onDriverShortcutLongPress(this)
+    }
+    internal val shortcutReturnRunnable = Runnable {
+        handler.onDriverReturnElapsed(this)
     }
 
     override fun isLocalInputCaptureActive(): Boolean = shortcutState.isLocalInputCaptureActive()
