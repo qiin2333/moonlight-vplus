@@ -83,6 +83,19 @@ class DriverControllerShortcutStateMachineTest {
     }
 
     @Test
+    fun startReleasedAfterTheFadeRunsNothingEvenIfTheClockIsLate() {
+        val machine = machine().also { it.open() }
+        machine.pull(rightX = 0.9f)
+        assertTrue(machine.pull(frames = 1, at = 1000).wheel.returning)
+
+        // The clock that ends the fade runs on another thread and has not struck yet.
+        val released = machine.buttons(0, 1500)
+
+        assertNull(released.committedAction)
+        assertTrue(released.actions.contains(Action.HIDE_WHEEL))
+    }
+
+    @Test
     fun aTappedDpadDirectionRunsWhenStartIsReleased() {
         val machine = machine().also { it.open() }
 

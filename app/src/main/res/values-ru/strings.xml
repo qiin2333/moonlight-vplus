@@ -347,7 +347,7 @@
     <string name="title_checkbox_mouse_emulation">Режим мыши геймпада (устар.)</string>
     <string name="summary_checkbox_mouse_emulation">Устаревшая настройка сохранена для старых переводов и резервных копий.</string>
     <string name="title_checkbox_enable_start_key_menu">Круговое меню при удержании Start</string>
-    <string name="summary_checkbox_enable_start_key_menu">Удерживайте Start, чтобы открыть колесо: наведите стик или крестовину на один из восьми пунктов и отпустите Start, и пункт выполнится. Если ничего не выбрано, отпускание Start ничего не выполняет. Отключите, чтобы выключить этот ярлык.</string>
+    <string name="summary_checkbox_enable_start_key_menu">Удерживайте Start, чтобы открыть колесо: наведите стик или крестовину на один из восьми пунктов и отпустите Start, и пункт выполнится. Чтобы отменить выбор, уберите стик или крестовину с пункта и держите Start, пока не исчезнет подсветка. Отключите, чтобы выключить этот ярлык.</string>
     <string name="title_controller_diagnostic">Проверка сочетаний геймпада</string>
     <string name="summary_controller_diagnostic">Изучение и проверка сочетаний кнопок</string>
     <string name="controller_diag_title">Проверка сочетаний геймпада</string>
@@ -367,7 +367,7 @@
     <string name="controller_diag_path_system">Системный ввод Android</string>
     <string name="controller_diag_path_usb_takeover">USB-драйвер V+</string>
     <string name="controller_diag_path_unavailable">Недоступно</string>
-    <string name="usb_shortcut_hold_hint">Наведите стик или крестовину на один из восьми пунктов и отпустите Start; верните стик в центр, чтобы отменить</string>
+    <string name="usb_shortcut_hold_hint">Наведите стик или крестовину на один из восьми пунктов и отпустите Start; для отмены дождитесь угасания пункта и отпустите Start</string>
     <!-- Start hold wheel: only item names live on the wheel; the hint below it is its whole legend -->
     <string name="start_wheel_item_menu">Игровое меню</string>
     <string name="start_wheel_item_mouse">Мышь</string>
@@ -377,7 +377,7 @@
     <string name="start_wheel_item_disconnect">Отключить</string>
     <string name="start_wheel_disconnecting">Отключение</string>
     <string name="start_wheel_control_run">Пуск</string>
-    <string name="start_wheel_hint_recenter_cancels">Верните стик в центр для отмены</string>
+    <string name="start_wheel_hint_cancel">Чтобы отменить, отпустите Start, когда подсветка погаснет</string>
     <string name="start_wheel_control_cancel">Отмена</string>
     <string name="start_wheel_item_gyro">Гироскоп</string>
     <string name="start_wheel_item_game_bar">Game Bar</string>
@@ -407,11 +407,11 @@
     <string name="controller_diag_no_buttons_pressed">Нет нажатых кнопок</string>
     <string name="controller_diag_available_shortcuts">Доступные сочетания</string>
     <string name="controller_diag_shortcut_menu_title">Игровое меню</string>
-    <string name="controller_diag_shortcut_menu_system">Удерживайте Start. Когда появится колесо, нажмите ↑ на крестовине и отпустите Start, чтобы открыть меню.</string>
-    <string name="controller_diag_shortcut_menu_usb">Удерживайте Start. Когда появится колесо, нажмите ↑ на крестовине и отпустите Start, чтобы открыть меню.</string>
+    <string name="controller_diag_shortcut_menu_system">Удерживайте Start. Когда появится колесо, удерживайте ↑ на крестовине и отпустите Start, чтобы открыть меню.</string>
+    <string name="controller_diag_shortcut_menu_usb">Удерживайте Start. Когда появится колесо, удерживайте ↑ на крестовине и отпустите Start, чтобы открыть меню.</string>
     <string name="controller_diag_shortcut_menu_pending">Запустите тест для определения пути ввода и проверки сочетания.</string>
     <string name="controller_diag_shortcut_mouse_title">Режим мыши</string>
-    <string name="controller_diag_shortcut_mouse_usb">Удерживайте Start. Когда появится колесо, нажмите вправо на крестовине и отпустите Start, чтобы переключить мышь.</string>
+    <string name="controller_diag_shortcut_mouse_usb">Удерживайте Start. Когда появится колесо, удерживайте вправо на крестовине и отпустите Start, чтобы переключить мышь.</string>
     <string name="controller_diag_shortcut_exit_title">Выход</string>
     <string name="controller_diag_shortcut_exit_summary">Нажмите Start, Select, LB и RB одновременно.</string>
     <string name="controller_diag_shortcut_performance_title">Переключить статистику</string>

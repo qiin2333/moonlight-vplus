@@ -7,7 +7,6 @@ import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -31,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -132,6 +132,10 @@ private val WheelCompactBelow = 340.dp
 /** Room kept under the legend for the system navigation bar, so the key hints stay readable. */
 private val FOOTER_SAFETY = 28.dp
 
+/** The line round a key cap, and the room between the cap and the word for what the key does. */
+private val KeyCapBorder = 1.dp
+private val KeyHintGap = 7.dp
+
 private val SECTOR_COUNT = StartWheelLayout.slotCount
 private val SECTOR_DEGREES = 360f / SECTOR_COUNT
 
@@ -229,13 +233,14 @@ private fun StartWheelDisc(state: StartWheelUiState, modifier: Modifier = Modifi
             maxWidth * 0.86f,
             WheelMaxSize
         ).coerceAtLeast(WheelMinSize)
+        val legendWidth = maxWidth
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Wheel(wheelSize, wheel, itemVisuals, accent, inkOnAccent, compact, typography)
             Spacer(Modifier.height(typography.legendGap))
-            WheelLegend(typography)
+            WheelLegend(typography, legendWidth)
         }
     }
 }
@@ -709,8 +714,9 @@ private fun WheelHub(
     modifier: Modifier = Modifier
 ) {
     val highlighted = wheel.highlighted?.let(itemVisuals::get)
+    // A sector with no item lights up like any other, but nothing would run from it, so the mark stays.
     val markAlpha by animateFloatAsState(
-        targetValue = if (wheel.slot >= 0) 0f else 1f,
+        targetValue = if (wheel.highlighted != null) 0f else 1f,
         animationSpec = tween(SELECTION_MS),
         label = "startWheelMarkAlpha"
     )
@@ -795,18 +801,30 @@ private fun MoonWheelMark(accent: Color, modifier: Modifier = Modifier) {
     }
 }
 
-/** The key that runs an item, and how a choice is called off. */
+/**
+ * The key that runs an item, and how a choice is called off. Only the hint grows with the language
+ * and the font scale, so it is the one that gives way to keep the legend on one line.
+ */
 @Composable
-private fun WheelLegend(typography: WheelTypography) {
+private fun WheelLegend(typography: WheelTypography, maxWidth: Dp) {
+    val runLabel = stringResource(R.string.start_wheel_control_run)
+    val hint = stringResource(R.string.start_wheel_hint_cancel)
+    val hintSize = fittedFontSize(
+        text = hint,
+        base = typography.keyLabel,
+        fontWeight = FontWeight.Medium,
+        maxWidth = maxWidth - keyHintWidth("START", runLabel, typography) - typography.legendGap,
+        density = LocalDensity.current
+    )
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(typography.legendGap)
     ) {
-        KeyHint("START", stringResource(R.string.start_wheel_control_run), emphasized = true, typography)
+        KeyHint("START", runLabel, emphasized = true, typography)
         Text(
-            text = stringResource(R.string.start_wheel_hint_recenter_cancels),
+            text = hint,
             color = WheelText.copy(alpha = 0.55f),
-            fontSize = typography.keyLabel,
+            fontSize = hintSize,
             lineHeight = typography.itemTitleLine,
             fontWeight = FontWeight.Medium,
             maxLines = 1
@@ -826,13 +844,13 @@ private fun KeyHint(
     val ink = WheelText.copy(alpha = if (emphasized) 0.96f else 0.80f)
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp)
+        horizontalArrangement = Arrangement.spacedBy(KeyHintGap)
     ) {
         Text(
             text = key,
             modifier = Modifier
                 .clip(capShape)
-                .border(1.dp, ink.copy(alpha = if (emphasized) 0.9f else 0.55f), capShape)
+                .border(KeyCapBorder, ink.copy(alpha = if (emphasized) 0.9f else 0.55f), capShape)
                 .padding(horizontal = typography.keyCapPaddingH, vertical = typography.keyCapPaddingV),
             color = ink,
             fontSize = typography.keyCap,
@@ -848,6 +866,32 @@ private fun KeyHint(
             fontWeight = FontWeight.Medium,
             maxLines = 1
         )
+    }
+}
+
+/**
+ * Width [KeyHint] takes for [key] and [label]. The legend measures it to know how much is left for
+ * the hint beside it; the border, the padding and the gap are the ones [KeyHint] lays out with.
+ */
+@Composable
+private fun keyHintWidth(key: String, label: String, typography: WheelTypography): Dp {
+    val density = LocalDensity.current
+    val surrounding = LocalTextStyle.current
+    val textMeasurer = rememberTextMeasurer()
+    return remember(textMeasurer, key, label, typography, density, surrounding) {
+        fun width(text: String, size: TextUnit, weight: FontWeight): Float = textMeasurer.measure(
+            text = AnnotatedString(text),
+            style = surrounding.merge(TextStyle(fontSize = size, fontWeight = weight)),
+            density = density,
+            softWrap = false,
+            maxLines = 1
+        ).size.width.toFloat()
+
+        val text = width(key, typography.keyCap, FontWeight.Bold) +
+            width(label, typography.keyLabel, FontWeight.Medium)
+        with(density) {
+            text.toDp() + (typography.keyCapPaddingH + KeyCapBorder) * 2 + KeyHintGap
+        }
     }
 }
 
@@ -890,11 +934,13 @@ private fun fittedFontSize(
     density: Density
 ): TextUnit {
     val textMeasurer = rememberTextMeasurer()
-    return remember(textMeasurer, text, base, fontWeight, maxWidth) {
+    // Measured the way the text is drawn: on top of whatever style the surroundings provide.
+    val surrounding = LocalTextStyle.current
+    return remember(textMeasurer, text, base, fontWeight, maxWidth, density, surrounding) {
         val allowed = with(density) { maxWidth.toPx() }
         val measured = textMeasurer.measure(
             text = AnnotatedString(text),
-            style = TextStyle(fontSize = base, fontWeight = fontWeight),
+            style = surrounding.merge(TextStyle(fontSize = base, fontWeight = fontWeight)),
             density = density,
             softWrap = false,
             maxLines = 1

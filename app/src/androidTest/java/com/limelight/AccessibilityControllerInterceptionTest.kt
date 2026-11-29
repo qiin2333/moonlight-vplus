@@ -600,7 +600,7 @@ class AccessibilityControllerInterceptionTest {
                 assertTrue(send(service, key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_START, deviceId)))
                 assertEquals(ControllerPacket.BACK_FLAG, context.inputMap)
                 context.startGesture.onLongPressTimeout(SystemClock.uptimeMillis() + 1000, true)
-                context.startGesture.onSelection(1f, 0f, 0f, 0f, context.inputMap)
+                context.startGesture.onSelection(1f, 0f, 0f, 0f, context.inputMap, SystemClock.uptimeMillis())
                 assertTrue(context.isLocalInputCaptureActive())
                 KeyboardAccessibilityService.setIntercepting(false)
                 assertEquals(0, context.inputMap)

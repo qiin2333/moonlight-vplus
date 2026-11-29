@@ -168,7 +168,68 @@ class StartGestureReducerTest {
 
         assertEquals(-1, wobble.wheel.slot)
         assertFalse(wobble.wheel.returning)
+        assertTrue(wobble.actions.contains(StartGestureReducer.EventAction.SELECTION_CHANGED))
         assertNull(reducer.onStartUp(1750).committedAction)
+    }
+
+    @Test
+    fun aDirectionPushedAfterItsTimeRanOutIsWhatRuns() {
+        val reducer = wheel().also { it.pull(0.9f, 0f) }
+        reducer.letGo(1100)
+
+        // The timer ran late, so this D-pad press is the first report since the fade was due.
+        val pushed = reducer.pull(0f, 0f, dpad = ControllerPacket.UP_FLAG, frames = 1, at = 1600)
+
+        assertEquals(StartWheelAction.MENU, pushed.wheel.highlighted)
+        assertEquals(StartWheelAction.MENU, reducer.onStartUp(1700).committedAction)
+    }
+
+    @Test
+    fun aLateTimerDoesNotKeepTheItemRunnable() {
+        val reducer = wheel().also { it.pull(0.9f, 0f) }
+        reducer.letGo(1100)
+
+        // The timer has not run; Start is let go once the item has faded.
+        val release = reducer.onStartUp(1550)
+
+        assertNull(release.committedAction)
+        assertFalse(release.actions.contains(StartGestureReducer.EventAction.COMMIT_ACTION))
+        assertEquals(StartGestureReducer.State.IDLE, reducer.state())
+    }
+
+    @Test
+    fun aReleaseMadeInTimeStillRunsAfterTheClockHasStruck() {
+        val reducer = wheel().also { it.pull(0.9f, 0f) }
+        reducer.letGo(1100)
+        // The clock ran first; the stick wobbling in the middle afterwards is not another choice.
+        assertEquals(-1, reducer.expire(1550).wheel.slot)
+        assertEquals(-1, reducer.pull(0.05f, 0.05f, frames = 1, at = 1560).wheel.slot)
+
+        val release = reducer.onStartUp(1540)
+
+        assertEquals(StartWheelAction.MOUSE, release.committedAction)
+    }
+
+    @Test
+    fun pointingAtAnEmptySectorAfterTheFadeForgetsTheFadedItem() {
+        val reducer = wheel(isItemAvailable = { it != StartWheelAction.GAME_BAR }).also { it.pull(0.9f, 0f) }
+        reducer.letGo(1100)
+        assertEquals(-1, reducer.expire(1550).wheel.slot)
+
+        assertEquals(3, reducer.pull(0.7f, 0.7f, at = 1560).wheel.slot)
+        assertEquals(-1, reducer.letGo(at = 1570).wheel.slot)
+
+        assertNull(reducer.onStartUp(1540).committedAction)
+    }
+
+    @Test
+    fun aStickOnItsWayBackKeepsTheItemItIsLeaving() {
+        val reducer = wheel().also { it.pull(0.9f, 0f) }
+
+        // Leaning towards the menu, but not pushed hard enough to pick it from nothing: so not hard
+        // enough to pick it over what is pointed at either.
+        assertEquals(StartWheelAction.MOUSE, reducer.pull(0.15f, -0.45f).wheel.highlighted)
+        assertEquals(StartWheelAction.MENU, reducer.pull(0.15f, -0.65f).wheel.highlighted)
     }
 
     @Test

@@ -143,6 +143,9 @@ internal fun hostStickYToWheelAxis(value: Short): Float = -value.toFloat() / 327
  * Start and the stick together never leave at the same instant, so without that moment of grace the
  * stick would come first and the choice would be lost.
  *
+ * A control that is on its way back does not choose. Between the push that lets go of an item and
+ * the push that picks one, the item pointed at stays whichever way it leans.
+ *
  * Start itself keeps reaching the game until the wheel is first steered: games that use a long press
  * of Start for their own menus are why the gesture exists, so the first push is what takes the input
  * away from the host. From then on input is captured locally until everything has been released.
@@ -201,6 +204,8 @@ internal class StartGestureReducer(
     private var selectedSlot = -1
     private var returning = false
     private var returnDeadlineMs = 0L
+    /** The item whose fade the clock has ended, kept for a release of Start that was made before that. */
+    private var fadedSlot = -1
     private var lastEventTimeMs = 0L
     /** Where each control pointed when the wheel appeared, or NaN once it is let go or clearly turns. */
     private val heldDirections = FloatArray(InputSource.entries.size) { Float.NaN }
@@ -286,9 +291,27 @@ internal class StartGestureReducer(
         )
         forgetLetGoDirections(leftStickX, leftStickY, rightStickX, rightStickY, dpadAxis)
         // A stick at rest reports nothing, so the timer is what usually ends a return. This covers a
-        // timer that ran late behind an input that was already on its way.
-        if (returning && eventTimeMs >= returnDeadlineMs) return endReturn()
+        // timer that ran late behind an input that was already on its way, which then counts as
+        // what is pointed at now.
+        val fadeEnded = returning && eventTimeMs >= returnDeadlineMs
+        if (fadeEnded) endReturn()
+        val update = steer(dpadAxis, leftStickX, leftStickY, rightStickX, rightStickY)
+        // The overlay has to hear that the item is gone, whatever this report points at.
+        return if (fadeEnded && EventAction.SELECTION_CHANGED !in update.actions) {
+            update.copy(actions = listOf(EventAction.SELECTION_CHANGED) + update.actions)
+        } else {
+            update
+        }
+    }
 
+    /** Follows whatever control is steering now; what was pointed at before does not matter. */
+    private fun steer(
+        dpadAxis: Pair<Float, Float>,
+        leftStickX: Float,
+        leftStickY: Float,
+        rightStickX: Float,
+        rightStickY: Float
+    ): Update {
         inputSource = resolveInputSource(
             leftStickX,
             leftStickY,
@@ -325,6 +348,8 @@ internal class StartGestureReducer(
         returning = false
         if (next == selectedSlot && !wasReturning) return snapshot(sendNeutralState = captureStarted)
         selectedSlot = next
+        // An item faded out earlier is not what releasing Start would run any more.
+        fadedSlot = -1
         return snapshot(
             actions = listOf(EventAction.SELECTION_CHANGED),
             sendNeutralState = captureStarted
@@ -406,12 +431,17 @@ internal class StartGestureReducer(
             return snapshot(actions = actions)
         }
         actions += EventAction.HIDE_WHEEL
-        if (!wheelInputCaptured || highlightedItem() == null) {
+        // The clock that ends a fade and the release of Start race each other on a busy main thread,
+        // so the release is judged by its own time: made before the deadline it runs the item, made
+        // after it nothing runs.
+        if (returning && eventTimeMs >= returnDeadlineMs) endReturn()
+        val item = highlightedItem() ?: fadedItem(eventTimeMs)
+        if (!wheelInputCaptured || item == null) {
             clearStartGesture()
             state = State.IDLE
             return snapshot(actions = actions)
         }
-        return commitSelectedAction(actions)
+        return commitSelectedAction(item)
     }
 
     @Synchronized
@@ -561,14 +591,14 @@ internal class StartGestureReducer(
     }
 
     private fun commitSelectedAction(
+        committed: StartWheelAction,
         initialActions: List<EventAction> = listOf(
             EventAction.CANCEL_LONG_PRESS,
             EventAction.HIDE_WHEEL
         )
     ): Update {
-        val committed = highlightedItem()
         val actions = initialActions.toMutableList()
-        if (committed != null) actions += EventAction.COMMIT_ACTION
+        actions += EventAction.COMMIT_ACTION
         clearStartGesture()
         if (committed == StartWheelAction.MENU) {
             state = State.MENU_PENDING
@@ -613,6 +643,7 @@ internal class StartGestureReducer(
     private fun clearSelection() {
         selectedSlot = -1
         returning = false
+        fadedSlot = -1
         heldDirections.fill(Float.NaN)
         forgetDirectionCandidate()
     }
@@ -641,10 +672,24 @@ internal class StartGestureReducer(
     }
 
     private fun endReturn(): Update {
+        // Left for a release of Start that was made before this but reaches the wheel after it.
+        fadedSlot = selectedSlot
         returning = false
         selectedSlot = -1
         return snapshot(actions = listOf(EventAction.SELECTION_CHANGED))
     }
+
+    /**
+     * The item the clock has faded out, for a release of Start that was made before the fade ran out
+     * but arrives after the clock did. Only the time of the release counts, so only one made in time
+     * gets it; pointing at anything else meanwhile forgets the item.
+     */
+    private fun fadedItem(eventTimeMs: Long): StartWheelAction? =
+        if (selectedSlot < 0 && !returning && fadedSlot >= 0 && eventTimeMs < returnDeadlineMs) {
+            StartWheelLayout.action(fadedSlot)?.takeIf(isItemAvailable)
+        } else {
+            null
+        }
 
     /**
      * A control that is already pushed when the wheel appears is the player moving, not choosing.
@@ -805,12 +850,15 @@ internal class StartGestureReducer(
     /**
      * Sector the direction points at, or -1 while the control is back near the middle, or turned onto
      * the cut between two sectors. What counts as near the middle is further out for an item that is
-     * pointed at, so a stick springing back crosses it in one step.
+     * pointed at, so a stick springing back crosses it in one step. In between the two lines the
+     * control is on its way back rather than pushed at something else: the item stays, whichever way
+     * it leans.
      */
     private fun sectorForAxis(x: Float, y: Float): Int {
         val magnitude = axisMagnitude(x, y)
         val pointing = selectedSlot >= 0 && !returning
         if (magnitude < if (pointing) exitThreshold else enterThreshold) return -1
+        if (pointing && magnitude < enterThreshold) return selectedSlot
         val angle = angleOf(x, y)
         val nearest = nearestSector(angle)
         val fromCentre = angleDistance(angle, nearest * SECTOR_DEGREES)
