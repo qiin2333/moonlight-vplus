@@ -819,4 +819,8 @@
     <string name="special_key_select_all">Selecionar tudo</string>
     <string name="special_key_delete_success">%1$d teclas eliminadas</string>
     <string name="special_key_edit_hint">A combinação mantém-se se não a editar</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Editar</string>
+    <string name="special_key_edit_mode_hint">Arraste para ordenar · Toque para editar · − Remover</string>
+    <string name="special_key_key_removed">%1$s removida</string>
 </resources>

@@ -424,4 +424,8 @@
     <string name="special_key_select_all">Alle auswählen</string>
     <string name="special_key_delete_success">%1$d Tasten gelöscht</string>
     <string name="special_key_edit_hint">Die Kombination bleibt unverändert, solange du sie nicht bearbeitest</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Bearbeiten</string>
+    <string name="special_key_edit_mode_hint">Ziehen zum Sortieren · Tippen zum Bearbeiten · − Entfernen</string>
+    <string name="special_key_key_removed">%1$s entfernt</string>
 </resources>

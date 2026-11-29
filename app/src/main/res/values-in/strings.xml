@@ -352,4 +352,8 @@
     <string name="special_key_select_all">Pilih semua</string>
     <string name="special_key_delete_success">%1$d tombol dihapus</string>
     <string name="special_key_edit_hint">Kombinasi tombol tetap jika tidak diubah</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Edit</string>
+    <string name="special_key_edit_mode_hint">Seret untuk mengurutkan · Ketuk untuk mengedit · − Hapus</string>
+    <string name="special_key_key_removed">%1$s dihapus</string>
 </resources>

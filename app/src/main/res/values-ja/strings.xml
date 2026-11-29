@@ -313,4 +313,8 @@
     <string name="special_key_select_all">すべて選択</string>
     <string name="special_key_delete_success">%1$d 個のキーを削除しました</string>
     <string name="special_key_edit_hint">キー構成を編集しない限り、既存のキーコードは保持されます</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">編集</string>
+    <string name="special_key_edit_mode_hint">ドラッグで並べ替え · タップで編集 · − で削除</string>
+    <string name="special_key_key_removed">%1$s を削除しました</string>
 </resources>

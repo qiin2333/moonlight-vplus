@@ -347,4 +347,8 @@
     <string name="special_key_select_all">Velg alle</string>
     <string name="special_key_delete_success">Slettet %1$d taster</string>
     <string name="special_key_edit_hint">Kombinasjonen beholdes hvis du ikke endrer den</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Rediger</string>
+    <string name="special_key_edit_mode_hint">Dra for å sortere · Trykk for å redigere · − Fjern</string>
+    <string name="special_key_key_removed">Fjernet %1$s</string>
 </resources>

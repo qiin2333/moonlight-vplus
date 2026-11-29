@@ -352,4 +352,8 @@
     <string name="special_key_select_all">Επιλογή όλων</string>
     <string name="special_key_delete_success">Διαγράφηκαν %1$d πλήκτρα</string>
     <string name="special_key_edit_hint">Ο συνδυασμός παραμένει αν τον αλλάξεις</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Επεξεργασία</string>
+    <string name="special_key_edit_mode_hint">Σύρετε για σειρά · Αγγίξτε για επεξεργασία · − Αφαίρεση</string>
+    <string name="special_key_key_removed">Αφαιρέθηκε το %1$s</string>
 </resources>

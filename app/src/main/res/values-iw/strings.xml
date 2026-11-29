@@ -300,4 +300,8 @@
     <string name="special_key_select_all">בחר הכל</string>
     <string name="special_key_delete_success">%1$d מקשים נמחקו</string>
     <string name="special_key_edit_hint">צירוף המקשים נשמר אם לא תערוך אותו</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">עריכה</string>
+    <string name="special_key_edit_mode_hint">גרירה לסידור · הקשה לעריכה · − הסרה</string>
+    <string name="special_key_key_removed">%1$s הוסר</string>
 </resources>

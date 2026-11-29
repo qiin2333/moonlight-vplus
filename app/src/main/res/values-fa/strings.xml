@@ -148,4 +148,8 @@
     <string name="special_key_select_all">انتخاب همه</string>
     <string name="special_key_delete_success">%1$d کلید حذف شد</string>
     <string name="special_key_edit_hint">اگر ترکیب را ویرایش نکنید، بدون تغییر می‌ماند</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">ویرایش</string>
+    <string name="special_key_edit_mode_hint">برای مرتب‌سازی بکشید · برای ویرایش لمس کنید · − حذف</string>
+    <string name="special_key_key_removed">%1$s حذف شد</string>
 </resources>

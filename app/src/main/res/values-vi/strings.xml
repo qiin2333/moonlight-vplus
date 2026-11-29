@@ -370,4 +370,8 @@
     <string name="special_key_select_all">Chọn tất cả</string>
     <string name="special_key_delete_success">Đã xóa %1$d phím</string>
     <string name="special_key_edit_hint">Tổ hợp phím giữ nguyên nếu bạn không chỉnh sửa</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Sửa</string>
+    <string name="special_key_edit_mode_hint">Kéo để sắp xếp · Chạm để sửa · − Xóa</string>
+    <string name="special_key_key_removed">Đã xóa %1$s</string>
 </resources>

@@ -397,4 +397,8 @@
     <string name="special_key_select_all">Vybrat vše</string>
     <string name="special_key_delete_success">Smazáno kláves: %1$d</string>
     <string name="special_key_edit_hint">Kombinace zůstane nezměněna, pokud ji neupravíte</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Upravit</string>
+    <string name="special_key_edit_mode_hint">Tažením řadíte · Klepnutím upravíte · − Odebrat</string>
+    <string name="special_key_key_removed">Klávesa %1$s odebrána</string>
 </resources>

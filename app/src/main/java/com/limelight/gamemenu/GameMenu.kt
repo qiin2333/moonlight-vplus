@@ -2323,6 +2323,7 @@ class GameMenu(
         onCheck = ::toggleSpecialKeyCheck,
         onSelectAll = ::selectAllSpecialKeys,
         onDeleteChecked = ::deleteCheckedSpecialKeys,
+        onRemoveKey = ::removeSpecialKeyAt,
         onImport = ::showSpecialKeyImportDialog,
         onShare = { showSpecialKeyShareSelection(getSavedCustomKeys()) }
     )
@@ -2455,6 +2456,19 @@ class GameMenu(
     private fun editSpecialKey(index: Int) {
         val key = getSavedCustomKeys().getOrNull(index) ?: return
         showAddCustomKeyDialog(existingIndex = index, existing = key)
+    }
+
+    private fun removeSpecialKeyAt(index: Int) {
+        val keys = getSavedCustomKeys()
+        val key = keys.getOrNull(index) ?: return
+        val updated = keys.toMutableList().apply { removeAt(index) }
+        if (persistSpecialKeys(updated)) {
+            Toast.makeText(
+                game,
+                game.getString(R.string.special_key_key_removed, key.name),
+                Toast.LENGTH_SHORT
+            ).show()
+        }
     }
 
     /** 将编辑对话框收集的 Android 键码 tag 映射为 Windows 键码串；任一键码无法映射时返回 null。 */

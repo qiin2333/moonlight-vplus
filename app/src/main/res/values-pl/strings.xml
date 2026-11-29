@@ -421,4 +421,8 @@
     <string name="special_key_select_all">Zaznacz wszystko</string>
     <string name="special_key_delete_success">Usunięto klawiszy: %1$d</string>
     <string name="special_key_edit_hint">Kombinacja pozostaje bez zmian, jeśli jej nie edytujesz</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Edytuj</string>
+    <string name="special_key_edit_mode_hint">Przeciągnij, aby sortować · Dotknij, aby edytować · − Usuń</string>
+    <string name="special_key_key_removed">Usunięto klawisz %1$s</string>
 </resources>

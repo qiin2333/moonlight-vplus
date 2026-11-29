@@ -2336,4 +2336,8 @@
     <string name="special_key_select_all">Выбрать все</string>
     <string name="special_key_delete_success">Удалено клавиш: %1$d</string>
     <string name="special_key_edit_hint">Комбинация клавиш сохраняется, если её не изменять</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Правка</string>
+    <string name="special_key_edit_mode_hint">Перетащите для сортировки · Коснитесь для правки · − удалить</string>
+    <string name="special_key_key_removed">Клавиша %1$s удалена</string>
 </resources>

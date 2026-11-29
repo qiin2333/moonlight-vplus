@@ -148,4 +148,8 @@
     <string name="special_key_select_all">هەموو هەڵبژێرە</string>
     <string name="special_key_delete_success">%1$d کلیل سڕدرانەوە</string>
     <string name="special_key_edit_hint">ئەگەر تێوەڕێ نەکەیت، تێکەڵەی کلیل دەمێنێتەوە</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">دەستکاری</string>
+    <string name="special_key_edit_mode_hint">ڕاکێشان بۆ ڕیزکردن · دەست لێدان بۆ دەستکاری · − لابردن</string>
+    <string name="special_key_key_removed">کلیل %1$s لابرا</string>
 </resources>

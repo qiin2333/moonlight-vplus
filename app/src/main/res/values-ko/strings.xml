@@ -438,4 +438,8 @@
     <string name="special_key_select_all">모두 선택</string>
     <string name="special_key_delete_success">키 %1$d개를 삭제했습니다</string>
     <string name="special_key_edit_hint">키 조합을 수정하지 않으면 기존 키 코드가 유지됩니다</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">편집</string>
+    <string name="special_key_edit_mode_hint">드래그로 순서 변경 · 탭하여 편집 · − 삭제</string>
+    <string name="special_key_key_removed">%1$s 삭제됨</string>
 </resources>

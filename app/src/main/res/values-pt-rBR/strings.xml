@@ -404,4 +404,8 @@
     <string name="special_key_select_all">Selecionar tudo</string>
     <string name="special_key_delete_success">%1$d teclas excluídas</string>
     <string name="special_key_edit_hint">A combinação permanece se você não editá-la</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Editar</string>
+    <string name="special_key_edit_mode_hint">Arraste para reordenar · Toque para editar · − Remover</string>
+    <string name="special_key_key_removed">%1$s removida</string>
 </resources>

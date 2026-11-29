@@ -434,4 +434,8 @@
     <string name="special_key_select_all">Tout sélectionner</string>
     <string name="special_key_delete_success">%1$d touches supprimées</string>
     <string name="special_key_edit_hint">La combinaison reste inchangée tant que vous ne la modifiez pas</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Modifier</string>
+    <string name="special_key_edit_mode_hint">Glisser pour réordonner · Toucher pour modifier · − Retirer</string>
+    <string name="special_key_key_removed">%1$s retirée</string>
 </resources>

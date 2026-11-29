@@ -319,4 +319,8 @@
     <string name="special_key_select_all">Selectează tot</string>
     <string name="special_key_delete_success">Șterse %1$d taste</string>
     <string name="special_key_edit_hint">Combinația rămâne neschimbată dacă nu o editezi</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Editează</string>
+    <string name="special_key_edit_mode_hint">Trage pentru sortare · Atinge pentru editare · − Elimină</string>
+    <string name="special_key_key_removed">S-a eliminat %1$s</string>
 </resources>

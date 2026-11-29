@@ -2682,4 +2682,8 @@ Tap again to replace it.</string>
     <string name="special_key_select_all">Select All</string>
     <string name="special_key_delete_success">Deleted %1$d keys</string>
     <string name="special_key_edit_hint">Key combo stays unchanged unless you edit it</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Edit</string>
+    <string name="special_key_edit_mode_hint">Drag to reorder · Tap to edit · − to remove</string>
+    <string name="special_key_key_removed">Removed %1$s</string>
 </resources>

@@ -304,4 +304,8 @@
     <string name="special_key_select_all">Избери всички</string>
     <string name="special_key_delete_success">Изтрити клавиши: %1$d</string>
     <string name="special_key_edit_hint">Комбинацията се запазва, ако не я променяте</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Редактиране</string>
+    <string name="special_key_edit_mode_hint">Плъзнете за подреждане · Докоснете за редакция · − Премахване</string>
+    <string name="special_key_key_removed">Премахната клавиша %1$s</string>
 </resources>

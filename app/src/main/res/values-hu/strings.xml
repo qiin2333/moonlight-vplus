@@ -393,4 +393,8 @@
     <string name="special_key_select_all">Mindet kijelöl</string>
     <string name="special_key_delete_success">%1$d billentyű törölve</string>
     <string name="special_key_edit_hint">A kombináció változatlan marad, ha nem módosítod</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Szerkesztés</string>
+    <string name="special_key_edit_mode_hint">Húzással rendez · Koppintással szerkeszt · − Eltávolítás</string>
+    <string name="special_key_key_removed">%1$s eltávolítva</string>
 </resources>

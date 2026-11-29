@@ -334,4 +334,8 @@
     <string name="special_key_select_all">Tümünü seç</string>
     <string name="special_key_delete_success">%1$d tuş silindi</string>
     <string name="special_key_edit_hint">Düzenlemezsen tuş kombinasyonu korunur</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Düzenle</string>
+    <string name="special_key_edit_mode_hint">Sıralamak için sürükleyin · Düzenlemek için dokunun · − Kaldır</string>
+    <string name="special_key_key_removed">%1$s kaldırıldı</string>
 </resources>

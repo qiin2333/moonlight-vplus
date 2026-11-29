@@ -72,6 +72,7 @@ internal data class SpecialKeyPanelCallbacks(
     val onCheck: (Int) -> Unit = {},
     val onSelectAll: () -> Unit = {},
     val onDeleteChecked: () -> Unit = {},
+    val onRemoveKey: (Int) -> Unit = {},
     val onImport: () -> Unit = {},
     val onShare: () -> Unit = {}
 )

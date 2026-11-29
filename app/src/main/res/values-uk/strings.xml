@@ -432,4 +432,8 @@
     <string name="special_key_select_all">Вибрати всі</string>
     <string name="special_key_delete_success">Видалено клавіш: %1$d</string>
     <string name="special_key_edit_hint">Комбінація залишається, якщо її не змінювати</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Редагувати</string>
+    <string name="special_key_edit_mode_hint">Перетягніть для сортування · Торкніться для правки · − вилучити</string>
+    <string name="special_key_key_removed">Клавішу %1$s вилучено</string>
 </resources>
