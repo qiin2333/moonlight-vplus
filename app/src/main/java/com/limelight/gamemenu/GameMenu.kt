@@ -4,13 +4,19 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.app.Dialog
 import android.content.ContentValues
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
+import android.view.Gravity
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -21,9 +27,11 @@ import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import android.net.Uri
 import androidx.activity.ComponentDialog
 import androidx.activity.OnBackPressedCallback
 import androidx.compose.runtime.CompositionLocalProvider
@@ -40,6 +48,14 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.doOnLayout
 import androidx.preference.PreferenceManager
 import com.google.gson.JsonArray
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.BinaryBitmap
+import com.google.zxing.DecodeHintType
+import com.google.zxing.MultiFormatReader
+import com.google.zxing.NotFoundException
+import com.google.zxing.common.HybridBinarizer
+import com.google.zxing.integration.android.IntentIntegrator
+import com.google.zxing.qrcode.QRCodeWriter
 import com.limelight.CustomKeyData
 import com.limelight.CustomKeyRepository
 import com.limelight.Game
@@ -63,6 +79,7 @@ import com.limelight.ui.UiDismissKeyHandler
 import com.limelight.ui.isGamepadNavigationSource
 import com.limelight.ui.showAppInfoSheet
 import com.limelight.utils.AppActionSheet
+import com.limelight.utils.AppDialogStyler
 import com.limelight.utils.KeyCodeMapper
 import com.limelight.utils.UiHelper
 import org.json.JSONArray
@@ -1441,6 +1458,7 @@ class GameMenu(
                     GameMenuScreen(
                         state = state.value,
                         callbacks = callbacks,
+                        specialKeyCallbacks = buildSpecialKeyPanelCallbacks(),
                         useFabricTexture = renderingProfile.useFabricTexture,
                         hardwareFocusRequestToken = hardwareFocusRequest.intValue,
                         restoreFocusRequestToken = parentFocusRestoreRequest.intValue,
@@ -1492,6 +1510,17 @@ class GameMenu(
         dialog.setOnKeyListener { _, keyCode, event ->
             if (event.action == KeyEvent.ACTION_DOWN) {
                 rememberControllerNavigation(event)
+            }
+            // 排序模式内 B/Back 只取消选中或退出排序，不直接关闭页面。
+            if (state.value.specialKeyReorderMode &&
+                UiDismissKeyHandler.handle(
+                    event.action,
+                    keyCode,
+                    onDismiss = ::cancelSpecialKeyReorderPick,
+                    dismissOnBack = false
+                )
+            ) {
+                return@setOnKeyListener true
             }
             if (event.action == KeyEvent.ACTION_DOWN &&
                 isGameMenuNavigationKey(keyCode) &&
@@ -1552,6 +1581,11 @@ class GameMenu(
     }
 
     private fun handleDismissRequest(dialog: ComponentDialog) {
+        // 手势返回与硬件 B 在排序模式内一致：先取消选中/退出排序。
+        if (composeUiState?.value?.specialKeyReorderMode == true) {
+            cancelSpecialKeyReorderPick()
+            return
+        }
         if (guideDismissController.dismissIfShowing()) return
         if (!navigateBack()) dialog.cancel()
     }
@@ -2259,41 +2293,122 @@ class GameMenu(
             }
         )
 
-    private fun saveCustomKey(name: String, keysString: String) {
-        val preferences = game.getSharedPreferences(PREF_NAME, Activity.MODE_PRIVATE)
-        val value = preferences.getString(KEY_NAME, "{\"data\":[]}") ?: "{\"data\":[]}"
+    private fun buildSpecialKeyPanelCallbacks() = SpecialKeyPanelCallbacks(
+        onSend = { index ->
+            getSavedCustomKeys().getOrNull(index)?.let { sendKeys(it.keys) }
+        },
+        onAdd = { showAddCustomKeyDialog() },
+        onDelete = ::showDeleteKeysDialog,
+        onEdit = ::editSpecialKey,
+        onReorderToggle = ::toggleSpecialKeyReorderMode,
+        onPick = ::pickSpecialKey,
+        onMove = ::moveSpecialKey,
+        onTileTap = ::specialKeyTileTap,
+        onImport = ::showSpecialKeyImportDialog,
+        onShare = ::showSpecialKeyShareDialog
+    )
 
-        try {
-            val keyParts = keysString.split(",")
-            val keyCodesArray = JSONArray()
-            for (part in keyParts) {
-                val trimmedPart = part.trim()
-                if (!trimmedPart.startsWith("0x")) {
-                    Toast.makeText(game, R.string.toast_key_code_format_error, Toast.LENGTH_LONG).show()
-                    return
-                }
-                keyCodesArray.put(trimmedPart)
-            }
-
-            val root = JSONObject(value)
-            val dataArray = root.getJSONArray("data")
-
-            val newKeyEntry = JSONObject()
-            newKeyEntry.put("name", name)
-            newKeyEntry.put("data", keyCodesArray)
-            dataArray.put(newKeyEntry)
-
-            preferences.edit { putString(KEY_NAME, root.toString()) }
-
-            Toast.makeText(game, game.getString(R.string.toast_custom_key_saved, name), Toast.LENGTH_SHORT).show()
-            refreshComposeCustomKeys()
-        } catch (e: Exception) {
-            LimeLog.warning("Exception while saving custom key${e.message}")
-            Toast.makeText(game, R.string.toast_save_failed, Toast.LENGTH_SHORT).show()
+    private fun toggleSpecialKeyReorderMode() {
+        composeUiState?.let { state ->
+            val current = state.value
+            state.value = current.copy(
+                specialKeyReorderMode = !current.specialKeyReorderMode,
+                specialKeyPickedIndex = -1
+            )
         }
     }
 
-    private fun showAddCustomKeyDialog() {
+    private fun cancelSpecialKeyReorderPick() {
+        composeUiState?.let { state ->
+            val current = state.value
+            state.value = if (current.specialKeyPickedIndex != -1) {
+                current.copy(specialKeyPickedIndex = -1)
+            } else {
+                current.copy(specialKeyReorderMode = false)
+            }
+        }
+    }
+
+    private fun pickSpecialKey(index: Int) {
+        composeUiState?.let { state ->
+            state.value = state.value.copy(specialKeyPickedIndex = index)
+        }
+    }
+
+    private fun moveSpecialKey(from: Int, to: Int) {
+        val keys = composeUiState?.value?.customKeys ?: return
+        if (from !in keys.indices || to !in keys.indices || from == to) return
+        val updated = keys.toMutableList().apply { add(to, removeAt(from)) }
+        persistSpecialKeys(updated)
+    }
+
+    private fun specialKeyTileTap(index: Int) {
+        composeUiState?.let { state ->
+            val current = state.value
+            if (!current.specialKeyReorderMode) return@let
+            val picked = current.specialKeyPickedIndex
+            when {
+                picked == -1 -> state.value = current.copy(specialKeyPickedIndex = index)
+                picked == index -> state.value = current.copy(specialKeyPickedIndex = -1)
+                else -> {
+                    moveSpecialKey(picked, index)
+                    state.value = state.value.copy(specialKeyPickedIndex = index)
+                }
+            }
+        }
+    }
+
+    private fun persistSpecialKeys(updated: List<CustomKeyData>) {
+        if (!CustomKeyRepository.save(game, updated)) {
+            Toast.makeText(game, R.string.toast_save_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
+        refreshComposeCustomKeys()
+    }
+
+    private fun editSpecialKey(index: Int) {
+        val key = getSavedCustomKeys().getOrNull(index) ?: return
+        showAddCustomKeyDialog(existingIndex = index, existing = key)
+    }
+
+    /** 将编辑对话框收集的 Android 键码 tag 映射为 Windows 键码串；任一键码无法映射时返回 null。 */
+    private fun mapAndroidTagToWindows(tag: String): String? {
+        val rawParts = tag.split(",").filter { it.isNotBlank() }
+        if (rawParts.isEmpty()) return null
+        val mapped = mutableListOf<String>()
+        for (part in rawParts) {
+            val code = part.trim().toIntOrNull() ?: return null
+            val windowsCode = KeyCodeMapper.getWindowsKeyCode(code) ?: return null
+            mapped.add(windowsCode)
+        }
+        return mapped.joinToString(",")
+    }
+
+    private fun parseWindowsKeyCodes(windowsCodes: String): ShortArray =
+        windowsCodes.split(",")
+            .filter { it.isNotBlank() }
+            .map { it.trim().substring(2).toInt(16).toShort() }
+            .toShortArray()
+
+    private fun appendSpecialKey(name: String, shortLabel: String?, keys: ShortArray) {
+        val updated = getSavedCustomKeys().toMutableList()
+        updated.add(CustomKeyData(name, keys, shortLabel))
+        persistSpecialKeys(updated)
+        Toast.makeText(game, game.getString(R.string.toast_custom_key_saved, name), Toast.LENGTH_SHORT).show()
+    }
+
+    private fun updateSpecialKey(index: Int, name: String, shortLabel: String?, keys: ShortArray) {
+        val updated = getSavedCustomKeys().toMutableList()
+        if (index !in updated.indices) return
+        updated[index] = CustomKeyData(name, keys, shortLabel)
+        persistSpecialKeys(updated)
+        Toast.makeText(game, game.getString(R.string.toast_custom_key_saved, name), Toast.LENGTH_SHORT).show()
+    }
+
+    private fun showAddCustomKeyDialog(
+        existingIndex: Int = -1,
+        existing: CustomKeyData? = null
+    ) {
         val builder = AlertDialog.Builder(game, R.style.VirtualKeyboardDialogStyle)
 
         val dialogView = LayoutInflater.from(game).inflate(R.layout.dialog_add_custom_key, null)
@@ -2301,6 +2416,7 @@ class GameMenu(
 
         val dialogContent = dialogView.findViewById<LinearLayout>(R.id.dialog_content)
         val nameInput = dialogView.findViewById<EditText>(R.id.edit_text_key_name)
+        val shortLabelInput = dialogView.findViewById<EditText>(R.id.edit_text_key_short_label)
         val keysDisplay = dialogView.findViewById<TextView>(R.id.text_view_key_codes)
         val clearButton = dialogView.findViewById<Button>(R.id.button_clear_keys)
         val closeButton = dialogView.findViewById<Button>(R.id.button_close_dialog)
@@ -2347,6 +2463,28 @@ class GameMenu(
         keysDisplay.text = ""
         keysDisplay.setHint(R.string.dialog_hint_key_codes)
 
+        // 编辑模式：回填名称、短标题和按键显示；无法反查的键码通过保留机制原样持久化。
+        var preservedKeys: ShortArray? = null
+        var initialTag = ""
+        if (existing != null) {
+            nameInput.setText(existing.name)
+            shortLabelInput?.setText(existing.shortLabel.orEmpty())
+            val tagParts = existing.keys.map { code ->
+                KeyCodeMapper.androidKeyCodeForWindowsCode(SpecialKeyLabeler.windowsHex(code))
+                    ?.toString()
+            }.filterNotNull()
+            initialTag = tagParts.joinToString(",")
+            keysDisplay.tag = initialTag
+            keysDisplay.text = existing.keys.joinToString(" + ") { code ->
+                val hex = SpecialKeyLabeler.windowsHex(code)
+                KeyCodeMapper.displayNameForWindowsCode(hex) ?: hex
+            }
+            preservedKeys = existing.keys
+            dialogView.findViewById<TextView>(R.id.text_view_custom_key_title)?.setText(
+                R.string.dialog_title_edit_custom_key
+            )
+        }
+
         // 清空按钮
         clearButton?.setOnClickListener {
             keysDisplay.tag = ""
@@ -2375,7 +2513,7 @@ class GameMenu(
                     "$currentText + $displayName"
                 }
             },
-            externalViews = listOfNotNull(saveButton, closeButton, nameInput, clearButton),
+            externalViews = listOfNotNull(saveButton, closeButton, nameInput, clearButton, shortLabelInput),
             editableView = nameInput,
             isEditing = { nameEditor.isEditing },
             onEnterEditing = nameEditor::enter
@@ -2387,28 +2525,32 @@ class GameMenu(
                 nameInput.text.toString(),
                 keysDisplay.text.toString()
             )
-            val androidKeyCodesStr = keysDisplay.tag.toString()
+            val shortLabel = shortLabelInput?.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }
+            val tag = keysDisplay.tag.toString()
 
-            if (name.isEmpty() || androidKeyCodesStr.isEmpty()) {
+            if (name.isEmpty() || (tag.isBlank() && preservedKeys == null)) {
                 Toast.makeText(game, R.string.toast_name_and_codes_cannot_be_empty, Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
 
-            val androidCodes = androidKeyCodesStr.split(",")
-            val windowsCodesBuilder = StringBuilder()
-            for (i in androidCodes.indices) {
-                try {
-                    val code = androidCodes[i].toInt()
-                    val windowsCode = KeyCodeMapper.getWindowsKeyCode(code)
-                        ?: throw NullPointerException()
-                    windowsCodesBuilder.append(windowsCode)
-                    if (i < androidCodes.size - 1) windowsCodesBuilder.append(",")
-                } catch (_: Exception) {
-                    Toast.makeText(game, game.getString(R.string.error_invalid_key_code), Toast.LENGTH_LONG).show()
-                    return@setOnClickListener
-                }
+            if (existing != null && preservedKeys != null && tag == initialTag) {
+                // 按键组合未修改：保留原始键码（包括无法反查的键码）。
+                updateSpecialKey(existingIndex, name, shortLabel, preservedKeys)
+                dialog.dismiss()
+                return@setOnClickListener
             }
-            saveCustomKey(name, windowsCodesBuilder.toString())
+
+            val windowsCodes = mapAndroidTagToWindows(tag)
+            if (windowsCodes == null) {
+                Toast.makeText(game, game.getString(R.string.error_invalid_key_code), Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
+            val keys = parseWindowsKeyCodes(windowsCodes)
+            if (existing != null) {
+                updateSpecialKey(existingIndex, name, shortLabel, keys)
+            } else {
+                appendSpecialKey(name, shortLabel, keys)
+            }
             dialog.dismiss()
         }
 
@@ -2420,53 +2562,515 @@ class GameMenu(
     }
 
     private fun showDeleteKeysDialog() {
-        val preferences = game.getSharedPreferences(PREF_NAME, Activity.MODE_PRIVATE)
-        val value = preferences.getString(KEY_NAME, "")
-
-        if (value.isNullOrEmpty()) {
+        val keys = getSavedCustomKeys()
+        if (keys.isEmpty()) {
             Toast.makeText(game, R.string.toast_no_custom_keys_to_delete, Toast.LENGTH_SHORT).show()
             return
         }
 
+        registerChildDialog(AppActionSheet.showMultiSelect(
+            context = game,
+            title = getString(R.string.dialog_title_select_keys_to_delete),
+            actions = keys.mapIndexed { index, key ->
+                AppActionSheet.Action(id = index, title = key.name, checked = false)
+            },
+            confirmLabel = getString(R.string.dialog_button_delete),
+            cancelLabel = getString(R.string.dialog_button_cancel),
+            minimumSelectionCount = 1,
+            onConfirm = { selected ->
+                val updated = keys.filterIndexed { index, _ -> index !in selected }.toMutableList()
+                persistSpecialKeys(updated)
+                Toast.makeText(game, R.string.toast_selected_keys_deleted, Toast.LENGTH_SHORT).show()
+            },
+            forceInitialFocus = true
+        ))
+    }
+
+    // --- 特殊按键导入 / 分享 ---
+
+    private fun showSpecialKeyImportDialog() {
+        registerChildDialog(AppActionSheet.show(
+            context = game,
+            title = getString(R.string.special_key_import_title),
+            actions = listOf(
+                AppActionSheet.Action(
+                    id = SPECIAL_KEY_IMPORT_SCAN_ID,
+                    title = getString(R.string.special_key_import_scan)
+                ),
+                AppActionSheet.Action(
+                    id = SPECIAL_KEY_IMPORT_IMAGE_ID,
+                    title = getString(R.string.special_key_import_gallery)
+                ),
+                AppActionSheet.Action(
+                    id = SPECIAL_KEY_IMPORT_PASTE_ID,
+                    title = getString(R.string.special_key_import_paste)
+                )
+            ),
+            onAction = { action ->
+                when (action.id) {
+                    SPECIAL_KEY_IMPORT_SCAN_ID -> startSpecialKeyQrScan()
+                    SPECIAL_KEY_IMPORT_IMAGE_ID -> startSpecialKeyImagePick()
+                    SPECIAL_KEY_IMPORT_PASTE_ID -> showSpecialKeyPasteDialog()
+                }
+            }
+        ))
+    }
+
+    private fun startSpecialKeyQrScan() {
         try {
-            val root = JSONObject(value)
-            val dataArray = root.optJSONArray("data")
-
-            if (dataArray == null || dataArray.length() == 0) {
-                Toast.makeText(game, R.string.toast_no_custom_keys_to_delete, Toast.LENGTH_SHORT).show()
-                return
-            }
-
-            val keyNames = mutableListOf<String>()
-            for (i in 0 until dataArray.length()) {
-                keyNames.add(dataArray.getJSONObject(i).optString("name"))
-            }
-            registerChildDialog(AppActionSheet.showMultiSelect(
-                context = game,
-                title = getString(R.string.dialog_title_select_keys_to_delete),
-                actions = keyNames.mapIndexed { index, name ->
-                    AppActionSheet.Action(id = index, title = name, checked = false)
-                },
-                confirmLabel = getString(R.string.dialog_button_delete),
-                cancelLabel = getString(R.string.dialog_button_cancel),
-                minimumSelectionCount = 1,
-                onConfirm = { selectedIds ->
-                    try {
-                        selectedIds.sortedDescending().forEach(dataArray::remove)
-                        root.put("data", dataArray)
-                        preferences.edit { putString(KEY_NAME, root.toString()) }
-                        Toast.makeText(game, R.string.toast_selected_keys_deleted, Toast.LENGTH_SHORT).show()
-                        refreshComposeCustomKeys()
-                    } catch (e: Exception) {
-                        LimeLog.warning("Exception while deleting keys${e.message}")
-                        Toast.makeText(game, R.string.toast_delete_failed, Toast.LENGTH_SHORT).show()
-                    }
-                },
-                forceInitialFocus = true
-            ))
+            val integrator = IntentIntegrator(game)
+            integrator.setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
+            integrator.setPrompt(getString(R.string.qr_scan_prompt))
+            integrator.setBeepEnabled(false)
+            integrator.setOrientationLocked(false)
+            integrator.initiateScan()
         } catch (e: Exception) {
-            LimeLog.warning("Exception while loading key list${e.message}")
-            Toast.makeText(game, R.string.toast_load_key_list_failed, Toast.LENGTH_SHORT).show()
+            LimeLog.warning("Failed to start special key QR scan: ${e.message}")
+            Toast.makeText(game, R.string.special_key_import_invalid, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun startSpecialKeyImagePick() {
+        try {
+            val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "image/*"
+            }
+            game.startActivityForResult(intent, SPECIAL_KEY_IMAGE_PICK_REQUEST)
+        } catch (e: Exception) {
+            LimeLog.warning("Failed to start special key image pick: ${e.message}")
+            Toast.makeText(game, R.string.special_key_import_invalid, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** Game.onActivityResult 转发入口：处理扫码与相册选图的导入结果。 */
+    fun handleExternalActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode == IntentIntegrator.REQUEST_CODE) {
+            val result = IntentIntegrator.parseActivityResult(requestCode, resultCode, data)
+            val contents = result?.contents
+            if (!contents.isNullOrEmpty()) {
+                importSpecialKeyPack(contents)
+            }
+            return true
+        }
+        if (requestCode == SPECIAL_KEY_IMAGE_PICK_REQUEST) {
+            data?.data?.let { decodeSpecialKeyQrFromImage(it) }
+            return true
+        }
+        return false
+    }
+
+    private fun decodeSpecialKeyQrFromImage(uri: Uri) {
+        Thread {
+            val text = runCatching { decodeQrTextFromUri(uri) }
+                .onFailure { LimeLog.warning("Failed to decode special key QR image: ${it.message}") }
+                .getOrNull()
+            handler.post {
+                if (text.isNullOrEmpty()) {
+                    Toast.makeText(game, R.string.special_key_import_invalid, Toast.LENGTH_SHORT).show()
+                } else {
+                    importSpecialKeyPack(text)
+                }
+            }
+        }.start()
+    }
+
+    private fun decodeQrTextFromUri(uri: Uri): String? {
+        val resolver = game.contentResolver
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, bounds)
+        } ?: return null
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sampleSize = 1
+        while (bounds.outWidth / sampleSize > 1024 || bounds.outHeight / sampleSize > 1024) {
+            sampleSize *= 2
+        }
+        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        val bitmap = resolver.openInputStream(uri)?.use {
+            BitmapFactory.decodeStream(it, null, options)
+        } ?: return null
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        val source = com.google.zxing.RGBLuminanceSource(bitmap.width, bitmap.height, pixels)
+        val reader = MultiFormatReader()
+        val hints = mapOf(DecodeHintType.TRY_HARDER to true)
+        return try {
+            reader.decode(BinaryBitmap(HybridBinarizer(source)), hints).text
+        } catch (_: NotFoundException) {
+            try {
+                reader.decode(BinaryBitmap(HybridBinarizer(source.rotateCounterClockwise())), hints).text
+            } catch (_: NotFoundException) {
+                null
+            }
+        } finally {
+            reader.reset()
+        }
+    }
+
+    private fun showSpecialKeyPasteDialog() {
+        val input = EditText(game).apply {
+            hint = getString(R.string.special_key_import_paste_hint)
+            minLines = 3
+            setSingleLine(false)
+        }
+        val container = FrameLayout(game).apply {
+            setPadding(48, 24, 48, 12)
+            addView(input)
+        }
+        val dialog = AlertDialog.Builder(game, R.style.VirtualKeyboardDialogStyle)
+            .setTitle(R.string.special_key_import_paste)
+            .setView(container)
+            .setPositiveButton(R.string.game_menu_ok) { _, _ ->
+                importSpecialKeyPack(input.text.toString())
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        dialog.setOnShowListener { AppDialogStyler.styleAlertDialog(dialog, game) }
+        dialog.show()
+        registerChildDialog(dialog)
+    }
+
+    fun importSpecialKeyPack(text: String) {
+        when (val result = SpecialKeyShareCodec.decode(text)) {
+            is SpecialKeyShareCodec.DecodeResult.Success ->
+                showSpecialKeyImportPreview(result.pack)
+            is SpecialKeyShareCodec.DecodeResult.Failure ->
+                Toast.makeText(game, result.errorMessageRes, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun showSpecialKeyImportPreview(pack: SpecialKeyShareCodec.SharePack) {
+        val previewActions = pack.items.mapIndexed { index, item ->
+            AppActionSheet.Action(
+                id = index,
+                title = item.name,
+                description = specialKeyItemSummary(item),
+                enabled = false
+            )
+        }
+        registerChildDialog(AppActionSheet.show(
+            context = game,
+            title = pack.name.ifBlank { getString(R.string.special_key_import_preview_title) },
+            subtitle = game.getString(R.string.special_key_import_preview_count, pack.items.size),
+            actions = previewActions + listOf(
+                AppActionSheet.Action(
+                    id = SPECIAL_KEY_IMPORT_STRATEGY_ID,
+                    title = getString(R.string.special_key_import_choose_strategy),
+                    emphasized = true
+                )
+            ),
+            onAction = { action ->
+                if (action.id == SPECIAL_KEY_IMPORT_STRATEGY_ID) {
+                    showSpecialKeyImportStrategySheet(pack)
+                }
+            }
+        ))
+    }
+
+    private fun specialKeyItemSummary(item: SpecialKeyShareCodec.ShareItem): String {
+        val summary = item.keys.joinToString("+") { code ->
+            KeyCodeMapper.displayNameForWindowsCode(code) ?: code
+        }
+        return item.shortLabel?.takeIf { it.isNotBlank() } ?: summary
+    }
+
+    private fun showSpecialKeyImportStrategySheet(pack: SpecialKeyShareCodec.SharePack) {
+        registerChildDialog(AppActionSheet.show(
+            context = game,
+            title = getString(R.string.special_key_import_strategy_title),
+            actions = listOf(
+                AppActionSheet.Action(
+                    id = SPECIAL_KEY_IMPORT_MERGE_ID,
+                    title = getString(R.string.special_key_import_merge),
+                    description = getString(R.string.special_key_import_merge_description)
+                ),
+                AppActionSheet.Action(
+                    id = SPECIAL_KEY_IMPORT_UPDATE_ID,
+                    title = getString(R.string.special_key_import_update),
+                    description = getString(R.string.special_key_import_update_description)
+                ),
+                AppActionSheet.Action(
+                    id = SPECIAL_KEY_IMPORT_DUPLICATE_ID,
+                    title = getString(R.string.special_key_import_duplicate),
+                    description = getString(R.string.special_key_import_duplicate_description)
+                ),
+                AppActionSheet.Action(
+                    id = SPECIAL_KEY_IMPORT_REPLACE_ID,
+                    title = getString(R.string.special_key_import_replace),
+                    description = getString(R.string.special_key_import_replace_description),
+                    destructive = true
+                )
+            ),
+            onAction = { action ->
+                when (action.id) {
+                    SPECIAL_KEY_IMPORT_MERGE_ID -> applySpecialKeyPack(pack, SPECIAL_KEY_IMPORT_MERGE_ID)
+                    SPECIAL_KEY_IMPORT_UPDATE_ID -> applySpecialKeyPack(pack, SPECIAL_KEY_IMPORT_UPDATE_ID)
+                    SPECIAL_KEY_IMPORT_DUPLICATE_ID -> applySpecialKeyPack(pack, SPECIAL_KEY_IMPORT_DUPLICATE_ID)
+                    SPECIAL_KEY_IMPORT_REPLACE_ID -> showSpecialKeyReplaceConfirm(pack)
+                }
+            }
+        ))
+    }
+
+    private fun showSpecialKeyReplaceConfirm(pack: SpecialKeyShareCodec.SharePack) {
+        registerChildDialog(AppActionSheet.show(
+            context = game,
+            title = getString(R.string.special_key_import_replace_confirm_title),
+            actions = listOf(
+                AppActionSheet.Action(
+                    id = SPECIAL_KEY_IMPORT_REPLACE_ID,
+                    title = getString(R.string.special_key_import_replace_confirm),
+                    destructive = true
+                )
+            ),
+            onAction = { action ->
+                if (action.id == SPECIAL_KEY_IMPORT_REPLACE_ID) {
+                    applySpecialKeyPack(pack, SPECIAL_KEY_IMPORT_REPLACE_ID)
+                }
+            }
+        ))
+    }
+
+    private fun applySpecialKeyPack(pack: SpecialKeyShareCodec.SharePack, strategy: Int) {
+        val existing = getSavedCustomKeys().toMutableList()
+        val converted = pack.items.map { item ->
+            CustomKeyData(
+                name = item.name,
+                keys = ShortArray(item.keys.size) { index ->
+                    item.keys[index].substring(2).toInt(16).toShort()
+                },
+                shortLabel = item.shortLabel
+            )
+        }
+
+        fun signature(key: CustomKeyData): String =
+            key.name.lowercase() + ":" + key.keys.joinToString(",") {
+                SpecialKeyLabeler.windowsHex(it)
+            }
+
+        var added = 0
+        when (strategy) {
+            SPECIAL_KEY_IMPORT_MERGE_ID -> {
+                converted.forEach { item ->
+                    if (existing.none { signature(it) == signature(item) }) {
+                        existing.add(item)
+                        added++
+                    }
+                }
+            }
+            SPECIAL_KEY_IMPORT_UPDATE_ID -> {
+                converted.forEach { item ->
+                    val index = existing.indexOfFirst { signature(it) == signature(item) }
+                    if (index >= 0) {
+                        existing[index] = item
+                    } else {
+                        existing.add(item)
+                        added++
+                    }
+                }
+            }
+            SPECIAL_KEY_IMPORT_DUPLICATE_ID -> {
+                existing.addAll(converted)
+                added = converted.size
+            }
+            SPECIAL_KEY_IMPORT_REPLACE_ID -> {
+                existing.clear()
+                existing.addAll(converted)
+                added = converted.size
+            }
+        }
+        if (!CustomKeyRepository.save(game, existing)) {
+            Toast.makeText(game, R.string.toast_save_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
+        refreshComposeCustomKeys()
+        Toast.makeText(
+            game,
+            game.getString(R.string.special_key_import_success, added),
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    private fun showSpecialKeyShareDialog() {
+        val keys = getSavedCustomKeys()
+        if (keys.isEmpty()) {
+            Toast.makeText(game, R.string.special_key_empty_hint, Toast.LENGTH_SHORT).show()
+            return
+        }
+        registerChildDialog(AppActionSheet.show(
+            context = game,
+            title = getString(R.string.special_key_share_title),
+            actions = listOf(
+                AppActionSheet.Action(
+                    id = SPECIAL_KEY_SHARE_ALL_ID,
+                    title = getString(R.string.special_key_share_all)
+                ),
+                AppActionSheet.Action(
+                    id = SPECIAL_KEY_SHARE_SELECTED_ID,
+                    title = getString(R.string.special_key_share_selected),
+                    enabled = keys.size > 1
+                )
+            ),
+            onAction = { action ->
+                when (action.id) {
+                    SPECIAL_KEY_SHARE_ALL_ID ->
+                        showSpecialKeyQrDialog(specialKeyPackFor(keys))
+                    SPECIAL_KEY_SHARE_SELECTED_ID ->
+                        showSpecialKeyShareSelection(keys)
+                }
+            }
+        ))
+    }
+
+    private fun showSpecialKeyShareSelection(keys: List<CustomKeyData>) {
+        registerChildDialog(AppActionSheet.showMultiSelect(
+            context = game,
+            title = getString(R.string.special_key_share_selected),
+            actions = keys.mapIndexed { index, key ->
+                AppActionSheet.Action(id = index, title = key.name, checked = false)
+            },
+            confirmLabel = getString(R.string.game_menu_ok).trim(),
+            cancelLabel = getString(R.string.game_menu_cancel).trim(),
+            minimumSelectionCount = 1,
+            onConfirm = { selected ->
+                val chosen = keys.filterIndexed { index, _ -> index in selected }
+                showSpecialKeyQrDialog(specialKeyPackFor(chosen))
+            },
+            forceInitialFocus = true
+        ))
+    }
+
+    private fun specialKeyPackFor(keys: List<CustomKeyData>): SpecialKeyShareCodec.SharePack =
+        SpecialKeyShareCodec.SharePack(
+            name = getString(R.string.special_key_pack_default_name),
+            items = keys.map { key ->
+                SpecialKeyShareCodec.ShareItem(
+                    name = key.name,
+                    shortLabel = key.shortLabel,
+                    keys = key.keys.map { SpecialKeyLabeler.windowsHex(it) }
+                )
+            }
+        )
+
+    private fun showSpecialKeyQrDialog(pack: SpecialKeyShareCodec.SharePack) {
+        val uri = SpecialKeyShareCodec.toQrUri(pack)
+        if (uri == null) {
+            copySpecialKeyImportText(pack)
+            Toast.makeText(game, R.string.special_key_share_qr_too_large, Toast.LENGTH_LONG).show()
+            return
+        }
+        val bitmap = createSpecialKeyQrBitmap(uri)
+        val image = ImageView(game).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                game.resources.displayMetrics.widthPixels * 2 / 3
+            )
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setImageBitmap(bitmap)
+            contentDescription = getString(R.string.special_key_share_qr_title)
+        }
+
+        fun actionButton(labelRes: Int, onClick: () -> Unit) = Button(game).apply {
+            setText(labelRes)
+            setBackgroundResource(R.drawable.app_button_background)
+            setTextColor(android.graphics.Color.WHITE)
+            isAllCaps = false
+            setOnClickListener { onClick() }
+        }
+
+        val buttons = LinearLayout(game).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER
+            setPadding(0, 24, 0, 0)
+            addView(
+                actionButton(R.string.special_key_save_image) {
+                    SpecialKeyQrSaver(game, bitmap).save()
+                },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            )
+            addView(
+                actionButton(R.string.special_key_share_image) {
+                    shareSpecialKeyQrImage(bitmap)
+                },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            )
+            addView(
+                actionButton(R.string.special_key_copy_text) {
+                    copySpecialKeyImportText(pack)
+                },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            )
+        }
+        val content = LinearLayout(game).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 24, 48, 24)
+            addView(image)
+            addView(buttons)
+        }
+        val dialog = AlertDialog.Builder(game, R.style.AppDialogStyle)
+            .setTitle(R.string.special_key_share_qr_title)
+            .setView(content)
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        dialog.setOnShowListener { AppDialogStyler.styleAlertDialog(dialog, game) }
+        dialog.show()
+        registerChildDialog(dialog)
+    }
+
+    private fun createSpecialKeyQrBitmap(content: String): Bitmap {
+        val size = SPECIAL_KEY_QR_SIZE_PX
+        val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, size, size)
+        val pixels = IntArray(size * size)
+        for (y in 0 until size) {
+            val offset = y * size
+            for (x in 0 until size) {
+                pixels[offset + x] =
+                    if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+            }
+        }
+        return Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888).apply {
+            setPixels(pixels, 0, size, 0, 0, size, size)
+        }
+    }
+
+    private fun shareSpecialKeyQrImage(bitmap: Bitmap) {
+        try {
+            val shareDir = java.io.File(game.cacheDir, "special_keys")
+            if (!shareDir.exists()) shareDir.mkdirs()
+            val imageFile = java.io.File(
+                shareDir,
+                "special-keys-qr-${System.currentTimeMillis()}.png"
+            )
+            imageFile.outputStream().use {
+                bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+            val uri = androidx.core.content.FileProvider.getUriForFile(
+                game,
+                "${game.packageName}.special_key_fileprovider",
+                imageFile
+            )
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            game.startActivity(Intent.createChooser(intent, getString(R.string.special_key_share_image)))
+        } catch (e: Exception) {
+            LimeLog.warning("Failed to share special key QR: ${e.message}")
+            Toast.makeText(game, R.string.special_key_qr_save_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun copySpecialKeyImportText(pack: SpecialKeyShareCodec.SharePack) {
+        try {
+            val clipboard = game.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(
+                ClipData.newPlainText("special_keys", SpecialKeyShareCodec.encodeJson(pack))
+            )
+            Toast.makeText(game, R.string.special_key_text_copied, Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            LimeLog.warning("Failed to copy special key pack: ${e.message}")
         }
     }
 
@@ -2795,6 +3399,18 @@ class GameMenu(
         private const val PREF_NAME = "custom_special_keys"
         private const val KEY_NAME = "data"
         private const val HAPTIC_FEEDBACK_SETTING = "haptic_feedback_enabled"
+        private const val SPECIAL_KEY_IMAGE_PICK_REQUEST = 9302
+        private const val SPECIAL_KEY_QR_SIZE_PX = 512
+        private const val SPECIAL_KEY_IMPORT_SCAN_ID = 1
+        private const val SPECIAL_KEY_IMPORT_IMAGE_ID = 2
+        private const val SPECIAL_KEY_IMPORT_PASTE_ID = 3
+        private const val SPECIAL_KEY_IMPORT_STRATEGY_ID = 100
+        private const val SPECIAL_KEY_IMPORT_MERGE_ID = 101
+        private const val SPECIAL_KEY_IMPORT_UPDATE_ID = 102
+        private const val SPECIAL_KEY_IMPORT_DUPLICATE_ID = 103
+        private const val SPECIAL_KEY_IMPORT_REPLACE_ID = 104
+        private const val SPECIAL_KEY_SHARE_ALL_ID = 201
+        private const val SPECIAL_KEY_SHARE_SELECTED_ID = 202
 
         private val ICON_MAP = mapOf(
             "game_menu_perf_gestures" to R.drawable.ic_touch_settings,

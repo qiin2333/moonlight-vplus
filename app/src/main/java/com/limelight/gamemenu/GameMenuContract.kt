@@ -36,6 +36,8 @@ internal data class GameMenuComposeUiState(
     val restoreMicrophoneEntry: Boolean = false,
     val touchpadSensitivity: TouchpadSensitivityState = TouchpadSensitivityState(),
     val quickEditMode: Boolean = false,
+    val specialKeyReorderMode: Boolean = false,
+    val specialKeyPickedIndex: Int = -1,
     val usbForwardingEnabled: Boolean = false,
     val isSubmenu: Boolean = false,
     val pageLayout: GameMenuPageLayout = GameMenuPageLayout.STANDARD,
@@ -53,6 +55,20 @@ internal enum class GameMenuPageLayout {
     PERF_OVERLAY,
     PERF_METRICS
 }
+
+/** 特殊按键矩阵面板与 GameMenu 之间的事件契约。 */
+internal data class SpecialKeyPanelCallbacks(
+    val onSend: (Int) -> Unit = {},
+    val onAdd: () -> Unit = {},
+    val onDelete: () -> Unit = {},
+    val onEdit: (Int) -> Unit = {},
+    val onReorderToggle: () -> Unit = {},
+    val onPick: (Int) -> Unit = {},
+    val onMove: (Int, Int) -> Unit = { _, _ -> },
+    val onTileTap: (Int) -> Unit = {},
+    val onImport: () -> Unit = {},
+    val onShare: () -> Unit = {}
+)
 
 enum class GameMenuOptionPresentation {
     DEFAULT,

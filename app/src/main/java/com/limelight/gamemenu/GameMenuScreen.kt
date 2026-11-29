@@ -179,6 +179,7 @@ private data class GameMenuPalette(
 internal fun GameMenuScreen(
     state: GameMenuComposeUiState,
     callbacks: GameMenuCallbacks,
+    specialKeyCallbacks: SpecialKeyPanelCallbacks = SpecialKeyPanelCallbacks(),
     hardwareFocusRequestToken: Int,
     guideDismissController: GameMenuGuideDismissController,
     useFabricTexture: Boolean = true,
@@ -307,6 +308,7 @@ internal fun GameMenuScreen(
                         GameMenuContent(
                             state = state,
                             callbacks = callbacks,
+                            specialKeyCallbacks = specialKeyCallbacks,
                             wideLayout = wideLayout &&
                                 (!state.isSubmenu ||
                                     state.pageLayout == GameMenuPageLayout.TOUCH_MODE),
@@ -580,6 +582,7 @@ internal fun GameMenuTheme(content: @Composable () -> Unit) {
 private fun GameMenuContent(
     state: GameMenuComposeUiState,
     callbacks: GameMenuCallbacks,
+    specialKeyCallbacks: SpecialKeyPanelCallbacks,
     wideLayout: Boolean,
     maxMenuHeight: Dp,
     initialFocusRequester: FocusRequester,
@@ -651,7 +654,19 @@ private fun GameMenuContent(
             )
         }
 
-        if (microphonePage) {
+        val specialKeysPage = state.pageLayout == GameMenuPageLayout.SPECIAL_KEYS
+        if (specialKeysPage) {
+            SpecialKeyPanel(
+                state = state,
+                callbacks = callbacks,
+                specialKeys = specialKeyCallbacks,
+                initialFocusRequester = initialFocusRequester,
+                initialFocusModifier = initialFocusModifier,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            )
+        } else if (microphonePage) {
             MicrophoneDeviceList(state.microphone, callbacks.onMicrophoneInput,
                 initialFocusRequester, touchModeBackFocusRequester)
         } else if (wideTouchMode) {
