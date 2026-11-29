@@ -1273,4 +1273,6 @@
     <string name="crown_config_segment_feedback">振動</string>
     <string name="toast_absolute_mouse_mode_enabled">絕對滑鼠模式已開啟</string>
     <string name="toast_relative_mouse_mode_enabled">相對滑鼠模式已開啟</string>
+    <string name="error_vdd_unsupported">目前主機不支援虛擬顯示器串流。</string>
+    <string name="error_vdd_unavailable">主機虛擬顯示器驅動程式目前無法使用。請在主機上安裝或修復基地虛擬顯示器後重試。</string>
 </resources>

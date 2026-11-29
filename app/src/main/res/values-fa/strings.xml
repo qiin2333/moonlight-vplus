@@ -83,4 +83,6 @@
     <string name="crown_config_segment_feedback">لرزش</string>
     <string name="toast_absolute_mouse_mode_enabled">حالت ماوس مطلق فعال شد</string>
     <string name="toast_relative_mouse_mode_enabled">حالت ماوس نسبی فعال شد</string>
+    <string name="error_vdd_unsupported">این میزبان پخش جریانی نمایشگر مجازی را پشتیبانی نمی‌کند.</string>
+    <string name="error_vdd_unavailable">درایور نمایشگر مجازی میزبان در دسترس نیست. Foundation Sunshine\'s ZakoVDD را روی میزبان نصب یا تعمیر کنید و دوباره تلاش کنید.</string>
 </resources>

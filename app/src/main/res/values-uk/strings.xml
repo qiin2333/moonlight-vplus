@@ -367,4 +367,6 @@
     <string name="crown_config_segment_feedback">Вібрація</string>
     <string name="toast_absolute_mouse_mode_enabled">Абсолютний режим миші ввімкнено</string>
     <string name="toast_relative_mouse_mode_enabled">Відносний режим миші ввімкнено</string>
+    <string name="error_vdd_unsupported">Цей хост не підтримує потокову передачу на віртуальний дисплей.</string>
+    <string name="error_vdd_unavailable">Драйвер віртуального дисплея на хості недоступний. Встановіть або відновіть Foundation Sunshine\'s ZakoVDD на хості і спробуйте ще раз.</string>
 </resources>

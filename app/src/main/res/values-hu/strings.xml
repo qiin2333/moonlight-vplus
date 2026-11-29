@@ -328,4 +328,6 @@
     <string name="crown_config_segment_feedback">Rezgés</string>
     <string name="toast_absolute_mouse_mode_enabled">Abszolút egér mód bekapcsolva</string>
     <string name="toast_relative_mouse_mode_enabled">Relatív egér mód bekapcsolva</string>
+    <string name="error_vdd_unsupported">Ez a gazdagép nem támogatja a virtuális kijelző streamelését.</string>
+    <string name="error_vdd_unavailable">A gazdagép virtuális kijelző-illesztőprogramja nem érhető el. Telepítse vagy javítsa a Foundation Sunshine\'s ZakoVDD-t a gazdagépen, majd próbálja újra.</string>
 </resources>

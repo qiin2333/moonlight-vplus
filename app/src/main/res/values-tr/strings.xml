@@ -269,4 +269,6 @@
     <string name="crown_config_segment_feedback">Titreşim</string>
     <string name="toast_absolute_mouse_mode_enabled">Mutlak fare modu etkinleştirildi</string>
     <string name="toast_relative_mouse_mode_enabled">Göreli fare modu etkinleştirildi</string>
+    <string name="error_vdd_unsupported">Bu ana makine sanal ekran akışını desteklemiyor.</string>
+    <string name="error_vdd_unavailable">Ana makinenin sanal ekran sürücüsü kullanılamıyor. Foundation Sunshine\'s ZakoVDD\'yi ana makineye yükleyin veya onarın ve yeniden deneyin.</string>
 </resources>

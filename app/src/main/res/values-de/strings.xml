@@ -359,4 +359,6 @@
     <string name="crown_config_segment_feedback">Vibration</string>
     <string name="toast_absolute_mouse_mode_enabled">Absoluter Mausmodus aktiviert</string>
     <string name="toast_relative_mouse_mode_enabled">Relativer Mausmodus aktiviert</string>
+    <string name="error_vdd_unsupported">Dieser Host unterstützt kein Streaming auf einen virtuellen Bildschirm.</string>
+    <string name="error_vdd_unavailable">Der Treiber für den virtuellen Bildschirm des Hosts ist nicht verfügbar. Installiere oder repariere Foundation Sunshine\'s ZakoVDD auf dem Host und versuche es erneut.</string>
 </resources>

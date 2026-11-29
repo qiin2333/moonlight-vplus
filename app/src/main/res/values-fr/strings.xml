@@ -369,4 +369,6 @@
     <string name="crown_config_segment_feedback">Vibration</string>
     <string name="toast_absolute_mouse_mode_enabled">Mode souris absolue activé</string>
     <string name="toast_relative_mouse_mode_enabled">Mode souris relative activé</string>
+    <string name="error_vdd_unsupported">Cet hôte ne prend pas en charge le streaming d’un écran virtuel.</string>
+    <string name="error_vdd_unavailable">Le pilote d’écran virtuel de l’hôte est indisponible. Installez ou réparez Foundation Sunshine\'s ZakoVDD sur l’hôte, puis réessayez.</string>
 </resources>

@@ -356,4 +356,6 @@
     <string name="crown_config_segment_feedback">Wibracje</string>
     <string name="toast_absolute_mouse_mode_enabled">Włączono tryb myszy absolutnej</string>
     <string name="toast_relative_mouse_mode_enabled">Włączono tryb myszy względnej</string>
+    <string name="error_vdd_unsupported">Ten host nie obsługuje strumieniowania na wirtualny ekran.</string>
+    <string name="error_vdd_unavailable">Sterownik wirtualnego ekranu hosta jest niedostępny. Zainstaluj lub napraw Foundation Sunshine\'s ZakoVDD na hoście i spróbuj ponownie.</string>
 </resources>

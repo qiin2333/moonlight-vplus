@@ -239,4 +239,6 @@
     <string name="crown_config_segment_feedback">Вибрация</string>
     <string name="toast_absolute_mouse_mode_enabled">Абсолютният режим на мишката е включен</string>
     <string name="toast_relative_mouse_mode_enabled">Относителният режим на мишката е включен</string>
+    <string name="error_vdd_unsupported">Този хост не поддържа стрийминг на виртуален дисплей.</string>
+    <string name="error_vdd_unavailable">Драйверът за виртуален дисплей на хоста е недостъпен. Инсталирайте или поправете Foundation Sunshine\'s ZakoVDD на хоста и опитайте отново.</string>
 </resources>

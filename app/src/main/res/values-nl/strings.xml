@@ -298,4 +298,6 @@
     <string name="crown_config_segment_feedback">Trilling</string>
     <string name="toast_absolute_mouse_mode_enabled">Absolute muismodus ingeschakeld</string>
     <string name="toast_relative_mouse_mode_enabled">Relatieve muismodus ingeschakeld</string>
+    <string name="error_vdd_unsupported">Deze host ondersteunt geen streaming naar een virtueel beeldscherm.</string>
+    <string name="error_vdd_unavailable">Het stuurprogramma voor het virtuele beeldscherm van de host is niet beschikbaar. Installeer of herstel Foundation Sunshine\'s ZakoVDD op de host en probeer het opnieuw.</string>
 </resources>

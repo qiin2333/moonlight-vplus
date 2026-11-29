@@ -248,4 +248,6 @@
     <string name="crown_config_segment_feedback">振動</string>
     <string name="toast_absolute_mouse_mode_enabled">絶対マウスモードを有効にしました</string>
     <string name="toast_relative_mouse_mode_enabled">相対マウスモードを有効にしました</string>
+    <string name="error_vdd_unsupported">このホストは仮想ディスプレイへのストリーミングに対応していません。</string>
+    <string name="error_vdd_unavailable">ホストの仮想ディスプレイ ドライバーを利用できません。ホストに Foundation Sunshine\'s ZakoVDD をインストールまたは修復して、もう一度お試しください。</string>
 </resources>

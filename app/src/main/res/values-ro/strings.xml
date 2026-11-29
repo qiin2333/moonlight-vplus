@@ -254,4 +254,6 @@
     <string name="crown_config_segment_feedback">Vibrații</string>
     <string name="toast_absolute_mouse_mode_enabled">Modul mouse absolut activat</string>
     <string name="toast_relative_mouse_mode_enabled">Modul mouse relativ activat</string>
+    <string name="error_vdd_unsupported">Acest gazdă nu acceptă transmiterea în flux către un afișaj virtual.</string>
+    <string name="error_vdd_unavailable">Driverul afișajului virtual al gazdei nu este disponibil. Instalează sau repară Foundation Sunshine\'s ZakoVDD pe gazdă, apoi încearcă din nou.</string>
 </resources>

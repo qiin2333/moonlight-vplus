@@ -282,4 +282,6 @@
     <string name="crown_config_segment_feedback">Vibrering</string>
     <string name="toast_absolute_mouse_mode_enabled">Absolutt musemodus aktivert</string>
     <string name="toast_relative_mouse_mode_enabled">Relativ musemodus aktivert</string>
+    <string name="error_vdd_unsupported">Denne verten støtter ikke strømming til en virtuell skjerm.</string>
+    <string name="error_vdd_unavailable">Driveren for den virtuelle skjermen på verten er utilgjengelig. Installer eller reparer Foundation Sunshine\'s ZakoVDD på verten, og prøv på nytt.</string>
 </resources>
