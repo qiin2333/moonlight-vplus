@@ -28,6 +28,13 @@ class SpecialKeyPanelLogicTest {
     }
 
     @Test
+    fun dragTargetSupportsSingleColumnList() {
+        assertEquals(1, specialKeyDragTarget(0, 3, 1, rowDelta = 1, columnDelta = 0))
+        assertEquals(2, specialKeyDragTarget(1, 3, 1, rowDelta = 5, columnDelta = 0))
+        assertEquals(0, specialKeyDragTarget(2, 3, 1, rowDelta = -5, columnDelta = 0))
+    }
+
+    @Test
     fun dragTargetIgnoresInvalidInput() {
         assertEquals(2, specialKeyDragTarget(2, 0, 4, rowDelta = 1, columnDelta = 1))
         assertEquals(1, specialKeyDragTarget(1, 5, 0, rowDelta = 1, columnDelta = 1))

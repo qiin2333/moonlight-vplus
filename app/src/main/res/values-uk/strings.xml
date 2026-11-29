@@ -441,5 +441,4 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Додано: %1$d, оновлено: %2$d</string>
     <!-- Special key panel: list edit hint -->
-    <string name="special_key_edit_list_hint">Торкніться для редагування</string>
 </resources>

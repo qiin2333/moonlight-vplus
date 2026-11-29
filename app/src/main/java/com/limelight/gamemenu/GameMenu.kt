@@ -2003,14 +2003,7 @@ class GameMenu(
         composeUiState?.let { state ->
             val keys = getSavedCustomKeys()
             val current = state.value
-            state.value = current.copy(
-                customKeys = keys,
-                options = if (current.pageLayout == GameMenuPageLayout.SPECIAL_KEYS) {
-                    buildSpecialKeyOptions(keys)
-                } else {
-                    current.options
-                }
-            )
+            state.value = current.copy(customKeys = keys)
         }
     }
 
@@ -2298,24 +2291,9 @@ class GameMenu(
     private fun showSpecialKeysMenu() {
         showSubMenu(
             getString(R.string.game_menu_send_keys),
-            buildSpecialKeyOptions(getSavedCustomKeys()).toTypedArray(),
+            emptyArray(),
             GameMenuPageLayout.SPECIAL_KEYS
         )
-    }
-
-    private fun buildSpecialKeyOptions(keys: List<CustomKeyData>): List<MenuOption> =
-        buildSpecialKeyMenuOptions(
-            keys = keys,
-            onItemClick = ::onSpecialKeyListItemClicked
-        )
-
-    /** 列表视图的点击行为跟随模式：浏览态发送按键，编辑态打开编辑器。 */
-    private fun onSpecialKeyListItemClicked(index: Int) {
-        if (composeUiState?.value?.specialKeyReorderMode == true) {
-            editSpecialKey(index)
-        } else {
-            composeUiState?.value?.customKeys?.getOrNull(index)?.let { sendKeys(it.keys) }
-        }
     }
 
     private fun buildSpecialKeyPanelCallbacks() = SpecialKeyPanelCallbacks(
@@ -2504,10 +2482,7 @@ class GameMenu(
     private fun previewSpecialKeys(updated: List<CustomKeyData>) {
         pendingSpecialKeys = updated
         composeUiState?.let { state ->
-            state.value = state.value.copy(
-                customKeys = updated,
-                options = buildSpecialKeyOptions(updated)
-            )
+            state.value = state.value.copy(customKeys = updated)
         }
     }
 

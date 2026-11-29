@@ -322,5 +322,4 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d 件追加、%2$d 件更新しました</string>
     <!-- Special key panel: list edit hint -->
-    <string name="special_key_edit_list_hint">タップして編集</string>
 </resources>

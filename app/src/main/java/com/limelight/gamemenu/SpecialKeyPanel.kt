@@ -195,11 +195,12 @@ private val TILE_MEDALLION = 34.dp
 private const val DRAG_SCALE = 1.05f
 private const val SLIDE_MILLIS = 170
 
+internal const val SPECIAL_KEY_ADD_FOCUS_KEY = "special-key-add"
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SpecialKeyPanel(
     state: GameMenuComposeUiState,
-    callbacks: GameMenuCallbacks,
     specialKeys: SpecialKeyPanelCallbacks,
     initialFocusRequester: FocusRequester,
     initialFocusModifier: Modifier,
@@ -286,16 +287,35 @@ internal fun SpecialKeyPanel(
                     onMove = specialKeys.onMove,
                     onDragEnd = { specialKeys.onDragCommit() }
                 )
-                else -> MenuOptionColumn(
-                    options = state.options,
-                    iconForOption = callbacks.iconForOption,
-                    onOptionClick = callbacks.onOptionClick,
-                    onInlineToggle = callbacks.onInlineToggle,
-                    onSegmentClick = callbacks.onSegmentClick,
+                else -> SpecialKeyGrid(
+                    keys = keys,
+                    columns = 1,
+                    editMode = editMode,
+                    selectMode = selectMode,
+                    pickedIndex = state.specialKeyPickedIndex,
+                    checkedIndexes = checkedIndexes,
                     initialFocusRequester = initialFocusRequester,
-                    initialFocusOptionKey = state.initialFocusOptionKey,
-                    optionFocusModifier = initialFocusModifier,
-                    stableFocusKeys = true
+                    scrollState = scrollState,
+                    viewportHeightPx = viewportHeightPx,
+                    onTileKey = specialKeysTileKeyHandler(
+                        itemCount = keys.size,
+                        columns = 1,
+                        editMode = editMode,
+                        selectMode = selectMode,
+                        pickedIndex = state.specialKeyPickedIndex,
+                        specialKeys = specialKeys
+                    ),
+                    onTileClick = { index ->
+                        when {
+                            editMode -> specialKeys.onEdit(index)
+                            selectMode -> specialKeys.onCheck(index)
+                            else -> specialKeys.onSend(index)
+                        }
+                    },
+                    onRemoveBadge = specialKeys.onRemoveKey,
+                    onPick = specialKeys.onPick,
+                    onMove = specialKeys.onMove,
+                    onDragEnd = { specialKeys.onDragCommit() }
                 )
             }
         }
@@ -456,7 +476,7 @@ private fun SpecialKeyEditBar(
                 .focusRequester(barFocusRequester)
                 .then(barFocusModifier)
         )
-        // 批量删除依赖矩阵勾选手势，仅矩阵视图提供；列表视图点按即编辑。
+        // 批量删除依赖矩阵勾选手势，仅矩阵视图提供；列表用单行移除。
         if (gridMode) {
             SpecialKeyToolbarChip(
                 label = stringResource(R.string.special_key_action_delete),
@@ -476,10 +496,10 @@ private fun SpecialKeyEditBar(
             )
         } else {
             Text(
-                text = stringResource(R.string.special_key_edit_list_hint),
+                text = stringResource(R.string.special_key_edit_mode_hint),
                 color = colorResource(R.color.game_menu_text_secondary),
                 fontSize = 10.sp,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
