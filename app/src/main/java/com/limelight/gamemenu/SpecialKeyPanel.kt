@@ -59,6 +59,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
@@ -222,8 +223,8 @@ internal fun SpecialKeyPanel(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(scrollState)
-                .onSizeChanged { viewportHeightPx = it.height },
+                .onSizeChanged { viewportHeightPx = it.height }
+                .verticalScroll(scrollState),
             verticalArrangement = Arrangement.spacedBy(GameMenuDimens.section)
         ) {
             when {
@@ -247,6 +248,7 @@ internal fun SpecialKeyPanel(
                     gridMode = gridMode,
                     hasKeys = keys.isNotEmpty(),
                     initialFocusModifier = initialFocusModifier,
+                    initialFocusRequester = initialFocusRequester,
                     onViewModeToggle = { gridMode = !gridMode },
                     onAdd = specialKeys.onAdd,
                     onEdit = specialKeys.onReorderToggle,
@@ -415,6 +417,7 @@ private fun SpecialKeyToolbar(
     gridMode: Boolean,
     hasKeys: Boolean,
     initialFocusModifier: Modifier,
+    initialFocusRequester: FocusRequester,
     onViewModeToggle: () -> Unit,
     onAdd: () -> Unit,
     onEdit: () -> Unit,
@@ -435,7 +438,15 @@ private fun SpecialKeyToolbar(
         SpecialKeyToolbarChip(
             label = stringResource(R.string.special_key_action_add),
             onClick = onAdd,
-            modifier = Modifier.then(initialFocusModifier)
+            modifier = Modifier
+                .then(
+                    if (!hasKeys) {
+                        Modifier.focusRequester(initialFocusRequester)
+                    } else {
+                        Modifier
+                    }
+                )
+                .then(initialFocusModifier)
         )
         if (hasKeys) {
             SpecialKeyToolbarChip(
@@ -634,6 +645,7 @@ private fun SpecialKeyGrid(
     onDragEnd: () -> Unit
 ) {
     var gridSize by remember { mutableStateOf(IntSize.Zero) }
+    var gridTopPx by remember { mutableStateOf(0f) }
     var dragActive by remember { mutableStateOf(false) }
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
     val tileFocusRequesters = remember(keys.size) {
@@ -646,6 +658,7 @@ private fun SpecialKeyGrid(
     val latestPickedIndex by rememberUpdatedState(pickedIndex)
     val latestMove by rememberUpdatedState(onMove)
     val latestDragEnd by rememberUpdatedState(onDragEnd)
+    val latestItemCount by rememberUpdatedState(keys.size)
     val density = LocalDensity.current
     val spacingPx = with(density) { GameMenuDimens.tight.toPx() }
     val tileHeightPx = with(density) { TILE_HEIGHT.toPx() }
@@ -703,7 +716,8 @@ private fun SpecialKeyGrid(
         while (true) {
             val picked = latestPickedIndex
             if (picked !in keys.indices) break
-            val pointerY = cellTopLeft(picked).y + dragOffset.y + tileHeightPx / 2f
+            val pointerY = gridTopPx +
+                cellTopLeft(picked).y + dragOffset.y + tileHeightPx / 2f
             val top = scrollState.value
             val bottom = scrollState.value + viewportHeightPx
             val delta = when {
@@ -724,7 +738,10 @@ private fun SpecialKeyGrid(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .onGloballyPositioned { gridSize = it.size },
+            .onGloballyPositioned { coordinates ->
+                gridSize = coordinates.size
+                gridTopPx = coordinates.positionInParent().y
+            },
         verticalArrangement = Arrangement.spacedBy(GameMenuDimens.tight)
     ) {
         keys.chunked(columns).forEachIndexed { rowIndex, rowKeys ->
@@ -762,7 +779,7 @@ private fun SpecialKeyGrid(
                                 if (rowDelta != 0 || columnDelta != 0) {
                                     val target = specialKeyDragTarget(
                                         startIndex = latestPickedIndex,
-                                        itemCount = keys.size,
+                                        itemCount = latestItemCount,
                                         columnCount = columns,
                                         rowDelta = rowDelta,
                                         columnDelta = columnDelta
