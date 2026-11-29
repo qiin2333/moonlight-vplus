@@ -814,4 +814,9 @@
     <string name="special_key_qr_save_failed">Falha ao guardar o QR</string>
     <string name="special_key_qr_permission_retry">Concede a permissão de armazenamento e tenta novamente</string>
     <string name="special_key_pack_default_name">Teclas especiais</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">%1$d selecionadas</string>
+    <string name="special_key_select_all">Selecionar tudo</string>
+    <string name="special_key_delete_success">%1$d teclas eliminadas</string>
+    <string name="special_key_edit_hint">A combinação mantém-se se não a editar</string>
 </resources>

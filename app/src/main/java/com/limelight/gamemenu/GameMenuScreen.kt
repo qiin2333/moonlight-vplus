@@ -599,6 +599,7 @@ private fun GameMenuContent(
     val wideTouchMode = wideLayout && state.pageLayout == GameMenuPageLayout.TOUCH_MODE
     val microphonePage = state.pageLayout == GameMenuPageLayout.MICROPHONE
     val performancePage = state.pageLayout.isPerformancePage()
+    val specialKeysPage = state.pageLayout == GameMenuPageLayout.SPECIAL_KEYS
     val touchModeBackFocusRequester = remember { FocusRequester() }
 
         DisposableEffect(microphonePage, performancePage, menuScrollState) {
@@ -617,6 +618,11 @@ private fun GameMenuContent(
     }
 
     val contentModifier = if (wideTouchMode) {
+        Modifier
+            .fillMaxWidth()
+            .height(maxMenuHeight)
+    } else if (specialKeysPage) {
+        // 特殊按键页固定为菜单满高，避免面板高度随按键数量跳动。
         Modifier
             .fillMaxWidth()
             .height(maxMenuHeight)
@@ -658,7 +664,6 @@ private fun GameMenuContent(
             )
         }
 
-        val specialKeysPage = state.pageLayout == GameMenuPageLayout.SPECIAL_KEYS
         if (specialKeysPage) {
             SpecialKeyPanel(
                 state = state,
@@ -666,7 +671,9 @@ private fun GameMenuContent(
                 specialKeys = specialKeyCallbacks,
                 initialFocusRequester = initialFocusRequester,
                 initialFocusModifier = initialFocusModifier,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
             )
         } else if (microphonePage) {
             MicrophoneDeviceList(state.microphone, callbacks.onMicrophoneInput,

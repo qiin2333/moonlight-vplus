@@ -21,6 +21,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,6 +41,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.onKeyEvent
@@ -135,6 +140,8 @@ internal fun SpecialKeyPanel(
     val keys = state.customKeys
     val reorderMode = state.specialKeyReorderMode
     val pickedIndex = state.specialKeyPickedIndex
+    val selectMode = state.specialKeySelectMode
+    val checkedIndexes = state.specialKeyCheckedIndexes
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val columns = specialKeyColumnCount(
@@ -142,7 +149,9 @@ internal fun SpecialKeyPanel(
             itemCount = keys.size
         )
         Column(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(GameMenuDimens.section)
         ) {
             if (reorderMode) {
@@ -151,6 +160,16 @@ internal fun SpecialKeyPanel(
                     onDone = specialKeys.onReorderToggle,
                     doneFocusModifier = initialFocusModifier,
                     doneFocusRequester = initialFocusRequester
+                )
+            } else if (selectMode) {
+                SpecialKeySelectBar(
+                    selectedCount = checkedIndexes.size,
+                    totalCount = keys.size,
+                    onSelectAll = specialKeys.onSelectAll,
+                    onDelete = specialKeys.onDeleteChecked,
+                    onCancel = specialKeys.onSelectToggle,
+                    barFocusModifier = initialFocusModifier,
+                    barFocusRequester = initialFocusRequester
                 )
             } else {
                 SpecialKeyToolbar(
@@ -177,17 +196,26 @@ internal fun SpecialKeyPanel(
                     columns = columns,
                     reorderMode = reorderMode,
                     pickedIndex = pickedIndex,
+                    selectMode = selectMode,
+                    checkedIndexes = checkedIndexes,
                     onTileKey = specialKeysTileKeyHandler(
                         itemCount = keys.size,
                         columns = columns,
                         reorderMode = reorderMode,
+                        selectMode = selectMode,
                         pickedIndex = pickedIndex,
                         specialKeys = specialKeys
                     ),
                     onTileClick = { index ->
-                        if (reorderMode) specialKeys.onTileTap(index) else specialKeys.onSend(index)
+                        when {
+                            reorderMode -> specialKeys.onTileTap(index)
+                            selectMode -> specialKeys.onCheck(index)
+                            else -> specialKeys.onSend(index)
+                        }
                     },
-                    onTileLongClick = specialKeys.onEdit,
+                    onTileLongClick = { index ->
+                        if (selectMode) specialKeys.onCheck(index) else specialKeys.onEdit(index)
+                    },
                     onPick = specialKeys.onPick,
                     onMove = specialKeys.onMove,
                     onDragEnd = { specialKeys.onPick(-1) }
@@ -212,6 +240,7 @@ private fun specialKeysTileKeyHandler(
     itemCount: Int,
     columns: Int,
     reorderMode: Boolean,
+    selectMode: Boolean,
     pickedIndex: Int,
     specialKeys: SpecialKeyPanelCallbacks
 ): (Int, KeyEvent) -> Boolean {
@@ -243,6 +272,20 @@ private fun specialKeysTileKeyHandler(
                 AndroidKeyEvent.KEYCODE_DPAD_RIGHT -> movePickedKey(
                     pickedIndex, itemCount, columns, GridFocusDirection.RIGHT, event, specialKeys
                 )
+                else -> false
+            }
+        } else if (selectMode) {
+            when (keyCode) {
+                AndroidKeyEvent.KEYCODE_DPAD_CENTER,
+                AndroidKeyEvent.KEYCODE_ENTER,
+                AndroidKeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                    if (event.type == KeyEventType.KeyUp) specialKeys.onCheck(index)
+                    true
+                }
+                AndroidKeyEvent.KEYCODE_MENU -> {
+                    if (event.type == KeyEventType.KeyUp) specialKeys.onCheck(index)
+                    true
+                }
                 else -> false
             }
         } else {
@@ -312,7 +355,8 @@ private fun SpecialKeyToolbar(
             )
             SpecialKeyToolbarChip(
                 label = stringResource(R.string.special_key_action_delete),
-                onClick = onDelete
+                onClick = onDelete,
+                destructive = true
             )
             SpecialKeyToolbarChip(
                 label = stringResource(R.string.special_key_action_share),
@@ -365,20 +409,26 @@ private fun SpecialKeyToolbarChip(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    emphasized: Boolean = false
+    emphasized: Boolean = false,
+    destructive: Boolean = false
 ) {
     val shape = GameMenuControlShape
     val hapticFeedback = LocalGameMenuHapticFeedback.current
+    val contentColor = if (destructive) {
+        colorResource(R.color.game_menu_danger_text)
+    } else {
+        appAccentColor()
+    }
     Text(
         text = label,
-        color = appAccentColor(),
+        color = contentColor,
         fontSize = 10.sp,
         fontWeight = if (emphasized) FontWeight.Bold else FontWeight.Medium,
         maxLines = 1,
         modifier = modifier
             .clip(shape)
-            .background(appAccentColor().copy(alpha = if (emphasized) 0.18f else 0.08f))
-            .border(GameMenuDimens.surfaceStroke, appAccentColor().copy(alpha = 0.22f), shape)
+            .background(contentColor.copy(alpha = if (emphasized) 0.18f else 0.08f))
+            .border(GameMenuDimens.surfaceStroke, contentColor.copy(alpha = 0.22f), shape)
             .gamepadFocusOutline(shape)
             .clickable {
                 hapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
@@ -386,6 +436,49 @@ private fun SpecialKeyToolbarChip(
             }
             .padding(horizontal = 12.dp, vertical = 8.dp)
     )
+}
+
+@Composable
+private fun SpecialKeySelectBar(
+    selectedCount: Int,
+    totalCount: Int,
+    onSelectAll: () -> Unit,
+    onDelete: () -> Unit,
+    onCancel: () -> Unit,
+    barFocusModifier: Modifier,
+    barFocusRequester: FocusRequester
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(GameMenuDimens.compact),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = stringResource(R.string.special_key_selected_count, selectedCount),
+            color = colorResource(R.color.game_menu_text_secondary),
+            fontSize = 10.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        SpecialKeyToolbarChip(
+            label = stringResource(R.string.special_key_select_all),
+            onClick = onSelectAll,
+            modifier = Modifier
+                .focusRequester(barFocusRequester)
+                .then(barFocusModifier)
+        )
+        SpecialKeyToolbarChip(
+            label = stringResource(R.string.special_key_action_delete),
+            onClick = onDelete,
+            destructive = true,
+            emphasized = selectedCount > 0
+        )
+        SpecialKeyToolbarChip(
+            label = stringResource(R.string.game_menu_cancel),
+            onClick = onCancel
+        )
+    }
 }
 
 @Composable
@@ -406,6 +499,8 @@ private fun SpecialKeyGrid(
     columns: Int,
     reorderMode: Boolean,
     pickedIndex: Int,
+    selectMode: Boolean,
+    checkedIndexes: Set<Int>,
     onTileKey: (Int, KeyEvent) -> Boolean,
     onTileClick: (Int) -> Unit,
     onTileLongClick: (Int) -> Unit,
@@ -457,6 +552,8 @@ private fun SpecialKeyGrid(
                         key = key,
                         picked = pickedIndex == index,
                         reorderMode = reorderMode,
+                        selectMode = selectMode,
+                        checked = index in checkedIndexes,
                         dragged = isDragged,
                         dragOffset = dragOffset,
                         onKeyEvent = { event -> onTileKey(index, event) },
@@ -513,6 +610,8 @@ private fun SpecialKeyTile(
     key: CustomKeyData,
     picked: Boolean,
     reorderMode: Boolean,
+    selectMode: Boolean,
+    checked: Boolean,
     dragged: Boolean,
     dragOffset: Offset,
     onKeyEvent: (KeyEvent) -> Boolean,
@@ -527,8 +626,8 @@ private fun SpecialKeyTile(
     val hapticFeedback = LocalGameMenuHapticFeedback.current
     val shape = GameMenuControlShape
     val borderColor = when {
-        picked -> appAccentColor()
-        reorderMode -> appAccentColor().copy(alpha = 0.40f)
+        picked || checked -> appAccentColor()
+        reorderMode || selectMode -> appAccentColor().copy(alpha = 0.40f)
         else -> appAccentColor().copy(alpha = 0.16f)
     }
     val primary = SpecialKeyLabeler.primaryLabel(key)
@@ -560,6 +659,22 @@ private fun SpecialKeyTile(
                     onDragCancel = { onDragFinished() }
                 )
             }
+    } else if (selectMode) {
+        Modifier
+            .focusable()
+            .onKeyEvent(onKeyEvent)
+            .pointerInput(selectMode) {
+                detectTapGestures(
+                    onTap = {
+                        hapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                        onClick()
+                    },
+                    onLongPress = {
+                        hapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                        onClick()
+                    }
+                )
+            }
     } else {
         Modifier
             .onKeyEvent(onKeyEvent)
@@ -584,7 +699,7 @@ private fun SpecialKeyTile(
                 scaleY = if (dragged || picked) 1.03f else 1f
             }
             .clip(shape)
-            .background(appAccentColor().copy(alpha = if (picked) 0.16f else 0.07f))
+            .background(appAccentColor().copy(alpha = if (picked || checked) 0.16f else 0.07f))
             .gamepadFocusOutline(shape)
             .then(interactionModifier)
             .border(GameMenuDimens.surfaceStroke, borderColor, shape)
@@ -607,6 +722,24 @@ private fun SpecialKeyTile(
                     fontSize = 9.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (checked) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .size(18.dp)
+                    .clip(CircleShape)
+                    .background(appAccentColor()),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "✓",
+                    color = Color.White,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
         }

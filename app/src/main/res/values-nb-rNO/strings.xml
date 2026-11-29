@@ -342,4 +342,9 @@
     <string name="special_key_qr_save_failed">Kunne ikke lagre QR-koden</string>
     <string name="special_key_qr_permission_retry">Gi lagringstillatelse og prøv igjen</string>
     <string name="special_key_pack_default_name">Spesialtaster</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">%1$d valgt</string>
+    <string name="special_key_select_all">Velg alle</string>
+    <string name="special_key_delete_success">Slettet %1$d taster</string>
+    <string name="special_key_edit_hint">Kombinasjonen beholdes hvis du ikke endrer den</string>
 </resources>

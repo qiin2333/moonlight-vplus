@@ -347,4 +347,9 @@
     <string name="special_key_qr_save_failed">Gagal menyimpan kode QR</string>
     <string name="special_key_qr_permission_retry">Beri izin penyimpanan lalu coba lagi</string>
     <string name="special_key_pack_default_name">Tombol khusus</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">%1$d dipilih</string>
+    <string name="special_key_select_all">Pilih semua</string>
+    <string name="special_key_delete_success">%1$d tombol dihapus</string>
+    <string name="special_key_edit_hint">Kombinasi tombol tetap jika tidak diubah</string>
 </resources>

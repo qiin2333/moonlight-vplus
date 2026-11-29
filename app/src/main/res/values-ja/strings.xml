@@ -308,4 +308,9 @@
     <string name="special_key_qr_save_failed">QRコードの保存に失敗しました</string>
     <string name="special_key_qr_permission_retry">ストレージ権限を許可して再試行してください</string>
     <string name="special_key_pack_default_name">特殊キー</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">%1$d 件選択中</string>
+    <string name="special_key_select_all">すべて選択</string>
+    <string name="special_key_delete_success">%1$d 個のキーを削除しました</string>
+    <string name="special_key_edit_hint">キー構成を編集しない限り、既存のキーコードは保持されます</string>
 </resources>

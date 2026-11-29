@@ -2677,4 +2677,9 @@ Tap again to replace it.</string>
     <string name="special_key_qr_save_failed">Failed to save QR code</string>
     <string name="special_key_qr_permission_retry">Grant storage permission and try again</string>
     <string name="special_key_pack_default_name">Special Keys</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">%1$d selected</string>
+    <string name="special_key_select_all">Select All</string>
+    <string name="special_key_delete_success">Deleted %1$d keys</string>
+    <string name="special_key_edit_hint">Key combo stays unchanged unless you edit it</string>
 </resources>

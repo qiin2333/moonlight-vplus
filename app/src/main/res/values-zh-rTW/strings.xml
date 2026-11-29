@@ -1333,4 +1333,9 @@
     <string name="special_key_qr_save_failed">QR Code 儲存失敗</string>
     <string name="special_key_qr_permission_retry">請授予儲存權限後重試</string>
     <string name="special_key_pack_default_name">特殊按鍵</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">已選取 %1$d 個項目</string>
+    <string name="special_key_select_all">全選</string>
+    <string name="special_key_delete_success">已刪除 %1$d 個按鍵</string>
+    <string name="special_key_edit_hint">未修改按鍵組合時，原始鍵碼保持不變</string>
 </resources>

@@ -358,4 +358,9 @@
     <string name="special_key_qr_save_failed">Opslaan van QR-code mislukt</string>
     <string name="special_key_qr_permission_retry">Geef opslagtoestemming en probeer opnieuw</string>
     <string name="special_key_pack_default_name">Speciale toetsen</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">%1$d geselecteerd</string>
+    <string name="special_key_select_all">Alles selecteren</string>
+    <string name="special_key_delete_success">%1$d toetsen verwijderd</string>
+    <string name="special_key_edit_hint">De combinatie blijft ongewijzigd als je niet bewerkt</string>
 </resources>

@@ -392,4 +392,9 @@
     <string name="special_key_qr_save_failed">Uložení QR kódu se nezdařilo</string>
     <string name="special_key_qr_permission_retry">Udělte oprávnění k úložišti a zkuste to znovu</string>
     <string name="special_key_pack_default_name">Speciální klávesy</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">Vybráno: %1$d</string>
+    <string name="special_key_select_all">Vybrat vše</string>
+    <string name="special_key_delete_success">Smazáno kláves: %1$d</string>
+    <string name="special_key_edit_hint">Kombinace zůstane nezměněna, pokud ji neupravíte</string>
 </resources>

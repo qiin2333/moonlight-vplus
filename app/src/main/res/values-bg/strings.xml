@@ -299,4 +299,9 @@
     <string name="special_key_qr_save_failed">Запазването на QR кода не успя</string>
     <string name="special_key_qr_permission_retry">Разрешете достъпа до хранилището и опитайте отново</string>
     <string name="special_key_pack_default_name">Специални клавиши</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">Избрани: %1$d</string>
+    <string name="special_key_select_all">Избери всички</string>
+    <string name="special_key_delete_success">Изтрити клавиши: %1$d</string>
+    <string name="special_key_edit_hint">Комбинацията се запазва, ако не я променяте</string>
 </resources>

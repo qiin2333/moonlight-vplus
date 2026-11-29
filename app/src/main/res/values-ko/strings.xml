@@ -433,4 +433,9 @@
     <string name="special_key_qr_save_failed">QR 코드 저장에 실패했습니다</string>
     <string name="special_key_qr_permission_retry">저장 공간 권한을 허용한 후 다시 시도하세요</string>
     <string name="special_key_pack_default_name">특수 키</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">%1$d개 선택됨</string>
+    <string name="special_key_select_all">모두 선택</string>
+    <string name="special_key_delete_success">키 %1$d개를 삭제했습니다</string>
+    <string name="special_key_edit_hint">키 조합을 수정하지 않으면 기존 키 코드가 유지됩니다</string>
 </resources>

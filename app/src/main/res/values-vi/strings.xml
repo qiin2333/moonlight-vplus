@@ -365,4 +365,9 @@
     <string name="special_key_qr_save_failed">Không thể lưu mã QR</string>
     <string name="special_key_qr_permission_retry">Cấp quyền lưu trữ rồi thử lại</string>
     <string name="special_key_pack_default_name">Phím đặc biệt</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">Đã chọn %1$d mục</string>
+    <string name="special_key_select_all">Chọn tất cả</string>
+    <string name="special_key_delete_success">Đã xóa %1$d phím</string>
+    <string name="special_key_edit_hint">Tổ hợp phím giữ nguyên nếu bạn không chỉnh sửa</string>
 </resources>

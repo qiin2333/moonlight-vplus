@@ -2597,4 +2597,9 @@
     <string name="special_key_qr_save_failed">二维码保存失败</string>
     <string name="special_key_qr_permission_retry">请授予存储权限后重试</string>
     <string name="special_key_pack_default_name">特殊按键</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">已选 %1$d 项</string>
+    <string name="special_key_select_all">全选</string>
+    <string name="special_key_delete_success">已删除 %1$d 个按键</string>
+    <string name="special_key_edit_hint">不修改按键组合时，原有键码保持不变</string>
 </resources>

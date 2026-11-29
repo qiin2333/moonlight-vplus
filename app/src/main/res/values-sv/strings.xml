@@ -416,4 +416,9 @@
     <string name="special_key_qr_save_failed">Kunde inte spara QR-koden</string>
     <string name="special_key_qr_permission_retry">Bevilja lagringsbehörighet och försök igen</string>
     <string name="special_key_pack_default_name">Specialtangenter</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">%1$d valda</string>
+    <string name="special_key_select_all">Markera alla</string>
+    <string name="special_key_delete_success">Tog bort %1$d tangenter</string>
+    <string name="special_key_edit_hint">Kombinationen behålls om du inte ändrar den</string>
 </resources>

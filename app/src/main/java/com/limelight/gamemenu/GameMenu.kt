@@ -1522,6 +1522,17 @@ class GameMenu(
             ) {
                 return@setOnKeyListener true
             }
+            // 勾选删除模式内 B/Back 先清空勾选，再退出勾选模式。
+            if (state.value.specialKeySelectMode &&
+                UiDismissKeyHandler.handle(
+                    event.action,
+                    keyCode,
+                    onDismiss = ::cancelSpecialKeySelect,
+                    dismissOnBack = false
+                )
+            ) {
+                return@setOnKeyListener true
+            }
             if (event.action == KeyEvent.ACTION_DOWN &&
                 isGameMenuNavigationKey(keyCode) &&
                 !composeView.hasFocus()
@@ -1581,9 +1592,13 @@ class GameMenu(
     }
 
     private fun handleDismissRequest(dialog: ComponentDialog) {
-        // 手势返回与硬件 B 在排序模式内一致：先取消选中/退出排序。
+        // 手势返回与硬件 B 在排序/勾选模式内一致：先取消选中，再退出模式。
         if (composeUiState?.value?.specialKeyReorderMode == true) {
             cancelSpecialKeyReorderPick()
+            return
+        }
+        if (composeUiState?.value?.specialKeySelectMode == true) {
+            cancelSpecialKeySelect()
             return
         }
         if (guideDismissController.dismissIfShowing()) return
@@ -2304,8 +2319,12 @@ class GameMenu(
         onPick = ::pickSpecialKey,
         onMove = ::moveSpecialKey,
         onTileTap = ::specialKeyTileTap,
+        onSelectToggle = ::toggleSpecialKeySelectMode,
+        onCheck = ::toggleSpecialKeyCheck,
+        onSelectAll = ::selectAllSpecialKeys,
+        onDeleteChecked = ::deleteCheckedSpecialKeys,
         onImport = ::showSpecialKeyImportDialog,
-        onShare = ::showSpecialKeyShareDialog
+        onShare = { showSpecialKeyShareSelection(getSavedCustomKeys()) }
     )
 
     private fun toggleSpecialKeyReorderMode() {
@@ -2325,6 +2344,72 @@ class GameMenu(
                 current.copy(specialKeyPickedIndex = -1)
             } else {
                 current.copy(specialKeyReorderMode = false)
+            }
+        }
+    }
+
+    private fun toggleSpecialKeySelectMode() {
+        composeUiState?.let { state ->
+            val current = state.value
+            state.value = current.copy(
+                specialKeySelectMode = !current.specialKeySelectMode,
+                specialKeyCheckedIndexes = emptySet()
+            )
+        }
+    }
+
+    private fun cancelSpecialKeySelect() {
+        composeUiState?.let { state ->
+            val current = state.value
+            if (current.specialKeyCheckedIndexes.isNotEmpty()) {
+                state.value = current.copy(specialKeyCheckedIndexes = emptySet())
+            } else {
+                state.value = current.copy(specialKeySelectMode = false)
+            }
+        }
+    }
+
+    private fun toggleSpecialKeyCheck(index: Int) {
+        composeUiState?.let { state ->
+            val current = state.value
+            val checked = current.specialKeyCheckedIndexes
+            val next = if (index in checked) checked - index else checked + index
+            state.value = current.copy(specialKeyCheckedIndexes = next)
+        }
+    }
+
+    private fun selectAllSpecialKeys() {
+        composeUiState?.let { state ->
+            val current = state.value
+            val keys = current.customKeys
+            val checked = current.specialKeyCheckedIndexes
+            val next = if (keys.isNotEmpty() && checked.size == keys.size) {
+                emptySet()
+            } else {
+                keys.indices.toSet()
+            }
+            state.value = current.copy(specialKeyCheckedIndexes = next)
+        }
+    }
+
+    private fun deleteCheckedSpecialKeys() {
+        composeUiState?.let { state ->
+            val current = state.value
+            val checked = current.specialKeyCheckedIndexes
+            if (checked.isEmpty()) return@let
+            val updated = current.customKeys
+                .filterIndexed { index, _ -> index !in checked }
+                .toMutableList()
+            if (persistSpecialKeys(updated)) {
+                state.value = current.copy(
+                    specialKeySelectMode = false,
+                    specialKeyCheckedIndexes = emptySet()
+                )
+                Toast.makeText(
+                    game,
+                    game.getString(R.string.special_key_delete_success, checked.size),
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }
     }
@@ -2485,6 +2570,10 @@ class GameMenu(
             preservedKeys = existing.keys
             dialogView.findViewById<TextView>(R.id.text_view_custom_key_title)?.setText(
                 R.string.dialog_title_edit_custom_key
+            )
+            // 二次编辑提示：不修改按键组合时，原有键码原样保留。
+            dialogView.findViewById<TextView>(R.id.text_view_custom_key_hint)?.setText(
+                R.string.special_key_edit_hint
             )
         }
 
@@ -2752,37 +2841,12 @@ class GameMenu(
                 enabled = false
             )
         }
+        // 预览与导入方式合并在同一个弹层，减少弹窗层级。
         registerChildDialog(AppActionSheet.show(
             context = game,
             title = pack.name.ifBlank { getString(R.string.special_key_import_preview_title) },
             subtitle = game.getString(R.string.special_key_import_preview_count, pack.items.size),
             actions = previewActions + listOf(
-                AppActionSheet.Action(
-                    id = SPECIAL_KEY_IMPORT_STRATEGY_ID,
-                    title = getString(R.string.special_key_import_choose_strategy),
-                    emphasized = true
-                )
-            ),
-            onAction = { action ->
-                if (action.id == SPECIAL_KEY_IMPORT_STRATEGY_ID) {
-                    showSpecialKeyImportStrategySheet(pack)
-                }
-            }
-        ))
-    }
-
-    private fun specialKeyItemSummary(item: SpecialKeyShareCodec.ShareItem): String {
-        val summary = item.keys.joinToString("+") { code ->
-            KeyCodeMapper.displayNameForWindowsCode(code) ?: code
-        }
-        return item.shortLabel?.takeIf { it.isNotBlank() } ?: summary
-    }
-
-    private fun showSpecialKeyImportStrategySheet(pack: SpecialKeyShareCodec.SharePack) {
-        registerChildDialog(AppActionSheet.show(
-            context = game,
-            title = getString(R.string.special_key_import_strategy_title),
-            actions = listOf(
                 AppActionSheet.Action(
                     id = SPECIAL_KEY_IMPORT_MERGE_ID,
                     title = getString(R.string.special_key_import_merge),
@@ -2814,6 +2878,13 @@ class GameMenu(
                 }
             }
         ))
+    }
+
+    private fun specialKeyItemSummary(item: SpecialKeyShareCodec.ShareItem): String {
+        val summary = item.keys.joinToString("+") { code ->
+            KeyCodeMapper.displayNameForWindowsCode(code) ?: code
+        }
+        return item.shortLabel?.takeIf { it.isNotBlank() } ?: summary
     }
 
     private fun showSpecialKeyReplaceConfirm(pack: SpecialKeyShareCodec.SharePack) {
@@ -2895,43 +2966,17 @@ class GameMenu(
         ).show()
     }
 
-    private fun showSpecialKeyShareDialog() {
-        val keys = getSavedCustomKeys()
+    private fun showSpecialKeyShareSelection(keys: List<CustomKeyData>) {
         if (keys.isEmpty()) {
             Toast.makeText(game, R.string.special_key_empty_hint, Toast.LENGTH_SHORT).show()
             return
         }
-        registerChildDialog(AppActionSheet.show(
-            context = game,
-            title = getString(R.string.special_key_share_title),
-            actions = listOf(
-                AppActionSheet.Action(
-                    id = SPECIAL_KEY_SHARE_ALL_ID,
-                    title = getString(R.string.special_key_share_all)
-                ),
-                AppActionSheet.Action(
-                    id = SPECIAL_KEY_SHARE_SELECTED_ID,
-                    title = getString(R.string.special_key_share_selected),
-                    enabled = keys.size > 1
-                )
-            ),
-            onAction = { action ->
-                when (action.id) {
-                    SPECIAL_KEY_SHARE_ALL_ID ->
-                        showSpecialKeyQrDialog(specialKeyPackFor(keys))
-                    SPECIAL_KEY_SHARE_SELECTED_ID ->
-                        showSpecialKeyShareSelection(keys)
-                }
-            }
-        ))
-    }
-
-    private fun showSpecialKeyShareSelection(keys: List<CustomKeyData>) {
+        // 直接进入勾选（默认全选），确认后生成二维码，减少一层弹窗。
         registerChildDialog(AppActionSheet.showMultiSelect(
             context = game,
             title = getString(R.string.special_key_share_selected),
             actions = keys.mapIndexed { index, key ->
-                AppActionSheet.Action(id = index, title = key.name, checked = false)
+                AppActionSheet.Action(id = index, title = key.name, checked = true)
             },
             confirmLabel = getString(R.string.game_menu_ok).trim(),
             cancelLabel = getString(R.string.game_menu_cancel).trim(),
@@ -2964,10 +3009,15 @@ class GameMenu(
             return
         }
         val bitmap = createSpecialKeyQrBitmap(uri)
+        val metrics = game.resources.displayMetrics
+        val qrSizePx = minOf(
+            metrics.widthPixels - (96 * metrics.density).toInt(),
+            (260 * metrics.density).toInt()
+        ).coerceAtLeast((200 * metrics.density).toInt())
         val image = ImageView(game).apply {
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                game.resources.displayMetrics.widthPixels * 2 / 3
+                qrSizePx,
+                qrSizePx
             )
             scaleType = ImageView.ScaleType.FIT_CENTER
             setImageBitmap(bitmap)
@@ -3405,13 +3455,10 @@ class GameMenu(
         private const val SPECIAL_KEY_IMPORT_SCAN_ID = 1
         private const val SPECIAL_KEY_IMPORT_IMAGE_ID = 2
         private const val SPECIAL_KEY_IMPORT_PASTE_ID = 3
-        private const val SPECIAL_KEY_IMPORT_STRATEGY_ID = 100
         private const val SPECIAL_KEY_IMPORT_MERGE_ID = 101
         private const val SPECIAL_KEY_IMPORT_UPDATE_ID = 102
         private const val SPECIAL_KEY_IMPORT_DUPLICATE_ID = 103
         private const val SPECIAL_KEY_IMPORT_REPLACE_ID = 104
-        private const val SPECIAL_KEY_SHARE_ALL_ID = 201
-        private const val SPECIAL_KEY_SHARE_SELECTED_ID = 202
 
         private val ICON_MAP = mapOf(
             "game_menu_perf_gestures" to R.drawable.ic_touch_settings,

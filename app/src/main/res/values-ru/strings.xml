@@ -2331,4 +2331,9 @@
     <string name="special_key_qr_save_failed">Не удалось сохранить QR-код</string>
     <string name="special_key_qr_permission_retry">Выдайте разрешение на хранение и повторите попытку</string>
     <string name="special_key_pack_default_name">Специальные клавиши</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">Выбрано: %1$d</string>
+    <string name="special_key_select_all">Выбрать все</string>
+    <string name="special_key_delete_success">Удалено клавиш: %1$d</string>
+    <string name="special_key_edit_hint">Комбинация клавиш сохраняется, если её не изменять</string>
 </resources>

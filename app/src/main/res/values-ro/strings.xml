@@ -314,4 +314,9 @@
     <string name="special_key_qr_save_failed">Salvarea codului QR a eșuat</string>
     <string name="special_key_qr_permission_retry">Acordă permisiunea de stocare și încearcă din nou</string>
     <string name="special_key_pack_default_name">Taste speciale</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">%1$d selectate</string>
+    <string name="special_key_select_all">Selectează tot</string>
+    <string name="special_key_delete_success">Șterse %1$d taste</string>
+    <string name="special_key_edit_hint">Combinația rămâne neschimbată dacă nu o editezi</string>
 </resources>

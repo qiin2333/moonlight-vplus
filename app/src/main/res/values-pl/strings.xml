@@ -416,4 +416,9 @@
     <string name="special_key_qr_save_failed">Nie udało się zapisać kodu QR</string>
     <string name="special_key_qr_permission_retry">Nadaj uprawnienia do pamięci i spróbuj ponownie</string>
     <string name="special_key_pack_default_name">Klawisze specjalne</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">Wybrano: %1$d</string>
+    <string name="special_key_select_all">Zaznacz wszystko</string>
+    <string name="special_key_delete_success">Usunięto klawiszy: %1$d</string>
+    <string name="special_key_edit_hint">Kombinacja pozostaje bez zmian, jeśli jej nie edytujesz</string>
 </resources>

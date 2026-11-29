@@ -427,4 +427,9 @@
     <string name="special_key_qr_save_failed">Не вдалося зберегти QR-код</string>
     <string name="special_key_qr_permission_retry">Надайте дозвіл на сховище та повторіть спробу</string>
     <string name="special_key_pack_default_name">Спеціальні клавіші</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">Вибрано: %1$d</string>
+    <string name="special_key_select_all">Вибрати всі</string>
+    <string name="special_key_delete_success">Видалено клавіш: %1$d</string>
+    <string name="special_key_edit_hint">Комбінація залишається, якщо її не змінювати</string>
 </resources>

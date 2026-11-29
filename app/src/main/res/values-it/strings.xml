@@ -423,4 +423,9 @@
     <string name="special_key_qr_save_failed">Salvataggio del codice QR non riuscito</string>
     <string name="special_key_qr_permission_retry">Concedi il permesso di archiviazione e riprova</string>
     <string name="special_key_pack_default_name">Tasti speciali</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">%1$d selezionate</string>
+    <string name="special_key_select_all">Seleziona tutto</string>
+    <string name="special_key_delete_success">Eliminati %1$d tasti</string>
+    <string name="special_key_edit_hint">La combinazione resta invariata se non la modifichi</string>
 </resources>
