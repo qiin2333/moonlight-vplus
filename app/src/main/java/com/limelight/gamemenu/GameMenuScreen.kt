@@ -220,7 +220,11 @@ internal fun GameMenuScreen(
         guidePending = shouldShow
     }
     val maxMenuHeight = rememberGameMenuMaxHeight()
-    val maxMenuWidth = if (state.isSubmenu && state.pageLayout != GameMenuPageLayout.TOUCH_MODE) {
+    val maxMenuWidth = if (
+        state.isSubmenu &&
+        state.pageLayout != GameMenuPageLayout.TOUCH_MODE &&
+        state.pageLayout != GameMenuPageLayout.SPECIAL_KEYS
+    ) {
         AppOverlayWidths.compact
     } else {
         AppOverlayWidths.expanded
@@ -662,9 +666,7 @@ private fun GameMenuContent(
                 specialKeys = specialKeyCallbacks,
                 initialFocusRequester = initialFocusRequester,
                 initialFocusModifier = initialFocusModifier,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
+                modifier = Modifier.fillMaxWidth()
             )
         } else if (microphonePage) {
             MicrophoneDeviceList(state.microphone, callbacks.onMicrophoneInput,

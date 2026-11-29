@@ -21,10 +21,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -143,9 +142,7 @@ internal fun SpecialKeyPanel(
             itemCount = keys.size
         )
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(GameMenuDimens.section)
         ) {
             if (reorderMode) {
@@ -371,6 +368,7 @@ private fun SpecialKeyToolbarChip(
     emphasized: Boolean = false
 ) {
     val shape = GameMenuControlShape
+    val hapticFeedback = LocalGameMenuHapticFeedback.current
     Text(
         text = label,
         color = appAccentColor(),
@@ -382,7 +380,10 @@ private fun SpecialKeyToolbarChip(
             .background(appAccentColor().copy(alpha = if (emphasized) 0.18f else 0.08f))
             .border(GameMenuDimens.surfaceStroke, appAccentColor().copy(alpha = 0.22f), shape)
             .gamepadFocusOutline(shape)
-            .clickable(onClick = onClick)
+            .clickable {
+                hapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                onClick()
+            }
             .padding(horizontal = 12.dp, vertical = 8.dp)
     )
 }
@@ -415,6 +416,9 @@ private fun SpecialKeyGrid(
     var gridSize by remember { mutableStateOf(IntSize.Zero) }
     var dragActive by remember { mutableStateOf(false) }
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
+    val tileFocusRequesters = remember(keys.size) {
+        List(keys.size.coerceAtLeast(1)) { FocusRequester() }
+    }
     val latestPickedIndex by rememberUpdatedState(pickedIndex)
     val latestMove by rememberUpdatedState(onMove)
     val latestDragEnd by rememberUpdatedState(onDragEnd)
@@ -427,6 +431,13 @@ private fun SpecialKeyGrid(
         0f
     }
     val pitchY = tileHeightPx + spacingPx
+
+    // 手柄排序：移动后焦点跟随选中项，避免焦点环与高亮项分离。
+    LaunchedEffect(pickedIndex, reorderMode) {
+        if (!reorderMode || dragActive) return@LaunchedEffect
+        if (pickedIndex !in keys.indices) return@LaunchedEffect
+        runCatching { tileFocusRequesters[pickedIndex].requestFocus() }
+    }
 
     Column(
         modifier = Modifier
@@ -484,6 +495,7 @@ private fun SpecialKeyGrid(
                             dragOffset = Offset.Zero
                             latestDragEnd()
                         },
+                        tileFocusRequester = tileFocusRequesters[index],
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -509,6 +521,7 @@ private fun SpecialKeyTile(
     onDragStart: () -> Unit,
     onDrag: (Offset) -> Unit,
     onDragFinished: () -> Unit,
+    tileFocusRequester: FocusRequester,
     modifier: Modifier = Modifier
 ) {
     val hapticFeedback = LocalGameMenuHapticFeedback.current
@@ -522,6 +535,7 @@ private fun SpecialKeyTile(
     val secondary = SpecialKeyLabeler.secondaryLabel(key)
     val interactionModifier = if (reorderMode) {
         Modifier
+            .focusRequester(tileFocusRequester)
             .focusable()
             .onKeyEvent(onKeyEvent)
             .pointerInput(reorderMode) {

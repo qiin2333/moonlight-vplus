@@ -2358,12 +2358,13 @@ class GameMenu(
         }
     }
 
-    private fun persistSpecialKeys(updated: List<CustomKeyData>) {
+    private fun persistSpecialKeys(updated: List<CustomKeyData>): Boolean {
         if (!CustomKeyRepository.save(game, updated)) {
             Toast.makeText(game, R.string.toast_save_failed, Toast.LENGTH_SHORT).show()
-            return
+            return false
         }
         refreshComposeCustomKeys()
+        return true
     }
 
     private fun editSpecialKey(index: Int) {
@@ -2393,16 +2394,18 @@ class GameMenu(
     private fun appendSpecialKey(name: String, shortLabel: String?, keys: ShortArray) {
         val updated = getSavedCustomKeys().toMutableList()
         updated.add(CustomKeyData(name, keys, shortLabel))
-        persistSpecialKeys(updated)
-        Toast.makeText(game, game.getString(R.string.toast_custom_key_saved, name), Toast.LENGTH_SHORT).show()
+        if (persistSpecialKeys(updated)) {
+            Toast.makeText(game, game.getString(R.string.toast_custom_key_saved, name), Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun updateSpecialKey(index: Int, name: String, shortLabel: String?, keys: ShortArray) {
         val updated = getSavedCustomKeys().toMutableList()
         if (index !in updated.indices) return
         updated[index] = CustomKeyData(name, keys, shortLabel)
-        persistSpecialKeys(updated)
-        Toast.makeText(game, game.getString(R.string.toast_custom_key_saved, name), Toast.LENGTH_SHORT).show()
+        if (persistSpecialKeys(updated)) {
+            Toast.makeText(game, game.getString(R.string.toast_custom_key_saved, name), Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun showAddCustomKeyDialog(
@@ -3396,8 +3399,6 @@ class GameMenu(
         private const val AXIS_REPEAT_INTERVAL_MS = 90L
         private const val DELETE_PRESETS_ACTION_ID = -1
         private const val DIALOG_DIM_AMOUNT = 0.0f
-        private const val PREF_NAME = "custom_special_keys"
-        private const val KEY_NAME = "data"
         private const val HAPTIC_FEEDBACK_SETTING = "haptic_feedback_enabled"
         private const val SPECIAL_KEY_IMAGE_PICK_REQUEST = 9302
         private const val SPECIAL_KEY_QR_SIZE_PX = 512
