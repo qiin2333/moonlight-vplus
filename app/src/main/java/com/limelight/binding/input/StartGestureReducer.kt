@@ -6,6 +6,7 @@ import com.limelight.R
 import com.limelight.nvstream.input.ControllerPacket
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.nextDown
 
 /**
  * Everything the Start hold wheel can run, in the clockwise order of its eight sectors from up.
@@ -865,10 +866,15 @@ internal class StartGestureReducer(
         val angle = angleOf(x, y)
         val nearest = nearestSector(angle)
         val fromCentre = angleDistance(angle, nearest * SECTOR_DEGREES)
-        // An item holds on a little past the edge of its cut rather than flickering on it.
-        val half = (SECTOR_DEGREES - StartWheelLayout.CUT_DEGREES) / 2f +
-            if (nearest == selectedSlot && pointing) CUT_HOLD_DEGREES else -CUT_ENTER_DEGREES
-        return if (fromCentre <= half) nearest else -1
+        // A direction has to be a little inside a sector to point at its item, so the edge of the cut
+        // does not flicker. Once pointed at, the item holds across its half of the cut and lets go on
+        // the line in the middle of it, which is as far from one item as from the next.
+        val reach = if (nearest == selectedSlot && pointing) {
+            (SECTOR_DEGREES / 2f).nextDown()
+        } else {
+            (SECTOR_DEGREES - StartWheelLayout.CUT_DEGREES) / 2f - CUT_ENTER_DEGREES
+        }
+        return if (fromCentre <= reach) nearest else -1
     }
 
     private fun dpadToAxis(flags: Int): Pair<Float, Float> {
@@ -922,8 +928,5 @@ internal class StartGestureReducer(
 
         /** How far inside its sector a direction has to be before the item there is pointed at. */
         const val CUT_ENTER_DEGREES = 0.5f
-
-        /** How far past its sector a direction may stray while the item stays pointed at. */
-        const val CUT_HOLD_DEGREES = 1.0f
     }
 }

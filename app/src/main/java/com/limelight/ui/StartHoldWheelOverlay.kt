@@ -40,6 +40,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -333,18 +334,9 @@ private fun Wheel(
     val ring = remember { Animatable(0f) }
     LaunchedEffect(wheel.slot, wheel.returning, wheel.returnDeadlineMs) {
         val slot = wheel.slot
-        // A fade runs to the moment the item really stops running, not for a fixed time from this
-        // frame: one that reaches the overlay late shows only what is left of it. The deadline is part
-        // of the key, so a fade that begins again is a new one even if nothing else changed.
-        val fadeMs = StartWheelLayout.RETURN_MS
-        val gone = if (wheel.returnDeadlineMs > 0L) {
-            (SystemClock.uptimeMillis() - (wheel.returnDeadlineMs - fadeMs)).coerceIn(0L, fadeMs).toFloat() / fadeMs
-        } else {
-            0f
-        }
-        val leftMs = (fadeMs * (1f - gone)).toInt()
-        // The rest of the fade's curve, from where the fade already is.
-        val rest = Easing { fraction -> HoldThenLetGo.transform(gone + fraction * (1f - gone)) }
+        // The deadline is part of the key, so a fade that begins again is a new one even when the slot
+        // and the flag are what they were.
+        val deadlineMs = wheel.returnDeadlineMs
         fills.forEachIndexed { sector, fill ->
             launch {
                 when {
@@ -352,10 +344,7 @@ private fun Wheel(
                     // The light holds on, then lets go: thumbs letting go of Start and the stick
                     // together never leave in the same instant. A press and its release can land in
                     // one frame, before the light ever came on, so what fades is lit first.
-                    wheel.returning -> {
-                        fill.snapTo(1f - HoldThenLetGo.transform(gone))
-                        fill.animateTo(0f, tween(leftMs, easing = rest))
-                    }
+                    wheel.returning -> fill.goOutBy(deadlineMs, HoldThenLetGo)
                     else -> fill.animateTo(1f, tween(SELECTION_MS))
                 }
             }
@@ -364,10 +353,7 @@ private fun Wheel(
             when {
                 slot < 0 -> ring.animateTo(0f, tween(SELECTION_MS))
                 // The ring is the clock: it drains evenly, so it says when the item is really gone.
-                wheel.returning -> {
-                    ring.snapTo(1f - gone)
-                    ring.animateTo(0f, tween(leftMs, easing = LinearEasing))
-                }
+                wheel.returning -> ring.goOutBy(deadlineMs, LinearEasing)
                 else -> ring.animateTo(1f, tween(SELECTION_MS))
             }
         }
@@ -440,6 +426,31 @@ private fun Wheel(
                 modifier = Modifier.align(Alignment.Center)
             )
         }
+    }
+}
+
+/**
+ * Takes the light from fully on to out along [easing], in step with [deadlineMs]: the moment the item
+ * stops being runnable. How far the fade has got is read off the clock on every frame instead of run
+ * as a tween, so it ends exactly at the deadline whatever the system's animation scale is, a frame
+ * that comes late shows the fade where it really is, and a light that never had a frame to come on
+ * is on before it goes out. With no deadline to follow, as in a preview, it simply takes its time.
+ */
+private suspend fun Animatable<Float, AnimationVector1D>.goOutBy(deadlineMs: Long, easing: Easing) {
+    if (deadlineMs <= 0L) {
+        snapTo(1f)
+        animateTo(0f, tween(StartWheelLayout.RETURN_MS.toInt(), easing = easing))
+        return
+    }
+    val fadeMs = StartWheelLayout.RETURN_MS
+    while (true) {
+        // Where the fade is right now, set at once: a light that has to come on first is on in the
+        // frame this starts in rather than the one after.
+        val now = SystemClock.uptimeMillis()
+        val gone = ((now - (deadlineMs - fadeMs)).toFloat() / fadeMs.toFloat()).coerceIn(0f, 1f)
+        snapTo(1f - easing.transform(gone))
+        if (now >= deadlineMs) return
+        withFrameNanos { }
     }
 }
 

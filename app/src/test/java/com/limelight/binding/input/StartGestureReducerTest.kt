@@ -233,6 +233,18 @@ class StartGestureReducerTest {
     }
 
     @Test
+    fun theLineInTheMiddleOfACutLetsTheHigherItemGoToo() {
+        val reducer = wheel().also { it.pull(0.7f, 0.7f) }
+        assertEquals(StartWheelAction.GAME_BAR, reducer.pull(0.7f, 0.7f).wheel.highlighted)
+        // As far from the game bar as from the mouse, and rounding counts it as the game bar's side.
+        val divider = direction(112.5f)
+
+        assertTrue(reducer.pull(divider.first, divider.second, frames = 1).wheel.returning)
+
+        assertEquals(StartWheelAction.GAME_BAR, reducer.onStartUp(1200).committedAction)
+    }
+
+    @Test
     fun turningOntoTheCutBetweenTwoSectorsFadesTheItem() {
         val reducer = wheel().also { it.pull(0.9f, 0f) }
         val cut = direction(112.5f)
