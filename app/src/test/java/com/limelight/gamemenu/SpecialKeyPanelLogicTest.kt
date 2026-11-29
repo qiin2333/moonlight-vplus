@@ -41,8 +41,17 @@ class SpecialKeyPanelLogicTest {
             shortLabel = "Ctrl+V"
         )
         assertEquals("Ctrl+V", SpecialKeyLabeler.primaryLabel(withLabel))
+        // 组合经左右修饰键归一化后与标题相同 → 不重复展示。
+        assertEquals(null, SpecialKeyLabeler.secondaryLabel(withLabel))
+
+        val differentLabel = CustomKeyData(
+            name = "粘贴任务",
+            keys = shortArrayOf(0xA2, 0x56),
+            shortLabel = "粘贴"
+        )
+        assertEquals("粘贴", SpecialKeyLabeler.primaryLabel(differentLabel))
         // 真实按键组合必须始终可见，不因短标题而消失。
-        assertEquals("L-Ctrl+V", SpecialKeyLabeler.secondaryLabel(withLabel))
+        assertEquals("Ctrl+V", SpecialKeyLabeler.secondaryLabel(differentLabel))
 
         val summaryOnly = CustomKeyData(name = "RTSS", keys = shortArrayOf(0x12, 0x24))
         assertEquals("RTSS", SpecialKeyLabeler.primaryLabel(summaryOnly))

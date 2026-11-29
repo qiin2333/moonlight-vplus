@@ -2435,7 +2435,8 @@ class GameMenu(
                 .filterIndexed { index, _ -> index !in checked }
                 .toMutableList()
             if (persistSpecialKeys(updated)) {
-                state.value = current.copy(
+                // persist 内部已刷新 state，必须基于最新状态清除勾选，否则会复活已删除项。
+                state.value = state.value.copy(
                     specialKeySelectMode = false,
                     specialKeyCheckedIndexes = emptySet()
                 )
@@ -2625,6 +2626,7 @@ class GameMenu(
         keysDisplay.tag = ""
         keysDisplay.text = ""
         keysDisplay.setHint(R.string.dialog_hint_key_codes)
+        var keysClearedByUser = false
 
         // 编辑模式：回填名称、短标题和按键显示；无法反查的键码通过保留机制原样持久化。
         var preservedKeys: ShortArray? = null
@@ -2656,6 +2658,7 @@ class GameMenu(
         clearButton?.setOnClickListener {
             keysDisplay.tag = ""
             keysDisplay.text = ""
+            if (existing != null) keysClearedByUser = true
         }
 
         val keyboardDrawing = dialogView.findViewById<ViewGroup>(R.id.keyboard_drawing)
@@ -2712,7 +2715,14 @@ class GameMenu(
                 Toast.makeText(game, game.getString(R.string.error_invalid_key_code), Toast.LENGTH_LONG).show()
                 return@setOnClickListener
             }
-            val keys = parseWindowsKeyCodes(windowsCodes)
+            val newWindowsList = windowsCodes.split(",").filter { it.isNotBlank() }
+            val keys = if (existing != null && preservedKeys != null && !keysClearedByUser) {
+                // 用户修改组合时，无法反查的原始键码按原位置保留，
+                // 可映射部分整体替换为用户新选的序列。
+                mergeUnmappedKeyCodes(preservedKeys, newWindowsList)
+            } else {
+                parseWindowsKeyCodes(windowsCodes)
+            }
             if (existing != null) {
                 updateSpecialKey(existingIndex, name, shortLabel, keys)
             } else {
@@ -2846,9 +2856,12 @@ class GameMenu(
     private fun decodeQrTextFromUri(uri: Uri): String? {
         val resolver = game.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use {
+        // inJustDecodeBounds 下 decodeStream 返回 null 属正常行为，
+        // 必须区分“输入流不存在”与“仅读取尺寸”。
+        val boundsStream = resolver.openInputStream(uri) ?: return null
+        boundsStream.use {
             BitmapFactory.decodeStream(it, null, bounds)
-        } ?: return null
+        }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         var sampleSize = 1
         while (bounds.outWidth / sampleSize > 1024 || bounds.outHeight / sampleSize > 1024) {
@@ -3049,6 +3062,11 @@ class GameMenu(
             Toast.makeText(game, R.string.special_key_empty_hint, Toast.LENGTH_SHORT).show()
             return
         }
+        if (keys.size > SpecialKeyShareCodec.MAX_ITEMS) {
+            // 超出分享包容量时禁止导出，避免导出后无法导入。
+            Toast.makeText(game, R.string.special_key_import_invalid_count, Toast.LENGTH_LONG).show()
+            return
+        }
         // 直接进入勾选（默认全选），确认后生成二维码，减少一层弹窗。
         registerChildDialog(AppActionSheet.showMultiSelect(
             context = game,
@@ -3060,6 +3078,10 @@ class GameMenu(
             cancelLabel = getString(R.string.game_menu_cancel).trim(),
             minimumSelectionCount = 1,
             onConfirm = { selected ->
+                if (selected.size > SpecialKeyShareCodec.MAX_ITEMS) {
+                    Toast.makeText(game, R.string.special_key_import_invalid_count, Toast.LENGTH_LONG).show()
+                    return@showMultiSelect
+                }
                 val chosen = keys.filterIndexed { index, _ -> index in selected }
                 showSpecialKeyQrDialog(specialKeyPackFor(chosen))
             },

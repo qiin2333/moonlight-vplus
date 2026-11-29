@@ -89,7 +89,19 @@ internal object SpecialKeyLabeler {
     fun summary(keys: ShortArray): String {
         if (keys.isEmpty()) return ""
         return keys.joinToString("+") { code ->
-            KeyCodeMapper.displayNameForWindowsCode(windowsHex(code)) ?: windowsHex(code)
+            displayForWindowsCode(code)
+        }
+    }
+
+    /** 面板展示统一左右修饰键为通用名（Ctrl/Shift/Alt/Win），编辑器仍保留精确键码。 */
+    private fun displayForWindowsCode(code: Short): String {
+        val name = KeyCodeMapper.displayNameForWindowsCode(windowsHex(code)) ?: windowsHex(code)
+        return when (name) {
+            "L-Shift", "R-Shift" -> "Shift"
+            "L-Ctrl", "R-Ctrl" -> "Ctrl"
+            "L-Alt", "R-Alt" -> "Alt"
+            "L-Win", "R-Win" -> "Win"
+            else -> name
         }
     }
 
@@ -153,7 +165,32 @@ internal fun specialKeyDragTarget(
     return targetRow * columns + targetColumn
 }
 
-private val TILE_HEIGHT = 60.dp
+/**
+ * 编辑合并策略：无法反查的原始键码按原相对位置保留（通常是修饰键），
+ * 可映射部分整体替换为用户新选的序列，保证编辑不会静默丢失原始键码。
+ */
+internal fun mergeUnmappedKeyCodes(original: ShortArray, newList: List<String>): ShortArray {
+    val newCodes = newList.map { it.substring(2).toInt(16).toShort() }
+    val isMappable: (Short) -> Boolean = { code ->
+        KeyCodeMapper.androidKeyCodeForWindowsCode(SpecialKeyLabeler.windowsHex(code)) != null
+    }
+    val result = mutableListOf<Short>()
+    var newInserted = false
+    for (code in original) {
+        if (isMappable(code)) {
+            if (!newInserted) {
+                result.addAll(newCodes)
+                newInserted = true
+            }
+        } else {
+            result.add(code)
+        }
+    }
+    if (!newInserted) result.addAll(newCodes)
+    return result.toShortArray()
+}
+
+private val TILE_HEIGHT = 64.dp
 private val TILE_MEDALLION = 34.dp
 private const val DRAG_SCALE = 1.05f
 private const val SLIDE_MILLIS = 170
@@ -175,10 +212,19 @@ internal fun SpecialKeyPanel(
     val checkedIndexes = state.specialKeyCheckedIndexes
     val scrollState = rememberScrollState()
     var viewportHeightPx by remember { mutableStateOf(0) }
+    var managedViewBackup by rememberSaveable { mutableStateOf(true) }
 
-    // 编辑/勾选模式只能配合矩阵手势使用，进入时强制切换到矩阵视图。
+    // 编辑/勾选模式只能配合矩阵手势使用，进入时记住当前视图并强制矩阵。
     LaunchedEffect(state.specialKeyGridViewToken) {
-        if (state.specialKeyGridViewToken > 0) gridMode = true
+        if (state.specialKeyGridViewToken > 0) {
+            managedViewBackup = gridMode
+            gridMode = true
+        }
+    }
+
+    // 退出管理模式后恢复进入前的列表/矩阵视图偏好。
+    LaunchedEffect(editMode, selectMode) {
+        if (!editMode && !selectMode && !managedViewBackup) gridMode = false
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
@@ -702,11 +748,16 @@ private fun SpecialKeyGrid(
                                         columnDelta = columnDelta
                                     )
                                     if (target != latestPickedIndex) {
+                                        // 补偿量必须使用实际落点的行列位移：
+                                        // 请求位移在边界处会被钳制，直接使用会导致图块偏移。
+                                        val from = latestPickedIndex
+                                        val rowShift = target / columns - from / columns
+                                        val columnShift = target % columns - from % columns
                                         dragOffset -= Offset(
-                                            columnDelta * pitchX,
-                                            rowDelta * pitchY
+                                            columnShift * pitchX,
+                                            rowShift * pitchY
                                         )
-                                        moveDragged(latestPickedIndex, target)
+                                        moveDragged(from, target)
                                     }
                                 }
                             }
@@ -922,6 +973,16 @@ private fun SpecialKeyTile(
                 if (secondary != null) {
                     Text(
                         text = secondary,
+                        color = colorResource(R.color.game_menu_text_secondary),
+                        fontSize = 9.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                // 设置了短标题时，保留用户命名的原始名称作为第三行。
+                if (secondary != null && key.shortLabel?.takeIf { it.isNotBlank() } != null) {
+                    Text(
+                        text = key.name,
                         color = colorResource(R.color.game_menu_text_secondary),
                         fontSize = 9.sp,
                         maxLines = 1,

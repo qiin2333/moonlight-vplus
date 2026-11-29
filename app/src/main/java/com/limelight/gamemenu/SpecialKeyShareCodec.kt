@@ -114,16 +114,29 @@ internal object SpecialKeyShareCodec {
         if (itemsArray.length() !in 1..MAX_ITEMS) {
             return DecodeResult.Failure(R.string.special_key_import_invalid_count)
         }
-        val packName = root.optString("name").trim().take(MAX_NAME_LENGTH)
+        // 严格校验字段类型：optString 会把非字符串值静默转成字符串，不能作为校验依据。
+        val rootNameRaw = root.opt("name")
+        if (rootNameRaw != null && rootNameRaw !is String) {
+            return DecodeResult.Failure(R.string.special_key_import_invalid_json)
+        }
+        val packName = (rootNameRaw as? String)?.trim()?.take(MAX_NAME_LENGTH) ?: ""
         val items = mutableListOf<ShareItem>()
         for (index in 0 until itemsArray.length()) {
             val entry = itemsArray.optJSONObject(index)
                 ?: return DecodeResult.Failure(R.string.special_key_import_invalid_json)
-            val name = entry.optString("name").trim()
+            val nameRaw = entry.opt("name")
+            if (nameRaw !is String) {
+                return DecodeResult.Failure(R.string.special_key_import_invalid_name)
+            }
+            val name = nameRaw.trim()
             if (name.isEmpty() || name.length > MAX_NAME_LENGTH) {
                 return DecodeResult.Failure(R.string.special_key_import_invalid_name)
             }
-            val shortLabel = entry.optString("shortLabel").trim().takeIf { it.isNotEmpty() }
+            val shortLabelRaw = entry.opt("shortLabel")
+            if (shortLabelRaw != null && shortLabelRaw !is String) {
+                return DecodeResult.Failure(R.string.special_key_import_invalid_short_label)
+            }
+            val shortLabel = (shortLabelRaw as? String)?.trim()?.takeIf { it.isNotEmpty() }
             if (shortLabel != null && shortLabel.length > MAX_SHORT_LABEL_LENGTH) {
                 return DecodeResult.Failure(R.string.special_key_import_invalid_short_label)
             }
@@ -142,8 +155,8 @@ internal object SpecialKeyShareCodec {
             }
             items.add(ShareItem(name, shortLabel, keys))
         }
-        val deduped = items.distinctBy { it.name.lowercase() to it.keys.joinToString(",") }
-        return DecodeResult.Success(SharePack(packName, deduped))
+        // 不在解码阶段去重：重复项如何处理属于导入策略（合并/更新/副本/替换）的职责。
+        return DecodeResult.Success(SharePack(packName, items))
     }
 
     private fun queryParameter(uri: String, prefix: String): String? {

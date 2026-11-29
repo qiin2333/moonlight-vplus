@@ -84,6 +84,31 @@ class SpecialKeyShareCodecTest {
     }
 
     @Test
+    fun decodeRejectsNonStringNameField() {
+        val json = "{\"type\":\"mlvp.special-keys\",\"version\":1,\"name\":\"x\"," +
+            "\"items\":[{\"name\":true,\"keys\":[\"0x41\"]}]}"
+
+        val result = SpecialKeyShareCodec.decode(json)
+        assertTrue(result is SpecialKeyShareCodec.DecodeResult.Failure)
+        assertEquals(
+            R.string.special_key_import_invalid_name,
+            (result as SpecialKeyShareCodec.DecodeResult.Failure).errorMessageRes
+        )
+    }
+
+    @Test
+    fun decodeKeepsDuplicateEntriesForImportStrategy() {
+        // 去重属于导入策略（合并/更新/副本）的职责，解码必须保留原始数据。
+        val json = "{\"type\":\"mlvp.special-keys\",\"version\":1,\"name\":\"x\"," +
+            "\"items\":[{\"name\":\"a\",\"keys\":[\"0x41\"]}," +
+            "{\"name\":\"a\",\"keys\":[\"0x41\"]}]}"
+
+        val result = SpecialKeyShareCodec.decode(json)
+        assertTrue(result is SpecialKeyShareCodec.DecodeResult.Success)
+        assertEquals(2, (result as SpecialKeyShareCodec.DecodeResult.Success).pack.items.size)
+    }
+
+    @Test
     fun decodeRejectsTooManyKeysPerItem() {
         val codes = (1..9).joinToString(",") { "\"0x0$it\"" }
         val json = "{\"type\":\"mlvp.special-keys\",\"version\":1,\"name\":\"x\"," +

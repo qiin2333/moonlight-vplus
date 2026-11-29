@@ -285,7 +285,7 @@
     <string name="error_vdd_unsupported">Denne verten støtter ikke strømming til en virtuell skjerm.</string>
     <string name="error_vdd_unavailable">Driveren for den virtuelle skjermen på verten er utilgjengelig. Installer eller reparer Foundation Sunshine\'s ZakoVDD på verten, og prøv på nytt.</string>
     <!-- Special key panel: matrix view, reorder, import/share -->
-    <string name="special_key_action_grid">Matrisvisning</string>
+    <string name="special_key_action_grid">Matrisevisning</string>
     <string name="special_key_action_list">Listevisning</string>
     <string name="special_key_action_add">Legg til</string>
     <string name="special_key_action_delete">Slett</string>
@@ -314,7 +314,7 @@
     <string name="special_key_import_duplicate">Dupliser</string>
     <string name="special_key_import_duplicate_description">Importer som kopier; like navn tillatt</string>
     <string name="special_key_import_replace">Erstatt alle</string>
-    <string name="special_key_import_replace_description">Sletter eksisterende taster og importerer pakken (uoppredelig)</string>
+    <string name="special_key_import_replace_description">Sletter eksisterende taster og importerer pakken (uopprettelig)</string>
     <string name="special_key_import_replace_confirm_title">Erstatt alle taster?</string>
     <string name="special_key_import_replace_confirm">Erstatt alle eksisterende spesialtaster</string>
     <string name="special_key_import_success">Importerte %1$d taster</string>

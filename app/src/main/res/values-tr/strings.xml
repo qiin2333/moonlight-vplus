@@ -296,7 +296,7 @@
     <string name="special_key_import_strategy_title">İçe aktarma modu</string>
     <string name="special_key_import_merge">Birleştir</string>
     <string name="special_key_import_merge_description">Mevcut tuşları korur, yalnızca yenileri ekler</string>
-    <string name="special_key_import_update">Aynaları güncelle</string>
+    <string name="special_key_import_update">Aynı olanları güncelle</string>
     <string name="special_key_import_update_description">Aynı ad ve kodlara sahip girdileri günceller</string>
     <string name="special_key_import_duplicate">Kopya olarak ekle</string>
     <string name="special_key_import_duplicate_description">Kopya olarak içe aktarır; aynı adlara izin verilir</string>
