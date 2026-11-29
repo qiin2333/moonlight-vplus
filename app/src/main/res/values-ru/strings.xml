@@ -2340,4 +2340,8 @@
     <string name="special_key_action_edit">Правка</string>
     <string name="special_key_edit_mode_hint">Перетащите для сортировки · Коснитесь для правки · − удалить</string>
     <string name="special_key_key_removed">Клавиша %1$s удалена</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">Удалить</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">Добавлено: %1$d, обновлено: %2$d</string>
 </resources>

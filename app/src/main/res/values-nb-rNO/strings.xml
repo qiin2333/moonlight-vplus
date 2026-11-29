@@ -351,4 +351,8 @@
     <string name="special_key_action_edit">Rediger</string>
     <string name="special_key_edit_mode_hint">Dra for å sortere · Trykk for å redigere · − Fjern</string>
     <string name="special_key_key_removed">Fjernet %1$s</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">Fjern</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">La til %1$d, oppdaterte %2$d</string>
 </resources>

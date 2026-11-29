@@ -323,4 +323,8 @@
     <string name="special_key_action_edit">Editează</string>
     <string name="special_key_edit_mode_hint">Trage pentru sortare · Atinge pentru editare · − Elimină</string>
     <string name="special_key_key_removed">S-a eliminat %1$s</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">Elimină</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">Adăugate: %1$d, actualizate: %2$d</string>
 </resources>

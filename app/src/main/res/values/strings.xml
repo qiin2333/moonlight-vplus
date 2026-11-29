@@ -2686,4 +2686,8 @@ Tap again to replace it.</string>
     <string name="special_key_action_edit">Edit</string>
     <string name="special_key_edit_mode_hint">Drag to reorder · Tap to edit · − to remove</string>
     <string name="special_key_key_removed">Removed %1$s</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">Remove</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">Added %1$d, updated %2$d</string>
 </resources>

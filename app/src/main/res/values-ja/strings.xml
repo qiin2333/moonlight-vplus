@@ -317,4 +317,8 @@
     <string name="special_key_action_edit">編集</string>
     <string name="special_key_edit_mode_hint">ドラッグで並べ替え · タップで編集 · − で削除</string>
     <string name="special_key_key_removed">%1$s を削除しました</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">削除</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">%1$d 件追加、%2$d 件更新しました</string>
 </resources>

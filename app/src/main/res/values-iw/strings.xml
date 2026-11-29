@@ -304,4 +304,8 @@
     <string name="special_key_action_edit">עריכה</string>
     <string name="special_key_edit_mode_hint">גרירה לסידור · הקשה לעריכה · − הסרה</string>
     <string name="special_key_key_removed">%1$s הוסר</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">הסרה</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">%1$d נוספו, %2$d עודכנו</string>
 </resources>

@@ -367,4 +367,8 @@
     <string name="special_key_action_edit">Bewerken</string>
     <string name="special_key_edit_mode_hint">Sleep om te sorteren · Tik om te bewerken · − Verwijderen</string>
     <string name="special_key_key_removed">%1$s verwijderd</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">Verwijderen</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">%1$d toegevoegd, %2$d bijgewerkt</string>
 </resources>

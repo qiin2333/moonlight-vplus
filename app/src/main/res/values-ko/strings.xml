@@ -442,4 +442,8 @@
     <string name="special_key_action_edit">편집</string>
     <string name="special_key_edit_mode_hint">드래그로 순서 변경 · 탭하여 편집 · − 삭제</string>
     <string name="special_key_key_removed">%1$s 삭제됨</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">삭제</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">%1$d개 추가, %2$d개 업데이트</string>
 </resources>

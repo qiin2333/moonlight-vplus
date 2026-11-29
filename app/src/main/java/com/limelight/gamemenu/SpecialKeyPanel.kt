@@ -62,6 +62,10 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
@@ -89,25 +93,25 @@ internal object SpecialKeyLabeler {
         }
     }
 
-    fun primaryLabel(key: CustomKeyData): String {
-        key.shortLabel?.takeIf { it.isNotBlank() }?.let { return it }
-        summary(key.keys).takeIf { it.isNotBlank() }?.let { return it }
-        return key.name
-    }
+    /** 语义名称：短标题优先，其次名称。真实组合固定由 secondaryLabel 展示。 */
+    fun primaryLabel(key: CustomKeyData): String =
+        key.shortLabel?.takeIf { it.isNotBlank() } ?: key.name
 
+    /** 真实按键组合必须始终可见，避免短标题掩盖实际发送内容。 */
     fun secondaryLabel(key: CustomKeyData): String? =
-        key.name.takeIf { it != primaryLabel(key) }
+        summary(key.keys).takeIf { it.isNotBlank() && it != primaryLabel(key) }
 
-    /** 图块徽章字符：按第一个键码识别修饰键，否则用键盘图形。 */
+    /** 图块徽章字符：优先展示组合中的修饰键，否则用键盘图形。 */
     fun glyphFor(keys: ShortArray): String {
-        val code = keys.firstOrNull()?.toInt()?.and(0xFF) ?: return "⌨"
-        return when (code) {
-            0xA0, 0xA1, 0x10 -> "⇧"
-            0xA2, 0xA3, 0x11 -> "⌃"
-            0xA4, 0xA5, 0x12 -> "⌥"
-            0x5B, 0x5C -> "⊞"
-            else -> "⌨"
+        keys.forEach { code ->
+            when (code.toInt() and 0xFF) {
+                0xA0, 0xA1, 0x10 -> return "⇧"
+                0xA2, 0xA3, 0x11 -> return "⌃"
+                0xA4, 0xA5, 0x12 -> return "⌥"
+                0x5B, 0x5C -> return "⊞"
+            }
         }
+        return "⌨"
     }
 }
 
@@ -172,6 +176,11 @@ internal fun SpecialKeyPanel(
     val scrollState = rememberScrollState()
     var viewportHeightPx by remember { mutableStateOf(0) }
 
+    // 编辑/勾选模式只能配合矩阵手势使用，进入时强制切换到矩阵视图。
+    LaunchedEffect(state.specialKeyGridViewToken) {
+        if (state.specialKeyGridViewToken > 0) gridMode = true
+    }
+
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val columns = specialKeyColumnCount(
             widthDp = maxWidth.value.toInt(),
@@ -204,7 +213,6 @@ internal fun SpecialKeyPanel(
                     gridMode = gridMode,
                     hasKeys = keys.isNotEmpty(),
                     initialFocusModifier = initialFocusModifier,
-                    initialFocusRequester = initialFocusRequester.takeIf { gridMode },
                     onViewModeToggle = { gridMode = !gridMode },
                     onAdd = specialKeys.onAdd,
                     onEdit = specialKeys.onReorderToggle,
@@ -222,6 +230,7 @@ internal fun SpecialKeyPanel(
                     selectMode = selectMode,
                     pickedIndex = state.specialKeyPickedIndex,
                     checkedIndexes = checkedIndexes,
+                    initialFocusRequester = initialFocusRequester,
                     scrollState = scrollState,
                     viewportHeightPx = viewportHeightPx,
                     onTileKey = specialKeysTileKeyHandler(
@@ -242,7 +251,7 @@ internal fun SpecialKeyPanel(
                     onRemoveBadge = specialKeys.onRemoveKey,
                     onPick = specialKeys.onPick,
                     onMove = specialKeys.onMove,
-                    onDragEnd = { specialKeys.onPick(-1) }
+                    onDragEnd = { specialKeys.onDragCommit() }
                 )
                 else -> MenuOptionColumn(
                     options = state.options,
@@ -353,7 +362,6 @@ private fun SpecialKeyToolbar(
     gridMode: Boolean,
     hasKeys: Boolean,
     initialFocusModifier: Modifier,
-    initialFocusRequester: FocusRequester?,
     onViewModeToggle: () -> Unit,
     onAdd: () -> Unit,
     onEdit: () -> Unit,
@@ -374,9 +382,7 @@ private fun SpecialKeyToolbar(
         SpecialKeyToolbarChip(
             label = stringResource(R.string.special_key_action_add),
             onClick = onAdd,
-            modifier = Modifier
-                .then(initialFocusRequester?.let { Modifier.focusRequester(it) } ?: Modifier)
-                .then(initialFocusModifier)
+            modifier = Modifier.then(initialFocusModifier)
         )
         if (hasKeys) {
             SpecialKeyToolbarChip(
@@ -551,6 +557,7 @@ private fun SpecialKeyGrid(
     selectMode: Boolean,
     pickedIndex: Int,
     checkedIndexes: Set<Int>,
+    initialFocusRequester: FocusRequester,
     scrollState: androidx.compose.foundation.ScrollState,
     viewportHeightPx: Int,
     onTileKey: (Int, KeyEvent) -> Boolean,
@@ -671,6 +678,8 @@ private fun SpecialKeyGrid(
                         dragged = isDragged,
                         dragOffset = dragOffset,
                         slide = slideAnims[index],
+                        initialFocusRequester = initialFocusRequester,
+                        attachInitialFocus = index == 0 && !editMode && !selectMode,
                         onKeyEvent = { event -> onTileKey(index, event) },
                         onClick = { onTileClick(index) },
                         onRemoveBadge = { onRemoveBadge(index) },
@@ -736,6 +745,8 @@ private fun SpecialKeyTile(
     dragged: Boolean,
     dragOffset: Offset,
     slide: Animatable<Offset, AnimationVector2D>?,
+    initialFocusRequester: FocusRequester,
+    attachInitialFocus: Boolean,
     onKeyEvent: (KeyEvent) -> Boolean,
     onClick: () -> Unit,
     onRemoveBadge: () -> Unit,
@@ -756,6 +767,7 @@ private fun SpecialKeyTile(
     }
     val primary = SpecialKeyLabeler.primaryLabel(key)
     val secondary = SpecialKeyLabeler.secondaryLabel(key)
+    val removeBadgeLabel = stringResource(R.string.special_key_remove_badge)
 
     val interactionModifier = when {
         selectMode -> Modifier
@@ -814,6 +826,13 @@ private fun SpecialKeyTile(
                 )
             }
         else -> Modifier
+            .then(
+                if (attachInitialFocus) {
+                    Modifier.focusRequester(initialFocusRequester)
+                } else {
+                    Modifier
+                }
+            )
             .focusable(interactionSource = interaction)
             .onKeyEvent(onKeyEvent)
             .pointerInput(true) {
@@ -829,20 +848,6 @@ private fun SpecialKeyTile(
                         hapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                         onClick()
                     }
-                )
-            }
-            .pointerInput(true) {
-                detectDragGesturesAfterLongPress(
-                    onDragStart = {
-                        hapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                        onDragStart()
-                    },
-                    onDrag = { change, dragAmount ->
-                        change.consume()
-                        onDrag(dragAmount)
-                    },
-                    onDragEnd = { onDragFinished() },
-                    onDragCancel = { onDragFinished() }
                 )
             }
     }
@@ -871,6 +876,14 @@ private fun SpecialKeyTile(
             .background(appAccentColor().copy(alpha = if (highlight) 0.16f else 0.07f))
             .gamepadFocusOutline(shape)
             .then(interactionModifier)
+            .semantics {
+                role = Role.Button
+                contentDescription = if (secondary != null) {
+                    "$primary，$secondary"
+                } else {
+                    primary
+                }
+            }
             .border(GameMenuDimens.surfaceStroke, borderColor, shape)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         contentAlignment = Alignment.CenterStart
@@ -917,23 +930,33 @@ private fun SpecialKeyTile(
                 }
             }
             if (editMode) {
+                // 44dp 触控高度 + 40dp 触控宽度，视觉圆点仅 24dp，满足最小触控面积。
                 Box(
                     modifier = Modifier
-                        .size(22.dp)
-                        .clip(CircleShape)
-                        .background(colorResource(R.color.game_menu_danger_text).copy(alpha = 0.16f))
+                        .size(width = 40.dp, height = 44.dp)
                         .clickable {
                             hapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                             onRemoveBadge()
-                        },
+                        }
+                        .semantics { contentDescription = removeBadgeLabel },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "−",
-                        color = colorResource(R.color.game_menu_danger_text),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(
+                                colorResource(R.color.game_menu_danger_text).copy(alpha = 0.16f)
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "−",
+                            color = colorResource(R.color.game_menu_danger_text),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
             } else if (checked) {
                 Spacer(modifier = Modifier.width(18.dp))

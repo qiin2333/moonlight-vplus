@@ -34,22 +34,32 @@ class SpecialKeyPanelLogicTest {
     }
 
     @Test
-    fun labelerUsesShortLabelThenSummaryThenName() {
+    fun labelerShowsSemanticNameWithRealComboAlwaysVisible() {
         val withLabel = CustomKeyData(
             name = "粘贴",
             keys = shortArrayOf(0xA2, 0x56),
             shortLabel = "Ctrl+V"
         )
         assertEquals("Ctrl+V", SpecialKeyLabeler.primaryLabel(withLabel))
-        assertEquals("粘贴", SpecialKeyLabeler.secondaryLabel(withLabel))
+        // 真实按键组合必须始终可见，不因短标题而消失。
+        assertEquals("L-Ctrl+V", SpecialKeyLabeler.secondaryLabel(withLabel))
 
         val summaryOnly = CustomKeyData(name = "RTSS", keys = shortArrayOf(0x12, 0x24))
-        assertEquals("Alt+Home", SpecialKeyLabeler.primaryLabel(summaryOnly))
-        assertEquals("RTSS", SpecialKeyLabeler.secondaryLabel(summaryOnly))
+        assertEquals("RTSS", SpecialKeyLabeler.primaryLabel(summaryOnly))
+        assertEquals("Alt+Home", SpecialKeyLabeler.secondaryLabel(summaryOnly))
 
         val nameOnly = CustomKeyData(name = "F11", keys = shortArrayOf(0x7A))
         assertEquals("F11", SpecialKeyLabeler.primaryLabel(nameOnly))
         assertEquals(null, SpecialKeyLabeler.secondaryLabel(nameOnly))
+    }
+
+    @Test
+    fun glyphPrefersModifierKeyInCombo() {
+        assertEquals("⌃", SpecialKeyLabeler.glyphFor(shortArrayOf(0x56, 0xA2)))
+        assertEquals("⇧", SpecialKeyLabeler.glyphFor(shortArrayOf(0xA0, 0x09)))
+        assertEquals("⊞", SpecialKeyLabeler.glyphFor(shortArrayOf(0x5B, 0x44)))
+        assertEquals("⌨", SpecialKeyLabeler.glyphFor(shortArrayOf(0x7A)))
+        assertEquals("⌨", SpecialKeyLabeler.glyphFor(shortArrayOf()))
     }
 
     @Test

@@ -438,4 +438,8 @@
     <string name="special_key_action_edit">Modifier</string>
     <string name="special_key_edit_mode_hint">Glisser pour réordonner · Toucher pour modifier · − Retirer</string>
     <string name="special_key_key_removed">%1$s retirée</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">Retirer</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">%1$d ajoutées, %2$d mises à jour</string>
 </resources>

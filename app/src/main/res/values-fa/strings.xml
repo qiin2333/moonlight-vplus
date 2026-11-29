@@ -152,4 +152,8 @@
     <string name="special_key_action_edit">ویرایش</string>
     <string name="special_key_edit_mode_hint">برای مرتب‌سازی بکشید · برای ویرایش لمس کنید · − حذف</string>
     <string name="special_key_key_removed">%1$s حذف شد</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">حذف</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">%1$d افزوده، %2$d به‌روزرسانی شد</string>
 </resources>

@@ -308,4 +308,8 @@
     <string name="special_key_action_edit">Редактиране</string>
     <string name="special_key_edit_mode_hint">Плъзнете за подреждане · Докоснете за редакция · − Премахване</string>
     <string name="special_key_key_removed">Премахната клавиша %1$s</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">Премахване</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">Добавени: %1$d, обновени: %2$d</string>
 </resources>

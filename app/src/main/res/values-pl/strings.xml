@@ -425,4 +425,8 @@
     <string name="special_key_action_edit">Edytuj</string>
     <string name="special_key_edit_mode_hint">Przeciągnij, aby sortować · Dotknij, aby edytować · − Usuń</string>
     <string name="special_key_key_removed">Usunięto klawisz %1$s</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">Usuń</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">Dodano: %1$d, zaktualizowano: %2$d</string>
 </resources>

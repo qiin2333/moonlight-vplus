@@ -235,6 +235,8 @@ class GameMenu(
     private var parentFocusRestoreRequestState: MutableIntState? = null
     private var hardwareFocusRequestState: MutableIntState? = null
     private var composeUiState: MutableState<GameMenuComposeUiState>? = null
+    // 编辑模式下拖动的顺序暂存：未提交前不落盘，退出编辑/松手时统一提交。
+    private var pendingSpecialKeys: List<CustomKeyData>? = null
     private val guideDismissController = GameMenuGuideDismissController()
     // 标志：上一次运行的选项是否打开了子菜单（由 showSubMenu 设置）
     private var lastActionOpenedSubmenu = false
@@ -1557,6 +1559,7 @@ class GameMenu(
 
         // 关闭时清理状态
         dialog.setOnDismissListener {
+            commitSpecialKeys()
             prepareForInputOwnerChange()
             activeChildDialog?.dismiss()
             activeChildDialog = null
@@ -2144,6 +2147,7 @@ class GameMenu(
 
     private fun showMenuPage(page: MenuPage, pushCurrent: Boolean = false, replaceCurrent: Boolean = false) {
         val state = composeUiState ?: return
+        commitSpecialKeys()
         val previousLayout = state.value.pageLayout
         val performanceTransition = previousLayout != page.layout &&
             (previousLayout.isPerformancePage() || page.layout.isPerformancePage())
@@ -2307,7 +2311,8 @@ class GameMenu(
 
     private fun buildSpecialKeyPanelCallbacks() = SpecialKeyPanelCallbacks(
         onSend = { index ->
-            getSavedCustomKeys().getOrNull(index)?.let { sendKeys(it.keys) }
+            // 发送读取当前预览列表，避免拖拽暂存期间索引与磁盘数据错位。
+            composeUiState?.value?.customKeys?.getOrNull(index)?.let { sendKeys(it.keys) }
         },
         onAdd = { showAddCustomKeyDialog() },
         onDelete = ::showDeleteKeysDialog,
@@ -2321,6 +2326,10 @@ class GameMenu(
         onSelectAll = ::selectAllSpecialKeys,
         onDeleteChecked = ::deleteCheckedSpecialKeys,
         onRemoveKey = ::removeSpecialKeyAt,
+        onDragCommit = {
+            commitSpecialKeys()
+            pickSpecialKey(-1)
+        },
         onImport = ::showSpecialKeyImportDialog,
         onShare = { showSpecialKeyShareSelection(getSavedCustomKeys()) }
     )
@@ -2328,6 +2337,19 @@ class GameMenu(
     private fun toggleSpecialKeyReorderMode() {
         composeUiState?.let { state ->
             val current = state.value
+            val entering = !current.specialKeyReorderMode
+            if (entering) {
+                // 编辑模式强制矩阵视图；模式互斥，进入编辑同时退出勾选。
+                commitSpecialKeys()
+                state.value = current.copy(
+                    specialKeyReorderMode = true,
+                    specialKeySelectMode = false,
+                    specialKeyCheckedIndexes = emptySet(),
+                    specialKeyGridViewToken = current.specialKeyGridViewToken + 1
+                )
+                return@let
+            }
+            commitSpecialKeys()
             state.value = current.copy(
                 specialKeyReorderMode = !current.specialKeyReorderMode,
                 specialKeyPickedIndex = -1
@@ -2344,11 +2366,25 @@ class GameMenu(
                 current.copy(specialKeyReorderMode = false)
             }
         }
+        commitSpecialKeys()
     }
 
     private fun toggleSpecialKeySelectMode() {
         composeUiState?.let { state ->
             val current = state.value
+            val entering = !current.specialKeySelectMode
+            if (entering) {
+                // 勾选与编辑模式互斥：进入勾选先提交排序暂存并退出编辑。
+                commitSpecialKeys()
+                state.value = current.copy(
+                    specialKeySelectMode = true,
+                    specialKeyCheckedIndexes = emptySet(),
+                    specialKeyReorderMode = false,
+                    specialKeyPickedIndex = -1,
+                    specialKeyGridViewToken = current.specialKeyGridViewToken + 1
+                )
+                return@let
+            }
             state.value = current.copy(
                 specialKeySelectMode = !current.specialKeySelectMode,
                 specialKeyCheckedIndexes = emptySet()
@@ -2422,12 +2458,11 @@ class GameMenu(
         val keys = composeUiState?.value?.customKeys ?: return
         if (from !in keys.indices || to !in keys.indices || from == to) return
         val updated = keys.toMutableList().apply { add(to, removeAt(from)) }
-        if (persistSpecialKeys(updated)) {
-            // 拖拽/手柄换位后拾取索引必须跟随到新位置，
-            // 否则下一次换位会从旧格子起算，导致图块瞬移。
-            composeUiState?.let { state ->
-                state.value = state.value.copy(specialKeyPickedIndex = to)
-            }
+        // 拖动过程只更新内存预览，松手/放置后统一落盘（commitSpecialKeys）。
+        // 拾取索引必须跟随到新位置，否则下一次换位会从旧格子起算导致瞬移。
+        previewSpecialKeys(updated)
+        composeUiState?.let { state ->
+            state.value = state.value.copy(specialKeyPickedIndex = to)
         }
     }
 
@@ -2448,6 +2483,7 @@ class GameMenu(
     }
 
     private fun persistSpecialKeys(updated: List<CustomKeyData>): Boolean {
+        pendingSpecialKeys = null
         if (!CustomKeyRepository.save(game, updated)) {
             Toast.makeText(game, R.string.toast_save_failed, Toast.LENGTH_SHORT).show()
             return false
@@ -2456,12 +2492,34 @@ class GameMenu(
         return true
     }
 
+    /** 拖动期间的顺序只改内存预览，由 commitSpecialKeys 统一落盘。 */
+    private fun previewSpecialKeys(updated: List<CustomKeyData>) {
+        pendingSpecialKeys = updated
+        composeUiState?.let { state ->
+            state.value = state.value.copy(
+                customKeys = updated,
+                options = buildSpecialKeyOptions(updated)
+            )
+        }
+    }
+
+    private fun commitSpecialKeys() {
+        val pending = pendingSpecialKeys ?: return
+        pendingSpecialKeys = null
+        if (!CustomKeyRepository.save(game, pending)) {
+            Toast.makeText(game, R.string.toast_save_failed, Toast.LENGTH_SHORT).show()
+        }
+        refreshComposeCustomKeys()
+    }
+
     private fun editSpecialKey(index: Int) {
+        commitSpecialKeys()
         val key = getSavedCustomKeys().getOrNull(index) ?: return
         showAddCustomKeyDialog(existingIndex = index, existing = key)
     }
 
     private fun removeSpecialKeyAt(index: Int) {
+        commitSpecialKeys()
         val keys = getSavedCustomKeys()
         val key = keys.getOrNull(index) ?: return
         val updated = keys.toMutableList().apply { removeAt(index) }
@@ -2671,6 +2729,7 @@ class GameMenu(
     }
 
     private fun showDeleteKeysDialog() {
+        commitSpecialKeys()
         val keys = getSavedCustomKeys()
         if (keys.isEmpty()) {
             Toast.makeText(game, R.string.toast_no_custom_keys_to_delete, Toast.LENGTH_SHORT).show()
@@ -2941,6 +3000,7 @@ class GameMenu(
             }
 
         var added = 0
+        var updatedCount = 0
         when (strategy) {
             SPECIAL_KEY_IMPORT_MERGE_ID -> {
                 converted.forEach { item ->
@@ -2955,6 +3015,7 @@ class GameMenu(
                     val index = existing.indexOfFirst { signature(it) == signature(item) }
                     if (index >= 0) {
                         existing[index] = item
+                        updatedCount++
                     } else {
                         existing.add(item)
                         added++
@@ -2978,7 +3039,7 @@ class GameMenu(
         refreshComposeCustomKeys()
         Toast.makeText(
             game,
-            game.getString(R.string.special_key_import_success, added),
+            game.getString(R.string.special_key_import_result, added, updatedCount),
             Toast.LENGTH_SHORT
         ).show()
     }

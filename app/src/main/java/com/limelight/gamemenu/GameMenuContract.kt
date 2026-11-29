@@ -40,6 +40,7 @@ internal data class GameMenuComposeUiState(
     val specialKeyPickedIndex: Int = -1,
     val specialKeySelectMode: Boolean = false,
     val specialKeyCheckedIndexes: Set<Int> = emptySet(),
+    val specialKeyGridViewToken: Int = 0,
     val usbForwardingEnabled: Boolean = false,
     val isSubmenu: Boolean = false,
     val pageLayout: GameMenuPageLayout = GameMenuPageLayout.STANDARD,
@@ -73,6 +74,7 @@ internal data class SpecialKeyPanelCallbacks(
     val onSelectAll: () -> Unit = {},
     val onDeleteChecked: () -> Unit = {},
     val onRemoveKey: (Int) -> Unit = {},
+    val onDragCommit: () -> Unit = {},
     val onImport: () -> Unit = {},
     val onShare: () -> Unit = {}
 )

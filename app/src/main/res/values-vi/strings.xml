@@ -374,4 +374,8 @@
     <string name="special_key_action_edit">Sửa</string>
     <string name="special_key_edit_mode_hint">Kéo để sắp xếp · Chạm để sửa · − Xóa</string>
     <string name="special_key_key_removed">Đã xóa %1$s</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">Xóa</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">Đã thêm %1$d, cập nhật %2$d</string>
 </resources>

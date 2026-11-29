@@ -1342,4 +1342,8 @@
     <string name="special_key_action_edit">編輯</string>
     <string name="special_key_edit_mode_hint">拖曳調整順序 · 點按編輯 · − 移除</string>
     <string name="special_key_key_removed">已移除 %1$s</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">移除</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">新增 %1$d 個，更新 %2$d 個</string>
 </resources>

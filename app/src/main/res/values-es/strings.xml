@@ -679,4 +679,8 @@
     <string name="special_key_action_edit">Editar</string>
     <string name="special_key_edit_mode_hint">Arrastra para ordenar · Toca para editar · − Quitar</string>
     <string name="special_key_key_removed">%1$s eliminada</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">Quitar</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">%1$d añadidas, %2$d actualizadas</string>
 </resources>
