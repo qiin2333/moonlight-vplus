@@ -2161,6 +2161,11 @@ class GameMenu(
             isSubmenu = menuStack.isNotEmpty(),
             restoreMicrophoneEntry = restoreMicrophoneEntry,
             pageLayout = page.layout,
+            // 页面切换时统一退出特殊按键的编辑/勾选状态，避免状态跨页面残留。
+            specialKeyReorderMode = false,
+            specialKeyPickedIndex = -1,
+            specialKeySelectMode = false,
+            specialKeyCheckedIndexes = emptySet(),
             pageGeneration = if (pushCurrent && !replaceCurrent) {
                 state.value.pageGeneration + 1
             } else {
@@ -2297,15 +2302,7 @@ class GameMenu(
     private fun buildSpecialKeyOptions(keys: List<CustomKeyData>): List<MenuOption> =
         buildSpecialKeyMenuOptions(
             keys = keys,
-            addLabel = getString(R.string.game_menu_add_custom_key),
-            deleteLabel = getString(R.string.game_menu_delete_custom_key),
-            backLabel = getString(R.string.game_menu_cancel),
-            onSend = ::sendKeys,
-            onAdd = ::showAddCustomKeyDialog,
-            onDelete = ::showDeleteKeysDialog,
-            onBack = {
-                if (!navigateBack()) activeDialog?.cancel()
-            }
+            onSend = ::sendKeys
         )
 
     private fun buildSpecialKeyPanelCallbacks() = SpecialKeyPanelCallbacks(
@@ -2425,7 +2422,13 @@ class GameMenu(
         val keys = composeUiState?.value?.customKeys ?: return
         if (from !in keys.indices || to !in keys.indices || from == to) return
         val updated = keys.toMutableList().apply { add(to, removeAt(from)) }
-        persistSpecialKeys(updated)
+        if (persistSpecialKeys(updated)) {
+            // 拖拽/手柄换位后拾取索引必须跟随到新位置，
+            // 否则下一次换位会从旧格子起算，导致图块瞬移。
+            composeUiState?.let { state ->
+                state.value = state.value.copy(specialKeyPickedIndex = to)
+            }
+        }
     }
 
     private fun specialKeyTileTap(index: Int) {
