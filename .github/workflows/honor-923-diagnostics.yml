@@ -1,0 +1,111 @@
+name: Honor 923 diagnostic APKs
+
+on:
+  push:
+    branches: [diagnostics/honor-923-round2]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: honor-923-diagnostics
+  cancel-in-progress: true
+
+env:
+  AUDIO_HAPTICS_SDK_REF: b3f97c3bb7500ea7b1985aea568e5c7b40308d3b
+  AUDIO_HAPTICS_SDK_DIR: ${{ github.workspace }}/.deps/moonlight-audio-haptics
+  GRADLE_OPTS: "-Dorg.gradle.configuration-cache=true"
+
+jobs:
+  diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          submodules: recursive
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Fetch the fixed experiment base
+        run: git fetch --no-tags --depth=1 origin 57c58dabeb98065fede4c21f186d241bc95b05d3
+
+      - name: Checkout pinned audio haptics SDK
+        uses: actions/checkout@v5
+        with:
+          repository: AlkaidLab/moonlight-audio-haptics
+          ref: ${{ env.AUDIO_HAPTICS_SDK_REF }}
+          path: .deps/moonlight-audio-haptics
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-36 platforms;android-36.1 build-tools;36.0.0 ndk;28.2.13676358 cmake;3.22.1
+
+      - name: Build and verify the complete comparison set
+        run: python3 scripts/honor923/build.py --output "$RUNNER_TEMP/honor923"
+
+      # Each APK is separate so the reporter can download only the next comparison.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: honor923-A-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/honor923/packages/A
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: honor923-B-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/honor923/packages/B
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: honor923-C-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/honor923/packages/C
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: honor923-D-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/honor923/packages/D
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: honor923-E-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/honor923/packages/E
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: honor923-F-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/honor923/packages/F
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: honor923-G-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/honor923/packages/G
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: honor923-H-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/honor923/packages/H
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload evidence and collection helper
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: honor923-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/honor923/evidence
+          if-no-files-found: warn
+          retention-days: 30
