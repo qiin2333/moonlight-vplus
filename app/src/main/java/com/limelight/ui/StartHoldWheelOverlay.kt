@@ -215,8 +215,6 @@ internal fun StartHoldWheelOverlay(state: StartWheelUiState, modifier: Modifier 
 @Composable
 private fun StartWheelDisc(state: StartWheelUiState, modifier: Modifier = Modifier) {
     val wheel = state.wheel
-    val accent = appAccentColor()
-    val inkOnAccent = remember(accent) { accent.contentInk() }
     val itemVisuals = startWheelItemVisuals(state.features)
 
     BoxWithConstraints(
@@ -241,7 +239,7 @@ private fun StartWheelDisc(state: StartWheelUiState, modifier: Modifier = Modifi
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Wheel(wheelSize, wheel, itemVisuals, accent, inkOnAccent, compact, typography)
+            Wheel(wheelSize, wheel, itemVisuals, typography, compact)
             Spacer(Modifier.height(typography.legendGap))
             WheelLegend(typography, legendWidth)
         }
@@ -301,37 +299,25 @@ private fun StartWheelDisconnectPrompt(modifier: Modifier = Modifier) {
     }
 }
 
+/** The disc. Its parts draw with one [WheelSurface]; what a part adds, such as the sector it labels, is its own. */
 @Composable
 private fun Wheel(
     size: Dp,
     wheel: StartWheelSnapshot,
     itemVisuals: Map<StartWheelAction, WheelItemVisual>,
-    accent: Color,
-    inkOnAccent: Color,
-    compact: Boolean,
-    typography: WheelTypography
+    typography: WheelTypography,
+    compact: Boolean
 ) {
-    val density = LocalDensity.current
-    val radiusPx = with(density) { (size / 2).toPx() }
-    val hairPx = with(density) { 0.75f.dp.toPx() }
-    val rimPx = with(density) { (if (compact) 1.5.dp else 1.75.dp).toPx() }
-    val ringPx = with(density) { 1.45.dp.toPx() }
-    val needleLength = with(density) { (if (compact) 7.dp else 9.dp).toPx() }
-    val needleStroke = with(density) { (if (compact) 2.dp else 2.4.dp).toPx() }
-    val geometry = remember(radiusPx, hairPx, rimPx, ringPx, needleLength, needleStroke) {
-        WheelGeometry(radiusPx, hairPx, rimPx, ringPx, needleLength, needleStroke)
-    }
-    val accentBright = remember(accent) { lerp(accent, Color.White, 0.18f) }
+    val surface = rememberWheelSurface(size, typography, compact)
+    val fills = surface.fills
+    val ring = surface.ring
+    val pointer = surface.pointer
 
     // The wheel grows out of its hub when it appears; the labels follow a moment later, clockwise.
     val open = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         open.animateTo(1f, tween(OPEN_ANIMATION_MS, easing = FastOutSlowInEasing))
     }
-    // How lit each sector is, plain at 0 and the accent at 1, and how much of the ring on the well is
-    // left. Both are read while drawing, so no frame of them recomposes anything.
-    val fills = remember { List(SECTOR_COUNT) { Animatable(0f) } }
-    val ring = remember { Animatable(0f) }
     LaunchedEffect(wheel.slot, wheel.returning, wheel.returnDeadlineMs) {
         val slot = wheel.slot
         // The deadline is part of the key, so a fade that begins again is a new one even when the slot
@@ -360,7 +346,6 @@ private fun Wheel(
     }
     // The opening in the rim faces the lit sector, so it is the wheel's cursor.
     val pointerTarget = if (wheel.slot >= 0) wheel.slot * SECTOR_DEGREES else REST_POINTER_DEGREES
-    val pointer = remember { Animatable(REST_POINTER_DEGREES) }
     LaunchedEffect(pointerTarget) {
         // Take the short way round the rim.
         var shortest = (pointerTarget - pointer.value).mod(360f)
@@ -375,7 +360,7 @@ private fun Wheel(
                 .requiredSize(size * 1.3f)
                 .graphicsLayer { alpha = open.value }
                 .drawBehind {
-                    val reach = geometry.wheelEdge * 1.3f
+                    val reach = surface.geometry.wheelEdge * 1.3f
                     drawCircle(
                         Brush.radialGradient(
                             0f to Color.Transparent,
@@ -399,30 +384,22 @@ private fun Wheel(
                     alpha = open.value
                 }
         ) {
-            WheelDisc(geometry, fills, accent, accentBright)
+            WheelDisc(surface)
             for ((sector, item) in StartWheelLayout.items.withIndex()) {
                 val visual = itemVisuals[item.action] ?: continue
                 SectorLabel(
-                    geometry = geometry,
+                    surface = surface,
                     sector = sector,
                     danger = item.danger,
-                    icon = visual.icon,
-                    title = visual.title,
-                    state = visual.state,
-                    fills = fills,
-                    inkOnAccent = inkOnAccent,
-                    alpha = { ((open.value - sector * 0.04f) / 0.7f).coerceIn(0f, 1f) },
-                    typography = typography
+                    visual = visual,
+                    alpha = { ((open.value - sector * 0.04f) / 0.7f).coerceIn(0f, 1f) }
                 )
             }
-            WheelLines(geometry, wheel, fills, ring, accent, accentBright, inkOnAccent) { pointer.value }
+            WheelLines(surface, wheel)
             WheelHub(
-                geometry = geometry,
-                wheel = wheel,
-                itemVisuals = itemVisuals,
-                accentBright = accentBright,
+                surface = surface,
+                highlighted = wheel.highlighted?.let(itemVisuals::get),
                 fill = { if (wheel.slot >= 0) fills[wheel.slot].value else 0f },
-                typography = typography,
                 modifier = Modifier.align(Alignment.Center)
             )
         }
@@ -456,12 +433,11 @@ private suspend fun Animatable<Float, AnimationVector1D>.goOutBy(deadlineMs: Lon
 
 /** The disc itself: the ring of sectors, the collar that joins it to the well, and the well. */
 @Composable
-private fun WheelDisc(
-    geometry: WheelGeometry,
-    fills: List<Animatable<Float, AnimationVector1D>>,
-    accent: Color,
-    accentBright: Color
-) {
+private fun WheelDisc(surface: WheelSurface) {
+    val geometry = surface.geometry
+    val fills = surface.fills
+    val accent = surface.accent
+    val accentBright = surface.accentBright
     val radius = geometry.radius
     val centre = Offset(radius, radius)
     // Light from above and a darker lower edge make the flat fills read as one glassy disc.
@@ -525,18 +501,15 @@ private fun WheelDisc(
  * opening faces the lit sector, which makes it the wheel's cursor.
  */
 @Composable
-private fun WheelLines(
-    geometry: WheelGeometry,
-    wheel: StartWheelSnapshot,
-    fills: List<Animatable<Float, AnimationVector1D>>,
-    ring: Animatable<Float, AnimationVector1D>,
-    accent: Color,
-    accentBright: Color,
-    inkOnAccent: Color,
-    pointerDegrees: () -> Float
-) {
+private fun WheelLines(surface: WheelSurface, wheel: StartWheelSnapshot) {
+    val geometry = surface.geometry
+    val fills = surface.fills
+    val ring = surface.ring
+    val accent = surface.accent
+    val accentBright = surface.accentBright
+    val inkOnAccent = surface.inkOnAccent
     Canvas(modifier = Modifier.fillMaxSize()) {
-        val degrees = pointerDegrees()
+        val degrees = surface.pointer.value
         val centre = Offset(size.width / 2f, size.height / 2f)
         val lit = if (wheel.slot >= 0) fills[wheel.slot].value else 0f
 
@@ -633,17 +606,19 @@ private fun DrawScope.drawNeedle(
 /** Icon and name of one sector, centred in the ring where the sector lies. */
 @Composable
 private fun SectorLabel(
-    geometry: WheelGeometry,
+    surface: WheelSurface,
     sector: Int,
     danger: Boolean,
-    @DrawableRes icon: Int,
-    title: String,
-    state: ItemState,
-    fills: List<Animatable<Float, AnimationVector1D>>,
-    inkOnAccent: Color,
-    alpha: () -> Float,
-    typography: WheelTypography
+    visual: WheelItemVisual,
+    alpha: () -> Float
 ) {
+    val geometry = surface.geometry
+    val typography = surface.typography
+    val fills = surface.fills
+    val inkOnAccent = surface.inkOnAccent
+    val icon = visual.icon
+    val title = visual.title
+    val state = visual.state
     val density = LocalDensity.current
     val center = geometry.labelCenter(sector)
     val maxLine = with(density) {
@@ -731,18 +706,18 @@ private fun SectorLabel(
 /** The well: the moon-wheel icon while nothing would run, otherwise the item that would. */
 @Composable
 private fun WheelHub(
-    geometry: WheelGeometry,
-    wheel: StartWheelSnapshot,
-    itemVisuals: Map<StartWheelAction, WheelItemVisual>,
-    accentBright: Color,
+    surface: WheelSurface,
+    /** The item releasing Start would run, or null to show the mark instead. */
+    highlighted: WheelItemVisual?,
     fill: () -> Float,
-    typography: WheelTypography,
     modifier: Modifier = Modifier
 ) {
-    val highlighted = wheel.highlighted?.let(itemVisuals::get)
+    val geometry = surface.geometry
+    val typography = surface.typography
+    val accentBright = surface.accentBright
     // A sector with no item lights up like any other, but nothing would run from it, so the mark stays.
     val markAlpha by animateFloatAsState(
-        targetValue = if (wheel.highlighted != null) 0f else 1f,
+        targetValue = if (highlighted != null) 0f else 1f,
         animationSpec = tween(SELECTION_MS),
         label = "startWheelMarkAlpha"
     )
@@ -1056,5 +1031,53 @@ private class WheelGeometry(
             x = radius + sin(angle).toFloat() * distance,
             y = radius - cos(angle).toFloat() * distance
         )
+    }
+}
+
+/**
+ * What every part of the disc draws with: its geometry, colours and type, and its lights. The lights
+ * are read while drawing, so no frame of them recomposes anything, and they outlive the rest: a disc
+ * that is resized or recoloured keeps what it shows.
+ */
+private class WheelSurface(
+    val geometry: WheelGeometry,
+    val typography: WheelTypography,
+    val accent: Color,
+    /** The accent lifted towards white, for what has to stand out from a lit sector. */
+    val accentBright: Color,
+    val inkOnAccent: Color,
+    /** How lit each sector is, plain at 0 and the accent at 1. */
+    val fills: List<Animatable<Float, AnimationVector1D>>,
+    /** How much of the ring on the well is left. It drains evenly, so it is the clock of a fade. */
+    val ring: Animatable<Float, AnimationVector1D>,
+    /** Where the opening in the rim looks, in degrees clockwise from up: the wheel's cursor. */
+    val pointer: Animatable<Float, AnimationVector1D>
+)
+
+@Composable
+private fun rememberWheelSurface(size: Dp, typography: WheelTypography, compact: Boolean): WheelSurface {
+    val fills = remember { List(SECTOR_COUNT) { Animatable(0f) } }
+    val ring = remember { Animatable(0f) }
+    val pointer = remember { Animatable(REST_POINTER_DEGREES) }
+    val accent = appAccentColor()
+    val density = LocalDensity.current
+    return remember(size, typography, compact, density, accent) {
+        with(density) {
+            WheelSurface(
+                geometry = WheelGeometry(
+                    radius = (size / 2).toPx(),
+                    hairPx = 0.75f.dp.toPx(),
+                    rimPx = (if (compact) 1.5.dp else 1.75.dp).toPx(),
+                    ringPx = 1.45f.dp.toPx(),
+                    needleLengthPx = (if (compact) 7.dp else 9.dp).toPx(),
+                    needlePx = (if (compact) 2.dp else 2.4.dp).toPx()
+                ),
+                typography = typography,
+                accent = accent,
+                accentBright = lerp(accent, Color.White, 0.18f),
+                inkOnAccent = accent.contentInk(),
+                fills = fills, ring = ring, pointer = pointer
+            )
+        }
     }
 }
