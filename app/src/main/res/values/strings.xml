@@ -402,7 +402,7 @@
     <string name="title_checkbox_mouse_emulation">Gamepad mouse mode (legacy)</string>
     <string name="summary_checkbox_mouse_emulation">This retired setting is preserved only for older translations and backups.</string>
     <string name="title_checkbox_enable_start_key_menu">Hold Start for the action wheel</string>
-    <string name="summary_checkbox_enable_start_key_menu">Hold Start to open the wheel: push the stick or the D-pad towards one of eight items and let go to run it, or keep pointing and release Start. Released in the middle, nothing runs. Turn off to disable this shortcut.</string>
+    <string name="summary_checkbox_enable_start_key_menu">Hold Start to open the wheel: point the stick or the D-pad at one of eight items and release Start to run it. To call a choice off, point away from the item and keep Start held until its highlight has faded. Turn off to disable this shortcut.</string>
     <string name="title_controller_diagnostic">Controller shortcut test</string>
     <string name="summary_controller_diagnostic">Learn and test controller shortcuts</string>
     <string name="controller_diag_title">Controller shortcut test</string>
@@ -422,7 +422,7 @@
     <string name="controller_diag_path_system">Android system input</string>
     <string name="controller_diag_path_usb_takeover">V+ USB takeover</string>
     <string name="controller_diag_path_unavailable">Unavailable</string>
-    <string name="usb_shortcut_hold_hint">Point the stick or D-pad at one of eight items; letting go of it, or of Start, runs that item</string>
+    <string name="usb_shortcut_hold_hint">Point the stick or D-pad at one of eight items, then release Start to run it. To cancel, let go and release Start once it has faded</string>
     <!-- Start hold wheel: only item names live on the wheel; the hint below it is its whole legend -->
     <string name="start_wheel_item_menu">Stream menu</string>
     <string name="start_wheel_item_mouse">Mouse</string>
@@ -431,11 +431,12 @@
     <string name="start_wheel_item_perf_hide">Hide stats</string>
     <string name="start_wheel_item_disconnect">Disconnect</string>
     <string name="start_wheel_disconnecting">Disconnecting from the stream</string>
+    <string name="start_wheel_control_run">Run</string>
+    <string name="start_wheel_hint_cancel">To cancel, release Start once the highlight has faded</string>
     <string name="start_wheel_control_cancel">Cancel</string>
     <string name="start_wheel_item_gyro">Gyro</string>
     <string name="start_wheel_item_game_bar">Game Bar</string>
     <string name="start_wheel_item_win">Win</string>
-    <string name="start_wheel_hint_release_runs">Release to run</string>
     <string name="start_wheel_toast_perf_floating">Stats overlay: floating</string>
     <string name="start_wheel_toast_perf_locked">Stats overlay: pinned</string>
     <string name="start_wheel_toast_perf_hidden">Stats overlay: hidden</string>
@@ -461,11 +462,11 @@
     <string name="controller_diag_no_buttons_pressed">No buttons pressed</string>
     <string name="controller_diag_available_shortcuts">Available shortcuts</string>
     <string name="controller_diag_shortcut_menu_title">Game menu</string>
-    <string name="controller_diag_shortcut_menu_system">Hold Start. When the wheel appears, tap D-pad Up. Releasing the direction opens the menu.</string>
-    <string name="controller_diag_shortcut_menu_usb">Hold Start. When the wheel appears, tap D-pad Up. Releasing the direction opens the menu.</string>
+    <string name="controller_diag_shortcut_menu_system">Hold Start. When the wheel appears, hold D-pad Up, then release Start to open the menu.</string>
+    <string name="controller_diag_shortcut_menu_usb">Hold Start. When the wheel appears, hold D-pad Up, then release Start to open the menu.</string>
     <string name="controller_diag_shortcut_menu_pending">Start the test to identify the input path and test this shortcut.</string>
     <string name="controller_diag_shortcut_mouse_title">Mouse mode</string>
-    <string name="controller_diag_shortcut_mouse_usb">Hold Start. When the wheel appears, tap D-pad Right. Releasing the direction switches mouse emulation.</string>
+    <string name="controller_diag_shortcut_mouse_usb">Hold Start. When the wheel appears, hold D-pad Right, then release Start to switch mouse emulation.</string>
     <string name="controller_diag_shortcut_exit_title">Exit stream</string>
     <string name="controller_diag_shortcut_exit_summary">Press Start, Select, LB, and RB together.</string>
     <string name="controller_diag_shortcut_performance_title">Toggle performance display</string>

@@ -19,6 +19,8 @@ internal class DriverControllerShortcutStateMachine(
         SHOW_WHEEL,
         HIDE_WHEEL,
         UPDATE_SELECTION,
+        /** The stick left the highlighted item: the caller runs [onSelectionExpired] once the fade is due. */
+        RETURN_STARTED,
         COMMIT_ACTION,
         OPEN_GAME_MENU,
         EXIT_STREAM
@@ -141,7 +143,8 @@ internal class DriverControllerShortcutStateMachine(
         leftStickX: Float,
         leftStickY: Float,
         rightStickX: Float,
-        rightStickY: Float
+        rightStickY: Float,
+        eventTimeMs: Long
     ): Update {
         lastLeftStickX = leftStickX
         lastLeftStickY = leftStickY
@@ -153,7 +156,8 @@ internal class DriverControllerShortcutStateMachine(
                 leftStickY,
                 rightStickX,
                 rightStickY,
-                lastButtonFlags
+                lastButtonFlags,
+                eventTimeMs
             )
         } else {
             reducer.onInputSnapshot(
@@ -166,6 +170,11 @@ internal class DriverControllerShortcutStateMachine(
         }
         return update.toDriverUpdate()
     }
+
+    /** Runs once the time an item was given to fade has passed: from then on releasing Start runs nothing. */
+    @Synchronized
+    fun onSelectionExpired(eventTimeMs: Long): Update =
+        reducer.onSelectionExpired(eventTimeMs).toDriverUpdate()
 
     @Synchronized
     fun recordPendingSnapshot(
@@ -309,7 +318,7 @@ internal class DriverControllerShortcutStateMachine(
                 StartGestureReducer.EventAction.COMMIT_ACTION ->
                     if (committedAction != null) Action.COMMIT_ACTION else null
                 StartGestureReducer.EventAction.SELECTION_CHANGED -> Action.UPDATE_SELECTION
-                StartGestureReducer.EventAction.EXIT_STREAM -> Action.EXIT_STREAM
+                StartGestureReducer.EventAction.RETURN_STARTED -> Action.RETURN_STARTED
             }
         }
         return Update(

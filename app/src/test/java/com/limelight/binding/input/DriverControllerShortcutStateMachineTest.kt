@@ -10,7 +10,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The USB-takeover side of the wheel: snapshots instead of events, same state machine. */
+/**
+ * The USB-takeover side of the wheel: snapshots instead of events, same state machine. A stick that
+ * rests keeps reporting here, but the fade still ends on the timer, as on the system side.
+ */
 class DriverControllerShortcutStateMachineTest {
     @Test
     fun shortPressAndDisabledStartPassThrough() {
@@ -41,7 +44,7 @@ class DriverControllerShortcutStateMachineTest {
     }
 
     @Test
-    fun axesSelectAndReleasingThemRunsTheItem() {
+    fun axesSelectAndReleasingStartRunsTheItem() {
         val machine = machine().also { it.open() }
 
         val first = machine.pull(rightX = 0.9f, frames = 1)
@@ -51,28 +54,54 @@ class DriverControllerShortcutStateMachineTest {
         assertFalse(selected.sendNeutralState)
         assertTrue(selected.consumeAllInput)
 
-        val release = machine.pull(frames = 1)
-        assertEquals(StartWheelAction.MOUSE, release.committedAction)
-        assertTrue(release.actions.contains(Action.COMMIT_ACTION))
-        assertTrue(release.actions.contains(Action.HIDE_WHEEL))
+        val released = machine.buttons(0, 900)
+        assertEquals(StartWheelAction.MOUSE, released.committedAction)
+        assertTrue(released.actions.contains(Action.COMMIT_ACTION))
+        assertTrue(released.actions.contains(Action.HIDE_WHEEL))
         assertTrue(machine.isLocalInputCaptureActive())
-
-        machine.buttons(0, 900)
-        assertFalse(machine.isLocalInputCaptureActive())
     }
 
     @Test
-    fun aTappedDpadDirectionRunsOnRelease() {
+    fun lettingTheStickGoOnlyFadesTheItemUntilItsTimeIsUp() {
+        val machine = machine().also { it.open() }
+        machine.pull(rightX = 0.9f)
+
+        val letGo = machine.pull(frames = 1, at = 1000)
+
+        assertNull(letGo.committedAction)
+        assertTrue(letGo.actions.contains(Action.RETURN_STARTED))
+        assertTrue(letGo.wheel.returning)
+        assertEquals(StartWheelAction.MOUSE, machine.onSelectionExpired(1449).wheel.highlighted)
+
+        val gone = machine.onSelectionExpired(1450)
+
+        assertEquals(-1, gone.wheel.slot)
+        assertFalse(machine.buttons(0, 1500).actions.contains(Action.COMMIT_ACTION))
+        // The wheel had taken the stick, so the capture ends once Start is let go too.
+        assertFalse(machine.isLocalInputCaptureActive())
+
+        // The clock that ends the fade runs on another thread and may not have struck yet: the release
+        // is still judged by its own time.
+        val late = machine().also { it.open() }
+        late.pull(rightX = 0.9f)
+        assertTrue(late.pull(frames = 1, at = 1000).wheel.returning)
+        assertFalse(late.buttons(0, 1500).actions.contains(Action.COMMIT_ACTION))
+    }
+
+    @Test
+    fun aTappedDpadDirectionRunsWhenStartIsReleased() {
         val machine = machine().also { it.open() }
 
         machine.buttons(ControllerPacket.PLAY_FLAG or ControllerPacket.UP_FLAG, 851)
         assertEquals(StartWheelAction.MENU, machine.pull(frames = 1).wheel.highlighted)
-        val released = machine.buttons(ControllerPacket.PLAY_FLAG, 852)
-        val commit = machine.pull(frames = 1)
+        // The D-pad reaching the reducer with the next report that carries the axes.
+        assertTrue(machine.buttons(ControllerPacket.PLAY_FLAG, 852).actions.none { it == Action.COMMIT_ACTION })
+        assertTrue(machine.pull(frames = 1).actions.contains(Action.RETURN_STARTED))
+
+        val commit = machine.buttons(0, 900)
 
         assertEquals(StartWheelAction.MENU, commit.committedAction)
         assertTrue(commit.actions.contains(Action.OPEN_GAME_MENU))
-        assertNull(released.committedAction)
     }
 
     @Test
@@ -91,7 +120,7 @@ class DriverControllerShortcutStateMachineTest {
     fun theBDismissesEvenInTheReportThatReleasesStart() {
         val machine = machine().also {
             it.open()
-            it.pull(rightX = 0.9f)
+            it.pull(rightX = 0.9f, at = 900)
         }
 
         // Start and B change in one driver snapshot: the dismiss wins over the commit.
@@ -167,22 +196,22 @@ class DriverControllerShortcutStateMachineTest {
         leftY: Float = 0f,
         rightX: Float = 0f,
         rightY: Float = 0f,
-        frames: Int = 2
+        frames: Int = 2,
+        at: Long = 852
     ): Update {
-        var update = onSelectionAxes(leftX, leftY, rightX, rightY)
-        repeat(frames - 1) { update = onSelectionAxes(leftX, leftY, rightX, rightY) }
+        var update = onSelectionAxes(leftX, leftY, rightX, rightY, at)
+        repeat(frames - 1) { update = onSelectionAxes(leftX, leftY, rightX, rightY, at) }
         return update
     }
 
     private fun DriverControllerShortcutStateMachine.buttons(flags: Int, at: Long): Update =
         onButtonSnapshot(flags, at, true)
 
-    /** A tapped D-pad Up needs two snapshots: the press, then the report that commits it. */
+    /** D-pad Up points at the menu; releasing Start while it is held is what runs it. */
     private fun requestMenu(machine: DriverControllerShortcutStateMachine): Update {
         machine.buttons(ControllerPacket.PLAY_FLAG or ControllerPacket.UP_FLAG, 851)
         machine.pull(frames = 1)
-        machine.buttons(ControllerPacket.PLAY_FLAG, 852)
-        return machine.pull(frames = 1)
+        return machine.buttons(ControllerPacket.UP_FLAG, 853)
     }
 
     private companion object {

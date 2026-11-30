@@ -6,6 +6,7 @@ import com.limelight.R
 import com.limelight.nvstream.input.ControllerPacket
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.nextDown
 
 /**
  * Everything the Start hold wheel can run, in the clockwise order of its eight sectors from up.
@@ -98,6 +99,15 @@ object StartWheelLayout {
 
     /** Number of sectors the wheel draws, which is the size of its layout. */
     val slotCount: Int get() = items.size
+
+    /**
+     * How long an item that the control has just left can still be run by releasing Start. Releasing
+     * Start and the stick together never happens in the same instant, and this covers the gap.
+     */
+    const val RETURN_MS = 450L
+
+    /** Total width of the unselectable cut between two neighbouring sectors. */
+    const val CUT_DEGREES = 1.6f
 }
 
 /**
@@ -107,10 +117,21 @@ data class StartWheelSnapshot(
     val visible: Boolean = false,
     /** Highlighted sector (0 up, clockwise), or -1 when nothing is highlighted. */
     val slot: Int = -1,
-    /** Item that releasing would run; null when nothing, or a sector without an available item, is highlighted. */
+    /** Item that releasing Start would run; null when nothing, or a sector without an available item, is pointed at. */
     val highlighted: StartWheelAction? = null,
     /** True while the highlight sits on a sector with no item, or one whose feature is off. */
-    val emptySlot: Boolean = false
+    val emptySlot: Boolean = false,
+    /**
+     * True while the control has left [slot] but the item can still be run: it fades for
+     * [StartWheelLayout.RETURN_MS], and releasing Start meanwhile runs it.
+     */
+    val returning: Boolean = false,
+    /**
+     * When [returning] ends and nothing runs from [slot] any more, on the clock of the input events;
+     * zero unless [returning]. The overlay counts down to it, which also tells a fade that began
+     * again from one that was already running.
+     */
+    val returnDeadlineMs: Long = 0L
 )
 
 // Moonlight host stick coordinates are positive-up; wheel selection follows Android's positive-down axes.
@@ -120,9 +141,17 @@ internal fun hostStickYToWheelAxis(value: Short): Float = -value.toFloat() / 327
  * Pure Start gesture state machine shared by Android and USB controller adapters.
  *
  * Holding Start shows a single ring of eight sectors. A stick or the D-pad highlights the sector it
- * points at, and the highlight follows it: back in the middle there is no highlight, and releasing
- * there runs nothing. Whichever control is let go first runs what is highlighted, so a player can
- * push towards an item and simply let the stick spring back, or keep holding it and release Start.
+ * points at, and the highlight follows it. Releasing Start runs what is highlighted; with nothing
+ * highlighted it only closes the wheel, which is how a choice is called off.
+ *
+ * Back in the middle, or turned onto the cut between two sectors, there is nothing to run either.
+ * The item that was pointed at does not vanish on the spot, though: it fades for
+ * [StartWheelLayout.RETURN_MS], and releasing Start meanwhile still runs it. Thumbs that let go of
+ * Start and the stick together never leave at the same instant, so without that moment of grace the
+ * stick would come first and the choice would be lost.
+ *
+ * A control that is on its way back does not choose. Between the push that lets go of an item and
+ * the push that picks one, the item pointed at stays whichever way it leans.
  *
  * Start itself keeps reaching the game until the wheel is first steered: games that use a long press
  * of Start for their own menus are why the gesture exists, so the first push is what takes the input
@@ -131,8 +160,9 @@ internal fun hostStickYToWheelAxis(value: Short): Float = -value.toFloat() / 327
  */
 internal class StartGestureReducer(
     private val longPressDurationMs: Long = ControllerHandler.START_DOWN_TIME_MOUSE_MODE_MS.toLong(),
-    private val enterThreshold: Float = 0.65f,
-    private val exitThreshold: Float = 0.35f,
+    private val enterThreshold: Float = 0.60f,
+    private val exitThreshold: Float = 0.40f,
+    private val returnDurationMs: Long = StartWheelLayout.RETURN_MS,
     /**
      * Items whose feature is not set up on this device (no controller for the gyro) are left out of
      * the wheel and behave like empty sectors.
@@ -160,9 +190,10 @@ internal class StartGestureReducer(
         SHOW_WHEEL,
         HIDE_WHEEL,
         SELECTION_CHANGED,
+        /** The control left the highlighted item: the caller runs [onSelectionExpired] once the return is due. */
+        RETURN_STARTED,
         COMMIT_ACTION,
-        OPEN_GAME_MENU,
-        EXIT_STREAM
+        OPEN_GAME_MENU
     }
 
     internal data class Update(
@@ -177,6 +208,11 @@ internal class StartGestureReducer(
     private var state = State.IDLE
     private var startDownTimeMs = 0L
     private var selectedSlot = -1
+    private var returning = false
+    private var returnDeadlineMs = 0L
+    /** The item whose fade the clock has ended, kept for a release of Start that was made before that. */
+    private var fadedSlot = -1
+    private var lastEventTimeMs = 0L
     /** Where each control pointed when the wheel appeared, or NaN once it is let go or clearly turns. */
     private val heldDirections = FloatArray(InputSource.entries.size) { Float.NaN }
     private var inputSource: InputSource? = null
@@ -246,11 +282,12 @@ internal class StartGestureReducer(
         leftStickY: Float,
         rightStickX: Float,
         rightStickY: Float,
-        dpadFlags: Int
+        dpadFlags: Int,
+        eventTimeMs: Long
     ): Update {
         if (state != State.WHEEL_VISIBLE) return snapshot()
         val dpadAxis = dpadToAxis(dpadFlags)
-        val previousSource = inputSource
+        lastEventTimeMs = eventTimeMs
         updatePhysicalInput(
             dpadFlags or (lastButtonFlags and ControllerPacket.PLAY_FLAG),
             leftStickX,
@@ -259,14 +296,28 @@ internal class StartGestureReducer(
             rightStickY
         )
         forgetLetGoDirections(leftStickX, leftStickY, rightStickX, rightStickY, dpadAxis)
-        if (previousSource != null && selectedSlot >= 0 && highlightedItem() != null &&
-            !isSourceActive(previousSource, leftStickX, leftStickY, rightStickX, rightStickY, dpadAxis)
-        ) {
-            // The control that chose was let go first: its item runs now, even if another stick is
-            // still pushed.
-            forgetDirectionCandidate()
-            return commitSelectedAction()
+        // A stick at rest reports nothing, so the timer is what usually ends a return. This covers a
+        // timer that ran late behind an input that was already on its way, which then counts as
+        // what is pointed at now.
+        val fadeEnded = returning && eventTimeMs >= returnDeadlineMs
+        if (fadeEnded) endReturn()
+        val update = steer(dpadAxis, leftStickX, leftStickY, rightStickX, rightStickY)
+        // Steer tells what it changes; it has to tell that the item is gone too.
+        return if (fadeEnded && update.actions.isEmpty()) {
+            update.copy(actions = listOf(EventAction.SELECTION_CHANGED))
+        } else {
+            update
         }
+    }
+
+    /** Follows whatever control is steering now; what was pointed at before does not matter. */
+    private fun steer(
+        dpadAxis: Pair<Float, Float>,
+        leftStickX: Float,
+        leftStickY: Float,
+        rightStickX: Float,
+        rightStickY: Float
+    ): Update {
         inputSource = resolveInputSource(
             leftStickX,
             leftStickY,
@@ -280,24 +331,17 @@ internal class StartGestureReducer(
             InputSource.DPAD -> dpadAxis
             null -> 0f to 0f
         }
-        if (!axisActive(x, y, exitThreshold)) {
-            // Let go: what was pointed at runs now, whichever control was released first. With nothing
-            // pointed at, letting go only clears.
-            if (selectedSlot >= 0 && highlightedItem() != null) {
-                forgetDirectionCandidate()
-                return commitSelectedAction()
-            }
-            return clearHighlight()
-        }
         val source = inputSource
         if (source != null && isHeldDirection(source) && !releaseHeldDirection(source, x, y)) {
             // Pushed before the wheel appeared: the player is moving, not choosing. The direction keeps
-            // reaching the game and nothing is captured until it is let go or clearly turned.
-            return clearHighlight()
+            // reaching the game and nothing is captured until it is let go or clearly turned. An item
+            // that another control pointed at fades here as it does when that control comes back.
+            return startReturn()
         }
-        if (inputSource != InputSource.DPAD && !axisActive(x, y, enterThreshold)) {
-            // Inside the dead band the wheel does not act on the direction, so the game keeps it.
-            return snapshot()
+        val candidate = sectorForAxis(x, y)
+        if (candidate < 0) {
+            // Nothing is pointed at: back near the middle, or on the cut between two sectors.
+            return startReturn()
         }
         // From here the direction belongs to the wheel: the host is told to let go before it is used.
         val captureStarted = !wheelInputCaptured
@@ -305,19 +349,32 @@ internal class StartGestureReducer(
             wheelInputCaptured = true
             neutralStateSent = true
         }
-        val candidate = sectorForAxis(x, y)
-        if (candidate < 0) {
-            // Off the middle but not far enough to be a direction: nothing is highlighted.
-            return snapshot(sendNeutralState = captureStarted)
-        }
         val digitalTransition = inputSource == InputSource.DPAD
         val next = stabilize(candidate, immediate = digitalTransition)
-        if (next == selectedSlot) return snapshot(sendNeutralState = captureStarted)
+        val wasReturning = returning
+        // Pointing at the item again, or at another one that is now selected, ends its fade. A direction
+        // that is still one report short of selecting brings nothing back.
+        if (candidate == selectedSlot || next != selectedSlot) returning = false
+        if (next == selectedSlot && returning == wasReturning) {
+            return snapshot(sendNeutralState = captureStarted)
+        }
         selectedSlot = next
+        // An item faded out earlier is not what releasing Start would run any more.
+        fadedSlot = -1
         return snapshot(
             actions = listOf(EventAction.SELECTION_CHANGED),
             sendNeutralState = captureStarted
         )
+    }
+
+    /** Runs once the time an item was given to fade has passed: releasing Start runs nothing from then on. */
+    @Synchronized
+    fun onSelectionExpired(eventTimeMs: Long): Update {
+        if (state != State.WHEEL_VISIBLE || !returning || eventTimeMs < returnDeadlineMs) {
+            return snapshot()
+        }
+        endReturn()
+        return snapshot(actions = listOf(EventAction.SELECTION_CHANGED))
     }
 
     /** Records the latest host snapshot while menu creation is pending. */
@@ -386,12 +443,17 @@ internal class StartGestureReducer(
             return snapshot(actions = actions)
         }
         actions += EventAction.HIDE_WHEEL
-        if (!wheelInputCaptured || highlightedItem() == null) {
+        // The clock that ends a fade and the release of Start race each other on a busy main thread,
+        // so the release is judged by its own time: made before the deadline it runs the item, made
+        // after it nothing runs.
+        if (returning && eventTimeMs >= returnDeadlineMs) endReturn()
+        val item = highlightedItem() ?: fadedItem(eventTimeMs)
+        if (!wheelInputCaptured || item == null) {
             clearStartGesture()
             state = State.IDLE
             return snapshot(actions = actions)
         }
-        return commitSelectedAction(actions)
+        return commitSelectedAction(item, actions)
     }
 
     @Synchronized
@@ -487,10 +549,6 @@ internal class StartGestureReducer(
     @Synchronized
     fun state(): State = state
 
-    /** Item that releasing would run right now, or null. */
-    @Synchronized
-    fun selectedAction(): StartWheelAction? = highlightedItem()
-
     @Synchronized
     fun isStartPressed(): Boolean = lastButtonFlags and ControllerPacket.PLAY_FLAG != 0
 
@@ -502,11 +560,6 @@ internal class StartGestureReducer(
     @Synchronized
     fun isMenuOpenRequestPending(requestId: Long): Boolean =
         state == State.MENU_PENDING && pendingMenuOpenRequestId == requestId
-
-    @Synchronized
-    fun pendingMenuSnapshot(): List<Float>? = pendingMenuSnapshot?.let {
-        listOf(it.leftStickX, it.leftStickY, it.rightStickX, it.rightStickY)
-    }
 
     private fun hasPressedInput(): Boolean =
         lastButtonFlags != 0 || (pendingMenuSnapshot?.buttonFlags ?: 0) != 0 ||
@@ -541,14 +594,11 @@ internal class StartGestureReducer(
     }
 
     private fun commitSelectedAction(
-        initialActions: List<EventAction> = listOf(
-            EventAction.CANCEL_LONG_PRESS,
-            EventAction.HIDE_WHEEL
-        )
+        committed: StartWheelAction,
+        initialActions: List<EventAction>
     ): Update {
-        val committed = highlightedItem()
         val actions = initialActions.toMutableList()
-        if (committed != null) actions += EventAction.COMMIT_ACTION
+        actions += EventAction.COMMIT_ACTION
         clearStartGesture()
         if (committed == StartWheelAction.MENU) {
             state = State.MENU_PENDING
@@ -592,17 +642,49 @@ internal class StartGestureReducer(
 
     private fun clearSelection() {
         selectedSlot = -1
+        returning = false
+        fadedSlot = -1
         heldDirections.fill(Float.NaN)
         forgetDirectionCandidate()
     }
 
-    /** Nothing is pointed at any more: the highlight goes, and nothing runs. */
-    private fun clearHighlight(): Update {
-        val hadSlot = selectedSlot >= 0
+    /**
+     * The control left the item it pointed at. An item that can run fades from here and is gone once
+     * the time is up; until then releasing Start still runs it. Nothing can run from an empty sector,
+     * so its highlight goes at once.
+     */
+    private fun startReturn(): Update {
+        // Nothing is pointed at now, so a direction that was one report short of selecting is broken
+        // off, whether or not anything is highlighted.
         forgetDirectionCandidate()
-        selectedSlot = -1
-        return snapshot(actions = if (hadSlot) listOf(EventAction.SELECTION_CHANGED) else emptyList())
+        if (returning || selectedSlot < 0) return snapshot()
+        if (highlightedItem() == null) {
+            selectedSlot = -1
+            return snapshot(actions = listOf(EventAction.SELECTION_CHANGED))
+        }
+        returning = true
+        returnDeadlineMs = lastEventTimeMs + returnDurationMs
+        return snapshot(actions = listOf(EventAction.SELECTION_CHANGED, EventAction.RETURN_STARTED))
     }
+
+    /** The fade is over: nothing runs from the item, except for a Start release made before this. */
+    private fun endReturn() {
+        fadedSlot = selectedSlot
+        returning = false
+        selectedSlot = -1
+    }
+
+    /**
+     * The item the clock has faded out, for a release of Start that was made before the fade ran out
+     * but arrives after the clock did. Only the time of the release counts, so only one made in time
+     * gets it; pointing at anything else meanwhile forgets the item.
+     */
+    private fun fadedItem(eventTimeMs: Long): StartWheelAction? =
+        if (selectedSlot < 0 && !returning && fadedSlot >= 0 && eventTimeMs < returnDeadlineMs) {
+            StartWheelLayout.action(fadedSlot)?.takeIf(isItemAvailable)
+        } else {
+            null
+        }
 
     /**
      * A control that is already pushed when the wheel appears is the player moving, not choosing.
@@ -725,19 +807,6 @@ internal class StartGestureReducer(
     private fun axisActive(x: Float, y: Float, threshold: Float): Boolean =
         axisMagnitude(x, y) >= threshold
 
-    private fun isSourceActive(
-        source: InputSource,
-        leftStickX: Float,
-        leftStickY: Float,
-        rightStickX: Float,
-        rightStickY: Float,
-        dpadAxis: Pair<Float, Float>
-    ): Boolean = when (source) {
-        InputSource.RIGHT_STICK -> axisActive(rightStickX, rightStickY, exitThreshold)
-        InputSource.LEFT_STICK -> axisActive(leftStickX, leftStickY, exitThreshold)
-        InputSource.DPAD -> dpadAxis.first != 0f || dpadAxis.second != 0f
-    }
-
     /** Chebyshev length of a stick vector, so every direction shares one activation line. */
     private fun axisMagnitude(x: Float, y: Float): Float = maxOf(abs(x), abs(y))
 
@@ -773,10 +842,30 @@ internal class StartGestureReducer(
         }
     }
 
-    /** Sector the direction points at, or -1 while it is too close to the middle to mean one. */
+    /**
+     * Sector the direction points at, or -1 while the control is back near the middle, or turned onto
+     * the cut between two sectors. What counts as near the middle is further out for an item that is
+     * pointed at, so a stick springing back crosses it in one step. In between the two lines the
+     * control is on its way back rather than pushed at something else: the item stays, whichever way
+     * it leans.
+     */
     private fun sectorForAxis(x: Float, y: Float): Int {
-        if (maxOf(abs(x), abs(y)) < enterThreshold) return -1
-        return nearestSector(angleOf(x, y))
+        val magnitude = axisMagnitude(x, y)
+        val pointing = selectedSlot >= 0 && !returning
+        if (magnitude < if (pointing) exitThreshold else enterThreshold) return -1
+        if (pointing && magnitude < enterThreshold) return selectedSlot
+        val angle = angleOf(x, y)
+        val nearest = nearestSector(angle)
+        val fromCentre = angleDistance(angle, nearest * SECTOR_DEGREES)
+        // A direction has to be a little inside a sector to point at its item, so the edge of the cut
+        // does not flicker. Once pointed at, the item holds across its half of the cut and lets go on
+        // the line in the middle of it, which is as far from one item as from the next.
+        val reach = if (nearest == selectedSlot && pointing) {
+            (SECTOR_DEGREES / 2f).nextDown()
+        } else {
+            (SECTOR_DEGREES - StartWheelLayout.CUT_DEGREES) / 2f - CUT_ENTER_DEGREES
+        }
+        return if (fromCentre <= reach) nearest else -1
     }
 
     private fun dpadToAxis(flags: Int): Pair<Float, Float> {
@@ -808,7 +897,9 @@ internal class StartGestureReducer(
                 visible = wheelVisible,
                 slot = selectedSlot,
                 highlighted = highlighted,
-                emptySlot = wheelVisible && selectedSlot >= 0 && highlighted == null
+                emptySlot = wheelVisible && selectedSlot >= 0 && highlighted == null,
+                returning = wheelVisible && returning,
+                returnDeadlineMs = if (wheelVisible && returning) returnDeadlineMs else 0L
             ),
             consumeAllInput = consumeAllInput,
             sendNeutralState = sendNeutralState,
@@ -825,5 +916,8 @@ internal class StartGestureReducer(
 
         /** Smaller turns than this are jitter, not a deliberate move. */
         const val BLOCK_JITTER_DEGREES = 12f
+
+        /** How far inside its sector a direction has to be before the item there is pointed at. */
+        const val CUT_ENTER_DEGREES = 0.5f
     }
 }
