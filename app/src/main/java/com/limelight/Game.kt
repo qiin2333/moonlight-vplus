@@ -286,6 +286,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private val surfaceRecoveryHandler = Handler(Looper.getMainLooper())
     private val surfaceRecoveryTimeout = Runnable { finishSurfaceRecoveryGrace() }
     private var surfaceRecoveryPending = false
+    private val stopGraceHandler = Handler(Looper.getMainLooper())
+    private val stopGraceTimeout = Runnable { finishStopGrace() }
+    private var stopGracePending = false
     var analyticsManager: AnalyticsManager? = null
     var streamStartTime: Long = 0
     var accumulatedStreamTime: Long = 0
@@ -1624,6 +1627,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     override fun onResume() {
         super.onResume()
+        cancelStopGrace()
         // Extreme Resume can keep the connection alive and skip prepareConnection().
         if (connected) {
             val latest = PreferenceConfiguration.readPreferences(this, currentTargetDisplay)
@@ -2357,6 +2361,11 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             return
         }
 
+        if (connected && !isFinishing && !isChangingResolution) {
+            beginStopGrace()
+            return
+        }
+
         if (isStreamingActive && lastActiveTime > 0) {
             accumulatedStreamTime += System.currentTimeMillis() - lastActiveTime
             isStreamingActive = false
@@ -2759,6 +2768,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
      */
     private fun stopConnection(reason: StreamStopReason) {
         cancelSurfaceRecoveryGrace()
+        cancelStopGrace()
         if (::touchInputHandler.isInitialized) {
             touchInputHandler.releaseMouseNavigationButtons()
         }
@@ -3351,6 +3361,41 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             if (resumeAfterSurfaceLoss) StreamStopReason.BACKGROUND_RESUME
             else StreamStopReason.SURFACE_DESTROYED
         )
+    }
+
+    private fun cancelStopGrace(): Boolean {
+        stopGraceHandler.removeCallbacks(stopGraceTimeout)
+        val wasPending = stopGracePending
+        stopGracePending = false
+        return wasPending
+    }
+
+    private fun beginStopGrace() {
+        if (stopGracePending) return
+        stopGracePending = true
+        LimeLog.info(
+            "Activity onStop while streaming: waiting " + STOP_GRACE_TIMEOUT_MS +
+                " ms for onResume (screenshot overlay or brief cover)"
+        )
+        stopGraceHandler.postDelayed(stopGraceTimeout, STOP_GRACE_TIMEOUT_MS)
+    }
+
+    private fun finishStopGrace() {
+        if (!stopGracePending) return
+        stopGracePending = false
+
+        if (!connected || streamSession.isTerminal || isFinishing) {
+            LimeLog.info("Stop grace finished without an active stream")
+            return
+        }
+
+        LimeLog.info("Stop grace timed out; stopping stream")
+        if (isStreamingActive && lastActiveTime > 0) {
+            accumulatedStreamTime += System.currentTimeMillis() - lastActiveTime
+            isStreamingActive = false
+        }
+        streamInForeground = false
+        stopConnection(StreamStopReason.ACTIVITY_DESTROYED)
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
@@ -4378,6 +4423,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         private const val STATE_DISPLAY_SETTINGS_COMMITTED = "display_settings_committed"
         private const val HOST_APP_EXIT_TIMEOUT_MS = 10_000L
         private const val SURFACE_RECOVERY_TIMEOUT_MS = 1_000L
+        private const val STOP_GRACE_TIMEOUT_MS = 3_000L
         val REFERENCE_HORIZ_RES = 1280
         val REFERENCE_VERT_RES = 720
 
