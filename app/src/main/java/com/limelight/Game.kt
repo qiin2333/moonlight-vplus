@@ -260,6 +260,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     }
     private var activeGameMenu: GameMenu? = null
     private var streamInForeground = false
+    private var userRequestedDisconnect = false
     private var bitrateCardControllerCache: Pair<NvConnection, BitrateCardController>? = null
     private var crownConfigPicker: CrownConfigPickerDialog? = null
     private var controllerShortcutHintView: View? = null
@@ -404,6 +405,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        userRequestedDisconnect = false
         usbAutoShareSession = UsbAutoShareSession(savedInstanceState?.getStringArrayList("usb_auto_suppressed").orEmpty())
 
         isChangingResolution = false
@@ -2347,15 +2349,29 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         usbForeground = false
         usbForwarding?.stopForeground()
 
-        if (!isFinishing &&
-            (isChangingResolution || streamSession.shouldKeepConnectionInBackground(
+        if (isChangingResolution || userRequestedDisconnect ||
+            streamSession.shouldKeepConnectionInBackground(
                 extremeResumeEnabled = isExtremeResumeEnabled,
                 isFinishing = isFinishing,
                 resumeEnabled = isResumeStreamEnabled,
-            ))
+            )
         ) {
-            LimeLog.info("Extreme Resume: onStop intercepted.")
-            if (!isChangingResolution && isResumeStreamEnabled) {
+            if (isChangingResolution || userRequestedDisconnect) {
+                // Fall through to normal stop for these cases.
+            } else {
+                LimeLog.info("Extreme Resume: onStop intercepted.")
+                if (!isChangingResolution && isResumeStreamEnabled) {
+                    showKeepAliveNotification()
+                }
+                return
+            }
+        }
+
+        // Keep established streams alive through system-triggered finishes
+        // (e.g. vendor screenshot overlays that destroy the Activity).
+        if (connected && !userRequestedDisconnect && !isChangingResolution) {
+            LimeLog.info("onStop with active stream: keeping connection alive for recovery.")
+            if (isResumeStreamEnabled) {
                 showKeepAliveNotification()
             }
             return
@@ -3489,6 +3505,12 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         cursorServiceManager.destroyLocalCursorRenderers()
 
         if (streamSession.hasAttemptedConnection) {
+            if (connected && !userRequestedDisconnect && !isChangingResolution) {
+                LimeLog.info("Surface destroyed during system finish; keeping connection for recovery.")
+                decoderRenderer?.pauseProcessing()
+                releaseFramegenCapture()
+                return
+            }
             if (streamSession.shouldKeepConnectionInBackground(
                     isExtremeResumeEnabled, isFinishing, isResumeStreamEnabled
                 )
@@ -4195,6 +4217,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     }
 
     fun disconnect() {
+        userRequestedDisconnect = true
         performanceOverlayManager?.cancelPendingTasks()
         finish()
     }
