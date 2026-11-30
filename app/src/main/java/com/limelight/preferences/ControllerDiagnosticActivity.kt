@@ -352,7 +352,6 @@ class ControllerDiagnosticActivity : ThemedComponentActivity(), UsbDriverListene
 
     private fun resetShortcutTest() {
         simulatorHandler.removeCallbacks(simulatorLongPressRunnable)
-
         simulatorHandler.removeCallbacks(simulatorReturnRunnable)
         simulatorStateMachine.reset()
         systemSimulatorGesture.reset()
@@ -850,7 +849,6 @@ class ControllerDiagnosticActivity : ThemedComponentActivity(), UsbDriverListene
         if (!shortcutTestActive) return
         if (simulatorInputSource != source) {
             simulatorHandler.removeCallbacks(simulatorLongPressRunnable)
-
             simulatorHandler.removeCallbacks(simulatorReturnRunnable)
             simulatorStateMachine.reset()
             systemSimulatorGesture.reset()
@@ -1070,8 +1068,6 @@ class ControllerDiagnosticActivity : ThemedComponentActivity(), UsbDriverListene
                         systemSimulatorGesture.onGameMenuOpenResult(requestId, true)
                     }
                 }
-                StartGestureReducer.EventAction.EXIT_STREAM ->
-                    result = ShortcutSimulatorResult.EXIT_STREAM
             }
         }
         simulatorUiState = simulatorUiState.copy(result = result, hintVisible = wheelVisible)

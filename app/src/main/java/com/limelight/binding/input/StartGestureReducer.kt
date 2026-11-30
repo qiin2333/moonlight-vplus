@@ -193,8 +193,7 @@ internal class StartGestureReducer(
         /** The control left the highlighted item: the caller runs [onSelectionExpired] once the return is due. */
         RETURN_STARTED,
         COMMIT_ACTION,
-        OPEN_GAME_MENU,
-        EXIT_STREAM
+        OPEN_GAME_MENU
     }
 
     internal data class Update(
@@ -303,9 +302,9 @@ internal class StartGestureReducer(
         val fadeEnded = returning && eventTimeMs >= returnDeadlineMs
         if (fadeEnded) endReturn()
         val update = steer(dpadAxis, leftStickX, leftStickY, rightStickX, rightStickY)
-        // The overlay has to hear that the item is gone, whatever this report points at.
-        return if (fadeEnded && EventAction.SELECTION_CHANGED !in update.actions) {
-            update.copy(actions = listOf(EventAction.SELECTION_CHANGED) + update.actions)
+        // Steer tells what it changes; it has to tell that the item is gone too.
+        return if (fadeEnded && update.actions.isEmpty()) {
+            update.copy(actions = listOf(EventAction.SELECTION_CHANGED))
         } else {
             update
         }
@@ -374,7 +373,8 @@ internal class StartGestureReducer(
         if (state != State.WHEEL_VISIBLE || !returning || eventTimeMs < returnDeadlineMs) {
             return snapshot()
         }
-        return endReturn()
+        endReturn()
+        return snapshot(actions = listOf(EventAction.SELECTION_CHANGED))
     }
 
     /** Records the latest host snapshot while menu creation is pending. */
@@ -453,7 +453,7 @@ internal class StartGestureReducer(
             state = State.IDLE
             return snapshot(actions = actions)
         }
-        return commitSelectedAction(item)
+        return commitSelectedAction(item, actions)
     }
 
     @Synchronized
@@ -549,10 +549,6 @@ internal class StartGestureReducer(
     @Synchronized
     fun state(): State = state
 
-    /** Item that releasing would run right now, or null. */
-    @Synchronized
-    fun selectedAction(): StartWheelAction? = highlightedItem()
-
     @Synchronized
     fun isStartPressed(): Boolean = lastButtonFlags and ControllerPacket.PLAY_FLAG != 0
 
@@ -564,11 +560,6 @@ internal class StartGestureReducer(
     @Synchronized
     fun isMenuOpenRequestPending(requestId: Long): Boolean =
         state == State.MENU_PENDING && pendingMenuOpenRequestId == requestId
-
-    @Synchronized
-    fun pendingMenuSnapshot(): List<Float>? = pendingMenuSnapshot?.let {
-        listOf(it.leftStickX, it.leftStickY, it.rightStickX, it.rightStickY)
-    }
 
     private fun hasPressedInput(): Boolean =
         lastButtonFlags != 0 || (pendingMenuSnapshot?.buttonFlags ?: 0) != 0 ||
@@ -604,10 +595,7 @@ internal class StartGestureReducer(
 
     private fun commitSelectedAction(
         committed: StartWheelAction,
-        initialActions: List<EventAction> = listOf(
-            EventAction.CANCEL_LONG_PRESS,
-            EventAction.HIDE_WHEEL
-        )
+        initialActions: List<EventAction>
     ): Update {
         val actions = initialActions.toMutableList()
         actions += EventAction.COMMIT_ACTION
@@ -679,12 +667,11 @@ internal class StartGestureReducer(
         return snapshot(actions = listOf(EventAction.SELECTION_CHANGED, EventAction.RETURN_STARTED))
     }
 
-    private fun endReturn(): Update {
-        // Left for a release of Start that was made before this but reaches the wheel after it.
+    /** The fade is over: nothing runs from the item, except for a Start release made before this. */
+    private fun endReturn() {
         fadedSlot = selectedSlot
         returning = false
         selectedSlot = -1
-        return snapshot(actions = listOf(EventAction.SELECTION_CHANGED))
     }
 
     /**

@@ -1124,7 +1124,6 @@ class ControllerHandler(
                         )
                     }
                 }
-                StartGestureReducer.EventAction.EXIT_STREAM -> onExitStream()
             }
         }
         if (update.sendNeutralState) {

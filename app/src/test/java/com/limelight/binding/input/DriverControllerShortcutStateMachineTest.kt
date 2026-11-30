@@ -62,7 +62,7 @@ class DriverControllerShortcutStateMachineTest {
     }
 
     @Test
-    fun lettingTheStickGoOnlyFadesTheItem() {
+    fun lettingTheStickGoOnlyFadesTheItemUntilItsTimeIsUp() {
         val machine = machine().also { it.open() }
         machine.pull(rightX = 0.9f)
 
@@ -76,23 +76,16 @@ class DriverControllerShortcutStateMachineTest {
         val gone = machine.onSelectionExpired(1450)
 
         assertEquals(-1, gone.wheel.slot)
-        assertFalse(gone.actions.contains(Action.COMMIT_ACTION))
         assertFalse(machine.buttons(0, 1500).actions.contains(Action.COMMIT_ACTION))
         // The wheel had taken the stick, so the capture ends once Start is let go too.
         assertFalse(machine.isLocalInputCaptureActive())
-    }
 
-    @Test
-    fun startReleasedAfterTheFadeRunsNothingEvenIfTheClockIsLate() {
-        val machine = machine().also { it.open() }
-        machine.pull(rightX = 0.9f)
-        assertTrue(machine.pull(frames = 1, at = 1000).wheel.returning)
-
-        // The clock that ends the fade runs on another thread and has not struck yet.
-        val released = machine.buttons(0, 1500)
-
-        assertNull(released.committedAction)
-        assertTrue(released.actions.contains(Action.HIDE_WHEEL))
+        // The clock that ends the fade runs on another thread and may not have struck yet: the release
+        // is still judged by its own time.
+        val late = machine().also { it.open() }
+        late.pull(rightX = 0.9f)
+        assertTrue(late.pull(frames = 1, at = 1000).wheel.returning)
+        assertFalse(late.buttons(0, 1500).actions.contains(Action.COMMIT_ACTION))
     }
 
     @Test

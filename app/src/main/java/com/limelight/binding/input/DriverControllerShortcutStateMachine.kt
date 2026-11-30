@@ -319,7 +319,6 @@ internal class DriverControllerShortcutStateMachine(
                     if (committedAction != null) Action.COMMIT_ACTION else null
                 StartGestureReducer.EventAction.SELECTION_CHANGED -> Action.UPDATE_SELECTION
                 StartGestureReducer.EventAction.RETURN_STARTED -> Action.RETURN_STARTED
-                StartGestureReducer.EventAction.EXIT_STREAM -> Action.EXIT_STREAM
             }
         }
         return Update(

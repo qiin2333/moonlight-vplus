@@ -927,10 +927,15 @@ private fun startWheelItemVisuals(features: StartWheelFeatureState): Map<StartWh
     val items = LinkedHashMap<StartWheelAction, WheelItemVisual>()
     for (item in StartWheelLayout.items) {
         if (item.action in features.unavailable) continue
-        // The stats item is the one whose name says what using it will do, not what it is.
-        val statsHidden = item.action == StartWheelAction.PERFORMANCE_TOGGLE && !features.perfOverlayVisible
         items[item.action] = WheelItemVisual(
-            title = stringResource(if (statsHidden) R.string.start_wheel_item_perf_show else item.titleRes),
+            // The stats item is named after what using it will do, not after what it is.
+            title = stringResource(
+                when {
+                    item.action != StartWheelAction.PERFORMANCE_TOGGLE -> item.titleRes
+                    features.perfOverlayVisible -> R.string.start_wheel_item_perf_hide
+                    else -> R.string.start_wheel_item_perf_show
+                }
+            ),
             icon = item.iconRes,
             state = itemState(item.action, features)
         )
