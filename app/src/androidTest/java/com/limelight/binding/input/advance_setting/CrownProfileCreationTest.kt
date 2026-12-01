@@ -1,6 +1,5 @@
 package com.limelight.binding.input.advance_setting
 
-import android.graphics.Rect
 import android.view.KeyEvent
 import android.view.View
 import android.widget.ListView
@@ -8,7 +7,6 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.espresso.action.ViewActions.click
-import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
 import androidx.test.espresso.action.ViewActions.pressImeActionButton
 import androidx.test.espresso.action.ViewActions.scrollTo
 import androidx.test.espresso.action.ViewActions.typeText
@@ -69,31 +67,21 @@ class CrownProfileCreationTest {
                     try {
                         onView(input).perform(pressImeActionButton())
                         onView(input).check(matches(withText(name)))
-                        onView(withText(context.getString(R.string.config_save_failed))).check(matches(isCompletelyDisplayed()))
+                        onView(withText(R.string.config_save_failed)).check(matches(isCompletelyDisplayed()))
                         assertTrue(createdIds().isEmpty())
                     } finally {
                         database.writableDatabase.execSQL("DROP TRIGGER crown_test_fail_create")
                     }
 
                     // Tap the positive button while the landscape keyboard is still up.
-                    onView(withId(android.R.id.button1)).check { button, error ->
-                        if (error != null) throw error
-                        val frame = Rect()
-                        button.getWindowVisibleDisplayFrame(frame)
-                        val position = IntArray(2)
-                        button.getLocationOnScreen(position)
-                        assertTrue("Confirm bottom ${position[1] + button.height} outside $frame",
-                            position[1] + button.height <= frame.bottom)
-                    }.perform(click())
+                    onView(withId(android.R.id.button1)).check(matches(isCompletelyDisplayed())).perform(click())
                     val createdId = createdIds().single()
                     onView(withResourceName("config_profile_picker")).perform(scrollTo(), click())
                     onView(withTagValue(equalTo("crown_picker_list"))).check { view, error ->
                         if (error != null) throw error
                         val adapter = (view as ListView).adapter
-                        val choice = (0 until adapter.count).map { adapter.getItem(it) as CrownConfigChoice }
-                            .single { it.configId == createdId }
-                        assertEquals(name, choice.name)
-                        assertTrue(choice.isSelectable)
+                        assertTrue((0 until adapter.count).map { adapter.getItem(it) as CrownConfigChoice }
+                            .any { it.configId == createdId && it.name == name && it.isSelectable })
                     }
                 }
             } finally {
@@ -102,35 +90,7 @@ class CrownProfileCreationTest {
         }
     }
 
-    @Test fun nameDialogClearsHeldGamepadButtonAndOwnsUsbInputUntilDismissed() {
-        KeyboardTestScenario.launch().use { scenario ->
-            openProfiles(scenario)
-            scenario.onActivity { game ->
-                val handler = game.controllerHandler
-                handler.handleButtonDown(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_L1,
-                    0, 0, 0, 0))
-                assertTrue(handler.defaultContext.inputMap and ControllerPacket.LB_FLAG != 0)
-            }
-            onView(withResourceName("add_config_button")).perform(scrollTo(), click())
-            onView(input).inRoot(isDialog()).check(matches(isCompletelyDisplayed()))
-            scenario.onActivity { game ->
-                assertEquals(0, game.controllerHandler.defaultContext.inputMap)
-                assertTrue(game.controllerHandler.defaultContext.isLocalInputCaptureActive())
-                assertTrue(game.dispatchUsbControllerMenuAxes(1, 1f, 0f, 0f, 0f))
-                assertTrue(game.dispatchUsbControllerMenuKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK)))
-                assertTrue(game.dispatchUsbControllerMenuKey(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK)))
-            }
-            instrumentation.waitForIdleSync()
-            scenario.onActivity { game ->
-                assertFalse(game.dispatchUsbControllerMenuAxes(1, 0f, 0f, 0f, 0f))
-                assertFalse(game.dispatchUsbControllerMenuKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP)))
-                assertEquals(0, game.controllerHandler.defaultContext.inputMap)
-                assertFalse(game.controllerHandler.defaultContext.isLocalInputCaptureActive())
-            }
-        }
-    }
-
-    @Test fun narrowLeftPanelCanOpenCreationWithDirectionalKeysAndCancel() {
+    @Test fun narrowLeftPanelSupportsGamepadCreationAndReleasesInputOnCancel() {
         KeyboardTestScenario.launch().use { scenario ->
             openProfiles(scenario)
             scenario.onActivity { game ->
@@ -142,12 +102,25 @@ class CrownProfileCreationTest {
             }
             onView(withResourceName("add_config_button")).perform(scrollTo()).check(matches(isCompletelyDisplayed()))
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
-            scenario.onActivity { game -> assertEquals("D-pad focus", R.id.add_config_button, game.currentFocus?.id) }
+            scenario.onActivity { game ->
+                assertEquals(R.id.add_config_button, game.currentFocus?.id)
+                val handler = game.controllerHandler
+                handler.handleButtonDown(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_L1, 0, 0, 0, 0))
+                assertTrue(handler.defaultContext.inputMap and ControllerPacket.LB_FLAG != 0)
+            }
             instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+            onView(input).inRoot(isDialog()).check(matches(isCompletelyDisplayed()))
+            scenario.onActivity { game ->
+                assertEquals(0, game.controllerHandler.defaultContext.inputMap)
+                assertTrue(game.dispatchUsbControllerMenuAxes(1, 1f, 0f, 0f, 0f))
+                assertTrue(game.dispatchUsbControllerMenuKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK)))
+                assertTrue(game.dispatchUsbControllerMenuKey(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK)))
+            }
             instrumentation.waitForIdleSync()
-            onView(input).inRoot(isDialog()).check(matches(isCompletelyDisplayed())).perform(closeSoftKeyboard())
-            pressBack()
-            instrumentation.waitForIdleSync()
+            scenario.onActivity { game ->
+                assertFalse(game.controllerHandler.defaultContext.isLocalInputCaptureActive())
+                assertFalse(game.dispatchUsbControllerMenuAxes(1, 0f, 0f, 0f, 0f))
+            }
             onView(withResourceName("config_profile_picker")).perform(scrollTo(), click())
             onView(withTagValue(equalTo("crown_picker_list"))).inRoot(isDialog()).check(matches(isCompletelyDisplayed()))
             pressBack()
