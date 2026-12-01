@@ -26,6 +26,10 @@ class AppSliderViewRenderTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val target = instrumentation.targetContext
 
+    // The inactive track is intentionally translucent (15% light / 18% dark).
+    // A tint changes its hue, not necessarily the source drawable's alpha.
+    private fun isTrackPixel(pixel: Int): Boolean = Color.alpha(pixel) >= 8
+
     @Test fun preferenceTrackFollowsThumbWithDefaultAndAsymmetricPadding() {
         instrumentation.runOnMainSync {
             val context = themed("SettingsThemeCompat")
@@ -138,26 +142,33 @@ class AppSliderViewRenderTest {
             val bitmap = render(bar)
             try {
                 val row = centerY.toInt()
-                val visible = (0 until bar.width).filter { Color.alpha(bitmap.getPixel(it, row)) >= 128 }
-                assertTrue("track must intersect the thumb center at progress $value", visible.isNotEmpty())
-                assertEquals("visible track start", left, visible.first().toFloat(), 2f)
-                assertEquals("visible track end", right, (visible.last() + 1).toFloat(), 2f)
+                val visible = (0 until bar.width).filter { isTrackPixel(bitmap.getPixel(it, row)) }
+                val geometry = "progress=$value direction=${bar.layoutDirection} " +
+                    "padding=${bar.paddingLeft},${bar.paddingTop},${bar.paddingRight},${bar.paddingBottom} " +
+                    "thumb=${bar.thumb.bounds} track=${bar.progressDrawable.bounds}"
+                assertTrue(
+                    "track must intersect the thumb center: $geometry, " +
+                        "row peak alpha=${(0 until bar.width).maxOf { Color.alpha(bitmap.getPixel(it, row)) }}",
+                    visible.isNotEmpty()
+                )
+                assertEquals("visible track start: $geometry", left, visible.first().toFloat(), 2f)
+                assertEquals("visible track end: $geometry", right, (visible.last() + 1).toFloat(), 2f)
                 val middleX = ((left + right) / 2).toInt()
-                val vertical = (0 until bar.height).filter { Color.alpha(bitmap.getPixel(middleX, it)) >= 128 }
+                val vertical = (0 until bar.height).filter { isTrackPixel(bitmap.getPixel(middleX, it)) }
                 assertTrue("track must be visible", vertical.isNotEmpty())
-                assertEquals("vertical center", centerY, (vertical.first() + vertical.last() + 1) / 2f, 1f)
-                assertTrue("track thickness", abs(vertical.size - dp(bar.context, 4)) <= 1)
+                assertEquals("vertical center: $geometry", centerY, (vertical.first() + vertical.last() + 1) / 2f, 1f)
+                assertTrue("track thickness: $geometry, rows=${vertical.size}", abs(vertical.size - dp(bar.context, 4)) <= 1)
                 val active = visible.filter {
                     val pixel = bitmap.getPixel(it, row)
                     Color.red(pixel) > Color.blue(pixel)
                 }
                 when (value) {
-                    0 -> assertTrue("zero progress is inactive", active.isEmpty())
-                    100 -> assertTrue("maximum progress fills the track", active.size >= visible.size - 2)
+                    0 -> assertTrue("zero progress is inactive: $geometry", active.isEmpty())
+                    100 -> assertTrue("maximum progress fills the track: $geometry", active.size >= visible.size - 2)
                     else -> {
                         assertTrue("active track must be visible", active.isNotEmpty())
                         val boundary = if (first < last) active.last() + 1 else active.first()
-                        assertEquals("progress $value: active boundary", centerX, boundary.toFloat(), 2f)
+                        assertEquals("active boundary: $geometry", centerX, boundary.toFloat(), 2f)
                     }
                 }
             } finally {
