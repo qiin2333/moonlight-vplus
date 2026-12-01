@@ -1,0 +1,79 @@
+name: Prepare Android checks
+description: Set up the shared SDK, JDK and Gradle task cache for unsigned CI builds.
+inputs:
+  audio-sdk-ref:
+    description: Pinned audio haptics SDK revision
+    required: true
+  cache-scope:
+    description: Gradle task cache prefix for this workload
+    required: true
+  google-services-json:
+    description: Optional Android client configuration
+    required: false
+runs:
+  using: composite
+  steps:
+    - name: Checkout audio haptics SDK
+      uses: actions/checkout@v5
+      with:
+        repository: AlkaidLab/moonlight-audio-haptics
+        ref: ${{ inputs.audio-sdk-ref }}
+        path: .deps/moonlight-audio-haptics
+
+    - name: Set up JDK 17
+      uses: actions/setup-java@v4
+      with:
+        distribution: 'temurin'
+        java-version: '17'
+        cache: 'gradle'
+
+    # setup-java 的 gradle 缓存以构建脚本哈希为 key，精确命中后不再保存新快照，
+    # 且并行 job 共用同一 key 只留一份——build cache 的跨 run 续存会被封顶。
+    # Branch/PR runs keep rolling snapshots; tag runs only restore to avoid
+    # storing large snapshots scoped to a single tag.
+    - name: Restore Gradle task cache for tag
+      if: github.ref_type == 'tag'
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/.gradle/caches/build-cache-1
+        key: buildcache-${{ inputs.cache-scope }}-${{ github.run_id }}
+        restore-keys: |
+          buildcache-${{ inputs.cache-scope }}-
+          buildcache-
+
+    - name: Cache Gradle build cache (rolling)
+      if: github.ref_type != 'tag'
+      uses: actions/cache@v4
+      with:
+        path: ~/.gradle/caches/build-cache-1
+        key: buildcache-${{ inputs.cache-scope }}-${{ github.run_id }}
+        restore-keys: |
+          buildcache-${{ inputs.cache-scope }}-
+          buildcache-
+
+    - name: Set up Android SDK/NDK
+      uses: android-actions/setup-android@v3
+      with:
+        packages: platform-tools platforms;android-36 platforms;android-36.1 build-tools;36.0.0 ndk;28.2.13676358 cmake;3.22.1
+
+    - name: Accept Android licenses
+      shell: sh
+      run: yes | sdkmanager --licenses > /dev/null
+
+    - name: Remove local.properties (if present)
+      shell: bash
+      run: rm -f local.properties
+
+    - name: Create google-services.json from secrets
+      shell: bash
+      env:
+        GOOGLE_SERVICES_JSON: ${{ inputs.google-services-json }}
+      run: |
+        if [[ -n "$GOOGLE_SERVICES_JSON" ]]; then
+          printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          python3 -m json.tool app/google-services.json > /dev/null
+        fi
+
+    - name: Grant execute permission for Gradle
+      shell: bash
+      run: chmod +x gradlew
