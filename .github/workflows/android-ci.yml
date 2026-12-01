@@ -85,13 +85,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v5
         with:
           submodules: recursive
-          # History and tags are only needed by the separate release job.
-          fetch-depth: 1
-          fetch-tags: false
 
       - uses: ./.github/actions/setup-android-check
         with:
@@ -114,13 +110,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v5
         with:
           submodules: recursive
-          # History and tags are only needed by the separate release job.
-          fetch-depth: 1
-          fetch-tags: false
 
       - uses: ./.github/actions/setup-android-check
         with:
@@ -133,23 +125,19 @@ jobs:
           ./gradlew :app:testNonRootDebugUnitTest :app:compileNonRootDebugAndroidTestKotlin
           :app:assembleNonRootDebug --continue --stacktrace
 
-      - name: Verify PyroWave runtime is packaged
+      - name: Verify native libraries in the Debug APK
         shell: bash
         run: |
-          set -euo pipefail
           apk=$(find app/build/outputs/apk/nonRoot/debug -maxdepth 1 -type f -name '*.apk' -print -quit)
           test -n "$apk"
-          unzip -Z1 "$apk" > "$RUNNER_TEMP/apk-native-files.txt"
-          grep -Fx 'lib/arm64-v8a/libpyrowave-shared.so' "$RUNNER_TEMP/apk-native-files.txt"
-          grep -Fx 'lib/armeabi-v7a/libpyrowave-shared.so' "$RUNNER_TEMP/apk-native-files.txt"
-
-      - name: Verify USB/IP runtimes are packaged
-        shell: bash
-        run: |
-          set -euo pipefail
+          entries=$(unzip -Z1 "$apk")
           for abi in arm64-v8a armeabi-v7a; do
-            grep -Fx "lib/$abi/libmoonlight_usbip.so" "$RUNNER_TEMP/apk-native-files.txt"
-            grep -Fx "lib/$abi/libc++_shared.so" "$RUNNER_TEMP/apk-native-files.txt"
+            for library in libpyrowave-shared.so libmoonlight_usbip.so libc++_shared.so; do
+              if ! grep -Fxq "lib/$abi/$library" <<< "$entries"; then
+                echo "::error::Missing lib/$abi/$library in $apk"
+                exit 1
+              fi
+            done
           done
 
       - name: Upload APK artifact
@@ -170,13 +158,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v5
         with:
           submodules: recursive
-          # History and tags are only needed by the separate release job.
-          fetch-depth: 1
-          fetch-tags: false
 
       - uses: ./.github/actions/setup-android-check
         with:
