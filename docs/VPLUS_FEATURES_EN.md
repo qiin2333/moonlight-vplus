@@ -4,7 +4,7 @@ New to streaming? Follow the [Foundation Sunshine setup guide](GETTING_STARTED_E
 
 | I want to… | Start here |
 | --- | --- |
-| Place game controls on the touch screen | Settings → Crown → Manage Crown profiles |
+| Place game controls on the touch screen | Stream menu → Crown → Edit Button Layout |
 | Use a control layout shared by someone else | Settings → Crown → Crown Market |
 | Adjust quality or run a computer action while playing | Stream menu → Adjust Bitrate / Super Commands |
 | Show the stream on an external screen | Settings → Send stream to external display |
@@ -15,7 +15,7 @@ New to streaming? Follow the [Foundation Sunshine setup guide](GETTING_STARTED_E
 
 ## Crown: save and switch touch controls
 
-A Crown profile saves on-screen buttons, quick actions, touch behavior, and vibration settings. Create a layout under Manage Crown profiles, test it in a game, then adjust it. During a stream, open Crown to switch layouts, edit one, or temporarily hide the buttons.
+A Crown profile saves on-screen buttons, quick actions, touch behavior, and vibration settings. Enable Crown in the stream menu, then open Crown → Switch Config → Layout, tap the plus button, enter a profile name, and confirm. Tap the current profile name, select the new profile, and confirm the switch. Open Edit Button Layout to place your controls.
 
 Crown Market has layouts shared by other users. Check which game and device a layout suits before importing it. To share yours, use the Crown export or share action. Publishing to the community requires GitHub and a submission for maintainer review. Never send someone a [full backup](BACKUP_AND_MIGRATION_EN.md), which contains computer pairing information.
 

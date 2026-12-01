@@ -800,7 +800,8 @@
     <string name="summary_import_super_config">Импорт файла настроек кнопок и трансляции</string>
     <string name="summary_merge_super_config">Добавить кнопки нового профиля в существующий</string>
     <string name="title_crown_config_management">Управление профилями Crown</string>
-    <string name="summary_crown_config_management">Создание, выбор, импорт, экспорт и слияние профилей экранного управления и касаний.</string>
+    <string name="summary_crown_config_management">Здесь можно выбирать, импортировать, экспортировать и объединять профили. Чтобы создать профиль во время трансляции, откройте Crown → Сменить профиль → Раскладка.</string>
+    <string name="crown_profile_created">Профиль «%1$s» создан. Его можно выбрать в списке.</string>
     <string name="summary_crown_config_management_with_count">Доступно профилей: %1$d</string>
     <string name="summary_crown_enabled_state">%1$s · элементов: %2$d · готово для текущего стрима</string>
     <string name="summary_crown_current_profile">Профиль, используемый при включённом вводе Crown.</string>
@@ -837,7 +838,7 @@
     <string name="crown_store_action_back">Назад</string>
     <string name="crown_store_empty_state_title">Здесь пока нет Crown</string>
     <string name="crown_store_empty_state_message">Профиль появится здесь после принятия в репозиторий каталога на GitHub.</string>
-    <string name="crown_store_my_empty_message">Локальных профилей нет. Импортируйте или создайте Crown.</string>
+    <string name="crown_store_my_empty_message">Импортируйте профиль здесь или создайте его во время трансляции через Crown → Сменить профиль → Раскладка.</string>
     <string name="crown_store_local_tools">Инструменты</string>
     <string name="crown_store_layout_basis">Экран: %1$s</string>
     <string name="crown_store_layout_orientation_landscape">альбомный</string>
