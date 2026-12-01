@@ -27,6 +27,7 @@ import com.limelight.R
 import com.limelight.binding.input.advance_setting.sqlite.SuperConfigDatabaseHelper
 import com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
 import com.limelight.binding.input.advance_setting.superpage.SuperPagesController
+import com.limelight.nvstream.input.ControllerPacket
 import com.limelight.services.KeyboardAccessibilityService
 import org.hamcrest.Matchers.equalTo
 import org.junit.Assert.assertEquals
@@ -97,6 +98,34 @@ class CrownProfileCreationTest {
                 }
             } finally {
                 createdIds().forEach(database::deleteConfig)
+            }
+        }
+    }
+
+    @Test fun nameDialogClearsHeldGamepadButtonAndOwnsUsbInputUntilDismissed() {
+        KeyboardTestScenario.launch().use { scenario ->
+            openProfiles(scenario)
+            scenario.onActivity { game ->
+                val handler = game.controllerHandler
+                handler.handleButtonDown(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_L1,
+                    0, 0, 0, 0))
+                assertTrue(handler.defaultContext.inputMap and ControllerPacket.LB_FLAG != 0)
+            }
+            onView(withResourceName("add_config_button")).perform(scrollTo(), click())
+            onView(input).inRoot(isDialog()).check(matches(isCompletelyDisplayed()))
+            scenario.onActivity { game ->
+                assertEquals(0, game.controllerHandler.defaultContext.inputMap)
+                assertTrue(game.controllerHandler.defaultContext.isLocalInputCaptureActive())
+                assertTrue(game.dispatchUsbControllerMenuAxes(1, 1f, 0f, 0f, 0f))
+                assertTrue(game.dispatchUsbControllerMenuKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK)))
+                assertTrue(game.dispatchUsbControllerMenuKey(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK)))
+            }
+            instrumentation.waitForIdleSync()
+            scenario.onActivity { game ->
+                assertFalse(game.dispatchUsbControllerMenuAxes(1, 0f, 0f, 0f, 0f))
+                assertFalse(game.dispatchUsbControllerMenuKey(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_UP)))
+                assertEquals(0, game.controllerHandler.defaultContext.inputMap)
+                assertFalse(game.controllerHandler.defaultContext.isLocalInputCaptureActive())
             }
         }
     }
