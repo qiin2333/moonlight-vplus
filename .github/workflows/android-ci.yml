@@ -295,6 +295,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: app-nonroot-debug-apk
+          overwrite: true
           path: |
             app/build/outputs/apk/nonRoot/debug/*.apk
 
