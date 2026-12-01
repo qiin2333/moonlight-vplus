@@ -30,232 +30,188 @@ env:
   GRADLE_OPTS: "-Dorg.gradle.configuration-cache=true"
 
 jobs:
-  # ===== PR 快速反馈：lint + 单测 + 版本脚本测试 =====
-  test:
-    name: lint-and-tests
+  tag_ci:
+    name: Find verified master build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      reused: ${{ steps.copy.outcome == 'success' }}
+    steps:
+      - name: Find and download the verified Debug APK
+        id: prior
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          runs="repos/$GITHUB_REPOSITORY/actions/workflows/android-ci.yml/runs"
+          id=$(gh api "$runs?branch=master&event=push&head_sha=$GITHUB_SHA&per_page=1" \
+            --jq '.workflow_runs[0] | select(.conclusion == "success") | .id')
+          if [[ -z "$id" ]]; then
+            echo 'No successful master run for this commit. Running full checks.'
+            exit 0
+          fi
+          verified=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" \
+            --jq '[.jobs[] | select(.conclusion == "success").name] |
+                  (index("lint-and-tests") != null and index("build-apks") != null)')
+          [[ "$verified" == true ]] || exit 0
+          gh run download "$id" --repo "$GITHUB_REPOSITORY" --name app-nonroot-debug-apk --dir "$RUNNER_TEMP/verified-debug"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+      - name: Attach the verified Debug APK to this tag run
+        if: steps.prior.outputs.id != ''
+        id: copy
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-nonroot-debug-apk
+          path: ${{ runner.temp }}/verified-debug/*.apk
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Link the reused checks
+        if: steps.copy.outcome == 'success'
+        env:
+          RUN_ID: ${{ steps.prior.outputs.id }}
+        run: echo "Reused [master checks]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID) for \`$GITHUB_SHA\`." >> "$GITHUB_STEP_SUMMARY"
+
+  lint:
+    name: Android Lint
+    needs: tag_ci
+    if: ${{ !cancelled() && needs.tag_ci.outputs.reused != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v5
         with:
           submodules: recursive
-          # History and tags are only needed by the separate release job.
-          fetch-depth: 1
-          fetch-tags: false
 
-      - name: Checkout audio haptics SDK
-        uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-android-check
         with:
-          repository: AlkaidLab/moonlight-audio-haptics
-          ref: ${{ env.AUDIO_HAPTICS_SDK_REF }}
-          path: .deps/moonlight-audio-haptics
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-          cache: 'gradle'
-
-      # setup-java 的 gradle 缓存以构建脚本哈希为 key，精确命中后不再保存新快照，
-      # 且并行 job 共用同一 key 只留一份——build cache 的跨 run 续存会被封顶。
-      # Branch/PR runs keep rolling snapshots; tag runs only restore to avoid
-      # storing large snapshots scoped to a single tag.
-      - name: Restore Gradle task cache for tag
-        if: github.ref_type == 'tag'
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/.gradle/caches/build-cache-1
-          key: buildcache-${{ github.job }}-${{ github.run_id }}
-          restore-keys: |
-            buildcache-${{ github.job }}-
-            buildcache-
-
-      - name: Cache Gradle build cache (rolling)
-        if: github.ref_type != 'tag'
-        uses: actions/cache@v4
-        with:
-          path: ~/.gradle/caches/build-cache-1
-          key: buildcache-${{ github.job }}-${{ github.run_id }}
-          restore-keys: |
-            buildcache-${{ github.job }}-
-            buildcache-
-
-      - name: Set up Android SDK/NDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools platforms;android-36 platforms;android-36.1 build-tools;36.0.0 ndk;28.2.13676358 cmake;3.22.1
-
-      - name: Accept Android licenses
-        run: yes | sdkmanager --licenses > /dev/null
-
-      - name: Remove local.properties (if present)
-        run: rm -f local.properties
-
-      - name: Create google-services.json from secrets
-        shell: bash
-        run: |
-          if [ -n "${{ secrets.GOOGLE_SERVICES_JSON }}" ]; then
-            mkdir -p app
-            # 清理并验证 JSON 格式
-            echo '${{ secrets.GOOGLE_SERVICES_JSON }}' | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' > app/google-services.json
-            # 验证 JSON 格式
-            if python3 -m json.tool app/google-services.json > /dev/null 2>&1; then
-              echo "Created valid google-services.json from secrets"
-            else
-              echo "ERROR: Invalid JSON format in GOOGLE_SERVICES_JSON secret"
-              exit 1
-            fi
-          else
-            echo "GOOGLE_SERVICES_JSON not set; skipping file creation"
-          fi
-
-      - name: Grant execute permission for Gradle
-        run: chmod +x gradlew
+          audio-sdk-ref: ${{ env.AUDIO_HAPTICS_SDK_REF }}
+          google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          cache-scope: test
 
       - name: Verify generated accent palettes
         run: |
           python3 scripts/test_accent_palette.py
           python3 scripts/generate_accent_variants.py --check
 
-      - name: Run lint and unit tests
-        run: ./gradlew :app:lintNonRootDebug :app:testNonRootDebugUnitTest --stacktrace
+      - name: Run lint
+        run: ./gradlew :app:lintNonRootDebug --stacktrace
 
-      - name: Test release versioning
-        shell: bash
-        run: bash .github/release/test.sh
-
-      - name: Compile instrumentation tests
-        run: ./gradlew :app:compileNonRootDebugAndroidTestKotlin --stacktrace
-
-  # ===== 构建：debug APK + PR 的 release 验证包 + 打包校验，与 test 并行 =====
-  build:
-    name: build-apks
+  debug:
+    name: Debug APK and unit tests
+    needs: tag_ci
+    if: ${{ !cancelled() && needs.tag_ci.outputs.reused != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v5
         with:
           submodules: recursive
-          fetch-depth: 1
-          fetch-tags: false
 
-      - name: Checkout audio haptics SDK
-        uses: actions/checkout@v5
+      - uses: ./.github/actions/setup-android-check
         with:
-          repository: AlkaidLab/moonlight-audio-haptics
-          ref: ${{ env.AUDIO_HAPTICS_SDK_REF }}
-          path: .deps/moonlight-audio-haptics
+          audio-sdk-ref: ${{ env.AUDIO_HAPTICS_SDK_REF }}
+          google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          cache-scope: build
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-          cache: 'gradle'
+      - name: Run unit tests, compile instrumentation tests and build the Debug APK
+        run: >-
+          ./gradlew :app:testNonRootDebugUnitTest :app:compileNonRootDebugAndroidTestKotlin
+          :app:assembleNonRootDebug --continue --stacktrace
 
-      # setup-java 的 gradle 缓存以构建脚本哈希为 key，精确命中后不再保存新快照，
-      # 且并行 job 共用同一 key 只留一份——build cache 的跨 run 续存会被封顶。
-      # Branch/PR runs keep rolling snapshots; tag runs only restore to avoid
-      # storing large snapshots scoped to a single tag.
-      - name: Restore Gradle task cache for tag
-        if: github.ref_type == 'tag'
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/.gradle/caches/build-cache-1
-          key: buildcache-${{ github.job }}-${{ github.run_id }}
-          restore-keys: |
-            buildcache-${{ github.job }}-
-            buildcache-
-
-      - name: Cache Gradle build cache (rolling)
-        if: github.ref_type != 'tag'
-        uses: actions/cache@v4
-        with:
-          path: ~/.gradle/caches/build-cache-1
-          key: buildcache-${{ github.job }}-${{ github.run_id }}
-          restore-keys: |
-            buildcache-${{ github.job }}-
-            buildcache-
-
-      - name: Set up Android SDK/NDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools platforms;android-36 platforms;android-36.1 build-tools;36.0.0 ndk;28.2.13676358 cmake;3.22.1
-
-      - name: Accept Android licenses
-        run: yes | sdkmanager --licenses > /dev/null
-
-      - name: Remove local.properties (if present)
-        run: rm -f local.properties
-
-      - name: Create google-services.json from secrets
+      - name: Verify native libraries in the Debug APK
         shell: bash
         run: |
-          if [ -n "${{ secrets.GOOGLE_SERVICES_JSON }}" ]; then
-            mkdir -p app
-            echo '${{ secrets.GOOGLE_SERVICES_JSON }}' | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' > app/google-services.json
-            if python3 -m json.tool app/google-services.json > /dev/null 2>&1; then
-              echo "Created valid google-services.json from secrets"
-            else
-              echo "ERROR: Invalid JSON format in GOOGLE_SERVICES_JSON secret"
-              exit 1
-            fi
-          else
-            echo "GOOGLE_SERVICES_JSON not set; skipping file creation"
-          fi
-
-      - name: Grant execute permission for Gradle
-        run: chmod +x gradlew
-
-      - name: Build NonRoot Debug APK
-        run: ./gradlew :app:assembleNonRootDebug --stacktrace
-
-      - name: Build NonRoot Release validation APK
-        if: (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && !startsWith(github.ref, 'refs/tags/')
-        run: ./gradlew :app:assembleNonRootRelease --stacktrace
-
-      - name: Verify PyroWave runtime is packaged
-        shell: bash
-        run: |
-          set -euo pipefail
           apk=$(find app/build/outputs/apk/nonRoot/debug -maxdepth 1 -type f -name '*.apk' -print -quit)
           test -n "$apk"
-          unzip -Z1 "$apk" > "$RUNNER_TEMP/apk-native-files.txt"
-          grep -Fx 'lib/arm64-v8a/libpyrowave-shared.so' "$RUNNER_TEMP/apk-native-files.txt"
-          grep -Fx 'lib/armeabi-v7a/libpyrowave-shared.so' "$RUNNER_TEMP/apk-native-files.txt"
-
-      - name: Verify USB/IP runtimes are packaged
-        shell: bash
-        run: |
-          set -euo pipefail
+          entries=$(unzip -Z1 "$apk")
           for abi in arm64-v8a armeabi-v7a; do
-            grep -Fx "lib/$abi/libmoonlight_usbip.so" "$RUNNER_TEMP/apk-native-files.txt"
-            grep -Fx "lib/$abi/libc++_shared.so" "$RUNNER_TEMP/apk-native-files.txt"
+            for library in libpyrowave-shared.so libmoonlight_usbip.so libc++_shared.so; do
+              if ! grep -Fxq "lib/$abi/$library" <<< "$entries"; then
+                echo "::error::Missing lib/$abi/$library in $apk"
+                exit 1
+              fi
+            done
           done
 
       - name: Upload APK artifact
-        if: ${{ always() }}
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: app-nonroot-debug-apk
+          overwrite: true
           path: |
             app/build/outputs/apk/nonRoot/debug/*.apk
 
+      - name: Test release versioning
+        run: bash .github/release/test.sh
+
+  release_validation:
+    name: Build Release APK
+    if: github.ref_type != 'tag' && (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - uses: ./.github/actions/setup-android-check
+        with:
+          audio-sdk-ref: ${{ env.AUDIO_HAPTICS_SDK_REF }}
+          google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          cache-scope: release-validation
+
+      - name: Build NonRoot Release validation APK
+        run: ./gradlew :app:assembleNonRootRelease --stacktrace
+
       - name: Upload Release validation APK
-        if: (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && !startsWith(github.ref, 'refs/tags/')
         uses: actions/upload-artifact@v4
         with:
           name: app-nonroot-release-validation-apk
           path: app/build/outputs/apk/nonRoot/release/*.apk
 
+  test:
+    name: lint-and-tests
+    needs: [tag_ci, lint, debug]
+    if: ${{ !cancelled() && needs.tag_ci.outputs.reused != 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require lint and unit tests
+        env:
+          LINT: ${{ needs.lint.result }}
+          DEBUG: ${{ needs.debug.result }}
+        run: '[[ "$LINT" == success && "$DEBUG" == success ]]'
+
+  build:
+    name: build-apks
+    needs: [tag_ci, debug, release_validation]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the APK variants for this event
+        env:
+          REUSED: ${{ needs.tag_ci.outputs.reused }}
+          DEBUG: ${{ needs.debug.result }}
+          RELEASE: ${{ needs.release_validation.result }}
+          EXPECTED_RELEASE: ${{ github.ref_type != 'tag' && (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && 'success' || 'skipped' }}
+        run: |
+          [[ "$RELEASE" == "$EXPECTED_RELEASE" ]]
+          [[ "$DEBUG" == success || ( "$REUSED" == true && "$DEBUG" == skipped ) ]]
+
   # ===== 发版（仅 tag）：test + build 都通过后，打签名包并发布 Release =====
   release:
     name: release
-    needs: [test, build]
-    if: startsWith(github.ref, 'refs/tags/')
+    needs: [tag_ci, test, build]
+    if: >-
+      ${{ !cancelled() && github.ref_type == 'tag' && needs.build.result == 'success' &&
+          (needs.test.result == 'success' || (needs.tag_ci.outputs.reused == 'true' && needs.test.result == 'skipped')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
