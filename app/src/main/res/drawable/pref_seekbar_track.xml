@@ -5,7 +5,7 @@
         <shape android:shape="rectangle">
             <solid android:color="@color/ui_shell_outline" />
             <corners android:radius="@dimen/corner_radius_extra_small" />
-            <size android:height="6dp" />
+            <size android:height="4dp" />
         </shape>
     </item>
     <!-- 次级进度（缓冲） -->
@@ -14,7 +14,7 @@
             <shape android:shape="rectangle">
                 <solid android:color="?attr/appAccent27" />
                 <corners android:radius="@dimen/corner_radius_extra_small" />
-                <size android:height="6dp" />
+                <size android:height="4dp" />
             </shape>
         </clip>
     </item>
@@ -24,7 +24,7 @@
             <shape android:shape="rectangle">
                 <solid android:color="?attr/appAccent" />
                 <corners android:radius="@dimen/corner_radius_extra_small" />
-                <size android:height="6dp" />
+                <size android:height="4dp" />
             </shape>
         </clip>
     </item>
