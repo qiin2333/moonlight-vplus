@@ -1,0 +1,72 @@
+name: Slider emulator regression
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'app/src/main/java/com/limelight/utils/AppSliderView.kt'
+      - 'app/src/main/res/drawable/pref_seekbar_*.xml'
+      - 'app/src/main/res/layout/pref_seekbar_dialog.xml'
+      - 'app/src/main/res/layout/dialog_game_menu_opacity.xml'
+      - 'app/src/androidTest/java/com/limelight/utils/AppSliderViewRenderTest.kt'
+      - '.github/workflows/slider-emulator.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: slider-emulator-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  AUDIO_HAPTICS_SDK_REF: b3f97c3bb7500ea7b1985aea568e5c7b40308d3b
+  AUDIO_HAPTICS_SDK_DIR: ${{ github.workspace }}/.deps/moonlight-audio-haptics
+
+jobs:
+  render:
+    name: Slider render (API ${{ matrix.api }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [22, 28]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - uses: ./.github/actions/setup-android-check
+        with:
+          audio-sdk-ref: ${{ env.AUDIO_HAPTICS_SDK_REF }}
+          cache-scope: slider-emulator
+          google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
+
+      - name: Enable emulator KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Run instrumented slider rendering and input tests
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86
+          target: default
+          disable-animations: true
+          script: >-
+            ./gradlew :app:connectedNonRootDebugAndroidTest
+            -PenableX86TestAbi=true
+            -Pandroid.testInstrumentationRunnerArguments.class=com.limelight.utils.AppSliderViewRenderTest,com.limelight.gamemenu.GameMenuOpacityEditorTest
+            --no-configuration-cache --stacktrace
+
+      - name: Upload instrumentation results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: slider-emulator-api-${{ matrix.api }}
+          path: |
+            app/build/outputs/androidTest-results/connected/
+            app/build/reports/androidTests/connected/
