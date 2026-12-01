@@ -65,6 +65,8 @@ import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.perfhud.PerfHudDensity
 import com.limelight.preferences.DisplayChoiceLists
 import com.limelight.preferences.GlPreferences
+import com.limelight.preferences.BitrateProfile
+import com.limelight.preferences.BitrateProfileResolver
 import com.limelight.preferences.LegacySettingsModeStore
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.services.StreamNotificationService
@@ -200,6 +202,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     // 智能码率
     var adaptiveBitrateService: AdaptiveBitrateService? = null
+    var activeBitrateProfile: BitrateProfile = BitrateProfile.NORMAL
+        private set
+    private var normalBitrateForActiveSession = 0
     @Volatile private var latestPerfInfo: PerformanceInfo? = null
 
     // Sunshine clipboard sync — null until pref toggles enable it.
@@ -919,6 +924,65 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private fun defaultPreferences(): SharedPreferences =
         PreferenceManager.getDefaultSharedPreferences(this)
 
+    /** Selects one profile for each newly created connection and keeps it stable until reconnect. */
+    private fun resolveActiveBitrateProfile() {
+        if (normalBitrateForActiveSession == 0) {
+            // With dual bitrate on, both profiles are global and every save path already
+            // persisted under its own key. Per-app launch overrides and committed session
+            // values therefore must not be replayed into the normal profile here.
+            normalBitrateForActiveSession = if (prefConfig.enableMeteredBitrate) {
+                defaultPreferences().getInt(
+                    PreferenceConfiguration.BITRATE_PREF_STRING,
+                    prefConfig.bitrate
+                ).takeIf { it > 0 } ?: prefConfig.bitrate
+            } else {
+                prefConfig.bitrate
+            }
+        }
+
+        val connMgr = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+        activeBitrateProfile = BitrateProfileResolver.resolve(
+            prefConfig.enableMeteredBitrate,
+            connMgr.isActiveNetworkMetered
+        )
+        when (activeBitrateProfile) {
+            BitrateProfile.NORMAL -> {
+                prefConfig.bitrate = normalBitrateForActiveSession
+                prefConfig.bitratePreferenceKey = PreferenceConfiguration.BITRATE_PREF_STRING
+            }
+            BitrateProfile.METERED -> {
+                prefConfig.bitrate = prefConfig.meteredBitrate
+                prefConfig.bitratePreferenceKey = PreferenceConfiguration.METERED_BITRATE_PREF_STRING
+            }
+        }
+        LimeLog.info(
+            "Active bitrate profile: $activeBitrateProfile, bitrate=${prefConfig.bitrate}"
+        )
+    }
+
+    fun activeBitratePreferenceKey(): String {
+        return when (activeBitrateProfile) {
+            BitrateProfile.NORMAL -> PreferenceConfiguration.BITRATE_PREF_STRING
+            BitrateProfile.METERED -> PreferenceConfiguration.METERED_BITRATE_PREF_STRING
+        }
+    }
+
+    fun saveBitrateForActiveProfile(bitrateKbps: Int) {
+        val bitrate = bitrateKbps.coerceIn(500, 800_000)
+        updateActiveBitrateInMemory(bitrate)
+        defaultPreferences().edit { putInt(activeBitratePreferenceKey(), bitrate) }
+    }
+
+    internal fun updateActiveBitrateInMemory(bitrateKbps: Int) {
+        val bitrate = bitrateKbps.coerceIn(500, 800_000)
+        prefConfig.bitrate = bitrate
+        when (activeBitrateProfile) {
+            BitrateProfile.NORMAL -> normalBitrateForActiveSession = bitrate
+            BitrateProfile.METERED -> prefConfig.meteredBitrate = bitrate
+        }
+        prefConfig.bitratePreferenceKey = activeBitratePreferenceKey()
+    }
+
     /**
      * Parse intent extras, build stream config, create NvConnection + ControllerHandler.
      * Shared by [onCreate] (first launch) and [prepareConnection] (resume reconnect).
@@ -926,6 +990,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
      * Call [bindExternalDisplay] only after the connection and touch contexts are ready.
      */
     private fun createConnectionAndHandler() {
+        resolveActiveBitrateProfile()
         usbForwarding?.close()
         usbForwarding = null
         framegenEnabledToastShown = false
@@ -2796,7 +2861,14 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             // Save current settings for this app before stopping connection
             val uuid = computerUuid
             if (uuid != null) {
-                appSettingsManager?.saveAppLastSettings(uuid, app, prefConfig)
+                // Per-app last settings only carry the normal profile. The metered value is a
+                // global network configuration and must not leak into the next unmetered launch.
+                val settingsForApp = if (activeBitrateProfile == BitrateProfile.METERED) {
+                    prefConfig.copy().apply { bitrate = normalBitrateForActiveSession }
+                } else {
+                    prefConfig
+                }
+                appSettingsManager?.saveAppLastSettings(uuid, app, settingsForApp)
             }
 
             // Restore host-composited cursor mode before native control-stream teardown.

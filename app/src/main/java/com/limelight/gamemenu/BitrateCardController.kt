@@ -12,6 +12,7 @@ import com.limelight.nvstream.http.NvHTTP
 import com.limelight.nvstream.http.HostHttpResponseException
 import com.limelight.preferences.DisplayChoiceLimits
 import com.limelight.preferences.DisplayChoiceLists
+import com.limelight.preferences.BitrateProfile
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.compactResolutionLabel
 import com.limelight.preferences.prettyResolution
@@ -64,7 +65,9 @@ internal data class BitrateCardState(
     val hapticMode: BitrateCardController.HapticMode,
     val displayScale: DisplayScaleState = DisplayScaleState(),
     val screenModeLabel: String = screenModes.firstOrNull { it.selected }?.label ?: "—",
-    val bitrateUpdating: Boolean = false
+    val bitrateUpdating: Boolean = false,
+    /** Null while dual bitrate is off. Otherwise names the profile this connection saves to. */
+    val profileLabel: String? = null
 ) {
     val selectedBitrateKbps: Int
         get() = BitrateCardController.progressToBitrateKbps(progress.roundToInt(), maxProgress)
@@ -403,7 +406,11 @@ internal class BitrateCardController(
         val autoAdjustBitrate = streamSizeChanged && PreferenceManager.getDefaultSharedPreferences(game)
             .getBoolean(PreferenceConfiguration.AUTO_ADJUST_BITRATE_PREF_STRING, true)
         val next = persistDisplayDraft(game.prefConfig, draft, cachedNativeSize, autoAdjustBitrate) {
-            it.writeDisplayPreferences(game, synchronous = true)
+            it.writeDisplayPreferences(
+                game,
+                synchronous = true,
+                bitratePreferenceKey = game.activeBitratePreferenceKey()
+            )
         }
         if (next == null) {
             discardDisplayDraft()
@@ -412,6 +419,7 @@ internal class BitrateCardController(
         }
         val warnAboutFrameRate = frameRateChanged && limits.exceedsRefreshRate(draft.frameRate)
         // Keep the existing object: other stream components retain references to prefConfig.
+        game.updateActiveBitrateInMemory(next.bitrate)
         DisplayReconnectSettings.capture(next).applyTo(game.prefConfig)
         appliedDraft = currentDraft()
         draft = appliedDraft
@@ -621,7 +629,18 @@ internal class BitrateCardController(
             screenModeLabel = screenModeLabel(screenMode),
             hapticMode = getHapticMode(game),
             displayScale = displayScaleState,
-            bitrateUpdating = bitrateRequests.isBusy
+            bitrateUpdating = bitrateRequests.isBusy,
+            profileLabel = if (game.prefConfig.enableMeteredBitrate) {
+                game.getString(
+                    if (game.activeBitrateProfile == BitrateProfile.METERED) {
+                        R.string.bitrate_profile_metered
+                    } else {
+                        R.string.bitrate_profile_normal
+                    }
+                )
+            } else {
+                null
+            }
         )
     }
 
@@ -773,7 +792,7 @@ internal class BitrateCardController(
             request, confirmedBitrateKbps.takeIf { errorMessage == null }, userTracking
         ) ?: return
         if (errorMessage == null) {
-            game.prefConfig.bitrate = confirmedBitrateKbps
+            game.saveBitrateForActiveProfile(confirmedBitrateKbps)
             game.prefConfig.writeDisplayPreferences(game)
             game.adaptiveBitrateService?.notifyManualOverride(confirmedBitrateKbps)
         }

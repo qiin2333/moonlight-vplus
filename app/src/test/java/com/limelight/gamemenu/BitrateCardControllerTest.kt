@@ -243,6 +243,27 @@ class BitrateCardControllerTest {
     }
 
     @Test
+    fun meteredDisplayWriteTargetsOnlyTheMeteredBitrateKey() {
+        val values = DisplayPreferenceValues.of(
+            nativeResolution = false,
+            width = 1920,
+            height = 1080,
+            fps = 60,
+            bitrate = 5_000,
+            bitratePreferenceKey = PreferenceConfiguration.METERED_BITRATE_PREF_STRING,
+            adaptiveBitrate = true,
+            abrMode = "balanced",
+            screenCombinationMode = 2
+        )
+
+        assertEquals(PreferenceConfiguration.DISPLAY_PREFERENCE_KEYS - PreferenceConfiguration.BITRATE_PREF_STRING +
+            PreferenceConfiguration.METERED_BITRATE_PREF_STRING, values.keys)
+        assertFalse(values.containsKey(PreferenceConfiguration.BITRATE_PREF_STRING))
+        assertEquals(5_000, values[PreferenceConfiguration.METERED_BITRATE_PREF_STRING])
+        assertEquals("1920x1080", values["list_resolution"])
+    }
+
+    @Test
     fun unchangedDisplayDraftDoesNotRequestApply() {
         val current = DisplaySettingsDraft("1920x1080", "60", "2")
 

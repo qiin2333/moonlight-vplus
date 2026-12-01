@@ -267,6 +267,13 @@
     <string name="summary_fps_list">Increase for a smoother video stream. Decrease for better performance on lower end devices.</string>
     <string name="title_seekbar_bitrate">Stream bitrate</string>
     <string name="summary_seekbar_bitrate">Higher bitrate improves image quality but uses more bandwidth; lower bitrate is better for slower or unstable networks. Lower it first if streaming stutters, and raise it when the image is too soft and the network is stable; for 1080p60, start around 10–20 Mbps.</string>
+    <string name="title_dual_bitrate">Dual bitrate</string>
+    <string name="title_normal_bitrate">Unmetered network bitrate</string>
+    <string name="title_metered_bitrate">Metered network bitrate</string>
+    <string name="summary_dual_bitrate_values">Unmetered %1$s · Metered %2$s</string>
+    <string name="bitrate_profile_normal">Unmetered network</string>
+    <string name="bitrate_profile_metered">Metered network</string>
+    <string name="game_menu_bitrate_profile">Profile: %1$s</string>
     <string name="suffix_seekbar_bitrate_mbps">Mbps</string>
     <string name="title_adaptive_bitrate">Adaptive bitrate</string>
     <string name="summary_adaptive_bitrate">Auto-adjust bitrate based on packet loss and latency. Falls back to a local controller when the host doesn\'t support server-side ABR.</string>

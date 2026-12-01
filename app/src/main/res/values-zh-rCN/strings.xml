@@ -236,6 +236,13 @@
     <string name="summary_fps_list">高帧数提升视频流流畅度，低帧数提升在低端设备中的串流体验。</string>
     <string name="title_seekbar_bitrate">串流码率</string>
     <string name="summary_seekbar_bitrate">高码率画质更清晰，但更占带宽；低码率适合较慢或不稳定的网络。画面卡顿时先降低码率，画质不够清晰且网络稳定时再提高；1080p60 可先从 10–20 Mbps 试起。</string>
+    <string name="title_dual_bitrate">双码率</string>
+    <string name="title_normal_bitrate">非流量网络码率</string>
+    <string name="title_metered_bitrate">流量网络码率</string>
+    <string name="summary_dual_bitrate_values">非流量 %1$s · 流量 %2$s</string>
+    <string name="bitrate_profile_normal">非流量网络</string>
+    <string name="bitrate_profile_metered">流量网络</string>
+    <string name="game_menu_bitrate_profile">当前档位：%1$s</string>
     <string name="title_adaptive_bitrate">智能码率</string>
     <string name="summary_adaptive_bitrate">根据丢包/延迟自动调节码率，优先由 Sunshine 服务端决策，不支持时回退到客户端本地控制器。</string>
     <string name="game_menu_adaptive_bitrate_tip">根据丢包/延迟自动调节码率，优先由 Sunshine 服务端决策。智能码率从基准码率开始，并围绕它动态调整；最低和最高范围由所选智能码率模式决定。</string>

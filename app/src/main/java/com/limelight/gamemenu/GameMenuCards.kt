@@ -893,6 +893,18 @@ internal fun BitrateCard(
         },
         onLongClick = onConfigure
     ) {
+        state.profileLabel?.let { label ->
+            Text(
+                text = stringResource(R.string.game_menu_bitrate_profile, label),
+                color = secondary,
+                fontSize = 10.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .padding(start = GameMenuDimens.compact, bottom = GameMenuDimens.tight)
+                    .testTag("bitrateProfile")
+            )
+        }
         FlowRow(
             modifier = Modifier
                 .fillMaxWidth()

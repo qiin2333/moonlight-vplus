@@ -4158,6 +4158,8 @@ class StreamSettings : ThemedAppCompatActivity() {
             if (changedKey == null || changedKey in setOf(
                     "checkbox_adaptive_bitrate", "list_abr_mode",
                     PreferenceConfiguration.BITRATE_PREF_STRING,
+                    PreferenceConfiguration.ENABLE_METERED_BITRATE_PREF_STRING,
+                    PreferenceConfiguration.METERED_BITRATE_PREF_STRING,
                     PreferenceConfiguration.AUTO_ADJUST_BITRATE_PREF_STRING,
                     PreferenceConfiguration.RESOLUTION_PREF_STRING,
                     PreferenceConfiguration.FPS_PREF_STRING,
@@ -4317,9 +4319,24 @@ class StreamSettings : ThemedAppCompatActivity() {
             val valueText = ContextCompat.getColor(bitrate.context, R.color.ui_shell_text_primary)
             val disabledAccent = ContextCompat.getColor(bitrate.context, R.color.ui_shell_text_disabled_primary)
             val recommended = prefs.getBoolean(PreferenceConfiguration.AUTO_ADJUST_BITRATE_PREF_STRING, true)
+            val dualBitrate = prefs.getBoolean(
+                PreferenceConfiguration.ENABLE_METERED_BITRATE_PREF_STRING,
+                false
+            )
+            val meteredBitrate = prefs.getInt(
+                PreferenceConfiguration.METERED_BITRATE_PREF_STRING,
+                PreferenceConfiguration.getDefaultMeteredBitrate(bitrate.currentValue)
+            ).coerceIn(500, 800_000)
             val description = buildString {
                 append(getString(if (adaptiveBitrate.isChecked) R.string.summary_seekbar_bitrate_baseline
                                  else R.string.summary_seekbar_bitrate))
+                if (dualBitrate) {
+                    append("\n").append(getString(
+                        R.string.summary_dual_bitrate_values,
+                        bitrate.formatDisplayValue(bitrate.currentValue) + " " + bitrate.suffix.orEmpty(),
+                        bitrate.formatDisplayValue(meteredBitrate) + " " + bitrate.suffix.orEmpty()
+                    ))
+                }
                 if (adaptiveBitrate.isChecked) {
                     val range = AdaptiveBitrateService.bitrateRange(bitrate.currentValue,
                         prefs.getString("list_abr_mode", "balanced") ?: "balanced")
@@ -4332,7 +4349,17 @@ class StreamSettings : ThemedAppCompatActivity() {
             bitrate.dialogMessageText = getString(if (adaptiveBitrate.isChecked)
                 R.string.summary_seekbar_bitrate_baseline else R.string.summary_seekbar_bitrate)
             applyHighlightedSummary(bitrate, valueText, disabledAccent,
-                currentValueProvider = { "${it.formatDisplayValue(it.currentValue)} ${it.suffix.orEmpty()}" },
+                currentValueProvider = {
+                    if (dualBitrate) {
+                        getString(
+                            R.string.summary_dual_bitrate_values,
+                            "${it.formatDisplayValue(it.currentValue)} ${it.suffix.orEmpty()}",
+                            "${it.formatDisplayValue(meteredBitrate)} ${it.suffix.orEmpty()}"
+                        )
+                    } else {
+                        "${it.formatDisplayValue(it.currentValue)} ${it.suffix.orEmpty()}"
+                    }
+                },
                 descriptionProvider = { description })
 
             findPreference<ListPreference>("list_fec_mode")?.let { fec ->

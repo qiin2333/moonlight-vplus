@@ -51,6 +51,8 @@ import com.limelight.nvstream.wol.WakeOnLanSender
 import com.limelight.perfhud.PerfHudDensity
 import com.limelight.preferences.AddComputerManually
 import com.limelight.preferences.BackgroundSource
+import com.limelight.preferences.BitrateProfile
+import com.limelight.preferences.BitrateProfileResolver
 import com.limelight.utils.background.PipwImages
 import com.limelight.utils.background.PipwImageStore
 import com.limelight.utils.background.BackgroundImageExport
@@ -123,6 +125,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.hardware.SensorManager
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.net.VpnService
 import android.opengl.GLSurfaceView
@@ -2575,9 +2578,17 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         val endpointIdentity = computer.activeAddress?.let { "${it.address}:${it.port}" }
         val result = StreamNetworkQualityStore.load(this, computer.uuid, endpointIdentity)
         val prefs = PreferenceConfiguration.readPreferences(this)
+        val activeBitrateProfile = BitrateProfileResolver.resolve(
+            prefs.enableMeteredBitrate,
+            (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).isActiveNetworkMetered
+        )
+        val activeBitrate = when (activeBitrateProfile) {
+            BitrateProfile.METERED -> prefs.meteredBitrate
+            BitrateProfile.NORMAL -> prefs.bitrate
+        }
         val recommendation = result?.recommendationFor(networkDeviceDisplay())
         if (computer.runningGameId != 0 || result == null || recommendation == null ||
-            !result.shouldWarnForBitrate(prefs.bitrate, recommendation)
+            !result.shouldWarnForBitrate(activeBitrate, recommendation)
         ) {
             ServerHelper.doStart(this, app, computer, binder)
             return
@@ -2586,7 +2597,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         NetworkQualitySheet.showStartWarning(
             context = this,
             computerName = computer.name.orEmpty(),
-            currentBitrateKbps = prefs.bitrate,
+            currentBitrateKbps = activeBitrate,
             recommendation = recommendation,
             onContinue = { ServerHelper.doStart(this, app, computer, binder) },
             onUseRecommendation = {
