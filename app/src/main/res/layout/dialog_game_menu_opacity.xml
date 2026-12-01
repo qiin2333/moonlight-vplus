@@ -21,11 +21,10 @@
             android:focusable="true"
             android:focusableInTouchMode="true"
             android:max="60"
-            android:paddingStart="4dp"
-            android:paddingEnd="4dp"
+            android:paddingStart="11dp"
+            android:paddingEnd="11dp"
             android:progress="50"
-            android:rotation="270"
-            android:thumbOffset="0dp" />
+            android:rotation="270" />
 
     </FrameLayout>
 
