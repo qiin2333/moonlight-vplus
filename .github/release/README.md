@@ -16,6 +16,10 @@ passes that version check. Choose a new tag instead of moving an existing one.
 After recovering any empty release placeholder, CI checks the version and the
 reachable changelog baseline before reserving a versionCode or building a signed
 APK. Notes generation checks the current release list again before publication.
+Tag runs can reuse the successful Android CI master push for the exact commit.
+CI checks the lint/test and APK build results and copies the Debug APK into
+the tag run. Missing checks or artifacts fall back to a full run. The signed
+release build and publication checks still run for each new tag.
 For a local check with the proposed tag already present, full history fetched,
 and `gh` authenticated, run:
 

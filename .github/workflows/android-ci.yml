@@ -30,9 +30,59 @@ env:
   GRADLE_OPTS: "-Dorg.gradle.configuration-cache=true"
 
 jobs:
+  tag_ci:
+    name: Find verified master build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      reused: ${{ steps.copy.outcome == 'success' }}
+    steps:
+      - name: Find and download the verified Debug APK
+        id: prior
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          runs="repos/$GITHUB_REPOSITORY/actions/workflows/android-ci.yml/runs"
+          id=$(gh api "$runs?branch=master&event=push&head_sha=$GITHUB_SHA&per_page=1" \
+            --jq '.workflow_runs[0] | select(.conclusion == "success") | .id')
+          if [[ -z "$id" ]]; then
+            echo 'No successful master run for this commit. Running full checks.'
+            exit 0
+          fi
+          verified=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" \
+            --jq '[.jobs[] | select(.conclusion == "success").name] |
+                  (index("lint-and-tests") != null and index("build-apks") != null)')
+          [[ "$verified" == true ]] || exit 0
+          gh run download "$id" --repo "$GITHUB_REPOSITORY" --name app-nonroot-debug-apk --dir "$RUNNER_TEMP/verified-debug"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+      - name: Attach the verified Debug APK to this tag run
+        if: steps.prior.outputs.id != ''
+        id: copy
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-nonroot-debug-apk
+          path: ${{ runner.temp }}/verified-debug/*.apk
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Link the reused checks
+        if: steps.copy.outcome == 'success'
+        env:
+          RUN_ID: ${{ steps.prior.outputs.id }}
+        run: echo "Reused [master checks]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID) for \`$GITHUB_SHA\`." >> "$GITHUB_STEP_SUMMARY"
+
   # ===== PR 快速反馈：lint + 单测 + 版本脚本测试 =====
   test:
     name: lint-and-tests
+    needs: tag_ci
+    if: ${{ !cancelled() && needs.tag_ci.outputs.reused != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -130,8 +180,14 @@ jobs:
         run: ./gradlew :app:compileNonRootDebugAndroidTestKotlin --stacktrace
 
   # ===== 构建：debug APK + PR 的 release 验证包 + 打包校验，与 test 并行 =====
-  build:
-    name: build-apks
+  assemble:
+    name: Build ${{ matrix.variant }} APK
+    needs: tag_ci
+    if: ${{ !cancelled() && needs.tag_ci.outputs.reused != 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: ${{ fromJSON((github.ref_type != 'tag' && (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')) && '["Debug","Release"]' || '["Debug"]') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -165,9 +221,9 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: ~/.gradle/caches/build-cache-1
-          key: buildcache-${{ github.job }}-${{ github.run_id }}
+          key: buildcache-${{ matrix.variant == 'Debug' && 'build' || 'release-validation' }}-${{ github.run_id }}
           restore-keys: |
-            buildcache-${{ github.job }}-
+            buildcache-${{ matrix.variant == 'Debug' && 'build' || 'release-validation' }}-
             buildcache-
 
       - name: Cache Gradle build cache (rolling)
@@ -175,9 +231,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.gradle/caches/build-cache-1
-          key: buildcache-${{ github.job }}-${{ github.run_id }}
+          key: buildcache-${{ matrix.variant == 'Debug' && 'build' || 'release-validation' }}-${{ github.run_id }}
           restore-keys: |
-            buildcache-${{ github.job }}-
+            buildcache-${{ matrix.variant == 'Debug' && 'build' || 'release-validation' }}-
             buildcache-
 
       - name: Set up Android SDK/NDK
@@ -210,14 +266,11 @@ jobs:
       - name: Grant execute permission for Gradle
         run: chmod +x gradlew
 
-      - name: Build NonRoot Debug APK
-        run: ./gradlew :app:assembleNonRootDebug --stacktrace
-
-      - name: Build NonRoot Release validation APK
-        if: (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && !startsWith(github.ref, 'refs/tags/')
-        run: ./gradlew :app:assembleNonRootRelease --stacktrace
+      - name: Build NonRoot ${{ matrix.variant }} APK
+        run: ./gradlew :app:assembleNonRoot${{ matrix.variant }} --stacktrace
 
       - name: Verify PyroWave runtime is packaged
+        if: matrix.variant == 'Debug'
         shell: bash
         run: |
           set -euo pipefail
@@ -228,6 +281,7 @@ jobs:
           grep -Fx 'lib/armeabi-v7a/libpyrowave-shared.so' "$RUNNER_TEMP/apk-native-files.txt"
 
       - name: Verify USB/IP runtimes are packaged
+        if: matrix.variant == 'Debug'
         shell: bash
         run: |
           set -euo pipefail
@@ -237,7 +291,7 @@ jobs:
           done
 
       - name: Upload APK artifact
-        if: ${{ always() }}
+        if: always() && matrix.variant == 'Debug'
         uses: actions/upload-artifact@v4
         with:
           name: app-nonroot-debug-apk
@@ -245,17 +299,32 @@ jobs:
             app/build/outputs/apk/nonRoot/debug/*.apk
 
       - name: Upload Release validation APK
-        if: (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && !startsWith(github.ref, 'refs/tags/')
+        if: matrix.variant == 'Release'
         uses: actions/upload-artifact@v4
         with:
           name: app-nonroot-release-validation-apk
           path: app/build/outputs/apk/nonRoot/release/*.apk
 
+  # Keep the existing build-apks required check for all requested variants.
+  build:
+    name: build-apks
+    needs: [tag_ci, assemble]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check APK builds
+        env:
+          REUSED: ${{ needs.tag_ci.outputs.reused }}
+          ASSEMBLED: ${{ needs.assemble.result }}
+        run: '[[ "$ASSEMBLED" == success || ( "$REUSED" == true && "$ASSEMBLED" == skipped ) ]]'
+
   # ===== 发版（仅 tag）：test + build 都通过后，打签名包并发布 Release =====
   release:
     name: release
-    needs: [test, build]
-    if: startsWith(github.ref, 'refs/tags/')
+    needs: [tag_ci, test, build]
+    if: >-
+      ${{ !cancelled() && github.ref_type == 'tag' && needs.build.result == 'success' &&
+          (needs.test.result == 'success' || (needs.tag_ci.outputs.reused == 'true' && needs.test.result == 'skipped')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
