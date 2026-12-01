@@ -254,8 +254,22 @@ class SuperConfigDatabaseHelper(context: Context?) :
 
     fun insertConfig(values: ContentValues) {
         applyNewConfigDefaults(values)
-        writableDataBase.insert("config", null, values)
-        notifyConfigSyncChanged()
+        if (writableDataBase.insert("config", null, values) != -1L) notifyConfigSyncChanged()
+    }
+
+    fun createConfig(values: ContentValues): Boolean = writeConfigTransaction {
+        insertNewConfig(values)
+    }
+
+    // Allocate the logical ID under the same write transaction as the insert.
+    private fun insertNewConfig(values: ContentValues): Long {
+        val existingIds = queryAllConfigIds().toSet()
+        var id = System.currentTimeMillis()
+        while (id in existingIds) id = incrementImportId(id)
+        values.put(PageConfigController.COLUMN_LONG_CONFIG_ID, id)
+        applyNewConfigDefaults(values)
+        writableDataBase.insertOrThrow("config", null, values)
+        return id
     }
 
     private fun applyNewConfigDefaults(values: ContentValues) {
@@ -274,9 +288,11 @@ class SuperConfigDatabaseHelper(context: Context?) :
         notifyConfigSyncChanged()
     }
 
-    fun updateConfig(configId: Long, values: ContentValues) {
-        writableDataBase.update("config", values, "config_id = ?", arrayOf(configId.toString()))
+    fun updateConfig(configId: Long, values: ContentValues): Boolean {
+        val changed = writableDataBase.update("config", values, "config_id = ?", arrayOf(configId.toString()))
+        if (changed == 0) return false
         notifyConfigSyncChanged()
+        return true
     }
 
     private fun notifyConfigSyncChanged() {
@@ -364,15 +380,11 @@ class SuperConfigDatabaseHelper(context: Context?) :
         } catch (_: Exception) {
             return -1
         }
-        return writeImportedConfig {
-            val existingConfigIds = queryAllConfigIds().toSet()
-            var newConfigId = System.currentTimeMillis()
-            while (newConfigId in existingConfigIds) newConfigId = incrementImportId(newConfigId)
-            settings.put(PageConfigController.COLUMN_LONG_CONFIG_ID, newConfigId)
-            applyNewConfigDefaults(settings)
-            writableDataBase.insertOrThrow("config", null, settings)
+        val committed = writeConfigTransaction {
+            val newConfigId = insertNewConfig(settings)
             insertImportedElements(newConfigId, elements)
         }
+        return if (committed) 0 else -1
     }
 
     fun mergeConfig(configString: String, existConfigId: Long): Int {
@@ -391,14 +403,15 @@ class SuperConfigDatabaseHelper(context: Context?) :
         } catch (_: Exception) {
             return -1
         }
-        return writeImportedConfig {
+        val committed = writeConfigTransaction {
             check(existConfigId in queryAllConfigIds()) { "Crown merge target no longer exists" }
             insertImportedElements(existConfigId, elements)
         }
+        return if (committed) 0 else -1
     }
 
-    /** Persist an entire profile or merge atomically, and notify sync only after commit. */
-    private inline fun writeImportedConfig(write: () -> Unit): Int {
+    /** Notify sync only after the complete profile write commits. */
+    private inline fun writeConfigTransaction(write: () -> Unit): Boolean {
         try {
             writableDataBase.beginTransaction()
             try {
@@ -408,11 +421,11 @@ class SuperConfigDatabaseHelper(context: Context?) :
                 writableDataBase.endTransaction()
             }
         } catch (error: Exception) {
-            Log.e("CrownConfig", "Failed to import Crown configuration", error)
-            return -1
+            Log.e("CrownConfig", "Failed to write Crown configuration", error)
+            return false
         }
         notifyConfigSyncChanged()
-        return 0
+        return true
     }
 
     private fun insertImportedElements(configId: Long, elements: Array<ContentValues>) {

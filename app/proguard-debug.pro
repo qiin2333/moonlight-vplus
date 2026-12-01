@@ -13,6 +13,12 @@
 -keep class com.limelight.utils.AboutDialogLauncher$DialogSnapshot { *; }
 
 # Instrumentation invokes these target-APK symbols after the debug APK is minified.
+-keepclassmembers class com.limelight.Game {
+    public void setControllerManager(com.limelight.binding.input.advance_setting.ControllerManager);
+}
+-keepclassmembers class com.limelight.R$style {
+    public static int StreamTheme;
+}
 -keepclassmembers class com.limelight.binding.input.advance_setting.sqlite.SuperConfigDatabaseHelper {
     public java.lang.Object queryElementAttribute(long, long, java.lang.String);
 }

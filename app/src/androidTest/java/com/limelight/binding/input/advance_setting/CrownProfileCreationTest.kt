@@ -1,0 +1,136 @@
+package com.limelight.binding.input.advance_setting
+
+import android.graphics.Rect
+import android.view.KeyEvent
+import android.view.View
+import android.widget.ListView
+import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.Espresso.pressBack
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
+import androidx.test.espresso.action.ViewActions.pressImeActionButton
+import androidx.test.espresso.action.ViewActions.scrollTo
+import androidx.test.espresso.action.ViewActions.typeText
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.RootMatchers.isDialog
+import androidx.test.espresso.matcher.ViewMatchers.isCompletelyDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withId
+import androidx.test.espresso.matcher.ViewMatchers.withResourceName
+import androidx.test.espresso.matcher.ViewMatchers.withTagValue
+import androidx.test.espresso.matcher.ViewMatchers.withText
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.limelight.Game
+import com.limelight.KeyboardTestScenario
+import com.limelight.R
+import com.limelight.binding.input.advance_setting.sqlite.SuperConfigDatabaseHelper
+import com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
+import com.limelight.binding.input.advance_setting.superpage.SuperPagesController
+import com.limelight.services.KeyboardAccessibilityService
+import org.hamcrest.Matchers.equalTo
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class CrownProfileCreationTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val context = instrumentation.targetContext
+    private val input = withResourceName("window_edittext")
+
+    private fun openProfiles(scenario: ActivityScenario<Game>) {
+        scenario.onActivity { game ->
+            game.isCrownFeatureEnabled = true
+            game.controllerManager!!.pageConfigController!!.open()
+            game.controllerManager!!.superPagesController!!.pageNow.endAnimator()
+        }
+    }
+
+    @Test fun saveFailureRetainsNameAndRetryCreatesOneSelectableProfile() {
+        val name = "QA" + System.currentTimeMillis().toString().takeLast(8)
+        SuperConfigDatabaseHelper(context).use { database ->
+            fun createdIds() = database.queryAllConfigIds().filter {
+                database.queryConfigAttribute(it, "config_name", null) == name
+            }
+            try {
+                KeyboardTestScenario.launch().use { scenario ->
+                    openProfiles(scenario)
+                    onView(withResourceName("add_config_button")).perform(scrollTo(), click())
+                    onView(input).perform(click(), typeText(name))
+                    assertFalse(KeyboardAccessibilityService.interceptingEnabled)
+
+                    // Reject this test profile only, without changing any existing rows.
+                    database.writableDatabase.execSQL("CREATE TRIGGER crown_test_fail_create BEFORE INSERT ON config " +
+                        "WHEN NEW.config_name = '$name' BEGIN SELECT RAISE(ABORT, 'test insert failure'); END")
+                    try {
+                        onView(input).perform(pressImeActionButton())
+                        onView(input).check(matches(withText(name)))
+                        onView(withText(context.getString(R.string.config_save_failed))).check(matches(isCompletelyDisplayed()))
+                        assertTrue(createdIds().isEmpty())
+                    } finally {
+                        database.writableDatabase.execSQL("DROP TRIGGER crown_test_fail_create")
+                    }
+
+                    // Tap the positive button while the landscape keyboard is still up.
+                    onView(withId(android.R.id.button1)).check { button, error ->
+                        if (error != null) throw error
+                        val frame = Rect()
+                        button.getWindowVisibleDisplayFrame(frame)
+                        val position = IntArray(2)
+                        button.getLocationOnScreen(position)
+                        assertTrue("Confirm bottom ${position[1] + button.height} outside $frame",
+                            position[1] + button.height <= frame.bottom)
+                    }.perform(click())
+                    val createdId = createdIds().single()
+                    onView(withResourceName("config_profile_picker")).perform(scrollTo(), click())
+                    onView(withTagValue(equalTo("crown_picker_list"))).check { view, error ->
+                        if (error != null) throw error
+                        val adapter = (view as ListView).adapter
+                        val choice = (0 until adapter.count).map { adapter.getItem(it) as CrownConfigChoice }
+                            .single { it.configId == createdId }
+                        assertEquals(name, choice.name)
+                        assertTrue(choice.isSelectable)
+                    }
+                }
+            } finally {
+                createdIds().forEach(database::deleteConfig)
+            }
+        }
+    }
+
+    @Test fun narrowLeftPanelCanOpenCreationWithDirectionalKeysAndCancel() {
+        KeyboardTestScenario.launch().use { scenario ->
+            openProfiles(scenario)
+            scenario.onActivity { game ->
+                val pages = game.controllerManager!!.superPagesController!!
+                val box = game.findViewById<View>(R.id.super_pages_box)
+                box.layoutParams = box.layoutParams.apply { width = (300 * game.resources.displayMetrics.density).toInt() }
+                pages.setPosition(SuperPagesController.BoxPosition.Left)
+                pages.pageNow.endAnimator()
+            }
+            onView(withResourceName("add_config_button")).perform(scrollTo()).check(matches(isCompletelyDisplayed()))
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_DOWN)
+            scenario.onActivity { game -> assertEquals("D-pad focus", R.id.add_config_button, game.currentFocus?.id) }
+            instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_DPAD_CENTER)
+            instrumentation.waitForIdleSync()
+            onView(input).inRoot(isDialog()).check(matches(isCompletelyDisplayed())).perform(closeSoftKeyboard())
+            pressBack()
+            instrumentation.waitForIdleSync()
+            onView(withResourceName("config_profile_picker")).perform(scrollTo(), click())
+            onView(withTagValue(equalTo("crown_picker_list"))).inRoot(isDialog()).check(matches(isCompletelyDisplayed()))
+            pressBack()
+            lateinit var panel: SuperPageLayout
+            scenario.onActivity { game -> panel = game.controllerManager!!.superPagesController!!.pageNow }
+            onView(withResourceName("exit_crown_config_button")).perform(click())
+            scenario.onActivity { game ->
+                panel.endAnimator()
+                game.controllerManager!!.superPagesController!!.pageNull.endAnimator()
+            }
+            instrumentation.waitForIdleSync()
+            assertTrue(KeyboardAccessibilityService.interceptingEnabled)
+        }
+    }
+}

@@ -837,7 +837,8 @@
     <string name="summary_import_super_config">导入自定义按钮的和串流内设置的配置文件。</string>
     <string name="summary_merge_super_config">将新的配置的按键合并到现有配置中。</string>
     <string name="title_crown_config_management">管理 Crown 配置</string>
-    <string name="summary_crown_config_management">创建、选择、导入、导出或合并屏幕控制与触控配置。</string>
+    <string name="summary_crown_config_management">在这里选择、导入、导出或合并配置。新建请在串流中打开“王冠 → 切换配置 → 布局”。</string>
+    <string name="crown_profile_created">已创建“%1$s”，可在配置列表中切换。</string>
     <string name="summary_crown_config_management_with_count">%1$d 套配置可切换</string>
     <string name="summary_crown_enabled_state">%1$s · %2$d 个控件 · 已适配当前串流</string>
     <string name="summary_crown_current_profile">启用王冠输入时使用的配置。</string>
@@ -1909,7 +1910,7 @@
     <string name="crown_store_action_back">返回</string>
     <string name="crown_store_empty_state_title">这里还没有王冠</string>
     <string name="crown_store_empty_state_message">等配置被合并进 GitHub Store 后，就会乖乖出现在这里。</string>
-    <string name="crown_store_my_empty_message">还没有本地配置。导入或创建一套王冠配置后，它会显示在这里。</string>
+    <string name="crown_store_my_empty_message">可以在这里导入配置，也可以进入串流，在“王冠 → 切换配置 → 布局”中新建。</string>
     <string name="crown_store_local_tools">本地小工具</string>
     <string name="crown_store_action_use_profile">使用这套配置</string>
     <string name="crown_store_layout_basis">适配：%1$s</string>

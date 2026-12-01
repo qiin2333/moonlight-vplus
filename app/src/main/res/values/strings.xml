@@ -927,7 +927,8 @@
     <string name="summary_import_super_config">Import custom button and streaming settings configuration file</string>
     <string name="summary_merge_super_config">Merge new configuration buttons into existing configuration</string>
     <string name="title_crown_config_management">Manage Crown profiles</string>
-    <string name="summary_crown_config_management">Create, select, import, export, or merge on-screen control and touch profiles.</string>
+    <string name="summary_crown_config_management">Select, import, export, or merge profiles here. Create a profile during a stream under Crown → Switch Config → Layout.</string>
+    <string name="crown_profile_created">Created %1$s. Select it to switch profiles.</string>
     <string name="summary_crown_config_management_with_count">%1$d profiles ready to switch</string>
     <string name="summary_crown_enabled_state">%1$s · %2$d controls · ready for the current stream</string>
     <string name="summary_crown_current_profile">The profile used when Crown input is enabled.</string>
@@ -977,7 +978,7 @@
     <string name="crown_store_action_back">Back</string>
     <string name="crown_store_empty_state_title">No crowns here yet</string>
     <string name="crown_store_empty_state_message">Once a profile is merged into the GitHub Store repo, it will pop up here.</string>
-    <string name="crown_store_my_empty_message">No local profiles yet. Import or create a Crown profile and it will appear here.</string>
+    <string name="crown_store_my_empty_message">Import a profile here, or start a stream and open Crown → Switch Config → Layout to create one.</string>
     <string name="crown_store_local_tools">Local toolkit</string>
     <string name="crown_store_action_use_profile">Use this profile</string>
     <string name="crown_store_layout_basis">Fit: %1$s</string>

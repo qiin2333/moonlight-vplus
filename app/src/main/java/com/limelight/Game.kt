@@ -261,6 +261,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private var activeGameMenu: GameMenu? = null
     private var streamInForeground = false
     private var bitrateCardControllerCache: Pair<NvConnection, BitrateCardController>? = null
+    private var crownConfigHasFocus = false
+    private var crownProfileNameDialog: android.app.AlertDialog? = null
     private var crownConfigPicker: CrownConfigPickerDialog? = null
     private var controllerShortcutHintView: View? = null
     private var startHoldWheelView: ComposeView? = null
@@ -480,6 +482,13 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         }
 
         streamView = findViewById(R.id.surfaceView)
+        streamView.viewTreeObserver.addOnGlobalFocusChangeListener { _, _ ->
+            val focused = controllerManager?.pageConfigController?.hasNavigationFocus() == true
+            if (focused != crownConfigHasFocus) {
+                crownConfigHasFocus = focused
+                updateKeyboardInterception()
+            }
+        }
         streamView.setOnGenericMotionListener(this)
         streamView.setOnKeyListener(this)
         streamView.setInputCallbacks(this)
@@ -2048,6 +2057,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     override fun onDestroy() {
         destroying = true
+        crownProfileNameDialog?.dismiss()
         endStartWheelDisconnect(disconnect = false)
         resolutionSwitchController.cancel()
         if (conn != null) stopConnection(StreamStopReason.ACTIVITY_DESTROYED)
@@ -2156,6 +2166,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     private fun updateKeyboardInterception() {
         val overlayVisible = activeGameMenu?.isShowing() == true || Dialog.hasVisibleDialog() ||
+            crownConfigHasFocus || crownProfileNameDialog?.isShowing == true ||
             hostUnlockController?.isOverlayVisible == true
         val intercepting = streamInForeground && !overlayVisible
         if (!intercepting && ::keyboardInputHandler.isInitialized) {
@@ -2535,13 +2546,20 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         }
     }
 
+    private fun isCrownNavigationKey(keyCode: Int): Boolean = when (keyCode) {
+        in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_TAB -> crownConfigHasFocus
+        else -> false
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (usbForwarding?.consumes(event.device) == true) return true
+        if (isCrownNavigationKey(keyCode)) return super.onKeyDown(keyCode, event)
         return keyboardInputHandler.handleKeyDown(event) || super.onKeyDown(keyCode, event)
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         if (usbForwarding?.consumes(event.device) == true) return true
+        if (isCrownNavigationKey(keyCode)) return super.onKeyUp(keyCode, event)
         return keyboardInputHandler.handleKeyUp(event) || super.onKeyUp(keyCode, event)
     }
 
@@ -3827,6 +3845,17 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         virtualController?.releaseMenuSource(sourceId)
         crownConfigPicker?.releaseSource(sourceId)
         activeGameMenu?.releaseControllerAxisSource(sourceId)
+    }
+
+    fun showCrownProfileNameDialog(dialog: android.app.AlertDialog) {
+        if (isFinishing || isDestroyed || crownProfileNameDialog != null) return
+        dialog.setOnDismissListener {
+            crownProfileNameDialog = null
+            updateKeyboardInterception()
+        }
+        dialog.show()
+        crownProfileNameDialog = dialog
+        updateKeyboardInterception()
     }
 
     fun showCrownConfigPicker(
