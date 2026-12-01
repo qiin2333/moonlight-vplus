@@ -152,8 +152,12 @@ class DeviceVibrationCoordinatorTest {
                 coordinator.claimForAudio()
             )
 
+            // Observing the vibrator call does not mean the worker has finished it.
+            executor.submit {}.get(2, TimeUnit.SECONDS)
             clock.advance(50)
-            await { restorations == 1 }
+            assertEquals(1, restorations)
+            // Finishing the touch pulse can enqueue a final motor write before audio is ready.
+            executor.submit {}.get(2, TimeUnit.SECONDS)
             assertEquals(
                 DeviceVibrationCoordinator.AudioClaimResult.OWNED_READY,
                 coordinator.claimForAudio()

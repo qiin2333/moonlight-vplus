@@ -35,7 +35,7 @@
     <string name="crown_ai_undo_summary">Switch back to the layout used before generation</string>
     <string name="crown_ai_undo_done">Previous Crown layout restored</string>
     <string name="crown_ai_evidence_observed">Read from the game frame</string>
-    <string name="crown_ai_evidence_cue">On-screen prompt: %1$s</string>
+    <string name="crown_ai_evidence_cue">Mita-reported prompt: %1$s</string>
     <string name="crown_ai_evidence_suggested">Suggested binding</string>
     <string name="crown_ai_evidence_edited">Changed manually</string>
     <string name="crown_ai_remember_game">Remember for this game</string>

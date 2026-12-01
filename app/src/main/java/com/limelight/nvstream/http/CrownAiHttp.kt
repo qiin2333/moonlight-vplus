@@ -1,6 +1,15 @@
 package com.limelight.nvstream.http
 
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
+import com.google.gson.JsonParseException
+import com.google.gson.JsonParser
+import com.google.gson.JsonPrimitive
+import com.google.gson.Strictness
+import com.google.gson.stream.JsonReader
+import com.google.gson.stream.JsonToken
 import java.io.IOException
+import java.io.StringReader
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
@@ -15,7 +24,6 @@ import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.Response
 import okio.BufferedSink
-import org.json.JSONException
 import org.json.JSONObject
 
 private const val MAX_REQUEST_BYTES = 1024 * 1024
@@ -47,19 +55,37 @@ internal suspend fun postCrownAiCompletion(client: OkHttpClient, url: HttpUrl, r
                             if (!it.isSuccessful) throw HostHttpResponseException(it.code, "AI request failed")
                             val limited = it.peekBody(MAX_RESPONSE_BYTES + 1)
                             if (limited.contentLength() > MAX_RESPONSE_BYTES) throw IOException("AI response exceeds the size limit")
-                            val message = JSONObject(limited.string()).optJSONArray("choices")
-                                ?.optJSONObject(0)?.optJSONObject("message")
-                            (message?.opt("content") as? String)?.takeIf { value -> value.isNotBlank() }
-                                ?: throw IOException("AI response has no message content")
+                            readCompletionContent(limited.string())
                         }
                         result.resume(content)
                     } catch (e: IOException) {
                         result.resumeWithException(e)
-                    } catch (_: JSONException) {
-                        // Parser messages can include private prompt text echoed by the provider.
-                        result.resumeWithException(IOException("Malformed AI response"))
                     }
                 }
             })
         }
     }
+
+private fun readCompletionContent(json: String): String {
+    val root = try {
+        JsonReader(StringReader(json)).use { reader ->
+            reader.strictness = Strictness.STRICT
+            reader.setNestingLimit(64)
+            val value = JsonParser.parseReader(reader)
+            if (reader.peek() != JsonToken.END_DOCUMENT || !value.isJsonObject) {
+                throw IOException("Malformed AI response")
+            }
+            value.asJsonObject
+        }
+    } catch (_: JsonParseException) {
+        // Parser messages can include private prompt text echoed by the provider.
+        throw IOException("Malformed AI response")
+    } catch (_: IOException) {
+        throw IOException("Malformed AI response")
+    }
+    val choice = (root.get("choices") as? JsonArray)?.firstOrNull() as? JsonObject
+    val message = choice?.get("message") as? JsonObject
+    return (message?.get("content") as? JsonPrimitive)
+        ?.takeIf { it.isString }?.asString?.takeIf { it.isNotBlank() }
+        ?: throw IOException("AI response has no message content")
+}

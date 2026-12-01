@@ -98,7 +98,7 @@ internal class CrownAiLayoutSheet(
     private var viewport by mutableStateOf<Viewport?>(null)
     private var draft by mutableStateOf<CrownAiDraft?>(null)
     private var elements by mutableStateOf<List<ContentValues>>(emptyList())
-    private var gameName by mutableStateOf(launchName.orEmpty())
+    private var gameName by mutableStateOf(launchName.orEmpty().take(CrownAiLayout.MAX_GAME_NAME_LENGTH))
     private var bindingIndex by mutableIntStateOf(-1)
     private var rememberCapture by mutableStateOf(false)
     private var authorized by mutableStateOf(host != null && preferences.getBoolean(host, false))
@@ -397,7 +397,7 @@ internal class CrownAiLayoutSheet(
                     }
                     Step.Name -> {
                         OutlinedTextField(
-                            value = gameName, onValueChange = { gameName = it.take(80) },
+                            value = gameName, onValueChange = { gameName = it.take(CrownAiLayout.MAX_GAME_NAME_LENGTH) },
                             label = { Text(stringResource(R.string.crown_ai_game_name)) },
                             singleLine = true, modifier = Modifier.fillMaxWidth()
                         )

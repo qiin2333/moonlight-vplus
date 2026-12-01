@@ -35,7 +35,7 @@
     <string name="crown_ai_undo_summary">切回生成之前使用的布局</string>
     <string name="crown_ai_undo_done">已切回上一套王冠布局</string>
     <string name="crown_ai_evidence_observed">来自画面提示</string>
-    <string name="crown_ai_evidence_cue">画面提示「%1$s」</string>
+    <string name="crown_ai_evidence_cue">米塔识别的画面提示「%1$s」</string>
     <string name="crown_ai_evidence_suggested">建议键位</string>
     <string name="crown_ai_evidence_edited">已手动修改</string>
     <string name="crown_ai_remember_game">记住这个游戏</string>

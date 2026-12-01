@@ -36,6 +36,17 @@ class CrownAiLayoutCompileTest {
             fallback.getAsInteger(Element.COLUMN_INT_ELEMENT_CENTRAL_Y)))
     }
 
+    @Test fun placementSearchIncludesTheLastLegalColumnAndRow() {
+        val control = CrownAiControl("Interact", "F", .5f, .5f, CrownAiEvidence.SUGGESTED)
+        val draft = CrownAiDraft("Game", listOf(control))
+        val right = CrownAiLayout.compile(draft, Rect(3, 3, 197, 97), 1f,
+            Rect(-418, -130, 582, 270)).single()
+        assertEquals(188, right.getAsInteger(Element.COLUMN_INT_ELEMENT_CENTRAL_X).toInt())
+        val bottom = CrownAiLayout.compile(draft, Rect(3, 3, 97, 197), 1f,
+            Rect(-452, -498, 548, 502)).single()
+        assertEquals(188, bottom.getAsInteger(Element.COLUMN_INT_ELEMENT_CENTRAL_Y).toInt())
+    }
+
     @Test fun compilesNativeBindingsAndFitsCollidingControlsOnAnInsetOverlay() {
         val controls = listOf("F", "MouseRight", "PadA", "PadLT", "RightStick", "WASD").map {
             CrownAiControl(it, it, .5f, .5f, CrownAiEvidence.SUGGESTED, cue = null)

@@ -53,6 +53,23 @@ class NvHttpPairStateTrustTest {
                 }.getErrorCode())
                 assertEquals(0, plain.requestCount)
                 assertEquals(3, tls.requestCount)
+
+                // The byte limit alone does not bound the parser's nesting depth.
+                val nested = "[".repeat(80) + "0" + "]".repeat(80)
+                val valid = """{"choices":[{"message":{"content":"draft"}}]}"""
+                for (malformed in listOf(
+                    """{"choices":[{"message":{"content":"draft"}}],"ignored":$nested}""",
+                    valid + "{}",
+                    """{"choices":[{"message":{"content":123}}]}"""
+                )) {
+                    tls.enqueue(MockResponse.Builder().body(malformed).build())
+                    assertThrows(IOException::class.java) {
+                        runBlocking { http.requestCrownAi(request) }
+                    }
+                }
+                tls.enqueue(MockResponse.Builder().body(valid).build())
+                assertEquals("draft", runBlocking { http.requestCrownAi(request) })
+                assertEquals(0, plain.requestCount)
             }
         }
     }

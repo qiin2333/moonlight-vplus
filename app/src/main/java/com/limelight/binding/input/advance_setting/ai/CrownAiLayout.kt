@@ -41,6 +41,7 @@ data class CrownAiDraft(
 )
 
 object CrownAiLayout {
+    const val MAX_GAME_NAME_LENGTH = 80
     private const val MAX_CONTROLS = 16
     private const val MAX_HUD_REGIONS = 4
     private const val MAX_RESPONSE_CHARS = 32768
@@ -96,7 +97,7 @@ object CrownAiLayout {
 
     /** The paired host selects the model. This request describes controls, never native input codes. */
     fun request(languageTag: String, gameHint: String?, imageDataUri: String?): JSONObject {
-        val hint = gameHint?.trim()?.takeIf(String::isNotEmpty)?.also { checkText(it, 80) }
+        val hint = gameHint?.trim()?.takeIf(String::isNotEmpty)?.also { checkText(it, MAX_GAME_NAME_LENGTH) }
         require(hint != null || imageDataUri != null)
         val language = languageTag.takeIf { it.matches(Regex("[A-Za-z0-9-]{1,40}")) } ?: "en"
         val system = """
@@ -153,7 +154,7 @@ object CrownAiLayout {
         }
         val fields = root.keySet()
         require(fields.containsAll(listOf("gameName", "controls")) && fields.all { it in rootFields })
-        val name = root["gameName"].takeUnless { it.isJsonNull }?.let { it.text(80) }
+        val name = root["gameName"].takeUnless { it.isJsonNull }?.let { it.text(MAX_GAME_NAME_LENGTH) }
         require(root["controls"].isJsonArray)
         val array = root["controls"].asJsonArray
         if (name == null) {
@@ -306,8 +307,9 @@ object CrownAiLayout {
         var best = if (targetFree) Rect(candidate) else null
         var bestOverlap = if (targetFree) targetOverlap else Long.MAX_VALUE
         var bestDistance = if (targetFree) 0.0 else Double.POSITIVE_INFINITY
-        for (top in safe.top..safe.bottom - side step stepY) {
-            for (left in safe.left..safe.right - side step stepX) {
+        val columns = placementSteps(safe.left, safe.right - side, stepX)
+        for (top in placementSteps(safe.top, safe.bottom - side, stepY)) {
+            for (left in columns) {
                 val dx = (left - targetX).toDouble()
                 val dy = (top - targetY).toDouble()
                 val distance = dx * dx + dy * dy
@@ -325,6 +327,12 @@ object CrownAiLayout {
         }
         return requireNotNull(best) { "No room for the proposed controls" }
     }
+
+    private fun placementSteps(start: Int, end: Int, step: Int): List<Int> =
+        buildList {
+            addAll(start..end step step)
+            if (last() != end) add(end)
+        }
 
     private fun hudOverlap(candidate: Rect, hud: List<Rect>): Long = hud.sumOf {
         val width = (minOf(candidate.right, it.right) - maxOf(candidate.left, it.left)).coerceAtLeast(0)
