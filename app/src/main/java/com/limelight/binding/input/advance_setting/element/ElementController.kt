@@ -1609,15 +1609,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
                             if (!choice.isSelectable || choice.configId == currentConfigId) {
                                 return@showCrownConfigPicker
                             }
-                            PreferenceManager.getDefaultSharedPreferences(context)
-                                .edit()
-                                .putLong("current_config_id", choice.configId)
-                                .apply()
-                            try {
-                                configController.initConfig()
-                            } catch (ignored: Exception) {
-                            }
-                            loadAllElement(choice.configId)
+                            configController.switchDirectlyToConfig(choice.configId)
                             showToast(context.getString(
                                 R.string.toast_switched_to_config, choice.name))
                         }, { })

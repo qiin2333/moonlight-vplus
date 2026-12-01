@@ -7,6 +7,7 @@ This notice covers the Moonlight V+ Android client. Firebase availability varies
 - The app connects to a host chosen by the user to carry video, audio, and input. Host names, pairing data, settings, and caches are stored on the device. When you export a configuration or share a file, you choose where to send it.
 - If you enable microphone forwarding and grant recording permission, microphone audio is sent to the connected host. The feature is off by default and can be controlled in settings and during a stream. The app does not upload microphone audio as a Firebase analytics event.
 - Camera access supports QR pairing. Bluetooth, USB, sensor, notification, and file permissions support their respective optional features. Available permissions vary by Android version and device.
+- When you request a Mita layout from Crown, you can send a game title or authorize a single frame from the current stream. Your paired host forwards the request to its configured AI service, which handles the data under its own terms. The Android client processes the frame and response in memory and saves the resulting layout to Crown. You can clear the locally stored frame permission and the remembered layout for a game from Crown.
 
 ## Analytics
 

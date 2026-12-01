@@ -3,10 +3,12 @@ package com.limelight.binding.input.advance_setting.config
 import android.app.AlertDialog
 import android.content.ContentValues
 import android.content.Context
+import android.os.SystemClock
 import android.preference.PreferenceManager
 import android.database.sqlite.SQLiteException
 import android.util.Log
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
@@ -37,6 +39,9 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
 
     private var pageConfig: SuperPageLayout
     var currentConfigId: Long = 0L
+    var sessionConfigId: Long? = null
+        private set
+    private val preferences = PreferenceManager.getDefaultSharedPreferences(context)
     private var selectedProfileName: TextView
     private var selectedProfileSummary: TextView
     private var selectedProfileThumbnail: CrownThumbnailView
@@ -77,9 +82,10 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
                             return
                         }
                         controllerManager.superConfigDatabaseHelper!!.deleteConfig(currentConfigId)
-                        val editor = PreferenceManager.getDefaultSharedPreferences(context).edit()
-                        editor.putLong(CURRENT_CONFIG_KEY, 0L)
-                        editor.apply()
+                        if (preferences.getLong(CURRENT_CONFIG_KEY, 0L) == currentConfigId) {
+                            preferences.edit().putLong(CURRENT_CONFIG_KEY, 0L).apply()
+                        }
+                        sessionConfigId = null
                         loadAllConfigToSpinner()
                         loadCurrentConfig()
                         controllerManager.superPagesController!!.returnToPreviousPage(pageWindow)
@@ -194,22 +200,27 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
             if (!choice.isSelectable || choice.configId == currentConfigId) {
                 return@showCrownConfigPicker
             }
-            PreferenceManager.getDefaultSharedPreferences(context).edit()
-                .putLong(CURRENT_CONFIG_KEY, choice.configId)
-                .apply()
-            initConfig()
+            switchDirectlyToConfig(choice.configId)
         }, { })
     }
 
     fun switchDirectlyToConfig(targetId: Long) {
         // A deleted binding disables only this action. Never select by name or fall back.
-        if (currentConfigId == targetId
-            || !controllerManager.superConfigDatabaseHelper!!.queryAllConfigIds().contains(targetId)) {
+        if (currentConfigId == targetId || !controllerManager.superConfigDatabaseHelper!!.configExists(targetId)) {
             return
         }
-        PreferenceManager.getDefaultSharedPreferences(context).edit()
-            .putLong(CURRENT_CONFIG_KEY, targetId).apply()
+        sessionConfigId = null
+        preferences.edit().putLong(CURRENT_CONFIG_KEY, targetId).apply()
         initConfig()
+    }
+
+    /** Select for this Game only. A manual profile switch still changes the user's default. */
+    fun switchToSessionConfig(targetId: Long): Boolean {
+        loadAllConfigToSpinner()
+        if (targetId !in configIds) return false
+        sessionConfigId = targetId
+        if (currentConfigId != targetId) loadCurrentConfig()
+        return currentConfigId == targetId
     }
 
     /** Returns the effective touch state of the currently selected Crown profile. */
@@ -235,21 +246,17 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
     }
 
     fun setVibrationEnabled(enabled: Boolean) {
-        val configId = PreferenceManager.getDefaultSharedPreferences(context)
-            .getLong(CURRENT_CONFIG_KEY, currentConfigId)
         val values = ContentValues()
         values.put(COLUMN_BOOLEAN_GAME_VIBRATOR, enabled.toString())
         values.put(COLUMN_BOOLEAN_BUTTON_VIBRATOR, enabled.toString())
-        controllerManager.superConfigDatabaseHelper!!.updateConfig(configId, values)
+        controllerManager.superConfigDatabaseHelper!!.updateConfig(currentConfigId, values)
         controllerManager.elementController!!.setGameVibrator(enabled)
         controllerManager.elementController!!.setButtonVibrator(enabled)
     }
 
     private fun isBooleanConfigEnabled(column: String): Boolean {
-        val configId = PreferenceManager.getDefaultSharedPreferences(context)
-            .getLong(CURRENT_CONFIG_KEY, currentConfigId)
         return java.lang.Boolean.parseBoolean(controllerManager.superConfigDatabaseHelper!!
-            .queryConfigAttribute(configId, column, false.toString()) as String?)
+            .queryConfigAttribute(currentConfigId, column, false.toString()) as String?)
     }
 
     val directSwitchTargetIds: List<Long>
@@ -262,8 +269,21 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         }
 
     private fun loadCurrentConfig() {
-        val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(context)
-        currentConfigId = sharedPreferences.getLong(CURRENT_CONFIG_KEY, 0L)
+        sessionConfigId = sessionConfigId?.takeIf { it in configIds }
+        val nextId = sessionConfigId ?: preferences.getLong(CURRENT_CONFIG_KEY, 0L).takeIf { it in configIds } ?: 0L
+        if (currentConfigId != nextId) {
+            // Cancel the old touch targets before a new touch mode or keyboard handler is installed.
+            // Momentary keys and sticks release on CANCEL. Toggled keys release when the elements are removed.
+            val layer = (context as Game).findViewById<View>(R.id.layer_2_element)
+            val now = SystemClock.uptimeMillis()
+            val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
+            try {
+                layer?.dispatchTouchEvent(cancel)
+            } finally {
+                cancel.recycle()
+            }
+        }
+        currentConfigId = nextId
         loadMouseEnable()
         loadMouseMode()
         val applyInputSettings = (context as Game).shouldApplyCrownInputProfile(currentConfigId)
@@ -498,18 +518,14 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
 
     /** Returns the profile name used by the Crown panel header. */
     fun getCurrentConfigName(): String {
-        val configId = PreferenceManager.getDefaultSharedPreferences(context)
-            .getLong(CURRENT_CONFIG_KEY, currentConfigId)
         return controllerManager.superConfigDatabaseHelper!!
-            .queryConfigAttribute(configId, COLUMN_STRING_CONFIG_NAME, "default") as String
+            .queryConfigAttribute(currentConfigId, COLUMN_STRING_CONFIG_NAME, "default") as String
     }
 
     /** Returns the number of controls in the profile used by the Crown panel header. */
     fun getCurrentElementCount(): Int {
-        val configId = PreferenceManager.getDefaultSharedPreferences(context)
-            .getLong(CURRENT_CONFIG_KEY, currentConfigId)
         return controllerManager.superConfigDatabaseHelper!!
-            .queryAllElementIds(configId).size
+            .queryAllElementIds(currentConfigId).size
     }
 
     private fun openProfileNameDialog(renameId: Long? = null) {
@@ -605,7 +621,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         const val COLUMN_STRING_CONFIG_NAME = CrownProfileSchema.CONFIG_NAME_KEY
         const val COLUMN_BOOLEAN_TOUCH_ENABLE = "touch_enable"
         const val COLUMN_BOOLEAN_TOUCH_MODE = "touch_mode"
-        private const val COLUMN_INT_TOUCH_SENSE = "touch_sense"
+        internal const val COLUMN_INT_TOUCH_SENSE = "touch_sense"
         const val COLUMN_BOOLEAN_GAME_VIBRATOR = "game_vibrator"
         const val COLUMN_BOOLEAN_BUTTON_VIBRATOR = "button_vibrator"
         const val COLUMN_LONG_CONFIG_ID = "config_id"

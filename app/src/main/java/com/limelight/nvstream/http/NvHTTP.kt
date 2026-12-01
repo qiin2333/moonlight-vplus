@@ -369,6 +369,23 @@ class NvHTTP(
     @Throws(IOException::class, InterruptedException::class)
     fun getHttpsUrl(likelyOnline: Boolean): HttpUrl = getHttpsUrl(likelyOnline, null)
 
+    /** Uses the HTTPS port already negotiated by this stream's authenticated serverinfo request. */
+    internal suspend fun requestCrownAi(request: JSONObject): String {
+        val pin = serverCert ?: throw IOException("Crown AI requires a paired host")
+        if (httpsPort !in 1..65535) throw IOException("No negotiated HTTPS port")
+        val url = HttpUrl.Builder().scheme("https").host(baseUrlHttp.host).port(httpsPort)
+            .addPathSegments("ai/completions").build()
+        val client = httpClientLongConnectTimeout.newBuilder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .retryOnConnectionFailure(false)
+            .hostnameVerifier { _, session -> session.peerCertificates.firstOrNull() == pin }
+            .readTimeout(90, TimeUnit.SECONDS)
+            .callTimeout(95, TimeUnit.SECONDS)
+            .build()
+        return postCrownAiCompletion(client, url, request)
+    }
+
     private fun getHttpsUrl(likelyOnline: Boolean, deadline: HttpRequestDeadline?): HttpUrl {
         if (httpsPort == 0) {
             httpsPort = getHttpsPort(

@@ -4,10 +4,17 @@ import java.io.IOException
 import java.security.PrivateKey
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.SocketEffect
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -15,6 +22,67 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NvHttpPairStateTrustTest {
+    @Test(timeout = 10_000)
+    fun crownAiUsesOnlyThePairedHttpsRouteAndNeverReplaysTheBody() {
+        val pin = certificate("host")
+        val clientIdentity = certificate("paired-client")
+        MockWebServer().use { plain ->
+            MockWebServer().use { tls ->
+                val certificates = HandshakeCertificates.Builder()
+                    .heldCertificate(pin).addTrustedCertificate(clientIdentity.certificate).build()
+                tls.useHttps(certificates.sslSocketFactory())
+                tls.requireClientAuth()
+                plain.start()
+                tls.start()
+                val http = client(plain, tls, pinned = pin, clientIdentity = clientIdentity)
+                val request = JSONObject("""{"messages":[{"role":"user","content":"layout"}],"stream":false}""")
+                tls.enqueue(MockResponse.Builder().body("""{"choices":[{"message":{"content":"draft"}}]}""").build())
+                assertEquals("draft", runBlocking { http.requestCrownAi(request) })
+                val posted = tls.takeRequest()
+                assertEquals("POST", posted.method)
+                assertEquals("/ai/completions", posted.url.encodedPath)
+                assertEquals(request.toString(), posted.body?.utf8())
+
+                tls.enqueue(MockResponse.Builder().code(307).addHeader("Location", plain.url("/redirect")).build())
+                assertEquals(307, assertThrows(HostHttpResponseException::class.java) {
+                    runBlocking { http.requestCrownAi(request) }
+                }.getErrorCode())
+                tls.enqueue(MockResponse.Builder().code(503).addHeader("Retry-After", "0").build())
+                assertEquals(503, assertThrows(HostHttpResponseException::class.java) {
+                    runBlocking { http.requestCrownAi(request) }
+                }.getErrorCode())
+                assertEquals(0, plain.requestCount)
+                assertEquals(3, tls.requestCount)
+            }
+        }
+    }
+
+    @Test(timeout = 10_000)
+    fun crownAiRejectsMissingPairingAndCancelsAStalledModel() {
+        val pin = certificate("host")
+        MockWebServer().use { plain ->
+            MockWebServer().use { tls ->
+                configureHttps(tls, pin)
+                plain.start()
+                tls.start()
+                val request = JSONObject("""{"messages":[{"role":"user","content":"layout"}]}""")
+                assertThrows(IOException::class.java) {
+                    runBlocking { client(plain, tls, pinned = null).requestCrownAi(request) }
+                }
+                assertEquals(0, tls.requestCount)
+                val http = client(plain, tls, pinned = pin)
+                tls.enqueue(MockResponse.Builder().onResponseStart(SocketEffect.Stall).build())
+                runBlocking {
+                    val job = launch(Dispatchers.IO) { http.requestCrownAi(request) }
+                    assertTrue(tls.takeRequest(3, TimeUnit.SECONDS) != null)
+                    job.cancelAndJoin()
+                    assertTrue(job.isCancelled)
+                }
+                assertEquals(0, plain.requestCount)
+            }
+        }
+    }
+
     @Test
     fun certificateMismatchDoesNotFallBackToHttp() {
         val pinned = certificate("pinned")
@@ -172,9 +240,9 @@ class NvHttpPairStateTrustTest {
         httpServer: MockWebServer,
         httpsServer: MockWebServer,
         pinned: HeldCertificate?,
-        httpsPort: Int = httpsServer.port
+        httpsPort: Int = httpsServer.port,
+        clientIdentity: HeldCertificate = certificate("client")
     ): NvHTTP {
-        val clientIdentity = certificate("client")
         return NvHTTP(
             ComputerDetails.AddressTuple(httpServer.hostName, httpServer.port),
             httpsPort,
