@@ -56,6 +56,35 @@ runs:
       with:
         packages: platform-tools platforms;android-36 platforms;android-36.1 build-tools;36.0.0 ndk;28.2.13676358 cmake;3.22.1
 
+    - name: Identify native source revision
+      id: native
+      shell: bash
+      run: |
+        revision=$(git ls-tree HEAD -- app/src/main/jni framegen/src/main/cpp pyrowave-runtime/src/main/cpp \
+          third-party/pyrowave usbip-backend/src/main/cpp | sha256sum)
+        echo "revision=${revision%% *}" >> "$GITHUB_OUTPUT"
+
+    - name: Cache native compiler outputs
+      id: ccache
+      continue-on-error: true
+      uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
+      with:
+        key: android-${{ inputs.cache-scope }}-${{ inputs.audio-sdk-ref }}-${{ steps.native.outputs.revision }}
+        restore-keys: android-${{ inputs.cache-scope }}-
+        append-timestamp: false
+        max-size: 200M
+        save: ${{ github.ref_type != 'tag' }}
+
+    - name: Enable native compiler cache
+      if: steps.ccache.outcome == 'success'
+      shell: bash
+      run: |
+        launcher=$(command -v ccache)
+        echo "CMAKE_C_COMPILER_LAUNCHER=$launcher" >> "$GITHUB_ENV"
+        echo "CMAKE_CXX_COMPILER_LAUNCHER=$launcher" >> "$GITHUB_ENV"
+        echo "NDK_CCACHE=$launcher" >> "$GITHUB_ENV"
+        echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"
+
     - name: Accept Android licenses
       shell: sh
       run: yes | sdkmanager --licenses > /dev/null
