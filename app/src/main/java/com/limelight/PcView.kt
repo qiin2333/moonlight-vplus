@@ -3115,8 +3115,15 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             ?: getString(R.string.network_quality_test_failed_detail)
     }
 
-    private fun recommendedPreferences(recommendation: StreamNetworkRecommendation): PreferenceConfiguration =
-        PreferenceConfiguration.readPreferences(this).apply {
+    private fun recommendedPreferences(
+        recommendation: StreamNetworkRecommendation,
+        bitrateProfile: BitrateProfile = BitrateProfile.NORMAL,
+    ): PreferenceConfiguration = PreferenceConfiguration.readPreferences(this).apply {
+        val bitrateKey = if (bitrateProfile == BitrateProfile.METERED) {
+            PreferenceConfiguration.METERED_BITRATE_PREF_STRING
+        } else {
+            PreferenceConfiguration.BITRATE_PREF_STRING
+        }
             width = recommendation.width
             height = recommendation.height
             isNativeResolution = recommendation.usesNativeResolution
@@ -3124,6 +3131,10 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 !PreferenceConfiguration.RESOLUTIONS.contains("${recommendation.width}x${recommendation.height}")
             fps = recommendation.fps
             bitrate = recommendation.bitrateKbps
+            bitratePreferenceKey = bitrateKey
+            if (bitrateProfile == BitrateProfile.METERED) {
+                meteredBitrate = recommendation.bitrateKbps
+            }
             enableAdaptiveBitrate = true
         }
 
@@ -3137,9 +3148,19 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     }
 
     private fun applyNetworkRecommendation(recommendation: StreamNetworkRecommendation): Boolean {
-        val prefs = recommendedPreferences(recommendation)
+        val currentPreferences = PreferenceConfiguration.readPreferences(this)
+        val activeBitrateProfile = BitrateProfileResolver.resolve(
+            currentPreferences.enableMeteredBitrate,
+            (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).isActiveNetworkMetered,
+        )
+        val prefs = recommendedPreferences(recommendation, activeBitrateProfile)
         persistRecommendedCustomResolution(recommendation)
-        if (!prefs.writeScenePreferences(this)) {
+        val bitratePreferenceKey = if (activeBitrateProfile == BitrateProfile.METERED) {
+            PreferenceConfiguration.METERED_BITRATE_PREF_STRING
+        } else {
+            PreferenceConfiguration.BITRATE_PREF_STRING
+        }
+        if (!prefs.writeScenePreferences(this, bitratePreferenceKey)) {
             showToast(getString(R.string.config_save_failed))
             return false
         }

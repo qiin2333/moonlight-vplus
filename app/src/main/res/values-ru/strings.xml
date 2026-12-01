@@ -216,6 +216,13 @@
     <string name="title_seekbar_bitrate">Битрейт видео</string>
     <string name="summary_seekbar_bitrate">Более высокий битрейт улучшает качество изображения, но расходует больше трафика; более низкий подходит для медленных или нестабильных сетей. При рывках сначала снизьте битрейт, а повышайте его, когда сеть стабильна, но изображение недостаточно чёткое; для 1080p60 начните примерно с 10–20 Mbps.</string>
     <string name="suffix_seekbar_bitrate_mbps">Mbps</string>
+    <string name="title_dual_bitrate">Двойной битрейт</string>
+    <string name="title_normal_bitrate">Битрейт сети без оплаты трафика</string>
+    <string name="title_metered_bitrate">Битрейт сети с оплатой трафика</string>
+    <string name="summary_dual_bitrate_values">Без оплаты трафика %1$s · С оплатой трафика %2$s</string>
+    <string name="bitrate_profile_normal">Без оплаты трафика</string>
+    <string name="bitrate_profile_metered">С оплатой трафика</string>
+    <string name="game_menu_bitrate_profile">Текущий профиль: %1$s</string>
     <string name="title_adaptive_bitrate">Адаптивный битрейт</string>
     <string name="summary_adaptive_bitrate">Автоподстройка по потерям пакетов и задержке. Если сервер не поддерживает ABR, битрейтом управляет клиент.</string>
     <string name="game_menu_adaptive_bitrate_tip">Автоматически подстраивать битрейт по потерям пакетов и задержке, отдавая предпочтение управлению на стороне Sunshine. Адаптивный битрейт начинается с базового значения и изменяется вокруг него. Выбранный режим ABR задаёт минимальный и максимальный диапазон.</string>

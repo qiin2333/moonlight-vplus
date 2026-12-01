@@ -656,13 +656,22 @@ class SeekBarPreferenceDialogFragment : PreferenceDialogFragmentCompat() {
 
     private fun persistBitrateValues(pref: SeekBarPreference) {
         val normalValue = enteredValue ?: pref.linearToLog(seekBar!!.progress)
-        val meteredValue = meteredEnteredValue
-            ?: meteredSeekBar?.let { pref.linearToLog(it.progress) }
-            ?: return
+        val storedPreferences = PreferenceManager.getDefaultSharedPreferences(requireContext())
+        val meteredValue = if (dualBitrateEnabled) {
+            meteredEnteredValue
+                ?: readMeteredNumber()
+                ?: meteredSeekBar?.let { pref.linearToLog(it.progress) }
+                ?: return
+        } else {
+            storedPreferences.getInt(
+                PreferenceConfiguration.METERED_BITRATE_PREF_STRING,
+                PreferenceConfiguration.getDefaultMeteredBitrate(normalValue),
+            )
+        }
         if (!pref.callChangeListener(normalValue)) return
 
         pref.setProgress(normalValue)
-        PreferenceManager.getDefaultSharedPreferences(requireContext()).edit {
+        storedPreferences.edit {
             putBoolean(PreferenceConfiguration.ENABLE_METERED_BITRATE_PREF_STRING, dualBitrateEnabled)
             putInt(PreferenceConfiguration.METERED_BITRATE_PREF_STRING, meteredValue)
             putBoolean(PreferenceConfiguration.AUTO_ADJUST_BITRATE_PREF_STRING, useRecommendedBitrate)

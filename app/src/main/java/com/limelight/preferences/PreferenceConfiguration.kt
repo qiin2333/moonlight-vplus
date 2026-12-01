@@ -538,7 +538,10 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
      * Persist only the quality/display settings that PcView scene presets own.
      * This keeps scene switching from rewriting unrelated input, audio, or UI prefs.
      */
-    fun writeScenePreferences(context: Context): Boolean {
+    fun writeScenePreferences(
+        context: Context,
+        bitratePreferenceKey: String = BITRATE_PREF_STRING,
+    ): Boolean {
         val prefs = PreferenceManager.getDefaultSharedPreferences(context) ?: return false
 
         return try {
@@ -548,7 +551,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
                     if (isNativeResolution) RES_NATIVE else "${width}x${height}"
                 )
                 .putString(FPS_PREF_STRING, fps.toString())
-                .putInt(BITRATE_PREF_STRING, bitrate)
+                .putInt(bitratePreferenceKey, bitrate)
                 .putBoolean(ADAPTIVE_BITRATE_PREF_STRING, enableAdaptiveBitrate)
                 .putString(ABR_MODE_PREF_STRING, abrMode)
                 .putString(VIDEO_FORMAT_PREF_STRING, getVideoFormatPreferenceString(videoFormat))

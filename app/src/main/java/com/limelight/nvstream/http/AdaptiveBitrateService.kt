@@ -101,8 +101,8 @@ class AdaptiveBitrateService(
     fun notifyManualOverride(kbps: Int) {
         if (!enabled) return
         val bitrate = kbps.coerceIn(500, 800_000)
-        currentBitrate = bitrate
         executor.execute {
+            currentBitrate = bitrate
             initialBitrate = bitrate
             applyModePreset(mode)
             stableSeconds = 0
