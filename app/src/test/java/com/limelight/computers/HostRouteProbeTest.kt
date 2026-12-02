@@ -1,0 +1,214 @@
+package com.limelight.computers
+
+import com.limelight.nvstream.http.ComputerDetails
+import com.limelight.nvstream.http.HostRoute
+import com.limelight.nvstream.http.PairingManager
+import com.limelight.nvstream.http.RouteEndpoint
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import okhttp3.tls.HeldCertificate
+
+class HostRouteProbeTest {
+    @Test
+    fun coldPairedHostUsesOnlyAuthenticatedMatchingReplyAndKeepsItsActiveRoute() {
+        val first = HostRoute(RouteEndpoint("10.0.0.1", 47989), httpsPort = 47984)
+        val second = HostRoute(RouteEndpoint("host.example", 55000), httpsPort = 55001)
+        val host = ComputerDetails().apply {
+            uuid = "pc"
+            activeAddress = first.endpoint.asTuple()
+            httpsPort = first.httpsPort
+            preferredRoute = second.endpoint
+            serverCert = HeldCertificate.Builder().build().certificate
+        }
+        val reply = ComputerDetails().apply {
+            uuid = "pc"
+            state = ComputerDetails.State.ONLINE
+            pairState = PairingManager.PairState.PAIRED
+            pairStateTrusted = true
+            serverInfoTrustedByCert = true
+            httpsPort = 55005
+            runningGameId = 81
+        }
+        val result = verifiedRouteResult(host, second, reply, 13)
+        assertTrue(result.reachable)
+        assertEquals(55005, result.route.httpsPort)
+        val session = result.computer!!
+        assertEquals(second.endpoint.asTuple(), session.activeAddress)
+        assertEquals(55005, session.httpsPort)
+        assertEquals(81, session.runningGameId)
+        assertEquals(host.serverCert, session.serverCert)
+        assertEquals(first.endpoint.asTuple(), host.activeAddress)
+        assertEquals(first.httpsPort, host.httpsPort)
+        assertEquals(ComputerDetails.State.UNKNOWN, host.state)
+        assertTrue(canPollAppList(host, second))
+        assertFalse(canPollAppList(host, null))
+        host.state = ComputerDetails.State.OFFLINE
+        assertTrue(canPollAppList(host, second))
+
+        reply.uuid = "another-pc"
+        assertNull(verifiedRouteResult(host, second, reply, 12).computer)
+        reply.uuid = host.uuid
+        reply.serverInfoTrustedByCert = false
+        assertFalse(verifiedRouteResult(host, second, reply, 12).reachable)
+        reply.pairState = PairingManager.PairState.NOT_PAIRED
+        assertNull(verifiedRouteResult(host, second, reply, 12).computer)
+        assertFalse(verifiedRouteResult(host, second, null, null).reachable)
+        host.pairState = PairingManager.PairState.NOT_PAIRED
+        host.pairStateTrusted = true
+        assertFalse(canPollAppList(host, second))
+        host.serverCert = null
+        assertFalse(canPollAppList(host, second))
+    }
+
+    @Test
+    fun rePairingAcceptsOnlyTheSameHostAndAnAuthenticatedPairState() {
+        val route = HostRoute(RouteEndpoint("desk.local", 47989), httpsPort = 47984)
+        val host = ComputerDetails().apply {
+            uuid = "pc"
+            serverCert = HeldCertificate.Builder().build().certificate
+            activeAddress = route.endpoint.asTuple()
+            state = ComputerDetails.State.ONLINE
+        }
+        val reply = ComputerDetails(host).apply {
+            preferredRoute = route.endpoint
+            pairState = PairingManager.PairState.NOT_PAIRED
+            pairStateTrusted = true
+        }
+        for (verifiedServerInfo in listOf(false, true)) {
+            reply.serverInfoTrustedByCert = verifiedServerInfo
+            val session = verifiedRouteResult(host, route, reply, 1, forPairing = true).computer!!
+            assertEquals(PairingManager.PairState.NOT_PAIRED, session.pairState)
+            assertEquals(host.serverCert, session.serverCert)
+            assertNull(verifiedRouteResult(host, route, reply, 1).computer)
+        }
+        reply.uuid = "other"
+        assertNull(verifiedRouteResult(host, route, reply, 1, forPairing = true).computer)
+        reply.uuid = host.uuid
+        reply.serverInfoTrustedByCert = false
+        reply.pairStateTrusted = false
+        assertNull(verifiedRouteResult(host, route, reply, 1, forPairing = true).computer)
+        assertNull(verifiedRouteResult(host, route, null, 1, forPairing = true).computer)
+        assertNull(host.hotAutomaticRoute(forPairing = true))
+        host.pairStateTrusted = true
+        host.pairState = PairingManager.PairState.NOT_PAIRED
+        assertEquals(route.endpoint, host.hotAutomaticRoute(forPairing = true)?.endpoint)
+        assertNull(host.hotAutomaticRoute())
+    }
+
+    @Test
+    fun verifyingAnotherPortPreservesTheAutomaticEndpointsOwnTrustAndMetadata() {
+        val host = ComputerDetails().apply {
+            serverCert = HeldCertificate.Builder().build().certificate
+            activeAddress = ComputerDetails.AddressTuple("DESK.EXAMPLE", 47989)
+            httpsPort = 47984
+        }
+        val other = ComputerDetails(host).apply {
+            state = ComputerDetails.State.ONLINE
+            activeAddress = RouteEndpoint("desk.example", 55000).asTuple()
+            httpsPort = 55001
+            pairState = PairingManager.PairState.PAIRED
+            pairStateTrusted = true
+            serverInfoTrustedByCert = true
+            runningGameId = 7
+        }
+        applyVerifiedPairState(host, other)
+        assertEquals(PairingManager.PairState.PAIRED, host.pairState)
+        assertFalse(host.pairStateTrusted)
+        assertFalse(host.serverInfoTrustedByCert)
+        assertEquals(47984, host.httpsPort)
+        assertEquals(0, host.runningGameId)
+
+        val same = ComputerDetails(other).apply {
+            activeAddress = RouteEndpoint("desk.example", 47989).asTuple()
+            httpsPort = 49000
+        }
+        applyVerifiedPairState(host, same)
+        assertTrue(host.hasTrustedRouteState(forPairing = false))
+        assertEquals(49000, host.httpsPort)
+        assertEquals(7, host.runningGameId)
+
+        applyVerifiedPairState(host, other)
+        assertTrue(host.hasTrustedRouteState(forPairing = false))
+        assertEquals(49000, host.httpsPort)
+    }
+
+    @Test
+    fun networkHostAndPortHaveIndependentHealth() {
+        val first = RouteHealthKey(1, "pc", RouteEndpoint("example.local", 47989))
+        assertNotEquals(first, first.copy(networkGeneration = 2))
+        assertNotEquals(first, first.copy(hostUuid = "another"))
+        assertNotEquals(first, first.copy(endpoint = RouteEndpoint("example.local", 49000)))
+    }
+
+    @Test(timeout = 5000)
+    fun cancellingFastPollDoesNotCancelThePickerWaitingForTheSameEndpoint() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val probes = HostRouteProbe<String, Int>(scope, 1)
+            val started = CompletableDeferred<Unit>()
+            val reply = CompletableDeferred<Int>()
+            val reads = AtomicInteger()
+            val fast = async(start = CoroutineStart.UNDISPATCHED) {
+                probes.request("host:48000") {
+                    reads.incrementAndGet()
+                    started.complete(Unit)
+                    reply.await()
+                }
+            }
+            started.await()
+            val picker = async(start = CoroutineStart.UNDISPATCHED) {
+                probes.request("host:48000") { error("duplicate probe") }
+            }
+            fast.cancelAndJoin()
+            reply.complete(48003)
+            assertEquals(48003, picker.await())
+            assertEquals(1, reads.get())
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test(timeout = 5000)
+    fun lastSubscriberCancelsBlockedIoAndReleasesTheSlotForAnotherPort() = runBlocking {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val probes = HostRouteProbe<String, Int>(scope, 1)
+            val entered = CompletableDeferred<Unit>()
+            val cancelled = CompletableDeferred<Unit>()
+            val first = async(start = CoroutineStart.UNDISPATCHED) {
+                probes.request("host:47989") {
+                    try {
+                        entered.complete(Unit)
+                        awaitCancellation()
+                    } finally {
+                        cancelled.complete(Unit)
+                    }
+                }
+            }
+            entered.await()
+            val next = async(start = CoroutineStart.UNDISPATCHED) { probes.request("host:48000") { 7 } }
+            assertFalse(next.isCompleted)
+            first.cancelAndJoin()
+            cancelled.await()
+            assertEquals(7, next.await())
+            assertEquals(9, probes.request("host:47989") { 9 })
+        } finally {
+            scope.cancel()
+        }
+    }
+}

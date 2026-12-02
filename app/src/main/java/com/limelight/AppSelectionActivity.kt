@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.limelight.ui.ThemedActivity
 import com.limelight.computers.ComputerManagerService
+import com.limelight.computers.HostRouteLauncher
 import com.limelight.computers.PairStatePreflight
 import com.limelight.grid.AppGridAdapter
 import com.limelight.nvstream.http.ComputerDetails
@@ -126,6 +127,11 @@ class AppSelectionActivity : ThemedActivity() {
         }
     }
 
+    override fun onStop() {
+        HostRouteLauncher.cancel(this)
+        super.onStop()
+    }
+
     private fun loadApps() {
         computer = managerBinder?.getComputer(pcUuid!!)
         if (computer == null) {
@@ -161,13 +167,7 @@ class AppSelectionActivity : ThemedActivity() {
                 comp.pairState == PairingManager.PairState.PAIRED &&
                 comp.activeAddress != null
             ) {
-                if (comp.runningGameId != 0 && comp.runningGameId != obj.app.appId) {
-                    UiHelper.displayQuitConfirmationDialog(this, {
-                        startAppAfterPairStateCheck(obj.app, comp, binder)
-                    }, null)
-                } else {
-                    startAppAfterPairStateCheck(obj.app, comp, binder)
-                }
+                selectRouteAndStart(obj.app, comp, binder)
             } else {
                 pendingAppLaunch = obj
                 connectingDialog = SpinnerDialog.displayDialog(
@@ -207,14 +207,20 @@ class AppSelectionActivity : ThemedActivity() {
                 connectingDialog = null
             }
 
-            val comp = computer!!
             val binder = managerBinder ?: return
-            if (comp.runningGameId != 0 && comp.runningGameId != pending.app.appId) {
-                UiHelper.displayQuitConfirmationDialog(this@AppSelectionActivity, {
-                    startAppAfterPairStateCheck(pending.app, comp, binder)
+            pendingAppLaunch = null
+            selectRouteAndStart(pending.app, details, binder)
+        }
+    }
+
+    private fun selectRouteAndStart(app: NvApp, host: ComputerDetails, binder: ComputerManagerService.ComputerManagerBinder) {
+        HostRouteLauncher.run(this, uiScope, binder, host) { session ->
+            if (session.runningGameId != 0 && session.runningGameId != app.appId) {
+                UiHelper.displayQuitConfirmationDialog(this, {
+                    startAppAfterPairStateCheck(app, session, binder)
                 }, null)
             } else {
-                startAppAfterPairStateCheck(pending.app, comp, binder)
+                startAppAfterPairStateCheck(app, session, binder)
             }
         }
     }

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="host_route_title">连接线路</string>
+    <string name="host_route_auto">自动选择</string>
+    <string name="host_route_priority">当前优先 · %1$s</string>
+    <string name="host_route_waiting">等待可用线路</string>
+    <string name="host_route_unknown">待验证</string>
+    <string name="host_route_offline">不可达</string>
+    <string name="host_route_reachable">可用</string>
+    <string name="host_route_checked_ms">可用 · %1$d 毫秒</string>
+    <string name="host_route_refresh">重新检测</string>
+    <string name="host_route_testing">检测中…</string>
+    <string name="host_route_add">添加地址</string>
+    <string name="host_route_address">主机地址</string>
+    <string name="host_route_hint">域名、IPv4 或 [IPv6]:端口</string>
+    <string name="host_route_label">线路名称（可选）</string>
+    <string name="host_route_invalid">请输入有效的主机地址和端口（1–65535）。</string>
+    <string name="host_route_default_port">默认 HTTP 端口为 47989。</string>
+    <string name="host_route_save_error">未能保存线路，请重新打开主机后再试。</string>
+    <string name="host_route_probe_error">未能检测线路。</string>
+    <string name="host_route_ipv6_disabled">IPv6 已禁用</string>
+    <string name="host_route_last_used">上次使用的地址</string>
+    <string name="host_route_submit">添加</string>
+    <string name="host_route_duplicate">该地址和端口已保存。</string>
+    <string name="route_launch_checking">正在检测连接线路…</string>
+    <string name="route_launch_once">仅本次使用 %1$s</string>
+    <string name="route_launch_other">选择其他线路</string>
+    <string name="route_launch_unavailable">%1$s 不可用</string>
+    <string name="route_launch_keep">下次连接仍会使用已设定的默认线路。</string>
+    <string name="route_launch_none">当前没有可用的备用线路。</string>
+    <string name="route_launch_select_once">仅本次使用</string>
+</resources>

@@ -1,13 +1,16 @@
 package com.limelight.computers
 
 import com.limelight.LimeLog
+import com.limelight.nvstream.http.RouteEndpoint
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * 动态超时管理器 - 根据网络类型和历史连接结果动态调整超时时间
  */
-class DynamicTimeoutManager(private val networkDiagnostics: NetworkDiagnostics) {
+internal data class RouteHealthKey(val networkGeneration: Int, val hostUuid: String?, val endpoint: RouteEndpoint)
+
+internal class DynamicTimeoutManager(private val networkDiagnostics: NetworkDiagnostics) {
 
     /**
      * 基础超时配置
@@ -23,7 +26,7 @@ class DynamicTimeoutManager(private val networkDiagnostics: NetworkDiagnostics) 
         }
     }
 
-    private val addressStats = ConcurrentHashMap<String, ConnectionStats>()
+    private val addressStats = ConcurrentHashMap<RouteHealthKey, ConnectionStats>()
 
     @Volatile
     private var isNetworkUnstable = false
@@ -92,7 +95,7 @@ class DynamicTimeoutManager(private val networkDiagnostics: NetworkDiagnostics) 
     /**
      * 获取动态超时配置
      */
-    fun getDynamicTimeoutConfig(address: String?, isLikelyOnline: Boolean): TimeoutConfig {
+    fun getDynamicTimeoutConfig(address: RouteHealthKey?, isLikelyOnline: Boolean): TimeoutConfig {
         val diagnostics = networkDiagnostics.getLastDiagnostics()
         val stats = if (address != null) addressStats[address] else null
         val baseConfig = getBaseConfig(diagnostics)
@@ -123,12 +126,12 @@ class DynamicTimeoutManager(private val networkDiagnostics: NetworkDiagnostics) 
     val stunTimeout: Int
         get() = getDynamicTimeoutConfig(null, false).stunTimeout
 
-    fun isAddressHealthy(address: String): Boolean {
+    fun isAddressHealthy(address: RouteHealthKey): Boolean {
         return addressStats[address]?.isHealthy == true
     }
 
     fun getProbeCooldownRemainingMs(
-        address: String,
+        address: RouteHealthKey,
         isLikelyOnline: Boolean,
         maxCooldownMs: Long? = null
     ): Long {
@@ -177,7 +180,7 @@ class DynamicTimeoutManager(private val networkDiagnostics: NetworkDiagnostics) 
     /**
      * 记录连接成功
      */
-    fun recordSuccess(address: String, responseTimeMs: Long) {
+    fun recordSuccess(address: RouteHealthKey, responseTimeMs: Long) {
         val stats = addressStats.computeIfAbsent(address) { ConnectionStats() }
         stats.recordSuccess(responseTimeMs)
 
@@ -190,7 +193,7 @@ class DynamicTimeoutManager(private val networkDiagnostics: NetworkDiagnostics) 
     /**
      * 记录连接失败
      */
-    fun recordFailure(address: String) {
+    fun recordFailure(address: RouteHealthKey) {
         val stats = addressStats.computeIfAbsent(address) { ConnectionStats() }
         stats.recordFailure()
 

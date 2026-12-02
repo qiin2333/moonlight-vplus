@@ -879,6 +879,7 @@ object AppActionSheet {
                     Spacer(Modifier.width(10.dp))
                     Text(
                         text = action.trailingText.toString(),
+                        modifier = Modifier.widthIn(max = 150.dp),
                         color = MaterialTheme.colorScheme.primary.copy(
                             alpha = if (action.enabled) 1f else 0.38f
                         ),
@@ -886,15 +887,16 @@ object AppActionSheet {
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                } else if (action.checked == true) {
+                }
+                if (!action.toggle && action.checked == true) {
                     Spacer(Modifier.width(10.dp))
                     Text(
                         text = "✓",
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = if (action.enabled) 1f else 0.38f),
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Medium
                     )
-                } else if (action.opensSubmenu) {
+                } else if (!action.toggle && action.opensSubmenu) {
                     Spacer(Modifier.width(10.dp))
                     Text(
                         text = "›",

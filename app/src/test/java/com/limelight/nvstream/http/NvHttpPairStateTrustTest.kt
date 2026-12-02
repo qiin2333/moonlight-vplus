@@ -130,17 +130,72 @@ class NvHttpPairStateTrustTest {
                 httpServer.start()
                 httpsServer.start()
                 httpsServer.enqueue(MockResponse.Builder().code(401).build())
-                httpServer.enqueue(serverInfoResponse(httpsServer.port, pairStatus = 1))
+                httpServer.enqueue(serverInfoResponse(httpServer.port, pairStatus = 1))
 
                 val http = client(httpServer, httpsServer, pinned)
                 val details = http.getComputerDetails(true)
 
+                assertEquals(httpsServer.port, details.httpsPort)
                 assertEquals(PairingManager.PairState.NOT_PAIRED, details.pairState)
                 assertEquals(false, details.serverInfoTrustedByCert)
                 assertEquals(true, details.pairStateTrusted)
                 assertTrue(http.lastPairStateTrusted)
                 assertEquals(1, httpServer.requestCount)
                 assertEquals(1, httpsServer.requestCount)
+            }
+        }
+    }
+
+    @Test
+    fun malformedServerVersionFailsPairingBeforeSendingAnyRequest() {
+        MockWebServer().use { plain ->
+            MockWebServer().use { tls ->
+                plain.start()
+                tls.start()
+                val http = client(plain, tls, certificate("pinned"))
+                val info = """<root status_code="200"><appversion>99.99.99</appversion></root>"""
+                assertEquals(PairingManager.PairState.FAILED, http.pairingManager.pair(info, "1234").state)
+                assertEquals(0, plain.requestCount)
+                assertEquals(0, tls.requestCount)
+            }
+        }
+    }
+
+    @Test
+    fun rePairingKeepsTheSavedPinWhenThePairResponseOffersADifferentCertificate() {
+        val pinned = certificate("pinned")
+        val different = certificate("different").certificate.encoded.joinToString("") { "%02x".format(it) }
+        MockWebServer().use { plain ->
+            MockWebServer().use { tls ->
+                plain.start()
+                tls.start()
+                plain.enqueue(MockResponse.Builder().body(
+                    """<root status_code="200"><paired>1</paired><plaincert>$different</plaincert></root>"""
+                ).build())
+                val http = client(plain, tls, pinned)
+                val result = http.pairingManager.pair("""<root status_code="200"><appversion>7.1.0.0</appversion></root>""", "1234")
+
+                assertEquals(PairingManager.PairState.FAILED, result.state)
+                assertEquals(pinned.certificate, http.serverCert)
+                assertEquals(0, tls.requestCount)
+            }
+        }
+    }
+
+    @Test
+    fun redirectedServerInfoCannotAuthorizePairing() {
+        val pinned = certificate("pinned")
+        MockWebServer().use { plain ->
+            MockWebServer().use { tls ->
+                configureHttps(tls, pinned)
+                plain.start()
+                tls.start()
+                tls.enqueue(MockResponse.Builder().code(302).addHeader("Location", plain.url("/elsewhere")).build())
+                plain.enqueue(MockResponse.Builder().code(401).build())
+                val http = client(plain, tls, pinned)
+
+                assertThrows(javax.net.ssl.SSLPeerUnverifiedException::class.java) { http.getComputerDetails(true) }
+                assertFalse(http.lastPairStateTrusted)
             }
         }
     }

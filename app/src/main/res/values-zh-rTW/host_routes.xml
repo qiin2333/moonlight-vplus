@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="host_route_title">連線路徑</string>
+    <string name="host_route_auto">自動選擇</string>
+    <string name="host_route_priority">目前優先 · %1$s</string>
+    <string name="host_route_waiting">等待可用路徑</string>
+    <string name="host_route_unknown">待驗證</string>
+    <string name="host_route_offline">無法連線</string>
+    <string name="host_route_reachable">可用</string>
+    <string name="host_route_checked_ms">可用 · %1$d 毫秒</string>
+    <string name="host_route_refresh">重新檢測</string>
+    <string name="host_route_testing">檢測中…</string>
+    <string name="host_route_add">新增位址</string>
+    <string name="host_route_address">主機位址</string>
+    <string name="host_route_hint">網域名稱、IPv4 或 [IPv6]:連接埠</string>
+    <string name="host_route_label">路徑名稱（選填）</string>
+    <string name="host_route_invalid">請輸入有效的主機位址及連接埠（1–65535）。</string>
+    <string name="host_route_default_port">預設 HTTP 連接埠為 47989。</string>
+    <string name="host_route_save_error">無法儲存路徑，請重新開啟主機後再試。</string>
+    <string name="host_route_probe_error">無法檢測路徑。</string>
+    <string name="host_route_ipv6_disabled">IPv6 已停用</string>
+    <string name="host_route_last_used">上次使用的位址</string>
+    <string name="host_route_submit">新增</string>
+    <string name="host_route_duplicate">此位址及連接埠已儲存。</string>
+    <string name="route_launch_checking">正在檢查連線路線…</string>
+    <string name="route_launch_once">僅本次使用 %1$s</string>
+    <string name="route_launch_other">選擇其他路線</string>
+    <string name="route_launch_unavailable">%1$s 無法使用</string>
+    <string name="route_launch_keep">下次連線仍會使用已設定的預設路線。</string>
+    <string name="route_launch_none">目前沒有可用的備用路線。</string>
+    <string name="route_launch_select_once">僅本次使用</string>
+</resources>

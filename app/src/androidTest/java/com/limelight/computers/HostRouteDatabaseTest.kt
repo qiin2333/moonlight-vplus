@@ -1,0 +1,158 @@
+package com.limelight.computers
+
+import android.content.Context
+import android.content.ContextWrapper
+import android.database.DatabaseErrorHandler
+import android.database.sqlite.SQLiteDatabase
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.limelight.nvstream.http.ComputerDetails
+import com.limelight.nvstream.http.HostRoute
+import com.limelight.nvstream.http.RouteEndpoint
+import org.junit.After
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.security.KeyStore
+import java.security.cert.X509Certificate
+
+@RunWith(AndroidJUnit4::class)
+class HostRouteDatabaseTest {
+    private val context = object : ContextWrapper(ApplicationProvider.getApplicationContext<Context>()) {
+        private val prefix = "host-routes-test-${System.nanoTime()}-"
+        override fun getApplicationContext(): Context = this
+        override fun getDatabasePath(name: String): File = baseContext.getDatabasePath(prefix + name)
+        override fun openOrCreateDatabase(name: String, mode: Int, factory: SQLiteDatabase.CursorFactory?) =
+            baseContext.openOrCreateDatabase(prefix + name, mode, factory)
+        override fun openOrCreateDatabase(name: String, mode: Int, factory: SQLiteDatabase.CursorFactory?, errorHandler: DatabaseErrorHandler?) =
+            baseContext.openOrCreateDatabase(prefix + name, mode, factory, errorHandler)
+        override fun deleteDatabase(name: String) = baseContext.deleteDatabase(prefix + name)
+        override fun getSharedPreferences(name: String, mode: Int) = baseContext.getSharedPreferences(prefix + name, mode)
+    }
+
+    @After fun cleanup() {
+        context.deleteDatabase("computers.db")
+        context.deleteDatabase("computers3.db")
+        androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).edit().clear().commit()
+    }
+
+    @Test fun legacyImportAndStalePollKeepUserSettingsAcrossColdStart() {
+        context.openOrCreateDatabase("computers3.db", Context.MODE_PRIVATE, null).use { db ->
+            db.execSQL("CREATE TABLE Computers(uuid TEXT, name TEXT, addresses TEXT, mac TEXT, cert BLOB)")
+            db.execSQL("INSERT INTO Computers VALUES ('pc', 'Desk', '10.0.0.1_4010;;office.example_4800;', NULL, NULL)")
+        }
+        val alias = RouteEndpoint("another.example", 47800)
+        val writer = ComputerDatabaseManager(context)
+        try {
+            assertEquals(2, writer.getComputerByUUID("pc")!!.knownRoutes().size)
+            assertTrue(writer.addManualRoute("pc", alias, "Old name"))
+            assertTrue(writer.recordObservedRoutes("pc", listOf(HostRoute(alias, httpsPort = 48010))))
+            val stale = writer.getComputerByUUID("pc")!!
+            val other = ComputerDatabaseManager(context)
+            try {
+                assertTrue(other.addManualRoute("pc", alias, "VPN"))
+                assertTrue(other.setPreferredRoute("pc", alias))
+                assertTrue(other.setIpv6Disabled("pc", true))
+                assertTrue(other.recordObservedRoutes("pc", listOf(HostRoute(alias, httpsPort = 48110))))
+                assertFalse(other.setPreferredRoute("pc", RouteEndpoint("unknown.example", 3000)))
+            } finally {
+                other.close()
+            }
+            stale.activeAddress = stale.localAddress
+            stale.httpsPort = 4080
+            assertTrue(writer.updateComputer(stale, allowInsert = false))
+        } finally {
+            writer.close()
+        }
+        val reader = ComputerDatabaseManager(context)
+        try {
+            val restored = reader.getComputerByUUID("pc")!!
+            assertEquals(alias, restored.preferredRoute)
+            assertTrue(restored.ipv6Disabled)
+            assertEquals("VPN", restored.knownRoutes().single { it.endpoint == alias }.label)
+            assertEquals(48110, restored.knownRoutes().single { it.endpoint == alias }.httpsPort)
+            assertEquals(4080, restored.knownRoutes().single { it.endpoint.httpPort == 4010 }.httpsPort)
+            assertEquals(3, restored.knownRoutes().size)
+            assertTrue(reader.setPreferredRoute("pc", null))
+            assertNull(reader.getComputerByUUID("pc")!!.preferredRoute)
+            reader.deleteComputer(restored)
+            assertFalse(reader.updateComputer(restored, allowInsert = false))
+            assertFalse(reader.recordObservedRoutes("pc", listOf(HostRoute(alias, httpsPort = 41000))))
+        } finally {
+            reader.close()
+        }
+    }
+
+    @Test fun originalDatabaseCanBeMigratedInPlace() {
+        context.openOrCreateDatabase("computers.db", Context.MODE_PRIVATE, null).use { db ->
+            db.execSQL("CREATE TABLE Computers(ComputerName TEXT PRIMARY KEY, UUID TEXT, LocalIp BLOB, RemoteIp BLOB, Mac TEXT)")
+            db.execSQL("INSERT INTO Computers VALUES ('Desk', 'pc', X'0A000001', X'CB00710A', NULL)")
+        }
+        val manager = ComputerDatabaseManager(context)
+        try {
+            val details = manager.getComputerByUUID("pc")!!
+            assertEquals("Desk", details.name)
+            assertEquals(setOf("10.0.0.1", "203.0.113.10"), details.knownRoutes().map { it.endpoint.host }.toSet())
+            assertNull(details.preferredRoute)
+        } finally {
+            manager.close()
+        }
+    }
+
+    @Test fun retryingPartialMigrationDoesNotRecreateADeletedHost() {
+        context.openOrCreateDatabase("computers3.db", Context.MODE_PRIVATE, null).use { db ->
+            db.execSQL("CREATE TABLE Computers(uuid TEXT, name TEXT, addresses TEXT, mac TEXT, cert BLOB)")
+            db.execSQL("INSERT INTO Computers VALUES ('one', 'First', 'office.example_4800', NULL, NULL)")
+            db.execSQL("INSERT INTO Computers VALUES ('two', 'Second', 'home.example_bad', NULL, NULL)")
+        }
+        val initial = ComputerDatabaseManager(context)
+        try {
+            initial.deleteComputer(initial.getComputerByUUID("one")!!)
+            assertNull(initial.getComputerByUUID("two"))
+        } finally {
+            initial.close()
+        }
+        assertTrue(context.getDatabasePath("computers3.db").isFile)
+        context.openOrCreateDatabase("computers3.db", Context.MODE_PRIVATE, null).use { db ->
+            db.execSQL("UPDATE Computers SET addresses='home.example_4801' WHERE uuid='two'")
+        }
+        val retry = ComputerDatabaseManager(context)
+        try {
+            assertNull(retry.getComputerByUUID("one"))
+            assertEquals(RouteEndpoint("home.example", 4801), retry.getComputerByUUID("two")!!.knownRoutes().single().endpoint)
+            assertFalse(context.getDatabasePath("computers3.db").exists())
+        } finally {
+            retry.close()
+        }
+    }
+
+    @Test fun legacyBackupOnlyInheritsRouteSettingsForTheSameServerCertificate() {
+        val roots = KeyStore.getInstance("AndroidCAStore").apply { load(null) }
+        val certificates = roots.aliases().asSequence().map { roots.getCertificate(it) }
+            .filterIsInstance<X509Certificate>().distinct().take(2).toList()
+        val fixed = RouteEndpoint("old.example", 4800)
+        val legacy = ComputerDetails().apply {
+            uuid = "pc"
+            name = "Desk"
+            manualAddress = RouteEndpoint("restored.example", 4801).asTuple()
+            serverCert = certificates.first()
+        }
+        val manager = ComputerDatabaseManager(context)
+        try {
+            assertTrue(manager.updateComputer(legacy))
+            assertTrue(manager.addManualRoute("pc", fixed, "Old VPN"))
+            assertTrue(manager.setPreferredRoute("pc", fixed))
+            assertTrue(manager.restoreComputer(legacy, hasRouteSettings = false))
+            assertEquals(fixed, manager.getComputerByUUID("pc")!!.preferredRoute)
+
+            legacy.serverCert = certificates[1]
+            assertTrue(manager.restoreComputer(legacy, hasRouteSettings = false))
+            val restored = manager.getComputerByUUID("pc")!!
+            assertNull(restored.preferredRoute)
+            assertEquals(listOf(legacy.manualAddress), restored.knownRoutes().map { it.endpoint.asTuple() })
+        } finally {
+            manager.close()
+        }
+    }
+}

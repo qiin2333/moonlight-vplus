@@ -1,0 +1,103 @@
+package com.limelight.computers
+
+import com.limelight.nvstream.http.HostRoute
+import com.limelight.nvstream.http.ComputerDetails
+import com.limelight.nvstream.http.PairStateTrust
+import com.limelight.nvstream.http.PairingManager
+import com.limelight.nvstream.http.RouteEndpoint
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+
+data class RouteProbeResult(
+    val route: HostRoute,
+    val reachable: Boolean,
+    val elapsedMs: Long? = null,
+    val computer: ComputerDetails? = null
+)
+
+internal fun canPollAppList(host: ComputerDetails, sessionRoute: HostRoute?): Boolean {
+    if (sessionRoute == null) {
+        return host.state == ComputerDetails.State.ONLINE && host.pairState == PairingManager.PairState.PAIRED
+    }
+    // This request goes over pinned HTTPS on the selected endpoint. An old OFFLINE or UNKNOWN
+    // from automatic discovery should not prevent /applist from checking that endpoint itself.
+    return host.serverCert != null &&
+            !(host.pairState == PairingManager.PairState.NOT_PAIRED && host.pairStateTrusted)
+}
+
+internal fun verifiedRouteResult(
+    host: ComputerDetails, route: HostRoute, reply: ComputerDetails?, elapsedMs: Long?, forPairing: Boolean = false
+): RouteProbeResult {
+    if (host.uuid == null || reply == null || reply.uuid != host.uuid ||
+        host.serverCert != null && !reply.hasTrustedRouteState(forPairing)) {
+        return RouteProbeResult(route, false)
+    }
+    val observed = route.copy(httpsPort = reply.httpsPort)
+    val session = host.forRoute(observed).apply {
+        update(PairStateTrust.sanitizePollResult(host, reply))
+        activeAddress = observed.endpoint.asTuple()
+        recordRoute(observed)
+    }
+    return RouteProbeResult(observed, true, elapsedMs, session)
+}
+
+internal fun ComputerDetails.hasTrustedRouteState(forPairing: Boolean): Boolean {
+    if (state != ComputerDetails.State.ONLINE || !pairStateTrusted) return false
+    // Legacy Sunshine authenticates NOT_PAIRED with a pinned HTTPS 401 and supplies metadata over HTTP.
+    return (serverInfoTrustedByCert && pairState == PairingManager.PairState.PAIRED) ||
+            (forPairing && pairState == PairingManager.PairState.NOT_PAIRED)
+}
+
+internal fun applyVerifiedPairState(canonical: ComputerDetails, verified: ComputerDetails) {
+    val endpoint = RouteEndpoint.fromLegacy(verified.activeAddress)
+    if (endpoint != null && endpoint == RouteEndpoint.fromLegacy(canonical.activeAddress)) {
+        canonical.update(verified)
+    } else if (!PairStateTrust.isTrustedPaired(canonical)) {
+        // Pairing applies to the host; a response on another endpoint cannot attest to this route.
+        canonical.pairState = verified.pairState
+        canonical.serverInfoTrustedByCert = false
+        canonical.pairStateTrusted = false
+    }
+}
+
+/** Share a single endpoint request. A fast poll ending does not cancel a route picker still waiting on it. */
+internal class HostRouteProbe<K, V>(private val scope: CoroutineScope, concurrency: Int) {
+    private class Flight<V>(val work: Deferred<V>, var subscribers: Int = 0)
+    private val slots = Semaphore(concurrency)
+    private val flights = mutableMapOf<K, Flight<V>>()
+
+    suspend fun request(key: K, read: suspend () -> V): V {
+        val flight = synchronized(flights) {
+            flights.getOrPut(key) {
+                Flight(scope.async(start = CoroutineStart.LAZY) { slots.withPermit { read() } })
+            }.also { it.subscribers++ }
+        }
+        return try {
+            flight.work.await()
+        } finally {
+            synchronized(flights) {
+                if (--flight.subscribers == 0) {
+                    if (flights[key] === flight) flights.remove(key)
+                    flight.work.cancel()
+                }
+            }
+        }
+    }
+
+    fun invalidate(matches: (K) -> Boolean) {
+        synchronized(flights) {
+            val iterator = flights.iterator()
+            while (iterator.hasNext()) {
+                val (key, flight) = iterator.next()
+                if (matches(key)) {
+                    iterator.remove()
+                    flight.work.cancel()
+                }
+            }
+        }
+    }
+}

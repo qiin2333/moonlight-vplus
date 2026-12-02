@@ -20,6 +20,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.RelativeSizeSpan
@@ -52,6 +53,8 @@ import org.xmlpull.v1.XmlPullParserException
 import com.limelight.ui.ThemedComponentActivity
 import com.limelight.binding.PlatformBinding
 import com.limelight.computers.ComputerManagerService
+import com.limelight.nvstream.http.HostRoute
+import com.limelight.nvstream.http.RouteEndpoint
 import com.limelight.computers.PairStatePreflight
 import com.limelight.grid.AppGridAdapter
 import com.limelight.grid.assets.CachedAppAssetLoader
@@ -95,6 +98,7 @@ import com.limelight.utils.UiHelper
 import com.limelight.utils.AppTheme
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -118,11 +122,20 @@ internal fun shouldScheduleAppViewFeatureGuide(
 
 internal fun shouldEnableAppViewResumeTitle(runningAppId: Int): Boolean = runningAppId != 0
 
+internal fun restoreAppViewRoute(host: ComputerDetails, address: String?, port: Int, httpsPort: Int): HostRoute? {
+    val explicit = address?.let { runCatching { RouteEndpoint(it, port) }.getOrNull() }
+    val endpoint = explicit ?: host.preferredRoute ?: return null
+    val known = host.knownRoutes().find { it.endpoint == endpoint } ?: HostRoute(endpoint)
+    return if (explicit != null && httpsPort in 1..65535) known.copy(httpsPort = httpsPort) else known
+}
+
 class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
 
     // 主线程作用域，用于收集 ComputerManagerService 的 Flow。
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var pollingCollectJob: Job? = null
+    private var sessionReachabilityJob: Job? = null
+    private var nextSessionCheckMs = 0L
     private var featureGuideScheduled = false
     private var initialComputerStateLoaded = false
 
@@ -144,6 +157,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         const val SHOW_HIDDEN_APPS_EXTRA = "ShowHiddenApps"
         const val SELECTED_ADDRESS_EXTRA = "SelectedAddress"
         const val SELECTED_PORT_EXTRA = "SelectedPort"
+        const val SELECTED_HTTPS_PORT_EXTRA = "SelectedHttpsPort"
 
         // ==================== 布局常量 ====================
         private const val DEFAULT_VERTICAL_SPAN_COUNT = 2
@@ -160,6 +174,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
     private var appGridAdapter: AppGridAdapter? = null
     private lateinit var uuidString: String
     private var computer: ComputerDetails? = null
+    private var sessionRoute: HostRoute? = null
     private lateinit var computerName: String
     private var lastRawApplist: String? = null
     private var hasUsableAppList = false
@@ -244,14 +259,12 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                 val ready = withContext(Dispatchers.IO) {
                     localBinder.waitForReady()
 
-                    val comp = localBinder.getComputer(uuidString) ?: return@withContext false
-                    computer = comp
-
+                    val comp = localBinder.getComputerSnapshot(uuidString) ?: return@withContext false
                     val selectedAddress = intent.getStringExtra(SELECTED_ADDRESS_EXTRA)
                     val selectedPort = intent.getIntExtra(SELECTED_PORT_EXTRA, -1)
-                    if (selectedAddress != null && selectedPort > 0) {
-                        computer?.activeAddress = ComputerDetails.AddressTuple(selectedAddress, selectedPort)
-                    }
+                    val selectedHttpsPort = intent.getIntExtra(SELECTED_HTTPS_PORT_EXTRA, 0)
+                    sessionRoute = restoreAppViewRoute(comp, selectedAddress, selectedPort, selectedHttpsPort)
+                    computer = sessionRoute?.let(comp::forRoute) ?: ComputerDetails(comp)
 
                     shortcutHelper.createAppViewShortcut(computer!!, true, intent.getBooleanExtra(NEW_PAIR_EXTRA, false))
                     shortcutHelper.reportComputerShortcutUsed(computer!!)
@@ -301,6 +314,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         }
 
         override fun onServiceDisconnected(className: ComponentName) {
+            cancelSessionCheck()
             managerBinder = null
         }
     }
@@ -352,17 +366,28 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         binder.startPolling()
 
         if (poller == null) {
-            poller = binder.createAppListPoller(computer!!)
+            val canonical = binder.getComputer(uuidString) ?: return
+            poller = binder.createAppListPoller(canonical, sessionRoute)
         }
         poller?.start()
     }
 
     private fun handleComputerUpdate(details: ComputerDetails) {
         if (details.state == ComputerDetails.State.OFFLINE) {
-            Toast.makeText(this, resources.getText(R.string.lost_connection), Toast.LENGTH_SHORT).show()
-            finish()
+            val route = sessionRoute
+            if (route == null) {
+                finishDisconnected()
+            } else {
+                // The app-list poller can publish a fresh list while ordinary host discovery
+                // still sees this PC offline. Keep the selected endpoint and its verified state.
+                val session = computer ?: details.forRoute(route)
+                details.rawAppList?.let { session.rawAppList = it }
+                displayAppListUpdate(session)
+                confirmSessionReachability(route)
+            }
             return
         }
+        cancelSessionCheck()
 
         if (shouldExitForNotPaired(details)) {
             shortcutHelper.disableComputerShortcut(details,
@@ -372,8 +397,59 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
             return
         }
 
-        computer = details
+        val session = sessionRoute?.let(details::forRoute) ?: ComputerDetails(details)
+        computer = session
+        displayAppListUpdate(session)
+    }
 
+    private fun confirmSessionReachability(route: HostRoute) {
+        val binder = managerBinder ?: return
+        if (!inForeground || sessionReachabilityJob?.isActive == true ||
+                SystemClock.elapsedRealtime() < nextSessionCheckMs) return
+
+        val check = uiScope.launch(start = CoroutineStart.LAZY) {
+            try {
+                val result = binder.probeRoute(uuidString, route.endpoint) ?: return@launch
+                if (!inForeground || isFinishing || isDestroyed || managerBinder !== binder ||
+                        sessionRoute?.endpoint != route.endpoint) return@launch
+                val latest = binder.getComputerSnapshot(uuidString) ?: return@launch
+                if (latest.state != ComputerDetails.State.OFFLINE) return@launch
+                val verified = result.computer
+                if (!result.reachable || verified == null) {
+                    finishDisconnected()
+                    return@launch
+                }
+                // Background OFFLINE notifications can repeat every poll; keep validating a
+                // prolonged outage without issuing another check on every list update.
+                nextSessionCheckMs = SystemClock.elapsedRealtime() + 10_000L
+                verified.rawAppList = latest.rawAppList ?: computer?.rawAppList
+                computer = verified
+                sessionRoute = result.route
+                displayAppListUpdate(verified)
+                if (route.httpsPort != result.route.httpsPort) {
+                    poller?.stop()
+                    poller = binder.createAppListPoller(verified, result.route).also { it.start() }
+                }
+            } finally {
+                if (sessionReachabilityJob === coroutineContext[Job]) sessionReachabilityJob = null
+            }
+        }
+        sessionReachabilityJob = check
+        check.start()
+    }
+
+    private fun cancelSessionCheck() {
+        sessionReachabilityJob?.cancel()
+        sessionReachabilityJob = null
+        nextSessionCheckMs = 0L
+    }
+
+    private fun finishDisconnected() {
+        Toast.makeText(this, resources.getText(R.string.lost_connection), Toast.LENGTH_SHORT).show()
+        finish()
+    }
+
+    private fun displayAppListUpdate(details: ComputerDetails) {
         // Reuse the last successfully parsed list when this update has no new payload.
         if (details.rawAppList == null || details.rawAppList == lastRawApplist) {
             if (!hasUsableAppList) return
@@ -430,6 +506,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
     }
 
     private fun stopComputerUpdates() {
+        cancelSessionCheck()
         poller?.stop()
 
         pollingCollectJob?.cancel()

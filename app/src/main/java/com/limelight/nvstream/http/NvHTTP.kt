@@ -481,7 +481,8 @@ class NvHTTP(
 
         details.uuid = getXmlString(serverInfo, "uniqueid", true)
 
-        details.httpsPort = getHttpsPort(serverInfo)
+        // A pinned 401 authenticates the port we contacted; the subsequent HTTP metadata cannot replace it.
+        details.httpsPort = if (lastPairStateTrusted && !lastServerInfoTrustedByCert) httpsPort else getHttpsPort(serverInfo)
 
         details.macAddress = getXmlString(serverInfo, "mac", false)
 
@@ -561,6 +562,10 @@ class NvHTTP(
         val request = Request.Builder().url(completeUrl).get().build()
         val response = executeRequest(client, request, deadline)
 
+        if (baseUrl.isHttps && path == "serverinfo" && response.request.url != completeUrl) {
+            response.close()
+            throw SSLPeerUnverifiedException("Pinned serverinfo was redirected")
+        }
         val body = response.body
 
         if (response.isSuccessful) {

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="host_route_title">Маршруты подключения</string>
+    <string name="host_route_auto">Автоматически</string>
+    <string name="host_route_priority">В приоритете · %1$s</string>
+    <string name="host_route_waiting">Ожидание доступного маршрута</string>
+    <string name="host_route_unknown">Не проверен</string>
+    <string name="host_route_offline">Недоступен</string>
+    <string name="host_route_reachable">Доступен</string>
+    <string name="host_route_checked_ms">Доступен · %1$d мс</string>
+    <string name="host_route_refresh">Проверить маршруты ещё раз</string>
+    <string name="host_route_testing">Проверка…</string>
+    <string name="host_route_add">Добавить адрес</string>
+    <string name="host_route_address">Адрес компьютера</string>
+    <string name="host_route_hint">Имя хоста, IPv4 или [IPv6]:порт</string>
+    <string name="host_route_label">Название маршрута (необязательно)</string>
+    <string name="host_route_invalid">Введите допустимый адрес и порт (1–65535).</string>
+    <string name="host_route_default_port">Порт HTTP по умолчанию — 47989.</string>
+    <string name="host_route_save_error">Не удалось сохранить маршрут. Откройте компьютер заново и повторите попытку.</string>
+    <string name="host_route_probe_error">Не удалось проверить маршруты.</string>
+    <string name="host_route_ipv6_disabled">IPv6 отключён</string>
+    <string name="host_route_last_used">Последний использованный адрес</string>
+    <string name="host_route_submit">Добавить</string>
+    <string name="host_route_duplicate">Этот адрес с таким портом уже сохранён.</string>
+    <string name="route_launch_checking">Проверка маршрутов подключения…</string>
+    <string name="route_launch_once">Использовать %1$s один раз</string>
+    <string name="route_launch_other">Выбрать другой маршрут</string>
+    <string name="route_launch_unavailable">Маршрут %1$s недоступен</string>
+    <string name="route_launch_keep">При следующем подключении будет использован сохранённый маршрут.</string>
+    <string name="route_launch_none">Других доступных маршрутов нет.</string>
+    <string name="route_launch_select_once">Выберите маршрут для этого подключения</string>
+</resources>

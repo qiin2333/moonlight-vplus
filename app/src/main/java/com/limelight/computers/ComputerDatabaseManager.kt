@@ -3,12 +3,15 @@ package com.limelight.computers
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
-import android.database.sqlite.SQLiteException
 
-import com.limelight.LimeLog
 import com.limelight.nvstream.http.ComputerDetails
+import com.limelight.nvstream.http.HostRoute
+import com.limelight.nvstream.http.HostRouteJson
 import com.limelight.nvstream.http.NvHTTP
 import com.limelight.nvstream.http.PairingManager
+import com.limelight.nvstream.http.RouteEndpoint
+import com.limelight.nvstream.http.RouteSource
+import com.limelight.nvstream.http.mergeHostRoutes
 import com.limelight.utils.ConfigurationSyncManager
 
 import org.json.JSONException
@@ -20,7 +23,6 @@ import java.security.cert.CertificateException
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.util.LinkedList
-import java.util.Locale
 
 /**
  * Database manager for computer information.
@@ -53,35 +55,22 @@ class ComputerDatabaseManager(c: Context) {
     private val computerDb: SQLiteDatabase = dbHelper.writableDatabase
 
     init {
-        applyPendingMigrations()
+        dbHelper.migrateLegacyData(computerDb) { legacy ->
+            val existing = getComputerByUUID(legacy.uuid!!)
+            if (existing == null) {
+                writeComputer(legacy, null)
+            } else {
+                // Keep newer pairing settings while recovering routes from older database files.
+                val merged = ComputerDetails(existing)
+                merged.savedRoutes = mergeHostRoutes(legacy.knownRoutes(), existing.knownRoutes())
+                writeComputer(merged, existing)
+            }
+        }
     }
 
     fun close() {
         computerDb.close()
         dbHelper.close()
-    }
-
-    /**
-     * Apply pending migrations from legacy database files using a transaction for better performance.
-     */
-    private fun applyPendingMigrations() {
-        val pendingMigrations = dbHelper.getPendingMigrations()
-        if (pendingMigrations.isEmpty()) {
-            return
-        }
-
-        LimeLog.info("Migrating ${pendingMigrations.size} computers from legacy databases")
-
-        computerDb.beginTransaction()
-        try {
-            for (computer in pendingMigrations) {
-                updateComputer(computer)
-            }
-            computerDb.setTransactionSuccessful()
-            LimeLog.info("Successfully migrated ${pendingMigrations.size} computers")
-        } finally {
-            computerDb.endTransaction()
-        }
     }
 
     fun deleteComputer(details: ComputerDetails) {
@@ -91,8 +80,85 @@ class ComputerDatabaseManager(c: Context) {
         }
     }
 
-    fun updateComputer(details: ComputerDetails): Boolean {
-        val previousDetails = details.uuid?.let { getComputerByUUID(it) }
+    // Network and pairing updates may originate from a stale snapshot. Read settings inside
+    // the SQLite write transaction, which also serializes writers using a different manager.
+    fun updateComputer(details: ComputerDetails, allowInsert: Boolean = true): Boolean =
+        persistComputer(details, restore = false, hasRouteSettings = false, allowInsert = allowInsert)
+
+    fun restoreComputer(details: ComputerDetails, hasRouteSettings: Boolean): Boolean =
+        persistComputer(details, restore = true, hasRouteSettings = hasRouteSettings, allowInsert = true)
+
+    private fun persistComputer(details: ComputerDetails, restore: Boolean, hasRouteSettings: Boolean, allowInsert: Boolean): Boolean =
+        transaction {
+            val uuid = details.uuid ?: return@transaction false
+            val previous = getComputerByUUID(uuid)
+            if (previous == null && !allowInsert) return@transaction false
+            val merged = ComputerDetails(details)
+            if (previous != null && !restore) merged.ipv6Disabled = previous.ipv6Disabled
+            if (previous != null && !hasRouteSettings && (!restore || sameCertificate(previous, merged))) {
+                merged.preferredRoute = previous.preferredRoute
+                val previousRoutes = previous.knownRoutes()
+                val previousByEndpoint = previousRoutes.associateBy { it.endpoint }
+                val contacted = merged.availableAddresses.mapNotNull(RouteEndpoint::fromLegacy).toSet() +
+                        listOfNotNull(RouteEndpoint.fromLegacy(merged.activeAddress))
+                val incoming = merged.knownRoutes().map { route ->
+                    val existing = previousByEndpoint[route.endpoint]
+                    route.copy(
+                        label = existing?.label ?: route.label,
+                        httpsPort = if (existing != null && route.endpoint !in contacted) existing.httpsPort else route.httpsPort
+                    )
+                }
+                merged.savedRoutes = mergeHostRoutes(previousRoutes, incoming)
+            }
+            writeComputer(merged, previous)
+        }
+
+    fun setPreferredRoute(uuid: String, endpoint: RouteEndpoint?): Boolean = editRoutes(uuid) { details ->
+        if (endpoint != null && details.knownRoutes().none { it.endpoint == endpoint }) return@editRoutes false
+        details.preferredRoute = endpoint
+        true
+    }
+
+    fun setIpv6Disabled(uuid: String, disabled: Boolean): Boolean = editRoutes(uuid) { details ->
+        details.ipv6Disabled = disabled
+        true
+    }
+
+    fun addManualRoute(uuid: String, endpoint: RouteEndpoint, label: String?): Boolean = editRoutes(uuid) { details ->
+        details.recordRoute(HostRoute(endpoint, label?.trim()?.takeIf { it.isNotEmpty() }, sources = setOf(RouteSource.MANUAL)))
+        true
+    }
+
+    fun recordObservedRoutes(uuid: String, routes: List<HostRoute>): Boolean = editRoutes(uuid) { details ->
+        val known = details.knownRoutes().associateBy { it.endpoint }
+        val active = RouteEndpoint.fromLegacy(details.activeAddress)
+        for (observation in routes) {
+            val stored = known[observation.endpoint] ?: continue
+            if (observation.httpsPort !in 1..65535) continue
+            details.recordRoute(stored.copy(httpsPort = observation.httpsPort))
+            if (observation.endpoint == active) details.httpsPort = observation.httpsPort
+        }
+        true
+    }
+
+    private fun editRoutes(uuid: String, edit: (ComputerDetails) -> Boolean): Boolean = transaction {
+        val previous = getComputerByUUID(uuid) ?: return@transaction false
+        val updated = ComputerDetails(previous)
+        edit(updated) && (!hasPersistentComputerChanged(previous, updated) || writeComputer(updated, previous))
+    }
+
+    private inline fun <T> transaction(block: () -> T): T {
+        computerDb.beginTransaction()
+        try {
+            val result = block()
+            computerDb.setTransactionSuccessful()
+            return result
+        } finally {
+            computerDb.endTransaction()
+        }
+    }
+
+    private fun writeComputer(details: ComputerDetails, previousDetails: ComputerDetails?): Boolean {
         val values = ContentValues()
         values.put(COMPUTER_UUID_COLUMN_NAME, details.uuid)
         values.put(COMPUTER_NAME_COLUMN_NAME, details.name)
@@ -114,6 +180,7 @@ class ComputerDatabaseManager(c: Context) {
             tupleToJson(details.activeAddress)?.let {
                 addresses.put(AddressFields.LAST_ACTIVE, it)
             }
+            HostRouteJson.write(addresses, details.knownRoutes(), details.preferredRoute)
             values.put(ADDRESSES_COLUMN_NAME, addresses.toString())
         } catch (e: JSONException) {
             throw RuntimeException(e)
@@ -151,6 +218,8 @@ class ComputerDatabaseManager(c: Context) {
                 previous.ipv6Disabled != current.ipv6Disabled ||
                 previous.activeAddress != current.activeAddress ||
                 previous.httpsPort != current.httpsPort ||
+                previous.preferredRoute != current.preferredRoute ||
+                previous.knownRoutes().associateBy { it.endpoint } != current.knownRoutes().associateBy { it.endpoint } ||
                 previous.macAddress != current.macAddress ||
                 !sameCertificate(previous, current)
     }
@@ -191,6 +260,8 @@ class ComputerDatabaseManager(c: Context) {
             // 然后 updateComputer 会把新值写回，下次冷启动起就能命中快路径。
             details.httpsPort = addresses.optInt(AddressFields.HTTPS_PORT, 0)
             details.activeAddress = tupleFromJson(addresses, AddressFields.LAST_ACTIVE)
+            details.savedRoutes = HostRouteJson.routes(addresses)
+            details.preferredRoute = HostRouteJson.preferred(addresses)
         } catch (e: JSONException) {
             throw RuntimeException(e)
         }
@@ -268,13 +339,10 @@ class ComputerDatabaseManager(c: Context) {
 
         @Throws(JSONException::class)
         fun tupleFromJson(json: JSONObject, name: String): ComputerDetails.AddressTuple? {
-            if (!json.has(name)) {
-                return null
-            }
-            val address = json.getJSONObject(name)
-            return ComputerDetails.AddressTuple(
-                address.getString(AddressFields.ADDRESS), address.getInt(AddressFields.PORT)
-            )
+            val address = json.optJSONObject(name) ?: return null
+            val host = address.optString(AddressFields.ADDRESS).takeIf { it.isNotBlank() } ?: return null
+            val port = address.optInt(AddressFields.PORT).takeIf { it in 1..65535 } ?: return null
+            return ComputerDetails.AddressTuple(host, port)
         }
     }
 }

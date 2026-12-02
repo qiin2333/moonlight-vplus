@@ -455,6 +455,40 @@ class ConfigurationSyncMergeTest {
     }
 
     @Test
+    fun legacyPairingBackupPreservesRoutesButNewerAutomaticChoiceClearsPin() {
+        fun backup(timestamp: Long, withRoutes: Boolean, pinned: Boolean = false): String {
+            val pairing = pairingState(updatedAt = timestamp, computerUuid = "gaming-pc")
+            val host = pairing.getAsJsonArray("computers")[0].asJsonObject
+            if (withRoutes) {
+                val endpoint = pairingAddress("Office.Example", 41234)
+                host.add("routes", JsonArray().apply { add(endpoint.deepCopy().apply {
+                    addProperty("label", "Office")
+                    addProperty("httpsPort", 42000)
+                    add("sources", stringArray("MANUAL"))
+                }) })
+                host.add("preferredRoute", if (pinned) endpoint else null)
+            }
+            return syncPackage("local", pairingState = pairing)
+        }
+        val pinned = backup(1, withRoutes = true, pinned = true)
+        val legacy = backup(2, withRoutes = false)
+        fun merged(other: String): JsonObject {
+            val output = ConfigurationSyncManager.mergeSyncPackagesForTest(listOf(pinned, other))
+            return sections(output).getAsJsonObject("pairing").getAsJsonArray("computers")[0].asJsonObject
+        }
+        assertEquals("office.example", merged(legacy)["preferredRoute"].asJsonObject["address"].asString)
+        assertEquals(42000, merged(legacy)["routes"].asJsonArray[0].asJsonObject["httpsPort"].asInt)
+        assertTrue(merged(backup(3, withRoutes = true))["preferredRoute"].isJsonNull)
+        val auto = backup(3, withRoutes = true)
+        val newestLegacy = backup(4, withRoutes = false)
+        for (inputs in listOf(listOf(newestLegacy, pinned, auto), listOf(auto, pinned, newestLegacy))) {
+            val output = ConfigurationSyncManager.mergeSyncPackagesForTest(inputs)
+            val host = sections(output).getAsJsonObject("pairing").getAsJsonArray("computers")[0].asJsonObject
+            assertTrue(host["preferredRoute"].isJsonNull)
+        }
+    }
+
+    @Test
     fun mergeChoosesNewerPairingSnapshotAsWhole() {
         val older = syncPackage(
             deviceId = "device-a",

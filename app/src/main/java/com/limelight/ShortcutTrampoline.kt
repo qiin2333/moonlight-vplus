@@ -10,6 +10,7 @@ import android.os.IBinder
 import com.limelight.ui.ThemedActivity
 import com.limelight.computers.ComputerDatabaseManager
 import com.limelight.computers.ComputerManagerService
+import com.limelight.computers.HostRouteLauncher
 import com.limelight.computers.PairStatePreflight
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.NvApp
@@ -52,6 +53,7 @@ class ShortcutTrampoline : ThemedActivity() {
 
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var pollingCollectJob: Job? = null
+    private var handlingLaunch = false
 
     private val serviceConnection: ServiceConnection = object : ServiceConnection {
         override fun onServiceConnected(className: ComponentName, binder: IBinder) {
@@ -99,6 +101,7 @@ class ShortcutTrampoline : ThemedActivity() {
     }
 
     private fun handleDetails(details: ComputerDetails) {
+        if (handlingLaunch) return
         if (details.state == ComputerDetails.State.OFFLINE && details.macAddress != null && --wakeHostTries >= 0) {
             val comp = computer ?: return
             // WoL 必须在 IO 线程发送 UDP，handleDetails 由 uiScope (Main) collect 调用，
@@ -126,24 +129,27 @@ class ShortcutTrampoline : ThemedActivity() {
             return
         }
 
-        if (details.state == ComputerDetails.State.ONLINE && details.pairState == PairingManager.PairState.PAIRED) {
+        handlingLaunch = true
+        if (details.pairState == PairingManager.PairState.PAIRED ||
+            (details.state == ComputerDetails.State.OFFLINE && details.serverCert != null)) {
             val binder = managerBinder!!
-            if (PairStatePreflight.hasTrustedPairState(details)) {
-                launchShortcutForDetails(details, binder)
-            } else {
+            HostRouteLauncher.run(this, uiScope, binder, details, onCancel = {
+                cleanupServiceBinding()
+                finish()
+            }) { session ->
                 uiScope.launch {
-                    if (PairStatePreflight.isConfirmedNotPaired(details, binder, "Shortcut start")) {
+                    if (PairStatePreflight.isConfirmedNotPaired(session, binder, "Shortcut start")) {
                         Dialog.displayDialog(this@ShortcutTrampoline,
                                 resources.getString(R.string.conn_error_title),
                                 resources.getString(R.string.scut_not_paired),
                                 true)
                     } else {
-                        launchShortcutForDetails(details, binder)
+                        launchShortcutForDetails(session, binder)
                     }
                     cleanupServiceBinding()
                 }
-                return
             }
+            return
         } else if (details.state == ComputerDetails.State.OFFLINE) {
             Dialog.displayDialog(this@ShortcutTrampoline,
                     resources.getString(R.string.conn_error_title),
@@ -187,6 +193,9 @@ class ShortcutTrampoline : ThemedActivity() {
 
             i = Intent(intent)
             i.setClass(this@ShortcutTrampoline, AppView::class.java)
+            i.putExtra(AppView.SELECTED_ADDRESS_EXTRA, details.activeAddress?.address)
+            i.putExtra(AppView.SELECTED_PORT_EXTRA, details.activeAddress?.port ?: 0)
+            i.putExtra(AppView.SELECTED_HTTPS_PORT_EXTRA, details.httpsPort)
             intentStack.add(i)
 
             if (details.runningGameId != 0) {
