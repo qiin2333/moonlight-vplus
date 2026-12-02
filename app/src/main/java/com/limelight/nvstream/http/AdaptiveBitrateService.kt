@@ -102,7 +102,14 @@ class AdaptiveBitrateService(
         if (!enabled) return
         val bitrate = kbps.coerceIn(500, 800_000)
         executor.execute {
-            currentBitrate = bitrate
+            // 手动写入在独立线程完成，无法和已在执行的 ABR 写入排序。
+            // 重用 ABR 单线程队列补写一次；失败时保留最近已确认的服务端码率。
+            val serverConfirmed = applyBitrateInternal(bitrate, "manual override")
+            if (!serverConfirmed) {
+                LimeLog.warning("[ABR] 手动覆盖确认失败，保持 ${currentBitrate}kbps")
+                return@execute
+            }
+
             initialBitrate = bitrate
             applyModePreset(mode)
             stableSeconds = 0
@@ -121,9 +128,6 @@ class AdaptiveBitrateService(
                 }
             }
 
-            // 手动写入在独立线程完成，无法和已在执行的 ABR 写入排序。
-            // 重用 ABR 单线程队列补写一次，保证较早的 ABR 写入后仍是手动值。
-            applyBitrateInternal(bitrate, "manual override")
             LimeLog.info("[ABR] 手动覆盖码率 -> ${bitrate}kbps，更新恢复基准和调整范围")
         }
     }
