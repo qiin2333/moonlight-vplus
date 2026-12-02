@@ -101,7 +101,7 @@ class HostRouteProbeTest {
         }
 
         live.httpsPort = 4830
-        val delayed = reply.withCurrentPollPorts(expected, live)
+        val delayed = reply.withCurrentPollPorts(expected, live, emptyMap())
         assertEquals(4830, delayed.httpsPort)
         assertEquals(4830, delayed.savedRoutes.first { it.endpoint == primary }.httpsPort)
         assertFalse(delayed.serverInfoTrustedByCert)
@@ -110,7 +110,7 @@ class HostRouteProbeTest {
         assertEquals(7, delayed.runningGameId)
 
         live.recordRoute(HostRoute(secondary, httpsPort = 4950))
-        val replay = reply.withCurrentPollPorts(expected, live)
+        val replay = reply.withCurrentPollPorts(expected, live, emptyMap())
         assertEquals(4950, replay.savedRoutes.first { it.endpoint == secondary }.httpsPort)
         assertEquals(4810, reply.httpsPort)
         assertTrue(reply.serverInfoTrustedByCert)

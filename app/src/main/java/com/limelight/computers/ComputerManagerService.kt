@@ -224,15 +224,23 @@ class ComputerManagerService : Service() {
                 }
                 emitComputerUpdate(tuple.computer)
                 if (tuple.job == null) {
-                    tuple.job = createPollingJob(tuple)
+                    startPollingJob(tuple)
                 }
             }
         }
     }
 
-    private fun createPollingJob(tuple: PollingTuple): Job = serviceScope.launch {
+    private fun startPollingJob(tuple: PollingTuple) {
+        val job = serviceScope.launch(start = CoroutineStart.LAZY) { pollUntilStopped(tuple) }
+        // Publish the job before the polling loop checks that it still owns this host.
+        tuple.job = job
+        job.start()
+    }
+
+    private suspend fun pollUntilStopped(tuple: PollingTuple) {
+        val context = currentCoroutineContext()
         var offlineCount = 0
-        while (isActive && pollingActive && tuple.job === coroutineContext[Job]) {
+        while (context.isActive && pollingActive && tuple.job === context[Job]) {
             try {
                 tuple.nextProbeDelayMs = 0
                 val polled = runInterruptible {
@@ -588,7 +596,7 @@ class ComputerManagerService : Service() {
                     tuple.computer.update(details)
                     tuple.refreshRoutePortVersions()
                     if (pollingActive && tuple.job == null) {
-                        tuple.job = createPollingJob(tuple)
+                        startPollingJob(tuple)
                     }
                     return
                 }
@@ -596,7 +604,7 @@ class ComputerManagerService : Service() {
 
             val tuple = PollingTuple(details, null)
             if (pollingActive) {
-                tuple.job = createPollingJob(tuple)
+                startPollingJob(tuple)
             }
             pollingTuples.add(tuple)
         }
@@ -1501,7 +1509,7 @@ internal fun pollKeyFor(details: ComputerDetails, tuple: PollingTuple?, generati
 private data class PollRead(val key: PollKey, val reply: ComputerDetails?)
 
 internal fun ComputerDetails.withCurrentPollPorts(
-    expected: Map<RouteEndpoint, Int>, live: ComputerDetails, expectedVersions: Map<RouteEndpoint, Long> = emptyMap()
+    expected: Map<RouteEndpoint, Int>, live: ComputerDetails, expectedVersions: Map<RouteEndpoint, Long>
 ): ComputerDetails {
     val livePorts = live.knownRoutes().associate { it.endpoint to it.httpsPort }
     fun changed(endpoint: RouteEndpoint) = live.routePortVersions[endpoint] != expectedVersions[endpoint]

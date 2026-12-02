@@ -149,7 +149,7 @@ class HostRouteDatabaseTest {
             assertEquals(listOf(change), db.recordObservedRoutes("pc", listOf(change)))
             canonical.applyObservedRoutePorts(listOf(change))
             val stored = db.getComputerByUUID("pc")!!
-            val detached = reply.withCurrentPollPorts(expected, canonical)
+            val detached = reply.withCurrentPollPorts(expected, canonical, emptyMap())
             stored.update(detached)
             assertTrue(db.updateComputer(stored, allowInsert = false))
 
@@ -164,7 +164,7 @@ class HostRouteDatabaseTest {
             reply.httpsPort = 4850
             reply.recordRoute(HostRoute(active, httpsPort = 4850))
             val nextExpected = canonical.knownRoutes().associate { it.endpoint to it.httpsPort }
-            persisted.update(reply.withCurrentPollPorts(nextExpected, canonical))
+            persisted.update(reply.withCurrentPollPorts(nextExpected, canonical, emptyMap()))
             assertTrue(db.updateComputer(persisted, allowInsert = false))
             assertEquals(4850, db.getComputerByUUID("pc")!!.httpsPort)
         } finally {
