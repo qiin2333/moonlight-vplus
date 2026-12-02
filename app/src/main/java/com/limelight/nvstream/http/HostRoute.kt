@@ -65,6 +65,7 @@ internal fun mergeHostRoutes(first: List<HostRoute>, second: List<HostRoute>): L
 internal object HostRouteJson {
     const val ROUTES = "routes"
     const val PREFERRED = "preferredRoute"
+    const val UPDATED_AT = "routeSettingsUpdatedAt"
 
     private fun encodeEndpoint(endpoint: RouteEndpoint) = JSONObject()
         .put("address", endpoint.host)

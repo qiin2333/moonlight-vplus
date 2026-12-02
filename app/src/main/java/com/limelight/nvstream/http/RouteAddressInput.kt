@@ -31,7 +31,8 @@ internal fun parseRouteAddress(input: String, separatePort: String = ""): RouteE
         if (portText.isEmpty() || portText.any { it !in '0'..'9' }) return null
         portText.toIntOrNull()?.takeIf { it in 1..65535 } ?: return null
     }
-    if (host.isEmpty() || ('%' in host && ':' !in host)) return null
+    // OkHttp cannot use an IPv6 zone identifier in the URL sent to the host.
+    if (host.isEmpty() || '%' in host) return null
     val endpoint = runCatching { RouteEndpoint(host, port) }.getOrNull() ?: return null
     if (':' !in endpoint.host) {
         val labels = endpoint.host.removeSuffix(".").split('.')

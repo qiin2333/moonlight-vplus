@@ -3,6 +3,7 @@ package com.limelight
 import com.limelight.computers.hotAutomaticRoute
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.HostRoute
+import com.limelight.nvstream.http.PairingManager
 import com.limelight.nvstream.http.RouteEndpoint
 import org.junit.Assert.*
 import org.junit.Test
@@ -46,5 +47,39 @@ class AppViewSessionRouteTest {
         assertEquals(0, restoreAppViewRoute(host, "desk.example", 50000, 0)?.httpsPort)
         host.preferredRoute = lan
         assertEquals(47984, restoreAppViewRoute(host, "desk.example", -1, 49222)?.httpsPort)
+    }
+
+    @Test fun sessionPortChangesOnlyForAnAuthenticatedReplyOnTheSelectedEndpoint() {
+        host.pairState = PairingManager.PairState.PAIRED
+        host.pairStateTrusted = true
+        host.serverInfoTrustedByCert = true
+        host.httpsPort = 50010
+        assertEquals(vpn, authenticatedSessionRoute(host, vpn))
+        host.activeAddress = vpn.endpoint.asTuple()
+        assertEquals(vpn.copy(httpsPort = 50010), authenticatedSessionRoute(host, vpn))
+        host.serverInfoTrustedByCert = false
+        assertEquals(vpn, authenticatedSessionRoute(host, vpn))
+    }
+
+    @Test fun webUiSkipsDisabledIpv6IncludingActiveAndSavedAddresses() {
+        val ipv6 = RouteEndpoint("2001:db8::1", 47989)
+        host.activeAddress = ipv6.asTuple()
+        host.ipv6Address = ipv6.asTuple()
+        assertEquals("https://[2001:db8::1]:47990", resolveSunshineWebUiUrl(host))
+        host.ipv6Disabled = true
+        assertEquals("https://desk.example:49090", resolveSunshineWebUiUrl(host))
+        host.savedRoutes = listOf(HostRoute(ipv6))
+        assertNull(resolveSunshineWebUiUrl(host))
+    }
+
+    @Test fun removedOrDisabledRoutesStopAnExistingSessionEvenWhenAnotherAddressIsOnline() {
+        assertTrue(host.allowsSessionRoute(vpn))
+        host.savedRoutes = emptyList()
+        assertFalse(host.allowsSessionRoute(vpn))
+        val ipv6 = HostRoute(RouteEndpoint("2001:db8::2", 47989))
+        host.recordRoute(ipv6)
+        assertTrue(host.allowsSessionRoute(ipv6))
+        host.ipv6Disabled = true
+        assertFalse(host.allowsSessionRoute(ipv6))
     }
 }

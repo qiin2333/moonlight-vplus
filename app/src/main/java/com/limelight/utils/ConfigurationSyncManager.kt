@@ -20,6 +20,7 @@ import com.limelight.binding.input.advance_setting.config.PageConfigController
 import com.limelight.binding.input.advance_setting.sqlite.SuperConfigDatabaseHelper
 import com.limelight.binding.input.advance_setting.DirectConfigTransfer
 import com.limelight.computers.ComputerDatabaseManager
+import com.limelight.computers.ComputerManagerService
 import com.limelight.preferences.BackgroundSource
 import com.limelight.preferences.CustomResolutionsStore
 import com.limelight.preferences.PreferenceConfiguration
@@ -1704,12 +1705,12 @@ class ConfigurationSyncManager(private val context: Context) {
             val computers = pairing.optJSONArray(KEY_PAIRING_COMPUTERS) ?: JSONArray()
             for (i in 0 until computers.length()) {
                 val encoded = computers.optJSONObject(i)
-                val decoded = encoded?.let { decodeComputer(it) }
+                val decoded = encoded?.let { decodeComputer(it, pairing.optLong(KEY_UPDATED_AT)) }
                 if (decoded == null) {
                     failed++
                     continue
                 }
-                if (manager.restoreComputer(decoded, encoded.has(HostRouteJson.ROUTES))) {
+                if (ComputerManagerService.restoreComputer(manager, decoded, encoded.has(HostRouteJson.ROUTES))) {
                     encoded.optString(KEY_PAIRING_PAIR_NAME).takeIf { it.isNotBlank() }?.let {
                         pairNameEditor.putString(decoded.uuid, it)
                     }
@@ -1808,13 +1809,14 @@ class ConfigurationSyncManager(private val context: Context) {
             .put(KEY_PAIRING_PAIR_NAME, pairName)
 
         HostRouteJson.write(output, details.knownRoutes(), details.preferredRoute)
+        output.put(HostRouteJson.UPDATED_AT, details.routeSettingsUpdatedAt)
         details.serverCert?.let {
             output.put(KEY_PAIRING_SERVER_CERTIFICATE, Base64.encodeToString(it.encoded, Base64.NO_WRAP))
         }
         return output
     }
 
-    private fun decodeComputer(encoded: JSONObject): ComputerDetails? {
+    private fun decodeComputer(encoded: JSONObject, pairingUpdatedAt: Long): ComputerDetails? {
         val uuid = encoded.optString(KEY_PAIRING_COMPUTER_UUID).takeIf { it.isNotBlank() }
             ?: return null
         val name = encoded.optString(KEY_PAIRING_COMPUTER_NAME).takeIf { it.isNotBlank() }
@@ -1833,6 +1835,9 @@ class ConfigurationSyncManager(private val context: Context) {
             httpsPort = encoded.optInt(KEY_PAIRING_HTTPS_PORT, 0)
             savedRoutes = HostRouteJson.routes(encoded)
             preferredRoute = HostRouteJson.preferred(encoded)
+            if (encoded.has(HostRouteJson.ROUTES)) {
+                routeSettingsUpdatedAt = encoded.optLong(HostRouteJson.UPDATED_AT, pairingUpdatedAt)
+            }
             macAddress = encoded.optString(KEY_PAIRING_MAC_ADDRESS).takeIf { it.isNotBlank() }
             serverCert = decodeCertificate(encoded.optString(KEY_PAIRING_SERVER_CERTIFICATE))
         }
@@ -1862,6 +1867,16 @@ class ConfigurationSyncManager(private val context: Context) {
             CertificateFactory.getInstance("X.509")
                 .generateCertificate(ByteArrayInputStream(bytes)) as X509Certificate
         }.getOrNull()
+    }
+
+    internal fun preservePairingClockForUpgrade(): Long {
+        val timestamp = pairingUpdatedAt()
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        if (timestamp > 0L && prefs.getLong(PREF_PAIRING_STATE_UPDATED_AT, 0L) == 0L) {
+            // The fallback includes the database file's mtime, which the upgrade itself changes.
+            prefs.edit().putLong(PREF_PAIRING_STATE_UPDATED_AT, timestamp).commit()
+        }
+        return timestamp
     }
 
     private fun pairingUpdatedAt(): Long {
@@ -3182,7 +3197,7 @@ class ConfigurationSyncManager(private val context: Context) {
         private const val KEY_ENCRYPTION_VERSION = "version"
         private const val KEY_PAIRING_ACTIVE_ADDRESS = "activeAddress"
         private const val KEY_PAIRING_ADDRESS = "address"
-        private const val KEY_ROUTE_SETTINGS_AT = "routeSettingsUpdatedAt"
+        private const val KEY_ROUTE_SETTINGS_AT = HostRouteJson.UPDATED_AT
         private const val KEY_PAIRING_CLIENT_CERTIFICATE = "clientCertificatePem"
         private const val KEY_PAIRING_CLIENT_PRIVATE_KEY = "clientPrivateKeyPkcs8"
         private const val KEY_PAIRING_COMPUTER_NAME = "name"

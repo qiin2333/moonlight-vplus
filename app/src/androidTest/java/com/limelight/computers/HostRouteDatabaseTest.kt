@@ -9,6 +9,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.HostRoute
 import com.limelight.nvstream.http.RouteEndpoint
+import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.*
 import org.junit.Test
@@ -97,6 +99,37 @@ class HostRouteDatabaseTest {
             assertNull(details.preferredRoute)
         } finally {
             manager.close()
+        }
+    }
+
+    @Test fun upgradingPreClockRoutesPreservesSectionOrderingAndAnExplicitZero() {
+        val prefs = androidx.preference.PreferenceManager.getDefaultSharedPreferences(context)
+        assertTrue(prefs.edit().putLong("config_sync_pairing_state_updated_at", 300L).commit())
+        val endpoint = JSONObject().put("address", "office.example").put("port", 4800)
+        val addresses = JSONObject().put("routes", JSONArray().put(endpoint)).put("preferredRoute", endpoint)
+        context.openOrCreateDatabase("computers.db", Context.MODE_PRIVATE, null).use { db ->
+            db.execSQL("CREATE TABLE Computers(UUID TEXT PRIMARY KEY, ComputerName TEXT, Addresses TEXT, MacAddress TEXT, ServerCert BLOB)")
+            db.execSQL("INSERT INTO Computers VALUES ('missing', 'Missing', ?, NULL, NULL)", arrayOf(addresses.toString()))
+            addresses.put("routeSettingsUpdatedAt", 0L)
+            db.execSQL("INSERT INTO Computers VALUES ('zero', 'Zero', ?, NULL, NULL)", arrayOf(addresses.toString()))
+            db.version = 4
+        }
+        val manager = ComputerDatabaseManager(context)
+        try {
+            val existing = manager.getComputerByUUID("missing")!!
+            assertEquals(RouteEndpoint("office.example", 4800), existing.preferredRoute)
+            assertEquals(300L, existing.routeSettingsUpdatedAt)
+            assertEquals(0L, manager.getComputerByUUID("zero")!!.routeSettingsUpdatedAt)
+            assertEquals(300L, prefs.getLong("config_sync_pairing_state_updated_at", 0L))
+        } finally {
+            manager.close()
+        }
+        assertTrue(prefs.edit().putLong("config_sync_pairing_state_updated_at", 500L).commit())
+        val reopened = ComputerDatabaseManager(context)
+        try {
+            assertEquals(300L, reopened.getComputerByUUID("missing")!!.routeSettingsUpdatedAt)
+        } finally {
+            reopened.close()
         }
     }
 

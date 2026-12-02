@@ -26,7 +26,7 @@ internal fun canPollAppList(host: ComputerDetails, sessionRoute: HostRoute?): Bo
     }
     // This request goes over pinned HTTPS on the selected endpoint. An old OFFLINE or UNKNOWN
     // from automatic discovery should not prevent /applist from checking that endpoint itself.
-    return host.serverCert != null &&
+    return !(host.ipv6Disabled && ':' in sessionRoute.endpoint.host) && host.serverCert != null &&
             !(host.pairState == PairingManager.PairState.NOT_PAIRED && host.pairStateTrusted)
 }
 

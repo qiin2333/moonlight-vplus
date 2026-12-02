@@ -97,6 +97,7 @@ class ComputerDatabaseManager(c: Context) {
             if (previous != null && !restore) merged.ipv6Disabled = previous.ipv6Disabled
             if (previous != null && !hasRouteSettings && (!restore || sameCertificate(previous, merged))) {
                 merged.preferredRoute = previous.preferredRoute
+                merged.routeSettingsUpdatedAt = previous.routeSettingsUpdatedAt
                 val previousRoutes = previous.knownRoutes()
                 val previousByEndpoint = previousRoutes.associateBy { it.endpoint }
                 val contacted = merged.availableAddresses.mapNotNull(RouteEndpoint::fromLegacy).toSet() +
@@ -110,12 +111,22 @@ class ComputerDatabaseManager(c: Context) {
                 }
                 merged.savedRoutes = mergeHostRoutes(previousRoutes, incoming)
             }
+            // Adding a PC by address can also add a manual route to an existing host.
+            if (!restore && merged.manualAddress != null && merged.manualAddress != previous?.manualAddress &&
+                previous?.knownRoutes()?.any {
+                    it.endpoint == RouteEndpoint.fromLegacy(merged.manualAddress) && RouteSource.MANUAL in it.sources
+                } != true) {
+                advanceRouteClock(merged)
+            }
             writeComputer(merged, previous)
         }
 
     fun setPreferredRoute(uuid: String, endpoint: RouteEndpoint?): Boolean = editRoutes(uuid) { details ->
         if (endpoint != null && details.knownRoutes().none { it.endpoint == endpoint }) return@editRoutes false
-        details.preferredRoute = endpoint
+        if (details.preferredRoute != endpoint) {
+            details.preferredRoute = endpoint
+            advanceRouteClock(details)
+        }
         true
     }
 
@@ -125,8 +136,18 @@ class ComputerDatabaseManager(c: Context) {
     }
 
     fun addManualRoute(uuid: String, endpoint: RouteEndpoint, label: String?): Boolean = editRoutes(uuid) { details ->
-        details.recordRoute(HostRoute(endpoint, label?.trim()?.takeIf { it.isNotEmpty() }, sources = setOf(RouteSource.MANUAL)))
+        val before = details.knownRoutes().firstOrNull { it.endpoint == endpoint }
+        val newLabel = label?.trim()?.takeIf { it.isNotEmpty() }
+        if (before == null || RouteSource.MANUAL !in before.sources || (newLabel != null && before.label != newLabel)) {
+            details.recordRoute(HostRoute(endpoint, newLabel, sources = setOf(RouteSource.MANUAL)))
+            advanceRouteClock(details)
+        }
         true
+    }
+
+    private fun advanceRouteClock(details: ComputerDetails) {
+        val next = details.routeSettingsUpdatedAt.coerceAtMost(Long.MAX_VALUE - 1) + 1
+        details.routeSettingsUpdatedAt = maxOf(System.currentTimeMillis(), next)
     }
 
     fun recordObservedRoutes(uuid: String, routes: List<HostRoute>): Boolean = editRoutes(uuid) { details ->
@@ -181,6 +202,7 @@ class ComputerDatabaseManager(c: Context) {
                 addresses.put(AddressFields.LAST_ACTIVE, it)
             }
             HostRouteJson.write(addresses, details.knownRoutes(), details.preferredRoute)
+            addresses.put(HostRouteJson.UPDATED_AT, details.routeSettingsUpdatedAt)
             values.put(ADDRESSES_COLUMN_NAME, addresses.toString())
         } catch (e: JSONException) {
             throw RuntimeException(e)
@@ -219,6 +241,7 @@ class ComputerDatabaseManager(c: Context) {
                 previous.activeAddress != current.activeAddress ||
                 previous.httpsPort != current.httpsPort ||
                 previous.preferredRoute != current.preferredRoute ||
+                previous.routeSettingsUpdatedAt != current.routeSettingsUpdatedAt ||
                 previous.knownRoutes().associateBy { it.endpoint } != current.knownRoutes().associateBy { it.endpoint } ||
                 previous.macAddress != current.macAddress ||
                 !sameCertificate(previous, current)
@@ -262,6 +285,7 @@ class ComputerDatabaseManager(c: Context) {
             details.activeAddress = tupleFromJson(addresses, AddressFields.LAST_ACTIVE)
             details.savedRoutes = HostRouteJson.routes(addresses)
             details.preferredRoute = HostRouteJson.preferred(addresses)
+            details.routeSettingsUpdatedAt = addresses.optLong(HostRouteJson.UPDATED_AT, 0L)
         } catch (e: JSONException) {
             throw RuntimeException(e)
         }

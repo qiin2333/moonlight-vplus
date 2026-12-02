@@ -4,6 +4,7 @@ import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.HostRoute
 import com.limelight.nvstream.http.PairingManager
 import com.limelight.nvstream.http.RouteEndpoint
+import com.limelight.nvstream.http.RouteSource
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -24,6 +25,33 @@ import org.junit.Test
 import okhttp3.tls.HeldCertificate
 
 class HostRouteProbeTest {
+    @Test fun staleLanAddressesAreOnlySkippedForAutomaticOffLanProbes() {
+        val old = HostRoute(RouteEndpoint("192.168.20.5", 47989), sources = setOf(RouteSource.LOCAL, RouteSource.MDNS))
+        val current = RouteEndpoint("192.168.20.9", 47989)
+        for (network in listOf(NetworkDiagnostics.NetworkType.WAN, NetworkDiagnostics.NetworkType.MOBILE)) {
+            assertFalse(old.allowsBackgroundProbe(network, current, null))
+            assertTrue(old.allowsBackgroundProbe(network, old.endpoint, null))
+            assertTrue(old.allowsBackgroundProbe(network, current, old.endpoint))
+            assertTrue(old.copy(sources = setOf(RouteSource.MANUAL)).allowsBackgroundProbe(network, current, null))
+        }
+        assertTrue(old.allowsBackgroundProbe(NetworkDiagnostics.NetworkType.LAN, current, null))
+        assertTrue(old.allowsBackgroundProbe(NetworkDiagnostics.NetworkType.VPN, current, null))
+    }
+
+    @Test
+    fun selectedIpv6AppListStopsWhenIpv6IsDisabledBetweenPolls() {
+        val host = ComputerDetails().apply {
+            serverCert = HeldCertificate.Builder().build().certificate
+            state = ComputerDetails.State.OFFLINE
+        }
+        val ipv6 = HostRoute(RouteEndpoint("2001:db8::1", 47989))
+        val ipv4 = HostRoute(RouteEndpoint("192.168.1.2", 47989))
+        assertTrue(canPollAppList(host, ipv6))
+        host.ipv6Disabled = true
+        assertFalse(canPollAppList(host, ipv6))
+        assertTrue(canPollAppList(host, ipv4))
+    }
+
     @Test
     fun coldPairedHostUsesOnlyAuthenticatedMatchingReplyAndKeepsItsActiveRoute() {
         val first = HostRoute(RouteEndpoint("10.0.0.1", 47989), httpsPort = 47984)
@@ -145,6 +173,42 @@ class HostRouteProbeTest {
         applyVerifiedPairState(host, other)
         assertTrue(host.hasTrustedRouteState(forPairing = false))
         assertEquals(49000, host.httpsPort)
+    }
+
+    @Test
+    fun routeInspectionRejectsResponsesAcrossUnpairReaddAndNetworkChange() {
+        val originalCert = HeldCertificate.Builder().build().certificate
+        val host = ComputerDetails().apply {
+            uuid = "pc"
+            serverCert = originalCert
+        }
+        val tuple = PollingTuple(host, null)
+        val request = RouteInspection(tuple, ComputerDetails(host), 7, tuple.pairStateEpoch)
+        val currentHosts = listOf(tuple)
+        assertTrue(request.isCurrentIn(currentHosts, 7))
+
+        host.serverCert = null
+        assertFalse(request.isCurrentIn(currentHosts, 7))
+        host.serverCert = originalCert
+        assertFalse(request.isCurrentIn(listOf(PollingTuple(host, null)), 7))
+        assertFalse(request.isCurrentIn(currentHosts, 8))
+        tuple.pairStateEpoch++
+        assertFalse(request.isCurrentIn(currentHosts, 7))
+    }
+
+    @Test
+    fun delayedPollCannotReplaceANewLabelOrAnUnverifiedSecondaryPort() {
+        val endpoint = RouteEndpoint("host.example", 4800)
+        val started = HostRoute(endpoint, label = "Old name", httpsPort = 4810)
+        val edited = started.copy(label = "VPN", httpsPort = 4830)
+        val host = ComputerDetails().apply { recordRoute(edited) }
+        val reply = ComputerDetails().apply { httpsPort = 4820 }
+        host.recordRoute(started.pollObservation(reply, pinned = true))
+        assertEquals(edited, host.savedRoutes.single())
+        reply.pairStateTrusted = true
+        host.recordRoute(started.pollObservation(reply, pinned = true))
+        assertEquals("VPN", host.savedRoutes.single().label)
+        assertEquals(4820, host.savedRoutes.single().httpsPort)
     }
 
     @Test

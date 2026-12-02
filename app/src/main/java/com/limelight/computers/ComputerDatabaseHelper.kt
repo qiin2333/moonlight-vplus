@@ -7,7 +7,9 @@ import android.database.sqlite.SQLiteOpenHelper
 
 import com.limelight.LimeLog
 import com.limelight.nvstream.http.ComputerDetails
+import com.limelight.nvstream.http.HostRouteJson
 import com.limelight.nvstream.http.NvHTTP
+import com.limelight.utils.ConfigurationSyncManager
 
 import org.json.JSONException
 import org.json.JSONObject
@@ -27,7 +29,8 @@ import java.util.Locale
  * - Version 1 (computers.db): Original schema with byte blob addresses
  * - Version 2 (computers2.db): Added serverCert, separate address fields
  * - Version 3 (computers3.db): Combined addresses with delimiters, added IPv6
- * - Version 4 (computers4.db): JSON format for addresses (current)
+ * - Version 4: JSON format for addresses
+ * - Version 5: Preserve the original ordering of route settings from pre-clock databases
  */
 class ComputerDatabaseHelper(private val context: Context) :
     SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
@@ -40,6 +43,18 @@ class ComputerDatabaseHelper(private val context: Context) :
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         LimeLog.info("Upgrading database from version $oldVersion to $newVersion")
+        if (oldVersion == 4 && !hasLegacyColumns(db)) {
+            val updatedAt = ConfigurationSyncManager(context).preservePairingClockForUpgrade()
+            db.rawQuery("SELECT $COL_UUID, $COL_ADDRESSES FROM $TABLE_NAME", null).use { rows ->
+                while (rows.moveToNext()) {
+                    val addresses = try { JSONObject(rows.getString(1)) } catch (_: JSONException) { continue }
+                    if (!addresses.has(HostRouteJson.ROUTES) || !addresses.isNull(HostRouteJson.UPDATED_AT)) continue
+                    addresses.put(HostRouteJson.UPDATED_AT, updatedAt)
+                    db.execSQL("UPDATE $TABLE_NAME SET $COL_ADDRESSES=? WHERE $COL_UUID=?",
+                        arrayOf(addresses.toString(), rows.getString(0)))
+                }
+            }
+        }
     }
 
     /** Upgrade the original table in place, keeping external source files until after commit. */
@@ -260,7 +275,7 @@ class ComputerDatabaseHelper(private val context: Context) :
 
     companion object {
         private const val DATABASE_NAME = "computers.db"
-        private const val DATABASE_VERSION = 4
+        private const val DATABASE_VERSION = 5
 
         private const val TABLE_NAME = "Computers"
         private const val COL_UUID = "UUID"

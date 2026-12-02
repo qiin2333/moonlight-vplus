@@ -193,6 +193,17 @@ internal class PcViewExitGate(private val timeoutMillis: Long = 2_000L) {
     }
 }
 
+internal fun resolveSunshineWebUiUrl(details: ComputerDetails): String? {
+    val legacy = sequenceOf(details.activeAddress, details.localAddress, details.manualAddress,
+        details.remoteAddress, details.ipv6Address).filterNotNull()
+    val known = details.savedRoutes.asSequence().map { it.endpoint.asTuple() }
+    val tuple = (legacy + known).firstOrNull {
+        it.port in 1..65534 && (!details.ipv6Disabled || !ComputerDetails.isIpv6Address(it))
+    } ?: return null
+    val host = if (ComputerDetails.isIpv6Address(tuple)) "[${tuple.address}]" else tuple.address
+    return "https://$host:${tuple.port + 1}"
+}
+
 class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listener, EasyTierController.VpnPermissionCallback {
 
     // Constants
@@ -2130,10 +2141,12 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 stopComputerUpdatesAndWait()
 
                 val result = withContext(Dispatchers.IO) {
+                    val binder = managerBinder ?: return@withContext Triple<String?, Boolean, Pair<String, String>?>(
+                        getString(R.string.error_manager_not_running), false, null)
                     val httpConn = NvHTTP(
                             ServerHelper.getCurrentAddressFromComputer(computer),
                             computer.httpsPort,
-                            (managerBinder?.getUniqueId() ?: ""),
+                            binder.getUniqueId(),
                             clientName,
                             computer.serverCert,
                             PlatformBinding.getCryptoProvider(this@PcView)
@@ -2151,8 +2164,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                                 false)
                     }
 
-                    val pm = httpConn.pairingManager
-                    val pairResult = pm.pair(httpConn.getServerInfo(true), pinStr)
+                    val pairResult = binder.pairComputer(computer, httpConn, pinStr)
 
                     when (pairResult.state) {
                         PairState.PIN_WRONG ->
@@ -2165,8 +2177,6 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                         PairState.ALREADY_IN_PROGRESS ->
                             Triple<String?, Boolean, Pair<String, String>?>(getString(R.string.pair_already_in_progress), false, null)
                         PairState.PAIRED -> {
-                            computer.serverCert = pm.pairedCert
-                            managerBinder?.getComputer(computer.uuid!!)!!.serverCert = pm.pairedCert
                             Triple<String?, Boolean, Pair<String, String>?>(null, true, computer.uuid!! to pairResult.pairName)
                         }
                         else -> Triple<String?, Boolean, Pair<String, String>?>(null, false, null)
@@ -2280,10 +2290,11 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 stopComputerUpdatesAndWait()
 
                 val result = withContext(Dispatchers.IO) {
+                    val binder = managerBinder ?: return@withContext QrPairResult(getString(R.string.error_manager_not_running), null, null)
                     val computer = ComputerDetails().apply {
                         manualAddress = ComputerDetails.AddressTuple(host, finalPort)
                     }
-                    if (managerBinder?.addComputerBlocking(computer) != true) {
+                    if (!binder.addComputerBlocking(computer)) {
                         return@withContext QrPairResult(getString(R.string.addpc_fail), null, null)
                     }
 
@@ -2291,7 +2302,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                     val httpConn = NvHTTP(
                         ServerHelper.getCurrentAddressFromComputer(computer),
                         computer.httpsPort,
-                        (managerBinder?.getUniqueId() ?: ""),
+                        binder.getUniqueId(),
                         clientName,
                         computer.serverCert,
                         PlatformBinding.getCryptoProvider(this@PcView)
@@ -2301,8 +2312,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                         return@withContext QrPairResult(null, computer, null)
                     }
 
-                    val pm = httpConn.pairingManager
-                    val pairResult = pm.pair(httpConn.getServerInfo(true), pin)
+                    val pairResult = binder.pairComputer(computer, httpConn, pin)
                     when (pairResult.state) {
                         PairState.PIN_WRONG ->
                             QrPairResult(getString(R.string.pair_incorrect_pin), null, null)
@@ -2311,8 +2321,6 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                         PairState.ALREADY_IN_PROGRESS ->
                             QrPairResult(getString(R.string.pair_already_in_progress), null, null)
                         PairState.PAIRED -> {
-                            computer.serverCert = pm.pairedCert
-                            managerBinder?.getComputer(computer.uuid!!)!!.serverCert = pm.pairedCert
                             QrPairResult(null, computer, computer.uuid!! to pairResult.pairName)
                         }
                         else -> QrPairResult(null, null, null)
@@ -2337,11 +2345,11 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             if (message != null) {
                 showToast(message)
             }
+            // Pairing is finished. Route selection can still be cancelled on this screen.
+            startComputerUpdates()
             if (pairedComputer != null) {
                 showToast(getString(R.string.qr_pair_success))
                 doAppList(pairedComputer, newlyPaired = true, showHiddenGames = false)
-            } else {
-                startComputerUpdates()
             }
         }
     }
@@ -3097,22 +3105,6 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         return StreamDeviceDisplay(size.x, size.y, targetDisplay.refreshRate.toInt())
     }
 
-    /**
-     * 解析 Sunshine 主机的 WebUI 地址：使用当前激活地址（在线时）或备选已知地址，
-     * 端口 = HTTP 端口 + 1（Sunshine 默认 47989 -> 47990，HTTPS）。
-     */
-    private fun resolveSunshineWebUiUrl(details: ComputerDetails): String? {
-        val tuple = details.activeAddress
-            ?: details.localAddress
-            ?: details.manualAddress
-            ?: details.remoteAddress
-            ?: details.ipv6Address
-            ?: return null
-        val host = if (tuple.address.contains(":")) "[${tuple.address}]" else tuple.address
-        val webPort = tuple.port + 1
-        return "https://$host:$webPort"
-    }
-
     private fun handleOpenSunshineWebUi(details: ComputerDetails) {
         val url = resolveSunshineWebUiUrl(details)
         if (url == null) {
@@ -3167,6 +3159,10 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     private fun handleResume(details: ComputerDetails) {
         if (managerBinder == null) {
             showToast(getString(R.string.error_manager_not_running))
+            return
+        }
+        if (details.runningGameId == 0) {
+            showToast(getString(R.string.no_online_computer_with_running_game))
             return
         }
         var app = getNvAppById(details.runningGameId, details.uuid!!)

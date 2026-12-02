@@ -47,6 +47,7 @@ class ComputerDetails {
     var ipv6Disabled = false
     var savedRoutes: List<HostRoute> = emptyList()
     var preferredRoute: RouteEndpoint? = null
+    var routeSettingsUpdatedAt = 0L
 
     // Transient attributes
     var state: State = State.UNKNOWN
@@ -74,6 +75,7 @@ class ComputerDetails {
         ipv6Disabled = details.ipv6Disabled
         ipv6Address = details.ipv6Address
         preferredRoute = details.preferredRoute
+        routeSettingsUpdatedAt = details.routeSettingsUpdatedAt
     }
 
     fun recordRoute(route: HostRoute) {

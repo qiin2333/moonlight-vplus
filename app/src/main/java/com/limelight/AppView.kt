@@ -53,6 +53,7 @@ import org.xmlpull.v1.XmlPullParserException
 import com.limelight.ui.ThemedComponentActivity
 import com.limelight.binding.PlatformBinding
 import com.limelight.computers.ComputerManagerService
+import com.limelight.computers.hasTrustedRouteState
 import com.limelight.nvstream.http.HostRoute
 import com.limelight.nvstream.http.RouteEndpoint
 import com.limelight.computers.PairStatePreflight
@@ -128,6 +129,15 @@ internal fun restoreAppViewRoute(host: ComputerDetails, address: String?, port: 
     val known = host.knownRoutes().find { it.endpoint == endpoint } ?: HostRoute(endpoint)
     return if (explicit != null && httpsPort in 1..65535) known.copy(httpsPort = httpsPort) else known
 }
+
+internal fun authenticatedSessionRoute(host: ComputerDetails, selected: HostRoute): HostRoute {
+    if (host.activeAddress != selected.endpoint.asTuple() || !host.hasTrustedRouteState(forPairing = false) ||
+        host.httpsPort !in 1..65535 || selected.httpsPort == host.httpsPort) return selected
+    return selected.copy(httpsPort = host.httpsPort)
+}
+
+internal fun ComputerDetails.allowsSessionRoute(route: HostRoute): Boolean =
+    !(ipv6Disabled && ':' in route.endpoint.host) && knownRoutes().any { it.endpoint == route.endpoint }
 
 class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
 
@@ -361,7 +371,10 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
             binder.computerUpdates
                 .filter { !suspendGridUpdates }
                 .filter { it.uuid.equals(uuidString, ignoreCase = true) }
-                .collect { details -> handleComputerUpdate(details) }
+                .collect {
+                    val snapshot = binder.getComputerSnapshot(uuidString)
+                    if (snapshot == null) finishDisconnected() else handleComputerUpdate(snapshot)
+                }
         }
         binder.startPolling()
 
@@ -373,8 +386,12 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
     }
 
     private fun handleComputerUpdate(details: ComputerDetails) {
+        val route = sessionRoute
+        if (route != null && !details.allowsSessionRoute(route)) {
+            finishDisconnected()
+            return
+        }
         if (details.state == ComputerDetails.State.OFFLINE) {
-            val route = sessionRoute
             if (route == null) {
                 finishDisconnected()
             } else {
@@ -387,8 +404,6 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
             }
             return
         }
-        cancelSessionCheck()
-
         if (shouldExitForNotPaired(details)) {
             shortcutHelper.disableComputerShortcut(details,
                     resources.getString(R.string.scut_not_paired))
@@ -397,8 +412,23 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
             return
         }
 
+        if (route != null) {
+            val fresh = authenticatedSessionRoute(details, route)
+            val reported = details.savedRoutes.find { it.endpoint == route.endpoint }
+            if (fresh.httpsPort != route.httpsPort) {
+                cancelSessionCheck()
+                updateSessionRoute(fresh, details)
+            } else if (details.activeAddress != route.endpoint.asTuple() &&
+                reported != null && reported.httpsPort in 1..65535 && reported.httpsPort != route.httpsPort) {
+                // The first response can be from another endpoint. Verify this one's changed port before using it.
+                confirmSessionReachability(route)
+            } else {
+                cancelSessionCheck()
+            }
+        }
         val session = sessionRoute?.let(details::forRoute) ?: ComputerDetails(details)
         computer = session
+        appGridAdapter?.updateSessionComputer(session)
         displayAppListUpdate(session)
     }
 
@@ -409,33 +439,42 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
 
         val check = uiScope.launch(start = CoroutineStart.LAZY) {
             try {
-                val result = binder.probeRoute(uuidString, route.endpoint) ?: return@launch
+                nextSessionCheckMs = SystemClock.elapsedRealtime() + 10_000L
+                val result = binder.probeRoute(uuidString, route.endpoint)
                 if (!inForeground || isFinishing || isDestroyed || managerBinder !== binder ||
                         sessionRoute?.endpoint != route.endpoint) return@launch
-                val latest = binder.getComputerSnapshot(uuidString) ?: return@launch
-                if (latest.state != ComputerDetails.State.OFFLINE) return@launch
-                val verified = result.computer
-                if (verified == null) {
+                val latest = binder.getComputerSnapshot(uuidString)
+                if (latest == null || !latest.allowsSessionRoute(route)) {
                     finishDisconnected()
                     return@launch
                 }
-                // Background OFFLINE notifications can repeat every poll; keep validating a
-                // prolonged outage without issuing another check on every list update.
-                nextSessionCheckMs = SystemClock.elapsedRealtime() + 10_000L
+                // A network or pairing change may invalidate the inspection before it can return a result.
+                if (result == null) return@launch
+                val verified = result.computer
+                if (verified == null) {
+                    if (latest.state == ComputerDetails.State.OFFLINE) finishDisconnected()
+                    return@launch
+                }
                 verified.rawAppList = latest.rawAppList ?: computer?.rawAppList
                 computer = verified
-                sessionRoute = result.route
+                appGridAdapter?.updateSessionComputer(verified)
+                updateSessionRoute(result.route, verified)
                 displayAppListUpdate(verified)
-                if (route.httpsPort != result.route.httpsPort) {
-                    poller?.stop()
-                    poller = binder.createAppListPoller(verified, result.route).also { it.start() }
-                }
             } finally {
                 if (sessionReachabilityJob === coroutineContext[Job]) sessionReachabilityJob = null
             }
         }
         sessionReachabilityJob = check
         check.start()
+    }
+
+    private fun updateSessionRoute(route: HostRoute, host: ComputerDetails) {
+        val portChanged = sessionRoute?.httpsPort != route.httpsPort
+        sessionRoute = route
+        if (portChanged) {
+            poller?.stop()
+            poller = managerBinder?.createAppListPoller(host, route)?.also { it.start() }
+        }
     }
 
     private fun cancelSessionCheck() {
@@ -445,6 +484,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
     }
 
     private fun finishDisconnected() {
+        if (isFinishing || isDestroyed) return
         Toast.makeText(this, resources.getText(R.string.lost_connection), Toast.LENGTH_SHORT).show()
         finish()
     }
