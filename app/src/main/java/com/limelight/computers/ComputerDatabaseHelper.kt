@@ -116,7 +116,10 @@ class ComputerDatabaseHelper(private val context: Context) :
                 if (details?.uuid == null || !save(details)) {
                     complete = false
                 } else {
-                    target.execSQL("INSERT INTO $IMPORT_PROGRESS VALUES (?, ?)", arrayOf(sourceName, sourceRow))
+                    target.execSQL(
+                        "INSERT INTO $IMPORT_PROGRESS (source, sourceRow) VALUES (?, ?)",
+                        arrayOf<Any>(sourceName, sourceRow)
+                    )
                 }
             }
         }
