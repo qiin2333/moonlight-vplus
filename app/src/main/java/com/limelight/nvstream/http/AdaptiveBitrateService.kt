@@ -100,11 +100,36 @@ class AdaptiveBitrateService(
     /** 用户手动调了码率（如游戏菜单滑块），ABR 同步基准并重置探测状态。*/
     fun notifyManualOverride(kbps: Int) {
         if (!enabled) return
-        currentBitrate = kbps
-        stableSeconds = 0
-        lossStreak = 0
-        lastAdjustWallClock = System.currentTimeMillis()
-        LimeLog.info("[ABR] 手动覆盖码率 -> ${kbps}kbps")
+        val bitrate = kbps.coerceIn(500, 800_000)
+        executor.execute {
+            // 手动写入在独立线程完成，无法和已在执行的 ABR 写入排序。
+            // 重用 ABR 单线程队列补写一次；失败时保留最近已确认的服务端码率。
+            val serverConfirmed = applyBitrateInternal(bitrate, "manual override")
+            initialBitrate = bitrate
+            applyModePreset(mode)
+            if (!serverConfirmed) {
+                LimeLog.warning("[ABR] 手动覆盖确认失败，保持 ${currentBitrate}kbps")
+                return@execute
+            }
+
+            stableSeconds = 0
+            lossStreak = 0
+            lastAdjustWallClock = System.currentTimeMillis()
+            lastDirection = DIR_NONE
+
+            if (serverSupported && serverEnableRetries == 0) {
+                val refreshed = try {
+                    nvHttp?.setAbrMode(AbrConfig(true, minBitrate, maxBitrate, mode)) == true
+                } catch (_: Exception) {
+                    false
+                }
+                if (!refreshed) {
+                    serverEnableRetries = 1
+                }
+            }
+
+            LimeLog.info("[ABR] 手动覆盖码率 -> ${bitrate}kbps，更新恢复基准和调整范围")
+        }
     }
 
     fun stop() {

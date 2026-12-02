@@ -51,6 +51,8 @@ import com.limelight.nvstream.wol.WakeOnLanSender
 import com.limelight.perfhud.PerfHudDensity
 import com.limelight.preferences.AddComputerManually
 import com.limelight.preferences.BackgroundSource
+import com.limelight.preferences.BitrateProfile
+import com.limelight.preferences.BitrateProfileResolver
 import com.limelight.utils.background.PipwImages
 import com.limelight.utils.background.PipwImageStore
 import com.limelight.utils.background.BackgroundImageExport
@@ -123,6 +125,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.hardware.SensorManager
+import android.net.ConnectivityManager
 import android.net.Uri
 import android.net.VpnService
 import android.opengl.GLSurfaceView
@@ -2575,9 +2578,17 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         val endpointIdentity = computer.activeAddress?.let { "${it.address}:${it.port}" }
         val result = StreamNetworkQualityStore.load(this, computer.uuid, endpointIdentity)
         val prefs = PreferenceConfiguration.readPreferences(this)
+        val activeBitrateProfile = BitrateProfileResolver.resolve(
+            prefs.enableMeteredBitrate,
+            (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).isActiveNetworkMetered
+        )
+        val activeBitrate = when (activeBitrateProfile) {
+            BitrateProfile.METERED -> prefs.meteredBitrate
+            BitrateProfile.NORMAL -> prefs.bitrate
+        }
         val recommendation = result?.recommendationFor(networkDeviceDisplay())
         if (computer.runningGameId != 0 || result == null || recommendation == null ||
-            !result.shouldWarnForBitrate(prefs.bitrate, recommendation)
+            !result.shouldWarnForBitrate(activeBitrate, recommendation)
         ) {
             ServerHelper.doStart(this, app, computer, binder)
             return
@@ -2586,7 +2597,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         NetworkQualitySheet.showStartWarning(
             context = this,
             computerName = computer.name.orEmpty(),
-            currentBitrateKbps = prefs.bitrate,
+            currentBitrateKbps = activeBitrate,
             recommendation = recommendation,
             onContinue = { ServerHelper.doStart(this, app, computer, binder) },
             onUseRecommendation = {
@@ -3104,8 +3115,15 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             ?: getString(R.string.network_quality_test_failed_detail)
     }
 
-    private fun recommendedPreferences(recommendation: StreamNetworkRecommendation): PreferenceConfiguration =
-        PreferenceConfiguration.readPreferences(this).apply {
+    private fun recommendedPreferences(
+        recommendation: StreamNetworkRecommendation,
+        bitrateProfile: BitrateProfile = BitrateProfile.NORMAL,
+    ): PreferenceConfiguration = PreferenceConfiguration.readPreferences(this).apply {
+        val bitrateKey = if (bitrateProfile == BitrateProfile.METERED) {
+            PreferenceConfiguration.METERED_BITRATE_PREF_STRING
+        } else {
+            PreferenceConfiguration.BITRATE_PREF_STRING
+        }
             width = recommendation.width
             height = recommendation.height
             isNativeResolution = recommendation.usesNativeResolution
@@ -3113,6 +3131,10 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 !PreferenceConfiguration.RESOLUTIONS.contains("${recommendation.width}x${recommendation.height}")
             fps = recommendation.fps
             bitrate = recommendation.bitrateKbps
+            bitratePreferenceKey = bitrateKey
+            if (bitrateProfile == BitrateProfile.METERED) {
+                meteredBitrate = recommendation.bitrateKbps
+            }
             enableAdaptiveBitrate = true
         }
 
@@ -3126,9 +3148,19 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     }
 
     private fun applyNetworkRecommendation(recommendation: StreamNetworkRecommendation): Boolean {
-        val prefs = recommendedPreferences(recommendation)
+        val currentPreferences = PreferenceConfiguration.readPreferences(this)
+        val activeBitrateProfile = BitrateProfileResolver.resolve(
+            currentPreferences.enableMeteredBitrate,
+            (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).isActiveNetworkMetered,
+        )
+        val prefs = recommendedPreferences(recommendation, activeBitrateProfile)
         persistRecommendedCustomResolution(recommendation)
-        if (!prefs.writeScenePreferences(this)) {
+        val bitratePreferenceKey = if (activeBitrateProfile == BitrateProfile.METERED) {
+            PreferenceConfiguration.METERED_BITRATE_PREF_STRING
+        } else {
+            PreferenceConfiguration.BITRATE_PREF_STRING
+        }
+        if (!prefs.writeScenePreferences(this, bitratePreferenceKey)) {
             showToast(getString(R.string.config_save_failed))
             return false
         }

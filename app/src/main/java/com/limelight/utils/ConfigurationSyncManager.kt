@@ -3299,6 +3299,8 @@ class ConfigurationSyncManager(private val context: Context) {
             "background_source",
             "checkbox_adaptive_bitrate",
             "auto_adjust_bitrate",
+            PreferenceConfiguration.ENABLE_METERED_BITRATE_PREF_STRING,
+            PreferenceConfiguration.METERED_BITRATE_PREF_STRING,
             "checkbox_absolute_mouse_mode",
             "list_mouse_axis_correction",
             "checkbox_audio_vibration",

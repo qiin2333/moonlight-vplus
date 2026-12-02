@@ -18,6 +18,17 @@
         android:paddingBottom="12dp"
         android:visibility="gone" />
 
+    <TextView
+        android:id="@+id/pref_seekbar_normal_label"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/title_normal_bitrate"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        android:textColor="@color/app_dialog_text_primary"
+        android:visibility="gone"
+        android:paddingBottom="4dp" />
+
     <!-- 数值显示区域 -->
     <LinearLayout
         android:layout_width="match_parent"
@@ -103,6 +114,7 @@
 
     </LinearLayout>
 
+
     <!-- SeekBar -->
     <com.limelight.utils.AppSliderView
         android:id="@+id/pref_seekbar"
@@ -141,4 +153,141 @@
 
     </LinearLayout>
 
+
+    <LinearLayout
+        android:id="@+id/pref_seekbar_metered_group"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone"
+        android:paddingTop="12dp">
+
+        <TextView
+            android:id="@+id/pref_seekbar_metered_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:labelFor="@id/pref_seekbar_metered_input"
+            android:text="@string/title_metered_bitrate"
+            android:textSize="14sp"
+            android:textStyle="bold"
+            android:textColor="@color/app_dialog_text_primary"
+            android:paddingBottom="4dp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center"
+            android:paddingBottom="16dp">
+
+            <ImageView
+                android:id="@+id/pref_seekbar_metered_btn_minus"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/pref_adjust_btn_bg"
+                android:scaleType="center"
+                android:contentDescription="@string/seekbar_decrease"
+                android:clickable="true"
+                android:focusable="true" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/pref_value_bg"
+                    android:gravity="center">
+
+                    <TextView
+                        android:id="@+id/pref_seekbar_metered_value"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textSize="22sp"
+                        android:textColor="?attr/appAccent"
+                        android:textStyle="bold"
+                        android:text="0"
+                        android:minWidth="60dp"
+                        android:gravity="center" />
+
+                    <EditText
+                        android:id="@+id/pref_seekbar_metered_input"
+                        android:layout_width="96dp"
+                        android:layout_height="48dp"
+                        android:textSize="22sp"
+                        android:textColor="?attr/appAccent"
+                        android:textStyle="bold"
+                        android:gravity="center"
+                        android:singleLine="true"
+                        android:selectAllOnFocus="true"
+                        android:inputType="numberDecimal"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/pref_seekbar_metered_unit"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:paddingEnd="12dp"
+                        android:textColor="?attr/appAccent"
+                        android:visibility="gone" />
+
+                </LinearLayout>
+
+            </LinearLayout>
+
+            <ImageView
+                android:id="@+id/pref_seekbar_metered_btn_plus"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/pref_adjust_btn_bg"
+                android:scaleType="center"
+                android:contentDescription="@string/seekbar_increase"
+                android:clickable="true"
+                android:focusable="true" />
+
+        </LinearLayout>
+
+        <com.limelight.utils.AppSliderView
+            android:id="@+id/pref_seekbar_metered"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/title_metered_bitrate"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:focusable="true"
+            android:focusableInTouchMode="true" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingTop="4dp">
+
+            <TextView
+                android:id="@+id/pref_seekbar_metered_min_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="11sp"
+                android:textColor="@color/app_dialog_text_secondary" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/pref_seekbar_metered_max_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="11sp"
+                android:textColor="@color/app_dialog_text_secondary" />
+
+        </LinearLayout>
+
+    </LinearLayout>
 </LinearLayout>

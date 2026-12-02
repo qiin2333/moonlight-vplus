@@ -9,11 +9,12 @@ internal object DisplayPreferenceValues {
         reverseResolution: Boolean = false,
         fps: Int,
         bitrate: Int,
+        bitratePreferenceKey: String = PreferenceConfiguration.BITRATE_PREF_STRING,
         adaptiveBitrate: Boolean,
         abrMode: String,
         screenCombinationMode: Int
     ): Map<String, Any> {
-        return PreferenceConfiguration.DISPLAY_PREFERENCE_KEYS.associateWith { key ->
+        val values = PreferenceConfiguration.DISPLAY_PREFERENCE_KEYS.associateWith { key ->
             when (key) {
                 PreferenceConfiguration.RESOLUTION_PREF_STRING ->
                     if (nativeResolution) {
@@ -31,6 +32,13 @@ internal object DisplayPreferenceValues {
                     screenCombinationMode.toString()
                 else -> error("Unexpected display preference: $key")
             }
+        }
+        if (bitratePreferenceKey == PreferenceConfiguration.BITRATE_PREF_STRING) {
+            return values
+        }
+        return values.toMutableMap().apply {
+            remove(PreferenceConfiguration.BITRATE_PREF_STRING)
+            put(bitratePreferenceKey, bitrate)
         }
     }
 }

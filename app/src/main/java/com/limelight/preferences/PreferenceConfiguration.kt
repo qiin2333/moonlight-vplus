@@ -122,6 +122,10 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
     var fps = 0
     var resolutionScale = 0
     var bitrate = 0
+    var enableMeteredBitrate = false
+    var meteredBitrate = 0
+    /** Runtime-only key used by an active stream when it persists display changes. */
+    var bitratePreferenceKey: String = BITRATE_PREF_STRING
     var fecPercentage = -2
     var enableAdaptiveBitrate = false
     var abrMode: String = "balanced"  // quality | balanced | lowLatency
@@ -348,11 +352,18 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
             } else {
                 "${width}x${height}"
             }
+            val persistedMeteredBitrate = if (meteredBitrate > 0) {
+                meteredBitrate
+            } else {
+                getDefaultMeteredBitrate(bitrate)
+            }
 
             val editor = prefs.edit()
                 .putString(RESOLUTION_PREF_STRING, resolutionPreference)
                 .putString(FPS_PREF_STRING, fps.toString())
-                .putInt(BITRATE_PREF_STRING, bitrate)
+                .putInt(bitratePreferenceKey, bitrate)
+                .putBoolean(ENABLE_METERED_BITRATE_PREF_STRING, enableMeteredBitrate)
+                .putInt(METERED_BITRATE_PREF_STRING, persistedMeteredBitrate)
                 .putString(VIDEO_FORMAT_PREF_STRING, getVideoFormatPreferenceString(videoFormat))
                 .putString(DECODER_INPUT_BUFFER_MODE_PREF_STRING, decoderInputBufferMode.preferenceValue)
                 .putBoolean(ENABLE_HDR_PREF_STRING, enableHdr)
@@ -468,7 +479,11 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
      * Persist the display settings owned by the in-game bitrate card.
      * These keys match the settings page, and unrelated preferences stay untouched.
      */
-    fun writeDisplayPreferences(context: Context, synchronous: Boolean = false): Boolean {
+    fun writeDisplayPreferences(
+        context: Context,
+        synchronous: Boolean = false,
+        bitratePreferenceKey: String? = null
+    ): Boolean {
         val prefs = PreferenceManager.getDefaultSharedPreferences(context) ?: return false
         return try {
             val editor = prefs.edit()
@@ -479,6 +494,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
                 reverseResolution = reverseResolution,
                 fps = fps,
                 bitrate = bitrate,
+                bitratePreferenceKey = bitratePreferenceKey ?: this.bitratePreferenceKey,
                 adaptiveBitrate = enableAdaptiveBitrate,
                 abrMode = abrMode,
                 screenCombinationMode = screenCombinationMode
@@ -522,7 +538,10 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
      * Persist only the quality/display settings that PcView scene presets own.
      * This keeps scene switching from rewriting unrelated input, audio, or UI prefs.
      */
-    fun writeScenePreferences(context: Context): Boolean {
+    fun writeScenePreferences(
+        context: Context,
+        bitratePreferenceKey: String = BITRATE_PREF_STRING,
+    ): Boolean {
         val prefs = PreferenceManager.getDefaultSharedPreferences(context) ?: return false
 
         return try {
@@ -532,7 +551,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
                     if (isNativeResolution) RES_NATIVE else "${width}x${height}"
                 )
                 .putString(FPS_PREF_STRING, fps.toString())
-                .putInt(BITRATE_PREF_STRING, bitrate)
+                .putInt(bitratePreferenceKey, bitrate)
                 .putBoolean(ADAPTIVE_BITRATE_PREF_STRING, enableAdaptiveBitrate)
                 .putString(ABR_MODE_PREF_STRING, abrMode)
                 .putString(VIDEO_FORMAT_PREF_STRING, getVideoFormatPreferenceString(videoFormat))
@@ -573,6 +592,9 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         copy.isCustomResolution = this.isCustomResolution
         copy.fps = this.fps
         copy.bitrate = this.bitrate
+        copy.enableMeteredBitrate = this.enableMeteredBitrate
+        copy.meteredBitrate = this.meteredBitrate
+        copy.bitratePreferenceKey = this.bitratePreferenceKey
         copy.fecPercentage = this.fecPercentage
         copy.enableAdaptiveBitrate = this.enableAdaptiveBitrate
         copy.abrMode = this.abrMode
@@ -667,6 +689,8 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         private const val BITRATE_PREF_OLD_STRING = "seekbar_bitrate"
         const val ADAPTIVE_BITRATE_PREF_STRING = "checkbox_adaptive_bitrate"
         const val ABR_MODE_PREF_STRING = "list_abr_mode"
+        const val ENABLE_METERED_BITRATE_PREF_STRING = "checkbox_enable_metered_bitrate"
+        const val METERED_BITRATE_PREF_STRING = "seekbar_metered_bitrate_kbps"
         private const val STRETCH_PREF_STRING = "checkbox_stretch_video"
         private const val SOPS_PREF_STRING = "checkbox_enable_sops"
         private const val DISABLE_TOASTS_PREF_STRING = "checkbox_disable_warnings"
@@ -842,6 +866,8 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         const val FPS_PREF_STRING = "list_fps"
         const val BITRATE_PREF_STRING = "seekbar_bitrate_kbps"
         const val AUTO_ADJUST_BITRATE_PREF_STRING = "auto_adjust_bitrate"
+        private const val MIN_BITRATE_KBPS = 500
+        private const val MAX_BITRATE_KBPS = 800000
         val DISPLAY_PREFERENCE_KEYS = setOf(
             RESOLUTION_PREF_STRING,
             FPS_PREF_STRING,
@@ -1238,6 +1264,10 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
             )
         }
 
+        fun getDefaultMeteredBitrate(normalBitrate: Int): Int {
+            return (normalBitrate / 2).coerceIn(MIN_BITRATE_KBPS, MAX_BITRATE_KBPS)
+        }
+
         private fun getVideoFormatValue(context: Context): FormatOption {
             val prefs = PreferenceManager.getDefaultSharedPreferences(context)
             return when (prefs.getString(VIDEO_FORMAT_PREF_STRING, VIDEO_FORMAT_AUTO)) {
@@ -1373,6 +1403,8 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
             FLOAT_BALL_SWIPE_LEFT_ACTION_PREF_STRING,
             FLOAT_BALL_SWIPE_RIGHT_ACTION_PREF_STRING,
             AUTO_ADJUST_BITRATE_PREF_STRING,
+            ENABLE_METERED_BITRATE_PREF_STRING,
+            METERED_BITRATE_PREF_STRING,
             UNLOCK_FPS_STRING,
             SHOW_LOW_RESOLUTION_PRESETS_PREF_STRING
         )
@@ -1383,6 +1415,8 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
             prefs.edit()
                 .remove(BITRATE_PREF_STRING)
                 .remove(BITRATE_PREF_OLD_STRING)
+                .remove(ENABLE_METERED_BITRATE_PREF_STRING)
+                .remove(METERED_BITRATE_PREF_STRING)
                 .remove(HOST_SCALE_PREF_STRING)
                 .remove(LEGACY_RES_FPS_PREF_STRING)
                 .remove(RESOLUTION_PREF_STRING)
@@ -1528,6 +1562,11 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
             if (config.bitrate == 0) {
                 config.bitrate = getDefaultBitrate(context)
             }
+            config.enableMeteredBitrate = prefs.getBoolean(ENABLE_METERED_BITRATE_PREF_STRING, false)
+            config.meteredBitrate = prefs.getInt(
+                METERED_BITRATE_PREF_STRING,
+                getDefaultMeteredBitrate(config.bitrate)
+            ).coerceIn(MIN_BITRATE_KBPS, MAX_BITRATE_KBPS)
 
             config.fecPercentage = when (prefs.getString("list_fec_mode", "host")) {
                 "automatic" -> -1
