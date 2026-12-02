@@ -52,14 +52,20 @@ internal object HostRouteLauncher {
         val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 val preferred = host.preferredRoute
-                val results = withProgress(activity, onCancel) {
-                    if (preferred == null) {
-                        binder.probeRoutes(uuid, forPairing = forPairing)
-                    } else {
-                        val fixed = binder.probeRoute(uuid, preferred, forPairing = forPairing)
-                        if (fixed?.reachable == true && fixed.isCurrentFor(binder.getComputerSnapshot(uuid))) listOf(fixed)
-                        else binder.probeRoutes(uuid, excluding = preferred, forPairing = forPairing)
+                if (preferred != null) {
+                    val fixed = withProgress(activity, onCancel) {
+                        binder.probeRoute(uuid, preferred, forPairing = forPairing)
                     }
+                    if (activity.isFinishing || activity.isDestroyed) return@launch
+                    val session = fixed?.computer
+                    if (session != null && fixed.isCurrentFor(binder.getComputerSnapshot(uuid))) {
+                        onReady(session)
+                        return@launch
+                    }
+                }
+
+                val results = withProgress(activity, onCancel) {
+                    binder.probeRoutes(uuid, excluding = preferred, forPairing = forPairing)
                 }
                 if (activity.isFinishing || activity.isDestroyed) return@launch
                 val latest = binder.getComputerSnapshot(uuid)
@@ -68,17 +74,16 @@ internal object HostRouteLauncher {
                 val chosen = if (preferred == null) {
                     reachable.firstOrNull { it.route.endpoint == active } ?: reachable.firstOrNull()
                 } else {
-                    reachable.firstOrNull { it.route.endpoint == preferred }
-                        ?: chooseFallback(activity, host, preferred, reachable)?.let { backup ->
-                            // The network or pairing can change while the chooser is open.
-                            val current = withProgress(activity, onCancel) {
-                                binder.probeRoute(uuid, backup.route.endpoint, forPairing = forPairing)
-                            }?.takeIf { it.isCurrentFor(binder.getComputerSnapshot(uuid)) }
-                            if (current?.reachable != true) {
-                                Toast.makeText(activity, R.string.error_pc_offline, Toast.LENGTH_SHORT).show()
-                            }
-                            current
+                    chooseFallback(activity, host, preferred, reachable)?.let { backup ->
+                        // The network or pairing can change while the chooser is open.
+                        val current = withProgress(activity, onCancel) {
+                            binder.probeRoute(uuid, backup.route.endpoint, forPairing = forPairing)
+                        }?.takeIf { it.isCurrentFor(binder.getComputerSnapshot(uuid)) }
+                        if (current?.reachable != true) {
+                            Toast.makeText(activity, R.string.error_pc_offline, Toast.LENGTH_SHORT).show()
                         }
+                        current
+                    }
                 }
                 if (activity.isFinishing || activity.isDestroyed) return@launch
                 val session = chosen?.computer

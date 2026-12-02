@@ -406,9 +406,7 @@ class ComputerManagerService : Service() {
             return null
         }
 
-        fun getComputerSnapshot(uuid: String): ComputerDetails? = synchronized(pollingTuples) {
-            pollingTuples.firstOrNull { it.computer.uuid == uuid }?.let { ComputerDetails(it.computer) }
-        }
+        fun getComputerSnapshot(uuid: String): ComputerDetails? = captureRouteInspection(uuid)?.host
 
         fun invalidateStateForComputer(uuid: String) {
             // Lookup and mutation use separate acquisitions: poll threads hold a tuple's
@@ -717,7 +715,9 @@ class ComputerManagerService : Service() {
 
     private fun captureRouteInspection(uuid: String): RouteInspection? = synchronized(pollingTuples) {
         val tuple = pollingTuples.firstOrNull { it.computer.uuid == uuid } ?: return null
-        RouteInspection(tuple, ComputerDetails(tuple.computer), networkGeneration.get(), tuple.pairStateEpoch)
+        val generation = networkGeneration.get()
+        val host = ComputerDetails(tuple.computer).apply { routeNetworkGeneration = generation }
+        RouteInspection(tuple, host, generation, tuple.pairStateEpoch)
     }
 
     private fun isCurrent(request: RouteInspection): Boolean = synchronized(pollingTuples) {

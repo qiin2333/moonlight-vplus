@@ -50,6 +50,7 @@ class ComputerDetails {
     var routeSettingsUpdatedAt = 0L
 
     // Transient attributes
+    internal var routeNetworkGeneration = 0
     internal var routePortVersions: Map<RouteEndpoint, Long> = emptyMap()
     var state: State = State.UNKNOWN
     var activeAddress: AddressTuple? = null
@@ -77,6 +78,7 @@ class ComputerDetails {
         ipv6Address = details.ipv6Address
         preferredRoute = details.preferredRoute
         routeSettingsUpdatedAt = details.routeSettingsUpdatedAt
+        routeNetworkGeneration = details.routeNetworkGeneration
         routePortVersions = details.routePortVersions
     }
 

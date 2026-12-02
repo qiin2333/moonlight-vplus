@@ -17,12 +17,14 @@ data class RouteProbeResult(
     val elapsedMs: Long? = null,
     val computer: ComputerDetails? = null,
     private val initialHttpsPort: Int = route.httpsPort,
-    internal val portVersion: Long = 0
+    internal val portVersion: Long = 0,
+    private val networkGeneration: Int = computer?.routeNetworkGeneration ?: 0
 ) {
     val reachable: Boolean get() = computer != null
 
     internal fun isCurrentFor(host: ComputerDetails?): Boolean {
-        if (host == null || host.ipv6Disabled && ':' in route.endpoint.host) return false
+        if (host == null || networkGeneration != host.routeNetworkGeneration) return false
+        if (host.ipv6Disabled && ':' in route.endpoint.host) return false
         if (portVersion != (host.routePortVersions[route.endpoint] ?: 0L)) return false
         if (computer != null && (computer.uuid != host.uuid || computer.serverCert != host.serverCert)) return false
         val port = host.knownRoutes().find { it.endpoint == route.endpoint }?.httpsPort ?: return false
@@ -51,7 +53,7 @@ internal fun verifiedRouteResult(
     val version = host.routePortVersions[route.endpoint] ?: 0L
     if (host.uuid == null || reply == null || reply.uuid != host.uuid ||
         host.serverCert != null && !reply.hasTrustedRouteState(forPairing)) {
-        return RouteProbeResult(route, portVersion = version)
+        return RouteProbeResult(route, portVersion = version, networkGeneration = host.routeNetworkGeneration)
     }
     val observed = route.copy(httpsPort = reply.httpsPort)
     val session = host.forRoute(observed).apply {

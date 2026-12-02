@@ -12,6 +12,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.preference.PreferenceManager
+import com.limelight.LimeLog
 import com.limelight.binding.audio.MicrophoneButtonPreferences
 import com.limelight.binding.input.virtual_controller.OscSettingsButtonStore
 import com.limelight.binding.input.virtual_controller.VirtualControllerConfigurationLoader
@@ -1874,7 +1875,9 @@ class ConfigurationSyncManager(private val context: Context) {
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
         if (timestamp > 0L && prefs.getLong(PREF_PAIRING_STATE_UPDATED_AT, 0L) == 0L) {
             // The fallback includes the database file's mtime, which the upgrade itself changes.
-            prefs.edit().putLong(PREF_PAIRING_STATE_UPDATED_AT, timestamp).commit()
+            if (!prefs.edit().putLong(PREF_PAIRING_STATE_UPDATED_AT, timestamp).commit()) {
+                LimeLog.warning("Could not persist the pairing timestamp before database upgrade")
+            }
         }
         return timestamp
     }

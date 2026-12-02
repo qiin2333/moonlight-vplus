@@ -110,6 +110,19 @@ class HostRouteProbeTest {
         assertFalse(success.isCurrentFor(host))
     }
 
+    @Test fun changingNetworksInvalidatesBothProbeOutcomesEvenWithTheSameEndpointAndPort() {
+        val route = HostRoute(primary, httpsPort = 4810)
+        val request = hostAt(primary, 4810).apply { routeNetworkGeneration = 7 }
+        val success = verifiedRouteResult(request, route, trustedReply(primary, 4820), 10)
+        val failure = verifiedRouteResult(request, route, null, null)
+        val latest = ComputerDetails(request)
+        assertTrue(success.isCurrentFor(latest)) // The optional cache write may leave 4810 in place.
+        assertTrue(failure.isCurrentFor(latest))
+        latest.routeNetworkGeneration++
+        assertFalse(success.isCurrentFor(latest))
+        assertFalse(failure.isCurrentFor(latest))
+    }
+
     @Test fun pairResponsesRequireTheCurrentVersionOfTheContactedEndpoint() {
         val live = hostAt(primary, 0)
         val tuple = PollingTuple(live, null)
