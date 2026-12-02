@@ -36,8 +36,6 @@
     <string name="connection_foreign_session_quit">Denna session startades av en annan enhet. Avsluta den på den enheten eller på PC:n. (Felkod: %1$d)</string>
     <string name="connection_app_minimized">Programmet är minimerat. Återställ det på PC:n eller avsluta sessionen och börja strömma igen.</string>
     <string name="addpc_ipv6_hint">\n\nKontrollera följande för IPv6:\n1. Modemets brandvägg tillåter IPv6-trafik.\n2. IPv6-portvidarebefordran är aktiverat på routern.\n3. IPv6-brandväggsinställningarna på värden.</string>
-    <string name="address_selection_title">Välj en anslutningsadress</string>
-    <string name="address_host_name">Värdnamn</string>
     <string name="keyboard_tab_main">Huvud</string>
     <string name="keyboard_tab_nav">Nav.</string>
     <string name="keyboard_tab_num">Num.</string>
@@ -106,7 +104,6 @@
     <string name="address_remote">Fjärrnätverk</string>
     <string name="address_manual">Manuell adress</string>
     <string name="address_ipv6">IPv6-nätverk</string>
-    <string name="address_other">Annat nätverk</string>
     <string name="crown_delete_prefix">"Ta bort: "</string>
     <string name="keyboard_full">Fullständig</string>
     <string name="easytier_nat_other">Annan typ (%1$d)</string>

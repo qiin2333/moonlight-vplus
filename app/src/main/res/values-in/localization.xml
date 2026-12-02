@@ -36,8 +36,6 @@
     <string name="connection_foreign_session_quit">Sesi ini dimulai oleh perangkat lain. Akhiri di perangkat tersebut atau di PC. (Kode galat: %1$d)</string>
     <string name="connection_app_minimized">Aplikasi diminimalkan. Pulihkan di PC atau akhiri sesi dan mulai streaming lagi.</string>
     <string name="addpc_ipv6_hint">\n\nUntuk IPv6, periksa:\n1. Firewall modem mengizinkan lalu lintas IPv6.\n2. Penerusan porta IPv6 aktif di router.\n3. Pengaturan firewall IPv6 di host.</string>
-    <string name="address_selection_title">Pilih alamat koneksi</string>
-    <string name="address_host_name">Nama host</string>
     <string name="keyboard_tab_main">Utama</string>
     <string name="keyboard_tab_nav">Navig.</string>
     <string name="keyboard_tab_num">Angka</string>
@@ -106,7 +104,6 @@
     <string name="address_remote">Jaringan jarak jauh</string>
     <string name="address_manual">Alamat manual</string>
     <string name="address_ipv6">Jaringan IPv6</string>
-    <string name="address_other">Jaringan lain</string>
     <string name="crown_delete_prefix">"Hapus: "</string>
     <string name="keyboard_full">Penuh</string>
     <string name="easytier_nat_other">Tipe lain (%1$d)</string>

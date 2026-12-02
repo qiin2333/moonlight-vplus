@@ -36,8 +36,6 @@
     <string name="connection_foreign_session_quit">Ezt a munkamenetet egy másik eszköz indította. Fejezd be ott vagy a PC-n. (Hibakód: %1$d)</string>
     <string name="connection_app_minimized">Az alkalmazás minimalizálva van. Állítsd vissza a PC-n, vagy zárd le a munkamenetet, és indítsd újra a továbbítást.</string>
     <string name="addpc_ipv6_hint">\n\nIPv6 esetén ellenőrizd:\n1. A modem tűzfala engedi az IPv6-forgalmat.\n2. Az IPv6-porttovábbítás be van kapcsolva a routeren.\n3. A gazdagép IPv6-tűzfal-beállításai.</string>
-    <string name="address_selection_title">Válassz kapcsolati címet</string>
-    <string name="address_host_name">Gazdanév</string>
     <string name="keyboard_tab_main">Fő</string>
     <string name="keyboard_tab_nav">Navig.</string>
     <string name="keyboard_tab_num">Szám</string>
@@ -106,7 +104,6 @@
     <string name="address_remote">Távoli hálózat</string>
     <string name="address_manual">Kézi cím</string>
     <string name="address_ipv6">IPv6-hálózat</string>
-    <string name="address_other">Egyéb hálózat</string>
     <string name="crown_delete_prefix">"Törlés: "</string>
     <string name="keyboard_full">Teljes</string>
     <string name="easytier_nat_other">Egyéb típus (%1$d)</string>

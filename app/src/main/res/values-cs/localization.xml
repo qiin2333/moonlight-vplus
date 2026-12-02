@@ -36,8 +36,6 @@
     <string name="connection_foreign_session_quit">Tuto relaci spustilo jiné zařízení. Ukončete ji na tomto zařízení nebo na PC. (Kód chyby: %1$d)</string>
     <string name="connection_app_minimized">Aplikace je minimalizována. Obnovte ji na PC nebo ukončete relaci a spusťte streamování znovu.</string>
     <string name="addpc_ipv6_hint">\n\nPro IPv6 zkontrolujte:\n1. Firewall modemu povoluje provoz IPv6.\n2. Přesměrování portů IPv6 je na routeru povoleno.\n3. Nastavení firewallu IPv6 na hostiteli.</string>
-    <string name="address_selection_title">Zvolte adresu připojení</string>
-    <string name="address_host_name">Název hostitele</string>
     <string name="keyboard_tab_main">Hlavní</string>
     <string name="keyboard_tab_nav">Navig.</string>
     <string name="keyboard_tab_num">Num.</string>
@@ -106,7 +104,6 @@
     <string name="address_remote">Vzdálená síť</string>
     <string name="address_manual">Ruční adresa</string>
     <string name="address_ipv6">Síť IPv6</string>
-    <string name="address_other">Jiná síť</string>
     <string name="crown_delete_prefix">"Odstranit: "</string>
     <string name="keyboard_full">Celá</string>
     <string name="easytier_nat_other">Jiný typ (%1$d)</string>

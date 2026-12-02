@@ -455,6 +455,35 @@ class ConfigurationSyncMergeTest {
     }
 
     @Test
+    fun legacyPairingBackupPreservesRoutesButNewerAutomaticChoiceClearsPin() {
+        fun backup(timestamp: Long, pinned: Boolean? = null): String {
+            val pairing = pairingState(updatedAt = timestamp, computerUuid = "gaming-pc")
+            val host = pairing.getAsJsonArray("computers")[0].asJsonObject
+            if (pinned != null) {
+                val endpoint = pairingAddress("Office.Example", 41234)
+                host.add("routes", JsonArray().apply { add(endpoint.deepCopy().apply {
+                    addProperty("httpsPort", 42000)
+                }) })
+                host.add("preferredRoute", if (pinned) endpoint else null)
+            }
+            return syncPackage("local", pairingState = pairing)
+        }
+        fun merged(vararg backups: String): JsonObject {
+            val output = ConfigurationSyncManager.mergeSyncPackagesForTest(backups.toList())
+            return sections(output).getAsJsonObject("pairing").getAsJsonArray("computers")[0].asJsonObject
+        }
+        val pinned = backup(1, pinned = true)
+        val inherited = merged(pinned, backup(2))
+        assertEquals("office.example", inherited["preferredRoute"].asJsonObject["address"].asString)
+        assertEquals(42000, inherited["routes"].asJsonArray[0].asJsonObject["httpsPort"].asInt)
+
+        val auto = backup(3, pinned = false)
+        val newestLegacy = backup(4)
+        assertTrue(merged(newestLegacy, pinned, auto)["preferredRoute"].isJsonNull)
+        assertTrue(merged(auto, pinned, newestLegacy)["preferredRoute"].isJsonNull)
+    }
+
+    @Test
     fun mergeChoosesNewerPairingSnapshotAsWhole() {
         val older = syncPackage(
             deviceId = "device-a",

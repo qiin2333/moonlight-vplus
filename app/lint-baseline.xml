@@ -4135,17 +4135,6 @@
     <issue
         id="UseAppTint"
         message="Must use `app:tint` instead of `android:tint`"
-        errorLine1="        android:tint=&quot;@color/theme_pink_primary&quot;"
-        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/layout/address_list_item.xml"
-            line="41"
-            column="9"/>
-    </issue>
-
-    <issue
-        id="UseAppTint"
-        message="Must use `app:tint` instead of `android:tint`"
         errorLine1="                android:tint=&quot;@color/app_dialog_accent_color&quot;"
         errorLine2="                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
         <location
@@ -12417,39 +12406,6 @@
             file="src/main/res/layout-land/activity_pc_view.xml"
             line="198"
             column="13"/>
-    </issue>
-
-    <issue
-        id="HardcodedText"
-        message="Hardcoded string &quot;192.168.1.100:47989&quot;, should use `@string` resource"
-        errorLine1="            android:text=&quot;192.168.1.100:47989&quot;"
-        errorLine2="            ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/layout/address_list_item.xml"
-            line="19"
-            column="13"/>
-    </issue>
-
-    <issue
-        id="HardcodedText"
-        message="Hardcoded string &quot;Choose a connection address&quot;, should use `@string` resource"
-        errorLine1="        android:text=&quot;Choose a connection address&quot;"
-        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/layout/address_selection_dialog.xml"
-            line="11"
-            column="9"/>
-    </issue>
-
-    <issue
-        id="HardcodedText"
-        message="Hardcoded string &quot;Host name&quot;, should use `@string` resource"
-        errorLine1="        android:text=&quot;Host name&quot;"
-        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/layout/address_selection_dialog.xml"
-            line="22"
-            column="9"/>
     </issue>
 
     <issue

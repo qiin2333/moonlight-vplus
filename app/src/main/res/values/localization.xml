@@ -36,8 +36,6 @@
     <string name="connection_foreign_session_quit">This session was started by another device. End it on that device or the PC. (Error code: %1$d)</string>
     <string name="connection_app_minimized">The application is minimized. Restore it on the PC or quit the session and start streaming again.</string>
     <string name="addpc_ipv6_hint">\n\nFor IPv6, check:\n1. IPv6 traffic is allowed by the modem firewall.\n2. IPv6 port forwarding is enabled on the router.\n3. IPv6 firewall settings on the host.</string>
-    <string name="address_selection_title">Choose a connection address</string>
-    <string name="address_host_name">Host name</string>
     <string name="keyboard_tab_main">Main</string>
     <string name="keyboard_tab_main_short">M</string>
     <string name="keyboard_tab_nav">Nav</string>
@@ -116,7 +114,6 @@
     <string name="address_remote">Remote network</string>
     <string name="address_manual">Manual address</string>
     <string name="address_ipv6">IPv6 network</string>
-    <string name="address_other">Other network</string>
     <string name="crown_delete_prefix">"Delete: "</string>
     <string name="keyboard_full">Full</string>
     <string name="easytier_nat_other">Other type (%1$d)</string>

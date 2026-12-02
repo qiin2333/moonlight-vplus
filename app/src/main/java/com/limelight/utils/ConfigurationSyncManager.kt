@@ -12,6 +12,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.preference.PreferenceManager
+import com.limelight.LimeLog
 import com.limelight.binding.audio.MicrophoneButtonPreferences
 import com.limelight.binding.input.virtual_controller.OscSettingsButtonStore
 import com.limelight.binding.input.virtual_controller.VirtualControllerConfigurationLoader
@@ -20,12 +21,14 @@ import com.limelight.binding.input.advance_setting.config.PageConfigController
 import com.limelight.binding.input.advance_setting.sqlite.SuperConfigDatabaseHelper
 import com.limelight.binding.input.advance_setting.DirectConfigTransfer
 import com.limelight.computers.ComputerDatabaseManager
+import com.limelight.computers.ComputerManagerService
 import com.limelight.preferences.BackgroundSource
 import com.limelight.preferences.CustomResolutionsStore
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.TouchPointerPresetPreferences
 import com.limelight.preferences.TouchpadInputPreferences
 import com.limelight.nvstream.http.ComputerDetails
+import com.limelight.nvstream.http.HostRouteJson
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -1703,12 +1706,12 @@ class ConfigurationSyncManager(private val context: Context) {
             val computers = pairing.optJSONArray(KEY_PAIRING_COMPUTERS) ?: JSONArray()
             for (i in 0 until computers.length()) {
                 val encoded = computers.optJSONObject(i)
-                val decoded = encoded?.let { decodeComputer(it) }
+                val decoded = encoded?.let { decodeComputer(it, pairing.optLong(KEY_UPDATED_AT)) }
                 if (decoded == null) {
                     failed++
                     continue
                 }
-                if (manager.updateComputer(decoded)) {
+                if (ComputerManagerService.restoreComputer(manager, decoded, encoded.has(HostRouteJson.ROUTES))) {
                     encoded.optString(KEY_PAIRING_PAIR_NAME).takeIf { it.isNotBlank() }?.let {
                         pairNameEditor.putString(decoded.uuid, it)
                     }
@@ -1806,13 +1809,15 @@ class ConfigurationSyncManager(private val context: Context) {
             .put(KEY_PAIRING_MAC_ADDRESS, details.macAddress ?: "")
             .put(KEY_PAIRING_PAIR_NAME, pairName)
 
+        HostRouteJson.write(output, details.knownRoutes(), details.preferredRoute)
+        output.put(HostRouteJson.UPDATED_AT, details.routeSettingsUpdatedAt)
         details.serverCert?.let {
             output.put(KEY_PAIRING_SERVER_CERTIFICATE, Base64.encodeToString(it.encoded, Base64.NO_WRAP))
         }
         return output
     }
 
-    private fun decodeComputer(encoded: JSONObject): ComputerDetails? {
+    private fun decodeComputer(encoded: JSONObject, pairingUpdatedAt: Long): ComputerDetails? {
         val uuid = encoded.optString(KEY_PAIRING_COMPUTER_UUID).takeIf { it.isNotBlank() }
             ?: return null
         val name = encoded.optString(KEY_PAIRING_COMPUTER_NAME).takeIf { it.isNotBlank() }
@@ -1829,6 +1834,11 @@ class ConfigurationSyncManager(private val context: Context) {
             ipv6Disabled = encoded.optBoolean(KEY_PAIRING_IPV6_DISABLED, false)
             activeAddress = decodeAddress(encoded.optJSONObject(KEY_PAIRING_ACTIVE_ADDRESS))
             httpsPort = encoded.optInt(KEY_PAIRING_HTTPS_PORT, 0)
+            savedRoutes = HostRouteJson.routes(encoded)
+            preferredRoute = HostRouteJson.preferred(encoded)
+            if (encoded.has(HostRouteJson.ROUTES)) {
+                routeSettingsUpdatedAt = encoded.optLong(HostRouteJson.UPDATED_AT, pairingUpdatedAt)
+            }
             macAddress = encoded.optString(KEY_PAIRING_MAC_ADDRESS).takeIf { it.isNotBlank() }
             serverCert = decodeCertificate(encoded.optString(KEY_PAIRING_SERVER_CERTIFICATE))
         }
@@ -1858,6 +1868,18 @@ class ConfigurationSyncManager(private val context: Context) {
             CertificateFactory.getInstance("X.509")
                 .generateCertificate(ByteArrayInputStream(bytes)) as X509Certificate
         }.getOrNull()
+    }
+
+    internal fun preservePairingClockForUpgrade(): Long {
+        val timestamp = pairingUpdatedAt()
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        if (timestamp > 0L && prefs.getLong(PREF_PAIRING_STATE_UPDATED_AT, 0L) == 0L) {
+            // The fallback includes the database file's mtime, which the upgrade itself changes.
+            if (!prefs.edit().putLong(PREF_PAIRING_STATE_UPDATED_AT, timestamp).commit()) {
+                LimeLog.warning("Could not persist the pairing timestamp before database upgrade")
+            }
+        }
+        return timestamp
     }
 
     private fun pairingUpdatedAt(): Long {
@@ -2808,12 +2830,32 @@ class ConfigurationSyncManager(private val context: Context) {
 
             val externalUpdatedAt = externalPairing.optLong(KEY_UPDATED_AT, 0L)
             val localUpdatedAt = localPairing.optLong(KEY_UPDATED_AT, 0L)
-            return when {
+            val winner = when {
                 externalUpdatedAt > localUpdatedAt -> externalPairing
                 localUpdatedAt > externalUpdatedAt -> localPairing
                 pairingSectionContentHashCore(externalPairing) > pairingSectionContentHashCore(localPairing) -> externalPairing
                 else -> localPairing
             }
+            val other = if (winner === externalPairing) localPairing else externalPairing
+            val otherHosts = other.getJSONArray(KEY_PAIRING_COMPUTERS)
+            val settings = (0 until otherHosts.length()).map { otherHosts.getJSONObject(it) }
+                .filter { it.has(HostRouteJson.ROUTES) }
+                .associateBy { it.getString(KEY_PAIRING_COMPUTER_UUID) }
+            val hosts = winner.getJSONArray(KEY_PAIRING_COMPUTERS)
+            for (i in 0 until hosts.length()) {
+                val host = hosts.getJSONObject(i)
+                val saved = settings[host.getString(KEY_PAIRING_COMPUTER_UUID)] ?: continue
+                if (host.optString(KEY_PAIRING_SERVER_CERTIFICATE) != saved.optString(KEY_PAIRING_SERVER_CERTIFICATE)) continue
+                val savedAt = saved.optLong(KEY_ROUTE_SETTINGS_AT, other.optLong(KEY_UPDATED_AT))
+                val currentAt = host.optLong(KEY_ROUTE_SETTINGS_AT, winner.optLong(KEY_UPDATED_AT))
+                // A newer legacy package may carry routes from a much older package. Keep their
+                // original clock so a third package can still supply a newer user choice.
+                if (!host.has(HostRouteJson.ROUTES) || savedAt > currentAt) {
+                    HostRouteJson.write(host, HostRouteJson.routes(saved), HostRouteJson.preferred(saved))
+                    host.put(KEY_ROUTE_SETTINGS_AT, savedAt)
+                }
+            }
+            return winner
         }
 
         private fun normalizedPairingSectionCore(section: JSONObject?): JSONObject {
@@ -2869,6 +2911,16 @@ class ConfigurationSyncManager(private val context: Context) {
                 .put(KEY_PAIRING_MAC_ADDRESS, computer.optString(KEY_PAIRING_MAC_ADDRESS, ""))
                 .put(KEY_PAIRING_PAIR_NAME, computer.optString(KEY_PAIRING_PAIR_NAME, ""))
                 .put(KEY_PAIRING_SERVER_CERTIFICATE, computer.optString(KEY_PAIRING_SERVER_CERTIFICATE, ""))
+                .also { normalized ->
+                    // Older exports lacked route settings. Leave that distinguishable from a
+                    // newer backup whose user explicitly selected automatic routing.
+                    if (computer.has(HostRouteJson.ROUTES)) {
+                        HostRouteJson.write(normalized, HostRouteJson.routes(computer), HostRouteJson.preferred(computer))
+                        if (computer.has(KEY_ROUTE_SETTINGS_AT)) {
+                            normalized.put(KEY_ROUTE_SETTINGS_AT, computer.optLong(KEY_ROUTE_SETTINGS_AT))
+                        }
+                    }
+                }
         }
 
         private fun normalizedPairingAddressCore(address: JSONObject?): Any {
@@ -3148,6 +3200,7 @@ class ConfigurationSyncManager(private val context: Context) {
         private const val KEY_ENCRYPTION_VERSION = "version"
         private const val KEY_PAIRING_ACTIVE_ADDRESS = "activeAddress"
         private const val KEY_PAIRING_ADDRESS = "address"
+        private const val KEY_ROUTE_SETTINGS_AT = HostRouteJson.UPDATED_AT
         private const val KEY_PAIRING_CLIENT_CERTIFICATE = "clientCertificatePem"
         private const val KEY_PAIRING_CLIENT_PRIVATE_KEY = "clientPrivateKeyPkcs8"
         private const val KEY_PAIRING_COMPUTER_NAME = "name"

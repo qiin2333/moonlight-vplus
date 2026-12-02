@@ -5,16 +5,23 @@ import java.io.IOException
 import java.io.StringReader
 import java.net.Inet4Address
 import java.net.InetAddress
-import java.util.HashSet
+import java.net.ConnectException
+import java.security.cert.X509Certificate
+import java.util.concurrent.TimeUnit
 import java.util.LinkedList
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 import com.limelight.LimeLog
 import com.limelight.binding.PlatformBinding
 import com.limelight.discovery.DiscoveryService
 import com.limelight.nvstream.http.ComputerDetails
+import com.limelight.nvstream.http.HostRoute
+import com.limelight.nvstream.http.RouteEndpoint
+import com.limelight.nvstream.http.RouteSource
+import com.limelight.nvstream.http.HttpRequestDeadline
 import com.limelight.nvstream.http.HostHttpResponseException
 import com.limelight.nvstream.http.NvApp
 import com.limelight.nvstream.http.NvHTTP
@@ -28,6 +35,10 @@ import com.limelight.utils.HostCacheKey
 import com.limelight.utils.NetHelper
 import com.limelight.utils.ServerHelper
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineStart
@@ -49,11 +60,14 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.SharedPreferences
+import android.database.sqlite.SQLiteException
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -79,8 +93,10 @@ class ComputerManagerService : Service() {
 
     private lateinit var idManager: IdentityManager
     private val pollingTuples = LinkedList<PollingTuple>()
-    private val activePollFlights = ConcurrentHashMap<String, PollFlight>()
-    private val recentPollResults = ConcurrentHashMap<String, RecentPoll>()
+    private var removalSerial = 0L
+    private val lastRemoval = mutableMapOf<String, Long>()
+    private val activePollFlights = ConcurrentHashMap<PollKey, PollFlight>()
+    private val recentPollResults = ConcurrentHashMap<PollKey, RecentPoll>()
 
     // Flow 版数据流。所有计算机状态更新从这里发射。
     private val _computerUpdates = MutableSharedFlow<ComputerDetails>(
@@ -107,6 +123,9 @@ class ComputerManagerService : Service() {
     // Service 生命周期作用域，用于所有后台协程（轮询、STUN 等）。onDestroy 时 cancel。
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    private val networkGeneration = AtomicInteger()
+    private val endpointProbes = HostRouteProbe<EndpointRequest, EndpointReply?>(serviceScope, 8)
+    private var legacyNetworkReceiver: BroadcastReceiver? = null
     private lateinit var networkCallback: ConnectivityManager.NetworkCallback
 
     // 网络诊断和动态超时管理
@@ -139,56 +158,58 @@ class ComputerManagerService : Service() {
 
     // Returns true if the details object was modified
     @Throws(InterruptedException::class)
-    private fun runPoll(details: ComputerDetails, newPc: Boolean, offlineCount: Int): Boolean {
-        if (!getLocalDatabaseReference()) {
-            return false
-        }
-
-        val pollTriesBeforeOffline = if (details.state == ComputerDetails.State.UNKNOWN)
-            INITIAL_POLL_TRIES else OFFLINE_POLL_TRIES
-
+    private fun runPoll(
+        details: ComputerDetails, newPc: Boolean, offlineCount: Int, addedAt: Long = 0L,
+        advertised: Set<RouteEndpoint> = emptySet(), existing: RouteInspection? = null
+    ): Boolean {
+        if (!getLocalDatabaseReference()) return false
         activePolls.incrementAndGet()
-
         try {
-            if (!pollComputer(details)) {
-                if (!newPc && offlineCount < pollTriesBeforeOffline) {
-                    releaseLocalDatabaseReference()
-                    return false
+            val tries = if (details.state == ComputerDetails.State.UNKNOWN) INITIAL_POLL_TRIES else OFFLINE_POLL_TRIES
+            val (key, reply) = pollComputer(details)
+            synchronized(hostWrites) {
+                if (!isPollCurrent(key)) return false
+                val uuid = reply?.uuid ?: details.uuid ?: return false
+                if (newPc) {
+                    if ((lastRemoval[uuid] ?: 0L) > addedAt) return false
+                    // A rediscovery is detached from the live host while its supplied endpoints are verified.
+                    if (existing != null) {
+                        if (!isCurrent(existing)) return false
+                    } else if (findPollingTuple(details) != null) return false
+                } else if (findPollingTuple(details)?.computer !== details) return false
+                if (reply == null) {
+                    if (newPc || offlineCount < tries) return false
+                    details.state = ComputerDetails.State.OFFLINE
+                } else {
+                    val stored = dbManager.getComputerByUUID(uuid)
+                    val updated = synchronized(pollingTuples) {
+                        val live = existing?.tuple?.computer ?: details
+                        val reconciled = reply.withCurrentPollPorts(key.expectedPorts, live, key.portVersions)
+                        ComputerDetails(details).apply { update(PairStateTrust.sanitizePollResult(live, reconciled)) }
+                    }
+                    for (addr in updated.availableAddresses) {
+                        val endpoint = RouteEndpoint.from(addr)
+                        if (endpoint in advertised) updated.recordRoute(HostRoute(endpoint, sources = setOf(RouteSource.MDNS)))
+                    }
+                    val merged = stored?.also { it.update(updated) } ?: updated
+                    if (merged.canRefreshRemoteAddressWithStun) {
+                        cachedStunAddress(updated)?.let(merged::updateStunRemoteAddress)
+                    }
+                    if (!dbManager.updateComputer(merged, allowInsert = newPc)) return false
+                    synchronized(pollingTuples) {
+                        details.update(updated)
+                        details.remoteAddress = merged.remoteAddress
+                        details.remoteAddressFromStun = merged.remoteAddressFromStun
+                        if (newPc) addTuple(merged) else key.tuple?.refreshRoutePortVersions()
+                    }
                 }
-                details.state = ComputerDetails.State.OFFLINE
+                emitComputerUpdate(findPollingTuple(details)?.computer ?: details)
+                return true
             }
-        } catch (e: InterruptedException) {
-            releaseLocalDatabaseReference()
-            throw e
         } finally {
             activePolls.decrementAndGet()
+            releaseLocalDatabaseReference()
         }
-
-        if (details.state == ComputerDetails.State.ONLINE) {
-            val existingComputer = dbManager.getComputerByUUID(details.uuid!!)
-
-            if (!newPc && existingComputer == null) {
-                releaseLocalDatabaseReference()
-                return false
-            }
-
-            val updatedComputer = existingComputer ?: details
-            existingComputer?.update(details)
-            // The normal poll owns host updates; the STUN worker publishes only an immutable cache value.
-            if (updatedComputer.canRefreshRemoteAddressWithStun) {
-                cachedStunAddress(details)?.let(updatedComputer::updateStunRemoteAddress)
-            }
-            details.remoteAddress = updatedComputer.remoteAddress?.let { ComputerDetails.AddressTuple(it.address, it.port) }
-            details.remoteAddressFromStun = updatedComputer.remoteAddressFromStun
-            dbManager.updateComputer(updatedComputer)
-        }
-
-        if (!newPc || details.state == ComputerDetails.State.ONLINE) {
-            emitComputerUpdate(details)
-        }
-
-        releaseLocalDatabaseReference()
-        return true
     }
 
     private fun startPollingInternal() {
@@ -203,15 +224,23 @@ class ComputerManagerService : Service() {
                 }
                 emitComputerUpdate(tuple.computer)
                 if (tuple.job == null) {
-                    tuple.job = createPollingJob(tuple)
+                    startPollingJob(tuple)
                 }
             }
         }
     }
 
-    private fun createPollingJob(tuple: PollingTuple): Job = serviceScope.launch {
+    private fun startPollingJob(tuple: PollingTuple) {
+        val job = serviceScope.launch(start = CoroutineStart.LAZY) { pollUntilStopped(tuple) }
+        // Publish the job before the polling loop checks that it still owns this host.
+        tuple.job = job
+        job.start()
+    }
+
+    private suspend fun pollUntilStopped(tuple: PollingTuple) {
+        val context = currentCoroutineContext()
         var offlineCount = 0
-        while (isActive && pollingActive && tuple.job === coroutineContext[Job]) {
+        while (context.isActive && pollingActive && tuple.job === context[Job]) {
             try {
                 tuple.nextProbeDelayMs = 0
                 val polled = runInterruptible {
@@ -311,6 +340,9 @@ class ComputerManagerService : Service() {
             this@ComputerManagerService.markComputerNotPaired(computer, source)
         }
 
+        fun pairComputer(computer: ComputerDetails, http: NvHTTP, pin: String): PairingManager.PairResult =
+            this@ComputerManagerService.pairComputer(computer, http, pin)
+
         fun verifyCurrentPairState(computer: ComputerDetails, source: String): PairStateVerificationResult {
             return this@ComputerManagerService.verifyCurrentPairState(computer, source)
         }
@@ -319,9 +351,24 @@ class ComputerManagerService : Service() {
             this@ComputerManagerService.onUnbind(null)
         }
 
-        fun createAppListPoller(computer: ComputerDetails): ApplistPoller {
-            return ApplistPoller(computer)
+        fun getAppListPoller(host: ComputerDetails, route: HostRoute?, previous: ApplistPoller?): ApplistPoller? {
+            val canonical = host.uuid?.let(::getComputer)?.takeIf { it.serverCert == host.serverCert }
+            if (canonical != null && previous?.matches(canonical, route) == true) return previous
+            previous?.stop()
+            return canonical?.let { ApplistPoller(it, route) }
         }
+
+        suspend fun probeRoutes(uuid: String, excluding: RouteEndpoint? = null, forPairing: Boolean = false): List<RouteProbeResult> =
+            probeKnownRoutes(uuid, null, excluding, forPairing)
+
+        suspend fun probeRoute(uuid: String, endpoint: RouteEndpoint, forPairing: Boolean = false): RouteProbeResult? =
+            probeKnownRoutes(uuid, endpoint, forPairing = forPairing).firstOrNull()
+
+        fun setPreferredRoute(uuid: String, endpoint: RouteEndpoint?): Boolean =
+            editRouteSettings(uuid) { dbManager.setPreferredRoute(uuid, endpoint) }
+
+        fun addManualRoute(uuid: String, endpoint: RouteEndpoint, label: String?): Boolean =
+            editRouteSettings(uuid) { dbManager.addManualRoute(uuid, endpoint, label) }
 
         fun setForegroundComputer(uuid: String?) {
             if (uuid.isNullOrEmpty()) {
@@ -358,6 +405,8 @@ class ComputerManagerService : Service() {
             }
             return null
         }
+
+        fun getComputerSnapshot(uuid: String): ComputerDetails? = captureRouteInspection(uuid)?.host
 
         fun invalidateStateForComputer(uuid: String) {
             // Lookup and mutation use separate acquisitions: poll threads hold a tuple's
@@ -477,6 +526,38 @@ class ComputerManagerService : Service() {
         }
     }
 
+    private fun editRouteSettings(uuid: String, edit: () -> Boolean): Boolean {
+        if (!getLocalDatabaseReference()) return false
+        try {
+            // Serialize preference writes and their publication, without waiting for a host's network I/O.
+            synchronized(hostWrites) {
+                val tuple = synchronized(pollingTuples) { pollingTuples.firstOrNull { it.computer.uuid == uuid } } ?: return false
+                val current = tuple.computer
+                if (!edit()) return false
+                val saved = dbManager.getComputerByUUID(uuid) ?: return false
+                synchronized(pollingTuples) {
+                    for (route in saved.savedRoutes) current.recordRoute(route)
+                    current.preferredRoute = saved.preferredRoute
+                    current.routeSettingsUpdatedAt = saved.routeSettingsUpdatedAt
+                    current.ipv6Disabled = saved.ipv6Disabled
+                    if (current.ipv6Disabled) {
+                        current.ipv6Address = null
+                        if (ComputerDetails.isIpv6Address(current.activeAddress)) {
+                            current.activeAddress = null
+                            current.httpsPort = 0
+                        }
+                        current.availableAddresses.removeAll(ComputerDetails::isIpv6Address)
+                    }
+                    tuple.refreshRoutePortVersions()
+                }
+                emitComputerUpdate(current)
+                return true
+            }
+        } finally {
+            releaseLocalDatabaseReference()
+        }
+    }
+
     private fun createDiscoveryListener(): MdnsDiscoveryListener {
         return object : MdnsDiscoveryListener {
             override fun notifyComputerAdded(computer: MdnsComputer) {
@@ -490,7 +571,7 @@ class ComputerManagerService : Service() {
                 }
 
                 try {
-                    if (!addComputerBlocking(details)) {
+                    if (!addComputerBlocking(details, fromMdns = true)) {
                         LimeLog.warning("Auto-discovered PC failed to respond: $details")
                     }
                 } catch (e: InterruptedException) {
@@ -511,8 +592,9 @@ class ComputerManagerService : Service() {
             for (tuple in pollingTuples) {
                 if (tuple.computer.uuid == details.uuid) {
                     tuple.computer.update(details)
+                    tuple.refreshRoutePortVersions()
                     if (pollingActive && tuple.job == null) {
-                        tuple.job = createPollingJob(tuple)
+                        startPollingJob(tuple)
                     }
                     return
                 }
@@ -520,146 +602,234 @@ class ComputerManagerService : Service() {
 
             val tuple = PollingTuple(details, null)
             if (pollingActive) {
-                tuple.job = createPollingJob(tuple)
+                startPollingJob(tuple)
             }
             pollingTuples.add(tuple)
         }
     }
 
-    @Throws(InterruptedException::class)
-    fun addComputerBlocking(fakeDetails: ComputerDetails): Boolean {
-        if (pollComputer(fakeDetails)) {
-            synchronized(pollingTuples) {
-                for (tuple in pollingTuples) {
-                    if (tuple.computer.uuid == fakeDetails.uuid) {
-                        fakeDetails.serverCert = tuple.computer.serverCert
-                        break
-                    }
-                }
+    // Called after the restore transaction commits, with hostWrites held.
+    private fun publishRestoredHost(saved: ComputerDetails) {
+        val uuid = requireNotNull(saved.uuid)
+        synchronized(pollingTuples) {
+            val tuple = pollingTuples.firstOrNull { it.computer.uuid == uuid }
+            if (tuple == null) {
+                addTuple(saved)
+                emitComputerUpdate(saved)
+                return
             }
-            runPoll(fakeDetails, true, 0)
-        }
+            val current = tuple.computer
+            val routes = saved.knownRoutes().associateBy { it.endpoint }
+            if (saved.serverCert == current.serverCert && saved.preferredRoute == current.preferredRoute &&
+                saved.ipv6Disabled == current.ipv6Disabled && current.knownRoutes().associateBy { it.endpoint } == routes) {
+                current.routeSettingsUpdatedAt = saved.routeSettingsUpdatedAt
+                return
+            }
+            tuple.pairStateEpoch++
+            recentPollResults.keys.removeAll { it.uuid == uuid }
+            endpointProbes.invalidate { it.uuid == uuid }
+            if (saved.serverCert != current.serverCert) {
+                tuple.job?.cancel()
+                pollingTuples.remove(tuple)
+                HostCacheKey.fromUuid(uuid)?.let { CacheHelper.deleteCacheFile(cacheDir, "applist", it) }
+                sendAppListWidgetRefresh(uuid)
+                addTuple(saved)
+                emitComputerUpdate(saved)
+                return
+            }
 
-        if (fakeDetails.state == ComputerDetails.State.ONLINE) {
-            LimeLog.info("New PC (${fakeDetails.name}) is UUID ${fakeDetails.uuid}")
-            addTuple(fakeDetails)
-            populateExternalAddress(fakeDetails)
-            return true
+            // Keep references held by the grid and app-list poller, replacing the saved candidates
+            // rather than merging addresses and labels which the backup may have removed.
+            current.localAddress = saved.localAddress
+            current.remoteAddress = saved.remoteAddress
+            current.remoteAddressFromStun = saved.remoteAddressFromStun
+            current.manualAddress = saved.manualAddress
+            current.ipv6Address = saved.ipv6Address
+            current.ipv6Disabled = saved.ipv6Disabled
+            current.savedRoutes = saved.savedRoutes
+            current.preferredRoute = saved.preferredRoute
+            current.routeSettingsUpdatedAt = saved.routeSettingsUpdatedAt
+            current.availableAddresses.removeAll {
+                RouteEndpoint.fromLegacy(it) !in routes || saved.ipv6Disabled && ComputerDetails.isIpv6Address(it)
+            }
+            val active = routes[RouteEndpoint.fromLegacy(current.activeAddress)]
+            if (active == null || saved.ipv6Disabled && ComputerDetails.isIpv6Address(current.activeAddress) ||
+                active.httpsPort != current.httpsPort) {
+                current.activeAddress = saved.activeAddress?.takeUnless { saved.ipv6Disabled && ComputerDetails.isIpv6Address(it) }
+                current.httpsPort = if (current.activeAddress == null) 0 else saved.httpsPort
+                current.state = ComputerDetails.State.UNKNOWN
+                current.pairStateTrusted = false
+                current.serverInfoTrustedByCert = false
+            }
+            tuple.refreshRoutePortVersions()
+            emitComputerUpdate(current)
         }
-        return false
+    }
+
+    @Throws(InterruptedException::class)
+    fun addComputerBlocking(fakeDetails: ComputerDetails, fromMdns: Boolean = false): Boolean {
+        val addedAt = synchronized(hostWrites) { removalSerial }
+        val supplied = ComputerDetails(fakeDetails)
+        val advertised = if (fromMdns) supplied.knownRoutes().map { it.endpoint }.toSet() else emptySet()
+        val discovery = pollComputer(supplied)
+        if (!isPollCurrent(discovery.key)) return false
+        val uuid = discovery.reply?.uuid ?: return false
+        supplied.uuid = uuid
+        val existing = captureRouteInspection(uuid)
+        if (existing != null) {
+            supplied.serverCert = existing.host.serverCert
+            supplied.ipv6Disabled = existing.host.ipv6Disabled
+        }
+        // Verify only the supplied endpoints. The initial unauthenticated serverinfo is for
+        // discovering the UUID, not for supplying alternative destinations to a paired host.
+        if (!runPoll(supplied, true, 0, addedAt, advertised, existing)) return false
+        fakeDetails.update(supplied)
+        populateExternalAddress(fakeDetails)
+        return true
     }
 
     fun removeComputer(computer: ComputerDetails) {
+        val uuid = computer.uuid ?: return
         if (!getLocalDatabaseReference()) return
-
-        dbManager.deleteComputer(computer)
-
-        synchronized(pollingTuples) {
-            val iterator = pollingTuples.iterator()
-            while (iterator.hasNext()) {
-                val tuple = iterator.next()
-                if (tuple.computer.uuid == computer.uuid) {
-                    tuple.job?.cancel()
-                    tuple.job = null
-                    iterator.remove()
-                    break
+        try {
+            synchronized(hostWrites) {
+                lastRemoval[uuid] = ++removalSerial
+                dbManager.deleteComputer(computer)
+                synchronized(pollingTuples) {
+                    val tuple = pollingTuples.firstOrNull { it.computer.uuid == uuid }
+                    tuple?.job?.cancel()
+                    pollingTuples.remove(tuple)
+                    recentPollResults.keys.removeAll { it.uuid == uuid }
+                    endpointProbes.invalidate { it.uuid == uuid }
                 }
             }
+        } finally {
+            releaseLocalDatabaseReference()
         }
-
-        releaseLocalDatabaseReference()
     }
 
     fun updateComputer(computer: ComputerDetails) {
-        if (!getLocalDatabaseReference()) return
-
-        dbManager.updateComputer(computer)
-
-        synchronized(pollingTuples) {
-            for (tuple in pollingTuples) {
-                if (tuple.computer.uuid == computer.uuid) {
-                    tuple.computer.update(computer)
-                    break
-                }
-            }
-        }
-
-        releaseLocalDatabaseReference()
+        val uuid = computer.uuid ?: return
+        editRouteSettings(uuid) { dbManager.setIpv6Disabled(uuid, computer.ipv6Disabled) }
     }
 
-    private fun markComputerNotPaired(computer: ComputerDetails, source: String) {
-        val uuid = computer.uuid
-        LimeLog.warning("$source reported not paired for ${computer.name ?: uuid}; marking host not paired")
+    private fun captureRouteInspection(uuid: String): RouteInspection? = synchronized(pollingTuples) {
+        val tuple = pollingTuples.firstOrNull { it.computer.uuid == uuid } ?: return null
+        val generation = networkGeneration.get()
+        val host = ComputerDetails(tuple.computer).apply { routeNetworkGeneration = generation }
+        RouteInspection(tuple, host, generation, tuple.pairStateEpoch)
+    }
 
-        var canonicalComputer = computer
-        var canonicalTuple: PollingTuple? = null
-        synchronized(pollingTuples) {
-            if (uuid != null) {
-                for (tuple in pollingTuples) {
-                    if (tuple.computer.uuid == uuid) {
-                        canonicalComputer = tuple.computer
-                        canonicalTuple = tuple
-                        break
+    private fun isCurrent(request: RouteInspection): Boolean = synchronized(pollingTuples) {
+        request.isCurrentIn(pollingTuples, networkGeneration.get())
+    }
+
+    private fun pairComputer(computer: ComputerDetails, http: NvHTTP, pin: String): PairingManager.PairResult {
+        val failed = PairingManager.PairResult(PairingManager.PairState.FAILED, null)
+        val uuid = computer.uuid ?: return failed
+        val request = captureRouteInspection(uuid) ?: return failed
+        if (request.host.serverCert != computer.serverCert) return failed
+        val endpoint = RouteEndpoint.fromLegacy(computer.activeAddress) ?: return failed
+        val initialPort = http.httpsPort
+        val manager = http.pairingManager
+        val result = manager.pair(http.getServerInfo(true), pin)
+        if (result.state != PairingManager.PairState.PAIRED) return result
+        val certificate = manager.pairedCert ?: return failed
+        if (!getLocalDatabaseReference()) return failed
+        try {
+            synchronized(request.tuple.networkLock) {
+                synchronized(hostWrites) {
+                    if (!isCurrent(request) ||
+                        !request.acceptsPairResponse(RoutePortChange(endpoint, initialPort, http.httpsPort))) return failed
+                    val canonical = request.tuple.computer
+                    val saved = ComputerDetails(canonical).apply { serverCert = certificate }
+                    if (!dbManager.updateComputer(saved, allowInsert = false)) return failed
+                    synchronized(pollingTuples) {
+                        request.tuple.pairStateEpoch++
+                        fun acceptPairing(host: ComputerDetails) {
+                            host.serverCert = certificate
+                            host.pairState = PairingManager.PairState.PAIRED
+                            host.serverInfoTrustedByCert = false
+                            host.pairStateTrusted = false
+                        }
+                        acceptPairing(canonical)
+                        if (computer !== canonical) acceptPairing(computer)
+                    }
+                    recentPollResults.keys.removeAll { it.uuid == uuid }
+                    endpointProbes.invalidate { it.uuid == uuid }
+                    emitComputerUpdate(canonical)
+                }
+            }
+            return result
+        } catch (e: SQLiteException) {
+            LimeLog.warning("Unable to save pairing for $uuid: ${e.message}")
+            return failed
+        } finally {
+            releaseLocalDatabaseReference()
+        }
+    }
+
+    private fun markComputerNotPaired(
+        computer: ComputerDetails, source: String,
+        request: RouteInspection? = computer.uuid?.let(::captureRouteInspection),
+        responsePort: RoutePortChange? = null
+    ): Boolean {
+        val uuid = computer.uuid ?: return false
+        val inspection = request ?: return false
+        if (inspection.host.serverCert != computer.serverCert) return false
+        synchronized(inspection.tuple.networkLock) {
+            synchronized(hostWrites) {
+                val canonical = inspection.tuple.computer
+                synchronized(pollingTuples) {
+                    if (!isCurrent(inspection) || responsePort != null && !inspection.acceptsPairResponse(responsePort)) return false
+                    inspection.tuple.pairStateEpoch++
+                    applyNotPairedState(canonical)
+                    if (canonical !== computer) applyNotPairedState(computer)
+                }
+                LimeLog.warning("$source reported not paired for ${canonical.name ?: uuid}")
+                recentPollResults.keys.removeAll { it.uuid == uuid }
+                endpointProbes.invalidate { it.uuid == uuid }
+                HostCacheKey.fromUuid(uuid)?.let { CacheHelper.deleteCacheFile(cacheDir, "applist", it) }
+                sendAppListWidgetRefresh(uuid)
+                if (getLocalDatabaseReference()) {
+                    try {
+                        dbManager.updateComputer(canonical, allowInsert = false)
+                    } finally {
+                        releaseLocalDatabaseReference()
                     }
                 }
+                emitComputerUpdate(canonical)
+                return true
             }
         }
-
-        val keysToClear = (getPollKeys(computer) + getPollKeys(canonicalComputer)).distinct()
-        val tuple = canonicalTuple
-        if (tuple != null) {
-            synchronized(tuple.networkLock) {
-                tuple.pairStateEpoch++
-                applyNotPairedState(computer)
-                if (canonicalComputer !== computer) {
-                    applyNotPairedState(canonicalComputer)
-                }
-            }
-        } else {
-            applyNotPairedState(computer)
-        }
-
-        for (key in keysToClear) {
-            recentPollResults.remove(key)
-            activePollFlights.remove(key)
-        }
-        uuid?.let { rawUuid ->
-            HostCacheKey.fromUuid(rawUuid)?.let { cacheKey ->
-                CacheHelper.deleteCacheFile(cacheDir, "applist", cacheKey)
-            }
-            sendAppListWidgetRefresh(rawUuid)
-        }
-
-        if (getLocalDatabaseReference()) {
-            try {
-                dbManager.updateComputer(canonicalComputer)
-            } finally {
-                releaseLocalDatabaseReference()
-            }
-        }
-
-        emitComputerUpdate(canonicalComputer)
     }
 
     private fun verifyCurrentPairState(computer: ComputerDetails, source: String): PairStateVerificationResult {
+        val request = computer.uuid?.let(::captureRouteInspection) ?: return PairStateVerificationResult.UNKNOWN
+        val target = if (computer === request.tuple.computer) request.host else ComputerDetails(computer)
+        if (request.host.serverCert != target.serverCert) return PairStateVerificationResult.UNKNOWN
         return try {
+            val address = ServerHelper.getCurrentAddressFromComputer(target)
             val httpConn = NvHTTP(
-                ServerHelper.getCurrentAddressFromComputer(computer),
-                computer.httpsPort,
+                address,
+                target.httpsPort,
                 idManager.uniqueId,
                 "",
-                computer.serverCert,
+                target.serverCert,
                 PlatformBinding.getCryptoProvider(this)
             )
             val polled = httpConn.getComputerDetails(true)
+            if (polled.uuid == null || polled.uuid != target.uuid) return PairStateVerificationResult.UNKNOWN
+            polled.activeAddress = address
+            val responsePort = RoutePortChange(RouteEndpoint.from(address), target.httpsPort, polled.httpsPort)
             when {
                 polled.pairState == PairingManager.PairState.PAIRED && polled.serverInfoTrustedByCert -> {
-                    markComputerVerifiedPaired(computer, polled)
-                    PairStateVerificationResult.VERIFIED_PAIRED
+                    if (markComputerVerifiedPaired(computer, polled, request, responsePort)) PairStateVerificationResult.VERIFIED_PAIRED
+                    else PairStateVerificationResult.UNKNOWN
                 }
                 PairStateTrust.isTrustedNotPaired(polled) -> {
-                    markComputerNotPaired(computer, source)
-                    PairStateVerificationResult.NOT_PAIRED
+                    if (markComputerNotPaired(computer, source, request, responsePort)) PairStateVerificationResult.NOT_PAIRED
+                    else PairStateVerificationResult.UNKNOWN
                 }
                 else -> {
                     LimeLog.warning("$source pair-state verification was not trusted for ${computer.name}")
@@ -679,47 +849,23 @@ class ComputerManagerService : Service() {
         }
     }
 
-    private fun markComputerVerifiedPaired(computer: ComputerDetails, verified: ComputerDetails) {
-        verified.serverCert = computer.serverCert
-        verified.activeAddress = computer.activeAddress
-
-        val uuid = computer.uuid
-        var canonicalComputer = computer
-        // Find the tuple under pollingTuples, then release it before taking the tuple's
-        // networkLock. Poll threads hold networkLock for the whole runPoll() (network I/O
-        // included) and take pollingTuples inside it, so nesting these locks in the other
-        // order deadlocks the poll coroutine and every thread waiting on pollingTuples
-        // with it (e.g. onUnbind on the main thread). Revalidation and the update must
-        // share the same networkLock acquisition — releasing in between lets a poll
-        // overwrite the verified state. If the tuple was removed and re-added meanwhile,
-        // follow the replacement and take its lock instead of mutating it under the
-        // stale lock.
-        if (uuid != null) {
-            var tuple = synchronized(pollingTuples) {
-                pollingTuples.firstOrNull { it.computer.uuid == uuid }
-            }
-            while (tuple != null) {
-                val next = synchronized(tuple.networkLock) {
-                    val current = synchronized(pollingTuples) {
-                        pollingTuples.firstOrNull { it.computer.uuid == uuid }
-                    }
-                    when {
-                        // Removed and not re-added: nothing to update.
-                        current == null -> null
-                        current === tuple -> {
-                            canonicalComputer = tuple.computer
-                            tuple.computer.update(verified)
-                            null
-                        }
-                        else -> current
-                    }
+    private fun markComputerVerifiedPaired(
+        computer: ComputerDetails, verified: ComputerDetails, request: RouteInspection, responsePort: RoutePortChange
+    ): Boolean {
+        synchronized(request.tuple.networkLock) {
+            synchronized(hostWrites) {
+                synchronized(pollingTuples) {
+                    if (!isCurrent(request) || !request.acceptsPairResponse(responsePort)) return false
+                    val canonical = request.tuple.computer
+                    verified.serverCert = request.host.serverCert
+                    applyVerifiedPairState(canonical, verified)
+                    request.tuple.refreshRoutePortVersions()
+                    if (computer !== canonical) computer.update(verified)
+                    emitComputerUpdate(canonical)
+                    return true
                 }
-                tuple = next
             }
         }
-
-        computer.update(verified)
-        emitComputerUpdate(canonicalComputer)
     }
 
     private fun applyNotPairedState(computer: ComputerDetails) {
@@ -739,9 +885,11 @@ class ComputerManagerService : Service() {
     }
 
     private fun getLocalDatabaseReference(): Boolean {
-        if (dbRefCount.get() == 0) return false
-        dbRefCount.incrementAndGet()
-        return true
+        while (true) {
+            val count = dbRefCount.get()
+            if (count == 0) return false
+            if (dbRefCount.compareAndSet(count, count + 1)) return true
+        }
     }
 
     private fun releaseLocalDatabaseReference() {
@@ -770,78 +918,6 @@ class ComputerManagerService : Service() {
         )
     }
 
-    private fun getPollKeys(details: ComputerDetails): List<String> {
-        val keys = ArrayList<String>()
-        details.uuid?.let { keys.add("uuid:$it") }
-
-        val addressKey = listOfNotNull(
-            details.activeAddress,
-            details.localAddress,
-            details.manualAddress,
-            details.remoteAddress,
-            details.ipv6Address
-        )
-            .distinct()
-            .sortedBy { it.toString() }
-            .joinToString("|")
-
-        if (addressKey.isNotEmpty()) {
-            keys.add("addr:$addressKey")
-        }
-
-        return keys.distinct()
-    }
-
-    private fun getPrimaryPollKey(details: ComputerDetails): String? {
-        return getPollKeys(details).firstOrNull()
-    }
-
-    private fun claimPollFlight(details: ComputerDetails): PollClaim? {
-        val keys = getPollKeys(details)
-        if (keys.isEmpty()) {
-            return null
-        }
-
-        val flight = PollFlight()
-        val claimedKeys = ArrayList<String>()
-        for (key in keys) {
-            val existing = activePollFlights.putIfAbsent(key, flight)
-            if (existing != null) {
-                for (claimedKey in claimedKeys) {
-                    activePollFlights.remove(claimedKey, flight)
-                }
-                return PollClaim(emptyList(), existing, false)
-            }
-            claimedKeys.add(key)
-        }
-
-        return PollClaim(claimedKeys, flight, true)
-    }
-
-    private fun getFreshPollResult(details: ComputerDetails, nowMs: Long, pairStateEpoch: Long): ComputerDetails? {
-        for (key in getPollKeys(details)) {
-            val recent = recentPollResults[key] ?: continue
-            if (recent.pairStateEpoch != pairStateEpoch) {
-                recentPollResults.remove(key, recent)
-                continue
-            }
-            val ageMs = nowMs - recent.pollTimeMs
-            if (ageMs > POLL_RESULT_REUSE_MS) {
-                recentPollResults.remove(key, recent)
-                continue
-            }
-
-            if (recent.details.state == ComputerDetails.State.ONLINE &&
-                recent.details.activeAddress != null
-            ) {
-                LimeLog.info("Fast poll: reusing fresh state for ${details.name ?: key} from ${ageMs}ms ago")
-                return ComputerDetails(recent.details)
-            }
-        }
-
-        return null
-    }
-
     private fun findPollingTuple(details: ComputerDetails): PollingTuple? {
         synchronized(pollingTuples) {
             for (tuple in pollingTuples) {
@@ -855,116 +931,146 @@ class ComputerManagerService : Service() {
         return null
     }
 
-    private fun rememberPollResult(request: ComputerDetails, result: ComputerDetails, pollTimeMs: Long, pairStateEpoch: Long) {
-        val snapshot = ComputerDetails(result)
-        val keys = (getPollKeys(request) + getPollKeys(result)).distinct()
-        for (key in keys) {
-            recentPollResults[key] = RecentPoll(snapshot, pollTimeMs, pairStateEpoch)
+    private suspend fun readEndpoint(
+        host: ComputerDetails, route: HostRoute, generation: Int, pairEpoch: Long
+    ): EndpointReply? {
+        val endpoint = route.endpoint
+        val key = EndpointRequest(generation, pairEpoch, host.uuid, host.serverCert, endpoint, route.httpsPort,
+            host.routePortVersions[endpoint] ?: 0L)
+        val likelyOnline = host.state == ComputerDetails.State.ONLINE && host.activeAddress == endpoint.asTuple()
+        return endpointProbes.request(key) {
+            if (networkGeneration.get() != generation) return@request null
+            val statsKey = RouteHealthKey(generation, key.uuid, endpoint)
+            val config = toNvHttpTimeoutConfig(timeoutManager?.getDynamicTimeoutConfig(statsKey))
+            val deadline = HttpRequestDeadline(ROUTE_PROBE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+            val started = SystemClock.elapsedRealtime()
+            val reply = coroutineScope {
+                val work = async(Dispatchers.IO) {
+                    fun read(httpsPort: Int): ComputerDetails {
+                        val http = NvHTTP(endpoint.asTuple(), httpsPort, idManager.uniqueId, "", key.certificate,
+                            PlatformBinding.getCryptoProvider(this@ComputerManagerService), config)
+                        return http.getComputerDetails(http.getServerInfo(likelyOnline, deadline))
+                    }
+                    try {
+                        val polled = try {
+                            read(key.httpsPort)
+                        } catch (e: ConnectException) {
+                            if (key.httpsPort == 0 || key.certificate == null || deadline.isExpired) throw e
+                            read(0)
+                        }
+                        polled.takeIf { it.uuid != null && (key.uuid == null || key.uuid == it.uuid) &&
+                            (key.certificate == null || it.pairStateTrusted) }
+                    } catch (_: IOException) {
+                        null
+                    } catch (_: XmlPullParserException) {
+                        null
+                    } catch (_: InterruptedException) {
+                        null
+                    } catch (e: IllegalArgumentException) {
+                        LimeLog.warning("Invalid serverinfo from $endpoint: ${e.message}")
+                        null
+                    }
+                }
+                try {
+                    work.await()
+                } finally {
+                    deadline.cancel()
+                }
+            }
+            currentCoroutineContext().ensureActive()
+            if (networkGeneration.get() != generation) return@request null
+            if (reply == null) {
+                timeoutManager?.recordFailure(statsKey)
+                null
+            } else {
+                val elapsed = SystemClock.elapsedRealtime() - started
+                timeoutManager?.recordSuccess(statsKey, elapsed)
+                EndpointReply(reply, elapsed)
+            }
         }
-
-        findPollingTuple(result)?.lastNetworkPollMs = pollTimeMs
     }
 
-    private fun tryPollIp(details: ComputerDetails, address: ComputerDetails.AddressTuple): ComputerDetails? {
-        val startTime = System.currentTimeMillis()
-        try {
-            // 复用持久化的 HTTPS 端口可以让冷启动 first-poll 跳过"明文 serverinfo
-            // 拿端口"那一次往返，直接走 HTTPS。守卫条件：
-            //   - 必须有缓存值（httpsPort > 0）——新 PC / 旧记录退化到原路径
-            //   - 当前探测的 address 必须就是上次成功的 activeAddress（同地址同端口）
-            //     —— 跨地址复用是不安全的（同一台机器的 LAN/WAN 可能映射到不同 https 口）
-            //
-            // 老的 state == ONLINE 守卫是进程内热路径才有效，DB 加载后 state 是
-            // UNKNOWN，会退化。现在 activeAddress 也持久化了，冷启动也能命中。
-            val isLikelyOnline = details.state == ComputerDetails.State.ONLINE && address == details.activeAddress
-
-            val timeoutConfig = timeoutManager?.getDynamicTimeoutConfig(address.address, isLikelyOnline)
-            if (timeoutConfig != null) {
-                LimeLog.info("Polling $address with timeout config: $timeoutConfig")
+    private suspend fun probeKnownRoutes(uuid: String, only: RouteEndpoint?, excluding: RouteEndpoint? = null,
+                                         forPairing: Boolean): List<RouteProbeResult> {
+        val request = captureRouteInspection(uuid) ?: return emptyList()
+        val (tuple, host, generation, epoch) = request
+        val routes = host.knownRoutes().filter { (only == null || only == it.endpoint) && it.endpoint != excluding }
+        val results = coroutineScope {
+            routes.map { route ->
+                async {
+                    val reply = if (host.ipv6Disabled && ':' in route.endpoint.host) null else try {
+                        withTimeoutOrNull(ROUTE_PROBE_TIMEOUT_MS) { readEndpoint(host, route, generation, epoch) }
+                    } catch (_: CancellationException) {
+                        currentCoroutineContext().ensureActive()
+                        null // Network, host or pairing identity changed while the request was running.
+                    }
+                    verifiedRouteResult(host, route, reply?.details, reply?.elapsedMs, forPairing)
+                }
+            }.awaitAll()
+        }
+        return withContext(Dispatchers.IO) {
+            currentCoroutineContext().ensureActive()
+            synchronized(hostWrites) {
+                if (!getLocalDatabaseReference()) return@synchronized emptyList()
+                try {
+                    if (!isCurrent(request)) return@synchronized emptyList()
+                    val current = tuple.computer
+                    val usable = results.zip(routes).filter { (result, original) ->
+                        result.portVersion == (current.routePortVersions[original.endpoint] ?: 0L)
+                    }
+                    val changes = usable.mapNotNull { (result, original) ->
+                        val livePort = tuple.publishedPorts[original.endpoint] ?: return@mapNotNull null
+                        if (result.reachable && original.httpsPort != result.route.httpsPort &&
+                            isProbePortCurrent(livePort, original.httpsPort, result.route.httpsPort) &&
+                            (!forPairing || result.computer?.serverInfoTrustedByCert == true)) {
+                            RoutePortChange(original.endpoint, original.httpsPort, result.route.httpsPort)
+                        } else null
+                    }
+                    if (changes.isNotEmpty()) {
+                        try {
+                            val accepted = dbManager.recordObservedRoutes(uuid, changes)
+                            if (accepted.isNotEmpty()) synchronized(pollingTuples) {
+                                current.applyObservedRoutePorts(accepted)
+                                tuple.refreshRoutePortVersions()
+                            }
+                        } catch (e: android.database.sqlite.SQLiteException) {
+                            LimeLog.warning("Could not cache observed route ports: ${e.message}")
+                        }
+                    }
+                    // Our own publication can advance the version. Consumers must see that revision.
+                    usable.map { (result, original) ->
+                        val version = current.routePortVersions[original.endpoint] ?: 0L
+                        if (version == result.portVersion) result else {
+                            result.computer?.routePortVersions = current.routePortVersions
+                            result.copy(portVersion = version)
+                        }
+                    }
+                } finally {
+                    releaseLocalDatabaseReference()
+                }
             }
-
-            val httpsPortReusable = details.httpsPort != 0 && address == details.activeAddress
-
-            val http = NvHTTP(
-                address,
-                if (httpsPortReusable) details.httpsPort else 0,
-                idManager.uniqueId, "", details.serverCert,
-                PlatformBinding.getCryptoProvider(this),
-                toNvHttpTimeoutConfig(timeoutConfig)
-            )
-
-            val newDetails = http.getComputerDetails(isLikelyOnline)
-
-            if (newDetails.uuid == null) {
-                LimeLog.severe("Polling returned no UUID!")
-                timeoutManager?.recordFailure(address.address)
-                return null
-            }
-            if (details.uuid != null && details.uuid != newDetails.uuid) {
-                LimeLog.info("Polling returned the wrong PC!")
-                timeoutManager?.recordFailure(address.address)
-                return null
-            }
-
-            val responseTime = System.currentTimeMillis() - startTime
-            timeoutManager?.recordSuccess(address.address, responseTime)
-            LimeLog.info("Poll success for $address in ${responseTime}ms")
-
-            return newDetails
-        } catch (e: XmlPullParserException) {
-            e.printStackTrace()
-            timeoutManager?.recordFailure(address.address)
-            return null
-        } catch (e: IOException) {
-            timeoutManager?.recordFailure(address.address)
-            return null
-        } catch (e: InterruptedException) {
-            Thread.currentThread().interrupt()
-            timeoutManager?.recordFailure(address.address)
-            return null
         }
     }
 
     @Throws(InterruptedException::class)
-    private fun parallelPollPc(details: ComputerDetails, tuple: PollingTuple?): ComputerDetails? {
-        val candidates = listOfNotNull(
-            details.localAddress,
-            details.manualAddress,
-            details.remoteAddress,
-            details.ipv6Address
-        ).distinct()
-
-        if (candidates.isEmpty()) return null
-
-        val diagnostics = networkDiagnostics?.getLastDiagnostics()
-        val skipLan = diagnostics?.networkType == NetworkDiagnostics.NetworkType.WAN ||
-                diagnostics?.networkType == NetworkDiagnostics.NetworkType.MOBILE
-        val orderedCandidates = candidates.sortedBy { if (it == details.activeAddress) 0 else 1 }
+    private fun parallelPollPc(host: ComputerDetails, tuple: PollingTuple?, generation: Int, epoch: Long): ComputerDetails? {
+        val active = RouteEndpoint.fromLegacy(host.activeAddress)
+        val diagnostics = networkDiagnostics.getLastDiagnostics()
+        val ordered = host.knownRoutes().sortedBy { if (it.endpoint == active) 0 else 1 }
+        val currentLan = RouteEndpoint.fromLegacy(host.localAddress)
         var shortestCooldownMs = Long.MAX_VALUE
-        val probeCandidates = orderedCandidates.filter { addr ->
-            @Suppress("DEPRECATION")
-            val isLan = NetworkDiagnostics.isLanAddress(addr.address)
-            val isLearnedAddress = addr == details.remoteAddress || addr == details.ipv6Address
-            if (isLan && skipLan && isLearnedAddress) {
-                LimeLog.info("Skipping learned LAN address $addr on WAN/MOBILE network")
-                false
-            } else {
-                val isLikelyOnline = details.state == ComputerDetails.State.ONLINE && addr == details.activeAddress
-                val isPairedPriorityAddress = details.pairState == PairingManager.PairState.PAIRED &&
-                        (addr == details.activeAddress || addr == details.manualAddress)
-                val cooldownMs = timeoutManager?.getProbeCooldownRemainingMs(
-                    addr.address,
-                    isLikelyOnline,
-                    if (isPairedPriorityAddress) PAIRED_PRIORITY_PROBE_COOLDOWN_MAX_MS else null
-                ) ?: 0
-                if (cooldownMs > 0) {
-                    shortestCooldownMs = minOf(shortestCooldownMs, cooldownMs)
-                    LimeLog.info("Skipping $addr for ${cooldownMs}ms due to probe cooldown")
-                    false
-                } else {
-                    true
-                }
-            }
+        val probeCandidates = ordered.filter { route ->
+            val endpoint = route.endpoint
+            if (host.ipv6Disabled && ':' in endpoint.host) return@filter false
+            val manual = RouteSource.MANUAL in route.sources
+            if (!route.allowsBackgroundProbe(diagnostics.networkType, currentLan, host.preferredRoute)) return@filter false
+            val likelyOnline = host.state == ComputerDetails.State.ONLINE && endpoint == active
+            val priority = host.pairState == PairingManager.PairState.PAIRED &&
+                    (endpoint == active || endpoint == host.preferredRoute || manual)
+            val cooldown = timeoutManager?.getProbeCooldownRemainingMs(RouteHealthKey(generation, host.uuid, endpoint), likelyOnline,
+                if (priority) PAIRED_PRIORITY_PROBE_COOLDOWN_MAX_MS else null) ?: 0
+            if (cooldown > 0) shortestCooldownMs = minOf(shortestCooldownMs, cooldown)
+            cooldown == 0L
         }
 
         if (probeCandidates.isEmpty()) {
@@ -978,25 +1084,25 @@ class ComputerManagerService : Service() {
         // 使用 runBlocking 在当前（已是后台）线程中构造结构化并发作用域；
         // 调用方要么在 Dispatchers.IO 协程的 runInterruptible 内，要么在 mDNS 发现线程，均非主线程。
         return runBlocking {
-            val results = kotlinx.coroutines.channels.Channel<Pair<ComputerDetails.AddressTuple, ComputerDetails?>>(probeCandidates.size)
+            val results = kotlinx.coroutines.channels.Channel<Pair<HostRoute, ComputerDetails?>>(probeCandidates.size)
 
             // 并发探测每个地址
-            val probeJobs = probeCandidates.map { addr ->
+            val probeJobs = probeCandidates.map { route ->
                 launch(Dispatchers.IO) {
                     val polled = try {
-                        runInterruptible { tryPollIp(details, addr) }
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
+                        readEndpoint(host, route, generation, epoch)?.details?.let(::ComputerDetails)
+                    } catch (e: CancellationException) {
+                        currentCoroutineContext().ensureActive()
+                        null // The service cancelled the shared work, not this caller.
                     } catch (e: Exception) {
-                        LimeLog.warning("Poll exception for $addr: ${e.message}")
+                        LimeLog.warning("Poll exception for ${route.endpoint}: ${e.message}")
                         null
                     }
-                    results.trySend(addr to polled)
+                    results.trySend(route to polled)
                 }
             }
 
             var result: ComputerDetails? = null
-            var primaryAddress: ComputerDetails.AddressTuple? = null
             var firstResponseTime = 0L
             var completed = 0
 
@@ -1018,29 +1124,28 @@ class ComputerManagerService : Service() {
                     } ?: break
 
                     completed++
-                    val (addr, polled) = pair
+                    val (route, polled) = pair
+                    val addr = route.endpoint.asTuple()
 
                     if (polled != null) {
+                        val observation = route.pollObservation(polled, pinned = host.serverCert != null)
                         if (result == null) {
                             result = polled
-                            primaryAddress = addr
                             polled.activeAddress = addr
                             polled.addAvailableAddress(addr)
+                            polled.recordRoute(observation)
                             firstResponseTime = SystemClock.elapsedRealtime()
                             LimeLog.info("Fast poll: got first response from address $addr")
-                            val canReturnImmediately = addr == details.activeAddress &&
-                                    (details.state == ComputerDetails.State.ONLINE ||
-                                            timeoutManager?.isAddressHealthy(addr.address) == true)
+                            val canReturnImmediately = addr == host.activeAddress &&
+                                    (host.state == ComputerDetails.State.ONLINE ||
+                                            timeoutManager?.isAddressHealthy(RouteHealthKey(generation, host.uuid, route.endpoint)) == true)
                             if (canReturnImmediately) {
                                 LimeLog.info("Fast poll: returning immediately for healthy active address $addr")
                                 break
                             }
-                        } else if (addr != primaryAddress &&
-                            result!!.uuid != null && polled.uuid != null &&
-                            result!!.uuid == polled.uuid &&
-                            result!!.availableAddresses?.contains(addr) != true
-                        ) {
-                            result!!.addAvailableAddress(addr)
+                        } else if (result.uuid == polled.uuid && addr !in result.availableAddresses) {
+                            result.addAvailableAddress(addr)
+                            result.recordRoute(observation)
                             LimeLog.info("Fast poll: also got response from address $addr")
                         }
                     }
@@ -1060,66 +1165,61 @@ class ComputerManagerService : Service() {
     }
 
     @Throws(InterruptedException::class)
-    private fun pollComputer(details: ComputerDetails): Boolean {
-        val tuple = findPollingTuple(details)
-        val pairStateEpoch = tuple?.pairStateEpoch ?: 0L
-        val nowMs = SystemClock.elapsedRealtime()
-        val freshResult = getFreshPollResult(details, nowMs, pairStateEpoch)
-        if (freshResult != null) {
-            details.update(PairStateTrust.sanitizePollResult(details, freshResult))
-            return true
+    private fun pollComputer(details: ComputerDetails): PollRead {
+        val (host, key) = synchronized(pollingTuples) {
+            val tuple = findPollingTuple(details)
+            val snapshot = ComputerDetails(details)
+            val key = pollKeyFor(snapshot, tuple, networkGeneration.get())
+            snapshot.routePortVersions = key.portVersions
+            snapshot to key
         }
-
-        val pollClaim = claimPollFlight(details)
-        val pollFlight = pollClaim?.flight
-        if (pollClaim?.isOwner == true) {
-            pollFlight?.pairStateEpoch = pairStateEpoch
+        val now = SystemClock.elapsedRealtime()
+        recentPollResults[key]?.let { recent ->
+            if (now - recent.pollTimeMs <= POLL_RESULT_REUSE_MS) return PollRead(key, recent.details)
+            recentPollResults.remove(key, recent)
         }
-
-        if (pollClaim?.isOwner == false) {
-            LimeLog.info("Fast poll: waiting for in-flight poll for ${details.name ?: getPrimaryPollKey(details)}")
-            pollFlight?.latch?.await()
-
-            val polledDetails = pollFlight?.result
-            if (polledDetails != null) {
-                if ((tuple?.pairStateEpoch ?: 0L) != pollFlight.pairStateEpoch) {
-                    LimeLog.warning("Fast poll: discarding stale in-flight result for ${details.name ?: getPrimaryPollKey(details)}")
-                    return false
-                }
-                val trustedDetails = PairStateTrust.sanitizePollResult(details, polledDetails)
-                details.update(trustedDetails)
-                rememberPollResult(details, trustedDetails, pollFlight.completedAtMs, pollFlight.pairStateEpoch)
-                LimeLog.info("Fast poll: reused in-flight result for ${details.name ?: getPrimaryPollKey(details)}")
-                return true
-            }
-
-            return false
+        val flight = PollFlight()
+        val existing = activePollFlights.putIfAbsent(key, flight)
+        if (existing != null) {
+            existing.latch.await()
+            return PollRead(key, existing.result)
         }
-
         try {
-            LimeLog.info("Starting parallel poll for ${details.name} (${details.localAddress}, ${details.remoteAddress}, ${details.manualAddress}, ${details.ipv6Address})")
-            val polledDetails = parallelPollPc(details, tuple)
-            LimeLog.info("Parallel poll for ${details.name} returned address: ${details.activeAddress}")
-
-            if (polledDetails != null) {
-                val completedAtMs = SystemClock.elapsedRealtime()
-                if ((tuple?.pairStateEpoch ?: 0L) != pairStateEpoch) {
-                    LimeLog.warning("Fast poll: discarding stale poll result for ${details.name ?: getPrimaryPollKey(details)}")
-                    return false
-                }
-                val trustedDetails = PairStateTrust.sanitizePollResult(details, polledDetails)
-                details.update(trustedDetails)
-                rememberPollResult(details, trustedDetails, completedAtMs, pairStateEpoch)
-                pollFlight?.result = ComputerDetails(trustedDetails)
-                pollFlight?.completedAtMs = completedAtMs
-                return true
+            val polled = parallelPollPc(host, key.tuple, key.network, key.pairEpoch) ?: return PollRead(key, null)
+            synchronized(pollingTuples) {
+                if (!isPollCurrent(key)) return PollRead(key, null)
+                val finished = SystemClock.elapsedRealtime()
+                // Only share responses with the same inputs, network and authenticated identity.
+                recentPollResults.entries.removeAll { finished - it.value.pollTimeMs > POLL_RESULT_REUSE_MS }
+                recentPollResults[key] = RecentPoll(polled, finished)
+                flight.result = polled
+                return PollRead(key, polled)
             }
-            return false
         } finally {
-            pollFlight?.latch?.countDown()
-            if (pollClaim?.isOwner == true) {
-                for (key in pollClaim.keys) {
-                    activePollFlights.remove(key, pollFlight)
+            flight.latch.countDown()
+            activePollFlights.remove(key, flight)
+        }
+    }
+
+    private fun isPollCurrent(key: PollKey): Boolean = synchronized(pollingTuples) {
+        val tuple = key.tuple
+        key.network == networkGeneration.get() && (tuple == null ||
+            tuple in pollingTuples && tuple.pairStateEpoch == key.pairEpoch &&
+            tuple.computer.serverCert == key.certificate && tuple.computer.ipv6Disabled == key.ipv6Disabled)
+    }
+
+    private fun networkChanged(state: ComputerDetails.State) {
+        invalidateStunQuery()
+        networkDiagnostics.diagnoseNetwork()
+        synchronized(hostWrites) {
+            synchronized(pollingTuples) {
+                networkGeneration.incrementAndGet()
+                endpointProbes.invalidate { it.network != networkGeneration.get() }
+                recentPollResults.clear()
+                timeoutManager?.resetStatistics()
+                for (tuple in pollingTuples) {
+                    tuple.computer.state = state
+                    emitComputerUpdate(tuple.computer)
                 }
             }
         }
@@ -1144,48 +1244,36 @@ class ComputerManagerService : Service() {
 
         if (!getLocalDatabaseReference()) return
 
-        for (computer in dbManager.getAllComputers()) {
-            addTuple(computer)
+        synchronized(hostWrites) {
+            for (computer in dbManager.getAllComputers()) addTuple(computer)
+            runningService = java.lang.ref.WeakReference(this)
         }
 
         releaseLocalDatabaseReference()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             networkCallback = object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: Network) {
-                    invalidateStunQuery()
-                    LimeLog.info("Resetting PC state for new available network")
-                    networkDiagnostics?.diagnoseNetwork()
-                    LimeLog.info("Network diagnostics after available: ${networkDiagnostics?.getLastDiagnostics()}")
-                    recentPollResults.clear()
-                    synchronized(pollingTuples) {
-                        for (tuple in pollingTuples) {
-                            tuple.computer.state = ComputerDetails.State.UNKNOWN
-                            emitComputerUpdate(tuple.computer)
-                        }
-                    }
-                }
-
-                override fun onLost(network: Network) {
-                    invalidateStunQuery()
-                    LimeLog.info("Offlining PCs due to network loss")
-                    networkDiagnostics?.diagnoseNetwork()
-                    recentPollResults.clear()
-                    synchronized(pollingTuples) {
-                        for (tuple in pollingTuples) {
-                            tuple.computer.state = ComputerDetails.State.OFFLINE
-                            emitComputerUpdate(tuple.computer)
-                        }
-                    }
-                }
+                override fun onAvailable(network: Network) = networkChanged(ComputerDetails.State.UNKNOWN)
+                override fun onLost(network: Network) = networkChanged(ComputerDetails.State.OFFLINE)
             }
 
             val connMgr = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
             connMgr.registerDefaultNetworkCallback(networkCallback)
+        } else {
+            legacyNetworkReceiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    val offline = intent.getBooleanExtra(ConnectivityManager.EXTRA_NO_CONNECTIVITY, false)
+                    networkChanged(if (offline) ComputerDetails.State.OFFLINE else ComputerDetails.State.UNKNOWN)
+                }
+            }
+            registerReceiver(legacyNetworkReceiver, IntentFilter(ConnectivityManager.CONNECTIVITY_ACTION))
         }
     }
 
     override fun onDestroy() {
+        synchronized(hostWrites) {
+            if (runningService?.get() === this) runningService = null
+        }
         preferences.unregisterOnSharedPreferenceChangeListener(stunPreferenceListener)
         invalidateStunQuery()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -1193,6 +1281,7 @@ class ComputerManagerService : Service() {
             connMgr.unregisterNetworkCallback(networkCallback)
         }
 
+        legacyNetworkReceiver?.let(::unregisterReceiver)
         serviceScope.cancel()
 
         if (discoveryBinder != null) {
@@ -1206,29 +1295,20 @@ class ComputerManagerService : Service() {
         return binder
     }
 
-    inner class ApplistPoller(private val computer: ComputerDetails) {
+    inner class ApplistPoller(private val computer: ComputerDetails, private val sessionRoute: HostRoute?) {
+        internal fun matches(host: ComputerDetails, route: HostRoute?) = computer === host &&
+                sessionRoute?.endpoint == route?.endpoint && sessionRoute?.httpsPort == route?.httpsPort
+
         private var job: Job? = null
         private val pollSignal = kotlinx.coroutines.channels.Channel<Unit>(
             capacity = kotlinx.coroutines.channels.Channel.CONFLATED
         )
         @Volatile
         private var receivedAppList = false
-        private var httpClient: NvHTTP? = null
-        private var httpClientKey: String? = null
+        private var httpClient: Pair<AppListClientKey, NvHTTP>? = null
 
         fun pollNow() {
             pollSignal.trySend(Unit)
-        }
-
-        private fun getPollingTuple(details: ComputerDetails): PollingTuple? {
-            synchronized(pollingTuples) {
-                for (tuple in pollingTuples) {
-                    if (details.uuid == tuple.computer.uuid) {
-                        return tuple
-                    }
-                }
-            }
-            return null
         }
 
         private suspend fun awaitNextPoll(): Boolean {
@@ -1239,93 +1319,83 @@ class ComputerManagerService : Service() {
             return result?.isClosed != true
         }
 
-        private fun getHttpClient(
-            address: ComputerDetails.AddressTuple,
-            timeoutConfig: DynamicTimeoutManager.TimeoutConfig?
-        ): NvHTTP {
-            val key = "${address}|${computer.httpsPort}|${computer.serverCert?.hashCode()}|${timeoutConfig}"
-            if (httpClient == null || httpClientKey != key) {
-                httpClient = NvHTTP(
-                    address,
-                    computer.httpsPort, idManager.uniqueId, "",
-                    computer.serverCert, PlatformBinding.getCryptoProvider(this@ComputerManagerService),
-                    toNvHttpTimeoutConfig(timeoutConfig)
-                )
-                httpClientKey = key
+        private fun getHttpClient(request: RouteInspection, route: HostRoute): NvHTTP {
+            val host = request.host
+            val address = route.endpoint.asTuple()
+            val timeout = timeoutManager?.getDynamicTimeoutConfig(
+                RouteHealthKey(request.generation, host.uuid, route.endpoint))
+            val key = AppListClientKey(address, route.httpsPort, host.routePortVersions[route.endpoint],
+                host.serverCert, toNvHttpTimeoutConfig(timeout))
+            httpClient?.let { (cachedKey, client) -> if (cachedKey == key) return client }
+            return NvHTTP(address, key.httpsPort, idManager.uniqueId, "", key.certificate,
+                PlatformBinding.getCryptoProvider(this@ComputerManagerService), key.timeout).also { client ->
+                httpClient = key to client
                 LimeLog.info("App list HTTP client prepared for $address")
             }
+        }
 
-            return httpClient!!
+        private fun publishAppList(uuid: String, appList: String) {
+            val cacheKey = HostCacheKey.fromUuid(uuid)
+            if (cacheKey != null) {
+                try {
+                    CacheHelper.openCacheFileForOutput(cacheDir, "applist", cacheKey).use { cacheOut ->
+                        CacheHelper.writeStringToOutputStream(cacheOut, appList)
+                    }
+                } catch (e: IOException) {
+                    e.printStackTrace()
+                }
+            } else {
+                LimeLog.warning("Skipping app list cache for host without an identifier")
+            }
+            computer.rawAppList = appList
+            receivedAppList = true
+            sendAppListWidgetRefresh(uuid)
+            emitComputerUpdate(computer)
         }
 
         fun start() {
+            if (job?.isActive == true) return
             job = serviceScope.launch {
                 var emptyAppListResponses = 0
                 do {
-                    if (computer.state != ComputerDetails.State.ONLINE ||
-                        computer.pairState != PairingManager.PairState.PAIRED
-                    ) {
+                    val uuid = computer.uuid ?: break
+                    val request = captureRouteInspection(uuid) ?: break
+                    if (request.tuple.computer !== computer) break
+                    if (!canPollAppList(request.host, sessionRoute)) {
                         emitComputerUpdate(computer)
                         continue
                     }
 
-                    if (computer.uuid == null) continue
-
-                    val tuple = getPollingTuple(computer)
-
+                    val route = sessionRoute ?: RouteEndpoint.fromLegacy(request.host.activeAddress)?.let {
+                        HostRoute(it, httpsPort = request.host.httpsPort)
+                    } ?: continue
+                    var client: NvHTTP? = null
                     try {
                         runInterruptible {
-                            val address = ServerHelper.getCurrentAddressFromComputer(computer)
-                            val timeoutConfig = timeoutManager?.getDynamicTimeoutConfig(address.address, true)
-                            val http = getHttpClient(address, timeoutConfig)
-
-                            val appList: String = if (tuple != null) {
-                                synchronized(tuple.networkLock) {
-                                    http.getAppListRaw()
-                                }
-                            } else {
-                                http.getAppListRaw()
+                            val appList = synchronized(request.tuple.networkLock) {
+                                if (!isCurrent(request)) return@runInterruptible
+                                getHttpClient(request, route).also { client = it }.getAppListRaw()
                             }
-
                             val list: List<NvApp> = NvHTTP.getAppListByReader(StringReader(appList))
-                            if (list.isEmpty()) {
-                                LimeLog.warning("Empty app list received from ${computer.uuid}")
-                                emptyAppListResponses++
-                            }
-                            if (appList.isNotEmpty() &&
-                                (list.isNotEmpty() || emptyAppListResponses >= EMPTY_LIST_THRESHOLD)
-                            ) {
-                                val cacheKey = HostCacheKey.fromUuid(computer.uuid)
-                                if (cacheKey != null) {
-                                    try {
-                                        CacheHelper.openCacheFileForOutput(cacheDir, "applist", cacheKey).use { cacheOut ->
-                                            CacheHelper.writeStringToOutputStream(cacheOut, appList)
-                                        }
-                                    } catch (e: IOException) {
-                                        e.printStackTrace()
-                                    }
-                                } else {
-                                    LimeLog.warning("Skipping app list cache for host without an identifier")
+                            synchronized(hostWrites) {
+                                if (!isCurrent(request)) return@runInterruptible
+                                if (list.isEmpty()) {
+                                    LimeLog.warning("Empty app list received from $uuid")
+                                    emptyAppListResponses++
                                 }
-
-                                sendAppListWidgetRefresh(computer.uuid!!)
-
-                                if (list.isNotEmpty()) {
-                                    emptyAppListResponses = 0
+                                if (appList.isNotEmpty() && (list.isNotEmpty() || emptyAppListResponses >= EMPTY_LIST_THRESHOLD)) {
+                                    if (list.isNotEmpty()) emptyAppListResponses = 0
+                                    publishAppList(uuid, appList)
+                                } else if (appList.isEmpty()) {
+                                    LimeLog.warning("Null app list received from $uuid")
                                 }
-
-                                computer.rawAppList = appList
-                                receivedAppList = true
-
-                                emitComputerUpdate(computer)
-                            } else if (appList.isEmpty()) {
-                                LimeLog.warning("Null app list received from ${computer.uuid}")
                             }
                         }
                     } catch (e: HostHttpResponseException) {
-                        if (e.getErrorCode() == 401) {
-                            markComputerNotPaired(computer, "App list request")
-                            break
+                        if (e.getErrorCode() == 401 && request.host.serverCert != null) {
+                            val contactedPort = client?.httpsPort ?: continue
+                            val responsePort = RoutePortChange(route.endpoint, route.httpsPort, contactedPort)
+                            if (markComputerNotPaired(computer, "App list request", request, responsePort)) break
                         }
                         e.printStackTrace()
                     } catch (e: IOException) {
@@ -1346,12 +1416,22 @@ class ComputerManagerService : Service() {
             job?.cancel()
             job = null
             httpClient = null
-            httpClientKey = null
-            pollSignal.close()
         }
     }
 
     companion object {
+        // Serialize backup restores with the active service's database writes and publication.
+        private val hostWrites = Any()
+        private var runningService: java.lang.ref.WeakReference<ComputerManagerService>? = null
+
+        internal fun restoreComputer(manager: ComputerDatabaseManager, host: ComputerDetails, hasRoutes: Boolean): Boolean =
+            synchronized(hostWrites) {
+                if (!manager.restoreComputer(host, hasRoutes)) return false
+                runningService?.get()?.let { service ->
+                    manager.getComputerByUUID(requireNotNull(host.uuid))?.let(service::publishRestoredHost)
+                }
+                true
+            }
         @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
         private val STUN_DISPATCHER = Dispatchers.IO.limitedParallelism(1)
         private const val SERVERINFO_POLLING_PERIOD_MS = 1500
@@ -1364,50 +1444,126 @@ class ComputerManagerService : Service() {
         private const val EMPTY_LIST_THRESHOLD = 3
         private const val POLL_DATA_TTL_MS = 30000
         private const val POLL_RESULT_REUSE_MS: Long = 2500
+        private const val ROUTE_PROBE_TIMEOUT_MS = 10_000L
         private const val COLLECTION_TIMEOUT_MS: Long = 2000
         private const val PAIRED_PRIORITY_PROBE_COOLDOWN_MAX_MS: Long = 10_000L
     }
 }
 
-private class PollFlight {
-    val latch = CountDownLatch(1)
-
-    @Volatile
-    var pairStateEpoch: Long = 0
-
-    @Volatile
-    var result: ComputerDetails? = null
-
-    @Volatile
-    var completedAtMs: Long = 0
+internal fun HostRoute.allowsBackgroundProbe(
+    network: NetworkDiagnostics.NetworkType, currentLan: RouteEndpoint?, preferred: RouteEndpoint?
+): Boolean {
+    if (network != NetworkDiagnostics.NetworkType.WAN && network != NetworkDiagnostics.NetworkType.MOBILE) return true
+    return endpoint == currentLan || endpoint == preferred || RouteSource.MANUAL in sources || !NetHelper.isLanAddress(endpoint.host)
 }
 
-private data class RecentPoll(
-    val details: ComputerDetails,
-    val pollTimeMs: Long,
-    val pairStateEpoch: Long
+private class PollFlight {
+    val latch = CountDownLatch(1)
+    @Volatile var result: ComputerDetails? = null
+}
+
+private data class RecentPoll(val details: ComputerDetails, val pollTimeMs: Long)
+private data class AppListClientKey(
+    val address: ComputerDetails.AddressTuple, val httpsPort: Int, val portVersion: Long?, val certificate: X509Certificate?,
+    val timeout: NvHTTP.TimeoutConfig
+)
+private data class EndpointRequest(
+    val network: Int, val pairEpoch: Long, val uuid: String?, val certificate: X509Certificate?,
+    val endpoint: RouteEndpoint, val httpsPort: Int, val portVersion: Long
+)
+private data class EndpointReply(val details: ComputerDetails, val elapsedMs: Long)
+internal data class RouteInspection(
+    val tuple: PollingTuple, val host: ComputerDetails, val generation: Int, val pairEpoch: Long
+) {
+    fun isCurrentIn(tuples: Collection<PollingTuple>, currentGeneration: Int): Boolean = tuple in tuples && generation == currentGeneration &&
+            tuple.pairStateEpoch == pairEpoch && tuple.computer.serverCert == host.serverCert &&
+            tuple.computer.ipv6Disabled == host.ipv6Disabled
+
+    fun acceptsPairResponse(port: RoutePortChange): Boolean {
+        if (tuple.computer.routePortVersions[port.endpoint] != host.routePortVersions[port.endpoint]) return false
+        val current = tuple.computer.knownRoutes().find { it.endpoint == port.endpoint }?.httpsPort ?: return false
+        if (isProbePortCurrent(current, port.expectedPort, port.observedPort)) return true
+        // A one-time session can use a discovered port even when the cache still has no port.
+        return current == 0 && host.knownRoutes().any { it.endpoint == port.endpoint && it.httpsPort == 0 }
+    }
+}
+
+internal fun HostRoute.pollObservation(reply: ComputerDetails, pinned: Boolean): HostRoute =
+    copy(label = null, httpsPort = if (!pinned || reply.pairStateTrusted) reply.httpsPort else 0)
+
+internal data class PollKey(
+    val network: Int, val tuple: PollingTuple?, val pairEpoch: Long, val uuid: String?, val certificate: X509Certificate?,
+    val ipv6Disabled: Boolean, val routes: Map<RouteEndpoint, Int>,
+    val expectedPorts: Map<RouteEndpoint, Int>, val portVersions: Map<RouteEndpoint, Long>
 )
 
-private data class PollClaim(
-    val keys: List<String>,
-    val flight: PollFlight,
-    val isOwner: Boolean
-)
+internal fun pollKeyFor(details: ComputerDetails, tuple: PollingTuple?, generation: Int): PollKey {
+    val routes = details.knownRoutes().associate { it.endpoint to it.httpsPort }
+    // Rediscovery probes the supplied routes but commits against the canonical ports at read time.
+    val expected = tuple?.publishedPorts?.filterKeys { it in routes } ?: routes
+    val versions = tuple?.computer?.routePortVersions?.filterKeys { it in routes }.orEmpty()
+    return PollKey(generation, tuple, tuple?.pairStateEpoch ?: 0L, details.uuid, details.serverCert,
+        details.ipv6Disabled, routes, expected, versions)
+}
+
+private data class PollRead(val key: PollKey, val reply: ComputerDetails?)
+
+internal fun ComputerDetails.withCurrentPollPorts(
+    expected: Map<RouteEndpoint, Int>, live: ComputerDetails, expectedVersions: Map<RouteEndpoint, Long>
+): ComputerDetails {
+    val livePorts = live.knownRoutes().associate { it.endpoint to it.httpsPort }
+    fun changed(endpoint: RouteEndpoint) = live.routePortVersions[endpoint] != expectedVersions[endpoint]
+    fun port(endpoint: RouteEndpoint, observed: Int): Int {
+        if (changed(endpoint)) return livePorts[endpoint] ?: 0
+        val initial = expected[endpoint] ?: 0
+        return livePorts[endpoint]?.takeIf { it != initial } ?: observed
+    }
+    // A flight or recent cache entry can have multiple consumers. Reconcile a private copy at each commit.
+    return ComputerDetails(this).also { result ->
+        result.savedRoutes = savedRoutes.map { it.copy(httpsPort = port(it.endpoint, it.httpsPort)) }
+        val active = RouteEndpoint.fromLegacy(activeAddress)
+        if (active != null) result.httpsPort = port(active, httpsPort)
+        if (result.httpsPort != httpsPort || active != null && changed(active)) {
+            // This reply did not authenticate the endpoint at its newly cached port.
+            result.serverInfoTrustedByCert = false
+            result.pairStateTrusted = false
+        }
+    }
+}
 
 class PollingTuple(
     val computer: ComputerDetails,
     var job: kotlinx.coroutines.Job?
 ) {
+    internal var publishedPorts: Map<RouteEndpoint, Int> = emptyMap()
+        private set
+
+    init {
+        refreshRoutePortVersions()
+    }
+
+    // Called under pollingTuples when a canonical change is published. Copies retain the versions
+    // from their own read, including when an endpoint changes away from and back to its old port.
+    internal fun refreshRoutePortVersions() {
+        val ports = computer.knownRoutes().associate { it.endpoint to it.httpsPort }
+        if (ports == publishedPorts) return
+        val versions = computer.routePortVersions.toMutableMap()
+        val revision = nextPortVersion.incrementAndGet()
+        for (endpoint in publishedPorts.keys + ports.keys) {
+            if (publishedPorts[endpoint] != ports[endpoint]) versions[endpoint] = revision
+        }
+        computer.routePortVersions = versions
+        publishedPorts = ports
+    }
+
+    private companion object {
+        val nextPortVersion = AtomicLong()
+    }
+
     val networkLock = Any()
     var lastSuccessfulPollMs: Long = 0
-    var lastNetworkPollMs: Long = 0
     @Volatile
     var nextProbeDelayMs: Long = 0
     @Volatile
     var pairStateEpoch: Long = 0
 }
-
-class ReachabilityTuple(
-    val computer: ComputerDetails,
-    val reachableAddress: String
-)

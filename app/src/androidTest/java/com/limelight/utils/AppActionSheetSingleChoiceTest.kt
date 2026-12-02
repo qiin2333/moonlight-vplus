@@ -121,11 +121,13 @@ class AppActionSheetSingleChoiceTest {
     fun disabledSavedChoiceIsShownButCannotBeActivatedAndNavigationSkipsIt() {
         showChoices(listOf(
             AppActionSheet.Action(0, "Previous", checked = false),
-            AppActionSheet.Action(1, "Unavailable", enabled = false, checked = true),
+            AppActionSheet.Action(1, "Unavailable", enabled = false, checked = true, trailingText = "IPv6 disabled"),
             AppActionSheet.Action(2, "Next", checked = false)
         ), 1)
 
         awaitFocusedChoice("Next")
+        composeTestRule.onNodeWithText("✓", useUnmergedTree = true).assertIsDisplayed()
+        composeTestRule.onNodeWithText("IPv6 disabled", useUnmergedTree = true).assertIsDisplayed()
         composeTestRule.onNodeWithText("Unavailable").assertIsDisplayed().assertIsSelected().performClick()
         assertEquals(emptyList<Int>(), invokedIds)
         composeTestRule.onNodeWithText("Next").assertIsFocused().performKeyInput { pressKey(Key.DirectionUp) }

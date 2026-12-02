@@ -4,6 +4,7 @@ import okhttp3.Call
 import okhttp3.Response
 import java.io.InterruptedIOException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
 
 /** One monotonic deadline shared by discovery and its dependent request. */
 internal class HttpRequestDeadline(
@@ -12,6 +13,8 @@ internal class HttpRequestDeadline(
     private val nanoTime: () -> Long = System::nanoTime,
 ) {
     private val deadline = nanoTime() + unit.toNanos(timeout)
+    private val currentCall = AtomicReference<Call?>()
+    @Volatile private var cancelled = false
 
     val isExpired: Boolean
         get() = deadline - nanoTime() <= 0
@@ -25,5 +28,14 @@ internal class HttpRequestDeadline(
         return call
     }
 
-    fun execute(call: Call): Response = applyTo(call).execute()
+    fun execute(call: Call): Response {
+        currentCall.set(call)
+        if (cancelled) call.cancel()
+        return applyTo(call).execute()
+    }
+
+    fun cancel() {
+        cancelled = true
+        currentCall.get()?.cancel()
+    }
 }

@@ -1,12 +1,18 @@
 package com.limelight.utils
 
 import android.content.Context
+import android.content.ComponentName
+import android.content.Intent
+import android.content.ServiceConnection
 import android.content.SharedPreferences
+import android.os.IBinder
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.limelight.preferences.CustomResolutionsStore
+import com.limelight.computers.ComputerManagerService
+import com.limelight.nvstream.http.RouteEndpoint
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.Resolution
 import com.limelight.preferences.TouchpadInputPreferences
@@ -16,6 +22,10 @@ import com.limelight.gamemenu.TouchPointerSensitivityPresetStore
 import com.limelight.preferences.restoreSettingsPreferences
 import com.limelight.preferences.snapshotSettingsPreferences
 import org.json.JSONObject
+import org.json.JSONArray
+import java.util.UUID
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -290,6 +300,83 @@ class ConfigurationBackupRoundTripTest {
         assertEquals(75, configuration.fps)
         assertFalse(configuration.isCustomResolution)
         assertFalse(configuration.isNativeResolution)
+    }
+
+    @Test
+    fun restoringRoutesPublishesThemAndPreservesTheirClockAcrossExport() {
+        val sync = ConfigurationSyncManager(context)
+        val uuid = UUID.randomUUID().toString()
+        val endpoint = RouteEndpoint("clock-test.invalid", 4800)
+        val address = JSONObject().put("address", endpoint.host).put("port", endpoint.httpPort)
+        val host = JSONObject().put("uuid", uuid).put("name", "Backup test")
+            .put("routes", JSONArray().put(JSONObject(address.toString()).put("sources", JSONArray().put("MANUAL"))))
+            .put("preferredRoute", address).put("routeSettingsUpdatedAt", 100L)
+        val section = JSONObject().put("updatedAt", 300L).put("computers", JSONArray().put(host))
+        val packageJson = JSONObject(sync.exportSyncPackage()).put("sections", JSONObject().put("pairing", section))
+        fun restore() = assertEquals(1, sync.importSyncPackage(packageJson.toString(), null).pairingItemsImported)
+        fun exportedRouteClock(): Long {
+            val hosts = JSONObject(sync.exportSyncPackage()).getJSONObject("sections").getJSONObject("pairing")
+                .getJSONArray("computers")
+            val restored = (0 until hosts.length()).map(hosts::getJSONObject).single { it.getString("uuid") == uuid }
+            return restored.getLong("routeSettingsUpdatedAt")
+        }
+
+        val binders = LinkedBlockingQueue<ComputerManagerService.ComputerManagerBinder>()
+        val connection = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName, binder: IBinder) {
+                binders.offer(binder as ComputerManagerService.ComputerManagerBinder)
+            }
+            override fun onServiceDisconnected(name: ComponentName) {}
+        }
+        assertTrue(context.bindService(Intent(context, ComputerManagerService::class.java), connection, Context.BIND_AUTO_CREATE))
+        var binder: ComputerManagerService.ComputerManagerBinder? = null
+        try {
+            val live = requireNotNull(binders.poll(10, TimeUnit.SECONDS))
+            binder = live
+            restore()
+            assertEquals(endpoint, live.getComputerSnapshot(uuid)?.preferredRoute)
+            assertEquals(100L, exportedRouteClock())
+
+            host.remove("routes")
+            host.remove("preferredRoute")
+            host.remove("routeSettingsUpdatedAt")
+            restore()
+            assertEquals(100L, exportedRouteClock())
+
+            host.put("routes", JSONArray().put(address)).put("preferredRoute", JSONObject.NULL)
+                .put("routeSettingsUpdatedAt", 200L)
+            restore()
+            assertEquals(null, live.getComputerSnapshot(uuid)!!.preferredRoute)
+            assertEquals(200L, exportedRouteClock())
+            assertTrue(live.setPreferredRoute(uuid, endpoint))
+            val editedAt = exportedRouteClock()
+            assertTrue(editedAt > 200L)
+            assertTrue(live.setPreferredRoute(uuid, endpoint))
+            assertEquals(editedAt, exportedRouteClock())
+
+            val oldHost = requireNotNull(live.getComputerSnapshot(uuid))
+            val selected = oldHost.knownRoutes().single { it.endpoint == endpoint }
+            val oldPoller = requireNotNull(live.getAppListPoller(oldHost, selected, null))
+            val cachedList = CacheHelper.openPath(true, context.cacheDir, "applist", requireNotNull(HostCacheKey.fromUuid(uuid)))
+            cachedList.writeText("old host's games")
+            val roots = java.security.KeyStore.getInstance("AndroidCAStore").apply { load(null) }
+            val certificate = roots.getCertificate(roots.aliases().nextElement())
+            host.put("serverCertificateDer", android.util.Base64.encodeToString(certificate.encoded, android.util.Base64.NO_WRAP))
+            restore()
+            val replacement = requireNotNull(live.getComputerSnapshot(uuid))
+            assertEquals(certificate, replacement.serverCert)
+            assertFalse(cachedList.exists())
+            assertEquals(null, live.getAppListPoller(oldHost, selected, null))
+            val newPoller = requireNotNull(live.getAppListPoller(replacement, selected, oldPoller))
+            assertTrue(newPoller !== oldPoller)
+            assertTrue(newPoller === live.getAppListPoller(replacement, selected, newPoller))
+        } finally {
+            try {
+                binder?.let { live -> live.getComputerSnapshot(uuid)?.let(live::removeComputer) }
+            } finally {
+                context.unbindService(connection)
+            }
+        }
     }
 
     private fun disableBackups() {

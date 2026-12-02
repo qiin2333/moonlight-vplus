@@ -36,8 +36,6 @@
     <string name="connection_foreign_session_quit">Цей сеанс було запущено з іншого пристрою. Завершіть його на тому пристрої або на PC. (Код помилки: %1$d)</string>
     <string name="connection_app_minimized">Застосунок згорнуто. Відновіть його на PC або завершіть сеанс і почніть трансляцію знову.</string>
     <string name="addpc_ipv6_hint">\n\nДля IPv6 перевірте:\n1. Брандмауер модему пропускає трафік IPv6.\n2. Переадресацію портів IPv6 увімкнено на маршрутизаторі.\n3. Налаштування брандмауера IPv6 на хості.</string>
-    <string name="address_selection_title">Виберіть адресу для з\'єднання</string>
-    <string name="address_host_name">Ім\'я хоста</string>
     <string name="keyboard_tab_main">Основна</string>
     <string name="keyboard_tab_nav">Навіг.</string>
     <string name="keyboard_tab_num">Цифр.</string>
@@ -106,7 +104,6 @@
     <string name="address_remote">Віддалена мережа</string>
     <string name="address_manual">Ручна адреса</string>
     <string name="address_ipv6">Мережа IPv6</string>
-    <string name="address_other">Інша мережа</string>
     <string name="crown_delete_prefix">"Видалити: "</string>
     <string name="keyboard_full">Повна</string>
     <string name="easytier_nat_other">Інший тип (%1$d)</string>

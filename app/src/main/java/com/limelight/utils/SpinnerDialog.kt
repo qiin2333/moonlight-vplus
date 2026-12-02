@@ -11,7 +11,8 @@ class SpinnerDialog private constructor(
     private val activity: Activity,
     private val title: String,
     private val message: String,
-    private val finish: Boolean
+    private val finish: Boolean,
+    private val cancelled: (() -> Unit)? = null
 ) : Runnable, DialogInterface.OnCancelListener {
 
     private var progress: ProgressDialog? = null
@@ -30,8 +31,7 @@ class SpinnerDialog private constructor(
                 setProgressStyle(ProgressDialog.STYLE_SPINNER)
                 setOnCancelListener(this@SpinnerDialog)
 
-                // If we want to finish the activity when this is killed, make it cancellable
-                if (this@SpinnerDialog.finish) {
+                if (this@SpinnerDialog.finish || cancelled != null) {
                     setCancelable(true)
                     setCanceledOnTouchOutside(false)
                 } else {
@@ -50,7 +50,6 @@ class SpinnerDialog private constructor(
             newProgress.window?.let { window ->
                 val layoutParams = window.attributes
                 layoutParams.alpha = 0.8f
-                // layoutParams.dimAmount = 0.3f
                 window.attributes = layoutParams
             }
         } else {
@@ -64,19 +63,12 @@ class SpinnerDialog private constructor(
         }
     }
 
-    fun setMessage(message: String) {
-        activity.runOnUiThread {
-            progress?.setMessage(message)
-        }
-    }
-
     override fun onCancel(dialog: DialogInterface) {
         synchronized(rundownDialogs) {
             rundownDialogs.remove(this)
         }
 
-        // This will only be called if finish was true, so we don't need to check again
-        activity.finish()
+        if (finish) activity.finish() else cancelled?.invoke()
     }
 
     private fun dismissFromRundown() {
@@ -118,6 +110,10 @@ class SpinnerDialog private constructor(
             val spinner = SpinnerDialog(activity, title, message, finish)
             activity.runOnUiThread(spinner)
             return spinner
+        }
+
+        fun displayDialog(activity: Activity, title: String, message: String, onCancel: () -> Unit): SpinnerDialog {
+            return SpinnerDialog(activity, title, message, false, onCancel).also { activity.runOnUiThread(it) }
         }
 
         fun closeDialogs(activity: Activity) {

@@ -1,11 +1,8 @@
 package com.limelight.preferences
 
-import java.io.IOException
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.NetworkInterface
-import java.net.URI
-import java.net.URISyntaxException
 import java.util.Collections
 import java.util.concurrent.LinkedBlockingQueue
 
@@ -13,7 +10,9 @@ import com.limelight.ui.ThemedActivity
 import com.limelight.R
 import com.limelight.computers.ComputerManagerService
 import com.limelight.nvstream.http.ComputerDetails
-import com.limelight.nvstream.http.NvHTTP
+import com.limelight.nvstream.http.RouteEndpoint
+import com.limelight.nvstream.http.parseRouteAddress
+import com.limelight.routeAddressError
 import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.utils.Dialog
 import com.limelight.utils.NetHelper
@@ -66,7 +65,7 @@ class AddComputerManually : ThemedActivity() {
     private lateinit var portText: EditText
     private lateinit var addPcButton: Button
     @Volatile private var managerBinder: ComputerManagerService.ComputerManagerBinder? = null
-    private val computersToAdd = LinkedBlockingQueue<String>()
+    private val computersToAdd = LinkedBlockingQueue<RouteEndpoint>()
     private val addThreadLock = Any()
     private val addWorkerGenerationGate = AddComputerWorkerGenerationGate()
     private var addThread: Thread? = null
@@ -135,59 +134,6 @@ class AddComputerManually : ThemedActivity() {
         }
     }
 
-    private fun parseRawUserInputToUri(rawUserInput: String): URI? {
-        val colonCount = rawUserInput.count { it == ':' }
-        val likelyIPv6 = colonCount >= 2
-
-        try {
-            val uri = URI("moonlight://$rawUserInput")
-            if (!uri.host.isNullOrEmpty()) {
-                return uri
-            }
-        } catch (ignored: URISyntaxException) {}
-
-        if (likelyIPv6 && !rawUserInput.startsWith("[")) {
-            try {
-                val lastColonIndex = rawUserInput.lastIndexOf(':')
-
-                var hasPort = false
-                if (lastColonIndex > 0 && lastColonIndex < rawUserInput.length - 1) {
-                    val possiblePort = rawUserInput.substring(lastColonIndex + 1)
-                    try {
-                        val port = possiblePort.toInt()
-                        if (port in 1..65535) {
-                            hasPort = true
-                        }
-                    } catch (e: NumberFormatException) {}
-                }
-
-                val addressWithBrackets = if (hasPort) {
-                    val address = rawUserInput.substring(0, lastColonIndex)
-                    val port = rawUserInput.substring(lastColonIndex + 1)
-                    "[$address]:$port"
-                } else {
-                    "[$rawUserInput]"
-                }
-
-                val uri = URI("moonlight://$addressWithBrackets")
-                if (!uri.host.isNullOrEmpty()) {
-                    return uri
-                }
-            } catch (ignored: URISyntaxException) {}
-        }
-
-        if (!rawUserInput.startsWith("[")) {
-            try {
-                val uri = URI("moonlight://[$rawUserInput]")
-                if (!uri.host.isNullOrEmpty()) {
-                    return uri
-                }
-            } catch (ignored: URISyntaxException) {}
-        }
-
-        return null
-    }
-
     private fun isAddWorkerCurrent(generation: Long): Boolean {
         return !shuttingDown && addWorkerGenerationGate.isCurrent(generation)
     }
@@ -199,7 +145,7 @@ class AddComputerManually : ThemedActivity() {
     }
 
     @Throws(InterruptedException::class)
-    private fun doAddPc(rawUserInput: String, generation: Long) {
+    private fun doAddPc(endpoint: RouteEndpoint, generation: Long) {
         ensureAddWorkerCurrent(generation)
         var wrongSiteLocal = false
         var activeNetworkIsVpn = false
@@ -216,34 +162,18 @@ class AddComputerManually : ThemedActivity() {
         try {
             val details = ComputerDetails()
 
-            val uri = parseRawUserInputToUri(rawUserInput)
-            if (uri != null && !uri.host.isNullOrEmpty()) {
-                val host = uri.host
-                var port = uri.port
-
-                hostAddress = host
-                isIPv6 = isIPv6Address(host)
-
-                if (port == -1) {
-                    port = NvHTTP.DEFAULT_HTTP_PORT
-                }
-
-                details.manualAddress = ComputerDetails.AddressTuple(host, port)
-                val binder = managerBinder ?: throw InterruptedException()
-                success = binder.addComputerBlocking(details)
-                ensureAddWorkerCurrent(generation)
-                if (success) {
-                    addedComputerUuid = details.uuid
-                }
-                if (!success) {
-                    activeNetworkIsVpn = NetHelper.isActiveNetworkVpn(this)
-                    // A VPN may route private subnets that don't match any local
-                    // interface address, so the LAN subnet heuristic is invalid.
-                    wrongSiteLocal = !activeNetworkIsVpn && isWrongSubnetSiteLocalAddress(host)
-                }
+            val host = endpoint.host
+            hostAddress = host
+            isIPv6 = isIPv6Address(host)
+            details.manualAddress = endpoint.asTuple()
+            val binder = managerBinder ?: throw InterruptedException()
+            success = binder.addComputerBlocking(details)
+            ensureAddWorkerCurrent(generation)
+            if (success) {
+                addedComputerUuid = details.uuid
             } else {
-                success = false
-                invalidInput = true
+                activeNetworkIsVpn = NetHelper.isActiveNetworkVpn(this)
+                wrongSiteLocal = !activeNetworkIsVpn && isWrongSubnetSiteLocalAddress(host)
             }
         } catch (e: InterruptedException) {
             dialog.dismiss()
@@ -471,16 +401,6 @@ class AddComputerManually : ThemedActivity() {
         Toast.makeText(this@AddComputerManually, resources.getString(messageResId), Toast.LENGTH_LONG).show()
     }
 
-    private fun buildConnectionTarget(hostAddress: String, portTextValue: String): String {
-        return if (portTextValue.isEmpty()) {
-            hostAddress
-        } else if (hostAddress.startsWith("[") || hostAddress.count { it == ':' } < 2) {
-            "$hostAddress:$portTextValue"
-        } else {
-            "[$hostAddress]:$portTextValue"
-        }
-    }
-
     private fun handleDoneEvent(): Boolean {
         if (addingComputer) return true
 
@@ -505,8 +425,13 @@ class AddComputerManually : ThemedActivity() {
             }
         }
 
+        val endpoint = parseRouteAddress(hostAddress, portTextValue)
+        if (endpoint == null) {
+            hostText.error = getString(routeAddressError(hostAddress))
+            return true
+        }
         setAddingState(true)
-        computersToAdd.add(buildConnectionTarget(hostAddress, portTextValue))
+        computersToAdd.add(endpoint)
         return false
     }
 

@@ -36,8 +36,6 @@
     <string name="connection_foreign_session_quit">此工作階段由其他裝置啟動，無法結束。請在原裝置或電腦上結束串流。（錯誤代碼：%1$d）</string>
     <string name="connection_app_minimized">應用程式已最小化。請在電腦上手動恢復，或結束工作階段後重新串流。</string>
     <string name="addpc_ipv6_hint">\n\n提示：若使用 IPv6 位址，請檢查：\n1. 數據機防火牆是否允許 IPv6 流量\n2. 路由器是否啟用了 IPv6 連接埠轉送\n3. 目標主機的 IPv6 防火牆設定</string>
-    <string name="address_selection_title">選擇連線位址</string>
-    <string name="address_host_name">主機名稱</string>
     <string name="keyboard_tab_main">主鍵盤</string>
     <string name="keyboard_tab_nav">導覽</string>
     <string name="keyboard_tab_num">數字</string>
@@ -106,7 +104,6 @@
     <string name="address_remote">遠端網路</string>
     <string name="address_manual">手動設定</string>
     <string name="address_ipv6">IPv6 網路</string>
-    <string name="address_other">其他網路</string>
     <string name="crown_delete_prefix">是否刪除：</string>
     <string name="keyboard_full">完整</string>
     <string name="easytier_nat_other">其他類型（%1$d）</string>

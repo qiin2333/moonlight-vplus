@@ -36,8 +36,6 @@
     <string name="connection_foreign_session_quit">此会话由其他设备启动，无法退出。请在原设备或电脑上结束串流。（错误代码：%1$d）</string>
     <string name="connection_app_minimized">应用已最小化。请在电脑上手动恢复，或结束会话后重新串流。</string>
     <string name="addpc_ipv6_hint">\n\n提示：如果您使用的是 IPv6 地址，请检查：\n1. 光猫防火墙是否放行了 IPv6 流量\n2. 路由器是否启用了 IPv6 端口转发\n3. 目标主机的 IPv6 防火墙设置</string>
-    <string name="address_selection_title">选择连接地址</string>
-    <string name="address_host_name">主机名称</string>
     <string name="keyboard_tab_main">主键盘</string>
     <string name="keyboard_tab_main_short">主</string>
     <string name="keyboard_tab_nav">导航</string>
@@ -116,7 +114,6 @@
     <string name="address_remote">远程网络</string>
     <string name="address_manual">手动配置</string>
     <string name="address_ipv6">IPv6网络</string>
-    <string name="address_other">其他网络</string>
     <string name="crown_delete_prefix">是否删除：</string>
     <string name="keyboard_full">完整</string>
     <string name="easytier_nat_other">其他类型（%1$d）</string>

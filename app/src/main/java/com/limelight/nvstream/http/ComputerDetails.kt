@@ -1,11 +1,6 @@
 package com.limelight.nvstream.http
 
 import android.content.Context
-
-import com.limelight.utils.NetHelper
-
-import java.net.Inet4Address
-import java.net.InetAddress
 import java.security.cert.X509Certificate
 
 class ComputerDetails {
@@ -13,17 +8,15 @@ class ComputerDetails {
         ONLINE, OFFLINE, UNKNOWN
     }
 
-    class AddressTuple(var address: String, var port: Int) {
+    class AddressTuple(address: String, val port: Int) {
+        val address: String
+
         init {
             require(port > 0) { "Invalid port" }
 
             // Only IPv6 literals may use brackets. Preserve other bracketed input for validation.
-            if (address.startsWith("[") && address.endsWith("]")) {
-                val unbracketedAddress = address.substring(1, address.length - 1)
-                if (unbracketedAddress.contains(':')) {
-                    address = unbracketedAddress
-                }
-            }
+            this.address = if (address.startsWith("[") && address.endsWith("]") && ':' in address)
+                address.substring(1, address.length - 1) else address
         }
 
         override fun hashCode(): Int {
@@ -52,8 +45,13 @@ class ComputerDetails {
     var macAddress: String? = null
     var serverCert: X509Certificate? = null
     var ipv6Disabled = false
+    var savedRoutes: List<HostRoute> = emptyList()
+    var preferredRoute: RouteEndpoint? = null
+    var routeSettingsUpdatedAt = 0L
 
     // Transient attributes
+    internal var routeNetworkGeneration = 0
+    internal var routePortVersions: Map<RouteEndpoint, Long> = emptyMap()
     var state: State = State.UNKNOWN
     var activeAddress: AddressTuple? = null
     var availableAddresses: MutableList<AddressTuple> = ArrayList()
@@ -75,6 +73,39 @@ class ComputerDetails {
 
     constructor(details: ComputerDetails) : this() {
         update(details)
+        // update() merges network observations. A session snapshot also owns the host's settings.
+        ipv6Disabled = details.ipv6Disabled
+        ipv6Address = details.ipv6Address
+        preferredRoute = details.preferredRoute
+        routeSettingsUpdatedAt = details.routeSettingsUpdatedAt
+        routeNetworkGeneration = details.routeNetworkGeneration
+        routePortVersions = details.routePortVersions
+    }
+
+    fun recordRoute(route: HostRoute) {
+        savedRoutes = mergeHostRoutes(savedRoutes, listOf(route))
+    }
+
+    fun knownRoutes(): List<HostRoute> {
+        val legacy = mutableListOf<HostRoute>()
+        fun add(tuple: AddressTuple?, source: RouteSource?, port: Int = 0) {
+            val endpoint = RouteEndpoint.fromLegacy(tuple) ?: return
+            legacy.add(HostRoute(endpoint, httpsPort = port, sources = setOfNotNull(source)))
+        }
+        add(localAddress, RouteSource.LOCAL)
+        add(manualAddress, RouteSource.MANUAL)
+        add(remoteAddress, if (remoteAddressFromStun) RouteSource.STUN else RouteSource.REMOTE)
+        add(ipv6Address, RouteSource.IPV6)
+        availableAddresses.forEach { add(it, null) }
+        add(activeAddress, RouteSource.LAST_ACTIVE, httpsPort)
+        // A fresh reply on the matching endpoint supersedes its old cached HTTPS port.
+        return mergeHostRoutes(savedRoutes, legacy)
+    }
+
+    fun forRoute(route: HostRoute): ComputerDetails = ComputerDetails(this).also { snapshot ->
+        snapshot.activeAddress = route.endpoint.asTuple()
+        snapshot.httpsPort = route.httpsPort.takeIf { it in 1..65535 }
+            ?: knownRoutes().find { it.endpoint == route.endpoint }?.httpsPort ?: 0
     }
 
     internal val canRefreshRemoteAddressWithStun: Boolean
@@ -110,9 +141,12 @@ class ComputerDetails {
             this.remoteAddress = details.remoteAddress
             this.remoteAddressFromStun = details.remoteAddressFromStun
         } else if (this.remoteAddress != null && details.externalPort != 0) {
-            this.remoteAddress?.port = details.externalPort
+            this.remoteAddress = this.remoteAddress?.let { AddressTuple(it.address, details.externalPort) }
         }
-        if (details.manualAddress != null) {
+        if (details.manualAddress != null && details.manualAddress != this.manualAddress) {
+            RouteEndpoint.fromLegacy(this.manualAddress)?.let {
+                recordRoute(HostRoute(it, sources = setOf(RouteSource.MANUAL)))
+            }
             this.manualAddress = details.manualAddress
         }
         if (details.ipv6Address != null && !this.ipv6Disabled) {
@@ -141,6 +175,9 @@ class ComputerDetails {
         this.vddCapabilityVersion = details.vddCapabilityVersion
 
         this.availableAddresses = ArrayList(details.availableAddresses)
+        if (details.savedRoutes.isNotEmpty()) {
+            savedRoutes = mergeHostRoutes(savedRoutes, details.savedRoutes)
+        }
     }
 
     fun addAvailableAddress(address: AddressTuple?) {
@@ -157,82 +194,6 @@ class ComputerDetails {
 
     fun hasMultipleAddresses(): Boolean {
         return availableAddresses.size > 1
-    }
-
-    fun getAddressTypeDescription(context: android.content.Context, address: AddressTuple?): String {
-        if (address == null) return ""
-
-        if (address == localAddress) return context.getString(com.limelight.R.string.address_local)
-        if (address == remoteAddress) return context.getString(com.limelight.R.string.address_remote)
-        if (address == manualAddress) return context.getString(com.limelight.R.string.address_manual)
-        if (address == ipv6Address) return context.getString(com.limelight.R.string.address_ipv6)
-        return context.getString(com.limelight.R.string.address_other)
-    }
-
-    fun getLanIpv4Addresses(): List<AddressTuple> {
-        val lanAddresses = ArrayList<AddressTuple>()
-        for (address in availableAddresses) {
-            if (isLanIpv4Address(address)) {
-                lanAddresses.add(address)
-            }
-        }
-        return lanAddresses
-    }
-
-    fun hasMultipleLanAddresses(): Boolean {
-        return getLanIpv4Addresses().size > 1
-    }
-
-    fun selectBestAddress(): AddressTuple? {
-        if (availableAddresses.isEmpty()) {
-            return selectBestAddressFromFields()
-        }
-
-        val lanAddresses = getLanIpv4Addresses()
-        if (lanAddresses.isNotEmpty()) {
-            return selectFromLanAddresses(lanAddresses)
-        }
-
-        if (!ipv6Disabled && ipv6Address != null && availableAddresses.contains(ipv6Address)) {
-            return ipv6Address
-        }
-
-        if (remoteAddress != null && availableAddresses.contains(remoteAddress)) {
-            return remoteAddress
-        }
-
-        if (ipv6Disabled) {
-            for (address in availableAddresses) {
-                if (!isIpv6Address(address)) {
-                    return address
-                }
-            }
-        }
-
-        return availableAddresses[0]
-    }
-
-    private fun selectBestAddressFromFields(): AddressTuple? {
-        if (localAddress != null && isLanIpv4Address(localAddress)) {
-            return localAddress
-        }
-        if (!ipv6Disabled && ipv6Address != null) {
-            return ipv6Address
-        }
-        if (remoteAddress != null) {
-            return remoteAddress
-        }
-        return localAddress
-    }
-
-    private fun selectFromLanAddresses(lanAddresses: List<AddressTuple>): AddressTuple {
-        if (localAddress != null && lanAddresses.contains(localAddress)) {
-            return localAddress!!
-        }
-        if (manualAddress != null && lanAddresses.contains(manualAddress)) {
-            return manualAddress!!
-        }
-        return lanAddresses[0]
     }
 
     fun getPairName(context: Context): String {
@@ -266,19 +227,6 @@ class ComputerDetails {
 
     companion object {
         private const val ZERO_MAC = "00:00:00:00:00:00"
-
-        fun isLanIpv4Address(address: AddressTuple?): Boolean {
-            if (address?.address == null) return false
-            if (!NetHelper.isIpLiteral(address.address) || address.address.contains(':')) return false
-
-            return try {
-                val inetAddress = InetAddress.getByName(address.address)
-                if (inetAddress !is Inet4Address) return false
-                NetHelper.isLanAddress(address.address)
-            } catch (e: Exception) {
-                false
-            }
-        }
 
         fun isIpv6Address(address: AddressTuple?): Boolean {
             return address?.address?.contains(":") == true

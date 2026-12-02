@@ -36,8 +36,6 @@
     <string name="connection_foreign_session_quit">Нельзя завершить сеанс другого устройства. Завершите его на том устройстве или ПК. (Код: %1$d)</string>
     <string name="connection_app_minimized">Приложение свёрнуто. Разверните его на ПК или завершите сеанс и начните заново.</string>
     <string name="addpc_ipv6_hint">\n\nДля IPv6 проверьте:\n1. Разрешён ли IPv6 в брандмауэре модема.\n2. Включён ли проброс портов IPv6 на роутере.\n3. Настройки брандмауэра IPv6 на ПК.</string>
-    <string name="address_selection_title">Выберите адрес подключения</string>
-    <string name="address_host_name">Имя ПК</string>
     <string name="keyboard_tab_main">Осн.</string>
     <string name="keyboard_tab_nav">Нав.</string>
     <string name="keyboard_tab_num">Циф.</string>
@@ -107,7 +105,6 @@
     <string name="address_remote">Внешняя сеть</string>
     <string name="address_manual">Задан вручную</string>
     <string name="address_ipv6">Сеть IPv6</string>
-    <string name="address_other">Другая сеть</string>
     <string name="crown_delete_prefix">"Удалить: "</string>
     <string name="keyboard_full">Полная</string>
     <string name="easytier_nat_other">Другой тип (%1$d)</string>

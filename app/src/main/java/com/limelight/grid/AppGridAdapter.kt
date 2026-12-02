@@ -20,16 +20,21 @@ class AppGridAdapter(
     context: Context,
     prefs: PreferenceConfiguration,
     private val computer: ComputerDetails,
-    private val uniqueId: String,
+    uniqueId: String,
     private val showHiddenApps: Boolean
 ) : GenericGridAdapter<AppView.AppObject>(context, getLayoutIdForPreferences(prefs)) {
 
+    private val networkLoader = NetworkAssetLoader(context, uniqueId, computer)
     private var loader: CachedAppAssetLoader? = null
     private var hiddenAppIds: MutableSet<Int> = HashSet()
     private val allApps = ArrayList<AppView.AppObject>()
 
     init {
         updateLayoutWithPreferences(context, prefs)
+    }
+
+    fun updateSessionComputer(session: ComputerDetails) {
+        if (session.uuid == computer.uuid) networkLoader.sessionComputer = session
     }
 
     fun updateHiddenApps(newHiddenAppIds: Set<Int>, hideImmediately: Boolean) {
@@ -66,7 +71,7 @@ class AppGridAdapter(
             context,
             computer,
             scalingDivisor,
-            NetworkAssetLoader(context, uniqueId),
+            networkLoader,
             MemoryAssetLoader(),
             DiskAssetLoader(context),
             BitmapFactory.decodeResource(context.resources, R.drawable.no_app_image)

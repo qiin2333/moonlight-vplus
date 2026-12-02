@@ -7,6 +7,7 @@ import org.junit.Test
 import java.io.InterruptedIOException
 import java.io.IOException
 import java.net.ServerSocket
+import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 
 class HttpRequestDeadlineTest {
@@ -41,6 +42,22 @@ class HttpRequestDeadlineTest {
             val start = System.nanoTime()
             assertThrows(IOException::class.java) { budget.execute(request).close() }
             assertTrue(System.nanoTime() - start < TimeUnit.SECONDS.toNanos(1))
+        }
+    }
+
+    @Test(timeout = 4000) fun cancelledProbeStopsItsCurrentCallAndAnyFollowingPortDiscovery() {
+        ServerSocket(0).use { server ->
+            val request = client.newCall(Request.Builder().url("http://127.0.0.1:${server.localPort}/").build())
+            val deadline = HttpRequestDeadline(30, TimeUnit.SECONDS)
+            val blocked = FutureTask { assertThrows(IOException::class.java) { deadline.execute(request).close() } }
+            Thread(blocked).start()
+            server.accept().use {
+                deadline.cancel()
+                blocked.get(2, TimeUnit.SECONDS)
+            }
+            val next = call()
+            assertThrows(IOException::class.java) { deadline.execute(next).close() }
+            assertTrue(next.isCanceled())
         }
     }
 }

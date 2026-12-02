@@ -36,8 +36,6 @@
     <string name="connection_foreign_session_quit">Denne økten ble startet av en annen enhet. Avslutt den på den enheten eller på PC-en. (Feilkode: %1$d)</string>
     <string name="connection_app_minimized">Programmet er minimert. Gjenopprett det på PC-en eller avslutt økten og start strømmingen på nytt.</string>
     <string name="addpc_ipv6_hint">\n\nFor IPv6, sjekk:\n1. Modemets brannmur tillater IPv6-trafikk.\n2. IPv6-portviderekobling er aktivert på ruteren.\n3. IPv6-brannmurinnstillingene på verten.</string>
-    <string name="address_selection_title">Velg en tilkoblingsadresse</string>
-    <string name="address_host_name">Vertsnavn</string>
     <string name="keyboard_tab_main">Hoved</string>
     <string name="keyboard_tab_nav">Nav.</string>
     <string name="keyboard_tab_num">Tall</string>
@@ -106,7 +104,6 @@
     <string name="address_remote">Fjernnettverk</string>
     <string name="address_manual">Manuell adresse</string>
     <string name="address_ipv6">IPv6-nettverk</string>
-    <string name="address_other">Annet nettverk</string>
     <string name="crown_delete_prefix">"Slett: "</string>
     <string name="keyboard_full">Full</string>
     <string name="easytier_nat_other">Annen type (%1$d)</string>

@@ -1409,8 +1409,6 @@
     <string name="layout_pc_view_cd_0a468">场景3</string>
     <string name="layout_pc_view_cd_94f3b">场景4</string>
     <string name="layout_pc_view_cd_4b18b">场景5</string>
-    <string name="layout_address_list_item_text_12b27">本地网络</string>
-    <string name="layout_address_list_item_cd_30f7d">连接</string>
     <string name="layout_config_item_text_c8ce4">重命名</string>
     <string name="layout_config_item_text_2f4aa">删除</string>
     <string name="layout_custom_dialog_text_c9831">启用王冠</string>

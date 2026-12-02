@@ -36,8 +36,6 @@
     <string name="connection_foreign_session_quit">Această sesiune a fost pornită de un alt dispozitiv. Încheiați-o pe acel dispozitiv sau pe PC. (Cod de eroare: %1$d)</string>
     <string name="connection_app_minimized">Aplicația este minimizată. Restaurați-o pe PC sau închideți sesiunea și reluați transmisia.</string>
     <string name="addpc_ipv6_hint">\n\nPentru IPv6, verificați:\n1. Firewall-ul modemului permite trafic IPv6.\n2. Redirecționarea porturilor IPv6 este activă pe router.\n3. Setările firewall-ului IPv6 de pe gazdă.</string>
-    <string name="address_selection_title">Alegeți o adresă de conexiune</string>
-    <string name="address_host_name">Nume gazdă</string>
     <string name="keyboard_tab_main">Principal</string>
     <string name="keyboard_tab_nav">Navig.</string>
     <string name="keyboard_tab_num">Num.</string>
@@ -106,7 +104,6 @@
     <string name="address_remote">Rețea la distanță</string>
     <string name="address_manual">Adresă manuală</string>
     <string name="address_ipv6">Rețea IPv6</string>
-    <string name="address_other">Altă rețea</string>
     <string name="crown_delete_prefix">"Șterge: "</string>
     <string name="keyboard_full">Completă</string>
     <string name="easytier_nat_other">Alt tip (%1$d)</string>

@@ -36,8 +36,6 @@
     <string name="connection_foreign_session_quit">הפעלה זו הופעלה על ידי מכשיר אחר. סיים אותה במכשיר זה או ב-PC. (קוד שגיאה: %1$d)</string>
     <string name="connection_app_minimized">האפליקציה ממוזערת. שחזר אותה ב-PC או צא מההפעלה והתחל להזרים שוב.</string>
     <string name="addpc_ipv6_hint">\n\nעבור IPv6, בדוק:\n1. חומת האש של המודם מאפשרת תעבורת IPv6.\n2. העברת פורטים של IPv6 מופעלת בנתב.\n3. הגדרות חומת אש IPv6 במארח.</string>
-    <string name="address_selection_title">בחר כתובת לחיבור</string>
-    <string name="address_host_name">שם מארח</string>
     <string name="keyboard_tab_main">ראשי</string>
     <string name="keyboard_tab_nav">ניווט</string>
     <string name="keyboard_tab_num">מספרים</string>
@@ -106,7 +104,6 @@
     <string name="address_remote">רשת מרוחקת</string>
     <string name="address_manual">כתובת ידנית</string>
     <string name="address_ipv6">רשת IPv6</string>
-    <string name="address_other">רשת אחרת</string>
     <string name="crown_delete_prefix">"מחיקה: "</string>
     <string name="keyboard_full">מלאה</string>
     <string name="easytier_nat_other">סוג אחר (%1$d)</string>

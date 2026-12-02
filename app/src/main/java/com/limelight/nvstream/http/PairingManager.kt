@@ -44,7 +44,12 @@ class PairingManager(
     fun pair(serverInfo: String, pin: String): PairResult {
         val hashAlgo: PairingHashAlgorithm
 
-        val serverMajorVersion = http.getServerMajorVersion(serverInfo)
+        val serverMajorVersion = try {
+            http.getServerMajorVersion(serverInfo)
+        } catch (e: IllegalArgumentException) {
+            LimeLog.warning("Cannot pair with a host reporting an invalid app version")
+            return PairResult(PairState.FAILED, null)
+        }
         LimeLog.info("Pairing with server generation: $serverMajorVersion")
         hashAlgo = if (serverMajorVersion >= 7) {
             Sha256PairingHash()
@@ -82,6 +87,10 @@ class PairingManager(
             return PairResult(PairState.ALREADY_IN_PROGRESS, pairName)
         }
 
+        // The initial pairing exchange uses HTTP, even when re-pairing a previously pinned host.
+        if (http.serverCert != null && http.serverCert != serverCert) {
+            return PairResult(PairState.FAILED, pairName)
+        }
         pairedCert = serverCert
         http.serverCert = serverCert
 

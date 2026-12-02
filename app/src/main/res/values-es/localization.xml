@@ -36,8 +36,6 @@
     <string name="connection_foreign_session_quit">La sesión fue iniciada por otro dispositivo. Finalízala allí o en el PC. (Código: %1$d)</string>
     <string name="connection_app_minimized">La aplicación está minimizada. Restáurala en el PC o cierra la sesión y vuelve a transmitir.</string>
     <string name="addpc_ipv6_hint">\n\nPara IPv6, comprueba:\n1. El cortafuegos del módem permite tráfico IPv6.\n2. El reenvío de puertos IPv6 está activo en el router.\n3. El cortafuegos IPv6 del host.</string>
-    <string name="address_selection_title">Elige una dirección de conexión</string>
-    <string name="address_host_name">Nombre del host</string>
     <string name="keyboard_tab_main">Principal</string>
     <string name="keyboard_tab_nav">Naveg.</string>
     <string name="keyboard_tab_num">Núm.</string>
@@ -106,7 +104,6 @@
     <string name="address_remote">Red remota</string>
     <string name="address_manual">Dirección manual</string>
     <string name="address_ipv6">Red IPv6</string>
-    <string name="address_other">Otra red</string>
     <string name="crown_delete_prefix">"Eliminar: "</string>
     <string name="keyboard_full">Completa</string>
     <string name="easytier_nat_other">Otro tipo (%1$d)</string>

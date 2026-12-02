@@ -36,8 +36,6 @@
     <string name="connection_foreign_session_quit">Deze sessie is gestart door een ander apparaat. Beëindig deze op dat apparaat of op de pc. (Foutcode: %1$d)</string>
     <string name="connection_app_minimized">De app is geminimaliseerd. Herstel deze op de pc of beëindig de sessie en start opnieuw met streamen.</string>
     <string name="addpc_ipv6_hint">\n\nControleer voor IPv6:\n1. De firewall van de modem staat IPv6-verkeer toe.\n2. IPv6-poortdoorsturing is ingeschakeld op de router.\n3. De IPv6-firewallinstellingen op de host.</string>
-    <string name="address_selection_title">Kies een verbindingsadres</string>
-    <string name="address_host_name">Hostnaam</string>
     <string name="keyboard_tab_main">Hoofd</string>
     <string name="keyboard_tab_nav">Nav.</string>
     <string name="keyboard_tab_num">Num.</string>
@@ -106,7 +104,6 @@
     <string name="address_remote">Extern netwerk</string>
     <string name="address_manual">Handmatig adres</string>
     <string name="address_ipv6">IPv6-netwerk</string>
-    <string name="address_other">Ander netwerk</string>
     <string name="crown_delete_prefix">"Verwijderen: "</string>
     <string name="keyboard_full">Volledig</string>
     <string name="easytier_nat_other">Ander type (%1$d)</string>

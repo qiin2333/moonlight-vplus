@@ -1757,8 +1757,6 @@ Tap again to replace it.</string>
     <string name="layout_pc_view_cd_0a468">Scene 3</string>
     <string name="layout_pc_view_cd_94f3b">Scene 4</string>
     <string name="layout_pc_view_cd_4b18b">Scene 5</string>
-    <string name="layout_address_list_item_text_12b27">Local Network</string>
-    <string name="layout_address_list_item_cd_30f7d">Connect</string>
     <string name="layout_config_item_text_c8ce4">Rename</string>
     <string name="layout_config_item_text_2f4aa">Delete</string>
     <string name="layout_custom_dialog_text_c9831">Enable Crown</string>
