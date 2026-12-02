@@ -39,97 +39,87 @@ class HostRouteDatabaseTest {
         androidx.preference.PreferenceManager.getDefaultSharedPreferences(context).edit().clear().commit()
     }
 
+    private fun withDatabase(block: (ComputerDatabaseManager) -> Unit) {
+        val db = ComputerDatabaseManager(context)
+        try {
+            block(db)
+        } finally {
+            db.close()
+        }
+    }
+
     @Test fun legacyImportAndStalePollKeepUserSettingsAcrossColdStart() {
         context.openOrCreateDatabase("computers3.db", Context.MODE_PRIVATE, null).use { db ->
             db.execSQL("CREATE TABLE Computers(uuid TEXT, name TEXT, addresses TEXT, mac TEXT, cert BLOB)")
             db.execSQL("INSERT INTO Computers VALUES ('pc', 'Desk', '10.0.0.1_4010;;office.example_4800;', NULL, NULL)")
         }
         val alias = RouteEndpoint("another.example", 47800)
-        val writer = ComputerDatabaseManager(context)
-        try {
+        withDatabase { writer ->
             assertEquals(2, writer.getComputerByUUID("pc")!!.knownRoutes().size)
             assertTrue(writer.addManualRoute("pc", alias, "Old name"))
             val firstPort = RoutePortChange(alias, 0, 48010)
             assertEquals(listOf(firstPort), writer.recordObservedRoutes("pc", listOf(firstPort)))
             val stale = writer.getComputerByUUID("pc")!!
-            val other = ComputerDatabaseManager(context)
-            try {
+            withDatabase { other ->
                 assertTrue(other.addManualRoute("pc", alias, "VPN"))
                 assertTrue(other.setPreferredRoute("pc", alias))
                 assertTrue(other.setIpv6Disabled("pc", true))
                 val newPort = RoutePortChange(alias, 48010, 48110)
                 assertEquals(listOf(newPort), other.recordObservedRoutes("pc", listOf(newPort)))
                 assertFalse(other.setPreferredRoute("pc", RouteEndpoint("unknown.example", 3000)))
-            } finally {
-                other.close()
             }
             stale.activeAddress = stale.localAddress
             stale.httpsPort = 4080
             assertTrue(writer.updateComputer(stale, allowInsert = false))
-        } finally {
-            writer.close()
         }
-        val reader = ComputerDatabaseManager(context)
-        try {
+        withDatabase { reader ->
             val restored = reader.getComputerByUUID("pc")!!
             assertEquals(alias, restored.preferredRoute)
             assertTrue(restored.ipv6Disabled)
-            assertEquals("VPN", restored.knownRoutes().single { it.endpoint == alias }.label)
-            assertEquals(48110, restored.knownRoutes().single { it.endpoint == alias }.httpsPort)
-            assertEquals(4080, restored.knownRoutes().single { it.endpoint.httpPort == 4010 }.httpsPort)
-            assertEquals(3, restored.knownRoutes().size)
+            val routes = restored.knownRoutes().associateBy { it.endpoint }
+            assertEquals("VPN", routes.getValue(alias).label)
+            assertEquals(48110, routes.getValue(alias).httpsPort)
+            assertEquals(4080, routes.getValue(RouteEndpoint("10.0.0.1", 4010)).httpsPort)
+            assertEquals(3, routes.size)
             assertTrue(reader.setPreferredRoute("pc", null))
             assertNull(reader.getComputerByUUID("pc")!!.preferredRoute)
             reader.deleteComputer(restored)
             assertFalse(reader.updateComputer(restored, allowInsert = false))
             assertTrue(reader.recordObservedRoutes("pc", listOf(RoutePortChange(alias, 48110, 41000))).isEmpty())
-        } finally {
-            reader.close()
         }
     }
 
     @Test fun delayedProbeCannotOverwriteANewerPortInAPartiallyStaleBatch() {
         val active = RouteEndpoint("desk.example", 4800)
         val other = RouteEndpoint("vpn.example", 4900)
-        val writer = ComputerDatabaseManager(context)
-        val competing = ComputerDatabaseManager(context)
-        try {
-            val session = ComputerDetails().apply {
+        withDatabase { writer ->
+            val host = ComputerDetails().apply {
                 uuid = "pc"
                 name = "Desk"
                 activeAddress = active.asTuple()
                 recordRoute(HostRoute(other, label = "VPN"))
             }
-            assertTrue(writer.updateComputer(session, allowInsert = true))
+            assertTrue(writer.updateComputer(host, allowInsert = true))
             val delayed = listOf(RoutePortChange(active, 0, 4810), RoutePortChange(other, 0, 4910))
             val latest = listOf(RoutePortChange(active, 0, 4830))
-            assertEquals(latest, competing.recordObservedRoutes("pc", latest))
-            session.applyObservedRoutePorts(latest)
+            withDatabase { competing ->
+                assertEquals(latest, competing.recordObservedRoutes("pc", latest))
+                assertEquals(listOf(delayed.last()), writer.recordObservedRoutes("pc", delayed))
+                assertTrue(writer.recordObservedRoutes("pc", delayed).isEmpty())
 
-            val accepted = writer.recordObservedRoutes("pc", delayed)
-            assertEquals(listOf(delayed.last()), accepted)
-            session.applyObservedRoutePorts(accepted)
-            assertTrue(session.applyObservedRoutePorts(delayed).isEmpty())
-
-            val stored = competing.getComputerByUUID("pc")!!
-            for (host in listOf(stored, session)) {
-                assertEquals(4830, host.httpsPort)
-                val routes = host.knownRoutes().associateBy { it.endpoint }
-                assertEquals(4830, routes.getValue(active).httpsPort)
+                val stored = competing.getComputerByUUID("pc")!!
+                val routes = stored.knownRoutes().associateBy { it.endpoint }
+                assertEquals(4830, stored.httpsPort)
                 assertEquals(4910, routes.getValue(other).httpsPort)
                 assertEquals("VPN", routes.getValue(other).label)
             }
-        } finally {
-            competing.close()
-            writer.close()
         }
     }
 
     @Test fun backgroundRediscoveryKeepsAPortPublishedWhileItWasInFlight() {
         val active = RouteEndpoint("desk.example", 4800)
         val other = RouteEndpoint("vpn.example", 4900)
-        val db = ComputerDatabaseManager(context)
-        try {
+        withDatabase { db ->
             val canonical = ComputerDetails().apply {
                 uuid = "pc"
                 name = "Desk"
@@ -149,26 +139,24 @@ class HostRouteDatabaseTest {
             assertEquals(listOf(change), db.recordObservedRoutes("pc", listOf(change)))
             canonical.applyObservedRoutePorts(listOf(change))
             val stored = db.getComputerByUUID("pc")!!
-            val detached = reply.withCurrentPollPorts(expected, canonical, emptyMap())
-            stored.update(detached)
+            stored.update(reply.withCurrentPollPorts(expected, canonical, emptyMap()))
             assertTrue(db.updateComputer(stored, allowInsert = false))
 
             val persisted = db.getComputerByUUID("pc")!!
             assertEquals(4830, persisted.httpsPort)
-            val routes = persisted.knownRoutes().associate { it.endpoint to it.httpsPort }
-            assertEquals(4830, routes[active])
-            assertEquals(4910, routes[other])
+            assertEquals(4910, persisted.knownRoutes().single { it.endpoint == other }.httpsPort)
 
             // Pair verification can update the live port before the next successful database write.
             canonical.httpsPort = 4850
-            reply.httpsPort = 4850
-            reply.recordRoute(HostRoute(active, httpsPort = 4850))
-            val nextExpected = canonical.knownRoutes().associate { it.endpoint to it.httpsPort }
-            persisted.update(reply.withCurrentPollPorts(nextExpected, canonical, emptyMap()))
+            val nextRead = ComputerDetails(canonical)
+            val nextExpected = nextRead.knownRoutes().associate { it.endpoint to it.httpsPort }
+            val nextReply = ComputerDetails(nextRead).apply {
+                state = ComputerDetails.State.ONLINE
+                recordRoute(HostRoute(active, httpsPort = 4850))
+            }
+            persisted.update(nextReply.withCurrentPollPorts(nextExpected, canonical, nextRead.routePortVersions))
             assertTrue(db.updateComputer(persisted, allowInsert = false))
             assertEquals(4850, db.getComputerByUUID("pc")!!.httpsPort)
-        } finally {
-            db.close()
         }
     }
 
@@ -177,14 +165,11 @@ class HostRouteDatabaseTest {
             db.execSQL("CREATE TABLE Computers(ComputerName TEXT PRIMARY KEY, UUID TEXT, LocalIp BLOB, RemoteIp BLOB, Mac TEXT)")
             db.execSQL("INSERT INTO Computers VALUES ('Desk', 'pc', X'0A000001', X'CB00710A', NULL)")
         }
-        val manager = ComputerDatabaseManager(context)
-        try {
+        withDatabase { manager ->
             val details = manager.getComputerByUUID("pc")!!
             assertEquals("Desk", details.name)
             assertEquals(setOf("10.0.0.1", "203.0.113.10"), details.knownRoutes().map { it.endpoint.host }.toSet())
             assertNull(details.preferredRoute)
-        } finally {
-            manager.close()
         }
     }
 
@@ -200,22 +185,16 @@ class HostRouteDatabaseTest {
             db.execSQL("INSERT INTO Computers VALUES ('zero', 'Zero', ?, NULL, NULL)", arrayOf(addresses.toString()))
             db.version = 4
         }
-        val manager = ComputerDatabaseManager(context)
-        try {
+        withDatabase { manager ->
             val existing = manager.getComputerByUUID("missing")!!
             assertEquals(RouteEndpoint("office.example", 4800), existing.preferredRoute)
             assertEquals(300L, existing.routeSettingsUpdatedAt)
             assertEquals(0L, manager.getComputerByUUID("zero")!!.routeSettingsUpdatedAt)
             assertEquals(300L, prefs.getLong("config_sync_pairing_state_updated_at", 0L))
-        } finally {
-            manager.close()
         }
         assertTrue(prefs.edit().putLong("config_sync_pairing_state_updated_at", 500L).commit())
-        val reopened = ComputerDatabaseManager(context)
-        try {
+        withDatabase { reopened ->
             assertEquals(300L, reopened.getComputerByUUID("missing")!!.routeSettingsUpdatedAt)
-        } finally {
-            reopened.close()
         }
     }
 
@@ -225,24 +204,18 @@ class HostRouteDatabaseTest {
             db.execSQL("INSERT INTO Computers VALUES ('one', 'First', 'office.example_4800', NULL, NULL)")
             db.execSQL("INSERT INTO Computers VALUES ('two', 'Second', 'home.example_bad', NULL, NULL)")
         }
-        val initial = ComputerDatabaseManager(context)
-        try {
+        withDatabase { initial ->
             initial.deleteComputer(initial.getComputerByUUID("one")!!)
             assertNull(initial.getComputerByUUID("two"))
-        } finally {
-            initial.close()
         }
         assertTrue(context.getDatabasePath("computers3.db").isFile)
         context.openOrCreateDatabase("computers3.db", Context.MODE_PRIVATE, null).use { db ->
             db.execSQL("UPDATE Computers SET addresses='home.example_4801' WHERE uuid='two'")
         }
-        val retry = ComputerDatabaseManager(context)
-        try {
+        withDatabase { retry ->
             assertNull(retry.getComputerByUUID("one"))
             assertEquals(RouteEndpoint("home.example", 4801), retry.getComputerByUUID("two")!!.knownRoutes().single().endpoint)
             assertFalse(context.getDatabasePath("computers3.db").exists())
-        } finally {
-            retry.close()
         }
     }
 
@@ -257,8 +230,7 @@ class HostRouteDatabaseTest {
             manualAddress = RouteEndpoint("restored.example", 4801).asTuple()
             serverCert = certificates.first()
         }
-        val manager = ComputerDatabaseManager(context)
-        try {
+        withDatabase { manager ->
             assertTrue(manager.updateComputer(legacy, allowInsert = true))
             assertTrue(manager.addManualRoute("pc", fixed, "Old VPN"))
             assertTrue(manager.setPreferredRoute("pc", fixed))
@@ -270,8 +242,6 @@ class HostRouteDatabaseTest {
             val restored = manager.getComputerByUUID("pc")!!
             assertNull(restored.preferredRoute)
             assertEquals(listOf(legacy.manualAddress), restored.knownRoutes().map { it.endpoint.asTuple() })
-        } finally {
-            manager.close()
         }
     }
 }

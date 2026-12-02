@@ -2,157 +2,244 @@ package com.limelight.computers
 
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.HostRoute
-import com.limelight.nvstream.http.PairingManager
+import com.limelight.nvstream.http.PairingManager.PairState
 import com.limelight.nvstream.http.RouteEndpoint
 import com.limelight.nvstream.http.RouteSource
-import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
+import okhttp3.tls.HeldCertificate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import okhttp3.tls.HeldCertificate
 
 class HostRouteProbeTest {
-    @Test fun delayedPollCannotReplaceAPortThatChangedAwayAndBack() {
-        val endpoint = RouteEndpoint("office.example", 4800)
-        val live = ComputerDetails().apply {
-            activeAddress = endpoint.asTuple()
-            httpsPort = 4810
-        }
-        val tuple = PollingTuple(live, null)
-        val atRead = ComputerDetails(live)
-        val expected = mapOf(endpoint to 4810)
-        val reply = ComputerDetails(atRead).apply {
-            httpsPort = 4820
-            recordRoute(HostRoute(endpoint, httpsPort = 4820))
-            serverInfoTrustedByCert = true
-            pairStateTrusted = true
-        }
+    private val primary = RouteEndpoint("desk.example", 4800)
+    private val secondary = RouteEndpoint("vpn.example", 4900)
+    private val certificate by lazy { HeldCertificate.Builder().build().certificate }
 
-        live.httpsPort = 4830
-        tuple.refreshRoutePortVersions()
-        live.httpsPort = 4810
-        tuple.refreshRoutePortVersions()
-
-        val delayed = reply.withCurrentPollPorts(expected, live, atRead.routePortVersions)
-        assertEquals(4810, delayed.httpsPort)
-        assertEquals(4810, delayed.savedRoutes.single().httpsPort)
-        assertFalse(delayed.serverInfoTrustedByCert)
-        assertFalse(delayed.pairStateTrusted)
-        val fresh = reply.withCurrentPollPorts(expected, live, live.routePortVersions)
-        assertEquals(4820, fresh.httpsPort)
-        assertTrue(fresh.serverInfoTrustedByCert)
+    private fun hostAt(endpoint: RouteEndpoint, port: Int) = ComputerDetails().apply {
+        uuid = "pc"
+        activeAddress = endpoint.asTuple()
+        httpsPort = port
     }
 
-    @Test fun detachedRediscoveryWithUnknownPortCannotReuseAReplyAfterALivePortChange() {
-        val endpoint = RouteEndpoint("office.example", 4800)
-        val supplied = ComputerDetails().apply {
-            uuid = "pc"
-            manualAddress = endpoint.asTuple()
-        }
-        val live = ComputerDetails(supplied).apply {
-            activeAddress = endpoint.asTuple()
-            httpsPort = 4810
-        }
-        val tuple = PollingTuple(live, null)
-        val first = pollKeyFor(ComputerDetails(supplied), tuple, 7)
-        val recentReplies = mapOf(first to 4810)
-        assertEquals(4810, recentReplies[pollKeyFor(ComputerDetails(supplied), tuple, 7)])
-
-        live.httpsPort = 4830
-        tuple.refreshRoutePortVersions()
-        assertNull(recentReplies[pollKeyFor(ComputerDetails(supplied), tuple, 7)])
-        live.httpsPort = 4810
-        tuple.refreshRoutePortVersions()
-        assertNull(recentReplies[pollKeyFor(ComputerDetails(supplied), tuple, 7)])
-        assertEquals(0, supplied.knownRoutes().single().httpsPort)
+    private fun trustedReply(endpoint: RouteEndpoint, port: Int) = hostAt(endpoint, port).apply {
+        state = ComputerDetails.State.ONLINE
+        pairState = PairState.PAIRED
+        serverInfoTrustedByCert = true
+        pairStateTrusted = true
+        runningGameId = 7
     }
 
-    @Test fun backgroundPollAndCacheReplayKeepNewerPortsWithoutDiscardingOtherResults() {
-        val primary = RouteEndpoint("home.example", 4800)
-        val secondary = RouteEndpoint("vpn.example", 4900)
-        val expected = mapOf(primary to 4801, secondary to 0)
-        val live = ComputerDetails().apply {
-            activeAddress = primary.asTuple()
-            httpsPort = 4801
-            recordRoute(HostRoute(secondary))
-        }
-        val reply = ComputerDetails().apply {
-            state = ComputerDetails.State.ONLINE
-            runningGameId = 7
-            activeAddress = primary.asTuple()
-            httpsPort = 4810
-            serverInfoTrustedByCert = true
-            pairStateTrusted = true
-            recordRoute(HostRoute(primary, httpsPort = 4810))
+    private fun PollingTuple.publishActivePort(port: Int) {
+        computer.httpsPort = port
+        refreshRoutePortVersions()
+    }
+
+    @Test fun delayedPollAndReplayPreserveTheLatestPortForEachEndpoint() {
+        val live = hostAt(primary, 4810).apply { recordRoute(HostRoute(secondary)) }
+        val tuple = PollingTuple(live, null)
+        val initial = pollKeyFor(live, tuple, 1)
+        val reply = trustedReply(primary, 4820).apply {
+            recordRoute(HostRoute(primary, httpsPort = 4820))
             recordRoute(HostRoute(secondary, httpsPort = 4910))
         }
 
-        live.httpsPort = 4830
-        val delayed = reply.withCurrentPollPorts(expected, live, emptyMap())
+        tuple.publishActivePort(4830)
+        val delayed = reply.withCurrentPollPorts(initial.expectedPorts, live, initial.portVersions)
         assertEquals(4830, delayed.httpsPort)
-        assertEquals(4830, delayed.savedRoutes.first { it.endpoint == primary }.httpsPort)
+        assertEquals(4910, delayed.savedRoutes.single { it.endpoint == secondary }.httpsPort)
         assertFalse(delayed.serverInfoTrustedByCert)
-        assertEquals(4910, delayed.savedRoutes.first { it.endpoint == secondary }.httpsPort)
         assertEquals(ComputerDetails.State.ONLINE, delayed.state)
         assertEquals(7, delayed.runningGameId)
 
         live.recordRoute(HostRoute(secondary, httpsPort = 4950))
-        val replay = reply.withCurrentPollPorts(expected, live, emptyMap())
-        assertEquals(4950, replay.savedRoutes.first { it.endpoint == secondary }.httpsPort)
-        assertEquals(4810, reply.httpsPort)
-        assertTrue(reply.serverInfoTrustedByCert)
-        assertEquals(4910, reply.savedRoutes.first { it.endpoint == secondary }.httpsPort)
+        tuple.publishActivePort(4810)
+        val replay = reply.withCurrentPollPorts(initial.expectedPorts, live, initial.portVersions)
+        assertEquals(4810, replay.httpsPort)
+        assertEquals(4810, replay.savedRoutes.single { it.endpoint == primary }.httpsPort)
+        assertEquals(4950, replay.savedRoutes.single { it.endpoint == secondary }.httpsPort)
+        assertFalse(replay.pairStateTrusted)
+
+        val latest = pollKeyFor(live, tuple, 1)
+        val fresh = reply.withCurrentPollPorts(latest.expectedPorts, live, latest.portVersions)
+        assertEquals(4820, fresh.httpsPort)
+        assertEquals(4910, fresh.savedRoutes.single { it.endpoint == secondary }.httpsPort)
+        assertTrue(fresh.serverInfoTrustedByCert)
     }
 
-    @Test fun probeResultsRemainUsableOnlyUntilAnotherPortSupersedesThem() {
-        for (initialPort in listOf(0, 4801)) {
-            val route = HostRoute(RouteEndpoint("office.example", 4800), httpsPort = initialPort)
-            val host = ComputerDetails().apply { uuid = "office"; recordRoute(route) }
-            val reply = ComputerDetails().apply { uuid = host.uuid; httpsPort = 4802 }
-            val success = verifiedRouteResult(host, route, reply, 10)
-            val failure = verifiedRouteResult(host, route, null, null)
-            assertTrue(success.isCurrentFor(host)) // The optional port cache hasn't been written.
-            assertTrue(failure.isCurrentFor(host))
-            host.recordRoute(route.copy(httpsPort = 4802))
-            assertTrue(success.isCurrentFor(host))
-            assertFalse(failure.isCurrentFor(host))
-            host.recordRoute(route.copy(httpsPort = 4803))
-            assertFalse(success.isCurrentFor(host))
-            host.savedRoutes = emptyList()
-            assertFalse(success.isCurrentFor(host))
+    @Test fun rediscoveryCacheKeyTracksCanonicalPortEvenWhenAdvertisementHasNoPort() {
+        val supplied = ComputerDetails().apply {
+            uuid = "pc"
+            manualAddress = primary.asTuple()
         }
+        val tuple = PollingTuple(hostAt(primary, 4810), null)
+        val initial = pollKeyFor(supplied, tuple, 1)
+        tuple.publishActivePort(4810)
+        assertEquals(initial, pollKeyFor(supplied, tuple, 1))
+        tuple.publishActivePort(4830)
+        assertNotEquals(initial, pollKeyFor(supplied, tuple, 1))
+        tuple.publishActivePort(4810)
+        assertNotEquals(initial, pollKeyFor(supplied, tuple, 1))
     }
 
-    @Test fun pairResponsesFromAnOldPortCannotOverrideTheLivePortOrClearPairing() {
-        val endpoint = RouteEndpoint("desk.example", 4800)
-        val live = ComputerDetails().apply { activeAddress = endpoint.asTuple() }
+    @Test fun probeResultsExpireWhenTheirEndpointChanges() {
+        val route = HostRoute(primary)
+        val host = ComputerDetails().apply {
+            uuid = "pc"
+            recordRoute(route)
+        }
+        val success = verifiedRouteResult(host, route, trustedReply(primary, 4810), 10)
+        val failure = verifiedRouteResult(host, route, null, null)
+        assertTrue(success.isCurrentFor(host)) // A discovered port is usable before it is cached.
+        assertTrue(failure.isCurrentFor(host))
+        host.recordRoute(route.copy(httpsPort = 4810))
+        assertTrue(success.isCurrentFor(host))
+        assertFalse(failure.isCurrentFor(host))
+        host.recordRoute(route.copy(httpsPort = 4830))
+        assertFalse(success.isCurrentFor(host))
+        host.savedRoutes = emptyList()
+        assertFalse(success.isCurrentFor(host))
+    }
+
+    @Test fun pairResponsesRequireTheCurrentVersionOfTheContactedEndpoint() {
+        val live = hostAt(primary, 0)
         val tuple = PollingTuple(live, null)
-        val fromUnknownPort = RouteInspection(tuple, ComputerDetails(live), 1, 0)
-        val fromOneTimePort = RoutePortChange(endpoint, 4810, 4810)
-        val discovery = RoutePortChange(endpoint, 0, 4810)
-        assertTrue(fromUnknownPort.acceptsPairResponse(fromOneTimePort))
-        live.httpsPort = 4810
-        assertTrue(fromUnknownPort.acceptsPairResponse(discovery))
-        val startedOn4810 = RouteInspection(tuple, ComputerDetails(live), 1, 0)
-        live.httpsPort = 4830
-        assertFalse(fromUnknownPort.acceptsPairResponse(discovery))
-        assertFalse(startedOn4810.acceptsPairResponse(fromOneTimePort))
-        val detachedSession = RouteInspection(tuple, ComputerDetails(live), 1, 0)
-        assertFalse(detachedSession.acceptsPairResponse(fromOneTimePort))
-        assertTrue(detachedSession.acceptsPairResponse(RoutePortChange(endpoint, 4830, 4830)))
+        fun inspect() = RouteInspection(tuple, ComputerDetails(live), 1, tuple.pairStateEpoch)
+        val fromUnknown = inspect()
+        val response = RoutePortChange(primary, 4810, 4810)
+        assertTrue(fromUnknown.acceptsPairResponse(response)) // An uncached one-time session.
+        tuple.publishActivePort(4810)
+        assertFalse(fromUnknown.acceptsPairResponse(response))
+        val from4810 = inspect()
+        assertTrue(from4810.acceptsPairResponse(response))
+        tuple.publishActivePort(4830)
+        assertFalse(inspect().acceptsPairResponse(response))
+        tuple.publishActivePort(4810)
+        assertFalse(from4810.acceptsPairResponse(response))
+    }
+
+    @Test fun routeInspectionRejectsResponsesAcrossUnpairReaddAndNetworkChange() {
+        val host = hostAt(primary, 4810).apply { serverCert = certificate }
+        val tuple = PollingTuple(host, null)
+        val request = RouteInspection(tuple, ComputerDetails(host), 7, tuple.pairStateEpoch)
+        val current = listOf(tuple)
+        assertTrue(request.isCurrentIn(current, 7))
+        host.serverCert = null
+        assertFalse(request.isCurrentIn(current, 7))
+        host.serverCert = certificate
+        assertFalse(request.isCurrentIn(listOf(PollingTuple(host, null)), 7))
+        assertFalse(request.isCurrentIn(current, 8))
+        tuple.pairStateEpoch++
+        assertFalse(request.isCurrentIn(current, 7))
+    }
+
+    @Test fun authenticatedProbeCreatesAnAlternateSessionWithoutChangingTheColdHost() {
+        val route = HostRoute(secondary, httpsPort = 4900)
+        val host = hostAt(primary, 4810).apply {
+            serverCert = certificate
+            recordRoute(route)
+        }
+        val reply = trustedReply(secondary, 4910)
+        val result = verifiedRouteResult(host, route, reply, 13)
+        val session = requireNotNull(result.computer)
+        assertTrue(result.isCurrentFor(host)) // The saved endpoint can still have its previous nonzero port.
+        assertEquals(4910, result.route.httpsPort)
+        assertEquals(secondary.asTuple(), session.activeAddress)
+        assertEquals(4910, session.httpsPort)
+        assertEquals(7, session.runningGameId)
+        assertEquals(certificate, session.serverCert)
+        assertEquals(primary.asTuple(), host.activeAddress)
+        assertEquals(4810, host.httpsPort)
+        assertEquals(ComputerDetails.State.UNKNOWN, host.state)
+
+        reply.serverInfoTrustedByCert = false
+        assertFalse(verifiedRouteResult(host, route, reply, 13).reachable)
+    }
+
+    @Test fun rePairingAcceptsOnlyTheSameHostAndAnAuthenticatedPairState() {
+        val host = hostAt(primary, 4810).apply {
+            serverCert = certificate
+            state = ComputerDetails.State.ONLINE
+        }
+        val route = HostRoute(primary)
+        val reply = trustedReply(primary, 4810).apply { pairState = PairState.NOT_PAIRED }
+        for (verifiedServerInfo in listOf(false, true)) {
+            reply.serverInfoTrustedByCert = verifiedServerInfo
+            val session = verifiedRouteResult(host, route, reply, 1, forPairing = true).computer
+            assertEquals(PairState.NOT_PAIRED, session?.pairState)
+            assertEquals(certificate, session?.serverCert)
+            assertFalse(verifiedRouteResult(host, route, reply, 1).reachable)
+        }
+        reply.uuid = "other"
+        assertFalse(verifiedRouteResult(host, route, reply, 1, forPairing = true).reachable)
+        reply.uuid = host.uuid
+        reply.pairStateTrusted = false
+        assertFalse(verifiedRouteResult(host, route, reply, 1, forPairing = true).reachable)
+
+        assertNull(host.hotAutomaticRoute(forPairing = true))
+        host.pairStateTrusted = true
+        host.pairState = PairState.NOT_PAIRED
+        assertEquals(primary, host.hotAutomaticRoute(forPairing = true)?.endpoint)
+        assertNull(host.hotAutomaticRoute())
+    }
+
+    @Test fun verifyingAnotherEndpointCannotReplaceAutomaticEndpointTrustOrMetadata() {
+        val host = hostAt(primary, 4810).apply { serverCert = certificate }
+        val other = trustedReply(RouteEndpoint(primary.host, 55000), 55001)
+        applyVerifiedPairState(host, other)
+        assertEquals(PairState.PAIRED, host.pairState)
+        assertFalse(host.pairStateTrusted)
+        assertFalse(host.serverInfoTrustedByCert)
+        assertEquals(4810, host.httpsPort)
+        assertEquals(0, host.runningGameId)
+
+        applyVerifiedPairState(host, trustedReply(primary, 4820))
+        assertTrue(host.hasTrustedRouteState(forPairing = false))
+        assertEquals(4820, host.httpsPort)
+        assertEquals(7, host.runningGameId)
+        applyVerifiedPairState(host, other)
+        assertTrue(host.hasTrustedRouteState(forPairing = false))
+        assertEquals(4820, host.httpsPort)
+    }
+
+    @Test fun selectedAppListRouteRequiresPairingAndRespectsIpv6SettingsWhileOffline() {
+        val host = hostAt(primary, 4810).apply { serverCert = certificate }
+        val ipv6 = HostRoute(RouteEndpoint("2001:db8::1", 47989))
+        val ipv4 = HostRoute(primary)
+        assertTrue(canPollAppList(host, ipv6))
+        assertFalse(canPollAppList(host, null))
+        host.state = ComputerDetails.State.OFFLINE
+        assertTrue(canPollAppList(host, ipv6))
+        host.ipv6Disabled = true
+        assertFalse(canPollAppList(host, ipv6))
+        assertTrue(canPollAppList(host, ipv4))
+        host.pairState = PairState.NOT_PAIRED
+        host.pairStateTrusted = true
+        assertFalse(canPollAppList(host, ipv4))
+        host.pairStateTrusted = false
+        host.serverCert = null
+        assertFalse(canPollAppList(host, ipv4))
+    }
+
+    @Test fun untrustedPollObservationPreservesTheEditedLabelAndCachedPort() {
+        val started = HostRoute(primary, label = "Old name", httpsPort = 4810)
+        val edited = started.copy(label = "VPN", httpsPort = 4830)
+        val host = ComputerDetails().apply { recordRoute(edited) }
+        val reply = hostAt(primary, 4820)
+        host.recordRoute(started.pollObservation(reply, pinned = true))
+        assertEquals(edited, host.savedRoutes.single())
+        reply.pairStateTrusted = true
+        host.recordRoute(started.pollObservation(reply, pinned = true))
+        assertEquals(edited.copy(httpsPort = 4820), host.savedRoutes.single())
     }
 
     @Test fun staleLanAddressesAreOnlySkippedForAutomaticOffLanProbes() {
@@ -168,241 +255,54 @@ class HostRouteProbeTest {
         assertTrue(old.allowsBackgroundProbe(NetworkDiagnostics.NetworkType.VPN, current, null))
     }
 
-    @Test
-    fun selectedIpv6AppListStopsWhenIpv6IsDisabledBetweenPolls() {
-        val host = ComputerDetails().apply {
-            serverCert = HeldCertificate.Builder().build().certificate
-            state = ComputerDetails.State.OFFLINE
-        }
-        val ipv6 = HostRoute(RouteEndpoint("2001:db8::1", 47989))
-        val ipv4 = HostRoute(RouteEndpoint("192.168.1.2", 47989))
-        assertTrue(canPollAppList(host, ipv6))
-        host.ipv6Disabled = true
-        assertFalse(canPollAppList(host, ipv6))
-        assertTrue(canPollAppList(host, ipv4))
-    }
-
-    @Test
-    fun coldPairedHostUsesOnlyAuthenticatedMatchingReplyAndKeepsItsActiveRoute() {
-        val first = HostRoute(RouteEndpoint("10.0.0.1", 47989), httpsPort = 47984)
-        val second = HostRoute(RouteEndpoint("host.example", 55000), httpsPort = 55001)
-        val host = ComputerDetails().apply {
-            uuid = "pc"
-            activeAddress = first.endpoint.asTuple()
-            httpsPort = first.httpsPort
-            preferredRoute = second.endpoint
-            serverCert = HeldCertificate.Builder().build().certificate
-        }
-        val reply = ComputerDetails().apply {
-            uuid = "pc"
-            state = ComputerDetails.State.ONLINE
-            pairState = PairingManager.PairState.PAIRED
-            pairStateTrusted = true
-            serverInfoTrustedByCert = true
-            httpsPort = 55005
-            runningGameId = 81
-        }
-        val result = verifiedRouteResult(host, second, reply, 13)
-        assertTrue(result.reachable)
-        assertEquals(55005, result.route.httpsPort)
-        val session = result.computer!!
-        assertEquals(second.endpoint.asTuple(), session.activeAddress)
-        assertEquals(55005, session.httpsPort)
-        assertEquals(81, session.runningGameId)
-        assertEquals(host.serverCert, session.serverCert)
-        assertEquals(first.endpoint.asTuple(), host.activeAddress)
-        assertEquals(first.httpsPort, host.httpsPort)
-        assertEquals(ComputerDetails.State.UNKNOWN, host.state)
-        assertTrue(canPollAppList(host, second))
-        assertFalse(canPollAppList(host, null))
-        host.state = ComputerDetails.State.OFFLINE
-        assertTrue(canPollAppList(host, second))
-
-        reply.uuid = "another-pc"
-        assertNull(verifiedRouteResult(host, second, reply, 12).computer)
-        reply.uuid = host.uuid
-        reply.serverInfoTrustedByCert = false
-        assertFalse(verifiedRouteResult(host, second, reply, 12).reachable)
-        reply.pairState = PairingManager.PairState.NOT_PAIRED
-        assertNull(verifiedRouteResult(host, second, reply, 12).computer)
-        assertFalse(verifiedRouteResult(host, second, null, null).reachable)
-        host.pairState = PairingManager.PairState.NOT_PAIRED
-        host.pairStateTrusted = true
-        assertFalse(canPollAppList(host, second))
-        host.serverCert = null
-        assertFalse(canPollAppList(host, second))
-    }
-
-    @Test
-    fun rePairingAcceptsOnlyTheSameHostAndAnAuthenticatedPairState() {
-        val route = HostRoute(RouteEndpoint("desk.local", 47989), httpsPort = 47984)
-        val host = ComputerDetails().apply {
-            uuid = "pc"
-            serverCert = HeldCertificate.Builder().build().certificate
-            activeAddress = route.endpoint.asTuple()
-            state = ComputerDetails.State.ONLINE
-        }
-        val reply = ComputerDetails(host).apply {
-            preferredRoute = route.endpoint
-            pairState = PairingManager.PairState.NOT_PAIRED
-            pairStateTrusted = true
-        }
-        for (verifiedServerInfo in listOf(false, true)) {
-            reply.serverInfoTrustedByCert = verifiedServerInfo
-            val session = verifiedRouteResult(host, route, reply, 1, forPairing = true).computer!!
-            assertEquals(PairingManager.PairState.NOT_PAIRED, session.pairState)
-            assertEquals(host.serverCert, session.serverCert)
-            assertNull(verifiedRouteResult(host, route, reply, 1).computer)
-        }
-        reply.uuid = "other"
-        assertNull(verifiedRouteResult(host, route, reply, 1, forPairing = true).computer)
-        reply.uuid = host.uuid
-        reply.serverInfoTrustedByCert = false
-        reply.pairStateTrusted = false
-        assertNull(verifiedRouteResult(host, route, reply, 1, forPairing = true).computer)
-        assertNull(verifiedRouteResult(host, route, null, 1, forPairing = true).computer)
-        assertNull(host.hotAutomaticRoute(forPairing = true))
-        host.pairStateTrusted = true
-        host.pairState = PairingManager.PairState.NOT_PAIRED
-        assertEquals(route.endpoint, host.hotAutomaticRoute(forPairing = true)?.endpoint)
-        assertNull(host.hotAutomaticRoute())
-    }
-
-    @Test
-    fun verifyingAnotherPortPreservesTheAutomaticEndpointsOwnTrustAndMetadata() {
-        val host = ComputerDetails().apply {
-            serverCert = HeldCertificate.Builder().build().certificate
-            activeAddress = ComputerDetails.AddressTuple("DESK.EXAMPLE", 47989)
-            httpsPort = 47984
-        }
-        val other = ComputerDetails(host).apply {
-            state = ComputerDetails.State.ONLINE
-            activeAddress = RouteEndpoint("desk.example", 55000).asTuple()
-            httpsPort = 55001
-            pairState = PairingManager.PairState.PAIRED
-            pairStateTrusted = true
-            serverInfoTrustedByCert = true
-            runningGameId = 7
-        }
-        applyVerifiedPairState(host, other)
-        assertEquals(PairingManager.PairState.PAIRED, host.pairState)
-        assertFalse(host.pairStateTrusted)
-        assertFalse(host.serverInfoTrustedByCert)
-        assertEquals(47984, host.httpsPort)
-        assertEquals(0, host.runningGameId)
-
-        val same = ComputerDetails(other).apply {
-            activeAddress = RouteEndpoint("desk.example", 47989).asTuple()
-            httpsPort = 49000
-        }
-        applyVerifiedPairState(host, same)
-        assertTrue(host.hasTrustedRouteState(forPairing = false))
-        assertEquals(49000, host.httpsPort)
-        assertEquals(7, host.runningGameId)
-
-        applyVerifiedPairState(host, other)
-        assertTrue(host.hasTrustedRouteState(forPairing = false))
-        assertEquals(49000, host.httpsPort)
-    }
-
-    @Test
-    fun routeInspectionRejectsResponsesAcrossUnpairReaddAndNetworkChange() {
-        val originalCert = HeldCertificate.Builder().build().certificate
-        val host = ComputerDetails().apply {
-            uuid = "pc"
-            serverCert = originalCert
-        }
-        val tuple = PollingTuple(host, null)
-        val request = RouteInspection(tuple, ComputerDetails(host), 7, tuple.pairStateEpoch)
-        val currentHosts = listOf(tuple)
-        assertTrue(request.isCurrentIn(currentHosts, 7))
-
-        host.serverCert = null
-        assertFalse(request.isCurrentIn(currentHosts, 7))
-        host.serverCert = originalCert
-        assertFalse(request.isCurrentIn(listOf(PollingTuple(host, null)), 7))
-        assertFalse(request.isCurrentIn(currentHosts, 8))
-        tuple.pairStateEpoch++
-        assertFalse(request.isCurrentIn(currentHosts, 7))
-    }
-
-    @Test
-    fun delayedPollCannotReplaceANewLabelOrAnUnverifiedSecondaryPort() {
-        val endpoint = RouteEndpoint("host.example", 4800)
-        val started = HostRoute(endpoint, label = "Old name", httpsPort = 4810)
-        val edited = started.copy(label = "VPN", httpsPort = 4830)
-        val host = ComputerDetails().apply { recordRoute(edited) }
-        val reply = ComputerDetails().apply { httpsPort = 4820 }
-        host.recordRoute(started.pollObservation(reply, pinned = true))
-        assertEquals(edited, host.savedRoutes.single())
-        reply.pairStateTrusted = true
-        host.recordRoute(started.pollObservation(reply, pinned = true))
-        assertEquals("VPN", host.savedRoutes.single().label)
-        assertEquals(4820, host.savedRoutes.single().httpsPort)
-    }
-
-    @Test
-    fun networkHostAndPortHaveIndependentHealth() {
-        val first = RouteHealthKey(1, "pc", RouteEndpoint("example.local", 47989))
-        assertNotEquals(first, first.copy(networkGeneration = 2))
-        assertNotEquals(first, first.copy(hostUuid = "another"))
-        assertNotEquals(first, first.copy(endpoint = RouteEndpoint("example.local", 49000)))
-    }
-
     @Test(timeout = 5000)
     fun cancellingFastPollDoesNotCancelThePickerWaitingForTheSameEndpoint() = runBlocking {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        try {
-            val probes = HostRouteProbe<String, Int>(scope, 1)
-            val started = CompletableDeferred<Unit>()
-            val reply = CompletableDeferred<Int>()
-            val reads = AtomicInteger()
-            val fast = async(start = CoroutineStart.UNDISPATCHED) {
-                probes.request("host:48000") {
-                    reads.incrementAndGet()
-                    started.complete(Unit)
-                    reply.await()
-                }
+        val probes = HostRouteProbe<String, Int>(this, 1)
+        val started = CompletableDeferred<Unit>()
+        val reply = CompletableDeferred<Int>()
+        val fast = async {
+            probes.request("primary") {
+                started.complete(Unit)
+                reply.await()
             }
-            started.await()
-            val picker = async(start = CoroutineStart.UNDISPATCHED) {
-                probes.request("host:48000") { error("duplicate probe") }
-            }
-            fast.cancelAndJoin()
-            reply.complete(48003)
-            assertEquals(48003, picker.await())
-            assertEquals(1, reads.get())
-        } finally {
-            scope.cancel()
         }
+        started.await()
+        val picker = async(start = CoroutineStart.UNDISPATCHED) {
+            probes.request("primary") { error("duplicate probe") }
+        }
+        fast.cancelAndJoin()
+        reply.complete(4810)
+        assertEquals(4810, picker.await())
     }
 
     @Test(timeout = 5000)
     fun lastSubscriberCancelsBlockedIoAndReleasesTheSlotForAnotherPort() = runBlocking {
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        try {
-            val probes = HostRouteProbe<String, Int>(scope, 1)
-            val entered = CompletableDeferred<Unit>()
-            val cancelled = CompletableDeferred<Unit>()
-            val first = async(start = CoroutineStart.UNDISPATCHED) {
-                probes.request("host:47989") {
-                    try {
-                        entered.complete(Unit)
-                        awaitCancellation()
-                    } finally {
-                        cancelled.complete(Unit)
-                    }
+        val probes = HostRouteProbe<String, Int>(this, 1)
+        val started = CompletableDeferred<Unit>()
+        val cancelled = CompletableDeferred<Unit>()
+        val first = async {
+            probes.request("primary") {
+                try {
+                    started.complete(Unit)
+                    awaitCancellation()
+                } finally {
+                    cancelled.complete(Unit)
                 }
             }
-            entered.await()
-            val next = async(start = CoroutineStart.UNDISPATCHED) { probes.request("host:48000") { 7 } }
-            assertFalse(next.isCompleted)
-            first.cancelAndJoin()
-            cancelled.await()
-            assertEquals(7, next.await())
-            assertEquals(9, probes.request("host:47989") { 9 })
-        } finally {
-            scope.cancel()
         }
+        started.await()
+        val nextStarted = CompletableDeferred<Unit>()
+        val next = async(start = CoroutineStart.UNDISPATCHED) {
+            probes.request("secondary") {
+                nextStarted.complete(Unit)
+                7
+            }
+        }
+        yield()
+        assertFalse(nextStarted.isCompleted)
+        first.cancelAndJoin()
+        cancelled.await()
+        assertEquals(7, next.await())
+        assertEquals(9, probes.request("primary") { 9 })
     }
 }

@@ -44,12 +44,10 @@ class AppViewSessionRouteTest {
     @Test fun restoredOneTimeRouteSurvivesPollUpdatesAndKeepsTheSavedPreference() {
         host.preferredRoute = lan
         val selected = restoreAppViewRoute(host, "desk.example", 49089, 49222)!!
-        assertEquals(49222, host.forRoute(selected).httpsPort)
-        assertEquals(vpn.endpoint.asTuple(), host.forRoute(selected).activeAddress)
-        val refresh = ComputerDetails(host)
-        assertEquals(49222, refresh.forRoute(selected).httpsPort)
-        assertEquals(lan, refresh.preferredRoute)
-        assertEquals(lan.asTuple(), host.activeAddress)
+        val refreshed = ComputerDetails(host).forRoute(selected)
+        assertEquals(49222, refreshed.httpsPort)
+        assertEquals(vpn.endpoint.asTuple(), refreshed.activeAddress)
+        assertEquals(lan, refreshed.preferredRoute)
     }
 
     @Test fun oldIntentsUseOnlyACachedPortForTheSameEndpoint() {

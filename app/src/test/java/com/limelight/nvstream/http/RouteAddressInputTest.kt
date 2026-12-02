@@ -7,7 +7,7 @@ import org.junit.Test
 class RouteAddressInputTest {
     @Test fun rawIpv6NeverUsesItsLastNumericGroupAsAPort() {
         assertEquals(RouteEndpoint("2001:db8::1:100", 47989), parseRouteAddress("2001:db8::1:100"))
-        assertEquals(RouteEndpoint("2001:db8::1", 41000), parseRouteAddress("[2001:db8::1]:41000"))
+        assertEquals(RouteEndpoint("2001:db8::1", 41000), parseRouteAddress("[2001:0db8:0:0::1]:41000"))
         assertEquals(RouteEndpoint("2001:db8::1", 41000), parseRouteAddress("2001:db8::1", "41000"))
     }
 
