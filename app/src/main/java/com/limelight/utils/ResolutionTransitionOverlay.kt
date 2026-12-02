@@ -130,15 +130,19 @@ internal class ResolutionTransitionOverlay(activity: Activity, width: Int, heigh
 
     companion object {
         /** Bounded in time and memory, including when a Surface stops producing during PixelCopy. */
-        fun captureFrame(activity: Activity, view: SurfaceView?, onResult: (Bitmap?) -> Unit) {
+        fun captureFrame(activity: Activity, view: SurfaceView?, useSurfaceSize: Boolean = false, onResult: (Bitmap?) -> Unit) {
             if (Build.VERSION.SDK_INT < 24 || view == null || view.width <= 0 || view.height <= 0 ||
                 !view.holder.surface.isValid) { onResult(null); return }
             val info = ActivityManager.MemoryInfo()
             (activity.getSystemService(Activity.ACTIVITY_SERVICE) as? ActivityManager)?.getMemoryInfo(info)
             if (info.lowMemory) { onResult(null); return }
-            val scale = minOf(1.0, 1280.0 / max(view.width, view.height))
+            // A fixed-size video buffer may have a different aspect ratio than the stretched View.
+            val width = if (useSurfaceSize) view.holder.surfaceFrame.width() else view.width
+            val height = if (useSurfaceSize) view.holder.surfaceFrame.height() else view.height
+            if (width <= 0 || height <= 0) { onResult(null); return }
+            val scale = minOf(1.0, 1280.0 / max(width, height))
             val frame = try {
-                Bitmap.createBitmap(max(1, (view.width * scale).toInt()), max(1, (view.height * scale).toInt()),
+                Bitmap.createBitmap(max(1, (width * scale).toInt()), max(1, (height * scale).toInt()),
                     Bitmap.Config.ARGB_8888)
             } catch (_: OutOfMemoryError) { onResult(null); return }
             val handler = Handler(Looper.getMainLooper())

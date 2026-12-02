@@ -149,7 +149,7 @@ private fun MenuOptionRow(
     val performanceEntryFocusRequester = remember { FocusRequester() }
     val performanceSegmentsFocusRequester = remember { FocusRequester() }
     val emphasizedCrownAction = option.isCrownControl &&
-        (option.iconKey == "crown_profiles" || option.iconKey == "crown_layout")
+        (option.iconKey == "crown_profiles" || option.iconKey == "crown_layout" || option.iconKey == "crown_ai_layout")
     val isPerformanceEntry = option.focusKey == PERF_ENTRY_FOCUS_KEY
     val showChevronAfterTitle = option.showChevron && inlineControl != null
     val hasDedicatedToggleAction = inlineControl is GameMenu.InlineControl.Toggle &&

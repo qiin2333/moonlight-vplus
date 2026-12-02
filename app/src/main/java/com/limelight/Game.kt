@@ -24,6 +24,8 @@ import com.limelight.binding.input.advance_setting.ControllerManager
 import com.limelight.binding.input.advance_setting.CrownConfigChoice
 import com.limelight.binding.input.advance_setting.CrownConfigPickerDialog
 import com.limelight.binding.input.advance_setting.KeyboardUIController
+import com.limelight.binding.input.advance_setting.ai.CrownAiLayout
+import com.limelight.binding.input.advance_setting.ai.CrownAiProfileMemory
 import com.limelight.binding.input.capture.InputCaptureManager
 import com.limelight.binding.input.capture.InputCaptureProvider
 import com.limelight.binding.input.touch.AbsoluteTouchContext
@@ -182,6 +184,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     var controllerManager: ControllerManager? = null
     private val crownSessionController = CrownSessionController(this) { controllerManager }
+    private var restoredCrownAiSelection = false
+    private var carriedCrownConfig: LongArray? = null
+    private var crownAiPreviousConfig: Pair<Long, Long>? = null
     private var standaloneKeyboardUI: KeyboardUIController? = null
     private var pendingImeShow: Runnable? = null
     private val performanceInfoDisplays = ArrayList<PerformanceInfoDisplay>()
@@ -404,6 +409,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
         isChangingResolution = false
         displaySettingsCommitted = savedInstanceState?.getBoolean(STATE_DISPLAY_SETTINGS_COMMITTED, false) == true
+        carriedCrownConfig = savedInstanceState?.getLongArray(STATE_CROWN_SESSION_CONFIG)
+            ?.takeIf { it.size == 3 }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.setDecorFitsSystemWindows(false)
@@ -2339,6 +2346,12 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putStringArrayList("usb_auto_suppressed", ArrayList(usbAutoShareSession.suppressedGroups))
         outState.putBoolean(STATE_DISPLAY_SETTINGS_COMMITTED, displaySettingsCommitted)
+        controllerManager?.pageConfigController?.sessionConfigId?.let {
+            val layer = findViewById<View>(R.id.layer_2_element)
+            if (layer != null) outState.putLongArray(
+                STATE_CROWN_SESSION_CONFIG, longArrayOf(it, layer.width.toLong(), layer.height.toLong())
+            )
+        }
         super.onSaveInstanceState(outState)
     }
 
@@ -2832,6 +2845,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             if (destroying || isFinishing || !onConnectionEstablished()) return@runOnUiThread
             remoteImeController.resetSession()
             connectionCallbackHandler.connectionStarted()
+            restoreCrownAiProfile()
             withUsbForwarding { it.startForeground() }
             if (!displayedFailureDialog && !pyrowaveFallbackDialogShown &&
                 prefConfig.videoFormat == PreferenceConfiguration.FormatOption.FORCE_PYROWAVE &&
@@ -4285,6 +4299,78 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         manager.refreshLayout()
     }
 
+    /** Launchers and Desktop do not identify the actual game inside the video frame. */
+    internal fun crownAiLaunchName(): String? {
+        if (!::app.isInitialized || conn?.crownAiStreamMatchesLaunch != true ||
+            app.appId <= 0 || app.appId == NvApp.DESKTOP_APP_ID) return null
+        val name = app.appName.trim()
+        return name.takeIf(CrownAiLayout::isSpecificGameName)
+    }
+
+    private fun restoreCrownAiProfile() {
+        if (restoredCrownAiSelection || !connected || !isCrownFeatureEnabled ||
+            conn?.crownAiStreamMatchesLaunch != true) return
+        val controller = controllerManager?.pageConfigController ?: return
+        val layer = findViewById<View>(R.id.layer_2_element) ?: return
+        if (layer.width <= 0 || layer.height <= 0) {
+            layer.doOnPreDraw { if (!destroying && !isFinishing) restoreCrownAiProfile() }
+            return
+        }
+        restoredCrownAiSelection = true
+        carriedCrownConfig?.let { (id, width, height) ->
+            carriedCrownConfig = null
+            if (width == layer.width.toLong() && height == layer.height.toLong() &&
+                controller.switchToSessionConfig(id)) return
+        }
+        val host = computerUuid?.takeIf(String::isNotBlank) ?: return
+        if (crownAiLaunchName() == null) return
+        val memory = CrownAiProfileMemory(this)
+        val id = memory.lookup(host, app.appId, layer.width, layer.height) ?: return
+        if (controllerManager?.superConfigDatabaseHelper?.configExists(id) == true) {
+            controller.switchToSessionConfig(id)
+        } else {
+            memory.forget(host, app.appId)
+        }
+    }
+
+    internal fun onCrownAiProfileApplied(id: Long, previousId: Long, remember: Boolean) {
+        crownAiPreviousConfig = id to previousId
+        controllerManager?.show()
+        val host = computerUuid?.takeIf(String::isNotBlank) ?: return
+        if (!remember || crownAiLaunchName() == null) return
+        val layer = findViewById<View>(R.id.layer_2_element) ?: return
+        CrownAiProfileMemory(this).remember(host, app.appId, id, layer.width, layer.height)
+    }
+
+    internal fun canUndoCrownAiProfile(): Boolean {
+        val (applied, previous) = crownAiPreviousConfig ?: return false
+        val manager = controllerManager ?: return false
+        return manager.pageConfigController?.currentConfigId == applied &&
+            manager.superConfigDatabaseHelper?.configExists(previous) == true
+    }
+
+    internal fun undoCrownAiProfile() {
+        if (!canUndoCrownAiProfile()) return
+        val previous = crownAiPreviousConfig?.second ?: return
+        if (controllerManager?.pageConfigController?.switchToSessionConfig(previous) == true) {
+            crownAiPreviousConfig = null
+            Toast.makeText(this, R.string.crown_ai_undo_done, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    internal fun hasRememberedCrownAiProfile(): Boolean {
+        val host = computerUuid?.takeIf(String::isNotBlank) ?: return false
+        return crownAiLaunchName() != null && CrownAiProfileMemory(this).lookup(host, app.appId) != null
+    }
+
+    internal fun forgetCrownAiProfile() {
+        val host = computerUuid ?: return
+        if (crownAiLaunchName() != null) {
+            CrownAiProfileMemory(this).forget(host, app.appId)
+            Toast.makeText(this, R.string.crown_ai_forgotten, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     var isCrownFeatureEnabled: Boolean
         get() = prefConfig.enableCrownFeatures
         set(value) {
@@ -4293,6 +4379,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             if (value) {
                 initializeControllerManager()
                 controllerManager?.show()
+                restoreCrownAiProfile()
             } else {
                 controllerManager?.hide()
             }
@@ -4338,6 +4425,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     companion object {
         private const val STATE_DISPLAY_SETTINGS_COMMITTED = "display_settings_committed"
+        private const val STATE_CROWN_SESSION_CONFIG = "crown_session_config"
         private const val HOST_APP_EXIT_TIMEOUT_MS = 10_000L
         val REFERENCE_HORIZ_RES = 1280
         val REFERENCE_VERT_RES = 720

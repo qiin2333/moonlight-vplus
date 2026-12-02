@@ -28,6 +28,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 
 import org.xmlpull.v1.XmlPullParserException
+import org.json.JSONObject
 
 import com.limelight.LimeLog
 import com.limelight.R
@@ -39,6 +40,7 @@ import com.limelight.nvstream.http.LimelightCryptoProvider
 import com.limelight.nvstream.http.NvApp
 import com.limelight.nvstream.http.NvHTTP
 import com.limelight.nvstream.http.PairingManager
+import com.limelight.nvstream.http.PairStateTrust
 import com.limelight.nvstream.http.HttpRequestDeadline
 import com.limelight.nvstream.input.MouseButtonPacket
 import com.limelight.nvstream.jni.MoonBridge
@@ -70,6 +72,8 @@ open class NvConnection(
     private val isMonkey: Boolean = ActivityManager.isUserAMonkey()
     @Volatile
     private var stopped = false
+    @Volatile private var crownAiHost: NvHTTP? = null
+    @Volatile private var confirmedLaunchItem = false
     private val connectionSlotOwned = AtomicBoolean(false)
     private val stopLock = ReentrantLock()
 
@@ -154,6 +158,17 @@ open class NvConnection(
      */
     fun createNvHttp(): NvHTTP =
         NvHTTP(context.serverAddress, context.httpsPort, uniqueId, clientName, context.serverCert, cryptoProvider)
+
+    val crownAiStreamMatchesLaunch: Boolean get() = !stopped && confirmedLaunchItem
+
+    /** Sunshine advertises the proxy, but does not advertise model image support. */
+    suspend fun supportsCrownAi(): Boolean = !stopped && crownAiHost != null
+
+    suspend fun requestCrownAi(request: JSONObject): String {
+        val host = crownAiHost
+        if (stopped || host == null) throw IOException("Crown AI is unavailable on this connection")
+        return host.requestCrownAi(request)
+    }
 
     /** Host display device id selected when the stream was started, if any. */
     fun displayName(): String? = context.displayName
@@ -411,32 +426,32 @@ open class NvConnection(
 
         val currentGameId = h.getCurrentGame(serverInfo)
 
-        if (context.forceLaunchCurrentSession) {
-            if (currentGameId != 0) {
+        val started = when {
+            context.forceLaunchCurrentSession && currentGameId != 0 -> {
                 if (context.hostRestartFailed) {
                     LimeLog.warning("Screen-mode restart failed to confirm host idle; quitting before launch")
                 }
-                return timeConnectionStep("quit and launch app") {
+                timeConnectionStep("quit and launch app") {
                     quitAndLaunch(h, context, HOST_APP_RECOVERY_QUIT_TIMEOUT_MS)
                 }
             }
-            return timeConnectionStep("launch app") { launchNotRunningApp(h, context) }
-        }
-
-        if (context.forceResumeCurrentSession) {
-            val resumeAppId = if (currentGameId != 0) currentGameId else app.appId
-            return timeConnectionStep("resume app") { resumeExistingSession(h, context, resumeAppId) }
-        }
-
-        if (currentGameId != 0) {
-            return if (currentGameId == app.appId) {
-                timeConnectionStep("resume app") { resumeExistingSession(h, context, app.appId) }
-            } else {
-                timeConnectionStep("quit and launch app") { quitAndLaunch(h, context) }
+            context.forceLaunchCurrentSession -> timeConnectionStep("launch app") { launchNotRunningApp(h, context) }
+            context.forceResumeCurrentSession -> {
+                val resumeAppId = if (currentGameId != 0) currentGameId else app.appId
+                timeConnectionStep("resume app") { resumeExistingSession(h, context, resumeAppId) }
             }
+            currentGameId != 0 && currentGameId == app.appId ->
+                timeConnectionStep("resume app") { resumeExistingSession(h, context, app.appId) }
+            currentGameId != 0 -> timeConnectionStep("quit and launch app") { quitAndLaunch(h, context) }
+            else -> timeConnectionStep("launch app") { launchNotRunningApp(h, context) }
         }
-
-        return timeConnectionStep("launch app") { launchNotRunningApp(h, context) }
+        if (started && PairStateTrust.isTrustedPaired(details)) {
+            // A forced resume can attach to a different game than the one named by the launch intent.
+            confirmedLaunchItem = streamConfig.app.isInitialized() && app.appId != StreamConfiguration.INVALID_APP_ID &&
+                    (context.forceLaunchCurrentSession || !context.forceResumeCurrentSession || currentGameId == app.appId)
+            if (NvHTTP.getXmlString(serverInfo, "AiCapability", false) == "1") crownAiHost = h
+        }
+        return started
     }
 
     @Throws(IOException::class, XmlPullParserException::class, InterruptedException::class)

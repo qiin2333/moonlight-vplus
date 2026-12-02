@@ -16,6 +16,7 @@ import com.google.gson.JsonSerializationContext
 import com.google.gson.JsonSerializer
 import com.google.gson.annotations.SerializedName
 import com.limelight.binding.input.advance_setting.DirectConfigTransfer
+import com.limelight.binding.input.advance_setting.ai.CrownAiProfileMemory
 import com.limelight.binding.input.advance_setting.config.PageConfigController
 import com.limelight.binding.input.advance_setting.element.Element
 import com.limelight.utils.ConfigurationSyncScheduler
@@ -261,6 +262,25 @@ class SuperConfigDatabaseHelper(context: Context?) :
         insertNewConfig(values)
     }
 
+    /** Save one confirmed draft. Database IDs are assigned locally after the write lock is held. */
+    fun createGeneratedConfig(name: String, elements: List<ContentValues>): Long? {
+        if (name.isBlank() || elements.isEmpty()) return null
+        val settings = ContentValues().apply {
+            put(PageConfigController.COLUMN_STRING_CONFIG_NAME, name.trim())
+            put(PageConfigController.COLUMN_BOOLEAN_TOUCH_ENABLE, true.toString())
+            put(PageConfigController.COLUMN_BOOLEAN_TOUCH_MODE, true.toString())
+            put(PageConfigController.COLUMN_INT_TOUCH_SENSE, 100)
+        }
+        var id: Long? = null
+        val committed = writeConfigTransaction {
+            val configId = insertNewConfig(settings)
+            val copies = Array(elements.size) { index -> ContentValues(elements[index]) }
+            insertImportedElements(configId, copies)
+            id = configId
+        }
+        return if (committed) id else null
+    }
+
     // Allocate the logical ID under the same write transaction as the insert.
     private fun insertNewConfig(values: ContentValues): Long {
         val existingIds = queryAllConfigIds().toSet()
@@ -285,8 +305,12 @@ class SuperConfigDatabaseHelper(context: Context?) :
         val args = arrayOf(configId.toString())
         writableDataBase.delete("config", "config_id = ?", args)
         writableDataBase.delete("element", "config_id = ?", args)
+        CrownAiProfileMemory(appContext).forgetProfile(configId)
         notifyConfigSyncChanged()
     }
+
+    fun configExists(id: Long): Boolean =
+        queryConfigAttribute(id, PageConfigController.COLUMN_LONG_CONFIG_ID, null) != null
 
     fun updateConfig(configId: Long, values: ContentValues): Boolean {
         val changed = writableDataBase.update("config", values, "config_id = ?", arrayOf(configId.toString()))

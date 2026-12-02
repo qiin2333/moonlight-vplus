@@ -1,6 +1,8 @@
 package com.limelight.binding.input.advance_setting
 
 import android.view.KeyEvent
+import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
 import android.widget.ListView
 import androidx.test.core.app.ActivityScenario
@@ -23,6 +25,7 @@ import com.limelight.Game
 import com.limelight.KeyboardTestScenario
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.sqlite.SuperConfigDatabaseHelper
+import com.limelight.binding.input.advance_setting.element.DigitalCommonButton
 import com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
 import com.limelight.binding.input.advance_setting.superpage.SuperPagesController
 import com.limelight.nvstream.input.ControllerPacket
@@ -45,6 +48,53 @@ class CrownProfileCreationTest {
             game.isCrownFeatureEnabled = true
             game.controllerManager!!.pageConfigController!!.open()
             game.controllerManager!!.superPagesController!!.pageNow.endAnimator()
+        }
+    }
+
+    @Test fun sessionProfileSurvivesRefreshAndReleasesHeldInputWithoutChangingGlobalDefault() {
+        val prefs = android.preference.PreferenceManager.getDefaultSharedPreferences(context)
+        val key = "current_config_id"
+        val previous = if (prefs.contains(key)) prefs.getLong(key, 0L) else null
+        SuperConfigDatabaseHelper(context).use { db ->
+            val ordinary = requireNotNull(db.createGeneratedConfig("Ordinary", listOf(DigitalCommonButton.getInitialInfo())))
+            val generated = requireNotNull(db.createGeneratedConfig("Generated", listOf(DigitalCommonButton.getInitialInfo())))
+            try {
+                prefs.edit().putLong(key, ordinary).apply()
+                KeyboardTestScenario.launch().use { scenario ->
+                    scenario.onActivity { it.isCrownFeatureEnabled = true }
+                    instrumentation.waitForIdleSync()
+                    scenario.onActivity { game ->
+                        val manager = requireNotNull(game.controllerManager)
+                        val page = requireNotNull(manager.pageConfigController)
+                        assertEquals(ordinary, page.currentConfigId)
+                        val layer = game.findViewById<View>(R.id.layer_2_element)
+                        val button = requireNotNull(manager.elementController).elements.single()
+                        val time = SystemClock.uptimeMillis()
+                        val down = MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN,
+                            button.x + button.width / 2f, button.y + button.height / 2f, 0)
+                        try {
+                            layer.dispatchTouchEvent(down)
+                        } finally {
+                            down.recycle()
+                        }
+                        assertTrue(button.isPressed)
+                        assertTrue(page.switchToSessionConfig(generated))
+                        assertFalse(button.isPressed)
+                        manager.refreshLayout()
+                        assertEquals(generated, page.currentConfigId)
+                        assertEquals("Generated", page.getCurrentConfigName())
+                        assertEquals(ordinary, prefs.getLong(key, 0L))
+                        assertFalse(page.switchToSessionConfig(-1L))
+                        page.switchDirectlyToConfig(ordinary)
+                        assertEquals(ordinary, page.currentConfigId)
+                        assertEquals(null, page.sessionConfigId)
+                    }
+                }
+            } finally {
+                if (previous == null) prefs.edit().remove(key).apply() else prefs.edit().putLong(key, previous).apply()
+                db.deleteConfig(ordinary)
+                db.deleteConfig(generated)
+            }
         }
     }
 

@@ -8,6 +8,8 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.limelight.binding.input.advance_setting.element.Element
+import com.limelight.binding.input.advance_setting.ai.CrownAiProfileMemory
+import com.limelight.binding.input.advance_setting.element.DigitalCommonButton
 import com.limelight.binding.input.advance_setting.config.PageConfigController
 import com.limelight.utils.MathUtils
 import org.json.JSONArray
@@ -138,6 +140,38 @@ class SuperConfigDatabaseHelperTest {
                 assertEquals(55L, helper.queryConfigAttribute(42, "mouse_wheel_speed", 0L))
                 assertEquals("menu", helper.queryConfigAttribute(42, "quick_action_ids", ""))
                 assertEquals("DCS:0", helper.queryElementAttribute(42, 123, "element_value"))
+            }
+        }
+    }
+
+    @Test
+    fun generatedProfileIsAtomicAndRememberedOnlyForTheChosenGame() {
+        val first = DigitalCommonButton.getInitialInfo()
+        val second = ContentValues(first).apply { put("element_text", "second") }
+        val host = java.util.UUID.randomUUID().toString()
+        val memory = CrownAiProfileMemory(context)
+        SuperConfigDatabaseHelper(context).use { db ->
+            db.writableDatabase.execSQL("CREATE TRIGGER fail_second BEFORE INSERT ON element " +
+                "WHEN NEW.element_text = 'second' BEGIN SELECT RAISE(ABORT, 'reject second element'); END")
+            assertEquals(null, db.createGeneratedConfig("Layout", listOf(first, second)))
+            assertEquals(emptyList<Long>(), db.queryAllConfigIds())
+            db.writableDatabase.execSQL("DROP TRIGGER fail_second")
+            val id = requireNotNull(db.createGeneratedConfig("Layout", listOf(first, second)))
+            assertEquals(2, db.queryAllElementIds(id).distinct().size)
+            assertEquals(false, first.containsKey("config_id"))
+            assertEquals(true, db.configExists(id))
+            try {
+                memory.remember(host, 1, id, 2400, 1080)
+                assertEquals(id, CrownAiProfileMemory(context).lookup(host.uppercase(), 1))
+                assertEquals(null, memory.lookup(host, 1, 1600, 900))
+                assertEquals(id, memory.lookup(host, 1, 2400, 1080))
+                assertEquals(null, memory.lookup(host, 2))
+                assertEquals(null, memory.lookup("other-$host", 1))
+                db.deleteConfig(id)
+                assertEquals(false, db.configExists(id))
+                assertEquals(null, memory.lookup(host, 1))
+            } finally {
+                memory.forget(host, 1)
             }
         }
     }

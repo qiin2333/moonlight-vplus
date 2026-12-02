@@ -2,7 +2,9 @@ package com.limelight.utils
 
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.Base64
 import android.view.ViewGroup
 import android.view.SurfaceView
 import androidx.test.core.app.ApplicationProvider
@@ -14,6 +16,7 @@ import org.junit.Test
 import org.junit.After
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
 
 class ResolutionTransitionOverlayTest {
     @get:Rule val activityRule = ActivityScenarioRule<HelpActivity>(
@@ -68,6 +71,27 @@ class ResolutionTransitionOverlayTest {
                 calls++
             }
             assertEquals(1, calls)
+        }
+    }
+
+    @Test fun aiPreviewEncodesNoisyVideoWithinTheJpegBudgetWithoutChangingTheInput() {
+        val width = 1280
+        val height = 720
+        val random = java.util.Random(42)
+        val pixels = IntArray(width * height) { random.nextInt() or 0xff000000.toInt() }
+        val bitmap = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
+        try {
+            val uri = runBlocking { CrownAiFrameCapture.encode(bitmap) }!!
+            assertTrue(uri.startsWith("data:image/jpeg;base64,"))
+            val bytes = Base64.decode(uri.substringAfter(','), Base64.NO_WRAP)
+            assertTrue(bytes.size <= 256 * 1024)
+            val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+            assertEquals("image/jpeg", options.outMimeType)
+            assertEquals(width.toDouble() / height, options.outWidth.toDouble() / options.outHeight, 0.01)
+            assertFalse(bitmap.isRecycled)
+        } finally {
+            bitmap.recycle()
         }
     }
 }
