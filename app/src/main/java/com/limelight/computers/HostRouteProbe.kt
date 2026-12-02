@@ -14,7 +14,6 @@ import kotlinx.coroutines.sync.withPermit
 
 data class RouteProbeResult(
     val route: HostRoute,
-    val elapsedMs: Long? = null,
     val computer: ComputerDetails? = null,
     private val initialHttpsPort: Int = route.httpsPort,
     internal val portVersion: Long = 0,
@@ -48,7 +47,7 @@ internal fun canPollAppList(host: ComputerDetails, sessionRoute: HostRoute?): Bo
 }
 
 internal fun verifiedRouteResult(
-    host: ComputerDetails, route: HostRoute, reply: ComputerDetails?, elapsedMs: Long?, forPairing: Boolean = false
+    host: ComputerDetails, route: HostRoute, reply: ComputerDetails?, forPairing: Boolean = false
 ): RouteProbeResult {
     val version = host.routePortVersions[route.endpoint] ?: 0L
     if (host.uuid == null || reply == null || reply.uuid != host.uuid ||
@@ -61,7 +60,7 @@ internal fun verifiedRouteResult(
         activeAddress = observed.endpoint.asTuple()
         recordRoute(observed)
     }
-    return RouteProbeResult(observed, elapsedMs, session, initialHttpsPort = route.httpsPort, portVersion = version)
+    return RouteProbeResult(observed, session, initialHttpsPort = route.httpsPort, portVersion = version)
 }
 
 internal fun ComputerDetails.hasTrustedRouteState(forPairing: Boolean): Boolean {

@@ -7,7 +7,6 @@
     <string name="host_route_unknown">待验证</string>
     <string name="host_route_offline">不可达</string>
     <string name="host_route_reachable">可用</string>
-    <string name="host_route_checked_ms">可用 · %1$d 毫秒</string>
     <string name="host_route_refresh">重新检测</string>
     <string name="host_route_testing">检测中…</string>
     <string name="host_route_add">添加地址</string>

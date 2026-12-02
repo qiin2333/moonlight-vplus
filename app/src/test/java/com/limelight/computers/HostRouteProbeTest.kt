@@ -97,8 +97,8 @@ class HostRouteProbeTest {
             uuid = "pc"
             recordRoute(route)
         }
-        val success = verifiedRouteResult(host, route, trustedReply(primary, 4810), 10)
-        val failure = verifiedRouteResult(host, route, null, null)
+        val success = verifiedRouteResult(host, route, trustedReply(primary, 4810))
+        val failure = verifiedRouteResult(host, route, null)
         assertTrue(success.isCurrentFor(host)) // A discovered port is usable before it is cached.
         assertTrue(failure.isCurrentFor(host))
         host.recordRoute(route.copy(httpsPort = 4810))
@@ -113,8 +113,8 @@ class HostRouteProbeTest {
     @Test fun changingNetworksInvalidatesBothProbeOutcomesEvenWithTheSameEndpointAndPort() {
         val route = HostRoute(primary, httpsPort = 4810)
         val request = hostAt(primary, 4810).apply { routeNetworkGeneration = 7 }
-        val success = verifiedRouteResult(request, route, trustedReply(primary, 4820), 10)
-        val failure = verifiedRouteResult(request, route, null, null)
+        val success = verifiedRouteResult(request, route, trustedReply(primary, 4820))
+        val failure = verifiedRouteResult(request, route, null)
         val latest = ComputerDetails(request)
         assertTrue(success.isCurrentFor(latest)) // The optional cache write may leave 4810 in place.
         assertTrue(failure.isCurrentFor(latest))
@@ -162,7 +162,7 @@ class HostRouteProbeTest {
             recordRoute(route)
         }
         val reply = trustedReply(secondary, 4910)
-        val result = verifiedRouteResult(host, route, reply, 13)
+        val result = verifiedRouteResult(host, route, reply)
         val session = requireNotNull(result.computer)
         assertTrue(result.isCurrentFor(host)) // The saved endpoint can still have its previous nonzero port.
         assertEquals(4910, result.route.httpsPort)
@@ -175,7 +175,7 @@ class HostRouteProbeTest {
         assertEquals(ComputerDetails.State.UNKNOWN, host.state)
 
         reply.serverInfoTrustedByCert = false
-        assertFalse(verifiedRouteResult(host, route, reply, 13).reachable)
+        assertFalse(verifiedRouteResult(host, route, reply).reachable)
     }
 
     @Test fun rePairingAcceptsOnlyTheSameHostAndAnAuthenticatedPairState() {
@@ -187,16 +187,16 @@ class HostRouteProbeTest {
         val reply = trustedReply(primary, 4810).apply { pairState = PairState.NOT_PAIRED }
         for (verifiedServerInfo in listOf(false, true)) {
             reply.serverInfoTrustedByCert = verifiedServerInfo
-            val session = verifiedRouteResult(host, route, reply, 1, forPairing = true).computer
+            val session = verifiedRouteResult(host, route, reply, forPairing = true).computer
             assertEquals(PairState.NOT_PAIRED, session?.pairState)
             assertEquals(certificate, session?.serverCert)
-            assertFalse(verifiedRouteResult(host, route, reply, 1).reachable)
+            assertFalse(verifiedRouteResult(host, route, reply).reachable)
         }
         reply.uuid = "other"
-        assertFalse(verifiedRouteResult(host, route, reply, 1, forPairing = true).reachable)
+        assertFalse(verifiedRouteResult(host, route, reply, forPairing = true).reachable)
         reply.uuid = host.uuid
         reply.pairStateTrusted = false
-        assertFalse(verifiedRouteResult(host, route, reply, 1, forPairing = true).reachable)
+        assertFalse(verifiedRouteResult(host, route, reply, forPairing = true).reachable)
 
         assertNull(host.hotAutomaticRoute(forPairing = true))
         host.pairStateTrusted = true

@@ -7,7 +7,6 @@
     <string name="host_route_unknown">Не проверен</string>
     <string name="host_route_offline">Недоступен</string>
     <string name="host_route_reachable">Доступен</string>
-    <string name="host_route_checked_ms">Доступен · %1$d мс</string>
     <string name="host_route_refresh">Проверить маршруты ещё раз</string>
     <string name="host_route_testing">Проверка…</string>
     <string name="host_route_add">Добавить адрес</string>

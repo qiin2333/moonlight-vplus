@@ -7,7 +7,6 @@
     <string name="host_route_unknown">Unchecked</string>
     <string name="host_route_offline">Unreachable</string>
     <string name="host_route_reachable">Reachable</string>
-    <string name="host_route_checked_ms">Reachable · %1$d ms</string>
     <string name="host_route_refresh">Check routes again</string>
     <string name="host_route_testing">Checking…</string>
     <string name="host_route_add">Add address</string>
