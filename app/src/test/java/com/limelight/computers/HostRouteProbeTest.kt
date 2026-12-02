@@ -25,6 +25,61 @@ import org.junit.Test
 import okhttp3.tls.HeldCertificate
 
 class HostRouteProbeTest {
+    @Test fun delayedPollCannotReplaceAPortThatChangedAwayAndBack() {
+        val endpoint = RouteEndpoint("office.example", 4800)
+        val live = ComputerDetails().apply {
+            activeAddress = endpoint.asTuple()
+            httpsPort = 4810
+        }
+        val tuple = PollingTuple(live, null)
+        val atRead = ComputerDetails(live)
+        val expected = mapOf(endpoint to 4810)
+        val reply = ComputerDetails(atRead).apply {
+            httpsPort = 4820
+            recordRoute(HostRoute(endpoint, httpsPort = 4820))
+            serverInfoTrustedByCert = true
+            pairStateTrusted = true
+        }
+
+        live.httpsPort = 4830
+        tuple.refreshRoutePortVersions()
+        live.httpsPort = 4810
+        tuple.refreshRoutePortVersions()
+
+        val delayed = reply.withCurrentPollPorts(expected, live, atRead.routePortVersions)
+        assertEquals(4810, delayed.httpsPort)
+        assertEquals(4810, delayed.savedRoutes.single().httpsPort)
+        assertFalse(delayed.serverInfoTrustedByCert)
+        assertFalse(delayed.pairStateTrusted)
+        val fresh = reply.withCurrentPollPorts(expected, live, live.routePortVersions)
+        assertEquals(4820, fresh.httpsPort)
+        assertTrue(fresh.serverInfoTrustedByCert)
+    }
+
+    @Test fun detachedRediscoveryWithUnknownPortCannotReuseAReplyAfterALivePortChange() {
+        val endpoint = RouteEndpoint("office.example", 4800)
+        val supplied = ComputerDetails().apply {
+            uuid = "pc"
+            manualAddress = endpoint.asTuple()
+        }
+        val live = ComputerDetails(supplied).apply {
+            activeAddress = endpoint.asTuple()
+            httpsPort = 4810
+        }
+        val tuple = PollingTuple(live, null)
+        val first = pollKeyFor(ComputerDetails(supplied), tuple, 7)
+        val recentReplies = mapOf(first to 4810)
+        assertEquals(4810, recentReplies[pollKeyFor(ComputerDetails(supplied), tuple, 7)])
+
+        live.httpsPort = 4830
+        tuple.refreshRoutePortVersions()
+        assertNull(recentReplies[pollKeyFor(ComputerDetails(supplied), tuple, 7)])
+        live.httpsPort = 4810
+        tuple.refreshRoutePortVersions()
+        assertNull(recentReplies[pollKeyFor(ComputerDetails(supplied), tuple, 7)])
+        assertEquals(0, supplied.knownRoutes().single().httpsPort)
+    }
+
     @Test fun backgroundPollAndCacheReplayKeepNewerPortsWithoutDiscardingOtherResults() {
         val primary = RouteEndpoint("home.example", 4800)
         val secondary = RouteEndpoint("vpn.example", 4900)

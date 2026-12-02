@@ -3,8 +3,18 @@ package com.limelight
 import com.limelight.computers.hotAutomaticRoute
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.HostRoute
+import com.limelight.nvstream.http.NvHTTP
 import com.limelight.nvstream.http.PairingManager
 import com.limelight.nvstream.http.RouteEndpoint
+import com.limelight.ui.VIRTUAL_DISPLAY_ID
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.yield
+import okhttp3.tls.HeldCertificate
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -59,6 +69,44 @@ class AppViewSessionRouteTest {
         assertEquals(vpn.copy(httpsPort = 50010), authenticatedSessionRoute(host, vpn))
         host.serverInfoTrustedByCert = false
         assertEquals(vpn, authenticatedSessionRoute(host, vpn))
+    }
+
+    @Test fun newDisplayPortStartsOneLookupAndIgnoresLateOldCatalog() = runBlocking {
+        host.serverCert = HeldCertificate.Builder().build().certificate
+        val oldTarget = host.displayTarget()!!
+        host.httpsPort = 50010
+        val newTarget = host.displayTarget()!!
+        val lookup = AppViewDisplayLookup(CoroutineScope(coroutineContext + Dispatchers.Unconfined))
+        val oldReply = CompletableDeferred<NvHTTP.DisplayCatalog>()
+        val empty = NvHTTP.DisplayCatalog(emptyList(), null, NvHTTP.VddState.UNKNOWN)
+        val current = empty.copy(displays = listOf(NvHTTP.DisplayInfo(0, "Monitor", "abc")))
+        val requests = mutableListOf<AppViewDisplayTarget>()
+        val published = mutableListOf<NvHTTP.DisplayCatalog>()
+        val fetch: suspend (AppViewDisplayTarget) -> NvHTTP.DisplayCatalog = { target ->
+            requests.add(target)
+            if (target == oldTarget) withContext(NonCancellable) { oldReply.await() } else current
+        }
+        val publish: (AppViewDisplayTarget, NvHTTP.DisplayCatalog) -> Unit = { _, catalog -> published.add(catalog) }
+
+        lookup.update(oldTarget, fetch, publish)
+        lookup.update(newTarget, fetch, publish)
+        lookup.update(newTarget, fetch, publish)
+        oldReply.complete(empty)
+        yield()
+
+        assertEquals(listOf(oldTarget, newTarget), requests)
+        assertEquals(listOf(current), published)
+    }
+
+    @Test fun refreshedDisplayMenuKeepsSelectionsThatTheHostStillSupports() {
+        val first = NvHTTP.DisplayInfo(0, "First", "first")
+        val second = NvHTTP.DisplayInfo(1, "Second", "second")
+        val previous = listOf(first, second)
+        val reordered = listOf(NvHTTP.DisplayInfo(0, "Renamed", "second"), first)
+        assertEquals(0, restoredDisplaySelection(1, previous, reordered, true))
+        assertNull(restoredDisplaySelection(1, previous, listOf(first), true))
+        assertEquals(VIRTUAL_DISPLAY_ID, restoredDisplaySelection(VIRTUAL_DISPLAY_ID, previous, reordered, true))
+        assertNull(restoredDisplaySelection(VIRTUAL_DISPLAY_ID, previous, reordered, false))
     }
 
     @Test fun webUiSkipsDisabledIpv6IncludingActiveAndSavedAddresses() {

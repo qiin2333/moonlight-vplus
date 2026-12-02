@@ -50,6 +50,7 @@ class ComputerDetails {
     var routeSettingsUpdatedAt = 0L
 
     // Transient attributes
+    internal var routePortVersions: Map<RouteEndpoint, Long> = emptyMap()
     var state: State = State.UNKNOWN
     var activeAddress: AddressTuple? = null
     var availableAddresses: MutableList<AddressTuple> = ArrayList()
@@ -76,6 +77,7 @@ class ComputerDetails {
         ipv6Address = details.ipv6Address
         preferredRoute = details.preferredRoute
         routeSettingsUpdatedAt = details.routeSettingsUpdatedAt
+        routePortVersions = details.routePortVersions
     }
 
     fun recordRoute(route: HostRoute) {

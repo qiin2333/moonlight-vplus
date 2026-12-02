@@ -3,6 +3,7 @@ package com.limelight
 
 import java.io.IOException
 import java.io.StringReader
+import java.security.cert.X509Certificate
 import java.util.HashSet
 import java.util.concurrent.ConcurrentHashMap
 
@@ -98,13 +99,16 @@ import com.limelight.utils.SpinnerDialog
 import com.limelight.utils.UiHelper
 import com.limelight.utils.AppTheme
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.core.content.edit
@@ -138,6 +142,56 @@ internal fun authenticatedSessionRoute(host: ComputerDetails, selected: HostRout
 
 internal fun ComputerDetails.allowsSessionRoute(route: HostRoute): Boolean =
     !(ipv6Disabled && ':' in route.endpoint.host) && knownRoutes().any { it.endpoint == route.endpoint }
+
+internal data class AppViewDisplayTarget(val endpoint: ComputerDetails.AddressTuple, val httpsPort: Int, val certificate: X509Certificate)
+
+internal fun ComputerDetails.displayTarget(): AppViewDisplayTarget? {
+    val address = activeAddress ?: return null
+    val certificate = serverCert ?: return null
+    return AppViewDisplayTarget(address, httpsPort, certificate)
+}
+
+internal class AppViewDisplayLookup(private val scope: CoroutineScope) {
+    var target: AppViewDisplayTarget? = null
+        private set
+    private var job: Job? = null
+
+    fun update(next: AppViewDisplayTarget?, fetch: suspend (AppViewDisplayTarget) -> NvHTTP.DisplayCatalog?,
+               publish: (AppViewDisplayTarget, NvHTTP.DisplayCatalog) -> Unit) {
+        if (next == target && (next == null || job != null)) return
+        job?.cancel()
+        target = next
+        job = next?.let { requested ->
+            scope.launch {
+                val catalog = fetch(requested) ?: return@launch
+                if (isActive && target == requested) publish(requested, catalog)
+            }
+        }
+    }
+
+    fun pause() {
+        if (job?.isActive == true) {
+            job?.cancel()
+            job = null
+        }
+    }
+}
+
+internal fun restoredDisplaySelection(
+    selectedId: Int?,
+    previous: List<DisplayInfo>?,
+    displays: List<DisplayInfo>,
+    supportsVdd: Boolean
+): Int? {
+    if (selectedId == null) return null
+    if (selectedId == VIRTUAL_DISPLAY_ID) return selectedId.takeIf { supportsVdd }
+    val selected = previous?.getOrNull(selectedId) ?: return null
+    return displays.indices.singleOrNull { index ->
+        val display = displays[index]
+        if (selected.guid.isNotBlank()) display.guid == selected.guid
+        else selected.displayName.isNotBlank() && display.displayName == selected.displayName
+    }
+}
 
 class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
 
@@ -207,8 +261,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
     private var backgroundImageManager: BackgroundImageManager? = null
     private val backgroundChangeHandler = Handler(Looper.getMainLooper())
     private var backgroundChangeRunnable: Runnable? = null
-    private val displayCheckHandler = Handler(Looper.getMainLooper())
-    private var displayCheckRunnable: Runnable? = null
+    private val displayLookup = AppViewDisplayLookup(uiScope)
     private var appBackgroundMode by mutableStateOf(AppBackgroundMode.Artwork)
     private var activeBackgroundAppId: Int? = null
     private var activeBackgroundMode: AppBackgroundMode? = null
@@ -244,9 +297,6 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
     private var currentModeNames: Array<String>? = null
     private var currentModeValues: Array<String>? = null
     private var availableDisplays: List<DisplayInfo>? = null
-    private val hostHttpLock = Any()
-    private var hostHttpClient: NvHTTP? = null
-    private var hostHttpKey: String? = null
     private val topPanelBackCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
             closeTopPanel()
@@ -328,6 +378,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
             poller?.stop()
             poller = null
             managerBinder = null
+            scheduleDisplayCheck()
         }
     }
 
@@ -393,8 +444,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
             // Keep the selected endpoint, taking its port and session state from the restored identity.
             sessionRoute = route?.let { selected -> details.knownRoutes().first { it.endpoint == selected.endpoint } }
             val replacement = sessionRoute?.let(details::forRoute) ?: details
-            computer = replacement
-            appGridAdapter?.updateSessionComputer(replacement)
+            useSession(replacement)
             lastRawApplist = null
             hasUsableAppList = false
             updateUiWithAppList(emptyList())
@@ -444,8 +494,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
             }
         }
         val session = sessionRoute?.let(details::forRoute) ?: ComputerDetails(details)
-        computer = session
-        appGridAdapter?.updateSessionComputer(session)
+        useSession(session)
         displayAppListUpdate(session)
     }
 
@@ -474,8 +523,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                     return@launch
                 }
                 verified.rawAppList = latest.rawAppList ?: computer?.rawAppList
-                computer = verified
-                appGridAdapter?.updateSessionComputer(verified)
+                useSession(verified)
                 updateSessionRoute(result.route, verified)
                 displayAppListUpdate(verified)
             } finally {
@@ -493,6 +541,12 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
             poller = managerBinder?.getAppListPoller(host, route, poller)
             poller?.start()
         }
+    }
+
+    private fun useSession(session: ComputerDetails) {
+        computer = session
+        appGridAdapter?.updateSessionComputer(session)
+        scheduleDisplayCheck()
     }
 
     private fun cancelSessionCheck() {
@@ -1267,69 +1321,32 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
     }
 
     private fun scheduleDisplayCheck() {
-        displayCheckRunnable?.let { displayCheckHandler.removeCallbacks(it) }
-        displayCheckRunnable = Runnable {
-            displayCheckRunnable = null
-            checkDisplaysAndUpdateUI()
-        }
-        displayCheckHandler.postDelayed(displayCheckRunnable!!, DISPLAY_CHECK_DELAY_MS)
-    }
-
-    private fun getHostHttpClient(): NvHTTP? {
-        val comp = computer ?: return null
-        val address = comp.activeAddress ?: return null
-        val binder = managerBinder ?: return null
-        val cert = comp.serverCert ?: return null
-        val key = "${address}|${comp.httpsPort}|${cert.hashCode()}"
-
-        synchronized(hostHttpLock) {
-            if (hostHttpClient == null || hostHttpKey != key) {
-                hostHttpClient = NvHTTP(
-                    address, comp.httpsPort,
-                    binder.getUniqueId(), "", cert,
-                    PlatformBinding.getCryptoProvider(this@AppView)
-                )
-                hostHttpKey = key
-                LimeLog.info("AppView HTTP client prepared for $address")
-            }
-
-            return hostHttpClient
-        }
-    }
-
-    // ==================== 显示器选择 ====================
-
-    /**
-     * 检查显示器并更新UI
-     */
-    private fun checkDisplaysAndUpdateUI() {
-        if (computer == null || computer?.activeAddress == null || managerBinder == null) {
+        if (!inForeground || isFinishing || isDestroyed) return
+        val binder = managerBinder
+        val target = binder?.let { computer?.displayTarget() }
+        if (target?.certificate != displayLookup.target?.certificate) {
+            availableDisplays = null
             displayOptions = emptyList()
-            selectedDisplayId = null
-            updateAppViewTargetReminder()
-            return
+            clearDisplaySelection()
         }
-
-        uiScope.launch {
+        displayLookup.update(target, fetch = { requested ->
+            delay(DISPLAY_CHECK_DELAY_MS)
             try {
-                val catalog = withContext(Dispatchers.IO) {
-                    getHostHttpClient()?.getDisplays()
+                withContext(Dispatchers.IO) {
+                    NvHTTP(requested.endpoint, requested.httpsPort, requireNotNull(binder).getUniqueId(), "", requested.certificate,
+                        PlatformBinding.getCryptoProvider(this@AppView)).getDisplays()
                 }
-                val supportsVdd = catalog?.supportsVdd(computer?.vddCapabilityVersion) == true
-                if (catalog != null && (catalog.displays.isNotEmpty() || supportsVdd)) {
-                    updateDisplaySelectionUI(catalog, supportsVdd)
-                } else {
-                    displayOptions = emptyList()
-                    selectedDisplayId = null
-                    updateAppViewTargetReminder()
-                }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 LimeLog.warning("Failed to get displays: " + e.message)
-                displayOptions = emptyList()
-                selectedDisplayId = null
-                updateAppViewTargetReminder()
+                null
             }
-        }
+        }, publish = { requested, catalog ->
+            if (inForeground && !isFinishing && !isDestroyed && managerBinder === binder && computer?.displayTarget() == requested) {
+                updateDisplaySelectionUI(catalog, catalog.supportsVdd(computer?.vddCapabilityVersion))
+            }
+        })
     }
 
     /**
@@ -1342,6 +1359,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         supportsVdd: Boolean
     ) {
         val displays = catalog.displays
+        selectedDisplayId = restoredDisplaySelection(selectedDisplayId, availableDisplays, displays, supportsVdd)
         availableDisplays = displays
         val options = mutableListOf<AppDisplayOption>()
 
@@ -1366,7 +1384,6 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         }
 
         displayOptions = options
-        selectedDisplayId = null
         updateAppViewTargetReminder()
     }
 
@@ -1662,9 +1679,6 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
             backgroundChangeHandler.removeCallbacks(backgroundChangeRunnable!!)
             backgroundChangeRunnable = null
         }
-        displayCheckRunnable?.let { displayCheckHandler.removeCallbacks(it) }
-        displayCheckRunnable = null
-
         managerBinder?.clearForegroundComputer(uuidString)
         if (managerBinder != null) {
             unbindService(serviceConnection)
@@ -1690,6 +1704,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         managerBinder?.setForegroundComputer(uuidString)
         refreshScreenCombinationModeFromPreferences()
         startComputerUpdates()
+        scheduleDisplayCheck()
         // 回到前台时，上一次设置可能已经被上一局串流刷新过
         refreshLastSettingsInfoIfPossible()
         maybeShowAppViewFeatureGuide()
@@ -1733,8 +1748,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
 
         inForeground = false
         managerBinder?.clearForegroundComputer(uuidString)
-        displayCheckRunnable?.let { displayCheckHandler.removeCallbacks(it) }
-        displayCheckRunnable = null
+        displayLookup.pause()
         stopComputerUpdates()
         frameMetricsLogger?.stop()
         frameMetricsLogger = null

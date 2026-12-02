@@ -16,12 +16,14 @@ data class RouteProbeResult(
     val route: HostRoute,
     val elapsedMs: Long? = null,
     val computer: ComputerDetails? = null,
-    private val initialHttpsPort: Int = route.httpsPort
+    private val initialHttpsPort: Int = route.httpsPort,
+    internal val portVersion: Long = 0
 ) {
     val reachable: Boolean get() = computer != null
 
     internal fun isCurrentFor(host: ComputerDetails?): Boolean {
         if (host == null || host.ipv6Disabled && ':' in route.endpoint.host) return false
+        if (portVersion != (host.routePortVersions[route.endpoint] ?: 0L)) return false
         if (computer != null && (computer.uuid != host.uuid || computer.serverCert != host.serverCert)) return false
         val port = host.knownRoutes().find { it.endpoint == route.endpoint }?.httpsPort ?: return false
         // A successful request is usable even if caching its discovered port failed. A third port
@@ -46,9 +48,10 @@ internal fun canPollAppList(host: ComputerDetails, sessionRoute: HostRoute?): Bo
 internal fun verifiedRouteResult(
     host: ComputerDetails, route: HostRoute, reply: ComputerDetails?, elapsedMs: Long?, forPairing: Boolean = false
 ): RouteProbeResult {
+    val version = host.routePortVersions[route.endpoint] ?: 0L
     if (host.uuid == null || reply == null || reply.uuid != host.uuid ||
         host.serverCert != null && !reply.hasTrustedRouteState(forPairing)) {
-        return RouteProbeResult(route)
+        return RouteProbeResult(route, portVersion = version)
     }
     val observed = route.copy(httpsPort = reply.httpsPort)
     val session = host.forRoute(observed).apply {
@@ -56,7 +59,7 @@ internal fun verifiedRouteResult(
         activeAddress = observed.endpoint.asTuple()
         recordRoute(observed)
     }
-    return RouteProbeResult(observed, elapsedMs, session, initialHttpsPort = route.httpsPort)
+    return RouteProbeResult(observed, elapsedMs, session, initialHttpsPort = route.httpsPort, portVersion = version)
 }
 
 internal fun ComputerDetails.hasTrustedRouteState(forPairing: Boolean): Boolean {
