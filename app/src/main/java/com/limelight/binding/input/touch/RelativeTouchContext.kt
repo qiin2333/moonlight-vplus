@@ -9,7 +9,6 @@ import com.limelight.Game
 import com.limelight.nvstream.NvConnection
 import com.limelight.nvstream.input.MouseButtonPacket
 import com.limelight.preferences.PreferenceConfiguration
-import com.limelight.ui.CursorView
 
 class RelativeTouchContext(
     private val conn: NvConnection,
@@ -145,25 +144,17 @@ class RelativeTouchContext(
     }
 
     /**
-     * 初始化本地光标渲染器
+     * 绑定本地光标渲染器。所有触控上下文与硬件鼠标/触摸板共用同一个渲染器，
+     * 保证光标位置只有一份。
      */
-    fun initializeLocalCursorRenderer(cursorOverlay: CursorView, width: Int, height: Int) {
-        val renderer = localCursorRenderer
-        if (renderer == null) {
-            localCursorRenderer = LocalCursorRenderer(cursorOverlay, width, height)
-        } else {
-            renderer.setViewDimensions(width, height)
-        }
+    fun attachLocalCursorRenderer(renderer: LocalCursorRenderer) {
+        localCursorRenderer = renderer
     }
 
     /**
-     * 销毁本地光标渲染器
+     * 解除本地光标渲染器绑定（渲染器由 CursorServiceManager 负责销毁）
      */
-    fun destroyLocalCursorRenderer() {
-        localCursorRenderer?.let {
-            it.hide()
-            it.destroy()
-        }
+    fun detachLocalCursorRenderer() {
         localCursorRenderer = null
     }
 
