@@ -140,7 +140,7 @@ class HostRouteDatabaseTest {
         }
         val manager = ComputerDatabaseManager(context)
         try {
-            assertTrue(manager.updateComputer(legacy))
+            assertTrue(manager.updateComputer(legacy, allowInsert = true))
             assertTrue(manager.addManualRoute("pc", fixed, "Old VPN"))
             assertTrue(manager.setPreferredRoute("pc", fixed))
             assertTrue(manager.restoreComputer(legacy, hasRouteSettings = false))
