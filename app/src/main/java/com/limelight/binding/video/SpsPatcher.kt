@@ -5,6 +5,7 @@ import com.limelight.LimeLog
 import org.jcodec.codecs.h264.H264Utils
 import org.jcodec.codecs.h264.io.model.SeqParameterSet
 import org.jcodec.codecs.h264.io.model.VUIParameters
+import org.jcodec.common.model.Size
 import java.nio.ByteBuffer
 
 /**
@@ -25,6 +26,31 @@ internal class SpsPatcher(
     private val hasAv1Decoder: Boolean,
     private val baselineSpsRequired: Boolean,
 ) {
+    companion object {
+        private fun startCodeLength(nalu: ByteArray) = if (nalu[2] == 1.toByte()) 3 else 4
+
+        fun parseSps(nalu: ByteArray, length: Int): SeqParameterSet {
+            val headerLength = startCodeLength(nalu) + 1
+            return H264Utils.readSPS(ByteBuffer.wrap(nalu, headerLength, length - headerLength))
+        }
+
+        fun pictureSize(sps: SeqParameterSet): Size {
+            val codedWidth = (sps.picWidthInMbsMinus1 + 1) * 16
+            val codedHeight = SeqParameterSet.getPicHeightInMbs(sps) * 16
+            if (!sps.frameCroppingFlag) return Size(codedWidth, codedHeight)
+
+            // Crop offsets are in chroma samples (luma samples for monochrome),
+            // and vertical offsets are in field units for interlaced pictures.
+            val cropUnitX = 1 shl sps.chromaFormatIdc.compWidth.getOrElse(1) { 0 }
+            val fieldHeight = if (sps.frameMbsOnlyFlag) 1 else 2
+            val cropUnitY = fieldHeight shl sps.chromaFormatIdc.compHeight.getOrElse(1) { 0 }
+            return Size(
+                codedWidth - (sps.frameCropLeftOffset + sps.frameCropRightOffset) * cropUnitX,
+                codedHeight - (sps.frameCropTopOffset + sps.frameCropBottomOffset) * cropUnitY,
+            )
+        }
+    }
+
     var needsBaselineSpsReplay = baselineSpsRequired
         private set
     private var savedSps: SeqParameterSet? = null
@@ -39,34 +65,28 @@ internal class SpsPatcher(
     }
 
     /**
-     * Parses, patches, and reconstructs an H.264 SPS NALU.
+     * Patches and reconstructs a parsed H.264 SPS NALU.
      *
      * @param decodeUnitData Raw NALU data including Annex B start code
      * @param decodeUnitLength Length of valid data in the array
      * @param refFrameInvalidationActive Whether RFI is enabled (skips some patches)
-     * @param initialWidth Stream width in pixels
-     * @param initialHeight Stream height in pixels
+     * @param pictureSize Visible stream dimensions from this SPS
      * @param refreshRate Stream frame rate
      * @return The reconstructed NALU; a needed High-profile replay is retained until submitted.
      */
     fun patchSps(
+        sps: SeqParameterSet,
         decodeUnitData: ByteArray,
         decodeUnitLength: Int,
         refFrameInvalidationActive: Boolean,
-        initialWidth: Int,
-        initialHeight: Int,
+        pictureSize: Size,
         refreshRate: Int,
     ): ByteArray {
-        val startSeqLen = if (decodeUnitData[2] == 0x01.toByte()) 3 else 4
-
-        // Parse the SPS (H264Utils safely handles Annex B NALUs with escape sequences)
-        val spsBuf = ByteBuffer.wrap(decodeUnitData)
-        spsBuf.position(startSeqLen + 1) // Skip start code + NAL header
-        val sps = H264Utils.readSPS(spsBuf)
+        val startSeqLen = startCodeLength(decodeUnitData)
 
         // Patch level IDC based on resolution (reduces decoder buffering)
         if (!refFrameInvalidationActive) {
-            patchLevelIdc(sps, initialWidth, initialHeight, refreshRate)
+            patchLevelIdc(sps, pictureSize.width, pictureSize.height, refreshRate)
         }
 
         // Fix reference frame count (helps OMAP4, Exynos 4, and most other decoders)
