@@ -36,8 +36,6 @@
     <string name="connection_foreign_session_quit">Diese Sitzung wurde von einem anderen Gerät gestartet. Beende sie dort oder am PC. (Code: %1$d)</string>
     <string name="connection_app_minimized">Die Anwendung ist minimiert. Stelle sie am PC wieder her oder beende die Sitzung und starte neu.</string>
     <string name="addpc_ipv6_hint">\n\nFür IPv6 prüfen:\n1. Lässt die Modem-Firewall IPv6-Verkehr zu?\n2. Ist IPv6-Portweiterleitung am Router aktiv?\n3. IPv6-Firewall-Einstellungen des Hosts.</string>
-    <string name="address_selection_title">Verbindungsadresse wählen</string>
-    <string name="address_host_name">Hostname</string>
     <string name="keyboard_tab_main">Haupt</string>
     <string name="keyboard_tab_nav">Nav</string>
     <string name="keyboard_tab_num">Num</string>
@@ -106,7 +104,6 @@
     <string name="address_remote">Fernnetzwerk</string>
     <string name="address_manual">Manuelle Adresse</string>
     <string name="address_ipv6">IPv6-Netzwerk</string>
-    <string name="address_other">Anderes Netzwerk</string>
     <string name="crown_delete_prefix">"Löschen: "</string>
     <string name="keyboard_full">Voll</string>
     <string name="easytier_nat_other">Anderer Typ (%1$d)</string>

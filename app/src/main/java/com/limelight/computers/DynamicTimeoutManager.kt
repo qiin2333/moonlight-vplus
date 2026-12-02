@@ -5,11 +5,11 @@ import com.limelight.nvstream.http.RouteEndpoint
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
+internal data class RouteHealthKey(val networkGeneration: Int, val hostUuid: String?, val endpoint: RouteEndpoint)
+
 /**
  * 动态超时管理器 - 根据网络类型和历史连接结果动态调整超时时间
  */
-internal data class RouteHealthKey(val networkGeneration: Int, val hostUuid: String?, val endpoint: RouteEndpoint)
-
 internal class DynamicTimeoutManager(private val networkDiagnostics: NetworkDiagnostics) {
 
     /**
@@ -41,9 +41,6 @@ internal class DynamicTimeoutManager(private val networkDiagnostics: NetworkDiag
         private val failureCount = AtomicInteger(0)
 
         @Volatile
-        var lastSuccessTime: Long = 0
-
-        @Volatile
         var lastFailureTime: Long = 0
 
         @Volatile
@@ -54,7 +51,6 @@ internal class DynamicTimeoutManager(private val networkDiagnostics: NetworkDiag
 
         fun recordSuccess(responseTime: Long) {
             successCount.incrementAndGet()
-            lastSuccessTime = System.currentTimeMillis()
             consecutiveFailures = 0
 
             val total = averageResponseTimeMs * (successCount.get() - 1) + responseTime
@@ -81,7 +77,7 @@ internal class DynamicTimeoutManager(private val networkDiagnostics: NetworkDiag
                 successCount.get(), failureCount.get(), successRate * 100, consecutiveFailures, averageResponseTimeMs)
         }
 
-        fun getCooldownRemainingMs(nowMs: Long, maxCooldownMs: Long? = null): Long {
+        fun getCooldownRemainingMs(nowMs: Long, maxCooldownMs: Long?): Long {
             if (consecutiveFailures < PROBE_COOLDOWN_FAILURE_THRESHOLD) {
                 return 0
             }
@@ -95,7 +91,7 @@ internal class DynamicTimeoutManager(private val networkDiagnostics: NetworkDiag
     /**
      * 获取动态超时配置
      */
-    fun getDynamicTimeoutConfig(address: RouteHealthKey?, isLikelyOnline: Boolean): TimeoutConfig {
+    fun getDynamicTimeoutConfig(address: RouteHealthKey?): TimeoutConfig {
         val diagnostics = networkDiagnostics.getLastDiagnostics()
         val stats = if (address != null) addressStats[address] else null
         val baseConfig = getBaseConfig(diagnostics)
@@ -124,7 +120,7 @@ internal class DynamicTimeoutManager(private val networkDiagnostics: NetworkDiag
      * 获取STUN超时配置
      */
     val stunTimeout: Int
-        get() = getDynamicTimeoutConfig(null, false).stunTimeout
+        get() = getDynamicTimeoutConfig(null).stunTimeout
 
     fun isAddressHealthy(address: RouteHealthKey): Boolean {
         return addressStats[address]?.isHealthy == true
@@ -133,7 +129,7 @@ internal class DynamicTimeoutManager(private val networkDiagnostics: NetworkDiag
     fun getProbeCooldownRemainingMs(
         address: RouteHealthKey,
         isLikelyOnline: Boolean,
-        maxCooldownMs: Long? = null
+        maxCooldownMs: Long?
     ): Long {
         if (isLikelyOnline) {
             return 0
@@ -230,19 +226,6 @@ internal class DynamicTimeoutManager(private val networkDiagnostics: NetworkDiag
         isNetworkUnstable = false
         lastUnstableTime = 0
         LimeLog.info("Connection statistics reset")
-    }
-
-    /**
-     * 获取地址统计信息（调试用）
-     */
-    fun getStatisticsDebugInfo(): String {
-        val sb = StringBuilder()
-        sb.append("DynamicTimeoutManager Statistics:\n")
-        for ((key, value) in addressStats) {
-            sb.append("  ").append(key).append(": ").append(value).append("\n")
-        }
-        sb.append("  Network unstable: ").append(isNetworkUnstable).append("\n")
-        return sb.toString()
     }
 
     companion object {

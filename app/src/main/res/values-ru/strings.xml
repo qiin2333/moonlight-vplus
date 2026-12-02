@@ -1382,8 +1382,6 @@
     <string name="layout_pc_view_cd_0a468">Сценарий 3</string>
     <string name="layout_pc_view_cd_94f3b">Сценарий 4</string>
     <string name="layout_pc_view_cd_4b18b">Сценарий 5</string>
-    <string name="layout_address_list_item_text_12b27">Локальная сеть</string>
-    <string name="layout_address_list_item_cd_30f7d">Подключить</string>
     <string name="layout_config_item_text_c8ce4">Имя</string>
     <string name="layout_config_item_text_2f4aa">Удалить</string>
     <string name="layout_custom_dialog_text_c9831">Включить Crown</string>

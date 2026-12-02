@@ -415,7 +415,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                 val latest = binder.getComputerSnapshot(uuidString) ?: return@launch
                 if (latest.state != ComputerDetails.State.OFFLINE) return@launch
                 val verified = result.computer
-                if (!result.reachable || verified == null) {
+                if (verified == null) {
                     finishDisconnected()
                     return@launch
                 }

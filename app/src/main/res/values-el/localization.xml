@@ -36,8 +36,6 @@
     <string name="connection_foreign_session_quit">Αυτή η συνεδρία ξεκίνησε από άλλη συσκευή. Τερματίστε τη σε αυτή τη συσκευή ή στο PC. (Κωδικός σφάλματος: %1$d)</string>
     <string name="connection_app_minimized">Η εφαρμογή είναι ελαχιστοποιημένη. Επαναφέρετέ την στο PC ή τερματίστε τη συνεδρία και ξεκινήστε ξανά τη ροή.</string>
     <string name="addpc_ipv6_hint">\n\nΓια IPv6, ελέγξτε:\n1. Το τείχος προστασίας του modem επιτρέπει κίνηση IPv6.\n2. Η προώθηση θυρών IPv6 είναι ενεργή στον δρομολογητή.\n3. Οι ρυθμίσεις τείχους προστασίας IPv6 στον υπολογιστή.</string>
-    <string name="address_selection_title">Επιλέξτε διεύθυνση σύνδεσης</string>
-    <string name="address_host_name">Όνομα κεντρικού υπολογιστή</string>
     <string name="keyboard_tab_main">Κύρια</string>
     <string name="keyboard_tab_nav">Πλοήγ.</string>
     <string name="keyboard_tab_num">Αριθ.</string>
@@ -106,7 +104,6 @@
     <string name="address_remote">Απομακρυσμένο δίκτυο</string>
     <string name="address_manual">Χειροκίνητη διεύθυνση</string>
     <string name="address_ipv6">Δίκτυο IPv6</string>
-    <string name="address_other">Άλλο δίκτυο</string>
     <string name="crown_delete_prefix">"Διαγραφή: "</string>
     <string name="keyboard_full">Πλήρες</string>
     <string name="easytier_nat_other">Άλλος τύπος (%1$d)</string>

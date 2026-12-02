@@ -1,7 +1,5 @@
 package com.limelight.utils;
 
-import com.limelight.nvstream.http.ComputerDetails;
-
 import org.junit.Test;
 
 import static org.junit.Assert.assertFalse;
@@ -49,23 +47,5 @@ public class NetHelperTest {
         assertFalse(NetHelper.INSTANCE.isIpLiteral("+127.0.0.1"));
         assertFalse(NetHelper.INSTANCE.isIpLiteral("2001%3Adb8::1"));
         assertFalse(NetHelper.INSTANCE.isIpLiteral("[127.0.0.1]"));
-    }
-
-    @Test
-    public void computerDetailsLanIpv4ClassificationUsesLiteralValidation() {
-        assertTrue(ComputerDetails.Companion.isLanIpv4Address(
-                new ComputerDetails.AddressTuple("192.168.1.10", 47989)));
-        assertFalse(ComputerDetails.Companion.isLanIpv4Address(
-                new ComputerDetails.AddressTuple("sunshine.example.com", 47989)));
-        assertFalse(ComputerDetails.Companion.isLanIpv4Address(
-                new ComputerDetails.AddressTuple("foo:bar", 47989)));
-        assertFalse(ComputerDetails.Companion.isLanIpv4Address(
-                new ComputerDetails.AddressTuple("+127.0.0.1", 47989)));
-        assertFalse(ComputerDetails.Companion.isLanIpv4Address(
-                new ComputerDetails.AddressTuple("2001%3Adb8::1", 47989)));
-        assertFalse(ComputerDetails.Companion.isLanIpv4Address(
-                new ComputerDetails.AddressTuple("[127.0.0.1]", 47989)));
-        assertFalse(ComputerDetails.Companion.isLanIpv4Address(
-                new ComputerDetails.AddressTuple("[::1]", 47989)));
     }
 }

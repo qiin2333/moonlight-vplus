@@ -82,7 +82,7 @@ class ComputerDatabaseManager(c: Context) {
 
     // Network and pairing updates may originate from a stale snapshot. Read settings inside
     // the SQLite write transaction, which also serializes writers using a different manager.
-    fun updateComputer(details: ComputerDetails, allowInsert: Boolean = true): Boolean =
+    fun updateComputer(details: ComputerDetails, allowInsert: Boolean): Boolean =
         persistComputer(details, restore = false, hasRouteSettings = false, allowInsert = allowInsert)
 
     fun restoreComputer(details: ComputerDetails, hasRouteSettings: Boolean): Boolean =

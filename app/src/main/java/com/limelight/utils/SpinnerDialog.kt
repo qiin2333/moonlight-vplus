@@ -31,7 +31,6 @@ class SpinnerDialog private constructor(
                 setProgressStyle(ProgressDialog.STYLE_SPINNER)
                 setOnCancelListener(this@SpinnerDialog)
 
-                // If we want to finish the activity when this is killed, make it cancellable
                 if (this@SpinnerDialog.finish || cancelled != null) {
                     setCancelable(true)
                     setCanceledOnTouchOutside(false)
@@ -51,7 +50,6 @@ class SpinnerDialog private constructor(
             newProgress.window?.let { window ->
                 val layoutParams = window.attributes
                 layoutParams.alpha = 0.8f
-                // layoutParams.dimAmount = 0.3f
                 window.attributes = layoutParams
             }
         } else {
@@ -62,12 +60,6 @@ class SpinnerDialog private constructor(
     fun dismiss() {
         activity.runOnUiThread {
             dismissFromRundown()
-        }
-    }
-
-    fun setMessage(message: String) {
-        activity.runOnUiThread {
-            progress?.setMessage(message)
         }
     }
 

@@ -36,8 +36,6 @@
     <string name="connection_foreign_session_quit">La session a été démarrée par un autre appareil. Terminez-la sur cet appareil ou sur le PC. (Code : %1$d)</string>
     <string name="connection_app_minimized">L\'application est réduite. Restaurez-la sur le PC ou fermez la session et relancez le streaming.</string>
     <string name="addpc_ipv6_hint">\n\nPour l\'IPv6, vérifiez :\n1. Le pare-feu de la box autorise le trafic IPv6.\n2. Le transfert de ports IPv6 est activé sur le routeur.\n3. Le pare-feu IPv6 de l\'hôte.</string>
-    <string name="address_selection_title">Choisissez une adresse de connexion</string>
-    <string name="address_host_name">Nom de l\'hôte</string>
     <string name="keyboard_tab_main">Principal</string>
     <string name="keyboard_tab_nav">Navig.</string>
     <string name="keyboard_tab_num">Num.</string>
@@ -106,7 +104,6 @@
     <string name="address_remote">Réseau distant</string>
     <string name="address_manual">Adresse manuelle</string>
     <string name="address_ipv6">Réseau IPv6</string>
-    <string name="address_other">Autre réseau</string>
     <string name="crown_delete_prefix">"Supprimer : "</string>
     <string name="keyboard_full">Complète</string>
     <string name="easytier_nat_other">Autre type (%1$d)</string>

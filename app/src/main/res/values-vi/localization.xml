@@ -36,8 +36,6 @@
     <string name="connection_foreign_session_quit">Phiên này do thiết bị khác bắt đầu. Hãy kết thúc trên thiết bị đó hoặc trên PC. (Mã lỗi: %1$d)</string>
     <string name="connection_app_minimized">Ứng dụng đang được thu nhỏ. Hãy khôi phục trên PC hoặc thoát phiên rồi bắt đầu truyền lại.</string>
     <string name="addpc_ipv6_hint">\n\nĐối với IPv6, hãy kiểm tra:\n1. Tường lửa của modem cho phép lưu lượng IPv6.\n2. Chuyển hướng cổng IPv6 đã bật trên bộ định tuyến.\n3. Cài đặt tường lửa IPv6 trên máy chủ.</string>
-    <string name="address_selection_title">Chọn địa chỉ kết nối</string>
-    <string name="address_host_name">Tên máy chủ</string>
     <string name="keyboard_tab_main">Chính</string>
     <string name="keyboard_tab_nav">Điều hướng</string>
     <string name="keyboard_tab_num">Số</string>
@@ -106,7 +104,6 @@
     <string name="address_remote">Mạng từ xa</string>
     <string name="address_manual">Địa chỉ thủ công</string>
     <string name="address_ipv6">Mạng IPv6</string>
-    <string name="address_other">Mạng khác</string>
     <string name="crown_delete_prefix">"Xóa: "</string>
     <string name="keyboard_full">Đầy đủ</string>
     <string name="easytier_nat_other">Loại khác (%1$d)</string>

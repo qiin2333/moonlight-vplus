@@ -36,8 +36,6 @@
     <string name="connection_foreign_session_quit">Esta sessão foi iniciada por outro dispositivo. Encerre-a nesse dispositivo ou no PC. (Código de erro: %1$d)</string>
     <string name="connection_app_minimized">O aplicativo está minimizado. Restaure-o no PC ou encerre a sessão e inicie o streaming novamente.</string>
     <string name="addpc_ipv6_hint">\n\nPara IPv6, verifique:\n1. O firewall do modem permite tráfego IPv6.\n2. O encaminhamento de portas IPv6 está ativo no roteador.\n3. As configurações de firewall IPv6 do host.</string>
-    <string name="address_selection_title">Escolha um endereço de conexão</string>
-    <string name="address_host_name">Nome do host</string>
     <string name="keyboard_tab_main">Principal</string>
     <string name="keyboard_tab_nav">Naveg.</string>
     <string name="keyboard_tab_num">Núm.</string>
@@ -106,7 +104,6 @@
     <string name="address_remote">Rede remota</string>
     <string name="address_manual">Endereço manual</string>
     <string name="address_ipv6">Rede IPv6</string>
-    <string name="address_other">Outra rede</string>
     <string name="crown_delete_prefix">"Excluir: "</string>
     <string name="keyboard_full">Completa</string>
     <string name="easytier_nat_other">Outro tipo (%1$d)</string>

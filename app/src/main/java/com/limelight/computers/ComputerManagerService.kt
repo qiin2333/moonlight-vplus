@@ -327,7 +327,7 @@ class ComputerManagerService : Service() {
             this@ComputerManagerService.onUnbind(null)
         }
 
-        fun createAppListPoller(computer: ComputerDetails, sessionRoute: HostRoute? = null): ApplistPoller {
+        fun createAppListPoller(computer: ComputerDetails, sessionRoute: HostRoute?): ApplistPoller {
             val canonical = computer.uuid?.let(::getComputer) ?: computer
             return ApplistPoller(canonical, sessionRoute)
         }
@@ -801,7 +801,7 @@ class ComputerManagerService : Service() {
         return endpointProbes.request(key) {
             if (networkGeneration.get() != generation) return@request null
             val statsKey = RouteHealthKey(generation, key.uuid, endpoint)
-            val config = toNvHttpTimeoutConfig(timeoutManager?.getDynamicTimeoutConfig(statsKey, likelyOnline))
+            val config = toNvHttpTimeoutConfig(timeoutManager?.getDynamicTimeoutConfig(statsKey))
             val deadline = HttpRequestDeadline(ROUTE_PROBE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
             val started = SystemClock.elapsedRealtime()
             val reply = coroutineScope {
@@ -850,7 +850,7 @@ class ComputerManagerService : Service() {
     }
 
     private suspend fun probeKnownRoutes(uuid: String, only: RouteEndpoint?, excluding: RouteEndpoint? = null,
-                                         forPairing: Boolean = false): List<RouteProbeResult> {
+                                         forPairing: Boolean): List<RouteProbeResult> {
         val request = captureRouteInspection(uuid) ?: return emptyList()
         val (tuple, host, generation, epoch) = request
         val routes = host.knownRoutes().filter { (only == null || only == it.endpoint) && it.endpoint != excluding }
@@ -952,7 +952,6 @@ class ComputerManagerService : Service() {
             }
 
             var result: ComputerDetails? = null
-            var primaryAddress: ComputerDetails.AddressTuple? = null
             var firstResponseTime = 0L
             var completed = 0
 
@@ -980,7 +979,6 @@ class ComputerManagerService : Service() {
                     if (polled != null) {
                         if (result == null) {
                             result = polled
-                            primaryAddress = addr
                             polled.activeAddress = addr
                             polled.addAvailableAddress(addr)
                             polled.recordRoute(route.copy(httpsPort = polled.httpsPort))
@@ -993,13 +991,9 @@ class ComputerManagerService : Service() {
                                 LimeLog.info("Fast poll: returning immediately for healthy active address $addr")
                                 break
                             }
-                        } else if (addr != primaryAddress &&
-                            result!!.uuid != null && polled.uuid != null &&
-                            result!!.uuid == polled.uuid &&
-                            result!!.availableAddresses?.contains(addr) != true
-                        ) {
-                            result!!.addAvailableAddress(addr)
-                            result!!.recordRoute(route.copy(httpsPort = polled.httpsPort))
+                        } else if (result.uuid == polled.uuid && addr !in result.availableAddresses) {
+                            result.addAvailableAddress(addr)
+                            result.recordRoute(route.copy(httpsPort = polled.httpsPort))
                             LimeLog.info("Fast poll: also got response from address $addr")
                         }
                     }
@@ -1146,7 +1140,7 @@ class ComputerManagerService : Service() {
         return binder
     }
 
-    inner class ApplistPoller(private val computer: ComputerDetails, private val sessionRoute: HostRoute? = null) {
+    inner class ApplistPoller(private val computer: ComputerDetails, private val sessionRoute: HostRoute?) {
         private var job: Job? = null
         private val pollSignal = kotlinx.coroutines.channels.Channel<Unit>(
             capacity = kotlinx.coroutines.channels.Channel.CONFLATED
@@ -1205,7 +1199,7 @@ class ComputerManagerService : Service() {
                         runInterruptible {
                             val address = sessionRoute?.endpoint?.asTuple() ?: ServerHelper.getCurrentAddressFromComputer(computer)
                             val timeoutConfig = timeoutManager?.getDynamicTimeoutConfig(
-                                RouteHealthKey(networkGeneration.get(), computer.uuid, RouteEndpoint.from(address)), true)
+                                RouteHealthKey(networkGeneration.get(), computer.uuid, RouteEndpoint.from(address)))
                             val http = getHttpClient(address, timeoutConfig)
 
                             val appList = synchronized(request.tuple.networkLock) {
@@ -1326,8 +1320,3 @@ class PollingTuple(
     @Volatile
     var pairStateEpoch: Long = 0
 }
-
-class ReachabilityTuple(
-    val computer: ComputerDetails,
-    val reachableAddress: String
-)

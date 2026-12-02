@@ -36,8 +36,6 @@
     <string name="connection_foreign_session_quit">このセッションは別の端末で開始されました。その端末または PC で終了してください。(エラーコード: %1$d)</string>
     <string name="connection_app_minimized">アプリが最小化されています。PC で元に戻すか、セッションを終了して再度ストリーミングを開始してください。</string>
     <string name="addpc_ipv6_hint">\n\nIPv6 の場合は以下を確認してください:\n1. モデムのファイアウォールが IPv6 通信を許可している。\n2. ルーターで IPv6 ポート転送が有効になっている。\n3. ホストの IPv6 ファイアウォール設定。</string>
-    <string name="address_selection_title">接続アドレスを選択してください</string>
-    <string name="address_host_name">ホスト名</string>
     <string name="keyboard_tab_main">メイン</string>
     <string name="keyboard_tab_nav">ナビ</string>
     <string name="keyboard_tab_num">数字</string>
@@ -106,7 +104,6 @@
     <string name="address_remote">リモートネットワーク</string>
     <string name="address_manual">手動アドレス</string>
     <string name="address_ipv6">IPv6 ネットワーク</string>
-    <string name="address_other">その他のネットワーク</string>
     <string name="crown_delete_prefix">"削除: "</string>
     <string name="keyboard_full">フル</string>
     <string name="easytier_nat_other">その他のタイプ (%1$d)</string>

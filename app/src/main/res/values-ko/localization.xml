@@ -36,8 +36,6 @@
     <string name="connection_foreign_session_quit">이 세션은 다른 기기에서 시작되었습니다. 해당 기기나 PC에서 종료해 주세요. (오류 코드: %1$d)</string>
     <string name="connection_app_minimized">앱이 최소화되어 있습니다. PC에서 복원하거나 세션을 종료한 후 다시 스트리밍을 시작하세요.</string>
     <string name="addpc_ipv6_hint">\n\nIPv6의 경우 다음을 확인하세요:\n1. 모뎀 방화벽이 IPv6 트래픽을 허용하는지 여부.\n2. 라우터에서 IPv6 포트 포워딩이 활성화되어 있는지 여부.\n3. 호스트의 IPv6 방화벽 설정.</string>
-    <string name="address_selection_title">연결 주소를 선택하세요</string>
-    <string name="address_host_name">호스트 이름</string>
     <string name="keyboard_tab_main">메인</string>
     <string name="keyboard_tab_nav">내비</string>
     <string name="keyboard_tab_num">숫자</string>
@@ -106,7 +104,6 @@
     <string name="address_remote">원격 네트워크</string>
     <string name="address_manual">수동 주소</string>
     <string name="address_ipv6">IPv6 네트워크</string>
-    <string name="address_other">기타 네트워크</string>
     <string name="crown_delete_prefix">"삭제: "</string>
     <string name="keyboard_full">전체</string>
     <string name="easytier_nat_other">기타 유형 (%1$d)</string>

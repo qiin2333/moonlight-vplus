@@ -62,7 +62,7 @@ internal object HostRouteLauncher {
                     }
                 }
                 if (activity.isFinishing || activity.isDestroyed) return@launch
-                val reachable = results.filter { it.reachable && it.computer != null }
+                val reachable = results.filter { it.reachable }
                 val active = RouteEndpoint.fromLegacy(host.activeAddress)
                 val chosen = if (preferred == null) {
                     reachable.firstOrNull { it.route.endpoint == active } ?: reachable.firstOrNull()
@@ -76,7 +76,7 @@ internal object HostRouteLauncher {
                             if (current?.reachable != true) {
                                 Toast.makeText(activity, R.string.error_pc_offline, Toast.LENGTH_SHORT).show()
                             }
-                            current?.takeIf { it.reachable }
+                            current
                         }
                 }
                 if (activity.isFinishing || activity.isDestroyed) return@launch

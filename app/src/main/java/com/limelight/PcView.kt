@@ -542,7 +542,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         )
 
         pcGridAdapter = PcGridAdapter(this, PreferenceConfiguration.readPreferences(this))
-        pcGridAdapter.setAvatarClickListener { computer, _ -> handleAvatarClick(computer) }
+        pcGridAdapter.onAvatarClick = ::handleAvatarClick
 
         initShakeDetector()
         registerBackgroundReceiver()
@@ -2274,23 +2274,20 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         val finalPort = port
         uiScope.launch {
             var message: String?
-            var success = false
             var pairedComputer: ComputerDetails? = null
 
             try {
                 stopComputerUpdatesAndWait()
 
                 val result = withContext(Dispatchers.IO) {
-                    // Add the computer first
-                    val addDetails = ComputerDetails()
-                    addDetails.manualAddress = ComputerDetails.AddressTuple(host, finalPort)
-                    val added = managerBinder?.addComputerBlocking(addDetails) == true
-                    if (!added) {
-                        return@withContext QrPairResult(getString(R.string.addpc_fail), false, null, null)
+                    val computer = ComputerDetails().apply {
+                        manualAddress = ComputerDetails.AddressTuple(host, finalPort)
+                    }
+                    if (managerBinder?.addComputerBlocking(computer) != true) {
+                        return@withContext QrPairResult(getString(R.string.addpc_fail), null, null)
                     }
 
                     // Pair at the verified address from the QR code, including its negotiated HTTPS port.
-                    val computer = addDetails
                     val httpConn = NvHTTP(
                         ServerHelper.getCurrentAddressFromComputer(computer),
                         computer.httpsPort,
@@ -2301,29 +2298,28 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                     )
 
                     if (httpConn.getPairState() == PairState.PAIRED) {
-                        return@withContext QrPairResult(null, true, computer, null)
+                        return@withContext QrPairResult(null, computer, null)
                     }
 
                     val pm = httpConn.pairingManager
                     val pairResult = pm.pair(httpConn.getServerInfo(true), pin)
                     when (pairResult.state) {
                         PairState.PIN_WRONG ->
-                            QrPairResult(getString(R.string.pair_incorrect_pin), false, null, null)
+                            QrPairResult(getString(R.string.pair_incorrect_pin), null, null)
                         PairState.FAILED ->
-                            QrPairResult(getString(R.string.pair_fail), false, null, null)
+                            QrPairResult(getString(R.string.pair_fail), null, null)
                         PairState.ALREADY_IN_PROGRESS ->
-                            QrPairResult(getString(R.string.pair_already_in_progress), false, null, null)
+                            QrPairResult(getString(R.string.pair_already_in_progress), null, null)
                         PairState.PAIRED -> {
                             computer.serverCert = pm.pairedCert
                             managerBinder?.getComputer(computer.uuid!!)!!.serverCert = pm.pairedCert
-                            QrPairResult(null, true, computer, computer.uuid!! to pairResult.pairName)
+                            QrPairResult(null, computer, computer.uuid!! to pairResult.pairName)
                         }
-                        else -> QrPairResult(null, false, null, null)
+                        else -> QrPairResult(null, null, null)
                     }
                 }
 
                 message = result.message
-                success = result.success
                 pairedComputer = result.computer
                 result.saveName?.let { (uuid, pairName) ->
                     getSharedPreferences("pair_name_map", MODE_PRIVATE)
@@ -2341,13 +2337,9 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             if (message != null) {
                 showToast(message)
             }
-            if (success) {
+            if (pairedComputer != null) {
                 showToast(getString(R.string.qr_pair_success))
-                if (pairedComputer != null) {
-                    doAppList(pairedComputer, newlyPaired = true, showHiddenGames = false)
-                } else {
-                    startComputerUpdates()
-                }
+                doAppList(pairedComputer, newlyPaired = true, showHiddenGames = false)
             } else {
                 startComputerUpdates()
             }
@@ -2356,23 +2348,9 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
 
     private data class QrPairResult(
         val message: String?,
-        val success: Boolean,
         val computer: ComputerDetails?,
         val saveName: Pair<String, String>?
     )
-
-    private fun findComputerByAddress(host: String): ComputerDetails? {
-        if (managerBinder == null) return null
-        for (i in 0 until pcGridAdapter.count) {
-            val obj = pcGridAdapter.getItem(i) as ComputerObject
-            if (PcGridAdapter.isAddComputerCard(obj)) continue
-            val d = obj.details
-            if (d.manualAddress != null && host == d.manualAddress?.address) return d
-            if (d.localAddress != null && host == d.localAddress?.address) return d
-            if (d.remoteAddress != null && host == d.remoteAddress?.address) return d
-        }
-        return null
-    }
 
     private fun doWakeOnLan(computer: ComputerDetails) {
         if (computer.state == ComputerDetails.State.ONLINE) {

@@ -1,11 +1,6 @@
 package com.limelight.nvstream.http
 
 import android.content.Context
-
-import com.limelight.utils.NetHelper
-
-import java.net.Inet4Address
-import java.net.InetAddress
 import java.security.cert.X509Certificate
 
 class ComputerDetails {
@@ -226,19 +221,6 @@ class ComputerDetails {
 
     companion object {
         private const val ZERO_MAC = "00:00:00:00:00:00"
-
-        fun isLanIpv4Address(address: AddressTuple?): Boolean {
-            if (address?.address == null) return false
-            if (!NetHelper.isIpLiteral(address.address) || address.address.contains(':')) return false
-
-            return try {
-                val inetAddress = InetAddress.getByName(address.address)
-                if (inetAddress !is Inet4Address) return false
-                NetHelper.isLanAddress(address.address)
-            } catch (e: Exception) {
-                false
-            }
-        }
 
         fun isIpv6Address(address: AddressTuple?): Boolean {
             return address?.address?.contains(":") == true

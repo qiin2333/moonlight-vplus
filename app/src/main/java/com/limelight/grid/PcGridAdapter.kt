@@ -55,15 +55,7 @@ class PcGridAdapter(
 
     private var showUnpairedDevices: Boolean = sharedPreferences.getBoolean(PREF_SHOW_UNPAIRED_DEVICES, true)
 
-    fun interface AvatarClickListener {
-        fun onAvatarClick(computer: ComputerDetails, itemView: View)
-    }
-
-    private var avatarClickListener: AvatarClickListener? = null
-
-    fun setAvatarClickListener(listener: AvatarClickListener?) {
-        this.avatarClickListener = listener
-    }
+    var onAvatarClick: ((ComputerDetails) -> Unit)? = null
 
     fun updateLayoutWithPreferences(context: Context, prefs: PreferenceConfiguration) {
         setLayoutId(R.layout.pc_grid_item)
@@ -288,7 +280,7 @@ class PcGridAdapter(
 
     @SuppressLint("ClickableViewAccessibility")
     private fun setupImageTouchListener(imageView: ImageView, itemView: View, computer: PcView.ComputerObject) {
-        if (isAddComputerCard(computer) || avatarClickListener == null) {
+        if (isAddComputerCard(computer) || onAvatarClick == null) {
             imageView.setOnTouchListener(null)
             imageView.isClickable = false
             return
@@ -298,7 +290,7 @@ class PcGridAdapter(
 
         val gestureDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
             override fun onSingleTapUp(e: MotionEvent): Boolean {
-                avatarClickListener?.onAvatarClick(computerDetails, itemView)
+                onAvatarClick?.invoke(computerDetails)
                 return true
             }
 
