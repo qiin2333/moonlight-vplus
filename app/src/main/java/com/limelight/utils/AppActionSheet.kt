@@ -898,10 +898,12 @@ object AppActionSheet {
                     )
                 } else if (!action.toggle && action.opensSubmenu) {
                     Spacer(Modifier.width(10.dp))
-                    Text(
-                        text = "›",
-                        color = emphasizedColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
-                        fontSize = 20.sp
+                    Icon(
+                        painter = painterResource(R.drawable.ic_arrow_right),
+                        contentDescription = null,
+                        tint = (emphasizedColor ?: MaterialTheme.colorScheme.onSurfaceVariant)
+                            .copy(alpha = if (action.enabled) 1f else 0.38f),
+                        modifier = Modifier.size(16.dp)
                     )
                 }
             }

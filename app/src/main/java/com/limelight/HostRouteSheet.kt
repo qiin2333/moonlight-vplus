@@ -165,7 +165,6 @@ internal fun showHostRouteSheet(context: Context, computer: ComputerDetails, bin
                                 disabled -> stringResource(R.string.host_route_ipv6_disabled)
                                 result == null -> stringResource(R.string.host_route_unknown)
                                 !result.reachable -> stringResource(R.string.host_route_offline)
-                                result.elapsedMs != null -> stringResource(R.string.host_route_checked_ms, result.elapsedMs)
                                 else -> stringResource(R.string.host_route_reachable)
                             }
                             AppActionSheet.ActionSheetRow(

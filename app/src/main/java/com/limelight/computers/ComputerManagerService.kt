@@ -124,7 +124,7 @@ class ComputerManagerService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val networkGeneration = AtomicInteger()
-    private val endpointProbes = HostRouteProbe<EndpointRequest, EndpointReply?>(serviceScope, 8)
+    private val endpointProbes = HostRouteProbe<EndpointRequest, ComputerDetails?>(serviceScope, 8)
     private var legacyNetworkReceiver: BroadcastReceiver? = null
     private lateinit var networkCallback: ConnectivityManager.NetworkCallback
 
@@ -933,7 +933,7 @@ class ComputerManagerService : Service() {
 
     private suspend fun readEndpoint(
         host: ComputerDetails, route: HostRoute, generation: Int, pairEpoch: Long
-    ): EndpointReply? {
+    ): ComputerDetails? {
         val endpoint = route.endpoint
         val key = EndpointRequest(generation, pairEpoch, host.uuid, host.serverCert, endpoint, route.httpsPort,
             host.routePortVersions[endpoint] ?: 0L)
@@ -985,7 +985,7 @@ class ComputerManagerService : Service() {
             } else {
                 val elapsed = SystemClock.elapsedRealtime() - started
                 timeoutManager?.recordSuccess(statsKey, elapsed)
-                EndpointReply(reply, elapsed)
+                reply
             }
         }
     }
@@ -1004,7 +1004,7 @@ class ComputerManagerService : Service() {
                         currentCoroutineContext().ensureActive()
                         null // Network, host or pairing identity changed while the request was running.
                     }
-                    verifiedRouteResult(host, route, reply?.details, reply?.elapsedMs, forPairing)
+                    verifiedRouteResult(host, route, reply, forPairing)
                 }
             }.awaitAll()
         }
@@ -1090,7 +1090,7 @@ class ComputerManagerService : Service() {
             val probeJobs = probeCandidates.map { route ->
                 launch(Dispatchers.IO) {
                     val polled = try {
-                        readEndpoint(host, route, generation, epoch)?.details?.let(::ComputerDetails)
+                        readEndpoint(host, route, generation, epoch)?.let(::ComputerDetails)
                     } catch (e: CancellationException) {
                         currentCoroutineContext().ensureActive()
                         null // The service cancelled the shared work, not this caller.
@@ -1471,7 +1471,6 @@ private data class EndpointRequest(
     val network: Int, val pairEpoch: Long, val uuid: String?, val certificate: X509Certificate?,
     val endpoint: RouteEndpoint, val httpsPort: Int, val portVersion: Long
 )
-private data class EndpointReply(val details: ComputerDetails, val elapsedMs: Long)
 internal data class RouteInspection(
     val tuple: PollingTuple, val host: ComputerDetails, val generation: Int, val pairEpoch: Long
 ) {
