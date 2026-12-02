@@ -125,6 +125,53 @@ class HostRouteDatabaseTest {
         }
     }
 
+    @Test fun backgroundRediscoveryKeepsAPortPublishedWhileItWasInFlight() {
+        val active = RouteEndpoint("desk.example", 4800)
+        val other = RouteEndpoint("vpn.example", 4900)
+        val db = ComputerDatabaseManager(context)
+        try {
+            val canonical = ComputerDetails().apply {
+                uuid = "pc"
+                name = "Desk"
+                activeAddress = active.asTuple()
+                recordRoute(HostRoute(other))
+            }
+            assertTrue(db.updateComputer(canonical, allowInsert = true))
+            val expected = canonical.knownRoutes().associate { it.endpoint to it.httpsPort }
+            val reply = ComputerDetails(canonical).apply {
+                state = ComputerDetails.State.ONLINE
+                httpsPort = 4810
+                recordRoute(HostRoute(active, httpsPort = 4810))
+                recordRoute(HostRoute(other, httpsPort = 4910))
+                addAvailableAddress(other.asTuple())
+            }
+            val change = RoutePortChange(active, 0, 4830)
+            assertEquals(listOf(change), db.recordObservedRoutes("pc", listOf(change)))
+            canonical.applyObservedRoutePorts(listOf(change))
+            val stored = db.getComputerByUUID("pc")!!
+            val detached = reply.withCurrentPollPorts(expected, canonical)
+            stored.update(detached)
+            assertTrue(db.updateComputer(stored, allowInsert = false))
+
+            val persisted = db.getComputerByUUID("pc")!!
+            assertEquals(4830, persisted.httpsPort)
+            val routes = persisted.knownRoutes().associate { it.endpoint to it.httpsPort }
+            assertEquals(4830, routes[active])
+            assertEquals(4910, routes[other])
+
+            // Pair verification can update the live port before the next successful database write.
+            canonical.httpsPort = 4850
+            reply.httpsPort = 4850
+            reply.recordRoute(HostRoute(active, httpsPort = 4850))
+            val nextExpected = canonical.knownRoutes().associate { it.endpoint to it.httpsPort }
+            persisted.update(reply.withCurrentPollPorts(nextExpected, canonical))
+            assertTrue(db.updateComputer(persisted, allowInsert = false))
+            assertEquals(4850, db.getComputerByUUID("pc")!!.httpsPort)
+        } finally {
+            db.close()
+        }
+    }
+
     @Test fun originalDatabaseCanBeMigratedInPlace() {
         context.openOrCreateDatabase("computers.db", Context.MODE_PRIVATE, null).use { db ->
             db.execSQL("CREATE TABLE Computers(ComputerName TEXT PRIMARY KEY, UUID TEXT, LocalIp BLOB, RemoteIp BLOB, Mac TEXT)")

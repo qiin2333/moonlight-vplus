@@ -467,7 +467,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                     return@launch
                 }
                 // A network or pairing change may invalidate the inspection before it can return a result.
-                if (result == null || latest.serverCert != expectedCertificate) return@launch
+                if (result == null || latest.serverCert != expectedCertificate || !result.isCurrentFor(latest)) return@launch
                 val verified = result.computer
                 if (verified == null) {
                     if (latest.state == ComputerDetails.State.OFFLINE) finishDisconnected()

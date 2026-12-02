@@ -25,6 +25,81 @@ import org.junit.Test
 import okhttp3.tls.HeldCertificate
 
 class HostRouteProbeTest {
+    @Test fun backgroundPollAndCacheReplayKeepNewerPortsWithoutDiscardingOtherResults() {
+        val primary = RouteEndpoint("home.example", 4800)
+        val secondary = RouteEndpoint("vpn.example", 4900)
+        val expected = mapOf(primary to 4801, secondary to 0)
+        val live = ComputerDetails().apply {
+            activeAddress = primary.asTuple()
+            httpsPort = 4801
+            recordRoute(HostRoute(secondary))
+        }
+        val reply = ComputerDetails().apply {
+            state = ComputerDetails.State.ONLINE
+            runningGameId = 7
+            activeAddress = primary.asTuple()
+            httpsPort = 4810
+            serverInfoTrustedByCert = true
+            pairStateTrusted = true
+            recordRoute(HostRoute(primary, httpsPort = 4810))
+            recordRoute(HostRoute(secondary, httpsPort = 4910))
+        }
+
+        live.httpsPort = 4830
+        val delayed = reply.withCurrentPollPorts(expected, live)
+        assertEquals(4830, delayed.httpsPort)
+        assertEquals(4830, delayed.savedRoutes.first { it.endpoint == primary }.httpsPort)
+        assertFalse(delayed.serverInfoTrustedByCert)
+        assertEquals(4910, delayed.savedRoutes.first { it.endpoint == secondary }.httpsPort)
+        assertEquals(ComputerDetails.State.ONLINE, delayed.state)
+        assertEquals(7, delayed.runningGameId)
+
+        live.recordRoute(HostRoute(secondary, httpsPort = 4950))
+        val replay = reply.withCurrentPollPorts(expected, live)
+        assertEquals(4950, replay.savedRoutes.first { it.endpoint == secondary }.httpsPort)
+        assertEquals(4810, reply.httpsPort)
+        assertTrue(reply.serverInfoTrustedByCert)
+        assertEquals(4910, reply.savedRoutes.first { it.endpoint == secondary }.httpsPort)
+    }
+
+    @Test fun probeResultsRemainUsableOnlyUntilAnotherPortSupersedesThem() {
+        for (initialPort in listOf(0, 4801)) {
+            val route = HostRoute(RouteEndpoint("office.example", 4800), httpsPort = initialPort)
+            val host = ComputerDetails().apply { uuid = "office"; recordRoute(route) }
+            val reply = ComputerDetails().apply { uuid = host.uuid; httpsPort = 4802 }
+            val success = verifiedRouteResult(host, route, reply, 10)
+            val failure = verifiedRouteResult(host, route, null, null)
+            assertTrue(success.isCurrentFor(host)) // The optional port cache hasn't been written.
+            assertTrue(failure.isCurrentFor(host))
+            host.recordRoute(route.copy(httpsPort = 4802))
+            assertTrue(success.isCurrentFor(host))
+            assertFalse(failure.isCurrentFor(host))
+            host.recordRoute(route.copy(httpsPort = 4803))
+            assertFalse(success.isCurrentFor(host))
+            host.savedRoutes = emptyList()
+            assertFalse(success.isCurrentFor(host))
+        }
+    }
+
+    @Test fun pairResponsesFromAnOldPortCannotOverrideTheLivePortOrClearPairing() {
+        val endpoint = RouteEndpoint("desk.example", 4800)
+        val live = ComputerDetails().apply { activeAddress = endpoint.asTuple() }
+        val tuple = PollingTuple(live, null)
+        val fromUnknownPort = RouteInspection(tuple, ComputerDetails(live), 1, 0)
+        val fromOneTimePort = RoutePortChange(endpoint, 4810, 4810)
+        val discovery = RoutePortChange(endpoint, 0, 4810)
+        assertTrue(fromUnknownPort.acceptsPairResponse(fromOneTimePort))
+        live.httpsPort = 4810
+        assertTrue(fromUnknownPort.acceptsPairResponse(discovery))
+        val startedOn4810 = RouteInspection(tuple, ComputerDetails(live), 1, 0)
+        live.httpsPort = 4830
+        assertFalse(fromUnknownPort.acceptsPairResponse(discovery))
+        assertFalse(startedOn4810.acceptsPairResponse(fromOneTimePort))
+        val detachedSession = RouteInspection(tuple, ComputerDetails(live), 1, 0)
+        assertFalse(detachedSession.acceptsPairResponse(fromOneTimePort))
+        assertTrue(detachedSession.acceptsPairResponse(RoutePortChange(endpoint, 4830, 4830)))
+    }
+
     @Test fun staleLanAddressesAreOnlySkippedForAutomaticOffLanProbes() {
         val old = HostRoute(RouteEndpoint("192.168.20.5", 47989), sources = setOf(RouteSource.LOCAL, RouteSource.MDNS))
         val current = RouteEndpoint("192.168.20.9", 47989)

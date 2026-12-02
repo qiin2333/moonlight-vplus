@@ -86,7 +86,8 @@ class NvHTTP(
 
     private val baseUrlHttp: HttpUrl
 
-    private var httpsPort: Int
+    internal var httpsPort: Int
+        private set
 
     private lateinit var httpClientLongConnectTimeout: OkHttpClient
     private lateinit var httpClientLongConnectNoReadTimeout: OkHttpClient

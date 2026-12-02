@@ -57,12 +57,13 @@ internal object HostRouteLauncher {
                         binder.probeRoutes(uuid, forPairing = forPairing)
                     } else {
                         val fixed = binder.probeRoute(uuid, preferred, forPairing = forPairing)
-                        if (fixed?.reachable == true) listOf(fixed)
+                        if (fixed?.reachable == true && fixed.isCurrentFor(binder.getComputerSnapshot(uuid))) listOf(fixed)
                         else binder.probeRoutes(uuid, excluding = preferred, forPairing = forPairing)
                     }
                 }
                 if (activity.isFinishing || activity.isDestroyed) return@launch
-                val reachable = results.filter { it.reachable }
+                val latest = binder.getComputerSnapshot(uuid)
+                val reachable = results.filter { it.reachable && it.isCurrentFor(latest) }
                 val active = RouteEndpoint.fromLegacy(host.activeAddress)
                 val chosen = if (preferred == null) {
                     reachable.firstOrNull { it.route.endpoint == active } ?: reachable.firstOrNull()
@@ -72,7 +73,7 @@ internal object HostRouteLauncher {
                             // The network or pairing can change while the chooser is open.
                             val current = withProgress(activity, onCancel) {
                                 binder.probeRoute(uuid, backup.route.endpoint, forPairing = forPairing)
-                            }
+                            }?.takeIf { it.isCurrentFor(binder.getComputerSnapshot(uuid)) }
                             if (current?.reachable != true) {
                                 Toast.makeText(activity, R.string.error_pc_offline, Toast.LENGTH_SHORT).show()
                             }

@@ -15,10 +15,23 @@ import kotlinx.coroutines.sync.withPermit
 data class RouteProbeResult(
     val route: HostRoute,
     val elapsedMs: Long? = null,
-    val computer: ComputerDetails? = null
+    val computer: ComputerDetails? = null,
+    private val initialHttpsPort: Int = route.httpsPort
 ) {
     val reachable: Boolean get() = computer != null
+
+    internal fun isCurrentFor(host: ComputerDetails?): Boolean {
+        if (host == null || host.ipv6Disabled && ':' in route.endpoint.host) return false
+        if (computer != null && (computer.uuid != host.uuid || computer.serverCert != host.serverCert)) return false
+        val port = host.knownRoutes().find { it.endpoint == route.endpoint }?.httpsPort ?: return false
+        // A successful request is usable even if caching its discovered port failed. A third port
+        // means another observation superseded this request before its result was consumed.
+        return isProbePortCurrent(port, initialHttpsPort, route.httpsPort)
+    }
 }
+
+internal fun isProbePortCurrent(current: Int, initial: Int, observed: Int): Boolean =
+    current == initial || current == observed
 
 internal fun canPollAppList(host: ComputerDetails, sessionRoute: HostRoute?): Boolean {
     if (sessionRoute == null) {
@@ -43,7 +56,7 @@ internal fun verifiedRouteResult(
         activeAddress = observed.endpoint.asTuple()
         recordRoute(observed)
     }
-    return RouteProbeResult(observed, elapsedMs, session)
+    return RouteProbeResult(observed, elapsedMs, session, initialHttpsPort = route.httpsPort)
 }
 
 internal fun ComputerDetails.hasTrustedRouteState(forPairing: Boolean): Boolean {
