@@ -6,10 +6,14 @@ import com.limelight.nvstream.http.ComputerDetails
 import java.io.IOException
 import java.net.DatagramPacket
 import java.net.DatagramSocket
+import java.net.Inet6Address
 import java.net.InetAddress
 import java.util.Scanner
 
 object WakeOnLanSender {
+    internal fun wakeDestinations(resolved: Array<InetAddress>, ipv6Disabled: Boolean): List<InetAddress> =
+        resolved.filterNot { ipv6Disabled && it is Inet6Address }
+
     // These ports will always be tried as-is.
     private val STATIC_PORTS_TO_TRY = intArrayOf(
         9,     // Standard WOL port (privileged port)
@@ -82,7 +86,7 @@ object WakeOnLanSender {
                 }
 
                 try {
-                    for (resolvedAddress in InetAddress.getAllByName(address.address)) {
+                    for (resolvedAddress in wakeDestinations(InetAddress.getAllByName(address.address), computer.ipv6Disabled)) {
                         try {
                             sendPacketsForAddress(resolvedAddress, address.port, sock, payload)
                             sentWolPacket = true

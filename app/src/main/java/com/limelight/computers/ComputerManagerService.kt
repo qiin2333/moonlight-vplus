@@ -334,9 +334,11 @@ class ComputerManagerService : Service() {
             this@ComputerManagerService.onUnbind(null)
         }
 
-        fun createAppListPoller(computer: ComputerDetails, sessionRoute: HostRoute?): ApplistPoller {
-            val canonical = computer.uuid?.let(::getComputer) ?: computer
-            return ApplistPoller(canonical, sessionRoute)
+        fun getAppListPoller(host: ComputerDetails, route: HostRoute?, previous: ApplistPoller?): ApplistPoller? {
+            val canonical = host.uuid?.let(::getComputer)?.takeIf { it.serverCert == host.serverCert }
+            if (canonical != null && previous?.matches(canonical, route) == true) return previous
+            previous?.stop()
+            return canonical?.let { ApplistPoller(it, route) }
         }
 
         suspend fun probeRoutes(uuid: String, excluding: RouteEndpoint? = null, forPairing: Boolean = false): List<RouteProbeResult> =
@@ -611,6 +613,8 @@ class ComputerManagerService : Service() {
             if (saved.serverCert != current.serverCert) {
                 tuple.job?.cancel()
                 pollingTuples.remove(tuple)
+                HostCacheKey.fromUuid(uuid)?.let { CacheHelper.deleteCacheFile(cacheDir, "applist", it) }
+                sendAppListWidgetRefresh(uuid)
                 addTuple(saved)
                 emitComputerUpdate(saved)
                 return
@@ -982,23 +986,19 @@ class ComputerManagerService : Service() {
                     if (!isCurrent(request)) return@synchronized emptyList()
                     val current = tuple.computer
                     val changed = results.zip(routes).mapNotNull { (result, original) ->
-                        result.route.takeIf { result.reachable && original.httpsPort != it.httpsPort &&
-                                (!forPairing || result.computer?.serverInfoTrustedByCert == true) }
+                        if (result.reachable && original.httpsPort != result.route.httpsPort &&
+                            (!forPairing || result.computer?.serverInfoTrustedByCert == true)) {
+                            RoutePortChange(original.endpoint, original.httpsPort, result.route.httpsPort)
+                        } else null
                     }
-                    val cached = changed.isNotEmpty() && try {
-                        dbManager.recordObservedRoutes(uuid, changed)
-                    } catch (e: android.database.sqlite.SQLiteException) {
-                        LimeLog.warning("Could not cache observed route ports: ${e.message}")
-                        false
-                    }
-                    if (cached) {
-                        synchronized(pollingTuples) {
-                            for (route in changed) {
-                                current.recordRoute(route.copy(label = null))
-                                if (RouteEndpoint.fromLegacy(current.activeAddress) == route.endpoint) {
-                                    current.httpsPort = route.httpsPort
-                                }
+                    if (changed.isNotEmpty()) {
+                        try {
+                            val accepted = dbManager.recordObservedRoutes(uuid, changed)
+                            if (accepted.isNotEmpty()) synchronized(pollingTuples) {
+                                current.applyObservedRoutePorts(accepted)
                             }
+                        } catch (e: android.database.sqlite.SQLiteException) {
+                            LimeLog.warning("Could not cache observed route ports: ${e.message}")
                         }
                     }
                     results
@@ -1255,6 +1255,9 @@ class ComputerManagerService : Service() {
     }
 
     inner class ApplistPoller(private val computer: ComputerDetails, private val sessionRoute: HostRoute?) {
+        internal fun matches(host: ComputerDetails, route: HostRoute?) = computer === host &&
+                sessionRoute?.endpoint == route?.endpoint && sessionRoute?.httpsPort == route?.httpsPort
+
         private var job: Job? = null
         private val pollSignal = kotlinx.coroutines.channels.Channel<Unit>(
             capacity = kotlinx.coroutines.channels.Channel.CONFLATED

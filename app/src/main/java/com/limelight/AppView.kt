@@ -325,6 +325,8 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
 
         override fun onServiceDisconnected(className: ComponentName) {
             cancelSessionCheck()
+            poller?.stop()
+            poller = null
             managerBinder = null
         }
     }
@@ -377,20 +379,35 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                 }
         }
         binder.startPolling()
-
-        if (poller == null) {
-            val canonical = binder.getComputer(uuidString) ?: return
-            poller = binder.createAppListPoller(canonical, sessionRoute)
-        }
-        poller?.start()
+        binder.getComputerSnapshot(uuidString)?.let { prepareAppListPoller(it, resume = true) }
     }
 
-    private fun handleComputerUpdate(details: ComputerDetails) {
+    private fun prepareAppListPoller(details: ComputerDetails, resume: Boolean = false): Boolean {
         val route = sessionRoute
         if (route != null && !details.allowsSessionRoute(route)) {
             finishDisconnected()
-            return
+            return false
         }
+        if (computer?.serverCert != details.serverCert) {
+            cancelSessionCheck()
+            // Keep the selected endpoint, taking its port and session state from the restored identity.
+            sessionRoute = route?.let { selected -> details.knownRoutes().first { it.endpoint == selected.endpoint } }
+            val replacement = sessionRoute?.let(details::forRoute) ?: details
+            computer = replacement
+            appGridAdapter?.updateSessionComputer(replacement)
+            lastRawApplist = null
+            hasUsableAppList = false
+            updateUiWithAppList(emptyList())
+        }
+        val previous = poller
+        poller = managerBinder?.getAppListPoller(details, sessionRoute, previous)
+        if (resume || poller !== previous) poller?.start()
+        return poller != null
+    }
+
+    private fun handleComputerUpdate(details: ComputerDetails) {
+        if (!prepareAppListPoller(details)) return
+        val route = sessionRoute
         if (details.state == ComputerDetails.State.OFFLINE) {
             if (route == null) {
                 finishDisconnected()
@@ -437,6 +454,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         if (!inForeground || sessionReachabilityJob?.isActive == true ||
                 SystemClock.elapsedRealtime() < nextSessionCheckMs) return
 
+        val expectedCertificate = computer?.serverCert
         val check = uiScope.launch(start = CoroutineStart.LAZY) {
             try {
                 nextSessionCheckMs = SystemClock.elapsedRealtime() + 10_000L
@@ -449,7 +467,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                     return@launch
                 }
                 // A network or pairing change may invalidate the inspection before it can return a result.
-                if (result == null) return@launch
+                if (result == null || latest.serverCert != expectedCertificate) return@launch
                 val verified = result.computer
                 if (verified == null) {
                     if (latest.state == ComputerDetails.State.OFFLINE) finishDisconnected()
@@ -472,8 +490,8 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         val portChanged = sessionRoute?.httpsPort != route.httpsPort
         sessionRoute = route
         if (portChanged) {
-            poller?.stop()
-            poller = managerBinder?.createAppListPoller(host, route)?.also { it.start() }
+            poller = managerBinder?.getAppListPoller(host, route, poller)
+            poller?.start()
         }
     }
 

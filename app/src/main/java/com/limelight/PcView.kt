@@ -47,6 +47,7 @@ import com.limelight.nvstream.http.NvApp
 import com.limelight.nvstream.http.NvHTTP
 import com.limelight.nvstream.http.PairingManager
 import com.limelight.nvstream.http.PairingManager.PairState
+import com.limelight.nvstream.http.RouteEndpoint
 import com.limelight.nvstream.wol.WakeOnLanSender
 import com.limelight.perfhud.PerfHudDensity
 import com.limelight.preferences.AddComputerManually
@@ -195,13 +196,12 @@ internal class PcViewExitGate(private val timeoutMillis: Long = 2_000L) {
 
 internal fun resolveSunshineWebUiUrl(details: ComputerDetails): String? {
     val legacy = sequenceOf(details.activeAddress, details.localAddress, details.manualAddress,
-        details.remoteAddress, details.ipv6Address).filterNotNull()
-    val known = details.savedRoutes.asSequence().map { it.endpoint.asTuple() }
-    val tuple = (legacy + known).firstOrNull {
-        it.port in 1..65534 && (!details.ipv6Disabled || !ComputerDetails.isIpv6Address(it))
+        details.remoteAddress, details.ipv6Address).mapNotNull(RouteEndpoint::fromLegacy)
+    val known = details.savedRoutes.asSequence().map { it.endpoint }
+    val endpoint = (legacy + known).firstOrNull {
+        it.httpPort < 65535 && (!details.ipv6Disabled || ':' !in it.host)
     } ?: return null
-    val host = if (ComputerDetails.isIpv6Address(tuple)) "[${tuple.address}]" else tuple.address
-    return "https://$host:${tuple.port + 1}"
+    return "https://${ComputerDetails.AddressTuple(endpoint.host, endpoint.httpPort + 1)}"
 }
 
 class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listener, EasyTierController.VpnPermissionCallback {

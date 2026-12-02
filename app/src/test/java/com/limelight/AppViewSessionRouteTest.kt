@@ -62,6 +62,8 @@ class AppViewSessionRouteTest {
     }
 
     @Test fun webUiSkipsDisabledIpv6IncludingActiveAndSavedAddresses() {
+        host.activeAddress = ComputerDetails.AddressTuple("fe80::1%wlan0", 47989)
+        assertEquals("https://desk.example:49090", resolveSunshineWebUiUrl(host))
         val ipv6 = RouteEndpoint("2001:db8::1", 47989)
         host.activeAddress = ipv6.asTuple()
         host.ipv6Address = ipv6.asTuple()

@@ -15,6 +15,7 @@
     <string name="host_route_hint">Имя хоста, IPv4 или [IPv6]:порт</string>
     <string name="host_route_label">Название маршрута (необязательно)</string>
     <string name="host_route_invalid">Введите допустимый адрес и порт (1–65535).</string>
+    <string name="host_route_ipv6_zone">Этот IPv6-адрес содержит идентификатор зоны. Используйте имя хоста или другой IP-адрес.</string>
     <string name="host_route_default_port">Порт HTTP по умолчанию — 47989.</string>
     <string name="host_route_save_error">Не удалось сохранить маршрут. Откройте компьютер заново и повторите попытку.</string>
     <string name="host_route_probe_error">Не удалось проверить маршруты.</string>

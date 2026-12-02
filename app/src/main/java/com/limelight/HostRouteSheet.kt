@@ -4,6 +4,7 @@ import android.app.Dialog
 import android.content.Context
 import android.view.WindowManager
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -43,10 +44,19 @@ import com.limelight.nvstream.http.RouteSource
 import com.limelight.nvstream.http.parseRouteAddress
 import com.limelight.ui.UiDismissKeyHandler
 import com.limelight.utils.AppActionSheet
+import com.limelight.utils.NetHelper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+@StringRes
+internal fun routeAddressError(input: String): Int {
+    val literal = input.trim().removePrefix("[").substringBefore('%')
+    return if ('%' in input && ':' in literal && NetHelper.isIpLiteral(literal)) {
+        R.string.host_route_ipv6_zone
+    } else R.string.host_route_invalid
+}
 
 internal fun hostRoutePreferenceName(context: Context, computer: ComputerDetails): String {
     val preferred = computer.preferredRoute ?: return context.getString(R.string.host_route_auto)
@@ -211,7 +221,7 @@ internal fun RouteAddressEditor(focus: FocusRequester, writing: Boolean, existin
             AppActionSheet.ActionSheetFooterAction(stringResource(R.string.host_route_submit), {
                 val parsed = parseRouteAddress(address)
                 when {
-                    parsed == null -> error = R.string.host_route_invalid
+                    parsed == null -> error = routeAddressError(address)
                     existing.any { it.endpoint == parsed } -> error = R.string.host_route_duplicate
                     else -> onAdd(parsed, label.trim().takeIf(String::isNotEmpty))
                 }

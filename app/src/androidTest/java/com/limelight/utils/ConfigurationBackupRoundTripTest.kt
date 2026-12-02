@@ -353,9 +353,30 @@ class ConfigurationBackupRoundTripTest {
             assertTrue(editedAt > 200L)
             assertTrue(live.setPreferredRoute(uuid, endpoint))
             assertEquals(editedAt, exported().getLong("routeSettingsUpdatedAt"))
+
+            val oldHost = requireNotNull(live.getComputerSnapshot(uuid))
+            val selected = oldHost.knownRoutes().single { it.endpoint == endpoint }
+            val oldPoller = requireNotNull(live.getAppListPoller(oldHost, selected, null))
+            assertTrue(oldPoller === live.getAppListPoller(oldHost, selected, oldPoller))
+            val cachedList = CacheHelper.openPath(true, context.cacheDir, "applist", requireNotNull(HostCacheKey.fromUuid(uuid)))
+            cachedList.writeText("old host's games")
+            val roots = java.security.KeyStore.getInstance("AndroidCAStore").apply { load(null) }
+            val certificate = roots.getCertificate(roots.aliases().nextElement())
+            host.put("serverCertificateDer", android.util.Base64.encodeToString(certificate.encoded, android.util.Base64.NO_WRAP))
+            restore()
+            val replacement = requireNotNull(live.getComputerSnapshot(uuid))
+            assertEquals(certificate, replacement.serverCert)
+            assertFalse(cachedList.exists())
+            assertEquals(null, live.getAppListPoller(oldHost, selected, null))
+            val newPoller = requireNotNull(live.getAppListPoller(replacement, selected, oldPoller))
+            assertTrue(newPoller !== oldPoller)
+            assertTrue(newPoller === live.getAppListPoller(replacement, selected, newPoller))
         } finally {
-            binder?.let { live -> live.getComputerSnapshot(uuid)?.let(live::removeComputer) }
-            context.unbindService(connection)
+            try {
+                binder?.let { live -> live.getComputerSnapshot(uuid)?.let(live::removeComputer) }
+            } finally {
+                context.unbindService(connection)
+            }
         }
     }
 

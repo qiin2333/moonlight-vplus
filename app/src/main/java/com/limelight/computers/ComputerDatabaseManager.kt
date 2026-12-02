@@ -24,6 +24,21 @@ import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.util.LinkedList
 
+internal data class RoutePortChange(val endpoint: RouteEndpoint, val expectedPort: Int, val observedPort: Int)
+
+internal fun ComputerDetails.applyObservedRoutePorts(changes: List<RoutePortChange>): List<RoutePortChange> {
+    val known = knownRoutes().associateBy { it.endpoint }
+    val active = RouteEndpoint.fromLegacy(activeAddress)
+    val accepted = changes.filter { change ->
+        change.observedPort in 1..65535 && known[change.endpoint]?.httpsPort == change.expectedPort
+    }
+    for (change in accepted) {
+        recordRoute(known.getValue(change.endpoint).copy(httpsPort = change.observedPort))
+        if (change.endpoint == active) httpsPort = change.observedPort
+    }
+    return accepted
+}
+
 /**
  * Database manager for computer information.
  * Uses SQLiteOpenHelper for proper version management and migration handling.
@@ -150,16 +165,11 @@ class ComputerDatabaseManager(c: Context) {
         details.routeSettingsUpdatedAt = maxOf(System.currentTimeMillis(), next)
     }
 
-    fun recordObservedRoutes(uuid: String, routes: List<HostRoute>): Boolean = editRoutes(uuid) { details ->
-        val known = details.knownRoutes().associateBy { it.endpoint }
-        val active = RouteEndpoint.fromLegacy(details.activeAddress)
-        for (observation in routes) {
-            val stored = known[observation.endpoint] ?: continue
-            if (observation.httpsPort !in 1..65535) continue
-            details.recordRoute(stored.copy(httpsPort = observation.httpsPort))
-            if (observation.endpoint == active) details.httpsPort = observation.httpsPort
-        }
-        true
+    internal fun recordObservedRoutes(uuid: String, changes: List<RoutePortChange>): List<RoutePortChange> = transaction {
+        val stored = getComputerByUUID(uuid) ?: return@transaction emptyList()
+        val updated = ComputerDetails(stored)
+        val accepted = updated.applyObservedRoutePorts(changes)
+        if (accepted.isNotEmpty() && writeComputer(updated, stored)) accepted else emptyList()
     }
 
     private fun editRoutes(uuid: String, edit: (ComputerDetails) -> Boolean): Boolean = transaction {

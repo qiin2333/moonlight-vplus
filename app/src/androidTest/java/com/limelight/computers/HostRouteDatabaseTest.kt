@@ -49,14 +49,16 @@ class HostRouteDatabaseTest {
         try {
             assertEquals(2, writer.getComputerByUUID("pc")!!.knownRoutes().size)
             assertTrue(writer.addManualRoute("pc", alias, "Old name"))
-            assertTrue(writer.recordObservedRoutes("pc", listOf(HostRoute(alias, httpsPort = 48010))))
+            val firstPort = RoutePortChange(alias, 0, 48010)
+            assertEquals(listOf(firstPort), writer.recordObservedRoutes("pc", listOf(firstPort)))
             val stale = writer.getComputerByUUID("pc")!!
             val other = ComputerDatabaseManager(context)
             try {
                 assertTrue(other.addManualRoute("pc", alias, "VPN"))
                 assertTrue(other.setPreferredRoute("pc", alias))
                 assertTrue(other.setIpv6Disabled("pc", true))
-                assertTrue(other.recordObservedRoutes("pc", listOf(HostRoute(alias, httpsPort = 48110))))
+                val newPort = RoutePortChange(alias, 48010, 48110)
+                assertEquals(listOf(newPort), other.recordObservedRoutes("pc", listOf(newPort)))
                 assertFalse(other.setPreferredRoute("pc", RouteEndpoint("unknown.example", 3000)))
             } finally {
                 other.close()
@@ -80,9 +82,46 @@ class HostRouteDatabaseTest {
             assertNull(reader.getComputerByUUID("pc")!!.preferredRoute)
             reader.deleteComputer(restored)
             assertFalse(reader.updateComputer(restored, allowInsert = false))
-            assertFalse(reader.recordObservedRoutes("pc", listOf(HostRoute(alias, httpsPort = 41000))))
+            assertTrue(reader.recordObservedRoutes("pc", listOf(RoutePortChange(alias, 48110, 41000))).isEmpty())
         } finally {
             reader.close()
+        }
+    }
+
+    @Test fun delayedProbeCannotOverwriteANewerPortInAPartiallyStaleBatch() {
+        val active = RouteEndpoint("desk.example", 4800)
+        val other = RouteEndpoint("vpn.example", 4900)
+        val writer = ComputerDatabaseManager(context)
+        val competing = ComputerDatabaseManager(context)
+        try {
+            val session = ComputerDetails().apply {
+                uuid = "pc"
+                name = "Desk"
+                activeAddress = active.asTuple()
+                recordRoute(HostRoute(other, label = "VPN"))
+            }
+            assertTrue(writer.updateComputer(session, allowInsert = true))
+            val delayed = listOf(RoutePortChange(active, 0, 4810), RoutePortChange(other, 0, 4910))
+            val latest = listOf(RoutePortChange(active, 0, 4830))
+            assertEquals(latest, competing.recordObservedRoutes("pc", latest))
+            session.applyObservedRoutePorts(latest)
+
+            val accepted = writer.recordObservedRoutes("pc", delayed)
+            assertEquals(listOf(delayed.last()), accepted)
+            session.applyObservedRoutePorts(accepted)
+            assertTrue(session.applyObservedRoutePorts(delayed).isEmpty())
+
+            val stored = competing.getComputerByUUID("pc")!!
+            for (host in listOf(stored, session)) {
+                assertEquals(4830, host.httpsPort)
+                val routes = host.knownRoutes().associateBy { it.endpoint }
+                assertEquals(4830, routes.getValue(active).httpsPort)
+                assertEquals(4910, routes.getValue(other).httpsPort)
+                assertEquals("VPN", routes.getValue(other).label)
+            }
+        } finally {
+            competing.close()
+            writer.close()
         }
     }
 

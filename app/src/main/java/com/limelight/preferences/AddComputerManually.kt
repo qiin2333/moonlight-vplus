@@ -12,6 +12,7 @@ import com.limelight.computers.ComputerManagerService
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.RouteEndpoint
 import com.limelight.nvstream.http.parseRouteAddress
+import com.limelight.routeAddressError
 import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.utils.Dialog
 import com.limelight.utils.NetHelper
@@ -426,7 +427,7 @@ class AddComputerManually : ThemedActivity() {
 
         val endpoint = parseRouteAddress(hostAddress, portTextValue)
         if (endpoint == null) {
-            hostText.error = getString(R.string.host_route_invalid)
+            hostText.error = getString(routeAddressError(hostAddress))
             return true
         }
         setAddingState(true)

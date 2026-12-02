@@ -15,6 +15,7 @@
     <string name="host_route_hint">網域名稱、IPv4 或 [IPv6]:連接埠</string>
     <string name="host_route_label">路徑名稱（選填）</string>
     <string name="host_route_invalid">請輸入有效的主機位址及連接埠（1–65535）。</string>
+    <string name="host_route_ipv6_zone">此 IPv6 位址包含介面識別碼。請改用主機名稱或其他 IP 位址。</string>
     <string name="host_route_default_port">預設 HTTP 連接埠為 47989。</string>
     <string name="host_route_save_error">無法儲存路徑，請重新開啟主機後再試。</string>
     <string name="host_route_probe_error">無法檢測路徑。</string>

@@ -14,15 +14,8 @@ class RouteEndpoint(host: String, val httpPort: Int) {
         val bracketed = raw.startsWith('[') && raw.endsWith(']')
         val literal = if (bracketed) raw.substring(1, raw.length - 1) else raw
         require(!bracketed || ':' in literal) { "Only IPv6 literals may be bracketed" }
-        val base = literal.substringBefore('%')
-        val scope = literal.substringAfter('%', "")
-        if ('%' in literal) {
-            require(':' in base && scope.isNotEmpty() && scope.all { it.isLetterOrDigit() || it in "_.-" }) {
-                "Invalid IPv6 scope"
-            }
-        }
-        val canonical = HttpUrl.Builder().scheme("http").host(base).build().host
-        this.host = if (scope.isEmpty()) canonical else "$canonical%$scope"
+        require('%' !in literal) { "Scoped or percent-encoded hosts are unsupported" }
+        this.host = HttpUrl.Builder().scheme("http").host(literal).build().host
     }
 
     fun asTuple() = ComputerDetails.AddressTuple(host, httpPort)

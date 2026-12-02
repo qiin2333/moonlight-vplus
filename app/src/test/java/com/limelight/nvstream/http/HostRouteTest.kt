@@ -5,12 +5,25 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HostRouteTest {
-    @Test fun canonicalKeysKeepPortsAliasesAndIpv6ScopesDistinct() {
+    @Test fun canonicalKeysKeepPortsAndAliasesDistinct() {
         assertEquals(RouteEndpoint("DESK.Example", 47000), RouteEndpoint("desk.example", 47000))
         assertEquals(RouteEndpoint("[2001:0db8:0:0::1]", 80), RouteEndpoint("2001:db8::1", 80))
         assertNotEquals(RouteEndpoint("desk.example", 80), RouteEndpoint("desk.example", 81))
         assertNotEquals(RouteEndpoint("desk.example", 80), RouteEndpoint("other.example", 80))
-        assertNotEquals(RouteEndpoint("fe80::1%wlan0", 80), RouteEndpoint("fe80::1%eth0", 80))
+    }
+
+    @Test fun unusableScopedRoutesFromLegacyFieldsAndBackupsLeaveOtherEndpointsAvailable() {
+        val scoped = ComputerDetails.AddressTuple("fe80::1%wlan0", 47989)
+        val ipv4 = RouteEndpoint("192.168.1.10", 47989)
+        val details = ComputerDetails().apply {
+            localAddress = scoped
+            manualAddress = ipv4.asTuple()
+        }
+        assertEquals(listOf(ipv4), details.knownRoutes().map { it.endpoint })
+
+        val saved = JSONObject("""{"routes":[{"address":"fe80::1%7","port":47989},{"address":"192.168.1.10","port":47989}],"preferredRoute":{"address":"fe80::1%7","port":47989}}""")
+        assertEquals(listOf(ipv4), HostRouteJson.routes(saved).map { it.endpoint })
+        assertNull(HostRouteJson.preferred(saved))
     }
 
     @Test fun snapshotsUseOnlyTheirOwnHttpsPortAndPreserveIpv6Policy() {

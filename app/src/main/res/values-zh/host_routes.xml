@@ -15,6 +15,7 @@
     <string name="host_route_hint">域名、IPv4 或 [IPv6]:端口</string>
     <string name="host_route_label">线路名称（可选）</string>
     <string name="host_route_invalid">请输入有效的主机地址和端口（1–65535）。</string>
+    <string name="host_route_ipv6_zone">此 IPv6 地址带有接口标识。请改用主机名或其他 IP 地址。</string>
     <string name="host_route_default_port">默认 HTTP 端口为 47989。</string>
     <string name="host_route_save_error">未能保存线路，请重新打开主机后再试。</string>
     <string name="host_route_probe_error">未能检测线路。</string>
