@@ -2347,6 +2347,10 @@ class MediaCodecDecoderRenderer(
     }
 
     override fun onResolutionChanged(width: Int, height: Int) {
+        // The control channel can report the desktop size even when the stream is
+        // scaled. For H.264 the SPS supplies the dimensions of the actual IDR.
+        if ((videoFormat and MoonBridge.VIDEO_FORMAT_MASK_H264) != 0) return
+
         if (videoFormat == MoonBridge.VIDEO_FORMAT_PYROWAVE) {
             val changed = synchronized(decoderConfigurationLock) {
                 width != initialWidth || height != initialHeight
@@ -2381,9 +2385,13 @@ class MediaCodecDecoderRenderer(
             return
         }
 
+        updateMediaCodecResolution(width, height)
+    }
+
+    private fun updateMediaCodecResolution(width: Int, height: Int): Boolean {
         val (previousWidth, previousHeight, needsRestart) = synchronized(decoderConfigurationLock) {
             if (width == initialWidth && height == initialHeight) {
-                return
+                return false
             }
 
             val oldWidth = initialWidth
@@ -2409,6 +2417,7 @@ class MediaCodecDecoderRenderer(
         if (needsRestart) {
             LimeLog.info("New resolution exceeds decoder config, triggering codec restart")
         }
+        return needsRestart
     }
 
     private fun publishPyrowavePerformanceIfDue(nowMs: Long) {
@@ -2875,10 +2884,19 @@ class MediaCodecDecoderRenderer(
             if (decodeUnitType == MoonBridge.BUFFER_TYPE_SPS && (videoFormat and MoonBridge.VIDEO_FORMAT_MASK_H264) != 0) {
                 numSpsIn++
 
+                val sps = SpsPatcher.parseSps(decodeUnitData, decodeUnitLength)
+                val size = SpsPatcher.pictureSize(sps)
+                if (size.width <= 0 || size.height <= 0) return MoonBridge.DR_NEED_IDR
+                if (updateMediaCodecResolution(size.width, size.height)) {
+                    // Reconfiguration clears cached CSD and resets the SPS workarounds.
+                    // Finish it before caching this SPS so the new codec gets this same IDR.
+                    doCodecRecoveryIfRequired(CR_FLAG_INPUT_THREAD)
+                    if (stopping) return MoonBridge.DR_OK
+                    if (decoderConfigurationDirty) return MoonBridge.DR_NEED_IDR
+                }
                 val patchedNalu = spsPatcher!!.patchSps(
-                    decodeUnitData, decodeUnitLength,
-                    refFrameInvalidationActive, initialWidth, initialHeight,
-                    refreshRate
+                    sps, decodeUnitData, decodeUnitLength,
+                    refFrameInvalidationActive, size, refreshRate
                 )
 
                 spsBuffers.add(patchedNalu)

@@ -3198,8 +3198,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
         if (isChangingResolution || !resolutionSwitchController.acceptsNotification(baseWidth, baseHeight)) return
 
-        // Decoder sizing must use the encoded stream dimensions. baseWidth/baseHeight describe
-        // the unscaled host resolution and are only used by the UI and saved stream settings.
+        // Keep the host notice separate from UI scaling. H.264 decoder sizing comes from the SPS.
         if (connected) {
             decoderRenderer?.onResolutionChanged(alignedWidth, alignedHeight)
         }
