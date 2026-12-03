@@ -27,6 +27,7 @@ internal object EnrollmentKeyStoreV1 {
     private const val PREFIX = "vplus-ez-enrollment-v1-"
     private const val FILE_SUFFIX = ".v1"
     private const val KEY_SIZE = 32
+    private const val UNSUPPORTED_SDK = "Secure enrollment key storage requires Android 6 or later"
     private const val ID_BYTES = 32
     private const val IV_SIZE = 12
     private const val TAG_BITS = 128
@@ -41,29 +42,29 @@ internal object EnrollmentKeyStoreV1 {
     class Handle internal constructor(val id: String, internal val device: Long, internal val inode: Long)
 
     internal fun requireSupportedSdk(sdk: Int) {
-        check(sdk >= Build.VERSION_CODES.M) { "Secure enrollment key storage requires Android 6 or later" }
+        check(sdk >= Build.VERSION_CODES.M) { UNSUPPORTED_SDK }
     }
 
     fun create(context: Context, directory: File, hostCertificateHash: ByteArray, clientPrivateKey: ByteArray): Handle {
-        requireSupportedSdk(Build.VERSION.SDK_INT)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) throw IllegalStateException(UNSUPPORTED_SDK)
         return Api23.create(context, directory, hostCertificateHash, clientPrivateKey)
     }
 
     /** Reopen a previously created record by its non-secret ID; authentication occurs in [read]. */
     fun reopen(context: Context, directory: File, id: String): Handle {
-        requireSupportedSdk(Build.VERSION.SDK_INT)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) throw IllegalStateException(UNSUPPORTED_SDK)
         return Api23.reopen(context, directory, id)
     }
 
     /** Caller owns the returned plaintext array and must clear it after use. */
     fun read(context: Context, directory: File, handle: Handle, hostCertificateHash: ByteArray, clientPublicKey: ByteArray): ByteArray {
-        requireSupportedSdk(Build.VERSION.SDK_INT)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) throw IllegalStateException(UNSUPPORTED_SDK)
         return Api23.read(context, directory, handle, hostCertificateHash, clientPublicKey)
     }
 
     /** Authenticate the record before removing its keystore alias and the same inode. */
     fun delete(context: Context, directory: File, handle: Handle, hostCertificateHash: ByteArray, clientPublicKey: ByteArray): Boolean {
-        requireSupportedSdk(Build.VERSION.SDK_INT)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) throw IllegalStateException(UNSUPPORTED_SDK)
         return Api23.delete(context, directory, handle, hostCertificateHash, clientPublicKey)
     }
 

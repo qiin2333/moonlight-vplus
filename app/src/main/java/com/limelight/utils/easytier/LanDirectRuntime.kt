@@ -55,7 +55,7 @@ internal object LanDirectRuntime {
     /** Build capability gate; the exact binary is verified before it is executed. */
     fun isFeatureEnabled(context: Context): Boolean = supportsStrictBuild(
         BuildConfig.LAN_STRICT_EASYTIER_SHA256, Build.VERSION.SDK_INT,
-        Build.VERSION.SDK_INT >= 23 && android.os.Process.is64Bit(), Build.SUPPORTED_ABIS.firstOrNull())
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && android.os.Process.is64Bit(), Build.SUPPORTED_ABIS.firstOrNull())
 
     internal fun supportsStrictBuild(digest: String, sdk: Int, is64Bit: Boolean, firstAbi: String?): Boolean =
         digest.matches(Regex("[0-9a-f]{64}")) && sdk >= 23 && is64Bit && firstAbi == "arm64-v8a"
@@ -78,7 +78,7 @@ internal object LanDirectRuntime {
             null
         } ?: return true
         val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val network = connectivity.activeNetwork ?: return true
+        val network = LanEnrollmentNetwork.activeNetwork(connectivity) ?: return true
         val capabilities = connectivity.getNetworkCapabilities(network) ?: return true
         if (!capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) ||
             (!capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
@@ -111,9 +111,9 @@ internal object LanDirectRuntime {
                     return@synchronized Result.Connected(throughDirectConnection(host, current.port))
                 }
                 val connectivity = application.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-                val attemptNetwork = connectivity.activeNetwork ?: return@synchronized Result.Failed
+                val attemptNetwork = LanEnrollmentNetwork.activeNetwork(connectivity) ?: return@synchronized Result.Failed
                 if (!stopLocked() || !isVerifiedNativeRuntime(application) || !hasNonOverlappingNetwork(application, record) ||
-                    connectivity.activeNetwork != attemptNetwork) {
+                    LanEnrollmentNetwork.activeNetwork(connectivity) != attemptNetwork) {
                     return@synchronized Result.Failed
                 }
                 val instance = "vplus-lan-${UUID.randomUUID()}"
@@ -190,7 +190,7 @@ internal object LanDirectRuntime {
         var sawDirectRoute = false
         while (SystemClock.elapsedRealtime() < deadline) {
             if (Thread.currentThread().isInterrupted) return false
-            if (connectivity.activeNetwork != attemptNetwork) {
+            if (LanEnrollmentNetwork.activeNetwork(connectivity) != attemptNetwork) {
                 LimeLog.warning("EasyTier direct attempt stopped because the active network changed")
                 return false
             }
@@ -210,8 +210,8 @@ internal object LanDirectRuntime {
                     LimeLog.info("EasyTier observed a direct Sunshine route after ${elapsed}s")
                 }
                 if (SystemClock.elapsedRealtime() < deadline && acceptsPinnedHost(socketFactory, path.port) &&
-                    connectivity.activeNetwork == attemptNetwork && SystemClock.elapsedRealtime() < deadline &&
-                    hasDirectRoute(path) && connectivity.activeNetwork == attemptNetwork &&
+                    LanEnrollmentNetwork.activeNetwork(connectivity) == attemptNetwork && SystemClock.elapsedRealtime() < deadline &&
+                    hasDirectRoute(path) && LanEnrollmentNetwork.activeNetwork(connectivity) == attemptNetwork &&
                     SystemClock.elapsedRealtime() < deadline) {
                     val seconds = (SystemClock.elapsedRealtime() - started) / 1000
                     LimeLog.info("EasyTier verified a direct route and paired Sunshine TLS after ${seconds}s")
@@ -285,7 +285,7 @@ internal object LanDirectRuntime {
 
     private fun hasNonOverlappingNetwork(context: Context, record: LanEnrollmentRecord): Boolean {
         val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val network = connectivity.activeNetwork ?: return false
+        val network = LanEnrollmentNetwork.activeNetwork(connectivity) ?: return false
         val link = connectivity.getLinkProperties(network) ?: return false
         val overlay = record.clientVirtualIpv4.split('.').fold(0) { address, part -> (address shl 8) or part.toInt() }
         return link.linkAddresses.none { assigned ->
@@ -305,7 +305,7 @@ internal object LanDirectRuntime {
 
     private fun isVerifiedNativeRuntime(context: Context): Boolean {
         val expected = BuildConfig.LAN_STRICT_EASYTIER_SHA256
-        if (expected.length != 64 || !android.os.Process.is64Bit() || Build.SUPPORTED_ABIS.firstOrNull() != "arm64-v8a") return false
+        if (!isFeatureEnabled(context)) return false
         val info = context.applicationInfo
         val file = File(info.nativeLibraryDir, LIBRARY)
         val digest = if (file.isFile) {

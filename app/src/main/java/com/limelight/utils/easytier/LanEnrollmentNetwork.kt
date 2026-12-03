@@ -11,7 +11,7 @@ import java.net.Inet4Address
 internal object LanEnrollmentNetwork {
     internal class Lease(private val connectivity: ConnectivityManager, val network: Network) {
         fun requireCurrent() {
-            check(connectivity.activeNetwork == network && isPhysicalLan(connectivity.getNetworkCapabilities(network))) {
+            check(activeNetwork(connectivity) == network && isPhysicalLan(connectivity.getNetworkCapabilities(network))) {
                 "LAN network changed"
             }
         }
@@ -35,13 +35,16 @@ internal object LanEnrollmentNetwork {
         }
     }
 
+    internal fun activeNetwork(connectivity: ConnectivityManager): Network? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) connectivity.activeNetwork else null
+
     fun acquire(context: Context, hostIpv4: String): Lease {
         check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) { "LAN enrollment requires Android 6 or later" }
         val octets = LanEnrollmentProtocol.ipv4(hostIpv4)
         require(octets[0] in 1..223 && octets[0] != 127 && octets[3] != 0 && octets[3] != 255) { "Invalid LAN host" }
         val host = address(octets)
         val connectivity = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val network = requireNotNull(connectivity.activeNetwork) { "No active LAN" }
+        val network = requireNotNull(activeNetwork(connectivity)) { "No active LAN" }
         check(isPhysicalLan(connectivity.getNetworkCapabilities(network))) { "No active physical LAN" }
         val properties = requireNotNull(connectivity.getLinkProperties(network)) { "No active LAN properties" }
         val onLink = properties.linkAddresses.any { entry ->

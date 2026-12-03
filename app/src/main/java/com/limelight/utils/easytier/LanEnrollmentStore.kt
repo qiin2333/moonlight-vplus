@@ -89,7 +89,9 @@ internal object LanEnrollmentStore {
 
     /** Called only after the selected GameStream host has genuinely paired on the LAN. */
     fun prepare(context: Context, hostUuid: String, trustedServerCert: X509Certificate, clientCert: X509Certificate): LanEnrollmentIdentity = synchronized(lock) {
-        requireSupported()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            throw IllegalStateException("Secure enrollment requires Android 6 or later")
+        }
         val binding = binding(hostUuid, trustedServerCert, clientCert)
         val existing = readStored(context, binding)
         if (existing != null) {
