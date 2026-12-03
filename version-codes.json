@@ -31,6 +31,10 @@
     "v12.17-rc.2": {
       "commit": "f8b9e78f49a329e24be3ce347381f454602c4094",
       "versionCode": 121531009
+    },
+    "v12.17-rc.3": {
+      "commit": "22e6d207e865b8c4f30ebed4360ae2fef09a9a7a",
+      "versionCode": 121531010
     }
   },
   "schema": 1
