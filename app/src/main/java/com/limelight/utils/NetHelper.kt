@@ -13,6 +13,39 @@ import java.util.Collections
 
 object NetHelper {
 
+    /** One snapshot per stream start or preflight. A VPN can be metered even over unmetered Wi-Fi. */
+    @Suppress("DEPRECATION")
+    fun isStreamNetworkMetered(context: Context): Boolean {
+        val manager = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        if (!manager.isActiveNetworkMetered) return false
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+
+        val active = manager.getNetworkCapabilities(manager.activeNetwork) ?: return true
+        if (!active.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ||
+            active.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) return true
+
+        val wifi = active.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+        val ethernet = active.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+        val transport = when {
+            wifi && ethernet -> return true // A metered multipath VPN has no single known uplink.
+            wifi -> NetworkCapabilities.TRANSPORT_WIFI
+            ethernet -> NetworkCapabilities.TRANSPORT_ETHERNET
+            // Older VPNs may expose only TRANSPORT_VPN. Android's legacy view reports an underlay.
+            else -> when (manager.activeNetworkInfo?.takeIf { it.isConnected }?.type) {
+                ConnectivityManager.TYPE_WIFI -> NetworkCapabilities.TRANSPORT_WIFI
+                ConnectivityManager.TYPE_ETHERNET -> NetworkCapabilities.TRANSPORT_ETHERNET
+                else -> return true
+            }
+        }
+
+        val candidates = manager.allNetworks.mapNotNull(manager::getNetworkCapabilities).filter {
+            it.hasTransport(transport) && it.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) &&
+                it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        }
+        // A standby radio or a second Wi-Fi connection must not mask a potentially metered uplink.
+        return candidates.isEmpty() || candidates.any { !it.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) }
+    }
+
     fun isActiveNetworkVpn(context: Context): Boolean {
         val connMgr = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
 

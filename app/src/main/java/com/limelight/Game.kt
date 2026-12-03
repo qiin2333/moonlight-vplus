@@ -82,6 +82,7 @@ import com.limelight.ui.StartWheelFeatureState
 import com.limelight.ui.StartWheelUiState
 import com.limelight.utils.AppActionSheet
 import com.limelight.utils.Dialog
+import com.limelight.utils.NetHelper
 import com.limelight.utils.PanZoomHandler
 import com.limelight.utils.RemoteImeController
 import com.limelight.utils.FullscreenProgressOverlay
@@ -108,7 +109,6 @@ import android.graphics.Point
 import android.graphics.Rect
 import android.hardware.input.InputManager
 import android.media.AudioManager
-import android.net.ConnectivityManager
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
@@ -555,8 +555,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             }
         }
 
-        val connMgr = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
-        if (connMgr.isActiveNetworkMetered) {
+        val meteredNetwork = NetHelper.isStreamNetworkMetered(this)
+        if (meteredNetwork) {
             displayTransientMessage(resources.getString(R.string.conn_metered))
         }
 
@@ -603,7 +603,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         val glPrefs = GlPreferences.readPreferences(this)
         MediaCodecHelper.initialize(this, glPrefs.glRenderer)
 
-        createConnectionAndHandler()
+        createConnectionAndHandler(meteredNetwork)
         keyboardInputHandler = KeyboardInputHandler(this)
         keyboardInputHandler.keyboardTranslator = KeyboardTranslator()
 
@@ -941,7 +941,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         PreferenceManager.getDefaultSharedPreferences(this)
 
     /** Selects one profile for each newly created connection and keeps it stable until reconnect. */
-    private fun resolveActiveBitrateProfile() {
+    private fun resolveActiveBitrateProfile(meteredNetwork: Boolean) {
         if (normalBitrateForActiveSession == 0) {
             // With dual bitrate on, both profiles are global and every save path already
             // persisted under its own key. Per-app launch overrides and committed session
@@ -956,10 +956,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             }
         }
 
-        val connMgr = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
         activeBitrateProfile = BitrateProfileResolver.resolve(
             prefConfig.enableMeteredBitrate,
-            connMgr.isActiveNetworkMetered
+            meteredNetwork
         )
         when (activeBitrateProfile) {
             BitrateProfile.NORMAL -> {
@@ -1005,8 +1004,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
      * Output preparation may fall back before Native/HDR/refresh-rate decisions are made.
      * Call [bindExternalDisplay] only after the connection and touch contexts are ready.
      */
-    private fun createConnectionAndHandler() {
-        resolveActiveBitrateProfile()
+    private fun createConnectionAndHandler(meteredNetwork: Boolean) {
+        resolveActiveBitrateProfile(meteredNetwork)
         usbForwarding?.close()
         usbForwarding = null
         framegenEnabledToastShown = false
@@ -1043,7 +1042,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             }
         }
         val streamConfigResult = buildStreamConfiguration(
-            host, port, httpsPort, uniqueId, pairName, pcUseVdd, serverCert, displayName
+            host, port, httpsPort, uniqueId, pairName, pcUseVdd, serverCert, displayName, meteredNetwork
         )
         val config = streamConfigResult.config
 
@@ -1139,7 +1138,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         host: String?, port: Int, httpsPort: Int,
         uniqueId: String?, pairName: String?,
         pcUseVdd: Boolean?, serverCert: X509Certificate?,
-        displayName: String?
+        displayName: String?, meteredNetwork: Boolean
     ): StreamConfigResult {
         val glPrefs = GlPreferences.readPreferences(this)
         val forcePyrowave =
@@ -1158,7 +1157,6 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         if (pyrowaveSelected && framegenRequestedByPreference) {
             LimeLog.info("PyroWave selected: frame generation is disabled for this stream")
         }
-        val connMgr = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
         val displayHdrMode = if (pyrowaveSelected) HdrModePolicy.toProtocolMode(prefConfig.hdrMode) else prefConfig.hdrMode
         val acceptableHdrTypes = if (prefConfig.enableHdr &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
@@ -1274,7 +1272,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                     }
                 },
                 tombstonePrefs.getInt("CrashCount", 0),
-                connMgr.isActiveNetworkMetered,
+                meteredNetwork,
                 willStreamHdr,
                 hdr10PlusRequested,
                 glPrefs.glRenderer,
@@ -1659,7 +1657,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         // A background resume may reuse this Activity after input settings changed.
         refreshInputPreferencesForReconnect()
 
-        createConnectionAndHandler()
+        createConnectionAndHandler(NetHelper.isStreamNetworkMetered(this))
         performanceOverlayManager?.recordStreamStart()
 
         audioVibrationService?.controllerHandler = controllerHandler

@@ -80,6 +80,11 @@ class EasyTierVpnService : VpnService() {
                 .addAddress(addressInfo.ip, addressInfo.networkLength)
                 .addDnsServer("223.5.5.5")
 
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                // EasyTier has no data tariff of its own. Inherit the cost of the underlying link.
+                builder.setMetered(false)
+            }
+
             try {
                 builder.addAddress("fd00::1", 128)
                 Log.i(TAG, "已激活 VPN 接口 IPv6 协议栈 (fd00::1/128) 以支持双栈通信")
