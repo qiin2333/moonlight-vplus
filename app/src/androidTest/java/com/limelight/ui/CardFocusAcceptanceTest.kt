@@ -51,7 +51,7 @@ class CardFocusAcceptanceTest {
     private var bridge: AdapterRecyclerBridge? = null
     private var confirmDownTime: Long? = null
     private val outputDir by lazy {
-        File(instrumentation.targetContext.getExternalFilesDir(null), "card-focus-acceptance").apply {
+        File(instrumentation.targetContext.filesDir, "card-focus-acceptance").apply {
             check(isDirectory || mkdirs()) { "Cannot create $absolutePath" }
         }
     }

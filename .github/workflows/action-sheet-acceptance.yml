@@ -80,9 +80,12 @@ jobs:
       - name: Collect screenshots and logcat
         if: always()
         run: |
-          mkdir -p acceptance-artifacts
+          mkdir -p acceptance-artifacts/card-focus-acceptance
           timeout 15s adb logcat -d -v threadtime > acceptance-artifacts/logcat.txt 2>&1 || true
-          adb pull /sdcard/Android/data/com.limelight.vplus_debug/files/card-focus-acceptance acceptance-artifacts/
+          adb exec-out run-as com.limelight.vplus_debug tar \
+            -C files/card-focus-acceptance -cf - . \
+            > acceptance-artifacts/card-focus-acceptance.tar
+          tar -xf acceptance-artifacts/card-focus-acceptance.tar -C acceptance-artifacts/card-focus-acceptance
           python3 - <<'PY'
           from pathlib import Path
           output = Path('acceptance-artifacts/card-focus-acceptance')
