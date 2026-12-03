@@ -93,6 +93,8 @@ import com.limelight.utils.HostCacheKey
 import com.limelight.utils.Dialog
 import com.limelight.utils.FrameMetricsLogger
 import com.limelight.utils.ServerHelper
+import com.limelight.utils.easytier.LanDirectConfig
+import com.limelight.utils.easytier.LanDirectRuntime
 import com.limelight.utils.ShortcutHelper
 import com.limelight.utils.SoftBackgroundColorExtractor
 import com.limelight.utils.SpinnerDialog
@@ -222,6 +224,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         const val SELECTED_ADDRESS_EXTRA = "SelectedAddress"
         const val SELECTED_PORT_EXTRA = "SelectedPort"
         const val SELECTED_HTTPS_PORT_EXTRA = "SelectedHttpsPort"
+        const val STRICT_DIRECT_EXTRA = "StrictDirect"
 
         // ==================== 布局常量 ====================
         private const val DEFAULT_VERTICAL_SPAN_COUNT = 2
@@ -323,6 +326,9 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                     val selectedAddress = intent.getStringExtra(SELECTED_ADDRESS_EXTRA)
                     val selectedPort = intent.getIntExtra(SELECTED_PORT_EXTRA, -1)
                     val selectedHttpsPort = intent.getIntExtra(SELECTED_HTTPS_PORT_EXTRA, 0)
+                    val direct = LanDirectRuntime.activeAddress(comp)
+                    if (intent.getBooleanExtra(STRICT_DIRECT_EXTRA, false) &&
+                        (direct == null || direct.address != selectedAddress || direct.port != selectedPort)) return@withContext false
                     sessionRoute = restoreAppViewRoute(comp, selectedAddress, selectedPort, selectedHttpsPort)
                     computer = sessionRoute?.let(comp::forRoute) ?: ComputerDetails(comp)
 
@@ -435,6 +441,11 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
 
     private fun prepareAppListPoller(details: ComputerDetails, resume: Boolean = false): Boolean {
         val route = sessionRoute
+        if (intent.getBooleanExtra(STRICT_DIRECT_EXTRA, false) &&
+            (route == null || LanDirectRuntime.activeAddress(details) != route.endpoint.asTuple())) {
+            finishDisconnected()
+            return false
+        }
         if (route != null && !details.allowsSessionRoute(route)) {
             finishDisconnected()
             return false
@@ -1434,30 +1445,32 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         useVdd: Boolean?,
         forceResumeCurrentSession: Boolean
     ) {
-        if (appSettingsManager != null) {
-            // 使用AppSettingsManager统一管理启动逻辑
-            val startIntent = appSettingsManager?.createStartIntentWithLastSettingsIfEnabled(
-                    this, app.app, comp, binder,
-                    useVdd = useVdd,
-                    forceResumeCurrentSession = forceResumeCurrentSession)
-            if (displayName != null) {
-                startIntent?.putExtra(Game.EXTRA_DISPLAY_NAME, displayName)
-            }
-            // 传递屏幕组合模式
-            startIntent?.let { addScreenCombinationModeToIntent(it) }
-            startIntent?.let { startActivity(it) }
-        } else {
-            // 回退到默认方式启动
-            val startIntent = ServerHelper.createStartIntent(
-                    this, app.app, comp, binder,
-                    useVdd = useVdd,
-                    forceResumeCurrentSession = forceResumeCurrentSession)
-            if (displayName != null) {
-                startIntent.putExtra(Game.EXTRA_DISPLAY_NAME, displayName)
-            }
-            addScreenCombinationModeToIntent(startIntent)
-            startActivity(startIntent)
+        val direct = LanDirectRuntime.activeAddress(comp)?.takeIf { it == comp.activeAddress }
+        if (intent.getBooleanExtra(STRICT_DIRECT_EXTRA, false) &&
+            (direct == null || sessionRoute?.endpoint?.asTuple() != direct)) {
+            Toast.makeText(this, R.string.lan_direct_connect_failed, Toast.LENGTH_SHORT).show()
+            return
         }
+        val startIntent = if (appSettingsManager != null) {
+            appSettingsManager?.createStartIntentWithLastSettingsIfEnabled(
+                this, app.app, comp, binder, useVdd = useVdd,
+                forceResumeCurrentSession = forceResumeCurrentSession) ?: return
+        } else {
+            ServerHelper.createStartIntent(this, app.app, comp, binder,
+                useVdd = useVdd, forceResumeCurrentSession = forceResumeCurrentSession)
+        }
+        if (direct != null) {
+            if (LanDirectRuntime.activeAddress(comp) != direct) {
+                Toast.makeText(this, R.string.lan_direct_connect_failed, Toast.LENGTH_SHORT).show()
+                return
+            }
+            startIntent.putExtra(Game.EXTRA_HOST, direct.address)
+            startIntent.putExtra(Game.EXTRA_PORT, direct.port)
+            startIntent.putExtra(Game.EXTRA_HTTPS_PORT, direct.port + LanDirectConfig.HTTPS_OFFSET)
+        }
+        if (displayName != null) startIntent.putExtra(Game.EXTRA_DISPLAY_NAME, displayName)
+        addScreenCombinationModeToIntent(startIntent)
+        startActivity(startIntent)
     }
 
     /**

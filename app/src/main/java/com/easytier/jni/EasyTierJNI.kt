@@ -27,6 +27,15 @@ object EasyTierJNI {
      */
     external fun runNetworkInstance(config: String): Int
 
+    /** Available only in a verified strict-data JNI build. */
+    external fun strictDataVersion(): Int
+
+    /** Stop one strict-data instance without touching other networks. */
+    external fun deleteNetworkInstance(instanceName: String): Int
+
+    /** List names of instances managed by the strict-data JNI. */
+    external fun listInstances(maxLength: Int): String?
+
     /**
      * 保留指定的网络实例，停止其他所有实例。
      * @param instanceNames 要保留的实例名称数组，传入 null 或空数组将停止所有实例
@@ -38,6 +47,9 @@ object EasyTierJNI {
      * @return 包含网络信息的 JSON 格式字符串
      */
     external fun collectNetworkInfos(): String
+
+    /** Strict JNI entry point; the legacy bundled JNI keeps its no-argument API. */
+    external fun collectNetworkInfos(maxLength: Int): String?
 
     /**
      * 获取最后一次 JNI 调用发生的错误消息。

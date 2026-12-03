@@ -81,6 +81,9 @@ import com.limelight.utils.HostCacheKey
 import com.limelight.utils.ConfigurationSyncScheduler
 import com.limelight.utils.Dialog
 import com.limelight.utils.easytier.EasyTierController
+import com.limelight.utils.easytier.LanDirectRuntime
+import com.limelight.utils.easytier.LanEnrollmentClient
+import com.limelight.utils.easytier.LanEnrolledHostRoute
 import com.limelight.utils.HelpLauncher
 import com.limelight.utils.Iperf3Tester
 import com.limelight.utils.NetHelper
@@ -97,6 +100,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -2176,6 +2180,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                         PairState.ALREADY_IN_PROGRESS ->
                             Triple<String?, Boolean, Pair<String, String>?>(getString(R.string.pair_already_in_progress), false, null)
                         PairState.PAIRED -> {
+                            registerLanEnrollmentAfterPairing(computer, httpConn)
                             Triple<String?, Boolean, Pair<String, String>?>(null, true, computer.uuid!! to pairResult.pairName)
                         }
                         else -> Triple<String?, Boolean, Pair<String, String>?>(null, false, null)
@@ -2320,6 +2325,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                         PairState.ALREADY_IN_PROGRESS ->
                             QrPairResult(getString(R.string.pair_already_in_progress), null, null)
                         PairState.PAIRED -> {
+                            registerLanEnrollmentAfterPairing(computer, httpConn)
                             QrPairResult(null, computer, computer.uuid!! to pairResult.pairName)
                         }
                         else -> QrPairResult(null, null, null)
@@ -2480,6 +2486,8 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         i.putExtra(AppView.UUID_EXTRA, computer.uuid)
         i.putExtra(AppView.NEW_PAIR_EXTRA, newlyPaired)
         i.putExtra(AppView.SHOW_HIDDEN_APPS_EXTRA, showHiddenGames)
+        val direct = LanDirectRuntime.activeAddress(computer)
+        if (direct != null && computer.activeAddress == direct) i.putExtra(AppView.STRICT_DIRECT_EXTRA, true)
 
         if (computer.activeAddress != null) {
             i.putExtra(AppView.SELECTED_ADDRESS_EXTRA, computer.activeAddress?.address)
@@ -3290,13 +3298,146 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 return@setOnItemClickListener
             }
 
-            if (computer.details.state == ComputerDetails.State.UNKNOWN
-                    || computer.details.state == ComputerDetails.State.OFFLINE) {
-                showHostActionSheet(computer.details)
-            } else if (computer.details.pairState != PairState.PAIRED) {
-                doPair(computer.details)
+            val details = computer.details
+            if (LanDirectRuntime.isFeatureEnabled(applicationContext) && details.serverCert != null && details.uuid != null) {
+                if (details.state == ComputerDetails.State.UNKNOWN || details.state == ComputerDetails.State.OFFLINE) {
+                    openRemoteHost(details)
+                } else {
+                    openEnrolledHost(details)
+                }
             } else {
-                doAppList(computer.details, newlyPaired = false, showHiddenGames = false)
+                openHostNormally(details)
+            }
+        }
+    }
+
+    private var directConnectPending = false
+
+    private fun openEnrolledHost(computer: ComputerDetails) {
+        if (directConnectPending) return
+        val snapshot = ComputerDetails(computer)
+        snapshot.activeAddress?.let { snapshot.activeAddress = ComputerDetails.AddressTuple(it.address, it.port) }
+        directConnectPending = true
+        uiScope.launch {
+            var spinner: SpinnerDialog? = null
+            val spinnerJob = launch {
+                delay(300)
+                spinner = SpinnerDialog.displayDialog(this@PcView,
+                    getString(R.string.lan_direct_connect_title), getString(R.string.lan_direct_connect_message), false)
+            }
+            val route = try {
+                withContext(Dispatchers.IO) { LanEnrolledHostRoute.decide(applicationContext, snapshot) }
+            } finally {
+                spinnerJob.cancel()
+                spinner?.dismiss()
+                directConnectPending = false
+            }
+            if (isFinishing || isDestroyed) return@launch
+            if (computer.uuid != snapshot.uuid || computer.serverCert != snapshot.serverCert) {
+                showToast(getString(R.string.lan_direct_connect_failed))
+                return@launch
+            }
+            when (route) {
+                LanEnrolledHostRoute.Result.NotEnrolled -> openHostNormally(computer)
+                LanEnrolledHostRoute.Result.Failed -> showToast(getString(R.string.lan_direct_connect_failed))
+                LanEnrolledHostRoute.Result.Remote -> openRemoteHost(computer, requireEnrollment = true)
+                is LanEnrolledHostRoute.Result.VerifiedLan -> {
+                    val current = computer.activeAddress
+                    val checked = snapshot.activeAddress
+                    if (route.isCurrent() && current?.address == checked?.address && current?.port == checked?.port &&
+                        computer.httpsPort == snapshot.httpsPort) {
+                        if (computer.pairState == PairState.PAIRED) {
+                            refreshLanEnrollment(snapshot)
+                            doAppList(snapshot, newlyPaired = false, showHiddenGames = false)
+                        } else openHostNormally(computer)
+                    } else openRemoteHost(computer, requireEnrollment = true)
+                }
+            }
+        }
+    }
+
+    private fun openHostNormally(computer: ComputerDetails) {
+        if (computer.state == ComputerDetails.State.UNKNOWN || computer.state == ComputerDetails.State.OFFLINE) {
+            showHostActionSheet(computer)
+        } else if (computer.pairState != PairState.PAIRED) {
+            doPair(computer)
+        } else {
+            refreshLanEnrollment(computer)
+            doAppList(computer, newlyPaired = false, showHiddenGames = false)
+        }
+    }
+
+    private fun refreshLanEnrollment(computer: ComputerDetails) {
+        if (!LanDirectRuntime.isFeatureEnabled(applicationContext)) return
+        val uuid = computer.uuid ?: return
+        val certificate = computer.serverCert ?: return
+        val address = computer.activeAddress?.address ?: return
+        val port = computer.httpsPort
+        if (port !in 1..65535) return
+        uiScope.launch(Dispatchers.IO) {
+            try {
+                LanEnrollmentClient.refreshExisting(applicationContext, uuid, address, port, certificate,
+                    PlatformBinding.getCryptoProvider(applicationContext))
+            } catch (_: Exception) {
+                LimeLog.warning("LAN enrollment refresh could not be completed")
+            } catch (_: LinkageError) {
+                LimeLog.warning("LAN enrollment is unavailable on this device")
+            }
+        }
+    }
+
+    private fun openRemoteHost(computer: ComputerDetails, requireEnrollment: Boolean = false) {
+        if (directConnectPending) return
+        val snapshot = ComputerDetails(computer)
+        directConnectPending = true
+        val spinner = SpinnerDialog.displayDialog(this,
+            getString(R.string.lan_direct_connect_title), getString(R.string.lan_direct_connect_message), false)
+        uiScope.launch {
+            val result = try {
+                withContext(Dispatchers.IO) {
+                    val connected = LanDirectRuntime.connect(applicationContext, snapshot)
+                    if (connected is LanDirectRuntime.Result.Connected &&
+                        managerBinder?.adoptVerifiedDirect(connected.details) != true) {
+                        snapshot.uuid?.let(LanDirectRuntime::stop)
+                        LanDirectRuntime.Result.Failed
+                    } else connected
+                }
+            } finally {
+                directConnectPending = false
+                spinner.dismiss()
+            }
+            if (isFinishing || isDestroyed) return@launch
+            if (computer.uuid != snapshot.uuid || computer.serverCert != snapshot.serverCert) {
+                snapshot.uuid?.let { id -> withContext(Dispatchers.IO) { LanDirectRuntime.stop(id) } }
+                showToast(getString(R.string.lan_direct_connect_failed))
+                return@launch
+            }
+            when (result) {
+                LanDirectRuntime.Result.NotEnrolled -> {
+                    if (requireEnrollment) showToast(getString(R.string.lan_direct_connect_failed))
+                    else openHostNormally(computer)
+                }
+                LanDirectRuntime.Result.Failed -> showToast(getString(R.string.lan_direct_connect_failed))
+                is LanDirectRuntime.Result.Connected -> openAppList(result.details, newlyPaired = false, showHiddenGames = false)
+            }
+        }
+    }
+
+    private fun registerLanEnrollmentAfterPairing(computer: ComputerDetails, http: NvHTTP) {
+        if (!LanDirectRuntime.isFeatureEnabled(applicationContext)) return
+        val uuid = computer.uuid ?: return
+        val certificate = computer.serverCert ?: return
+        val address = computer.activeAddress?.address ?: return
+        val port = http.httpsPort
+        if (port !in 1..65535) return
+        uiScope.launch(Dispatchers.IO) {
+            try {
+                LanEnrollmentClient.registerAfterPairing(applicationContext, uuid, address,
+                    port, certificate, PlatformBinding.getCryptoProvider(applicationContext))
+            } catch (_: Exception) {
+                LimeLog.warning("LAN enrollment did not complete; existing pairing remains available")
+            } catch (_: LinkageError) {
+                LimeLog.warning("LAN enrollment is unavailable on this device")
             }
         }
     }

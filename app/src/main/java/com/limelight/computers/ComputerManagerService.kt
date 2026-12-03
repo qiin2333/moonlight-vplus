@@ -34,6 +34,8 @@ import com.limelight.utils.CacheHelper
 import com.limelight.utils.HostCacheKey
 import com.limelight.utils.NetHelper
 import com.limelight.utils.ServerHelper
+import com.limelight.utils.easytier.LanDirectConfig
+import com.limelight.utils.easytier.LanDirectRuntime
 
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -407,6 +409,34 @@ class ComputerManagerService : Service() {
         }
 
         fun getComputerSnapshot(uuid: String): ComputerDetails? = captureRouteInspection(uuid)?.host
+
+        /** Publish only the identity and local endpoint just verified by the strict runtime. */
+        fun adoptVerifiedDirect(verified: ComputerDetails): Boolean {
+            if (!LanDirectRuntime.isFeatureEnabled(this@ComputerManagerService)) return false
+            val uuid = verified.uuid ?: return false
+            val tuple = synchronized(pollingTuples) { pollingTuples.firstOrNull { it.computer.uuid == uuid } }
+                ?: return false
+            synchronized(tuple.networkLock) {
+                synchronized(pollingTuples) {
+                    if (tuple !in pollingTuples) return false
+                    val current = tuple.computer
+                    val direct = LanDirectRuntime.activeAddress(current) ?: return false
+                    if (current.serverCert == null || current.serverCert != verified.serverCert ||
+                        verified.uuid != uuid || verified.state != ComputerDetails.State.ONLINE ||
+                        verified.activeAddress != direct) return false
+                    tuple.pairStateEpoch++
+                    current.state = ComputerDetails.State.ONLINE
+                    current.activeAddress = direct
+                    current.httpsPort = direct.port + LanDirectConfig.HTTPS_OFFSET
+                    tuple.lastSuccessfulPollMs = SystemClock.elapsedRealtime()
+                    tuple.refreshRoutePortVersions()
+                }
+                recentPollResults.keys.removeAll { it.uuid == uuid }
+                endpointProbes.invalidate { it.uuid == uuid }
+                emitComputerUpdate(tuple.computer)
+                return true
+            }
+        }
 
         fun invalidateStateForComputer(uuid: String) {
             // Lookup and mutation use separate acquisitions: poll threads hold a tuple's
@@ -955,7 +985,9 @@ class ComputerManagerService : Service() {
                         val polled = try {
                             read(key.httpsPort)
                         } catch (e: ConnectException) {
-                            if (key.httpsPort == 0 || key.certificate == null || deadline.isExpired) throw e
+                            // A strict tunnel must never fall back to probing a different HTTPS port.
+                            if (LanDirectRuntime.activeAddress(host) == endpoint.asTuple() ||
+                                key.httpsPort == 0 || key.certificate == null || deadline.isExpired) throw e
                             read(0)
                         }
                         polled.takeIf { it.uuid != null && (key.uuid == null || key.uuid == it.uuid) &&
@@ -1054,6 +1086,16 @@ class ComputerManagerService : Service() {
 
     @Throws(InterruptedException::class)
     private fun parallelPollPc(host: ComputerDetails, tuple: PollingTuple?, generation: Int, epoch: Long): ComputerDetails? {
+        LanDirectRuntime.activeAddress(host)?.takeIf { it == host.activeAddress }?.let { address ->
+            val route = HostRoute(RouteEndpoint.from(address), httpsPort = address.port + LanDirectConfig.HTTPS_OFFSET)
+            val result = runBlocking { readEndpoint(host, route, generation, epoch) }
+            return result?.takeIf { it.uuid == host.uuid && it.serverInfoTrustedByCert && it.pairStateTrusted &&
+                LanDirectRuntime.activeAddress(host) == address }?.also {
+                it.activeAddress = address
+                it.httpsPort = route.httpsPort
+                it.availableAddresses = arrayListOf(address)
+            }
+        }
         val active = RouteEndpoint.fromLegacy(host.activeAddress)
         val diagnostics = networkDiagnostics.getLastDiagnostics()
         val ordered = host.knownRoutes().sortedBy { if (it.endpoint == active) 0 else 1 }

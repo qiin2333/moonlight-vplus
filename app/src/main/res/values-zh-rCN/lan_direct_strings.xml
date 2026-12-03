@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lan_direct_connect_title">正在连接</string>
+    <string name="lan_direct_connect_message">正在建立直连…</string>
+    <string name="lan_direct_connect_failed">无法建立异地直连</string>
+</resources>
