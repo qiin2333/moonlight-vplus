@@ -146,6 +146,13 @@ internal fun authenticatedSessionRoute(host: ComputerDetails, selected: HostRout
 internal fun ComputerDetails.allowsSessionRoute(route: HostRoute): Boolean =
     !(ipv6Disabled && ':' in route.endpoint.host) && knownRoutes().any { it.endpoint == route.endpoint }
 
+internal fun ComputerDetails.refreshSessionGameFrom(details: ComputerDetails): Boolean {
+    if (uuid == null || uuid != details.uuid || serverCert == null || serverCert != details.serverCert ||
+        !details.hasTrustedRouteState(forPairing = false)) return false
+    runningGameId = details.runningGameId
+    return true
+}
+
 internal data class AppViewDisplayTarget(val endpoint: ComputerDetails.AddressTuple, val httpsPort: Int, val certificate: X509Certificate)
 
 internal fun ComputerDetails.displayTarget(): AppViewDisplayTarget? {
@@ -505,8 +512,9 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                 // The app-list reply uses the selected route even when background discovery does not.
                 val session = computer ?: details.forRoute(route)
                 details.rawAppList?.let { session.rawAppList = it }
+                val currentGame = differentRoute && session.refreshSessionGameFrom(details)
                 displayAppListUpdate(session)
-                if (offline) confirmSessionReachability(route)
+                if (offline || (differentRoute && !currentGame)) confirmSessionReachability(route)
             }
             return
         }

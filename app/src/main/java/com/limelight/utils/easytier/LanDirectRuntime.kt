@@ -36,12 +36,14 @@ internal object LanDirectRuntime {
     sealed interface Result {
         data object NotEnrolled : Result
         data object Failed : Result
-        data class Connected(val details: ComputerDetails) : Result
+        data class Connected(val details: ComputerDetails, internal val instance: String) : Result
     }
 
     private data class Active(val enrollment: LanEnrollmentRecord, val hostCert: X509Certificate,
                               val instance: String, val credentialFile: AtomicFile) {
         @Volatile var retired = false
+        var pendingOpens = 0
+        var handedOff = false
         val port: Int get() = enrollment.httpPort
     }
 
@@ -70,6 +72,7 @@ internal object LanDirectRuntime {
 
     @WorkerThread
     fun connect(context: Context, host: ComputerDetails): Result = synchronized(lock) {
+        if (Thread.currentThread().isInterrupted) return@synchronized Result.Failed
         if (!isFeatureEnabled(context)) return@synchronized Result.NotEnrolled
         val hostUuid = host.uuid ?: return@synchronized Result.NotEnrolled
         val hostCert = host.serverCert ?: return@synchronized Result.NotEnrolled
@@ -84,9 +87,13 @@ internal object LanDirectRuntime {
             try {
                 val current = active
                 if (current != null && !current.retired && current.enrollment == record && current.hostCert == hostCert &&
-                    hasDirectRoute(current) && acceptsPinnedHost(tls.context.socketFactory, current.port) && !current.retired) {
-                    return@synchronized Result.Connected(throughDirectConnection(host, current.port))
+                    hasDirectRoute(current) && acceptsPinnedHost(tls.context.socketFactory, current.port) && !current.retired &&
+                    !Thread.currentThread().isInterrupted) {
+                    val result = Result.Connected(throughDirectConnection(host, current.port), current.instance)
+                    current.pendingOpens++
+                    return@synchronized result
                 }
+                if (Thread.currentThread().isInterrupted) return@synchronized Result.Failed
                 val connectivity = application.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
                 val attemptNetwork = LanEnrollmentNetwork.activeNetwork(connectivity) ?: return@synchronized Result.Failed
                 if (!stopLocked() || !isVerifiedNativeRuntime(application) || !hasNonOverlappingNetwork(application, record) ||
@@ -110,17 +117,27 @@ internal object LanDirectRuntime {
                     }
                     val started = LanEnrollmentStore.withPrivateKey(application, record) { privateKey ->
                         val config = LanDirectConfig.render(instance, record, privateKey, file.baseFile.absolutePath)
+                        if (Thread.currentThread().isInterrupted) return@withPrivateKey false
                         startAttempted = true
                         EasyTierJNI.runNetworkInstance(config) == 0
                     }
                     if (!started) return@synchronized Result.Failed
                     if (!awaitPinnedHost(tls.context.socketFactory, path, connectivity, attemptNetwork)) return@synchronized Result.Failed
+                    val result = Result.Connected(throughDirectConnection(host, path.port), path.instance)
+                    if (Thread.currentThread().isInterrupted) return@synchronized Result.Failed
+                    path.pendingOpens++
                     active = path
-                    Result.Connected(throughDirectConnection(host, path.port))
+                    result
                 } finally {
                     if (active !== path) {
-                        if (startAttempted) runCatching { EasyTierJNI.deleteNetworkInstance(instance) }
-                        file.delete()
+                        if (!startAttempted || deleteNativeInstance(instance)) {
+                            file.delete()
+                        } else {
+                            // Keep ownership until a later attempt can confirm the stop.
+                            path.retired = true
+                            active = path
+                            LimeLog.warning("Could not stop the unfinished EasyTier direct instance")
+                        }
                     }
                 }
             } finally {
@@ -136,8 +153,15 @@ internal object LanDirectRuntime {
         }
     }
 
-    fun stop(hostUuid: String): Boolean = synchronized(lock) {
-        active?.enrollment?.hostUuid != hostUuid || stopLocked()
+    /** Close an abandoned instance only after every pending opener has released it. */
+    fun finishOpen(connection: Result.Connected, handedOff: Boolean) = synchronized(lock) {
+        val path = active?.takeIf { it.instance == connection.instance } ?: return@synchronized
+        path.pendingOpens--
+        path.handedOff = path.handedOff || handedOff
+        if (path.pendingOpens == 0 && !path.handedOff) {
+            path.retired = true
+            if (!stopLocked()) LimeLog.warning("Could not stop the cancelled EasyTier direct instance")
+        }
     }
 
     /** Withdraw a removed pairing immediately, and stop only its instance off the caller's thread. */
@@ -153,11 +177,15 @@ internal object LanDirectRuntime {
 
     private fun stopLocked(): Boolean {
         val current = active ?: return true
-        if (EasyTierJNI.deleteNetworkInstance(current.instance) != 0) return false
+        if (!deleteNativeInstance(current.instance)) return false
         active = null
         current.credentialFile.delete()
         return true
     }
+
+    private fun deleteNativeInstance(instance: String): Boolean =
+        try { EasyTierJNI.deleteNetworkInstance(instance) == 0 }
+        catch (_: Exception) { false } catch (_: LinkageError) { false }
 
     private fun throughDirectConnection(host: ComputerDetails, port: Int): ComputerDetails =
         ComputerDetails(host).apply {

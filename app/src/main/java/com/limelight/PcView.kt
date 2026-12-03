@@ -96,8 +96,10 @@ import com.squareup.seismic.ShakeDetector
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -462,6 +464,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         super.onPause()
         exitGate.cancel()
         inForeground = false
+        remoteConnectJob?.cancel()
         HostRouteLauncher.cancel(this)
         currentAddressDialog?.dismiss()
         stopComputerUpdates()
@@ -2484,7 +2487,8 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         computer: ComputerDetails,
         newlyPaired: Boolean,
         showHiddenGames: Boolean,
-        verifiedLan: LanEnrolledHostRoute.Result.VerifiedLan? = null
+        verifiedLan: LanEnrolledHostRoute.Result.VerifiedLan? = null,
+        strictDirect: Boolean = false
     ) {
         val i = Intent(this, AppView::class.java)
         i.putExtra(AppView.NAME_EXTRA, computer.name)
@@ -2492,7 +2496,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         i.putExtra(AppView.NEW_PAIR_EXTRA, newlyPaired)
         i.putExtra(AppView.SHOW_HIDDEN_APPS_EXTRA, showHiddenGames)
         val direct = LanDirectRuntime.activeAddress(computer)
-        if (direct != null && computer.activeAddress == direct) i.putExtra(AppView.STRICT_DIRECT_EXTRA, true)
+        if (strictDirect || (direct != null && computer.activeAddress == direct)) i.putExtra(AppView.STRICT_DIRECT_EXTRA, true)
         verifiedLan?.let {
             i.putExtra(AppView.VERIFIED_LAN_NETWORK_EXTRA, it.networkHandle)
             i.putExtra(AppView.VERIFIED_LAN_CERT_EXTRA, computer.serverCert?.encoded)
@@ -3317,6 +3321,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     }
 
     private var directConnectPending = false
+    private var remoteConnectJob: Job? = null
 
     private fun openEnrolledHost(computer: ComputerDetails) {
         if (directConnectPending) return
@@ -3390,37 +3395,61 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     }
 
     private fun openRemoteHost(computer: ComputerDetails) {
-        if (directConnectPending) return
-        val snapshot = ComputerDetails(computer)
+        if (directConnectPending || !inForeground) return
+        val uuid = computer.uuid ?: return
+        val binder = managerBinder ?: return
+        val snapshot = binder.getComputerSnapshot(uuid) ?: return
+        if (snapshot.serverCert == null || snapshot.serverCert != computer.serverCert) return
+
+        fun isCurrent(): Boolean = inForeground && !isFinishing && !isDestroyed && managerBinder === binder &&
+            binder.getComputerSnapshot(uuid)?.serverCert == snapshot.serverCert
+
         directConnectPending = true
         val spinner = SpinnerDialog.displayDialog(this,
-            getString(R.string.lan_direct_connect_title), getString(R.string.lan_direct_connect_message), false)
-        uiScope.launch {
-            val result = try {
-                withContext(Dispatchers.IO) {
-                    val connected = LanDirectRuntime.connect(applicationContext, snapshot)
-                    if (connected is LanDirectRuntime.Result.Connected &&
-                        managerBinder?.adoptVerifiedDirect(connected.details) != true) {
-                        snapshot.uuid?.let(LanDirectRuntime::stop)
-                        LanDirectRuntime.Result.Failed
-                    } else connected
+            getString(R.string.lan_direct_connect_title), getString(R.string.lan_direct_connect_message)) {
+            remoteConnectJob?.cancel()
+        }
+        val attempt = uiScope.launch(start = CoroutineStart.LAZY) {
+            var connected: LanDirectRuntime.Result.Connected? = null
+            var handedOff = false
+            try {
+                val result = runInterruptible(Dispatchers.IO) {
+                    LanDirectRuntime.connect(applicationContext, snapshot).also {
+                        // Capture ownership even if cancellation prevents delivery to the UI.
+                        connected = it as? LanDirectRuntime.Result.Connected
+                    }
+                }
+                if (!isCurrent()) return@launch
+                when (result) {
+                    LanDirectRuntime.Result.NotEnrolled,
+                    LanDirectRuntime.Result.Failed -> showToast(getString(R.string.lan_direct_connect_failed))
+                    is LanDirectRuntime.Result.Connected -> {
+                        val adopted = runInterruptible(Dispatchers.IO) { binder.adoptVerifiedDirect(result.details) }
+                        if (!isCurrent()) return@launch
+                        if (!adopted) {
+                            showToast(getString(R.string.lan_direct_connect_failed))
+                            return@launch
+                        }
+                        // AppView takes over this connection. Its launch normally pauses PcView.
+                        remoteConnectJob = null
+                        openAppList(result.details, newlyPaired = false, showHiddenGames = false, strictDirect = true)
+                        handedOff = true
+                    }
                 }
             } finally {
-                directConnectPending = false
                 spinner.dismiss()
-            }
-            if (isFinishing || isDestroyed) return@launch
-            if (computer.uuid != snapshot.uuid || computer.serverCert != snapshot.serverCert) {
-                snapshot.uuid?.let { id -> withContext(Dispatchers.IO) { LanDirectRuntime.stop(id) } }
-                showToast(getString(R.string.lan_direct_connect_failed))
-                return@launch
-            }
-            when (result) {
-                LanDirectRuntime.Result.NotEnrolled,
-                LanDirectRuntime.Result.Failed -> showToast(getString(R.string.lan_direct_connect_failed))
-                is LanDirectRuntime.Result.Connected -> openAppList(result.details, newlyPaired = false, showHiddenGames = false)
+                try {
+                    connected?.let { connection ->
+                        withContext(NonCancellable + Dispatchers.IO) { LanDirectRuntime.finishOpen(connection, handedOff) }
+                    }
+                } finally {
+                    remoteConnectJob = null
+                    directConnectPending = false
+                }
             }
         }
+        remoteConnectJob = attempt
+        attempt.start()
     }
 
     private fun registerLanEnrollmentAfterPairing(computer: ComputerDetails, http: NvHTTP) {

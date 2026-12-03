@@ -418,7 +418,7 @@ class ComputerManagerService : Service() {
                 ?: return false
             synchronized(tuple.networkLock) {
                 synchronized(pollingTuples) {
-                    if (tuple !in pollingTuples) return false
+                    if (Thread.currentThread().isInterrupted || tuple !in pollingTuples) return false
                     val current = tuple.computer
                     val direct = LanDirectRuntime.activeAddress(current) ?: return false
                     if (current.serverCert == null || current.serverCert != verified.serverCert ||
@@ -1090,7 +1090,14 @@ class ComputerManagerService : Service() {
     private fun parallelPollPc(host: ComputerDetails, tuple: PollingTuple?, generation: Int, epoch: Long): ComputerDetails? {
         LanDirectRuntime.activeAddress(host)?.takeIf { it == host.activeAddress }?.let { address ->
             val route = HostRoute(RouteEndpoint.from(address), httpsPort = address.port + LanDirectConfig.HTTPS_OFFSET)
-            val result = runBlocking { readEndpoint(host, route, generation, epoch) }
+            val result = runBlocking {
+                try {
+                    readEndpoint(host, route, generation, epoch)
+                } catch (_: CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                    null // The shared request was invalidated, but the poller is still active.
+                }
+            }
             return result?.takeIf { it.uuid == host.uuid && it.serverInfoTrustedByCert && it.pairStateTrusted &&
                 LanDirectRuntime.activeAddress(host) == address }?.let(::ComputerDetails)?.also {
                 it.activeAddress = address

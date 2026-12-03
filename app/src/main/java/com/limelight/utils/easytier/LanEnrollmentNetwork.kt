@@ -9,10 +9,20 @@ import java.net.Inet4Address
 
 /** Restricts registration to a peer on the currently active physical LAN. */
 internal object LanEnrollmentNetwork {
-    internal class Lease(private val connectivity: ConnectivityManager, val network: Network) {
+    internal class Lease(private val connectivity: ConnectivityManager, val network: Network, private val host: Long) {
         fun requireCurrent() {
             check(activeNetwork(connectivity) == network && isPhysicalLan(connectivity.getNetworkCapabilities(network))) {
                 "LAN network changed"
+            }
+            val properties = requireNotNull(connectivity.getLinkProperties(network)) { "No active LAN properties" }
+            val addresses = properties.linkAddresses.mapNotNull { entry ->
+                val local = entry.address as? Inet4Address ?: return@mapNotNull null
+                if (local.isLoopbackAddress || local.isAnyLocalAddress) return@mapNotNull null
+                address(local.address.map { it.toInt() and 0xff }) to entry.prefixLength
+            }
+            check(addresses.none { (local, _) -> local == host } &&
+                addresses.any { (local, prefix) -> isOnLink(local, host, prefix) }) {
+                "Paired host is not on this LAN"
             }
         }
 
@@ -41,20 +51,18 @@ internal object LanEnrollmentNetwork {
     fun acquire(context: Context, hostIpv4: String): Lease {
         check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) { "LAN enrollment requires Android 6 or later" }
         val octets = LanEnrollmentProtocol.ipv4(hostIpv4)
-        require(octets[0] in 1..223 && octets[0] != 127 && octets[3] != 0 && octets[3] != 255) { "Invalid LAN host" }
+        require(octets[0] in 1..223 && octets[0] != 127) { "Invalid LAN host" }
         val host = address(octets)
         val connectivity = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val network = requireNotNull(activeNetwork(connectivity)) { "No active LAN" }
-        check(isPhysicalLan(connectivity.getNetworkCapabilities(network))) { "No active physical LAN" }
-        val properties = requireNotNull(connectivity.getLinkProperties(network)) { "No active LAN properties" }
-        val onLink = properties.linkAddresses.any { entry ->
-            val local = entry.address as? Inet4Address ?: return@any false
-            if (local.isLoopbackAddress || local.isAnyLocalAddress || entry.prefixLength !in 1..30) return@any false
-            val value = address(local.address.map { it.toInt() and 0xff })
-            value != host && sameSubnet(value, host, entry.prefixLength)
-        }
-        check(onLink) { "Paired host is not on this LAN" }
-        return Lease(connectivity, network).also { it.requireCurrent() }
+        return Lease(connectivity, network, host).also { it.requireCurrent() }
+    }
+
+    internal fun isOnLink(local: Long, host: Long, prefix: Int): Boolean {
+        if (prefix !in 1..30 || host == local) return false
+        val network = local and subnetMask(prefix)
+        val broadcast = network + (0xffffffffL ushr prefix)
+        return host > network && host < broadcast
     }
 
     internal fun overlaps(first: Long, firstPrefix: Int, second: Long, secondPrefix: Int): Boolean {
@@ -63,10 +71,11 @@ internal object LanEnrollmentNetwork {
     }
 
     private fun sameSubnet(first: Long, second: Long, prefix: Int): Boolean {
-        require(prefix in 0..32)
-        val mask = if (prefix == 0) 0 else (0xffffffffL shl (32 - prefix)) and 0xffffffffL
+        val mask = subnetMask(prefix)
         return (first and mask) == (second and mask)
     }
+
+    private fun subnetMask(prefix: Int): Long = (0xffffffffL shl (32 - prefix)) and 0xffffffffL
 
     private fun address(parts: List<Int>): Long = parts.fold(0L) { result, part -> (result shl 8) or part.toLong() }
 
