@@ -30,9 +30,6 @@
                 android:endColor="?attr/pcDecorStackStateFrontEnd"
                 android:startColor="?attr/pcDecorStackStateFrontStart" />
             <corners android:radius="@dimen/corner_radius_medium" />
-            <stroke
-                android:width="2dp"
-                android:color="@color/pc_item_outline_focused" />
         </shape>
     </item>
 </layer-list>
