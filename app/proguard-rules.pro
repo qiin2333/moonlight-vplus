@@ -32,3 +32,8 @@
 -keep class com.limelight.services.IKeyboardAccessibilityShell { *; }
 -keep class com.limelight.services.IKeyboardAccessibilityShell$Stub { *; }
 -keep class com.limelight.services.IKeyboardAccessibilityShell$Stub$Proxy { *; }
+
+# JavaMail loads transports, stores and MIME handlers by name from META-INF resources.
+-keep class com.sun.mail.imap.IMAPSSLStore { public <init>(...); }
+-keep class com.sun.mail.smtp.SMTPSSLTransport { public <init>(...); }
+-keep class com.sun.mail.handlers.** { *; }

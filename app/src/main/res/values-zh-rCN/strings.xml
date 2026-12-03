@@ -2539,4 +2539,18 @@
     <string name="perf_sheet_previous_page">上一页</string>
     <string name="perf_sheet_next_page">下一页</string>
     <string name="perf_sheet_settings">设置</string>
+
+    <string name="mail_pair_title">QQ 邮箱配对</string>
+    <string name="mail_pair_pin">使用 PIN 配对</string>
+    <string name="mail_pair_email">输入这台 Sunshine 主机绑定的 QQ 邮箱。</string>
+    <string name="mail_pair_send">发送验证邮件</string>
+    <string name="mail_pair_check">请在邮件中核对申请编号 %1$s，再将验证串粘贴到这里。</string>
+    <string name="mail_pair_proof">请粘贴邮件中的 32 位验证串</string>
+    <string name="mail_pair_bad_email">请输入有效的 @qq.com 邮箱</string>
+    <string name="mail_pair_wrong">邮箱验证失败，请重新申请验证邮件。</string>
+    <string name="mail_pair_unconfigured">请先在 Sunshine 主机上配置 QQ 邮箱。</string>
+    <string name="mail_pair_denied">此邮箱与主机绑定的邮箱不一致。</string>
+    <string name="mail_pair_wait">请等一分钟再申请验证邮件。</string>
+    <string name="mail_pair_failed">主机发送邮件失败，请检查 SMTP 设置。</string>
+    <string name="mail_pair_incompatible">申请已失效，或主机版本尚未支持 QQ 邮箱配对。</string>
 </resources>

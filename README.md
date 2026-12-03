@@ -90,6 +90,10 @@ Moonlight V+ 在 [moonlight-android](https://github.com/moonlight-stream/moonlig
 
 从头安装请看 [Foundation Sunshine 首次连接教程](docs/GETTING_STARTED.md)；需要确认某项增强功能的主机端条件，请看 [兼容矩阵](docs/COMPATIBILITY.md)。
 
+### QQ 邮箱登录与 IPv6 串流
+
+安装「Moonlight V+ 邮箱版」。在电脑列表选「添加电脑 → QQ 邮箱登录」，输入 Sunshine 已绑定的 QQ 邮箱地址或至少 6 位数字的 QQ 号，再填写邮箱授权码。客户端通过邮箱确认主机的公网 IPv6，自动建立设备信任并打开应用列表。再次点已保存的主机时，客户端先用上次的 IPv6 直连并验证设备信任。直连失败后才通过邮箱重新查找地址，连接成功后保存可用地址。Android 6.0 及以上使用 Android Keystore 加密保存授权码。更换邮箱授权码时可从添加电脑菜单重新登录。
+
 ### 从源码编译
 
 先安装 JDK 17、Android SDK 36、Build Tools 36.0.0、NDK 28.2.13676358 和 CMake 3.22.1。项目还需要两个 Git 子模块及单独的 [audio-haptics SDK](https://github.com/AlkaidLab/moonlight-audio-haptics)；其版本以 [CI 配置](.github/workflows/android-ci.yml) 为准。

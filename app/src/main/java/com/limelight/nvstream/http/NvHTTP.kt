@@ -710,6 +710,17 @@ class NvHTTP(
     }
 
     @Throws(HostHttpResponseException::class, IOException::class, InterruptedException::class)
+    internal fun requestMailCertificate(arguments: String, mailbox: Boolean = false): String {
+        // Different phones may wait for mail simultaneously. Keep the legacy ID on standard pairing.
+        uniqueId = UUID.randomUUID().toString()
+        // Sunshine allows up to 15 seconds for SMTP delivery.
+        val client = httpClientLongConnectTimeout.newBuilder()
+            .readTimeout(22, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(false)
+            .build()
+        return openHttpConnectionToString(client, baseUrlHttp, "pair", "devicename=roth&updateState=1&phrase=${if (mailbox) "mailboxcert" else "qqmailcert"}&$arguments")
+    }
+
     internal fun executePairingCommand(additionalArguments: String, enableReadTimeout: Boolean): String {
         return openHttpConnectionToString(
             if (enableReadTimeout) httpClientLongConnectTimeout else httpClientLongConnectNoReadTimeout,

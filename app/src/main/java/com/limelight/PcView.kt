@@ -96,6 +96,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
@@ -151,6 +152,9 @@ import android.view.animation.AnimationUtils
 import android.view.animation.LayoutAnimationController
 import android.widget.AbsListView
 import android.widget.AdapterView
+import android.text.InputType
+import com.limelight.computers.QqMailbox
+import android.widget.EditText
 import android.widget.GridView
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -226,6 +230,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         private const val OPEN_WEBUI_ID = 16
         private const val MORE_ACTIONS_ID = 17
         private const val NETWORK_QUALITY_ID = 18
+        private const val ADD_PC_MAILBOX_ID = 4201
         private const val ADD_PC_MANUALLY_ID = 19
         private const val ADD_PC_QR_SCAN_ID = 20
         private const val AUTO_UNLOCK_ID = 21
@@ -2102,7 +2107,158 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
 
     // PC Actions
 
+
+    private val mailbox by lazy { QqMailbox(this) }
+    private var mailboxJob: Job? = null
+
+    private fun mailboxLogin(target: String? = null, edit: Boolean = false) {
+        if (mailboxJob?.isActive == true) return
+        val saved = mailbox.saved()
+        if (!edit && saved != null) {
+            connectMailbox(saved, target)
+            return
+        }
+        val fields = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val inset = (24 * resources.displayMetrics.density).toInt()
+            setPadding(inset, 0, inset, 0)
+        }
+        val email = EditText(this).apply {
+            hint = "QQ 号或 QQ 邮箱"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+            setSingleLine()
+            setText(saved?.email.orEmpty())
+        }
+        val token = EditText(this).apply {
+            hint = "邮箱授权码"
+            setSingleLine()
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            transformationMethod = android.text.method.PasswordTransformationMethod.getInstance()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+            }
+        }
+        fields.addView(email)
+        fields.addView(token)
+        val dialog = AlertDialog.Builder(this, R.style.AppDialogStyle).setTitle("QQ 邮箱登录")
+            .setView(fields).setPositiveButton("登录并连接", null).setNegativeButton(android.R.string.cancel,null).show()
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val address = QqMailbox.normalizeAccount(email.text.toString())
+            if (address == null) {
+                email.error = "请输入至少 6 位数字的 QQ 号，或完整 QQ 邮箱"
+                return@setOnClickListener
+            }
+            val authorization = token.text.toString().trim()
+            if (!authorization.matches(Regex("[A-Za-z0-9]{16}"))) {
+                token.error = "请输入邮箱的 16 位授权码"
+                return@setOnClickListener
+            }
+            val account = QqMailbox.Account(address, authorization)
+            token.text.clear()
+            dialog.dismiss()
+            connectMailbox(account, target)
+        }
+    }
+
+    private fun connectMailbox(account: QqMailbox.Account, target: String?) {
+        val binder = managerBinder ?: return showToast(getString(R.string.error_manager_not_running))
+        if (mailboxJob?.isActive == true) return
+        mailboxJob = uiScope.launch {
+            val wait = AlertDialog.Builder(this@PcView, R.style.AppDialogStyle).setTitle("正在连接 Sunshine")
+                .setMessage(if (target != null) "正在尝试上次的 IPv6 地址…" else "正在通过 QQ 邮箱查找主机…")
+                .setNegativeButton(android.R.string.cancel) { _,_ -> mailboxJob?.cancel() }
+                .setOnCancelListener { mailboxJob?.cancel() }.show()
+            var stage = if (target != null) "IPv6 直连" else "邮箱发现"
+            try {
+                val computer = withContext(Dispatchers.IO) {
+                    val crypto = PlatformBinding.getCryptoProvider(this@PcView)
+                    if (target != null) {
+                        val previous = binder.getComputer(target)
+                        val address = mailbox.cachedAddress(target, previous?.manualAddress?.port)
+                        val cert = previous?.serverCert
+                        if (address != null && cert != null) {
+                            try {
+                                val probe = NvHTTP(
+                                    address, previous.httpsPort, binder.getUniqueId(), clientName, cert, crypto,
+                                    NvHTTP.TimeoutConfig(2500, 2500, 2500)
+                                )
+                                val verified = probe.getComputerDetails(false)
+                                check(verified.uuid == target && verified.serverInfoTrustedByCert &&
+                                    verified.pairState == PairState.PAIRED) { "缓存主机验证失败" }
+                                coroutineContext.ensureActive()
+                                verified.serverCert = cert
+                                verified.manualAddress = address
+                                verified.activeAddress = address
+                                binder.updateComputer(verified)
+                                LimeLog.info("QQ 邮箱：缓存 IPv6 直连成功")
+                                return@withContext verified
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                LimeLog.info("QQ 邮箱：缓存 IPv6 连接失败，改用邮件查找主机")
+                            }
+                        }
+                        withContext(Dispatchers.Main) {
+                            wait.setMessage("正在通过 QQ 邮箱查找主机…")
+                        }
+                    }
+                    stage = "邮箱发现"
+                    val result = mailbox.resolve(account, crypto.getPemEncodedClientCertificate(), target)
+                    stage = "访问主机 IPv6"
+                    val address = ComputerDetails.AddressTuple(result.ip, result.port)
+                    val savedCert = binder.getComputer(result.host)?.serverCert
+                    val http = NvHTTP(address, result.port-5, binder.getUniqueId(), clientName,savedCert,crypto)
+                    val info = http.getServerInfo(true)
+                    val details = http.getComputerDetails(info)
+                    check(details.uuid == result.host) { "主机身份不一致" }
+                    stage = "验证设备配对"
+                    if (savedCert != null) {
+                        check(details.serverInfoTrustedByCert && details.pairState == PairState.PAIRED) { "设备证书已变更或已撤销" }
+                    } else {
+                        val pm = http.pairingManager
+                        val challenge = pm.requestMailboxTicket(result.ticket)
+                        check(pm.pair(info,result.pin,challenge).state == PairState.PAIRED) { "设备身份验证失败" }
+                    }
+                    val verified = http.getComputerDetails(true)
+                    check(verified.uuid == result.host && verified.serverInfoTrustedByCert && verified.pairState == PairState.PAIRED) { "未能验证串流连接" }
+                    verified.serverCert = http.serverCert
+                    verified.manualAddress = address
+                    verified.activeAddress = address
+                    verified.state = ComputerDetails.State.ONLINE
+                    stage = "保存主机"
+                    check(binder.addComputerBlocking(verified)) { "无法保存串流主机" }
+                    verified.activeAddress = address
+                    verified.manualAddress = address
+                    verified.serverCert = http.serverCert
+                    binder.updateComputer(verified)
+                    mailbox.remember(account,result)
+                    verified
+                }
+                openAppList(computer,false,false)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: javax.mail.AuthenticationFailedException) {
+                LimeLog.warning("QQ 邮箱连接失败：$stage（邮箱认证失败）")
+                showToast("QQ 邮箱登录失败，请检查账号和授权码。")
+            } catch (e: Exception) {
+                LimeLog.warning("QQ 邮箱连接失败：$stage（${e.javaClass.simpleName}）")
+                showToast(e.localizedMessage ?: "${stage}失败")
+            } finally {
+                wait.dismiss()
+            }
+        }
+    }
+
     private fun doPair(computer: ComputerDetails) {
+        val modes = arrayOf("QQ 邮箱登录", getString(R.string.mail_pair_pin))
+        AlertDialog.Builder(this, R.style.AppDialogStyle)
+            .setTitle(R.string.pair_pairing_title)
+            .setItems(modes) { _, index -> if (index == 0) mailboxLogin(computer.uuid) else beginPinPair(computer) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun beginPinPair(computer: ComputerDetails) {
         if (computer.state == ComputerDetails.State.OFFLINE || computer.activeAddress == null) {
             showToast(getString(R.string.pair_pc_offline))
             return
@@ -2203,6 +2359,9 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             title = getString(R.string.title_add_pc_choose),
             actions = listOf(
                 AppActionSheet.Action(
+                    id = ADD_PC_MAILBOX_ID, title = "QQ 邮箱登录", opensSubmenu = true
+                ),
+                AppActionSheet.Action(
                     id = ADD_PC_MANUALLY_ID,
                     title = getString(R.string.addpc_manual),
                     description = getString(R.string.addpc_manual_description),
@@ -2225,6 +2384,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                         ADD_COMPUTER_REQUEST_CODE
                     )
                     ADD_PC_QR_SCAN_ID -> startQrScan()
+                    ADD_PC_MAILBOX_ID -> mailboxLogin(edit = true)
                 }
             }
         )
@@ -3396,6 +3556,10 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 return@setOnItemClickListener
             }
 
+            if (computer.details.uuid != null && mailbox.savedHost == computer.details.uuid) {
+                mailboxLogin(computer.details.uuid)
+                return@setOnItemClickListener
+            }
             if (computer.details.state == ComputerDetails.State.UNKNOWN
                     || computer.details.state == ComputerDetails.State.OFFLINE) {
                 showHostActionSheet(computer.details)

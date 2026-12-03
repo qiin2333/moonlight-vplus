@@ -2619,4 +2619,18 @@ Tap again to replace it.</string>
     <string name="perf_sheet_previous_page">Previous page</string>
     <string name="perf_sheet_next_page">Next page</string>
     <string name="perf_sheet_settings">Settings</string>
+
+    <string name="mail_pair_title">QQ Mail pairing</string>
+    <string name="mail_pair_pin">Pair with PIN</string>
+    <string name="mail_pair_email">Enter the QQ mailbox configured on this Sunshine host.</string>
+    <string name="mail_pair_send">Send verification email</string>
+    <string name="mail_pair_check">Match request %1$s in the email, then paste its verification string here.</string>
+    <string name="mail_pair_proof">Paste the 32-character verification string</string>
+    <string name="mail_pair_bad_email">Enter a valid @qq.com address</string>
+    <string name="mail_pair_wrong">Verification failed. Request a new email and try again.</string>
+    <string name="mail_pair_unconfigured">Configure QQ Mail on the Sunshine host first.</string>
+    <string name="mail_pair_denied">This mailbox does not match the mailbox on the host.</string>
+    <string name="mail_pair_wait">Please wait one minute before requesting another email.</string>
+    <string name="mail_pair_failed">The host could not send the email. Check its SMTP settings.</string>
+    <string name="mail_pair_incompatible">The request expired or the host does not support QQ Mail pairing.</string>
 </resources>
