@@ -4,7 +4,6 @@ import android.content.Context
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import androidx.annotation.RequiresApi
 import androidx.core.util.AtomicFile
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
@@ -30,7 +29,6 @@ import javax.crypto.spec.GCMParameterSpec
 
 @RunWith(AndroidJUnit4::class)
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.M)
-@RequiresApi(Build.VERSION_CODES.M)
 class LanEnrollmentStoreRecoveryDeviceTest {
     @Test
     fun interruptedFirstCommitCanReuseExistingAlias() = withFixture { fixture ->
@@ -64,28 +62,36 @@ class LanEnrollmentStoreRecoveryDeviceTest {
     @Test
     fun legacyRecordKeepsItsKeyWhenRecoveredFromAtomicBackup() = withFixture { fixture ->
         EasyTierDeviceKey.generate().use { pair ->
-            val handle = EnrollmentKeyStoreV1.create(fixture.context, fixture.keyDir,
-                LanEnrollmentProof.decodeHex(fixture.certHash), pair.privateKey)
+            val id = fixture.storageId
+            val alias = "vplus-ez-enrollment-v1-$id"
+            val keyFile = File(fixture.keyDir, "$id.v1")
             try {
+                val magic = "VPEZKEY1".toByteArray(Charsets.US_ASCII) + byteArrayOf(1)
+                val hostHash = LanEnrollmentProof.decodeHex(fixture.certHash)
+                val aad = "VPLUS-ENROLL-KEY-STORE-V1\u0000".toByteArray(Charsets.US_ASCII) + magic +
+                    id.toByteArray(Charsets.US_ASCII) + hostHash + pair.publicKey
+                val (keyIv, sealedKey) = seal(createKey(alias), pair.privateKey, aad)
+                check(fixture.keyDir.isDirectory || fixture.keyDir.mkdirs())
+                keyFile.writeBytes(magic + hostHash + pair.publicKey + keyIv + sealedKey)
                 val json = JSONObject().put("version", 1).put("state", "pending")
                     .put("host_uuid", fixture.hostUuid)
                     .put("host_certificate_sha256", fixture.certHash)
                     .put("client_certificate_sha256", fixture.certHash)
                     .put("client_public_key", LanEnrollmentProof.encodeHex(pair.publicKey))
-                    .put("key_record_id", handle.id)
+                    .put("key_record_id", id)
                 val (iv, encrypted) = seal(fixture.key, json.toString().toByteArray(Charsets.UTF_8),
                     fixture.storageId.toByteArray(Charsets.US_ASCII))
                 File(fixture.file.baseFile.path + ".bak").writeBytes("VPLANS01".toByteArray(Charsets.US_ASCII) + iv + encrypted)
 
                 val identity = fixture.prepare()
-                assertEquals(handle.id, identity.legacyKeyRecordId)
+                assertEquals(id, identity.legacyKeyRecordId)
                 val record = LanEnrollmentStore.activate(fixture.context, identity, fixture.config())
                 LanEnrollmentStore.withPrivateKey(fixture.context, record) { key ->
                     assertArrayEquals(pair.privateKey, key)
                 }
             } finally {
-                EnrollmentKeyStoreV1.delete(fixture.context, fixture.keyDir, handle,
-                    LanEnrollmentProof.decodeHex(fixture.certHash), pair.publicKey)
+                keyFile.delete()
+                if (fixture.store.containsAlias(alias)) fixture.store.deleteEntry(alias)
             }
         }
     }
@@ -96,17 +102,21 @@ class LanEnrollmentStoreRecoveryDeviceTest {
             CertificateFactory.getInstance("X.509").generateCertificate(it) as X509Certificate
         }
         val fixture = Fixture(instrumentation.targetContext, cert)
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
         try {
-            generator.init(KeyGenParameterSpec.Builder(fixture.alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-                .setKeySize(256).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
-            generator.generateKey()
+            createKey(fixture.alias)
             action(fixture)
         } finally {
             fixture.file.delete()
             if (fixture.store.containsAlias(fixture.alias)) fixture.store.deleteEntry(fixture.alias)
         }
+    }
+
+    private fun createKey(alias: String): SecretKey {
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            .setKeySize(256).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
+        return generator.generateKey()
     }
 
     private fun seal(key: SecretKey, plain: ByteArray, aad: ByteArray? = null): Pair<ByteArray, ByteArray> {

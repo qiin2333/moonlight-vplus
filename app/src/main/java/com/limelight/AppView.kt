@@ -494,24 +494,19 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
     private fun handleComputerUpdate(details: ComputerDetails) {
         if (!prepareAppListPoller(details)) return
         val route = sessionRoute
-        if (intent.hasExtra(VERIFIED_LAN_NETWORK_EXTRA) && route != null &&
-            (details.activeAddress != route.endpoint.asTuple() || details.httpsPort != route.httpsPort)) {
-            // The app-list reply uses the verified route even when background host polling does not.
-            val session = computer ?: details.forRoute(route)
-            details.rawAppList?.let { session.rawAppList = it }
-            displayAppListUpdate(session)
-            return
-        }
-        if (details.state == ComputerDetails.State.OFFLINE) {
+        val offline = details.state == ComputerDetails.State.OFFLINE
+        val verifiedLan = intent.hasExtra(VERIFIED_LAN_NETWORK_EXTRA)
+        val differentRoute = verifiedLan && route != null &&
+            (details.activeAddress != route.endpoint.asTuple() || details.httpsPort != route.httpsPort)
+        if (offline || differentRoute) {
             if (route == null) {
                 finishDisconnected()
             } else {
-                // The app-list poller can publish a fresh list while ordinary host discovery
-                // still sees this PC offline. Keep the selected endpoint and its verified state.
+                // The app-list reply uses the selected route even when background discovery does not.
                 val session = computer ?: details.forRoute(route)
                 details.rawAppList?.let { session.rawAppList = it }
                 displayAppListUpdate(session)
-                confirmSessionReachability(route)
+                if (offline) confirmSessionReachability(route)
             }
             return
         }
@@ -523,7 +518,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
             return
         }
 
-        if (route != null && !intent.hasExtra(VERIFIED_LAN_NETWORK_EXTRA)) {
+        if (route != null && !verifiedLan) {
             val fresh = authenticatedSessionRoute(details, route)
             val reported = details.savedRoutes.find { it.endpoint == route.endpoint }
             if (fresh.httpsPort != route.httpsPort) {

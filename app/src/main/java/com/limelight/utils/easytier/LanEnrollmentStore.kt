@@ -253,8 +253,7 @@ internal object LanEnrollmentStore {
                     plain.copyOfRange(0, keyLength)
                 } else {
                     val keyDir = File(directory(context), "keys")
-                    val handle = EnrollmentKeyStoreV1.reopen(context, keyDir, keyRecordId)
-                    EnrollmentKeyStoreV1.read(context, keyDir, handle, LanEnrollmentProof.decodeHex(actual.hostCertificateSha256), publicKey)
+                    EnrollmentKeyStoreV1.read(context, keyDir, keyRecordId, LanEnrollmentProof.decodeHex(actual.hostCertificateSha256), publicKey)
                 }
                 try {
                     check(legacy || EasyTierDeviceKey.matches(privateKey, publicKey)) {

@@ -50,6 +50,16 @@ class LanEnrolledHostRouteTest {
     }
 
     @Test
+    fun lanCanBeProbedWhenTheRemoteEnrollmentPortIsUnavailable() {
+        val local = ComputerDetails.AddressTuple("192.168.18.101", 52000)
+        val host = ComputerDetails().apply { localAddress = local }
+
+        val route = LanEnrolledHostRoute.candidates(host, null).single()
+        assertEquals(local, route.endpoint.asTuple())
+        assertEquals(51995, route.httpsPort)
+    }
+
+    @Test
     fun aSavedLanEndpointSurvivesAnOldOverlayLocalIpObservation() {
         val local = HostRoute(RouteEndpoint("192.168.18.101", 47989), httpsPort = 47984,
             sources = setOf(RouteSource.MDNS))
