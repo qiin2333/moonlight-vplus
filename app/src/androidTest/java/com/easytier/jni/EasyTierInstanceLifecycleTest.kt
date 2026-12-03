@@ -6,6 +6,7 @@ import com.limelight.utils.easytier.LanDirectRuntime
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -40,6 +41,14 @@ class EasyTierInstanceLifecycleTest {
             Thread.sleep(200)
         }
         throw AssertionError(message)
+    }
+
+    @Test
+    fun strictRuntimeExposesTheExpectedJniVersionAndSnapshot() {
+        assumeTrue(LanDirectRuntime.isFeatureEnabled(InstrumentationRegistry.getInstrumentation().targetContext))
+        assertEquals(1, EasyTierJNI.strictDataVersion())
+        val snapshot = EasyTierJNI.collectNetworkInfos(256)
+        assertNotNull(JSONObject(requireNotNull(snapshot)))
     }
 
     @Test
