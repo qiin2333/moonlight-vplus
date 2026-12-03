@@ -1,4 +1,11 @@
 # AndroidX Test runner loads Kotlin runtime facades reflectively from the target APK.
+# Temporary card-focus acceptance fixture; not part of the product PR.
+-keep class com.limelight.grid.GenericGridAdapter { *; }
+-keep class com.limelight.ui.AdapterRecyclerBridge** { *; }
+-keep class com.limelight.ui.SelectionIndicatorAnimator** { *; }
+-keep class androidx.recyclerview.widget.RecyclerView** { *; }
+-keep class androidx.recyclerview.widget.GridLayoutManager { *; }
+-keep class androidx.recyclerview.widget.LinearLayoutManager { *; }
 # Keep them in minified debug builds so on-device instrumentation tests can start.
 -keep class kotlin.** { *; }
 -dontwarn kotlin.**

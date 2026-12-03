@@ -1,0 +1,96 @@
+name: Controller card and action sheet acceptance
+
+on:
+  push:
+    branches: [verify/action-sheet-a-release]
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: action-sheet-acceptance-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  AUDIO_HAPTICS_SDK_DIR: ${{ github.workspace }}/.deps/moonlight-audio-haptics
+  ANDROID_SERIAL: emulator-5554
+
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - uses: ./.github/actions/setup-android-check
+        with:
+          audio-sdk-ref: b3f97c3bb7500ea7b1985aea568e5c7b40308d3b
+          cache-scope: test
+
+      - name: Build app and instrumentation APKs
+        run: >-
+          bash gradlew
+          :app:assembleNonRootDebug
+          :app:assembleNonRootDebugAndroidTest
+          -PenableX86TestAbi=true
+          --stacktrace --max-workers=2
+
+      - name: Start Android 11 x86 emulator
+        run: |
+          sdkmanager 'emulator' 'system-images;android-30;google_apis;x86'
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/action-sheet-avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd --name sheet-ci \
+            --package 'system-images;android-30;google_apis;x86' \
+            --device pixel_2 <<< no
+          sudo chmod 666 /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" \
+            -avd sheet-ci -port 5554 \
+            -no-window -no-audio -no-snapshot -no-boot-anim \
+            -gpu swiftshader_indirect -memory 2048 -cores 2 \
+            > emulator.log 2>&1 &
+          for attempt in $(seq 1 150); do
+            if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; then
+              break
+            fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed | tr -d '\r')" = 1
+          adb shell settings put system accelerometer_rotation 0
+          adb shell settings put system user_rotation 0
+          adb shell wm size 1280x800
+          adb shell wm density 160
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb shell input keyevent 82
+          adb logcat -c
+
+      - name: Verify cross-window A input and card focus appearance
+        run: >-
+          bash gradlew :app:connectedNonRootDebugAndroidTest
+          -PenableX86TestAbi=true
+          -Pandroid.testInstrumentationRunnerArguments.class=com.limelight.utils.AppActionSheetGamepadInputTest,com.limelight.ui.CardFocusAcceptanceTest,com.limelight.grid.PcCardDecorTest
+          --stacktrace --max-workers=2
+
+      - name: Collect screenshots and logcat
+        if: always()
+        run: |
+          mkdir -p acceptance-artifacts
+          timeout 15s adb logcat -d -v threadtime > acceptance-artifacts/logcat.txt 2>&1 || true
+          adb pull /sdcard/Android/data/com.limelight.vplus_debug/files/card-focus-acceptance acceptance-artifacts/ || true
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: controller-card-acceptance-results
+          path: |
+            app/build/outputs/androidTest-results/
+            app/build/reports/androidTests/
+            acceptance-artifacts/
+            emulator.log
+          retention-days: 14
