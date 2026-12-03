@@ -126,7 +126,6 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.hardware.SensorManager
-import android.net.ConnectivityManager
 import android.net.Uri
 import android.net.VpnService
 import android.opengl.GLSurfaceView
@@ -2539,7 +2538,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         val prefs = PreferenceConfiguration.readPreferences(this)
         val activeBitrateProfile = BitrateProfileResolver.resolve(
             prefs.enableMeteredBitrate,
-            (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).isActiveNetworkMetered
+            NetHelper.isStreamNetworkMetered(this)
         )
         val activeBitrate = when (activeBitrateProfile) {
             BitrateProfile.METERED -> prefs.meteredBitrate
@@ -3048,7 +3047,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         val currentPreferences = PreferenceConfiguration.readPreferences(this)
         val activeBitrateProfile = BitrateProfileResolver.resolve(
             currentPreferences.enableMeteredBitrate,
-            (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).isActiveNetworkMetered,
+            NetHelper.isStreamNetworkMetered(this),
         )
         val prefs = recommendedPreferences(recommendation, activeBitrateProfile)
         persistRecommendedCustomResolution(recommendation)
