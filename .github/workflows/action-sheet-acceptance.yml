@@ -73,6 +73,7 @@ jobs:
         run: >-
           bash gradlew :app:connectedNonRootDebugAndroidTest
           -PenableX86TestAbi=true
+          -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
           -Pandroid.testInstrumentationRunnerArguments.class=com.limelight.utils.AppActionSheetGamepadInputTest,com.limelight.ui.CardFocusAcceptanceTest,com.limelight.grid.PcCardDecorTest
           --stacktrace --max-workers=2
 
@@ -81,7 +82,18 @@ jobs:
         run: |
           mkdir -p acceptance-artifacts
           timeout 15s adb logcat -d -v threadtime > acceptance-artifacts/logcat.txt 2>&1 || true
-          adb pull /sdcard/Android/data/com.limelight.vplus_debug/files/card-focus-acceptance acceptance-artifacts/ || true
+          adb pull /sdcard/Android/data/com.limelight.vplus_debug/files/card-focus-acceptance acceptance-artifacts/
+          python3 - <<'PY'
+          from pathlib import Path
+          output = Path('acceptance-artifacts/card-focus-acceptance')
+          screenshots = list(output.glob('*.png'))
+          if len(screenshots) != 10:
+              raise SystemExit(f'Expected 10 screenshots, found {len(screenshots)}')
+          states = output / 'states.txt'
+          if not states.is_file() or not states.stat().st_size:
+              raise SystemExit('Missing or empty card-focus states.txt')
+          print('Collected all 10 screenshots and states.txt')
+          PY
 
       - name: Upload results
         if: always()
