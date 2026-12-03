@@ -727,6 +727,7 @@ class ComputerManagerService : Service() {
                 dbManager.deleteComputer(computer)
                 synchronized(pollingTuples) {
                     val tuple = pollingTuples.firstOrNull { it.computer.uuid == uuid }
+                    LanDirectRuntime.retire(uuid, tuple?.computer?.serverCert ?: computer.serverCert, serviceScope)
                     tuple?.job?.cancel()
                     pollingTuples.remove(tuple)
                     recentPollResults.keys.removeAll { it.uuid == uuid }
@@ -813,6 +814,7 @@ class ComputerManagerService : Service() {
                 synchronized(pollingTuples) {
                     if (!isCurrent(inspection) || responsePort != null && !inspection.acceptsPairResponse(responsePort)) return false
                     inspection.tuple.pairStateEpoch++
+                    LanDirectRuntime.retire(uuid, canonical.serverCert, serviceScope)
                     applyNotPairedState(canonical)
                     if (canonical !== computer) applyNotPairedState(computer)
                 }
@@ -1090,9 +1092,11 @@ class ComputerManagerService : Service() {
             val route = HostRoute(RouteEndpoint.from(address), httpsPort = address.port + LanDirectConfig.HTTPS_OFFSET)
             val result = runBlocking { readEndpoint(host, route, generation, epoch) }
             return result?.takeIf { it.uuid == host.uuid && it.serverInfoTrustedByCert && it.pairStateTrusted &&
-                LanDirectRuntime.activeAddress(host) == address }?.also {
+                LanDirectRuntime.activeAddress(host) == address }?.let(::ComputerDetails)?.also {
                 it.activeAddress = address
                 it.httpsPort = route.httpsPort
+                // Sunshine uses the overlay interface address for LocalIP on this route.
+                it.localAddress = null
                 it.availableAddresses = arrayListOf(address)
             }
         }

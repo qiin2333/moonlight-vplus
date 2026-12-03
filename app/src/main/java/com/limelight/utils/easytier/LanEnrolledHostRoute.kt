@@ -1,8 +1,12 @@
 package com.limelight.utils.easytier
 
 import android.content.Context
+import android.os.Build
 import com.limelight.binding.PlatformBinding
 import com.limelight.nvstream.http.ComputerDetails
+import com.limelight.nvstream.http.HostRoute
+import com.limelight.nvstream.http.RouteEndpoint
+import com.limelight.nvstream.http.RouteSource
 import java.net.InetSocketAddress
 import javax.net.ssl.SSLSocket
 
@@ -12,8 +16,11 @@ internal object LanEnrolledHostRoute {
         data object NotEnrolled : Result
         data object Remote : Result
         data object Failed : Result
-        class VerifiedLan internal constructor(private val lease: LanEnrollmentNetwork.Lease) : Result {
-            fun isCurrent(): Boolean = try { lease.requireCurrent(); true } catch (_: Exception) { false }
+        class VerifiedLan internal constructor(val route: HostRoute, private val lease: LanEnrollmentNetwork.Lease) : Result {
+            val networkHandle: Long get() =
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) lease.network.networkHandle else 0L
+
+            fun isCurrent(): Boolean = runCatching { lease.requireCurrent() }.isSuccess
         }
     }
 
@@ -28,27 +35,52 @@ internal object LanEnrolledHostRoute {
             LanEnrollmentStore.read(context.applicationContext, uuid, certificate, crypto.getClientCertificate())
         } catch (_: Exception) { return Result.Failed } catch (_: LinkageError) { return Result.Failed }
         if (record == null) return Result.NotEnrolled
-        try {
-            if (LanDirectRuntime.shouldAttemptRemote(context.applicationContext, host)) return Result.Remote
-        } catch (_: Exception) { return Result.Remote }
-        val address = host.activeAddress?.address ?: return Result.Remote
-        val port = host.httpsPort
-        if (port !in 1..65535) return Result.Remote
         return try {
-            val lease = LanEnrollmentNetwork.acquire(context.applicationContext, address)
             val pin = LanEnrollmentProof.decodeHex(record.hostCertificateSha256)
-            try {
-                val tls = EnrollmentTlsTrust.create(pin, arrayOf(EnrollmentTlsTrust.clientKeyManager(crypto)))
-                lease.network.socketFactory.createSocket().use { socket ->
-                    socket.connect(InetSocketAddress(address, port), 1500)
-                    socket.soTimeout = 1500
-                    (tls.context.socketFactory.createSocket(socket, address, port, true) as SSLSocket).use {
-                        it.startHandshake()
+            val tls = try {
+                EnrollmentTlsTrust.create(pin, arrayOf(EnrollmentTlsTrust.clientKeyManager(crypto)))
+            } finally {
+                pin.fill(0)
+            }
+            for (route in candidates(host, record.httpPort)) {
+                val address = route.endpoint.host
+                val port = route.httpsPort
+                try {
+                    val lease = LanEnrollmentNetwork.acquire(context.applicationContext, address)
+                    lease.network.socketFactory.createSocket().use { socket ->
+                        socket.connect(InetSocketAddress(address, port), 1500)
+                        socket.soTimeout = 1500
+                        (tls.context.socketFactory.createSocket(socket, address, port, true) as SSLSocket).use {
+                            it.startHandshake()
+                        }
                     }
+                    lease.requireCurrent()
+                    return Result.VerifiedLan(route, lease)
+                } catch (_: Exception) {
+                    // Another Wi-Fi can have the same subnet and even have another host at this IP.
                 }
-                lease.requireCurrent()
-                Result.VerifiedLan(lease)
-            } finally { pin.fill(0) }
-        } catch (_: Exception) { Result.Remote } catch (_: LinkageError) { Result.Failed }
+            }
+            Result.Remote
+        } catch (_: Exception) {
+            Result.Failed
+        } catch (_: LinkageError) {
+            Result.Failed
+        }
+    }
+
+    internal fun candidates(host: ComputerDetails, enrolledHttpPort: Int): List<HostRoute> {
+        val known = host.knownRoutes().associateBy(HostRoute::endpoint)
+        val preferred = listOfNotNull(host.preferredRoute, RouteEndpoint.fromLegacy(host.activeAddress),
+            RouteEndpoint.fromLegacy(host.localAddress))
+        val savedLan = host.savedRoutes.filter { RouteSource.LOCAL in it.sources || RouteSource.MDNS in it.sources }
+        return (preferred + savedLan.map(HostRoute::endpoint)).distinct().mapNotNull { endpoint ->
+            if (endpoint.host == LanDirectConfig.LOOPBACK) return@mapNotNull null
+            val route = known[endpoint] ?: return@mapNotNull null
+            val httpsPort = route.httpsPort.takeIf { it in 1..65535 }
+                ?: (enrolledHttpPort + LanDirectConfig.HTTPS_OFFSET)
+                    .takeIf { endpoint.httpPort == enrolledHttpPort && it in 1..65535 }
+                ?: return@mapNotNull null
+            route.copy(httpsPort = httpsPort)
+        }.take(4)
     }
 }

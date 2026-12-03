@@ -2,9 +2,7 @@ package com.limelight.utils.easytier
 
 import android.content.Context
 import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.net.Network
-import android.net.InetAddresses
 import android.os.Build
 import android.os.SystemClock
 import android.util.AtomicFile
@@ -16,6 +14,8 @@ import com.limelight.LimeLog
 import com.limelight.binding.PlatformBinding
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.PairingManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import org.bouncycastle.util.encoders.Base64
 import org.json.JSONObject
 import java.io.File
@@ -41,6 +41,7 @@ internal object LanDirectRuntime {
 
     private data class Active(val enrollment: LanEnrollmentRecord, val hostCert: X509Certificate,
                               val instance: String, val credentialFile: AtomicFile) {
+        @Volatile var retired = false
         val port: Int get() = enrollment.httpPort
     }
 
@@ -63,32 +64,8 @@ internal object LanDirectRuntime {
     /** No address is returned for any other host, even if its ports match. */
     fun activeAddress(host: ComputerDetails): ComputerDetails.AddressTuple? {
         val active = active ?: return null
-        if (active.enrollment.hostUuid != host.uuid || active.hostCert != host.serverCert) return null
+        if (active.retired || active.enrollment.hostUuid != host.uuid || active.hostCert != host.serverCert) return null
         return ComputerDetails.AddressTuple(LanDirectConfig.LOOPBACK, active.port)
-    }
-
-    /** A saved online status is not evidence that the host is still on this LAN. */
-    fun shouldAttemptRemote(context: Context, host: ComputerDetails): Boolean {
-        if (activeAddress(host) != null) return true
-        val address = host.activeAddress?.address ?: return true
-        if (Build.VERSION.SDK_INT < 29) return true
-        val ip = try {
-            InetAddresses.parseNumericAddress(address) as? Inet4Address
-        } catch (_: IllegalArgumentException) {
-            null
-        } ?: return true
-        val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val network = LanEnrollmentNetwork.activeNetwork(connectivity) ?: return true
-        val capabilities = connectivity.getNetworkCapabilities(network) ?: return true
-        if (!capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) ||
-            (!capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
-                !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))) return true
-        val addresses = connectivity.getLinkProperties(network)?.linkAddresses.orEmpty()
-        val target = ipv4Int(ip.address)
-        return addresses.none { assigned ->
-            val local = assigned.address as? Inet4Address ?: return@none false
-            samePrefix(target, ipv4Int(local.address), assigned.prefixLength)
-        }
     }
 
     @WorkerThread
@@ -106,8 +83,8 @@ internal object LanDirectRuntime {
             val tls = EnrollmentTlsTrust.create(pin, arrayOf(EnrollmentTlsTrust.clientKeyManager(crypto)))
             try {
                 val current = active
-                if (current != null && current.enrollment == record && current.hostCert == hostCert &&
-                    hasDirectRoute(current) && acceptsPinnedHost(tls.context.socketFactory, current.port)) {
+                if (current != null && !current.retired && current.enrollment == record && current.hostCert == hostCert &&
+                    hasDirectRoute(current) && acceptsPinnedHost(tls.context.socketFactory, current.port) && !current.retired) {
                     return@synchronized Result.Connected(throughDirectConnection(host, current.port))
                 }
                 val connectivity = application.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -161,6 +138,17 @@ internal object LanDirectRuntime {
 
     fun stop(hostUuid: String): Boolean = synchronized(lock) {
         active?.enrollment?.hostUuid != hostUuid || stopLocked()
+    }
+
+    /** Withdraw a removed pairing immediately, and stop only its instance off the caller's thread. */
+    fun retire(hostUuid: String, hostCert: X509Certificate?, scope: CoroutineScope) {
+        val path = active?.takeIf { it.enrollment.hostUuid == hostUuid && it.hostCert == hostCert } ?: return
+        path.retired = true
+        scope.launch {
+            synchronized(lock) {
+                if (active === path && !stopLocked()) LimeLog.warning("Could not stop the retired EasyTier direct instance")
+            }
+        }
     }
 
     private fun stopLocked(): Boolean {

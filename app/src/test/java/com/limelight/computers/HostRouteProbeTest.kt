@@ -238,6 +238,8 @@ class HostRouteProbeTest {
         host.pairState = PairState.NOT_PAIRED
         host.pairStateTrusted = true
         assertFalse(canPollAppList(host, ipv4))
+        host.activeAddress = RouteEndpoint("127.0.0.3", 47989).asTuple()
+        assertTrue(canPollAppList(host, ipv4))
         host.pairStateTrusted = false
         host.serverCert = null
         assertFalse(canPollAppList(host, ipv4))
