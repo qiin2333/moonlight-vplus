@@ -387,6 +387,9 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         ConfigurationSyncScheduler.runNow(this)
 
         easyTierController = EasyTierController(this, this)
+        if (savedInstanceState == null) {
+            easyTierController?.startOnEntry()
+        }
         inForeground = true
 
         val glPrefs = GlPreferences.readPreferences(this)

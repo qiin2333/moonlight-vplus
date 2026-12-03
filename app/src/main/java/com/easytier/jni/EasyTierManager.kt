@@ -1,7 +1,5 @@
 package com.easytier.jni
 
-import android.app.Activity
-import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -11,20 +9,19 @@ import org.json.JSONObject
 import java.util.Objects
 
 class EasyTierManager(
-    private val activity: Activity,
     private val instanceName: String,
-    private val networkConfig: String
+    private val networkConfig: String,
+    private val updateTunnel: (String?, List<String>) -> Unit
 ) {
     private val handler = Handler(Looper.getMainLooper())
 
     @Volatile
-    private var isRunning = false
+    var isRunning = false
+        private set
     @Volatile
     private var currentIpv4: String? = null
     @Volatile
     private var currentProxyCidrs: MutableList<String> = ArrayList()
-    @Volatile
-    private var vpnServiceIntent: Intent? = null
     @Volatile
     var latestNetworkInfoJson: String? = null
         private set
@@ -33,7 +30,7 @@ class EasyTierManager(
         override fun run() {
             if (isRunning) {
                 monitorNetworkStatus()
-                handler.postDelayed(this, MONITOR_INTERVAL)
+                if (isRunning) handler.postDelayed(this, MONITOR_INTERVAL)
             }
         }
     }
@@ -59,12 +56,12 @@ class EasyTierManager(
         handler.removeCallbacks(monitorRunnable)
         try {
             stopVpnService()
-            EasyTierJNI.stopAllInstances()
+        } finally {
+            val result = EasyTierJNI.stopAllInstances()
+            if (result != 0) Log.w(TAG, "Failed to stop ET: ${EasyTierJNI.getLastError()}")
             latestNetworkInfoJson = null
             currentIpv4 = null
             currentProxyCidrs.clear()
-        } catch (e: Exception) {
-            Log.e(TAG, "停止 EasyTier 实例时发生异常", e)
         }
     }
 
@@ -154,7 +151,7 @@ class EasyTierManager(
                 currentProxyCidrs = ArrayList(newProxyCidrs)
 
                 if (newIpv4 != null) {
-                    restartVpnService(newIpv4, newProxyCidrs)
+                    updateTunnel(newIpv4, newProxyCidrs)
                 } else {
                     stopVpnService()
                 }
@@ -171,25 +168,8 @@ class EasyTierManager(
         }
     }
 
-    private fun restartVpnService(ipv4: String, proxyCidrs: List<String>) {
-        stopVpnService()
-        startVpnService(ipv4, proxyCidrs)
-    }
-
-    private fun startVpnService(ipv4: String, proxyCidrs: List<String>) {
-        val intent = Intent(activity, EasyTierVpnService::class.java)
-        intent.putExtra("ipv4_address", ipv4)
-        intent.putStringArrayListExtra("proxy_cidrs", ArrayList(proxyCidrs))
-        intent.putExtra("instance_name", instanceName)
-        activity.startService(intent)
-        vpnServiceIntent = intent
-    }
-
     private fun stopVpnService() {
-        val stopIntent = Intent(EasyTierVpnService.ACTION_STOP_VPN)
-        activity.sendBroadcast(stopIntent)
-        Log.i(TAG, "停止发送VPN广播。")
-        vpnServiceIntent = null
+        updateTunnel(null, emptyList())
     }
 
     private fun resolveInstanceInfo(root: JSONObject): JSONObject? {

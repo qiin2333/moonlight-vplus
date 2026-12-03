@@ -3,6 +3,9 @@ package com.limelight.utils.easytier
 import android.app.Activity
 import android.app.Dialog
 import android.content.Context
+import android.content.ComponentName
+import android.content.pm.PackageManager
+import android.os.Build
 import android.view.KeyEvent
 import android.view.WindowManager
 import android.widget.Toast
@@ -64,7 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.doOnLayout
 import com.easytier.jni.EasyTierJNI
-import com.easytier.jni.EasyTierManager
+import com.easytier.jni.EasyTierVpnService
 import com.limelight.LimeLog
 import com.limelight.R
 import com.limelight.ui.theme.AppShapes
@@ -94,7 +97,7 @@ class EasyTierController(
         private val activity: Activity,
         private val vpnCallback: VpnPermissionCallback
 ) {
-    private var easyTierManager: EasyTierManager? = null
+    private var ownedSession: Long? = null
     private var currentDialog: Dialog? = null
     private val instanceName = "Default"
 
@@ -110,7 +113,7 @@ class EasyTierController(
             val advancedExpanded: Boolean = false
     ) {
         val isRunning: Boolean
-            get() = !statusJson.isNullOrEmpty()
+            get() = runningManager != null
     }
 
     private sealed class EasyTierDialogAction {
@@ -127,25 +130,14 @@ class EasyTierController(
         fun requestVpnPermission()
     }
 
-    init {
-        initEasyTierManager()
-    }
-
-    // ==================== 初始化和生命周期 ====================
-
-    private fun initEasyTierManager() {
-        val config = getEasyTierConfig()
-
-        if (easyTierManager != null && easyTierManager?.latestNetworkInfoJson != null) {
-            easyTierManager?.stop()
+    fun startOnEntry() {
+        if (prefs.getBoolean(KEY_AUTO_START, false) && !EasyTierVpnService.isRequested && checkNativeLibrariesAvailable()) {
+            vpnCallback.requestVpnPermission()
         }
-        LimeLog.info("使用的easytier配置为：\n$config")
-        easyTierManager = EasyTierManager(activity, instanceName, config)
-        LimeLog.info("$TAG: EasyTierManager initialized with instance: $instanceName")
     }
 
     fun onDestroy() {
-        easyTierManager?.stop()
+        ownedSession?.let(EasyTierVpnService::stopIfOwner)
         if (currentDialog != null && currentDialog?.isShowing == true) {
             currentDialog?.dismiss()
         }
@@ -156,11 +148,6 @@ class EasyTierController(
     fun showControlDialog() {
         if (!checkNativeLibrariesAvailable()) return
 
-        if (easyTierManager == null) {
-            Toast.makeText(activity, R.string.easytier_manager_uninitialized, Toast.LENGTH_SHORT).show()
-            return
-        }
-
         createAndShowDialog()
     }
 
@@ -169,8 +156,10 @@ class EasyTierController(
             if (!checkNativeLibrariesAvailable()) return
 
             LimeLog.info("$TAG: VPN权限已获取，启动EasyTier Manager。")
-            easyTierManager?.start()
-            Toast.makeText(activity, R.string.easytier_starting, Toast.LENGTH_SHORT).show()
+            EasyTierVpnService.requestStart(activity)?.let {
+                ownedSession = it
+                Toast.makeText(activity, R.string.easytier_starting, Toast.LENGTH_SHORT).show()
+            }
         } else {
             LimeLog.warning("$TAG: VPN权限被拒绝。")
             Toast.makeText(activity, R.string.easytier_vpn_permission_required, Toast.LENGTH_LONG).show()
@@ -195,7 +184,7 @@ class EasyTierController(
     private fun createAndShowDialog() {
         val initialState = EasyTierDialogUiState(
                 config = loadConfigurationState(),
-                statusJson = easyTierManager?.latestNetworkInfoJson
+                statusJson = runningManager?.latestNetworkInfoJson
         )
 
         var focusRequestGeneration by mutableIntStateOf(0)
@@ -245,13 +234,13 @@ class EasyTierController(
             is EasyTierDialogAction.UpdateConfig -> updateState(state.copy(config = action.config))
             is EasyTierDialogAction.SetAdvancedExpanded -> updateState(state.copy(advancedExpanded = action.expanded))
             EasyTierDialogAction.RefreshStatus -> {
-                updateState(state.copy(statusJson = easyTierManager?.latestNetworkInfoJson))
+                updateState(state.copy(statusJson = runningManager?.latestNetworkInfoJson))
                 Toast.makeText(activity, R.string.easytier_status_refreshed, Toast.LENGTH_SHORT).show()
             }
             EasyTierDialogAction.ToggleService -> {
                 if (state.isRunning) {
                     Toast.makeText(activity, R.string.easytier_stopped, Toast.LENGTH_SHORT).show()
-                    easyTierManager?.stop()
+                    EasyTierVpnService.stop()
                     updateState(state.copy(statusJson = null))
                     currentDialog?.dismiss()
                 } else {
@@ -262,7 +251,7 @@ class EasyTierController(
             }
             EasyTierDialogAction.SaveConfig -> {
                 saveConfiguration(state.config, showToast = true)
-                updateState(state.copy(statusJson = easyTierManager?.latestNetworkInfoJson))
+                updateState(state.copy(statusJson = runningManager?.latestNetworkInfoJson))
             }
             EasyTierDialogAction.Close -> currentDialog?.dismiss()
         }
@@ -380,7 +369,7 @@ class EasyTierController(
                         ) {
                             when (state.selectedTab) {
                                 EasyTierTab.STATUS -> EasyTierStatusTab(
-                                        state.statusJson,
+                                        if (state.isRunning) state.statusJson else null,
                                         onRefresh = { onAction(EasyTierDialogAction.RefreshStatus) }
                                 )
                                 EasyTierTab.CONFIG -> EasyTierConfigTab(
@@ -611,6 +600,10 @@ class EasyTierController(
                 EasyTierSwitchRow(stringResource(R.string.layout_dlg_easytier_panel_text_4b503), config.proxyForwardBySystem) { onConfigChange(config.copy(proxyForwardBySystem = it)) }
 
                 EasyTierSwitchSection(stringResource(R.string.layout_dlg_easytier_panel_text_9c403))
+                EasyTierSwitchRow(stringResource(R.string.easytier_auto_start), config.autoStart) { onConfigChange(config.copy(autoStart = it)) }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    EasyTierSwitchRow(stringResource(R.string.easytier_quick_tile), config.quickTile) { onConfigChange(config.copy(quickTile = it)) }
+                }
                 EasyTierSwitchRow(stringResource(R.string.layout_dlg_easytier_panel_text_e7fa3), config.disableEncryption) { onConfigChange(config.copy(disableEncryption = it)) }
                 EasyTierSwitchRow(stringResource(R.string.layout_dlg_easytier_panel_text_c5d9c), config.disableUdpHolePunching) { onConfigChange(config.copy(disableUdpHolePunching = it)) }
                 EasyTierSwitchRow(stringResource(R.string.layout_dlg_easytier_panel_text_8ccac), config.disableSymHolePunching) { onConfigChange(config.copy(disableSymHolePunching = it)) }
@@ -762,8 +755,14 @@ class EasyTierController(
 
     // ==================== 配置管理 ====================
 
-    private fun getEasyTierConfig(): String {
-        val prefs = activity.getSharedPreferences(EASYTIER_PREFS, Context.MODE_PRIVATE)
+    private fun getEasyTierConfig() = readConfig(activity)
+
+    private fun loadConfigurationState(): EasyTierConfigUiState {
+        return EasyTierTomlCodec.parseConfig(getEasyTierConfig()).copy(
+                autoStart = prefs.getBoolean(KEY_AUTO_START, false), quickTile = tileEnabled(activity))
+    }
+
+    private object Defaults {
         val defaultConfig = "instance_name = \"Default\"\n" +
                 "hostname = \"moonlight-V+\"\n" +
                 "ipv4 = \"10.0.0.1/24\"\n" +
@@ -779,22 +778,24 @@ class EasyTierController(
                 "uri = \"tcp://public.easytier.top:11010\"\n" +
                 "\n" +
                 "[flags]\n"
-        return prefs.getString(KEY_TOML_CONFIG, defaultConfig)!!
-    }
-
-    private fun loadConfigurationState(): EasyTierConfigUiState {
-        return EasyTierTomlCodec.parseConfig(getEasyTierConfig())
     }
 
     private fun saveConfiguration(config: EasyTierConfigUiState, showToast: Boolean) {
-        // 保存配置
-        activity.getSharedPreferences(EASYTIER_PREFS, Context.MODE_PRIVATE)
-                .edit()
-                .putString(KEY_TOML_CONFIG, EasyTierTomlCodec.build(config))
+        val editor = prefs.edit()
+        val networkConfig = config.copy(autoStart = false, quickTile = false)
+        if (networkConfig != EasyTierTomlCodec.parseConfig(getEasyTierConfig())) {
+            editor.putString(KEY_TOML_CONFIG, EasyTierTomlCodec.build(networkConfig))
+            EasyTierVpnService.stop()
+        }
+        editor
+                .putBoolean(KEY_AUTO_START, config.autoStart)
                 .apply()
-
-        // 重新初始化
-        initEasyTierManager()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && config.quickTile != tileEnabled(activity)) {
+            activity.packageManager.setComponentEnabledSetting(tileComponent(activity),
+                    if (config.quickTile) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP)
+            if (config.quickTile && showToast) EasyTierTileService.offerTile(activity)
+        }
 
         if (showToast) {
             Toast.makeText(activity, R.string.easytier_config_saved, Toast.LENGTH_LONG).show()
@@ -1062,7 +1063,20 @@ class EasyTierController(
             val txBytes: Long
     )
 
+    private val prefs get() = activity.getSharedPreferences(EASYTIER_PREFS, Context.MODE_PRIVATE)
+
     companion object {
+        private const val KEY_AUTO_START = "auto_start_on_app_launch"
+        internal fun readConfig(context: Context): String = context.getSharedPreferences(EASYTIER_PREFS, Context.MODE_PRIVATE)
+                .getString(KEY_TOML_CONFIG, Defaults.defaultConfig) ?: Defaults.defaultConfig
+        private val runningManager get() = EasyTierVpnService.manager
+        internal val isRunning get() = runningManager != null
+
+        internal fun tileComponent(context: Context) = ComponentName(context, "com.limelight.utils.easytier.EasyTierTileService")
+
+        internal fun tileEnabled(context: Context) = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+                context.packageManager.getComponentEnabledSetting(tileComponent(context)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+
         private const val TAG = "EasyTierController"
         private const val EASYTIER_PREFS = "easytier_preferences"
         private const val KEY_TOML_CONFIG = "toml_config_string"

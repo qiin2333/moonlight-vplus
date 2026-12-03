@@ -2098,7 +2098,13 @@
     <string name="easytier_vpn_permission_required">需要VPN权限才能启动服务。</string>
     <string name="easytier_status_refreshed">状态已刷新</string>
     <string name="easytier_stopped">EasyTier服务已停止</string>
-    <string name="easytier_config_saved">配置已保存，服务已根据新配置重新初始化。</string>
+    <string name="easytier_config_saved">配置已保存。</string>
+    <string name="easytier_auto_start">打开 Moonlight 时自动启动 ET</string>
+    <string name="easytier_quick_tile">启用 ET 系统磁贴</string>
+    <string name="easytier_tile_name">EasyTier</string>
+    <string name="easytier_tile_needs_consent">请先在 Moonlight 中手动启动一次 ET，并允许 VPN 连接。</string>
+    <string name="easytier_tile_hint">请在系统快捷设置的编辑页添加 EasyTier 磁贴。</string>
+    <string name="easytier_start_failed">EasyTier 启动失败，请检查 ET 配置。</string>
     <string name="easytier_show_advanced_flags">显示高级功能标志</string>
     <string name="easytier_hide_advanced_flags">隐藏高级功能标志</string>
     <string name="easytier_loading">获取中…</string>

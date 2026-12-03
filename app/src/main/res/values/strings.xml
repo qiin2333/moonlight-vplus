@@ -2172,7 +2172,13 @@ Tap again to replace it.</string>
     <string name="easytier_vpn_permission_required">VPN permission is required to start the service.</string>
     <string name="easytier_status_refreshed">Status refreshed</string>
     <string name="easytier_stopped">EasyTier service stopped</string>
-    <string name="easytier_config_saved">Configuration saved. Service reinitialized.</string>
+    <string name="easytier_config_saved">Configuration saved.</string>
+    <string name="easytier_auto_start">Start ET when Moonlight opens</string>
+    <string name="easytier_quick_tile">Enable ET Quick Settings tile</string>
+    <string name="easytier_tile_name">EasyTier</string>
+    <string name="easytier_tile_needs_consent">Start ET once in Moonlight and approve the VPN connection first.</string>
+    <string name="easytier_tile_hint">Edit Quick Settings to add the EasyTier tile.</string>
+    <string name="easytier_start_failed">Could not start EasyTier. Check your ET configuration.</string>
     <string name="easytier_show_advanced_flags">Show Advanced Feature Flags</string>
     <string name="easytier_hide_advanced_flags">Hide Advanced Feature Flags</string>
     <string name="easytier_loading">Loading…</string>
