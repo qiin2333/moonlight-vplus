@@ -137,10 +137,9 @@ def recover(repo, tag, dest):
     if rel.get('assets') == []:
         if rel.get('prerelease') is not ('-' in tag):
             raise ValueError('empty release channel differs from tag')
-        if rel.get('body'):
-            if not isinstance(rel['body'], str):
-                raise ValueError('invalid release notes')
-            ensure_unreserved(repo, tag)
+        if rel.get('body') is not None and not isinstance(rel['body'], str):
+            raise ValueError('invalid release notes')
+        ensure_unreserved(repo, tag)
         # Restore the draft before building. Keep any authored notes intact;
         # preflight will add verified APK metadata once the build exists.
         update_empty_release(repo, tag, rel, draft=True)
@@ -174,6 +173,14 @@ NOTES_MARKER = '\n\n<!-- moonlight-vplus:release-artifact -->\n'
 DOWNLOAD_HEADING = '\n### 📦 下载\n'
 
 
+def contains_artifact_metadata(body):
+    # Do not append a second checksum/download section to authored notes.
+    # Match all Markdown heading levels and common checksum spellings.
+    return bool(re.search(
+        r'(?im)^[ \t]{0,3}#{1,6}[ \t]+(?:sha[- \t]?256\b|checksums?\b|(?:📦[ \t]*)?(?:下载|downloads?\b))',
+        body))
+
+
 def draft_notes(body, generated, has_assets):
     if body == generated:
         return generated
@@ -184,10 +191,12 @@ def draft_notes(body, generated, has_assets):
         raise ValueError('draft release notes differ; review and resolve before retrying')
     metadata = NOTES_MARKER + sep[1:] + footer
     if NOTES_MARKER in body:
-        if body.count(NOTES_MARKER) == 1 and body.endswith(metadata):
+        prefix, _, _ = body.partition(NOTES_MARKER)
+        if (body.count(NOTES_MARKER) == 1 and body.endswith(metadata)
+                and not contains_artifact_metadata(prefix)):
             return body
         raise ValueError('draft APK metadata differs; review and resolve before retrying')
-    if has_assets or '### SHA256' in body or '### 📦 下载' in body:
+    if has_assets or contains_artifact_metadata(body):
         raise ValueError('draft release notes differ; review and resolve before retrying')
     return body + metadata
 

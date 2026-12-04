@@ -449,7 +449,7 @@ jobs:
         run: |
           python3 .github/release/publish-release.py verify-draft "$GITHUB_REF_NAME" "$REL_APK" release_notes.md "$RELEASE_CHANNEL"
           bash .github/release/verify-release-tag.sh "$GITHUB_REF_NAME"
-          gh release edit "$GITHUB_REF_NAME" --draft=false -R "$GITHUB_REPOSITORY"
+          gh release edit "$GITHUB_REF_NAME" --tag "$GITHUB_REF_NAME" --draft=false -R "$GITHUB_REPOSITORY"
 
       - name: Sync released version to master
         shell: bash

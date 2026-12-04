@@ -171,6 +171,9 @@ done
 write_release published no
 printf '{"schema":1,"assignments":{"v12.15.32-beta.1":{"versionCode":121531002}}}' > "$MOCK_LEDGER"
 expect_unchanged_failure python3 "$script" recover v12.15.32-beta.1 "$tmp/recovered.apk"
+# Removing notes must not bypass the reservation guard either.
+edit_release '{"body":""}'
+expect_unchanged_failure python3 "$script" recover v12.15.32-beta.1 "$tmp/recovered.apk"
 printf '{"schema":0,"assignments":{}}' > "$MOCK_LEDGER"
 expect_unchanged_failure python3 "$script" recover v12.15.32-beta.1 "$tmp/recovered.apk"
 printf '{"schema":1,"assignments":{}}' > "$MOCK_LEDGER"
@@ -222,8 +225,30 @@ expect_unchanged_failure python3 "$script" preflight v12.15.32-beta.1 "$MOCK_APK
 write_release draft yes
 expect_unchanged_failure python3 "$script" preflight v12.15.32-beta.1 "$MOCK_APK" "$tmp/generated.md" prerelease
 write_release draft no
-edit_release '{"body":"Custom notes\n### SHA256\nold checksum"}'
-expect_unchanged_failure python3 "$script" preflight v12.15.32-beta.1 "$MOCK_APK" "$tmp/generated.md" prerelease
+# A conflicting heading at any Markdown level or in the prefix of a marked
+# footer must fail closed, even if the existing APK/footer itself is valid.
+for heading in '# SHA256' '## SHA-256' '### sha256' '#### Checksums' '##### 📦 下载' '###### Downloads'; do
+  HEADING="$heading" python3 - "$MOCK_RELEASES" <<'PY'
+import json, os, sys
+path = sys.argv[1]
+with open(path) as f: pages = json.load(f)
+pages[0][0]['body'] = 'Custom notes\n' + os.environ['HEADING'] + '\nold checksum\n'
+with open(path, 'w') as f: json.dump(pages, f)
+PY
+  expect_unchanged_failure python3 "$script" preflight v12.15.32-beta.1 "$MOCK_APK" "$tmp/generated.md" prerelease
+done
+for include in no yes; do
+  write_release draft "$include"
+  python3 - "$MOCK_RELEASES" "$tmp/adopted.md" <<'PY'
+import json, sys
+from pathlib import Path
+path, notes = sys.argv[1:]
+with open(path) as f: pages = json.load(f)
+pages[0][0]['body'] = '## SHA256\nold checksum\n' + Path(notes).read_bytes().decode()
+with open(path, 'w') as f: json.dump(pages, f)
+PY
+  expect_unchanged_failure python3 "$script" preflight v12.15.32-beta.1 "$MOCK_APK" "$tmp/generated.md" prerelease
+done
 # Empty placeholders in the wrong channel stay untouched.
 write_release published no
 edit_release '{"body":"", "prerelease":false}'
