@@ -36,6 +36,7 @@ import com.limelight.utils.NetHelper
 import com.limelight.utils.ServerHelper
 import com.limelight.utils.easytier.LanDirectConfig
 import com.limelight.utils.easytier.LanDirectRuntime
+import com.limelight.utils.easytier.LanEnrollmentNetwork
 
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -1122,7 +1123,11 @@ class ComputerManagerService : Service() {
         var shortestCooldownMs = Long.MAX_VALUE
         val probeCandidates = ordered.filter { route ->
             val endpoint = route.endpoint
-            if (direct != null && endpoint == active) return@filter false
+            if (direct != null) {
+                // Quick launch can consume the address published by background polling.
+                val savedLan = endpoint == currentLan || RouteSource.LOCAL in route.sources || RouteSource.MDNS in route.sources
+                if (!savedLan || runCatching { LanEnrollmentNetwork.acquire(this, endpoint.host) }.isFailure) return@filter false
+            }
             if (host.ipv6Disabled && ':' in endpoint.host) return@filter false
             val manual = RouteSource.MANUAL in route.sources
             if (!route.allowsBackgroundProbe(diagnostics.networkType, currentLan, host.preferredRoute)) return@filter false
@@ -1152,7 +1157,9 @@ class ComputerManagerService : Service() {
             val probeJobs = probeCandidates.map { route ->
                 launch(Dispatchers.IO) {
                     val polled = try {
-                        readEndpoint(host, route, generation, epoch)?.let(::ComputerDetails)
+                        readEndpoint(host, route, generation, epoch)
+                            ?.takeIf { direct == null || it.serverInfoTrustedByCert }
+                            ?.let(::ComputerDetails)
                     } catch (e: CancellationException) {
                         currentCoroutineContext().ensureActive()
                         null // The service cancelled the shared work, not this caller.
