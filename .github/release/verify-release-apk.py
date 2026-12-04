@@ -32,6 +32,8 @@ def run(command):
 
 
 def main():
+    from strict_easytier import read_pin, verify_apk
+
     if len(sys.argv) != 4:
         fail('usage: verify-release-apk.py APK VERSION_NAME VERSION_CODE')
     apk = Path(sys.argv[1])
@@ -67,7 +69,10 @@ def main():
     required = ('libmoonlight-core.so', 'libmoonlight_haptics_android.so', 'libmoonlight_usbip.so', 'libpyrowave-shared.so', 'libc++_shared.so')
     with zipfile.ZipFile(apk) as archive:
         for abi in ('arm64-v8a', 'armeabi-v7a'):
-            for library in required:
+            libraries = required
+            if abi == 'arm64-v8a':
+                libraries += ('libeasytier_android_jni.so', 'libeasytier_ffi.so')
+            for library in libraries:
                 name = f'lib/{abi}/{library}'
                 try:
                     info = archive.getinfo(name)
@@ -75,6 +80,7 @@ def main():
                     fail(f'APK is missing required library: {name}')
                 if info.file_size == 0:
                     fail(f'APK contains an empty required library: {name}')
+        verify_apk(archive, read_pin())
     print(f'Verified APK signature, package, version {expected_version} ({expected_code}), and required libraries for both ABIs.')
 
 

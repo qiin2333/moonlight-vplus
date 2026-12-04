@@ -45,8 +45,7 @@ if (hasGoogleServicesJson && (project.hasProperty('enableAnalytics') || gradle.s
     logger.lifecycle("google-services.json not found; skipping Google Services + Crashlytics plugins")
 }
 
-// Strict builds are opt-in and must pin the exact staged JNI. The ordinary
-// build continues to use the repository's legacy JNI and existing behaviour.
+// Opt-in builds add one pinned ARM64 JNI alongside the legacy EasyTier libraries.
 def strictEasyTierDigest = (project.findProperty("strictEasyTierSha256") ?: "").toString()
 def strictEasyTierJniDir = (project.findProperty("strictEasyTierJniDir") ?: "").toString()
 if (strictEasyTierDigest.isEmpty() != strictEasyTierJniDir.isEmpty()) {
@@ -64,19 +63,16 @@ if (!strictEasyTierDigest.isEmpty()) {
         md.digest().collect { String.format("%02x", it & 0xff) }.join()
     }
     def staged = file(strictEasyTierJniDir)
-    def strictLib = new File(staged, "arm64-v8a/libeasytier_android_jni.so")
-    if (!strictLib.isFile() || sha256(strictLib) != strictEasyTierDigest) {
+    def jniLibs = new File(staged, "jniLibs")
+    def strictLib = new File(jniLibs, "arm64-v8a/libeasytier_strict_android_jni.so")
+    if (fileTree(jniLibs).matching { include "**/*.so" }.files != ([strictLib] as Set) ||
+            !strictLib.isFile() || sha256(strictLib) != strictEasyTierDigest) {
         throw new GradleException("Staged strict JNI is missing or does not match strictEasyTierSha256")
     }
-    // setSrcDirs replaces the whole directory: preserve all other shipped libs.
-    fileTree("src/main/jniLibs").matching { include "**/*.so" }.files.each { original ->
-        def relative = file("src/main/jniLibs").toPath().relativize(original.toPath()).toString()
-        if (relative.replace('\\', '/') != "arm64-v8a/libeasytier_android_jni.so") {
-            def replacement = new File(staged, relative)
-            if (!replacement.isFile() || sha256(replacement) != sha256(original)) {
-                throw new GradleException("Staged JNI directory must preserve ${relative}")
-            }
-        }
+    def notices = new File(staged, "assets/open_source_notices")
+    if (!new File(notices, "strict-easytier.json").isFile() ||
+            !new File(notices, "strict-easytier-LICENSE.txt").isFile()) {
+        throw new GradleException("Staged strict JNI requires corresponding-source and license notices")
     }
 }
 
@@ -139,8 +135,9 @@ android {
     }
 
     if (!strictEasyTierDigest.isEmpty()) {
-        packaging { jniLibs { keepDebugSymbols += ["**/libeasytier_android_jni.so"] } }
-        sourceSets.main.jniLibs.setSrcDirs([file(strictEasyTierJniDir)])
+        packaging { jniLibs { keepDebugSymbols += ["**/libeasytier_strict_android_jni.so"] } }
+        sourceSets.main.jniLibs.srcDir(new File(file(strictEasyTierJniDir), "jniLibs"))
+        sourceSets.main.assets.srcDir(new File(file(strictEasyTierJniDir), "assets"))
     }
 
     productFlavors {

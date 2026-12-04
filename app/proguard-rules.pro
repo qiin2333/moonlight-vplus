@@ -7,8 +7,9 @@
 # Moonlight common
 -keep class com.limelight.nvstream.jni.* {*;}
 
-# Native entry points are selected by their JNI names in both core variants.
+# The manual VPN and application-level direct runtimes have separate JNI names.
 -keep class com.easytier.jni.EasyTierJNI { *; }
+-keep class com.easytier.jni.StrictEasyTierJNI { *; }
 
 # Okio
 -keep class sun.misc.Unsafe {*;}
