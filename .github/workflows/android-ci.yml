@@ -168,8 +168,14 @@ jobs:
           google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
           cache-scope: release-validation
 
+      - name: Stage pinned strict EasyTier JNI
+        run: python3 .github/release/strict_easytier.py stage "$RUNNER_TEMP/strict-easytier" "$GITHUB_ENV"
+
       - name: Build NonRoot Release validation APK
         run: ./gradlew :app:assembleNonRootRelease --stacktrace
+
+      - name: Check packaged strict EasyTier JNI
+        run: python3 .github/release/strict_easytier.py verify app/build/outputs/apk/nonRoot/release/*.apk
 
       - name: Upload Release validation APK
         uses: actions/upload-artifact@v4
@@ -347,6 +353,10 @@ jobs:
             "$NEW_VERSION_CODE"
           echo "VERSION_CODE=$NEW_VERSION_CODE" >> "$GITHUB_ENV"
           echo "Updated release version (floor was $FLOOR from $FLOOR_SRC)"
+
+      - name: Stage pinned strict EasyTier JNI
+        if: steps.existing_release.outputs.published != 'true'
+        run: python3 .github/release/strict_easytier.py stage "$RUNNER_TEMP/strict-easytier" "$GITHUB_ENV"
 
       - name: Decode keystore for Release
         if: steps.existing_release.outputs.published != 'true'

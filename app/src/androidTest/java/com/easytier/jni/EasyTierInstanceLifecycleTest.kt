@@ -31,7 +31,7 @@ class EasyTierInstanceLifecycleTest {
         enable_ipv6 = false
     """.trimIndent()
 
-    private fun instances(): JSONObject = JSONObject(requireNotNull(EasyTierJNI.listInstances(256)))
+    private fun instances(): JSONObject = JSONObject(requireNotNull(StrictEasyTierJNI.listInstances(256)))
 
     private fun waitUntil(message: String, condition: () -> Boolean) {
         val deadline = System.nanoTime() + 15_000_000_000L
@@ -45,8 +45,8 @@ class EasyTierInstanceLifecycleTest {
     @Test
     fun strictRuntimeExposesTheExpectedJniVersionAndSnapshot() {
         assumeTrue(LanDirectRuntime.isFeatureEnabled())
-        assertEquals(1, EasyTierJNI.strictDataVersion())
-        val snapshot = EasyTierJNI.collectNetworkInfos(256)
+        assertEquals(1, StrictEasyTierJNI.strictDataVersion())
+        val snapshot = StrictEasyTierJNI.collectNetworkInfos(256)
         assertNotNull(JSONObject(requireNotNull(snapshot)))
     }
 
@@ -57,18 +57,39 @@ class EasyTierInstanceLifecycleTest {
         val first = "probe-a-$suffix"
         val second = "probe-b-$suffix"
         try {
-            assertEquals(0, EasyTierJNI.runNetworkInstance(config(first, "10.198.40.1")))
-            assertEquals(0, EasyTierJNI.runNetworkInstance(config(second, "10.198.41.1")))
+            assertEquals(0, StrictEasyTierJNI.runNetworkInstance(config(first, "10.198.40.1")))
+            assertEquals(0, StrictEasyTierJNI.runNetworkInstance(config(second, "10.198.41.1")))
             waitUntil("Both instances must start") { instances().has(first) && instances().has(second) }
-            assertEquals(0, EasyTierJNI.deleteNetworkInstance(first))
+            assertEquals(0, StrictEasyTierJNI.deleteNetworkInstance(first))
             waitUntil("Only the requested instance must stop") { !instances().has(first) && instances().has(second) }
             val remaining = instances()
             assertFalse(remaining.has(first))
             assertTrue(remaining.has(second))
         } finally {
-            runCatching { EasyTierJNI.deleteNetworkInstance(first) }
-            runCatching { EasyTierJNI.deleteNetworkInstance(second) }
+            runCatching { StrictEasyTierJNI.deleteNetworkInstance(first) }
+            runCatching { StrictEasyTierJNI.deleteNetworkInstance(second) }
         }
     }
 
+    @Test
+    fun stoppingTheManualRuntimeKeepsTheStrictInstance() {
+        assumeTrue(LanDirectRuntime.isFeatureEnabled())
+        val suffix = UUID.randomUUID().toString().replace("-", "")
+        val manual = "manual-$suffix"
+        val strict = "strict-$suffix"
+        try {
+            assertEquals(0, EasyTierJNI.runNetworkInstance(config(manual, "10.198.40.1")))
+            assertEquals(0, StrictEasyTierJNI.runNetworkInstance(config(strict, "10.198.41.1")))
+            waitUntil("The manual and strict instances must start in their own runtimes") {
+                val manualInstances = JSONObject(EasyTierJNI.collectNetworkInfos()).optJSONObject("map")
+                manualInstances?.has(manual) == true && !manualInstances.has(strict) &&
+                        instances().has(strict) && !instances().has(manual)
+            }
+            assertEquals(0, EasyTierJNI.stopAllInstances())
+            assertTrue(instances().has(strict))
+        } finally {
+            runCatching { EasyTierJNI.stopAllInstances() }
+            runCatching { StrictEasyTierJNI.deleteNetworkInstance(strict) }
+        }
+    }
 }
