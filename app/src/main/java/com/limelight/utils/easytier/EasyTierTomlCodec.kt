@@ -170,7 +170,7 @@ internal object EasyTierTomlCodec {
                 .filter { it.isNotEmpty() }
     }
 
-    private fun tomlQuoted(value: String): String {
+    fun tomlQuoted(value: String): String {
         val escaped = StringBuilder()
         for (char in value) {
             when (char) {

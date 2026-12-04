@@ -1,0 +1,161 @@
+package com.limelight.utils.easytier
+
+import android.content.Context
+import android.os.Build
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import androidx.core.util.AtomicFile
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
+import org.json.JSONObject
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.security.KeyStore
+import java.security.MessageDigest
+import java.security.cert.CertificateFactory
+import java.security.cert.X509Certificate
+import java.util.UUID
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+@RunWith(AndroidJUnit4::class)
+@SdkSuppress(minSdkVersion = Build.VERSION_CODES.M)
+class LanEnrollmentStoreRecoveryDeviceTest {
+    @Test
+    fun interruptedFirstCommitCanReuseExistingAlias() = withFixture { fixture ->
+        val (iv, encrypted) = seal(fixture.key, byteArrayOf(82))
+        fixture.file.startWrite().use { it.write(byteArrayOf(1, 2, 3)) }
+        assertFalse(fixture.file.baseFile.exists())
+
+        val pending = fixture.prepare()
+        assertNull(pending.legacyKeyRecordId)
+        assertEquals(pending, fixture.prepare())
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, fixture.key, GCMParameterSpec(128, iv))
+        assertArrayEquals(byteArrayOf(82), cipher.doFinal(encrypted))
+
+        val configuration = fixture.config(listOf("tcp://discovery.example.invalid:11010"))
+        val enrolled = LanEnrollmentStore.activate(fixture.context, pending, configuration, expected = null)
+        assertEquals(configuration.discoveryBackupPeers, enrolled.discoveryBackupPeers)
+        fixture.file.startWrite().use { it.write(byteArrayOf(4, 5, 6)) }
+        assertEquals(enrolled, LanEnrollmentStore.read(fixture.context, fixture.hostUuid, fixture.cert, fixture.cert))
+        assertEquals(pending, fixture.prepare())
+        LanEnrollmentStore.withPrivateKey(fixture.context, enrolled) { key ->
+            assertTrue(EasyTierDeviceKey.matches(key, LanEnrollmentProof.decodeHex(pending.clientPublicKeyHex)))
+        }
+
+        val saved = fixture.file.baseFile.readBytes()
+        fixture.store.deleteEntry(fixture.alias)
+        assertTrue(runCatching { fixture.prepare() }.isFailure)
+        assertFalse(fixture.store.containsAlias(fixture.alias))
+        assertArrayEquals(saved, fixture.file.baseFile.readBytes())
+    }
+
+    @Test
+    fun legacyRecordKeepsItsKeyWhenRecoveredFromAtomicBackup() = withFixture { fixture ->
+        EasyTierDeviceKey.generate().use { pair ->
+            val id = fixture.storageId
+            val alias = "vplus-ez-enrollment-v1-$id"
+            val keyFile = File(fixture.keyDir, "$id.v1")
+            try {
+                val magic = "VPEZKEY1".toByteArray(Charsets.US_ASCII) + byteArrayOf(1)
+                val hostHash = LanEnrollmentProof.decodeHex(fixture.certHash)
+                val aad = "VPLUS-ENROLL-KEY-STORE-V1\u0000".toByteArray(Charsets.US_ASCII) + magic +
+                    id.toByteArray(Charsets.US_ASCII) + hostHash + pair.publicKey
+                val (keyIv, sealedKey) = seal(createKey(alias), pair.privateKey, aad)
+                check(fixture.keyDir.isDirectory || fixture.keyDir.mkdirs())
+                keyFile.writeBytes(magic + hostHash + pair.publicKey + keyIv + sealedKey)
+                val json = JSONObject().put("version", 1).put("state", "pending")
+                    .put("host_uuid", fixture.hostUuid)
+                    .put("host_certificate_sha256", fixture.certHash)
+                    .put("client_certificate_sha256", fixture.certHash)
+                    .put("client_public_key", LanEnrollmentProof.encodeHex(pair.publicKey))
+                    .put("key_record_id", id)
+                val (iv, encrypted) = seal(fixture.key, json.toString().toByteArray(Charsets.UTF_8),
+                    fixture.storageId.toByteArray(Charsets.US_ASCII))
+                File(fixture.file.baseFile.path + ".bak").writeBytes("VPLANS01".toByteArray(Charsets.US_ASCII) + iv + encrypted)
+
+                val identity = fixture.prepare()
+                assertEquals(id, identity.legacyKeyRecordId)
+                val record = LanEnrollmentStore.activate(fixture.context, identity, fixture.config(), expected = null)
+                assertTrue(record.discoveryBackupPeers.isEmpty())
+                LanEnrollmentStore.withPrivateKey(fixture.context, record) { key ->
+                    assertArrayEquals(pair.privateKey, key)
+                }
+            } finally {
+                keyFile.delete()
+                if (fixture.store.containsAlias(alias)) fixture.store.deleteEntry(alias)
+            }
+        }
+    }
+
+    private fun withFixture(action: (Fixture) -> Unit) {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val cert = instrumentation.context.assets.open("enrollment/test-only-server-cert.pem").use {
+            CertificateFactory.getInstance("X.509").generateCertificate(it) as X509Certificate
+        }
+        val fixture = Fixture(instrumentation.targetContext, cert)
+        try {
+            createKey(fixture.alias)
+            action(fixture)
+        } finally {
+            val baseFile = fixture.file.baseFile
+            baseFile.delete()
+            File(baseFile.path + ".new").delete()
+            File(baseFile.path + ".bak").delete()
+            if (fixture.store.containsAlias(fixture.alias)) fixture.store.deleteEntry(fixture.alias)
+        }
+    }
+
+    private fun createKey(alias: String): SecretKey {
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            .setKeySize(256).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
+        return generator.generateKey()
+    }
+
+    private fun seal(key: SecretKey, plain: ByteArray, aad: ByteArray? = null): Pair<ByteArray, ByteArray> {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, key)
+        aad?.let(cipher::updateAAD)
+        return cipher.iv to cipher.doFinal(plain)
+    }
+
+    private class Fixture(val context: Context, val cert: X509Certificate) {
+        val hostUuid = UUID.randomUUID().toString()
+        val certHash = digest(cert.encoded)
+        val storageId = digest("VPLUS-LAN-ENROLLMENT-V1\u0000$hostUuid\u0000$certHash\u0000$certHash".toByteArray(Charsets.UTF_8))
+        val alias = "vplus-lan-enrollment-$storageId"
+        private val directory = File(context.noBackupFilesDir, "lan-enrollment-v1").also { check(it.isDirectory || it.mkdirs()) }
+        val keyDir = File(directory, "keys")
+        val file = AtomicFile(File(directory, "$storageId.bin"))
+        val store: KeyStore get() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val key: SecretKey get() = store.getKey(alias, null) as SecretKey
+
+        fun prepare() = LanEnrollmentStore.prepare(context, hostUuid, cert, cert)
+
+        fun config(backupPeers: List<String> = emptyList()) = EasyTierDeviceKey.generate().use { host ->
+            val body = JSONObject()
+                .put("version", 1)
+                .put("network_name", "review-test")
+                .put("host_public_key", LanEnrollmentProof.encodeHex(host.publicKey))
+                .put("host_virtual_ipv4", "100.110.0.1")
+                .put("client_virtual_ipv4", "100.110.0.2")
+                .put("discovery_peer", "udp://discovery.example.invalid:11010")
+                .put("http_port", 47989)
+            LanEnrollmentProtocol.configuration(body.toString(), backupPeers)
+        }
+
+        private fun digest(bytes: ByteArray) = LanEnrollmentProof.encodeHex(MessageDigest.getInstance("SHA-256").digest(bytes))
+    }
+}

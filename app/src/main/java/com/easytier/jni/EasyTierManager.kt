@@ -55,11 +55,24 @@ class EasyTierManager(
 
     fun stop() {
         if (!isRunning) return
+        if (com.limelight.BuildConfig.LAN_STRICT_EASYTIER_SHA256.isNotEmpty()) {
+            try {
+                if (EasyTierJNI.deleteNetworkInstance(instanceName) != 0) {
+                    Log.e(TAG, "Unable to stop the requested EasyTier instance")
+                    return
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Unable to stop the requested EasyTier instance", e)
+                return
+            }
+        }
         isRunning = false
         handler.removeCallbacks(monitorRunnable)
         try {
             stopVpnService()
-            EasyTierJNI.stopAllInstances()
+            if (com.limelight.BuildConfig.LAN_STRICT_EASYTIER_SHA256.isEmpty()) {
+                EasyTierJNI.stopAllInstances()
+            }
             latestNetworkInfoJson = null
             currentIpv4 = null
             currentProxyCidrs.clear()
@@ -70,7 +83,11 @@ class EasyTierManager(
 
     private fun monitorNetworkStatus() {
         try {
-            val infosJson = EasyTierJNI.collectNetworkInfos()
+            val infosJson = if (com.limelight.BuildConfig.LAN_STRICT_EASYTIER_SHA256.isNotEmpty()) {
+                EasyTierJNI.collectNetworkInfos(256) ?: ""
+            } else {
+                EasyTierJNI.collectNetworkInfos()
+            }
             latestNetworkInfoJson = infosJson
 
             if (infosJson.isNullOrEmpty()) {
@@ -195,6 +212,10 @@ class EasyTierManager(
     private fun resolveInstanceInfo(root: JSONObject): JSONObject? {
         val instances = root.optJSONObject("map") ?: return null
         instances.optJSONObject(instanceName)?.let { return it }
+
+        // A strict build can have an independent no-TUN instance. Never use
+        // that instance's snapshot to configure the legacy VPN instance.
+        if (com.limelight.BuildConfig.LAN_STRICT_EASYTIER_SHA256.isNotEmpty()) return null
 
         val keys = instances.keys()
         while (keys.hasNext()) {

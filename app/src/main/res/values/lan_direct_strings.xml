@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lan_direct_connect_title">Connecting</string>
+    <string name="lan_direct_connect_message">Establishing a direct connection…</string>
+    <string name="lan_direct_connect_failed">Unable to establish a direct remote connection</string>
+    <string name="easytier_remote_streaming_tip_label">Remote streaming help</string>
+    <string name="easytier_remote_streaming_tip">For hosts that support remote direct connections, pair once on the same network. When away, open the host card to stream without starting EasyTier here.</string>
+</resources>

@@ -93,6 +93,9 @@ import com.limelight.utils.HostCacheKey
 import com.limelight.utils.Dialog
 import com.limelight.utils.FrameMetricsLogger
 import com.limelight.utils.ServerHelper
+import com.limelight.utils.easytier.LanDirectConfig
+import com.limelight.utils.easytier.LanDirectRuntime
+import com.limelight.utils.easytier.LanEnrollmentNetwork
 import com.limelight.utils.ShortcutHelper
 import com.limelight.utils.SoftBackgroundColorExtractor
 import com.limelight.utils.SpinnerDialog
@@ -142,6 +145,13 @@ internal fun authenticatedSessionRoute(host: ComputerDetails, selected: HostRout
 
 internal fun ComputerDetails.allowsSessionRoute(route: HostRoute): Boolean =
     !(ipv6Disabled && ':' in route.endpoint.host) && knownRoutes().any { it.endpoint == route.endpoint }
+
+internal fun ComputerDetails.refreshSessionGameFrom(details: ComputerDetails): Boolean {
+    if (uuid == null || uuid != details.uuid || serverCert == null || serverCert != details.serverCert ||
+        !details.hasTrustedRouteState(forPairing = false)) return false
+    runningGameId = details.runningGameId
+    return true
+}
 
 internal data class AppViewDisplayTarget(val endpoint: ComputerDetails.AddressTuple, val httpsPort: Int, val certificate: X509Certificate)
 
@@ -222,6 +232,9 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         const val SELECTED_ADDRESS_EXTRA = "SelectedAddress"
         const val SELECTED_PORT_EXTRA = "SelectedPort"
         const val SELECTED_HTTPS_PORT_EXTRA = "SelectedHttpsPort"
+        const val STRICT_DIRECT_EXTRA = "StrictDirect"
+        internal const val VERIFIED_LAN_NETWORK_EXTRA = "VerifiedLanNetwork"
+        internal const val VERIFIED_LAN_CERT_EXTRA = "VerifiedLanCert"
 
         // ==================== 布局常量 ====================
         private const val DEFAULT_VERTICAL_SPAN_COUNT = 2
@@ -323,7 +336,11 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                     val selectedAddress = intent.getStringExtra(SELECTED_ADDRESS_EXTRA)
                     val selectedPort = intent.getIntExtra(SELECTED_PORT_EXTRA, -1)
                     val selectedHttpsPort = intent.getIntExtra(SELECTED_HTTPS_PORT_EXTRA, 0)
+                    val direct = LanDirectRuntime.activeAddress(comp)
+                    if (intent.getBooleanExtra(STRICT_DIRECT_EXTRA, false) &&
+                        (direct == null || direct.address != selectedAddress || direct.port != selectedPort)) return@withContext false
                     sessionRoute = restoreAppViewRoute(comp, selectedAddress, selectedPort, selectedHttpsPort)
+                    if (!isSelectedLanCurrent(comp, sessionRoute)) return@withContext false
                     computer = sessionRoute?.let(comp::forRoute) ?: ComputerDetails(comp)
 
                     shortcutHelper.createAppViewShortcut(computer!!, true, intent.getBooleanExtra(NEW_PAIR_EXTRA, false))
@@ -433,8 +450,34 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         binder.getComputerSnapshot(uuidString)?.let { prepareAppListPoller(it, resume = true) }
     }
 
+    private fun isSelectedLanCurrent(details: ComputerDetails, route: HostRoute?): Boolean {
+        if (!intent.hasExtra(VERIFIED_LAN_NETWORK_EXTRA)) return true
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return false
+        val endpoint = route?.endpoint ?: return false
+        val certificate = intent.getByteArrayExtra(VERIFIED_LAN_CERT_EXTRA) ?: return false
+        if (endpoint.host != intent.getStringExtra(SELECTED_ADDRESS_EXTRA) ||
+            endpoint.httpPort != intent.getIntExtra(SELECTED_PORT_EXTRA, 0) ||
+            route.httpsPort != intent.getIntExtra(SELECTED_HTTPS_PORT_EXTRA, 0)) return false
+        return try {
+            details.serverCert?.encoded?.contentEquals(certificate) == true &&
+                LanEnrollmentNetwork.acquire(this, endpoint.host).network.networkHandle ==
+                intent.getLongExtra(VERIFIED_LAN_NETWORK_EXTRA, 0)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun prepareAppListPoller(details: ComputerDetails, resume: Boolean = false): Boolean {
         val route = sessionRoute
+        if (!isSelectedLanCurrent(details, route)) {
+            finishDisconnected()
+            return false
+        }
+        if (intent.getBooleanExtra(STRICT_DIRECT_EXTRA, false) &&
+            (route == null || LanDirectRuntime.activeAddress(details) != route.endpoint.asTuple())) {
+            finishDisconnected()
+            return false
+        }
         if (route != null && !details.allowsSessionRoute(route)) {
             finishDisconnected()
             return false
@@ -458,16 +501,20 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
     private fun handleComputerUpdate(details: ComputerDetails) {
         if (!prepareAppListPoller(details)) return
         val route = sessionRoute
-        if (details.state == ComputerDetails.State.OFFLINE) {
+        val offline = details.state == ComputerDetails.State.OFFLINE
+        val verifiedLan = intent.hasExtra(VERIFIED_LAN_NETWORK_EXTRA)
+        val differentRoute = verifiedLan && route != null &&
+            (details.activeAddress != route.endpoint.asTuple() || details.httpsPort != route.httpsPort)
+        if (offline || differentRoute) {
             if (route == null) {
                 finishDisconnected()
             } else {
-                // The app-list poller can publish a fresh list while ordinary host discovery
-                // still sees this PC offline. Keep the selected endpoint and its verified state.
+                // The app-list reply uses the selected route even when background discovery does not.
                 val session = computer ?: details.forRoute(route)
                 details.rawAppList?.let { session.rawAppList = it }
+                val currentGame = differentRoute && session.refreshSessionGameFrom(details)
                 displayAppListUpdate(session)
-                confirmSessionReachability(route)
+                if (offline || (differentRoute && !currentGame)) confirmSessionReachability(route)
             }
             return
         }
@@ -479,7 +526,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
             return
         }
 
-        if (route != null) {
+        if (route != null && !verifiedLan) {
             val fresh = authenticatedSessionRoute(details, route)
             val reported = details.savedRoutes.find { it.endpoint == route.endpoint }
             if (fresh.httpsPort != route.httpsPort) {
@@ -522,6 +569,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                     if (latest.state == ComputerDetails.State.OFFLINE) finishDisconnected()
                     return@launch
                 }
+                if (!isSelectedLanCurrent(verified, result.route)) return@launch
                 verified.rawAppList = latest.rawAppList ?: computer?.rawAppList
                 useSession(verified)
                 updateSessionRoute(result.route, verified)
@@ -1434,30 +1482,40 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         useVdd: Boolean?,
         forceResumeCurrentSession: Boolean
     ) {
-        if (appSettingsManager != null) {
-            // 使用AppSettingsManager统一管理启动逻辑
-            val startIntent = appSettingsManager?.createStartIntentWithLastSettingsIfEnabled(
-                    this, app.app, comp, binder,
-                    useVdd = useVdd,
-                    forceResumeCurrentSession = forceResumeCurrentSession)
-            if (displayName != null) {
-                startIntent?.putExtra(Game.EXTRA_DISPLAY_NAME, displayName)
+        val target = if (intent.hasExtra(VERIFIED_LAN_NETWORK_EXTRA)) {
+            val route = sessionRoute
+            val current = binder.getComputerSnapshot(uuidString)
+            if (route == null || current == null || current.serverCert != comp.serverCert ||
+                !isSelectedLanCurrent(current, route)) {
+                finishDisconnected()
+                return
             }
-            // 传递屏幕组合模式
-            startIntent?.let { addScreenCombinationModeToIntent(it) }
-            startIntent?.let { startActivity(it) }
-        } else {
-            // 回退到默认方式启动
-            val startIntent = ServerHelper.createStartIntent(
-                    this, app.app, comp, binder,
-                    useVdd = useVdd,
-                    forceResumeCurrentSession = forceResumeCurrentSession)
-            if (displayName != null) {
-                startIntent.putExtra(Game.EXTRA_DISPLAY_NAME, displayName)
-            }
-            addScreenCombinationModeToIntent(startIntent)
-            startActivity(startIntent)
+            comp.forRoute(route)
+        } else comp
+        val direct = LanDirectRuntime.activeAddress(target)?.takeIf { it == target.activeAddress }
+        if (intent.getBooleanExtra(STRICT_DIRECT_EXTRA, false) &&
+            (direct == null || sessionRoute?.endpoint?.asTuple() != direct)) {
+            Toast.makeText(this, R.string.lan_direct_connect_failed, Toast.LENGTH_SHORT).show()
+            return
         }
+        val startIntent = if (appSettingsManager != null) {
+            appSettingsManager?.createStartIntentWithLastSettingsIfEnabled(
+                this, app.app, target, binder, useVdd = useVdd,
+                forceResumeCurrentSession = forceResumeCurrentSession) ?: return
+        } else {
+            ServerHelper.createStartIntent(this, app.app, target, binder,
+                useVdd = useVdd, forceResumeCurrentSession = forceResumeCurrentSession)
+        }
+        if (direct != null) {
+            if (LanDirectRuntime.activeAddress(target) != direct) {
+                Toast.makeText(this, R.string.lan_direct_connect_failed, Toast.LENGTH_SHORT).show()
+                return
+            }
+            startIntent.putExtra(Game.EXTRA_HTTPS_PORT, direct.port + LanDirectConfig.HTTPS_OFFSET)
+        }
+        if (displayName != null) startIntent.putExtra(Game.EXTRA_DISPLAY_NAME, displayName)
+        addScreenCombinationModeToIntent(startIntent)
+        startActivity(startIntent)
     }
 
     /**

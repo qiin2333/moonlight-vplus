@@ -1,0 +1,375 @@
+package com.limelight.utils.easytier
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.os.Build
+import android.os.SystemClock
+import android.util.AtomicFile
+import androidx.annotation.WorkerThread
+import com.easytier.jni.EasyTierJNI
+import com.limelight.BuildConfig
+import com.limelight.LimeLog
+import com.limelight.binding.PlatformBinding
+import com.limelight.nvstream.http.ComputerDetails
+import com.limelight.nvstream.http.PairingManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import org.bouncycastle.util.encoders.Base64
+import org.json.JSONObject
+import java.io.File
+import java.io.InputStream
+import java.net.Inet4Address
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.net.Socket
+import java.security.MessageDigest
+import java.security.cert.X509Certificate
+import java.util.UUID
+import java.util.zip.ZipFile
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.SSLSocketFactory
+
+/** Starts a process-owned, no-TUN instance for one authenticated Sunshine host. */
+internal object LanDirectRuntime {
+    sealed interface Result {
+        data object Failed : Result
+        data class Connected(val details: ComputerDetails, internal val instance: String) : Result
+    }
+
+    class OpenAttempt internal constructor(val host: ComputerDetails, val uuid: String, val certificate: X509Certificate) {
+        @Volatile var retired = false
+    }
+
+    private data class Active(val enrollment: LanEnrollmentRecord, val hostCert: X509Certificate,
+                              val instance: String, val credentialFile: AtomicFile) {
+        @Volatile var retired = false
+        var pendingOpens = 0
+        var handedOff = false
+        val port: Int get() = enrollment.httpPort
+    }
+
+    private const val LIBRARY = "libeasytier_android_jni.so"
+    // Keep one native instance alive across several native NAT-probing retries.
+    private const val CONNECT_TIMEOUT_MS = 65_000L
+    private const val ROUTE_POLL_INTERVAL_MS = 300L
+    private const val SOCKET_TIMEOUT_MS = 1_000
+    private val lock = Any()
+    // Retirement must remain independent of the native connection timeout.
+    // No network work or host-service calls may run under this lock.
+    private val publicationLock = Any()
+    private val opening = mutableSetOf<OpenAttempt>()
+    @Volatile private var active: Active? = null
+
+    /** Called while the host service has validated the current pairing. */
+    fun beginOpen(host: ComputerDetails): OpenAttempt? {
+        val uuid = host.uuid ?: return null
+        val certificate = host.serverCert ?: return null
+        return synchronized(publicationLock) {
+            OpenAttempt(host, uuid, certificate).also { opening.add(it) }
+        }
+    }
+
+    fun endOpen(attempt: OpenAttempt) {
+        synchronized(publicationLock) { opening.remove(attempt) }
+    }
+
+    internal fun <T> publishIfCurrent(attempt: OpenAttempt, publish: () -> T): T? = synchronized(publicationLock) {
+        if (attempt.shouldStop() || attempt !in opening) null else publish()
+    }
+
+    private fun OpenAttempt.shouldStop(): Boolean = retired || Thread.currentThread().isInterrupted
+
+    /** Build capability gate; the exact binary is verified before it is executed. */
+    fun isFeatureEnabled(): Boolean = supportsStrictBuild(
+        BuildConfig.LAN_STRICT_EASYTIER_SHA256, Build.VERSION.SDK_INT,
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && android.os.Process.is64Bit(), Build.SUPPORTED_ABIS.firstOrNull())
+
+    internal fun supportsStrictBuild(digest: String, sdk: Int, is64Bit: Boolean, firstAbi: String?): Boolean =
+        digest.matches(Regex("[0-9a-f]{64}")) && sdk >= 23 && is64Bit && firstAbi == "arm64-v8a"
+
+    /** No address is returned for any other host, even if its ports match. */
+    fun activeAddress(host: ComputerDetails): ComputerDetails.AddressTuple? {
+        val active = active ?: return null
+        if (active.retired || active.enrollment.hostUuid != host.uuid || active.hostCert != host.serverCert) return null
+        return ComputerDetails.AddressTuple(LanDirectConfig.LOOPBACK, active.port)
+    }
+
+    @WorkerThread
+    fun connect(context: Context, attempt: OpenAttempt): Result = synchronized(lock) {
+        if (attempt.shouldStop()) return@synchronized Result.Failed
+        if (!isFeatureEnabled()) return@synchronized Result.Failed
+        val host = attempt.host
+        val hostUuid = attempt.uuid
+        val hostCert = attempt.certificate
+        val application = context.applicationContext
+        try {
+            val crypto = PlatformBinding.getCryptoProvider(application)
+            val record = LanEnrollmentStore.read(application, hostUuid, hostCert, crypto.getClientCertificate())
+                ?: return@synchronized Result.Failed
+            val pin = LanEnrollmentProof.decodeHex(record.hostCertificateSha256)
+            val tls = EnrollmentTlsTrust.create(pin, arrayOf(EnrollmentTlsTrust.clientKeyManager(crypto)))
+            try {
+                val current = active
+                if (current != null && !current.retired && current.enrollment == record && current.hostCert == hostCert &&
+                    hasDirectRoute(current) && acceptsPinnedHost(tls.context.socketFactory, current.port)) {
+                    val result = Result.Connected(throughDirectConnection(host, current.port), current.instance)
+                    return@synchronized publishIfCurrent(attempt) {
+                        if (current.retired) Result.Failed else {
+                            current.pendingOpens++
+                            result
+                        }
+                    } ?: Result.Failed
+                }
+                if (attempt.shouldStop()) return@synchronized Result.Failed
+                val connectivity = application.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                val attemptNetwork = LanEnrollmentNetwork.activeNetwork(connectivity) ?: return@synchronized Result.Failed
+                if (!stopLocked() || !isVerifiedNativeRuntime(application) ||
+                    !hasNonOverlappingNetwork(connectivity, attemptNetwork, record.clientVirtualIpv4) ||
+                    LanEnrollmentNetwork.activeNetwork(connectivity) != attemptNetwork) {
+                    return@synchronized Result.Failed
+                }
+                val instance = "vplus-lan-${UUID.randomUUID()}"
+                val file = AtomicFile(File(application.noBackupFilesDir, "$instance-public-host.json"))
+                val path = Active(record, hostCert, instance, file)
+                var startAttempted = false
+                try {
+                    val publicKey = Base64.toBase64String(LanEnrollmentProof.decodeHex(record.hostPublicKeyHex))
+                    val credentials = LanDirectConfig.trustedHostsFile(publicKey, System.currentTimeMillis() / 1000)
+                    val output = file.startWrite()
+                    try {
+                        output.write(credentials.toByteArray(Charsets.UTF_8))
+                        file.finishWrite(output)
+                    } catch (e: Exception) {
+                        file.failWrite(output)
+                        throw e
+                    }
+                    val started = LanEnrollmentStore.withPrivateKey(application, record) { privateKey ->
+                        val config = LanDirectConfig.render(instance, record, privateKey, file.baseFile.absolutePath)
+                        if (attempt.shouldStop()) return@withPrivateKey false
+                        startAttempted = true
+                        EasyTierJNI.runNetworkInstance(config) == 0
+                    }
+                    if (!started) return@synchronized Result.Failed
+                    if (!awaitPinnedHost(tls.context.socketFactory, path, connectivity, attemptNetwork, attempt)) {
+                        return@synchronized Result.Failed
+                    }
+                    val result = Result.Connected(throughDirectConnection(host, path.port), path.instance)
+                    publishIfCurrent(attempt) {
+                        path.pendingOpens++
+                        active = path
+                        result
+                    } ?: Result.Failed
+                } finally {
+                    if (active !== path) {
+                        if (!startAttempted || deleteNativeInstance(instance)) {
+                            file.delete()
+                        } else {
+                            // Keep ownership until a later attempt can confirm the stop.
+                            path.retired = true
+                            active = path
+                            LimeLog.warning("Could not stop the unfinished EasyTier direct instance")
+                        }
+                    }
+                }
+            } finally {
+                pin.fill(0)
+            }
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            Result.Failed
+        } catch (_: Exception) {
+            Result.Failed
+        } catch (_: LinkageError) {
+            Result.Failed
+        }
+    }
+
+    /** Close an abandoned instance only after every pending opener has released it. */
+    fun finishOpen(connection: Result.Connected, handedOff: Boolean) = synchronized(lock) {
+        val path = active?.takeIf { it.instance == connection.instance } ?: return@synchronized
+        path.pendingOpens--
+        path.handedOff = path.handedOff || handedOff
+        if (path.pendingOpens == 0 && !path.handedOff) {
+            path.retired = true
+            if (!stopLocked()) LimeLog.warning("Could not stop the cancelled EasyTier direct instance")
+        }
+    }
+
+    /** Withdraw a removed pairing immediately, and stop only its instance off the caller's thread. */
+    fun retire(hostUuid: String, hostCert: X509Certificate?, scope: CoroutineScope) {
+        val path = synchronized(publicationLock) {
+            opening.forEach { attempt ->
+                if (attempt.uuid == hostUuid && attempt.certificate == hostCert) attempt.retired = true
+            }
+            active?.takeIf { it.enrollment.hostUuid == hostUuid && it.hostCert == hostCert }
+                ?.also { it.retired = true }
+        } ?: return
+        scope.launch {
+            synchronized(lock) {
+                if (active === path && !stopLocked()) LimeLog.warning("Could not stop the retired EasyTier direct instance")
+            }
+        }
+    }
+
+    private fun stopLocked(): Boolean {
+        val current = active ?: return true
+        if (!deleteNativeInstance(current.instance)) return false
+        active = null
+        current.credentialFile.delete()
+        return true
+    }
+
+    private fun deleteNativeInstance(instance: String): Boolean =
+        try { EasyTierJNI.deleteNetworkInstance(instance) == 0 }
+        catch (_: Exception) { false } catch (_: LinkageError) { false }
+
+    private fun throughDirectConnection(host: ComputerDetails, port: Int): ComputerDetails =
+        ComputerDetails(host).apply {
+            val selected = ComputerDetails.AddressTuple(LanDirectConfig.LOOPBACK, port)
+            state = ComputerDetails.State.ONLINE
+            pairState = PairingManager.PairState.PAIRED
+            activeAddress = selected
+            availableAddresses = arrayListOf(selected)
+            httpsPort = port + LanDirectConfig.HTTPS_OFFSET
+        }
+
+    private fun awaitPinnedHost(socketFactory: SSLSocketFactory, path: Active,
+                                connectivity: ConnectivityManager, attemptNetwork: Network, attempt: OpenAttempt): Boolean {
+        val started = SystemClock.elapsedRealtime()
+        val deadline = started + CONNECT_TIMEOUT_MS
+        var sawPeer = false
+        var sawHostRoute = false
+        var sawDirectRoute = false
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (attempt.shouldStop()) return false
+            if (LanEnrollmentNetwork.activeNetwork(connectivity) != attemptNetwork) {
+                LimeLog.warning("EasyTier direct attempt stopped because the active network changed")
+                return false
+            }
+            val state = routeObservation(path)
+            val elapsed = (SystemClock.elapsedRealtime() - started) / 1000
+            if (state.peerConnected && !sawPeer) {
+                sawPeer = true
+                LimeLog.info("EasyTier observed a peer connection after ${elapsed}s")
+            }
+            if (state.hostRoute && !sawHostRoute) {
+                sawHostRoute = true
+                LimeLog.info("EasyTier learned the Sunshine route after ${elapsed}s")
+            }
+            if (state.directHostRoute) {
+                if (!sawDirectRoute) {
+                    sawDirectRoute = true
+                    LimeLog.info("EasyTier observed a direct Sunshine route after ${elapsed}s")
+                }
+                if (SystemClock.elapsedRealtime() < deadline && acceptsPinnedHost(socketFactory, path.port) &&
+                    LanEnrollmentNetwork.activeNetwork(connectivity) == attemptNetwork && SystemClock.elapsedRealtime() < deadline &&
+                    hasDirectRoute(path) && LanEnrollmentNetwork.activeNetwork(connectivity) == attemptNetwork &&
+                    SystemClock.elapsedRealtime() < deadline) {
+                    val seconds = (SystemClock.elapsedRealtime() - started) / 1000
+                    LimeLog.info("EasyTier verified a direct route and paired Sunshine TLS after ${seconds}s")
+                    return true
+                }
+            }
+            val remaining = deadline - SystemClock.elapsedRealtime()
+            if (remaining > 0) Thread.sleep(minOf(ROUTE_POLL_INTERVAL_MS, remaining))
+        }
+        if (sawDirectRoute) {
+            LimeLog.warning("EasyTier found a direct route but the paired Sunshine TLS probe timed out")
+        } else if (sawHostRoute) {
+            LimeLog.warning("EasyTier learned a Sunshine route but it stayed indirect until timeout")
+        } else {
+            LimeLog.warning("EasyTier timed out before finding a direct Sunshine route")
+        }
+        return false
+    }
+
+    private fun hasDirectRoute(path: Active): Boolean = routeObservation(path).directHostRoute
+
+    private fun routeObservation(path: Active): RouteObservation {
+        val raw = EasyTierJNI.collectNetworkInfos(256) ?: return RouteObservation(false, false, false)
+        val network = JSONObject(raw).optJSONObject("map")?.optJSONObject(path.instance)
+        return observeRoute(network, path.enrollment.hostVirtualIpv4)
+    }
+
+    internal data class RouteObservation(val peerConnected: Boolean, val hostRoute: Boolean, val directHostRoute: Boolean)
+
+    /** Reads only public routing state; callers must never log the JSON snapshot. */
+    internal fun observeRoute(info: JSONObject?, hostIpv4: String): RouteObservation {
+        if (info == null) return RouteObservation(false, false, false)
+        val address = LanEnrollmentNetwork.ipv4Number(hostIpv4)
+        val peers = info.optJSONArray("peers")
+        val peerConnected = peers != null && (0 until peers.length()).any { index ->
+            val connections = peers.optJSONObject(index)?.optJSONArray("conns") ?: return@any false
+            (0 until connections.length()).any { n ->
+                connections.optJSONObject(n)?.let { !it.optBoolean("is_closed", false) } == true
+            }
+        }
+        var hostRoute = false
+        var directHostRoute = false
+        val routes = info.optJSONArray("routes")
+        if (routes != null) for (index in 0 until routes.length()) {
+            val route = routes.optJSONObject(index) ?: continue
+            val ip = route.optJSONObject("ipv4_addr")?.optJSONObject("address") ?: continue
+            val id = route.optLong("peer_id", -1)
+            if (id > 0 && (ip.optLong("addr") and 0xffffffffL) == address) {
+                hostRoute = true
+                if (id == route.optLong("next_hop_peer_id", -2)) directHostRoute = true
+            }
+        }
+        return RouteObservation(peerConnected, hostRoute, directHostRoute)
+    }
+
+    private fun acceptsPinnedHost(socketFactory: SSLSocketFactory, port: Int): Boolean {
+        return try {
+            val address = LanDirectConfig.LOOPBACK
+            val httpsPort = port + LanDirectConfig.HTTPS_OFFSET
+            Socket(Proxy.NO_PROXY).use { socket ->
+                socket.connect(InetSocketAddress(address, httpsPort), SOCKET_TIMEOUT_MS)
+                socket.soTimeout = SOCKET_TIMEOUT_MS
+                (socketFactory.createSocket(socket, address, httpsPort, true) as SSLSocket).use { tls ->
+                    tls.startHandshake()
+                }
+            }
+            true
+        } catch (_: java.io.IOException) {
+            false
+        }
+    }
+
+    private fun hasNonOverlappingNetwork(connectivity: ConnectivityManager, network: Network, clientIpv4: String): Boolean {
+        val link = connectivity.getLinkProperties(network) ?: return false
+        val overlay = LanEnrollmentNetwork.ipv4Number(clientIpv4)
+        return link.linkAddresses.none { assigned ->
+            val address = assigned.address as? Inet4Address ?: return@none false
+            LanEnrollmentNetwork.overlaps(overlay, 24, LanEnrollmentNetwork.ipv4Number(address), assigned.prefixLength)
+        }
+    }
+
+    private fun isVerifiedNativeRuntime(context: Context): Boolean {
+        val expected = BuildConfig.LAN_STRICT_EASYTIER_SHA256
+        val info = context.applicationInfo
+        val file = File(info.nativeLibraryDir, LIBRARY)
+        val digest = if (file.isFile) {
+            file.inputStream().use(::sha256)
+        } else {
+            val apks = listOf(info.sourceDir) + info.splitSourceDirs.orEmpty()
+            val library = "lib/arm64-v8a/$LIBRARY"
+            val digests = apks.mapNotNull { apk ->
+                ZipFile(apk).use { zip -> zip.getEntry(library)?.let { zip.getInputStream(it).use(::sha256) } }
+            }
+            digests.singleOrNull() ?: return false
+        }
+        return MessageDigest.isEqual(digest, LanEnrollmentProof.decodeHex(expected)) && EasyTierJNI.strictDataVersion() == 1
+    }
+
+    private fun sha256(input: InputStream): ByteArray {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(32 * 1024)
+        while (true) {
+            val count = input.read(buffer)
+            if (count <= 0) return digest.digest()
+            digest.update(buffer, 0, count)
+        }
+    }
+}

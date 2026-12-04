@@ -15,6 +15,8 @@ import com.limelight.nvstream.http.NvApp
 import com.limelight.nvstream.http.NvHTTP
 import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.utils.easytier.LanDirectConfig
+import com.limelight.utils.easytier.LanDirectRuntime
 import org.xmlpull.v1.XmlPullParserException
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -58,10 +60,13 @@ object ServerHelper {
         useVdd: Boolean? = null,
         forceResumeCurrentSession: Boolean = false
     ): Intent {
+        val selected = computer.activeAddress!!
+        val direct = if (LanDirectRuntime.isFeatureEnabled())
+            LanDirectRuntime.activeAddress(computer)?.takeIf { it == selected } else null
         return Intent(parent, Game::class.java).apply {
-            putExtra(Game.EXTRA_HOST, computer.activeAddress!!.address)
-            putExtra(Game.EXTRA_PORT, computer.activeAddress!!.port)
-            putExtra(Game.EXTRA_HTTPS_PORT, computer.httpsPort)
+            putExtra(Game.EXTRA_HOST, selected.address)
+            putExtra(Game.EXTRA_PORT, selected.port)
+            putExtra(Game.EXTRA_HTTPS_PORT, direct?.let { it.port + LanDirectConfig.HTTPS_OFFSET } ?: computer.httpsPort)
             putExtra(Game.EXTRA_APP_NAME, app.appName)
             putExtra(Game.EXTRA_APP_ID, app.appId)
             putExtra(Game.EXTRA_APP_HDR, app.isHdrSupported())
