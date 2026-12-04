@@ -114,6 +114,18 @@ def validate_asset(item, digest=None, size=None):
         raise ValueError('existing APK differs; refusing to overwrite the release asset')
 
 
+def ensure_unreserved(repo, tag):
+    # A previously allocated version may have been distributed before its
+    # assets were removed. Never automatically rebuild such a publication.
+    ledger = request_json('-H', 'Accept: application/vnd.github.raw+json',
+                          f'repos/{repo}/contents/version-codes.json?ref=release-versions')
+    if (not isinstance(ledger, dict) or ledger.get('schema') != 1
+            or not isinstance(ledger.get('assignments'), dict)):
+        raise ValueError('invalid release version ledger; review before retrying')
+    if tag in ledger['assignments']:
+        raise ValueError('published release has no APK but already reserved a versionCode; review before retrying')
+
+
 def recover(repo, tag, dest):
     expected_name = apk_name(tag)
     rel = releases(repo, tag)
@@ -124,9 +136,11 @@ def recover(repo, tag, dest):
         if rel.get('prerelease') is not ('-' in tag):
             raise ValueError('empty release channel differs from tag')
         if rel.get('body'):
-            raise ValueError('published release has no APK but contains release notes; review and resolve before retrying')
-        # Notes generation rejects already published tags. Restore the draft
-        # before building; preflight will fill its empty notes after the APK exists.
+            if not isinstance(rel['body'], str):
+                raise ValueError('invalid release notes')
+            ensure_unreserved(repo, tag)
+        # Restore the draft before building. Keep any authored notes intact;
+        # preflight will add verified APK metadata once the build exists.
         update_empty_release(repo, tag, rel, draft=True)
         print(json.dumps({'published': False}))
         return
@@ -154,6 +168,28 @@ def recover(repo, tag, dest):
     print(json.dumps({'published': True}))
 
 
+NOTES_MARKER = '\n\n<!-- moonlight-vplus:release-artifact -->\n'
+DOWNLOAD_HEADING = '\n### 📦 下载\n'
+
+
+def draft_notes(body, generated, has_assets):
+    if body == generated:
+        return generated
+    # Preserve authored notes, but never silently replace a checksum or the
+    # metadata of an existing APK. The generated footer is tied to this build.
+    _, sep, footer = generated.rpartition(DOWNLOAD_HEADING)
+    if not isinstance(body, str) or not sep or '\n### SHA256\n' not in footer:
+        raise ValueError('draft release notes differ; review and resolve before retrying')
+    metadata = NOTES_MARKER + sep[1:] + footer
+    if NOTES_MARKER in body:
+        if body.count(NOTES_MARKER) == 1 and body.endswith(metadata):
+            return body
+        raise ValueError('draft APK metadata differs; review and resolve before retrying')
+    if has_assets or '### SHA256' in body or '### 📦 下载' in body:
+        raise ValueError('draft release notes differ; review and resolve before retrying')
+    return body + metadata
+
+
 def check_draft(repo, tag, apk, notes, prerelease, require_asset):
     expected_name = apk_name(tag)
     apk = Path(apk)
@@ -169,20 +205,33 @@ def check_draft(repo, tag, apk, notes, prerelease, require_asset):
         raise ValueError('release is already published; refusing to modify it')
     if rel.get('prerelease') is not prerelease:
         raise ValueError('draft release channel differs')
-    expected_notes = Path(notes).read_text(encoding='utf-8')
-    if not require_asset and rel.get('assets') == [] and not rel.get('body'):
-        changes = {'body': expected_notes}
-        if not rel.get('name'):
-            changes['name'] = f'Moonlight V+ {tag[1:]}'
-        rel = update_empty_release(repo, tag, rel, **changes)
-    if rel.get('body') != expected_notes:
-        raise ValueError('draft release notes differ; review and resolve before retrying')
+    notes = Path(notes)
+    expected_notes = notes.read_bytes().decode('utf-8')
     assets = rel.get('assets')
     if not isinstance(assets, list):
         raise ValueError('release assets missing from API response')
     if any(not isinstance(item, dict) or item.get('name') != expected_name for item in assets):
         raise ValueError('draft contains unexpected attachments; remove them before publishing')
     item = asset(rel, expected_name)
+    if not require_asset:
+        body = rel.get('body')
+        selected_notes = (draft_notes(body, expected_notes, bool(assets))
+                          if body else expected_notes)
+        if assets == []:
+            changes = {}
+            if body != selected_notes:
+                changes['body'] = selected_notes
+            if not rel.get('name'):
+                changes['name'] = f'Moonlight V+ {tag[1:]}'
+            if changes:
+                rel = update_empty_release(repo, tag, rel, **changes)
+        if rel.get('body') != selected_notes:
+            raise ValueError('draft release notes differ; review and resolve before retrying')
+        if selected_notes != expected_notes:
+            notes.write_bytes(selected_notes.encode('utf-8'))
+        expected_notes = selected_notes
+    if rel.get('body') != expected_notes:
+        raise ValueError('draft release notes differ; review and resolve before retrying')
     if item is None:
         if require_asset:
             raise ValueError('draft APK is missing')
