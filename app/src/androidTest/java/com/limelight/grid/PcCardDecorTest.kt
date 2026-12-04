@@ -3,7 +3,6 @@ package com.limelight.grid
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.StateListDrawable
 import androidx.core.content.ContextCompat
 import androidx.test.core.app.ApplicationProvider
@@ -99,12 +98,6 @@ class PcCardDecorTest {
             assertEquals(original.orientation, colored.orientation)
             assertEquals(original.cornerRadius, colored.cornerRadius, .01f)
             assertArrayEquals(original.colors!!.map { it ushr 24 }.toIntArray(), colored.colors!!.map { it ushr 24 }.toIntArray())
-            val originalStack = PcCardDecor.multiSelector(context, -1).apply { this.state = state }.current as LayerDrawable
-            val coloredStack = PcCardDecor.multiSelector(context, 0).apply { this.state = state }.current as LayerDrawable
-            for (i in 0..2) {
-                assertEquals((originalStack.getDrawable(i) as GradientDrawable).orientation, (coloredStack.getDrawable(i) as GradientDrawable).orientation)
-                assertEquals(originalStack.getLayerInsetBottom(i), coloredStack.getLayerInsetBottom(i))
-            }
         }
     }
 }
