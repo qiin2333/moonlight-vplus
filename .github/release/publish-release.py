@@ -65,7 +65,9 @@ def update_empty_release(repo, tag, release, **changes):
     current = request_json(f'repos/{repo}/releases/{release["id"]}')
     if not isinstance(current, dict) or any(current.get(key) != value for key, value in expected.items()):
         raise ValueError('release changed before preparing an empty draft; review before retrying')
-    fields = []
+    # GitHub can detach an existing draft from its tag on a metadata-only
+    # PATCH (returning an untagged-* name). Always send the verified tag.
+    fields = ['--raw-field', f'tag_name={tag}']
     for key, value in changes.items():
         if isinstance(value, bool):
             fields.extend(['--field', f'{key}={str(value).lower()}'])

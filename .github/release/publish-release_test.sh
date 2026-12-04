@@ -30,6 +30,10 @@ release = pages[0][0]
 args = sys.argv[1:]
 assert f'repos/owner/repo/releases/{release["id"]}' in args
 if os.environ.get('IGNORE_PATCH') != '1':
+    # Model the observed GitHub API behavior for a metadata-only draft PATCH.
+    # Omitting tag_name may detach the draft even though the Git ref exists.
+    if not any(arg.startswith('tag_name=') for arg in args):
+        release['tag_name'] = 'untagged-test'
     for index, arg in enumerate(args):
         if arg in ('--field', '--raw-field'):
             key, value = args[index + 1].split('=', 1)
