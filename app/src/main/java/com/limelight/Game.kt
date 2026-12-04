@@ -272,7 +272,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private var streamInForeground = false
     private var bitrateCardControllerCache: Pair<NvConnection, BitrateCardController>? = null
     private var crownConfigHasFocus = false
-    private var crownProfileNameDialog: android.app.AlertDialog? = null
+    private var crownInputDialog: android.app.AlertDialog? = null
     private var crownConfigPicker: CrownConfigPickerDialog? = null
     private var controllerShortcutHintView: View? = null
     private var startHoldWheelView: ComposeView? = null
@@ -1081,7 +1081,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             onStartWheelAction = ::runStartWheelAction
         )
         virtualController?.rebindControllerHandler(controllerHandler)
-        if (crownProfileNameDialog?.isShowing == true) controllerHandler.onExternalGameMenuOpened()
+        if (crownInputDialog?.isShowing == true) controllerHandler.onExternalGameMenuOpened()
         // Re-arm the persisted gyro assistant; a physical gamepad that shows up later
         // re-runs this path once it claims controller 0.
         controllerHandler.onSensorsReenabled()
@@ -2128,7 +2128,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     override fun onDestroy() {
         destroying = true
-        crownProfileNameDialog?.dismiss()
+        crownInputDialog?.dismiss()
         endStartWheelDisconnect(disconnect = false)
         resolutionSwitchController.cancel()
         if (conn != null) stopConnection(StreamStopReason.ACTIVITY_DESTROYED)
@@ -2237,7 +2237,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     private fun updateKeyboardInterception() {
         val overlayVisible = activeGameMenu?.isShowing() == true || Dialog.hasVisibleDialog() ||
-            crownConfigHasFocus || crownProfileNameDialog?.isShowing == true ||
+            crownConfigHasFocus || crownInputDialog?.isShowing == true ||
             hostUnlockController?.isOverlayVisible == true
         val intercepting = streamInForeground && !overlayVisible
         if (!intercepting && ::keyboardInputHandler.isInitialized) {
@@ -3883,7 +3883,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             }
             return true
         }
-        crownProfileNameDialog?.takeIf { it.isShowing }?.let {
+        crownInputDialog?.takeIf { it.isShowing }?.let {
             it.dispatchKeyEvent(event)
             return true
         }
@@ -3904,8 +3904,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         rightStickX: Float,
         rightStickY: Float
     ): Boolean {
-        // The naming dialog accepts digital keys. Keep stick motion local while editing.
-        if (startWheelDisconnectPending || crownProfileNameDialog?.isShowing == true) return true
+        // Crown input dialogs accept digital keys. Keep stick motion local while editing.
+        if (startWheelDisconnectPending || crownInputDialog?.isShowing == true) return true
         if (virtualController?.dispatchMenuAxes(ControllerHandler.usbGameMenuAxisSourceId(controllerId),
                 leftStickX, leftStickY, rightStickY) == true) return true
         crownConfigPicker?.takeIf { it.isShowing }?.let {
@@ -3936,11 +3936,11 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         activeGameMenu?.releaseControllerAxisSource(sourceId)
     }
 
-    fun showCrownProfileNameDialog(dialog: android.app.AlertDialog) {
-        if (isFinishing || isDestroyed || crownProfileNameDialog != null) return
+    fun showCrownInputDialog(dialog: android.app.AlertDialog) {
+        if (isFinishing || isDestroyed || crownInputDialog != null) return
         dialog.setOnDismissListener {
-            if (crownProfileNameDialog !== dialog) return@setOnDismissListener
-            crownProfileNameDialog = null
+            if (crownInputDialog !== dialog) return@setOnDismissListener
+            crownInputDialog = null
             controllerHandler.onExternalGameMenuDismissed()
             updateKeyboardInterception()
         }
@@ -3949,7 +3949,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         } catch (_: android.view.WindowManager.BadTokenException) {
             return
         }
-        crownProfileNameDialog = dialog
+        crownInputDialog = dialog
         controllerHandler.onExternalGameMenuOpened()
         updateKeyboardInterception()
     }
