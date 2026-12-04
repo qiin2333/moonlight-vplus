@@ -1,0 +1,39 @@
+name: Cache Android build dependencies
+description: Restore compatible Gradle modules and verified USB/IP source downloads.
+inputs:
+  project:
+    description: Gradle dependency set (app or usbip)
+    default: app
+  workload:
+    description: Task set that populates this Gradle snapshot
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Cache Gradle dependencies and wrapper
+      uses: actions/cache@v4
+      env:
+        PREFIX: gradle-deps-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.project }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties') }}
+        DEPS: ${{ inputs.project == 'usbip' && hashFiles('usbip-diagnostics/*.gradle', 'usbip-backend/build.gradle') || hashFiles('*.gradle', 'gradle.properties', 'gradle/libs.versions.toml', '*/build.gradle', '.deps/moonlight-audio-haptics/platform/android/*.gradle*') }}
+      with:
+        path: |
+          ~/.gradle/wrapper/dists
+          ~/.gradle/caches/modules-2
+          !~/.gradle/caches/modules-2/*.lock
+          !~/.gradle/caches/modules-2/gc.properties
+        key: ${{ env.PREFIX }}-${{ env.DEPS }}-${{ inputs.workload }}
+        restore-keys: |
+          ${{ env.PREFIX }}-${{ env.DEPS }}-
+          ${{ env.PREFIX }}-
+          gradle-deps-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.project }}-
+
+    - name: Cache USB/IP source archives
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/usbip-archives
+        key: usbip-archives-v1-${{ hashFiles('usbip-backend/src/main/cpp/CMakeLists.txt') }}
+        restore-keys: usbip-archives-v1-
+
+    - name: Use the archive cache for CMake downloads
+      shell: bash
+      run: echo "USBIP_ARCHIVE_DIR=$RUNNER_TEMP/usbip-archives" >> "$GITHUB_ENV"

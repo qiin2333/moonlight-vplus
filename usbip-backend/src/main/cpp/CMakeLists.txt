@@ -8,21 +8,32 @@ if(POLICY CMP0135)
     cmake_policy(SET CMP0135 NEW)
 endif()
 
-# Fixed revisions; fetched sources and license files remain in the build tree.
-FetchContent_Declare(usbipdcpp TIMEOUT 600 URL https://codeload.github.com/yunsmall/usbipdcpp/tar.gz/1355113f030c4c13404030e6e7426bceb6085276
-    URL_HASH SHA256=0e48cc6fc3ed0d33d7bdda68ee29513faf5b19dcc56250fcde4df12f7f00a9e4)
-FetchContent_Declare(libusb TIMEOUT 600 URL https://codeload.github.com/libusb/libusb/tar.gz/refs/tags/v1.0.29
-    URL_HASH SHA256=7c2dd39c0b2589236e48c93247c986ae272e27570942b4163cb00a060fcf1b74)
-FetchContent_Declare(asio TIMEOUT 600 URL https://codeload.github.com/chriskohlhoff/asio/tar.gz/refs/tags/asio-1-30-2
-    URL_HASH SHA256=755bd7f85a4b269c67ae0ea254907c078d408cce8e1a352ad2ed664d233780e8)
-FetchContent_Declare(spdlog TIMEOUT 600 URL https://codeload.github.com/gabime/spdlog/tar.gz/refs/tags/v1.15.3
-    URL_HASH SHA256=15a04e69c222eb6c01094b5c7ff8a249b36bb22788d72519646fb85feb267e67)
-foreach(dep usbipdcpp libusb asio spdlog)
+# Share only the compressed downloads. Each ABI extracts and builds its own sources.
+function(usbip_fetch dep url sha256)
+    set(download_args)
+    if(NOT "$ENV{USBIP_ARCHIVE_DIR}" STREQUAL "")
+        file(TO_CMAKE_PATH "$ENV{USBIP_ARCHIVE_DIR}/${dep}" archive_dir)
+        file(MAKE_DIRECTORY "${archive_dir}")
+        file(LOCK "${archive_dir}/download.lock" GUARD FUNCTION TIMEOUT 900)
+        set(download_args DOWNLOAD_DIR "${archive_dir}" DOWNLOAD_NAME "${dep}.tar.gz")
+    endif()
+    FetchContent_Declare(${dep} URL "${url}" URL_HASH SHA256=${sha256} TIMEOUT 600 ${download_args})
     FetchContent_GetProperties(${dep})
     if(NOT ${dep}_POPULATED)
         FetchContent_Populate(${dep})
     endif()
-endforeach()
+    set(${dep}_SOURCE_DIR "${${dep}_SOURCE_DIR}" PARENT_SCOPE)
+    set(${dep}_BINARY_DIR "${${dep}_BINARY_DIR}" PARENT_SCOPE)
+endfunction()
+
+usbip_fetch(usbipdcpp https://codeload.github.com/yunsmall/usbipdcpp/tar.gz/1355113f030c4c13404030e6e7426bceb6085276
+    0e48cc6fc3ed0d33d7bdda68ee29513faf5b19dcc56250fcde4df12f7f00a9e4)
+usbip_fetch(libusb https://codeload.github.com/libusb/libusb/tar.gz/refs/tags/v1.0.29
+    7c2dd39c0b2589236e48c93247c986ae272e27570942b4163cb00a060fcf1b74)
+usbip_fetch(asio https://codeload.github.com/chriskohlhoff/asio/tar.gz/refs/tags/asio-1-30-2
+    755bd7f85a4b269c67ae0ea254907c078d408cce8e1a352ad2ed664d233780e8)
+usbip_fetch(spdlog https://codeload.github.com/gabime/spdlog/tar.gz/refs/tags/v1.15.3
+    15a04e69c222eb6c01094b5c7ff8a249b36bb22788d72519646fb85feb267e67)
 include(${CMAKE_CURRENT_LIST_DIR}/patch_usbipdcpp.cmake)
 moonlight_patch_usbipdcpp(${usbipdcpp_SOURCE_DIR} patched_server_source patched_server_include)
 
