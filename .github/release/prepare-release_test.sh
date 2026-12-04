@@ -1,10 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 script_dir=$(cd "$(dirname "$0")" && pwd)
-script="$script_dir/prepare-release.py"
-export PYTHONPATH="$script_dir${PYTHONPATH:+:$PYTHONPATH}"
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/release-prepare-test.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
+tools="$tmp/tools"
+mkdir "$tools"
+cp "$script_dir/prepare-release.py" "$script_dir/strict_easytier.py" "$tools/"
+cat > "$tools/strict-easytier-android.json" <<'JSON'
+{
+  "url": "https://example.invalid/libeasytier_ffi.so",
+  "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "source_url": "https://example.invalid/strict-easytier-android-source.zip",
+  "source_sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+}
+JSON
+script="$tools/prepare-release.py"
+export PYTHONPATH="$tools${PYTHONPATH:+:$PYTHONPATH}"
 git init -q -b master "$tmp/repo"
 cd "$tmp/repo"
 git config user.name Test
@@ -156,7 +167,7 @@ assert_absent '新功能' "$tmp/stable.md"
 mkdir -p "$tmp/curated/notes"
 curated_script="$tmp/curated/prepare-release.py"
 cp "$script" "$curated_script"
-cp "$script_dir/strict_easytier.py" "$script_dir/strict-easytier-android.json" "$tmp/curated/"
+cp "$tools/strict_easytier.py" "$tools/strict-easytier-android.json" "$tmp/curated/"
 cat > "$tmp/curated-body.md" <<'MD'
 ### 使用体验
 
@@ -184,7 +195,7 @@ printf 'null\n' > "$tmp/curated/strict-easytier-android.json"
 python3 "$curated_script" notes v12.15.31 "$tmp/app.apk" > "$tmp/stock.md"
 grep -Fq "https://github.com/example/project/tree/$release_commit" "$tmp/stock.md"
 assert_absent "$easytier_source" "$tmp/stock.md"
-cp "$script_dir/strict-easytier-android.json" "$tmp/curated/"
+cp "$tools/strict-easytier-android.json" "$tmp/curated/"
 printf ' \n\t\n' > "$tmp/curated/notes/v12.15.31.md"
 expect_failure python3 "$curated_script" notes v12.15.31 "$tmp/app.apk"
 grep -Fq 'curated release notes are empty' "$tmp/rejected.err"

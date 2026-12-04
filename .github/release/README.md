@@ -120,9 +120,13 @@ export AUDIO_HAPTICS_SDK_DIR="$PWD/.deps/moonlight-audio-haptics"
 Use JDK 17 and the Android SDK, NDK and CMake packages listed in
 [`android-ci.yml`](../workflows/android-ci.yml) at that revision.
 
-The [Android dependency pin](strict-easytier-android.json) records the shipped
-`libeasytier_ffi.so` and its source archive with separate SHA-256 values.
-The [r2 dependency release](https://github.com/AlkaidLab/foundation-build-deps/releases/tag/easytier-strict-v1-r2)
+When configured, the [Android dependency pin](strict-easytier-android.json)
+records the shared `libeasytier_ffi.so` and its source archive with separate
+SHA-256 values. A `null` pin makes release staging a no-op. Without the
+strict staging properties, Gradle packages the
+[bundled legacy FFI](#legacy-easytier-binaries) from `src/legacyEasyTier/jniLibs`.
+
+For the r2 pin, the [dependency release](https://github.com/AlkaidLab/foundation-build-deps/releases/tag/easytier-strict-v1-r2)
 includes the patched Rust tree, `Cargo.lock`, both license texts and the build
 recipe. For an unchanged rebuild, use `build-android.ps1` from that archive
 on Windows with a fresh workspace, NDK `28.2.13676358`, LLVM `21.1.8` and
@@ -188,14 +192,17 @@ source archive at public HTTPS URLs. Update all four fields in the Android
 dependency pin and run `strict_easytier.py stage` and `verify` as in CI.
 Keep the matching source available alongside the APK.
 
-### Legacy JNI bridge
+### Legacy EasyTier binaries
 
 The APK also packages `libeasytier_android_jni.so` as the manual VPN's JNI
 bridge. [VPlus #335](https://github.com/qiin2333/moonlight-vplus/pull/335)
-updated the prebuilt to v2.6.4. The available upstream reference is
-the [v2.6.4 JNI source and build script](https://github.com/EasyTier/EasyTier/tree/v2.6.4/easytier-contrib/easytier-android-jni).
-The currently tracked bridge file has SHA-256
-`ce6c9e8e7643c30fb2bb28c24e9118cacca31df90c2e6a1aa18fb5d15986de4c`.
-The prebuilt's exact source revision, local patches and build inputs remain
-unverified. The upstream tag is a reference for that investigation. The r2
-source archive corresponds to the shared FFI.
+updated both the bridge and the bundled fallback FFI to v2.6.4. The upstream
+references are the [v2.6.4 JNI source and build script](https://github.com/EasyTier/EasyTier/tree/v2.6.4/easytier-contrib/easytier-android-jni)
+and the [v2.6.4 FFI source](https://github.com/EasyTier/EasyTier/tree/v2.6.4/easytier-contrib/easytier-ffi).
+
+- JNI bridge SHA-256 `ce6c9e8e7643c30fb2bb28c24e9118cacca31df90c2e6a1aa18fb5d15986de4c`
+- Bundled fallback FFI SHA-256 `9be5f96d99e530e1817d86f9ae29645ee4dc7c0c6a156e1bc0c90900ea96d70e`
+
+The exact source revision, local patches and build inputs for these two
+prebuilts remain unverified. The r2 source archive corresponds only to the
+shared FFI.

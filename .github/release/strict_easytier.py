@@ -8,7 +8,7 @@ from pathlib import Path
 import re
 import struct
 from urllib.parse import urlsplit
-from urllib.request import urlopen
+from urllib.request import build_opener, HTTPRedirectHandler
 import zipfile
 
 
@@ -31,6 +31,13 @@ def https_url(value):
         return False
     url = urlsplit(value)
     return url.scheme == "https" and url.hostname and not (url.username or url.password or url.fragment)
+
+
+class HTTPSOnlyRedirectHandler(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not https_url(newurl):
+            raise ValueError("EasyTier artifact redirects require HTTPS")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def read_pin(path=PIN_PATH):
@@ -76,14 +83,15 @@ def notice_files(pin):
 def stage(directory, github_env, pin):
     if pin is None:
         return
-    with urlopen(pin["url"], timeout=30) as response:
+    opener = build_opener(HTTPSOnlyRedirectHandler())
+    with opener.open(pin["url"], timeout=30) as response:
         if not https_url(response.url):
             raise ValueError("Shared EasyTier FFI download requires HTTPS")
         library = response.read(MAX_LIBRARY_BYTES + 1)
     validate_library(library, pin["sha256"])
 
     source_digest = hashlib.sha256()
-    with urlopen(pin["source_url"], timeout=30) as response:
+    with opener.open(pin["source_url"], timeout=30) as response:
         if not https_url(response.url):
             raise ValueError("EasyTier corresponding source download requires HTTPS")
         while chunk := response.read(1024 * 1024):
