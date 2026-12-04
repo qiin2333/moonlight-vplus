@@ -81,6 +81,16 @@ def stage(directory, github_env, pin):
             raise ValueError("Shared EasyTier FFI download requires HTTPS")
         library = response.read(MAX_LIBRARY_BYTES + 1)
     validate_library(library, pin["sha256"])
+
+    source_digest = hashlib.sha256()
+    with urlopen(pin["source_url"], timeout=30) as response:
+        if not https_url(response.url):
+            raise ValueError("EasyTier corresponding source download requires HTTPS")
+        while chunk := response.read(1024 * 1024):
+            source_digest.update(chunk)
+    if source_digest.hexdigest() != pin["source_sha256"]:
+        raise ValueError("EasyTier corresponding source SHA-256 differs from the reviewed pin")
+
     directory = directory.resolve()
     for name, content in notice_files(pin).items():
         notice = directory / name

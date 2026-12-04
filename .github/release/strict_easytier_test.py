@@ -5,7 +5,8 @@ from pathlib import Path
 import struct
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import call, patch
+from urllib.error import HTTPError
 import zipfile
 
 from strict_easytier import APK_ENTRY, OBSOLETE_STRICT_LIBRARY, STAGED_LIBRARY, notice_files, read_pin, stage, verify_apk
@@ -13,12 +14,19 @@ from strict_easytier import APK_ENTRY, OBSOLETE_STRICT_LIBRARY, STAGED_LIBRARY, 
 
 # Binary fixture only for checking the release packaging contract.
 ARM64_FIXTURE = b"\x7fELF\x02\x01\x01" + bytes(9) + struct.pack("<HH", 3, 183) + bytes(44)
+SOURCE_FIXTURE = b"source archive fixture"
 PIN = {
     "url": "https://example.invalid/libeasytier_ffi.so",
     "sha256": hashlib.sha256(ARM64_FIXTURE).hexdigest(),
     "source_url": "https://example.invalid/strict-android-source.zip",
-    "source_sha256": hashlib.sha256(b"source archive fixture").hexdigest(),
+    "source_sha256": hashlib.sha256(SOURCE_FIXTURE).hexdigest(),
 }
+
+
+def response(url, content):
+    stream = io.BytesIO(content)
+    stream.url = url
+    return stream
 
 
 class StrictEasyTierPackagingTest(unittest.TestCase):
@@ -48,23 +56,41 @@ class StrictEasyTierPackagingTest(unittest.TestCase):
             self.assertFalse(staged.exists())
             self.assertFalse(github_env.exists())
 
-            def response(content):
-                stream = io.BytesIO(content)
-                stream.url = PIN["url"]
-                return stream
-
-            with patch("strict_easytier.urlopen", return_value=response(ARM64_FIXTURE + b"wrong")):
+            wrong_library = response(PIN["url"], ARM64_FIXTURE + b"wrong")
+            with patch("strict_easytier.urlopen", return_value=wrong_library):
                 with self.assertRaises(ValueError):
                     stage(staged, github_env, PIN)
             self.assertFalse(staged.exists())
             self.assertFalse(github_env.exists())
 
-            with patch("strict_easytier.urlopen", return_value=response(ARM64_FIXTURE)):
+            library = response(PIN["url"], ARM64_FIXTURE)
+            source = response("https://downloads.example.invalid/source.zip", SOURCE_FIXTURE)
+            with patch("strict_easytier.urlopen", side_effect=(library, source)) as download:
                 stage(staged, github_env, PIN)
+            self.assertEqual(download.call_args_list, [
+                call(PIN["url"], timeout=30),
+                call(PIN["source_url"], timeout=30),
+            ])
             self.assertEqual(ARM64_FIXTURE, (staged / STAGED_LIBRARY).read_bytes())
             for name, content in notice_files(PIN).items():
                 self.assertEqual(content, (staged / name).read_bytes())
             self.assertIn(f"strictEasyTierSha256={PIN['sha256']}", github_env.read_text(encoding="utf-8"))
+
+    def test_staging_rejects_unverified_corresponding_source(self):
+        for source, error, message in (
+            (HTTPError(PIN["source_url"], 404, "Not Found", None, None), OSError, "404"),
+            (response(PIN["source_url"], b"wrong"), ValueError, "source SHA-256"),
+            (response("http://example.invalid/source.zip", SOURCE_FIXTURE), ValueError, "source download requires HTTPS"),
+        ):
+            with self.subTest(message=message), tempfile.TemporaryDirectory() as directory:
+                staged = Path(directory) / "jni"
+                github_env = Path(directory) / "env"
+                library = response(PIN["url"], ARM64_FIXTURE)
+                with patch("strict_easytier.urlopen", side_effect=(library, source)):
+                    with self.assertRaisesRegex(error, message):
+                        stage(staged, github_env, PIN)
+                self.assertFalse(staged.exists())
+                self.assertFalse(github_env.exists())
 
     def test_apk_packs_only_the_selected_ffi_provider(self):
         def verify(entries, pin):
