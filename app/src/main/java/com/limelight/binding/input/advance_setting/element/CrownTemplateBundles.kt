@@ -1,0 +1,196 @@
+package com.limelight.binding.input.advance_setting.element
+
+import android.content.ContentValues
+import android.content.Context
+import android.view.KeyEvent
+import androidx.annotation.StringRes
+import com.limelight.R
+import kotlin.math.roundToInt
+
+/**
+ * One-tap functional control bundles so players can populate standard Gamepad, FPS, MOBA,
+ * or Desktop shortcut layouts proportionally scaled to their screen instead of placing buttons one by one.
+ */
+object CrownTemplateBundles {
+
+    enum class BundleType(@StringRes val labelRes: Int) {
+        GAMEPAD(R.string.crown_bundle_gamepad),
+        FPS(R.string.crown_bundle_fps),
+        MOBA(R.string.crown_bundle_moba),
+        DESKTOP(R.string.crown_bundle_desktop)
+    }
+
+    fun applyBundle(
+        type: BundleType,
+        context: Context,
+        screenWidth: Int,
+        screenHeight: Int,
+        density: Float,
+        theme: CrownMaterialTheme,
+        insertElement: (ContentValues) -> Element
+    ): List<Element> {
+        val w = screenWidth.coerceAtLeast(640)
+        val h = screenHeight.coerceAtLeast(360)
+        val created = ArrayList<Element>()
+
+        fun dpPx(dp: Int): Int = (dp * density).roundToInt().coerceAtLeast(36)
+
+        fun clampX(cx: Int, elW: Int): Int {
+            val half = elW / 2 + dpPx(8)
+            return cx.coerceIn(half, (w - half).coerceAtLeast(half))
+        }
+
+        fun clampY(cy: Int, elH: Int): Int {
+            val half = elH / 2 + dpPx(8)
+            return cy.coerceIn(half, (h - half).coerceAtLeast(half))
+        }
+
+        fun addButton(
+            label: String,
+            valueTag: String,
+            cxRatio: Float,
+            cyRatio: Float,
+            sizeDp: Int,
+            widthDp: Int = sizeDp,
+            heightDp: Int = sizeDp,
+            roundPill: Boolean = true
+        ) {
+            val cv = DigitalCommonButton.getInitialInfo()
+            theme.applyColorsToContentValues(cv)
+            val bw = dpPx(widthDp)
+            val bh = dpPx(heightDp)
+            cv.put(Element.COLUMN_STRING_ELEMENT_TEXT, label)
+            cv.put(Element.COLUMN_STRING_ELEMENT_VALUE, valueTag)
+            cv.put(Element.COLUMN_INT_ELEMENT_WIDTH, bw)
+            cv.put(Element.COLUMN_INT_ELEMENT_HEIGHT, bh)
+            cv.put(Element.COLUMN_INT_ELEMENT_RADIUS, if (roundPill) minOf(bw, bh) / 2 else dpPx(10))
+            cv.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX((w * cxRatio).roundToInt(), bw))
+            cv.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY((h * cyRatio).roundToInt(), bh))
+            created.add(insertElement(cv))
+        }
+
+        when (type) {
+            BundleType.GAMEPAD -> {
+                val lsSize = dpPx(112)
+                val ls = AnalogStick.getInitialInfo()
+                theme.applyColorsToContentValues(ls)
+                ls.put(Element.COLUMN_STRING_ELEMENT_VALUE, "LS")
+                ls.put(Element.COLUMN_STRING_ELEMENT_MIDDLE_VALUE, "g64")
+                ls.put(Element.COLUMN_INT_ELEMENT_WIDTH, lsSize)
+                ls.put(Element.COLUMN_INT_ELEMENT_HEIGHT, lsSize)
+                ls.put(Element.COLUMN_INT_ELEMENT_RADIUS, lsSize / 2)
+                ls.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX((w * 0.16f).roundToInt(), lsSize))
+                ls.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY((h * 0.68f).roundToInt(), lsSize))
+                created.add(insertElement(ls))
+
+                val dpadSize = dpPx(96)
+                val dpad = DigitalPad.getInitialInfo()
+                theme.applyColorsToContentValues(dpad)
+                dpad.put(Element.COLUMN_STRING_ELEMENT_UP_VALUE, "g1")
+                dpad.put(Element.COLUMN_STRING_ELEMENT_DOWN_VALUE, "g2")
+                dpad.put(Element.COLUMN_STRING_ELEMENT_LEFT_VALUE, "g4")
+                dpad.put(Element.COLUMN_STRING_ELEMENT_RIGHT_VALUE, "g8")
+                dpad.put(Element.COLUMN_INT_ELEMENT_WIDTH, dpadSize)
+                dpad.put(Element.COLUMN_INT_ELEMENT_HEIGHT, dpadSize)
+                dpad.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX((w * 0.16f).roundToInt(), dpadSize))
+                dpad.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY((h * 0.34f).roundToInt(), dpadSize))
+                created.add(insertElement(dpad))
+
+                val faceOffsetX = 0.055f
+                val faceOffsetY = 0.105f
+                addButton("A", "g4096", 0.85f, 0.68f + faceOffsetY, 48)
+                addButton("B", "g8192", 0.85f + faceOffsetX, 0.68f, 48)
+                addButton("X", "g16384", 0.85f - faceOffsetX, 0.68f, 48)
+                addButton("Y", "g32768", 0.85f, 0.68f - faceOffsetY, 48)
+
+                addButton("LB", "g256", 0.12f, 0.14f, 44, widthDp = 64, heightDp = 38, roundPill = false)
+                addButton("LT", "lt", 0.22f, 0.14f, 44, widthDp = 64, heightDp = 38, roundPill = false)
+                addButton("RT", "rt", 0.78f, 0.14f, 44, widthDp = 64, heightDp = 38, roundPill = false)
+                addButton("RB", "g512", 0.88f, 0.14f, 44, widthDp = 64, heightDp = 38, roundPill = false)
+
+                addButton("BACK", "g32", 0.43f, 0.11f, 36, widthDp = 58, heightDp = 32)
+                addButton("START", "g16", 0.57f, 0.11f, 36, widthDp = 58, heightDp = 32)
+            }
+
+            BundleType.FPS -> {
+                val stickSize = dpPx(112)
+                val wasd = DigitalStick.getInitialInfo()
+                theme.applyColorsToContentValues(wasd)
+                wasd.put(Element.COLUMN_STRING_ELEMENT_UP_VALUE, "k${KeyEvent.KEYCODE_W}")
+                wasd.put(Element.COLUMN_STRING_ELEMENT_DOWN_VALUE, "k${KeyEvent.KEYCODE_S}")
+                wasd.put(Element.COLUMN_STRING_ELEMENT_LEFT_VALUE, "k${KeyEvent.KEYCODE_A}")
+                wasd.put(Element.COLUMN_STRING_ELEMENT_RIGHT_VALUE, "k${KeyEvent.KEYCODE_D}")
+                wasd.put(Element.COLUMN_STRING_ELEMENT_MIDDLE_VALUE, "k${KeyEvent.KEYCODE_SHIFT_LEFT}")
+                wasd.put(Element.COLUMN_INT_ELEMENT_WIDTH, stickSize)
+                wasd.put(Element.COLUMN_INT_ELEMENT_HEIGHT, stickSize)
+                wasd.put(Element.COLUMN_INT_ELEMENT_RADIUS, stickSize / 2)
+                wasd.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX((w * 0.15f).roundToInt(), stickSize))
+                wasd.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY((h * 0.68f).roundToInt(), stickSize))
+                created.add(insertElement(wasd))
+
+                val fire = DigitalMovableButton.getInitialInfo()
+                theme.applyColorsToContentValues(fire)
+                val fireSize = dpPx(60)
+                fire.put(Element.COLUMN_STRING_ELEMENT_TEXT, "FIRE")
+                fire.put(Element.COLUMN_STRING_ELEMENT_VALUE, "m1")
+                fire.put(Element.COLUMN_INT_ELEMENT_MODE, 1)
+                fire.put(Element.COLUMN_INT_ELEMENT_WIDTH, fireSize)
+                fire.put(Element.COLUMN_INT_ELEMENT_HEIGHT, fireSize)
+                fire.put(Element.COLUMN_INT_ELEMENT_RADIUS, fireSize / 2)
+                fire.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX((w * 0.85f).roundToInt(), fireSize))
+                fire.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY((h * 0.64f).roundToInt(), fireSize))
+                created.add(insertElement(fire))
+
+                addButton("AIM", "m3", 0.75f, 0.48f, 50)
+                addButton("JUMP", "k${KeyEvent.KEYCODE_SPACE}", 0.88f, 0.42f, 48)
+                addButton("R", "k${KeyEvent.KEYCODE_R}", 0.74f, 0.74f, 46)
+                addButton("C", "k${KeyEvent.KEYCODE_C}", 0.85f, 0.83f, 46)
+                addButton("F", "k${KeyEvent.KEYCODE_F}", 0.65f, 0.62f, 44)
+                addButton("SHIFT", "k${KeyEvent.KEYCODE_SHIFT_LEFT}", 0.15f, 0.34f, 48, widthDp = 62, heightDp = 42, roundPill = false)
+                addButton("TAB", "k${KeyEvent.KEYCODE_TAB}", 0.43f, 0.10f, 36, widthDp = 56, heightDp = 32)
+                addButton("ESC", "k${KeyEvent.KEYCODE_ESCAPE}", 0.57f, 0.10f, 36, widthDp = 56, heightDp = 32)
+            }
+
+            BundleType.MOBA -> {
+                val lsSize = dpPx(110)
+                val ls = AnalogStick.getInitialInfo()
+                theme.applyColorsToContentValues(ls)
+                ls.put(Element.COLUMN_INT_ELEMENT_WIDTH, lsSize)
+                ls.put(Element.COLUMN_INT_ELEMENT_HEIGHT, lsSize)
+                ls.put(Element.COLUMN_INT_ELEMENT_RADIUS, lsSize / 2)
+                ls.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX((w * 0.15f).roundToInt(), lsSize))
+                ls.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY((h * 0.70f).roundToInt(), lsSize))
+                created.add(insertElement(ls))
+
+                addButton("ATK", "m3", 0.87f, 0.75f, 62)
+                addButton("Q", "k${KeyEvent.KEYCODE_Q}", 0.75f, 0.76f, 48)
+                addButton("W", "k${KeyEvent.KEYCODE_W}", 0.77f, 0.56f, 48)
+                addButton("E", "k${KeyEvent.KEYCODE_E}", 0.85f, 0.43f, 48)
+                addButton("R", "k${KeyEvent.KEYCODE_R}", 0.90f, 0.27f, 50)
+                addButton("B", "k${KeyEvent.KEYCODE_B}", 0.66f, 0.82f, 42)
+                addButton("TAB", "k${KeyEvent.KEYCODE_TAB}", 0.12f, 0.14f, 36, widthDp = 56, heightDp = 34)
+            }
+
+            BundleType.DESKTOP -> {
+                addButton("LMB", "m1", 0.82f, 0.74f, 52, widthDp = 64, heightDp = 48, roundPill = false)
+                addButton("RMB", "m3", 0.91f, 0.74f, 52, widthDp = 64, heightDp = 48, roundPill = false)
+                addButton("↑", "SU", 0.91f, 0.56f, 44)
+                addButton("↓", "SD", 0.91f, 0.88f, 44)
+                addButton("ESC", "k${KeyEvent.KEYCODE_ESCAPE}", 0.10f, 0.14f, 40, widthDp = 58, heightDp = 36, roundPill = false)
+                addButton("TAB", "k${KeyEvent.KEYCODE_TAB}", 0.19f, 0.14f, 40, widthDp = 58, heightDp = 36, roundPill = false)
+                addButton("ENTER", "k${KeyEvent.KEYCODE_ENTER}", 0.86f, 0.40f, 44, widthDp = 74, heightDp = 42, roundPill = false)
+                addButton("DEL", "k${KeyEvent.KEYCODE_DEL}", 0.75f, 0.40f, 44, widthDp = 62, heightDp = 42, roundPill = false)
+
+                val perf = SimplifyPerformance.getInitialInfo(context)
+                val pw = dpPx(140)
+                val ph = dpPx(28)
+                perf.put(Element.COLUMN_INT_ELEMENT_WIDTH, pw)
+                perf.put(Element.COLUMN_INT_ELEMENT_HEIGHT, ph)
+                perf.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX((w * 0.50f).roundToInt(), pw))
+                perf.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY((h * 0.10f).roundToInt(), ph))
+                created.add(insertElement(perf))
+            }
+        }
+        return created
+    }
+}

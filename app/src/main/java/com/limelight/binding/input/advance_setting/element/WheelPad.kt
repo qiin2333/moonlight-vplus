@@ -74,10 +74,10 @@ class WheelPad(attributesMap: Map<String, Any>,
             contentValues.put(COLUMN_INT_ELEMENT_LAYER, 40)
             contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_X, 250)
             contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_Y, 250)
-            contentValues.put(COLUMN_INT_ELEMENT_THICK, 5)
-            contentValues.put(COLUMN_INT_ELEMENT_NORMAL_COLOR, 0xF0888888.toInt())
-            contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, 0xF00000FF.toInt())
-            contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, 0xAA444444.toInt())
+            contentValues.put(COLUMN_INT_ELEMENT_THICK, 3)
+            contentValues.put(COLUMN_INT_ELEMENT_NORMAL_COLOR, CrownMaterialTheme.FROSTED_GLASS.defaultNormalColor)
+            contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, CrownMaterialTheme.FROSTED_GLASS.defaultPressedColor)
+            contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, 0x88111622.toInt())
             contentValues.put(COLUMN_INT_ELEMENT_MODE, 8)
             contentValues.put(COLUMN_INT_ELEMENT_SENSE, 30)
             contentValues.put(COLUMN_INT_ELEMENT_FLAG1, 1)
@@ -1755,6 +1755,62 @@ class WheelPad(attributesMap: Map<String, Any>,
     fun setElementCenterTextColor(centerTextColor: Int) {
         this.centerTextColor = centerTextColor
         invalidateWheel()
+    }
+
+    override fun onCornerResized(newWidth: Int, newHeight: Int) {
+        val size = minOf(newWidth, newHeight)
+        if (isPopupMode && popupAtScreenCenter) {
+            setTriggerDiameter(size)
+        } else {
+            setDiameter(size)
+        }
+    }
+
+    override fun getCrownStyle(): CrownElementStyle {
+        return CrownElementStyle(
+            normalColor = normalColor,
+            pressedColor = pressedColor,
+            backgroundColor = backgroundColor,
+            normalTextColor = normalTextColor,
+            pressedTextColor = pressedTextColor,
+            radius = null,
+            thick = thick,
+            textSizePercent = textSizePercent
+        )
+    }
+
+    override fun applyCrownStyle(style: CrownElementStyle) {
+        normalColor = style.normalColor
+        pressedColor = style.pressedColor
+        backgroundColor = style.backgroundColor
+        style.normalTextColor?.let {
+            normalTextColor = it
+            centerTextColor = it
+        }
+        style.pressedTextColor?.let { pressedTextColor = it }
+        style.thick?.let { thick = it }
+        invalidateWheel()
+        updatePage()
+    }
+
+    override fun getOverallOpacityPercent(): Int {
+        return ((Color.alpha(normalColor) / 255f) * 100f).toInt().coerceIn(10, 100)
+    }
+
+    override fun setOverallOpacityPercent(percent: Int) {
+        val p = percent.coerceIn(10, 100)
+        val borderAlpha = (p * 255f / 100f).toInt().coerceIn(25, 255)
+        val pressedAlpha = maxOf(borderAlpha, (borderAlpha * 1.15f).toInt().coerceAtMost(255))
+        val bgAlpha = if (Color.alpha(backgroundColor) == 0) 0 else (0x88 * p / 100f).toInt().coerceIn(12, 220)
+        val textAlpha = (p * 255f / 100f).toInt().coerceIn(50, 255)
+        normalColor = (normalColor and 0x00FFFFFF) or (borderAlpha shl 24)
+        pressedColor = (pressedColor and 0x00FFFFFF) or (pressedAlpha shl 24)
+        backgroundColor = (backgroundColor and 0x00FFFFFF) or (bgAlpha shl 24)
+        normalTextColor = (normalTextColor and 0x00FFFFFF) or (textAlpha shl 24)
+        pressedTextColor = (pressedTextColor and 0x00FFFFFF) or (textAlpha shl 24)
+        centerTextColor = (centerTextColor and 0x00FFFFFF) or (textAlpha shl 24)
+        invalidateWheel()
+        updatePage()
     }
 
     protected fun setCenterText(text: String?) {

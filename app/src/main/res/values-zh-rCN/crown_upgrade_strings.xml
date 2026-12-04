@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crown_theme_frosted">磨砂微光</string>
+    <string name="crown_theme_stealth">极简隐匿</string>
+    <string name="crown_theme_cyber">赛博霓虹</string>
+    <string name="crown_theme_tactile">掌机拟物</string>
+    <string name="crown_theme_section">质感主题</string>
+    <string name="crown_theme_applied">已应用「%1$s」质感</string>
+    <string name="crown_idle_fade_switch">闲置自动淡化</string>
+    <string name="crown_idle_fade_summary">无操作 3 秒后淡化按键，触摸即刻唤醒</string>
+    <string name="crown_safe_area_switch">安全区红线预警</string>
+    <string name="crown_safe_area_summary">在画布标示挖孔区与系统手势边缘</string>
+
+    <string name="crown_toolbar_add">添加</string>
+    <string name="crown_toolbar_multiselect">多选</string>
+    <string name="crown_toolbar_tap_bind">连续快绑</string>
+    <string name="crown_toolbar_theme">质感</string>
+    <string name="crown_toolbar_undo">撤销</string>
+    <string name="crown_toolbar_redo">重做</string>
+    <string name="crown_toolbar_done">完成</string>
+
+    <string name="crown_ctx_bind">改键</string>
+    <string name="crown_ctx_size">尺寸</string>
+    <string name="crown_ctx_brush">样式刷</string>
+    <string name="crown_ctx_copy">复制</string>
+    <string name="crown_ctx_delete">删除</string>
+    <string name="crown_ctx_more">更多</string>
+
+    <string name="crown_brush_armed">已吸取样式，点击任意按键即可应用</string>
+    <string name="crown_brush_applied">已应用样式</string>
+    <string name="crown_brush_cancelled">已取消样式刷</string>
+
+    <string name="crown_popover_size">尺寸大小</string>
+    <string name="crown_popover_opacity">整体透明</string>
+    <string name="crown_popover_aspect_lock">等比锁定</string>
+    <string name="crown_popover_radius">圆角</string>
+    <string name="crown_radius_sharp">直角</string>
+    <string name="crown_radius_pill">微圆</string>
+    <string name="crown_radius_round">正圆</string>
+
+    <string name="crown_multi_count">已选 %1$d 项</string>
+    <string name="crown_multi_align_left">左对齐</string>
+    <string name="crown_multi_align_bottom">底对齐</string>
+    <string name="crown_multi_distribute_h">水平等距</string>
+    <string name="crown_multi_distribute_v">垂直等距</string>
+    <string name="crown_multi_mirror">镜像复制</string>
+    <string name="crown_multi_scale_up">+10%</string>
+    <string name="crown_multi_scale_down">-10%</string>
+    <string name="crown_multi_exit">退出</string>
+    <string name="crown_multi_mirrored">已水平镜像生成 %1$d 个控件</string>
+
+    <string name="crown_bind_hint">先点击画布按键，再点下方键位立即绑定</string>
+    <string name="crown_bind_full_keyboard">完整键位…</string>
+    <string name="crown_bind_applied">已绑定为 %1$s</string>
+
+    <string name="crown_edit_section_bundles">一键组件包</string>
+    <string name="crown_bundle_gamepad">标准手柄布局包</string>
+    <string name="crown_bundle_fps">FPS / TPS 键鼠包</string>
+    <string name="crown_bundle_moba">MOBA / 动作技能包</string>
+    <string name="crown_bundle_desktop">桌面办公快捷组</string>
+    <string name="crown_bundle_added">已投放「%1$s」</string>
+
+    <string name="crown_inspector_advanced">高级外观与微调</string>
+    <string name="crown_inspector_apply_all">应用样式到所有按键</string>
+    <string name="crown_inspector_apply_same_type">应用样式到同类按键</string>
+    <string name="crown_style_applied_count">已将样式应用到 %1$d 个控件</string>
+</resources>

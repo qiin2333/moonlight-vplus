@@ -1,20 +1,37 @@
 package com.limelight.binding.input.advance_setting.element
 
+import android.content.ContentValues
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.os.SystemClock
 import android.text.InputFilter
 import android.text.Spanned
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.widget.FrameLayout
-
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
+import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+
+data class CrownElementStyle(
+    val normalColor: Int,
+    val pressedColor: Int,
+    val backgroundColor: Int,
+    val normalTextColor: Int?,
+    val pressedTextColor: Int?,
+    val radius: Int?,
+    val thick: Int?,
+    val textSizePercent: Int?
+)
 
 abstract class Element(attributesMap: Map<String, Any>, elementController: ElementController, context: Context) : View(context) {
-
     companion object {
         const val COLUMN_LONG_CONFIG_ID = "config_id"
         const val COLUMN_LONG_ELEMENT_ID = "element_id"
@@ -40,12 +57,10 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         const val COLUMN_INT_ELEMENT_PRESSED_COLOR = "element_pressed_color"
         const val COLUMN_INT_ELEMENT_BACKGROUND_COLOR = "element_background_color"
         const val COLUMN_INT_ELEMENT_FLAG1 = "element_flag1"
-
         const val COLUMN_INT_ELEMENT_NORMAL_TEXT_COLOR = "normalTextColor"
         const val COLUMN_INT_ELEMENT_PRESSED_TEXT_COLOR = "pressedTextColor"
         const val COLUMN_INT_ELEMENT_TEXT_SIZE_PERCENT = "textSizePercent"
         const val COLUMN_STRING_EXTRA_ATTRIBUTES = "extra_attributes"
-
         const val ELEMENT_TYPE_DIGITAL_COMMON_BUTTON = 0
         const val ELEMENT_TYPE_DIGITAL_SWITCH_BUTTON = 1
         const val ELEMENT_TYPE_DIGITAL_MOVABLE_BUTTON = 2
@@ -57,25 +72,44 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         const val ELEMENT_TYPE_INVISIBLE_ANALOG_STICK = 32
         const val ELEMENT_TYPE_INVISIBLE_DIGITAL_STICK = 33
         const val ELEMENT_TYPE_SIMPLIFY_PERFORMANCE = 50
-
         const val EDIT_COLOR_EDIT = 0xf0dc143c.toInt()
         const val EDIT_COLOR_SELECT = 0xfffe9900.toInt()
         const val EDIT_COLOR_SELECTED = 0xff0112ff.toInt()
         const val ELEMENT_TYPE_WHEEL_PAD = 54
 
-        // 在编辑模式下，如果元素被按住超过系统定义的长按时间，就允许拖动，
-        // 以避免用户想打开按键设置而不是移动按键
         private const val DRAG_EDIT_LONG_PRESS_TIMEOUT = 250L
+        private const val PRESS_IN_DURATION_MS = 45f
+        private const val PRESS_OUT_DURATION_MS = 110f
+
+        private const val CORNER_NONE = 0
+        private const val CORNER_TOP_LEFT = 1
+        private const val CORNER_TOP_RIGHT = 2
+        private const val CORNER_BOTTOM_LEFT = 3
+        private const val CORNER_BOTTOM_RIGHT = 4
+
+        const val CROWN_EXTRA_MATERIAL_PRESET = "materialPreset"
+        const val CROWN_EXTRA_ICON = "iconId"
+        const val CROWN_EXTRA_CONTENT_MODE = "contentMode"
+        const val CROWN_EXTRA_ASPECT_LOCK = "aspectLock"
+        const val CROWN_EXTRA_BUNDLE_ID = "bundleId"
+        const val CROWN_EXTRA_REF_WIDTH = "refW"
+        const val CROWN_EXTRA_REF_HEIGHT = "refH"
+        const val CROWN_EXTRA_ANCHOR_X = "anchorX"
+        const val CROWN_EXTRA_ANCHOR_Y = "anchorY"
+        const val CROWN_EXTRA_REL_WIDTH = "relW"
+        const val CROWN_EXTRA_REL_HEIGHT = "relH"
+
+        const val CROWN_CONTENT_MODE_AUTO = -1
+        const val CROWN_CONTENT_MODE_TEXT = 0
+        const val CROWN_CONTENT_MODE_ICON = 1
+        const val CROWN_CONTENT_MODE_ICON_TEXT = 2
     }
 
     private var longPressDetected = false
-    private val longPressRunnable: Runnable = object : Runnable {
-        override fun run() {
-            longPressDetected = true
-            // 可以添加视觉反馈，比如改变边框颜色
-            editColor = 0xff00f91a.toInt() // 绿色表示可以拖动
-            invalidate()
-        }
+    private val longPressRunnable: Runnable = Runnable {
+        longPressDetected = true
+        editColor = 0xff00f91a.toInt()
+        invalidate()
     }
 
     fun interface ElementSelectedCallBack {
@@ -108,6 +142,151 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     @JvmField
     protected val elementController: ElementController = elementController
 
+    private val crownExtras: MutableMap<String, Any> = parseCrownExtras(attributesMap)
+
+    protected val surfaceRenderer: CrownSurfaceRenderer
+        get() = elementController.surfaceRenderer
+
+    protected val currentMaterialTheme: CrownMaterialTheme?
+        get() = if (crownMaterialPresetId() == null) null else elementController.materialTheme
+
+    private fun parseCrownExtras(source: Map<String, Any>): MutableMap<String, Any> {
+        val raw = source[COLUMN_STRING_EXTRA_ATTRIBUTES] as? String ?: return mutableMapOf()
+        if (raw.isBlank()) return mutableMapOf()
+        return try {
+            val type = object : TypeToken<MutableMap<String, Any>>() {}.type
+            Gson().fromJson<MutableMap<String, Any>>(raw, type) ?: mutableMapOf()
+        } catch (_: Exception) {
+            mutableMapOf()
+        }
+    }
+
+    fun crownExtraString(key: String): String? = crownExtras[key]?.toString()?.takeIf { it.isNotEmpty() && it != "null" }
+
+    fun crownExtraInt(key: String, defaultValue: Int = 0): Int = when (val value = crownExtras[key]) {
+        is Number -> value.toInt()
+        is String -> value.toIntOrNull() ?: defaultValue
+        is Boolean -> if (value) 1 else 0
+        else -> defaultValue
+    }
+
+    fun crownExtraFloat(key: String): Float? = when (val value = crownExtras[key]) {
+        is Number -> value.toFloat()
+        is String -> value.toFloatOrNull()
+        else -> null
+    }
+
+    fun crownExtraBoolean(key: String): Boolean? = when (val value = crownExtras[key]) {
+        is Boolean -> value
+        is String -> value.toBooleanStrictOrNull()
+        is Number -> value.toInt() != 0
+        else -> null
+    }
+
+    fun setCrownExtra(key: String, value: Any?) {
+        if (value == null) crownExtras.remove(key) else crownExtras[key] = value
+    }
+
+    fun crownExtrasJson(): String = Gson().toJson(crownExtras)
+
+    fun crownExtrasSnapshot(): MutableMap<String, Any> = HashMap(crownExtras)
+
+    fun persistCrownExtras() {
+        val id = elementId ?: return
+        val values = ContentValues()
+        values.put(COLUMN_STRING_EXTRA_ATTRIBUTES, crownExtrasJson())
+        elementController.updateElement(id, values)
+    }
+
+    fun crownMaterialPresetId(): String? = crownExtraString(CROWN_EXTRA_MATERIAL_PRESET)
+
+    fun markCrownMaterial(theme: CrownMaterialTheme) {
+        setCrownExtra(CROWN_EXTRA_MATERIAL_PRESET, theme.id)
+        persistCrownExtras()
+    }
+
+    fun crownIconId(): String? = crownExtraString(CROWN_EXTRA_ICON)
+
+    fun setCrownIcon(iconId: String?) {
+        setCrownExtra(CROWN_EXTRA_ICON, iconId)
+        persistCrownExtras()
+        invalidate()
+    }
+
+    fun crownContentMode(): Int = crownExtraInt(CROWN_EXTRA_CONTENT_MODE, CROWN_CONTENT_MODE_AUTO)
+
+    fun setCrownContentMode(mode: Int) {
+        setCrownExtra(CROWN_EXTRA_CONTENT_MODE, mode)
+        persistCrownExtras()
+        invalidate()
+    }
+
+    fun crownBundleId(): String? = crownExtraString(CROWN_EXTRA_BUNDLE_ID)
+
+    fun persistCrownLayoutExtras() {
+        val parentView = parent as? View ?: return
+        val canvasW = parentView.width.takeIf { it > 0 } ?: return
+        val canvasH = parentView.height.takeIf { it > 0 } ?: return
+        val shortSide = minOf(canvasW, canvasH).toFloat().coerceAtLeast(1f)
+        setCrownExtra(CROWN_EXTRA_REF_WIDTH, canvasW)
+        setCrownExtra(CROWN_EXTRA_REF_HEIGHT, canvasH)
+        setCrownExtra(CROWN_EXTRA_ANCHOR_X, getElementCentralX().toFloat() / canvasW)
+        setCrownExtra(CROWN_EXTRA_ANCHOR_Y, getElementCentralY().toFloat() / canvasH)
+        setCrownExtra(CROWN_EXTRA_REL_WIDTH, getElementWidth().toFloat() / shortSide)
+        setCrownExtra(CROWN_EXTRA_REL_HEIGHT, getElementHeight().toFloat() / shortSide)
+        persistCrownExtras()
+    }
+
+    fun applyStoredCrownAnchor(canvasW: Int, canvasH: Int) {
+        if (canvasW <= 0 || canvasH <= 0 || getElementWidth() <= 0 || getElementHeight() <= 0) return
+        val refW = crownExtraInt(CROWN_EXTRA_REF_WIDTH)
+        val refH = crownExtraInt(CROWN_EXTRA_REF_HEIGHT)
+        if (refW <= 0 || refH <= 0 || (refW == canvasW && refH == canvasH)) return
+
+        val relW = crownExtraFloat(CROWN_EXTRA_REL_WIDTH)
+        val relH = crownExtraFloat(CROWN_EXTRA_REL_HEIGHT)
+        if (relW != null && relH != null && relW > 0f && relH > 0f) {
+            val shortNew = minOf(canvasW, canvasH).toFloat()
+            resizeTo((relW * shortNew).roundToInt().coerceAtLeast(1), (relH * shortNew).roundToInt().coerceAtLeast(1))
+        }
+
+        val anchorX = crownExtraFloat(CROWN_EXTRA_ANCHOR_X)
+        val anchorY = crownExtraFloat(CROWN_EXTRA_ANCHOR_Y)
+        if (anchorX != null && anchorY != null) {
+            val shortOld = minOf(refW, refH).toFloat().coerceAtLeast(1f)
+            val scale = minOf(canvasW, canvasH).toFloat() / shortOld
+            fun resolve(value: Float, oldSize: Int, newSize: Int): Int {
+                val cell = (value * 3f).toInt().coerceIn(0, 2)
+                return when (cell) {
+                    0 -> (value * newSize).roundToInt()
+                    2 -> (newSize - (1f - value) * newSize).roundToInt()
+                    else -> (newSize / 2f + (value - 0.5f) * oldSize * scale).roundToInt()
+                }
+            }
+            setElementCentralX(resolve(anchorX, refW, canvasW))
+            setElementCentralY(resolve(anchorY, refH, canvasH))
+        }
+        persistCrownLayoutExtras()
+    }
+
+    protected fun drawCrownButtonContent(
+        canvas: Canvas,
+        width: Float,
+        height: Float,
+        density: Float,
+        text: String?,
+        valueTag: String?,
+        textSizePercent: Int,
+        normalTextColor: Int,
+        pressedTextColor: Int,
+        pressProgress: Float
+    ) {
+        surfaceRenderer.drawButtonContent(
+            canvas, width, height, density, text, valueTag, crownIconId(),
+            textSizePercent, normalTextColor, pressedTextColor, pressProgress, crownContentMode()
+        )
+    }
+
     private val paint = Paint()
     private val rect = RectF()
     private val editSelectionPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -117,35 +296,45 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
 
     @JvmField
     var centralXMax = 0
-
     @JvmField
     var centralXMin = 0
-
     @JvmField
     var centralYMax = 0
-
     @JvmField
     var centralYMin = 0
-
     @JvmField
     protected var widthMax = 0
-
     @JvmField
     protected var widthMin = 0
-
     @JvmField
     protected var heightMax = 0
-
     @JvmField
     protected var heightMin = 0
 
     private var lastX = 0f
     private var lastY = 0f
+    private var lastRawX = 0f
+    private var lastRawY = 0f
+    private var dragStartCentralX = 0
+    private var dragStartCentralY = 0
+    private var activeResizeCorner = CORNER_NONE
+    private var resizeStartWidth = 0
+    private var resizeStartHeight = 0
+    private var resizeStartCentralX = 0
+    private var resizeStartCentralY = 0
+    private var editSnapshotBeforeGesture: android.content.ContentValues? = null
     private var isClick = true
+    private var aspectLockedOverride: Boolean? = crownExtraBoolean(CROWN_EXTRA_ASPECT_LOCK)
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat().coerceAtLeast(4f)
+
+    // Smooth press compression & rebound animation state
+    private var pressVisualProgress = 0f
+    private var pressAnimStartValue = 0f
+    private var pressAnimStartTimeMs = 0L
+    private var lastVisualPressed = false
 
     @JvmField
     var editColor = EDIT_COLOR_EDIT
-
     private var elementSelectedCallBack: ElementSelectedCallBack? = null
 
     fun getElementCentralX(): Int {
@@ -186,7 +375,6 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         innerSetElementCentralY(centralY)
     }
 
-    //inner 方法防止setWidth、Height方法会调用子类重写的setElementCentralX、Y
     private fun innerSetElementCentralX(centralX: Int) {
         val layoutParams = layoutParams as FrameLayout.LayoutParams
         if (centralX > centralXMax) {
@@ -196,7 +384,6 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         } else {
             layoutParams.leftMargin = centralX - layoutParams.width / 2
         }
-        //保存中心点坐标
         requestLayout()
     }
 
@@ -251,49 +438,95 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         this.elementSelectedCallBack = elementSelectedCallBack
     }
 
+    protected fun getPressVisualProgress(): Float = pressVisualProgress
+
+    private fun updatePressAnimation() {
+        val now = SystemClock.uptimeMillis()
+        val targetPressed = isPressed && elementController.getMode() == ElementController.Mode.Normal
+        if (targetPressed != lastVisualPressed) {
+            lastVisualPressed = targetPressed
+            pressAnimStartValue = pressVisualProgress
+            pressAnimStartTimeMs = now
+        }
+        val targetValue = if (targetPressed) 1f else 0f
+        if (abs(pressVisualProgress - targetValue) > 0.005f) {
+            val duration = if (targetPressed) PRESS_IN_DURATION_MS else PRESS_OUT_DURATION_MS
+            val rawT = ((now - pressAnimStartTimeMs) / duration).coerceIn(0f, 1f)
+            val easedT = 1f - (1f - rawT) * (1f - rawT)
+            pressVisualProgress = pressAnimStartValue + (targetValue - pressAnimStartValue) * easedT
+            if (rawT < 1f) {
+                postInvalidateOnAnimation()
+            } else {
+                pressVisualProgress = targetValue
+            }
+        } else {
+            pressVisualProgress = targetValue
+        }
+    }
+
     override fun onDraw(canvas: Canvas) {
+        updatePressAnimation()
         onElementDraw(canvas)
-        if (elementController.getMode() === ElementController.Mode.Edit
-                && elementController.isSelectedElement(this)) {
-            drawEditSelection(canvas)
+        val mode = elementController.getMode()
+        if (mode === ElementController.Mode.Edit) {
+            val isPrimary = elementController.isSelectedElement(this)
+            val isMultiSelected = elementController.isInMultiSelection(this)
+            if (isPrimary || isMultiSelected) {
+                drawEditSelection(canvas, isPrimary)
+            }
         }
         super.onDraw(canvas)
     }
 
-    private fun drawEditSelection(canvas: Canvas) {
+    private fun drawEditSelection(canvas: Canvas, isPrimary: Boolean) {
         val density = resources.displayMetrics.density
         val inset = 1.5f * density
-        val handleRadius = 4f * density
-        val accent = resources.getColor(R.color.ui_shell_accent)
-
+        val handleRadius = 5f * density
+        val inHazard = elementController.isElementInSafeHazard(this)
+        val accent = when {
+            inHazard -> 0xFFFF5252.toInt()
+            isPrimary -> resources.getColor(R.color.ui_shell_accent)
+            else -> 0xFF64B5F6.toInt()
+        }
         val selection = editSelectionPaint
         selection.reset()
-        selection.setAntiAlias(true)
+        selection.isAntiAlias = true
         selection.style = Paint.Style.STROKE
-        selection.strokeWidth = 1.5f * density
+        selection.strokeWidth = 1.6f * density
         selection.color = accent
         rect.set(inset, inset, width - inset, height - inset)
-        canvas.drawRoundRect(rect, 6f * density, 6f * density, selection)
+        canvas.drawRoundRect(rect, 8f * density, 8f * density, selection)
 
-        selection.style = Paint.Style.FILL
-        selection.color = accent
-        canvas.drawCircle(inset, inset, handleRadius, selection)
-        canvas.drawCircle(width - inset, inset, handleRadius, selection)
-        canvas.drawCircle(inset, height - inset, handleRadius, selection)
-        canvas.drawCircle(width - inset, height - inset, handleRadius, selection)
+        if (isPrimary && !elementController.isMultiSelectMode()) {
+            val cornerInset = inset + 1f * density
+            val corners = arrayOf(
+                floatArrayOf(cornerInset, cornerInset),
+                floatArrayOf(width - cornerInset, cornerInset),
+                floatArrayOf(cornerInset, height - cornerInset),
+                floatArrayOf(width - cornerInset, height - cornerInset)
+            )
+            for (pt in corners) {
+                selection.style = Paint.Style.FILL
+                selection.color = 0xFFFFFFFF.toInt()
+                canvas.drawCircle(pt[0], pt[1], handleRadius, selection)
+                selection.style = Paint.Style.STROKE
+                selection.strokeWidth = 1.5f * density
+                selection.color = accent
+                canvas.drawCircle(pt[0], pt[1], handleRadius, selection)
+            }
+        }
 
         if (width >= 56f * density && height >= 32f * density) {
+            selection.style = Paint.Style.FILL
             selection.textSize = 9f * density
             selection.textAlign = Paint.Align.CENTER
-            // Rebuild the label only when the size actually changes; drags
-            // invalidate per frame and measureText is not free.
             if (lastLabelWidth != width || lastLabelHeight != height) {
                 lastLabelWidth = width
                 lastLabelHeight = height
                 sizeLabel = "$width × $height"
             }
             val textY = Math.max(12f * density, height - 5f * density)
-            selection.color = 0xCC000000.toInt()
+            selection.color = 0xCC0B0F17.toInt()
             val textWidth = selection.measureText(sizeLabel)
             canvas.drawRoundRect(
                 width / 2f - textWidth / 2f - 4f * density,
@@ -309,31 +542,62 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         }
     }
 
-    /**
-     * 当全局模式（正常、编辑、选择）更改时，由ElementController调用。
-     * 子类可以重写此项以更新其状态。
-     */
-    open fun onModeChanged(newMode: ElementController.Mode) {
-        // Default implementation does nothing.
+    private fun hitTestResizeCorner(x: Float, y: Float): Int {
+        if (!elementController.isSelectedElement(this) || elementController.isMultiSelectMode()) {
+            return CORNER_NONE
+        }
+        val density = resources.displayMetrics.density
+        val hitRadius = maxOf(18f * density, minOf(width, height) * 0.24f)
+        val inset = 2f * density
+        if (hypot((x - inset).toDouble(), (y - inset).toDouble()) <= hitRadius) return CORNER_TOP_LEFT
+        if (hypot((x - (width - inset)).toDouble(), (y - inset).toDouble()) <= hitRadius) return CORNER_TOP_RIGHT
+        if (hypot((x - inset).toDouble(), (y - (height - inset)).toDouble()) <= hitRadius) return CORNER_BOTTOM_LEFT
+        if (hypot((x - (width - inset)).toDouble(), (y - (height - inset)).toDouble()) <= hitRadius) return CORNER_BOTTOM_RIGHT
+        return CORNER_NONE
     }
 
-    /** Release input that outlives a touch before permanently removing this element. */
+    open fun isAspectRatioLockedDefault(): Boolean {
+        return elementType == ELEMENT_TYPE_ANALOG_STICK ||
+            elementType == ELEMENT_TYPE_DIGITAL_STICK ||
+            elementType == ELEMENT_TYPE_DIGITAL_PAD ||
+            elementType == ELEMENT_TYPE_INVISIBLE_ANALOG_STICK ||
+            elementType == ELEMENT_TYPE_INVISIBLE_DIGITAL_STICK ||
+            elementType == ELEMENT_TYPE_WHEEL_PAD
+    }
+
+    fun isAspectRatioLocked(): Boolean {
+        return aspectLockedOverride ?: isAspectRatioLockedDefault()
+    }
+
+    fun setAspectRatioLocked(locked: Boolean) {
+        aspectLockedOverride = locked
+        setCrownExtra(CROWN_EXTRA_ASPECT_LOCK, locked)
+        persistCrownExtras()
+    }
+
+    open fun onModeChanged(newMode: ElementController.Mode) {
+        if (newMode != ElementController.Mode.Normal && isPressed) {
+            isPressed = false
+            pressVisualProgress = 0f
+        }
+    }
+
     open fun releaseLatchedInput() {
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        // 忽略多点触控中的非主手指
         if (event.actionIndex != 0) {
             return true
         }
-
-        // 确保控制器存在
         if (elementController == null) {
             return true
         }
 
         when (elementController.getMode()) {
             ElementController.Mode.Normal -> {
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                    elementController.notifyElementUserActivity()
+                }
                 elementController.beginElementEvent(this, event.actionMasked)
                 try {
                     return onElementTouchEvent(event)
@@ -341,92 +605,172 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
                     elementController.endElementEvent(this, event.actionMasked)
                 }
             }
-
             ElementController.Mode.Edit -> {
-                // Edit 模式逻辑
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
-                        elementController.setSelectedElement(this)
                         lastX = event.x
                         lastY = event.y
+                        lastRawX = event.rawX
+                        lastRawY = event.rawY
+                        dragStartCentralX = getElementCentralX()
+                        dragStartCentralY = getElementCentralY()
+                        resizeStartWidth = getElementWidth()
+                        resizeStartHeight = getElementHeight()
+                        resizeStartCentralX = dragStartCentralX
+                        resizeStartCentralY = dragStartCentralY
                         isClick = true
                         longPressDetected = false
-                        editColor = 0xffdc143c.toInt() // 红色表示初始状态
-                        invalidate()
-
-                        // 启动长按检测
-                        elementController.getHandler().removeCallbacks(longPressRunnable)
+                        activeResizeCorner = if (elementController.isStyleBrushArmed() ||
+                            elementController.isMultiSelectMode() ||
+                            elementController.isTapToBindMode()) {
+                            CORNER_NONE
+                        } else {
+                            hitTestResizeCorner(event.x, event.y)
+                        }
+                        editSnapshotBeforeGesture = elementController.captureSnapshot(this)
+                        if (activeResizeCorner != CORNER_NONE || !elementController.isDragEditEnabled()) {
+                            editColor = 0xff00f91a.toInt()
+                        } else {
+                            editColor = 0xffdc143c.toInt()
+                            elementController.getHandler().removeCallbacks(longPressRunnable)
+                            elementController.getHandler().postDelayed(longPressRunnable, DRAG_EDIT_LONG_PRESS_TIMEOUT)
+                        }
                         elementController.clearAlignmentGuides()
-                        elementController.getHandler().postDelayed(longPressRunnable, DRAG_EDIT_LONG_PRESS_TIMEOUT)
+                        invalidate()
                         return true
                     }
                     MotionEvent.ACTION_MOVE -> {
-                        val x = event.x
-                        val y = event.y
-                        val deltaX = x - lastX
-                        val deltaY = y - lastY
-
-                        // 小位移算作点击
-                        if (Math.abs(deltaX) + Math.abs(deltaY) < 0.2) {
+                        val rawDx = event.rawX - lastRawX
+                        val rawDy = event.rawY - lastRawY
+                        if (isClick && hypot(rawDx.toDouble(), rawDy.toDouble()) < touchSlop) {
                             return true
                         }
-
-                        // 只有检测到长按或没有开启长按移动后才允许拖动
-                        if (!elementController.isDragEditEnabled() or longPressDetected) {
+                        if (activeResizeCorner != CORNER_NONE) {
                             isClick = false
-                            val snapResult = elementController.snapElementPosition(
-                                this,
-                                this.x.toInt() + width / 2 + deltaX.toInt(),
-                                this.y.toInt() + height / 2 + deltaY.toInt()
-                            )
-                            setElementCentralX(snapResult.centralX)
-                            setElementCentralY(snapResult.centralY)
+                            applyCornerResize(rawDx, rawDy)
                             updatePage()
+                            elementController.notifyElementTransformed(this)
+                            return true
+                        }
+                        if (!elementController.isDragEditEnabled() || longPressDetected) {
+                            if (isClick) {
+                                isClick = false
+                                elementController.onBeginElementDrag(this)
+                            }
+                            if (elementController.isMultiSelectMode() && elementController.isInMultiSelection(this)) {
+                                elementController.moveMultiSelectionBy(rawDx.roundToInt(), rawDy.roundToInt())
+                            } else {
+                                val snapResult = elementController.snapElementPosition(
+                                    this,
+                                    dragStartCentralX + rawDx.roundToInt(),
+                                    dragStartCentralY + rawDy.roundToInt()
+                                )
+                                setElementCentralX(snapResult.centralX)
+                                setElementCentralY(snapResult.centralY)
+                                updatePage()
+                                elementController.notifyElementTransformed(this)
+                            }
                         }
                         return true
                     }
                     MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> {
-                        // 取消长按检测
                         elementController.getHandler().removeCallbacks(longPressRunnable)
                         elementController.clearAlignmentGuides()
-
-                        editColor = 0xffdc143c.toInt()
+                        editColor = EDIT_COLOR_EDIT
                         invalidate()
-
-                        if (isClick || !longPressDetected) {
-                            val infoPage = getInfoPage()
-                            infoPage.setTag(R.id.crown_auto_color_owner, this)
-                            elementController.toggleInfoPage(infoPage)
+                        if (!isClick || activeResizeCorner != CORNER_NONE) {
+                            if (elementController.isMultiSelectMode() && elementController.isInMultiSelection(this)) {
+                                elementController.saveMultiSelection()
+                            } else {
+                                save()
+                                persistCrownLayoutExtras()
+                                elementController.commitElementChange(this, editSnapshotBeforeGesture)
+                            }
+                            elementController.notifyElementTransformFinished(this)
                         } else {
-                            save()
+                            elementController.handleElementTapInEditMode(this)
                         }
+                        activeResizeCorner = CORNER_NONE
+                        editSnapshotBeforeGesture = null
                         return true
                     }
                 }
                 return true
             }
-            //组按键选择子按键时使用，可更改为ACTION_DOWN来快速（滑动）选择按键
             ElementController.Mode.Select -> {
-                // 1. 触发时机ACTION_UP (手指抬起时)
                 if (event.actionMasked == MotionEvent.ACTION_UP) {
-                    // 2. 增加对回调的 null 检查，防止应用崩溃
-                    val selectedCallBack = elementSelectedCallBack
-                    if (selectedCallBack != null) {
-                        // 3. 安全地调用回调方法
-                        // 假设回调接口的方法名是 onElementSelected 或者 elementSelected
-                        selectedCallBack.elementSelected(this)
-                    }
+                    elementSelectedCallBack?.elementSelected(this)
                 }
-                // 4. 必须返回 true，表示事件已被处理
                 return true
             }
         }
-        return true
     }
+
+    private fun applyCornerResize(rawDx: Float, rawDy: Float) {
+        val signX = if (activeResizeCorner == CORNER_TOP_LEFT || activeResizeCorner == CORNER_BOTTOM_LEFT) -1 else 1
+        val signY = if (activeResizeCorner == CORNER_TOP_LEFT || activeResizeCorner == CORNER_TOP_RIGHT) -1 else 1
+        val deltaW = (rawDx * signX).roundToInt()
+        val deltaH = (rawDy * signY).roundToInt()
+
+        var targetW = (resizeStartWidth + deltaW).coerceIn(widthMin.coerceAtLeast(36), widthMax)
+        var targetH = (resizeStartHeight + deltaH).coerceIn(heightMin.coerceAtLeast(36), heightMax)
+        if (isAspectRatioLocked() && resizeStartWidth > 0 && resizeStartHeight > 0) {
+            val ratio = resizeStartHeight.toFloat() / resizeStartWidth.toFloat()
+            if (abs(deltaW) >= abs(deltaH)) {
+                targetH = (targetW * ratio).roundToInt().coerceIn(heightMin.coerceAtLeast(36), heightMax)
+                targetW = (targetH / ratio).roundToInt().coerceIn(widthMin.coerceAtLeast(36), widthMax)
+            } else {
+                targetW = (targetH / ratio).roundToInt().coerceIn(widthMin.coerceAtLeast(36), widthMax)
+                targetH = (targetW * ratio).roundToInt().coerceIn(heightMin.coerceAtLeast(36), heightMax)
+            }
+        }
+
+        val appliedDeltaW = targetW - resizeStartWidth
+        val appliedDeltaH = targetH - resizeStartHeight
+        val newCentralX = (resizeStartCentralX + signX * appliedDeltaW / 2).coerceIn(centralXMin, centralXMax)
+        val newCentralY = (resizeStartCentralY + signY * appliedDeltaH / 2).coerceIn(centralYMin, centralYMax)
+
+        setElementWidth(targetW)
+        setElementHeight(targetH)
+        innerSetElementCentralX(newCentralX)
+        innerSetElementCentralY(newCentralY)
+        onCornerResized(targetW, targetH)
+    }
+
+    fun getMaxWidthLimit(): Int = widthMax
+
+    fun resizeTo(targetWidth: Int, targetHeight: Int) {
+        val maxW = widthMax.coerceAtLeast(widthMin.coerceAtLeast(36))
+        val maxH = heightMax.coerceAtLeast(heightMin.coerceAtLeast(36))
+        val clampedW = targetWidth.coerceIn(widthMin.coerceAtLeast(36), maxW)
+        val clampedH = targetHeight.coerceIn(heightMin.coerceAtLeast(36), maxH)
+        setElementWidth(clampedW)
+        setElementHeight(clampedH)
+        onCornerResized(clampedW, clampedH)
+        updatePage()
+    }
+
+    protected open fun onCornerResized(newWidth: Int, newHeight: Int) {
+    }
+
+    open fun getCrownStyle(): CrownElementStyle? = null
+
+    open fun applyCrownStyle(style: CrownElementStyle) {}
+
+    open fun getOverallOpacityPercent(): Int? = null
+
+    open fun setOverallOpacityPercent(percent: Int) {}
+
+    open fun setRoundedPreset(preset: Int) {
+        // 0 = sharp, 1 = soft pill/rounded, 2 = full round
+    }
+
+    open fun bindPrimaryKey(valueTag: String, label: String) {}
+
+    open fun getPrimaryKeyValue(): String? = null
 
     abstract fun getInfoPage(): SuperPageLayout
 
-    /** Title shown on the inspector header when this element is selected. */
     open fun getCrownInspectorTitle(): String {
         return ""
     }
