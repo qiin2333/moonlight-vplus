@@ -417,8 +417,10 @@
             </intent-filter>
         </service>
 
+        <!-- User-authorized VPNs qualify for systemExempted via the ACTIVATE_VPN app op. -->
         <service
             android:name="com.easytier.jni.EasyTierVpnService"
+            tools:ignore="ForegroundServicePermission"
             android:foregroundServiceType="systemExempted"
             android:permission="android.permission.BIND_VPN_SERVICE"
             android:exported="false">

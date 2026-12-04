@@ -13,7 +13,7 @@ class EasyTierSessionsTest {
         val token = checkNotNull(sessions.request())
         var stops = 0
         assertNull(sessions.request())
-        assertTrue(sessions.attach(token) { stops++ })
+        assertTrue(sessions.attach(token) { stops++; true })
         sessions.stop()
         sessions.stop()
         assertEquals(1, stops)
@@ -27,7 +27,7 @@ class EasyTierSessionsTest {
         sessions.stop(cancelled)
         val next = checkNotNull(sessions.request())
         var stopped = false
-        assertTrue(sessions.attach(next) { stopped = true })
+        assertTrue(sessions.attach(next) { stopped = true; true })
         assertFalse(sessions.attach(cancelled) { error("Cancelled session attached") })
         sessions.finish(cancelled)
         sessions.stop(cancelled)
@@ -35,5 +35,20 @@ class EasyTierSessionsTest {
         assertFalse(stopped)
         sessions.stop(next)
         assertTrue(stopped)
+    }
+
+    @Test
+    fun failedStopKeepsItsOwnerUntilRetrySucceeds() {
+        val sessions = EasyTierSessions()
+        val token = checkNotNull(sessions.request())
+        var attempts = 0
+        sessions.attach(token) { ++attempts == 2 }
+        assertFalse(sessions.stop())
+        assertEquals(token, sessions.requested.value)
+        assertNull(sessions.request())
+        assertTrue(sessions.stop(token))
+        assertNull(sessions.requested.value)
+        assertTrue(sessions.stop(token))
+        assertEquals(2, attempts)
     }
 }

@@ -56,16 +56,25 @@ class EasyTierTileService : TileService() {
     companion object {
         fun offerTile(activity: Activity) {
             fun showHint() = Toast.makeText(activity, R.string.easytier_tile_hint, Toast.LENGTH_LONG).show()
-            if (Build.VERSION.SDK_INT >= 33) {
-                val statusBar = activity.getSystemService(StatusBarManager::class.java) ?: return showHint()
+            if (Build.VERSION.SDK_INT < 33) return showHint()
+            fun unavailable() = Toast.makeText(activity, R.string.easytier_tile_unavailable, Toast.LENGTH_LONG).show()
+            try {
+                val statusBar = activity.getSystemService(StatusBarManager::class.java) ?: return unavailable()
                 statusBar.requestAddTileService(
                         EasyTierController.tileComponent(activity), activity.getString(R.string.easytier_tile_name),
                         Icon.createWithResource(activity, R.drawable.ic_easytier_tile), activity.mainExecutor) { result ->
-                    if (result != StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED &&
-                            result != StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED) showHint()
+                    when (result) {
+                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED,
+                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED,
+                        StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED,
+                        StatusBarManager.TILE_ADD_REQUEST_ERROR_REQUEST_IN_PROGRESS -> Unit
+                        StatusBarManager.TILE_ADD_REQUEST_ERROR_NO_STATUS_BAR_SERVICE -> unavailable()
+                        else -> showHint()
+                    }
                 }
-            } else {
-                showHint()
+            } catch (failure: RuntimeException) {
+                android.util.Log.w("EasyTierTile", "System tile request unavailable", failure)
+                unavailable()
             }
         }
     }

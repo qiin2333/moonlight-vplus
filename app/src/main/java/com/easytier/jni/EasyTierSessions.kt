@@ -7,14 +7,14 @@ internal class EasyTierSessions {
     private val current = MutableStateFlow<Long?>(null)
     val requested = current.asStateFlow()
     private var sequence = 0L
-    private var closeSession: (() -> Unit)? = null
+    private var closeSession: (() -> Boolean)? = null
 
     fun request(): Long? {
         if (current.value != null) return null
         return (++sequence).also { current.value = it }
     }
 
-    fun attach(token: Long, close: () -> Unit): Boolean {
+    fun attach(token: Long, close: () -> Boolean): Boolean {
         if (current.value != token) return false
         closeSession = close
         return true
@@ -27,10 +27,10 @@ internal class EasyTierSessions {
         }
     }
 
-    fun stop(token: Long? = current.value) {
-        if (token == null || token != current.value) return
-        val close = closeSession
+    fun stop(token: Long? = current.value): Boolean {
+        if (token == null || token != current.value) return true
+        if (closeSession?.invoke() == false) return false
         finish(token)
-        close?.invoke()
+        return true
     }
 }

@@ -3,6 +3,9 @@ package com.easytier.jni
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -11,9 +14,10 @@ import java.util.Objects
 class EasyTierManager(
     private val instanceName: String,
     private val networkConfig: String,
-    private val updateTunnel: (String?, List<String>) -> Unit
+    private val updateTunnel: (String?, List<String>) -> Boolean
 ) {
     private val handler = Handler(Looper.getMainLooper())
+    private var nativeStarted = false
 
     @Volatile
     var isRunning = false
@@ -22,23 +26,23 @@ class EasyTierManager(
     private var currentIpv4: String? = null
     @Volatile
     private var currentProxyCidrs: MutableList<String> = ArrayList()
-    @Volatile
-    var latestNetworkInfoJson: String? = null
+    var latestNetworkInfoJson by mutableStateOf<String?>(null)
         private set
 
     private val monitorRunnable = object : Runnable {
         override fun run() {
             if (isRunning) {
-                monitorNetworkStatus()
+                refreshStatus()
                 if (isRunning) handler.postDelayed(this, MONITOR_INTERVAL)
             }
         }
     }
 
     fun start() {
-        if (isRunning) return
+        if (nativeStarted) return
         try {
             if (EasyTierJNI.runNetworkInstance(networkConfig) == 0) {
+                nativeStarted = true
                 isRunning = true
                 Log.i(TAG, "EasyTier 实例启动成功: $instanceName")
                 handler.post(monitorRunnable)
@@ -50,35 +54,18 @@ class EasyTierManager(
         }
     }
 
-    fun stop() {
-        if (!isRunning) return
-        if (com.limelight.BuildConfig.LAN_STRICT_EASYTIER_SHA256.isNotEmpty()) {
-            try {
-                if (EasyTierJNI.deleteNetworkInstance(instanceName) != 0) {
-                    Log.e(TAG, "Unable to stop the requested EasyTier instance")
-                    return
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "Unable to stop the requested EasyTier instance", e)
-                return
-            }
-        }
+    fun stop(): Boolean {
         isRunning = false
         handler.removeCallbacks(monitorRunnable)
-        try {
-            stopVpnService()
-        } finally {
-            if (com.limelight.BuildConfig.LAN_STRICT_EASYTIER_SHA256.isEmpty()) {
-                val result = EasyTierJNI.stopAllInstances()
-                if (result != 0) Log.w(TAG, "Failed to stop ET: ${EasyTierJNI.getLastError()}")
-            }
-            latestNetworkInfoJson = null
-            currentIpv4 = null
-            currentProxyCidrs.clear()
-        }
+        latestNetworkInfoJson = null
+        currentIpv4 = null
+        currentProxyCidrs.clear()
+        if (nativeStarted) nativeStarted = !stopNativeInstance(instanceName)
+        return !nativeStarted
     }
 
-    private fun monitorNetworkStatus() {
+    fun refreshStatus() {
+        if (!isRunning) return
         try {
             val infosJson = if (com.limelight.BuildConfig.LAN_STRICT_EASYTIER_SHA256.isNotEmpty()) {
                 EasyTierJNI.collectNetworkInfos(256) ?: ""
@@ -164,13 +151,9 @@ class EasyTierManager(
             if (ipv4Changed || proxyCidrsChanged) {
                 Log.i(TAG, "网络拓扑变化，需要重启 VpnService。")
 
-                currentIpv4 = newIpv4
-                currentProxyCidrs = ArrayList(newProxyCidrs)
-
-                if (newIpv4 != null) {
-                    updateTunnel(newIpv4, newProxyCidrs)
-                } else {
-                    stopVpnService()
+                if (updateTunnel(newIpv4, newProxyCidrs)) {
+                    currentIpv4 = newIpv4
+                    currentProxyCidrs = newProxyCidrs
                 }
             }
 
@@ -215,6 +198,22 @@ class EasyTierManager(
     }
 
     companion object {
+        internal fun stopNativeInstance(name: String): Boolean = try {
+            val result = if (com.limelight.BuildConfig.LAN_STRICT_EASYTIER_SHA256.isNotEmpty()) {
+                EasyTierJNI.deleteNetworkInstance(name)
+            } else {
+                EasyTierJNI.stopAllInstances()
+            }
+            if (result != 0) Log.w(TAG, "Failed to stop ET: ${EasyTierJNI.getLastError()}")
+            result == 0
+        } catch (failure: Exception) {
+            Log.e(TAG, "Unable to stop the requested EasyTier instance", failure)
+            false
+        } catch (failure: LinkageError) {
+            Log.e(TAG, "EasyTier stop API unavailable", failure)
+            false
+        }
+
         private const val TAG = "EasyTierManager"
         private const val MONITOR_INTERVAL = 3000L
     }

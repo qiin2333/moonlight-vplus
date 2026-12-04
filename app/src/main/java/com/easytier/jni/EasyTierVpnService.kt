@@ -37,12 +37,13 @@ class EasyTierVpnService : VpnService() {
                     .setSmallIcon(R.drawable.ic_easytier_tile).setContentTitle(getString(R.string.easytier_tile_name))
                     .setContentText(getString(R.string.easytier_status_running)).setOngoing(true).setSilent(true).build())
             if (token != requested.value) {
-                if (requested.value == null) removeNotification()
-                stopSelfResult(startId)
+                if (!isRequested) {
+                    removeNotification()
+                    stopSelfResult(startId)
+                }
                 return START_NOT_STICKY
             }
             if (session == token) return START_NOT_STICKY
-            releaseSession()
             session = token
             sessions.attach(token, ::shutdown)
             check(prepare(this) == null)
@@ -61,16 +62,17 @@ class EasyTierVpnService : VpnService() {
 
     private fun failStart(token: Long, failure: Throwable) {
         Log.w(CHANNEL, "Unable to start ET", failure)
-        sessions.finish(token)
         Toast.makeText(this, R.string.easytier_start_failed, Toast.LENGTH_LONG).show()
-        shutdown()
+        if (shutdown()) sessions.finish(token)
     }
 
-    private fun updateTunnel(ipv4: String?, proxyCidrs: List<String>) {
-        tunnel?.close()
-        tunnel = null
-        if (ipv4 == null) return
-        try {
+    private fun updateTunnel(ipv4: String?, proxyCidrs: List<String>): Boolean {
+        if (ipv4 == null) {
+            closeDescriptor(tunnel)
+            tunnel = null
+            return true
+        }
+        val descriptor = try {
             val builder = Builder().setSession("EasyTier VPN").addDnsServer("223.5.5.5")
             builder.addAddress(ipv4.substringBefore('/'), ipv4.substringAfter('/', "24").toInt())
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -85,22 +87,45 @@ class EasyTierVpnService : VpnService() {
                     Log.w(CHANNEL, "Invalid VPN route", failure)
                 }
             }
-            val descriptor = checkNotNull(builder.establish())
-            tunnel = descriptor
+            checkNotNull(builder.establish())
+        } catch (failure: Exception) {
+            if (tunnel == null) session?.let { failStart(it, failure) }
+            else Log.w(CHANNEL, "Could not replace VPN tunnel; retaining current routes", failure)
+            return false
+        }
+        val previous = tunnel
+        tunnel = descriptor
+        try {
             check(EasyTierJNI.setTunFd("Default", descriptor.fd) == 0)
         } catch (failure: Exception) {
             session?.let { failStart(it, failure) }
+            return false
+        } catch (failure: LinkageError) {
+            session?.let { failStart(it, failure) }
+            return false
+        } finally {
+            closeDescriptor(previous)
+        }
+        return true
+    }
+
+    private fun closeDescriptor(descriptor: ParcelFileDescriptor?) {
+        try {
+            descriptor?.close()
+        } catch (failure: java.io.IOException) {
+            Log.w(CHANNEL, "Closing VPN descriptor failed", failure)
         }
     }
 
-    private fun releaseSession() {
+    private fun releaseSession(): Boolean {
+        closeDescriptor(tunnel)
+        tunnel = null
         if (manager === localManager) manager = null
+        if (localManager?.stop() == false) return false
         sessions.finish(session)
-        localManager?.stop()
         localManager = null
         session = null
-        tunnel?.close()
-        tunnel = null
+        return true
     }
 
     @Suppress("DEPRECATION")
@@ -108,13 +133,14 @@ class EasyTierVpnService : VpnService() {
         stopForeground(true)
     }
 
-    private fun shutdown() {
-        try {
-            releaseSession()
-        } finally {
-            removeNotification()
-            stopSelf()
+    private fun shutdown(): Boolean {
+        if (!releaseSession()) {
+            Toast.makeText(this, R.string.easytier_stop_failed, Toast.LENGTH_LONG).show()
+            return false
         }
+        removeNotification()
+        stopSelf()
+        return true
     }
 
     override fun onRevoke() {
@@ -122,7 +148,10 @@ class EasyTierVpnService : VpnService() {
     }
 
     override fun onDestroy() {
-        releaseSession()
+        if (!releaseSession()) {
+            // Keep retries available without retaining a destroyed service.
+            session?.let { sessions.attach(it) { EasyTierManager.stopNativeInstance("Default") } }
+        }
         super.onDestroy()
     }
 
@@ -136,7 +165,6 @@ class EasyTierVpnService : VpnService() {
             private set
 
         internal fun requestStart(context: Context): Long? {
-            if (isRequested) return null
             val token = sessions.request() ?: return null
             return try {
                 if (prepare(context) != null) {
