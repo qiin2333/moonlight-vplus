@@ -24,6 +24,10 @@
       "commit": "42a3ce4f8e943cbcf93532f6ab366206a76b251b",
       "versionCode": 121531005
     },
+    "v12.17": {
+      "commit": "6e89b3907a5aee390d437533be4240b99c036ba2",
+      "versionCode": 121531011
+    },
     "v12.17-rc.1": {
       "commit": "dd6087bf5ab53ee09f0a83ca2431123219b29166",
       "versionCode": 121531008
