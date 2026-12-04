@@ -1,9 +1,11 @@
 package com.limelight.ui
 
+import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
 import android.os.SystemClock
 import android.view.ContextThemeWrapper
 import android.view.Gravity
@@ -13,7 +15,6 @@ import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.BaseAdapter
 import android.widget.FrameLayout
 import android.widget.GridView
 import android.widget.ImageView
@@ -25,11 +26,18 @@ import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
+import com.limelight.PcView
 import com.limelight.grid.GenericGridAdapter
-import com.limelight.grid.PcCardDecor
+import com.limelight.grid.PcGridAdapter
+import com.limelight.networkquality.StreamNetworkQualityStore
+import com.limelight.networkquality.StreamNetworkTestResult
+import com.limelight.nvstream.http.ComputerDetails
+import com.limelight.nvstream.http.HostRoute
+import com.limelight.nvstream.http.PairingManager
+import com.limelight.nvstream.http.RouteEndpoint
+import com.limelight.preferences.PreferenceConfiguration
 import org.junit.After
-import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
+import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -50,6 +58,7 @@ class CardFocusAcceptanceTest {
     private lateinit var heading: TextView
     private var bridge: AdapterRecyclerBridge? = null
     private var confirmDownTime: Long? = null
+    private var savedThemeMode: String? = null
     private val outputDir by lazy {
         File(instrumentation.targetContext.filesDir, "card-focus-acceptance").apply {
             check(isDirectory || mkdirs()) { "Cannot create $absolutePath" }
@@ -59,7 +68,9 @@ class CardFocusAcceptanceTest {
     @Before fun prepare() {
         activityRule.scenario.onActivity {
             activity = it
-            context = ContextThemeWrapper(it, resource("AppTheme", "style"))
+            val preferences = it.getSharedPreferences("AppTheme", Context.MODE_PRIVATE)
+            savedThemeMode = preferences.getString("theme_mode", null)
+            configureTheme(night = false)
         }
         instrumentation.setInTouchMode(false)
     }
@@ -68,7 +79,11 @@ class CardFocusAcceptanceTest {
         try {
             confirmDownTime?.let { injectConfirm(KeyEvent.ACTION_UP, it, KeyEvent.FLAG_CANCELED) }
         } finally {
-            onMain { bridge?.cleanup() }
+            onMain {
+                bridge?.cleanup()
+                activity.getSharedPreferences("AppTheme", Context.MODE_PRIVATE).edit()
+                    .putString("theme_mode", savedThemeMode).commit()
+            }
         }
     }
 
@@ -139,61 +154,196 @@ class CardFocusAcceptanceTest {
         }
     }
 
-    @Test fun pcGridKeepsNormalAndMultiAddressSelectionWithoutExtraOutline() {
+    @Test fun pcCardsUseOneShapeWithSmallStableRouteIcons() {
+        val single = host("single", "客厅电脑", multi = false)
+        val measured = host("measured", "放在书房里的那台专门用来串流的工作站主机", multi = true)
+        val unmeasured = host("unmeasured", "尚未测速的主机", multi = true)
+        val offline = host("offline", "暂时离线的主机", multi = true).apply {
+            state = ComputerDetails.State.OFFLINE
+            availableAddresses.clear()
+        }
+        val add = ComputerDetails().apply { uuid = PcGridAdapter.ADD_COMPUTER_UUID }
         lateinit var grid: GridView
         onMain {
-            newRoot()
-            grid = (inflate("pc_grid_view", root) as GridView).apply {
-                numColumns = 1
-                columnWidth = dp(300)
-                adapter = object : BaseAdapter() {
-                    override fun getCount() = 2
-                    override fun getItem(position: Int) = position
-                    override fun getItemId(position: Int) = position.toLong()
-                    override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
-                        val card = convertView ?: inflate("pc_grid_item", parent)
-                        card.background = if (position == 0) PcCardDecor.selector(context, -1)
-                            else PcCardDecor.multiSelector(context, -1)
-                        card.findViewById<TextView>(resource("grid_text", "id")).text =
-                            if (position == 0) "Normal host" else "Multiple addresses"
-                        card.findViewById<ImageView>(resource("grid_image", "id"))
-                            .setImageResource(resource("ic_computer", "drawable"))
-                        card.findViewById<View>(resource("grid_overlay", "id")).visibility = View.GONE
-                        card.findViewById<View>(resource("grid_spinner", "id")).visibility = View.GONE
-                        card.findViewById<View>(resource("pcIconGlow", "id")).background = PcCardDecor.glow(context, -1)
-                        card.findViewById<View>(resource("pcIconBg", "id")).background = PcCardDecor.iconBg(context, -1)
-                        return card
-                    }
-                }
-            }
-            root.addView(grid, bodyParams())
-            activity.setContentView(root)
-            assertTrue(grid.requestFocus())
-            grid.setSelection(0)
+            saveSpeed(measured)
+            grid = hostGrid(listOf(single, measured, unmeasured, offline, add))
         }
-        await("PC grid must own focus and select the normal host") {
-            grid.isFocused && !grid.isInTouchMode && grid.selectedItemPosition == 0 && grid.selectedView?.isSelected == true
-        }
-        var card = onMain { requireNotNull(grid.selectedView) }
-        awaitScale(card, 1.02f)
-        capture("pc-normal-fixed-focus", card, grid)
 
-        onMain { grid.setSelection(1) }
-        await("PC grid must select the multiple-address host") {
-            grid.isFocused && grid.selectedItemPosition == 1 && grid.selectedView?.isSelected == true
+        var card = select(grid, 0)
+        onMain { assertFooter(card, routes = false, speed = false) }
+        capture("pc-single-focus", card, grid)
+
+        card = select(grid, 1)
+        onMain {
+            assertEquals(2, measured.knownRoutes().size)
+            assertEquals(1, measured.availableAddresses.size)
+            assertFooter(card, routes = true, speed = true)
+            assertEquals("Long host name must retain its two lines", 2,
+                card.findViewById<TextView>(resource("grid_text", "id")).lineCount)
+            assertTrue(card.contentDescription.toString().contains(measured.name!!))
         }
-        card = onMain { requireNotNull(grid.selectedView) }
-        awaitScale(card, 1.02f)
-        capture("pc-multi-fixed-focus", card, grid)
-        pressAndCapture("pc-multi-fixed-pressed", card, releasedScale = 1.02f, focusOwner = grid)
+        capture("pc-multi-speed-focus", card, grid)
+        pressAndCapture("pc-multi-speed-pressed", card, releasedScale = 1.02f, focusOwner = grid)
+
+        card = select(grid, 2)
+        onMain { assertFooter(card, routes = true, speed = false) }
+        capture("pc-multi-no-speed-focus", card, grid)
+
+        card = select(grid, 3)
+        onMain { assertFooter(card, routes = true, speed = false) }
+        capture("pc-multi-offline-focus", card, grid)
 
         onMain {
-            val layers = card.background.current as LayerDrawable
-            (layers.getDrawable(layers.numberOfLayers - 1) as GradientDrawable).setStroke(dp(2),
-                context.getColor(resource("pc_item_outline_focused", "color")))
-            card.invalidate()
+            configureTheme(night = true)
+            grid = hostGrid(listOf(single, measured, unmeasured, offline, add))
         }
-        capture("pc-multi-legacy-outline", card, grid)
+        card = select(grid, 1)
+        onMain { assertFooter(card, routes = true, speed = true) }
+        capture("pc-multi-dark-focus", card, grid)
+    }
+
+    @Test fun recycledHostCardsClearRouteAndSpeedState() {
+        onMain {
+            newRoot()
+            val details = host("recycled", "可复用主机卡片", multi = true)
+            saveSpeed(details)
+            val item = PcView.ComputerObject(details)
+            val adapter = PcGridAdapter(context, PreferenceConfiguration()).apply { itemList.add(item) }
+            var card: View? = null
+            fun bind(): View = adapter.getView(0, card, root).also {
+                card = it
+                it.measure(View.MeasureSpec.makeMeasureSpec(dp(300), View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(dp(104), View.MeasureSpec.EXACTLY))
+                it.layout(0, 0, dp(300), dp(104))
+            }
+
+            assertFooter(bind(), routes = true, speed = true)
+            val multiDescription = card!!.contentDescription
+            details.availableAddresses.clear()
+            assertFooter(bind(), routes = true, speed = true)
+            assertEquals("Quick polling must not change route semantics", multiDescription, card!!.contentDescription)
+
+            details.savedRoutes = details.savedRoutes.take(1)
+            assertFooter(bind(), routes = false, speed = true)
+            assertNotEquals(multiDescription, card!!.contentDescription)
+            val singleDescription = card!!.contentDescription
+
+            details.state = ComputerDetails.State.OFFLINE
+            assertFooter(bind(), routes = false, speed = false)
+            assertNotEquals("Hidden speed must not remain in the card description", singleDescription,
+                card!!.contentDescription)
+
+            details.savedRoutes = host("routes-only", "", multi = true).savedRoutes
+            assertFooter(bind(), routes = true, speed = false)
+            item.details = ComputerDetails().apply { uuid = PcGridAdapter.ADD_COMPUTER_UUID }
+            assertFooter(bind(), routes = false, speed = false)
+            assertNull("Add-host card must clear the recycled host description", card!!.contentDescription)
+        }
+    }
+
+    private fun host(key: String, title: String, multi: Boolean) = ComputerDetails().apply {
+        uuid = "route-icon-acceptance-$key"
+        name = title
+        state = ComputerDetails.State.ONLINE
+        pairState = PairingManager.PairState.PAIRED
+        sunshineVersion = "2026.1204 杂鱼"
+        activeAddress = ComputerDetails.AddressTuple("192.0.2.10", 47989)
+        availableAddresses.add(activeAddress!!)
+        savedRoutes = listOf(HostRoute(RouteEndpoint("192.0.2.10", 47989))) +
+            if (multi) listOf(HostRoute(RouteEndpoint("host.example", 47989))) else emptyList()
+    }
+
+    private fun saveSpeed(details: ComputerDetails) {
+        val address = requireNotNull(details.activeAddress)
+        StreamNetworkQualityStore.save(context, details.uuid, "${address.address}:${address.port}",
+            StreamNetworkTestResult(62.0, 8.0, 0.6))
+    }
+
+    private fun hostGrid(hosts: List<ComputerDetails>): GridView {
+        newRoot()
+        val hostAdapter = PcGridAdapter(context, PreferenceConfiguration()).apply {
+            itemList.addAll(hosts.map { PcView.ComputerObject(it) })
+        }
+        val grid = (inflate("pc_grid_view", root) as GridView).apply {
+            numColumns = 2
+            columnWidth = dp(300)
+            stretchMode = GridView.NO_STRETCH
+            adapter = hostAdapter
+        }
+        root.addView(grid, bodyParams().apply {
+            width = dp(665)
+            gravity = Gravity.CENTER_HORIZONTAL
+        })
+        activity.setContentView(root)
+        assertTrue(grid.requestFocus())
+        grid.setSelection(0)
+        return grid
+    }
+
+    private fun select(grid: GridView, position: Int): View {
+        onMain { grid.setSelection(position) }
+        await("PC grid must own controller focus and select host $position") {
+            grid.isFocused && !grid.isInTouchMode && grid.selectedItemPosition == position &&
+                grid.selectedView?.isSelected == true
+        }
+        return onMain { requireNotNull(grid.selectedView) }.also { awaitScale(it, 1.02f) }
+    }
+
+    private fun assertFooter(card: View, routes: Boolean, speed: Boolean) {
+        val route = card.findViewById<View>(resource("grid_route_icon", "id"))
+        val footer = card.findViewById<View>(resource("grid_card_footer", "id"))
+        val quality = card.findViewById<View>(resource("grid_network_quality", "id"))
+        val description = card.contentDescription?.toString().orEmpty()
+        val routeLabel = context.getString(resource("pc_multiple_addresses_description", "string"))
+        assertEquals("Route information must be announced by the card", routes, description.contains(routeLabel))
+        val speedLabel = card.findViewById<TextView>(resource("grid_network_quality_text", "id")).text.toString()
+        if (speedLabel.isNotEmpty()) {
+            assertEquals("Announce only a measurement that is currently displayed", speed, description.contains(speedLabel))
+        }
+        assertEquals(if (routes) View.VISIBLE else View.GONE, route.visibility)
+        assertEquals(if (speed) View.VISIBLE else View.GONE, quality.visibility)
+        assertEquals(if (routes || speed) View.VISIBLE else View.GONE, footer.visibility)
+        assertTrue("Every host must use the ordinary single-gradient surface",
+            card.background.current is GradientDrawable)
+        assertFalse("Route indicator must not become a gamepad target", route.isFocusable)
+        assertFalse("Route indicator is informational", route.isClickable)
+        assertEquals(View.IMPORTANT_FOR_ACCESSIBILITY_NO, route.importantForAccessibility)
+        if (routes) {
+            assertEquals(dp(13), route.width)
+            assertEquals(dp(13), route.height)
+            assertEquals(dp(14), boundsInCard(card, route).left)
+        }
+        if (speed) {
+            val speedBounds = boundsInCard(card, quality)
+            if (routes) {
+                assertEquals("Keep the approved gap before the speed summary", dp(8),
+                    speedBounds.left - boundsInCard(card, route).right)
+            } else {
+                assertEquals("Gone route icon must leave no blank slot", dp(14), speedBounds.left)
+            }
+        }
+        if (routes || speed) {
+            val title = card.findViewById<TextView>(resource("grid_text", "id"))
+            val titleBounds = boundsInCard(card, title)
+            val textBottom = titleBounds.top + title.totalPaddingTop +
+                title.layout.getLineBottom(title.lineCount - 1)
+            assertTrue("Two-line title must remain above the footer", textBottom <= boundsInCard(card, footer).top)
+        }
+    }
+
+    private fun boundsInCard(card: View, child: View) = Rect(0, 0, child.width, child.height).also {
+        (card as ViewGroup).offsetDescendantRectToMyCoords(child, it)
+    }
+
+    private fun configureTheme(night: Boolean) {
+        activity.getSharedPreferences("AppTheme", Context.MODE_PRIVATE).edit()
+            .putString("theme_mode", if (night) "dark" else "light").commit()
+        val configuration = Configuration(activity.resources.configuration).apply {
+            uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or
+                if (night) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO
+        }
+        context = ContextThemeWrapper(activity.createConfigurationContext(configuration),
+            resource("AppTheme", "style"))
     }
 
     private fun newRoot() {
@@ -201,7 +351,7 @@ class CardFocusAcceptanceTest {
             setBackgroundColor(context.getColor(resource("advance_setting_background", "color")))
         }
         heading = TextView(context).apply {
-            setTextColor(Color.WHITE)
+            setTextColor(context.getColor(resource("pc_item_text_primary", "color")))
             textSize = 16f
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(24), 0, dp(24), 0)

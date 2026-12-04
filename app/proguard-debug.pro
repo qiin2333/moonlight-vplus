@@ -1,6 +1,14 @@
 # AndroidX Test runner loads Kotlin runtime facades reflectively from the target APK.
 # Temporary card-focus acceptance fixture; not part of the product PR.
 -keep class com.limelight.grid.GenericGridAdapter { *; }
+-keep class com.limelight.grid.PcGridAdapter { *; }
+-keep class com.limelight.PcView$ComputerObject { *; }
+-keep class com.limelight.nvstream.http.ComputerDetails** { *; }
+-keep class com.limelight.nvstream.http.HostRoute { *; }
+-keep class com.limelight.nvstream.http.RouteEndpoint** { *; }
+-keep class com.limelight.nvstream.http.PairingManager$PairState { *; }
+-keep class com.limelight.networkquality.StreamNetworkQualityStore { *; }
+-keep class com.limelight.networkquality.StreamNetworkTestResult { *; }
 -keep class com.limelight.ui.AdapterRecyclerBridge** { *; }
 -keep class com.limelight.ui.SelectionIndicatorAnimator** { *; }
 -keep class androidx.recyclerview.widget.RecyclerView** { *; }

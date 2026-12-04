@@ -90,12 +90,12 @@ jobs:
           from pathlib import Path
           output = Path('acceptance-artifacts/card-focus-acceptance')
           screenshots = list(output.glob('*.png'))
-          if len(screenshots) != 10:
-              raise SystemExit(f'Expected 10 screenshots, found {len(screenshots)}')
+          if len(screenshots) != 12:
+              raise SystemExit(f'Expected 12 screenshots, found {len(screenshots)}')
           states = output / 'states.txt'
           if not states.is_file() or not states.stat().st_size:
               raise SystemExit('Missing or empty card-focus states.txt')
-          print('Collected all 10 screenshots and states.txt')
+          print('Collected all 12 screenshots and states.txt')
           PY
 
       - name: Upload results

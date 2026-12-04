@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="pc_multiple_addresses_description">Multiple connection addresses</string>
     <string name="host_route_title">Connection routes</string>
     <string name="host_route_auto">Automatic</string>
     <string name="host_route_priority">Current preference · %1$s</string>
