@@ -15,6 +15,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"
         tools:ignore="ForegroundServicesPolicy" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
@@ -405,12 +406,28 @@
         </service>
 
         <service
+            android:name=".utils.easytier.EasyTierTileService"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_easytier_tile"
+            android:label="@string/easytier_tile_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- User-authorized VPNs qualify for systemExempted via the ACTIVATE_VPN app op. -->
+        <service
             android:name="com.easytier.jni.EasyTierVpnService"
+            tools:ignore="ForegroundServicePermission"
+            android:foregroundServiceType="systemExempted"
             android:permission="android.permission.BIND_VPN_SERVICE"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.net.VpnService"/>
             </intent-filter>
+            <meta-data android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON" android:value="false" />
         </service>
 
         <!-- stopWithTask="false" 表示当用户从最近任务划掉 App 时，服务尝试不立即停止 -->

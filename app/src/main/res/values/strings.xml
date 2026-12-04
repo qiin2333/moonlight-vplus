@@ -2153,6 +2153,8 @@ Tap again to replace it.</string>
     <string name="easytier_refresh_status">Refresh</string>
     <string name="easytier_service_not_running">Service is stopped or connecting…</string>
     <string name="easytier_refresh_hint">Tap Refresh to get the latest status.</string>
+    <string name="easytier_status_waiting">Waiting for EasyTier network information.</string>
+    <string name="easytier_stop_failed">EasyTier could not stop. Tap Stop to retry.</string>
     <string name="easytier_local_info">Local Info</string>
     <string name="easytier_hostname">Hostname:</string>
     <string name="easytier_virtual_ip">Virtual IP:</string>
@@ -2172,7 +2174,14 @@ Tap again to replace it.</string>
     <string name="easytier_vpn_permission_required">VPN permission is required to start the service.</string>
     <string name="easytier_status_refreshed">Status refreshed</string>
     <string name="easytier_stopped">EasyTier service stopped</string>
-    <string name="easytier_config_saved">Configuration saved. Service reinitialized.</string>
+    <string name="easytier_config_saved">Configuration saved.</string>
+    <string name="easytier_auto_start">Start ET when Moonlight opens</string>
+    <string name="easytier_quick_tile">Enable ET Quick Settings tile</string>
+    <string name="easytier_tile_name">EasyTier</string>
+    <string name="easytier_tile_needs_consent">Start ET once in Moonlight and approve the VPN connection first.</string>
+    <string name="easytier_tile_hint">Edit Quick Settings to add the EasyTier tile.</string>
+    <string name="easytier_tile_unavailable">Quick Settings is unavailable. You can control EasyTier in Moonlight.</string>
+    <string name="easytier_start_failed">Could not start EasyTier. Check your ET configuration.</string>
     <string name="easytier_show_advanced_flags">Show Advanced Feature Flags</string>
     <string name="easytier_hide_advanced_flags">Hide Advanced Feature Flags</string>
     <string name="easytier_loading">Loading…</string>
