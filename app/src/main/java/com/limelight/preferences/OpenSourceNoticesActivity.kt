@@ -50,6 +50,7 @@ import com.limelight.utils.BrowserOnlyLauncher
 import com.limelight.utils.UiHelper
 import com.limelight.utils.appAccentColor
 import org.json.JSONArray
+import org.json.JSONObject
 import java.util.Locale
 
 /** User-visible notices bundled with the APK. The manifest and license files are release inputs. */
@@ -64,16 +65,22 @@ class OpenSourceNoticesActivity : ThemedComponentActivity() {
         val credit: String?
     )
 
+    private fun notice(entry: JSONObject) = Notice(
+        entry.getString("id"), entry.getString("name"), entry.getString("version"),
+        entry.getString("url"), entry.getString("license"), entry.getString("licenseFile"),
+        entry.optString("credit").takeIf { it.isNotEmpty() }
+    )
+
     private val notices by lazy {
-        val json = assets.open("open_source_notices/notices.json").bufferedReader().use { it.readText() }
-        JSONArray(json).let { array ->
-            (0 until array.length()).map { index ->
-                val entry = array.getJSONObject(index)
-                Notice(
-                    entry.getString("id"), entry.getString("name"), entry.getString("version"),
-                    entry.getString("url"), entry.getString("license"),
-                    entry.getString("licenseFile"), entry.optString("credit").takeIf { it.isNotEmpty() }
-                )
+        val directory = "open_source_notices"
+        val json = assets.open("$directory/notices.json").bufferedReader().use { it.readText() }
+        val bundled = JSONArray(json)
+        buildList {
+            for (index in 0 until bundled.length()) add(notice(bundled.getJSONObject(index)))
+            val strict = "strict-easytier.json"
+            if (assets.list(directory)?.contains(strict) == true) {
+                val metadata = assets.open("$directory/$strict").bufferedReader().use { it.readText() }
+                add(notice(JSONObject(metadata)))
             }
         }.sortedWith(compareBy<Notice> { it.name.lowercase(Locale.ROOT) }.thenBy { it.id })
     }

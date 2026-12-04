@@ -7,7 +7,7 @@ import android.os.Build
 import android.os.SystemClock
 import android.util.AtomicFile
 import androidx.annotation.WorkerThread
-import com.easytier.jni.EasyTierJNI
+import com.easytier.jni.StrictEasyTierJNI
 import com.limelight.BuildConfig
 import com.limelight.LimeLog
 import com.limelight.binding.PlatformBinding
@@ -49,7 +49,6 @@ internal object LanDirectRuntime {
         val port: Int get() = enrollment.httpPort
     }
 
-    private const val LIBRARY = "libeasytier_android_jni.so"
     // Keep one native instance alive across several native NAT-probing retries.
     private const val CONNECT_TIMEOUT_MS = 65_000L
     private const val ROUTE_POLL_INTERVAL_MS = 300L
@@ -148,7 +147,7 @@ internal object LanDirectRuntime {
                         val config = LanDirectConfig.render(instance, record, privateKey, file.baseFile.absolutePath)
                         if (attempt.shouldStop()) return@withPrivateKey false
                         startAttempted = true
-                        EasyTierJNI.runNetworkInstance(config) == 0
+                        StrictEasyTierJNI.runNetworkInstance(config) == 0
                     }
                     if (!started) return@synchronized Result.Failed
                     if (!awaitPinnedHost(tls.context.socketFactory, path, connectivity, attemptNetwork, attempt)) {
@@ -221,7 +220,7 @@ internal object LanDirectRuntime {
     }
 
     private fun deleteNativeInstance(instance: String): Boolean =
-        try { EasyTierJNI.deleteNetworkInstance(instance) == 0 }
+        try { StrictEasyTierJNI.deleteNetworkInstance(instance) == 0 }
         catch (_: Exception) { false } catch (_: LinkageError) { false }
 
     private fun throughDirectConnection(host: ComputerDetails, port: Int): ComputerDetails =
@@ -287,7 +286,7 @@ internal object LanDirectRuntime {
     private fun hasDirectRoute(path: Active): Boolean = routeObservation(path).directHostRoute
 
     private fun routeObservation(path: Active): RouteObservation {
-        val raw = EasyTierJNI.collectNetworkInfos(256) ?: return RouteObservation(false, false, false)
+        val raw = StrictEasyTierJNI.collectNetworkInfos(256) ?: return RouteObservation(false, false, false)
         val network = JSONObject(raw).optJSONObject("map")?.optJSONObject(path.instance)
         return observeRoute(network, path.enrollment.hostVirtualIpv4)
     }
@@ -349,18 +348,18 @@ internal object LanDirectRuntime {
     private fun isVerifiedNativeRuntime(context: Context): Boolean {
         val expected = BuildConfig.LAN_STRICT_EASYTIER_SHA256
         val info = context.applicationInfo
-        val file = File(info.nativeLibraryDir, LIBRARY)
+        val file = File(info.nativeLibraryDir, StrictEasyTierJNI.LIBRARY)
         val digest = if (file.isFile) {
             file.inputStream().use(::sha256)
         } else {
             val apks = listOf(info.sourceDir) + info.splitSourceDirs.orEmpty()
-            val library = "lib/arm64-v8a/$LIBRARY"
+            val library = "lib/arm64-v8a/${StrictEasyTierJNI.LIBRARY}"
             val digests = apks.mapNotNull { apk ->
                 ZipFile(apk).use { zip -> zip.getEntry(library)?.let { zip.getInputStream(it).use(::sha256) } }
             }
             digests.singleOrNull() ?: return false
         }
-        return MessageDigest.isEqual(digest, LanEnrollmentProof.decodeHex(expected)) && EasyTierJNI.strictDataVersion() == 1
+        return MessageDigest.isEqual(digest, LanEnrollmentProof.decodeHex(expected)) && StrictEasyTierJNI.strictDataVersion() == 1
     }
 
     private fun sha256(input: InputStream): ByteArray {

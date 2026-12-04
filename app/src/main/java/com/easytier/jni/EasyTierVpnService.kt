@@ -150,7 +150,7 @@ class EasyTierVpnService : VpnService() {
     override fun onDestroy() {
         if (!releaseSession()) {
             // Keep retries available without retaining a destroyed service.
-            session?.let { sessions.attach(it) { EasyTierManager.stopNativeInstance("Default") } }
+            session?.let { sessions.attach(it, EasyTierManager.Companion::stopManualRuntime) }
         }
         super.onDestroy()
     }

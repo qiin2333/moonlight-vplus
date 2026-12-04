@@ -1,0 +1,6 @@
+{
+  "url": "https://github.com/AlkaidLab/foundation-build-deps/releases/download/easytier-strict-v1-r1/libeasytier_strict_android_jni.so",
+  "sha256": "6ecf64591b56ad22927f8ad2dc1629d10d60a263747f904224faca97bbbc2917",
+  "source_url": "https://github.com/AlkaidLab/foundation-build-deps/releases/download/easytier-strict-v1-r1/strict-easytier-android-source.zip",
+  "source_sha256": "d5cc2f126b5dd9b57f3808e338009c5fd0a7a1af143cd6c73c4a77cc32c4b32a"
+}

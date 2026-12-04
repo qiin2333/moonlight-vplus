@@ -60,18 +60,14 @@ class EasyTierManager(
         latestNetworkInfoJson = null
         currentIpv4 = null
         currentProxyCidrs.clear()
-        if (nativeStarted) nativeStarted = !stopNativeInstance(instanceName)
+        if (nativeStarted) nativeStarted = !stopManualRuntime()
         return !nativeStarted
     }
 
     fun refreshStatus() {
         if (!isRunning) return
         try {
-            val infosJson = if (com.limelight.BuildConfig.LAN_STRICT_EASYTIER_SHA256.isNotEmpty()) {
-                EasyTierJNI.collectNetworkInfos(256) ?: ""
-            } else {
-                EasyTierJNI.collectNetworkInfos()
-            }
+            val infosJson = EasyTierJNI.collectNetworkInfos()
             latestNetworkInfoJson = infosJson
 
             if (infosJson.isNullOrEmpty()) {
@@ -176,10 +172,6 @@ class EasyTierManager(
         val instances = root.optJSONObject("map") ?: return null
         instances.optJSONObject(instanceName)?.let { return it }
 
-        // A strict build can have an independent no-TUN instance. Never use
-        // that instance's snapshot to configure the legacy VPN instance.
-        if (com.limelight.BuildConfig.LAN_STRICT_EASYTIER_SHA256.isNotEmpty()) return null
-
         val keys = instances.keys()
         while (keys.hasNext()) {
             val fallbackName = keys.next()
@@ -198,12 +190,8 @@ class EasyTierManager(
     }
 
     companion object {
-        internal fun stopNativeInstance(name: String): Boolean = try {
-            val result = if (com.limelight.BuildConfig.LAN_STRICT_EASYTIER_SHA256.isNotEmpty()) {
-                EasyTierJNI.deleteNetworkInstance(name)
-            } else {
-                EasyTierJNI.stopAllInstances()
-            }
+        internal fun stopManualRuntime(): Boolean = try {
+            val result = EasyTierJNI.stopAllInstances()
             if (result != 0) Log.w(TAG, "Failed to stop ET: ${EasyTierJNI.getLastError()}")
             result == 0
         } catch (failure: Exception) {
