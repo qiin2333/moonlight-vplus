@@ -251,7 +251,10 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-          cache: 'gradle'
+
+      - uses: ./.github/actions/cache-android-dependencies
+        with:
+          workload: release-validation
 
       - name: Set up Android SDK/NDK
         uses: android-actions/setup-android@v3
