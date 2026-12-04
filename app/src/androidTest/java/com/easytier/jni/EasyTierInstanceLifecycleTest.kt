@@ -1,7 +1,6 @@
 package com.easytier.jni
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import com.limelight.utils.easytier.LanDirectRuntime
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -45,7 +44,7 @@ class EasyTierInstanceLifecycleTest {
 
     @Test
     fun strictRuntimeExposesTheExpectedJniVersionAndSnapshot() {
-        assumeTrue(LanDirectRuntime.isFeatureEnabled(InstrumentationRegistry.getInstrumentation().targetContext))
+        assumeTrue(LanDirectRuntime.isFeatureEnabled())
         assertEquals(1, EasyTierJNI.strictDataVersion())
         val snapshot = EasyTierJNI.collectNetworkInfos(256)
         assertNotNull(JSONObject(requireNotNull(snapshot)))
@@ -53,7 +52,7 @@ class EasyTierInstanceLifecycleTest {
 
     @Test
     fun deletingOneInstanceKeepsTheOtherRunning() {
-        assumeTrue(LanDirectRuntime.isFeatureEnabled(InstrumentationRegistry.getInstrumentation().targetContext))
+        assumeTrue(LanDirectRuntime.isFeatureEnabled())
         val suffix = UUID.randomUUID().toString().replace("-", "")
         val first = "probe-a-$suffix"
         val second = "probe-b-$suffix"

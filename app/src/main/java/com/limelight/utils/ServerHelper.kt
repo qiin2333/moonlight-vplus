@@ -60,9 +60,9 @@ object ServerHelper {
         useVdd: Boolean? = null,
         forceResumeCurrentSession: Boolean = false
     ): Intent {
-        val direct = if (LanDirectRuntime.isFeatureEnabled(parent))
-            LanDirectRuntime.activeAddress(computer)?.takeIf { it == computer.activeAddress } else null
-        val selected = direct ?: computer.activeAddress!!
+        val selected = computer.activeAddress!!
+        val direct = if (LanDirectRuntime.isFeatureEnabled())
+            LanDirectRuntime.activeAddress(computer)?.takeIf { it == selected } else null
         return Intent(parent, Game::class.java).apply {
             putExtra(Game.EXTRA_HOST, selected.address)
             putExtra(Game.EXTRA_PORT, selected.port)

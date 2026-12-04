@@ -1511,8 +1511,6 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                 Toast.makeText(this, R.string.lan_direct_connect_failed, Toast.LENGTH_SHORT).show()
                 return
             }
-            startIntent.putExtra(Game.EXTRA_HOST, direct.address)
-            startIntent.putExtra(Game.EXTRA_PORT, direct.port)
             startIntent.putExtra(Game.EXTRA_HTTPS_PORT, direct.port + LanDirectConfig.HTTPS_OFFSET)
         }
         if (displayName != null) startIntent.putExtra(Game.EXTRA_DISPLAY_NAME, displayName)

@@ -7,7 +7,6 @@ import android.os.Build
 import android.os.SystemClock
 import android.util.AtomicFile
 import androidx.annotation.WorkerThread
-import com.easytier.jni.EasyTierInstances
 import com.easytier.jni.EasyTierJNI
 import com.limelight.BuildConfig
 import com.limelight.LimeLog
@@ -34,7 +33,6 @@ import javax.net.ssl.SSLSocketFactory
 /** Starts a process-owned, no-TUN instance for one authenticated Sunshine host. */
 internal object LanDirectRuntime {
     sealed interface Result {
-        data object NotEnrolled : Result
         data object Failed : Result
         data class Connected(val details: ComputerDetails, internal val instance: String) : Result
     }
@@ -83,7 +81,7 @@ internal object LanDirectRuntime {
     private fun OpenAttempt.shouldStop(): Boolean = retired || Thread.currentThread().isInterrupted
 
     /** Build capability gate; the exact binary is verified before it is executed. */
-    fun isFeatureEnabled(context: Context): Boolean = supportsStrictBuild(
+    fun isFeatureEnabled(): Boolean = supportsStrictBuild(
         BuildConfig.LAN_STRICT_EASYTIER_SHA256, Build.VERSION.SDK_INT,
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && android.os.Process.is64Bit(), Build.SUPPORTED_ABIS.firstOrNull())
 
@@ -100,16 +98,15 @@ internal object LanDirectRuntime {
     @WorkerThread
     fun connect(context: Context, attempt: OpenAttempt): Result = synchronized(lock) {
         if (attempt.shouldStop()) return@synchronized Result.Failed
-        if (!isFeatureEnabled(context)) return@synchronized Result.NotEnrolled
+        if (!isFeatureEnabled()) return@synchronized Result.Failed
         val host = attempt.host
         val hostUuid = attempt.uuid
         val hostCert = attempt.certificate
-        if (Build.VERSION.SDK_INT < 23) return@synchronized Result.NotEnrolled
         val application = context.applicationContext
         try {
             val crypto = PlatformBinding.getCryptoProvider(application)
             val record = LanEnrollmentStore.read(application, hostUuid, hostCert, crypto.getClientCertificate())
-                ?: return@synchronized Result.NotEnrolled
+                ?: return@synchronized Result.Failed
             val pin = LanEnrollmentProof.decodeHex(record.hostCertificateSha256)
             val tls = EnrollmentTlsTrust.create(pin, arrayOf(EnrollmentTlsTrust.clientKeyManager(crypto)))
             try {
@@ -291,7 +288,8 @@ internal object LanDirectRuntime {
 
     private fun routeObservation(path: Active): RouteObservation {
         val raw = EasyTierJNI.collectNetworkInfos(256) ?: return RouteObservation(false, false, false)
-        return observeRoute(EasyTierInstances.resolve(JSONObject(raw), path.instance), path.enrollment.hostVirtualIpv4)
+        val network = JSONObject(raw).optJSONObject("map")?.optJSONObject(path.instance)
+        return observeRoute(network, path.enrollment.hostVirtualIpv4)
     }
 
     internal data class RouteObservation(val peerConnected: Boolean, val hostRoute: Boolean, val directHostRoute: Boolean)
@@ -350,7 +348,6 @@ internal object LanDirectRuntime {
 
     private fun isVerifiedNativeRuntime(context: Context): Boolean {
         val expected = BuildConfig.LAN_STRICT_EASYTIER_SHA256
-        if (!isFeatureEnabled(context)) return false
         val info = context.applicationInfo
         val file = File(info.nativeLibraryDir, LIBRARY)
         val digest = if (file.isFile) {

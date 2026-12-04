@@ -3312,7 +3312,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             }
 
             val details = computer.details
-            if (LanDirectRuntime.isFeatureEnabled(applicationContext) && details.serverCert != null && details.uuid != null) {
+            if (LanDirectRuntime.isFeatureEnabled() && details.serverCert != null && details.uuid != null) {
                 openEnrolledHost(details)
             } else {
                 openHostNormally(details)
@@ -3376,7 +3376,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     }
 
     private fun refreshLanEnrollment(computer: ComputerDetails) {
-        if (!LanDirectRuntime.isFeatureEnabled(applicationContext)) return
+        if (!LanDirectRuntime.isFeatureEnabled()) return
         val uuid = computer.uuid ?: return
         val certificate = computer.serverCert ?: return
         val address = computer.activeAddress?.address ?: return
@@ -3423,7 +3423,6 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 }
                 if (admitted.retired || !isCurrent()) return@launch
                 when (result) {
-                    LanDirectRuntime.Result.NotEnrolled,
                     LanDirectRuntime.Result.Failed -> showToast(getString(R.string.lan_direct_connect_failed))
                     is LanDirectRuntime.Result.Connected -> {
                         val adopted = runInterruptible(Dispatchers.IO) { binder.adoptVerifiedDirect(result.details, admitted) }
@@ -3456,7 +3455,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     }
 
     private fun registerLanEnrollmentAfterPairing(computer: ComputerDetails, http: NvHTTP) {
-        if (!LanDirectRuntime.isFeatureEnabled(applicationContext)) return
+        if (!LanDirectRuntime.isFeatureEnabled()) return
         val uuid = computer.uuid ?: return
         val certificate = computer.serverCert ?: return
         val address = computer.activeAddress?.address ?: return

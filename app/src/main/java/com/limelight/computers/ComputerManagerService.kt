@@ -419,7 +419,7 @@ class ComputerManagerService : Service() {
 
         /** Publish only the identity and local endpoint just verified by the strict runtime. */
         internal fun adoptVerifiedDirect(verified: ComputerDetails, attempt: LanDirectRuntime.OpenAttempt): Boolean {
-            if (!LanDirectRuntime.isFeatureEnabled(this@ComputerManagerService)) return false
+            if (!LanDirectRuntime.isFeatureEnabled()) return false
             val uuid = attempt.uuid
             val tuple = synchronized(pollingTuples) { pollingTuples.firstOrNull { it.computer.uuid == uuid } }
                 ?: return false
@@ -1095,7 +1095,8 @@ class ComputerManagerService : Service() {
 
     @Throws(InterruptedException::class)
     private fun parallelPollPc(host: ComputerDetails, tuple: PollingTuple?, generation: Int, epoch: Long): ComputerDetails? {
-        LanDirectRuntime.activeAddress(host)?.takeIf { it == host.activeAddress }?.let { address ->
+        val direct = LanDirectRuntime.activeAddress(host)?.takeIf { it == host.activeAddress }
+        direct?.let { address ->
             val route = HostRoute(RouteEndpoint.from(address), httpsPort = address.port + LanDirectConfig.HTTPS_OFFSET)
             val result = runBlocking {
                 try {
@@ -1105,13 +1106,13 @@ class ComputerManagerService : Service() {
                     null // The shared request was invalidated, but the poller is still active.
                 }
             }
-            return result?.takeIf { it.uuid == host.uuid && it.serverInfoTrustedByCert && it.pairStateTrusted &&
-                LanDirectRuntime.activeAddress(host) == address }?.let(::ComputerDetails)?.also {
-                it.activeAddress = address
-                it.httpsPort = route.httpsPort
+            if (result != null && result.uuid == host.uuid && result.serverInfoTrustedByCert && result.pairStateTrusted &&
+                LanDirectRuntime.activeAddress(host) == address) return ComputerDetails(result).apply {
+                activeAddress = address
+                httpsPort = route.httpsPort
                 // Sunshine uses the overlay interface address for LocalIP on this route.
-                it.localAddress = null
-                it.availableAddresses = arrayListOf(address)
+                localAddress = null
+                availableAddresses = arrayListOf(address)
             }
         }
         val active = RouteEndpoint.fromLegacy(host.activeAddress)
@@ -1121,6 +1122,7 @@ class ComputerManagerService : Service() {
         var shortestCooldownMs = Long.MAX_VALUE
         val probeCandidates = ordered.filter { route ->
             val endpoint = route.endpoint
+            if (direct != null && endpoint == active) return@filter false
             if (host.ipv6Disabled && ':' in endpoint.host) return@filter false
             val manual = RouteSource.MANUAL in route.sources
             if (!route.allowsBackgroundProbe(diagnostics.networkType, currentLan, host.preferredRoute)) return@filter false

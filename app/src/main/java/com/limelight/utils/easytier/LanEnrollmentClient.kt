@@ -38,9 +38,9 @@ internal object LanEnrollmentClient {
         httpsPort: Int,
         pairedCertificate: X509Certificate,
         crypto: LimelightCryptoProvider
-    ): LanEnrollmentRecord = synchronized(enrollmentLock) {
-        check(LanDirectRuntime.isFeatureEnabled(context)) { "Strict direct connection is unavailable" }
-        requireNotNull(register(context, hostUuid, lanHostIpv4, httpsPort, pairedCertificate, crypto, createIdentity = true))
+    ) = synchronized(enrollmentLock) {
+        check(LanDirectRuntime.isFeatureEnabled()) { "Strict direct connection is unavailable" }
+        register(context, hostUuid, lanHostIpv4, httpsPort, pairedCertificate, crypto, createIdentity = true)
     }
 
     /** Refreshes only an existing local pending or active identity; never creates one. */
@@ -51,8 +51,8 @@ internal object LanEnrollmentClient {
         httpsPort: Int,
         pairedCertificate: X509Certificate,
         crypto: LimelightCryptoProvider
-    ): LanEnrollmentRecord? = synchronized(enrollmentLock) {
-        if (!LanDirectRuntime.isFeatureEnabled(context)) return@synchronized null
+    ) = synchronized(enrollmentLock) {
+        if (!LanDirectRuntime.isFeatureEnabled()) return@synchronized
         register(context, hostUuid, lanHostIpv4, httpsPort, pairedCertificate, crypto, createIdentity = false)
     }
 
@@ -64,7 +64,7 @@ internal object LanEnrollmentClient {
         pairedCertificate: X509Certificate,
         crypto: LimelightCryptoProvider,
         createIdentity: Boolean
-    ): LanEnrollmentRecord? {
+    ) {
         require(httpsPort in 1..65535) { "Invalid paired HTTPS port" }
         val lease = LanEnrollmentNetwork.acquire(context, lanHostIpv4)
         val pinned = MessageDigest.getInstance("SHA-256").digest(pairedCertificate.encoded)
@@ -79,7 +79,7 @@ internal object LanEnrollmentClient {
         }
         val clientCert = crypto.getClientCertificate()
         val existing = if (createIdentity) null else
-            LanEnrollmentStore.existing(context, hostUuid, pairedCertificate, clientCert) ?: return null
+            LanEnrollmentStore.existing(context, hostUuid, pairedCertificate, clientCert) ?: return
         val identity = existing?.identity ?: LanEnrollmentStore.prepare(context, hostUuid, pairedCertificate, clientCert)
         val tls = EnrollmentTlsTrust.create(pinned, arrayOf(EnrollmentTlsTrust.clientKeyManager(crypto)))
         val client = OkHttpClient.Builder()
@@ -128,7 +128,7 @@ internal object LanEnrollmentClient {
             } finally {
                 currentDatabase.close()
             }
-            return LanEnrollmentStore.activate(context, identity, configuration, existing)
+            LanEnrollmentStore.activate(context, identity, configuration, existing)
         } finally {
             client.dispatcher.cancelAll()
             client.connectionPool.evictAll()
