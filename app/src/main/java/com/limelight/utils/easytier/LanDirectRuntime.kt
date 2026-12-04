@@ -39,6 +39,10 @@ internal object LanDirectRuntime {
         data class Connected(val details: ComputerDetails, internal val instance: String) : Result
     }
 
+    class OpenAttempt internal constructor(val host: ComputerDetails, val uuid: String, val certificate: X509Certificate) {
+        @Volatile var retired = false
+    }
+
     private data class Active(val enrollment: LanEnrollmentRecord, val hostCert: X509Certificate,
                               val instance: String, val credentialFile: AtomicFile) {
         @Volatile var retired = false
@@ -53,7 +57,30 @@ internal object LanDirectRuntime {
     private const val ROUTE_POLL_INTERVAL_MS = 300L
     private const val SOCKET_TIMEOUT_MS = 1_000
     private val lock = Any()
+    // Retirement must remain independent of the native connection timeout.
+    // No network work or host-service calls may run under this lock.
+    private val publicationLock = Any()
+    private val opening = mutableSetOf<OpenAttempt>()
     @Volatile private var active: Active? = null
+
+    /** Called while the host service has validated the current pairing. */
+    fun beginOpen(host: ComputerDetails): OpenAttempt? {
+        val uuid = host.uuid ?: return null
+        val certificate = host.serverCert ?: return null
+        return synchronized(publicationLock) {
+            OpenAttempt(host, uuid, certificate).also { opening.add(it) }
+        }
+    }
+
+    fun endOpen(attempt: OpenAttempt) {
+        synchronized(publicationLock) { opening.remove(attempt) }
+    }
+
+    internal fun <T> publishIfCurrent(attempt: OpenAttempt, publish: () -> T): T? = synchronized(publicationLock) {
+        if (attempt.shouldStop() || attempt !in opening) null else publish()
+    }
+
+    private fun OpenAttempt.shouldStop(): Boolean = retired || Thread.currentThread().isInterrupted
 
     /** Build capability gate; the exact binary is verified before it is executed. */
     fun isFeatureEnabled(context: Context): Boolean = supportsStrictBuild(
@@ -71,11 +98,12 @@ internal object LanDirectRuntime {
     }
 
     @WorkerThread
-    fun connect(context: Context, host: ComputerDetails): Result = synchronized(lock) {
-        if (Thread.currentThread().isInterrupted) return@synchronized Result.Failed
+    fun connect(context: Context, attempt: OpenAttempt): Result = synchronized(lock) {
+        if (attempt.shouldStop()) return@synchronized Result.Failed
         if (!isFeatureEnabled(context)) return@synchronized Result.NotEnrolled
-        val hostUuid = host.uuid ?: return@synchronized Result.NotEnrolled
-        val hostCert = host.serverCert ?: return@synchronized Result.NotEnrolled
+        val host = attempt.host
+        val hostUuid = attempt.uuid
+        val hostCert = attempt.certificate
         if (Build.VERSION.SDK_INT < 23) return@synchronized Result.NotEnrolled
         val application = context.applicationContext
         try {
@@ -87,13 +115,16 @@ internal object LanDirectRuntime {
             try {
                 val current = active
                 if (current != null && !current.retired && current.enrollment == record && current.hostCert == hostCert &&
-                    hasDirectRoute(current) && acceptsPinnedHost(tls.context.socketFactory, current.port) && !current.retired &&
-                    !Thread.currentThread().isInterrupted) {
+                    hasDirectRoute(current) && acceptsPinnedHost(tls.context.socketFactory, current.port)) {
                     val result = Result.Connected(throughDirectConnection(host, current.port), current.instance)
-                    current.pendingOpens++
-                    return@synchronized result
+                    return@synchronized publishIfCurrent(attempt) {
+                        if (current.retired) Result.Failed else {
+                            current.pendingOpens++
+                            result
+                        }
+                    } ?: Result.Failed
                 }
-                if (Thread.currentThread().isInterrupted) return@synchronized Result.Failed
+                if (attempt.shouldStop()) return@synchronized Result.Failed
                 val connectivity = application.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
                 val attemptNetwork = LanEnrollmentNetwork.activeNetwork(connectivity) ?: return@synchronized Result.Failed
                 if (!stopLocked() || !isVerifiedNativeRuntime(application) ||
@@ -118,17 +149,20 @@ internal object LanDirectRuntime {
                     }
                     val started = LanEnrollmentStore.withPrivateKey(application, record) { privateKey ->
                         val config = LanDirectConfig.render(instance, record, privateKey, file.baseFile.absolutePath)
-                        if (Thread.currentThread().isInterrupted) return@withPrivateKey false
+                        if (attempt.shouldStop()) return@withPrivateKey false
                         startAttempted = true
                         EasyTierJNI.runNetworkInstance(config) == 0
                     }
                     if (!started) return@synchronized Result.Failed
-                    if (!awaitPinnedHost(tls.context.socketFactory, path, connectivity, attemptNetwork)) return@synchronized Result.Failed
+                    if (!awaitPinnedHost(tls.context.socketFactory, path, connectivity, attemptNetwork, attempt)) {
+                        return@synchronized Result.Failed
+                    }
                     val result = Result.Connected(throughDirectConnection(host, path.port), path.instance)
-                    if (Thread.currentThread().isInterrupted) return@synchronized Result.Failed
-                    path.pendingOpens++
-                    active = path
-                    result
+                    publishIfCurrent(attempt) {
+                        path.pendingOpens++
+                        active = path
+                        result
+                    } ?: Result.Failed
                 } finally {
                     if (active !== path) {
                         if (!startAttempted || deleteNativeInstance(instance)) {
@@ -167,8 +201,13 @@ internal object LanDirectRuntime {
 
     /** Withdraw a removed pairing immediately, and stop only its instance off the caller's thread. */
     fun retire(hostUuid: String, hostCert: X509Certificate?, scope: CoroutineScope) {
-        val path = active?.takeIf { it.enrollment.hostUuid == hostUuid && it.hostCert == hostCert } ?: return
-        path.retired = true
+        val path = synchronized(publicationLock) {
+            opening.forEach { attempt ->
+                if (attempt.uuid == hostUuid && attempt.certificate == hostCert) attempt.retired = true
+            }
+            active?.takeIf { it.enrollment.hostUuid == hostUuid && it.hostCert == hostCert }
+                ?.also { it.retired = true }
+        } ?: return
         scope.launch {
             synchronized(lock) {
                 if (active === path && !stopLocked()) LimeLog.warning("Could not stop the retired EasyTier direct instance")
@@ -199,14 +238,14 @@ internal object LanDirectRuntime {
         }
 
     private fun awaitPinnedHost(socketFactory: SSLSocketFactory, path: Active,
-                                connectivity: ConnectivityManager, attemptNetwork: Network): Boolean {
+                                connectivity: ConnectivityManager, attemptNetwork: Network, attempt: OpenAttempt): Boolean {
         val started = SystemClock.elapsedRealtime()
         val deadline = started + CONNECT_TIMEOUT_MS
         var sawPeer = false
         var sawHostRoute = false
         var sawDirectRoute = false
         while (SystemClock.elapsedRealtime() < deadline) {
-            if (Thread.currentThread().isInterrupted) return false
+            if (attempt.shouldStop()) return false
             if (LanEnrollmentNetwork.activeNetwork(connectivity) != attemptNetwork) {
                 LimeLog.warning("EasyTier direct attempt stopped because the active network changed")
                 return false

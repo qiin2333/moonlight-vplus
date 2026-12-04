@@ -1,8 +1,13 @@
 package com.limelight.utils.easytier
 
+import com.limelight.nvstream.http.ComputerDetails
+import kotlinx.coroutines.runBlocking
+import okhttp3.tls.HeldCertificate
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LanDirectRuntimeRouteTest {
@@ -34,5 +39,30 @@ class LanDirectRuntimeRouteTest {
         val peer = JSONObject().put("conns", JSONArray().put(JSONObject().put("is_closed", false)))
         val input = JSONObject().put("peers", JSONArray().put(peer))
         assertEquals(LanDirectRuntime.RouteObservation(true, false, false), LanDirectRuntime.observeRoute(input, target))
+    }
+
+    @Test
+    fun retiringAPairingPreventsPendingPublicationEvenWithoutAnActiveInstance() = runBlocking {
+        val certificate = HeldCertificate.Builder().build().certificate
+        val host = ComputerDetails().apply {
+            uuid = "retired-host"
+            serverCert = certificate
+        }
+        val other = ComputerDetails().apply {
+            uuid = "other-host"
+            serverCert = certificate
+        }
+        val pending = requireNotNull(LanDirectRuntime.beginOpen(host))
+        val otherPending = requireNotNull(LanDirectRuntime.beginOpen(other))
+        try {
+            LanDirectRuntime.retire("retired-host", certificate, this)
+            assertTrue(pending.retired)
+            assertNull(LanDirectRuntime.publishIfCurrent(pending) { "stale" })
+            assertEquals("other", LanDirectRuntime.publishIfCurrent(otherPending) { "other" })
+        } finally {
+            LanDirectRuntime.endOpen(pending)
+            LanDirectRuntime.endOpen(otherPending)
+        }
+        assertNull(LanDirectRuntime.publishIfCurrent(otherPending) { "released" })
     }
 }

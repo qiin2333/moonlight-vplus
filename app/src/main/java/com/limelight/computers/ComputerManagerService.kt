@@ -410,15 +410,22 @@ class ComputerManagerService : Service() {
 
         fun getComputerSnapshot(uuid: String): ComputerDetails? = captureRouteInspection(uuid)?.host
 
+        // Admit the attempt before it waits on native work, using the same lock as pairing retirement.
+        internal fun beginVerifiedDirectOpen(uuid: String, certificate: X509Certificate): LanDirectRuntime.OpenAttempt? =
+            synchronized(pollingTuples) {
+                val host = captureRouteInspection(uuid)?.host ?: return@synchronized null
+                if (host.serverCert != certificate) null else LanDirectRuntime.beginOpen(host)
+            }
+
         /** Publish only the identity and local endpoint just verified by the strict runtime. */
-        fun adoptVerifiedDirect(verified: ComputerDetails): Boolean {
+        internal fun adoptVerifiedDirect(verified: ComputerDetails, attempt: LanDirectRuntime.OpenAttempt): Boolean {
             if (!LanDirectRuntime.isFeatureEnabled(this@ComputerManagerService)) return false
-            val uuid = verified.uuid ?: return false
+            val uuid = attempt.uuid
             val tuple = synchronized(pollingTuples) { pollingTuples.firstOrNull { it.computer.uuid == uuid } }
                 ?: return false
             synchronized(tuple.networkLock) {
                 synchronized(pollingTuples) {
-                    if (Thread.currentThread().isInterrupted || tuple !in pollingTuples) return false
+                    if (attempt.retired || Thread.currentThread().isInterrupted || tuple !in pollingTuples) return false
                     val current = tuple.computer
                     val direct = LanDirectRuntime.activeAddress(current) ?: return false
                     if (current.serverCert == null || current.serverCert != verified.serverCert ||

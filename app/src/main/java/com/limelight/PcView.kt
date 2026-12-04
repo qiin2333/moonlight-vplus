@@ -3398,11 +3398,10 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         if (directConnectPending || !inForeground) return
         val uuid = computer.uuid ?: return
         val binder = managerBinder ?: return
-        val snapshot = binder.getComputerSnapshot(uuid) ?: return
-        if (snapshot.serverCert == null || snapshot.serverCert != computer.serverCert) return
+        val certificate = computer.serverCert ?: return
 
         fun isCurrent(): Boolean = inForeground && !isFinishing && !isDestroyed && managerBinder === binder &&
-            binder.getComputerSnapshot(uuid)?.serverCert == snapshot.serverCert
+            binder.getComputerSnapshot(uuid)?.serverCert == certificate
 
         directConnectPending = true
         val spinner = SpinnerDialog.displayDialog(this,
@@ -3410,22 +3409,25 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             remoteConnectJob?.cancel()
         }
         val attempt = uiScope.launch(start = CoroutineStart.LAZY) {
+            var opening: LanDirectRuntime.OpenAttempt? = null
             var connected: LanDirectRuntime.Result.Connected? = null
             var handedOff = false
             try {
+                val admitted = binder.beginVerifiedDirectOpen(uuid, certificate) ?: return@launch
+                opening = admitted
                 val result = runInterruptible(Dispatchers.IO) {
-                    LanDirectRuntime.connect(applicationContext, snapshot).also {
+                    LanDirectRuntime.connect(applicationContext, admitted).also {
                         // Capture ownership even if cancellation prevents delivery to the UI.
                         connected = it as? LanDirectRuntime.Result.Connected
                     }
                 }
-                if (!isCurrent()) return@launch
+                if (admitted.retired || !isCurrent()) return@launch
                 when (result) {
                     LanDirectRuntime.Result.NotEnrolled,
                     LanDirectRuntime.Result.Failed -> showToast(getString(R.string.lan_direct_connect_failed))
                     is LanDirectRuntime.Result.Connected -> {
-                        val adopted = runInterruptible(Dispatchers.IO) { binder.adoptVerifiedDirect(result.details) }
-                        if (!isCurrent()) return@launch
+                        val adopted = runInterruptible(Dispatchers.IO) { binder.adoptVerifiedDirect(result.details, admitted) }
+                        if (admitted.retired || !isCurrent()) return@launch
                         if (!adopted) {
                             showToast(getString(R.string.lan_direct_connect_failed))
                             return@launch
@@ -3437,6 +3439,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                     }
                 }
             } finally {
+                opening?.let(LanDirectRuntime::endOpen)
                 spinner.dismiss()
                 try {
                     connected?.let { connection ->
