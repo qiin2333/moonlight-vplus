@@ -1,11 +1,11 @@
 package com.easytier.jni
 
-/** Separate native runtime for authenticated direct streaming without a TUN. */
+/** Authenticated direct streaming without a TUN, with independent native instances. */
 internal object StrictEasyTierJNI {
-    const val LIBRARY = "libeasytier_strict_android_jni.so"
+    const val LIBRARY = "libeasytier_ffi.so"
 
     init {
-        System.loadLibrary("easytier_strict_android_jni")
+        System.loadLibrary("easytier_ffi")
     }
 
     external fun strictDataVersion(): Int

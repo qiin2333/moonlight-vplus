@@ -45,14 +45,15 @@ if (hasGoogleServicesJson && (project.hasProperty('enableAnalytics') || gradle.s
     logger.lifecycle("google-services.json not found; skipping Google Services + Crashlytics plugins")
 }
 
-// Opt-in builds add one pinned ARM64 JNI alongside the legacy EasyTier libraries.
+// Opt-in builds replace the stock ARM64 FFI with the pinned shared EasyTier core.
 def strictEasyTierDigest = (project.findProperty("strictEasyTierSha256") ?: "").toString()
 def strictEasyTierJniDir = (project.findProperty("strictEasyTierJniDir") ?: "").toString()
 if (strictEasyTierDigest.isEmpty() != strictEasyTierJniDir.isEmpty()) {
     throw new GradleException("strictEasyTierSha256 and strictEasyTierJniDir must be provided together")
 }
-if (!strictEasyTierDigest.isEmpty()) {
-    if (!(strictEasyTierDigest ==~ /[0-9a-f]{64}/)) throw new GradleException("Invalid strict JNI SHA-256")
+def strictEasyTierStage = strictEasyTierJniDir.isEmpty() ? null : file(strictEasyTierJniDir)
+if (strictEasyTierStage != null) {
+    if (!(strictEasyTierDigest ==~ /[0-9a-f]{64}/)) throw new GradleException("Invalid shared EasyTier core SHA-256")
     def sha256 = { File input ->
         def md = java.security.MessageDigest.getInstance("SHA-256")
         input.withInputStream { stream ->
@@ -62,17 +63,16 @@ if (!strictEasyTierDigest.isEmpty()) {
         }
         md.digest().collect { String.format("%02x", it & 0xff) }.join()
     }
-    def staged = file(strictEasyTierJniDir)
-    def jniLibs = new File(staged, "jniLibs")
-    def strictLib = new File(jniLibs, "arm64-v8a/libeasytier_strict_android_jni.so")
+    def jniLibs = new File(strictEasyTierStage, "jniLibs")
+    def strictLib = new File(jniLibs, "arm64-v8a/libeasytier_ffi.so")
     if (fileTree(jniLibs).matching { include "**/*.so" }.files != ([strictLib] as Set) ||
             !strictLib.isFile() || sha256(strictLib) != strictEasyTierDigest) {
-        throw new GradleException("Staged strict JNI is missing or does not match strictEasyTierSha256")
+        throw new GradleException("Staged EasyTier FFI is missing or does not match strictEasyTierSha256")
     }
-    def notices = new File(staged, "assets/open_source_notices")
+    def notices = new File(strictEasyTierStage, "assets/open_source_notices")
     if (!new File(notices, "strict-easytier.json").isFile() ||
             !new File(notices, "strict-easytier-LICENSE.txt").isFile()) {
-        throw new GradleException("Staged strict JNI requires corresponding-source and license notices")
+        throw new GradleException("Staged EasyTier FFI requires corresponding-source and license notices")
     }
 }
 
@@ -134,10 +134,12 @@ android {
         compose = true
     }
 
-    if (!strictEasyTierDigest.isEmpty()) {
-        packaging { jniLibs { keepDebugSymbols += ["**/libeasytier_strict_android_jni.so"] } }
-        sourceSets.main.jniLibs.srcDir(new File(file(strictEasyTierJniDir), "jniLibs"))
-        sourceSets.main.assets.srcDir(new File(file(strictEasyTierJniDir), "assets"))
+    if (strictEasyTierStage != null) {
+        packaging { jniLibs { keepDebugSymbols += ["**/libeasytier_ffi.so"] } }
+        sourceSets.main.jniLibs.srcDir(new File(strictEasyTierStage, "jniLibs"))
+        sourceSets.main.assets.srcDir(new File(strictEasyTierStage, "assets"))
+    } else {
+        sourceSets.main.jniLibs.srcDir("src/legacyEasyTier/jniLibs")
     }
 
     productFlavors {
