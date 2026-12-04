@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage the reviewed Android strict EasyTier core and verify packaged bytes."""
+"""Stage the reviewed shared Android EasyTier core and verify packaged bytes."""
 
 import argparse
 import hashlib
@@ -15,7 +15,8 @@ import zipfile
 PIN_PATH = Path(__file__).with_name("strict-easytier-android.json")
 LGPL_PATH = PIN_PATH.with_name("strict-easytier-LGPL-3.0.txt")
 GPL_PATH = PIN_PATH.with_name("strict-easytier-GPL-3.0.txt")
-LIBRARY = "libeasytier_strict_android_jni.so"
+LIBRARY = "libeasytier_ffi.so"
+OBSOLETE_STRICT_LIBRARY = "libeasytier_strict_android_jni.so"
 ABI_PATH = f"arm64-v8a/{LIBRARY}"
 APK_ENTRY = f"lib/{ABI_PATH}"
 STAGED_LIBRARY = f"jniLibs/{ABI_PATH}"
@@ -40,6 +41,7 @@ def read_pin(path=PIN_PATH):
         not isinstance(pin, dict)
         or set(pin) != {"url", "sha256", "source_url", "source_sha256"}
         or not https_url(pin["url"])
+        or urlsplit(pin["url"]).path.rsplit("/", 1)[-1] != LIBRARY
         or not https_url(pin["source_url"])
         or any(not isinstance(pin[key], str) or not re.fullmatch(r"[0-9a-f]{64}", pin[key])
                for key in ("sha256", "source_sha256"))
@@ -50,15 +52,15 @@ def read_pin(path=PIN_PATH):
 
 def validate_library(library, digest):
     if len(library) > MAX_LIBRARY_BYTES or hashlib.sha256(library).hexdigest() != digest:
-        raise ValueError("Strict EasyTier JNI size or SHA-256 differs from the reviewed pin")
+        raise ValueError("Shared EasyTier FFI size or SHA-256 differs from the reviewed pin")
     if len(library) < 64 or library[:7] != b"\x7fELF\x02\x01\x01" or struct.unpack_from("<HH", library, 16) != (3, 183):
-        raise ValueError("Strict EasyTier JNI must be an ARM64 ELF shared library")
+        raise ValueError("Shared EasyTier FFI must be an ARM64 ELF shared library")
 
 
 def notice_files(pin):
     notice = {
         "id": "strict-easytier",
-        "name": "EasyTier (strict direct)",
+        "name": "EasyTier (manual VPN and strict direct)",
         "version": pin["source_sha256"],
         "url": pin["source_url"],
         "license": "LGPL-3.0-only",
@@ -76,7 +78,7 @@ def stage(directory, github_env, pin):
         return
     with urlopen(pin["url"], timeout=30) as response:
         if not https_url(response.url):
-            raise ValueError("Strict EasyTier JNI download requires HTTPS")
+            raise ValueError("Shared EasyTier FFI download requires HTTPS")
         library = response.read(MAX_LIBRARY_BYTES + 1)
     validate_library(library, pin["sha256"])
     directory = directory.resolve()
@@ -93,13 +95,15 @@ def stage(directory, github_env, pin):
 
 
 def verify_apk(archive, pin):
+    if any(name.endswith(f"/{OBSOLETE_STRICT_LIBRARY}") for name in archive.namelist()):
+        raise ValueError("APK includes the obsolete separate strict EasyTier JNI")
     entries = [entry for entry in archive.infolist() if entry.filename.endswith(f"/{LIBRARY}")]
+    if len(entries) != 1 or entries[0].filename != APK_ENTRY or entries[0].file_size == 0:
+        raise ValueError("APK must contain exactly one nonempty EasyTier FFI in arm64-v8a")
     if pin is None:
-        if entries or any(f"{NOTICES}/{name}" in archive.namelist() for name in (NOTICE_FILE, LICENSE_FILE)):
-            raise ValueError("APK includes strict EasyTier files without a reviewed pin")
+        if any(f"{NOTICES}/{name}" in archive.namelist() for name in (NOTICE_FILE, LICENSE_FILE)):
+            raise ValueError("APK includes strict EasyTier notices without a reviewed pin")
         return
-    if len(entries) != 1 or entries[0].filename != APK_ENTRY:
-        raise ValueError("APK must contain exactly one strict EasyTier JNI in arm64-v8a")
     with archive.open(entries[0]) as library:
         validate_library(library.read(MAX_LIBRARY_BYTES + 1), pin["sha256"])
     for name, content in notice_files(pin).items():
