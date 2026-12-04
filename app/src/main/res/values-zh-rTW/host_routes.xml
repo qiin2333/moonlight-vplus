@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="pc_multiple_addresses_description">多個連線位址</string>
     <string name="host_route_title">連線路徑</string>
     <string name="host_route_auto">自動選擇</string>
     <string name="host_route_priority">目前優先 · %1$s</string>

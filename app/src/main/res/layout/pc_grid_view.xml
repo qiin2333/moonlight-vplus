@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <GridView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/fragmentView"
     android:layout_width="fill_parent"
     android:layout_height="fill_parent"
@@ -10,10 +11,12 @@
     android:horizontalSpacing="15dp"
     android:clipChildren="true"
     android:clipToPadding="true"
+    android:defaultFocusHighlightEnabled="false"
     android:focusable="true"
     android:focusableInTouchMode="true"
     android:gravity="center"
     android:nextFocusLeft="@id/settingsButton"
     android:numColumns="auto_fit"
     android:stretchMode="none"
-    android:listSelector="@android:color/transparent" />
+    android:listSelector="@android:color/transparent"
+    tools:targetApi="o" />

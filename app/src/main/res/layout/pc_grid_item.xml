@@ -109,7 +109,7 @@
             tools:ignore="RtlHardcoded"
             tools:text="我的电脑" />
         <LinearLayout
-            android:id="@+id/grid_network_quality"
+            android:id="@+id/grid_card_footer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_alignParentStart="true"
@@ -122,24 +122,47 @@
             android:visibility="gone">
 
             <androidx.appcompat.widget.AppCompatImageView
-                android:id="@+id/grid_network_quality_icon"
+                android:id="@+id/grid_route_icon"
                 android:layout_width="13dp"
                 android:layout_height="13dp"
+                android:layout_marginEnd="8dp"
+                android:clickable="false"
+                android:focusable="false"
+                android:importantForAccessibility="no"
                 android:contentDescription="@null"
-                android:src="@drawable/phc_perf_wifi"
-                app:tint="?attr/appAccent" />
+                android:src="@drawable/ic_host_routes"
+                android:visibility="gone"
+                app:tint="@color/pc_item_text_primary" />
 
-            <TextView
-                android:id="@+id/grid_network_quality_text"
+            <LinearLayout
+                android:id="@+id/grid_network_quality"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
                 android:layout_weight="1"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textColor="@color/pc_item_text_disabled"
-                android:textSize="11sp"
-                tools:text="9 ms · 62 Mbps" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <androidx.appcompat.widget.AppCompatImageView
+                    android:id="@+id/grid_network_quality_icon"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/phc_perf_wifi"
+                    app:tint="?attr/appAccent" />
+
+                <TextView
+                    android:id="@+id/grid_network_quality_text"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="@color/pc_item_text_disabled"
+                    android:textSize="11sp"
+                    tools:text="9 ms · 62 Mbps" />
+            </LinearLayout>
         </LinearLayout>
     </RelativeLayout>
 </FrameLayout>
