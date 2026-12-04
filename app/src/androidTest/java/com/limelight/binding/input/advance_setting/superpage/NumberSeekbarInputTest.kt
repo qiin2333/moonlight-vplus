@@ -85,8 +85,11 @@ class NumberSeekbarInputTest {
         val events = mutableListOf<String>()
         activity.scenario.onActivity { host ->
             host.setTheme(host.resources.getIdentifier("StreamTheme", "style", host.packageName))
-            control = NumberSeekbar(host)
-            host.setContentView(control)
+            val page = LayoutInflater.from(host).inflate(
+                host.resources.getIdentifier("page_edit", "layout", host.packageName), null)
+            host.setContentView(page)
+            control = page.findViewById(host.resources.getIdentifier(
+                "page_edit_edit_grid_width", "id", host.packageName))
             control.setProgressMin(40)
             control.setProgressMax(140)
             control.setValueWithNoCallBack(100)
