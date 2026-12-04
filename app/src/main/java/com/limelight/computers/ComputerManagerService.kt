@@ -1123,10 +1123,9 @@ class ComputerManagerService : Service() {
         var shortestCooldownMs = Long.MAX_VALUE
         val probeCandidates = ordered.filter { route ->
             val endpoint = route.endpoint
-            if (direct != null) {
-                // Quick launch can consume the address published by background polling.
-                val savedLan = endpoint == currentLan || RouteSource.LOCAL in route.sources || RouteSource.MDNS in route.sources
-                if (!savedLan || runCatching { LanEnrollmentNetwork.acquire(this, endpoint.host) }.isFailure) return@filter false
+            // Quick launch can consume the address published by background polling.
+            if (direct != null && runCatching { LanEnrollmentNetwork.acquire(this, endpoint.host) }.isFailure) {
+                return@filter false
             }
             if (host.ipv6Disabled && ':' in endpoint.host) return@filter false
             val manual = RouteSource.MANUAL in route.sources
