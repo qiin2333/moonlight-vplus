@@ -81,9 +81,8 @@ class NumberSeekbarInputTest {
 
     @Test fun manualInputUsesLogicalBoundsAndCommitsOnce() {
         lateinit var control: NumberSeekbar
-        val saved = mutableListOf<Int>()
-        val changes = mutableListOf<Int>()
-        var starts = 0
+        lateinit var number: TextView
+        val events = mutableListOf<String>()
         activity.scenario.onActivity { host ->
             host.setTheme(host.resources.getIdentifier("StreamTheme", "style", host.packageName))
             control = NumberSeekbar(host)
@@ -92,46 +91,45 @@ class NumberSeekbarInputTest {
             control.setProgressMax(140)
             control.setValueWithNoCallBack(100)
             control.setCompactMode(true)
+            number = control.findViewById(host.resources.getIdentifier(
+                "number_seekbar_number", "id", host.packageName))
             control.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
                 override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                    changes += progress
+                    events += "change:$progress"
                 }
-                override fun onStartTrackingTouch(seekBar: SeekBar) { starts++ }
-                override fun onStopTrackingTouch(seekBar: SeekBar) { saved += control.value }
+                override fun onStartTrackingTouch(seekBar: SeekBar) { events += "start" }
+                override fun onStopTrackingTouch(seekBar: SeekBar) { events += "save:${control.value}" }
             })
-            control.findViewById<TextView>(host.resources.getIdentifier(
-                "number_seekbar_number", "id", host.packageName)).performClick()
         }
-
         val input = onView(isAssignableFrom(EditText::class.java)).inRoot(isDialog())
         val confirm = onView(withId(android.R.id.button1)).inRoot(isDialog())
+        fun open() = onView(withId(number.id)).perform(click())
+        fun assertState(expected: Int, expectedEvents: List<String>) {
+            activity.scenario.onActivity {
+                assertEquals(expected, control.value)
+                assertEquals(expected.toString(), number.text.toString())
+                assertEquals(expectedEvents, events)
+            }
+        }
+
+        open()
         input.perform(replaceText("141"))
         confirm.perform(click())
-        activity.scenario.onActivity {
-            assertEquals(100, control.value)
-            assertEquals(emptyList<Int>(), saved)
-            assertEquals(0, starts)
-        }
+        assertState(100, emptyList())
         input.perform(replaceText("73"))
         confirm.perform(click())
-        activity.scenario.onActivity { host ->
-            assertEquals(73, control.value)
-            assertEquals(listOf(73), changes)
-            assertEquals(listOf(73), saved)
-            assertEquals(1, starts)
-            val number = control.findViewById<TextView>(host.resources.getIdentifier(
-                "number_seekbar_number", "id", host.packageName))
-            assertEquals("73", number.text.toString())
-            number.performClick()
-        }
+        val committed = listOf("start", "change:73", "save:73")
+        assertState(73, committed)
+
+        open()
         input.perform(replaceText("80"))
         onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click())
-        activity.scenario.onActivity { host ->
-            assertEquals(73, control.value)
-            assertEquals(listOf(73), saved)
+        assertState(73, committed)
+        open()
+        confirm.perform(click())
+        assertState(73, committed)
+        activity.scenario.onActivity {
             control.setControlsEnabled(false)
-            val number = control.findViewById<TextView>(host.resources.getIdentifier(
-                "number_seekbar_number", "id", host.packageName))
             check(!number.isEnabled)
         }
     }
