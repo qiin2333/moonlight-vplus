@@ -84,7 +84,13 @@ If archiving fails, publication stops before a Release is created.
 
 The release Action uploads to a draft; CI verifies the remote APK hash before
 making it public. A retry after publication downloads and checks the existing
-APK and resumes version synchronization without replacing it. If a draft
-already contains a different APK or edited notes, publication stops for manual
-review instead of overwriting either. The release job requires write access to
+APK and resumes version synchronization without replacing it. Push the tag
+and let CI publish the release; do not publish it manually beforehand. Only
+published placeholders without assets, notes or a versionCode reservation
+can be restored to drafts automatically. If a published release has notes but
+no APK, review its history and back up the notes before restoring an empty
+draft with its original tag; reuse any verified signed artifact if available.
+If a draft already contains a different APK or edited notes, publication
+stops for manual review instead of overwriting either. Use the reviewed
+notes file above for curated notes. The release job requires write access to
 `release-versions`, `mapping-archive`, and `master`.

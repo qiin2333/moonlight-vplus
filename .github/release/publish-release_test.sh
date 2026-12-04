@@ -13,6 +13,7 @@ if [ "${FAIL_GH:-0}" = 1 ]; then
   exit 1
 fi
 case "$*" in
+  *'/contents/version-codes.json?ref=release-versions'*) cat "$MOCK_LEDGER" ;;
   *'/releases/assets/'*) cat "$MOCK_APK" ;;
   *'/releases?per_page=100'*) cat "$MOCK_RELEASES" ;;
   *'--method PATCH '*)
@@ -29,6 +30,9 @@ release = pages[0][0]
 args = sys.argv[1:]
 assert f'repos/owner/repo/releases/{release["id"]}' in args
 if os.environ.get('IGNORE_PATCH') != '1':
+    # Model the observed tag detachment on a metadata-only PATCH.
+    if not any(arg.startswith('tag_name=') for arg in args):
+        release['tag_name'] = 'untagged-test'
     for index, arg in enumerate(args):
         if arg in ('--field', '--raw-field'):
             key, value = args[index + 1].split('=', 1)
@@ -62,6 +66,8 @@ chmod +x "$tmp/bin/gh"
 export PATH="$tmp/bin:$PATH" GITHUB_REPOSITORY=owner/repo
 export MOCK_RELEASES="$tmp/releases.json"
 export MOCK_PATCHES="$tmp/patches.log"
+export MOCK_LEDGER="$tmp/ledger.json"
+printf '{"schema":1,"assignments":{}}' > "$MOCK_LEDGER"
 : > "$MOCK_PATCHES"
 export MOCK_APK="$tmp/Moonlight.V+.12.15.32-beta.1.apk"
 printf 'a published APK\n' > "$MOCK_APK"
@@ -162,7 +168,16 @@ done
 # Empty placeholders in the wrong channel, or with written notes, stay untouched.
 write_release published no
 expect_unchanged_failure python3 "$script" recover v12.15.32-beta.1 "$tmp/recovered.apk"
-edit_release '{"body":"", "prerelease":false}'
+# Empty published releases are recoverable only with a valid ledger and no reservation.
+edit_release '{"body":""}'
+for ledger in '{"schema":1,"assignments":{"v12.15.32-beta.1":{}}}' '{"schema":0,"assignments":{}}'; do
+  printf '%s' "$ledger" > "$MOCK_LEDGER"
+  expect_unchanged_failure python3 "$script" recover v12.15.32-beta.1 "$tmp/recovered.apk"
+done
+rm "$MOCK_LEDGER"
+expect_unchanged_failure python3 "$script" recover v12.15.32-beta.1 "$tmp/recovered.apk"
+printf '{"schema":1,"assignments":{}}' > "$MOCK_LEDGER"
+edit_release '{"prerelease":false}'
 expect_unchanged_failure python3 "$script" recover v12.15.32-beta.1 "$tmp/recovered.apk"
 edit_release '{"draft":true}'
 expect_unchanged_failure python3 "$script" preflight v12.15.32-beta.1 "$MOCK_APK" "$tmp/notes.md" prerelease
