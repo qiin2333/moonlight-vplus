@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="title_language_list">שפה</string>
     <string name="scut_deleted_pc">מחשב נמחק</string>
     <string name="scut_not_paired">מחשב לא מצורף</string>
     <string name="help_loading_msg">טוען עמוד עזרה…</string>
