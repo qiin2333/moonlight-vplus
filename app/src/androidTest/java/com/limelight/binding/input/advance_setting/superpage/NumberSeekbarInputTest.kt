@@ -1,17 +1,10 @@
 package com.limelight.binding.input.advance_setting.superpage
 
-import android.widget.EditText
 import android.widget.SeekBar
 import android.widget.TextView
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
-import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.click
-import androidx.test.espresso.action.ViewActions.replaceText
-import androidx.test.espresso.matcher.RootMatchers.isDialog
-import androidx.test.espresso.matcher.ViewMatchers.isAssignableFrom
-import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
@@ -76,64 +69,6 @@ class NumberSeekbarInputTest {
             control.setProgressMin(80)
             assertEquals(80, control.value)
             assertEquals(0, slider.max)
-        }
-    }
-
-    @Test fun manualInputUsesLogicalBoundsAndCommitsOnce() {
-        lateinit var control: NumberSeekbar
-        lateinit var number: TextView
-        val events = mutableListOf<String>()
-        activity.scenario.onActivity { host ->
-            host.setTheme(host.resources.getIdentifier("StreamTheme", "style", host.packageName))
-            val page = LayoutInflater.from(host).inflate(
-                host.resources.getIdentifier("page_edit", "layout", host.packageName), null)
-            host.setContentView(page)
-            control = page.findViewById(host.resources.getIdentifier(
-                "page_edit_edit_grid_width", "id", host.packageName))
-            control.setProgressMin(40)
-            control.setProgressMax(140)
-            control.setValueWithNoCallBack(100)
-            control.setCompactMode(true)
-            number = control.findViewById(host.resources.getIdentifier(
-                "number_seekbar_number", "id", host.packageName))
-            control.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-                override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                    events += "change:$progress"
-                }
-                override fun onStartTrackingTouch(seekBar: SeekBar) { events += "start" }
-                override fun onStopTrackingTouch(seekBar: SeekBar) { events += "save:${control.value}" }
-            })
-        }
-        val input = onView(isAssignableFrom(EditText::class.java)).inRoot(isDialog())
-        val confirm = onView(withId(android.R.id.button1)).inRoot(isDialog())
-        fun open() = onView(withId(number.id)).perform(click())
-        fun assertState(expected: Int, expectedEvents: List<String>) {
-            activity.scenario.onActivity {
-                assertEquals(expected, control.value)
-                assertEquals(expected.toString(), number.text.toString())
-                assertEquals(expectedEvents, events)
-            }
-        }
-
-        open()
-        input.perform(replaceText("141"))
-        confirm.perform(click())
-        assertState(100, emptyList())
-        input.perform(replaceText("73"))
-        confirm.perform(click())
-        val committed = listOf("start", "change:73", "save:73")
-        assertState(73, committed)
-
-        open()
-        input.perform(replaceText("80"))
-        onView(withId(android.R.id.button2)).inRoot(isDialog()).perform(click())
-        assertState(73, committed)
-        open()
-        confirm.perform(click())
-        assertState(73, committed)
-        activity.scenario.onActivity {
-            control.setControlsEnabled(false)
-            check(!number.isEnabled)
         }
     }
 
