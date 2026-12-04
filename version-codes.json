@@ -47,6 +47,10 @@
     "v12.18-rc1": {
       "commit": "8b424cfc6794b6faa3ef3c68d5cee9c168862ff9",
       "versionCode": 121531012
+    },
+    "v12.18-rc2": {
+      "commit": "d4db89bdf31b275b26ec7f13d76c2baddae38b17",
+      "versionCode": 121531014
     }
   },
   "schema": 1
