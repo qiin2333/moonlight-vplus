@@ -1,0 +1,47 @@
+name: Crown numeric input emulator acceptance
+on:
+  push:
+    branches: [verify/crown-number-input-961]
+permissions:
+  contents: read
+env:
+  AUDIO_HAPTICS_SDK_DIR: ${{ github.workspace }}/.deps/moonlight-audio-haptics
+jobs:
+  crown:
+    name: Crown input (API ${{ matrix.api }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [22, 28]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/setup-android-check
+        with:
+          audio-sdk-ref: b3f97c3bb7500ea7b1985aea568e5c7b40308d3b
+          cache-scope: slider-emulator
+      - name: Enable emulator KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run Crown input acceptance
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86
+          target: default
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: ./gradlew :app:connectedNonRootDebugAndroidTest -PenableX86TestAbi=true -Pandroid.testInstrumentationRunnerArguments.class=com.limelight.binding.input.advance_setting.superpage.NumberSeekbarInputTest --no-configuration-cache --stacktrace
+      - name: Upload instrumentation results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crown-input-api-${{ matrix.api }}
+          path: |
+            app/build/outputs/androidTest-results/
+            app/build/reports/androidTests/
