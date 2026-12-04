@@ -30,8 +30,7 @@ release = pages[0][0]
 args = sys.argv[1:]
 assert f'repos/owner/repo/releases/{release["id"]}' in args
 if os.environ.get('IGNORE_PATCH') != '1':
-    # Model the observed GitHub API behavior for a metadata-only draft PATCH.
-    # Omitting tag_name may detach the draft even though the Git ref exists.
+    # Model the observed tag detachment on a metadata-only PATCH.
     if not any(arg.startswith('tag_name=') for arg in args):
         release['tag_name'] = 'untagged-test'
     for index, arg in enumerate(args):
@@ -166,92 +165,19 @@ for tag in v12.16-rc1 v12.16; do
   edit_release "{\"tag_name\":\"$tag\", \"body\":\"\", \"prerelease\":$prerelease}"
   [ "$(python3 "$script" recover "$tag" "$tmp/recovered.apk")" = '{"published": false}' ]
 done
-# Published placeholders with authored notes may return to drafts only if
-# the version ledger confirms no previous versionCode reservation.
+# Empty placeholders in the wrong channel, or with written notes, stay untouched.
 write_release published no
-printf '{"schema":1,"assignments":{"v12.15.32-beta.1":{"versionCode":121531002}}}' > "$MOCK_LEDGER"
 expect_unchanged_failure python3 "$script" recover v12.15.32-beta.1 "$tmp/recovered.apk"
-# Removing notes must not bypass the reservation guard either.
+# Empty published releases are recoverable only with a valid ledger and no reservation.
 edit_release '{"body":""}'
-expect_unchanged_failure python3 "$script" recover v12.15.32-beta.1 "$tmp/recovered.apk"
-printf '{"schema":0,"assignments":{}}' > "$MOCK_LEDGER"
+for ledger in '{"schema":1,"assignments":{"v12.15.32-beta.1":{}}}' '{"schema":0,"assignments":{}}'; do
+  printf '%s' "$ledger" > "$MOCK_LEDGER"
+  expect_unchanged_failure python3 "$script" recover v12.15.32-beta.1 "$tmp/recovered.apk"
+done
+rm "$MOCK_LEDGER"
 expect_unchanged_failure python3 "$script" recover v12.15.32-beta.1 "$tmp/recovered.apk"
 printf '{"schema":1,"assignments":{}}' > "$MOCK_LEDGER"
-edit_release '{"body":"Custom notes\r\n第二行\r\n"}'
-[ "$(python3 "$script" recover v12.15.32-beta.1 "$tmp/recovered.apk")" = '{"published": false}' ]
-python3 - "$MOCK_RELEASES" <<'PY'
-import json, sys
-with open(sys.argv[1]) as f: release = json.load(f)[0][0]
-assert release['draft'] is True and release['assets'] == []
-assert release['body'] == 'Custom notes\r\n第二行\r\n'
-assert release['name'] == 'Custom release title'
-PY
-# Keep authored notes and add only the current build's generated footer.
-printf 'Generated notes\n\n### 📦 下载\n- APK file\n\n### SHA256\n\n```text\n%s  %s\n```\n' "$asset_digest" "$(basename "$MOCK_APK")" > "$tmp/generated.md"
-cp "$tmp/generated.md" "$tmp/adopted.md"
-[ "$(python3 "$script" preflight v12.15.32-beta.1 "$MOCK_APK" "$tmp/adopted.md" prerelease)" = '{"needs_upload": true}' ]
-python3 - "$MOCK_RELEASES" "$tmp/adopted.md" "$tmp/generated.md" <<'PY'
-import json, sys
-from pathlib import Path
-with open(sys.argv[1]) as f: release = json.load(f)[0][0]
-notes = Path(sys.argv[2]).read_bytes().decode()
-footer = Path(sys.argv[3]).read_text().split('\n### 📦 下载\n', 1)[1]
-assert notes == 'Custom notes\r\n第二行\r\n\n\n<!-- moonlight-vplus:release-artifact -->\n### 📦 下载\n' + footer
-assert release['body'] == notes and release['name'] == 'Custom release title'
-PY
-# Retrying before or after upload preserves notes byte-for-byte and never patches again.
-cp "$MOCK_PATCHES" "$tmp/before-patches.log"
-cp "$tmp/generated.md" "$tmp/retry.md"
-[ "$(python3 "$script" preflight v12.15.32-beta.1 "$MOCK_APK" "$tmp/retry.md" prerelease)" = '{"needs_upload": true}' ]
-cmp "$tmp/adopted.md" "$tmp/retry.md"
-cmp "$tmp/before-patches.log" "$MOCK_PATCHES"
-write_release draft yes
-python3 - "$MOCK_RELEASES" "$tmp/adopted.md" <<'PY'
-import json, sys
-from pathlib import Path
-path, notes = sys.argv[1:]
-with open(path) as f: pages = json.load(f)
-pages[0][0]['body'] = Path(notes).read_bytes().decode()
-with open(path, 'w') as f: json.dump(pages, f)
-PY
-cp "$tmp/generated.md" "$tmp/retry.md"
-[ "$(python3 "$script" preflight v12.15.32-beta.1 "$MOCK_APK" "$tmp/retry.md" prerelease)" = '{"needs_upload": false}' ]
-python3 "$script" verify-draft v12.15.32-beta.1 "$MOCK_APK" "$tmp/retry.md" prerelease >/dev/null
-cmp "$tmp/adopted.md" "$tmp/retry.md"
-cmp "$tmp/before-patches.log" "$MOCK_PATCHES"
-sed 's/- APK file/- Different APK file/' "$tmp/generated.md" > "$tmp/mismatched.md"
-expect_unchanged_failure python3 "$script" preflight v12.15.32-beta.1 "$MOCK_APK" "$tmp/mismatched.md" prerelease
-# Existing attachments with unmarked edited notes and stale checksums are not adopted.
-write_release draft yes
-expect_unchanged_failure python3 "$script" preflight v12.15.32-beta.1 "$MOCK_APK" "$tmp/generated.md" prerelease
-write_release draft no
-# A conflicting heading at any Markdown level or in the prefix of a marked
-# footer must fail closed, even if the existing APK/footer itself is valid.
-for heading in '# SHA256' '## SHA-256' '### sha256' '#### Checksums' '##### 📦 下载' '###### Downloads'; do
-  HEADING="$heading" python3 - "$MOCK_RELEASES" <<'PY'
-import json, os, sys
-path = sys.argv[1]
-with open(path) as f: pages = json.load(f)
-pages[0][0]['body'] = 'Custom notes\n' + os.environ['HEADING'] + '\nold checksum\n'
-with open(path, 'w') as f: json.dump(pages, f)
-PY
-  expect_unchanged_failure python3 "$script" preflight v12.15.32-beta.1 "$MOCK_APK" "$tmp/generated.md" prerelease
-done
-for include in no yes; do
-  write_release draft "$include"
-  python3 - "$MOCK_RELEASES" "$tmp/adopted.md" <<'PY'
-import json, sys
-from pathlib import Path
-path, notes = sys.argv[1:]
-with open(path) as f: pages = json.load(f)
-pages[0][0]['body'] = '## SHA256\nold checksum\n' + Path(notes).read_bytes().decode()
-with open(path, 'w') as f: json.dump(pages, f)
-PY
-  expect_unchanged_failure python3 "$script" preflight v12.15.32-beta.1 "$MOCK_APK" "$tmp/generated.md" prerelease
-done
-# Empty placeholders in the wrong channel stay untouched.
-write_release published no
-edit_release '{"body":"", "prerelease":false}'
+edit_release '{"prerelease":false}'
 expect_unchanged_failure python3 "$script" recover v12.15.32-beta.1 "$tmp/recovered.apk"
 edit_release '{"draft":true}'
 expect_unchanged_failure python3 "$script" preflight v12.15.32-beta.1 "$MOCK_APK" "$tmp/notes.md" prerelease
