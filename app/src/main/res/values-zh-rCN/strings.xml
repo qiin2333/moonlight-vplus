@@ -2079,6 +2079,8 @@
     <string name="easytier_refresh_status">刷新状态</string>
     <string name="easytier_service_not_running">服务未运行或正在连接…</string>
     <string name="easytier_refresh_hint">请点击刷新按钮获取最新状态。</string>
+    <string name="easytier_status_waiting">正在等待 EasyTier 网络信息。</string>
+    <string name="easytier_stop_failed">EasyTier 停止失败，请再次点击停止重试。</string>
     <string name="easytier_local_info">本机信息</string>
     <string name="easytier_hostname">主机名：</string>
     <string name="easytier_virtual_ip">虚拟 IP：</string>
@@ -2098,7 +2100,14 @@
     <string name="easytier_vpn_permission_required">需要VPN权限才能启动服务。</string>
     <string name="easytier_status_refreshed">状态已刷新</string>
     <string name="easytier_stopped">EasyTier服务已停止</string>
-    <string name="easytier_config_saved">配置已保存，服务已根据新配置重新初始化。</string>
+    <string name="easytier_config_saved">配置已保存。</string>
+    <string name="easytier_auto_start">打开 Moonlight 时自动启动 ET</string>
+    <string name="easytier_quick_tile">启用 ET 系统磁贴</string>
+    <string name="easytier_tile_name">EasyTier</string>
+    <string name="easytier_tile_needs_consent">请先在 Moonlight 中手动启动一次 ET，并允许 VPN 连接。</string>
+    <string name="easytier_tile_hint">请在系统快捷设置的编辑页添加 EasyTier 磁贴。</string>
+    <string name="easytier_tile_unavailable">系统快捷设置暂不可用，可在 Moonlight 内启停 EasyTier。</string>
+    <string name="easytier_start_failed">EasyTier 启动失败，请检查 ET 配置。</string>
     <string name="easytier_show_advanced_flags">显示高级功能标志</string>
     <string name="easytier_hide_advanced_flags">隐藏高级功能标志</string>
     <string name="easytier_loading">获取中…</string>

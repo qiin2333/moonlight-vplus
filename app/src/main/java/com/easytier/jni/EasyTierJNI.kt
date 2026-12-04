@@ -49,6 +49,6 @@ object EasyTierJNI {
      * 便利方法：停止所有网络实例。
      */
     fun stopAllInstances(): Int {
-        return retainNetworkInstance(null)
+        return retainNetworkInstance(emptyArray())
     }
 }

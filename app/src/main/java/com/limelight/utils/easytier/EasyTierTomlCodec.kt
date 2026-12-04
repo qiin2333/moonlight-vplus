@@ -18,7 +18,9 @@ internal data class EasyTierConfigUiState(
         val proxyForwardBySystem: Boolean = false,
         val disableEncryption: Boolean = false,
         val disableUdpHolePunching: Boolean = false,
-        val disableSymHolePunching: Boolean = false
+        val disableSymHolePunching: Boolean = false,
+        val autoStart: Boolean = false,
+        val quickTile: Boolean = false
 )
 
 internal object EasyTierTomlCodec {

@@ -1,174 +1,201 @@
 package com.easytier.jni
 
-import android.annotation.SuppressLint
-import android.content.BroadcastReceiver
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.util.Log
-
-import java.io.IOException
+import android.widget.Toast
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import com.limelight.R
+import com.limelight.utils.easytier.EasyTierController
 
 class EasyTierVpnService : VpnService() {
-
-    private var vpnInterface: ParcelFileDescriptor? = null
-    @Volatile
-    private var isRunning = false
-    private var instanceName: String? = null
-    private var vpnThread: Thread? = null
-
-    private val stopVpnReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action == ACTION_STOP_VPN) {
-                Log.i(TAG, "收到停止广播。正在清理并停止自身。")
-                cleanupAndStop()
-            }
-        }
-    }
-
-    @SuppressLint("UnspecifiedRegisterReceiverFlag")
-    override fun onCreate() {
-        super.onCreate()
-        Log.d(TAG, "已创建VPN服务。")
-
-        val filter = IntentFilter(ACTION_STOP_VPN)
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(stopVpnReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(stopVpnReceiver, filter)
-        }
-    }
+    private var tunnel: ParcelFileDescriptor? = null
+    private var session: Long? = null
+    private var localManager: EasyTierManager? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent == null || intent.action == ACTION_STOP_VPN) {
-            cleanupAndStop()
+        val token = intent?.getLongExtra(SESSION, 0L)
+        if (token == null || token == 0L) {
+            if (session == null) stopSelfResult(startId)
             return START_NOT_STICKY
         }
-
-        vpnThread = Thread({
-            try {
-                val ipv4Address = intent.getStringExtra("ipv4_address")
-                val proxyCidrs = intent.getStringArrayListExtra("proxy_cidrs")
-                instanceName = intent.getStringExtra("instance_name")
-
-                if (ipv4Address == null || instanceName == null) {
-                    cleanupAndStop()
-                    return@Thread
-                }
-
-                setupVpnInterface(ipv4Address, proxyCidrs ?: ArrayList())
-            } catch (t: Throwable) {
-                Log.e(TAG, "VPN设置线程失败", t)
-                cleanupAndStop()
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(
+                        CHANNEL, getString(R.string.easytier_tile_name), NotificationManager.IMPORTANCE_LOW))
             }
-        }, "VpnSetupThread")
-
-        vpnThread!!.start()
+            startForeground(0x4554, NotificationCompat.Builder(this, CHANNEL)
+                    .setSmallIcon(R.drawable.ic_easytier_tile).setContentTitle(getString(R.string.easytier_tile_name))
+                    .setContentText(getString(R.string.easytier_status_running)).setOngoing(true).setSilent(true).build())
+            if (discardStaleStart(token, startId)) return START_NOT_STICKY
+            if (session == token) return START_NOT_STICKY
+            session = token
+            sessions.attach(token, ::shutdown)
+            check(prepare(this) == null)
+            val network = EasyTierManager("Default", EasyTierController.readConfig(this), ::updateTunnel)
+            localManager = network
+            network.start()
+            check(network.isRunning)
+            manager = network
+        } catch (failure: Exception) {
+            if (!discardStaleStart(token, startId)) failStart(token, failure)
+        } catch (failure: LinkageError) {
+            if (!discardStaleStart(token, startId)) failStart(token, failure)
+        }
         return START_NOT_STICKY
     }
 
-    private fun setupVpnInterface(ipv4Address: String, proxyCidrs: List<String>) {
-        try {
-            val addressInfo = parseIpv4Address(ipv4Address)
+    private fun discardStaleStart(token: Long, startId: Int): Boolean {
+        val current = requested.value
+        if (current == token) return false
+        if (current == null) {
+            removeNotification()
+            stopSelfResult(startId)
+        }
+        return true
+    }
 
-            val builder = Builder()
-            builder.setSession("EasyTier VPN")
-                .addAddress(addressInfo.ip, addressInfo.networkLength)
-                .addDnsServer("223.5.5.5")
+    private fun failStart(token: Long, failure: Throwable) {
+        Log.w(CHANNEL, "Unable to start ET", failure)
+        Toast.makeText(this, R.string.easytier_start_failed, Toast.LENGTH_LONG).show()
+        if (shutdown()) sessions.finish(token)
+    }
 
+    private fun updateTunnel(ipv4: String?, proxyCidrs: List<String>): Boolean {
+        if (ipv4 == null) {
+            closeDescriptor(tunnel)
+            tunnel = null
+            return true
+        }
+        val descriptor = try {
+            val builder = Builder().setSession("EasyTier VPN").addDnsServer("223.5.5.5")
+            builder.addAddress(ipv4.substringBefore('/'), ipv4.substringAfter('/', "24").toInt())
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 // EasyTier has no data tariff of its own. Inherit the cost of the underlying link.
                 builder.setMetered(false)
             }
-
-            try {
-                builder.addAddress("fd00::1", 128)
-                Log.i(TAG, "已激活 VPN 接口 IPv6 协议栈 (fd00::1/128) 以支持双栈通信")
-            } catch (e: Exception) {
-                Log.w(TAG, "添加 IPv6 地址失败", e)
-            }
-
-            Log.i(TAG, "为虚拟网络添加了VPN路由：${addressInfo.ip}/${addressInfo.networkLength}")
-
+            runCatching { builder.addAddress("fd00::1", 128) }
             for (cidr in proxyCidrs) {
-                Log.i(TAG, "为虚拟网络添加代理CIDR：$cidr")
                 try {
-                    val routeInfo = parseCidr(cidr)
-                    builder.addRoute(routeInfo.ip, routeInfo.networkLength)
-                    Log.i(TAG, "为虚拟网络添加了VPN路由：${routeInfo.ip}/${routeInfo.networkLength}")
-                } catch (e: Exception) {
-                    Log.w(TAG, "解析代理CIDR失败：$cidr", e)
+                    builder.addRoute(cidr.substringBefore('/'), cidr.substringAfter('/', "24").toInt())
+                } catch (failure: IllegalArgumentException) {
+                    Log.w(CHANNEL, "Invalid VPN route", failure)
                 }
             }
-
-            vpnInterface = builder.establish()
-            if (vpnInterface == null) return
-            Log.i(TAG, "已建立VPN接口。")
-            isRunning = true
-
-            EasyTierJNI.setTunFd(instanceName!!, vpnInterface!!.fd)
-
-            while (isRunning) {
-                Thread.sleep(Long.MAX_VALUE)
-            }
-        } catch (e: InterruptedException) {
-            Thread.currentThread().interrupt()
-        } catch (t: Throwable) {
-            Log.e(TAG, "VPN接口设置过程中出错", t)
-        } finally {
-            cleanup()
+            checkNotNull(builder.establish())
+        } catch (failure: Exception) {
+            if (tunnel == null) session?.let { failStart(it, failure) }
+            else Log.w(CHANNEL, "Could not replace VPN tunnel; retaining current routes", failure)
+            return false
         }
-    }
-
-    private fun cleanupAndStop() {
-        cleanup()
-        stopSelf()
-    }
-
-    private fun cleanup() {
-        if (!isRunning) return
-        isRunning = false
-
-        vpnThread?.interrupt()
-        vpnThread = null
-
+        val previous = tunnel
+        tunnel = descriptor
         try {
-            vpnInterface?.close()
-        } catch (e: IOException) {
-            Log.e(TAG, "关闭VPN接口时出错", e)
+            check(EasyTierJNI.setTunFd("Default", descriptor.fd) == 0)
+        } catch (failure: Exception) {
+            session?.let { failStart(it, failure) }
+            return false
+        } catch (failure: LinkageError) {
+            session?.let { failStart(it, failure) }
+            return false
+        } finally {
+            closeDescriptor(previous)
         }
-        vpnInterface = null
+        return true
+    }
+
+    private fun closeDescriptor(descriptor: ParcelFileDescriptor?) {
+        try {
+            descriptor?.close()
+        } catch (failure: java.io.IOException) {
+            Log.w(CHANNEL, "Closing VPN descriptor failed", failure)
+        }
+    }
+
+    private fun releaseSession(): Boolean {
+        closeDescriptor(tunnel)
+        tunnel = null
+        if (manager === localManager) manager = null
+        if (localManager?.stop() == false) return false
+        sessions.finish(session)
+        localManager = null
+        session = null
+        return true
+    }
+
+    @Suppress("DEPRECATION")
+    private fun removeNotification() {
+        stopForeground(true)
+    }
+
+    private fun shutdown(): Boolean {
+        if (!releaseSession()) {
+            Toast.makeText(this, R.string.easytier_stop_failed, Toast.LENGTH_LONG).show()
+            return false
+        }
+        removeNotification()
+        stopSelf()
+        return true
+    }
+
+    override fun onRevoke() {
+        android.os.Handler(mainLooper).post {
+            try {
+                releaseSession()
+            } finally {
+                // Android already withdrew the VPN. onDestroy retries any pending native cleanup.
+                removeNotification()
+                stopSelf()
+            }
+        }
     }
 
     override fun onDestroy() {
-        super.onDestroy()
-        try {
-            unregisterReceiver(stopVpnReceiver)
-        } catch (_: IllegalArgumentException) {
+        if (!releaseSession()) {
+            // Keep retries available without retaining a destroyed service.
+            session?.let { sessions.attach(it, EasyTierManager.Companion::stopManualRuntime) }
         }
-        cleanup()
-        Log.d(TAG, "VPN服务已损坏。")
-    }
-
-    private data class IpAddressInfo(val ip: String, val networkLength: Int)
-
-    private fun parseIpv4Address(addr: String): IpAddressInfo {
-        val parts = addr.split("/")
-        return IpAddressInfo(parts[0], if (parts.size > 1) parts[1].toInt() else 24)
-    }
-
-    private fun parseCidr(cidr: String): IpAddressInfo {
-        val parts = cidr.split("/")
-        require(parts.size == 2) { "Invalid CIDR: $cidr" }
-        return IpAddressInfo(parts[0], parts[1].toInt())
+        super.onDestroy()
     }
 
     companion object {
-        private const val TAG = "EasyTierVpnService"
-        const val ACTION_STOP_VPN = "com.easytier.jni.ACTION_STOP_VPN"
+        private const val SESSION = "et_session"
+        private const val CHANNEL = "easytier_vpn"
+        private val sessions = EasyTierSessions()
+        internal val requested get() = sessions.requested
+        internal val isRequested get() = requested.value != null
+        internal var manager by mutableStateOf<EasyTierManager?>(null)
+            private set
+
+        internal fun requestStart(context: Context): Long? {
+            val token = sessions.request() ?: return null
+            return try {
+                if (prepare(context) != null) {
+                    sessions.finish(token)
+                    Toast.makeText(context, R.string.easytier_tile_needs_consent, Toast.LENGTH_LONG).show()
+                    return null
+                }
+                ContextCompat.startForegroundService(context, Intent(context, EasyTierVpnService::class.java).putExtra(SESSION, token))
+                token
+            } catch (failure: RuntimeException) {
+                sessions.finish(token)
+                Log.w(CHANNEL, "VPN service unavailable", failure)
+                Toast.makeText(context, R.string.easytier_start_failed, Toast.LENGTH_LONG).show()
+                null
+            }
+        }
+
+        internal fun stopIfOwner(token: Long) = sessions.stop(token)
+
+        internal fun stop() = sessions.stop()
     }
 }

@@ -391,7 +391,10 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         super.onCreate(savedInstanceState)
         ConfigurationSyncScheduler.runNow(this)
 
-        easyTierController = EasyTierController(this, this)
+        easyTierController = EasyTierController(this, this, lastNonConfigurationInstance as? Long)
+        if (savedInstanceState == null) {
+            easyTierController?.startOnEntry()
+        }
         inForeground = true
 
         val glPrefs = GlPreferences.readPreferences(this)
@@ -477,6 +480,8 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         super.onStop()
         Dialog.closeDialogs()
     }
+
+    override fun onRetainNonConfigurationInstance(): Any? = easyTierController?.ownedSession
 
     override fun onDestroy() {
         AboutDialogLauncher.release(this)
