@@ -6,6 +6,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import androidx.annotation.RequiresApi
 import androidx.core.util.AtomicFile
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileNotFoundException
@@ -31,7 +32,8 @@ internal data class LanEnrollmentRecord internal constructor(
     val discoveryPeer: String,
     val httpPort: Int,
     internal val storageId: String,
-    internal val legacyKeyRecordId: String?
+    internal val legacyKeyRecordId: String?,
+    val discoveryBackupPeers: List<String> = emptyList()
 )
 
 /** A key which has been wrapped and durably recorded before any request is made. */
@@ -58,6 +60,7 @@ internal object LanEnrollmentStore {
     private val lock = Any()
     private const val DIRECTORY = "lan-enrollment-v1"
     private const val ALIAS_PREFIX = "vplus-lan-enrollment-"
+    private const val DISCOVERY_PEERS = "discovery_peers"
     private const val MAX_RECORD = 8192
     private val legacyMagic = "VPLANS01".toByteArray(Charsets.US_ASCII)
     private val magic = "VPLANS02".toByteArray(Charsets.US_ASCII)
@@ -125,8 +128,14 @@ internal object LanEnrollmentStore {
                 require(expected.identity == identity && record(stored) == expected.activeRecord) { "Enrollment changed during refresh" }
             }
             // Reparse the exact public configuration before it becomes trusted state.
-            val config = LanEnrollmentProtocol.configuration(configurationJson(configuration).toString())
+            val config = LanEnrollmentProtocol.configuration(configurationJson(configuration).toString(),
+                configuration.discoveryBackupPeers)
             stored.put("state", "active").put("configuration", configurationJson(config))
+            if (config.discoveryBackupPeers.isEmpty()) {
+                stored.remove(DISCOVERY_PEERS)
+            } else {
+                stored.put(DISCOVERY_PEERS, JSONArray(listOf(config.discoveryPeer) + config.discoveryBackupPeers))
+            }
             writeStored(context, binding, stored, privateKey)
             val result = requireNotNull(record(requireNotNull(readStored(context, binding))))
             require(result.clientPublicKeyHex == identity.clientPublicKeyHex) { "Enrollment identity changed" }
@@ -196,10 +205,20 @@ internal object LanEnrollmentStore {
             else -> throw IllegalArgumentException("Invalid enrollment state")
         }
         val id = identity(json)
-        val config = LanEnrollmentProtocol.configuration(json.getJSONObject("configuration").toString())
+        val configuration = json.getJSONObject("configuration")
+        val backups = if (json.has(DISCOVERY_PEERS)) {
+            val peers = json.getJSONArray(DISCOVERY_PEERS)
+            require(peers.length() in 2..(1 + LanEnrollmentProtocol.MAX_BACKUP_PEERS)) { "Invalid stored discovery peers" }
+            val endpoints = List(peers.length()) { index ->
+                requireNotNull(peers.get(index) as? String) { "Invalid stored discovery peer" }
+            }
+            // A previous app version can still read and refresh the v1 configuration.
+            endpoints.drop(1).takeIf { endpoints.first() == configuration.getString("discovery_peer") }.orEmpty()
+        } else emptyList()
+        val config = LanEnrollmentProtocol.configuration(configuration.toString(), backups)
         return LanEnrollmentRecord(id.hostUuid, id.hostCertificateSha256, id.clientCertificateSha256, id.clientPublicKeyHex,
             config.networkName, config.hostPublicKeyHex, config.hostVirtualIpv4, config.clientVirtualIpv4,
-            config.discoveryPeer, config.httpPort, id.storageId, id.legacyKeyRecordId)
+            config.discoveryPeer, config.httpPort, id.storageId, id.legacyKeyRecordId, config.discoveryBackupPeers)
     }
 
     private fun configurationJson(config: LanEnrollmentProtocol.Configuration) = JSONObject()

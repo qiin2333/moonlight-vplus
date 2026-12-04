@@ -36,7 +36,7 @@ internal object LanDirectConfig {
         return buildString {
             fun field(key: String, value: String) {
                 require(value.none { it.code < 0x20 || it.code == 0x7f })
-                appendLine("$key = \"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\"")
+                appendLine("$key = ${EasyTierTomlCodec.tomlQuoted(value)}")
             }
             field("instance_name", instance)
             field("hostname", "VPlus")
@@ -50,10 +50,12 @@ internal object LanDirectConfig {
             appendLine("enabled = true")
             field("local_private_key", Base64.toBase64String(privateKey))
             field("local_public_key", Base64.toBase64String(client))
-            appendLine("[[peer]]")
             // This is a discovery peer. The host key is checked by the
             // secured data connection, not by the peer's discovery address.
-            field("uri", enrollment.discoveryPeer)
+            for (peer in listOf(enrollment.discoveryPeer) + enrollment.discoveryBackupPeers) {
+                appendLine("[[peer]]")
+                field("uri", peer)
+            }
             val ports = listOf("tcp" to listOf(HTTPS_OFFSET, 0, 21), "udp" to listOf(9, 10, 11, 12))
             for ((protocol, offsets) in ports) {
                 for (offset in offsets) {

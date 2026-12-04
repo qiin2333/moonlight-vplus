@@ -43,8 +43,9 @@ class LanEnrollmentStoreRecoveryDeviceTest {
         cipher.init(Cipher.DECRYPT_MODE, fixture.key, GCMParameterSpec(128, iv))
         assertArrayEquals(byteArrayOf(82), cipher.doFinal(encrypted))
 
-        val configuration = fixture.config()
-        val enrolled = LanEnrollmentStore.activate(fixture.context, pending, configuration)
+        val configuration = fixture.config(listOf("tcp://discovery.example.invalid:11010"))
+        val enrolled = LanEnrollmentStore.activate(fixture.context, pending, configuration, expected = null)
+        assertEquals(configuration.discoveryBackupPeers, enrolled.discoveryBackupPeers)
         fixture.file.startWrite().use { it.write(byteArrayOf(4, 5, 6)) }
         assertEquals(enrolled, LanEnrollmentStore.read(fixture.context, fixture.hostUuid, fixture.cert, fixture.cert))
         assertEquals(pending, fixture.prepare())
@@ -85,7 +86,8 @@ class LanEnrollmentStoreRecoveryDeviceTest {
 
                 val identity = fixture.prepare()
                 assertEquals(id, identity.legacyKeyRecordId)
-                val record = LanEnrollmentStore.activate(fixture.context, identity, fixture.config())
+                val record = LanEnrollmentStore.activate(fixture.context, identity, fixture.config(), expected = null)
+                assertTrue(record.discoveryBackupPeers.isEmpty())
                 LanEnrollmentStore.withPrivateKey(fixture.context, record) { key ->
                     assertArrayEquals(pair.privateKey, key)
                 }
@@ -106,7 +108,10 @@ class LanEnrollmentStoreRecoveryDeviceTest {
             createKey(fixture.alias)
             action(fixture)
         } finally {
-            fixture.file.delete()
+            val baseFile = fixture.file.baseFile
+            baseFile.delete()
+            File(baseFile.path + ".new").delete()
+            File(baseFile.path + ".bak").delete()
             if (fixture.store.containsAlias(fixture.alias)) fixture.store.deleteEntry(fixture.alias)
         }
     }
@@ -139,9 +144,16 @@ class LanEnrollmentStoreRecoveryDeviceTest {
 
         fun prepare() = LanEnrollmentStore.prepare(context, hostUuid, cert, cert)
 
-        fun config() = EasyTierDeviceKey.generate().use { host ->
-            LanEnrollmentProtocol.Configuration("review-test", LanEnrollmentProof.encodeHex(host.publicKey),
-                "100.110.0.1", "100.110.0.2", "udp://discovery.example.invalid:11010", 47989)
+        fun config(backupPeers: List<String> = emptyList()) = EasyTierDeviceKey.generate().use { host ->
+            val body = JSONObject()
+                .put("version", 1)
+                .put("network_name", "review-test")
+                .put("host_public_key", LanEnrollmentProof.encodeHex(host.publicKey))
+                .put("host_virtual_ipv4", "100.110.0.1")
+                .put("client_virtual_ipv4", "100.110.0.2")
+                .put("discovery_peer", "udp://discovery.example.invalid:11010")
+                .put("http_port", 47989)
+            LanEnrollmentProtocol.configuration(body.toString(), backupPeers)
         }
 
         private fun digest(bytes: ByteArray) = LanEnrollmentProof.encodeHex(MessageDigest.getInstance("SHA-256").digest(bytes))

@@ -4,6 +4,7 @@ import android.content.Context
 import com.limelight.computers.ComputerDatabaseManager
 import com.limelight.nvstream.http.LimelightCryptoProvider
 import okhttp3.ConnectionPool
+import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -21,6 +22,7 @@ import java.util.concurrent.TimeUnit
 
 /** LAN-only registration after a locally completed GameStream pairing. */
 internal object LanEnrollmentClient {
+    private const val BACKUP_PEER_HEADER = "X-EasyTier-Discovery-Peer"
     private val mediaType = "application/json; charset=utf-8".toMediaType()
     private val enrollmentLock = Any()
 
@@ -97,7 +99,9 @@ internal object LanEnrollmentClient {
         try {
             val base = HttpUrl.Builder().scheme("https").host(lanHostIpv4).port(httpsPort).build()
             lease.requireCurrent()
-            val challenge = LanEnrollmentProtocol.challenge(post(client, base, "challenge", "{}"))
+            val challenge = post(client, base, "challenge", "{}") { body, _ ->
+                LanEnrollmentProtocol.challenge(body)
+            }
             lease.requireCurrent()
             val proof = LanEnrollmentStore.withIdentityPrivateKey(context, identity) { privateKey ->
                 LanEnrollmentProof.create(challenge.challenge, challenge.hostEphemeralPublicKey, privateKey,
@@ -105,7 +109,9 @@ internal object LanEnrollmentClient {
             }
             val request = JSONObject().put("version", 1).put("challenge", challenge.challenge)
                 .put("client_public_key", identity.clientPublicKeyHex).put("proof", proof).toString()
-            val configuration = LanEnrollmentProtocol.configuration(post(client, base, "complete", request))
+            val configuration = post(client, base, "complete", request) { body, headers ->
+                LanEnrollmentProtocol.configuration(body, headers.values(BACKUP_PEER_HEADER))
+            }
             existing?.activeRecord?.let { prior ->
                 check(configuration.hostPublicKeyHex == prior.hostPublicKeyHex) { "Host EasyTier identity changed" }
             }
@@ -130,7 +136,8 @@ internal object LanEnrollmentClient {
         }
     }
 
-    private fun post(client: OkHttpClient, base: HttpUrl, action: String, json: String): String {
+    private fun <T> post(client: OkHttpClient, base: HttpUrl, action: String, json: String,
+                         decode: (String, Headers) -> T): T {
         val url = base.newBuilder().addPathSegments("api/v1/easytier-enrollment").addPathSegment(action).build()
         val request = Request.Builder().url(url).post(json.toRequestBody(mediaType)).build()
         client.newCall(request).execute().use { response ->
@@ -149,8 +156,9 @@ internal object LanEnrollmentClient {
                 count
             }
             if (size > LanEnrollmentProtocol.MAX_RESPONSE_BYTES) throw IOException("Enrollment response too large")
-            return Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+            val text = Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
                 .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(buffer, 0, size)).toString()
+            return decode(text, response.headers)
         }
     }
 }

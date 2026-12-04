@@ -96,7 +96,8 @@ internal object LanDirectRuntime {
                 if (Thread.currentThread().isInterrupted) return@synchronized Result.Failed
                 val connectivity = application.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
                 val attemptNetwork = LanEnrollmentNetwork.activeNetwork(connectivity) ?: return@synchronized Result.Failed
-                if (!stopLocked() || !isVerifiedNativeRuntime(application) || !hasNonOverlappingNetwork(application, record) ||
+                if (!stopLocked() || !isVerifiedNativeRuntime(application) ||
+                    !hasNonOverlappingNetwork(connectivity, attemptNetwork, record.clientVirtualIpv4) ||
                     LanEnrollmentNetwork.activeNetwork(connectivity) != attemptNetwork) {
                     return@synchronized Result.Failed
                 }
@@ -259,7 +260,7 @@ internal object LanDirectRuntime {
     /** Reads only public routing state; callers must never log the JSON snapshot. */
     internal fun observeRoute(info: JSONObject?, hostIpv4: String): RouteObservation {
         if (info == null) return RouteObservation(false, false, false)
-        val address = hostIpv4.split('.').fold(0L) { ip, part -> (ip shl 8) or part.toLong() }
+        val address = LanEnrollmentNetwork.ipv4Number(hostIpv4)
         val peers = info.optJSONArray("peers")
         val peerConnected = peers != null && (0 until peers.length()).any { index ->
             val connections = peers.optJSONObject(index)?.optJSONArray("conns") ?: return@any false
@@ -299,24 +300,13 @@ internal object LanDirectRuntime {
         }
     }
 
-    private fun hasNonOverlappingNetwork(context: Context, record: LanEnrollmentRecord): Boolean {
-        val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val network = LanEnrollmentNetwork.activeNetwork(connectivity) ?: return false
+    private fun hasNonOverlappingNetwork(connectivity: ConnectivityManager, network: Network, clientIpv4: String): Boolean {
         val link = connectivity.getLinkProperties(network) ?: return false
-        val overlay = record.clientVirtualIpv4.split('.').fold(0) { address, part -> (address shl 8) or part.toInt() }
+        val overlay = LanEnrollmentNetwork.ipv4Number(clientIpv4)
         return link.linkAddresses.none { assigned ->
             val address = assigned.address as? Inet4Address ?: return@none false
-            samePrefix(overlay, ipv4Int(address.address), minOf(24, assigned.prefixLength))
+            LanEnrollmentNetwork.overlaps(overlay, 24, LanEnrollmentNetwork.ipv4Number(address), assigned.prefixLength)
         }
-    }
-
-    private fun ipv4Int(bytes: ByteArray): Int =
-        bytes.fold(0) { result, octet -> (result shl 8) or (octet.toInt() and 0xff) }
-
-    private fun samePrefix(a: Int, b: Int, prefix: Int): Boolean {
-        if (prefix == 0) return true
-        val mask = -1 shl (32 - prefix)
-        return (a and mask) == (b and mask)
     }
 
     private fun isVerifiedNativeRuntime(context: Context): Boolean {

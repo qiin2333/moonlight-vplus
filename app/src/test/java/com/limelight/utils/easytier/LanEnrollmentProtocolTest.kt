@@ -17,6 +17,35 @@ class LanEnrollmentProtocolTest {
         assertEquals(47989, parsed.httpPort)
         assertEquals("100.100.10.2", parsed.clientVirtualIpv4)
         assertEquals(hostKey, parsed.hostPublicKeyHex)
+        assertEquals(emptyList<String>(), parsed.discoveryBackupPeers)
+    }
+
+    @Test
+    fun acceptsTwoOrderedBackupDiscoveryPeersWithoutChangingPrimary() {
+        val backups = listOf("tcp://discovery.example:11010", "udp://[2001:db8::1]:11011")
+        val parsed = LanEnrollmentProtocol.configuration(config, backups)
+        assertEquals("udp://discovery.example:11010", parsed.discoveryPeer)
+        assertEquals(backups, parsed.discoveryBackupPeers)
+    }
+
+    @Test
+    fun rejectsInvalidOrDuplicateBackupDiscoveryPeers() {
+        val backup = "udp://other.example:11010"
+        val invalid = listOf(
+            listOf(backup, "udp://second.example:11010", "udp://third.example:11010"),
+            listOf(backup, backup),
+            listOf("udp://DISCOVERY.example:11010"),
+            listOf("wss://other.example:11010"),
+            listOf("tcp://other.example:11010/path"),
+            listOf("udp://other.example:11010/path"),
+            listOf("udp://other.example:11010?a=b"),
+            listOf("udp://user@other.example:11010"),
+            listOf("udp://other.example:65536"),
+            listOf("udp://" + "a".repeat(512) + ":11010")
+        )
+        for (peers in invalid) assertThrows(IllegalArgumentException::class.java) {
+            LanEnrollmentProtocol.configuration(config, peers)
+        }
     }
 
     @Test
@@ -35,6 +64,7 @@ class LanEnrollmentProtocolTest {
             config.replace("udp://discovery.example:11010", "tcp://discovery.example:11010"),
             config.replace(hostKey, "00".repeat(32)),
             config.replace(hostKey, hostKey.uppercase()),
+            config.dropLast(1) + ",\"discovery_peers\":[]}",
             config.dropLast(1) + ",\"extra\":true}",
             config + "{}"
         )

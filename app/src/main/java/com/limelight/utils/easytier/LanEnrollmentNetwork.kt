@@ -18,7 +18,7 @@ internal object LanEnrollmentNetwork {
             val addresses = properties.linkAddresses.mapNotNull { entry ->
                 val local = entry.address as? Inet4Address ?: return@mapNotNull null
                 if (local.isLoopbackAddress || local.isAnyLocalAddress) return@mapNotNull null
-                address(local.address.map { it.toInt() and 0xff }) to entry.prefixLength
+                ipv4Number(local) to entry.prefixLength
             }
             check(addresses.none { (local, _) -> local == host } &&
                 addresses.any { (local, prefix) -> isOnLink(local, host, prefix) }) {
@@ -28,7 +28,7 @@ internal object LanEnrollmentNetwork {
 
         fun requireNoVirtualSubnetConflict(virtualAddress: String) {
             requireCurrent()
-            val overlay = address(LanEnrollmentProtocol.ipv4(virtualAddress))
+            val overlay = ipv4Number(virtualAddress)
             val allNetworks = connectivity.allNetworks.toList()
             check(allNetworks.contains(network)) { "LAN network unavailable" }
             for (candidate in allNetworks) {
@@ -36,7 +36,7 @@ internal object LanEnrollmentNetwork {
                 for (entry in properties.linkAddresses) {
                     val local = entry.address as? Inet4Address ?: continue
                     if (local.isLoopbackAddress || local.isAnyLocalAddress) continue
-                    check(!overlaps(address(local.address.map { it.toInt() and 0xff }), entry.prefixLength, overlay, 24)) {
+                    check(!overlaps(ipv4Number(local), entry.prefixLength, overlay, 24)) {
                         "Virtual subnet conflicts with an active interface"
                     }
                 }
@@ -52,7 +52,7 @@ internal object LanEnrollmentNetwork {
         check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) { "LAN enrollment requires Android 6 or later" }
         val octets = LanEnrollmentProtocol.ipv4(hostIpv4)
         require(octets[0] in 1..223 && octets[0] != 127) { "Invalid LAN host" }
-        val host = address(octets)
+        val host = ipv4Number(octets)
         val connectivity = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val network = requireNotNull(activeNetwork(connectivity)) { "No active LAN" }
         return Lease(connectivity, network, host).also { it.requireCurrent() }
@@ -77,7 +77,12 @@ internal object LanEnrollmentNetwork {
 
     private fun subnetMask(prefix: Int): Long = (0xffffffffL shl (32 - prefix)) and 0xffffffffL
 
-    private fun address(parts: List<Int>): Long = parts.fold(0L) { result, part -> (result shl 8) or part.toLong() }
+    internal fun ipv4Number(value: String): Long = ipv4Number(LanEnrollmentProtocol.ipv4(value))
+
+    internal fun ipv4Number(value: Inet4Address): Long =
+        value.address.fold(0L) { result, part -> (result shl 8) or (part.toLong() and 0xff) }
+
+    private fun ipv4Number(parts: List<Int>): Long = parts.fold(0L) { result, part -> (result shl 8) or part.toLong() }
 
     private fun isPhysicalLan(capabilities: NetworkCapabilities?): Boolean = capabilities != null &&
         !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN) &&

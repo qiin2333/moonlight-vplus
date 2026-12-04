@@ -8,6 +8,7 @@ import java.net.URI
 
 internal object LanEnrollmentProtocol {
     internal const val MAX_RESPONSE_BYTES = 4096
+    internal const val MAX_BACKUP_PEERS = 2
 
     data class Challenge(val challenge: String, val hostEphemeralPublicKey: String)
     data class Configuration(
@@ -16,7 +17,8 @@ internal object LanEnrollmentProtocol {
         val hostVirtualIpv4: String,
         val clientVirtualIpv4: String,
         val discoveryPeer: String,
-        val httpPort: Int
+        val httpPort: Int,
+        val discoveryBackupPeers: List<String> = emptyList()
     )
 
     fun challenge(json: String): Challenge {
@@ -29,7 +31,7 @@ internal object LanEnrollmentProtocol {
         return Challenge(challenge, key)
     }
 
-    fun configuration(json: String): Configuration {
+    fun configuration(json: String, backupPeers: List<String> = emptyList()): Configuration {
         val fields = objectFields(json, setOf("version", "network_name", "host_public_key", "host_virtual_ipv4",
             "client_virtual_ipv4", "discovery_peer", "http_port"))
         require(fields["version"] == "1") { "Unsupported enrollment version" }
@@ -46,17 +48,26 @@ internal object LanEnrollmentProtocol {
             require(ip[0] in 1..223 && ip[0] != 127 && ip[3] in 1..254) { "Invalid virtual address" }
         }
         val peer = fields.getValue("discovery_peer")
-        require(peer.length in 1..512 && peer.all { it.code in 0x21..0x7e }) { "Invalid discovery peer" }
-        val uri = try { URI(peer) } catch (_: Exception) { throw IllegalArgumentException("Invalid discovery peer") }
-        require(uri.scheme == "udp" && !uri.host.isNullOrBlank() && uri.port in 1..65535 &&
-            uri.rawUserInfo == null && uri.rawQuery == null && uri.rawFragment == null &&
-            (uri.rawPath == null || uri.rawPath.isEmpty())) { "Invalid discovery peer" }
+        require(backupPeers.size <= MAX_BACKUP_PEERS) { "Too many backup discovery peers" }
+        val peers = listOf(discoveryUri(peer, allowTcp = false)) +
+            backupPeers.map { discoveryUri(it, allowTcp = true) }
+        require(peers.toSet().size == peers.size) { "Duplicate discovery peer" }
         val portText = fields.getValue("http_port")
         require(portText.matches(Regex("[1-9][0-9]{0,4}"))) { "Invalid host port" }
         val port = portText.toInt()
         // Sunshine uses base HTTP - 5 through RTSP + 21.
         require(port in 6..65514) { "Invalid host port" }
-        return Configuration(name, hostKey, host, client, peer, port)
+        return Configuration(name, hostKey, host, client, peer, port, backupPeers.toList())
+    }
+
+    private fun discoveryUri(peer: String, allowTcp: Boolean): URI {
+        require(peer.length in 1..512 && peer.all { it.code in 0x21..0x7e }) { "Invalid discovery peer" }
+        val uri = try { URI(peer) } catch (_: Exception) { throw IllegalArgumentException("Invalid discovery peer") }
+        val supportedScheme = uri.scheme == "udp" || (allowTcp && uri.scheme == "tcp")
+        require(supportedScheme && !uri.host.isNullOrBlank() && uri.port in 1..65535 &&
+            uri.rawUserInfo == null && uri.rawQuery == null && uri.rawFragment == null &&
+            (uri.rawPath == null || uri.rawPath.isEmpty())) { "Invalid discovery peer" }
+        return uri
     }
 
     internal fun ipv4(value: String): List<Int> {
