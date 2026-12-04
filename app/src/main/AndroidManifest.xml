@@ -427,6 +427,7 @@
             <intent-filter>
                 <action android:name="android.net.VpnService"/>
             </intent-filter>
+            <meta-data android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON" android:value="false" />
         </service>
 
         <!-- stopWithTask="false" 表示当用户从最近任务划掉 App 时，服务尝试不立即停止 -->

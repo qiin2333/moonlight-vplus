@@ -36,13 +36,7 @@ class EasyTierVpnService : VpnService() {
             startForeground(0x4554, NotificationCompat.Builder(this, CHANNEL)
                     .setSmallIcon(R.drawable.ic_easytier_tile).setContentTitle(getString(R.string.easytier_tile_name))
                     .setContentText(getString(R.string.easytier_status_running)).setOngoing(true).setSilent(true).build())
-            if (token != requested.value) {
-                if (!isRequested) {
-                    removeNotification()
-                    stopSelfResult(startId)
-                }
-                return START_NOT_STICKY
-            }
+            if (discardStaleStart(token, startId)) return START_NOT_STICKY
             if (session == token) return START_NOT_STICKY
             session = token
             sessions.attach(token, ::shutdown)
@@ -53,11 +47,21 @@ class EasyTierVpnService : VpnService() {
             check(network.isRunning)
             manager = network
         } catch (failure: Exception) {
-            failStart(token, failure)
+            if (!discardStaleStart(token, startId)) failStart(token, failure)
         } catch (failure: LinkageError) {
-            failStart(token, failure)
+            if (!discardStaleStart(token, startId)) failStart(token, failure)
         }
         return START_NOT_STICKY
+    }
+
+    private fun discardStaleStart(token: Long, startId: Int): Boolean {
+        val current = requested.value
+        if (current == token) return false
+        if (current == null) {
+            removeNotification()
+            stopSelfResult(startId)
+        }
+        return true
     }
 
     private fun failStart(token: Long, failure: Throwable) {
@@ -144,7 +148,15 @@ class EasyTierVpnService : VpnService() {
     }
 
     override fun onRevoke() {
-        android.os.Handler(mainLooper).post { shutdown() }
+        android.os.Handler(mainLooper).post {
+            try {
+                releaseSession()
+            } finally {
+                // Android already withdrew the VPN. onDestroy retries any pending native cleanup.
+                removeNotification()
+                stopSelf()
+            }
+        }
     }
 
     override fun onDestroy() {
