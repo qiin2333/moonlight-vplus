@@ -571,7 +571,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
             }
         }
         AppDialogStyler.installDismissKeys(dialog)
-        (context as Game).showCrownProfileNameDialog(dialog)
+        (context as Game).showCrownInputDialog(dialog)
     }
 
     private fun saveProfileName(name: String, renameId: Long?): Boolean {

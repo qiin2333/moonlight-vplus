@@ -235,6 +235,52 @@ class SettingsDetailNavigationTest {
     }
 
     @Test
+    fun languageQueriesPutTheRealLanguageSettingBeforeFuzzyMatches() {
+        val languageKey = "list_languages"
+        val queries = mutableSetOf("english", "English", "language", "英文", "英语", "繁體中文", "日本語",
+            "Sprache", "Langue", "Idioma", "言語", "언어", "שפה", "עברית", "Francais", "Future language")
+        settings.withFragment { fragment ->
+            val language = requireNotNull(fragment.findPreference<androidx.preference.ListPreference>(languageKey))
+            val labels = language.entries.map { it.toString() }
+            val values = language.entryValues.map { it.toString() }
+            for ((tag, label) in values.zip(labels)) {
+                if (tag == "default") continue
+                queries.add(label)
+                val config = Configuration().apply { setLocale(java.util.Locale.forLanguageTag(tag)) }
+                queries.add(language.context.createConfigurationContext(config).getString(com.limelight.R.string.title_language_list))
+            }
+            language.entries = (labels + "Future language").toTypedArray()
+            language.entryValues = (values + "future").toTypedArray()
+            val basic = requireNotNull(fragment.findPreference<PreferenceGroup>("category_basic_settings"))
+            repeat(35) { index ->
+                basic.addPreference(Preference(basic.context).apply {
+                    key = "fuzzy_match_$index"
+                    title = "English language option $index"
+                    isPersistent = false
+                })
+            }
+        }
+        settings.search("language option")
+        assertEquals(35, settings.adapterKeys().count { it?.startsWith("fuzzy_match_") == true })
+        val lastMatch = settings.adapterKeys().indexOf("fuzzy_match_34")
+        settings.withActivity { activity ->
+            val list = activity.findViewById<androidx.recyclerview.widget.RecyclerView>(androidx.preference.R.id.recycler_view)
+            (list.layoutManager as androidx.recyclerview.widget.LinearLayoutManager).scrollToPositionWithOffset(lastMatch, 0)
+        }
+        assertTrue(settings.viewport().firstKey?.startsWith("fuzzy_match_") == true)
+        settings.search("english")
+        assertEquals("Exact query must reveal the language row in the viewport",
+            "category_ui_settings", settings.viewport().firstKey)
+        for (query in queries) {
+            settings.search(query)
+            val firstSetting = settings.adapterItems().firstOrNull { it !is PreferenceGroup }
+            assertEquals("First setting for '$query'", languageKey, firstSetting?.key)
+        }
+        settings.search("")
+        assertEquals("category_basic_settings", settings.adapterKeys().first())
+    }
+
+    @Test
     fun searchingADeepSettingFocusesItAndEscapeReturnsToTheOriginalQueryWithoutOpeningADialog() {
         var query = ""
         settings.withFragment { fragment ->

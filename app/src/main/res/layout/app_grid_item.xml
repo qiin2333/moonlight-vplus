@@ -1,13 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.constraintlayout.widget.ConstraintLayout xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="@dimen/appview_large_card_width"
     android:layout_height="@dimen/appview_large_card_height"
     android:stateListAnimator="@animator/app_grid_item_state"
     android:padding="@dimen/appview_large_card_padding"
+    android:defaultFocusHighlightEnabled="false"
     android:focusable="true"
     android:focusableInTouchMode="false"
-    android:background="?android:attr/selectableItemBackground">
+    tools:targetApi="o">
     <androidx.cardview.widget.CardView
         android:layout_width="match_parent"
         android:layout_height="match_parent"

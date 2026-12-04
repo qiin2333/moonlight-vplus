@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lan_direct_connect_title">正在连接</string>
+    <string name="lan_direct_connect_message">正在建立直连…</string>
+    <string name="lan_direct_connect_failed">无法建立异地直连</string>
+    <string name="easytier_remote_streaming_tip_label">异地串流说明</string>
+    <string name="easytier_remote_streaming_tip">支持异地直连的主机，同网配对一次后，异地可直接点主机卡片串流，无需在这里启动 EasyTier。</string>
+</resources>

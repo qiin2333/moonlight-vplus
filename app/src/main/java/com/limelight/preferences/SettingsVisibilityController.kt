@@ -17,6 +17,7 @@ internal class SettingsVisibilityController(
 ) {
     private var filtering = false
     private val runtimeVisibility = IdentityHashMap<Preference, Boolean>()
+    private val originalOrder = IdentityHashMap<Preference, Int>()
     private var activeQuery = ""
     private data class SearchResult(
         val parent: PreferenceCategory,
@@ -40,7 +41,7 @@ internal class SettingsVisibilityController(
 
     /** Find a matching setting when opening a screen that also matched directly. */
     fun matchingDescendant(screen: PreferenceScreen): Preference? {
-        val query = activeQuery.trim().lowercase(Locale.getDefault())
+        val query = activeQuery.trim().lowercase(Locale.ROOT)
         if (query.isEmpty()) return null
         return matchingDescendant(screen, query)
     }
@@ -61,7 +62,7 @@ internal class SettingsVisibilityController(
 
     /** 标题没命中、但下拉文案命中时，返回用户能看到的选项名。 */
     fun matchedDropdownLabels(preference: Preference): List<String> {
-        val query = activeQuery.trim().lowercase(Locale.getDefault())
+        val query = activeQuery.trim().lowercase(Locale.ROOT)
         if (query.isEmpty() || containsQuery(preference.title, query)) return emptyList()
         return dropdownLabels(preference)
             .map { it.toString() }
@@ -81,10 +82,12 @@ internal class SettingsVisibilityController(
         if (preference is PreferenceCategory) onCategoryEligibilityChanged()
     }
 
-    fun applySearch(query: String) {
-        val screen = screenProvider() ?: return
+    /** Returns true when a new query puts the language row at the top of the list. */
+    fun applySearch(query: String): Boolean {
+        val screen = screenProvider() ?: return false
+        val queryChanged = activeQuery != query
         activeQuery = query
-        val normalizedQuery = query.trim().lowercase(Locale.getDefault())
+        val normalizedQuery = query.trim().lowercase(Locale.ROOT)
         val isSearching = normalizedQuery.isNotEmpty()
 
         if (isSearching && !filtering) createSearchResults(screen)
@@ -143,11 +146,25 @@ internal class SettingsVisibilityController(
             category.isVisible = categoryMatches || anyChildMatches
         }
 
+        val language = if (isSearching) screen.findPreference<LanguagePreference>(PreferenceConfiguration.LANGUAGE_PREF_STRING) else null
+        if (language != null && language.isVisible && language.parent?.isVisible == true &&
+            language.matchesLanguageQuery(normalizedQuery, exact = true)) {
+            // Keep the real, clickable row first, along with its category header.
+            for (item in listOfNotNull(language.parent, language)) {
+                originalOrder.getOrPut(item) { item.order }
+                item.order = -1
+            }
+        } else {
+            originalOrder.forEach { (item, order) -> item.order = order }
+            originalOrder.clear()
+        }
+
         if (!isSearching) {
             runtimeVisibility.clear()
         }
         filtering = isSearching
         onCategoryEligibilityChanged()
+        return queryChanged && originalOrder.isNotEmpty()
     }
 
     private fun firstVisibleLeaf(group: PreferenceGroup): Preference? {
@@ -163,7 +180,8 @@ internal class SettingsVisibilityController(
     private fun matchesDirectly(preference: Preference, query: String): Boolean =
         containsQuery(preference.title, query) ||
             containsQuery(preference.summary, query) ||
-            preference.key?.lowercase(Locale.getDefault())?.contains(query) == true ||
+            preference.key?.lowercase(Locale.ROOT)?.contains(query) == true ||
+            (preference is LanguagePreference && preference.matchesLanguageQuery(query, exact = false)) ||
             dropdownLabels(preference).any { containsQuery(it, query) }
 
     /** Search rows are navigation-only proxies; the real preferences remain in their screen. */
@@ -220,6 +238,6 @@ internal class SettingsVisibilityController(
     } ?: emptyArray()
 
     private fun containsQuery(text: CharSequence?, query: String): Boolean =
-        text?.toString()?.lowercase(Locale.getDefault())?.replace('×', 'x')
+        text?.toString()?.lowercase(Locale.ROOT)?.replace('×', 'x')
             ?.contains(query.replace('×', 'x')) == true
 }

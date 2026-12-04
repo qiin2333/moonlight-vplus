@@ -649,19 +649,33 @@ object AppActionSheet {
         pressedScale: Float = ExpressiveMotion.PRESS_SCALE,
         focusedScale: Float = 1.02f
     ): Modifier {
-        var confirmPressed by remember(interactionSource, enabled) { mutableStateOf(false) }
+        var confirmPress by remember(interactionSource, enabled) {
+            mutableStateOf<Pair<Int, Long>?>(null)
+        }
         return expressivePressFeedback(
-            interactionSource, enabled, pressedScale, focusedScale, confirmPressed
+            interactionSource, enabled, pressedScale, focusedScale, confirmPress != null
         )
             .onFocusChanged {
                 onFocused(it.isFocused)
-                if (!it.isFocused) confirmPressed = false
+                if (!it.isFocused) confirmPress = null
             }
             .onPreviewKeyEvent { event ->
                 val nativeEvent = event.nativeKeyEvent
                 if (enabled && nativeEvent.keyCode == KeyEvent.KEYCODE_BUTTON_A) {
-                    confirmPressed = nativeEvent.action == KeyEvent.ACTION_DOWN && !nativeEvent.isCanceled
-                    if (nativeEvent.action == KeyEvent.ACTION_UP && !nativeEvent.isCanceled) onClick()
+                    when {
+                        nativeEvent.isCanceled -> confirmPress = null
+                        nativeEvent.action == KeyEvent.ACTION_DOWN -> {
+                            // Repeats can arrive from the press that opened this sheet.
+                            if (nativeEvent.repeatCount == 0) {
+                                confirmPress = nativeEvent.deviceId to nativeEvent.downTime
+                            }
+                        }
+                        nativeEvent.action == KeyEvent.ACTION_UP -> {
+                            val shouldClick = confirmPress == (nativeEvent.deviceId to nativeEvent.downTime)
+                            confirmPress = null
+                            if (shouldClick) onClick()
+                        }
+                    }
                     true
                 } else {
                     false

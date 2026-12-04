@@ -112,6 +112,14 @@
     "licenseFile": "lsfg-vk-framegen-LICENSE.txt"
   },
   {
+    "id": "lucide-icons",
+    "name": "Lucide Icons",
+    "version": "git-branch vector snapshot",
+    "url": "https://github.com/lucide-icons/lucide",
+    "license": "ISC",
+    "licenseFile": "lucide-icons-LICENSE.txt"
+  },
+  {
     "id": "audio-haptics",
     "name": "Moonlight Audio Haptics SDK",
     "version": "0.5.14 (b3f97c3bb7500ea7b1985aea568e5c7b40308d3b)",

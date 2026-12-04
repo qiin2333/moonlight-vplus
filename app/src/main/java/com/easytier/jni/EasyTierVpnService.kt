@@ -73,6 +73,10 @@ class EasyTierVpnService : VpnService() {
         try {
             val builder = Builder().setSession("EasyTier VPN").addDnsServer("223.5.5.5")
             builder.addAddress(ipv4.substringBefore('/'), ipv4.substringAfter('/', "24").toInt())
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                // EasyTier has no data tariff of its own. Inherit the cost of the underlying link.
+                builder.setMetered(false)
+            }
             runCatching { builder.addAddress("fd00::1", 128) }
             for (cidr in proxyCidrs) {
                 try {

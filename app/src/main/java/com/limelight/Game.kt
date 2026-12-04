@@ -82,6 +82,7 @@ import com.limelight.ui.StartWheelFeatureState
 import com.limelight.ui.StartWheelUiState
 import com.limelight.utils.AppActionSheet
 import com.limelight.utils.Dialog
+import com.limelight.utils.NetHelper
 import com.limelight.utils.PanZoomHandler
 import com.limelight.utils.RemoteImeController
 import com.limelight.utils.FullscreenProgressOverlay
@@ -108,7 +109,6 @@ import android.graphics.Point
 import android.graphics.Rect
 import android.hardware.input.InputManager
 import android.media.AudioManager
-import android.net.ConnectivityManager
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
@@ -272,7 +272,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private var streamInForeground = false
     private var bitrateCardControllerCache: Pair<NvConnection, BitrateCardController>? = null
     private var crownConfigHasFocus = false
-    private var crownProfileNameDialog: android.app.AlertDialog? = null
+    private var crownInputDialog: android.app.AlertDialog? = null
     private var crownConfigPicker: CrownConfigPickerDialog? = null
     private var controllerShortcutHintView: View? = null
     private var startHoldWheelView: ComposeView? = null
@@ -555,8 +555,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             }
         }
 
-        val connMgr = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
-        if (connMgr.isActiveNetworkMetered) {
+        val meteredNetwork = NetHelper.isStreamNetworkMetered(this)
+        if (meteredNetwork) {
             displayTransientMessage(resources.getString(R.string.conn_metered))
         }
 
@@ -603,7 +603,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         val glPrefs = GlPreferences.readPreferences(this)
         MediaCodecHelper.initialize(this, glPrefs.glRenderer)
 
-        createConnectionAndHandler()
+        createConnectionAndHandler(meteredNetwork)
         keyboardInputHandler = KeyboardInputHandler(this)
         keyboardInputHandler.keyboardTranslator = KeyboardTranslator()
 
@@ -941,7 +941,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         PreferenceManager.getDefaultSharedPreferences(this)
 
     /** Selects one profile for each newly created connection and keeps it stable until reconnect. */
-    private fun resolveActiveBitrateProfile() {
+    private fun resolveActiveBitrateProfile(meteredNetwork: Boolean) {
         if (normalBitrateForActiveSession == 0) {
             // With dual bitrate on, both profiles are global and every save path already
             // persisted under its own key. Per-app launch overrides and committed session
@@ -956,10 +956,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             }
         }
 
-        val connMgr = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
         activeBitrateProfile = BitrateProfileResolver.resolve(
             prefConfig.enableMeteredBitrate,
-            connMgr.isActiveNetworkMetered
+            meteredNetwork
         )
         when (activeBitrateProfile) {
             BitrateProfile.NORMAL -> {
@@ -1005,8 +1004,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
      * Output preparation may fall back before Native/HDR/refresh-rate decisions are made.
      * Call [bindExternalDisplay] only after the connection and touch contexts are ready.
      */
-    private fun createConnectionAndHandler() {
-        resolveActiveBitrateProfile()
+    private fun createConnectionAndHandler(meteredNetwork: Boolean) {
+        resolveActiveBitrateProfile(meteredNetwork)
         usbForwarding?.close()
         usbForwarding = null
         framegenEnabledToastShown = false
@@ -1043,7 +1042,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             }
         }
         val streamConfigResult = buildStreamConfiguration(
-            host, port, httpsPort, uniqueId, pairName, pcUseVdd, serverCert, displayName
+            host, port, httpsPort, uniqueId, pairName, pcUseVdd, serverCert, displayName, meteredNetwork
         )
         val config = streamConfigResult.config
 
@@ -1082,7 +1081,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             onStartWheelAction = ::runStartWheelAction
         )
         virtualController?.rebindControllerHandler(controllerHandler)
-        if (crownProfileNameDialog?.isShowing == true) controllerHandler.onExternalGameMenuOpened()
+        if (crownInputDialog?.isShowing == true) controllerHandler.onExternalGameMenuOpened()
         // Re-arm the persisted gyro assistant; a physical gamepad that shows up later
         // re-runs this path once it claims controller 0.
         controllerHandler.onSensorsReenabled()
@@ -1139,7 +1138,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         host: String?, port: Int, httpsPort: Int,
         uniqueId: String?, pairName: String?,
         pcUseVdd: Boolean?, serverCert: X509Certificate?,
-        displayName: String?
+        displayName: String?, meteredNetwork: Boolean
     ): StreamConfigResult {
         val glPrefs = GlPreferences.readPreferences(this)
         val forcePyrowave =
@@ -1158,7 +1157,6 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         if (pyrowaveSelected && framegenRequestedByPreference) {
             LimeLog.info("PyroWave selected: frame generation is disabled for this stream")
         }
-        val connMgr = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
         val displayHdrMode = if (pyrowaveSelected) HdrModePolicy.toProtocolMode(prefConfig.hdrMode) else prefConfig.hdrMode
         val acceptableHdrTypes = if (prefConfig.enableHdr &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
@@ -1274,7 +1272,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                     }
                 },
                 tombstonePrefs.getInt("CrashCount", 0),
-                connMgr.isActiveNetworkMetered,
+                meteredNetwork,
                 willStreamHdr,
                 hdr10PlusRequested,
                 glPrefs.glRenderer,
@@ -1659,7 +1657,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         // A background resume may reuse this Activity after input settings changed.
         refreshInputPreferencesForReconnect()
 
-        createConnectionAndHandler()
+        createConnectionAndHandler(NetHelper.isStreamNetworkMetered(this))
         performanceOverlayManager?.recordStreamStart()
 
         audioVibrationService?.controllerHandler = controllerHandler
@@ -2130,7 +2128,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     override fun onDestroy() {
         destroying = true
-        crownProfileNameDialog?.dismiss()
+        crownInputDialog?.dismiss()
         endStartWheelDisconnect(disconnect = false)
         resolutionSwitchController.cancel()
         if (conn != null) stopConnection(StreamStopReason.ACTIVITY_DESTROYED)
@@ -2239,7 +2237,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     private fun updateKeyboardInterception() {
         val overlayVisible = activeGameMenu?.isShowing() == true || Dialog.hasVisibleDialog() ||
-            crownConfigHasFocus || crownProfileNameDialog?.isShowing == true ||
+            crownConfigHasFocus || crownInputDialog?.isShowing == true ||
             hostUnlockController?.isOverlayVisible == true
         val intercepting = streamInForeground && !overlayVisible
         if (!intercepting && ::keyboardInputHandler.isInitialized) {
@@ -3885,7 +3883,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             }
             return true
         }
-        crownProfileNameDialog?.takeIf { it.isShowing }?.let {
+        crownInputDialog?.takeIf { it.isShowing }?.let {
             it.dispatchKeyEvent(event)
             return true
         }
@@ -3906,8 +3904,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         rightStickX: Float,
         rightStickY: Float
     ): Boolean {
-        // The naming dialog accepts digital keys. Keep stick motion local while editing.
-        if (startWheelDisconnectPending || crownProfileNameDialog?.isShowing == true) return true
+        // Crown input dialogs accept digital keys. Keep stick motion local while editing.
+        if (startWheelDisconnectPending || crownInputDialog?.isShowing == true) return true
         if (virtualController?.dispatchMenuAxes(ControllerHandler.usbGameMenuAxisSourceId(controllerId),
                 leftStickX, leftStickY, rightStickY) == true) return true
         crownConfigPicker?.takeIf { it.isShowing }?.let {
@@ -3938,11 +3936,11 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         activeGameMenu?.releaseControllerAxisSource(sourceId)
     }
 
-    fun showCrownProfileNameDialog(dialog: android.app.AlertDialog) {
-        if (isFinishing || isDestroyed || crownProfileNameDialog != null) return
+    fun showCrownInputDialog(dialog: android.app.AlertDialog) {
+        if (isFinishing || isDestroyed || crownInputDialog != null) return
         dialog.setOnDismissListener {
-            if (crownProfileNameDialog !== dialog) return@setOnDismissListener
-            crownProfileNameDialog = null
+            if (crownInputDialog !== dialog) return@setOnDismissListener
+            crownInputDialog = null
             controllerHandler.onExternalGameMenuDismissed()
             updateKeyboardInterception()
         }
@@ -3951,7 +3949,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         } catch (_: android.view.WindowManager.BadTokenException) {
             return
         }
-        crownProfileNameDialog = dialog
+        crownInputDialog = dialog
         controllerHandler.onExternalGameMenuOpened()
         updateKeyboardInterception()
     }

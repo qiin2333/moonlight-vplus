@@ -34,6 +34,9 @@ import com.limelight.utils.CacheHelper
 import com.limelight.utils.HostCacheKey
 import com.limelight.utils.NetHelper
 import com.limelight.utils.ServerHelper
+import com.limelight.utils.easytier.LanDirectConfig
+import com.limelight.utils.easytier.LanDirectRuntime
+import com.limelight.utils.easytier.LanEnrollmentNetwork
 
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -408,6 +411,41 @@ class ComputerManagerService : Service() {
 
         fun getComputerSnapshot(uuid: String): ComputerDetails? = captureRouteInspection(uuid)?.host
 
+        // Admit the attempt before it waits on native work, using the same lock as pairing retirement.
+        internal fun beginVerifiedDirectOpen(uuid: String, certificate: X509Certificate): LanDirectRuntime.OpenAttempt? =
+            synchronized(pollingTuples) {
+                val host = captureRouteInspection(uuid)?.host ?: return@synchronized null
+                if (host.serverCert != certificate) null else LanDirectRuntime.beginOpen(host)
+            }
+
+        /** Publish only the identity and local endpoint just verified by the strict runtime. */
+        internal fun adoptVerifiedDirect(verified: ComputerDetails, attempt: LanDirectRuntime.OpenAttempt): Boolean {
+            if (!LanDirectRuntime.isFeatureEnabled()) return false
+            val uuid = attempt.uuid
+            val tuple = synchronized(pollingTuples) { pollingTuples.firstOrNull { it.computer.uuid == uuid } }
+                ?: return false
+            synchronized(tuple.networkLock) {
+                synchronized(pollingTuples) {
+                    if (attempt.retired || Thread.currentThread().isInterrupted || tuple !in pollingTuples) return false
+                    val current = tuple.computer
+                    val direct = LanDirectRuntime.activeAddress(current) ?: return false
+                    if (current.serverCert == null || current.serverCert != verified.serverCert ||
+                        verified.uuid != uuid || verified.state != ComputerDetails.State.ONLINE ||
+                        verified.activeAddress != direct) return false
+                    tuple.pairStateEpoch++
+                    current.state = ComputerDetails.State.ONLINE
+                    current.activeAddress = direct
+                    current.httpsPort = direct.port + LanDirectConfig.HTTPS_OFFSET
+                    tuple.lastSuccessfulPollMs = SystemClock.elapsedRealtime()
+                    tuple.refreshRoutePortVersions()
+                }
+                recentPollResults.keys.removeAll { it.uuid == uuid }
+                endpointProbes.invalidate { it.uuid == uuid }
+                emitComputerUpdate(tuple.computer)
+                return true
+            }
+        }
+
         fun invalidateStateForComputer(uuid: String) {
             // Lookup and mutation use separate acquisitions: poll threads hold a tuple's
             // networkLock for the whole runPoll() and take pollingTuples inside it, so
@@ -697,6 +735,7 @@ class ComputerManagerService : Service() {
                 dbManager.deleteComputer(computer)
                 synchronized(pollingTuples) {
                     val tuple = pollingTuples.firstOrNull { it.computer.uuid == uuid }
+                    LanDirectRuntime.retire(uuid, tuple?.computer?.serverCert ?: computer.serverCert, serviceScope)
                     tuple?.job?.cancel()
                     pollingTuples.remove(tuple)
                     recentPollResults.keys.removeAll { it.uuid == uuid }
@@ -783,6 +822,7 @@ class ComputerManagerService : Service() {
                 synchronized(pollingTuples) {
                     if (!isCurrent(inspection) || responsePort != null && !inspection.acceptsPairResponse(responsePort)) return false
                     inspection.tuple.pairStateEpoch++
+                    LanDirectRuntime.retire(uuid, canonical.serverCert, serviceScope)
                     applyNotPairedState(canonical)
                     if (canonical !== computer) applyNotPairedState(computer)
                 }
@@ -955,7 +995,9 @@ class ComputerManagerService : Service() {
                         val polled = try {
                             read(key.httpsPort)
                         } catch (e: ConnectException) {
-                            if (key.httpsPort == 0 || key.certificate == null || deadline.isExpired) throw e
+                            // A strict tunnel must never fall back to probing a different HTTPS port.
+                            if (LanDirectRuntime.activeAddress(host) == endpoint.asTuple() ||
+                                key.httpsPort == 0 || key.certificate == null || deadline.isExpired) throw e
                             read(0)
                         }
                         polled.takeIf { it.uuid != null && (key.uuid == null || key.uuid == it.uuid) &&
@@ -1054,6 +1096,26 @@ class ComputerManagerService : Service() {
 
     @Throws(InterruptedException::class)
     private fun parallelPollPc(host: ComputerDetails, tuple: PollingTuple?, generation: Int, epoch: Long): ComputerDetails? {
+        val direct = LanDirectRuntime.activeAddress(host)?.takeIf { it == host.activeAddress }
+        direct?.let { address ->
+            val route = HostRoute(RouteEndpoint.from(address), httpsPort = address.port + LanDirectConfig.HTTPS_OFFSET)
+            val result = runBlocking {
+                try {
+                    readEndpoint(host, route, generation, epoch)
+                } catch (_: CancellationException) {
+                    currentCoroutineContext().ensureActive()
+                    null // The shared request was invalidated, but the poller is still active.
+                }
+            }
+            if (result != null && result.uuid == host.uuid && result.serverInfoTrustedByCert && result.pairStateTrusted &&
+                LanDirectRuntime.activeAddress(host) == address) return ComputerDetails(result).apply {
+                activeAddress = address
+                httpsPort = route.httpsPort
+                // Sunshine uses the overlay interface address for LocalIP on this route.
+                localAddress = null
+                availableAddresses = arrayListOf(address)
+            }
+        }
         val active = RouteEndpoint.fromLegacy(host.activeAddress)
         val diagnostics = networkDiagnostics.getLastDiagnostics()
         val ordered = host.knownRoutes().sortedBy { if (it.endpoint == active) 0 else 1 }
@@ -1061,6 +1123,10 @@ class ComputerManagerService : Service() {
         var shortestCooldownMs = Long.MAX_VALUE
         val probeCandidates = ordered.filter { route ->
             val endpoint = route.endpoint
+            // Quick launch can consume the address published by background polling.
+            if (direct != null && runCatching { LanEnrollmentNetwork.acquire(this, endpoint.host) }.isFailure) {
+                return@filter false
+            }
             if (host.ipv6Disabled && ':' in endpoint.host) return@filter false
             val manual = RouteSource.MANUAL in route.sources
             if (!route.allowsBackgroundProbe(diagnostics.networkType, currentLan, host.preferredRoute)) return@filter false
@@ -1090,7 +1156,9 @@ class ComputerManagerService : Service() {
             val probeJobs = probeCandidates.map { route ->
                 launch(Dispatchers.IO) {
                     val polled = try {
-                        readEndpoint(host, route, generation, epoch)?.let(::ComputerDetails)
+                        readEndpoint(host, route, generation, epoch)
+                            ?.takeIf { direct == null || it.serverInfoTrustedByCert }
+                            ?.let(::ComputerDetails)
                     } catch (e: CancellationException) {
                         currentCoroutineContext().ensureActive()
                         null // The service cancelled the shared work, not this caller.

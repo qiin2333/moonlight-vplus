@@ -192,10 +192,6 @@ class ComputerDetails {
         }
     }
 
-    fun hasMultipleAddresses(): Boolean {
-        return availableAddresses.size > 1
-    }
-
     fun getPairName(context: Context): String {
         val prefs = context.getSharedPreferences("pair_name_map", Context.MODE_PRIVATE)
         return prefs.getString(uuid, "")!!

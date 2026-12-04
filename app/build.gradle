@@ -45,6 +45,41 @@ if (hasGoogleServicesJson && (project.hasProperty('enableAnalytics') || gradle.s
     logger.lifecycle("google-services.json not found; skipping Google Services + Crashlytics plugins")
 }
 
+// Strict builds are opt-in and must pin the exact staged JNI. The ordinary
+// build continues to use the repository's legacy JNI and existing behaviour.
+def strictEasyTierDigest = (project.findProperty("strictEasyTierSha256") ?: "").toString()
+def strictEasyTierJniDir = (project.findProperty("strictEasyTierJniDir") ?: "").toString()
+if (strictEasyTierDigest.isEmpty() != strictEasyTierJniDir.isEmpty()) {
+    throw new GradleException("strictEasyTierSha256 and strictEasyTierJniDir must be provided together")
+}
+if (!strictEasyTierDigest.isEmpty()) {
+    if (!(strictEasyTierDigest ==~ /[0-9a-f]{64}/)) throw new GradleException("Invalid strict JNI SHA-256")
+    def sha256 = { File input ->
+        def md = java.security.MessageDigest.getInstance("SHA-256")
+        input.withInputStream { stream ->
+            byte[] buffer = new byte[65536]
+            int n
+            while ((n = stream.read(buffer)) != -1) md.update(buffer, 0, n)
+        }
+        md.digest().collect { String.format("%02x", it & 0xff) }.join()
+    }
+    def staged = file(strictEasyTierJniDir)
+    def strictLib = new File(staged, "arm64-v8a/libeasytier_android_jni.so")
+    if (!strictLib.isFile() || sha256(strictLib) != strictEasyTierDigest) {
+        throw new GradleException("Staged strict JNI is missing or does not match strictEasyTierSha256")
+    }
+    // setSrcDirs replaces the whole directory: preserve all other shipped libs.
+    fileTree("src/main/jniLibs").matching { include "**/*.so" }.files.each { original ->
+        def relative = file("src/main/jniLibs").toPath().relativize(original.toPath()).toString()
+        if (relative.replace('\\', '/') != "arm64-v8a/libeasytier_android_jni.so") {
+            def replacement = new File(staged, relative)
+            if (!replacement.isFile() || sha256(replacement) != sha256(original)) {
+                throw new GradleException("Staged JNI directory must preserve ${relative}")
+            }
+        }
+    }
+}
+
 android {
     ndkVersion "28.2.13676358"
 
@@ -68,13 +103,14 @@ android {
 
         // 记录最近一次发布的版本。发版时由 CI 依据 tag 和发布历史覆写
         // （见 .github/release/version-code.sh）。
-        versionName "12.17-rc.2"
-        versionCode = 121531009
+        versionName "12.17-rc.3"
+        versionCode = 121531010
 
         // Optional GitHub OAuth App client ID. Enable Device Flow on the OAuth app,
         // then set githubOAuthClientId in local.properties, pass -PgithubOAuthClientId=...,
         // or set GITHUB_OAUTH_CLIENT_ID in the environment.
         buildConfigField "String", "GITHUB_OAUTH_CLIENT_ID", "\"${escapeBuildConfigString(githubOAuthClientId)}\""
+        buildConfigField "String", "LAN_STRICT_EASYTIER_SHA256", "\"${strictEasyTierDigest}\""
 
         externalNativeBuild {
             ndkBuild {
@@ -100,6 +136,11 @@ android {
         aidl = true
         buildConfig = true
         compose = true
+    }
+
+    if (!strictEasyTierDigest.isEmpty()) {
+        packaging { jniLibs { keepDebugSymbols += ["**/libeasytier_android_jni.so"] } }
+        sourceSets.main.jniLibs.setSrcDirs([file(strictEasyTierJniDir)])
     }
 
     productFlavors {
@@ -301,6 +342,7 @@ dependencies {
 
     testImplementation libs.junit
     testImplementation libs.json
+    testImplementation 'org.tomlj:tomlj:2.2.0'
     testImplementation libs.okhttp.tls
     testImplementation libs.okhttp.mockwebserver
     testImplementation libs.kxml2

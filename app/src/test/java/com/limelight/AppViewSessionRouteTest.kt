@@ -69,6 +69,32 @@ class AppViewSessionRouteTest {
         assertEquals(vpn, authenticatedSessionRoute(host, vpn))
     }
 
+    @Test fun authenticatedGameStatusFromAnotherRouteKeepsTheSelectedEndpointAndPort() {
+        val pin = HeldCertificate.Builder().build().certificate
+        val poll = ComputerDetails(host).apply {
+            uuid = "host"
+            serverCert = pin
+            pairState = PairingManager.PairState.PAIRED
+            pairStateTrusted = true
+            serverInfoTrustedByCert = true
+            runningGameId = 42
+        }
+        val session = poll.forRoute(vpn).apply { runningGameId = 0 }
+
+        assertTrue(session.refreshSessionGameFrom(poll))
+        assertEquals(42, session.runningGameId)
+        assertEquals(vpn.endpoint.asTuple(), session.activeAddress)
+        assertEquals(vpn.httpsPort, session.httpsPort)
+
+        poll.runningGameId = 43
+        poll.serverCert = HeldCertificate.Builder().build().certificate
+        assertFalse(session.refreshSessionGameFrom(poll))
+        poll.serverCert = pin
+        poll.serverInfoTrustedByCert = false
+        assertFalse(session.refreshSessionGameFrom(poll))
+        assertEquals(42, session.runningGameId)
+    }
+
     @Test fun newDisplayPortStartsOneLookupAndIgnoresLateOldCatalog() = runBlocking {
         host.serverCert = HeldCertificate.Builder().build().certificate
         val oldTarget = host.displayTarget()!!

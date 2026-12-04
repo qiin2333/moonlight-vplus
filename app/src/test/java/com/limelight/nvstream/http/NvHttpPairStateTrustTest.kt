@@ -1,6 +1,7 @@
 package com.limelight.nvstream.http
 
 import java.io.IOException
+import java.io.StringReader
 import java.security.PrivateKey
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
@@ -289,6 +290,40 @@ class NvHttpPairStateTrustTest {
                 assertEquals(PairingManager.PairState.NOT_PAIRED, pairState)
                 assertEquals(1, httpServer.requestCount)
                 assertEquals(1, httpsServer.requestCount)
+            }
+        }
+    }
+
+    @Test
+    fun pausedPairedHostDeniesServerInfoAndAppListAndCanResumeWithTheSamePin() {
+        val pinned = certificate("pinned")
+        MockWebServer().use { httpServer ->
+            MockWebServer().use { httpsServer ->
+                configureHttps(httpsServer, pinned)
+                httpServer.start()
+                httpsServer.start()
+                val paused = MockResponse.Builder()
+                    .body("""<root status_code="403" status_message="Client is disabled"/>""").build()
+                httpServer.enqueue(serverInfoResponse(httpsServer.port, pairStatus = 1))
+                httpsServer.enqueue(paused)
+                httpsServer.enqueue(paused)
+                httpsServer.enqueue(serverInfoResponse(httpsServer.port, pairStatus = 1))
+
+                val http = client(httpServer, httpsServer, pinned)
+                assertEquals(403, assertThrows(HostHttpResponseException::class.java) {
+                    http.getComputerDetails(true)
+                }.getErrorCode())
+                assertFalse(http.lastPairStateTrusted)
+                assertEquals(403, assertThrows(HostHttpResponseException::class.java) {
+                    NvHTTP.getAppListByReader(StringReader(http.getAppListRaw()))
+                }.getErrorCode())
+                assertEquals(pinned.certificate, http.serverCert)
+
+                val resumed = http.getComputerDetails(true)
+                assertEquals(PairingManager.PairState.PAIRED, resumed.pairState)
+                assertTrue(resumed.pairStateTrusted)
+                assertEquals(0, httpServer.requestCount)
+                assertEquals(3, httpsServer.requestCount)
             }
         }
     }

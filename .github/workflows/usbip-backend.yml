@@ -1,9 +1,11 @@
 name: Android USB/IP backend
 on:
   push:
-    paths: ['usbip-backend/**', 'usbip-diagnostics/**', '.github/workflows/usbip-backend.yml']
+    branches: [master]
+    tags: ['v*']
+    paths: ['usbip-backend/**', 'usbip-diagnostics/**', 'gradle/wrapper/gradle-wrapper.properties', '.github/actions/cache-android-dependencies/**', '.github/workflows/usbip-backend.yml']
   pull_request:
-    paths: ['usbip-backend/**', 'usbip-diagnostics/**', '.github/workflows/usbip-backend.yml']
+    paths: ['usbip-backend/**', 'usbip-diagnostics/**', 'gradle/wrapper/gradle-wrapper.properties', '.github/actions/cache-android-dependencies/**', '.github/workflows/usbip-backend.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,12 +28,19 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: ./.github/actions/cache-android-dependencies
+        with:
+          project: usbip
+          workload: diagnostics
       - uses: android-actions/setup-android@v3
         # 必须显式给 packages：该 action 缺省安装的 'tools' 包已被 SDK 仓库移除，
         # 会让 build-arm 在装环境阶段直接失败；其余包由下一步自行安装。
         with:
           packages: platform-tools
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          # The dependency cache above is shared by both ABI jobs.
+          cache-disabled: true
       - name: Install native toolchain
         run: sdkmanager 'ndk;28.2.13676358' 'cmake;3.22.1' 'platforms;android-36' 'build-tools;36.0.0'
       - name: Build standalone diagnostics, AAR and device tests
