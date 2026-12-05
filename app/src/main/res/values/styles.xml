@@ -538,6 +538,7 @@
         <item name="android:windowIsFloating">true</item>
         <item name="android:windowAnimationStyle">@style/AppDialogAnimation</item>
         <item name="android:textColorPrimary">@color/app_dialog_text_primary</item>
+        <item name="android:textColorSecondary">@color/app_dialog_text_secondary</item>
         <item name="android:colorAccent">?attr/appAccent</item>
         <item name="android:progressTint">?attr/appAccent</item>
         <item name="android:indeterminateTint">?attr/appAccent</item>
