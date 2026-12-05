@@ -1,3 +1,8 @@
+import com.android.build.api.instrumentation.*
+import org.objectweb.asm.*
+import org.objectweb.asm.tree.*
+import static org.objectweb.asm.Opcodes.*
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -282,6 +287,68 @@ android {
     }
 }
 
+// Remove this backport and its version constraint once Compose can be upgraded to
+// a release containing androidx/androidx@7a2b72d8 without dropping API 22.
+abstract class ComposeClipboardBackport implements AsmClassVisitorFactory<InstrumentationParameters.None> {
+    boolean isInstrumentable(ClassData data) {
+        data.className == 'androidx.compose.ui.platform.AndroidClipboardManager'
+    }
+
+    ClassVisitor createClassVisitor(ClassContext context, ClassVisitor next) {
+        new ClipboardManagerNode(next)
+    }
+}
+
+class ClipboardManagerNode extends ClassNode {
+    private static final String MANAGER = 'Landroid/content/ClipboardManager;'
+    private static final String CONTEXT = 'Landroid/content/Context;'
+    private static final String REF = 'com/limelight/compat/ComposeClipboardService'
+    private final ClassVisitor output
+
+    ClipboardManagerNode(ClassVisitor output) { super(ASM9); this.output = output }
+
+    @Override void visitEnd() {
+        String refType = "L${REF};"
+        def field = fields.find { it.name == 'clipboardManager' && it.desc == MANAGER }
+        def constructors = methods.findAll { it.name == '<init>' }
+        if (!field || constructors*.desc.toSet() != ["(${CONTEXT})V".toString(), "(${MANAGER})V".toString()].toSet()) {
+            throw new GradleException('Unexpected Compose clipboard implementation; re-evaluate the backport')
+        }
+        field.desc = refType
+        for (MethodNode m : methods) {
+            if (m.name == '<init>') {
+                boolean fromContext = m.desc == "(${CONTEXT})V"
+                m.instructions.clear()
+                m.localVariables?.clear()
+                m.visitVarInsn(ALOAD, 0)
+                m.visitMethodInsn(INVOKESPECIAL, 'java/lang/Object', '<init>', '()V', false)
+                m.visitVarInsn(ALOAD, 0)
+                m.visitVarInsn(ALOAD, 1)
+                m.visitMethodInsn(INVOKESTATIC, REF, fromContext ? 'fromContext' : 'fromService',
+                        "(${fromContext ? CONTEXT : MANAGER})${refType}", false)
+                m.visitFieldInsn(PUTFIELD, name, field.name, refType)
+                m.visitInsn(RETURN)
+            } else {
+                for (def insn : m.instructions.toArray()) {
+                    if (insn instanceof FieldInsnNode && insn.owner == name && insn.name == field.name) {
+                        if (insn.opcode != GETFIELD || insn.desc != MANAGER) {
+                            throw new GradleException('Unexpected Compose clipboard field access')
+                        }
+                        insn.desc = refType
+                        m.instructions.insert(insn, new MethodInsnNode(INVOKEVIRTUAL, REF, 'get', "()${MANAGER}", false))
+                    }
+                }
+            }
+        }
+        accept(output)
+    }
+}
+
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    variant.instrumentation.transformClassesWith(ComposeClipboardBackport, InstrumentationScope.ALL,
+            { params -> kotlin.Unit.INSTANCE } as kotlin.jvm.functions.Function1)
+}
+
 dependencies {
     implementation project(':pyrowave-runtime')
     implementation project(':usbip-backend')
@@ -322,6 +389,12 @@ dependencies {
     implementation libs.androidx.compose.foundation
     implementation libs.androidx.compose.material3
     implementation libs.androidx.compose.ui
+    constraints {
+        implementation('androidx.compose.ui:ui-android') {
+            version { strictly '1.9.0' }
+            because 'Re-evaluate ComposeClipboardBackport before changing the instrumented class'
+        }
+    }
     implementation libs.androidx.compose.ui.tooling.preview
     implementation libs.compose.showcase.sequence
 
