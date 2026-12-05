@@ -224,7 +224,7 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix ".vplus_debug"
+            applicationIdSuffix ".cjcxj.vplus_debug"
             resValue "string", "app_label", audioHapticsAppLabel
             resValue "string", "app_label_root", audioHapticsAppLabel
 

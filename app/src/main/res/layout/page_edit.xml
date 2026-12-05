@@ -77,7 +77,7 @@
                         <com.limelight.utils.AppSwitchView
                             style="@style/CrownSwitchRowControl"
                             android:id="@+id/page_edit_drag_edit_switch"
-                            android:checked="true"
+                            android:checked="false"
                             android:textOff=""
                             android:textOn="" />
                     </LinearLayout>
@@ -122,6 +122,86 @@
                             android:textOn="" />
                     </LinearLayout>
 
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="@color/ui_shell_outline" />
+
+                    <LinearLayout
+                        style="@style/CrownSwitchRow.Descriptive">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="center_vertical"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:labelFor="@id/page_edit_safe_area_switch"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/crown_safe_area_switch"
+                                android:textColor="@color/crown_text_primary"
+                                android:textSize="13sp" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="@string/crown_safe_area_summary"
+                                android:textColor="@color/crown_text_secondary"
+                                android:textSize="10sp" />
+                        </LinearLayout>
+
+                        <com.limelight.utils.AppSwitchView
+                            style="@style/CrownSwitchRowControl"
+                            android:id="@+id/page_edit_safe_area_switch"
+                            android:checked="true"
+                            android:textOff=""
+                            android:textOn="" />
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="@color/ui_shell_outline" />
+
+                    <LinearLayout
+                        style="@style/CrownSwitchRow.Descriptive">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="center_vertical"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:labelFor="@id/page_edit_idle_fade_switch"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/crown_idle_fade_switch"
+                                android:textColor="@color/crown_text_primary"
+                                android:textSize="13sp" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="@string/crown_idle_fade_summary"
+                                android:textColor="@color/crown_text_secondary"
+                                android:textSize="10sp" />
+                        </LinearLayout>
+
+                        <com.limelight.utils.AppSwitchView
+                            style="@style/CrownSwitchRowControl"
+                            android:id="@+id/page_edit_idle_fade_switch"
+                            android:checked="false"
+                            android:textOff=""
+                            android:textOn="" />
+                    </LinearLayout>
+
                     <com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
                         android:id="@+id/page_edit_edit_grid_width"
                         android:layout_width="match_parent"
@@ -137,6 +217,47 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="2dp"
+                    android:layout_marginBottom="8dp"
+                    android:text="@string/crown_edit_section_bundles"
+                    style="@style/CrownSectionLabel" />
+
+                <LinearLayout
+                    android:id="@+id/page_edit_bundle_gamepad"
+                    style="@style/CrownEditActionRow"
+                    android:contentDescription="@string/crown_bundle_gamepad">
+                    <TextView style="@style/CrownEditActionLabel" android:text="@string/crown_bundle_gamepad" />
+                    <ImageView style="@style/CrownEditActionArrow" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/page_edit_bundle_fps"
+                    style="@style/CrownEditActionRow"
+                    android:contentDescription="@string/crown_bundle_fps">
+                    <TextView style="@style/CrownEditActionLabel" android:text="@string/crown_bundle_fps" />
+                    <ImageView style="@style/CrownEditActionArrow" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/page_edit_bundle_moba"
+                    style="@style/CrownEditActionRow"
+                    android:contentDescription="@string/crown_bundle_moba">
+                    <TextView style="@style/CrownEditActionLabel" android:text="@string/crown_bundle_moba" />
+                    <ImageView style="@style/CrownEditActionArrow" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/page_edit_bundle_desktop"
+                    style="@style/CrownEditActionRow"
+                    android:contentDescription="@string/crown_bundle_desktop">
+                    <TextView style="@style/CrownEditActionLabel" android:text="@string/crown_bundle_desktop" />
+                    <ImageView style="@style/CrownEditActionArrow" />
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
+                    android:layout_marginTop="8dp"
                     android:layout_marginBottom="8dp"
                     android:text="@string/crown_edit_section_buttons"
                     style="@style/CrownSectionLabel" />
