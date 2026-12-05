@@ -3361,7 +3361,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 is LanEnrolledHostRoute.Result.VerifiedLan -> {
                     if (route.isCurrent() && current.knownRoutes().any { it.endpoint == route.route.endpoint }) {
                         val target = current.forRoute(route.route)
-                        refreshLanEnrollment(target)
+                        enrollPairedHostOnLan(target)
                         openAppList(target, newlyPaired = false, showHiddenGames = false, verifiedLan = route)
                     } else openRemoteHost(current)
                 }
@@ -3375,24 +3375,19 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         } else if (computer.pairState != PairState.PAIRED) {
             doPair(computer)
         } else {
-            refreshLanEnrollment(computer)
+            enrollPairedHostOnLan(computer)
             doAppList(computer, newlyPaired = false, showHiddenGames = false)
         }
     }
 
-    private fun refreshLanEnrollment(computer: ComputerDetails) {
-        if (!LanDirectRuntime.isFeatureEnabled()) return
-        val uuid = computer.uuid ?: return
-        val certificate = computer.serverCert ?: return
-        val address = computer.activeAddress?.address ?: return
-        val port = computer.httpsPort
-        if (port !in 1..65535) return
+    private fun enrollPairedHostOnLan(computer: ComputerDetails) {
+        if (!LanDirectRuntime.isFeatureEnabled() || computer.serverCert == null) return
         uiScope.launch(Dispatchers.IO) {
             try {
-                LanEnrollmentClient.refreshExisting(applicationContext, uuid, address, port, certificate,
+                LanEnrollmentClient.enrollPairedHost(applicationContext, computer,
                     PlatformBinding.getCryptoProvider(applicationContext))
             } catch (_: Exception) {
-                LimeLog.warning("LAN enrollment refresh could not be completed")
+                LimeLog.warning("LAN enrollment could not be completed")
             } catch (_: LinkageError) {
                 LimeLog.warning("LAN enrollment is unavailable on this device")
             }

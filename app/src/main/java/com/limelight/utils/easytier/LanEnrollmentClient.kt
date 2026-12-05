@@ -2,6 +2,7 @@ package com.limelight.utils.easytier
 
 import android.content.Context
 import com.limelight.computers.ComputerDatabaseManager
+import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.LimelightCryptoProvider
 import okhttp3.ConnectionPool
 import okhttp3.Headers
@@ -20,7 +21,7 @@ import java.security.MessageDigest
 import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
 
-/** LAN-only registration after a locally completed GameStream pairing. */
+/** LAN-only enrollment authenticated by an existing GameStream pairing. */
 internal object LanEnrollmentClient {
     private const val BACKUP_PEER_HEADER = "X-EasyTier-Discovery-Peer"
     private val mediaType = "application/json; charset=utf-8".toMediaType()
@@ -40,20 +41,30 @@ internal object LanEnrollmentClient {
         crypto: LimelightCryptoProvider
     ) = synchronized(enrollmentLock) {
         check(LanDirectRuntime.isFeatureEnabled()) { "Strict direct connection is unavailable" }
-        register(context, hostUuid, lanHostIpv4, httpsPort, pairedCertificate, crypto, createIdentity = true)
+        val lease = LanEnrollmentNetwork.acquire(context, lanHostIpv4)
+        register(context, hostUuid, lanHostIpv4, httpsPort, pairedCertificate, crypto, lease, allowHostKeyChange = true)
     }
 
-    /** Refreshes only an existing local pending or active identity; never creates one. */
-    fun refreshExisting(
-        context: Context,
-        hostUuid: String,
-        lanHostIpv4: String,
-        httpsPort: Int,
-        pairedCertificate: X509Certificate,
-        crypto: LimelightCryptoProvider
-    ) = synchronized(enrollmentLock) {
-        if (!LanDirectRuntime.isFeatureEnabled()) return@synchronized
-        register(context, hostUuid, lanHostIpv4, httpsPort, pairedCertificate, crypto, createIdentity = false)
+    /** Try the saved LAN routes when the user opens an already paired host. */
+    fun enrollPairedHost(context: Context, host: ComputerDetails, crypto: LimelightCryptoProvider) {
+        if (!LanDirectRuntime.isFeatureEnabled()) return
+        val uuid = host.uuid ?: return
+        val certificate = host.serverCert ?: return
+        var failure: IOException? = null
+        for (route in LanEnrolledHostRoute.candidates(host, enrolledHttpPort = null)) {
+            val address = route.endpoint.host
+            val lease = runCatching { LanEnrollmentNetwork.acquire(context, address) }.getOrNull() ?: continue
+            try {
+                synchronized(enrollmentLock) {
+                    register(context, uuid, address, route.httpsPort, certificate, crypto, lease)
+                }
+                return
+            } catch (error: IOException) {
+                // A saved address may be stale even though its subnet matches.
+                failure = error
+            }
+        }
+        failure?.let { throw it }
     }
 
     private fun register(
@@ -63,10 +74,10 @@ internal object LanEnrollmentClient {
         httpsPort: Int,
         pairedCertificate: X509Certificate,
         crypto: LimelightCryptoProvider,
-        createIdentity: Boolean
+        lease: LanEnrollmentNetwork.Lease,
+        allowHostKeyChange: Boolean = false
     ) {
         require(httpsPort in 1..65535) { "Invalid paired HTTPS port" }
-        val lease = LanEnrollmentNetwork.acquire(context, lanHostIpv4)
         val pinned = MessageDigest.getInstance("SHA-256").digest(pairedCertificate.encoded)
         val database = ComputerDatabaseManager(context.applicationContext)
         try {
@@ -78,9 +89,7 @@ internal object LanEnrollmentClient {
             database.close()
         }
         val clientCert = crypto.getClientCertificate()
-        val existing = if (createIdentity) null else
-            LanEnrollmentStore.existing(context, hostUuid, pairedCertificate, clientCert) ?: return
-        val identity = existing?.identity ?: LanEnrollmentStore.prepare(context, hostUuid, pairedCertificate, clientCert)
+        val existing = LanEnrollmentStore.existing(context, hostUuid, pairedCertificate, clientCert)
         val tls = EnrollmentTlsTrust.create(pinned, arrayOf(EnrollmentTlsTrust.clientKeyManager(crypto)))
         val client = OkHttpClient.Builder()
             .socketFactory(lease.network.socketFactory)
@@ -103,17 +112,22 @@ internal object LanEnrollmentClient {
                 LanEnrollmentProtocol.challenge(body)
             }
             lease.requireCurrent()
+            // Sunshine accepts this challenge only from a currently authorized LAN client.
+            val identity = existing?.identity ?: LanEnrollmentStore.prepare(context, hostUuid, pairedCertificate, clientCert)
             val proof = LanEnrollmentStore.withIdentityPrivateKey(context, identity) { privateKey ->
                 LanEnrollmentProof.create(challenge.challenge, challenge.hostEphemeralPublicKey, privateKey,
                     LanEnrollmentProof.decodeHex(identity.clientPublicKeyHex))
             }
             val request = JSONObject().put("version", 1).put("challenge", challenge.challenge)
                 .put("client_public_key", identity.clientPublicKeyHex).put("proof", proof).toString()
+            lease.requireCurrent()
             val configuration = post(client, base, "complete", request) { body, headers ->
                 LanEnrollmentProtocol.configuration(body, headers.values(BACKUP_PEER_HEADER))
             }
             existing?.activeRecord?.let { prior ->
-                check(configuration.hostPublicKeyHex == prior.hostPublicKeyHex) { "Host EasyTier identity changed" }
+                check(allowHostKeyChange || configuration.hostPublicKeyHex == prior.hostPublicKeyHex) {
+                    "Host EasyTier identity changed"
+                }
             }
             lease.requireNoVirtualSubnetConflict(configuration.clientVirtualIpv4)
             // Pairing and both certificates must still be the same after the

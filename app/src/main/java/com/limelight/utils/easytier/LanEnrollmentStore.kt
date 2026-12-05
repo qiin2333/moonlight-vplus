@@ -36,7 +36,7 @@ internal data class LanEnrollmentRecord internal constructor(
     val discoveryBackupPeers: List<String> = emptyList()
 )
 
-/** A key which has been wrapped and durably recorded before any request is made. */
+/** A key wrapped and durably recorded before it is submitted for approval. */
 internal data class LanEnrollmentIdentity internal constructor(
     val hostUuid: String,
     val hostCertificateSha256: String,
@@ -72,7 +72,7 @@ internal object LanEnrollmentStore {
         record(stored)
     }
 
-    /** A pending record proves this device started enrollment after a local pairing. */
+    /** A pending record holds the local identity for an incomplete enrollment. */
     internal fun pending(context: Context, hostUuid: String, trustedServerCert: X509Certificate, clientCert: X509Certificate): LanEnrollmentIdentity? = synchronized(lock) {
         requireSupported()
         val stored = readStored(context, binding(hostUuid, trustedServerCert, clientCert)) ?: return@synchronized null
@@ -90,7 +90,7 @@ internal object LanEnrollmentStore {
         ExistingLanEnrollment(identity(stored), record(stored))
     }
 
-    /** Called only after the selected GameStream host has genuinely paired on the LAN. */
+    /** Called after the pinned GameStream host accepts the LAN enrollment challenge. */
     fun prepare(context: Context, hostUuid: String, trustedServerCert: X509Certificate, clientCert: X509Certificate): LanEnrollmentIdentity = synchronized(lock) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
             throw IllegalStateException("Secure enrollment requires Android 6 or later")
