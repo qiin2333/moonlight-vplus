@@ -91,7 +91,6 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         const val CROWN_EXTRA_ICON = "iconId"
         const val CROWN_EXTRA_CONTENT_MODE = "contentMode"
         const val CROWN_EXTRA_ASPECT_LOCK = "aspectLock"
-        const val CROWN_EXTRA_BUNDLE_ID = "bundleId"
         const val CROWN_EXTRA_REF_WIDTH = "refW"
         const val CROWN_EXTRA_REF_HEIGHT = "refH"
         const val CROWN_EXTRA_ANCHOR_X = "anchorX"
@@ -221,7 +220,14 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         invalidate()
     }
 
-    fun crownBundleId(): String? = crownExtraString(CROWN_EXTRA_BUNDLE_ID)
+    fun supportsCrownIcon(): Boolean = when (elementType) {
+        ELEMENT_TYPE_DIGITAL_COMMON_BUTTON,
+        ELEMENT_TYPE_DIGITAL_SWITCH_BUTTON,
+        ELEMENT_TYPE_DIGITAL_COMBINE_BUTTON,
+        ELEMENT_TYPE_DIGITAL_MOVABLE_BUTTON,
+        ELEMENT_TYPE_GROUP_BUTTON -> true
+        else -> false
+    }
 
     fun persistCrownLayoutExtras() {
         val parentView = parent as? View ?: return
@@ -481,7 +487,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     private fun drawEditSelection(canvas: Canvas, isPrimary: Boolean) {
         val density = resources.displayMetrics.density
         val inset = 1.5f * density
-        val handleRadius = 5f * density
+        val handleRadius = 8f * density
         val inHazard = elementController.isElementInSafeHazard(this)
         val accent = when {
             inHazard -> 0xFFFF5252.toInt()
@@ -547,7 +553,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
             return CORNER_NONE
         }
         val density = resources.displayMetrics.density
-        val hitRadius = maxOf(18f * density, minOf(width, height) * 0.24f)
+        val hitRadius = maxOf(24f * density, minOf(width, height) * 0.22f)
         val inset = 2f * density
         if (hypot((x - inset).toDouble(), (y - inset).toDouble()) <= hitRadius) return CORNER_TOP_LEFT
         if (hypot((x - (width - inset)).toDouble(), (y - inset).toDouble()) <= hitRadius) return CORNER_TOP_RIGHT
@@ -658,10 +664,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
                                 isClick = false
                                 elementController.onBeginElementDrag(this)
                             }
-                            if (elementController.isBundleDragActive()) {
-                                elementController.moveBundleBy(rawDx.roundToInt(), rawDy.roundToInt())
-                                elementController.notifySafeHazard(this)
-                            } else if (elementController.isMultiSelectMode() && elementController.isInMultiSelection(this)) {
+                            if (elementController.isMultiSelectMode() && elementController.isInMultiSelection(this)) {
                                 elementController.moveMultiSelectionBy(rawDx.roundToInt(), rawDy.roundToInt())
                             } else {
                                 val snapResult = elementController.snapElementPosition(
@@ -684,9 +687,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
                         editColor = EDIT_COLOR_EDIT
                         invalidate()
                         if (!isClick || activeResizeCorner != CORNER_NONE) {
-                            if (elementController.isBundleDragActive()) {
-                                elementController.saveBundleDrag()
-                            } else if (elementController.isMultiSelectMode() && elementController.isInMultiSelection(this)) {
+                            if (elementController.isMultiSelectMode() && elementController.isInMultiSelection(this)) {
                                 elementController.saveMultiSelection()
                             } else {
                                 save()

@@ -761,7 +761,6 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
             contentValues.put(COLUMN_INT_ELEMENT_MODE, enableTouch)
             val copyExtraAttrs = crownExtrasSnapshot()
             copyExtraAttrs["isTrackpadMode"] = isTrackpadMode
-            copyExtraAttrs.remove(Element.CROWN_EXTRA_BUNDLE_ID)
             contentValues.put(COLUMN_STRING_EXTRA_ATTRIBUTES, Gson().toJson(copyExtraAttrs))
             contentValues.put(COLUMN_INT_ELEMENT_SENSE, sense)
             contentValues.put(COLUMN_INT_ELEMENT_WIDTH, getElementWidth())

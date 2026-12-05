@@ -45,6 +45,11 @@
     <string name="crown_multi_distribute_v">Dist V</string>
     <string name="crown_multi_mirror">Mirror</string>
     <string name="crown_multi_unify_opacity">Opacity</string>
+    <string name="crown_multi_same_size">Same Size</string>
+    <string name="crown_multi_center_h">Center H</string>
+    <string name="crown_multi_center_v">Center V</string>
+    <string name="crown_multi_copy">Copy</string>
+    <string name="crown_multi_delete">Delete</string>
     <string name="crown_multi_scale_up">+10%</string>
     <string name="crown_multi_scale_down">-10%</string>
     <string name="crown_multi_exit">Exit</string>
@@ -63,7 +68,6 @@
 
     <string name="crown_toolbar_grid">Grid</string>
     <string name="crown_ctx_icon">Icon</string>
-    <string name="crown_icon_none">No icon</string>
     <string name="crown_icon_title">Icon &amp; Content</string>
     <string name="crown_content_mode_text">Text</string>
     <string name="crown_content_mode_icon">Icon</string>

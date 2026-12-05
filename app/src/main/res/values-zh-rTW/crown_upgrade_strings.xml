@@ -45,6 +45,11 @@
     <string name="crown_multi_distribute_v">垂直等距</string>
     <string name="crown_multi_mirror">鏡像複製</string>
     <string name="crown_multi_unify_opacity">統一透明度</string>
+    <string name="crown_multi_same_size">統一尺寸</string>
+    <string name="crown_multi_center_h">水平置中</string>
+    <string name="crown_multi_center_v">垂直置中</string>
+    <string name="crown_multi_copy">複製</string>
+    <string name="crown_multi_delete">刪除</string>
     <string name="crown_multi_scale_up">+10%</string>
     <string name="crown_multi_scale_down">-10%</string>
     <string name="crown_multi_exit">退出</string>
@@ -63,7 +68,6 @@
 
     <string name="crown_toolbar_grid">網格</string>
     <string name="crown_ctx_icon">圖示</string>
-    <string name="crown_icon_none">無圖示</string>
     <string name="crown_icon_title">圖示與內容</string>
     <string name="crown_content_mode_text">純文字</string>
     <string name="crown_content_mode_icon">純圖示</string>
