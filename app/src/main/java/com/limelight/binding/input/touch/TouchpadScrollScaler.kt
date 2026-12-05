@@ -5,7 +5,12 @@ internal class TouchpadScrollScaler {
     private var remainder = 0.0
 
     fun send(delta: Int, percent: Int, emit: (Short) -> Unit) {
-        val scaled = delta.toDouble() * 5 * percent.coerceIn(1, 500) / 100 + remainder
+        sendWheelUnits(delta.toDouble() * 5 * percent.coerceIn(1, 500) / 100, emit)
+    }
+
+    fun sendWheelUnits(delta: Double, emit: (Short) -> Unit) {
+        if (!delta.isFinite()) return
+        val scaled = delta + remainder
         val whole = scaled.toLong()
         remainder = scaled - whole
         // Bound work per MotionEvent even if a malformed source supplies an extreme delta.
