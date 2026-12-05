@@ -638,7 +638,7 @@ open class NvConnection(
         }
     }
 
-    fun sendMousePosition(x: Short, y: Short, referenceWidth: Short, referenceHeight: Short) {
+    open fun sendMousePosition(x: Short, y: Short, referenceWidth: Short, referenceHeight: Short) {
         if (!isMonkey) {
             MoonBridge.sendMousePosition(x, y, referenceWidth, referenceHeight)
         }
@@ -705,13 +705,13 @@ open class NvConnection(
         }
     }
 
-    fun sendMouseHighResScroll(scrollAmount: Short) {
+    open fun sendMouseHighResScroll(scrollAmount: Short) {
         if (!isMonkey) {
             MoonBridge.sendMouseHighResScroll(scrollAmount)
         }
     }
 
-    fun sendMouseHighResHScroll(scrollAmount: Short) {
+    open fun sendMouseHighResHScroll(scrollAmount: Short) {
         if (!isMonkey) {
             MoonBridge.sendMouseHighResHScroll(scrollAmount)
         }

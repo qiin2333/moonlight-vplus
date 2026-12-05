@@ -13,6 +13,13 @@
 -keep class com.limelight.utils.AboutDialogLauncher$DialogSnapshot { *; }
 
 # Instrumentation invokes these target-APK symbols after the debug APK is minified.
+# DesktopTouchpadScrollTest records the packets produced by the real Game input listener.
+-keep class com.limelight.nvstream.NvConnection {
+    public <init>(android.content.Context,com.limelight.nvstream.http.ComputerDetails$AddressTuple,int,java.lang.String,java.lang.String,com.limelight.nvstream.StreamConfiguration,com.limelight.nvstream.http.LimelightCryptoProvider,java.security.cert.X509Certificate,android.view.Display,java.lang.String,boolean,boolean,boolean);
+    public void sendMouseHighResScroll(short);
+    public void sendMouseHighResHScroll(short);
+    public void sendMousePosition(short,short,short,short);
+}
 -keepclassmembers class com.limelight.Game {
     public void setControllerManager(com.limelight.binding.input.advance_setting.ControllerManager);
 }
