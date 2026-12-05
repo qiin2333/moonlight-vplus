@@ -3577,6 +3577,11 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     }
 
     override fun mouseMove(deltaX: Int, deltaY: Int) {
+        if (::cursorServiceManager.isInitialized &&
+            cursorServiceManager.moveLocalCursorBy(
+                conn, deltaX.toFloat(), deltaY.toFloat(), touchpadInputSettings.values.sensitivity
+            )
+        ) return
         conn?.sendMouseMove(deltaX.toShort(), deltaY.toShort())
     }
 
