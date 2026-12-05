@@ -2251,8 +2251,9 @@ class GameMenu(
             currentLayout == GameMenuPageLayout.PERF_METRICS &&
                 page.layout == GameMenuPageLayout.PERF_OVERLAY ->
                 page.copy(options = buildPerformancePageOptions())
-            currentLayout == GameMenuPageLayout.PERF_OVERLAY &&
-                page.layout == GameMenuPageLayout.STANDARD ->
+            page.layout == GameMenuPageLayout.STANDARD &&
+                (currentLayout == GameMenuPageLayout.PERF_OVERLAY ||
+                    currentLayout == GameMenuPageLayout.TOUCH_MODE) ->
                 page.copy(options = mutableListOf<MenuOption>().also(::buildNormalMenuOptions))
             else -> page
         }
