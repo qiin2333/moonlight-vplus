@@ -93,6 +93,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.isActive
@@ -100,6 +101,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 import com.google.zxing.integration.android.IntentIntegrator
 
@@ -2108,6 +2110,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     // PC Actions
 
 
+    private val mailboxDiscoveryTimeoutMillis = 30_000L
     private val mailbox by lazy { QqMailbox(this) }
     private var mailboxJob: Job? = null
 
@@ -2203,7 +2206,17 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                         }
                     }
                     stage = "邮箱发现"
-                    val result = mailbox.resolve(account, crypto.getPemEncodedClientCertificate(), target)
+                    val discovery = uiScope.async(Dispatchers.IO) {
+                        mailbox.resolve(account, crypto.getPemEncodedClientCertificate(), target)
+                    }
+                    val result = try {
+                        withTimeoutOrNull(mailboxDiscoveryTimeoutMillis) { discovery.await() }
+                            ?: throw java.io.IOException(
+                                "在 30 秒内未收到 Sunshine 回复，请检查电脑端是否已登录同一个 QQ 邮箱。"
+                            )
+                    } finally {
+                        discovery.cancel()
+                    }
                     stage = "访问主机 IPv6"
                     val address = ComputerDetails.AddressTuple(result.ip, result.port)
                     val savedCert = binder.getComputer(result.host)?.serverCert
