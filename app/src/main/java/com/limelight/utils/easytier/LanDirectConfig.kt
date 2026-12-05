@@ -74,7 +74,8 @@ internal object LanDirectConfig {
             appendLine("bind_device = false")
             appendLine("disable_upnp = true")
             appendLine("latency_first = false")
-            appendLine("enable_ipv6 = false")
+            // Allow IPv6 peer transports alongside IPv4. The enrolled overlay stays IPv4.
+            appendLine("enable_ipv6 = true")
             appendLine("enable_exit_node = false")
             appendLine("proxy_forward_by_system = false")
             appendLine("enable_kcp_proxy = false")
