@@ -23,6 +23,10 @@ import java.util.concurrent.TimeUnit
 
 /** LAN-only enrollment authenticated by an existing GameStream pairing. */
 internal object LanEnrollmentClient {
+    class ApprovalRequired(val code: String) : Exception()
+
+    private const val APPROVAL_VERSION_HEADER = "X-EasyTier-Enrollment-Approval"
+    private const val APPROVAL_CODE_HEADER = "X-EasyTier-Approval-Code"
     private const val BACKUP_PEER_HEADER = "X-EasyTier-Discovery-Peer"
     private val mediaType = "application/json; charset=utf-8".toMediaType()
     private val enrollmentLock = Any()
@@ -51,16 +55,16 @@ internal object LanEnrollmentClient {
         val uuid = host.uuid ?: return
         val certificate = host.serverCert ?: return
         var failure: IOException? = null
-        for (route in LanEnrolledHostRoute.candidates(host, enrolledHttpPort = null)) {
+        for ((route, lease) in LanEnrolledHostRoute.lanCandidates(context, host, enrolledHttpPort = null)) {
             val address = route.endpoint.host
-            val lease = runCatching { LanEnrollmentNetwork.acquire(context, address) }.getOrNull() ?: continue
             try {
                 synchronized(enrollmentLock) {
                     register(context, uuid, address, route.httpsPort, certificate, crypto, lease)
                 }
                 return
             } catch (error: IOException) {
-                // A saved address may be stale even though its subnet matches.
+                // Retry transport failures on another saved LAN route.
+                // A malformed response or changed pairing or host key ends enrollment.
                 failure = error
             }
         }
@@ -108,9 +112,15 @@ internal object LanEnrollmentClient {
         try {
             val base = HttpUrl.Builder().scheme("https").host(lanHostIpv4).port(httpsPort).build()
             lease.requireCurrent()
-            val challenge = post(client, base, "challenge", "{}") { body, _ ->
-                LanEnrollmentProtocol.challenge(body)
-            }
+            val challenge = post(client, base, "challenge", "{}") { body, headers ->
+                // An older Sunshine accepts new keys immediately. Keep its
+                // enrollment endpoint out of the old-pairing upgrade path.
+                if (!allowHostKeyChange && existing?.activeRecord == null && headers[APPROVAL_VERSION_HEADER] != "1") {
+                    null
+                } else {
+                    LanEnrollmentProtocol.challenge(body)
+                }
+            } ?: return
             lease.requireCurrent()
             // Sunshine accepts this challenge only from a currently authorized LAN client.
             val identity = existing?.identity ?: LanEnrollmentStore.prepare(context, hostUuid, pairedCertificate, clientCert)
@@ -155,6 +165,10 @@ internal object LanEnrollmentClient {
         val url = base.newBuilder().addPathSegments("api/v1/easytier-enrollment").addPathSegment(action).build()
         val request = Request.Builder().url(url).post(json.toRequestBody(mediaType)).build()
         client.newCall(request).execute().use { response ->
+            if (action == "complete" && response.code == 409) {
+                val code = response.header(APPROVAL_CODE_HEADER)
+                if (code != null && code.matches(Regex("[0-9a-f]{8}"))) throw ApprovalRequired(code)
+            }
             if (response.code != 200) throw IOException("Enrollment request failed")
             val body = response.body
             if (body.contentLength() > LanEnrollmentProtocol.MAX_RESPONSE_BYTES) throw IOException("Enrollment response too large")

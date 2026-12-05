@@ -3382,14 +3382,45 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
 
     private fun enrollPairedHostOnLan(computer: ComputerDetails) {
         if (!LanDirectRuntime.isFeatureEnabled() || computer.serverCert == null) return
-        uiScope.launch(Dispatchers.IO) {
-            try {
-                LanEnrollmentClient.enrollPairedHost(applicationContext, computer,
-                    PlatformBinding.getCryptoProvider(applicationContext))
-            } catch (_: Exception) {
-                LimeLog.warning("LAN enrollment could not be completed")
-            } catch (_: LinkageError) {
-                LimeLog.warning("LAN enrollment is unavailable on this device")
+        val uuid = computer.uuid ?: return
+        runLanEnrollment(uuid) {
+            LanEnrollmentClient.enrollPairedHost(applicationContext, computer,
+                PlatformBinding.getCryptoProvider(applicationContext))
+        }
+    }
+
+    private var lanEnrollmentUuid: String? = null
+    private var lanEnrollmentJob: Job? = null
+
+    private fun runLanEnrollment(uuid: String, attempt: () -> Unit) {
+        uiScope.launch {
+            if (lanEnrollmentUuid == uuid && lanEnrollmentJob?.isActive == true) return@launch
+            lanEnrollmentJob?.cancel()
+            lanEnrollmentUuid = uuid
+            lanEnrollmentJob = launch enrollment@ {
+                val deadline = SystemClock.elapsedRealtime() + 180_000
+                var shownCode: String? = null
+                do {
+                    try {
+                        withContext(Dispatchers.IO) { attempt() }
+                        return@enrollment
+                    } catch (pending: LanEnrollmentClient.ApprovalRequired) {
+                        if (shownCode != pending.code) {
+                            shownCode = pending.code
+                            Toast.makeText(this@PcView, getString(R.string.lan_enrollment_approval, pending.code),
+                                Toast.LENGTH_LONG).show()
+                        }
+                        delay(5_000)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        LimeLog.warning("LAN enrollment could not be completed")
+                        return@enrollment
+                    } catch (_: LinkageError) {
+                        LimeLog.warning("LAN enrollment is unavailable on this device")
+                        return@enrollment
+                    }
+                } while (SystemClock.elapsedRealtime() < deadline)
             }
         }
     }
@@ -3461,15 +3492,9 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         val address = computer.activeAddress?.address ?: return
         val port = http.httpsPort
         if (port !in 1..65535) return
-        uiScope.launch(Dispatchers.IO) {
-            try {
-                LanEnrollmentClient.registerAfterPairing(applicationContext, uuid, address,
-                    port, certificate, PlatformBinding.getCryptoProvider(applicationContext))
-            } catch (_: Exception) {
-                LimeLog.warning("LAN enrollment did not complete; existing pairing remains available")
-            } catch (_: LinkageError) {
-                LimeLog.warning("LAN enrollment is unavailable on this device")
-            }
+        runLanEnrollment(uuid) {
+            LanEnrollmentClient.registerAfterPairing(applicationContext, uuid, address,
+                port, certificate, PlatformBinding.getCryptoProvider(applicationContext))
         }
     }
 

@@ -44,11 +44,10 @@ internal object LanEnrolledHostRoute {
             } finally {
                 pin.fill(0)
             }
-            for (route in candidates(host, record?.httpPort)) {
+            for ((route, lease) in lanCandidates(context, host, record?.httpPort)) {
                 val address = route.endpoint.host
                 val port = route.httpsPort
                 try {
-                    val lease = LanEnrollmentNetwork.acquire(context.applicationContext, address)
                     lease.network.socketFactory.createSocket().use { socket ->
                         socket.connect(InetSocketAddress(address, port), 1500)
                         socket.soTimeout = 1500
@@ -70,6 +69,12 @@ internal object LanEnrolledHostRoute {
         }
     }
 
+    internal fun lanCandidates(context: Context, host: ComputerDetails, enrolledHttpPort: Int?) =
+        candidates(host, enrolledHttpPort).asSequence().mapNotNull { route ->
+            val lease = runCatching { LanEnrollmentNetwork.acquire(context, route.endpoint.host) }.getOrNull()
+            lease?.let { route to it }
+        }.take(4)
+
     internal fun candidates(host: ComputerDetails, enrolledHttpPort: Int?): List<HostRoute> {
         val known = host.knownRoutes().associateBy(HostRoute::endpoint)
         val preferred = listOfNotNull(host.preferredRoute, RouteEndpoint.fromLegacy(host.activeAddress),
@@ -83,6 +88,6 @@ internal object LanEnrolledHostRoute {
                     .takeIf { (enrolledHttpPort == null || endpoint.httpPort == enrolledHttpPort) && it in 1..65535 }
                 ?: return@mapNotNull null
             route.copy(httpsPort = httpsPort)
-        }.take(4)
+        }
     }
 }
