@@ -3,8 +3,12 @@ package com.limelight.utils.easytier
 import com.google.gson.Strictness
 import com.google.gson.stream.JsonReader
 import com.google.gson.stream.JsonToken
+import java.io.InputStream
 import java.io.StringReader
 import java.net.URI
+import java.nio.ByteBuffer
+import java.nio.charset.CharacterCodingException
+import java.nio.charset.CodingErrorAction
 
 internal object LanEnrollmentProtocol {
     internal const val MAX_RESPONSE_BYTES = 4096
@@ -20,6 +24,26 @@ internal object LanEnrollmentProtocol {
         val httpPort: Int,
         val discoveryBackupPeers: List<String> = emptyList()
     )
+
+    fun readResponse(stream: InputStream, contentLength: Long): String {
+        require(contentLength <= MAX_RESPONSE_BYTES) { "Enrollment response too large" }
+        val buffer = ByteArray(MAX_RESPONSE_BYTES + 1)
+        var size = 0
+        while (size < buffer.size) {
+            val read = stream.read(buffer, size, buffer.size - size)
+            if (read < 0) break
+            size += read
+        }
+        require(size <= MAX_RESPONSE_BYTES) { "Enrollment response too large" }
+        return try {
+            Charsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(buffer, 0, size)).toString()
+        } catch (error: CharacterCodingException) {
+            throw IllegalArgumentException("Invalid enrollment response encoding", error)
+        }
+    }
 
     fun challenge(json: String): Challenge {
         val fields = objectFields(json, setOf("version", "challenge", "host_ephemeral_public_key"))

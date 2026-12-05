@@ -3375,15 +3375,22 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         } else if (computer.pairState != PairState.PAIRED) {
             doPair(computer)
         } else {
-            enrollPairedHostOnLan(computer)
-            doAppList(computer, newlyPaired = false, showHiddenGames = false)
+            enrollPairedHostOnLan(computer) {
+                val current = computer.uuid?.let { managerBinder?.getComputerSnapshot(it) }
+                if (current?.pairState == PairState.PAIRED && current.serverCert == computer.serverCert) {
+                    doAppList(current, newlyPaired = false, showHiddenGames = false)
+                }
+            }
         }
     }
 
-    private fun enrollPairedHostOnLan(computer: ComputerDetails) {
-        if (!LanDirectRuntime.isFeatureEnabled() || computer.serverCert == null) return
-        val uuid = computer.uuid ?: return
-        runLanEnrollment(uuid) {
+    private fun enrollPairedHostOnLan(computer: ComputerDetails, onFinished: (() -> Unit)? = null) {
+        val uuid = computer.uuid
+        if (!LanDirectRuntime.isFeatureEnabled() || computer.serverCert == null || uuid == null) {
+            onFinished?.invoke()
+            return
+        }
+        runLanEnrollment(uuid, onFinished) {
             LanEnrollmentClient.enrollPairedHost(applicationContext, computer,
                 PlatformBinding.getCryptoProvider(applicationContext))
         }
@@ -3392,35 +3399,58 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     private var lanEnrollmentUuid: String? = null
     private var lanEnrollmentJob: Job? = null
 
-    private fun runLanEnrollment(uuid: String, attempt: () -> Unit) {
+    private fun runLanEnrollment(uuid: String, onFinished: (() -> Unit)? = null, attempt: () -> Unit) {
         uiScope.launch {
             if (lanEnrollmentUuid == uuid && lanEnrollmentJob?.isActive == true) return@launch
             lanEnrollmentJob?.cancel()
             lanEnrollmentUuid = uuid
             lanEnrollmentJob = launch enrollment@ {
+                fun continueOnLan() {
+                    if (inForeground && !isFinishing && !isDestroyed) onFinished?.invoke()
+                }
+
                 val deadline = SystemClock.elapsedRealtime() + 180_000
+                var confirmation: AlertDialog? = null
                 var shownCode: String? = null
-                do {
-                    try {
-                        withContext(Dispatchers.IO) { attempt() }
-                        return@enrollment
-                    } catch (pending: LanEnrollmentClient.ApprovalRequired) {
-                        if (shownCode != pending.code) {
-                            shownCode = pending.code
-                            Toast.makeText(this@PcView, getString(R.string.lan_enrollment_approval, pending.code),
-                                Toast.LENGTH_LONG).show()
+                try {
+                    do {
+                        try {
+                            withContext(Dispatchers.IO) { attempt() }
+                            break
+                        } catch (pending: LanEnrollmentClient.ApprovalRequired) {
+                            if (shownCode != pending.code) {
+                                shownCode = pending.code
+                                val message = getString(R.string.lan_enrollment_approval, pending.code)
+                                if (confirmation == null) {
+                                    val action = if (onFinished != null) R.string.lan_enrollment_continue_lan else android.R.string.cancel
+                                    confirmation = AlertDialog.Builder(this@PcView, R.style.AppDialogStyle)
+                                        .setTitle(R.string.lan_enrollment_approval_title)
+                                        .setMessage(message)
+                                        .setCancelable(false)
+                                        .setNegativeButton(action) { _, _ ->
+                                            this@enrollment.cancel()
+                                            continueOnLan()
+                                        }
+                                        .show()
+                                } else {
+                                    confirmation.setMessage(message)
+                                }
+                            }
+                            delay((deadline - SystemClock.elapsedRealtime()).coerceIn(0, 5_000))
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            LimeLog.warning("LAN enrollment could not be completed")
+                            break
+                        } catch (_: LinkageError) {
+                            LimeLog.warning("LAN enrollment is unavailable on this device")
+                            break
                         }
-                        delay(5_000)
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        LimeLog.warning("LAN enrollment could not be completed")
-                        return@enrollment
-                    } catch (_: LinkageError) {
-                        LimeLog.warning("LAN enrollment is unavailable on this device")
-                        return@enrollment
-                    }
-                } while (SystemClock.elapsedRealtime() < deadline)
+                    } while (SystemClock.elapsedRealtime() < deadline)
+                } finally {
+                    confirmation?.dismiss()
+                }
+                continueOnLan()
             }
         }
     }

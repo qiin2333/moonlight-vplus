@@ -15,8 +15,6 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.io.IOException
 import java.net.Proxy
-import java.nio.ByteBuffer
-import java.nio.charset.CodingErrorAction
 import java.security.MessageDigest
 import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
@@ -171,21 +169,7 @@ internal object LanEnrollmentClient {
             }
             if (response.code != 200) throw IOException("Enrollment request failed")
             val body = response.body
-            if (body.contentLength() > LanEnrollmentProtocol.MAX_RESPONSE_BYTES) throw IOException("Enrollment response too large")
-            val buffer = ByteArray(LanEnrollmentProtocol.MAX_RESPONSE_BYTES + 1)
-            val size = body.byteStream().use { stream ->
-                var count = 0
-                while (count < buffer.size) {
-                    val n = stream.read(buffer, count, buffer.size - count)
-                    if (n < 0) break
-                    if (n == 0) continue
-                    count += n
-                }
-                count
-            }
-            if (size > LanEnrollmentProtocol.MAX_RESPONSE_BYTES) throw IOException("Enrollment response too large")
-            val text = Charsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
-                .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(buffer, 0, size)).toString()
+            val text = body.byteStream().use { LanEnrollmentProtocol.readResponse(it, body.contentLength()) }
             return decode(text, response.headers)
         }
     }
