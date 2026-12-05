@@ -250,9 +250,10 @@ class PcGridAdapter(
         val networkQualityText = view.findViewById<TextView>(R.id.grid_network_quality_text)
         updateNetworkQuality(networkQualityView, networkQualityText, computer)
 
-        // Fast polling may only report the active address; use all known endpoints for the marker.
         val isAddCard = isAddComputerCard(computer)
-        val hasMultipleRoutes = !isAddCard && computer.details.knownRoutes().size > 1
+        val details = computer.details
+        val hasMultipleRoutes = !isAddCard && details.state == ComputerDetails.State.ONLINE &&
+                details.availableAddresses.size > 1
         routeIcon.visibility = if (hasMultipleRoutes) View.VISIBLE else View.GONE
         val hasNetworkQuality = networkQualityView.visibility == View.VISIBLE
         view.findViewById<View>(R.id.grid_card_footer).visibility =
