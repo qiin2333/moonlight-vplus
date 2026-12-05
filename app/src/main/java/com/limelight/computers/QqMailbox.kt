@@ -30,9 +30,12 @@ import javax.mail.internet.MimeMessage
 
 class QqMailbox(private val context: Context) {
     data class Account(val email: String, val authorization: String)
-    data class Endpoint(val host: String, val ip: String, val port: Int, val ticket: String, val pin: String)
+    data class Endpoint(val host: String, val ip: String, val port: Int, val ticket: String, val pin: String, val name: String)
     private val prefs = context.getSharedPreferences("qq-mailbox-v2", Context.MODE_PRIVATE)
     val savedHost get() = prefs.getString("host", null)
+    private fun hostPrefs(host: String) = context.getSharedPreferences("qq-mailbox-host-$host", Context.MODE_PRIVATE)
+    private fun records(host: String?) = if (host == null || host == savedHost && !hostPrefs(host).contains("ip")) prefs else hostPrefs(host)
+    fun emailFor(host: String?) = host?.let { records(it).getString("email", null) }
     private val alias = "moonlight-mailbox-v2"
     private fun key(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -42,7 +45,8 @@ class QqMailbox(private val context: Context) {
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
         }.generateKey()
     }
-    fun saved(): Account? {
+    fun saved(host: String? = null): Account? {
+        val prefs = records(host)
         if (Build.VERSION.SDK_INT < 23) return null
         val email = prefs.getString("email", null) ?: return null
         return runCatching {
@@ -54,14 +58,14 @@ class QqMailbox(private val context: Context) {
         }.getOrNull()
     }
     fun cachedAddress(host: String, legacyPort: Int?): ComputerDetails.AddressTuple? {
-        if (host != savedHost) return null
+        val prefs = records(host)
         val ip = prefs.getString("ip", null) ?: return null
         val port = prefs.getInt("port", legacyPort ?: 0)
         if (port !in 6..65535) return null
         return ComputerDetails.AddressTuple(ip, port)
     }
     fun remember(account: Account, endpoint: Endpoint) {
-        val edit = prefs.edit()
+        val edit = hostPrefs(endpoint.host).edit()
             .putString("host", endpoint.host)
             .putString("ip", endpoint.ip)
             .putInt("port", endpoint.port)
@@ -74,8 +78,8 @@ class QqMailbox(private val context: Context) {
         }
         edit.apply()
     }
-    suspend fun resolve(account: Account, pem: ByteArray, target: String?): Endpoint {
-        val cached = if (target != null && target == savedHost) prefs.getString("ip","-") ?: "-" else "-"
+    suspend fun resolve(account: Account, pem: ByteArray, target: String?): List<Endpoint> {
+        val cached = if (target != null) records(target).getString("ip","-") ?: "-" else "-"
         return exchange(account,pem,target,cached)
     }
 
@@ -106,7 +110,7 @@ class QqMailbox(private val context: Context) {
         private fun folder(store: Store, name: String) = store.getFolder(name).also {
             if (!it.exists() && !it.create(Folder.HOLDS_MESSAGES) && !it.exists()) throw IOException("无法创建串流邮件夹")
         }
-        suspend fun exchange(account: Account, pem: ByteArray, target: String?, cached: String): Endpoint {
+        suspend fun exchange(account: Account, pem: ByteArray, target: String?, cached: String): List<Endpoint> {
             require(account.email.matches(Regex("[A-Za-z0-9._+\\-]{1,64}@qq\\.com")))
             require(account.authorization.matches(Regex("[A-Za-z0-9]{16}")))
             val session = Session.getInstance(Properties().apply {
@@ -139,6 +143,8 @@ class QqMailbox(private val context: Context) {
                     "Q1 $stamp $rid $secret $fingerprint $cached "+(target ?: "-"))))
                 LimeLog.info("QQ 邮箱：已提交发现请求，等待 Sunshine 回复")
                 val wanted = "Sunshine link reply $rid"
+                val found = linkedMapOf<String, Endpoint>()
+                val start = android.os.SystemClock.elapsedRealtime()
                 repeat(38) {
                     delay(2000)
                     incoming.open(Folder.READ_ONLY)
@@ -160,9 +166,14 @@ class QqMailbox(private val context: Context) {
                             val port=f[4].toIntOrNull() ?: continue
                             if (port !in 6..65535 || !f[5].matches(Regex("[0-9a-f]{64}"))) continue
                             LimeLog.info("QQ 邮箱：已收到并验证 Sunshine 回复")
-                            return Endpoint(f[2],ip,port,rid,f[5])
+                            val encoded = msg.getHeader("X-Sunshine-Host")?.firstOrNull().orEmpty()
+                            val name = if (encoded.matches(Regex("(?:[0-9A-Fa-f]{2}){1,255}"))) encoded.chunked(2).map { it.toInt(16).toByte() }.toByteArray().toString(Charsets.UTF_8).filterNot { it.isISOControl() } else ""
+                            val endpoint = Endpoint(f[2],ip,port,rid,f[5],name)
+                            if (target != null) return listOf(endpoint)
+                            found[f[2]] = endpoint
                         }
                     } finally { incoming.close(false) }
+                    if (found.isNotEmpty() && android.os.SystemClock.elapsedRealtime() - start >= 14000) return found.values.toList()
                 }
             }
             throw IOException("未收到 Sunshine 回复，请检查主机邮箱登录状态和公网 IPv6。")

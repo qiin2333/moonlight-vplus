@@ -219,6 +219,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         private const val UNPAIR_ID = 3
         private const val WOL_ID = 4
         private const val DELETE_ID = 5
+        private const val CHANGE_MAIL_ID = 19001
         private const val RESUME_ID = 6
         private const val QUIT_ID = 7
         private const val VIEW_DETAILS_ID = 8
@@ -2116,7 +2117,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
 
     private fun mailboxLogin(target: String? = null, edit: Boolean = false) {
         if (mailboxJob?.isActive == true) return
-        val saved = mailbox.saved()
+        val saved = mailbox.saved(target)
         if (!edit && saved != null) {
             connectMailbox(saved, target)
             return
@@ -2143,7 +2144,8 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         }
         fields.addView(email)
         fields.addView(token)
-        val dialog = AlertDialog.Builder(this, R.style.AppDialogStyle).setTitle("QQ 邮箱登录")
+        val title = if (edit && target != null) "更换账号 · ${managerBinder?.getComputer(target)?.name ?: target}" else "QQ 邮箱登录"
+        val dialog = AlertDialog.Builder(this, R.style.AppDialogStyle).setTitle(title)
             .setView(fields).setPositiveButton("登录并连接", null).setNegativeButton(android.R.string.cancel,null).show()
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
             val address = QqMailbox.normalizeAccount(email.text.toString())
@@ -2159,11 +2161,11 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             val account = QqMailbox.Account(address, authorization)
             token.text.clear()
             dialog.dismiss()
-            connectMailbox(account, target)
+            connectMailbox(account, target, forceLookup = edit)
         }
     }
 
-    private fun connectMailbox(account: QqMailbox.Account, target: String?) {
+    private fun connectMailbox(account: QqMailbox.Account, target: String?, forceLookup: Boolean = false) {
         val binder = managerBinder ?: return showToast(getString(R.string.error_manager_not_running))
         if (mailboxJob?.isActive == true) return
         mailboxJob = uiScope.launch {
@@ -2175,7 +2177,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             try {
                 val computer = withContext(Dispatchers.IO) {
                     val crypto = PlatformBinding.getCryptoProvider(this@PcView)
-                    if (target != null) {
+                    if (target != null && !forceLookup) {
                         val previous = binder.getComputer(target)
                         val address = mailbox.cachedAddress(target, previous?.manualAddress?.port)
                         val cert = previous?.serverCert
@@ -2209,13 +2211,24 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                     val discovery = uiScope.async(Dispatchers.IO) {
                         mailbox.resolve(account, crypto.getPemEncodedClientCertificate(), target)
                     }
-                    val result = try {
+                    val results = try {
                         withTimeoutOrNull(mailboxDiscoveryTimeoutMillis) { discovery.await() }
                             ?: throw java.io.IOException(
                                 "在 30 秒内未收到 Sunshine 回复，请检查电脑端是否已登录同一个 QQ 邮箱。"
                             )
                     } finally {
                         discovery.cancel()
+                    }
+                    val result = if (results.size == 1) results.single() else withContext(Dispatchers.Main) {
+                        val selection = kotlinx.coroutines.CompletableDeferred<QqMailbox.Endpoint>()
+                        val names = results.map { binder.getComputer(it.host)?.name ?: it.name.ifBlank { it.host } }
+                        val labels = results.mapIndexed { i, item -> if (names.count { it == names[i] } > 1) "${names[i]} · ${item.host.takeLast(6)}" else names[i] }
+                        wait.hide()
+                        val picker = AlertDialog.Builder(this@PcView, R.style.AppDialogStyle).setTitle("选择电脑")
+                            .setItems(labels.toTypedArray()) { _, i -> selection.complete(results[i]) }
+                            .setNegativeButton(android.R.string.cancel) { _, _ -> selection.cancel() }
+                            .setOnCancelListener { selection.cancel() }.show()
+                        try { selection.await().also { wait.show() } } finally { picker.dismiss() }
                     }
                     stage = "访问主机 IPv6"
                     val address = ComputerDetails.AddressTuple(result.ip, result.port)
@@ -2247,7 +2260,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                     mailbox.remember(account,result)
                     verified
                 }
-                openAppList(computer,false,false)
+                if (forceLookup && target != null) showHostActionSheet(computer) else openAppList(computer,false,false)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: javax.mail.AuthenticationFailedException) {
@@ -3033,6 +3046,12 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         if (paired && details.runningGameId != 0) {
             add(QUIT_ID, R.string.applist_menu_quit, destructive = true, sectionStart = true)
         }
+        mailbox.emailFor(details.uuid)?.let { email ->
+            if (details.state != ComputerDetails.State.ONLINE) {
+                this.add(AppActionSheet.Action(id = FULL_APP_LIST_ID, title = "通过邮箱连接"))
+            }
+            this.add(AppActionSheet.Action(id = CHANGE_MAIL_ID, title = "更换账号", description = email, opensSubmenu = true))
+        }
     }
 
     private fun showHostMoreActionSheet(details: ComputerDetails) {
@@ -3078,6 +3097,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
 
     private fun handleHostAction(itemId: Int, details: ComputerDetails): Boolean {
         return when (itemId) {
+            CHANGE_MAIL_ID -> { mailboxLogin(details.uuid, edit = true); true }
             PAIR_ID -> {
                 doPair(details)
                 true
@@ -3095,7 +3115,8 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 true
             }
             FULL_APP_LIST_ID -> {
-                doAppList(details, newlyPaired = false, showHiddenGames = true)
+                if (mailbox.emailFor(details.uuid) != null) mailboxLogin(details.uuid)
+                else doAppList(details, newlyPaired = false, showHiddenGames = true)
                 true
             }
             RESUME_ID -> {
@@ -3569,8 +3590,8 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 return@setOnItemClickListener
             }
 
-            if (computer.details.uuid != null && mailbox.savedHost == computer.details.uuid) {
-                mailboxLogin(computer.details.uuid)
+            if (computer.details.uuid != null && mailbox.emailFor(computer.details.uuid) != null) {
+                showHostActionSheet(computer.details)
                 return@setOnItemClickListener
             }
             if (computer.details.state == ComputerDetails.State.UNKNOWN
