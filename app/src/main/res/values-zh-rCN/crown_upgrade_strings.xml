@@ -44,6 +44,17 @@
     <string name="crown_multi_distribute_h">水平等距</string>
     <string name="crown_multi_distribute_v">垂直等距</string>
     <string name="crown_multi_mirror">镜像复制</string>
+    <string name="crown_multi_layout_row">排成横排</string>
+    <string name="crown_multi_layout_col">排成竖列</string>
+    <string name="crown_multi_layout_grid">规整网格</string>
+    <string name="crown_multi_fine_align">微调对齐</string>
+    <string name="crown_multi_sync_style">同步主样式</string>
+    <string name="crown_multi_quick_fill">连续快填</string>
+    <string name="crown_fill_1234">1-2-3-4</string>
+    <string name="crown_fill_qwer">Q-W-E-R</string>
+    <string name="crown_fill_f1f4">F1-F4</string>
+    <string name="crown_fill_abxy">A-B-X-Y</string>
+    <string name="crown_multi_fill_applied">已按顺序填入 %1$d 个按键</string>
     <string name="crown_multi_unify_opacity">统一透明度</string>
     <string name="crown_multi_same_size">统一尺寸</string>
     <string name="crown_multi_center_h">水平居中</string>

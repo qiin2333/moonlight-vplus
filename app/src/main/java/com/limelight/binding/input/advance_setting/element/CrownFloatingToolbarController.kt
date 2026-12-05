@@ -142,6 +142,9 @@ class CrownFloatingToolbarController(
     private var contextualOffsetY = 0f
     private var tapBindBottomDp = 12f
     private lateinit var tapBindParams: FrameLayout.LayoutParams
+    private lateinit var topBarScroller: HorizontalScrollView
+    private var topBarOffsetX = 0f
+    private var topBarOffsetY = 0f
 
     init {
         buildTopMiniBar()
@@ -172,6 +175,12 @@ class CrownFloatingToolbarController(
             contextualOffsetX = 0f
             contextualOffsetY = 0f
             tapBindBottomDp = 12f
+            topBarOffsetX = 0f
+            topBarOffsetY = 0f
+            if (::topBarScroller.isInitialized) {
+                topBarScroller.translationX = 0f
+                topBarScroller.translationY = 0f
+            }
             if (::tapBindParams.isInitialized) {
                 tapBindParams.bottomMargin = dp(12)
                 tapBindBar.layoutParams = tapBindParams
@@ -241,6 +250,9 @@ class CrownFloatingToolbarController(
                 repositionContextualBar()
                 if (sizePopoverVisible) {
                     repositionSizePopover()
+                }
+                if (iconPopoverVisible) {
+                    repositionIconPopover()
                 }
             }
         } else {
@@ -425,6 +437,7 @@ class CrownFloatingToolbarController(
             }
         }
 
+        topMiniBar.addView(createDragHandle(), chipMarginParams())
         topMiniBar.addView(addChip, chipMarginParams())
         topMiniBar.addView(multiChip, chipMarginParams())
         topMiniBar.addView(tapBindChip, chipMarginParams())
@@ -436,7 +449,7 @@ class CrownFloatingToolbarController(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { marginStart = dp(4) })
 
-        val scroller = HorizontalScrollView(context).apply {
+        topBarScroller = HorizontalScrollView(context).apply {
             isHorizontalScrollBarEnabled = false
             addView(topMiniBar)
         }
@@ -449,7 +462,13 @@ class CrownFloatingToolbarController(
             leftMargin = dp(10)
             rightMargin = dp(10)
         }
-        overlayRoot.addView(scroller, params)
+        overlayRoot.addView(topBarScroller, params)
+        attachBarDrag(topMiniBar.getChildAt(0)) { dx, dy ->
+            topBarOffsetX = (topBarOffsetX + dx).coerceIn(-dp(160).toFloat(), dp(160).toFloat())
+            topBarOffsetY = (topBarOffsetY + dy).coerceIn(-dp(24).toFloat(), dp(120).toFloat())
+            topBarScroller.translationX = topBarOffsetX
+            topBarScroller.translationY = topBarOffsetY
+        }
     }
 
     private fun buildContextualBar() {
@@ -882,9 +901,37 @@ class CrownFloatingToolbarController(
         val params = FrameLayout.LayoutParams(
             dp(300),
             ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        ).apply { topMargin = dp(62) }
+            Gravity.TOP or Gravity.START
+        )
         overlayRoot.addView(iconPopover, params)
+    }
+
+    private fun repositionIconPopover() {
+        val selected = elementController.getSelectedElement() ?: return
+        val hostW = overlayRoot.width
+        val hostH = overlayRoot.height
+        if (hostW <= 0 || hostH <= 0) return
+        iconPopover.measure(
+            View.MeasureSpec.makeMeasureSpec(dp(300), View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(hostH, View.MeasureSpec.AT_MOST)
+        )
+        val popW = iconPopover.measuredWidth
+        val popH = iconPopover.measuredHeight
+        val topSafe = topMiniBar.height.coerceAtLeast(dp(44)) + dp(16)
+        val elCenterX = selected.x + selected.width * 0.5f
+        val preferredLeft = if (elCenterX > hostW * 0.5f) {
+            (selected.x - popW - dp(12)).roundToInt()
+        } else {
+            (selected.x + selected.width + dp(12)).roundToInt()
+        }
+        val left = preferredLeft.coerceIn(dp(12), (hostW - popW - dp(12)).coerceAtLeast(dp(12)))
+        val top = (selected.y + selected.height * 0.5f - popH * 0.5f)
+            .roundToInt()
+            .coerceIn(topSafe, (hostH - popH - dp(14)).coerceAtLeast(topSafe))
+        val lp = iconPopover.layoutParams as FrameLayout.LayoutParams
+        lp.leftMargin = left
+        lp.topMargin = top
+        iconPopover.layoutParams = lp
     }
 
     fun showIconPicker() {
@@ -910,6 +957,7 @@ class CrownFloatingToolbarController(
         if (iconPopoverVisible) {
             syncIconPopover()
             iconPopover.visibility = View.VISIBLE
+            overlayRoot.post { repositionIconPopover() }
         } else {
             iconPopover.visibility = View.GONE
         }
@@ -989,14 +1037,6 @@ class CrownFloatingToolbarController(
     }
 
     private fun buildMultiSelectBar() {
-        val innerRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setBackgroundResource(R.drawable.crown_floating_bar_bg)
-            setPadding(dp(8), dp(6), dp(8), dp(6))
-            elevation = dp(10).toFloat()
-        }
-
         multiCountChip = TextView(context).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             setTypeface(typeface, Typeface.BOLD)
@@ -1004,73 +1044,165 @@ class CrownFloatingToolbarController(
             setPadding(dp(8), dp(5), dp(8), dp(5))
         }
 
-        innerRow.addView(multiCountChip)
-        innerRow.addView(createTextChip(context.getString(R.string.crown_multi_align_left)) {
-            elementController.alignMultiSelectionLeft()
+        val row1 = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val fineRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+        }
+        val fillRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+        }
+
+        row1.addView(multiCountChip)
+        row1.addView(createTextChip(context.getString(R.string.crown_multi_layout_row)) {
+            elementController.layoutMultiSelectionAsRow()
         }, chipMarginParams())
-        innerRow.addView(createTextChip(context.getString(R.string.crown_multi_align_right)) {
-            elementController.alignMultiSelectionRight()
+        row1.addView(createTextChip(context.getString(R.string.crown_multi_layout_col)) {
+            elementController.layoutMultiSelectionAsColumn()
         }, chipMarginParams())
-        innerRow.addView(createTextChip(context.getString(R.string.crown_multi_align_top)) {
-            elementController.alignMultiSelectionTop()
+        row1.addView(createTextChip(context.getString(R.string.crown_multi_layout_grid)) {
+            elementController.layoutMultiSelectionAsGrid()
         }, chipMarginParams())
-        innerRow.addView(createTextChip(context.getString(R.string.crown_multi_align_bottom)) {
-            elementController.alignMultiSelectionBottom()
+        row1.addView(createTextChip(context.getString(R.string.crown_multi_fine_align) + " ▾") {
+            fineRow.visibility = if (fineRow.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         }, chipMarginParams())
-        innerRow.addView(createTextChip(context.getString(R.string.crown_multi_distribute_h)) {
-            elementController.distributeMultiSelectionHorizontally()
-        }, chipMarginParams())
-        innerRow.addView(createTextChip(context.getString(R.string.crown_multi_distribute_v)) {
-            elementController.distributeMultiSelectionVertically()
-        }, chipMarginParams())
-        innerRow.addView(createTextChip(context.getString(R.string.crown_multi_mirror)) {
-            elementController.mirrorMultiSelectionHorizontally()
-        }, chipMarginParams())
-        innerRow.addView(createTextChip(context.getString(R.string.crown_multi_unify_opacity)) {
-            elementController.unifyMultiSelectionOpacity()
-        }, chipMarginParams())
-        innerRow.addView(createTextChip(context.getString(R.string.crown_multi_scale_down)) {
-            elementController.scaleMultiSelectionBy(0.90f)
-        }, chipMarginParams())
-        innerRow.addView(createTextChip(context.getString(R.string.crown_multi_scale_up)) {
-            elementController.scaleMultiSelectionBy(1.10f)
-        }, chipMarginParams())
-        innerRow.addView(createTextChip(context.getString(R.string.crown_multi_same_size)) {
+        row1.addView(createTextChip(context.getString(R.string.crown_multi_same_size)) {
             elementController.unifyMultiSelectionSize()
         }, chipMarginParams())
-        innerRow.addView(createTextChip(context.getString(R.string.crown_multi_center_h)) {
-            elementController.centerMultiSelectionHorizontally()
+        row1.addView(createTextChip(context.getString(R.string.crown_multi_scale_down)) {
+            elementController.scaleMultiSelectionBy(0.90f)
         }, chipMarginParams())
-        innerRow.addView(createTextChip(context.getString(R.string.crown_multi_center_v)) {
-            elementController.centerMultiSelectionVertically()
+        row1.addView(createTextChip(context.getString(R.string.crown_multi_scale_up)) {
+            elementController.scaleMultiSelectionBy(1.10f)
         }, chipMarginParams())
-        innerRow.addView(createTextChip(context.getString(R.string.crown_multi_copy)) {
+        row1.addView(createTextChip(context.getString(R.string.crown_multi_mirror)) {
+            elementController.mirrorMultiSelectionHorizontally()
+        }, chipMarginParams())
+
+        fineRow.addView(createTextChip(context.getString(R.string.crown_multi_align_left)) {
+            elementController.alignMultiSelectionLeft()
+        }, chipMarginParams())
+        fineRow.addView(createTextChip(context.getString(R.string.crown_multi_align_right)) {
+            elementController.alignMultiSelectionRight()
+        }, chipMarginParams())
+        fineRow.addView(createTextChip(context.getString(R.string.crown_multi_align_top)) {
+            elementController.alignMultiSelectionTop()
+        }, chipMarginParams())
+        fineRow.addView(createTextChip(context.getString(R.string.crown_multi_align_bottom)) {
+            elementController.alignMultiSelectionBottom()
+        }, chipMarginParams())
+        fineRow.addView(createTextChip(context.getString(R.string.crown_multi_distribute_h)) {
+            elementController.distributeMultiSelectionHorizontally()
+        }, chipMarginParams())
+        fineRow.addView(createTextChip(context.getString(R.string.crown_multi_distribute_v)) {
+            elementController.distributeMultiSelectionVertically()
+        }, chipMarginParams())
+
+        val row2 = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        for (percent in intArrayOf(40, 75, 100)) {
+            row2.addView(createTextChip("$percent%") {
+                elementController.setMultiSelectionOpacity(percent)
+            }, chipMarginParams())
+        }
+        row2.addView(createTextChip(context.getString(R.string.crown_radius_sharp)) {
+            elementController.applyRadiusPresetToMultiSelection(0)
+        }, chipMarginParams())
+        row2.addView(createTextChip(context.getString(R.string.crown_radius_pill)) {
+            elementController.applyRadiusPresetToMultiSelection(1)
+        }, chipMarginParams())
+        row2.addView(createTextChip(context.getString(R.string.crown_radius_round)) {
+            elementController.applyRadiusPresetToMultiSelection(2)
+        }, chipMarginParams())
+        for (theme in CrownMaterialTheme.values()) {
+            row2.addView(createTextChip(context.getString(theme.labelRes)) {
+                elementController.applyMaterialThemeToSelection(theme)
+            }, chipMarginParams())
+        }
+        row2.addView(createTextChip(context.getString(R.string.crown_multi_sync_style)) {
+            elementController.applyMaterialThemeToSelection(elementController.materialTheme)
+        }, chipMarginParams())
+        row2.addView(createTextChip(context.getString(R.string.crown_content_mode_text)) {
+            elementController.applyContentModeToMultiSelection(Element.CROWN_CONTENT_MODE_TEXT)
+        }, chipMarginParams())
+        row2.addView(createTextChip(context.getString(R.string.crown_content_mode_icon)) {
+            elementController.applyContentModeToMultiSelection(Element.CROWN_CONTENT_MODE_ICON)
+        }, chipMarginParams())
+        row2.addView(createTextChip(context.getString(R.string.crown_content_mode_icon_text)) {
+            elementController.applyContentModeToMultiSelection(Element.CROWN_CONTENT_MODE_ICON_TEXT)
+        }, chipMarginParams())
+        row2.addView(createTextChip(context.getString(R.string.crown_multi_quick_fill) + " ▾") {
+            fillRow.visibility = if (fillRow.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }, chipMarginParams())
+        row2.addView(createTextChip(context.getString(R.string.crown_multi_copy)) {
             elementController.duplicateMultiSelection()
         }, chipMarginParams())
-        innerRow.addView(createTextChip(context.getString(R.string.crown_multi_delete)) {
+        row2.addView(createTextChip(context.getString(R.string.crown_multi_delete)) {
             elementController.deleteMultiSelection()
         }, chipMarginParams())
-        innerRow.addView(createTextChip(context.getString(R.string.crown_multi_exit)) {
+        row2.addView(createTextChip(context.getString(R.string.crown_multi_exit)) {
             elementController.toggleMultiSelectMode()
         }, chipMarginParams())
 
-        val scroller = HorizontalScrollView(context).apply {
-            isHorizontalScrollBarEnabled = false
-            addView(innerRow)
+        val sequences = listOf(
+            context.getString(R.string.crown_fill_1234) to listOf(
+                "k8" to "1", "k9" to "2", "k10" to "3", "k11" to "4"
+            ),
+            context.getString(R.string.crown_fill_qwer) to listOf(
+                "k45" to "Q", "k51" to "W", "k33" to "E", "k46" to "R"
+            ),
+            context.getString(R.string.crown_fill_f1f4) to listOf(
+                "k131" to "F1", "k132" to "F2", "k133" to "F3", "k134" to "F4"
+            ),
+            context.getString(R.string.crown_fill_abxy) to listOf(
+                "g4096" to "A", "g8192" to "B", "g16384" to "X", "g32768" to "Y"
+            )
+        )
+        for ((label, entries) in sequences) {
+            fillRow.addView(createTextChip(label) {
+                elementController.applyQuickFillToSelection(entries)
+            }, chipMarginParams())
+        }
+
+        multiSelectBar = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.crown_floating_bar_bg)
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            elevation = dp(10).toFloat()
+            visibility = View.GONE
+            addView(HorizontalScrollView(context).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(row1)
+            })
+            addView(HorizontalScrollView(context).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(fineRow)
+            })
+            addView(HorizontalScrollView(context).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(row2)
+            })
+            addView(HorizontalScrollView(context).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(fillRow)
+            })
         }
         val params = FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         ).apply {
             bottomMargin = dp(12)
             leftMargin = dp(10)
             rightMargin = dp(10)
-        }
-        multiSelectBar = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            visibility = View.GONE
-            addView(scroller)
         }
         overlayRoot.addView(multiSelectBar, params)
     }
@@ -1150,9 +1282,12 @@ class CrownFloatingToolbarController(
     private fun createDragHandle(): TextView {
         return TextView(context).apply {
             text = "⋮⋮"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             setTextColor(color(R.color.crown_text_secondary))
-            setPadding(dp(6), dp(4), dp(6), dp(4))
+            setPadding(dp(10), dp(6), dp(10), dp(6))
+            minimumWidth = dp(44)
+            minimumHeight = dp(40)
             isClickable = true
         }
     }

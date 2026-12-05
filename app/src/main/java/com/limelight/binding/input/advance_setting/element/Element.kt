@@ -487,7 +487,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     private fun drawEditSelection(canvas: Canvas, isPrimary: Boolean) {
         val density = resources.displayMetrics.density
         val inset = 1.5f * density
-        val handleRadius = 8f * density
+        val handleRadius = 9f * density
         val inHazard = elementController.isElementInSafeHazard(this)
         val accent = when {
             inHazard -> 0xFFFF5252.toInt()
@@ -553,7 +553,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
             return CORNER_NONE
         }
         val density = resources.displayMetrics.density
-        val hitRadius = maxOf(24f * density, minOf(width, height) * 0.22f)
+        val hitRadius = minOf(maxOf(16f * density, minOf(width, height) * 0.14f), 22f * density)
         val inset = 2f * density
         if (hypot((x - inset).toDouble(), (y - inset).toDouble()) <= hitRadius) return CORNER_TOP_LEFT
         if (hypot((x - (width - inset)).toDouble(), (y - inset).toDouble()) <= hitRadius) return CORNER_TOP_RIGHT

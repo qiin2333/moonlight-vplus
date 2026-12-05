@@ -44,6 +44,17 @@
     <string name="crown_multi_distribute_h">Dist H</string>
     <string name="crown_multi_distribute_v">Dist V</string>
     <string name="crown_multi_mirror">Mirror</string>
+    <string name="crown_multi_layout_row">Row</string>
+    <string name="crown_multi_layout_col">Column</string>
+    <string name="crown_multi_layout_grid">Grid</string>
+    <string name="crown_multi_fine_align">Fine Align</string>
+    <string name="crown_multi_sync_style">Sync Style</string>
+    <string name="crown_multi_quick_fill">Quick Fill</string>
+    <string name="crown_fill_1234">1-2-3-4</string>
+    <string name="crown_fill_qwer">Q-W-E-R</string>
+    <string name="crown_fill_f1f4">F1-F4</string>
+    <string name="crown_fill_abxy">A-B-X-Y</string>
+    <string name="crown_multi_fill_applied">Filled %1$d controls</string>
     <string name="crown_multi_unify_opacity">Opacity</string>
     <string name="crown_multi_same_size">Same Size</string>
     <string name="crown_multi_center_h">Center H</string>

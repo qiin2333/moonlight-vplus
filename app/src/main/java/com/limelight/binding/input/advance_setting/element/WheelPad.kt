@@ -353,6 +353,14 @@ class WheelPad(attributesMap: Map<String, Any>,
         return getWheelFillOuterRadius() * (innerRadiusPercent / 100.0f)
     }
 
+    fun hitTestCentralWheel(parentX: Float, parentY: Float): Boolean {
+        if (!(isPopupMode && popupAtScreenCenter)) return false
+        val radius = diameter / 2f + thick
+        val dx = parentX - screenWidth / 2f
+        val dy = parentY - screenHeight / 2f
+        return Math.hypot(dx.toDouble(), dy.toDouble()) <= radius
+    }
+
     private fun getTriggerRadius(): Float {
         if (isPopupMode && popupAtScreenCenter) {
             val inset = Math.max(4f, thick * 0.4f)
@@ -401,7 +409,8 @@ class WheelPad(attributesMap: Map<String, Any>,
 
         if (isPopupMode && popupAtScreenCenter) {
             drawInactivePopupCenter(canvas)
-            val shouldDrawCentralPreview = currentMode === ElementController.Mode.Normal && isWheelActive
+            val shouldDrawCentralPreview = (currentMode === ElementController.Mode.Normal && isWheelActive) ||
+                currentMode === ElementController.Mode.Edit
 
             if (shouldDrawCentralPreview) {
                 canvas.save()
