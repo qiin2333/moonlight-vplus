@@ -3396,8 +3396,12 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         }
     }
 
-    private var lanEnrollmentUuid: String? = null
-    private var lanEnrollmentJob: Job? = null
+    private class PendingLanEnrollment(val uuid: String, var onFinished: (() -> Unit)?) {
+        lateinit var job: Job
+        var confirmation: AlertDialog? = null
+    }
+
+    private var pendingLanEnrollment: PendingLanEnrollment? = null
 
     private fun runLanEnrollment(
         uuid: String,
@@ -3406,16 +3410,25 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         attempt: () -> Unit,
     ) {
         uiScope.launch {
-            if (!replacePending && lanEnrollmentUuid == uuid && lanEnrollmentJob?.isActive == true) return@launch
-            lanEnrollmentJob?.cancel()
-            lanEnrollmentUuid = uuid
-            lanEnrollmentJob = launch enrollment@ {
+            val current = pendingLanEnrollment
+            if (!replacePending && current?.uuid == uuid && current.job.isActive) {
+                if (onFinished != null) {
+                    current.onFinished = onFinished
+                    current.confirmation?.getButton(AlertDialog.BUTTON_NEGATIVE)
+                        ?.setText(R.string.lan_enrollment_continue_lan)
+                }
+                return@launch
+            }
+            current?.job?.cancel()
+            val pendingEnrollment = PendingLanEnrollment(uuid, onFinished)
+            pendingEnrollment.job = launch(start = CoroutineStart.LAZY) enrollment@ {
                 fun continueOnLan() {
-                    if (inForeground && !isFinishing && !isDestroyed) onFinished?.invoke()
+                    val continuation = pendingEnrollment.onFinished
+                    pendingEnrollment.onFinished = null
+                    if (inForeground && !isFinishing && !isDestroyed) continuation?.invoke()
                 }
 
                 val deadline = SystemClock.elapsedRealtime() + 180_000
-                var confirmation: AlertDialog? = null
                 var shownCode: String? = null
                 try {
                     do {
@@ -3426,9 +3439,12 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                             if (shownCode != pending.code) {
                                 shownCode = pending.code
                                 val message = getString(R.string.lan_enrollment_approval, pending.code)
+                                val confirmation = pendingEnrollment.confirmation
                                 if (confirmation == null) {
-                                    val action = if (onFinished != null) R.string.lan_enrollment_continue_lan else android.R.string.cancel
-                                    confirmation = AlertDialog.Builder(this@PcView, R.style.AppDialogStyle)
+                                    val action = if (pendingEnrollment.onFinished != null) {
+                                        R.string.lan_enrollment_continue_lan
+                                    } else android.R.string.cancel
+                                    pendingEnrollment.confirmation = AlertDialog.Builder(this@PcView, R.style.AppDialogStyle)
                                         .setTitle(R.string.lan_enrollment_approval_title)
                                         .setMessage(message)
                                         .setCancelable(false)
@@ -3453,10 +3469,13 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                         }
                     } while (SystemClock.elapsedRealtime() < deadline)
                 } finally {
-                    confirmation?.dismiss()
+                    pendingEnrollment.confirmation?.dismiss()
+                    if (pendingLanEnrollment === pendingEnrollment) pendingLanEnrollment = null
                 }
                 continueOnLan()
             }
+            pendingLanEnrollment = pendingEnrollment
+            pendingEnrollment.job.start()
         }
     }
 
