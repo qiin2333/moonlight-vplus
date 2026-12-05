@@ -2,6 +2,7 @@ package com.limelight.binding.input.advance_setting.element
 
 import android.content.ContentValues
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Typeface
 import android.text.TextUtils
@@ -48,6 +49,7 @@ class CrownFloatingToolbarController(
     private lateinit var multiChip: TextView
     private lateinit var tapBindChip: TextView
     private lateinit var themeChip: LinearLayout
+    private lateinit var gridChip: TextView
     private lateinit var undoButton: ImageView
     private lateinit var redoButton: ImageView
 
@@ -55,6 +57,7 @@ class CrownFloatingToolbarController(
     private lateinit var contextualBar: LinearLayout
     private lateinit var ctxKeyBtn: TextView
     private lateinit var ctxSizeBtn: TextView
+    private lateinit var ctxIconBtn: TextView
     private lateinit var ctxBrushBtn: TextView
     private lateinit var ctxCopyBtn: TextView
     private lateinit var ctxDeleteBtn: TextView
@@ -76,7 +79,13 @@ class CrownFloatingToolbarController(
     private val themeChipMap = LinkedHashMap<CrownMaterialTheme, TextView>()
     private lateinit var idleFadeSwitch: SwitchCompat
     private lateinit var safeAreaSwitch: SwitchCompat
+    private lateinit var upgradeClassicChip: TextView
     private var themePopoverVisible = false
+
+    // Icon & content mode popover
+    private lateinit var iconPopover: LinearLayout
+    private val iconModeChips = LinkedHashMap<Int, TextView>()
+    private var iconPopoverVisible = false
 
     // Multi-select batch bar
     private lateinit var multiSelectBar: LinearLayout
@@ -112,7 +121,16 @@ class CrownFloatingToolbarController(
         QuickKeyChip("LB", "g256"),
         QuickKeyChip("RB", "g512"),
         QuickKeyChip("LT", "lt"),
-        QuickKeyChip("RT", "rt")
+        QuickKeyChip("RT", "rt"),
+        QuickKeyChip("↑", "g1"),
+        QuickKeyChip("↓", "g2"),
+        QuickKeyChip("←", "g4"),
+        QuickKeyChip("→", "g8"),
+        QuickKeyChip("Start", "g16"),
+        QuickKeyChip("Back", "g32"),
+        QuickKeyChip("LS", "g64"),
+        QuickKeyChip("RS", "g128"),
+        QuickKeyChip("KB", "PKS")
     )
 
     private var isDraggingElement = false
@@ -123,6 +141,7 @@ class CrownFloatingToolbarController(
         buildContextualBar()
         buildSizePopover()
         buildThemePopover()
+        buildIconPopover()
         buildMultiSelectBar()
         buildTapBindBar()
     }
@@ -173,12 +192,17 @@ class CrownFloatingToolbarController(
             themePopover.visibility = View.GONE
             changed = true
         }
+        if (iconPopoverVisible) {
+            iconPopoverVisible = false
+            iconPopover.visibility = View.GONE
+            changed = true
+        }
         if (changed) {
             updateTopBarStates()
         }
     }
 
-    fun hasOpenPopovers(): Boolean = sizePopoverVisible || themePopoverVisible
+    fun hasOpenPopovers(): Boolean = sizePopoverVisible || themePopoverVisible || iconPopoverVisible
 
     fun refresh() {
         if (elementController.getMode() != ElementController.Mode.Edit) return
@@ -211,6 +235,10 @@ class CrownFloatingToolbarController(
                 sizePopoverVisible = false
                 sizePopover.visibility = View.GONE
             }
+            if (iconPopoverVisible && (selected == null || multi || tapBind)) {
+                iconPopoverVisible = false
+                iconPopover.visibility = View.GONE
+            }
         }
 
         if (themePopoverVisible) {
@@ -227,6 +255,9 @@ class CrownFloatingToolbarController(
         )
         themeChip.setBackgroundResource(
             if (themePopoverVisible) R.drawable.crown_chip_selected_bg else R.drawable.crown_chip_bg
+        )
+        gridChip.setBackgroundResource(
+            if (elementController.isGridSnapVisible()) R.drawable.crown_chip_selected_bg else R.drawable.crown_chip_bg
         )
         val canUndo = elementController.canUndo()
         val canRedo = elementController.canRedo()
@@ -347,6 +378,10 @@ class CrownFloatingToolbarController(
             dismissPopovers()
             elementController.toggleTapToBindMode()
         }
+        gridChip = createTextChip(context.getString(R.string.crown_toolbar_grid)) {
+            dismissPopovers()
+            elementController.toggleGridSnap()
+        }
         themeChip = createIconTextChip(R.drawable.phc_palette, context.getString(R.string.crown_toolbar_theme), false) {
             toggleThemePopover()
         }
@@ -377,6 +412,7 @@ class CrownFloatingToolbarController(
         topMiniBar.addView(addChip, chipMarginParams())
         topMiniBar.addView(multiChip, chipMarginParams())
         topMiniBar.addView(tapBindChip, chipMarginParams())
+        topMiniBar.addView(gridChip, chipMarginParams())
         topMiniBar.addView(themeChip, chipMarginParams())
         topMiniBar.addView(undoButton, iconBtnParams())
         topMiniBar.addView(redoButton, iconBtnParams())
@@ -418,6 +454,9 @@ class CrownFloatingToolbarController(
         ctxSizeBtn = createTextChip(context.getString(R.string.crown_ctx_size)) {
             toggleSizePopover()
         }
+        ctxIconBtn = createTextChip(context.getString(R.string.crown_ctx_icon)) {
+            toggleIconPopover()
+        }
         ctxBrushBtn = createTextChip(context.getString(R.string.crown_ctx_brush)) {
             val selected = elementController.getSelectedElement() ?: return@createTextChip
             dismissPopovers()
@@ -443,6 +482,7 @@ class CrownFloatingToolbarController(
 
         contextualBar.addView(ctxKeyBtn, chipMarginParams())
         contextualBar.addView(ctxSizeBtn, chipMarginParams())
+        contextualBar.addView(ctxIconBtn, chipMarginParams())
         contextualBar.addView(ctxBrushBtn, chipMarginParams())
         contextualBar.addView(ctxCopyBtn, chipMarginParams())
         contextualBar.addView(ctxDeleteBtn, chipMarginParams())
@@ -701,6 +741,14 @@ class CrownFloatingToolbarController(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { bottomMargin = dp(8) })
 
+        upgradeClassicChip = createTextChip(context.getString(R.string.crown_theme_upgrade_classic)) {
+            dismissPopovers()
+            elementController.upgradeClassicElements()
+        }
+        themePopover.addView(upgradeClassicChip, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(8) })
+
         // Idle fade toggle row
         idleFadeSwitch = SwitchCompat(context).apply {
             AppSwitchStyle.apply(this)
@@ -736,6 +784,149 @@ class CrownFloatingToolbarController(
         overlayRoot.addView(themePopover, params)
     }
 
+    private fun buildIconPopover() {
+        iconPopover = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.crown_floating_bar_bg)
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            elevation = dp(12).toFloat()
+            visibility = View.GONE
+            isClickable = true
+        }
+
+        val title = TextView(context).apply {
+            text = context.getString(R.string.crown_icon_title)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(color(R.color.crown_text_primary))
+        }
+        iconPopover.addView(title, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(6) })
+
+        val modeRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val modes = listOf(
+            Element.CROWN_CONTENT_MODE_TEXT to R.string.crown_content_mode_text,
+            Element.CROWN_CONTENT_MODE_ICON to R.string.crown_content_mode_icon,
+            Element.CROWN_CONTENT_MODE_ICON_TEXT to R.string.crown_content_mode_icon_text
+        )
+        for ((mode, labelRes) in modes) {
+            val chip = createTextChip(context.getString(labelRes)) {
+                val selected = elementController.getSelectedElement() ?: return@createTextChip
+                selected.setCrownContentMode(mode)
+                syncIconPopover()
+            }
+            iconModeChips[mode] = chip
+            modeRow.addView(chip, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { marginEnd = dp(4) })
+        }
+        iconPopover.addView(modeRow, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(8) })
+
+        val noneChip = createTextChip(context.getString(R.string.crown_icon_none)) {
+            val selected = elementController.getSelectedElement() ?: return@createTextChip
+            selected.setCrownIcon(null)
+            syncIconPopover()
+        }
+        iconPopover.addView(noneChip, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(6) })
+
+        val strip = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        for (icon in CrownSurfaceRenderer.ALL_ICONS) {
+            strip.addView(IconChipView(icon), LinearLayout.LayoutParams(dp(34), dp(34)).apply {
+                marginEnd = dp(4)
+            })
+        }
+        val scroller = HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(strip)
+        }
+        iconPopover.addView(scroller, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(40)
+        ))
+
+        val params = FrameLayout.LayoutParams(
+            dp(300),
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        ).apply { topMargin = dp(62) }
+        overlayRoot.addView(iconPopover, params)
+    }
+
+    fun showIconPicker() {
+        if (elementController.getMode() != ElementController.Mode.Edit) return
+        if (!iconPopoverVisible) {
+            toggleIconPopover()
+        } else {
+            syncIconPopover()
+        }
+    }
+
+    private fun toggleIconPopover() {
+        if (sizePopoverVisible) {
+            sizePopoverVisible = false
+            sizePopover.visibility = View.GONE
+        }
+        if (themePopoverVisible) {
+            themePopoverVisible = false
+            themePopover.visibility = View.GONE
+        }
+        iconPopoverVisible = !iconPopoverVisible
+        if (iconPopoverVisible) {
+            syncIconPopover()
+            iconPopover.visibility = View.VISIBLE
+        } else {
+            iconPopover.visibility = View.GONE
+        }
+        updateTopBarStates()
+    }
+
+    private fun syncIconPopover() {
+        val selected = elementController.getSelectedElement() ?: return
+        val mode = selected.crownContentMode()
+        for ((chipMode, chip) in iconModeChips) {
+            val active = chipMode == mode ||
+                (mode == Element.CROWN_CONTENT_MODE_AUTO && chipMode == Element.CROWN_CONTENT_MODE_ICON_TEXT)
+            chip.setBackgroundResource(
+                if (active) R.drawable.crown_chip_selected_bg else R.drawable.crown_chip_bg
+            )
+        }
+    }
+
+    private inner class IconChipView(private val icon: String) : View(context) {
+        init {
+            setBackgroundResource(R.drawable.crown_chip_bg)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                val selected = elementController.getSelectedElement() ?: return@setOnClickListener
+                selected.setCrownIcon(icon)
+                if (selected.crownContentMode() == Element.CROWN_CONTENT_MODE_AUTO) {
+                    selected.setCrownContentMode(Element.CROWN_CONTENT_MODE_ICON_TEXT)
+                }
+                syncIconPopover()
+            }
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            super.onDraw(canvas)
+            val density = resources.displayMetrics.density
+            elementController.surfaceRenderer.drawIcon(
+                canvas, icon, width / 2f, height / 2f,
+                minOf(width, height).toFloat(), density, color(R.color.crown_text_primary)
+            )
+        }
+    }
+
     private fun toggleThemePopover() {
         if (sizePopoverVisible) {
             sizePopoverVisible = false
@@ -768,6 +959,7 @@ class CrownFloatingToolbarController(
         safeAreaSwitch.setOnCheckedChangeListener { _, isChecked ->
             elementController.setSafeAreaEnabled(isChecked)
         }
+        upgradeClassicChip.visibility = if (elementController.hasClassicElements()) View.VISIBLE else View.GONE
     }
 
     private fun buildMultiSelectBar() {
@@ -790,6 +982,12 @@ class CrownFloatingToolbarController(
         innerRow.addView(createTextChip(context.getString(R.string.crown_multi_align_left)) {
             elementController.alignMultiSelectionLeft()
         }, chipMarginParams())
+        innerRow.addView(createTextChip(context.getString(R.string.crown_multi_align_right)) {
+            elementController.alignMultiSelectionRight()
+        }, chipMarginParams())
+        innerRow.addView(createTextChip(context.getString(R.string.crown_multi_align_top)) {
+            elementController.alignMultiSelectionTop()
+        }, chipMarginParams())
         innerRow.addView(createTextChip(context.getString(R.string.crown_multi_align_bottom)) {
             elementController.alignMultiSelectionBottom()
         }, chipMarginParams())
@@ -801,6 +999,9 @@ class CrownFloatingToolbarController(
         }, chipMarginParams())
         innerRow.addView(createTextChip(context.getString(R.string.crown_multi_mirror)) {
             elementController.mirrorMultiSelectionHorizontally()
+        }, chipMarginParams())
+        innerRow.addView(createTextChip(context.getString(R.string.crown_multi_unify_opacity)) {
+            elementController.unifyMultiSelectionOpacity()
         }, chipMarginParams())
         innerRow.addView(createTextChip(context.getString(R.string.crown_multi_scale_down)) {
             elementController.scaleMultiSelectionBy(0.90f)

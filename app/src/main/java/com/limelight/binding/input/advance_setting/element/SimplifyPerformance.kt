@@ -284,16 +284,10 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
         val h = getElementHeight().toFloat()
         val r = radius.toFloat().coerceAtMost(minOf(w, h) * 0.5f)
 
-        paintBackground.color = backgroundColor
-        rect.set(0f, 0f, w, h)
-        canvas.drawRoundRect(rect, r, r, paintBackground)
-
-        if (Color.alpha(backgroundColor) > 10) {
-            paintRim.strokeWidth = maxOf(1f, 0.9f * density)
-            paintRim.color = 0x28FFFFFF
-            rect.set(0.5f * density, 0.5f * density, w - 0.5f * density, h - 0.5f * density)
-            canvas.drawRoundRect(rect, r, r, paintRim)
-        }
+        surfaceRenderer.drawButtonSurface(
+            canvas, w, h, r, 0.9f * density, density,
+            0x28FFFFFF, 0x28FFFFFF, backgroundColor, 0f, currentMaterialTheme
+        )
 
         paintText.color = textColor
         paintText.setShadowLayer(2f * density, 0f, 1f * density, 0x99000000.toInt())

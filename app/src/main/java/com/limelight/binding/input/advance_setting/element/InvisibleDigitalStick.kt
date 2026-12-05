@@ -219,8 +219,8 @@ class InvisibleDigitalStick(attributesMap: Map<String, Any>,
     private var centralXNumberSeekbar: NumberSeekbar? = null
     private var centralYNumberSeekbar: NumberSeekbar? = null
 
-    private val paintStick = Paint()
-    private val paintBackground = Paint()
+    private val paintStick = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val paintBackground = Paint(Paint.ANTI_ALIAS_FLAG)
     private val paintEdit = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
 

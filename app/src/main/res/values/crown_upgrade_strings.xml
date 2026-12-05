@@ -44,6 +44,7 @@
     <string name="crown_multi_distribute_h">Dist H</string>
     <string name="crown_multi_distribute_v">Dist V</string>
     <string name="crown_multi_mirror">Mirror</string>
+    <string name="crown_multi_unify_opacity">Opacity</string>
     <string name="crown_multi_scale_up">+10%</string>
     <string name="crown_multi_scale_down">-10%</string>
     <string name="crown_multi_exit">Exit</string>
@@ -59,6 +60,17 @@
     <string name="crown_bundle_moba">MOBA / ARPG Skill Bundle</string>
     <string name="crown_bundle_desktop">Desktop Shortcut Bundle</string>
     <string name="crown_bundle_added">Added %1$s</string>
+
+    <string name="crown_toolbar_grid">Grid</string>
+    <string name="crown_ctx_icon">Icon</string>
+    <string name="crown_icon_none">No icon</string>
+    <string name="crown_icon_title">Icon &amp; Content</string>
+    <string name="crown_content_mode_text">Text</string>
+    <string name="crown_content_mode_icon">Icon</string>
+    <string name="crown_content_mode_icon_text">Icon+Key</string>
+    <string name="crown_theme_upgrade_classic">Upgrade classic controls</string>
+    <string name="crown_multi_align_right">Align R</string>
+    <string name="crown_multi_align_top">Align T</string>
 
     <string name="crown_inspector_advanced">Advanced Appearance &amp; Coords</string>
     <string name="crown_inspector_apply_all">Apply Style to All</string>

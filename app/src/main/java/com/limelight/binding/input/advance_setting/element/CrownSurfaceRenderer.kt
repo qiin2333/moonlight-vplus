@@ -59,12 +59,13 @@ class CrownSurfaceRenderer {
         theme: CrownMaterialTheme?
     ) {
         if (width <= 1f || height <= 1f) return
-        val effectiveStroke = normalizeStroke(thickPx, density)
+        val effectiveStroke = min(normalizeStroke(thickPx, density), min(width, height) * 0.08f)
         val inset = effectiveStroke * 0.5f + 1.5f * density
         if (width <= inset * 2f || height <= inset * 2f) return
 
         surfaceRect.set(inset, inset, width - inset, height - inset)
-        val clampedRadius = radiusPx.coerceIn(0f, min(surfaceRect.width(), surfaceRect.height()) * 0.5f)
+        val normalizedRadius = if (radiusPx <= 0f) 0f else maxOf(radiusPx, 2f * density)
+        val clampedRadius = normalizedRadius.coerceIn(0f, min(surfaceRect.width(), surfaceRect.height()) * 0.5f)
         val scale = 1f - 0.06f * pressProgress.coerceIn(0f, 1f)
         val cx = width * 0.5f
         val cy = height * 0.5f
@@ -282,15 +283,15 @@ class CrownSurfaceRenderer {
         density: Float,
         color: Int
     ) {
-        val r = (1.6f * density).coerceAtLeast(1.5f)
+        val r = (1.7f * density).coerceAtLeast(1.5f)
         val cy = height * 0.80f
         val cx = width * 0.5f
-        val spacing = r * 3.1f
-        fillPaint.shader = null
-        fillPaint.color = withAlpha(color, 0xCC)
-        canvas.drawCircle(cx - spacing, cy, r, fillPaint)
-        canvas.drawCircle(cx, cy, r, fillPaint)
-        canvas.drawCircle(cx + spacing, cy, r, fillPaint)
+        strokePaint.shader = null
+        strokePaint.style = Paint.Style.STROKE
+        strokePaint.strokeWidth = (1f * density).coerceAtLeast(1f)
+        strokePaint.color = withAlpha(color, 0xCC)
+        canvas.drawCircle(cx - r * 0.85f, cy, r, strokePaint)
+        canvas.drawCircle(cx + r * 0.85f, cy, r, strokePaint)
     }
 
     fun drawStickBase(
@@ -311,7 +312,7 @@ class CrownSurfaceRenderer {
         theme: CrownMaterialTheme?
     ) {
         if (outerRadius <= 2f) return
-        val stroke = normalizeStroke(thickPx, density)
+        val stroke = min(normalizeStroke(thickPx, density), outerRadius * 0.12f)
 
         // Backdrop disc
         val bgAlpha = Color.alpha(backgroundColor)
@@ -394,7 +395,7 @@ class CrownSurfaceRenderer {
         theme: CrownMaterialTheme?
     ) {
         if (capRadius <= 2f) return
-        val stroke = normalizeStroke(thickPx, density)
+        val stroke = min(normalizeStroke(thickPx, density), capRadius * 0.15f)
         val activeColor = CrownMaterialTheme.mixColor(normalColor, pressedColor, pressProgress)
 
         val checkpoint = canvas.save()
@@ -474,7 +475,7 @@ class CrownSurfaceRenderer {
             )
             return
         }
-        val stroke = normalizeStroke(thickPx, density)
+        val stroke = min(normalizeStroke(thickPx, density), min(width, height) * 0.08f)
         val pad = stroke * 0.5f + 2f * density
         val w = width - pad * 2f
         val h = height - pad * 2f
@@ -1049,8 +1050,8 @@ class CrownSurfaceRenderer {
         textPaint.isFakeBoldText = true
         textPaint.textAlign = Paint.Align.CENTER
         textPaint.setShadowLayer(2f, 0f, 1f, 0x88000000.toInt())
-        val metrics = textPaint.fontMetrics
-        val baseline = cy - (metrics.ascent + metrics.descent) * 0.5f
+        textPaint.getFontMetrics(fontMetrics)
+        val baseline = cy - (fontMetrics.ascent + fontMetrics.descent) * 0.5f
         canvas.drawText(text, cx, baseline, textPaint)
         textPaint.clearShadowLayer()
     }

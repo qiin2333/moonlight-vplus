@@ -154,6 +154,8 @@ class DigitalSwitchButton(attributesMap: Map<String, Any>,
         }
     }
 
+    override fun getPressVisualProgress(): Float = if (isPressed) 0.55f else 0f
+
     override fun onElementDraw(canvas: Canvas) {
         val density = resources.displayMetrics.density
         val w = width.toFloat()

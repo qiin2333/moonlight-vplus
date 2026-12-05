@@ -116,7 +116,11 @@ class EditGridView(context: Context) : View(context) {
                 marqueeActive = false
                 invalidate()
                 if (event.actionMasked == MotionEvent.ACTION_UP) {
-                    marqueeListener?.invoke(left, top, right, bottom)
+                    if (right - left < 8f && bottom - top < 8f) {
+                        performClick()
+                    } else {
+                        marqueeListener?.invoke(left, top, right, bottom)
+                    }
                 }
                 return true
             }

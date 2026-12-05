@@ -44,6 +44,7 @@
     <string name="crown_multi_distribute_h">水平等距</string>
     <string name="crown_multi_distribute_v">垂直等距</string>
     <string name="crown_multi_mirror">镜像复制</string>
+    <string name="crown_multi_unify_opacity">统一透明度</string>
     <string name="crown_multi_scale_up">+10%</string>
     <string name="crown_multi_scale_down">-10%</string>
     <string name="crown_multi_exit">退出</string>
@@ -59,6 +60,17 @@
     <string name="crown_bundle_moba">MOBA / 动作技能包</string>
     <string name="crown_bundle_desktop">桌面办公快捷组</string>
     <string name="crown_bundle_added">已投放「%1$s」</string>
+
+    <string name="crown_toolbar_grid">网格</string>
+    <string name="crown_ctx_icon">图标</string>
+    <string name="crown_icon_none">无图标</string>
+    <string name="crown_icon_title">图标与内容</string>
+    <string name="crown_content_mode_text">纯文字</string>
+    <string name="crown_content_mode_icon">纯图标</string>
+    <string name="crown_content_mode_icon_text">图标+键位</string>
+    <string name="crown_theme_upgrade_classic">一键升级经典控件</string>
+    <string name="crown_multi_align_right">右对齐</string>
+    <string name="crown_multi_align_top">顶对齐</string>
 
     <string name="crown_inspector_advanced">高级外观与微调</string>
     <string name="crown_inspector_apply_all">应用样式到所有按键</string>

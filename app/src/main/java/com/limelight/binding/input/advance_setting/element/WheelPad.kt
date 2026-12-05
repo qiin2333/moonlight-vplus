@@ -126,7 +126,7 @@ class WheelPad(attributesMap: Map<String, Any>,
 
     private val paintBackground = Paint(Paint.ANTI_ALIAS_FLAG)
     private val paintText = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val paintEdit = Paint()
+    private val paintEdit = Paint(Paint.ANTI_ALIAS_FLAG)
     private val paintCenterText = Paint(Paint.ANTI_ALIAS_FLAG)
     private val paintGlassFill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val paintGlassStroke = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -477,39 +477,11 @@ class WheelPad(attributesMap: Map<String, Any>,
         val centerY = height / 2.0f
         val triggerRadius = getTriggerRadius()
 
-        val bgAlpha = Color.alpha(backgroundColor)
-        val innerGlass = Color.argb(Math.round(bgAlpha * 0.65f),
-            Color.red(backgroundColor), Color.green(backgroundColor), Color.blue(backgroundColor))
-        val outerGlass = Color.argb(Math.round(bgAlpha * 0.92f),
-            Color.red(backgroundColor) / 2, Color.green(backgroundColor) / 2, Color.blue(backgroundColor) / 2)
-
-        if (cachedTriggerShader == null || lastTrigCx != centerX || lastTrigCy != centerY ||
-            lastTrigR != triggerRadius || lastTrigBgColor != backgroundColor) {
-            cachedTriggerShader = RadialGradient(
-                centerX, centerY - triggerRadius * 0.25f, Math.max(1f, triggerRadius * 1.2f),
-                innerGlass, outerGlass, Shader.TileMode.CLAMP)
-            lastTrigCx = centerX
-            lastTrigCy = centerY
-            lastTrigR = triggerRadius
-            lastTrigBgColor = backgroundColor
-        }
-
-        paintGlassFill.shader = cachedTriggerShader
-        paintGlassFill.setShadowLayer(Math.max(4f, thick * 1.2f), 0f, 2f, 0x66000000)
-        canvas.drawCircle(centerX, centerY, triggerRadius, paintGlassFill)
-        paintGlassFill.setShadowLayer(0f, 0f, 0f, 0)
-        paintGlassFill.shader = null
-
-        // 微透外边
-        val glassStroke = Math.max(1.5f, thick * 0.45f)
-        paintGlassStroke.strokeWidth = glassStroke
-        paintGlassStroke.color = scaleAlpha(normalColor, 150)
-        canvas.drawCircle(centerX, centerY, Math.max(1f, triggerRadius - glassStroke / 2f), paintGlassStroke)
-
-        // 内沿微弱白色高光环（玻璃质感）
-        paintGlassStroke.strokeWidth = 1.2f
-        paintGlassStroke.color = 0x2EFFFFFF
-        canvas.drawCircle(centerX, centerY, Math.max(1f, triggerRadius - glassStroke - 2.5f), paintGlassStroke)
+        surfaceRenderer.drawStickCap(
+            canvas, centerX, centerY, triggerRadius, thick.toFloat(),
+            resources.displayMetrics.density, normalColor, pressedColor,
+            if (isPressed) 1f else 0f, currentMaterialTheme
+        )
 
         paintCenterText.setColor(this.centerTextColor)
         val triggerTextSize = (triggerRadius * 2f) * (this.triggerTextSizePercent / 100.0f)

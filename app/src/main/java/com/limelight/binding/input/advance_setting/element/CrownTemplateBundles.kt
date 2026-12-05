@@ -45,6 +45,32 @@ object CrownTemplateBundles {
             return cy.coerceIn(half, (h - half).coerceAtLeast(half))
         }
 
+        fun addCombine(
+            label: String,
+            keys: List<String>,
+            cxRatio: Float,
+            cyRatio: Float,
+            widthDp: Int = 74,
+            heightDp: Int = 38
+        ) {
+            val cv = DigitalCombineButton.getInitialInfo()
+            theme.applyColorsToContentValues(cv)
+            cv.put(Element.COLUMN_STRING_ELEMENT_TEXT, label)
+            cv.put(Element.COLUMN_STRING_ELEMENT_VALUE, keys.getOrNull(0) ?: "null")
+            cv.put(Element.COLUMN_STRING_ELEMENT_UP_VALUE, keys.getOrNull(1) ?: "null")
+            cv.put(Element.COLUMN_STRING_ELEMENT_DOWN_VALUE, keys.getOrNull(2) ?: "null")
+            cv.put(Element.COLUMN_STRING_ELEMENT_LEFT_VALUE, keys.getOrNull(3) ?: "null")
+            cv.put(Element.COLUMN_STRING_ELEMENT_RIGHT_VALUE, keys.getOrNull(4) ?: "null")
+            val bw = dpPx(widthDp)
+            val bh = dpPx(heightDp)
+            cv.put(Element.COLUMN_INT_ELEMENT_WIDTH, bw)
+            cv.put(Element.COLUMN_INT_ELEMENT_HEIGHT, bh)
+            cv.put(Element.COLUMN_INT_ELEMENT_RADIUS, dpPx(10))
+            cv.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX((w * cxRatio).roundToInt(), bw))
+            cv.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY((h * cyRatio).roundToInt(), bh))
+            created.add(insertElement(cv))
+        }
+
         fun addButton(
             label: String,
             valueTag: String,
@@ -82,6 +108,17 @@ object CrownTemplateBundles {
                 ls.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX((w * 0.16f).roundToInt(), lsSize))
                 ls.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY((h * 0.68f).roundToInt(), lsSize))
                 created.add(insertElement(ls))
+
+                val rs = AnalogStick.getInitialInfo()
+                theme.applyColorsToContentValues(rs)
+                rs.put(Element.COLUMN_STRING_ELEMENT_VALUE, "RS")
+                rs.put(Element.COLUMN_STRING_ELEMENT_MIDDLE_VALUE, "g128")
+                rs.put(Element.COLUMN_INT_ELEMENT_WIDTH, lsSize)
+                rs.put(Element.COLUMN_INT_ELEMENT_HEIGHT, lsSize)
+                rs.put(Element.COLUMN_INT_ELEMENT_RADIUS, lsSize / 2)
+                rs.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX((w * 0.84f).roundToInt(), lsSize))
+                rs.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY((h * 0.38f).roundToInt(), lsSize))
+                created.add(insertElement(rs))
 
                 val dpadSize = dpPx(96)
                 val dpad = DigitalPad.getInitialInfo()
@@ -158,10 +195,13 @@ object CrownTemplateBundles {
                 ls.put(Element.COLUMN_INT_ELEMENT_WIDTH, lsSize)
                 ls.put(Element.COLUMN_INT_ELEMENT_HEIGHT, lsSize)
                 ls.put(Element.COLUMN_INT_ELEMENT_RADIUS, lsSize / 2)
+                ls.put(Element.COLUMN_INT_ELEMENT_MODE, 1)
                 ls.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX((w * 0.15f).roundToInt(), lsSize))
                 ls.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY((h * 0.70f).roundToInt(), lsSize))
                 created.add(insertElement(ls))
 
+                addButton("SUM", "k${KeyEvent.KEYCODE_D}", 0.68f, 0.60f, 46)
+                addButton("FLS", "k${KeyEvent.KEYCODE_F}", 0.60f, 0.40f, 46)
                 addButton("ATK", "m3", 0.87f, 0.75f, 62)
                 addButton("Q", "k${KeyEvent.KEYCODE_Q}", 0.75f, 0.76f, 48)
                 addButton("W", "k${KeyEvent.KEYCODE_W}", 0.77f, 0.56f, 48)
@@ -180,6 +220,22 @@ object CrownTemplateBundles {
                 addButton("TAB", "k${KeyEvent.KEYCODE_TAB}", 0.19f, 0.14f, 40, widthDp = 58, heightDp = 36, roundPill = false)
                 addButton("ENTER", "k${KeyEvent.KEYCODE_ENTER}", 0.86f, 0.40f, 44, widthDp = 74, heightDp = 42, roundPill = false)
                 addButton("DEL", "k${KeyEvent.KEYCODE_DEL}", 0.75f, 0.40f, 44, widthDp = 62, heightDp = 42, roundPill = false)
+                addButton("KEY", "PKS", 0.10f, 0.28f, 40, widthDp = 58, heightDp = 36, roundPill = false)
+                addCombine(
+                    "Ctrl+C",
+                    listOf("k${KeyEvent.KEYCODE_CTRL_LEFT}", "k${KeyEvent.KEYCODE_C}"),
+                    0.38f, 0.30f
+                )
+                addCombine(
+                    "Ctrl+V",
+                    listOf("k${KeyEvent.KEYCODE_CTRL_LEFT}", "k${KeyEvent.KEYCODE_V}"),
+                    0.38f, 0.44f
+                )
+                addCombine(
+                    "Alt+Tab",
+                    listOf("k${KeyEvent.KEYCODE_ALT_LEFT}", "k${KeyEvent.KEYCODE_TAB}"),
+                    0.38f, 0.58f
+                )
 
                 val perf = SimplifyPerformance.getInitialInfo(context)
                 val pw = dpPx(140)

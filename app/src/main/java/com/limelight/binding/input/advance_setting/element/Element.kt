@@ -438,7 +438,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         this.elementSelectedCallBack = elementSelectedCallBack
     }
 
-    protected fun getPressVisualProgress(): Float = pressVisualProgress
+    protected open fun getPressVisualProgress(): Float = pressVisualProgress
 
     private fun updatePressAnimation() {
         val now = SystemClock.uptimeMillis()
@@ -649,6 +649,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
                             isClick = false
                             applyCornerResize(rawDx, rawDy)
                             updatePage()
+                            elementController.notifySafeHazard(this)
                             elementController.notifyElementTransformed(this)
                             return true
                         }
@@ -657,7 +658,10 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
                                 isClick = false
                                 elementController.onBeginElementDrag(this)
                             }
-                            if (elementController.isMultiSelectMode() && elementController.isInMultiSelection(this)) {
+                            if (elementController.isBundleDragActive()) {
+                                elementController.moveBundleBy(rawDx.roundToInt(), rawDy.roundToInt())
+                                elementController.notifySafeHazard(this)
+                            } else if (elementController.isMultiSelectMode() && elementController.isInMultiSelection(this)) {
                                 elementController.moveMultiSelectionBy(rawDx.roundToInt(), rawDy.roundToInt())
                             } else {
                                 val snapResult = elementController.snapElementPosition(
@@ -668,6 +672,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
                                 setElementCentralX(snapResult.centralX)
                                 setElementCentralY(snapResult.centralY)
                                 updatePage()
+                                elementController.notifySafeHazard(this)
                                 elementController.notifyElementTransformed(this)
                             }
                         }
@@ -679,7 +684,9 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
                         editColor = EDIT_COLOR_EDIT
                         invalidate()
                         if (!isClick || activeResizeCorner != CORNER_NONE) {
-                            if (elementController.isMultiSelectMode() && elementController.isInMultiSelection(this)) {
+                            if (elementController.isBundleDragActive()) {
+                                elementController.saveBundleDrag()
+                            } else if (elementController.isMultiSelectMode() && elementController.isInMultiSelection(this)) {
                                 elementController.saveMultiSelection()
                             } else {
                                 save()
