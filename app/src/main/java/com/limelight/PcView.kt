@@ -3399,9 +3399,14 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     private var lanEnrollmentUuid: String? = null
     private var lanEnrollmentJob: Job? = null
 
-    private fun runLanEnrollment(uuid: String, onFinished: (() -> Unit)? = null, attempt: () -> Unit) {
+    private fun runLanEnrollment(
+        uuid: String,
+        onFinished: (() -> Unit)? = null,
+        replacePending: Boolean = false,
+        attempt: () -> Unit,
+    ) {
         uiScope.launch {
-            if (lanEnrollmentUuid == uuid && lanEnrollmentJob?.isActive == true) return@launch
+            if (!replacePending && lanEnrollmentUuid == uuid && lanEnrollmentJob?.isActive == true) return@launch
             lanEnrollmentJob?.cancel()
             lanEnrollmentUuid = uuid
             lanEnrollmentJob = launch enrollment@ {
@@ -3415,7 +3420,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 try {
                     do {
                         try {
-                            withContext(Dispatchers.IO) { attempt() }
+                            runInterruptible(Dispatchers.IO) { attempt() }
                             break
                         } catch (pending: LanEnrollmentClient.ApprovalRequired) {
                             if (shownCode != pending.code) {
@@ -3522,7 +3527,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         val address = computer.activeAddress?.address ?: return
         val port = http.httpsPort
         if (port !in 1..65535) return
-        runLanEnrollment(uuid) {
+        runLanEnrollment(uuid, replacePending = true) {
             LanEnrollmentClient.registerAfterPairing(applicationContext, uuid, address,
                 port, certificate, PlatformBinding.getCryptoProvider(applicationContext))
         }
