@@ -71,4 +71,16 @@ class LanEnrolledHostRouteTest {
 
         assertEquals(local, LanEnrolledHostRoute.candidates(host, 47989).last())
     }
+
+    @Test
+    fun savedLanRoutesRemainAvailableForPhysicalNetworkFiltering() {
+        val localRoutes = (1..5).map { octet ->
+            HostRoute(RouteEndpoint("192.168.19.$octet", 47989), httpsPort = 47984,
+                sources = setOf(RouteSource.MDNS))
+        }
+        val host = ComputerDetails().apply { savedRoutes = localRoutes }
+
+        assertEquals(localRoutes, LanEnrolledHostRoute.candidates(host, null))
+    }
+
 }

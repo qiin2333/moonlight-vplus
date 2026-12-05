@@ -5,4 +5,7 @@
     <string name="lan_direct_connect_failed">无法建立异地直连</string>
     <string name="easytier_remote_streaming_tip_label">异地串流说明</string>
     <string name="easytier_remote_streaming_tip">支持异地直连的主机，同网配对一次后，异地可直接点主机卡片串流，无需在这里启动 EasyTier。</string>
+    <string name="lan_enrollment_approval_title">确认异地直连</string>
+    <string name="lan_enrollment_continue_lan">暂不启用，继续同网串流</string>
+    <string name="lan_enrollment_approval">请在 Sunshine 中确认异地直连，核对码 %1$s。</string>
 </resources>

@@ -5,4 +5,7 @@
     <string name="lan_direct_connect_failed">Unable to establish a direct remote connection</string>
     <string name="easytier_remote_streaming_tip_label">Remote streaming help</string>
     <string name="easytier_remote_streaming_tip">For hosts that support remote direct connections, pair once on the same network. When away, open the host card to stream without starting EasyTier here.</string>
+    <string name="lan_enrollment_approval_title">Approve remote access</string>
+    <string name="lan_enrollment_continue_lan">Continue on LAN</string>
+    <string name="lan_enrollment_approval">Approve remote access in Sunshine. Compare code %1$s.</string>
 </resources>

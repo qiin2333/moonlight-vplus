@@ -3,6 +3,8 @@ package com.limelight.utils.easytier
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import java.io.IOException
+import java.io.InputStream
 
 class LanEnrollmentProtocolTest {
     private val hostKey = "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a"
@@ -45,6 +47,28 @@ class LanEnrollmentProtocolTest {
         )
         for (peers in invalid) assertThrows(IllegalArgumentException::class.java) {
             LanEnrollmentProtocol.configuration(config, peers)
+        }
+    }
+
+    @Test
+    fun distinguishesMalformedPayloadsFromReadFailures() {
+        val valid = challengeJson.toByteArray()
+        assertEquals(challengeJson, LanEnrollmentProtocol.readResponse(valid.inputStream(), valid.size.toLong()))
+        val oversized = ByteArray(LanEnrollmentProtocol.MAX_RESPONSE_BYTES + 1)
+        assertThrows(IllegalArgumentException::class.java) {
+            LanEnrollmentProtocol.readResponse(oversized.inputStream(), oversized.size.toLong())
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            LanEnrollmentProtocol.readResponse(oversized.inputStream(), -1)
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            LanEnrollmentProtocol.readResponse(byteArrayOf(0xc3.toByte(), 0x28).inputStream(), -1)
+        }
+        val disconnected = object : InputStream() {
+            override fun read(): Int = throw IOException("Connection lost")
+        }
+        assertThrows(IOException::class.java) {
+            LanEnrollmentProtocol.readResponse(disconnected, -1)
         }
     }
 
