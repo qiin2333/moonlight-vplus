@@ -1,0 +1,183 @@
+package com.limelight.utils.easytier
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import com.limelight.binding.PlatformBinding
+import com.limelight.computers.ComputerManagerService
+import com.limelight.nvstream.http.ComputerDetails
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withContext
+import java.security.cert.X509Certificate
+
+/** Owns the host-list probe lifecycle and publishes only an authenticated warm route. */
+internal class LanDirectPreflight(
+    context: Context,
+    private val scope: CoroutineScope,
+    private val foregroundOpen: StateFlow<Boolean>,
+    private val onReady: (ComputerDetails?) -> Unit
+) {
+    private val app = context.applicationContext
+    private val candidates = MutableStateFlow<Map<String, X509Certificate>>(emptyMap())
+    private val requestedProbe = MutableStateFlow<Retry?>(null)
+    private var eligible = emptyMap<String, X509Certificate>()
+    private var job: Job? = null
+
+    private class Retry(val uuid: String)
+
+    private data class Inputs(
+        val network: Network?,
+        val candidates: Map<String, X509Certificate>,
+        val retry: Retry?,
+        val openingHost: Boolean
+    )
+
+    fun start(binder: ComputerManagerService.ComputerManagerBinder) {
+        if (job?.isActive == true) return
+        val previous = job
+        job = scope.launch {
+            previous?.join()
+            collect(binder)
+        }
+    }
+
+    fun stop() {
+        job?.cancel()
+        requestedProbe.value = null
+    }
+
+    fun updateHost(host: ComputerDetails) {
+        val uuid = host.uuid ?: return
+        val cert = LanEnrolledHostRoute.probeCertificate(host)
+        val current = candidates.value
+        if (current[uuid] != cert) {
+            candidates.value = if (cert == null) current - uuid else current + (uuid to cert)
+        }
+    }
+
+    fun removeHost(uuid: String) {
+        candidates.value -= uuid
+    }
+
+    fun canRetry(host: ComputerDetails): Boolean {
+        val cert = LanEnrolledHostRoute.probeCertificate(host) ?: return false
+        return eligible[host.uuid] == cert
+    }
+
+    fun retry(uuid: String) {
+        requestedProbe.value = Retry(uuid)
+    }
+
+    private suspend fun collect(binder: ComputerManagerService.ComputerManagerBinder) {
+        val connectivity = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val attempted = mutableMapOf<String, X509Certificate>()
+        var network: Network? = null
+        var handledRetry: Retry? = null
+        var warm: LanDirectRuntime.Result.Connected? = null
+
+        suspend fun clearWarm() {
+            val connection = warm ?: return
+            warm = null
+            onReady(null)
+            release(connection)
+        }
+
+        suspend fun monitorWarm(currentNetwork: Network) {
+            val connection = warm ?: return
+            while (withContext(Dispatchers.IO) { LanDirectRuntime.isPreflightReady(connection, currentNetwork) }) {
+                delay(5_000)
+            }
+            clearWarm()
+        }
+
+        try {
+            combine(
+                LanEnrollmentNetwork.activeNetworkChanges(connectivity), candidates,
+                LanEnrollmentStore.activeRevision, requestedProbe, foregroundOpen
+            ) { currentNetwork, hosts, _, retry, openingHost ->
+                Inputs(currentNetwork, hosts, retry, openingHost)
+            }.collectLatest { inputs ->
+                if (network != inputs.network) {
+                    clearWarm()
+                    attempted.clear()
+                    network = inputs.network
+                }
+                val ready = warm?.details
+                if (ready != null && inputs.candidates[ready.uuid] != ready.serverCert) clearWarm()
+                val currentNetwork = inputs.network ?: return@collectLatest
+                if (inputs.openingHost) return@collectLatest
+
+                eligible = withContext(Dispatchers.IO) { enrolledHosts(inputs.candidates) }
+                val retry = inputs.retry?.takeUnless { it === handledRetry }
+                if (retry != null) {
+                    if (retry.uuid !in eligible) {
+                        handledRetry = retry
+                        return@collectLatest
+                    }
+                    clearWarm()
+                    attempted.remove(retry.uuid)
+                }
+                monitorWarm(currentNetwork)
+                val hosts = if (retry == null) eligible else eligible.filterKeys { it == retry.uuid }
+                for ((uuid, certificate) in hosts) {
+                    if (attempted[uuid] == certificate) continue
+                    val attempt = binder.beginVerifiedDirectOpen(uuid, certificate, preflight = true) ?: continue
+                    var connected: LanDirectRuntime.Result.Connected? = null
+                    try {
+                        runInterruptible(Dispatchers.IO) {
+                            connected = LanDirectRuntime.connect(app, attempt) as? LanDirectRuntime.Result.Connected
+                        }
+                        if (attempt.retired || currentNetwork != LanEnrollmentNetwork.activeNetwork(connectivity)) continue
+                        // Cancellation or a network change never counts as a completed attempt.
+                        attempted[uuid] = certificate
+                        if (retry != null) handledRetry = retry
+                        val verified = connected ?: continue
+                        warm = verified
+                        onReady(verified.details)
+                        monitorWarm(currentNetwork)
+                    } finally {
+                        LanDirectRuntime.endOpen(attempt)
+                        if (warm !== connected) connected?.let { release(it) }
+                    }
+                }
+            }
+        } finally {
+            eligible = emptyMap()
+            clearWarm()
+        }
+    }
+
+    private suspend fun release(connection: LanDirectRuntime.Result.Connected) {
+        withContext(NonCancellable + Dispatchers.IO) { LanDirectRuntime.releasePreflight(connection) }
+    }
+
+    private fun enrolledHosts(hosts: Map<String, X509Certificate>): Map<String, X509Certificate> {
+        if (hosts.isEmpty()) return emptyMap()
+        val clientCert = try {
+            PlatformBinding.getCryptoProvider(app).getClientCertificate()
+        } catch (_: Exception) {
+            return emptyMap()
+        } catch (_: LinkageError) {
+            return emptyMap()
+        }
+        return hosts.filter { (uuid, certificate) ->
+            try {
+                LanEnrollmentStore.read(app, uuid, certificate, clientCert) != null
+            } catch (_: Exception) {
+                false
+            } catch (_: LinkageError) {
+                false
+            }
+        }
+    }
+}

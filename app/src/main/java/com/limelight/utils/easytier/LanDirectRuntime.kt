@@ -69,7 +69,7 @@ internal object LanDirectRuntime {
         val uuid = host.uuid ?: return null
         val certificate = host.serverCert ?: return null
         return synchronized(publicationLock) {
-            if (preflight && opening.any { !it.preflight }) return@synchronized null
+            if (preflight && (active != null || opening.any { !it.preflight })) return@synchronized null
             if (!preflight) opening.filter { it.preflight }.forEach { it.retired = true }
             OpenAttempt(host, uuid, certificate, preflight).also { opening.add(it) }
         }

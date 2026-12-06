@@ -81,11 +81,10 @@ import com.limelight.utils.HostCacheKey
 import com.limelight.utils.ConfigurationSyncScheduler
 import com.limelight.utils.Dialog
 import com.limelight.utils.easytier.EasyTierController
+import com.limelight.utils.easytier.LanDirectPreflight
 import com.limelight.utils.easytier.LanDirectRuntime
 import com.limelight.utils.easytier.LanEnrollmentClient
 import com.limelight.utils.easytier.LanEnrolledHostRoute
-import com.limelight.utils.easytier.LanEnrollmentNetwork
-import com.limelight.utils.easytier.LanEnrollmentStore
 import com.limelight.utils.HelpLauncher
 import com.limelight.utils.Iperf3Tester
 import com.limelight.utils.NetHelper
@@ -106,16 +105,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
-import java.security.cert.X509Certificate
-import android.net.ConnectivityManager
-import android.net.Network
 
 import com.google.zxing.integration.android.IntentIntegrator
 
@@ -318,12 +312,12 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     // 主线程作用域，用于收集 ComputerManagerService 的 Flow。onDestroy 时 cancel。
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var pollingCollectJob: Job? = null
-    private val directConnectCandidates = MutableStateFlow<Map<String, X509Certificate>>(emptyMap())
     private val foregroundDirectOpen = MutableStateFlow(false)
-    private val requestedDirectProbe = MutableStateFlow<Pair<String, Long>?>(null)
-    private var directProbeSequence = 0L
-    private var directProbeJob: Job? = null
-    private var eligibleDirectProbes = emptyMap<String, X509Certificate>()
+    private val directPreflight by lazy {
+        LanDirectPreflight(applicationContext, uiScope, foregroundDirectOpen) { host ->
+            pcGridAdapter.setVerifiedDirectHost(host)
+        }
+    }
 
     lateinit var clientName: String
 
@@ -353,7 +347,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
 
         override fun onServiceDisconnected(className: ComponentName) {
             managerBinder = null
-            directProbeJob?.cancel()
+            directPreflight.stop()
             stopComputerUpdates()
         }
     }
@@ -484,8 +478,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         exitGate.cancel()
         inForeground = false
         remoteConnectJob?.cancel()
-        directProbeJob?.cancel()
-        requestedDirectProbe.value = null
+        directPreflight.stop()
         HostRouteLauncher.cancel(this)
         currentAddressDialog?.dismiss()
         stopComputerUpdates()
@@ -1602,12 +1595,8 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
 
     private fun startComputerUpdates() {
         val binder = managerBinder ?: return
-        if (inForeground && directProbeJob?.isActive != true && LanDirectRuntime.isFeatureEnabled()) {
-            val previousProbeJob = directProbeJob
-            directProbeJob = uiScope.launch {
-                previousProbeJob?.join()
-                collectDirectProbes(binder)
-            }
+        if (inForeground && LanDirectRuntime.isFeatureEnabled()) {
+            directPreflight.start(binder)
         }
         if (runningPolling || !inForeground) return
 
@@ -1626,113 +1615,6 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         }
         binder.startPolling()
         runningPolling = true
-    }
-
-    private data class DirectProbeInputs(
-        val network: Network?, val candidates: Map<String, X509Certificate>,
-        val retry: Pair<String, Long>?, val openingHost: Boolean
-    )
-
-    private suspend fun collectDirectProbes(binder: ComputerManagerService.ComputerManagerBinder) {
-        val connectivity = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val attempted = mutableMapOf<String, X509Certificate>()
-        var network: Network? = null
-        var lastRetry: Pair<String, Long>? = null
-        var warm: LanDirectRuntime.Result.Connected? = null
-
-        suspend fun clearWarm() {
-            val connection = warm ?: return
-            warm = null
-            pcGridAdapter.setVerifiedDirectHost(null)
-            withContext(NonCancellable + Dispatchers.IO) { LanDirectRuntime.releasePreflight(connection) }
-        }
-
-        suspend fun monitorWarm(currentNetwork: Network) {
-            val connection = warm ?: return
-            while (withContext(Dispatchers.IO) { LanDirectRuntime.isPreflightReady(connection, currentNetwork) }) {
-                delay(5_000)
-            }
-            clearWarm()
-        }
-
-        try {
-            combine(
-                LanEnrollmentNetwork.activeNetworkChanges(connectivity), directConnectCandidates,
-                LanEnrollmentStore.activeRevision, requestedDirectProbe, foregroundDirectOpen
-            ) { currentNetwork, candidates, _, retry, openingHost ->
-                DirectProbeInputs(currentNetwork, candidates, retry, openingHost)
-            }.collectLatest { inputs ->
-                if (network != inputs.network) {
-                    clearWarm()
-                    attempted.clear()
-                    network = inputs.network
-                }
-                val ready = warm?.details
-                if (ready != null && inputs.candidates[ready.uuid] != ready.serverCert) clearWarm()
-                val currentNetwork = inputs.network ?: return@collectLatest
-                if (inputs.openingHost) return@collectLatest
-
-                eligibleDirectProbes = withContext(Dispatchers.IO) { enrolledDirectCandidates(inputs.candidates) }
-                val retry = inputs.retry?.takeIf { it != lastRetry }
-                if (retry != null) {
-                    if (retry.first !in eligibleDirectProbes) {
-                        lastRetry = retry
-                        return@collectLatest
-                    }
-                    clearWarm()
-                    attempted.remove(retry.first)
-                }
-                monitorWarm(currentNetwork)
-                val candidates = if (retry == null) eligibleDirectProbes
-                    else eligibleDirectProbes.filterKeys { it == retry.first }
-                for ((uuid, certificate) in candidates) {
-                    if (attempted[uuid] == certificate) continue
-                    val attempt = binder.beginVerifiedDirectOpen(uuid, certificate, preflight = true) ?: continue
-                    if (retry != null) lastRetry = retry
-                    attempted[uuid] = certificate
-                    var connected: LanDirectRuntime.Result.Connected? = null
-                    try {
-                        runInterruptible(Dispatchers.IO) {
-                            connected = LanDirectRuntime.connect(applicationContext, attempt)
-                                as? LanDirectRuntime.Result.Connected
-                        }
-                        if (attempt.retired || network != LanEnrollmentNetwork.activeNetwork(connectivity)) continue
-                        warm = connected
-                        if (warm == null) continue
-                        pcGridAdapter.setVerifiedDirectHost(warm?.details)
-                        monitorWarm(currentNetwork)
-                    } finally {
-                        LanDirectRuntime.endOpen(attempt)
-                        if (warm !== connected) connected?.let {
-                            withContext(NonCancellable + Dispatchers.IO) { LanDirectRuntime.releasePreflight(it) }
-                        }
-                    }
-                }
-            }
-        } finally {
-            eligibleDirectProbes = emptyMap()
-            clearWarm()
-        }
-    }
-
-    private fun enrolledDirectCandidates(candidates: Map<String, X509Certificate>): Map<String, X509Certificate> {
-        if (candidates.isEmpty()) return emptyMap()
-        val localCert = try {
-            PlatformBinding.getCryptoProvider(applicationContext).getClientCertificate()
-        } catch (_: Exception) {
-            return emptyMap()
-        } catch (_: LinkageError) {
-            return emptyMap()
-        }
-        return candidates.filter { (uuid, certificate) ->
-            try {
-                LanEnrollmentStore.read(applicationContext, uuid, certificate, localCert) != null
-            } catch (_: Exception) {
-                false
-            } catch (_: LinkageError) {
-                false
-            }
-        }
     }
 
     private fun stopComputerUpdates() {
@@ -1852,15 +1734,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             addNewComputer(details)
         }
 
-        val uuid = details.uuid
-        if (uuid != null && LanDirectRuntime.isFeatureEnabled()) {
-            val certificate = LanEnrolledHostRoute.probeCertificate(details)
-            val candidates = directConnectCandidates.value
-            if (candidates[uuid] != certificate) {
-                directConnectCandidates.value =
-                    if (certificate == null) candidates - uuid else candidates + (uuid to certificate)
-            }
-        }
+        if (LanDirectRuntime.isFeatureEnabled()) directPreflight.updateHost(details)
         debouncedNotifyDataSetChanged()
     }
 
@@ -1898,7 +1772,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
 
         managerBinder?.removeComputer(details)
         DiskAssetLoader(this).deleteAssetsForComputer(details.uuid!!)
-        directConnectCandidates.value -= details.uuid!!
+        directPreflight.removeHost(details.uuid!!)
 
         getSharedPreferences(AppView.HIDDEN_APPS_PREF_FILENAME, MODE_PRIVATE)
                 .edit {
@@ -2660,7 +2534,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
 
     private fun handleAvatarClick(computer: ComputerDetails) {
         if (pcGridAdapter.hasVerifiedDirectHost(computer)) {
-            openRemoteHost(computer, quickStart = true)
+            openRemoteHost(computer, DirectHostAction.QUICK_START)
             return
         }
         if (computer.pairState != PairState.PAIRED ||
@@ -2902,7 +2776,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             }
         }
 
-        if (!directOnline && details.serverCert != null && eligibleDirectProbes[details.uuid] == details.serverCert) {
+        if (!directOnline && directPreflight.canRetry(details)) {
             add(RETRY_DIRECT_PROBE_ID, R.string.lan_direct_retry_probe, sectionStart = true)
         }
         this.add(AppActionSheet.Action(
@@ -3013,12 +2887,12 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 true
             }
             FULL_APP_LIST_ID -> {
-                if (pcGridAdapter.hasVerifiedDirectHost(details)) openRemoteHost(details, showHiddenGames = true)
+                if (pcGridAdapter.hasVerifiedDirectHost(details)) openRemoteHost(details, DirectHostAction.FULL_APP_LIST)
                 else doAppList(details, newlyPaired = false, showHiddenGames = true)
                 true
             }
             RETRY_DIRECT_PROBE_ID -> {
-                details.uuid?.let { requestedDirectProbe.value = it to ++directProbeSequence }
+                details.uuid?.let(directPreflight::retry)
                 true
             }
             RESUME_ID -> {
@@ -3650,9 +3524,9 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         }
     }
 
-    private fun openRemoteHost(
-        computer: ComputerDetails, showHiddenGames: Boolean = false, quickStart: Boolean = false
-    ) {
+    private enum class DirectHostAction { APP_LIST, FULL_APP_LIST, QUICK_START }
+
+    private fun openRemoteHost(computer: ComputerDetails, action: DirectHostAction = DirectHostAction.APP_LIST) {
         if (directConnectPending || !inForeground) return
         val uuid = computer.uuid ?: return
         val binder = managerBinder ?: return
@@ -3689,10 +3563,14 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                             showToast(getString(R.string.lan_direct_connect_failed))
                             return@launch
                         }
-                        // AppView takes over this connection. Its launch normally pauses PcView.
+                        // The app list or quick start takes over this connection.
                         remoteConnectJob = null
-                        if (quickStart) quickStartOnRoute(result.details, strictDirect = true)
-                        else openAppList(result.details, newlyPaired = false, showHiddenGames = showHiddenGames, strictDirect = true)
+                        if (action == DirectHostAction.QUICK_START) {
+                            quickStartOnRoute(result.details, strictDirect = true)
+                        } else {
+                            openAppList(result.details, newlyPaired = false,
+                                showHiddenGames = action == DirectHostAction.FULL_APP_LIST, strictDirect = true)
+                        }
                         handedOff = true
                     }
                 }
