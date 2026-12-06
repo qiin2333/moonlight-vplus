@@ -5,14 +5,21 @@ import android.os.Build
 import com.limelight.binding.PlatformBinding
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.HostRoute
+import com.limelight.nvstream.http.PairingManager.PairState
 import com.limelight.nvstream.http.RouteEndpoint
 import com.limelight.nvstream.http.RouteSource
 import java.net.InetSocketAddress
 import java.security.MessageDigest
+import java.security.cert.X509Certificate
 import javax.net.ssl.SSLSocket
 
 /** A matching private IPv4 prefix alone does not identify the paired LAN. */
 internal object LanEnrolledHostRoute {
+    fun probeCertificate(host: ComputerDetails): X509Certificate? =
+        host.serverCert?.takeIf {
+            host.state != ComputerDetails.State.ONLINE && host.pairState != PairState.NOT_PAIRED
+        }
+
     sealed interface Result {
         data object NotEnrolled : Result
         data object Remote : Result

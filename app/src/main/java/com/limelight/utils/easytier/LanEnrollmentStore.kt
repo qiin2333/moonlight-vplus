@@ -6,6 +6,8 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import androidx.annotation.RequiresApi
 import androidx.core.util.AtomicFile
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -58,6 +60,8 @@ internal data class ExistingLanEnrollment internal constructor(
  */
 internal object LanEnrollmentStore {
     private val lock = Any()
+    private val _activeRevision = MutableStateFlow(0L)
+    val activeRevision = _activeRevision.asStateFlow()
     private const val DIRECTORY = "lan-enrollment-v1"
     private const val ALIAS_PREFIX = "vplus-lan-enrollment-"
     private const val DISCOVERY_PEERS = "discovery_peers"
@@ -140,6 +144,7 @@ internal object LanEnrollmentStore {
             val result = requireNotNull(record(requireNotNull(readStored(context, binding))))
             require(result.clientPublicKeyHex == identity.clientPublicKeyHex) { "Enrollment identity changed" }
             require(result == record(stored)) { "Enrollment configuration was not committed" }
+            _activeRevision.value++
             result
         }) { "Enrollment identity unavailable" }
     }

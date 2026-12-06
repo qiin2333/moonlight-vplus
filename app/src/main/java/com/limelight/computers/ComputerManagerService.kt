@@ -36,6 +36,7 @@ import com.limelight.utils.NetHelper
 import com.limelight.utils.ServerHelper
 import com.limelight.utils.easytier.LanDirectConfig
 import com.limelight.utils.easytier.LanDirectRuntime
+import com.limelight.utils.easytier.LanEnrolledHostRoute
 import com.limelight.utils.easytier.LanEnrollmentNetwork
 
 import kotlinx.coroutines.async
@@ -412,15 +413,19 @@ class ComputerManagerService : Service() {
         fun getComputerSnapshot(uuid: String): ComputerDetails? = captureRouteInspection(uuid)?.host
 
         // Admit the attempt before it waits on native work, using the same lock as pairing retirement.
-        internal fun beginVerifiedDirectOpen(uuid: String, certificate: X509Certificate): LanDirectRuntime.OpenAttempt? =
+        internal fun beginVerifiedDirectOpen(
+            uuid: String, certificate: X509Certificate, preflight: Boolean = false
+        ): LanDirectRuntime.OpenAttempt? =
             synchronized(pollingTuples) {
                 val host = captureRouteInspection(uuid)?.host ?: return@synchronized null
-                if (host.serverCert != certificate) null else LanDirectRuntime.beginOpen(host)
+                if (host.serverCert != certificate ||
+                    (preflight && LanEnrolledHostRoute.probeCertificate(host) == null)) null
+                else LanDirectRuntime.beginOpen(host, preflight)
             }
 
         /** Publish only the identity and local endpoint just verified by the strict runtime. */
         internal fun adoptVerifiedDirect(verified: ComputerDetails, attempt: LanDirectRuntime.OpenAttempt): Boolean {
-            if (!LanDirectRuntime.isFeatureEnabled()) return false
+            if (attempt.preflight || !LanDirectRuntime.isFeatureEnabled()) return false
             val uuid = attempt.uuid
             val tuple = synchronized(pollingTuples) { pollingTuples.firstOrNull { it.computer.uuid == uuid } }
                 ?: return false

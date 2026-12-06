@@ -37,12 +37,14 @@ internal object LanDirectRuntime {
         data class Connected(val details: ComputerDetails, internal val instance: String) : Result
     }
 
-    class OpenAttempt internal constructor(val host: ComputerDetails, val uuid: String, val certificate: X509Certificate) {
+    class OpenAttempt internal constructor(
+        val host: ComputerDetails, val uuid: String, val certificate: X509Certificate, internal val preflight: Boolean
+    ) {
         @Volatile var retired = false
     }
 
     private data class Active(val enrollment: LanEnrollmentRecord, val hostCert: X509Certificate,
-                              val instance: String, val credentialFile: AtomicFile) {
+                              val instance: String, val credentialFile: AtomicFile, val network: Network) {
         @Volatile var retired = false
         var pendingOpens = 0
         var handedOff = false
@@ -51,6 +53,7 @@ internal object LanDirectRuntime {
 
     // Keep one native instance alive across several native NAT-probing retries.
     private const val CONNECT_TIMEOUT_MS = 65_000L
+    private const val PREFLIGHT_TIMEOUT_MS = 20_000L
     private const val ROUTE_POLL_INTERVAL_MS = 300L
     private const val SOCKET_TIMEOUT_MS = 1_000
     private val lock = Any()
@@ -59,13 +62,16 @@ internal object LanDirectRuntime {
     private val publicationLock = Any()
     private val opening = mutableSetOf<OpenAttempt>()
     @Volatile private var active: Active? = null
+    @Volatile private var warmed: Active? = null
 
     /** Called while the host service has validated the current pairing. */
-    fun beginOpen(host: ComputerDetails): OpenAttempt? {
+    fun beginOpen(host: ComputerDetails, preflight: Boolean = false): OpenAttempt? {
         val uuid = host.uuid ?: return null
         val certificate = host.serverCert ?: return null
         return synchronized(publicationLock) {
-            OpenAttempt(host, uuid, certificate).also { opening.add(it) }
+            if (preflight && opening.any { !it.preflight }) return@synchronized null
+            if (!preflight) opening.filter { it.preflight }.forEach { it.retired = true }
+            OpenAttempt(host, uuid, certificate, preflight).also { opening.add(it) }
         }
     }
 
@@ -98,6 +104,8 @@ internal object LanDirectRuntime {
     fun connect(context: Context, attempt: OpenAttempt): Result = synchronized(lock) {
         if (attempt.shouldStop()) return@synchronized Result.Failed
         if (!isFeatureEnabled()) return@synchronized Result.Failed
+        // A probe never preempts a route already opened by the user.
+        if (attempt.preflight && active != null) return@synchronized Result.Failed
         val host = attempt.host
         val hostUuid = attempt.uuid
         val hostCert = attempt.certificate
@@ -109,28 +117,34 @@ internal object LanDirectRuntime {
             val pin = LanEnrollmentProof.decodeHex(record.hostCertificateSha256)
             val tls = EnrollmentTlsTrust.create(pin, arrayOf(EnrollmentTlsTrust.clientKeyManager(crypto)))
             try {
-                val current = active
+                val connectivity = application.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                val attemptNetwork = LanEnrollmentNetwork.activeNetwork(connectivity) ?: return@synchronized Result.Failed
+                val current = active ?: warmed
                 if (current != null && !current.retired && current.enrollment == record && current.hostCert == hostCert &&
-                    hasDirectRoute(current) && acceptsPinnedHost(tls.context.socketFactory, current.port)) {
+                    current.network == attemptNetwork && hasDirectRoute(current) &&
+                    acceptsPinnedHost(tls.context.socketFactory, current.port) &&
+                    LanEnrollmentNetwork.activeNetwork(connectivity) == attemptNetwork && hasDirectRoute(current)) {
                     val result = Result.Connected(throughDirectConnection(host, current.port), current.instance)
                     return@synchronized publishIfCurrent(attempt) {
                         if (current.retired) Result.Failed else {
-                            current.pendingOpens++
+                            if (!attempt.preflight) {
+                                if (warmed === current) warmed = null
+                                active = current
+                                current.pendingOpens++
+                            }
                             result
                         }
                     } ?: Result.Failed
                 }
                 if (attempt.shouldStop()) return@synchronized Result.Failed
-                val connectivity = application.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-                val attemptNetwork = LanEnrollmentNetwork.activeNetwork(connectivity) ?: return@synchronized Result.Failed
-                if (!stopLocked() || !isVerifiedNativeRuntime(application) ||
+                if (!stopWarmedLocked() || (!attempt.preflight && !stopLocked()) || !isVerifiedNativeRuntime(application) ||
                     !hasNonOverlappingNetwork(connectivity, attemptNetwork, record.clientVirtualIpv4) ||
                     LanEnrollmentNetwork.activeNetwork(connectivity) != attemptNetwork) {
                     return@synchronized Result.Failed
                 }
                 val instance = "vplus-lan-${UUID.randomUUID()}"
                 val file = AtomicFile(File(application.noBackupFilesDir, "$instance-public-host.json"))
-                val path = Active(record, hostCert, instance, file)
+                val path = Active(record, hostCert, instance, file, attemptNetwork)
                 var startAttempted = false
                 try {
                     val publicKey = Base64.toBase64String(LanEnrollmentProof.decodeHex(record.hostPublicKeyHex))
@@ -155,18 +169,22 @@ internal object LanDirectRuntime {
                     }
                     val result = Result.Connected(throughDirectConnection(host, path.port), path.instance)
                     publishIfCurrent(attempt) {
-                        path.pendingOpens++
-                        active = path
+                        if (attempt.preflight) {
+                            warmed = path
+                        } else {
+                            path.pendingOpens++
+                            active = path
+                        }
                         result
                     } ?: Result.Failed
                 } finally {
-                    if (active !== path) {
+                    if (active !== path && warmed !== path) {
                         if (!startAttempted || deleteNativeInstance(instance)) {
                             file.delete()
                         } else {
                             // Keep ownership until a later attempt can confirm the stop.
                             path.retired = true
-                            active = path
+                            if (attempt.preflight) warmed = path else active = path
                             LimeLog.warning("Could not stop the unfinished EasyTier direct instance")
                         }
                     }
@@ -182,6 +200,35 @@ internal object LanDirectRuntime {
         } catch (_: LinkageError) {
             Result.Failed
         }
+    }
+
+    @WorkerThread
+    fun releasePreflight(connection: Result.Connected) = synchronized(lock) {
+        if (warmed?.instance == connection.instance) stopWarmedLocked()
+    }
+
+    @WorkerThread
+    fun isPreflightReady(connection: Result.Connected, network: Network): Boolean = synchronized(lock) {
+        val path = warmed ?: return@synchronized false
+        if (path.instance != connection.instance || path.retired || path.network != network) return@synchronized false
+        try {
+            hasDirectRoute(path)
+        } catch (_: Exception) {
+            false
+        } catch (_: LinkageError) {
+            false
+        }
+    }
+
+    private fun stopWarmedLocked(): Boolean {
+        val current = warmed ?: return true
+        if (!deleteNativeInstance(current.instance)) {
+            current.retired = true
+            return false
+        }
+        warmed = null
+        current.credentialFile.delete()
+        return true
     }
 
     /** Close an abandoned instance only after every pending opener has released it. */
@@ -201,12 +248,14 @@ internal object LanDirectRuntime {
             opening.forEach { attempt ->
                 if (attempt.uuid == hostUuid && attempt.certificate == hostCert) attempt.retired = true
             }
-            active?.takeIf { it.enrollment.hostUuid == hostUuid && it.hostCert == hostCert }
-                ?.also { it.retired = true }
-        } ?: return
+            listOfNotNull(active, warmed).filter { it.enrollment.hostUuid == hostUuid && it.hostCert == hostCert }
+                .onEach { it.retired = true }
+        }
+        if (path.isEmpty()) return
         scope.launch {
             synchronized(lock) {
-                if (active === path && !stopLocked()) LimeLog.warning("Could not stop the retired EasyTier direct instance")
+                if (path.any { active === it } && !stopLocked()) LimeLog.warning("Could not stop the retired EasyTier direct instance")
+                if (path.any { warmed === it } && !stopWarmedLocked()) LimeLog.warning("Could not stop the retired EasyTier probe")
             }
         }
     }
@@ -236,7 +285,7 @@ internal object LanDirectRuntime {
     private fun awaitPinnedHost(socketFactory: SSLSocketFactory, path: Active,
                                 connectivity: ConnectivityManager, attemptNetwork: Network, attempt: OpenAttempt): Boolean {
         val started = SystemClock.elapsedRealtime()
-        val deadline = started + CONNECT_TIMEOUT_MS
+        val deadline = started + if (attempt.preflight) PREFLIGHT_TIMEOUT_MS else CONNECT_TIMEOUT_MS
         var sawPeer = false
         var sawHostRoute = false
         var sawDirectRoute = false
