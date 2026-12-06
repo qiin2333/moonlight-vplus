@@ -84,6 +84,7 @@ import com.limelight.utils.easytier.EasyTierController
 import com.limelight.utils.easytier.LanDirectPreflight
 import com.limelight.utils.easytier.LanDirectRuntime
 import com.limelight.utils.easytier.LanEnrollmentClient
+import com.limelight.utils.easytier.LanEnrollmentStore
 import com.limelight.utils.easytier.LanEnrolledHostRoute
 import com.limelight.utils.HelpLauncher
 import com.limelight.utils.Iperf3Tester
@@ -314,7 +315,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     private var pollingCollectJob: Job? = null
     private val foregroundDirectOpen = MutableStateFlow(false)
     private val directPreflight by lazy {
-        LanDirectPreflight(applicationContext, uiScope, foregroundDirectOpen) { host ->
+        LanDirectPreflight(applicationContext, uiScope, foregroundDirectOpen, ::showDirectProbeResult) { host ->
             pcGridAdapter.setVerifiedDirectHost(host)
         }
     }
@@ -2556,7 +2557,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             }
             if (!inForeground) return@launch
             if (strictDirect && LanDirectRuntime.activeAddress(computer) != computer.activeAddress) {
-                showToast(getString(R.string.lan_direct_connect_failed))
+                showDirectRetry { openRemoteHost(computer, DirectHostAction.QUICK_START) }
                 return@launch
             }
             if (app == null) {
@@ -2571,7 +2572,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             }
             if (!inForeground) return@launch
             if (strictDirect && LanDirectRuntime.activeAddress(computer) != computer.activeAddress) {
-                showToast(getString(R.string.lan_direct_connect_failed))
+                showDirectRetry { openRemoteHost(computer, DirectHostAction.QUICK_START) }
                 return@launch
             }
             if (secondaryScreen) {
@@ -2892,7 +2893,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 true
             }
             RETRY_DIRECT_PROBE_ID -> {
-                details.uuid?.let(directPreflight::retry)
+                details.uuid?.let(::retryDirectProbe)
                 true
             }
             RESUME_ID -> {
@@ -2908,7 +2909,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 true
             }
             VIEW_DETAILS_ID -> {
-                Dialog.displayDetailsDialog(this, getString(R.string.title_details), details.toString(), false)
+                showHostDetails(details)
                 true
             }
             TEST_NETWORK_ID -> {
@@ -3401,7 +3402,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             }
             when (route) {
                 LanEnrolledHostRoute.Result.NotEnrolled -> openHostNormally(current)
-                LanEnrolledHostRoute.Result.Failed -> showToast(getString(R.string.lan_direct_connect_failed))
+                LanEnrolledHostRoute.Result.Failed -> showDirectRetry { openEnrolledHost(current) }
                 LanEnrolledHostRoute.Result.Remote -> openRemoteHost(current)
                 is LanEnrolledHostRoute.Result.VerifiedLan -> {
                     if (route.isCurrent() && current.knownRoutes().any { it.endpoint == route.route.endpoint }) {
@@ -3452,7 +3453,8 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         uuid: String,
         onFinished: (() -> Unit)? = null,
         replacePending: Boolean = false,
-        attempt: () -> Unit,
+        onActivation: ((Int) -> Unit)? = null,
+        attempt: () -> Boolean,
     ) {
         uiScope.launch {
             val current = pendingLanEnrollment
@@ -3475,12 +3477,17 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
 
                 val deadline = SystemClock.elapsedRealtime() + 180_000
                 var shownCode: String? = null
+                var resultMessage = R.string.lan_pair_local_available
                 try {
                     do {
                         try {
-                            runInterruptible(Dispatchers.IO) { attempt() }
+                            resultMessage = if (runInterruptible(Dispatchers.IO) { attempt() }) {
+                                R.string.lan_pair_direct_ready
+                            } else R.string.lan_pair_local_available
                             break
                         } catch (pending: LanEnrollmentClient.ApprovalRequired) {
+                            resultMessage = R.string.lan_pair_direct_pending
+                            if (onActivation != null && !inForeground) break
                             if (shownCode != pending.code) {
                                 shownCode = pending.code
                                 val message = getString(R.string.lan_enrollment_approval, pending.code)
@@ -3495,6 +3502,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                                         .setCancelable(false)
                                         .setNegativeButton(action) { _, _ ->
                                             this@enrollment.cancel()
+                                            onActivation?.invoke(R.string.lan_pair_local_available)
                                             continueOnLan()
                                         }
                                         .show()
@@ -3507,9 +3515,11 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                             throw cancelled
                         } catch (_: Exception) {
                             LimeLog.warning("LAN enrollment could not be completed")
+                            resultMessage = R.string.lan_pair_local_available
                             break
                         } catch (_: LinkageError) {
                             LimeLog.warning("LAN enrollment is unavailable on this device")
+                            resultMessage = R.string.lan_pair_local_available
                             break
                         }
                     } while (SystemClock.elapsedRealtime() < deadline)
@@ -3517,6 +3527,11 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                     pendingEnrollment.confirmation?.dismiss()
                     if (pendingLanEnrollment === pendingEnrollment) pendingLanEnrollment = null
                 }
+                onActivation?.invoke(
+                    if (resultMessage == R.string.lan_pair_direct_pending && SystemClock.elapsedRealtime() >= deadline) {
+                        R.string.lan_pair_local_available
+                    } else resultMessage
+                )
                 continueOnLan()
             }
             pendingLanEnrollment = pendingEnrollment
@@ -3525,6 +3540,51 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     }
 
     private enum class DirectHostAction { APP_LIST, FULL_APP_LIST, QUICK_START }
+
+    private fun retryDirectProbe(uuid: String) {
+        showToast(getString(R.string.lan_direct_probe_running))
+        directPreflight.retry(uuid)
+    }
+
+    private fun showDirectProbeResult(uuid: String, ready: Boolean) {
+        if (!inForeground || isFinishing || isDestroyed || managerBinder?.getComputerSnapshot(uuid) == null) return
+        if (ready) showToast(getString(R.string.lan_direct_probe_ready))
+        else showDirectRetry { retryDirectProbe(uuid) }
+    }
+
+    private fun showDirectRetry(retry: () -> Unit) {
+        if (!inForeground || isFinishing || isDestroyed) return
+        AlertDialog.Builder(this, R.style.AppDialogStyle)
+            .setTitle(R.string.lan_direct_connect_failed)
+            .setMessage(R.string.lan_direct_retry_message)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.lan_direct_retry_action) { _, _ -> retry() }
+            .show()
+    }
+
+    private fun showHostDetails(computer: ComputerDetails) {
+        val uuid = computer.uuid
+        val certificate = computer.serverCert
+        if (!LanDirectRuntime.isFeatureEnabled() || uuid == null || certificate == null) {
+            Dialog.displayDetailsDialog(this, getString(R.string.title_details), computer.toString(), false)
+            return
+        }
+        uiScope.launch {
+            val active = withContext(Dispatchers.IO) {
+                try {
+                    val clientCert = PlatformBinding.getCryptoProvider(applicationContext).getClientCertificate()
+                    LanEnrollmentStore.read(applicationContext, uuid, certificate, clientCert) != null
+                } catch (_: Exception) {
+                    false
+                } catch (_: LinkageError) {
+                    false
+                }
+            }
+            if (!inForeground || managerBinder?.getComputerSnapshot(uuid)?.serverCert != certificate) return@launch
+            val status = getString(if (active) R.string.lan_direct_status_ready else R.string.lan_direct_status_unavailable)
+            Dialog.displayDetailsDialog(this@PcView, getString(R.string.title_details), "$status\n\n$computer", false)
+        }
+    }
 
     private fun openRemoteHost(computer: ComputerDetails, action: DirectHostAction = DirectHostAction.APP_LIST) {
         if (directConnectPending || !inForeground) return
@@ -3544,8 +3604,13 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             var opening: LanDirectRuntime.OpenAttempt? = null
             var connected: LanDirectRuntime.Result.Connected? = null
             var handedOff = false
+            var failed = false
             try {
-                val admitted = binder.beginVerifiedDirectOpen(uuid, certificate) ?: return@launch
+                val admitted = binder.beginVerifiedDirectOpen(uuid, certificate)
+                if (admitted == null) {
+                    failed = true
+                    return@launch
+                }
                 opening = admitted
                 val result = runInterruptible(Dispatchers.IO) {
                     LanDirectRuntime.connect(applicationContext, admitted).also {
@@ -3555,12 +3620,12 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 }
                 if (admitted.retired || !isCurrent()) return@launch
                 when (result) {
-                    LanDirectRuntime.Result.Failed -> showToast(getString(R.string.lan_direct_connect_failed))
+                    LanDirectRuntime.Result.Failed -> failed = true
                     is LanDirectRuntime.Result.Connected -> {
                         val adopted = runInterruptible(Dispatchers.IO) { binder.adoptVerifiedDirect(result.details, admitted) }
                         if (admitted.retired || !isCurrent()) return@launch
                         if (!adopted) {
-                            showToast(getString(R.string.lan_direct_connect_failed))
+                            failed = true
                             return@launch
                         }
                         // The app list or quick start takes over this connection.
@@ -3584,6 +3649,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 } finally {
                     remoteConnectJob = null
                     directConnectPending = false
+                    if (failed && isActive && isCurrent()) showDirectRetry { openRemoteHost(computer, action) }
                 }
             }
         }
@@ -3598,7 +3664,11 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         val address = computer.activeAddress?.address ?: return
         val port = http.httpsPort
         if (port !in 1..65535) return
-        runLanEnrollment(uuid, replacePending = true) {
+        runLanEnrollment(uuid, replacePending = true, onActivation = { message ->
+            if (!isFinishing && !isDestroyed && managerBinder?.getComputerSnapshot(uuid)?.serverCert == certificate) {
+                Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
+            }
+        }) {
             LanEnrollmentClient.registerAfterPairing(applicationContext, uuid, address,
                 port, certificate, PlatformBinding.getCryptoProvider(applicationContext))
         }

@@ -45,6 +45,8 @@ import com.limelight.nvstream.http.parseRouteAddress
 import com.limelight.ui.UiDismissKeyHandler
 import com.limelight.utils.AppActionSheet
 import com.limelight.utils.NetHelper
+import com.limelight.utils.easytier.LanDirectConfig
+import com.limelight.utils.easytier.LanDirectRuntime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -58,9 +60,14 @@ internal fun routeAddressError(input: String): Int {
     } else R.string.host_route_invalid
 }
 
+internal fun ComputerDetails.selectableHostRoutes(): List<HostRoute> =
+    knownRoutes().filterNot {
+        it.endpoint.host == LanDirectConfig.LOOPBACK && RouteSource.MANUAL !in it.sources
+    }
+
 internal fun hostRoutePreferenceName(context: Context, computer: ComputerDetails): String {
-    val preferred = computer.preferredRoute ?: return context.getString(R.string.host_route_auto)
-    return computer.knownRoutes().find { it.endpoint == preferred }?.label ?: preferred.toString()
+    val route = computer.selectableHostRoutes().firstOrNull { it.endpoint == computer.preferredRoute }
+    return route?.let { it.label ?: it.endpoint.toString() } ?: context.getString(R.string.host_route_auto)
 }
 
 internal fun HostRoute.displayName(context: Context): String = label ?: when {
@@ -78,12 +85,12 @@ internal fun showHostRouteSheet(context: Context, computer: ComputerDetails, bin
     var adding by mutableStateOf(false)
     dialog = AppActionSheet.showCustom(context) {
         val scope = rememberCoroutineScope()
-        var routes by remember { mutableStateOf(computer.knownRoutes()) }
+        var routes by remember { mutableStateOf(computer.selectableHostRoutes()) }
         var results by remember { mutableStateOf(emptyMap<RouteEndpoint, RouteProbeResult>()) }
         var revision by remember { mutableIntStateOf(0) }
         var checking by remember { mutableStateOf(false) }
         var writing by remember { mutableStateOf(false) }
-        val preferred = computer.preferredRoute
+        val preferred = computer.preferredRoute?.takeIf { preferred -> routes.any { it.endpoint == preferred } }
         val selected = preferred?.takeUnless { computer.ipv6Disabled && ':' in it.host }
         val focus = remember { FocusRequester() }
         val input = LocalInputModeManager.current
@@ -136,13 +143,16 @@ internal fun showHostRouteSheet(context: Context, computer: ComputerDetails, bin
                 if (adding) {
                     RouteAddressEditor(focus, writing, routes, onCancel = { adding = false }) { endpoint, label ->
                         persist({ binder.addManualRoute(uuid, endpoint, label) }) {
-                            routes = binder.getComputerSnapshot(uuid)?.knownRoutes() ?: routes
+                            routes = binder.getComputerSnapshot(uuid)?.selectableHostRoutes() ?: routes
                             adding = false
                         }
                     }
                 } else {
                     val active = RouteEndpoint.fromLegacy(computer.activeAddress)
-                    val knownGood = results[active]?.takeIf { it.reachable } ?: results.values.firstOrNull { it.reachable }
+                    val direct = LanDirectRuntime.activeAddress(computer)?.let(RouteEndpoint::fromLegacy)
+                    val knownGood = results[active]?.takeIf { result ->
+                        result.reachable && routes.any { it.endpoint == result.route.endpoint }
+                    } ?: routes.firstNotNullOfOrNull { results[it.endpoint]?.takeIf { result -> result.reachable } }
                     val first = knownGood?.route ?: routes.firstOrNull {
                         checking && it.endpoint == active && computer.state == ComputerDetails.State.ONLINE &&
                             !(computer.ipv6Disabled && ':' in it.endpoint.host)
@@ -150,7 +160,8 @@ internal fun showHostRouteSheet(context: Context, computer: ComputerDetails, bin
                     Column(Modifier.selectableGroup()) {
                         AppActionSheet.ActionSheetRow(
                             AppActionSheet.Action(-1, stringResource(R.string.host_route_auto),
-                                description = first?.let { stringResource(R.string.host_route_priority, it.displayName(context)) }
+                                description = if (direct != null && direct == active) stringResource(R.string.lan_direct_active_route)
+                                    else first?.let { stringResource(R.string.host_route_priority, it.displayName(context)) }
                                     ?: stringResource(R.string.host_route_waiting),
                                 checked = preferred == null, enabled = !writing),
                             modifier = if (selected == null || routes.none { it.endpoint == selected }) Modifier.focusRequester(focus) else Modifier,

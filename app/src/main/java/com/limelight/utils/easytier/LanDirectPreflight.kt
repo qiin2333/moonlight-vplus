@@ -25,6 +25,7 @@ internal class LanDirectPreflight(
     context: Context,
     private val scope: CoroutineScope,
     private val foregroundOpen: StateFlow<Boolean>,
+    private val onManualResult: (uuid: String, ready: Boolean) -> Unit,
     private val onReady: (ComputerDetails?) -> Unit
 ) {
     private val app = context.applicationContext
@@ -114,14 +115,23 @@ internal class LanDirectPreflight(
                 }
                 val ready = warm?.details
                 if (ready != null && inputs.candidates[ready.uuid] != ready.serverCert) clearWarm()
-                val currentNetwork = inputs.network ?: return@collectLatest
                 if (inputs.openingHost) return@collectLatest
+                val retry = inputs.retry?.takeUnless { it === handledRetry }
+                val currentNetwork = inputs.network
+                fun reportManualResult(ready: Boolean) {
+                    if (retry == null) return
+                    handledRetry = retry
+                    onManualResult(retry.uuid, ready)
+                }
+                if (currentNetwork == null) {
+                    reportManualResult(false)
+                    return@collectLatest
+                }
 
                 eligible = withContext(Dispatchers.IO) { enrolledHosts(inputs.candidates) }
-                val retry = inputs.retry?.takeUnless { it === handledRetry }
                 if (retry != null) {
                     if (retry.uuid !in eligible) {
-                        handledRetry = retry
+                        reportManualResult(false)
                         return@collectLatest
                     }
                     clearWarm()
@@ -131,7 +141,11 @@ internal class LanDirectPreflight(
                 val hosts = if (retry == null) eligible else eligible.filterKeys { it == retry.uuid }
                 for ((uuid, certificate) in hosts) {
                     if (attempted[uuid] == certificate) continue
-                    val attempt = binder.beginVerifiedDirectOpen(uuid, certificate, preflight = true) ?: continue
+                    val attempt = binder.beginVerifiedDirectOpen(uuid, certificate, preflight = true)
+                    if (attempt == null) {
+                        reportManualResult(false)
+                        continue
+                    }
                     var connected: LanDirectRuntime.Result.Connected? = null
                     try {
                         runInterruptible(Dispatchers.IO) {
@@ -140,7 +154,7 @@ internal class LanDirectPreflight(
                         if (attempt.retired || currentNetwork != LanEnrollmentNetwork.activeNetwork(connectivity)) continue
                         // Cancellation or a network change never counts as a completed attempt.
                         attempted[uuid] = certificate
-                        if (retry != null) handledRetry = retry
+                        reportManualResult(connected != null)
                         val verified = connected ?: continue
                         warm = verified
                         onReady(verified.details)

@@ -48,18 +48,17 @@ internal object LanEnrollmentClient {
     }
 
     /** Try the saved LAN routes when the user opens an already paired host. */
-    fun enrollPairedHost(context: Context, host: ComputerDetails, crypto: LimelightCryptoProvider) {
-        if (!LanDirectRuntime.isFeatureEnabled()) return
-        val uuid = host.uuid ?: return
-        val certificate = host.serverCert ?: return
+    fun enrollPairedHost(context: Context, host: ComputerDetails, crypto: LimelightCryptoProvider): Boolean {
+        if (!LanDirectRuntime.isFeatureEnabled()) return false
+        val uuid = host.uuid ?: return false
+        val certificate = host.serverCert ?: return false
         var failure: IOException? = null
         for ((route, lease) in LanEnrolledHostRoute.lanCandidates(context, host, enrolledHttpPort = null)) {
             val address = route.endpoint.host
             try {
-                synchronized(enrollmentLock) {
+                return synchronized(enrollmentLock) {
                     register(context, uuid, address, route.httpsPort, certificate, crypto, lease)
                 }
-                return
             } catch (error: IOException) {
                 // Retry transport failures on another saved LAN route.
                 // A malformed response or changed pairing or host key ends enrollment.
@@ -67,6 +66,7 @@ internal object LanEnrollmentClient {
             }
         }
         failure?.let { throw it }
+        return false
     }
 
     private fun register(
@@ -78,7 +78,7 @@ internal object LanEnrollmentClient {
         crypto: LimelightCryptoProvider,
         lease: LanEnrollmentNetwork.Lease,
         allowHostKeyChange: Boolean = false
-    ) {
+    ): Boolean {
         require(httpsPort in 1..65535) { "Invalid paired HTTPS port" }
         val pinned = MessageDigest.getInstance("SHA-256").digest(pairedCertificate.encoded)
         val database = ComputerDatabaseManager(context.applicationContext)
@@ -118,7 +118,7 @@ internal object LanEnrollmentClient {
                 } else {
                     LanEnrollmentProtocol.challenge(body)
                 }
-            } ?: return
+            } ?: return false
             lease.requireCurrent()
             // Sunshine accepts this challenge only from a currently authorized LAN client.
             val identity = existing?.identity ?: LanEnrollmentStore.prepare(context, hostUuid, pairedCertificate, clientCert)
@@ -151,6 +151,7 @@ internal object LanEnrollmentClient {
                 currentDatabase.close()
             }
             LanEnrollmentStore.activate(context, identity, configuration, existing)
+            return true
         } finally {
             client.dispatcher.cancelAll()
             client.connectionPool.evictAll()
