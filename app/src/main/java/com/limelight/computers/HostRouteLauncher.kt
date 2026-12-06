@@ -66,6 +66,11 @@ internal object HostRouteLauncher {
         val host = binder.getComputerSnapshot(uuid) ?: return onCancel()
         host.hotAutomaticRoute(forPairing)?.let { return onReady(host.forRoute(it)) }
 
+        fun currentPreferredHost(preferred: RouteEndpoint): ComputerDetails? =
+            binder.getComputerSnapshot(uuid)?.takeIf {
+                it.serverCert == host.serverCert && it.preferredRoute == preferred
+            }
+
         val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 val preferred = host.preferredRoute
@@ -75,9 +80,8 @@ internal object HostRouteLauncher {
                     }
                     if (activity.isFinishing || activity.isDestroyed) return@launch
                     val session = fixed?.computer
-                    val latestPreferred = binder.getComputerSnapshot(uuid)
-                    if (latestPreferred == null || latestPreferred.preferredRoute != preferred ||
-                        latestPreferred.serverCert != host.serverCert) {
+                    val latestPreferred = currentPreferredHost(preferred)
+                    if (latestPreferred == null) {
                         onCancel()
                         return@launch
                     }
@@ -104,9 +108,8 @@ internal object HostRouteLauncher {
                     val canTryDirect = latest != null && directFallback?.canTry?.invoke(latest) == true
                     if (activity.isFinishing || activity.isDestroyed) return@launch
                     val choice = chooseFallback(activity, preferredName, reachable, canTryDirect)
-                    val currentHost = binder.getComputerSnapshot(uuid)
-                    if (currentHost == null || currentHost.serverCert != host.serverCert ||
-                        currentHost.preferredRoute != preferred || activity.isFinishing || activity.isDestroyed) {
+                    val currentHost = currentPreferredHost(preferred)
+                    if (currentHost == null || activity.isFinishing || activity.isDestroyed) {
                         onCancel()
                         return@launch
                     }

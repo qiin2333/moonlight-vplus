@@ -577,7 +577,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         )
 
         pcGridAdapter = PcGridAdapter(this, PreferenceConfiguration.readPreferences(this))
-        pcGridAdapter.onAvatarClick = ::handleAvatarClick
+        pcGridAdapter.onAvatarClick = { openHost(it, DirectHostAction.QUICK_START) }
 
         initShakeDetector()
         registerBackgroundReceiver()
@@ -2548,8 +2548,6 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         startActivity(i)
     }
 
-    private fun handleAvatarClick(computer: ComputerDetails) = openHost(computer, DirectHostAction.QUICK_START)
-
     private suspend fun resolveQuickStartApp(computer: ComputerDetails): NvApp? = withContext(Dispatchers.IO) {
         if (computer.runningGameId != 0) getNvAppById(computer.runningGameId, computer.uuid!!)
         else getDefaultQuickStartApp(computer)
@@ -3405,20 +3403,14 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             }
             pcGridAdapter.hasVerifiedDirectHost(current) -> openRemoteHost(current, action)
             LanDirectRuntime.isFeatureEnabled() && current.serverCert != null && current.pairState != PairState.NOT_PAIRED ->
-                openEnrolledHost(current, action)
+                openEnrolledHost(current, action, binder)
             else -> openHostNormally(current, action)
         }
     }
 
-    private fun openEnrolledHost(computer: ComputerDetails, action: DirectHostAction) {
-        if (directConnectPending) return
-        val uuid = computer.uuid ?: return
-        val binder = managerBinder ?: return
-        val snapshot = binder.getComputerSnapshot(uuid) ?: return
-        if (snapshot.preferredRoute != null) {
-            openHost(snapshot, action)
-            return
-        }
+    private fun openEnrolledHost(snapshot: ComputerDetails, action: DirectHostAction,
+                                 binder: ComputerManagerService.ComputerManagerBinder) {
+        val uuid = snapshot.uuid ?: return
         directConnectPending = true
         uiScope.launch {
             var spinner: SpinnerDialog? = null
@@ -3661,7 +3653,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         }
     }
 
-    private fun openRemoteHost(computer: ComputerDetails, action: DirectHostAction = DirectHostAction.APP_LIST) {
+    private fun openRemoteHost(computer: ComputerDetails, action: DirectHostAction) {
         if (directConnectPending || !inForeground) return
         val uuid = computer.uuid ?: return
         val binder = managerBinder ?: return

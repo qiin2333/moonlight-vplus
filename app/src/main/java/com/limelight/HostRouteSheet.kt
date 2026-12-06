@@ -141,7 +141,7 @@ internal fun showHostRouteSheet(context: Context, computer: ComputerDetails, bin
         LaunchedEffect(revision) {
             checking = true
             try {
-                results = binder.probeRoutes(uuid).associateBy { it.route.endpoint }
+                results = binder.probeRoutes(uuid, includeTemporaryDirect = false).associateBy { it.route.endpoint }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -265,12 +265,12 @@ internal fun showHostRouteSheet(context: Context, computer: ComputerDetails, bin
                                 if (preferred != null) persist { binder.setPreferredRoute(uuid, null) }
                             }
                         )
-                        val (manual, discovered) = routes.partition { RouteSource.MANUAL in it.sources }
+                        val (manual, discovered) = routes.withIndex().partition { RouteSource.MANUAL in it.value.sources }
                         for ((section, group) in listOf(R.string.host_route_discovered to discovered, R.string.host_route_manual to manual)) {
                             if (group.isEmpty()) continue
                             Text(stringResource(section), Modifier.padding(start = 14.dp, top = 9.dp),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-                            group.forEach { route ->
+                            group.forEach { (index, route) ->
                                 val endpoint = route.endpoint
                                 val disabled = host.ipv6Disabled && ':' in endpoint.host
                                 val result = results[endpoint]
@@ -289,7 +289,7 @@ internal fun showHostRouteSheet(context: Context, computer: ComputerDetails, bin
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     AppActionSheet.ActionSheetRow(
-                                        AppActionSheet.Action(routes.indexOf(route), label, description = endpoint.toString(),
+                                        AppActionSheet.Action(index, label, description = endpoint.toString(),
                                             trailingText = stringResource(status), checked = preferred == endpoint,
                                             enabled = !writing && (!disabled || custom)),
                                         modifier = if (selected == endpoint) Modifier.focusRequester(focus) else Modifier,
