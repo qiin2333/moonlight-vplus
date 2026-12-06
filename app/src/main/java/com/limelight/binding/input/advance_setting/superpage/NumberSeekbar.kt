@@ -139,10 +139,10 @@ class NumberSeekbar : LinearLayout {
             isSingleLine = true
         }
         container.addView(input)
-        val dialog = AlertDialog.Builder(context)
+        val dialog = AlertDialog.Builder(context, R.style.AppDialogStyle)
             .setTitle(numberSeekbarTitle.text)
             .setView(container)
-            .setPositiveButton(android.R.string.ok) { _, _ ->
+            .setPositiveButton(R.string.dialog_button_ok) { _, _ ->
                 val parsed = input.text.toString().toIntOrNull() ?: return@setPositiveButton
                 val min = minimumValue
                 val max = minimumValue + numberSeekbarSeekbar.max
@@ -152,7 +152,7 @@ class NumberSeekbar : LinearLayout {
                 numberSeekbarSeekbar.progress = target - minimumValue
                 onNumberSeekbarChangeListener?.onStopTrackingTouch(numberSeekbarSeekbar)
             }
-            .setNegativeButton(android.R.string.cancel, null)
+            .setNegativeButton(R.string.dialog_button_cancel, null)
             .create()
         dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
         dialog.show()

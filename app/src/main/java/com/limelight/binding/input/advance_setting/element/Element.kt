@@ -383,6 +383,11 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         innerSetElementCentralY(centralY)
     }
 
+    fun applySnappedCentralPosition(centralX: Int, centralY: Int) {
+        innerSetElementCentralX(centralX)
+        innerSetElementCentralY(centralY)
+    }
+
     private fun innerSetElementCentralX(centralX: Int) {
         val layoutParams = layoutParams as FrameLayout.LayoutParams
         if (centralX > centralXMax) {
@@ -765,8 +770,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
                                     dragStartCentralX + rawDx.roundToInt(),
                                     dragStartCentralY + rawDy.roundToInt()
                                 )
-                                setElementCentralX(snapResult.centralX)
-                                setElementCentralY(snapResult.centralY)
+                                applySnappedCentralPosition(snapResult.centralX, snapResult.centralY)
                                 updatePage()
                                 elementController.notifySafeHazard(this)
                                 elementController.notifyElementTransformed(this)

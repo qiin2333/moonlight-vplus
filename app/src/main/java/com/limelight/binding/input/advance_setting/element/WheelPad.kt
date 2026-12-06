@@ -485,11 +485,15 @@ class WheelPad(attributesMap: Map<String, Any>,
         val centerY = height / 2.0f
         val triggerRadius = getTriggerRadius()
 
-        surfaceRenderer.drawStickCap(
-            canvas, centerX, centerY, triggerRadius, thick.toFloat(),
-            resources.displayMetrics.density, normalColor, pressedColor,
-            if (isPressed) 1f else 0f, currentMaterialTheme
+        val density = resources.displayMetrics.density
+        val triggerSize = triggerRadius * 2f
+        val triggerSave = canvas.save()
+        canvas.translate(centerX - triggerRadius, centerY - triggerRadius)
+        surfaceRenderer.drawButtonSurface(
+            canvas, triggerSize, triggerSize, triggerRadius, thick.toFloat(), density,
+            normalColor, pressedColor, backgroundColor, if (isPressed) 1f else 0f, currentMaterialTheme
         )
+        canvas.restoreToCount(triggerSave)
 
         paintCenterText.setColor(this.centerTextColor)
         val triggerTextSize = (triggerRadius * 2f) * (this.triggerTextSizePercent / 100.0f)

@@ -201,6 +201,10 @@ class ElementController(private val controllerManager: ControllerManager, layout
             matched = true
         }
 
+        fun isMatched(): Boolean {
+            return matched
+        }
+
         fun getCenter(): Int {
             return center
         }
@@ -1002,8 +1006,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
             )
         }
 
-        val finalCentralX = editGridHandle(xSnap.getCenter())
-        val finalCentralY = editGridHandle(ySnap.getCenter())
+        val finalCentralX = if (xSnap.isMatched()) xSnap.getCenter() else snappedCentralX
+        val finalCentralY = if (ySnap.isMatched()) ySnap.getCenter() else snappedCentralY
         updateAlignmentGuides(xSnap.getGuide(finalCentralX), ySnap.getGuide(finalCentralY))
         return SnapResult(finalCentralX, finalCentralY)
     }
@@ -1636,6 +1640,14 @@ class ElementController(private val controllerManager: ControllerManager, layout
             Gravity.BOTTOM
         )
         actionBar.elevation = dp(6).toFloat()
+
+        if (supportsAutoColor) {
+            val autoColorButton = createCrownIconActionButton(
+                R.drawable.phc_action_auto_color,
+                context.getString(R.string.crown_auto_color_action)
+            ) { applyCrownAutoColors(autoColorOwner, page) }
+            actionBar.addView(autoColorButton, createCrownIconActionParams())
+        }
 
         if (copyButton != null) {
             val copyAction = createCrownTextActionButton(
@@ -2451,9 +2463,83 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     fun moveMultiSelectionBy(dx: Int, dy: Int) {
+        var adjustedDx = dx
+        var adjustedDy = dy
+        var snappedX = false
+        var snappedY = false
+
+        if (alignmentSnapEnabled && multiDragStartCenters.isNotEmpty()) {
+            var minLeft = Int.MAX_VALUE
+            var maxRight = Int.MIN_VALUE
+            var minTop = Int.MAX_VALUE
+            var maxBottom = Int.MIN_VALUE
+            for ((el, start) in multiDragStartCenters) {
+                minLeft = minOf(minLeft, start.first - el.getElementWidth() / 2)
+                maxRight = maxOf(maxRight, start.first + el.getElementWidth() / 2)
+                minTop = minOf(minTop, start.second - el.getElementHeight() / 2)
+                maxBottom = maxOf(maxBottom, start.second + el.getElementHeight() / 2)
+            }
+            val threshold = dp(ALIGNMENT_SNAP_THRESHOLD_DP)
+            val halfW = (maxRight - minLeft) / 2
+            val halfH = (maxBottom - minTop) / 2
+            val centerX = minLeft + halfW + dx
+            val centerY = minTop + halfH + dy
+            val xSnap = AxisSnap(centerX)
+            val ySnap = AxisSnap(centerY)
+            val xOffsets = intArrayOf(-halfW, 0, halfW)
+            val yOffsets = intArrayOf(-halfH, 0, halfH)
+
+            val layoutWidth = elementsLayout?.width ?: 0
+            val layoutHeight = elementsLayout?.height ?: 0
+            if (layoutWidth > 0) {
+                considerAxisGuides(xSnap, centerX, xOffsets, intArrayOf(0, layoutWidth / 2, layoutWidth), threshold)
+            }
+            if (layoutHeight > 0) {
+                considerAxisGuides(ySnap, centerY, yOffsets, intArrayOf(0, layoutHeight / 2, layoutHeight), threshold)
+            }
+            for (el in elementList) {
+                if (multiSelection.contains(el) || el.visibility != View.VISIBLE) {
+                    continue
+                }
+                val elementHalfWidth = el.getElementWidth() / 2
+                val elementHalfHeight = el.getElementHeight() / 2
+                val elementCentralX = el.getElementCentralX()
+                val elementCentralY = el.getElementCentralY()
+                considerAxisGuides(
+                    xSnap, centerX, xOffsets,
+                    intArrayOf(elementCentralX - elementHalfWidth, elementCentralX, elementCentralX + elementHalfWidth),
+                    threshold
+                )
+                considerAxisGuides(
+                    ySnap, centerY, yOffsets,
+                    intArrayOf(elementCentralY - elementHalfHeight, elementCentralY, elementCentralY + elementHalfHeight),
+                    threshold
+                )
+            }
+
+            if (xSnap.isMatched()) {
+                snappedX = true
+                adjustedDx = dx + (xSnap.getCenter() - centerX)
+            }
+            if (ySnap.isMatched()) {
+                snappedY = true
+                adjustedDy = dy + (ySnap.getCenter() - centerY)
+            }
+            updateAlignmentGuides(
+                if (snappedX) xSnap.getGuide(xSnap.getCenter()) else EditGridView.NO_GUIDE,
+                if (snappedY) ySnap.getGuide(ySnap.getCenter()) else EditGridView.NO_GUIDE
+            )
+        } else {
+            clearAlignmentGuides()
+        }
+
         for ((el, start) in multiDragStartCenters) {
-            el.setElementCentralX(editGridHandle(start.first + dx))
-            el.setElementCentralY(editGridHandle(start.second + dy))
+            val targetX = start.first + adjustedDx
+            val targetY = start.second + adjustedDy
+            el.applySnappedCentralPosition(
+                if (snappedX) targetX else editGridHandle(targetX),
+                if (snappedY) targetY else editGridHandle(targetY)
+            )
             el.updatePage()
         }
     }
