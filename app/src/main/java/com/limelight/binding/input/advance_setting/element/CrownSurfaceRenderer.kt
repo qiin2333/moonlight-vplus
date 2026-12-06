@@ -367,6 +367,45 @@ class CrownSurfaceRenderer {
         }
     }
 
+    fun drawStickMiddleHeldRing(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        baseRadius: Float,
+        density: Float,
+        pressedColor: Int
+    ) {
+        if (baseRadius <= 2f) return
+        val ringWidth = maxOf(1.6f * density, 2f)
+        strokePaint.shader = null
+        strokePaint.style = Paint.Style.STROKE
+        strokePaint.strokeWidth = ringWidth
+        strokePaint.color = withAlpha(pressedColor, 205)
+        canvas.drawCircle(cx, cy, baseRadius + ringWidth * 1.4f, strokePaint)
+    }
+
+    fun drawStickMiddlePulse(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        baseRadius: Float,
+        density: Float,
+        pressedColor: Int,
+        progress: Float
+    ) {
+        if (baseRadius <= 2f) return
+        val eased = 1f - (1f - progress) * (1f - progress)
+        val ringRadius = (baseRadius - (2f + 4f * eased) * density).coerceAtLeast(1f)
+        strokePaint.shader = null
+        strokePaint.style = Paint.Style.STROKE
+        strokePaint.strokeWidth = maxOf(2f * density, 2.5f)
+        strokePaint.color = withAlpha(
+            CrownMaterialTheme.mixColor(pressedColor, 0xFFFFFFFF.toInt(), 0.35f),
+            ((1f - progress) * 235f).toInt().coerceIn(0, 235)
+        )
+        canvas.drawCircle(cx, cy, ringRadius, strokePaint)
+    }
+
     fun drawStickKnobContent(
         canvas: Canvas,
         cx: Float,

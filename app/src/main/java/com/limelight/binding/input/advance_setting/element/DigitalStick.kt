@@ -8,6 +8,7 @@ import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Color
 import android.graphics.RectF
+import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -52,6 +53,9 @@ class DigitalStick(attributesMap: Map<String, Any>,
          * touch down time until the deadzone is lifted to allow precise movements with the analog sticks
          */
         const val timeoutDeadzone = 150L
+
+        private const val MIDDLE_PULSE_MS = 180L
+        private const val MIDDLE_PULSE_DEPTH = 0.10f
 
         @JvmStatic
         fun getInitialInfo(): ContentValues {
@@ -226,6 +230,8 @@ class DigitalStick(attributesMap: Map<String, Any>,
 
     private var listener: DigitalStickListener? = null
     private var timeLastClick: Long = 0
+    private var middleHeld = false
+    private var middlePulseStartedAt = 0L
     private var upIsPressed = false
     private var downIsPressed = false
     private var leftIsPressed = false
@@ -316,10 +322,18 @@ class DigitalStick(attributesMap: Map<String, Any>,
 
             override fun onDoubleClick() {
                 middleValueSendHandler!!.sendEvent(true)
+                elementController.buttonVibrator()
+                middleHeld = true
+                middlePulseStartedAt = SystemClock.uptimeMillis()
+                invalidate()
             }
 
             override fun onRevoke() {
                 middleValueSendHandler!!.sendEvent(false)
+                if (middleHeld) {
+                    middleHeld = false
+                    invalidate()
+                }
             }
         }
     }
@@ -366,7 +380,19 @@ class DigitalStick(attributesMap: Map<String, Any>,
             normalColor, pressedColor, backgroundColor, activeProgress,
             showDeadZone, knobX - cx, knobY - cy, currentMaterialTheme
         )
-        val capRadius = maxOf(radius_analog_stick, outerR * 0.27f)
+        val pulseT = middlePulseProgress()
+        if (pulseT >= 0f) {
+            surfaceRenderer.drawStickMiddlePulse(canvas, cx, cy, outerR, density, pressedColor, pulseT)
+        }
+        if (middleHeld) {
+            surfaceRenderer.drawStickMiddleHeldRing(canvas, cx, cy, outerR, density, pressedColor)
+        }
+        val baseCapRadius = maxOf(radius_analog_stick, outerR * 0.27f)
+        val capRadius = if (pulseT >= 0f) {
+            baseCapRadius * (1f - MIDDLE_PULSE_DEPTH * Math.sin(pulseT * Math.PI).toFloat())
+        } else {
+            baseCapRadius
+        }
         surfaceRenderer.drawStickCap(
             canvas, knobX, knobY, capRadius,
             thick.toFloat(), density, normalColor, pressedColor, activeProgress, currentMaterialTheme
@@ -387,6 +413,14 @@ class DigitalStick(attributesMap: Map<String, Any>,
             paintEdit.color = if (mode === ElementController.Mode.Edit) 0x55FFFFFF else editColor
             canvas.drawRoundRect(rect, outerR, outerR, paintEdit)
         }
+    }
+
+    private fun middlePulseProgress(): Float {
+        if (middlePulseStartedAt <= 0L) return -1f
+        val t = (SystemClock.uptimeMillis() - middlePulseStartedAt) / MIDDLE_PULSE_MS.toFloat()
+        if (t >= 1f) return -1f
+        postInvalidateOnAnimation()
+        return t
     }
 
     private fun updatePosition(eventTime: Long) {
