@@ -27,7 +27,7 @@ internal class LanDirectPreflight(
     context: Context,
     private val scope: CoroutineScope,
     private val foregroundOpen: StateFlow<Boolean>,
-    private val onManualResult: (uuid: String, ready: Boolean) -> Unit,
+    private val onManualResult: (uuid: String, result: ManualResult) -> Unit,
     private val onReady: (ComputerDetails?) -> Unit
 ) {
     private val app = context.applicationContext
@@ -36,14 +36,18 @@ internal class LanDirectPreflight(
     private var eligible = emptyMap<String, X509Certificate>()
     private var job: Job? = null
 
+    enum class ManualResult { READY, FAILED, BUSY }
+
     private class Retry(val uuid: String)
+
+    private data class Occupancy(val openingHost: Boolean, val activeInstance: String?)
 
     private data class Inputs(
         val network: Network?,
         val candidates: Map<String, X509Certificate>,
         val enrollmentRevisions: Map<String, Long>,
         val retry: Retry?,
-        val openingHost: Boolean
+        val occupancy: Occupancy
     )
 
     fun start(binder: ComputerManagerService.ComputerManagerBinder) {
@@ -91,29 +95,51 @@ internal class LanDirectPreflight(
         var handledRetry: Retry? = null
         var enrollmentRevisions = emptyMap<String, Long>()
         var warm: LanDirectRuntime.Result.Connected? = null
+        var warmVisible = false
+
+        fun showWarm(visible: Boolean) {
+            if (warmVisible == visible) return
+            warmVisible = visible
+            onReady(if (visible) warm?.details else null)
+        }
 
         suspend fun clearWarm() {
             val connection = warm ?: return
+            showWarm(false)
             warm = null
-            onReady(null)
             release(connection)
         }
 
         suspend fun monitorWarm(currentNetwork: Network) {
             val connection = warm ?: return
-            while (withContext(Dispatchers.IO) { LanDirectRuntime.isPreflightReady(connection, currentNetwork) }) {
+            suspend fun isReady() = withContext(Dispatchers.IO) {
+                LanDirectRuntime.isPreflightReady(connection, currentNetwork)
+            }
+
+            while (true) {
+                if (!isReady()) {
+                    showWarm(false)
+                    val recovered = listOf(1_000L, 3_000L, 8_000L).any { backoff ->
+                        delay(backoff)
+                        isReady()
+                    }
+                    if (!recovered) {
+                        clearWarm()
+                        return
+                    }
+                }
+                showWarm(true)
                 delay(5_000)
             }
-            clearWarm()
         }
 
         try {
             combine(
                 LanEnrollmentNetwork.activeNetworkChanges(connectivity), candidates,
                 LanEnrollmentStore.activeRevisions, requestedProbe,
-                combine(foregroundOpen, LanDirectRuntime.activeInstance) { opening, active -> opening || active != null }
-            ) { currentNetwork, hosts, revisions, retry, openingHost ->
-                Inputs(currentNetwork, hosts, revisions, retry, openingHost)
+                combine(foregroundOpen, LanDirectRuntime.activeInstance, ::Occupancy)
+            ) { currentNetwork, hosts, revisions, retry, occupancy ->
+                Inputs(currentNetwork, hosts, revisions, retry, occupancy)
             }.collectLatest { inputs ->
                 if (network != inputs.network) {
                     clearWarm()
@@ -129,23 +155,42 @@ internal class LanDirectPreflight(
                 val ready = warm?.details
                 if (ready != null && (ready.uuid in changedEnrollments ||
                     inputs.candidates[ready.uuid] != ready.serverCert)) clearWarm()
-                if (inputs.openingHost) return@collectLatest
                 val retry = inputs.retry?.takeUnless { it === handledRetry }
                 val currentNetwork = inputs.network
-                fun reportManualResult(ready: Boolean) {
+                fun reportManualResult(result: ManualResult) {
                     if (retry == null) return
                     handledRetry = retry
-                    onManualResult(retry.uuid, ready)
+                    onManualResult(retry.uuid, result)
+                }
+                if (inputs.occupancy.openingHost) {
+                    reportManualResult(ManualResult.BUSY)
+                    return@collectLatest
+                }
+                if (inputs.occupancy.activeInstance != null) {
+                    if (retry == null) return@collectLatest
+                    when (runInterruptible(Dispatchers.IO) { LanDirectRuntime.recoverManualProbeSlot() }) {
+                        // Restart from the slot's new snapshot. Continuing with the occupied
+                        // snapshot can race cancellation of this collectLatest block.
+                        LanDirectRuntime.ProbeSlot.AVAILABLE -> return@collectLatest
+                        LanDirectRuntime.ProbeSlot.BUSY -> {
+                            reportManualResult(ManualResult.BUSY)
+                            return@collectLatest
+                        }
+                        LanDirectRuntime.ProbeSlot.CLEANUP_FAILED -> {
+                            reportManualResult(ManualResult.FAILED)
+                            return@collectLatest
+                        }
+                    }
                 }
                 if (currentNetwork == null) {
-                    reportManualResult(false)
+                    reportManualResult(ManualResult.FAILED)
                     return@collectLatest
                 }
 
                 eligible = withContext(Dispatchers.IO) { enrolledHosts(inputs.candidates) }
                 if (retry != null) {
                     if (retry.uuid !in eligible) {
-                        reportManualResult(false)
+                        reportManualResult(ManualResult.FAILED)
                         return@collectLatest
                     }
                     clearWarm()
@@ -157,21 +202,27 @@ internal class LanDirectPreflight(
                     if (attempted[uuid] == certificate) continue
                     val attempt = binder.beginVerifiedDirectOpen(uuid, certificate, preflight = true)
                     if (attempt == null) {
-                        reportManualResult(false)
+                        reportManualResult(ManualResult.FAILED)
                         continue
                     }
                     var connected: LanDirectRuntime.Result.Connected? = null
                     try {
-                        runInterruptible(Dispatchers.IO) {
-                            connected = LanDirectRuntime.connect(app, attempt) as? LanDirectRuntime.Result.Connected
+                        val result = runInterruptible(Dispatchers.IO) {
+                            LanDirectRuntime.connect(app, attempt).also {
+                                connected = it as? LanDirectRuntime.Result.Connected
+                            }
                         }
                         if (attempt.retired || currentNetwork != LanEnrollmentNetwork.activeNetwork(connectivity)) continue
+                        if (result == LanDirectRuntime.Result.Busy) {
+                            reportManualResult(ManualResult.BUSY)
+                            return@collectLatest
+                        }
                         // Cancellation or a network change never counts as a completed attempt.
                         attempted[uuid] = certificate
-                        reportManualResult(connected != null)
+                        reportManualResult(if (connected != null) ManualResult.READY else ManualResult.FAILED)
                         val verified = connected ?: continue
                         warm = verified
-                        onReady(verified.details)
+                        showWarm(true)
                         monitorWarm(currentNetwork)
                     } finally {
                         LanDirectRuntime.endOpen(attempt)

@@ -45,7 +45,7 @@ import com.limelight.nvstream.http.parseRouteAddress
 import com.limelight.ui.UiDismissKeyHandler
 import com.limelight.utils.AppActionSheet
 import com.limelight.utils.NetHelper
-import com.limelight.utils.easytier.LanDirectConfig
+import com.limelight.utils.easytier.isTemporaryDirectEndpoint
 import com.limelight.utils.easytier.LanDirectRuntime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -61,9 +61,7 @@ internal fun routeAddressError(input: String): Int {
 }
 
 internal fun ComputerDetails.selectableHostRoutes(): List<HostRoute> =
-    knownRoutes().filterNot {
-        it.endpoint.host == LanDirectConfig.LOOPBACK && RouteSource.MANUAL !in it.sources
-    }
+    knownRoutes().filterNot { isTemporaryDirectEndpoint(it.endpoint) }
 
 internal fun hostRoutePreferenceName(context: Context, computer: ComputerDetails): String {
     val route = computer.selectableHostRoutes().firstOrNull { it.endpoint == computer.preferredRoute }

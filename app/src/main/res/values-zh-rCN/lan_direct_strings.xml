@@ -3,6 +3,7 @@
     <string name="lan_direct_connect_title">正在连接</string>
     <string name="lan_direct_connect_message">正在建立直连…</string>
     <string name="lan_direct_connect_failed">暂时连不上这台主机</string>
+    <string name="lan_direct_busy">已有直连正在使用，请退出当前串流或应用列表后重试。</string>
     <string name="lan_direct_retry_probe">重新探测</string>
     <string name="lan_direct_retry_action">重试</string>
     <string name="lan_direct_retry_message">确认主机已唤醒并联网后，可以重试。</string>

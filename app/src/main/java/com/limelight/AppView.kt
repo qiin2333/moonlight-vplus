@@ -455,15 +455,17 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                     return@launch
                 }
             }
+            launch(start = CoroutineStart.UNDISPATCHED) {
+                binder.computerUpdates
+                    .filter { !suspendGridUpdates }
+                    .filter { it.uuid.equals(uuidString, ignoreCase = true) }
+                    .collect {
+                        val snapshot = binder.getComputerSnapshot(uuidString)
+                        if (snapshot == null) finishDisconnected() else handleComputerUpdate(snapshot)
+                    }
+            }
             binder.startPolling()
             binder.getComputerSnapshot(uuidString)?.let { prepareAppListPoller(it, resume = true) }
-            binder.computerUpdates
-                .filter { !suspendGridUpdates }
-                .filter { it.uuid.equals(uuidString, ignoreCase = true) }
-                .collect {
-                    val snapshot = binder.getComputerSnapshot(uuidString)
-                    if (snapshot == null) finishDisconnected() else handleComputerUpdate(snapshot)
-                }
         }
     }
 

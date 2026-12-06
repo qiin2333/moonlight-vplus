@@ -1065,7 +1065,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             currentTargetDisplay, displayName,
             forceResumeCurrentSession = forceResumeCurrentSession,
             forceLaunchCurrentSession = forceLaunchCurrentSession,
-            hostRestartFailed = hostRestartFailed
+            hostRestartFailed = hostRestartFailed,
+            resumeIfRunning = intent.getBooleanExtra(EXTRA_RESUME_IF_RUNNING, false)
         )
         val connection = conn!!
         if (::streamConnectionListener.isInitialized) {
@@ -4576,6 +4577,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         val EXTRA_DISPLAY_NAME = "DisplayName"
         val EXTRA_SCREEN_COMBINATION_MODE = "Screen combination mode"
         val EXTRA_FORCE_RESUME_CURRENT_SESSION = "ForceResumeCurrentSession"
+        internal const val EXTRA_RESUME_IF_RUNNING = "ResumeIfRunning"
         val EXTRA_FORCE_LAUNCH_CURRENT_APP = "ForceLaunchCurrentApp"
         val EXTRA_HOST_RESTART_FAILED = "HostRestartFailed"
 

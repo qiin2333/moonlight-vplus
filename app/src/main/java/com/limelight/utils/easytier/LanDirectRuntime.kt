@@ -40,8 +40,11 @@ import javax.net.ssl.SSLSocketFactory
 internal object LanDirectRuntime {
     sealed interface Result {
         data object Failed : Result
+        data object Busy : Result
         data class Connected(val details: ComputerDetails, internal val instance: String) : Result
     }
+
+    enum class ProbeSlot { AVAILABLE, BUSY, CLEANUP_FAILED }
 
     class OpenAttempt internal constructor(
         val host: ComputerDetails, val uuid: String, val certificate: X509Certificate, internal val preflight: Boolean
@@ -202,7 +205,11 @@ internal object LanDirectRuntime {
     fun connect(context: Context, attempt: OpenAttempt): Result = synchronized(lock) {
         if (attempt.shouldStop()) return@synchronized Result.Failed
         if (!isFeatureEnabled()) return@synchronized Result.Failed
-        // A probe never preempts a route already opened by the user.
+        // A probe or another host must never preempt a user's live route.
+        val currentActive = active
+        if (currentActive != null && !currentActive.retired &&
+            (attempt.preflight || currentActive.enrollment.hostUuid != attempt.uuid ||
+                currentActive.hostCert != attempt.certificate)) return@synchronized Result.Busy
         if (attempt.preflight && active != null) return@synchronized Result.Failed
         val host = attempt.host
         val hostUuid = attempt.uuid
@@ -303,6 +310,13 @@ internal object LanDirectRuntime {
         } catch (_: LinkageError) {
             Result.Failed
         }
+    }
+
+    @WorkerThread
+    fun recoverManualProbeSlot(): ProbeSlot = synchronized(lock) {
+        val current = active ?: return@synchronized ProbeSlot.AVAILABLE
+        if (!current.retired) return@synchronized ProbeSlot.BUSY
+        if (stopLocked()) ProbeSlot.AVAILABLE else ProbeSlot.CLEANUP_FAILED
     }
 
     @WorkerThread

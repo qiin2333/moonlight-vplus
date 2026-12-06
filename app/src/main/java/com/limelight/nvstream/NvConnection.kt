@@ -59,7 +59,8 @@ open class NvConnection(
     displayName: String? = null,
     forceResumeCurrentSession: Boolean = false,
     forceLaunchCurrentSession: Boolean = false,
-    hostRestartFailed: Boolean = false
+    hostRestartFailed: Boolean = false,
+    private val resumeIfRunning: Boolean = false
 ) {
     private val clientName: String =
         pairName.ifEmpty {
@@ -425,6 +426,7 @@ open class NvConnection(
         }
 
         val currentGameId = h.getCurrentGame(serverInfo)
+        val resumeAnyGame = context.forceResumeCurrentSession || (resumeIfRunning && currentGameId != 0)
 
         val started = when {
             context.forceLaunchCurrentSession && currentGameId != 0 -> {
@@ -436,7 +438,7 @@ open class NvConnection(
                 }
             }
             context.forceLaunchCurrentSession -> timeConnectionStep("launch app") { launchNotRunningApp(h, context) }
-            context.forceResumeCurrentSession -> {
+            resumeAnyGame -> {
                 val resumeAppId = if (currentGameId != 0) currentGameId else app.appId
                 timeConnectionStep("resume app") { resumeExistingSession(h, context, resumeAppId) }
             }
@@ -448,7 +450,7 @@ open class NvConnection(
         if (started && PairStateTrust.isTrustedPaired(details)) {
             // A forced resume can attach to a different game than the one named by the launch intent.
             confirmedLaunchItem = streamConfig.app.isInitialized() && app.appId != StreamConfiguration.INVALID_APP_ID &&
-                    (context.forceLaunchCurrentSession || !context.forceResumeCurrentSession || currentGameId == app.appId)
+                    (context.forceLaunchCurrentSession || !resumeAnyGame || currentGameId == app.appId)
             if (NvHTTP.getXmlString(serverInfo, "AiCapability", false) == "1") crownAiHost = h
         }
         return started

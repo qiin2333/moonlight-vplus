@@ -3,6 +3,7 @@
     <string name="lan_direct_connect_title">Connecting</string>
     <string name="lan_direct_connect_message">Establishing a direct connection…</string>
     <string name="lan_direct_connect_failed">Can’t reach this host right now</string>
+    <string name="lan_direct_busy">A direct connection is already in use. Close the current stream or app list, then try again.</string>
     <string name="lan_direct_retry_probe">Retry direct connection check</string>
     <string name="lan_direct_retry_action">Retry</string>
     <string name="lan_direct_retry_message">Check that the host is awake and connected, then try again.</string>

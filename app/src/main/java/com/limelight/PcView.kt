@@ -479,6 +479,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         super.onPause()
         exitGate.cancel()
         inForeground = false
+        pendingLanEnrollment?.dismissConfirmation()
         remoteConnectJob?.cancel()
         directPreflight.stop()
         HostRouteLauncher.cancel(this)
@@ -3450,6 +3451,13 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     private class PendingLanEnrollment(val uuid: String, var onFinished: (() -> Unit)?) {
         lateinit var job: Job
         var confirmation: AlertDialog? = null
+        var shownCode: String? = null
+
+        fun dismissConfirmation() {
+            confirmation?.dismiss()
+            confirmation = null
+            shownCode = null
+        }
     }
 
     private var pendingLanEnrollment: PendingLanEnrollment? = null
@@ -3481,7 +3489,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 }
 
                 val deadline = SystemClock.elapsedRealtime() + 180_000
-                var shownCode: String? = null
+                var reportedPending = false
                 var resultMessage = R.string.lan_pair_local_available
                 try {
                     do {
@@ -3492,9 +3500,13 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                             break
                         } catch (pending: LanEnrollmentClient.ApprovalRequired) {
                             resultMessage = R.string.lan_pair_direct_pending
-                            if (onActivation != null && !inForeground) break
-                            if (shownCode != pending.code) {
-                                shownCode = pending.code
+                            if (!inForeground) {
+                                if (!reportedPending) {
+                                    onActivation?.invoke(resultMessage)
+                                    reportedPending = true
+                                }
+                            } else if (pendingEnrollment.shownCode != pending.code) {
+                                pendingEnrollment.shownCode = pending.code
                                 val message = getString(R.string.lan_enrollment_approval, pending.code)
                                 val confirmation = pendingEnrollment.confirmation
                                 if (confirmation == null) {
@@ -3529,7 +3541,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                         }
                     } while (SystemClock.elapsedRealtime() < deadline)
                 } finally {
-                    pendingEnrollment.confirmation?.dismiss()
+                    pendingEnrollment.dismissConfirmation()
                     if (pendingLanEnrollment === pendingEnrollment) pendingLanEnrollment = null
                 }
                 onActivation?.invoke(
@@ -3551,10 +3563,13 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         directPreflight.retry(uuid)
     }
 
-    private fun showDirectProbeResult(uuid: String, ready: Boolean) {
+    private fun showDirectProbeResult(uuid: String, result: LanDirectPreflight.ManualResult) {
         if (!inForeground || isFinishing || isDestroyed || managerBinder?.getComputerSnapshot(uuid) == null) return
-        if (ready) showToast(getString(R.string.lan_direct_probe_ready))
-        else showDirectRetry { retryDirectProbe(uuid) }
+        when (result) {
+            LanDirectPreflight.ManualResult.READY -> showToast(getString(R.string.lan_direct_probe_ready))
+            LanDirectPreflight.ManualResult.BUSY -> showToast(getString(R.string.lan_direct_busy))
+            LanDirectPreflight.ManualResult.FAILED -> showDirectRetry { retryDirectProbe(uuid) }
+        }
     }
 
     private fun showDirectRetry(retry: () -> Unit) {
@@ -3625,6 +3640,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 if (admitted.retired || !isCurrent()) return@launch
                 when (result) {
                     LanDirectRuntime.Result.Failed -> failed = true
+                    LanDirectRuntime.Result.Busy -> showToast(getString(R.string.lan_direct_busy))
                     is LanDirectRuntime.Result.Connected -> {
                         val adopted = runInterruptible(Dispatchers.IO) { binder.adoptVerifiedDirect(result, admitted) }
                         if (admitted.retired || !isCurrent()) return@launch
@@ -3664,16 +3680,26 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         binder: ComputerManagerService.ComputerManagerBinder,
         isCurrent: () -> Boolean
     ) {
+        val uuid = computer.uuid ?: return
+        val endpoint = RouteEndpoint.fromLegacy(computer.activeAddress) ?: return
+        val probe = binder.probeRoute(uuid, endpoint)
+        if (!isCurrent()) return
+        val snapshot = binder.getComputerSnapshot(uuid)
+        val live = probe?.takeIf { it.isCurrentFor(snapshot) }?.computer
+        if (live == null || !PairStatePreflight.hasTrustedPairState(live)) {
+            showDirectRetry { openRemoteHost(computer, action) }
+            return
+        }
+
+        val runningGame = live.runningGameId
         val resume = action == DirectHostAction.RESUME
-        val app = if (resume && computer.runningGameId == 0) {
+        if (resume && runningGame == 0) {
             showToast(getString(R.string.no_online_computer_with_running_game))
             return
-        } else resolveQuickStartApp(computer) ?: if (resume) NvApp("app", computer.runningGameId, false) else null
-
-        if (!isCurrent()) return
-        if (app != null && PairStatePreflight.isConfirmedNotPaired(computer, binder, "Opening direct stream")) {
-            showToast(getString(R.string.scut_not_paired))
-            return
+        }
+        val app = withContext(Dispatchers.IO) {
+            if (runningGame != 0) getNvAppById(runningGame, uuid) ?: NvApp("app", runningGame, false)
+            else getDefaultQuickStartApp(computer)
         }
         if (!isCurrent()) return
         if (LanDirectRuntime.activeAddress(computer) != computer.activeAddress) {
@@ -3693,6 +3719,9 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 showDirectRetry { openRemoteHost(computer, action) }
                 return
             }
+            // Game checks serverinfo again before choosing between resume and launch.
+            // Another client may start a game between this probe and the stream request.
+            if (!resume) intent.putExtra(Game.EXTRA_RESUME_IF_RUNNING, true)
             if (secondary) intent.putExtra(Game.EXTRA_SCREEN_COMBINATION_MODE, 4)
             startActivity(intent)
         }

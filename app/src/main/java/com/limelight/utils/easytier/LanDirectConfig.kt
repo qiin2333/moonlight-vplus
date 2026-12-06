@@ -1,8 +1,17 @@
 package com.limelight.utils.easytier
 
+import com.limelight.nvstream.http.ComputerDetails
+import com.limelight.nvstream.http.RouteEndpoint
+import com.limelight.nvstream.http.RouteSource
 import org.bouncycastle.util.encoders.Base64
 import org.json.JSONArray
 import org.json.JSONObject
+
+/** A numeric match alone must preserve an explicitly configured manual route. */
+internal fun ComputerDetails.isTemporaryDirectEndpoint(endpoint: RouteEndpoint): Boolean =
+    endpoint.host == LanDirectConfig.LOOPBACK &&
+        RouteEndpoint.fromLegacy(manualAddress) != endpoint &&
+        savedRoutes.none { it.endpoint == endpoint && RouteSource.MANUAL in it.sources }
 
 /** Build the only application forwards a locally enrolled Sunshine host needs. */
 internal object LanDirectConfig {
