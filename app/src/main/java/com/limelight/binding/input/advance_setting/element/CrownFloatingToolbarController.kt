@@ -93,6 +93,12 @@ class CrownFloatingToolbarController(
     // Multi-select batch bar
     private lateinit var multiSelectBar: LinearLayout
     private lateinit var multiCountChip: TextView
+    private lateinit var multiOpacitySeek: SeekBar
+    private lateinit var multiOpacityLabel: TextView
+    private lateinit var multiAlignPopup: LinearLayout
+    private lateinit var multiSizePopup: LinearLayout
+    private lateinit var multiAppearancePopup: LinearLayout
+    private lateinit var multiFillPopup: LinearLayout
 
     // Bottom tap-to-bind bar
     private lateinit var tapBindBar: LinearLayout
@@ -152,7 +158,7 @@ class CrownFloatingToolbarController(
         buildSizePopover()
         buildThemePopover()
         buildIconPopover()
-        buildMultiSelectBar()
+        buildMultiSelectBarV2()
         buildTapBindBar()
     }
 
@@ -193,9 +199,25 @@ class CrownFloatingToolbarController(
     }
 
     fun onElementDragStarted() {
+        if (isDraggingElement) return
         isDraggingElement = true
         dismissPopovers()
+        contextualBar.animate().cancel()
+        contextualBar.alpha = 1f
         contextualBar.visibility = View.GONE
+        fadeOutForDrag(multiSelectBar)
+        fadeOutForDrag(tapBindBar)
+    }
+
+    private fun fadeOutForDrag(view: View) {
+        if (view.visibility != View.VISIBLE) return
+        view.animate().cancel()
+        view.animate().alpha(0f).setDuration(120).withEndAction {
+            if (isDraggingElement) {
+                view.visibility = View.GONE
+                view.alpha = 1f
+            }
+        }.start()
     }
 
     fun onElementDragFinished() {
@@ -220,15 +242,26 @@ class CrownFloatingToolbarController(
             iconPopover.visibility = View.GONE
             changed = true
         }
+        if (::multiAlignPopup.isInitialized && isAnyMultiPopupVisible()) {
+            hideMultiPopups()
+            changed = true
+        }
         if (changed) {
             updateTopBarStates()
         }
     }
 
-    fun hasOpenPopovers(): Boolean = sizePopoverVisible || themePopoverVisible || iconPopoverVisible
+    fun hasOpenPopovers(): Boolean = sizePopoverVisible || themePopoverVisible || iconPopoverVisible ||
+        (::multiAlignPopup.isInitialized && isAnyMultiPopupVisible())
 
     fun refresh() {
         if (elementController.getMode() != ElementController.Mode.Edit) return
+        contextualBar.animate().cancel()
+        multiSelectBar.animate().cancel()
+        tapBindBar.animate().cancel()
+        contextualBar.alpha = 1f
+        multiSelectBar.alpha = 1f
+        tapBindBar.alpha = 1f
         updateTopBarStates()
 
         val multi = elementController.isMultiSelectMode()
@@ -239,6 +272,8 @@ class CrownFloatingToolbarController(
         if (multi) {
             val count = elementController.getMultiSelectionCount()
             multiCountChip.text = context.getString(R.string.crown_multi_count, count)
+        } else {
+            hideMultiPopups()
         }
 
         tapBindBar.visibility = if (tapBind && !multi) View.VISIBLE else View.GONE
@@ -1205,6 +1240,283 @@ class CrownFloatingToolbarController(
             rightMargin = dp(10)
         }
         overlayRoot.addView(multiSelectBar, params)
+    }
+
+    private fun buildMultiSelectBarV2() {
+        multiCountChip = TextView(context).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
+            setTextColor(color(R.color.ui_shell_accent))
+            setPadding(dp(8), dp(5), dp(8), dp(5))
+        }
+
+        multiSelectBar = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundResource(R.drawable.crown_floating_bar_bg)
+            setPadding(dp(8), dp(3), dp(8), dp(3))
+            elevation = dp(10).toFloat()
+            visibility = View.GONE
+        }
+        multiSelectBar.addView(multiCountChip)
+        multiSelectBar.addView(createTextChip(context.getString(R.string.crown_multi_layout_row)) {
+            elementController.layoutMultiSelectionAsRow()
+        }, chipMarginParams())
+        multiSelectBar.addView(createTextChip(context.getString(R.string.crown_multi_layout_col)) {
+            elementController.layoutMultiSelectionAsColumn()
+        }, chipMarginParams())
+        multiSelectBar.addView(createTextChip(context.getString(R.string.crown_multi_layout_grid)) {
+            elementController.layoutMultiSelectionAsGrid()
+        }, chipMarginParams())
+
+        multiAlignPopup = createMultiPopup()
+        multiSizePopup = createMultiPopup()
+        multiAppearancePopup = createMultiPopup()
+        multiFillPopup = createMultiPopup()
+
+        multiSelectBar.addView(createTextChip(context.getString(R.string.crown_multi_popup_align) + " ▴") {
+            toggleMultiPopup(multiAlignPopup)
+        }, chipMarginParams())
+        multiSelectBar.addView(createTextChip(context.getString(R.string.crown_multi_popup_size) + " ▴") {
+            toggleMultiPopup(multiSizePopup)
+        }, chipMarginParams())
+        multiSelectBar.addView(createTextChip(context.getString(R.string.crown_multi_popup_appearance) + " ▴") {
+            toggleMultiPopup(multiAppearancePopup)
+        }, chipMarginParams())
+        multiSelectBar.addView(createTextChip(context.getString(R.string.crown_multi_fill_short) + " ▴") {
+            toggleMultiPopup(multiFillPopup)
+        }, chipMarginParams())
+        multiSelectBar.addView(createTextChip(context.getString(R.string.crown_multi_copy)) {
+            elementController.duplicateMultiSelection()
+        }, chipMarginParams())
+        multiSelectBar.addView(createTextChip(context.getString(R.string.crown_multi_delete)) {
+            elementController.deleteMultiSelection()
+        }, chipMarginParams())
+        multiSelectBar.addView(createTextChip(context.getString(R.string.crown_multi_exit)) {
+            hideMultiPopups()
+            elementController.toggleMultiSelectMode()
+        }, chipMarginParams())
+
+        buildAlignPopup()
+        buildSizePopup()
+        buildAppearancePopup()
+        buildFillPopup()
+
+        val barParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        ).apply { bottomMargin = dp(4) }
+        overlayRoot.addView(multiSelectBar, barParams)
+
+        val popupParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+        ).apply { bottomMargin = dp(52) }
+        overlayRoot.addView(multiAlignPopup, popupParams)
+        overlayRoot.addView(multiSizePopup, FrameLayout.LayoutParams(popupParams))
+        overlayRoot.addView(multiAppearancePopup, FrameLayout.LayoutParams(dp(300), ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(52) })
+        overlayRoot.addView(multiFillPopup, FrameLayout.LayoutParams(dp(180), ViewGroup.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(52) })
+    }
+
+    private fun createMultiPopup(): LinearLayout {
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.crown_floating_bar_bg)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            elevation = dp(14).toFloat()
+            visibility = View.GONE
+            isClickable = true
+        }
+    }
+
+    private fun isAnyMultiPopupVisible(): Boolean {
+        return multiAlignPopup.visibility == View.VISIBLE ||
+            multiSizePopup.visibility == View.VISIBLE ||
+            multiAppearancePopup.visibility == View.VISIBLE ||
+            multiFillPopup.visibility == View.VISIBLE
+    }
+
+    private fun hideMultiPopups() {
+        if (!::multiAlignPopup.isInitialized) return
+        multiAlignPopup.visibility = View.GONE
+        multiSizePopup.visibility = View.GONE
+        multiAppearancePopup.visibility = View.GONE
+        multiFillPopup.visibility = View.GONE
+    }
+
+    private fun toggleMultiPopup(target: LinearLayout) {
+        val show = target.visibility != View.VISIBLE
+        hideMultiPopups()
+        if (show) {
+            if (target === multiAppearancePopup) {
+                val percent = elementController.multiSelectionOpacityPercent()
+                multiOpacitySeek.progress = (percent - 10).coerceIn(0, multiOpacitySeek.max)
+                multiOpacityLabel.text = context.getString(R.string.crown_popover_opacity) + ": $percent%"
+            }
+            target.visibility = View.VISIBLE
+        }
+    }
+
+    private fun addPopupRow(parent: LinearLayout, chips: List<View>) {
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        for (chip in chips) row.addView(chip, chipMarginParams())
+        parent.addView(row)
+    }
+
+    private fun buildAlignPopup() {
+        val left = createTextChip(context.getString(R.string.crown_multi_align_left)) {
+            hideMultiPopups(); elementController.alignMultiSelectionLeft()
+        }
+        val top = createTextChip(context.getString(R.string.crown_multi_align_top)) {
+            hideMultiPopups(); elementController.alignMultiSelectionTop()
+        }
+        val centerH = createTextChip(context.getString(R.string.crown_multi_center_h)) {
+            hideMultiPopups(); elementController.alignMultiSelectionCenterH()
+        }
+        val centerV = createTextChip(context.getString(R.string.crown_multi_center_v)) {
+            hideMultiPopups(); elementController.alignMultiSelectionCenterV()
+        }
+        val right = createTextChip(context.getString(R.string.crown_multi_align_right)) {
+            hideMultiPopups(); elementController.alignMultiSelectionRight()
+        }
+        val bottom = createTextChip(context.getString(R.string.crown_multi_align_bottom)) {
+            hideMultiPopups(); elementController.alignMultiSelectionBottom()
+        }
+        val distH = createTextChip(context.getString(R.string.crown_multi_distribute_h)) {
+            hideMultiPopups(); elementController.distributeMultiSelectionHorizontally()
+        }
+        val distV = createTextChip(context.getString(R.string.crown_multi_distribute_v)) {
+            hideMultiPopups(); elementController.distributeMultiSelectionVertically()
+        }
+        addPopupRow(multiAlignPopup, listOf(left, top, centerH, centerV))
+        addPopupRow(multiAlignPopup, listOf(right, bottom, distH, distV))
+    }
+
+    private fun buildSizePopup() {
+        val sameSize = createTextChip(context.getString(R.string.crown_multi_same_size)) {
+            hideMultiPopups(); elementController.unifyMultiSelectionSize()
+        }
+        val mirror = createTextChip(context.getString(R.string.crown_multi_mirror)) {
+            hideMultiPopups(); elementController.mirrorMultiSelectionHorizontally()
+        }
+        val shrink = createTextChip(context.getString(R.string.crown_multi_scale_down)) {
+            hideMultiPopups(); elementController.scaleMultiSelectionBy(0.90f)
+        }
+        val grow = createTextChip(context.getString(R.string.crown_multi_scale_up)) {
+            hideMultiPopups(); elementController.scaleMultiSelectionBy(1.10f)
+        }
+        addPopupRow(multiSizePopup, listOf(sameSize, mirror))
+        addPopupRow(multiSizePopup, listOf(shrink, grow))
+    }
+
+    private fun buildAppearancePopup() {
+        multiOpacityLabel = TextView(context).apply {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextColor(color(R.color.crown_text_primary))
+        }
+        var opacityBefore: List<ContentValues>? = null
+        multiOpacitySeek = SeekBar(context).apply {
+            max = 90
+            progress = 75
+            multiOpacityLabel.text = context.getString(R.string.crown_popover_opacity)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onStartTrackingTouch(seekBar: SeekBar) {
+                    opacityBefore = elementController.beginMultiBatch()
+                }
+
+                override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                    if (!fromUser) return
+                    val percent = (progress + 10).coerceIn(10, 100)
+                    elementController.previewMultiSelectionOpacity(percent)
+                    multiOpacityLabel.text = context.getString(R.string.crown_popover_opacity) + ": $percent%"
+                }
+
+                override fun onStopTrackingTouch(seekBar: SeekBar) {
+                    elementController.commitMultiBatch(opacityBefore)
+                    opacityBefore = null
+                }
+            })
+        }
+        multiAppearancePopup.addView(multiOpacityLabel)
+        multiAppearancePopup.addView(multiOpacitySeek, LinearLayout.LayoutParams(dp(240), ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val radiusRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        radiusRow.addView(createTextChip(context.getString(R.string.crown_radius_sharp)) {
+            elementController.applyRadiusPresetToMultiSelection(0)
+        }, chipMarginParams())
+        radiusRow.addView(createTextChip(context.getString(R.string.crown_radius_pill)) {
+            elementController.applyRadiusPresetToMultiSelection(1)
+        }, chipMarginParams())
+        radiusRow.addView(createTextChip(context.getString(R.string.crown_radius_round)) {
+            elementController.applyRadiusPresetToMultiSelection(2)
+        }, chipMarginParams())
+        multiAppearancePopup.addView(radiusRow)
+
+        val modeRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        modeRow.addView(createTextChip(context.getString(R.string.crown_content_mode_text)) {
+            elementController.applyContentModeToMultiSelection(Element.CROWN_CONTENT_MODE_TEXT)
+        }, chipMarginParams())
+        modeRow.addView(createTextChip(context.getString(R.string.crown_content_mode_icon)) {
+            elementController.applyContentModeToMultiSelection(Element.CROWN_CONTENT_MODE_ICON)
+        }, chipMarginParams())
+        modeRow.addView(createTextChip(context.getString(R.string.crown_content_mode_icon_text)) {
+            elementController.applyContentModeToMultiSelection(Element.CROWN_CONTENT_MODE_ICON_TEXT)
+        }, chipMarginParams())
+        multiAppearancePopup.addView(modeRow)
+
+        val materialRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        materialRow.addView(createTextChip(context.getString(R.string.crown_multi_sync_style)) {
+            hideMultiPopups()
+            elementController.applyAnchorStyleToMultiSelection()
+        }, chipMarginParams())
+        for (theme in CrownMaterialTheme.values()) {
+            materialRow.addView(createTextChip(context.getString(theme.labelRes)) {
+                hideMultiPopups()
+                elementController.applyMaterialThemeToSelection(theme)
+            }, chipMarginParams())
+        }
+        multiAppearancePopup.addView(HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(materialRow)
+        })
+    }
+
+    private fun buildFillPopup() {
+        val sequences = listOf(
+            "1-6" to listOf("k8" to "1", "k9" to "2", "k10" to "3", "k11" to "4", "k12" to "5", "k13" to "6"),
+            context.getString(R.string.crown_fill_qwer) to listOf(
+                "k45" to "Q", "k51" to "W", "k33" to "E", "k46" to "R"
+            ),
+            context.getString(R.string.crown_fill_f1f4) to listOf(
+                "k131" to "F1", "k132" to "F2", "k133" to "F3", "k134" to "F4"
+            ),
+            context.getString(R.string.crown_fill_abxy) to listOf(
+                "g4096" to "A", "g8192" to "B", "g16384" to "X", "g32768" to "Y"
+            ),
+            "Z-X-C-V" to listOf("k54" to "Z", "k52" to "X", "k31" to "C", "k50" to "V")
+        )
+        for ((label, entries) in sequences) {
+            multiFillPopup.addView(createTextChip(label) {
+                hideMultiPopups()
+                elementController.applyQuickFillToSelection(entries)
+            })
+        }
     }
 
     private fun buildTapBindBar() {

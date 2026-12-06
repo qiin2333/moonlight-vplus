@@ -97,6 +97,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
     val surfaceRenderer = CrownSurfaceRenderer()
     var materialTheme: CrownMaterialTheme = CrownMaterialTheme.current(context)
     private val historyManager = CrownEditHistoryManager()
+    private val multiSelection = LinkedHashSet<Element>()
     private val floatingToolbarController = CrownFloatingToolbarController(context, this)
 
     private var safeAreaEnabled: Boolean = CrownMaterialTheme.isSafeAreaEnabled(context)
@@ -104,7 +105,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
     private var lastGeneratedElementId = 0L
 
     private var multiSelectMode = false
-    private val multiSelection = LinkedHashSet<Element>()
     private var multiDragStartCenters: Map<Element, Pair<Int, Int>> = emptyMap()
     private var multiDragBeforeSnapshot: List<ContentValues>? = null
     private var armedStyle: CrownElementStyle? = null
@@ -130,7 +130,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         pageEdit.findViewById<View>(R.id.crown_page_subtitle).setVisibility(View.VISIBLE)
         this.editGridView = EditGridView(context)
         this.editGridView.setMarqueeListener { left, top, right, bottom ->
-            selectElementsInRect(left, top, right, bottom)
+            handleMarqueeFinished(left, top, right, bottom)
         }
         this.bottomViewAmount = elementsLayout.childCount
         val preferences = PreferenceManager.getDefaultSharedPreferences(context)
@@ -1924,6 +1924,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         }
         if (armedStyle != null) {
             armedStyle = null
+            editGridView.setMarqueeEnabled(multiSelectMode)
             floatingToolbarController.refresh()
             showToast(context.getString(R.string.crown_brush_cancelled))
             return
@@ -2050,6 +2051,39 @@ class ElementController(private val controllerManager: ControllerManager, layout
         floatingToolbarController.refresh()
     }
 
+    private fun handleMarqueeFinished(left: Float, top: Float, right: Float, bottom: Float) {
+        if (armedStyle != null) {
+            applyArmedStyleInRect(left, top, right, bottom)
+        } else {
+            selectElementsInRect(left, top, right, bottom)
+        }
+    }
+
+    private fun applyArmedStyleInRect(left: Float, top: Float, right: Float, bottom: Float) {
+        val brush = armedStyle ?: return
+        if (right - left < 8f || bottom - top < 8f) return
+        val db = controllerManager.superConfigDatabaseHelper ?: return
+        val before = historyManager.captureConfigSnapshot(db, currentConfigId)
+        var count = 0
+        for (el in elementList) {
+            val elLeft = el.getElementCentralX() - el.getElementWidth() / 2f
+            val elTop = el.getElementCentralY() - el.getElementHeight() / 2f
+            val elRight = elLeft + el.getElementWidth()
+            val elBottom = elTop + el.getElementHeight()
+            if (elLeft < right && elRight > left && elTop < bottom && elBottom > top) {
+                el.applyCrownStyle(brush)
+                el.updatePage()
+                el.save()
+                count++
+            }
+        }
+        if (count == 0) return
+        val after = historyManager.captureConfigSnapshot(db, currentConfigId)
+        historyManager.commitFullConfig(before, after, selectedElement?.elementId)
+        floatingToolbarController.refresh()
+        showToast(context.getString(R.string.crown_brush_applied))
+    }
+
     private fun selectElementsInRect(left: Float, top: Float, right: Float, bottom: Float) {
         if (right - left < 8f || bottom - top < 8f) return
         for (el in elementList) {
@@ -2106,12 +2140,14 @@ class ElementController(private val controllerManager: ControllerManager, layout
     fun toggleStyleBrushFrom(element: Element) {
         if (armedStyle != null) {
             armedStyle = null
+            editGridView.setMarqueeEnabled(multiSelectMode)
             floatingToolbarController.refresh()
             showToast(context.getString(R.string.crown_brush_cancelled))
             return
         }
         val style = element.getCrownStyle() ?: return
         armedStyle = style
+        editGridView.setMarqueeEnabled(true)
         floatingToolbarController.refresh()
         showToast(context.getString(R.string.crown_brush_armed))
     }
@@ -2136,9 +2172,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
         val brush = armedStyle
         if (brush != null) {
             if (element === selectedElement) {
-                armedStyle = null
                 floatingToolbarController.refresh()
-                showToast(context.getString(R.string.crown_brush_cancelled))
+                showToast(context.getString(R.string.crown_brush_armed))
                 return
             }
             val before = captureSnapshot(element)
@@ -2146,8 +2181,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
             element.updatePage()
             element.save()
             commitElementChange(element, before)
-            armedStyle = null
-            setSelectedElement(element)
             floatingToolbarController.refresh()
             showToast(context.getString(R.string.crown_brush_applied))
             return
@@ -2681,19 +2714,44 @@ class ElementController(private val controllerManager: ControllerManager, layout
         floatingToolbarController.refresh()
     }
 
-    fun setMultiSelectionOpacity(percent: Int) {
-        if (multiSelection.isEmpty()) return
-        val db = controllerManager.superConfigDatabaseHelper ?: return
-        val before = historyManager.captureConfigSnapshot(db, currentConfigId)
+    fun multiSelectionOpacityPercent(): Int {
+        val reference = selectedElement?.takeIf { multiSelection.contains(it) } ?: multiSelection.firstOrNull()
+        val style = reference?.getCrownStyle() ?: return 100
+        return CrownBatchOps.opacityPercent(style.normalColor, style.backgroundColor)
+    }
+
+    fun beginMultiBatch(): List<ContentValues>? {
+        val db = controllerManager.superConfigDatabaseHelper ?: return null
+        return historyManager.captureConfigSnapshot(db, currentConfigId)
+    }
+
+    fun previewMultiSelectionOpacity(percent: Int) {
         val p = percent.coerceIn(10, 100)
         for (el in multiSelection) {
-            el.setOverallOpacityPercent(p)
+            val style = el.getCrownStyle() ?: continue
+            val (normal, background) = CrownBatchOps.applyOpacity(p, style.normalColor, style.backgroundColor)
+            el.applyCrownStyle(style.copy(normalColor = normal, backgroundColor = background))
+            el.invalidate()
+        }
+    }
+
+    fun commitMultiBatch(before: List<ContentValues>?) {
+        if (before == null) return
+        val db = controllerManager.superConfigDatabaseHelper ?: return
+        for (el in multiSelection) {
             el.updatePage()
             el.save()
+            el.persistCrownLayoutExtras()
         }
         val after = historyManager.captureConfigSnapshot(db, currentConfigId)
         historyManager.commitFullConfig(before, after, selectedElement?.elementId)
         floatingToolbarController.refresh()
+    }
+
+    fun setMultiSelectionOpacity(percent: Int) {
+        val before = beginMultiBatch() ?: return
+        previewMultiSelectionOpacity(percent)
+        commitMultiBatch(before)
     }
 
     fun applyRadiusPresetToMultiSelection(preset: Int) {
@@ -2701,6 +2759,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         val db = controllerManager.superConfigDatabaseHelper ?: return
         val before = historyManager.captureConfigSnapshot(db, currentConfigId)
         for (el in multiSelection) {
+            if (!CrownBatchOps.radiusEligible(el.elementType)) continue
             el.setRoundedPreset(preset)
             el.updatePage()
             el.save()
@@ -2715,7 +2774,17 @@ class ElementController(private val controllerManager: ControllerManager, layout
         val db = controllerManager.superConfigDatabaseHelper ?: return
         val before = historyManager.captureConfigSnapshot(db, currentConfigId)
         for (el in multiSelection) {
-            if (!el.supportsCrownIcon()) continue
+            if (!CrownBatchOps.quickFillEligible(el.elementType)) continue
+            if (mode != Element.CROWN_CONTENT_MODE_TEXT && el.crownIconId() == null) {
+                val tag = el.getPrimaryKeyValue()
+                if (tag != null) applySmartBindIcon(el, tag, "")
+                if (el.crownIconId() == null) {
+                    el.setCrownIcon(
+                        if (tag?.startsWith("k") == true) CrownSurfaceRenderer.ICON_KEYBOARD
+                        else CrownSurfaceRenderer.ICON_GAMEPAD
+                    )
+                }
+            }
             el.setCrownContentMode(mode)
             el.updatePage()
             el.save()
@@ -2725,11 +2794,34 @@ class ElementController(private val controllerManager: ControllerManager, layout
         floatingToolbarController.refresh()
     }
 
+    fun applyAnchorStyleToMultiSelection() {
+        if (multiSelection.isEmpty()) return
+        val anchor = selectedElement?.takeIf { multiSelection.contains(it) } ?: multiSelection.firstOrNull() ?: return
+        val style = anchor.getCrownStyle() ?: return
+        val preset = anchor.crownMaterialPresetId()
+        val db = controllerManager.superConfigDatabaseHelper ?: return
+        val before = historyManager.captureConfigSnapshot(db, currentConfigId)
+        for (el in multiSelection) {
+            el.applyCrownStyle(style)
+            if (preset != null) {
+                el.setCrownExtra(Element.CROWN_EXTRA_MATERIAL_PRESET, preset)
+                el.persistCrownExtras()
+            }
+            el.updatePage()
+            el.save()
+        }
+        val after = historyManager.captureConfigSnapshot(db, currentConfigId)
+        historyManager.commitFullConfig(before, after, anchor.elementId)
+        floatingToolbarController.refresh()
+        showToast(context.getString(R.string.crown_brush_applied))
+    }
+
     fun applyMaterialThemeToSelection(theme: CrownMaterialTheme) {
         if (multiSelection.isEmpty()) return
         val db = controllerManager.superConfigDatabaseHelper ?: return
         val before = historyManager.captureConfigSnapshot(db, currentConfigId)
         for (el in multiSelection) {
+            if (!CrownBatchOps.materialEligible(el.elementType)) continue
             el.markCrownMaterial(theme)
             if (el is SimplifyPerformance) {
                 el.save()
@@ -2760,20 +2852,30 @@ class ElementController(private val controllerManager: ControllerManager, layout
         if (multiSelection.isEmpty() || entries.isEmpty()) return
         val db = controllerManager.superConfigDatabaseHelper ?: return
         val before = historyManager.captureConfigSnapshot(db, currentConfigId)
-        val targets = multiSelection.sortedWith(
-            compareBy({ it.getElementCentralY() }, { it.getElementCentralX() })
-        )
-        targets.forEachIndexed { index, el ->
+        val items = multiSelection.mapNotNull { el ->
+            val id = el.elementId ?: return@mapNotNull null
+            CrownBatchOps.Item(
+                id, el.elementType, el.getElementCentralX(), el.getElementCentralY(),
+                el.getElementWidth(), el.getElementHeight()
+            )
+        }
+        val eligibleIds = items.filter { CrownBatchOps.quickFillEligible(it.type) }.map { it.id }.toSet()
+        val orderedIds = CrownBatchOps.visualOrder(items).map { it.id }.filter { it in eligibleIds }
+        val byId = multiSelection.associateBy { it.elementId }
+        var filled = 0
+        orderedIds.forEachIndexed { index, id ->
+            val el = byId[id] ?: return@forEachIndexed
             val (tag, label) = entries[index % entries.size]
             el.bindPrimaryKey(tag, label)
             applySmartBindIcon(el, tag, label)
             el.updatePage()
             el.save()
+            filled++
         }
         val after = historyManager.captureConfigSnapshot(db, currentConfigId)
         historyManager.commitFullConfig(before, after, selectedElement?.elementId)
         floatingToolbarController.refresh()
-        showToast(context.getString(R.string.crown_multi_fill_applied, targets.size))
+        showToast(context.getString(R.string.crown_multi_fill_applied, filled))
     }
 
     fun layoutMultiSelectionAsRow() = layoutMultiSelection(LayoutMode.ROW)
@@ -2793,57 +2895,62 @@ class ElementController(private val controllerManager: ControllerManager, layout
         val gap = dp(10)
         val before = historyManager.captureConfigSnapshot(db, currentConfigId)
 
-        when (mode) {
-            LayoutMode.ROW -> {
-                val sorted = multiSelection.sortedBy { it.getElementCentralX() }
-                val centerY = sorted.map { it.getElementCentralY() }.average().roundToInt()
-                val totalW = sorted.sumOf { it.getElementWidth() } + gap * (sorted.size - 1)
-                var x = ((canvasW - totalW) / 2).coerceAtLeast(dp(4))
-                for (el in sorted) {
-                    el.setElementCentralX(x + el.getElementWidth() / 2)
-                    el.setElementCentralY(centerY)
-                    el.updatePage()
-                    el.save()
-                    el.persistCrownLayoutExtras()
-                    x += el.getElementWidth() + gap
-                }
-            }
-            LayoutMode.COLUMN -> {
-                val sorted = multiSelection.sortedBy { it.getElementCentralY() }
-                val centerX = sorted.map { it.getElementCentralX() }.average().roundToInt()
-                val totalH = sorted.sumOf { it.getElementHeight() } + gap * (sorted.size - 1)
-                var y = ((canvasH - totalH) / 2).coerceAtLeast(dp(4))
-                for (el in sorted) {
-                    el.setElementCentralY(y + el.getElementHeight() / 2)
-                    el.setElementCentralX(centerX)
-                    el.updatePage()
-                    el.save()
-                    el.persistCrownLayoutExtras()
-                    y += el.getElementHeight() + gap
-                }
-            }
-            LayoutMode.GRID -> {
-                val sorted = multiSelection.sortedWith(
-                    compareBy({ it.getElementCentralY() }, { it.getElementCentralX() })
-                )
-                val cols = Math.ceil(Math.sqrt(sorted.size.toDouble())).toInt().coerceAtLeast(2)
-                val rows = Math.ceil(sorted.size / cols.toDouble()).toInt()
-                val cellW = sorted.maxOf { it.getElementWidth() } + gap
-                val cellH = sorted.maxOf { it.getElementHeight() } + gap
-                val startX = (canvasW - cols * cellW) / 2
-                val startY = (canvasH - rows * cellH) / 2
-                sorted.forEachIndexed { index, el ->
-                    val col = index % cols
-                    val row = index / cols
-                    el.setElementCentralX(startX + col * cellW + cellW / 2)
-                    el.setElementCentralY(startY + row * cellH + cellH / 2)
-                    el.updatePage()
-                    el.save()
-                    el.persistCrownLayoutExtras()
-                }
-            }
+        val items = multiSelection.mapNotNull { el ->
+            val id = el.elementId ?: return@mapNotNull null
+            CrownBatchOps.Item(
+                id, el.elementType, el.getElementCentralX(), el.getElementCentralY(),
+                el.getElementWidth(), el.getElementHeight()
+            )
+        }
+        val placements = when (mode) {
+            LayoutMode.ROW -> CrownBatchOps.layoutRow(items, canvasW, canvasH, gap)
+            LayoutMode.COLUMN -> CrownBatchOps.layoutColumn(items, canvasW, canvasH, gap)
+            LayoutMode.GRID -> CrownBatchOps.layoutGrid(items, canvasW, canvasH, gap)
+        }
+        val byId = multiSelection.associateBy { it.elementId }
+        for (placement in placements) {
+            val el = byId[placement.id] ?: continue
+            el.setElementCentralX(placement.centralX)
+            el.setElementCentralY(placement.centralY)
+            el.updatePage()
+            el.save()
+            el.persistCrownLayoutExtras()
         }
 
+        val after = historyManager.captureConfigSnapshot(db, currentConfigId)
+        historyManager.commitFullConfig(before, after, selectedElement?.elementId)
+        floatingToolbarController.refresh()
+    }
+
+    fun alignMultiSelectionCenterH() {
+        if (multiSelection.size < 2) return
+        val db = controllerManager.superConfigDatabaseHelper ?: return
+        val before = historyManager.captureConfigSnapshot(db, currentConfigId)
+        val center = (multiSelection.minOf { it.getElementCentralX() - it.getElementWidth() / 2f } +
+            multiSelection.maxOf { it.getElementCentralX() + it.getElementWidth() / 2f }) / 2f
+        for (el in multiSelection) {
+            el.setElementCentralX(center.roundToInt())
+            el.updatePage()
+            el.save()
+            el.persistCrownLayoutExtras()
+        }
+        val after = historyManager.captureConfigSnapshot(db, currentConfigId)
+        historyManager.commitFullConfig(before, after, selectedElement?.elementId)
+        floatingToolbarController.refresh()
+    }
+
+    fun alignMultiSelectionCenterV() {
+        if (multiSelection.size < 2) return
+        val db = controllerManager.superConfigDatabaseHelper ?: return
+        val before = historyManager.captureConfigSnapshot(db, currentConfigId)
+        val center = (multiSelection.minOf { it.getElementCentralY() - it.getElementHeight() / 2f } +
+            multiSelection.maxOf { it.getElementCentralY() + it.getElementHeight() / 2f }) / 2f
+        for (el in multiSelection) {
+            el.setElementCentralY(center.roundToInt())
+            el.updatePage()
+            el.save()
+            el.persistCrownLayoutExtras()
+        }
         val after = historyManager.captureConfigSnapshot(db, currentConfigId)
         historyManager.commitFullConfig(before, after, selectedElement?.elementId)
         floatingToolbarController.refresh()

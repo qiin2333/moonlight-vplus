@@ -44,6 +44,10 @@
     <string name="crown_multi_distribute_h">水平等距</string>
     <string name="crown_multi_distribute_v">垂直等距</string>
     <string name="crown_multi_mirror">鏡像複製</string>
+    <string name="crown_multi_popup_align">對齊</string>
+    <string name="crown_multi_popup_size">尺寸</string>
+    <string name="crown_multi_popup_appearance">外觀</string>
+    <string name="crown_multi_fill_short">快填</string>
     <string name="crown_multi_layout_row">排成橫排</string>
     <string name="crown_multi_layout_col">排成直列</string>
     <string name="crown_multi_layout_grid">規整網格</string>

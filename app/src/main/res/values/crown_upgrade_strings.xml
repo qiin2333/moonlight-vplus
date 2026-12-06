@@ -44,6 +44,10 @@
     <string name="crown_multi_distribute_h">Dist H</string>
     <string name="crown_multi_distribute_v">Dist V</string>
     <string name="crown_multi_mirror">Mirror</string>
+    <string name="crown_multi_popup_align">Align</string>
+    <string name="crown_multi_popup_size">Size</string>
+    <string name="crown_multi_popup_appearance">Look</string>
+    <string name="crown_multi_fill_short">Fill</string>
     <string name="crown_multi_layout_row">Row</string>
     <string name="crown_multi_layout_col">Column</string>
     <string name="crown_multi_layout_grid">Grid</string>
