@@ -6,6 +6,7 @@ import android.net.Network
 import com.limelight.binding.PlatformBinding
 import com.limelight.computers.ComputerManagerService
 import com.limelight.nvstream.http.ComputerDetails
+import com.limelight.nvstream.http.PairingManager.PairState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -35,10 +36,14 @@ internal class LanDirectPreflight(
     private val requestedProbe = MutableStateFlow<Retry?>(null)
     private var eligible = emptyMap<String, X509Certificate>()
     private var job: Job? = null
+    private var opened: OpenedRoute? = null
 
     enum class ManualResult { READY, FAILED, BUSY }
 
     private class Retry(val uuid: String)
+
+    private data class OpenedRoute(val uuid: String, val certificate: X509Certificate,
+                                   val revision: Long?, val use: LanDirectRuntime.Use)
 
     private data class Occupancy(val openingHost: Boolean, val activeInstance: String?)
 
@@ -61,9 +66,26 @@ internal class LanDirectPreflight(
         }
     }
 
-    fun stop() {
+    fun stop(keepOpened: Boolean = false) {
         job?.cancel()
         requestedProbe.value = null
+        if (!keepOpened) releaseOpened()
+    }
+
+    /** Keep the same authenticated instance across navigation to AppView or Game and back. */
+    fun retainOpened(host: ComputerDetails) {
+        val uuid = host.uuid ?: return
+        val certificate = host.serverCert ?: return
+        val use = LanDirectRuntime.retainSelection(host) ?: return
+        releaseOpened()
+        opened = OpenedRoute(uuid, certificate, LanEnrollmentStore.activeRevisions.value[uuid], use)
+    }
+
+    fun releaseOpened(exceptUuid: String? = null) {
+        val previous = opened ?: return
+        if (previous.uuid == exceptUuid) return
+        opened = null
+        previous.use.close()
     }
 
     fun updateHost(host: ComputerDetails) {
@@ -77,6 +99,7 @@ internal class LanDirectPreflight(
 
     fun removeHost(uuid: String) {
         candidates.value -= uuid
+        if (opened?.uuid == uuid) releaseOpened()
     }
 
     fun canRetry(host: ComputerDetails): Boolean {
@@ -166,7 +189,28 @@ internal class LanDirectPreflight(
                     reportManualResult(ManualResult.BUSY)
                     return@collectLatest
                 }
+                if (opened?.use?.instance != inputs.occupancy.activeInstance) releaseOpened()
                 if (inputs.occupancy.activeInstance != null) {
+                    val held = opened?.takeIf { it.use.instance == inputs.occupancy.activeInstance }
+                    if (held != null) {
+                        if (retry != null && retry.uuid != held.uuid) releaseOpened()
+                        else {
+                            while (opened === held) {
+                                val host = binder.getComputerSnapshot(held.uuid)
+                                if (currentNetwork == null || host?.serverCert != held.certificate ||
+                                    host.pairState == PairState.NOT_PAIRED ||
+                                    inputs.enrollmentRevisions[held.uuid] != held.revision ||
+                                    !withContext(Dispatchers.IO) { LanDirectRuntime.verifyUse(app, held.use) }) {
+                                    if (opened === held) releaseOpened()
+                                    reportManualResult(ManualResult.FAILED)
+                                    break
+                                }
+                                if (retry !== handledRetry) reportManualResult(ManualResult.READY)
+                                delay(5_000)
+                            }
+                            return@collectLatest
+                        }
+                    }
                     if (retry == null) return@collectLatest
                     when (runInterruptible(Dispatchers.IO) { LanDirectRuntime.recoverManualProbeSlot() }) {
                         // Restart from the slot's new snapshot. Continuing with the occupied

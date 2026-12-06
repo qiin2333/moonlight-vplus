@@ -9,6 +9,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.HostRoute
 import com.limelight.nvstream.http.RouteEndpoint
+import com.limelight.nvstream.http.RouteSource
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -45,6 +46,71 @@ class HostRouteDatabaseTest {
             block(db)
         } finally {
             db.close()
+        }
+    }
+
+    @Test fun editingAndRemovingPreferredManualAddressSurvivesReloadAndStalePoll() {
+        val legacy = RouteEndpoint("old.example", 47989)
+        val edited = RouteEndpoint("backup.example", 49089)
+        val local = RouteEndpoint("desk.local", 47989)
+        val cert = KeyStore.getInstance("AndroidCAStore").apply { load(null) }.let { roots ->
+            roots.getCertificate(roots.aliases().nextElement()) as X509Certificate
+        }
+        withDatabase { manager ->
+            val host = ComputerDetails().apply {
+                uuid = "pc"
+                name = "Desk"
+                serverCert = cert
+                manualAddress = legacy.asTuple()
+                localAddress = local.asTuple()
+                activeAddress = legacy.asTuple()
+                httpsPort = 47984
+            }
+            assertTrue(manager.updateComputer(host, allowInsert = true))
+            assertTrue(manager.setPreferredRoute("pc", legacy))
+            assertFalse(manager.updateManualRoute("pc", legacy, local, "Duplicate"))
+            assertTrue(manager.updateManualRoute("pc", legacy, edited, "Backup"))
+            val current = manager.getComputerByUUID("pc")!!
+            assertEquals(edited, current.preferredRoute)
+            assertFalse(manager.clearPreferredRoute("pc", legacy))
+            assertNull(current.manualAddress)
+            assertNull(current.activeAddress)
+            assertEquals(setOf(edited, local), current.knownRoutes().map { it.endpoint }.toSet())
+            assertTrue(manager.updateManualRoute("pc", edited, edited, null))
+            val stale = manager.getComputerByUUID("pc")!!
+            assertNull(stale.knownRoutes().first { it.endpoint == edited }.label)
+            stale.activeAddress = edited.asTuple()
+            assertTrue(manager.removeManualRoute("pc", edited))
+            assertTrue(manager.updateComputer(stale, allowInsert = false))
+        }
+        withDatabase { manager ->
+            val host = manager.getComputerByUUID("pc")!!
+            assertEquals(cert, host.serverCert)
+            assertNull(host.preferredRoute)
+            assertEquals(listOf(local), host.knownRoutes().map { it.endpoint })
+        }
+    }
+
+    @Test fun removingManualAliasKeepsIndependentDiscovery() {
+        val endpoint = RouteEndpoint("desk.local", 47989)
+        withDatabase { manager ->
+            val host = ComputerDetails().apply {
+                uuid = "pc"
+                name = "Desk"
+                manualAddress = endpoint.asTuple()
+                localAddress = endpoint.asTuple()
+                recordRoute(HostRoute(endpoint, "Backup", sources = setOf(RouteSource.MANUAL, RouteSource.MDNS)))
+            }
+            assertTrue(manager.updateComputer(host, allowInsert = true))
+            assertTrue(manager.setPreferredRoute("pc", endpoint))
+            assertTrue(manager.removeManualRoute("pc", endpoint))
+            val updated = manager.getComputerByUUID("pc")!!
+            assertNull(updated.manualAddress)
+            assertNull(updated.preferredRoute)
+            val discovered = updated.knownRoutes().single()
+            assertEquals(endpoint, discovered.endpoint)
+            assertEquals(setOf(RouteSource.MDNS, RouteSource.LOCAL), discovered.sources)
+            assertNull(discovered.label)
         }
     }
 
