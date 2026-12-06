@@ -81,6 +81,7 @@ import com.limelight.utils.HostCacheKey
 import com.limelight.utils.ConfigurationSyncScheduler
 import com.limelight.utils.Dialog
 import com.limelight.utils.easytier.EasyTierController
+import com.limelight.utils.easytier.LanDirectConfig
 import com.limelight.utils.easytier.LanDirectPreflight
 import com.limelight.utils.easytier.LanDirectRuntime
 import com.limelight.utils.easytier.LanEnrollmentClient
@@ -1603,7 +1604,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
 
         freezeUpdates = false
         pollingCollectJob?.cancel()
-        pollingCollectJob = uiScope.launch {
+        pollingCollectJob = uiScope.launch(start = CoroutineStart.UNDISPATCHED) {
             binder.computerUpdates
                 .filter { !freezeUpdates }
                 .collect { update ->
@@ -1614,6 +1615,14 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                     }
                 }
         }
+        // A direct session can finish while the host list is paused. Refresh its temporary
+        // address before an initial poll could leave the old card appearing online.
+        val directHosts = (0 until pcGridAdapter.rawCount).mapNotNull { index ->
+            val row = pcGridAdapter.getRawItem(index)
+            if (PcGridAdapter.isAddComputerCard(row) || row.details.activeAddress?.address != LanDirectConfig.LOOPBACK) null
+            else row.details.uuid
+        }
+        directHosts.mapNotNull(binder::getComputerSnapshot).forEach(::updateComputer)
         binder.startPolling()
         runningPolling = true
     }
@@ -2518,7 +2527,10 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         i.putExtra(AppView.NEW_PAIR_EXTRA, newlyPaired)
         i.putExtra(AppView.SHOW_HIDDEN_APPS_EXTRA, showHiddenGames)
         val direct = LanDirectRuntime.activeAddress(computer)
-        if (strictDirect || (direct != null && computer.activeAddress == direct)) i.putExtra(AppView.STRICT_DIRECT_EXTRA, true)
+        if (strictDirect || (direct != null && computer.activeAddress == direct)) {
+            i.putExtra(AppView.STRICT_DIRECT_EXTRA, true)
+            LanDirectRuntime.reserveLaunch(i, computer)
+        }
         verifiedLan?.let {
             i.putExtra(AppView.VERIFIED_LAN_NETWORK_EXTRA, it.networkHandle)
             i.putExtra(AppView.VERIFIED_LAN_CERT_EXTRA, computer.serverCert?.encoded)
@@ -3596,7 +3608,6 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         val attempt = uiScope.launch(start = CoroutineStart.LAZY) {
             var opening: LanDirectRuntime.OpenAttempt? = null
             var connected: LanDirectRuntime.Result.Connected? = null
-            var handedOff = false
             var failed = false
             try {
                 val admitted = binder.beginVerifiedDirectOpen(uuid, certificate)
@@ -3615,18 +3626,17 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 when (result) {
                     LanDirectRuntime.Result.Failed -> failed = true
                     is LanDirectRuntime.Result.Connected -> {
-                        val adopted = runInterruptible(Dispatchers.IO) { binder.adoptVerifiedDirect(result.details, admitted) }
+                        val adopted = runInterruptible(Dispatchers.IO) { binder.adoptVerifiedDirect(result, admitted) }
                         if (admitted.retired || !isCurrent()) return@launch
                         if (!adopted) {
                             failed = true
                             return@launch
                         }
-                        handedOff = when (action) {
+                        when (action) {
                             DirectHostAction.APP_LIST, DirectHostAction.FULL_APP_LIST -> {
                                 remoteConnectJob = null
                                 openAppList(result.details, newlyPaired = false,
                                     showHiddenGames = action == DirectHostAction.FULL_APP_LIST, strictDirect = true)
-                                true
                             }
                             DirectHostAction.QUICK_START, DirectHostAction.RESUME, DirectHostAction.SECONDARY_SCREEN ->
                                 launchVerifiedDirectStream(result.details, action, binder) {
@@ -3638,15 +3648,10 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             } finally {
                 opening?.let(LanDirectRuntime::endOpen)
                 spinner.dismiss()
-                try {
-                    connected?.let { connection ->
-                        withContext(NonCancellable + Dispatchers.IO) { LanDirectRuntime.finishOpen(connection, handedOff) }
-                    }
-                } finally {
-                    remoteConnectJob = null
-                    directConnectPending = false
-                    if (failed && isActive && isCurrent()) showDirectRetry { openRemoteHost(computer, action) }
-                }
+                connected?.let(LanDirectRuntime::finishOpen)
+                remoteConnectJob = null
+                directConnectPending = false
+                if (failed && isActive && isCurrent()) showDirectRetry { openRemoteHost(computer, action) }
             }
         }
         remoteConnectJob = attempt
@@ -3658,22 +3663,22 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         action: DirectHostAction,
         binder: ComputerManagerService.ComputerManagerBinder,
         isCurrent: () -> Boolean
-    ): Boolean {
+    ) {
         val resume = action == DirectHostAction.RESUME
         val app = if (resume && computer.runningGameId == 0) {
             showToast(getString(R.string.no_online_computer_with_running_game))
-            return false
+            return
         } else resolveQuickStartApp(computer) ?: if (resume) NvApp("app", computer.runningGameId, false) else null
 
-        if (!isCurrent()) return false
+        if (!isCurrent()) return
         if (app != null && PairStatePreflight.isConfirmedNotPaired(computer, binder, "Opening direct stream")) {
             showToast(getString(R.string.scut_not_paired))
-            return false
+            return
         }
-        if (!isCurrent()) return false
+        if (!isCurrent()) return
         if (LanDirectRuntime.activeAddress(computer) != computer.activeAddress) {
             showDirectRetry { openRemoteHost(computer, action) }
-            return false
+            return
         }
 
         remoteConnectJob = null
@@ -3684,10 +3689,13 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             val secondary = action == DirectHostAction.SECONDARY_SCREEN
             val intent = ServerHelper.createStartIntent(this, app, computer, binder,
                 useVdd = true.takeIf { secondary }, forceResumeCurrentSession = resume)
+            if (!LanDirectRuntime.hasLaunchClaim(intent)) {
+                showDirectRetry { openRemoteHost(computer, action) }
+                return
+            }
             if (secondary) intent.putExtra(Game.EXTRA_SCREEN_COMBINATION_MODE, 4)
             startActivity(intent)
         }
-        return true
     }
 
     private fun registerLanEnrollmentAfterPairing(computer: ComputerDetails, http: NvHTTP) {

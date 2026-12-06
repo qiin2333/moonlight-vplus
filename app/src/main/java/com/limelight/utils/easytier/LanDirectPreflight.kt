@@ -110,7 +110,8 @@ internal class LanDirectPreflight(
         try {
             combine(
                 LanEnrollmentNetwork.activeNetworkChanges(connectivity), candidates,
-                LanEnrollmentStore.activeRevisions, requestedProbe, foregroundOpen
+                LanEnrollmentStore.activeRevisions, requestedProbe,
+                combine(foregroundOpen, LanDirectRuntime.activeInstance) { opening, active -> opening || active != null }
             ) { currentNetwork, hosts, revisions, retry, openingHost ->
                 Inputs(currentNetwork, hosts, revisions, retry, openingHost)
             }.collectLatest { inputs ->
@@ -124,6 +125,7 @@ internal class LanDirectPreflight(
                 }.keys
                 enrollmentRevisions = inputs.enrollmentRevisions
                 attempted.keys.removeAll(changedEnrollments)
+                attempted.keys.retainAll(inputs.candidates.keys)
                 val ready = warm?.details
                 if (ready != null && (ready.uuid in changedEnrollments ||
                     inputs.candidates[ready.uuid] != ready.serverCert)) clearWarm()

@@ -1,6 +1,7 @@
 package com.limelight.utils.easytier
 
 import android.content.Context
+import android.content.Intent
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Build
@@ -14,6 +15,11 @@ import com.limelight.binding.PlatformBinding
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.PairingManager
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import org.bouncycastle.util.encoders.Base64
 import org.json.JSONObject
@@ -43,12 +49,17 @@ internal object LanDirectRuntime {
         @Volatile var retired = false
     }
 
+    class Use internal constructor(internal val instance: String) : AutoCloseable {
+        fun retain(): Use? = retainUse(this)
+        override fun close() = releaseUse(this)
+    }
+
     private data class Active(val enrollment: LanEnrollmentRecord, val hostCert: X509Certificate,
                               val instance: String, val credentialFile: AtomicFile, val network: Network,
                               val socketFactory: SSLSocketFactory) {
         @Volatile var retired = false
         var pendingOpens = 0
-        var handedOff = false
+        val owners = LanDirectOwners<Use>()
         val port: Int get() = enrollment.httpPort
     }
 
@@ -57,13 +68,24 @@ internal object LanDirectRuntime {
     private const val PREFLIGHT_TIMEOUT_MS = 20_000L
     private const val ROUTE_POLL_INTERVAL_MS = 300L
     private const val SOCKET_TIMEOUT_MS = 1_000
+    private const val LAUNCH_CLAIM_TIMEOUT_MS = 30_000L
+    private const val EXTRA_LAUNCH_CLAIM = "com.limelight.extra.DIRECT_LAUNCH_CLAIM"
     private val lock = Any()
+    private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     // Retirement must remain independent of the native connection timeout.
     // No network work or host-service calls may run under this lock.
     private val publicationLock = Any()
     private val opening = mutableSetOf<OpenAttempt>()
     @Volatile private var active: Active? = null
     @Volatile private var warmed: Active? = null
+    private val publishedInstance = MutableStateFlow<String?>(null)
+    val activeInstance = publishedInstance.asStateFlow()
+
+    // Called under the native lock, with publicationLock also held for promotion.
+    private fun setActive(path: Active?) {
+        active = path
+        publishedInstance.value = path?.instance
+    }
 
     /** Called while the host service has validated the current pairing. */
     fun beginOpen(host: ComputerDetails, preflight: Boolean = false): OpenAttempt? {
@@ -95,10 +117,85 @@ internal object LanDirectRuntime {
         digest.matches(Regex("[0-9a-f]{64}")) && sdk >= 23 && is64Bit && firstAbi == "arm64-v8a"
 
     /** No address is returned for any other host, even if its ports match. */
-    fun activeAddress(host: ComputerDetails): ComputerDetails.AddressTuple? {
-        val active = active ?: return null
-        if (active.retired || active.enrollment.hostUuid != host.uuid || active.hostCert != host.serverCert) return null
-        return ComputerDetails.AddressTuple(LanDirectConfig.LOOPBACK, active.port)
+    fun activeAddress(host: ComputerDetails, instance: String? = null): ComputerDetails.AddressTuple? {
+        val path = active ?: return null
+        if (path.retired || path.enrollment.hostUuid != host.uuid || path.hostCert != host.serverCert ||
+            (instance != null && path.instance != instance)) return null
+        return ComputerDetails.AddressTuple(LanDirectConfig.LOOPBACK, path.port)
+    }
+
+    fun hasLaunchClaim(intent: Intent): Boolean = intent.hasExtra(EXTRA_LAUNCH_CLAIM)
+
+    /** Reserve a single claim before startActivity, even if the target starts after the sender stops. */
+    fun reserveLaunch(intent: Intent, host: ComputerDetails) {
+        val claim = UUID.randomUUID().toString()
+        val path = synchronized(publicationLock) {
+            active?.takeIf {
+                host.activeAddress != null && activeAddress(host, it.instance) == host.activeAddress
+            }?.also { it.owners.reserve(claim, Use(it.instance)) }
+        }
+        // A recognized direct launch with a lost reservation still requires a direct route.
+        intent.putExtra(EXTRA_LAUNCH_CLAIM, if (path == null) "" else claim)
+        if (path == null) return
+
+        cleanupScope.launch {
+            delay(LAUNCH_CLAIM_TIMEOUT_MS)
+            val stop = synchronized(publicationLock) {
+                path.owners.expire(claim) && retireIfIdle(path)
+            }
+            if (stop) cleanupRetired(path)
+        }
+    }
+
+    fun claimLaunch(intent: Intent, uuid: String?, address: String?, port: Int): Use? =
+        synchronized(publicationLock) {
+            val path = active ?: return@synchronized null
+            if (path.retired || path.enrollment.hostUuid != uuid ||
+                address != LanDirectConfig.LOOPBACK || path.port != port) return@synchronized null
+            val claim = intent.getStringExtra(EXTRA_LAUNCH_CLAIM) ?: return@synchronized null
+            path.owners.claim(claim)
+        }
+
+    fun retainSelection(host: ComputerDetails): Use? = synchronized(publicationLock) {
+        val path = active ?: return@synchronized null
+        if (host.activeAddress == null || activeAddress(host, path.instance) != host.activeAddress) return@synchronized null
+        path.owners.acquire(Use(path.instance))
+    }
+
+    fun isCurrent(use: Use, host: ComputerDetails, address: ComputerDetails.AddressTuple?): Boolean =
+        address != null && activeAddress(host, use.instance) == address && owns(use)
+
+    private fun owns(use: Use): Boolean = synchronized(publicationLock) {
+        active?.let { !it.retired && it.instance == use.instance && it.owners.contains(use) } == true
+    }
+
+    private fun retainUse(use: Use): Use? = synchronized(publicationLock) {
+        val path = active?.takeIf { !it.retired && it.instance == use.instance } ?: return@synchronized null
+        path.owners.retain(use) { Use(path.instance) }
+    }
+
+    private fun releaseUse(use: Use) {
+        val path = synchronized(publicationLock) {
+            active?.takeIf { it.instance == use.instance && it.owners.release(use) && retireIfIdle(it) }
+        }
+        if (path != null) cleanupScope.launch { cleanupRetired(path) }
+    }
+
+    /** A reconnect verifies the actual route and the pinned host on the current network. */
+    @WorkerThread
+    fun verifyUse(context: Context, use: Use): Boolean {
+        val path = active?.takeIf { it.instance == use.instance && owns(use) } ?: return false
+        val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = LanEnrollmentNetwork.activeNetwork(connectivity) ?: return false
+        return try {
+            hasNonOverlappingNetwork(connectivity, network, path.enrollment.clientVirtualIpv4) &&
+                hasDirectRoute(path) && acceptsPinnedHost(path.socketFactory, path.port) &&
+                owns(use) && LanEnrollmentNetwork.activeNetwork(connectivity) == network && hasDirectRoute(path)
+        } catch (_: Exception) {
+            false
+        } catch (_: LinkageError) {
+            false
+        }
     }
 
     @WorkerThread
@@ -130,7 +227,7 @@ internal object LanDirectRuntime {
                         if (current.retired) Result.Failed else {
                             if (!attempt.preflight) {
                                 if (warmed === current) warmed = null
-                                active = current
+                                setActive(current)
                                 current.pendingOpens++
                             }
                             result
@@ -174,7 +271,7 @@ internal object LanDirectRuntime {
                             warmed = path
                         } else {
                             path.pendingOpens++
-                            active = path
+                            setActive(path)
                         }
                         result
                     } ?: Result.Failed
@@ -185,7 +282,12 @@ internal object LanDirectRuntime {
                         } else {
                             // Keep ownership until a later attempt can confirm the stop.
                             path.retired = true
-                            if (attempt.preflight) warmed = path else active = path
+                            if (attempt.preflight) {
+                                warmed = path
+                            } else {
+                                setActive(path)
+                                cleanupScope.launch { cleanupRetired(path) }
+                            }
                             LimeLog.warning("Could not stop the unfinished EasyTier direct instance")
                         }
                     }
@@ -235,15 +337,28 @@ internal object LanDirectRuntime {
         return true
     }
 
-    /** Close an abandoned instance only after every pending opener has released it. */
-    fun finishOpen(connection: Result.Connected, handedOff: Boolean) = synchronized(lock) {
-        val path = active?.takeIf { it.instance == connection.instance } ?: return@synchronized
-        path.pendingOpens--
-        path.handedOff = path.handedOff || handedOff
-        if (path.pendingOpens == 0 && !path.handedOff) {
-            path.retired = true
-            if (!stopLocked()) LimeLog.warning("Could not stop the cancelled EasyTier direct instance")
+    fun finishOpen(connection: Result.Connected) {
+        val path = synchronized(publicationLock) {
+            val current = active?.takeIf { it.instance == connection.instance } ?: return
+            current.pendingOpens--
+            current.takeIf(::retireIfIdle)
         }
+        if (path != null) cleanupScope.launch { cleanupRetired(path) }
+    }
+
+    // Called with publicationLock held. Prevent new claims before scheduling native cleanup.
+    private fun retireIfIdle(path: Active): Boolean {
+        if (active !== path || path.retired || path.pendingOpens != 0 || !path.owners.isEmpty) return false
+        path.retired = true
+        return true
+    }
+
+    private suspend fun cleanupRetired(path: Active) {
+        repeat(3) { attempt ->
+            if (synchronized(lock) { active !== path || stopLocked() }) return
+            if (attempt < 2) delay((attempt + 1) * 1_000L)
+        }
+        LimeLog.warning("Could not stop the retired EasyTier direct instance")
     }
 
     /** Withdraw a removed pairing immediately, and stop only its instance off the caller's thread. */
@@ -256,9 +371,11 @@ internal object LanDirectRuntime {
                 .onEach { it.retired = true }
         }
         if (path.isEmpty()) return
+        path.forEach { retired ->
+            cleanupScope.launch { cleanupRetired(retired) }
+        }
         scope.launch {
             synchronized(lock) {
-                if (path.any { active === it } && !stopLocked()) LimeLog.warning("Could not stop the retired EasyTier direct instance")
                 if (path.any { warmed === it } && !stopWarmedLocked()) LimeLog.warning("Could not stop the retired EasyTier probe")
             }
         }
@@ -266,9 +383,9 @@ internal object LanDirectRuntime {
 
     private fun stopLocked(): Boolean {
         val current = active ?: return true
-        if (!deleteNativeInstance(current.instance)) return false
-        active = null
+        if (!current.retired || !deleteNativeInstance(current.instance)) return false
         current.credentialFile.delete()
+        setActive(null)
         return true
     }
 

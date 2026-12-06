@@ -541,9 +541,15 @@ open class NvConnection(
         return false
     }
 
-    fun start(audioRenderer: AudioRenderer, videoDecoderRenderer: VideoDecoderRenderer, connectionListener: NvConnectionListener) {
-        Thread {
-            if (stopped) return@Thread
+    fun start(
+        audioRenderer: AudioRenderer,
+        videoDecoderRenderer: VideoDecoderRenderer,
+        connectionListener: NvConnectionListener,
+        checkRoute: (() -> Boolean)? = null,
+        onStartupFinished: (() -> Unit)? = null
+    ) {
+        val startup = Runnable {
+            if (stopped) return@Runnable
             context.connListener = connectionListener
             val appName = context.streamConfig.app.appName
             // The preflight creates and tears down the Vulkan/Surface candidate.
@@ -551,16 +557,22 @@ open class NvConnection(
             // and complete it before capability/RTSP negotiation begins.
             if (!preparePyrowaveForSurface(videoDecoderRenderer)) {
                 context.connListener.stageFailed(appName, 0, 0)
-                return@Thread
+                return@Runnable
             }
             context.videoCapabilities = videoDecoderRenderer.getCapabilities()
 
             context.connListener.stageStarting(appName)
+            if (checkRoute?.invoke() == false) {
+                context.connListener.displayMessage(appContext.getString(R.string.lan_direct_connect_failed))
+                context.connListener.stageFailed(appName, 0, 0)
+                return@Runnable
+            }
+            if (stopped) return@Runnable
 
             try {
                 if (!timeConnectionStep("app negotiation") { startApp() }) {
                     context.connListener.stageFailed(appName, 0, 0)
-                    return@Thread
+                    return@Runnable
                 }
                 context.connListener.stageComplete(appName)
             } catch (e: HostHttpResponseException) {
@@ -574,27 +586,27 @@ open class NvConnection(
                 }
                 context.connListener.displayMessage(hostMessage)
                 context.connListener.stageFailed(appName, 0, e.getErrorCode())
-                return@Thread
+                return@Runnable
             } catch (e: XmlPullParserException) {
                 e.printStackTrace()
                 context.connListener.displayMessage(e.message ?: "")
                 context.connListener.stageFailed(appName, MoonBridge.ML_PORT_FLAG_TCP_47984 or MoonBridge.ML_PORT_FLAG_TCP_47989, 0)
-                return@Thread
+                return@Runnable
             } catch (e: IOException) {
                 e.printStackTrace()
                 context.connListener.displayMessage(e.message ?: "")
                 context.connListener.stageFailed(appName, MoonBridge.ML_PORT_FLAG_TCP_47984 or MoonBridge.ML_PORT_FLAG_TCP_47989, 0)
-                return@Thread
+                return@Runnable
             } catch (e: InterruptedException) {
                 context.connListener.displayMessage(appContext.getString(R.string.connection_interrupted))
                 context.connListener.stageFailed(appName, 0, 0)
-                return@Thread
+                return@Runnable
             }
 
             val ib = ByteBuffer.allocate(16)
             ib.putInt(context.riKeyId)
 
-            if (stopped) return@Thread
+            if (stopped) return@Runnable
             try {
                 val waitStartTime = SystemClock.elapsedRealtime()
                 connectionAllowed.acquire()
@@ -606,7 +618,7 @@ open class NvConnection(
             } catch (e: InterruptedException) {
                 context.connListener.displayMessage(e.message ?: "")
                 context.connListener.stageFailed(appName, 0, 0)
-                return@Thread
+                return@Runnable
             }
 
             synchronized(MoonBridge::class.java) {
@@ -628,6 +640,13 @@ open class NvConnection(
                     if (connectionSlotOwned.compareAndSet(true, false)) connectionAllowed.release()
                     return@synchronized
                 }
+            }
+        }
+        Thread {
+            try {
+                startup.run()
+            } finally {
+                onStartupFinished?.invoke()
             }
         }.start()
     }
@@ -818,26 +837,20 @@ open class NvConnection(
         }
     }
 
-    @Throws(IOException::class, XmlPullParserException::class)
-    fun doStopAndQuit() {
+    fun doStopAndQuit(onFinished: (() -> Unit)? = null) {
         Thread {
-            // Native shutdown joins the input thread and may wait on network I/O.
-            // Complete it here before quitting the host app, away from the UI thread.
-            this.stop()
-            val h: NvHTTP
             try {
-                h = NvHTTP(context.serverAddress, context.httpsPort, uniqueId, clientName, context.serverCert, cryptoProvider)
-            } catch (e: IOException) {
-                throw RuntimeException(e)
-            }
-            try {
-                h.quitApp()
+                // Complete native shutdown before quitting the host app.
+                stop()
+                createNvHttp().quitApp()
             } catch (e: InterruptedException) {
                 LimeLog.info("Quit app interrupted")
             } catch (e: IOException) {
                 e.printStackTrace()
             } catch (e: XmlPullParserException) {
                 e.printStackTrace()
+            } finally {
+                onFinished?.invoke()
             }
         }.start()
     }
