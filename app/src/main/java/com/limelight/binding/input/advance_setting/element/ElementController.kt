@@ -81,6 +81,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
     private var pageEdit: SuperPageLayout
     private val bottomViewAmount: Int
     private var editGridView: EditGridView
+    private lateinit var resizeOverlay: CrownResizeOverlayView
     private var editGridWidth = 1
     private var currentConfigId: Long = 0
     private var selectedElement: Element? = null
@@ -129,6 +130,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
             .setText(R.string.crown_edit_toolbar_hint)
         pageEdit.findViewById<View>(R.id.crown_page_subtitle).setVisibility(View.VISIBLE)
         this.editGridView = EditGridView(context)
+        this.resizeOverlay = CrownResizeOverlayView(context, this)
         this.editGridView.setMarqueeListener { left, top, right, bottom ->
             handleMarqueeFinished(left, top, right, bottom)
         }
@@ -1831,6 +1833,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 editGridView.setOnClickListener(null)
                 editGridView.setMarqueeEnabled(false)
                 elementsLayout.removeView(editGridView)
+                elementsLayout.removeView(resizeOverlay)
                 lastTapElement = null
                 hazardHapticElement = null
                 for (element in elementList) {
@@ -1857,6 +1860,14 @@ class ElementController(private val controllerManager: ControllerManager, layout
                     handleEmptyCanvasTap(editGridView.lastTouchX, editGridView.lastTouchY)
                 }
                 elementsLayout.addView(editGridView, bottomViewAmount, layoutParams)
+                elementsLayout.removeView(resizeOverlay)
+                elementsLayout.addView(
+                    resizeOverlay,
+                    FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                )
                 lastTapElement = null
                 hazardHapticElement = null
                 val host = elementsLayout.parent as? ViewGroup
@@ -1879,6 +1890,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 editGridView.setOnClickListener(null)
                 editGridView.setMarqueeEnabled(false)
                 elementsLayout.removeView(editGridView)
+                elementsLayout.removeView(resizeOverlay)
                 lastTapElement = null
                 hazardHapticElement = null
                 this.mode = Mode.Select

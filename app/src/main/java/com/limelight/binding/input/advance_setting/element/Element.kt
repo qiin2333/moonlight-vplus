@@ -484,10 +484,76 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         super.onDraw(canvas)
     }
 
+    private fun resizeFrameExpand(): Float {
+        val density = resources.displayMetrics.density
+        val minSide = minOf(width, height).toFloat()
+        return maxOf(4f * density, (52f * density - minSide) / 2f).coerceAtMost(6f * density)
+    }
+
+    fun hitTestResizeCornerGlobal(globalX: Float, globalY: Float): Int {
+        if (!elementController.isSelectedElement(this) || elementController.isMultiSelectMode() ||
+            elementController.isStyleBrushArmed() || elementController.isTapToBindMode()) {
+            return CORNER_NONE
+        }
+        val left = getElementCentralX() - width / 2f
+        val top = getElementCentralY() - height / 2f
+        val x = globalX - left
+        val y = globalY - top
+        val density = resources.displayMetrics.density
+        val minSide = minOf(width, height).toFloat()
+        val centerProtect = minOf(16f * density, minSide * 0.24f)
+        if (hypot((x - width / 2f).toDouble(), (y - height / 2f).toDouble()) <= centerProtect) {
+            return CORNER_NONE
+        }
+        val expand = resizeFrameExpand()
+        val hitRadius = 26f * density
+        if (hypot((x + expand).toDouble(), (y + expand).toDouble()) <= hitRadius) return CORNER_TOP_LEFT
+        if (hypot((x - width - expand).toDouble(), (y + expand).toDouble()) <= hitRadius) return CORNER_TOP_RIGHT
+        if (hypot((x + expand).toDouble(), (y - height - expand).toDouble()) <= hitRadius) return CORNER_BOTTOM_LEFT
+        if (hypot((x - width - expand).toDouble(), (y - height - expand).toDouble()) <= hitRadius) return CORNER_BOTTOM_RIGHT
+        return CORNER_NONE
+    }
+
+    private var overlayRawStartX = 0f
+    private var overlayRawStartY = 0f
+
+    fun beginOverlayResize(corner: Int, rawX: Float, rawY: Float) {
+        activeResizeCorner = corner
+        overlayRawStartX = rawX
+        overlayRawStartY = rawY
+        resizeStartWidth = getElementWidth()
+        resizeStartHeight = getElementHeight()
+        resizeStartCentralX = getElementCentralX()
+        resizeStartCentralY = getElementCentralY()
+        editSnapshotBeforeGesture = elementController.captureSnapshot(this)
+        editColor = 0xff00f91a.toInt()
+        elementController.notifyElementTransformed(this)
+        invalidate()
+    }
+
+    fun updateOverlayResize(rawX: Float, rawY: Float) {
+        if (activeResizeCorner == CORNER_NONE) return
+        applyCornerResize(rawX - overlayRawStartX, rawY - overlayRawStartY)
+        updatePage()
+        elementController.notifySafeHazard(this)
+        invalidate()
+    }
+
+    fun finishOverlayResize() {
+        if (activeResizeCorner == CORNER_NONE) return
+        save()
+        persistCrownLayoutExtras()
+        elementController.commitElementChange(this, editSnapshotBeforeGesture)
+        editSnapshotBeforeGesture = null
+        activeResizeCorner = CORNER_NONE
+        editColor = EDIT_COLOR_EDIT
+        elementController.notifyElementTransformFinished(this)
+        invalidate()
+    }
+
     private fun drawEditSelection(canvas: Canvas, isPrimary: Boolean) {
         val density = resources.displayMetrics.density
-        val inset = 1.5f * density
-        val handleRadius = 9f * density
+        val expand = resizeFrameExpand()
         val inHazard = elementController.isElementInSafeHazard(this)
         val accent = when {
             inHazard -> 0xFFFF5252.toInt()
@@ -498,53 +564,65 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         selection.reset()
         selection.isAntiAlias = true
         selection.style = Paint.Style.STROKE
-        selection.strokeWidth = 1.6f * density
+        selection.strokeWidth = 1.4f * density
         selection.color = accent
-        rect.set(inset, inset, width - inset, height - inset)
+        rect.set(-expand, -expand, width + expand, height + expand)
         canvas.drawRoundRect(rect, 8f * density, 8f * density, selection)
 
         if (isPrimary && !elementController.isMultiSelectMode()) {
-            val cornerInset = inset + 1f * density
+            val handleRadius = 5f * density
+            val glowRadius = 9f * density
             val corners = arrayOf(
-                floatArrayOf(cornerInset, cornerInset),
-                floatArrayOf(width - cornerInset, cornerInset),
-                floatArrayOf(cornerInset, height - cornerInset),
-                floatArrayOf(width - cornerInset, height - cornerInset)
+                floatArrayOf(-expand, -expand),
+                floatArrayOf(width + expand, -expand),
+                floatArrayOf(-expand, height + expand),
+                floatArrayOf(width + expand, height + expand)
             )
             for (pt in corners) {
                 selection.style = Paint.Style.FILL
-                selection.color = 0xFFFFFFFF.toInt()
+                selection.color = (accent and 0x00FFFFFF) or 0x2A000000
+                canvas.drawCircle(pt[0], pt[1], glowRadius, selection)
+                selection.color = 0xF00B0F17.toInt()
                 canvas.drawCircle(pt[0], pt[1], handleRadius, selection)
                 selection.style = Paint.Style.STROKE
-                selection.strokeWidth = 1.5f * density
-                selection.color = accent
+                selection.strokeWidth = 1.8f * density
+                selection.color = 0xFFF2F6FF.toInt()
                 canvas.drawCircle(pt[0], pt[1], handleRadius, selection)
             }
         }
 
-        if (width >= 56f * density && height >= 32f * density) {
+        if (isPrimary && activeResizeCorner != CORNER_NONE) {
+            selection.reset()
+            selection.isAntiAlias = true
             selection.style = Paint.Style.FILL
-            selection.textSize = 9f * density
+            selection.textSize = 10f * density
             selection.textAlign = Paint.Align.CENTER
             if (lastLabelWidth != width || lastLabelHeight != height) {
                 lastLabelWidth = width
                 lastLabelHeight = height
                 sizeLabel = "$width × $height"
             }
-            val textY = Math.max(12f * density, height - 5f * density)
-            selection.color = 0xCC0B0F17.toInt()
+            val badgeH = 16f * density
+            val topY = getElementCentralY() - height / 2f
+            val centerY = if (topY >= 40f * density) {
+                -badgeH / 2f - 6f * density
+            } else {
+                height + badgeH / 2f + 6f * density
+            }
             val textWidth = selection.measureText(sizeLabel)
+            selection.color = 0xD90B0F17.toInt()
             canvas.drawRoundRect(
-                width / 2f - textWidth / 2f - 4f * density,
-                textY - 10f * density,
-                width / 2f + textWidth / 2f + 4f * density,
-                textY + 2f * density,
-                4f * density,
-                4f * density,
+                width / 2f - textWidth / 2f - 6f * density,
+                centerY - badgeH / 2f,
+                width / 2f + textWidth / 2f + 6f * density,
+                centerY + badgeH / 2f,
+                6f * density,
+                6f * density,
                 selection
             )
-            selection.color = resources.getColor(R.color.crown_text_primary)
-            canvas.drawText(sizeLabel, width / 2f, textY, selection)
+            selection.color = 0xFFF2F6FF.toInt()
+            val baseline = centerY - (selection.fontMetrics.ascent + selection.fontMetrics.descent) / 2f
+            canvas.drawText(sizeLabel, width / 2f, baseline, selection)
         }
     }
 
@@ -553,12 +631,22 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
             return CORNER_NONE
         }
         val density = resources.displayMetrics.density
-        val hitRadius = minOf(maxOf(16f * density, minOf(width, height) * 0.14f), 22f * density)
-        val inset = 2f * density
-        if (hypot((x - inset).toDouble(), (y - inset).toDouble()) <= hitRadius) return CORNER_TOP_LEFT
-        if (hypot((x - (width - inset)).toDouble(), (y - inset).toDouble()) <= hitRadius) return CORNER_TOP_RIGHT
-        if (hypot((x - inset).toDouble(), (y - (height - inset)).toDouble()) <= hitRadius) return CORNER_BOTTOM_LEFT
-        if (hypot((x - (width - inset)).toDouble(), (y - (height - inset)).toDouble()) <= hitRadius) return CORNER_BOTTOM_RIGHT
+        val minSide = minOf(width, height).toFloat()
+        val centerProtect = maxOf(14f * density, minSide * 0.28f)
+        if (hypot((x - width / 2f).toDouble(), (y - height / 2f).toDouble()) <= centerProtect) {
+            return CORNER_NONE
+        }
+        val expand = resizeFrameExpand()
+        val out = 4f * density
+        val hitRadius = 22f * density
+        val tl = Pair(-expand - out, -expand - out)
+        val tr = Pair(width + expand + out, -expand - out)
+        val bl = Pair(-expand - out, height + expand + out)
+        val br = Pair(width + expand + out, height + expand + out)
+        if (hypot((x - tl.first).toDouble(), (y - tl.second).toDouble()) <= hitRadius) return CORNER_TOP_LEFT
+        if (hypot((x - tr.first).toDouble(), (y - tr.second).toDouble()) <= hitRadius) return CORNER_TOP_RIGHT
+        if (hypot((x - bl.first).toDouble(), (y - bl.second).toDouble()) <= hitRadius) return CORNER_BOTTOM_LEFT
+        if (hypot((x - br.first).toDouble(), (y - br.second).toDouble()) <= hitRadius) return CORNER_BOTTOM_RIGHT
         return CORNER_NONE
     }
 
@@ -634,6 +722,9 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
                             hitTestResizeCorner(event.x, event.y)
                         }
                         editSnapshotBeforeGesture = elementController.captureSnapshot(this)
+                        if (activeResizeCorner != CORNER_NONE) {
+                            elementController.notifyElementTransformed(this)
+                        }
                         if (activeResizeCorner != CORNER_NONE || !elementController.isDragEditEnabled()) {
                             editColor = 0xff00f91a.toInt()
                         } else {
@@ -719,18 +810,30 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         val signY = if (activeResizeCorner == CORNER_TOP_LEFT || activeResizeCorner == CORNER_TOP_RIGHT) -1 else 1
         val deltaW = (rawDx * signX).roundToInt()
         val deltaH = (rawDy * signY).roundToInt()
+        val density = resources.displayMetrics.density
+        val minSide = (36f * density).roundToInt()
+        val minW = maxOf(widthMin, minSide)
+        val minH = maxOf(heightMin, minSide)
+        val maxW = if (elementType == ELEMENT_TYPE_WHEEL_PAD) widthMax
+        else minOf(widthMax, (260f * density).roundToInt()).coerceAtLeast(minW)
+        val maxH = if (elementType == ELEMENT_TYPE_WHEEL_PAD) heightMax
+        else minOf(heightMax, (260f * density).roundToInt()).coerceAtLeast(minH)
 
-        var targetW = (resizeStartWidth + deltaW).coerceIn(widthMin.coerceAtLeast(36), widthMax)
-        var targetH = (resizeStartHeight + deltaH).coerceIn(heightMin.coerceAtLeast(36), heightMax)
+        var targetW = (resizeStartWidth + deltaW).coerceIn(minW, maxW)
+        var targetH = (resizeStartHeight + deltaH).coerceIn(minH, maxH)
         if (isAspectRatioLocked() && resizeStartWidth > 0 && resizeStartHeight > 0) {
             val ratio = resizeStartHeight.toFloat() / resizeStartWidth.toFloat()
             if (abs(deltaW) >= abs(deltaH)) {
-                targetH = (targetW * ratio).roundToInt().coerceIn(heightMin.coerceAtLeast(36), heightMax)
-                targetW = (targetH / ratio).roundToInt().coerceIn(widthMin.coerceAtLeast(36), widthMax)
+                targetH = (targetW * ratio).roundToInt().coerceIn(minH, maxH)
+                targetW = (targetH / ratio).roundToInt().coerceIn(minW, maxW)
             } else {
-                targetW = (targetH / ratio).roundToInt().coerceIn(widthMin.coerceAtLeast(36), widthMax)
-                targetH = (targetW * ratio).roundToInt().coerceIn(heightMin.coerceAtLeast(36), heightMax)
+                targetW = (targetH / ratio).roundToInt().coerceIn(minW, maxW)
+                targetH = (targetW * ratio).roundToInt().coerceIn(minH, maxH)
             }
+        } else if (abs(targetW - targetH) <= (4f * density).roundToInt()) {
+            val side = (targetW + targetH) / 2
+            targetW = side.coerceIn(minW, maxW)
+            targetH = side.coerceIn(minH, maxH)
         }
 
         val appliedDeltaW = targetW - resizeStartWidth
