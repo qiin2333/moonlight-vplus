@@ -2583,7 +2583,8 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             }
             if (!inForeground || verifiedLan?.isCurrent() == false) return@launch
             if (secondaryScreen) {
-                val intent = ServerHelper.createStartIntent(this@PcView, app, computer, binder, useVdd = true)
+                val intent = ServerHelper.createStartIntent(this@PcView, app, computer, binder, useVdd = true,
+                    resumeIfRunning = verifiedLan != null)
                 intent.putExtra(Game.EXTRA_SCREEN_COMBINATION_MODE, 4)
                 startActivity(intent)
             } else {
@@ -2600,7 +2601,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 showToast(getString(R.string.error_pc_offline))
                 return
             }
-            ServerHelper.doStart(this, app, computer, binder)
+            ServerHelper.doStart(this, app, computer, binder, resumeIfRunning = verifiedLan != null)
         }
         if (!computer.supportsNetworkQualityProbe()) {
             start()
@@ -3706,15 +3707,13 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             openAppList(computer, newlyPaired = false, showHiddenGames = false, strictDirect = true)
         } else {
             val secondary = action == DirectHostAction.SECONDARY_SCREEN
+            // Game checks serverinfo again before choosing between resume and launch.
             val intent = ServerHelper.createStartIntent(this, app, computer, binder,
-                useVdd = true.takeIf { secondary }, forceResumeCurrentSession = resume)
+                useVdd = true.takeIf { secondary }, forceResumeCurrentSession = resume, resumeIfRunning = !resume)
             if (!LanDirectRuntime.hasLaunchClaim(intent)) {
                 showDirectRetry { openRemoteHost(computer, action) }
                 return
             }
-            // Game checks serverinfo again before choosing between resume and launch.
-            // Another client may start a game between this probe and the stream request.
-            if (!resume) intent.putExtra(Game.EXTRA_RESUME_IF_RUNNING, true)
             if (secondary) intent.putExtra(Game.EXTRA_SCREEN_COMBINATION_MODE, 4)
             startDirectChild(intent, computer)
         }

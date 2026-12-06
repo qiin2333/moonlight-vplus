@@ -58,7 +58,8 @@ object ServerHelper {
         lastSettings: PreferenceConfiguration? = null,
         screenCombinationMode: Int = -1,
         useVdd: Boolean? = null,
-        forceResumeCurrentSession: Boolean = false
+        forceResumeCurrentSession: Boolean = false,
+        resumeIfRunning: Boolean = false
     ): Intent {
         val selected = computer.activeAddress!!
         val direct = if (LanDirectRuntime.isFeatureEnabled())
@@ -91,6 +92,7 @@ object ServerHelper {
             if (forceResumeCurrentSession) {
                 putExtra(Game.EXTRA_FORCE_RESUME_CURRENT_SESSION, true)
             }
+            if (resumeIfRunning) putExtra(Game.EXTRA_RESUME_IF_RUNNING, true)
         }
     }
 
@@ -99,13 +101,15 @@ object ServerHelper {
         app: NvApp,
         computer: ComputerDetails,
         managerBinder: ComputerManagerService.ComputerManagerBinder,
-        forceResumeCurrentSession: Boolean = false
+        forceResumeCurrentSession: Boolean = false,
+        resumeIfRunning: Boolean = false
     ) {
         if (computer.state == ComputerDetails.State.OFFLINE || computer.activeAddress == null) {
             Toast.makeText(parent, parent.resources.getString(R.string.pair_pc_offline), Toast.LENGTH_SHORT).show()
             return
         }
-        parent.startActivity(createStartIntent(parent, app, computer, managerBinder, forceResumeCurrentSession = forceResumeCurrentSession))
+        parent.startActivity(createStartIntent(parent, app, computer, managerBinder,
+            forceResumeCurrentSession = forceResumeCurrentSession, resumeIfRunning = resumeIfRunning))
     }
 
     fun doNetworkTest(parent: Activity) {
