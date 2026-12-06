@@ -784,6 +784,31 @@ class GameMenu(
             )
         }
 
+        if (!game.prefConfig.enableEnhancedTouch && !isTouchscreenTrackpad &&
+            !game.prefConfig.enableNativeMousePointer && !game.prefConfig.screenDs5Touchpad) {
+            val toggleCameraDrag = Runnable {
+                game.prefConfig.enableMouseCameraDrag = !game.prefConfig.enableMouseCameraDrag
+                game.prefConfig.writePreferences(game)
+                touchpadSensitivityController.refresh()
+            }
+            touchModeOptionsList.add(
+                MenuOption(
+                    label = getString(R.string.game_menu_mouse_camera_drag),
+                    isWithGameFocus = false,
+                    runnable = toggleCameraDrag,
+                    iconKey = null,
+                    isShowIcon = false,
+                    isKeepDialog = true,
+                    subtitle = getString(R.string.game_menu_mouse_camera_drag_summary),
+                    inlineControl = InlineControl.Toggle(
+                        checked = game.prefConfig.enableMouseCameraDrag,
+                        toggleAction = toggleCameraDrag
+                    ),
+                    presentation = GameMenuOptionPresentation.COMPATIBLE_ACTION
+                )
+            )
+        }
+
         //触控板双击功能
         if (isTouchscreenTrackpad) {
             touchModeOptionsList.add(

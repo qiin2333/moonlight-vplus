@@ -96,6 +96,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
     // ---- Instance fields ----
 
     var enableDoubleClickDrag = false
+    var enableMouseCameraDrag = false
     var doubleTapTimeThreshold = 0
     var enableLocalCursorRendering = false
     var optimizeHardwareTouchpad = false
@@ -444,6 +445,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
                     }
                 )
                 .putBoolean(ENABLE_DOUBLE_CLICK_DRAG_PREF_STRING, enableDoubleClickDrag)
+                .putBoolean(ENABLE_MOUSE_CAMERA_DRAG_PREF_STRING, enableMouseCameraDrag)
                 .putBoolean(ENABLE_LOCAL_CURSOR_RENDERING_PREF_STRING, enableLocalCursorRendering)
                 .putBoolean(OPTIMIZE_HARDWARE_TOUCHPAD_PREF_STRING, optimizeHardwareTouchpad)
                 .putInt(HARDWARE_TOUCHPAD_POINTER_SPEED_PREF_STRING, hardwareTouchpadPointerSpeedPercent)
@@ -649,6 +651,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         copy.forceMtkMaxOperatingRate = this.forceMtkMaxOperatingRate
         copy.hevcLowLatencyMode = this.hevcLowLatencyMode
         copy.enableDoubleClickDrag = this.enableDoubleClickDrag
+        copy.enableMouseCameraDrag = this.enableMouseCameraDrag
         copy.enableLocalCursorRendering = this.enableLocalCursorRendering
         copy.optimizeHardwareTouchpad = this.optimizeHardwareTouchpad
         copy.hardwareTouchpadPointerSpeedPercent = this.hardwareTouchpadPointerSpeedPercent
@@ -678,6 +681,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
     companion object {
         // ---- Private pref key constants ----
         private const val ENABLE_DOUBLE_CLICK_DRAG_PREF_STRING = "pref_enable_double_click_drag"
+        private const val ENABLE_MOUSE_CAMERA_DRAG_PREF_STRING = "pref_enable_mouse_camera_drag"
         private const val DOUBLE_TAP_TIME_THRESHOLD_PREF_STRING = "seekbar_double_tap_time_threshold"
         private const val ENABLE_LOCAL_CURSOR_RENDERING_PREF_STRING = "pref_enable_local_cursor_rendering"
         private const val OPTIMIZE_HARDWARE_TOUCHPAD_PREF_STRING = "checkbox_optimize_hardware_touchpad"
@@ -1371,6 +1375,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
 
         /** Settings owned by this reader that have no persistent row in preferences.xml. */
         internal val nonXmlResetPreferenceKeys = setOf(
+            ENABLE_MOUSE_CAMERA_DRAG_PREF_STRING,
             GAMEPAD_MOTION_SENSORS_ANDROID12_MIGRATION_PREF_STRING,
             GAMEPAD_MOTION_SENSORS_ANDROID12_CONFIRMED_PREF_STRING,
             SCREEN_DS5_TOUCHPAD_ZONE_RECT_PREF_STRING,
@@ -1654,6 +1659,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
             // Checkbox preferences
             config.disableWarnings = prefs.getBoolean(DISABLE_TOASTS_PREF_STRING, DEFAULT_DISABLE_TOASTS)
             config.enableDoubleClickDrag = prefs.getBoolean(ENABLE_DOUBLE_CLICK_DRAG_PREF_STRING, DEFAULT_ENABLE_DOUBLE_CLICK_DRAG)
+            config.enableMouseCameraDrag = prefs.getBoolean(ENABLE_MOUSE_CAMERA_DRAG_PREF_STRING, false)
             config.doubleTapTimeThreshold = prefs.getInt(DOUBLE_TAP_TIME_THRESHOLD_PREF_STRING, DEFAULT_DOUBLE_TAP_TIME_THRESHOLD)
             config.enableLocalCursorRendering = prefs.getBoolean(ENABLE_LOCAL_CURSOR_RENDERING_PREF_STRING, DEFAULT_ENABLE_LOCAL_CURSOR_RENDERING)
             config.optimizeHardwareTouchpad = prefs.getBoolean(OPTIMIZE_HARDWARE_TOUCHPAD_PREF_STRING, DEFAULT_OPTIMIZE_HARDWARE_TOUCHPAD)

@@ -15,7 +15,8 @@ internal enum class TouchpadPresetField(val key: String, val max: Int, val label
 
 internal data class TouchpadSensitivityState(
     val pointer: TouchPointerSensitivityState = TouchPointerSensitivityState(100, false, emptyList(), null),
-    val scrollPercent: Int = 100
+    val scrollPercent: Int = 100,
+    val cameraDrag: Boolean = false
 )
 
 internal class TouchpadSensitivityController(private val game: Game) {
@@ -33,14 +34,17 @@ internal class TouchpadSensitivityController(private val game: Game) {
             store.saveActivePresetId(null)
         }
         val prefs = game.prefConfig
+        val cameraDrag = prefs.enableMouseCameraDrag && !prefs.enableEnhancedTouch &&
+            !prefs.touchscreenTrackpad && !prefs.enableNativeMousePointer && !prefs.screenDs5Touchpad
         return TouchpadSensitivityState(
             TouchPointerSensitivityState(
                 current.sensitivity,
-                prefs.touchscreenTrackpad && !prefs.enableNativeMousePointer && !prefs.screenDs5Touchpad,
+                cameraDrag || (prefs.touchscreenTrackpad && !prefs.enableNativeMousePointer && !prefs.screenDs5Touchpad),
                 presets,
                 activeId
             ),
-            current.scrollSpeed
+            current.scrollSpeed,
+            cameraDrag
         )
     }
 

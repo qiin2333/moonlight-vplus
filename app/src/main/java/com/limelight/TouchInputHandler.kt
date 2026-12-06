@@ -1676,7 +1676,11 @@ class TouchInputHandler(private val game: Game) {
      */
     fun initTouchContexts(conn: NvConnection, streamView: StreamView, prefConfig: PreferenceConfiguration) {
         for (i in 0 until TOUCH_CONTEXT_LENGTH) {
-            absoluteTouchContextMap[i] = AbsoluteTouchContext(conn, i, streamView)
+            absoluteTouchContextMap[i] = AbsoluteTouchContext(
+                conn, i, streamView,
+                isCameraDragEnabled = { game.prefConfig.enableMouseCameraDrag },
+                cameraSensitivity = { game.touchpadInputSettings.values.sensitivity / 100.0 }
+            )
             relativeTouchContextMap[i] = RelativeTouchContext(conn, i, streamView, prefConfig)
         }
         touchContextMap = if (!prefConfig.touchscreenTrackpad) absoluteTouchContextMap else relativeTouchContextMap
