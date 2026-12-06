@@ -21,8 +21,11 @@ import kotlinx.coroutines.withContext
 import java.util.WeakHashMap
 import kotlin.coroutines.resume
 
-internal fun ComputerDetails.hotAutomaticRoute(forPairing: Boolean = false): HostRoute? {
-    if (preferredRoute != null || state != ComputerDetails.State.ONLINE) return null
+internal fun ComputerDetails.hotAutomaticRoute(forPairing: Boolean = false): HostRoute? =
+    if (preferredRoute == null) activePolledRoute(forPairing) else null
+
+internal fun ComputerDetails.activePolledRoute(forPairing: Boolean = false): HostRoute? {
+    if (state != ComputerDetails.State.ONLINE) return null
     if (serverCert != null && !hasTrustedRouteState(forPairing)) return null
     val endpoint = RouteEndpoint.fromLegacy(activeAddress) ?: return null
     if (ipv6Disabled && ':' in endpoint.host) return null
@@ -35,7 +38,8 @@ internal object HostRouteLauncher {
 
     class DirectFallback(
         val canTry: suspend (ComputerDetails) -> Boolean,
-        val openDirect: (ComputerDetails) -> Unit
+        val openDirect: (ComputerDetails) -> Unit,
+        val openAutomatic: (ComputerDetails) -> Unit
     )
 
     internal sealed interface FallbackChoice {
@@ -56,6 +60,7 @@ internal object HostRouteLauncher {
         binder: ComputerManagerService.ComputerManagerBinder,
         computer: ComputerDetails,
         forPairing: Boolean = false,
+        refresh: Boolean = false,
         onCancel: () -> Unit = {},
         directFallback: DirectFallback? = null,
         onReady: (ComputerDetails) -> Unit
@@ -63,7 +68,7 @@ internal object HostRouteLauncher {
         if (activity.isFinishing || activity.isDestroyed || isRunning(activity)) return
         val uuid = computer.uuid ?: return onCancel()
         val host = binder.getComputerSnapshot(uuid) ?: return onCancel()
-        host.hotAutomaticRoute(forPairing)?.let { return onReady(host.forRoute(it)) }
+        if (!refresh) host.hotAutomaticRoute(forPairing)?.let { return onReady(host.forRoute(it)) }
 
         fun currentPreferredHost(preferred: RouteEndpoint?): ComputerDetails? =
             binder.getComputerSnapshot(uuid)?.takeIf {
@@ -145,24 +150,19 @@ internal object HostRouteLauncher {
                                 onCancel()
                                 return@launch
                             }
-                            val automatic = probeCandidates().firstOrNull()
                             val restoredHost = currentPreferredHost(null)
                             if (restoredHost == null || activity.isFinishing || activity.isDestroyed) {
                                 onCancel()
                                 return@launch
                             }
-                            if (automatic == null) {
-                                if (directFallback != null && directFallback.canTry(restoredHost)) {
-                                    val directHost = currentPreferredHost(null)
-                                    if (directHost != null && !activity.isFinishing && !activity.isDestroyed) {
-                                        pending.remove(activity)
-                                        directFallback.openDirect(directHost)
-                                    } else onCancel()
-                                    return@launch
-                                }
-                                Toast.makeText(activity, R.string.error_pc_offline, Toast.LENGTH_SHORT).show()
+                            if (directFallback != null) {
+                                pending.remove(activity)
+                                directFallback.openAutomatic(restoredHost)
+                                return@launch
                             }
-                            automatic
+                            probeCandidates().firstOrNull().also {
+                                if (it == null) Toast.makeText(activity, R.string.error_pc_offline, Toast.LENGTH_SHORT).show()
+                            }
                         }
                         null -> null
                     }

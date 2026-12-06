@@ -354,8 +354,6 @@ internal fun RouteAddressEditor(focus: FocusRequester, writing: Boolean, existin
                 Modifier.weight(1f), focus, !writing, KeyboardType.Uri, ImeAction.Next,
                 onIme = { portFocus.requestFocus() }) {
                 address = it
-                // A pasted address can already include the port, including bracketed IPv6.
-                if (parseRouteAddress(it) != null && (it.count { char -> char == ':' } == 1 || "]:" in it)) port = ""
                 error = 0
             }
             Icon(painterResource(R.drawable.ic_formula_colon), contentDescription = null,

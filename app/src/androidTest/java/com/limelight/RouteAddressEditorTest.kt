@@ -49,4 +49,21 @@ class RouteAddressEditorTest {
         add.performClick()
         compose.runOnIdle { assertEquals(listOf(RouteEndpoint("host.example", 50000) to "VPN"), saved) }
     }
+
+    @Test fun typingIpv6KeepsTheExistingSeparatePort() {
+        val original = HostRoute(RouteEndpoint("host.example", 50000))
+        val saved = mutableListOf<RouteEndpoint>()
+        compose.setContent {
+            MaterialTheme {
+                RouteAddressEditor(remember { FocusRequester() }, false, listOf(original), {}, original) { endpoint, _ ->
+                    saved.add(endpoint)
+                }
+            }
+        }
+        val fields = compose.onAllNodes(hasSetTextAction())
+        fields[0].performTextReplacement("2001:8")
+        fields[0].performTextReplacement("2001:8::1")
+        compose.onNodeWithText(compose.activity.getString(R.string.host_route_submit)).performClick()
+        compose.runOnIdle { assertEquals(listOf(RouteEndpoint("2001:8::1", 50000)), saved) }
+    }
 }

@@ -2,6 +2,7 @@ package com.limelight.utils.easytier
 
 import android.content.Context
 import android.net.ConnectivityManager
+import android.net.IpPrefix
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
@@ -10,6 +11,8 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import java.net.Inet4Address
+import java.net.Inet6Address
+import java.net.InetAddress
 
 /** Restricts registration to a peer on the currently active physical LAN. */
 internal object LanEnrollmentNetwork {
@@ -84,6 +87,23 @@ internal object LanEnrollmentNetwork {
         val connectivity = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val network = requireNotNull(activeNetwork(connectivity)) { "No active LAN" }
         return Lease(connectivity, network, host).also { it.requireCurrent() }
+    }
+
+    /** Streaming can use an already authenticated on-link IPv6 address. Enrollment stays on IPv4. */
+    fun routeNetwork(context: Context, address: String): Network {
+        if (':' !in address) return acquire(context, address).network
+        val host = InetAddress.getByName(address) as Inet6Address
+        check(!host.isLoopbackAddress && !host.isAnyLocalAddress && !host.isMulticastAddress)
+        val connectivity = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = requireNotNull(activeNetwork(connectivity))
+        check(isPhysicalLan(connectivity.getNetworkCapabilities(network)))
+        val links = requireNotNull(connectivity.getLinkProperties(network)).linkAddresses
+            .filter { it.address is Inet6Address }
+        check(links.none { it.address == host } && links.any {
+            it.prefixLength > 0 && IpPrefix(it.address, it.prefixLength).contains(host)
+        })
+        check(activeNetwork(connectivity) == network)
+        return network
     }
 
     internal fun isOnLink(local: Long, host: Long, prefix: Int): Boolean {

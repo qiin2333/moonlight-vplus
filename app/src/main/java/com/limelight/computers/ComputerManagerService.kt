@@ -223,7 +223,8 @@ class ComputerManagerService : Service() {
 
         synchronized(pollingTuples) {
             for (tuple in pollingTuples) {
-                if (SystemClock.elapsedRealtime() - tuple.lastSuccessfulPollMs > POLL_DATA_TTL_MS) {
+                if (SystemClock.elapsedRealtime() - tuple.lastSuccessfulPollMs > POLL_DATA_TTL_MS &&
+                    tuple.directSelection?.isCurrentFor(tuple.computer) != true) {
                     LimeLog.info("Timing out polled state for ${tuple.computer.name}")
                     tuple.computer.state = ComputerDetails.State.UNKNOWN
                 }

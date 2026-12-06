@@ -479,7 +479,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
             route.httpsPort != intent.getIntExtra(SELECTED_HTTPS_PORT_EXTRA, 0)) return false
         return try {
             details.serverCert?.encoded?.contentEquals(certificate) == true &&
-                LanEnrollmentNetwork.acquire(this, endpoint.host).network.networkHandle ==
+                LanEnrollmentNetwork.routeNetwork(this, endpoint.host).networkHandle ==
                 intent.getLongExtra(VERIFIED_LAN_NETWORK_EXTRA, 0)
         } catch (_: Exception) {
             false

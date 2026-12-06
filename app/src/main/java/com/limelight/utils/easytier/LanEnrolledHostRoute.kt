@@ -1,8 +1,10 @@
 package com.limelight.utils.easytier
 
 import android.content.Context
+import android.net.Network
 import android.os.Build
 import com.limelight.binding.PlatformBinding
+import com.limelight.computers.activePolledRoute
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.HostRoute
 import com.limelight.nvstream.http.PairingManager.PairState
@@ -38,12 +40,23 @@ internal object LanEnrolledHostRoute {
         data object NotEnrolled : Result
         data object Remote : Result
         data object Failed : Result
-        class VerifiedLan internal constructor(val route: HostRoute, private val lease: LanEnrollmentNetwork.Lease) : Result {
+        class VerifiedLan internal constructor(val route: HostRoute, private val network: Network,
+                                               private val current: () -> Boolean) : Result {
             val networkHandle: Long get() =
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) lease.network.networkHandle else 0L
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) network.networkHandle else 0L
 
-            fun isCurrent(): Boolean = runCatching { lease.requireCurrent() }.isSuccess
+            fun isCurrent(): Boolean = runCatching(current).getOrDefault(false)
         }
+    }
+
+    /** Reuse the latest certificate-pinned serverinfo result on the active physical LAN. */
+    fun fromPolledLan(context: Context, host: ComputerDetails): Result.VerifiedLan? {
+        if (host.serverCert == null || host.httpsPort !in 1..65535) return null
+        val route = host.activePolledRoute()?.copy(httpsPort = host.httpsPort) ?: return null
+        if (host.preferredRoute != null && host.preferredRoute != route.endpoint) return null
+        val address = route.endpoint.host
+        val network = runCatching { LanEnrollmentNetwork.routeNetwork(context, address) }.getOrNull() ?: return null
+        return Result.VerifiedLan(route, network) { LanEnrollmentNetwork.routeNetwork(context, address) == network }
     }
 
     /** Call from a worker. Pending and imported records never create a new enrollment. */
@@ -77,7 +90,10 @@ internal object LanEnrolledHostRoute {
                         }
                     }
                     lease.requireCurrent()
-                    return Result.VerifiedLan(route, lease)
+                    return Result.VerifiedLan(route, lease.network) {
+                        lease.requireCurrent()
+                        true
+                    }
                 } catch (_: Exception) {
                     // Another Wi-Fi can have the same subnet and even have another host at this IP.
                 }
