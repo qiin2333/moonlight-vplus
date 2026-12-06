@@ -25,6 +25,7 @@
     <string name="crown_ctx_copy">複製</string>
     <string name="crown_ctx_delete">刪除</string>
     <string name="crown_ctx_more">更多</string>
+    <string name="crown_back">‹ 返回</string>
 
     <string name="crown_brush_armed">已吸取樣式，點擊任意按鍵即可套用</string>
     <string name="crown_brush_applied">已套用樣式</string>

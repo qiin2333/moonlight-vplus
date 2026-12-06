@@ -25,6 +25,7 @@
     <string name="crown_ctx_copy">Copy</string>
     <string name="crown_ctx_delete">Delete</string>
     <string name="crown_ctx_more">More</string>
+    <string name="crown_back">‹ Back</string>
 
     <string name="crown_brush_armed">Style copied — tap any control to apply</string>
     <string name="crown_brush_applied">Style applied</string>

@@ -278,7 +278,8 @@ class CrownFloatingToolbarController(
 
         tapBindBar.visibility = if (tapBind && !multi) View.VISIBLE else View.GONE
 
-        if (selected != null && !multi && !tapBind && !isDraggingElement) {
+        if (selected != null && !multi && !tapBind && !isDraggingElement &&
+            !sizePopoverVisible && !iconPopoverVisible) {
             bindContextualActions(selected)
             contextualBar.visibility = View.VISIBLE
             overlayRoot.post {
@@ -584,6 +585,12 @@ class CrownFloatingToolbarController(
             visibility = View.GONE
             isClickable = true
         }
+        sizePopover.addView(createTextChip(context.getString(R.string.crown_back)) {
+            dismissPopovers()
+            refresh()
+        }, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(6) })
 
         // Row 1: Size header + aspect lock toggle
         val sizeHeader = LinearLayout(context).apply {
@@ -729,7 +736,7 @@ class CrownFloatingToolbarController(
         val selected = elementController.getSelectedElement() ?: return
         if (themePopoverVisible) {
             themePopoverVisible = false
-            themePopover.visibility = View.GONE
+            themePopoverScroll.visibility = View.GONE
         }
         sizePopoverVisible = !sizePopoverVisible
         if (sizePopoverVisible) {
@@ -750,9 +757,11 @@ class CrownFloatingToolbarController(
             updatingSliderProgrammatically = false
 
             sizePopover.visibility = View.VISIBLE
+            contextualBar.visibility = View.GONE
             overlayRoot.post { repositionSizePopover() }
         } else {
             sizePopover.visibility = View.GONE
+            refresh()
         }
         updateTopBarStates()
     }
@@ -877,13 +886,23 @@ class CrownFloatingToolbarController(
             isClickable = true
         }
 
-        val title = TextView(context).apply {
+        val headerRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        headerRow.addView(createTextChip(context.getString(R.string.crown_back)) {
+            dismissPopovers()
+            refresh()
+        }, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply { marginEnd = dp(6) })
+        headerRow.addView(TextView(context).apply {
             text = context.getString(R.string.crown_icon_title)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(color(R.color.crown_text_primary))
-        }
-        iconPopover.addView(title, LinearLayout.LayoutParams(
+        })
+        iconPopover.addView(headerRow, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { bottomMargin = dp(6) })
 
@@ -992,9 +1011,11 @@ class CrownFloatingToolbarController(
         if (iconPopoverVisible) {
             syncIconPopover()
             iconPopover.visibility = View.VISIBLE
+            contextualBar.visibility = View.GONE
             overlayRoot.post { repositionIconPopover() }
         } else {
             iconPopover.visibility = View.GONE
+            refresh()
         }
         updateTopBarStates()
     }

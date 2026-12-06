@@ -1925,6 +1925,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         }
         if (floatingToolbarController.hasOpenPopovers()) {
             floatingToolbarController.dismissPopovers()
+            floatingToolbarController.refresh()
             return
         }
         if (armedStyle != null) {
@@ -2158,6 +2159,9 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     fun handleElementTapInEditMode(element: Element) {
+        if (floatingToolbarController.hasOpenPopovers()) {
+            floatingToolbarController.dismissPopovers()
+        }
         val now = SystemClock.uptimeMillis()
         val isDoubleTap = element === lastTapElement && now - lastTapTimeMs <= 320L
         lastTapElement = element
