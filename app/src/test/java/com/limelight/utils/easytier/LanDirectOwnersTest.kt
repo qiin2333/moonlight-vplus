@@ -55,4 +55,21 @@ class LanDirectOwnersTest {
         assertFalse(fresh.release(retired))
         assertTrue(fresh.contains(current))
     }
+
+    @Test
+    fun hostListKeepsTheSameInstanceWhenItsDirectChildCloses() {
+        val owners = LanDirectOwners<Any>()
+        val list = owners.acquire(Any())
+        owners.reserve("open", Any())
+        val apps = requireNotNull(owners.claim("open"))
+        assertTrue(owners.release(apps))
+        assertFalse(owners.isEmpty)
+
+        owners.reserve("reopen", Any())
+        val reopened = requireNotNull(owners.claim("reopen"))
+        assertTrue(owners.release(list))
+        assertFalse(owners.isEmpty)
+        assertTrue(owners.release(reopened))
+        assertTrue(owners.isEmpty)
+    }
 }

@@ -202,7 +202,7 @@ internal object LanDirectRuntime {
     }
 
     @WorkerThread
-    fun connect(context: Context, attempt: OpenAttempt): Result = synchronized(lock) {
+    fun connect(context: Context, attempt: OpenAttempt, onColdStart: () -> Unit = {}): Result = synchronized(lock) {
         if (attempt.shouldStop()) return@synchronized Result.Failed
         if (!isFeatureEnabled()) return@synchronized Result.Failed
         // A probe or another host must never preempt a user's live route.
@@ -241,7 +241,8 @@ internal object LanDirectRuntime {
                         }
                     } ?: Result.Failed
                 }
-                if (attempt.shouldStop()) return@synchronized Result.Failed
+                if (attempt.shouldStop() || active?.retired == false) return@synchronized Result.Failed
+                onColdStart()
                 if (!stopWarmedLocked() || (!attempt.preflight && !stopLocked()) || !isVerifiedNativeRuntime(application) ||
                     !hasNonOverlappingNetwork(connectivity, attemptNetwork, record.clientVirtualIpv4) ||
                     LanEnrollmentNetwork.activeNetwork(connectivity) != attemptNetwork) {

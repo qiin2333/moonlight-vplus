@@ -5,6 +5,7 @@ import com.limelight.nvstream.http.HostRoute
 import com.limelight.nvstream.http.PairingManager.PairState
 import com.limelight.nvstream.http.RouteEndpoint
 import com.limelight.nvstream.http.RouteSource
+import com.limelight.utils.easytier.LanDirectConfig
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
@@ -42,6 +43,29 @@ class HostRouteProbeTest {
     private fun PollingTuple.publishActivePort(port: Int) {
         computer.httpsPort = port
         refreshRoutePortVersions()
+    }
+
+    @Test fun publishingRouteEditsKeepsOnlyTheLiveDirectAddress() {
+        val direct = RouteEndpoint(LanDirectConfig.LOOPBACK, 4800)
+        val saved = hostAt(primary, 4810)
+        val savedRoutes = saved.knownRoutes().associateBy(HostRoute::endpoint)
+        val live = trustedReply(direct, 4795).apply {
+            availableAddresses = arrayListOf(direct.asTuple(), primary.asTuple(), secondary.asTuple())
+        }
+
+        live.reconcileSavedRouteAddresses(saved, savedRoutes, direct.asTuple())
+        assertEquals(direct.asTuple(), live.activeAddress)
+        assertEquals(4795, live.httpsPort)
+        assertEquals(listOf(direct.asTuple(), primary.asTuple()), live.availableAddresses)
+        assertEquals(ComputerDetails.State.ONLINE, live.state)
+        assertTrue(live.pairStateTrusted)
+
+        live.reconcileSavedRouteAddresses(saved, savedRoutes, null)
+        assertEquals(primary.asTuple(), live.activeAddress)
+        assertEquals(4810, live.httpsPort)
+        assertEquals(listOf(primary.asTuple()), live.availableAddresses)
+        assertEquals(ComputerDetails.State.UNKNOWN, live.state)
+        assertFalse(live.pairStateTrusted)
     }
 
     @Test fun delayedPollAndReplayPreserveTheLatestPortForEachEndpoint() {

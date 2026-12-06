@@ -35,6 +35,7 @@ import com.limelight.utils.HostCacheKey
 import com.limelight.utils.NetHelper
 import com.limelight.utils.ServerHelper
 import com.limelight.utils.easytier.LanDirectConfig
+import com.limelight.utils.easytier.isTemporaryDirectEndpoint
 import com.limelight.utils.easytier.LanDirectRuntime
 import com.limelight.utils.easytier.LanEnrolledHostRoute
 import com.limelight.utils.easytier.LanEnrollmentNetwork
@@ -222,7 +223,10 @@ class ComputerManagerService : Service() {
 
         synchronized(pollingTuples) {
             for (tuple in pollingTuples) {
-                if (SystemClock.elapsedRealtime() - tuple.lastSuccessfulPollMs > POLL_DATA_TTL_MS) {
+                if (SystemClock.elapsedRealtime() - tuple.lastSuccessfulPollMs > POLL_DATA_TTL_MS &&
+                    tuple.directSelection?.let {
+                        it.address == tuple.computer.activeAddress && it.isCurrentFor(tuple.computer)
+                    } != true) {
                     LimeLog.info("Timing out polled state for ${tuple.computer.name}")
                     tuple.computer.state = ComputerDetails.State.UNKNOWN
                 }
@@ -362,8 +366,9 @@ class ComputerManagerService : Service() {
             return canonical?.let { ApplistPoller(it, route) }
         }
 
-        suspend fun probeRoutes(uuid: String, excluding: RouteEndpoint? = null, forPairing: Boolean = false): List<RouteProbeResult> =
-            probeKnownRoutes(uuid, null, excluding, forPairing)
+        suspend fun probeRoutes(uuid: String, excluding: RouteEndpoint? = null, forPairing: Boolean = false,
+                                includeTemporaryDirect: Boolean = true): List<RouteProbeResult> =
+            probeKnownRoutes(uuid, null, excluding, forPairing, includeTemporaryDirect)
 
         suspend fun probeRoute(uuid: String, endpoint: RouteEndpoint, forPairing: Boolean = false): RouteProbeResult? =
             probeKnownRoutes(uuid, endpoint, forPairing = forPairing).firstOrNull()
@@ -371,8 +376,17 @@ class ComputerManagerService : Service() {
         fun setPreferredRoute(uuid: String, endpoint: RouteEndpoint?): Boolean =
             editRouteSettings(uuid) { dbManager.setPreferredRoute(uuid, endpoint) }
 
+        fun clearPreferredRoute(uuid: String, expected: RouteEndpoint): Boolean =
+            editRouteSettings(uuid) { dbManager.clearPreferredRoute(uuid, expected) }
+
         fun addManualRoute(uuid: String, endpoint: RouteEndpoint, label: String?): Boolean =
             editRouteSettings(uuid) { dbManager.addManualRoute(uuid, endpoint, label) }
+
+        fun updateManualRoute(uuid: String, previous: RouteEndpoint, endpoint: RouteEndpoint, label: String?): Boolean =
+            editRouteSettings(uuid, replacesRoutes = true) { dbManager.updateManualRoute(uuid, previous, endpoint, label) }
+
+        fun removeManualRoute(uuid: String, endpoint: RouteEndpoint): Boolean =
+            editRouteSettings(uuid, replacesRoutes = true) { dbManager.removeManualRoute(uuid, endpoint) }
 
         fun setForegroundComputer(uuid: String?) {
             if (uuid.isNullOrEmpty()) {
@@ -571,7 +585,7 @@ class ComputerManagerService : Service() {
         }
     }
 
-    private fun editRouteSettings(uuid: String, edit: () -> Boolean): Boolean {
+    private fun editRouteSettings(uuid: String, replacesRoutes: Boolean = false, edit: () -> Boolean): Boolean {
         if (!getLocalDatabaseReference()) return false
         try {
             // Serialize preference writes and their publication, without waiting for a host's network I/O.
@@ -580,6 +594,10 @@ class ComputerManagerService : Service() {
                 val current = tuple.computer
                 if (!edit()) return false
                 val saved = dbManager.getComputerByUUID(uuid) ?: return false
+                if (replacesRoutes) {
+                    publishSavedHost(saved)
+                    return true
+                }
                 synchronized(pollingTuples) {
                     for (route in saved.savedRoutes) current.recordRoute(route)
                     current.preferredRoute = saved.preferredRoute
@@ -653,8 +671,8 @@ class ComputerManagerService : Service() {
         }
     }
 
-    // Called after the restore transaction commits, with hostWrites held.
-    private fun publishRestoredHost(saved: ComputerDetails) {
+    // Called after a transaction that can replace routes commits, with hostWrites held.
+    private fun publishSavedHost(saved: ComputerDetails) {
         val uuid = requireNotNull(saved.uuid)
         synchronized(pollingTuples) {
             val tuple = pollingTuples.firstOrNull { it.computer.uuid == uuid }
@@ -684,7 +702,7 @@ class ComputerManagerService : Service() {
             }
 
             // Keep references held by the grid and app-list poller, replacing the saved candidates
-            // rather than merging addresses and labels which the backup may have removed.
+            // rather than merging addresses and labels which may have been removed.
             current.localAddress = saved.localAddress
             current.remoteAddress = saved.remoteAddress
             current.remoteAddressFromStun = saved.remoteAddressFromStun
@@ -694,18 +712,8 @@ class ComputerManagerService : Service() {
             current.savedRoutes = saved.savedRoutes
             current.preferredRoute = saved.preferredRoute
             current.routeSettingsUpdatedAt = saved.routeSettingsUpdatedAt
-            current.availableAddresses.removeAll {
-                RouteEndpoint.fromLegacy(it) !in routes || saved.ipv6Disabled && ComputerDetails.isIpv6Address(it)
-            }
-            val active = routes[RouteEndpoint.fromLegacy(current.activeAddress)]
-            if (active == null || saved.ipv6Disabled && ComputerDetails.isIpv6Address(current.activeAddress) ||
-                active.httpsPort != current.httpsPort) {
-                current.activeAddress = saved.activeAddress?.takeUnless { saved.ipv6Disabled && ComputerDetails.isIpv6Address(it) }
-                current.httpsPort = if (current.activeAddress == null) 0 else saved.httpsPort
-                current.state = ComputerDetails.State.UNKNOWN
-                current.pairStateTrusted = false
-                current.serverInfoTrustedByCert = false
-            }
+            val direct = tuple.directSelection?.takeIf { it.isCurrentFor(current) }?.address
+            current.reconcileSavedRouteAddresses(saved, routes, direct)
             tuple.refreshRoutePortVersions()
             emitComputerUpdate(current)
         }
@@ -1061,10 +1069,13 @@ class ComputerManagerService : Service() {
     }
 
     private suspend fun probeKnownRoutes(uuid: String, only: RouteEndpoint?, excluding: RouteEndpoint? = null,
-                                         forPairing: Boolean): List<RouteProbeResult> {
+                                         forPairing: Boolean, includeTemporaryDirect: Boolean = true): List<RouteProbeResult> {
         val request = captureRouteInspection(uuid) ?: return emptyList()
         val (tuple, host, generation, epoch) = request
-        val routes = host.knownRoutes().filter { (only == null || only == it.endpoint) && it.endpoint != excluding }
+        val routes = host.knownRoutes().filter {
+            (only == null || only == it.endpoint) && it.endpoint != excluding &&
+                (includeTemporaryDirect || !host.isTemporaryDirectEndpoint(it.endpoint))
+        }
         val results = coroutineScope {
             routes.map { route ->
                 async {
@@ -1532,7 +1543,7 @@ class ComputerManagerService : Service() {
             synchronized(hostWrites) {
                 if (!manager.restoreComputer(host, hasRoutes)) return false
                 runningService?.get()?.let { service ->
-                    manager.getComputerByUUID(requireNotNull(host.uuid))?.let(service::publishRestoredHost)
+                    manager.getComputerByUUID(requireNotNull(host.uuid))?.let(service::publishSavedHost)
                 }
                 true
             }
@@ -1636,10 +1647,35 @@ internal fun ComputerDetails.withCurrentPollPorts(
     }
 }
 
-internal data class DirectSelection(val instance: String, val address: ComputerDetails.AddressTuple)
+internal data class DirectSelection(val instance: String, val address: ComputerDetails.AddressTuple) {
+    fun isCurrentFor(computer: ComputerDetails): Boolean =
+        LanDirectRuntime.activeAddress(computer, instance) == address
+}
 
 private fun PollingTuple.expiredDirectSelection(): DirectSelection? =
-    directSelection?.takeIf { LanDirectRuntime.activeAddress(computer, it.instance) != it.address }
+    directSelection?.takeUnless { it.isCurrentFor(computer) }
+
+internal fun ComputerDetails.reconcileSavedRouteAddresses(
+    saved: ComputerDetails,
+    routes: Map<RouteEndpoint, HostRoute>,
+    direct: ComputerDetails.AddressTuple?
+) {
+    availableAddresses.removeAll {
+        it != direct && (RouteEndpoint.fromLegacy(it) !in routes ||
+            saved.ipv6Disabled && ComputerDetails.isIpv6Address(it))
+    }
+    if (direct != null && activeAddress == direct) return
+
+    val active = routes[RouteEndpoint.fromLegacy(activeAddress)]
+    if (active == null || saved.ipv6Disabled && ComputerDetails.isIpv6Address(activeAddress) ||
+        active.httpsPort != httpsPort) {
+        activeAddress = saved.activeAddress?.takeUnless { saved.ipv6Disabled && ComputerDetails.isIpv6Address(it) }
+        httpsPort = if (activeAddress == null) 0 else saved.httpsPort
+        state = ComputerDetails.State.UNKNOWN
+        pairStateTrusted = false
+        serverInfoTrustedByCert = false
+    }
+}
 
 private fun ComputerDetails.forgetDirectAddress(address: ComputerDetails.AddressTuple) {
     if (activeAddress == address) {
