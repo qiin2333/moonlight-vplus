@@ -17,6 +17,7 @@ import com.limelight.binding.input.touch.EnhancedTouchGestureRouteOwner
 import com.limelight.binding.input.touch.NativeTouchContext
 import com.limelight.binding.input.touch.RelativeTouchContext
 import com.limelight.binding.input.touch.TouchContext
+import com.limelight.binding.input.touch.TouchpadScrollScaler
 import com.limelight.binding.input.touchpad.NonRootTouchpadHandler
 import com.limelight.binding.input.touchpad.TouchpadPointerSpeed
 import com.limelight.binding.input.touchpad.ScreenDs5PressureClickDetector
@@ -161,6 +162,8 @@ class TouchInputHandler(private val game: Game) {
     var detectMouseMiddleDown = false     // 键盘处理也会读写
     private var relativeTouchpadRemainderX = 0f
     private var relativeTouchpadRemainderY = 0f
+    private val capturedTouchpadScrollX = TouchpadScrollScaler()
+    private val capturedTouchpadScrollY = TouchpadScrollScaler()
     private val nonRootTouchpadHandler = NonRootTouchpadHandler {
         game.prefConfig.hardwareTouchpadPointerSpeedPercent
     }
@@ -190,6 +193,7 @@ class TouchInputHandler(private val game: Game) {
             !hasStylusTool &&
             NonRootTouchpadHandler.isHardwareTouchpadEvent(event)) {
             if (game.inputCaptureProvider.isCapturingActive()) {
+                game.cursorServiceManager.onRawTouchpadInput()
                 nonRootTouchpadHandler.handleMotionEvent(event, game.conn)
             } else {
                 nonRootTouchpadHandler.cancelAll(game.conn)
@@ -392,7 +396,14 @@ class TouchInputHandler(private val game: Game) {
                         correctedDeltaX,
                         correctedDeltaY
                     )
-                    if (deltaX.toInt() != 0 || deltaY.toInt() != 0) {
+                    if (game.cursorServiceManager.moveLocalCursorBy(
+                            game.conn, correctedDeltaX, correctedDeltaY,
+                            game.touchpadInputSettings.values.sensitivity
+                        )
+                    ) {
+                        // 本地光标模式下主机不在画面里绘制光标，由本地光标跟随触摸板/鼠标；
+                        // 指针速度与加速在 moveLocalCursorBy 内处理
+                    } else if (deltaX.toInt() != 0 || deltaY.toInt() != 0) {
                         if (game.prefConfig.absoluteMouseMode) {
                             val activeStreamView = game.activeStreamView!!
                             game.conn?.sendMouseMoveAsMousePosition(
@@ -426,8 +437,12 @@ class TouchInputHandler(private val game: Game) {
                 }
 
                 if (event.actionMasked == MotionEvent.ACTION_SCROLL) {
-                    game.conn?.sendMouseHighResScroll((event.getAxisValue(MotionEvent.AXIS_VSCROLL) * 120).toInt().toShort())
-                    game.conn?.sendMouseHighResHScroll((event.getAxisValue(MotionEvent.AXIS_HSCROLL) * 120).toInt().toShort())
+                    if (isCapturedTouchpadWheel(event)) {
+                        sendCapturedTouchpadWheel(event)
+                    } else {
+                        game.conn?.sendMouseHighResScroll((event.getAxisValue(MotionEvent.AXIS_VSCROLL) * 120).toInt().toShort())
+                        game.conn?.sendMouseHighResHScroll((event.getAxisValue(MotionEvent.AXIS_HSCROLL) * 120).toInt().toShort())
+                    }
                 }
 
                 if (changedButtons and MotionEvent.BUTTON_PRIMARY != 0) {
@@ -1663,6 +1678,33 @@ class TouchInputHandler(private val game: Game) {
             scaledY.coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
     }
 
+    /**
+     * Scroll from a touchpad while the pointer is captured. On Android's relative
+     * capture mode the system recognizes the two-finger gesture itself and reports
+     * AXIS_VSCROLL/AXIS_HSCROLL in display pixels rather than wheel steps, which
+     * made each swipe scroll dozens of notches. Mouse wheels are not affected.
+     */
+    private fun isCapturedTouchpadWheel(event: MotionEvent): Boolean {
+        val device = event.device ?: return false
+        return device.supportsSource(InputDevice.SOURCE_TOUCHPAD) &&
+            device.vendorId != SONY_VENDOR_ID &&
+            game.inputCaptureProvider.isCapturingActive()
+    }
+
+    private fun sendCapturedTouchpadWheel(event: MotionEvent) {
+        val conn = game.conn ?: return
+        val scale = 120.0 * CAPTURED_TOUCHPAD_WHEEL_SCALE *
+            game.touchpadInputSettings.values.scrollSpeed / 100.0
+        capturedTouchpadScrollY.sendUnits(
+            event.getAxisValue(MotionEvent.AXIS_VSCROLL) * scale,
+            conn::sendMouseHighResScroll
+        )
+        capturedTouchpadScrollX.sendUnits(
+            event.getAxisValue(MotionEvent.AXIS_HSCROLL) * scale,
+            conn::sendMouseHighResHScroll
+        )
+    }
+
     fun cancelNonRootTouchpad() {
         nonRootTouchpadHandler.cancelAll(game.conn)
     }
@@ -1686,6 +1728,14 @@ class TouchInputHandler(private val game: Game) {
     companion object {
         const val TOUCH_CONTEXT_LENGTH = 2
         private const val TWO_FINGER_TAP_THRESHOLD = 100L
+        private const val SONY_VENDOR_ID = 0x054C
+        /**
+         * Measured on a Xiaomi Pad 9 Pro Max keyboard touchpad (Android 17, relative
+         * capture): about 1700 wheel units per mm of slow two-finger travel and about
+         * 5000 per mm for a flick. 1/85 gives about one notch per 6 mm when slow and
+         * keeps the system's scroll acceleration and fling.
+         */
+        private const val CAPTURED_TOUCHPAD_WHEEL_SCALE = 1.0 / 85.0
         private const val TWO_FINGER_MOVE_THRESHOLD = 40f
         // Matches the verified HarmonyOS DS5 touchpad behavior (24vp tap slop,
         // 50ms clickpad hold).

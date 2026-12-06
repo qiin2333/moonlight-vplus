@@ -229,4 +229,29 @@ class CursorModePolicyTest {
             )
         )
     }
+
+    @Test
+    fun `raw hardware touchpad keeps the host cursor in the video`() {
+        fun localMode(rawHardwareTouchpad: Boolean) = CursorModePolicy.shouldUseLocalMode(
+            nativePointerSupported = true,
+            nativePointerEnabled = false,
+            touchpadEnabled = true,
+            localCursorEnabled = true,
+            hasCursorOverlay = true,
+            rawHardwareTouchpad = rawHardwareTouchpad
+        )
+
+        assertTrue(localMode(rawHardwareTouchpad = false))
+        assertFalse(localMode(rawHardwareTouchpad = true))
+        assertTrue(
+            CursorModePolicy.shouldUseLocalMode(
+                nativePointerSupported = true,
+                nativePointerEnabled = true,
+                touchpadEnabled = false,
+                localCursorEnabled = false,
+                hasCursorOverlay = true,
+                rawHardwareTouchpad = true
+            )
+        )
+    }
 }

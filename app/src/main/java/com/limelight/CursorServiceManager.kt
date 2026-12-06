@@ -4,12 +4,15 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.LruCache
 import android.view.Gravity
 import android.view.PointerIcon
 import android.widget.FrameLayout
+import com.limelight.binding.input.touch.LocalCursorRenderer
 import com.limelight.binding.input.touch.RelativeTouchContext
 import com.limelight.binding.input.touch.TouchContext
+import com.limelight.nvstream.NvConnection
 import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.ui.CursorView
@@ -17,6 +20,7 @@ import com.limelight.ui.StreamView
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /**
@@ -82,6 +86,11 @@ class CursorServiceManager(
     private var loggedUnsupportedHost = false
     private var cursorUpdateTimeout: Runnable? = null
     private var externalDisplayActive = false
+    /** Single overlay renderer shared by touchscreen contexts and hardware pointer input. */
+    private var localCursorRenderer: LocalCursorRenderer? = null
+    private var lastHardwarePointerMoveTime = 0L
+    /** Raw touchpad frames were sent; the host then moves the cursor itself. */
+    private var rawTouchpadInputSeen = false
 
     fun setExternalDisplayActive(active: Boolean) {
         if (externalDisplayActive == active) return
@@ -92,10 +101,13 @@ class CursorServiceManager(
     fun initializeLocalCursorRenderers(width: Int, height: Int) {
         if (cursorOverlay == null) return
 
+        val renderer = localCursorRenderer?.also { it.setViewDimensions(width, height) }
+            ?: LocalCursorRenderer(cursorOverlay, width, height).also { localCursorRenderer = it }
+        val enabled = shouldRenderOverlay()
         for (context in relativeTouchContextMap) {
             if (context is RelativeTouchContext) {
-                context.initializeLocalCursorRenderer(cursorOverlay, width, height)
-                context.setEnableLocalCursorRendering(shouldRenderOverlay())
+                context.attachLocalCursorRenderer(renderer)
+                context.setEnableLocalCursorRendering(enabled)
             }
         }
     }
@@ -103,9 +115,82 @@ class CursorServiceManager(
     fun destroyLocalCursorRenderers() {
         for (context in relativeTouchContextMap) {
             if (context is RelativeTouchContext) {
-                context.destroyLocalCursorRenderer()
+                context.detachLocalCursorRenderer()
             }
         }
+        localCursorRenderer?.let {
+            it.hide()
+            it.destroy()
+        }
+        localCursorRenderer = null
+    }
+
+    /**
+     * Moves the touchpad overlay cursor for relative hardware mouse/touchpad input.
+     *
+     * While the overlay is shown the host stops drawing its cursor into the video,
+     * so hardware pointer motion must move the same overlay the touchscreen moves
+     * and send the absolute position, exactly like touchscreen trackpad motion.
+     * Returns false when the overlay is not in use so callers keep their own path.
+     * It is also false while the host hides its cursor (games that capture the
+     * mouse), so those games keep receiving relative motion.
+     *
+     * Deltas are relative mouse counts. They are mapped so one count is one host
+     * pixel, as when the host receives relative motion, then scaled by the hardware
+     * touchpad pointer speed, the in-stream touchpad sensitivity and a pointer
+     * acceleration curve, because the host's own acceleration no longer applies to
+     * absolute positions.
+     */
+    fun moveLocalCursorBy(
+        conn: NvConnection?,
+        deltaX: Float,
+        deltaY: Float,
+        sensitivityPercent: Int = 100
+    ): Boolean {
+        val renderer = localCursorRenderer ?: return false
+        if (!shouldRenderOverlay() || !hostCursorVisible) return false
+
+        val width = streamView.width
+        val height = streamView.height
+        if (width <= 0 || height <= 0) return false
+        if (deltaX == 0f && deltaY == 0f) return true
+
+        val now = SystemClock.uptimeMillis()
+        val gain = HardwarePointerMotion.gain(
+            distanceCounts = hypot(deltaX, deltaY),
+            elapsedMs = now - lastHardwarePointerMoveTime,
+            speedPercent = prefConfig.hardwareTouchpadPointerSpeedPercent
+        )
+        lastHardwarePointerMoveTime = now
+        // The in-stream touchpad sensitivity also applies: the touchscreen and the
+        // hardware touchpad move the same local cursor.
+        val scale = gain * sensitivityPercent.coerceIn(1, 1000) / 100f
+
+        renderer.updateCursorPosition(
+            deltaX * scale * width / streamWidth,
+            deltaY * scale * height / streamHeight
+        )
+        val position = renderer.getCursorAbsolutePosition()
+        conn?.sendMousePosition(
+            position[0].toInt().toShort(),
+            position[1].toInt().toShort(),
+            width.toShort(),
+            height.toShort()
+        )
+        return true
+    }
+
+    /**
+     * Called when the optimized hardware touchpad path forwards raw touchpad frames.
+     * The host turns them into cursor motion, so the overlay cannot follow and the
+     * host cursor goes back into the video. Many tablets never take this path because
+     * Android delivers their touchpad as relative mouse motion under pointer capture,
+     * so the preference alone is not used for this decision.
+     */
+    fun onRawTouchpadInput() {
+        if (rawTouchpadInputSeen) return
+        rawTouchpadInputSeen = true
+        refreshCursorMode()
     }
 
     fun refreshCursorMode() {
@@ -267,7 +352,8 @@ class CursorServiceManager(
             touchpadEnabled = prefConfig.touchscreenTrackpad,
             localCursorEnabled = prefConfig.enableLocalCursorRendering,
             hasCursorOverlay = cursorOverlay != null,
-            externalDisplayActive = externalDisplayActive
+            externalDisplayActive = externalDisplayActive,
+            rawHardwareTouchpad = rawTouchpadInputSeen
         )
     }
 
@@ -545,7 +631,8 @@ internal object CursorModePolicy {
         touchpadEnabled: Boolean,
         localCursorEnabled: Boolean,
         hasCursorOverlay: Boolean,
-        externalDisplayActive: Boolean = false
+        externalDisplayActive: Boolean = false,
+        rawHardwareTouchpad: Boolean = false
     ): Boolean {
         // Android may keep the system pointer on the tablet's input display. A
         // PointerIcon on the Presentation cannot move it to the video display.
@@ -554,7 +641,11 @@ internal object CursorModePolicy {
         if (externalDisplayActive) return false
 
         val nativePointer = nativePointerSupported && nativePointerEnabled
-        val touchpadOverlay = touchpadEnabled && localCursorEnabled && hasCursorOverlay
+        // Raw hardware touchpad frames are turned into cursor motion by the host,
+        // so the client cannot mirror that motion in the overlay. Keep the host
+        // cursor in the video so the keyboard touchpad stays visible.
+        val touchpadOverlay = touchpadEnabled && localCursorEnabled && hasCursorOverlay &&
+                !rawHardwareTouchpad
         return nativePointer || touchpadOverlay
     }
 
@@ -567,6 +658,32 @@ internal object CursorModePolicy {
     ): Boolean {
         return localModeActive && touchpadEnabled && localCursorEnabled &&
                 !(nativePointerSupported && nativePointerEnabled)
+    }
+}
+
+/**
+ * Pointer acceleration for hardware mice and touchpads that move the local cursor.
+ * Slow motion keeps a gain near 1 for precise pointing; fast motion travels farther,
+ * similar to the host's own pointer acceleration.
+ */
+internal object HardwarePointerMotion {
+    /** A longer gap starts a new movement, measured with the nominal frame interval. */
+    private const val MAX_INTERVAL_MS = 100L
+    private const val NOMINAL_INTERVAL_MS = 8f
+    /** Counts per millisecond at which the acceleration reaches its maximum. */
+    private const val FULL_SPEED = 3f
+    /** Extra gain at full speed on top of the base gain of 1. */
+    private const val MAX_EXTRA_GAIN = 3f
+
+    fun gain(distanceCounts: Float, elapsedMs: Long, speedPercent: Int): Float {
+        val interval = if (elapsedMs in 1..MAX_INTERVAL_MS) elapsedMs.toFloat() else NOMINAL_INTERVAL_MS
+        val speed = (distanceCounts / interval).coerceIn(0f, FULL_SPEED)
+        val acceleration = 1f + MAX_EXTRA_GAIN * speed / FULL_SPEED
+        val percent = speedPercent.coerceIn(
+            PreferenceConfiguration.MIN_HARDWARE_TOUCHPAD_POINTER_SPEED,
+            PreferenceConfiguration.MAX_HARDWARE_TOUCHPAD_POINTER_SPEED
+        )
+        return acceleration * percent / 100f
     }
 }
 
