@@ -780,6 +780,11 @@ class ElementController(private val controllerManager: ControllerManager, layout
         }
     }
 
+    private fun elementAddIndex(listIndex: Int): Int {
+        val gridOffset = if (editGridView.parent === elementsLayout) 1 else 0
+        return listIndex + bottomViewAmount + gridOffset
+    }
+
     private fun nextUniqueElementId(): Long {
         val now = System.currentTimeMillis()
         lastGeneratedElementId = if (now > lastGeneratedElementId) now else lastGeneratedElementId + 1
@@ -892,13 +897,13 @@ class ElementController(private val controllerManager: ControllerManager, layout
         for (i in 0..elementList.size) {
             if (i == elementList.size) {
                 elementList.add(i, element)
-                elementsLayout.addView(element, i + bottomViewAmount, layoutParams)
+                elementsLayout.addView(element, elementAddIndex(i), layoutParams)
                 break
             }
             val elementExist = elementList[i]
             if (elementExist.elementId!! + (elementExist.layer.toLong() shl 48) > element.elementId!! + (element.layer.toLong() shl 48)) {
                 elementList.add(i, element)
-                elementsLayout.addView(element, i + bottomViewAmount, layoutParams)
+                elementsLayout.addView(element, elementAddIndex(i), layoutParams)
                 break
             }
         }
@@ -926,13 +931,13 @@ class ElementController(private val controllerManager: ControllerManager, layout
         for (i in 0..elementList.size) {
             if (i == elementList.size) {
                 elementList.add(i, element)
-                elementsLayout.addView(element, i + bottomViewAmount, layoutParams)
+                elementsLayout.addView(element, elementAddIndex(i), layoutParams)
                 break
             }
             val elementExist = elementList[i]
             if (elementExist.elementId!! + (elementExist.layer.toLong() shl 48) > element.elementId!! + (element.layer.toLong() shl 48)) {
                 elementList.add(i, element)
-                elementsLayout.addView(element, i + bottomViewAmount, layoutParams)
+                elementsLayout.addView(element, elementAddIndex(i), layoutParams)
                 break
             }
         }
