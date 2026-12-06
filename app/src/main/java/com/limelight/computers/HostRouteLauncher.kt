@@ -11,11 +11,13 @@ import com.limelight.utils.AppActionSheet
 import com.limelight.utils.SpinnerDialog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import java.util.WeakHashMap
 import kotlin.coroutines.resume
 
@@ -74,7 +76,11 @@ internal object HostRouteLauncher {
                 val chosen = if (preferred == null) {
                     reachable.firstOrNull { it.route.endpoint == active } ?: reachable.firstOrNull()
                 } else {
-                    chooseFallback(activity, host, preferred, reachable)?.let { backup ->
+                    chooseFallback(activity, host, preferred, reachable) {
+                        val restored = withContext(Dispatchers.IO) { binder.setPreferredRoute(uuid, null) }
+                        if (!restored) Toast.makeText(activity, R.string.host_route_save_error, Toast.LENGTH_SHORT).show()
+                        restored
+                    }?.let { backup ->
                         // The network or pairing can change while the chooser is open.
                         val current = withProgress(activity, onCancel) {
                             binder.probeRoute(uuid, backup.route.endpoint, forPairing = forPairing)
@@ -123,7 +129,8 @@ internal object HostRouteLauncher {
         activity: Activity,
         host: ComputerDetails,
         preferred: RouteEndpoint,
-        available: List<RouteProbeResult>
+        available: List<RouteProbeResult>,
+        restoreAutomatic: suspend () -> Boolean
     ): RouteProbeResult? {
         val preferredName = host.knownRoutes().find { it.endpoint == preferred }?.displayName(activity) ?: preferred.toString()
         val active = RouteEndpoint.fromLegacy(host.activeAddress)
@@ -136,6 +143,7 @@ internal object HostRouteLauncher {
                     description = route.endpoint.toString()))
             }
             if (candidates.size > 1) add(AppActionSheet.Action(1, activity.getString(R.string.route_launch_other), opensSubmenu = true))
+            if (first != null) add(AppActionSheet.Action(3, activity.getString(R.string.host_route_restore_auto)))
             add(AppActionSheet.Action(2, activity.getString(android.R.string.cancel)))
         }
         return when (select(activity, activity.getString(R.string.route_launch_unavailable, preferredName),
@@ -149,6 +157,7 @@ internal object HostRouteLauncher {
                 select(activity, activity.getString(R.string.route_launch_select_once),
                     activity.getString(R.string.route_launch_keep), choices)?.let(candidates::get)
             }
+            3 -> if (restoreAutomatic()) first else null
             else -> null
         }
     }

@@ -43,8 +43,9 @@ class RouteAddressEditorTest {
         fields[0].performTextReplacement("HOST.EXAMPLE:47989")
         add.performClick()
         compose.onNodeWithText(compose.activity.getString(R.string.host_route_duplicate)).assertIsDisplayed()
-        fields[0].performTextReplacement("host.example:50000")
-        fields[1].performTextReplacement("  VPN  ")
+        fields[0].performTextReplacement("host.example")
+        fields[1].performTextReplacement("50000")
+        fields[2].performTextReplacement("  VPN  ")
         add.performClick()
         compose.runOnIdle { assertEquals(listOf(RouteEndpoint("host.example", 50000) to "VPN"), saved) }
     }

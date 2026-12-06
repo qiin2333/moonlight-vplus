@@ -374,6 +374,12 @@ class ComputerManagerService : Service() {
         fun addManualRoute(uuid: String, endpoint: RouteEndpoint, label: String?): Boolean =
             editRouteSettings(uuid) { dbManager.addManualRoute(uuid, endpoint, label) }
 
+        fun updateManualRoute(uuid: String, previous: RouteEndpoint, endpoint: RouteEndpoint, label: String?): Boolean =
+            editRouteSettings(uuid, replacesRoutes = true) { dbManager.updateManualRoute(uuid, previous, endpoint, label) }
+
+        fun removeManualRoute(uuid: String, endpoint: RouteEndpoint): Boolean =
+            editRouteSettings(uuid, replacesRoutes = true) { dbManager.removeManualRoute(uuid, endpoint) }
+
         fun setForegroundComputer(uuid: String?) {
             if (uuid.isNullOrEmpty()) {
                 clearForegroundComputer(null)
@@ -571,7 +577,7 @@ class ComputerManagerService : Service() {
         }
     }
 
-    private fun editRouteSettings(uuid: String, edit: () -> Boolean): Boolean {
+    private fun editRouteSettings(uuid: String, replacesRoutes: Boolean = false, edit: () -> Boolean): Boolean {
         if (!getLocalDatabaseReference()) return false
         try {
             // Serialize preference writes and their publication, without waiting for a host's network I/O.
@@ -580,6 +586,10 @@ class ComputerManagerService : Service() {
                 val current = tuple.computer
                 if (!edit()) return false
                 val saved = dbManager.getComputerByUUID(uuid) ?: return false
+                if (replacesRoutes) {
+                    publishSavedHost(saved)
+                    return true
+                }
                 synchronized(pollingTuples) {
                     for (route in saved.savedRoutes) current.recordRoute(route)
                     current.preferredRoute = saved.preferredRoute
@@ -653,8 +663,8 @@ class ComputerManagerService : Service() {
         }
     }
 
-    // Called after the restore transaction commits, with hostWrites held.
-    private fun publishRestoredHost(saved: ComputerDetails) {
+    // Called after a transaction that can replace routes commits, with hostWrites held.
+    private fun publishSavedHost(saved: ComputerDetails) {
         val uuid = requireNotNull(saved.uuid)
         synchronized(pollingTuples) {
             val tuple = pollingTuples.firstOrNull { it.computer.uuid == uuid }
@@ -684,7 +694,7 @@ class ComputerManagerService : Service() {
             }
 
             // Keep references held by the grid and app-list poller, replacing the saved candidates
-            // rather than merging addresses and labels which the backup may have removed.
+            // rather than merging addresses and labels which may have been removed.
             current.localAddress = saved.localAddress
             current.remoteAddress = saved.remoteAddress
             current.remoteAddressFromStun = saved.remoteAddressFromStun
@@ -1532,7 +1542,7 @@ class ComputerManagerService : Service() {
             synchronized(hostWrites) {
                 if (!manager.restoreComputer(host, hasRoutes)) return false
                 runningService?.get()?.let { service ->
-                    manager.getComputerByUUID(requireNotNull(host.uuid))?.let(service::publishRestoredHost)
+                    manager.getComputerByUUID(requireNotNull(host.uuid))?.let(service::publishSavedHost)
                 }
                 true
             }
