@@ -2633,4 +2633,5 @@ Tap again to replace it.</string>
     <string name="mail_pair_wait">Please wait one minute before requesting another email.</string>
     <string name="mail_pair_failed">The host could not send the email. Check its SMTP settings.</string>
     <string name="mail_pair_incompatible">The request expired or the host does not support QQ Mail pairing.</string>
+    <string name="qq_mail_connect">Connect via QQ Mail</string>
 </resources>

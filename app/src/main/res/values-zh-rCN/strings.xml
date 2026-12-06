@@ -2553,4 +2553,5 @@
     <string name="mail_pair_wait">请等一分钟再申请验证邮件。</string>
     <string name="mail_pair_failed">主机发送邮件失败，请检查 SMTP 设置。</string>
     <string name="mail_pair_incompatible">申请已失效，或主机版本尚未支持 QQ 邮箱配对。</string>
+    <string name="qq_mail_connect">通过邮箱连接</string>
 </resources>

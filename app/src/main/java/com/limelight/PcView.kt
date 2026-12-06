@@ -220,6 +220,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         private const val WOL_ID = 4
         private const val DELETE_ID = 5
         private const val CHANGE_MAIL_ID = 19001
+        private const val CONNECT_MAIL_ID = 19002
         private const val RESUME_ID = 6
         private const val QUIT_ID = 7
         private const val VIEW_DETAILS_ID = 8
@@ -3048,7 +3049,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         }
         mailbox.emailFor(details.uuid)?.let { email ->
             if (details.state != ComputerDetails.State.ONLINE) {
-                this.add(AppActionSheet.Action(id = FULL_APP_LIST_ID, title = "通过邮箱连接"))
+                add(CONNECT_MAIL_ID, R.string.qq_mail_connect)
             }
             this.add(AppActionSheet.Action(id = CHANGE_MAIL_ID, title = "更换账号", description = email, opensSubmenu = true))
         }
@@ -3115,8 +3116,11 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 true
             }
             FULL_APP_LIST_ID -> {
-                if (mailbox.emailFor(details.uuid) != null) mailboxLogin(details.uuid)
-                else doAppList(details, newlyPaired = false, showHiddenGames = true)
+                doAppList(details, newlyPaired = false, showHiddenGames = true)
+                true
+            }
+            CONNECT_MAIL_ID -> {
+                mailboxLogin(details.uuid)
                 true
             }
             RESUME_ID -> {
