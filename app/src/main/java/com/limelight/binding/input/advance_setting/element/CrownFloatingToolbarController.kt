@@ -11,6 +11,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
@@ -22,6 +23,7 @@ import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
 import com.limelight.R
 import com.limelight.utils.AppSwitchStyle
+import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /**
@@ -149,6 +151,8 @@ class CrownFloatingToolbarController(
     private var tapBindBottomDp = 12f
     private lateinit var tapBindParams: FrameLayout.LayoutParams
     private lateinit var topBarScroller: HorizontalScrollView
+    private lateinit var topDoneButton: TextView
+    private var topBarCollapsed = false
     private var topBarOffsetX = 0f
     private var topBarOffsetY = 0f
 
@@ -191,9 +195,11 @@ class CrownFloatingToolbarController(
                 tapBindParams.bottomMargin = dp(12)
                 tapBindBar.layoutParams = tapBindParams
             }
+            setTopBarCollapsed(false)
             refresh()
         } else {
             dismissPopovers()
+            setTopBarCollapsed(false)
             overlayRoot.visibility = View.GONE
         }
     }
@@ -460,7 +466,7 @@ class CrownFloatingToolbarController(
             scaleX = -1f
         }
 
-        val doneButton = TextView(context).apply {
+        topDoneButton = TextView(context).apply {
             text = context.getString(R.string.crown_toolbar_done)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTypeface(typeface, Typeface.BOLD)
@@ -481,7 +487,7 @@ class CrownFloatingToolbarController(
         topMiniBar.addView(themeChip, chipMarginParams())
         topMiniBar.addView(undoButton, iconBtnParams())
         topMiniBar.addView(redoButton, iconBtnParams())
-        topMiniBar.addView(doneButton, LinearLayout.LayoutParams(
+        topMiniBar.addView(topDoneButton, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ).apply { marginStart = dp(4) })
 
@@ -499,7 +505,10 @@ class CrownFloatingToolbarController(
             rightMargin = dp(10)
         }
         overlayRoot.addView(topBarScroller, params)
-        attachBarDrag(topMiniBar.getChildAt(0)) { dx, dy ->
+        attachBarDrag(
+            topMiniBar.getChildAt(0),
+            onTap = { setTopBarCollapsed(!topBarCollapsed) }
+        ) { dx, dy ->
             topBarOffsetX = (topBarOffsetX + dx).coerceIn(-dp(160).toFloat(), dp(160).toFloat())
             topBarOffsetY = (topBarOffsetY + dy).coerceIn(-dp(24).toFloat(), dp(120).toFloat())
             topBarScroller.translationX = topBarOffsetX
@@ -1625,14 +1634,23 @@ class CrownFloatingToolbarController(
         }
     }
 
-    private fun attachBarDrag(handle: View, onDelta: (Float, Float) -> Unit) {
+    private fun attachBarDrag(
+        handle: View,
+        onTap: (() -> Unit)? = null,
+        onDelta: (Float, Float) -> Unit
+    ) {
         var lastRawX = 0f
         var lastRawY = 0f
+        var downX = 0f
+        var downY = 0f
+        val slop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
         handle.setOnTouchListener { _, event ->
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     lastRawX = event.rawX
                     lastRawY = event.rawY
+                    downX = event.rawX
+                    downY = event.rawY
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
@@ -1643,9 +1661,24 @@ class CrownFloatingToolbarController(
                     onDelta(dx, dy)
                     true
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> true
+                MotionEvent.ACTION_UP -> {
+                    val moved = hypot((event.rawX - downX).toDouble(), (event.rawY - downY).toDouble())
+                    if (moved <= slop) onTap?.invoke()
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> true
                 else -> false
             }
+        }
+    }
+
+    private fun setTopBarCollapsed(collapsed: Boolean) {
+        topBarCollapsed = collapsed
+        if (!::topMiniBar.isInitialized || !::topDoneButton.isInitialized) return
+        for (i in 0 until topMiniBar.childCount) {
+            val child = topMiniBar.getChildAt(i)
+            val keep = i == 0 || child === topDoneButton
+            child.visibility = if (collapsed && !keep) View.GONE else View.VISIBLE
         }
     }
 
