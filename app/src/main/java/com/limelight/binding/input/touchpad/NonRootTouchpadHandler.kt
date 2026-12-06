@@ -12,7 +12,6 @@ class NonRootTouchpadHandler(
         PreferenceConfiguration.DEFAULT_HARDWARE_TOUCHPAD_POINTER_SPEED
     }
 ) {
-    private val activePointerIds = LinkedHashSet<Int>()
     private var touchpadFrameUnsupported = false
     private var deviceWidthMm: Short = DEFAULT_TOUCHPAD_WIDTH_MM.toShort()
     private var deviceHeightMm: Short = DEFAULT_TOUCHPAD_HEIGHT_MM.toShort()
@@ -28,39 +27,17 @@ class NonRootTouchpadHandler(
         deviceHeightMm = TouchpadPointerSpeed.scaledSizeMm(deviceInfo.heightMm.toInt(), speedPercent).toShort()
 
         val buttonState = touchpadButtonState(event)
-        val handled = when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                activePointerIds.clear()
-                activePointerIds.add(event.getPointerId(event.actionIndex))
-                sendStateChangeFrame(conn, event, deviceInfo, event.actionIndex, true, buttonState)
-            }
-
-            MotionEvent.ACTION_POINTER_DOWN -> {
-                activePointerIds.add(event.getPointerId(event.actionIndex))
+        return when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 sendStateChangeFrame(conn, event, deviceInfo, event.actionIndex, true, buttonState)
             }
 
             MotionEvent.ACTION_MOVE -> {
-                syncActivePointers(event)
                 sendMoveFrames(conn, event, deviceInfo, buttonState)
             }
 
-            MotionEvent.ACTION_POINTER_UP -> {
-                val actionPointerId = event.getPointerId(event.actionIndex)
-                val sent = sendStateChangeFrame(conn, event, deviceInfo, event.actionIndex, false, buttonState)
-                activePointerIds.remove(actionPointerId)
-                sent
-            }
-
-            MotionEvent.ACTION_UP -> {
-                val sent = sendStateChangeFrame(conn, event, deviceInfo, event.actionIndex, false, buttonState)
-                activePointerIds.clear()
-                sent
-            }
-
-            MotionEvent.ACTION_CANCEL -> {
-                cancelAll(conn)
-                true
+            MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP -> {
+                sendStateChangeFrame(conn, event, deviceInfo, event.actionIndex, false, buttonState)
             }
 
             MotionEvent.ACTION_BUTTON_PRESS,
@@ -70,31 +47,10 @@ class NonRootTouchpadHandler(
 
             else -> false
         }
-
-        return handled
     }
 
-    fun cancelAll(conn: NvConnection?) {
-        if (conn == null || activePointerIds.isEmpty()) {
-            activePointerIds.clear()
-            return
-        }
-
-        conn.sendTouchpadEvent(
-            MoonBridge.LI_TOUCH_EVENT_CANCEL_ALL,
-            0,
-            0f,
-            0f,
-            0f,
-            0f,
-            0f,
-            MoonBridge.LI_ROT_UNKNOWN,
-            deviceWidthMm,
-            deviceHeightMm,
-            0
-        )
-        activePointerIds.clear()
-    }
+    fun cancelAll(conn: NvConnection?): Boolean = conn == null ||
+        sendContacts(conn, listOf(Contact(MoonBridge.LI_TOUCH_EVENT_CANCEL_ALL, 0, 0f, 0f, 0f)), 0)
 
     private fun sendMoveFrames(
         conn: NvConnection,
@@ -239,7 +195,7 @@ class NonRootTouchpadHandler(
             )
 
             if (frameResult != MoonBridge.LI_ERR_UNSUPPORTED) {
-                return true
+                return frameResult == 0
             }
 
             touchpadFrameUnsupported = true
@@ -264,16 +220,9 @@ class NonRootTouchpadHandler(
                 deviceHeightMm,
                 buttonState
             )
-            handled = result != MoonBridge.LI_ERR_UNSUPPORTED && handled
+            handled = result == 0 && handled
         }
         return handled
-    }
-
-    private fun syncActivePointers(event: MotionEvent) {
-        activePointerIds.clear()
-        for (i in 0 until event.pointerCount) {
-            activePointerIds.add(event.getPointerId(i))
-        }
     }
 
     private data class Contact(

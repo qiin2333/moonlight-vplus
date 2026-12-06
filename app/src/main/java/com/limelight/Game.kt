@@ -2602,6 +2602,10 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     }
 
     fun setInputGrabState(grab: Boolean) {
+        val capturePointer = grab && !prefConfig.usesSystemMousePointer
+        if (::touchInputHandler.isInitialized && (!grab || capturePointer != inputCaptureProvider.isCapturingEnabled())) {
+            touchInputHandler.cancelNonRootTouchpad()
+        }
         if (!grab && ::touchInputHandler.isInitialized) {
             touchInputHandler.releaseMouseNavigationButtons()
         }
@@ -2609,15 +2613,12 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             resetVirtualKeyboardInput()
             keyboardInputHandler.releaseForwardedKeys()
         }
-        if (grab && !prefConfig.usesSystemMousePointer) {
+        if (capturePointer) {
             inputCaptureProvider.enableCapture()
             if (cursorVisible) {
                 inputCaptureProvider.showCursor()
             }
         } else {
-            if (::touchInputHandler.isInitialized) {
-                touchInputHandler.cancelNonRootTouchpad()
-            }
             inputCaptureProvider.disableCapture()
         }
         setMetaKeyCaptureState(grab && connected)
@@ -2884,6 +2885,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
      */
     private fun stopConnection(reason: StreamStopReason) {
         if (::touchInputHandler.isInitialized) {
+            touchInputHandler.cancelNonRootTouchpad()
             touchInputHandler.releaseMouseNavigationButtons()
         }
         if (::keyboardInputHandler.isInitialized) {
