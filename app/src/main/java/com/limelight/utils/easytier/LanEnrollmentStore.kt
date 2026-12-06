@@ -60,8 +60,8 @@ internal data class ExistingLanEnrollment internal constructor(
  */
 internal object LanEnrollmentStore {
     private val lock = Any()
-    private val _activeRevision = MutableStateFlow(0L)
-    val activeRevision = _activeRevision.asStateFlow()
+    private val _activeRevisions = MutableStateFlow<Map<String, Long>>(emptyMap())
+    val activeRevisions = _activeRevisions.asStateFlow()
     private const val DIRECTORY = "lan-enrollment-v1"
     private const val ALIAS_PREFIX = "vplus-lan-enrollment-"
     private const val DISCOVERY_PEERS = "discovery_peers"
@@ -128,8 +128,9 @@ internal object LanEnrollmentStore {
         val binding = binding(identity)
         requireNotNull(withStored(context, binding) { stored, privateKey ->
             require(identity(stored) == identity) { "Enrollment identity changed" }
+            val previous = record(stored)
             if (expected != null) {
-                require(expected.identity == identity && record(stored) == expected.activeRecord) { "Enrollment changed during refresh" }
+                require(expected.identity == identity && previous == expected.activeRecord) { "Enrollment changed during refresh" }
             }
             // Reparse the exact public configuration before it becomes trusted state.
             val config = LanEnrollmentProtocol.configuration(configurationJson(configuration).toString(),
@@ -144,7 +145,10 @@ internal object LanEnrollmentStore {
             val result = requireNotNull(record(requireNotNull(readStored(context, binding))))
             require(result.clientPublicKeyHex == identity.clientPublicKeyHex) { "Enrollment identity changed" }
             require(result == record(stored)) { "Enrollment configuration was not committed" }
-            _activeRevision.value++
+            if (result != previous) {
+                val revisions = _activeRevisions.value
+                _activeRevisions.value = revisions + (identity.hostUuid to ((revisions[identity.hostUuid] ?: 0L) + 1))
+            }
             result
         }) { "Enrollment identity unavailable" }
     }

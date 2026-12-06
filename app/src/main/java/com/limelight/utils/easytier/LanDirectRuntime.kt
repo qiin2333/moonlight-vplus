@@ -44,7 +44,8 @@ internal object LanDirectRuntime {
     }
 
     private data class Active(val enrollment: LanEnrollmentRecord, val hostCert: X509Certificate,
-                              val instance: String, val credentialFile: AtomicFile, val network: Network) {
+                              val instance: String, val credentialFile: AtomicFile, val network: Network,
+                              val socketFactory: SSLSocketFactory) {
         @Volatile var retired = false
         var pendingOpens = 0
         var handedOff = false
@@ -144,7 +145,7 @@ internal object LanDirectRuntime {
                 }
                 val instance = "vplus-lan-${UUID.randomUUID()}"
                 val file = AtomicFile(File(application.noBackupFilesDir, "$instance-public-host.json"))
-                val path = Active(record, hostCert, instance, file, attemptNetwork)
+                val path = Active(record, hostCert, instance, file, attemptNetwork, tls.context.socketFactory)
                 var startAttempted = false
                 try {
                     val publicKey = Base64.toBase64String(LanEnrollmentProof.decodeHex(record.hostPublicKeyHex))
@@ -208,11 +209,14 @@ internal object LanDirectRuntime {
     }
 
     @WorkerThread
-    fun isPreflightReady(connection: Result.Connected, network: Network): Boolean = synchronized(lock) {
-        val path = warmed ?: return@synchronized false
-        if (path.instance != connection.instance || path.retired || path.network != network) return@synchronized false
-        try {
-            hasDirectRoute(path)
+    fun isPreflightReady(connection: Result.Connected, network: Network): Boolean {
+        return try {
+            val path = synchronized(lock) {
+                warmed?.takeIf { it.instance == connection.instance && !it.retired &&
+                    it.network == network && hasDirectRoute(it) }
+            } ?: return false
+            if (!acceptsPinnedHost(path.socketFactory, path.port)) return false
+            synchronized(lock) { warmed === path && !path.retired && hasDirectRoute(path) }
         } catch (_: Exception) {
             false
         } catch (_: LinkageError) {

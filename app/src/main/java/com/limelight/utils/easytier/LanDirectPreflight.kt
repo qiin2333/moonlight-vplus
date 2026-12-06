@@ -7,10 +7,12 @@ import com.limelight.binding.PlatformBinding
 import com.limelight.computers.ComputerManagerService
 import com.limelight.nvstream.http.ComputerDetails
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -39,6 +41,7 @@ internal class LanDirectPreflight(
     private data class Inputs(
         val network: Network?,
         val candidates: Map<String, X509Certificate>,
+        val enrollmentRevisions: Map<String, Long>,
         val retry: Retry?,
         val openingHost: Boolean
     )
@@ -46,8 +49,10 @@ internal class LanDirectPreflight(
     fun start(binder: ComputerManagerService.ComputerManagerBinder) {
         if (job?.isActive == true) return
         val previous = job
-        job = scope.launch {
-            previous?.join()
+        job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            // Keep the cleanup chain intact across repeated pause/resume.
+            withContext(NonCancellable) { previous?.join() }
+            ensureActive()
             collect(binder)
         }
     }
@@ -84,6 +89,7 @@ internal class LanDirectPreflight(
         val attempted = mutableMapOf<String, X509Certificate>()
         var network: Network? = null
         var handledRetry: Retry? = null
+        var enrollmentRevisions = emptyMap<String, Long>()
         var warm: LanDirectRuntime.Result.Connected? = null
 
         suspend fun clearWarm() {
@@ -104,17 +110,23 @@ internal class LanDirectPreflight(
         try {
             combine(
                 LanEnrollmentNetwork.activeNetworkChanges(connectivity), candidates,
-                LanEnrollmentStore.activeRevision, requestedProbe, foregroundOpen
-            ) { currentNetwork, hosts, _, retry, openingHost ->
-                Inputs(currentNetwork, hosts, retry, openingHost)
+                LanEnrollmentStore.activeRevisions, requestedProbe, foregroundOpen
+            ) { currentNetwork, hosts, revisions, retry, openingHost ->
+                Inputs(currentNetwork, hosts, revisions, retry, openingHost)
             }.collectLatest { inputs ->
                 if (network != inputs.network) {
                     clearWarm()
                     attempted.clear()
                     network = inputs.network
                 }
+                val changedEnrollments = inputs.enrollmentRevisions.filter { (uuid, revision) ->
+                    enrollmentRevisions[uuid] != revision
+                }.keys
+                enrollmentRevisions = inputs.enrollmentRevisions
+                attempted.keys.removeAll(changedEnrollments)
                 val ready = warm?.details
-                if (ready != null && inputs.candidates[ready.uuid] != ready.serverCert) clearWarm()
+                if (ready != null && (ready.uuid in changedEnrollments ||
+                    inputs.candidates[ready.uuid] != ready.serverCert)) clearWarm()
                 if (inputs.openingHost) return@collectLatest
                 val retry = inputs.retry?.takeUnless { it === handledRetry }
                 val currentNetwork = inputs.network
