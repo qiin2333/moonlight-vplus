@@ -205,6 +205,7 @@ class DigitalStick(attributesMap: Map<String, Any>,
     private var downValue: String? = null
     private var leftValue: String? = null
     private var rightValue: String? = null
+    private var text: String? = null
     private var radius = 0
     private var deadZoneRadius = 0 //dead zone radius
     private var thick = 0
@@ -266,6 +267,7 @@ class DigitalStick(attributesMap: Map<String, Any>,
         downValue = attributesMap.get(COLUMN_STRING_ELEMENT_DOWN_VALUE) as String?
         leftValue = attributesMap.get(COLUMN_STRING_ELEMENT_LEFT_VALUE) as String?
         rightValue = attributesMap.get(COLUMN_STRING_ELEMENT_RIGHT_VALUE) as String?
+        text = attributesMap.get(COLUMN_STRING_ELEMENT_TEXT) as String?
         middleValueSendHandler = controller.getSendEventHandler(middleValue)
         upValueSendHandler = controller.getSendEventHandler(upValue)
         downValueSendHandler = controller.getSendEventHandler(downValue)
@@ -371,7 +373,7 @@ class DigitalStick(attributesMap: Map<String, Any>,
         )
         surfaceRenderer.drawStickKnobContent(
             canvas, knobX, knobY, capRadius, density,
-            null, crownIconId(), crownContentMode(), 38,
+            text?.takeIf { it.isNotEmpty() }, crownIconId(), crownContentMode(), 38,
             0xF2FFFFFF.toInt(), activeProgress
         )
 
@@ -502,6 +504,13 @@ class DigitalStick(attributesMap: Map<String, Any>,
         val backgroundColorEditText = digitalStickPage.findViewById<ElementEditText>(R.id.page_digital_stick_background_color)
         val copyButton = digitalStickPage.findViewById<Button>(R.id.page_digital_stick_copy)
         val deleteButton = digitalStickPage.findViewById<Button>(R.id.page_digital_stick_delete)
+        val textElementEditText = digitalStickPage.findViewById<ElementEditText>(R.id.page_digital_stick_text)
+
+        textElementEditText.setTextWithNoTextChangedCallBack(text ?: "")
+        textElementEditText.setOnTextChangedListener { newText ->
+            setElementText(newText)
+            save()
+        }
 
         middleValueTextView.text = pageDeviceController!!.getKeyNameByValue(middleValue)
         middleValueTextView.setOnClickListener(object : OnClickListener {
@@ -667,6 +676,7 @@ class DigitalStick(attributesMap: Map<String, Any>,
                 contentValues.put(COLUMN_STRING_ELEMENT_LEFT_VALUE, leftValue)
                 contentValues.put(COLUMN_STRING_ELEMENT_RIGHT_VALUE, rightValue)
                 contentValues.put(COLUMN_STRING_ELEMENT_MIDDLE_VALUE, middleValue)
+                contentValues.put(COLUMN_STRING_ELEMENT_TEXT, text)
                 contentValues.put(COLUMN_INT_ELEMENT_DEAD_ZONE_RADIUS, deadZoneRadius)
                 contentValues.put(COLUMN_INT_ELEMENT_WIDTH, getElementWidth())
                 contentValues.put(COLUMN_INT_ELEMENT_HEIGHT, getElementHeight())
@@ -699,6 +709,7 @@ class DigitalStick(attributesMap: Map<String, Any>,
         contentValues.put(COLUMN_STRING_ELEMENT_LEFT_VALUE, leftValue)
         contentValues.put(COLUMN_STRING_ELEMENT_RIGHT_VALUE, rightValue)
         contentValues.put(COLUMN_STRING_ELEMENT_MIDDLE_VALUE, middleValue)
+        contentValues.put(COLUMN_STRING_ELEMENT_TEXT, text)
         contentValues.put(COLUMN_INT_ELEMENT_DEAD_ZONE_RADIUS, deadZoneRadius)
         contentValues.put(COLUMN_INT_ELEMENT_WIDTH, getElementWidth())
         contentValues.put(COLUMN_INT_ELEMENT_HEIGHT, getElementHeight())
@@ -743,6 +754,11 @@ class DigitalStick(attributesMap: Map<String, Any>,
     fun setElementRightValue(rightValue: String?) {
         this.rightValue = rightValue
         rightValueSendHandler = elementController.getSendEventHandler(rightValue)
+    }
+
+    fun setElementText(text: String) {
+        this.text = text
+        invalidate()
     }
 
     fun setElementRadius(radius: Int) {

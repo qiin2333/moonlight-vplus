@@ -35,7 +35,6 @@ class CrownSurfaceRenderer {
     }
 
     private val surfaceRect = RectF()
-    private val innerRect = RectF()
     private val arcRect = RectF()
     private val clipPath = Path()
     private val crossPath = Path()
@@ -156,20 +155,6 @@ class CrownSurfaceRenderer {
             strokePaint.strokeWidth = effectiveStroke
             strokePaint.color = activeBorderColor
             canvas.drawPath(clipPath, strokePaint)
-        }
-
-        // 6. Specular inner hairline rim
-        val innerInset = effectiveStroke * 0.85f + 1.5f * density
-        innerRect.set(surfaceRect)
-        innerRect.inset(innerInset, innerInset)
-        if (theme != null && innerRect.width() > 6f * density && innerRect.height() > 6f * density && theme.innerRimAlpha > 0) {
-            val innerRadius = (clampedRadius - innerInset).coerceAtLeast(0f)
-            strokePaint.shader = null
-            strokePaint.style = Paint.Style.STROKE
-            strokePaint.strokeWidth = maxOf(0.8f * density, 1f)
-            val rimAlpha = (theme.innerRimAlpha + (38 * pressProgress).toInt()).coerceIn(0, 140)
-            strokePaint.color = withAlpha(0xFFFFFF, rimAlpha)
-            canvas.drawRoundRect(innerRect, innerRadius, innerRadius, strokePaint)
         }
 
         canvas.restoreToCount(checkpoint)

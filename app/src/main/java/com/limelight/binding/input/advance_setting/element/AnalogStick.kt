@@ -207,6 +207,7 @@ class AnalogStick(attributesMap: Map<String, Any>,
     private var valueSendHandler: ElementController.SendEventHandler? = null
     private var middleValue: String? = null
     private var value: String? = null
+    private var text: String? = null
     private var radius = 0
     private var deadZoneRadius = 0 //dead zone radius
     private var thick = 0
@@ -261,6 +262,7 @@ class AnalogStick(attributesMap: Map<String, Any>,
             backgroundColor = (attributesMap.get(COLUMN_INT_ELEMENT_BACKGROUND_COLOR) as Long).toInt()
             middleValue = attributesMap.get(COLUMN_STRING_ELEMENT_MIDDLE_VALUE) as String?
             value = attributesMap.get(COLUMN_STRING_ELEMENT_VALUE) as String?
+            text = attributesMap.get(COLUMN_STRING_ELEMENT_TEXT) as String?
             moveMode = (attributesMap.get(COLUMN_INT_ELEMENT_MODE) as Long).toInt()
         } catch (e: Exception) {
             if (radius == 0) radius = 100
@@ -349,7 +351,7 @@ class AnalogStick(attributesMap: Map<String, Any>,
         )
         surfaceRenderer.drawStickKnobContent(
             canvas, knobX, knobY, capRadius, density,
-            value ?: "", crownIconId(), crownContentMode(), 38,
+            text?.takeIf { it.isNotEmpty() } ?: (value ?: ""), crownIconId(), crownContentMode(), 38,
             0xF2FFFFFF.toInt(), activeProgress
         )
 
@@ -492,6 +494,14 @@ class AnalogStick(attributesMap: Map<String, Any>,
         val backgroundColorEditText = analogStickPage.findViewById<ElementEditText>(R.id.page_analog_stick_background_color)
         val copyButton = analogStickPage.findViewById<Button>(R.id.page_analog_stick_copy)
         val deleteButton = analogStickPage.findViewById<Button>(R.id.page_analog_stick_delete)
+        val textElementEditText = analogStickPage.findViewById<ElementEditText>(R.id.page_analog_stick_text)
+
+        textElementEditText.hint = value ?: ""
+        textElementEditText.setTextWithNoTextChangedCallBack(text ?: "")
+        textElementEditText.setOnTextChangedListener { newText ->
+            setElementText(newText)
+            save()
+        }
 
         val radioButton = modeRadioGroup.findViewWithTag<RadioButton>(value)
         radioButton.isChecked = true
@@ -622,6 +632,7 @@ class AnalogStick(attributesMap: Map<String, Any>,
                 contentValues.put(COLUMN_INT_ELEMENT_TYPE, ELEMENT_TYPE_ANALOG_STICK)
                 contentValues.put(COLUMN_STRING_ELEMENT_VALUE, value)
                 contentValues.put(COLUMN_STRING_ELEMENT_MIDDLE_VALUE, middleValue)
+                contentValues.put(COLUMN_STRING_ELEMENT_TEXT, text)
                 contentValues.put(COLUMN_INT_ELEMENT_DEAD_ZONE_RADIUS, deadZoneRadius)
                 contentValues.put(COLUMN_INT_ELEMENT_WIDTH, getElementWidth())
                 contentValues.put(COLUMN_INT_ELEMENT_HEIGHT, getElementHeight())
@@ -652,6 +663,7 @@ class AnalogStick(attributesMap: Map<String, Any>,
         val contentValues = ContentValues()
         contentValues.put(COLUMN_STRING_ELEMENT_VALUE, value)
         contentValues.put(COLUMN_STRING_ELEMENT_MIDDLE_VALUE, middleValue)
+        contentValues.put(COLUMN_STRING_ELEMENT_TEXT, text)
         contentValues.put(COLUMN_INT_ELEMENT_DEAD_ZONE_RADIUS, deadZoneRadius)
         contentValues.put(COLUMN_INT_ELEMENT_WIDTH, getElementWidth())
         contentValues.put(COLUMN_INT_ELEMENT_HEIGHT, getElementHeight())
@@ -677,6 +689,11 @@ class AnalogStick(attributesMap: Map<String, Any>,
     fun setElementValue(value: String?) {
         this.value = value
         valueSendHandler = elementController.getSendEventHandler(value)
+    }
+
+    fun setElementText(text: String) {
+        this.text = text
+        invalidate()
     }
 
     fun setElementMiddleValue(middleValue: String?) {
