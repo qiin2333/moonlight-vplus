@@ -4,6 +4,9 @@ package com.limelight.utils
 import android.app.Activity
 import android.app.ProgressDialog
 import android.content.DialogInterface
+import android.view.View
+import android.widget.TextView
+import androidx.core.content.ContextCompat
 
 import com.limelight.R
 
@@ -45,6 +48,11 @@ class SpinnerDialog private constructor(
                 rundownDialogs.add(this)
                 newProgress.show()
             }
+            // AlertDialog also inflates a hidden message outside the spinner's custom panel.
+            val content = newProgress.findViewById<View>(android.R.id.custom)
+            val messageView = content?.findViewById<TextView>(android.R.id.message)
+                ?: newProgress.findViewById<TextView>(android.R.id.message)
+            messageView?.setTextColor(ContextCompat.getColor(activity, R.color.app_dialog_text_secondary))
 
             // 设置对话框透明度
             newProgress.window?.let { window ->

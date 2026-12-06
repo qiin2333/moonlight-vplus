@@ -35,8 +35,7 @@ internal object HostRouteLauncher {
 
     class DirectFallback(
         val canTry: suspend (ComputerDetails) -> Boolean,
-        val openDirect: (ComputerDetails) -> Unit,
-        val openAutomatic: (ComputerDetails) -> Unit
+        val openDirect: (ComputerDetails) -> Unit
     )
 
     internal sealed interface FallbackChoice {
@@ -66,10 +65,22 @@ internal object HostRouteLauncher {
         val host = binder.getComputerSnapshot(uuid) ?: return onCancel()
         host.hotAutomaticRoute(forPairing)?.let { return onReady(host.forRoute(it)) }
 
-        fun currentPreferredHost(preferred: RouteEndpoint): ComputerDetails? =
+        fun currentPreferredHost(preferred: RouteEndpoint?): ComputerDetails? =
             binder.getComputerSnapshot(uuid)?.takeIf {
                 it.serverCert == host.serverCert && it.preferredRoute == preferred
             }
+
+        suspend fun probeCandidates(excluding: RouteEndpoint? = null): List<RouteProbeResult> {
+            val results = withProgress(activity, onCancel) {
+                binder.probeRoutes(uuid, excluding = excluding, forPairing = forPairing,
+                    includeTemporaryDirect = directFallback == null)
+            }
+            val latest = binder.getComputerSnapshot(uuid)
+            if (latest == null || latest.serverCert != host.serverCert) return emptyList()
+            val active = RouteEndpoint.fromLegacy(latest.activeAddress)
+            return results.filter { it.reachable && it.isCurrentFor(latest) }
+                .sortedBy { it.route.endpoint != active }
+        }
 
         val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
@@ -91,21 +102,19 @@ internal object HostRouteLauncher {
                     }
                 }
 
-                val results = withProgress(activity, onCancel) {
-                    binder.probeRoutes(uuid, excluding = preferred, forPairing = forPairing,
-                        includeTemporaryDirect = directFallback == null)
-                }
+                val reachable = probeCandidates(excluding = preferred)
                 if (activity.isFinishing || activity.isDestroyed) return@launch
-                val latest = binder.getComputerSnapshot(uuid)
-                val active = RouteEndpoint.fromLegacy(host.activeAddress)
-                val reachable = results.filter { it.reachable && it.isCurrentFor(latest) }
-                    .sortedBy { it.route.endpoint != active }
                 val chosen = if (preferred == null) {
                     reachable.firstOrNull()
                 } else {
                     val preferredName = host.knownRoutes().find { it.endpoint == preferred }
                         ?.displayName(activity) ?: preferred.toString()
-                    val canTryDirect = latest != null && directFallback?.canTry?.invoke(latest) == true
+                    val latest = currentPreferredHost(preferred)
+                    if (latest == null) {
+                        onCancel()
+                        return@launch
+                    }
+                    val canTryDirect = directFallback?.canTry?.invoke(latest) == true
                     if (activity.isFinishing || activity.isDestroyed) return@launch
                     val choice = chooseFallback(activity, preferredName, reachable, canTryDirect)
                     val currentHost = currentPreferredHost(preferred)
@@ -113,8 +122,17 @@ internal object HostRouteLauncher {
                         onCancel()
                         return@launch
                     }
-                    val backup = when (choice) {
-                        is FallbackChoice.Once -> choice.result
+                    when (choice) {
+                        is FallbackChoice.Once -> {
+                            // The network or pairing can change while the chooser is open.
+                            val current = withProgress(activity, onCancel) {
+                                binder.probeRoute(uuid, choice.result.route.endpoint, forPairing = forPairing)
+                            }?.takeIf { it.isCurrentFor(binder.getComputerSnapshot(uuid)) }
+                            if (current?.reachable != true) {
+                                Toast.makeText(activity, R.string.error_pc_offline, Toast.LENGTH_SHORT).show()
+                            }
+                            current
+                        }
                         FallbackChoice.Direct -> {
                             pending.remove(activity)
                             directFallback?.openDirect?.invoke(currentHost)
@@ -127,24 +145,26 @@ internal object HostRouteLauncher {
                                 onCancel()
                                 return@launch
                             }
-                            if (directFallback != null) {
-                                pending.remove(activity)
-                                directFallback.openAutomatic(currentHost)
+                            val automatic = probeCandidates().firstOrNull()
+                            val restoredHost = currentPreferredHost(null)
+                            if (restoredHost == null || activity.isFinishing || activity.isDestroyed) {
+                                onCancel()
                                 return@launch
                             }
-                            reachable.firstOrNull()
+                            if (automatic == null) {
+                                if (directFallback != null && directFallback.canTry(restoredHost)) {
+                                    val directHost = currentPreferredHost(null)
+                                    if (directHost != null && !activity.isFinishing && !activity.isDestroyed) {
+                                        pending.remove(activity)
+                                        directFallback.openDirect(directHost)
+                                    } else onCancel()
+                                    return@launch
+                                }
+                                Toast.makeText(activity, R.string.error_pc_offline, Toast.LENGTH_SHORT).show()
+                            }
+                            automatic
                         }
                         null -> null
-                    }
-                    backup?.let { candidate ->
-                        // The network or pairing can change while the chooser is open.
-                        val current = withProgress(activity, onCancel) {
-                            binder.probeRoute(uuid, candidate.route.endpoint, forPairing = forPairing)
-                        }?.takeIf { it.isCurrentFor(binder.getComputerSnapshot(uuid)) }
-                        if (current?.reachable != true) {
-                            Toast.makeText(activity, R.string.error_pc_offline, Toast.LENGTH_SHORT).show()
-                        }
-                        current
                     }
                 }
                 if (activity.isFinishing || activity.isDestroyed) return@launch

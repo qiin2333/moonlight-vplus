@@ -709,18 +709,8 @@ class ComputerManagerService : Service() {
             current.savedRoutes = saved.savedRoutes
             current.preferredRoute = saved.preferredRoute
             current.routeSettingsUpdatedAt = saved.routeSettingsUpdatedAt
-            current.availableAddresses.removeAll {
-                RouteEndpoint.fromLegacy(it) !in routes || saved.ipv6Disabled && ComputerDetails.isIpv6Address(it)
-            }
-            val active = routes[RouteEndpoint.fromLegacy(current.activeAddress)]
-            if (active == null || saved.ipv6Disabled && ComputerDetails.isIpv6Address(current.activeAddress) ||
-                active.httpsPort != current.httpsPort) {
-                current.activeAddress = saved.activeAddress?.takeUnless { saved.ipv6Disabled && ComputerDetails.isIpv6Address(it) }
-                current.httpsPort = if (current.activeAddress == null) 0 else saved.httpsPort
-                current.state = ComputerDetails.State.UNKNOWN
-                current.pairStateTrusted = false
-                current.serverInfoTrustedByCert = false
-            }
+            val direct = tuple.directSelection?.takeIf { it.isCurrentFor(current) }?.address
+            current.reconcileSavedRouteAddresses(saved, routes, direct)
             tuple.refreshRoutePortVersions()
             emitComputerUpdate(current)
         }
@@ -1654,10 +1644,35 @@ internal fun ComputerDetails.withCurrentPollPorts(
     }
 }
 
-internal data class DirectSelection(val instance: String, val address: ComputerDetails.AddressTuple)
+internal data class DirectSelection(val instance: String, val address: ComputerDetails.AddressTuple) {
+    fun isCurrentFor(computer: ComputerDetails): Boolean =
+        LanDirectRuntime.activeAddress(computer, instance) == address
+}
 
 private fun PollingTuple.expiredDirectSelection(): DirectSelection? =
-    directSelection?.takeIf { LanDirectRuntime.activeAddress(computer, it.instance) != it.address }
+    directSelection?.takeUnless { it.isCurrentFor(computer) }
+
+internal fun ComputerDetails.reconcileSavedRouteAddresses(
+    saved: ComputerDetails,
+    routes: Map<RouteEndpoint, HostRoute>,
+    direct: ComputerDetails.AddressTuple?
+) {
+    availableAddresses.removeAll {
+        it != direct && (RouteEndpoint.fromLegacy(it) !in routes ||
+            saved.ipv6Disabled && ComputerDetails.isIpv6Address(it))
+    }
+    if (direct != null && activeAddress == direct) return
+
+    val active = routes[RouteEndpoint.fromLegacy(activeAddress)]
+    if (active == null || saved.ipv6Disabled && ComputerDetails.isIpv6Address(activeAddress) ||
+        active.httpsPort != httpsPort) {
+        activeAddress = saved.activeAddress?.takeUnless { saved.ipv6Disabled && ComputerDetails.isIpv6Address(it) }
+        httpsPort = if (activeAddress == null) 0 else saved.httpsPort
+        state = ComputerDetails.State.UNKNOWN
+        pairStateTrusted = false
+        serverInfoTrustedByCert = false
+    }
+}
 
 private fun ComputerDetails.forgetDirectAddress(address: ComputerDetails.AddressTuple) {
     if (activeAddress == address) {

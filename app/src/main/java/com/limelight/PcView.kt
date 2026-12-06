@@ -3385,8 +3385,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                                 LanEnrolledHostRoute.hasEnrollment(applicationContext, host)
                             })
                     },
-                    openDirect = { openRemoteHost(it, action) },
-                    openAutomatic = { openHost(it, action) }
+                    openDirect = { openRemoteHost(it, action) }
                 )
                 withHostRoute(current, directFallback = fallback) { target ->
                     if (action == DirectHostAction.QUICK_START) quickStartOnRoute(target)
