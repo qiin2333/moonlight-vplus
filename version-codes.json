@@ -55,6 +55,10 @@
     "v12.18-rc3": {
       "commit": "890848f0a78024a83e607cb12d816a04b394435f",
       "versionCode": 121531015
+    },
+    "v12.18-rc4": {
+      "commit": "f299fc410d2c4fbc960fa585b11a73baf8021aca",
+      "versionCode": 121531016
     }
   },
   "schema": 1
