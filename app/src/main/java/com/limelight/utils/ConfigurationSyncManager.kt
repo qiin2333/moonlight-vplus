@@ -3476,6 +3476,7 @@ class ConfigurationSyncManager(private val context: Context) {
             "perf_overlay_display_items",
             "pointer_velocity_factor",
             "pref_enable_double_click_drag",
+            "pref_enable_mouse_camera_drag",
             "pref_enable_local_cursor_rendering",
             "seekbar_hardware_touchpad_pointer_speed",
             "seekbar_audio_vibration_strength",
