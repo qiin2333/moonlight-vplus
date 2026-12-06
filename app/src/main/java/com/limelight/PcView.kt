@@ -2659,6 +2659,10 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     }
 
     private fun handleAvatarClick(computer: ComputerDetails) {
+        if (pcGridAdapter.hasVerifiedDirectHost(computer)) {
+            openRemoteHost(computer, quickStart = true)
+            return
+        }
         if (computer.pairState != PairState.PAIRED ||
             (computer.state != ComputerDetails.State.ONLINE && computer.preferredRoute == null)) {
             showHostActionSheet(computer)
@@ -2667,7 +2671,9 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         withHostRoute(computer) { quickStartOnRoute(it) }
     }
 
-    private fun quickStartOnRoute(computer: ComputerDetails, secondaryScreen: Boolean = false) {
+    private fun quickStartOnRoute(
+        computer: ComputerDetails, secondaryScreen: Boolean = false, strictDirect: Boolean = false
+    ) {
         val binder = managerBinder ?: return
         uiScope.launch {
             val app = withContext(Dispatchers.IO) {
@@ -2675,9 +2681,14 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 else getDefaultQuickStartApp(computer)
             }
             if (!inForeground) return@launch
+            if (strictDirect && LanDirectRuntime.activeAddress(computer) != computer.activeAddress) {
+                showToast(getString(R.string.lan_direct_connect_failed))
+                return@launch
+            }
             if (app == null) {
                 showToast(getString(R.string.quick_start_load_app_list_first))
-                openVerifiedAppList(computer, newlyPaired = false, showHiddenGames = false)
+                if (strictDirect) openAppList(computer, newlyPaired = false, showHiddenGames = false, strictDirect = true)
+                else openVerifiedAppList(computer, newlyPaired = false, showHiddenGames = false)
                 return@launch
             }
             if (PairStatePreflight.isConfirmedNotPaired(computer, binder, "Quick start")) {
@@ -2685,6 +2696,10 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 return@launch
             }
             if (!inForeground) return@launch
+            if (strictDirect && LanDirectRuntime.activeAddress(computer) != computer.activeAddress) {
+                showToast(getString(R.string.lan_direct_connect_failed))
+                return@launch
+            }
             if (secondaryScreen) {
                 val intent = ServerHelper.createStartIntent(this@PcView, app, computer, binder, useVdd = true)
                 intent.putExtra(Game.EXTRA_SCREEN_COMBINATION_MODE, 4)
@@ -3635,7 +3650,9 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         }
     }
 
-    private fun openRemoteHost(computer: ComputerDetails, showHiddenGames: Boolean = false) {
+    private fun openRemoteHost(
+        computer: ComputerDetails, showHiddenGames: Boolean = false, quickStart: Boolean = false
+    ) {
         if (directConnectPending || !inForeground) return
         val uuid = computer.uuid ?: return
         val binder = managerBinder ?: return
@@ -3674,7 +3691,8 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                         }
                         // AppView takes over this connection. Its launch normally pauses PcView.
                         remoteConnectJob = null
-                        openAppList(result.details, newlyPaired = false, showHiddenGames = showHiddenGames, strictDirect = true)
+                        if (quickStart) quickStartOnRoute(result.details, strictDirect = true)
+                        else openAppList(result.details, newlyPaired = false, showHiddenGames = showHiddenGames, strictDirect = true)
                         handedOff = true
                     }
                 }
