@@ -50,6 +50,7 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -292,7 +293,8 @@ internal fun showHostRouteSheet(context: Context, computer: ComputerDetails, bin
                                         AppActionSheet.Action(index, label, description = endpoint.toString(),
                                             trailingText = stringResource(status), checked = preferred == endpoint,
                                             enabled = !writing && (!disabled || custom)),
-                                        modifier = if (selected == endpoint) Modifier.focusRequester(focus) else Modifier,
+                                        modifier = Modifier.semantics { this.selected = preferred == endpoint }
+                                            .then(if (selected == endpoint) Modifier.focusRequester(focus) else Modifier),
                                         onAction = { manage() },
                                         containerModifier = Modifier.weight(1f)
                                     )

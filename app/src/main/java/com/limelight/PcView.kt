@@ -85,6 +85,7 @@ import com.limelight.utils.easytier.LanDirectConfig
 import com.limelight.utils.easytier.LanDirectPreflight
 import com.limelight.utils.easytier.LanDirectRuntime
 import com.limelight.utils.easytier.LanEnrollmentClient
+import com.limelight.utils.easytier.LanEnrollmentFlow
 import com.limelight.utils.easytier.LanEnrolledHostRoute
 import com.limelight.utils.HelpLauncher
 import com.limelight.utils.Iperf3Tester
@@ -313,6 +314,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
 
     // 主线程作用域，用于收集 ComputerManagerService 的 Flow。onDestroy 时 cancel。
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val lanEnrollment = LanEnrollmentFlow(this, uiScope) { inForeground }
     private var pollingCollectJob: Job? = null
     private val foregroundDirectOpen = MutableStateFlow(false)
     private val directPreflight by lazy {
@@ -479,7 +481,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         super.onPause()
         exitGate.cancel()
         inForeground = false
-        pendingLanEnrollment?.dismissConfirmation()
+        lanEnrollment.dismissConfirmation()
         remoteConnectJob?.cancel()
         directPreflight.stop(keepOpened = openingDirectChild)
         openingDirectChild = false
@@ -3393,7 +3395,6 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 val target = current.forRoute(lan.route)
                 if (action == DirectHostAction.QUICK_START) quickStartOnRoute(target, verifiedLan = lan)
                 else {
-                    enrollPairedHostOnLan(target)
                     openAppList(target, newlyPaired = false, showHiddenGames = false, verifiedLan = lan)
                 }
                 return
@@ -3506,7 +3507,6 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                             if (ready != null) quickStartOnRoute(ready, verifiedLan = route)
                             else openAppList(target, newlyPaired = false, showHiddenGames = false, verifiedLan = route)
                         } else {
-                            enrollPairedHostOnLan(target)
                             openAppList(target, newlyPaired = false, showHiddenGames = false, verifiedLan = route)
                         }
                     } else openRemoteHost(current, action, recoverSavedRoutes)
@@ -3539,117 +3539,9 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             onFinished?.invoke()
             return
         }
-        runLanEnrollment(uuid, onFinished) {
+        lanEnrollment.start(uuid, onFinished) {
             LanEnrollmentClient.enrollPairedHost(applicationContext, computer,
                 PlatformBinding.getCryptoProvider(applicationContext))
-        }
-    }
-
-    private class PendingLanEnrollment(val uuid: String, var onFinished: (() -> Unit)?) {
-        lateinit var job: Job
-        var confirmation: AlertDialog? = null
-        var shownCode: String? = null
-
-        fun dismissConfirmation() {
-            confirmation?.dismiss()
-            confirmation = null
-            shownCode = null
-        }
-    }
-
-    private var pendingLanEnrollment: PendingLanEnrollment? = null
-
-    private fun runLanEnrollment(
-        uuid: String,
-        onFinished: (() -> Unit)? = null,
-        replacePending: Boolean = false,
-        onActivation: ((Int) -> Unit)? = null,
-        attempt: () -> Boolean,
-    ) {
-        uiScope.launch {
-            val current = pendingLanEnrollment
-            if (!replacePending && current?.uuid == uuid && current.job.isActive) {
-                if (onFinished != null) {
-                    current.onFinished = onFinished
-                    current.confirmation?.getButton(AlertDialog.BUTTON_NEGATIVE)
-                        ?.setText(R.string.lan_enrollment_continue_lan)
-                }
-                return@launch
-            }
-            current?.job?.cancel()
-            val pendingEnrollment = PendingLanEnrollment(uuid, onFinished)
-            pendingEnrollment.job = launch(start = CoroutineStart.LAZY) enrollment@ {
-                fun continueOnLan() {
-                    val continuation = pendingEnrollment.onFinished
-                    pendingEnrollment.onFinished = null
-                    if (inForeground && !isFinishing && !isDestroyed) continuation?.invoke()
-                }
-
-                val deadline = SystemClock.elapsedRealtime() + 180_000
-                var reportedPending = false
-                var resultMessage = R.string.lan_pair_local_available
-                try {
-                    do {
-                        try {
-                            resultMessage = if (runInterruptible(Dispatchers.IO) { attempt() }) {
-                                R.string.lan_pair_direct_ready
-                            } else R.string.lan_pair_local_available
-                            break
-                        } catch (pending: LanEnrollmentClient.ApprovalRequired) {
-                            resultMessage = R.string.lan_pair_direct_pending
-                            if (!inForeground) {
-                                if (!reportedPending) {
-                                    onActivation?.invoke(resultMessage)
-                                    reportedPending = true
-                                }
-                            } else if (pendingEnrollment.shownCode != pending.code) {
-                                pendingEnrollment.shownCode = pending.code
-                                val message = getString(R.string.lan_enrollment_approval, pending.code)
-                                val confirmation = pendingEnrollment.confirmation
-                                if (confirmation == null) {
-                                    val action = if (pendingEnrollment.onFinished != null) {
-                                        R.string.lan_enrollment_continue_lan
-                                    } else android.R.string.cancel
-                                    pendingEnrollment.confirmation = AlertDialog.Builder(this@PcView, R.style.AppDialogStyle)
-                                        .setTitle(R.string.lan_enrollment_approval_title)
-                                        .setMessage(message)
-                                        .setCancelable(false)
-                                        .setNegativeButton(action) { _, _ ->
-                                            this@enrollment.cancel()
-                                            onActivation?.invoke(R.string.lan_pair_local_available)
-                                            continueOnLan()
-                                        }
-                                        .show()
-                                } else {
-                                    confirmation.setMessage(message)
-                                }
-                            }
-                            delay((deadline - SystemClock.elapsedRealtime()).coerceIn(0, 5_000))
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
-                            LimeLog.warning("LAN enrollment could not be completed")
-                            resultMessage = R.string.lan_pair_local_available
-                            break
-                        } catch (_: LinkageError) {
-                            LimeLog.warning("LAN enrollment is unavailable on this device")
-                            resultMessage = R.string.lan_pair_local_available
-                            break
-                        }
-                    } while (SystemClock.elapsedRealtime() < deadline)
-                } finally {
-                    pendingEnrollment.dismissConfirmation()
-                    if (pendingLanEnrollment === pendingEnrollment) pendingLanEnrollment = null
-                }
-                onActivation?.invoke(
-                    if (resultMessage == R.string.lan_pair_direct_pending && SystemClock.elapsedRealtime() >= deadline) {
-                        R.string.lan_pair_local_available
-                    } else resultMessage
-                )
-                continueOnLan()
-            }
-            pendingLanEnrollment = pendingEnrollment
-            pendingEnrollment.job.start()
         }
     }
 
@@ -3835,7 +3727,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         val address = computer.activeAddress?.address ?: return
         val port = http.httpsPort
         if (port !in 1..65535) return
-        runLanEnrollment(uuid, replacePending = true, onActivation = { message ->
+        lanEnrollment.start(uuid, replacePending = true, onActivation = { message ->
             if (!isFinishing && !isDestroyed && managerBinder?.getComputerSnapshot(uuid)?.serverCert == certificate) {
                 Toast.makeText(applicationContext, message, Toast.LENGTH_LONG).show()
             }

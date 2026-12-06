@@ -2,7 +2,6 @@ package com.limelight.utils.easytier
 
 import android.content.Context
 import android.net.ConnectivityManager
-import android.net.IpPrefix
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
@@ -92,15 +91,15 @@ internal object LanEnrollmentNetwork {
     /** Streaming can use an already authenticated on-link IPv6 address. Enrollment stays on IPv4. */
     fun routeNetwork(context: Context, address: String): Network {
         if (':' !in address) return acquire(context, address).network
+        check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) { "LAN routing requires Android 6 or later" }
         val host = InetAddress.getByName(address) as Inet6Address
         check(!host.isLoopbackAddress && !host.isAnyLocalAddress && !host.isMulticastAddress)
         val connectivity = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val network = requireNotNull(activeNetwork(connectivity))
         check(isPhysicalLan(connectivity.getNetworkCapabilities(network)))
-        val links = requireNotNull(connectivity.getLinkProperties(network)).linkAddresses
-            .filter { it.address is Inet6Address }
-        check(links.none { it.address == host } && links.any {
-            it.prefixLength > 0 && IpPrefix(it.address, it.prefixLength).contains(host)
+        val properties = requireNotNull(connectivity.getLinkProperties(network))
+        check(properties.linkAddresses.none { it.address == host } && properties.routes.any {
+            it.gateway?.isAnyLocalAddress != false && !it.isDefaultRoute && it.matches(host)
         })
         check(activeNetwork(connectivity) == network)
         return network

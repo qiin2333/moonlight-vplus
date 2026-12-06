@@ -97,6 +97,8 @@ import com.limelight.utils.ServerHelper
 import com.limelight.utils.easytier.LanDirectConfig
 import com.limelight.utils.easytier.LanDirectActivityRoute
 import com.limelight.utils.easytier.LanDirectRuntime
+import com.limelight.utils.easytier.LanEnrollmentClient
+import com.limelight.utils.easytier.LanEnrollmentFlow
 import com.limelight.utils.easytier.LanEnrollmentNetwork
 import com.limelight.utils.ShortcutHelper
 import com.limelight.utils.SoftBackgroundColorExtractor
@@ -213,6 +215,8 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
 
     // 主线程作用域，用于收集 ComputerManagerService 的 Flow。
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val lanEnrollment = LanEnrollmentFlow(this, uiScope) { inForeground }
+    private var lanEnrollmentStarted = false
     private var pollingCollectJob: Job? = null
     private var sessionReachabilityJob: Job? = null
     private var nextSessionCheckMs = 0L
@@ -514,7 +518,18 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         val previous = poller
         poller = managerBinder?.getAppListPoller(details, sessionRoute, previous)
         if (resume || poller !== previous) poller?.start()
+        if (poller != null && route != null) beginVerifiedLanEnrollment(details, route)
         return poller != null
+    }
+
+    private fun beginVerifiedLanEnrollment(details: ComputerDetails, route: HostRoute) {
+        if (!inForeground || lanEnrollmentStarted || !intent.hasExtra(VERIFIED_LAN_NETWORK_EXTRA)) return
+        lanEnrollmentStarted = true
+        val target = details.forRoute(route)
+        lanEnrollment.start(uuidString, alreadyOnLan = true) {
+            LanEnrollmentClient.enrollPairedHost(applicationContext, target,
+                PlatformBinding.getCryptoProvider(applicationContext))
+        }
     }
 
     private fun handleComputerUpdate(details: ComputerDetails) {
@@ -1829,6 +1844,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         super.onPause()
 
         inForeground = false
+        lanEnrollment.dismissConfirmation()
         managerBinder?.clearForegroundComputer(uuidString)
         displayLookup.pause()
         stopComputerUpdates()
