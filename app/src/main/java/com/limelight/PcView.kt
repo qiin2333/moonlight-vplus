@@ -3699,7 +3699,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         }
         val app = withContext(Dispatchers.IO) {
             if (runningGame != 0) getNvAppById(runningGame, uuid) ?: NvApp("app", runningGame, false)
-            else getDefaultQuickStartApp(computer)
+            else getDefaultQuickStartApp(live)
         }
         if (!isCurrent()) return
         if (LanDirectRuntime.activeAddress(computer) != computer.activeAddress) {

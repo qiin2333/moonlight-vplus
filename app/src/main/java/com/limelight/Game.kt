@@ -2401,6 +2401,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             return
         }
 
+        adoptResumedApp(connection)
         val hostRequest = directStreamUse?.retain()
         stopConnection(StreamStopReason.USER_REQUEST)
         Thread {
@@ -2854,10 +2855,27 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     /** Accepted on the UI thread, together with connection resources and PiP state. */
     private fun onConnectionEstablished(): Boolean {
         if (!streamSession.markConnectionEstablished()) return false
+        conn?.let(::adoptResumedApp)
         setMetaKeyCaptureState(grabbedInput)
         orientationManager.connected = true
         updatePipAutoEnter()
         return true
+    }
+
+    private fun adoptResumedApp(connection: NvConnection) {
+        val appId = connection.resumedAppId ?: return
+        if (appId == app.appId) return
+        val cached = AppCacheManager(this).getAppInfo(computerUuid, appId)
+        val name = if (appId == NvApp.DESKTOP_APP_ID) NvApp.DESKTOP_APP_NAME else "app"
+        val currentApp = cached ?: NvApp(name, appId, false)
+        app = currentApp
+        appName = currentApp.appName
+        intent.putExtra(EXTRA_APP_ID, appId)
+        intent.putExtra(EXTRA_APP_NAME, currentApp.appName)
+        intent.putExtra(EXTRA_APP_HDR, currentApp.isHdrSupported())
+        val commands = currentApp.cmdList
+        if (commands != null) intent.putExtra(EXTRA_APP_CMD, commands.toString())
+        else intent.removeExtra(EXTRA_APP_CMD)
     }
 
     /**

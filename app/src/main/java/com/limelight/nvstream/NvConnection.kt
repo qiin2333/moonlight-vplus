@@ -75,6 +75,8 @@ open class NvConnection(
     private var stopped = false
     @Volatile private var crownAiHost: NvHTTP? = null
     @Volatile private var confirmedLaunchItem = false
+    @Volatile internal var resumedAppId: Int? = null
+        private set
     private val connectionSlotOwned = AtomicBoolean(false)
     private val stopLock = ReentrantLock()
 
@@ -427,6 +429,7 @@ open class NvConnection(
 
         val currentGameId = h.getCurrentGame(serverInfo)
         val resumeAnyGame = context.forceResumeCurrentSession || (resumeIfRunning && currentGameId != 0)
+        val resumeAppId = if (currentGameId != 0) currentGameId else app.appId
 
         val started = when {
             context.forceLaunchCurrentSession && currentGameId != 0 -> {
@@ -438,16 +441,16 @@ open class NvConnection(
                 }
             }
             context.forceLaunchCurrentSession -> timeConnectionStep("launch app") { launchNotRunningApp(h, context) }
-            resumeAnyGame -> {
-                val resumeAppId = if (currentGameId != 0) currentGameId else app.appId
-                timeConnectionStep("resume app") { resumeExistingSession(h, context, resumeAppId) }
-            }
+            resumeAnyGame -> timeConnectionStep("resume app") { resumeExistingSession(h, context, resumeAppId) }
             currentGameId != 0 && currentGameId == app.appId ->
                 timeConnectionStep("resume app") { resumeExistingSession(h, context, app.appId) }
             currentGameId != 0 -> timeConnectionStep("quit and launch app") { quitAndLaunch(h, context) }
             else -> timeConnectionStep("launch app") { launchNotRunningApp(h, context) }
         }
         if (started && PairStateTrust.isTrustedPaired(details)) {
+            if (resumeAnyGame && !context.forceLaunchCurrentSession && resumeAppId != app.appId) {
+                resumedAppId = resumeAppId
+            }
             // A forced resume can attach to a different game than the one named by the launch intent.
             confirmedLaunchItem = streamConfig.app.isInitialized() && app.appId != StreamConfiguration.INVALID_APP_ID &&
                     (context.forceLaunchCurrentSession || !resumeAnyGame || currentGameId == app.appId)

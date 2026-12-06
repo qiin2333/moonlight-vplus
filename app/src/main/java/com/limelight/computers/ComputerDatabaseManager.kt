@@ -191,7 +191,18 @@ class ComputerDatabaseManager(c: Context) {
         }
     }
 
-    private fun writeComputer(details: ComputerDetails, previousDetails: ComputerDetails?): Boolean {
+    private fun writeComputer(incoming: ComputerDetails, previousDetails: ComputerDetails?): Boolean {
+        val details = ComputerDetails(incoming).apply {
+            if (RouteEndpoint.fromLegacy(activeAddress)?.let(::isTemporaryDirectEndpoint) == true) {
+                activeAddress = previousDetails?.activeAddress
+                httpsPort = previousDetails?.httpsPort ?: 0
+            }
+            preferredRoute = preferredRoute?.takeUnless(::isTemporaryDirectEndpoint)
+            savedRoutes = savedRoutes.filterNot { isTemporaryDirectEndpoint(it.endpoint) }
+            availableAddresses.removeAll { address ->
+                RouteEndpoint.fromLegacy(address)?.let(::isTemporaryDirectEndpoint) == true
+            }
+        }
         val values = ContentValues()
         values.put(COMPUTER_UUID_COLUMN_NAME, details.uuid)
         values.put(COMPUTER_NAME_COLUMN_NAME, details.name)
@@ -207,14 +218,9 @@ class ComputerDatabaseManager(c: Context) {
             addresses.put(AddressFields.IPv6, tupleToJson(details.ipv6Address))
             addresses.put(AddressFields.IPv6_DISABLED, details.ipv6Disabled)
             // 仅持久化非默认值，保持 JSON 紧凑；读取端会 fallback 到 0/null。
-            val direct = RouteEndpoint.fromLegacy(details.activeAddress)
-                ?.let(details::isTemporaryDirectEndpoint) == true
-            val storedPort = if (direct) previousDetails?.httpsPort ?: 0 else details.httpsPort
-            val storedAddress = if (direct) previousDetails?.activeAddress else details.activeAddress
-            if (storedPort != 0) addresses.put(AddressFields.HTTPS_PORT, storedPort)
-            tupleToJson(storedAddress)?.let { addresses.put(AddressFields.LAST_ACTIVE, it) }
-            HostRouteJson.write(addresses, details.knownRoutes().filterNot { details.isTemporaryDirectEndpoint(it.endpoint) },
-                details.preferredRoute?.takeUnless(details::isTemporaryDirectEndpoint))
+            if (details.httpsPort != 0) addresses.put(AddressFields.HTTPS_PORT, details.httpsPort)
+            tupleToJson(details.activeAddress)?.let { addresses.put(AddressFields.LAST_ACTIVE, it) }
+            HostRouteJson.write(addresses, details.knownRoutes(), details.preferredRoute)
             addresses.put(HostRouteJson.UPDATED_AT, details.routeSettingsUpdatedAt)
             values.put(ADDRESSES_COLUMN_NAME, addresses.toString())
         } catch (e: JSONException) {
