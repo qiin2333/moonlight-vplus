@@ -364,10 +364,15 @@ class DigitalStick(attributesMap: Map<String, Any>,
             normalColor, pressedColor, backgroundColor, activeProgress,
             showDeadZone, knobX - cx, knobY - cy, currentMaterialTheme
         )
+        val capRadius = maxOf(radius_analog_stick, outerR * 0.27f)
         surfaceRenderer.drawStickCap(
-            canvas, knobX, knobY,
-            maxOf(radius_analog_stick, outerR * 0.27f),
+            canvas, knobX, knobY, capRadius,
             thick.toFloat(), density, normalColor, pressedColor, activeProgress, currentMaterialTheme
+        )
+        surfaceRenderer.drawStickKnobContent(
+            canvas, knobX, knobY, capRadius, density,
+            null, crownIconId(), crownContentMode(), 38,
+            0xF2FFFFFF.toInt(), activeProgress
         )
 
         val mode = elementController.getMode()

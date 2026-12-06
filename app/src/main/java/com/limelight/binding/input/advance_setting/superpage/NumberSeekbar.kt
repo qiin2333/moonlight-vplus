@@ -1,9 +1,13 @@
 package com.limelight.binding.input.advance_setting.superpage
 
+import android.app.AlertDialog
 import android.content.Context
+import android.text.InputType
 import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.KeyEvent
+import android.view.WindowManager
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
@@ -116,6 +120,43 @@ class NumberSeekbar : LinearLayout {
 
         numberSeekbarMinus.setOnClickListener { changeBy(-1) }
         numberSeekbarAdd.setOnClickListener { changeBy(1) }
+        numberSeekbarNumber.isClickable = true
+        numberSeekbarNumber.isFocusable = true
+        numberSeekbarNumber.setOnClickListener { showValueInputDialog() }
+    }
+
+    private fun showValueInputDialog() {
+        if (!numberSeekbarSeekbar.isEnabled) return
+        val padding = (20 * resources.displayMetrics.density).toInt()
+        val container = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(padding, padding / 2, padding, 0)
+        }
+        val input = EditText(context).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER
+            setText(value.toString())
+            setSelection(text.length)
+            isSingleLine = true
+        }
+        container.addView(input)
+        val dialog = AlertDialog.Builder(context)
+            .setTitle(numberSeekbarTitle.text)
+            .setView(container)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val parsed = input.text.toString().toIntOrNull() ?: return@setPositiveButton
+                val min = minimumValue
+                val max = minimumValue + numberSeekbarSeekbar.max
+                val target = parsed.coerceIn(min, max)
+                if (target == value) return@setPositiveButton
+                onNumberSeekbarChangeListener?.onStartTrackingTouch(numberSeekbarSeekbar)
+                numberSeekbarSeekbar.progress = target - minimumValue
+                onNumberSeekbarChangeListener?.onStopTrackingTouch(numberSeekbarSeekbar)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
+        dialog.show()
+        input.requestFocus()
     }
 
     private fun changeBy(delta: Int) {

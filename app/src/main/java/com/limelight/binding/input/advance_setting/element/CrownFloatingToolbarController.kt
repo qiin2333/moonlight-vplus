@@ -262,6 +262,10 @@ class CrownFloatingToolbarController(
 
     fun refresh() {
         if (elementController.getMode() != ElementController.Mode.Edit) return
+        val inspectorOpen = elementController.isInfoPageVisible()
+        if (::topBarScroller.isInitialized) {
+            topBarScroller.visibility = if (inspectorOpen) View.GONE else View.VISIBLE
+        }
         contextualBar.animate().cancel()
         multiSelectBar.animate().cancel()
         tapBindBar.animate().cancel()
@@ -284,7 +288,7 @@ class CrownFloatingToolbarController(
 
         tapBindBar.visibility = if (tapBind && !multi) View.VISIBLE else View.GONE
 
-        if (selected != null && !multi && !tapBind && !isDraggingElement &&
+        if (selected != null && !multi && !tapBind && !isDraggingElement && !inspectorOpen &&
             !sizePopoverVisible && !iconPopoverVisible) {
             bindContextualActions(selected)
             contextualBar.visibility = View.VISIBLE

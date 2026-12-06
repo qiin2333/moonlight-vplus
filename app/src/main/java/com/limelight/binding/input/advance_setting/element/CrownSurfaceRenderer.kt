@@ -382,6 +382,29 @@ class CrownSurfaceRenderer {
         }
     }
 
+    fun drawStickKnobContent(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        radius: Float,
+        density: Float,
+        text: String?,
+        iconId: String?,
+        contentMode: Int,
+        textSizePercent: Int,
+        textColor: Int,
+        pressProgress: Float
+    ) {
+        if (radius <= 2f || (text.isNullOrEmpty() && iconId.isNullOrEmpty())) return
+        val save = canvas.save()
+        canvas.translate(cx - radius, cy - radius)
+        drawButtonContent(
+            canvas, radius * 2f, radius * 2f, density, text, null, iconId,
+            textSizePercent, textColor, textColor, pressProgress, contentMode
+        )
+        canvas.restoreToCount(save)
+    }
+
     fun drawStickCap(
         canvas: Canvas,
         cx: Float,

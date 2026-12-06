@@ -225,7 +225,9 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         ELEMENT_TYPE_DIGITAL_SWITCH_BUTTON,
         ELEMENT_TYPE_DIGITAL_COMBINE_BUTTON,
         ELEMENT_TYPE_DIGITAL_MOVABLE_BUTTON,
-        ELEMENT_TYPE_GROUP_BUTTON -> true
+        ELEMENT_TYPE_GROUP_BUTTON,
+        ELEMENT_TYPE_ANALOG_STICK,
+        ELEMENT_TYPE_DIGITAL_STICK -> true
         else -> false
     }
 
