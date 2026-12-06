@@ -3391,7 +3391,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         val binder = managerBinder ?: return
         val uuid = computer.uuid ?: return
         val current = binder.getComputerSnapshot(uuid) ?: return
-        if (LanDirectRuntime.isFeatureEnabled()) {
+        if (!retrySavedRoutes && LanDirectRuntime.isFeatureEnabled()) {
             LanEnrolledHostRoute.fromPolledLan(applicationContext, current)?.let { lan ->
                 val target = current.forRoute(lan.route)
                 if (action == DirectHostAction.QUICK_START) quickStartOnRoute(target, verifiedLan = lan)
@@ -3628,7 +3628,9 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 if (admitted.retired || !isCurrent()) return@launch
                 when (result) {
                     LanDirectRuntime.Result.Failed -> failed = true
-                    LanDirectRuntime.Result.Busy -> showToast(getString(R.string.lan_direct_busy))
+                    LanDirectRuntime.Result.Busy -> {
+                        if (onFailure != null) failed = true else showToast(getString(R.string.lan_direct_busy))
+                    }
                     is LanDirectRuntime.Result.Connected -> {
                         val adopted = runInterruptible(Dispatchers.IO) { binder.adoptVerifiedDirect(result, admitted) }
                         if (admitted.retired || !isCurrent()) return@launch
