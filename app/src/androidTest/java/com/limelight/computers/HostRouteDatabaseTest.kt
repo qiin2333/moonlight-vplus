@@ -72,6 +72,7 @@ class HostRouteDatabaseTest {
             assertTrue(manager.updateManualRoute("pc", legacy, edited, "Backup"))
             val current = manager.getComputerByUUID("pc")!!
             assertEquals(edited, current.preferredRoute)
+            assertFalse(manager.clearPreferredRoute("pc", legacy))
             assertNull(current.manualAddress)
             assertNull(current.activeAddress)
             assertEquals(setOf(edited, local), current.knownRoutes().map { it.endpoint }.toSet())

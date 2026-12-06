@@ -25,6 +25,7 @@
     <string name="route_launch_checking">Проверка маршрутов подключения…</string>
     <string name="route_launch_once">Использовать %1$s один раз</string>
     <string name="route_launch_other">Выбрать другой маршрут</string>
+    <string name="route_launch_try_direct">Попробовать удалённое прямое подключение один раз</string>
     <string name="route_launch_unavailable">Маршрут %1$s недоступен</string>
     <string name="route_launch_keep">При разовом использовании другого маршрута предпочтительный маршрут сохранится.</string>
     <string name="route_launch_none">Других доступных маршрутов нет.</string>

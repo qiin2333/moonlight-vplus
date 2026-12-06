@@ -144,7 +144,12 @@ class ComputerDatabaseManager(c: Context) {
             writeComputer(merged, previous)
         }
 
-    fun setPreferredRoute(uuid: String, endpoint: RouteEndpoint?): Boolean = editRoutes(uuid) { details ->
+    fun setPreferredRoute(uuid: String, endpoint: RouteEndpoint?): Boolean = updatePreferredRoute(uuid, endpoint, null)
+
+    fun clearPreferredRoute(uuid: String, expected: RouteEndpoint): Boolean = updatePreferredRoute(uuid, null, expected)
+
+    private fun updatePreferredRoute(uuid: String, endpoint: RouteEndpoint?, expected: RouteEndpoint?): Boolean = editRoutes(uuid) { details ->
+        if (expected != null && details.preferredRoute != expected) return@editRoutes false
         if (endpoint != null && (details.isTemporaryDirectEndpoint(endpoint) ||
             details.knownRoutes().none { it.endpoint == endpoint })) return@editRoutes false
         if (details.preferredRoute != endpoint) {

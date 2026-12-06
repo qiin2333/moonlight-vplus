@@ -25,6 +25,7 @@
     <string name="route_launch_checking">Checking connection routes…</string>
     <string name="route_launch_once">Use %1$s this time</string>
     <string name="route_launch_other">Choose another route</string>
+    <string name="route_launch_try_direct">Try remote direct connection this time</string>
     <string name="route_launch_unavailable">%1$s is unavailable</string>
     <string name="route_launch_keep">Using a route this time keeps your preferred route for future connections.</string>
     <string name="route_launch_none">No other route is reachable.</string>

@@ -35,6 +35,7 @@ import com.limelight.utils.HostCacheKey
 import com.limelight.utils.NetHelper
 import com.limelight.utils.ServerHelper
 import com.limelight.utils.easytier.LanDirectConfig
+import com.limelight.utils.easytier.isTemporaryDirectEndpoint
 import com.limelight.utils.easytier.LanDirectRuntime
 import com.limelight.utils.easytier.LanEnrolledHostRoute
 import com.limelight.utils.easytier.LanEnrollmentNetwork
@@ -362,14 +363,18 @@ class ComputerManagerService : Service() {
             return canonical?.let { ApplistPoller(it, route) }
         }
 
-        suspend fun probeRoutes(uuid: String, excluding: RouteEndpoint? = null, forPairing: Boolean = false): List<RouteProbeResult> =
-            probeKnownRoutes(uuid, null, excluding, forPairing)
+        suspend fun probeRoutes(uuid: String, excluding: RouteEndpoint? = null, forPairing: Boolean = false,
+                                includeTemporaryDirect: Boolean = true): List<RouteProbeResult> =
+            probeKnownRoutes(uuid, null, excluding, forPairing, includeTemporaryDirect)
 
         suspend fun probeRoute(uuid: String, endpoint: RouteEndpoint, forPairing: Boolean = false): RouteProbeResult? =
             probeKnownRoutes(uuid, endpoint, forPairing = forPairing).firstOrNull()
 
         fun setPreferredRoute(uuid: String, endpoint: RouteEndpoint?): Boolean =
             editRouteSettings(uuid) { dbManager.setPreferredRoute(uuid, endpoint) }
+
+        fun clearPreferredRoute(uuid: String, expected: RouteEndpoint): Boolean =
+            editRouteSettings(uuid) { dbManager.clearPreferredRoute(uuid, expected) }
 
         fun addManualRoute(uuid: String, endpoint: RouteEndpoint, label: String?): Boolean =
             editRouteSettings(uuid) { dbManager.addManualRoute(uuid, endpoint, label) }
@@ -1071,10 +1076,13 @@ class ComputerManagerService : Service() {
     }
 
     private suspend fun probeKnownRoutes(uuid: String, only: RouteEndpoint?, excluding: RouteEndpoint? = null,
-                                         forPairing: Boolean): List<RouteProbeResult> {
+                                         forPairing: Boolean, includeTemporaryDirect: Boolean = true): List<RouteProbeResult> {
         val request = captureRouteInspection(uuid) ?: return emptyList()
         val (tuple, host, generation, epoch) = request
-        val routes = host.knownRoutes().filter { (only == null || only == it.endpoint) && it.endpoint != excluding }
+        val routes = host.knownRoutes().filter {
+            (only == null || only == it.endpoint) && it.endpoint != excluding &&
+                (includeTemporaryDirect || !host.isTemporaryDirectEndpoint(it.endpoint))
+        }
         val results = coroutineScope {
             routes.map { route ->
                 async {

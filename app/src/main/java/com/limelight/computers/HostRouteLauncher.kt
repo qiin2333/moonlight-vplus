@@ -33,6 +33,20 @@ internal fun ComputerDetails.hotAutomaticRoute(forPairing: Boolean = false): Hos
 internal object HostRouteLauncher {
     private val pending = WeakHashMap<Activity, Job>()
 
+    class DirectFallback(
+        val canTry: suspend (ComputerDetails) -> Boolean,
+        val openDirect: (ComputerDetails) -> Unit,
+        val openAutomatic: (ComputerDetails) -> Unit
+    )
+
+    internal sealed interface FallbackChoice {
+        data class Once(val result: RouteProbeResult) : FallbackChoice
+        data object Direct : FallbackChoice
+        data object Automatic : FallbackChoice
+    }
+
+    fun isRunning(activity: Activity): Boolean = pending[activity]?.isActive == true
+
     fun cancel(activity: Activity) {
         pending.remove(activity)?.cancel()
     }
@@ -44,9 +58,10 @@ internal object HostRouteLauncher {
         computer: ComputerDetails,
         forPairing: Boolean = false,
         onCancel: () -> Unit = {},
+        directFallback: DirectFallback? = null,
         onReady: (ComputerDetails) -> Unit
     ) {
-        if (activity.isFinishing || activity.isDestroyed || pending[activity]?.isActive == true) return
+        if (activity.isFinishing || activity.isDestroyed || isRunning(activity)) return
         val uuid = computer.uuid ?: return onCancel()
         val host = binder.getComputerSnapshot(uuid) ?: return onCancel()
         host.hotAutomaticRoute(forPairing)?.let { return onReady(host.forRoute(it)) }
@@ -60,30 +75,68 @@ internal object HostRouteLauncher {
                     }
                     if (activity.isFinishing || activity.isDestroyed) return@launch
                     val session = fixed?.computer
-                    if (session != null && fixed.isCurrentFor(binder.getComputerSnapshot(uuid))) {
+                    val latestPreferred = binder.getComputerSnapshot(uuid)
+                    if (latestPreferred == null || latestPreferred.preferredRoute != preferred ||
+                        latestPreferred.serverCert != host.serverCert) {
+                        onCancel()
+                        return@launch
+                    }
+                    if (session != null && fixed.isCurrentFor(latestPreferred)) {
                         onReady(session)
                         return@launch
                     }
                 }
 
                 val results = withProgress(activity, onCancel) {
-                    binder.probeRoutes(uuid, excluding = preferred, forPairing = forPairing)
+                    binder.probeRoutes(uuid, excluding = preferred, forPairing = forPairing,
+                        includeTemporaryDirect = directFallback == null)
                 }
                 if (activity.isFinishing || activity.isDestroyed) return@launch
                 val latest = binder.getComputerSnapshot(uuid)
-                val reachable = results.filter { it.reachable && it.isCurrentFor(latest) }
                 val active = RouteEndpoint.fromLegacy(host.activeAddress)
+                val reachable = results.filter { it.reachable && it.isCurrentFor(latest) }
+                    .sortedBy { it.route.endpoint != active }
                 val chosen = if (preferred == null) {
-                    reachable.firstOrNull { it.route.endpoint == active } ?: reachable.firstOrNull()
+                    reachable.firstOrNull()
                 } else {
-                    chooseFallback(activity, host, preferred, reachable) {
-                        val restored = withContext(Dispatchers.IO) { binder.setPreferredRoute(uuid, null) }
-                        if (!restored) Toast.makeText(activity, R.string.host_route_save_error, Toast.LENGTH_SHORT).show()
-                        restored
-                    }?.let { backup ->
+                    val preferredName = host.knownRoutes().find { it.endpoint == preferred }
+                        ?.displayName(activity) ?: preferred.toString()
+                    val canTryDirect = latest != null && directFallback?.canTry?.invoke(latest) == true
+                    if (activity.isFinishing || activity.isDestroyed) return@launch
+                    val choice = chooseFallback(activity, preferredName, reachable, canTryDirect)
+                    val currentHost = binder.getComputerSnapshot(uuid)
+                    if (currentHost == null || currentHost.serverCert != host.serverCert ||
+                        currentHost.preferredRoute != preferred || activity.isFinishing || activity.isDestroyed) {
+                        onCancel()
+                        return@launch
+                    }
+                    val backup = when (choice) {
+                        is FallbackChoice.Once -> choice.result
+                        FallbackChoice.Direct -> {
+                            pending.remove(activity)
+                            directFallback?.openDirect?.invoke(currentHost)
+                            return@launch
+                        }
+                        FallbackChoice.Automatic -> {
+                            val restored = withContext(Dispatchers.IO) { binder.clearPreferredRoute(uuid, preferred) }
+                            if (!restored) {
+                                Toast.makeText(activity, R.string.host_route_save_error, Toast.LENGTH_SHORT).show()
+                                onCancel()
+                                return@launch
+                            }
+                            if (directFallback != null) {
+                                pending.remove(activity)
+                                directFallback.openAutomatic(currentHost)
+                                return@launch
+                            }
+                            reachable.firstOrNull()
+                        }
+                        null -> null
+                    }
+                    backup?.let { candidate ->
                         // The network or pairing can change while the chooser is open.
                         val current = withProgress(activity, onCancel) {
-                            binder.probeRoute(uuid, backup.route.endpoint, forPairing = forPairing)
+                            binder.probeRoute(uuid, candidate.route.endpoint, forPairing = forPairing)
                         }?.takeIf { it.isCurrentFor(binder.getComputerSnapshot(uuid)) }
                         if (current?.reachable != true) {
                             Toast.makeText(activity, R.string.error_pc_offline, Toast.LENGTH_SHORT).show()
@@ -125,17 +178,14 @@ internal object HostRouteLauncher {
         }
     }
 
-    private suspend fun chooseFallback(
+    internal suspend fun chooseFallback(
         activity: Activity,
-        host: ComputerDetails,
-        preferred: RouteEndpoint,
-        available: List<RouteProbeResult>,
-        restoreAutomatic: suspend () -> Boolean
-    ): RouteProbeResult? {
-        val preferredName = host.knownRoutes().find { it.endpoint == preferred }?.displayName(activity) ?: preferred.toString()
-        val active = RouteEndpoint.fromLegacy(host.activeAddress)
-        val candidates = available.sortedBy { it.route.endpoint != active }
+        preferredName: String,
+        candidates: List<RouteProbeResult>,
+        canTryDirect: Boolean
+    ): FallbackChoice? {
         val first = candidates.firstOrNull()
+        val canRecover = first != null || canTryDirect
         val actions = buildList {
             if (first != null) {
                 val route = first.route
@@ -143,21 +193,23 @@ internal object HostRouteLauncher {
                     description = route.endpoint.toString()))
             }
             if (candidates.size > 1) add(AppActionSheet.Action(1, activity.getString(R.string.route_launch_other), opensSubmenu = true))
-            if (first != null) add(AppActionSheet.Action(3, activity.getString(R.string.host_route_restore_auto)))
+            if (canTryDirect) add(AppActionSheet.Action(4, activity.getString(R.string.route_launch_try_direct)))
+            if (canRecover) add(AppActionSheet.Action(3, activity.getString(R.string.host_route_restore_auto)))
             add(AppActionSheet.Action(2, activity.getString(android.R.string.cancel)))
         }
         return when (select(activity, activity.getString(R.string.route_launch_unavailable, preferredName),
-            activity.getString(if (first == null) R.string.route_launch_none else R.string.route_launch_keep), actions)) {
-            0 -> first
+            activity.getString(if (canRecover) R.string.route_launch_keep else R.string.route_launch_none), actions)) {
+            0 -> first?.let { FallbackChoice.Once(it) }
             1 -> {
                 val choices = candidates.mapIndexed { index, result ->
                     val route = result.route
                     AppActionSheet.Action(index, route.displayName(activity), description = route.endpoint.toString())
                 }
                 select(activity, activity.getString(R.string.route_launch_select_once),
-                    activity.getString(R.string.route_launch_keep), choices)?.let(candidates::get)
+                    activity.getString(R.string.route_launch_keep), choices)?.let { FallbackChoice.Once(candidates[it]) }
             }
-            3 -> if (restoreAutomatic()) first else null
+            3 -> FallbackChoice.Automatic
+            4 -> FallbackChoice.Direct
             else -> null
         }
     }

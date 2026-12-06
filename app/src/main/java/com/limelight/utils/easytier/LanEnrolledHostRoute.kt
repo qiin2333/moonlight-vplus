@@ -20,6 +20,20 @@ internal object LanEnrolledHostRoute {
             host.state != ComputerDetails.State.ONLINE && host.pairState != PairState.NOT_PAIRED
         }
 
+    /** Read enrollment eligibility without probing or opening a direct connection. */
+    fun hasEnrollment(context: Context, host: ComputerDetails): Boolean {
+        val uuid = host.uuid ?: return false
+        val certificate = host.serverCert ?: return false
+        return try {
+            val clientCertificate = PlatformBinding.getCryptoProvider(context.applicationContext).getClientCertificate()
+            LanEnrollmentStore.read(context.applicationContext, uuid, certificate, clientCertificate) != null
+        } catch (_: Exception) {
+            false
+        } catch (_: LinkageError) {
+            false
+        }
+    }
+
     sealed interface Result {
         data object NotEnrolled : Result
         data object Remote : Result

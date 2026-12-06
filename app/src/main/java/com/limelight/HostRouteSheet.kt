@@ -233,7 +233,9 @@ internal fun showHostRouteSheet(context: Context, computer: ComputerDetails, bin
                     }
                     RoutePage.REMOVE -> if (managed != null) {
                         val message = if (preferred == managed.endpoint) R.string.host_route_remove_preferred else R.string.host_route_remove_message
-                        Text(stringResource(message, managed.displayName(context)),
+                        val endpoint = managed.endpoint.toString()
+                        val address = managed.label?.let { "$it ($endpoint)" } ?: endpoint
+                        Text(stringResource(message, address),
                             Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                             color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {

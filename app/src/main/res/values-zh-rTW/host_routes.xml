@@ -25,6 +25,7 @@
     <string name="route_launch_checking">正在檢查連線路線…</string>
     <string name="route_launch_once">僅本次使用 %1$s</string>
     <string name="route_launch_other">選擇其他路線</string>
+    <string name="route_launch_try_direct">僅本次嘗試遠端直連</string>
     <string name="route_launch_unavailable">%1$s 無法使用</string>
     <string name="route_launch_keep">僅本次使用其他路徑時，會保留優先設定。</string>
     <string name="route_launch_none">目前沒有可用的備用路線。</string>

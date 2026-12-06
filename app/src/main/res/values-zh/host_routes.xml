@@ -25,6 +25,7 @@
     <string name="route_launch_checking">正在检测连接线路…</string>
     <string name="route_launch_once">仅本次使用 %1$s</string>
     <string name="route_launch_other">选择其他线路</string>
+    <string name="route_launch_try_direct">仅本次尝试异地直连</string>
     <string name="route_launch_unavailable">%1$s 不可用</string>
     <string name="route_launch_keep">仅本次使用其他线路时，优先设置会保留。</string>
     <string name="route_launch_none">当前没有可用的备用线路。</string>
