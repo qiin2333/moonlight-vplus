@@ -410,7 +410,7 @@ class WheelPad(attributesMap: Map<String, Any>,
         if (isPopupMode && popupAtScreenCenter) {
             drawInactivePopupCenter(canvas)
             val shouldDrawCentralPreview = (currentMode === ElementController.Mode.Normal && isWheelActive) ||
-                currentMode === ElementController.Mode.Edit
+                (currentMode === ElementController.Mode.Edit && elementController.isSelectedElement(this))
 
             if (shouldDrawCentralPreview) {
                 canvas.save()
