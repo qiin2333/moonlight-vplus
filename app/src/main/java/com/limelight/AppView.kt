@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.activity.OnBackPressedCallback
+import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 
@@ -94,6 +95,7 @@ import com.limelight.utils.Dialog
 import com.limelight.utils.FrameMetricsLogger
 import com.limelight.utils.ServerHelper
 import com.limelight.utils.easytier.LanDirectConfig
+import com.limelight.utils.easytier.LanDirectActivityRoute
 import com.limelight.utils.easytier.LanDirectRuntime
 import com.limelight.utils.easytier.LanEnrollmentNetwork
 import com.limelight.utils.ShortcutHelper
@@ -204,6 +206,10 @@ internal fun restoredDisplaySelection(
 }
 
 class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
+    private val directRoute by lazy { ViewModelProvider(this)[LanDirectActivityRoute::class.java] }
+
+    private fun ownsDirectRoute(host: ComputerDetails, address: ComputerDetails.AddressTuple?): Boolean =
+        directRoute.use?.let { LanDirectRuntime.isCurrent(it, host, address) } == true
 
     // 主线程作用域，用于收集 ComputerManagerService 的 Flow。
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -336,9 +342,10 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                     val selectedAddress = intent.getStringExtra(SELECTED_ADDRESS_EXTRA)
                     val selectedPort = intent.getIntExtra(SELECTED_PORT_EXTRA, -1)
                     val selectedHttpsPort = intent.getIntExtra(SELECTED_HTTPS_PORT_EXTRA, 0)
-                    val direct = LanDirectRuntime.activeAddress(comp)
                     if (intent.getBooleanExtra(STRICT_DIRECT_EXTRA, false) &&
-                        (direct == null || direct.address != selectedAddress || direct.port != selectedPort)) return@withContext false
+                        (selectedAddress == null || !ownsDirectRoute(comp, ComputerDetails.AddressTuple(selectedAddress, selectedPort)))) {
+                        return@withContext false
+                    }
                     sessionRoute = restoreAppViewRoute(comp, selectedAddress, selectedPort, selectedHttpsPort)
                     if (!isSelectedLanCurrent(comp, sessionRoute)) return@withContext false
                     computer = sessionRoute?.let(comp::forRoute) ?: ComputerDetails(comp)
@@ -437,17 +444,29 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         if (!inForeground) return
 
         pollingCollectJob?.cancel()
-        pollingCollectJob = uiScope.launch {
-            binder.computerUpdates
-                .filter { !suspendGridUpdates }
-                .filter { it.uuid.equals(uuidString, ignoreCase = true) }
-                .collect {
-                    val snapshot = binder.getComputerSnapshot(uuidString)
-                    if (snapshot == null) finishDisconnected() else handleComputerUpdate(snapshot)
+        pollingCollectJob = uiScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            if (intent.getBooleanExtra(STRICT_DIRECT_EXTRA, false)) {
+                val use = directRoute.use
+                val ready = use != null && withContext(Dispatchers.IO) {
+                    LanDirectRuntime.verifyUse(applicationContext, use)
                 }
+                if (!ready) {
+                    finishDisconnected()
+                    return@launch
+                }
+            }
+            launch(start = CoroutineStart.UNDISPATCHED) {
+                binder.computerUpdates
+                    .filter { !suspendGridUpdates }
+                    .filter { it.uuid.equals(uuidString, ignoreCase = true) }
+                    .collect {
+                        val snapshot = binder.getComputerSnapshot(uuidString)
+                        if (snapshot == null) finishDisconnected() else handleComputerUpdate(snapshot)
+                    }
+            }
+            binder.startPolling()
+            binder.getComputerSnapshot(uuidString)?.let { prepareAppListPoller(it, resume = true) }
         }
-        binder.startPolling()
-        binder.getComputerSnapshot(uuidString)?.let { prepareAppListPoller(it, resume = true) }
     }
 
     private fun isSelectedLanCurrent(details: ComputerDetails, route: HostRoute?): Boolean {
@@ -474,7 +493,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
             return false
         }
         if (intent.getBooleanExtra(STRICT_DIRECT_EXTRA, false) &&
-            (route == null || LanDirectRuntime.activeAddress(details) != route.endpoint.asTuple())) {
+            !ownsDirectRoute(details, route?.endpoint?.asTuple())) {
             finishDisconnected()
             return false
         }
@@ -678,6 +697,11 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        if (intent.getBooleanExtra(STRICT_DIRECT_EXTRA, false)) {
+            directRoute.claim(intent, intent.getStringExtra(UUID_EXTRA),
+                intent.getStringExtra(SELECTED_ADDRESS_EXTRA), intent.getIntExtra(SELECTED_PORT_EXTRA, 0))
+        }
 
         // Assume we're in the foreground when created to avoid a race
         // between binding to CMS and onResume()
@@ -1494,7 +1518,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         } else comp
         val direct = LanDirectRuntime.activeAddress(target)?.takeIf { it == target.activeAddress }
         if (intent.getBooleanExtra(STRICT_DIRECT_EXTRA, false) &&
-            (direct == null || sessionRoute?.endpoint?.asTuple() != direct)) {
+            !ownsDirectRoute(target, sessionRoute?.endpoint?.asTuple())) {
             Toast.makeText(this, R.string.lan_direct_connect_failed, Toast.LENGTH_SHORT).show()
             return
         }
@@ -1507,7 +1531,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                 useVdd = useVdd, forceResumeCurrentSession = forceResumeCurrentSession)
         }
         if (direct != null) {
-            if (LanDirectRuntime.activeAddress(target) != direct) {
+            if (!LanDirectRuntime.hasLaunchClaim(startIntent) || LanDirectRuntime.activeAddress(target) != direct) {
                 Toast.makeText(this, R.string.lan_direct_connect_failed, Toast.LENGTH_SHORT).show()
                 return
             }

@@ -65,4 +65,23 @@ class LanDirectRuntimeRouteTest {
         }
         assertNull(LanDirectRuntime.publishIfCurrent(otherPending) { "released" })
     }
+
+    @Test
+    fun openingAHostPreemptsABackgroundProbeAndBlocksNewProbes() {
+        val host = ComputerDetails().apply {
+            uuid = "host"
+            serverCert = HeldCertificate.Builder().build().certificate
+        }
+        val probe = requireNotNull(LanDirectRuntime.beginOpen(host, preflight = true))
+        val open = requireNotNull(LanDirectRuntime.beginOpen(host))
+        try {
+            assertTrue(probe.retired)
+            assertNull(LanDirectRuntime.publishIfCurrent(probe) { "probe result" })
+            assertNull(LanDirectRuntime.beginOpen(host, preflight = true))
+            assertEquals("opened", LanDirectRuntime.publishIfCurrent(open) { "opened" })
+        } finally {
+            LanDirectRuntime.endOpen(probe)
+            LanDirectRuntime.endOpen(open)
+        }
+    }
 }

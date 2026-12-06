@@ -4,7 +4,11 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Build
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import java.net.Inet4Address
 
 /** Restricts registration to a peer on the currently active physical LAN. */
@@ -47,6 +51,30 @@ internal object LanEnrollmentNetwork {
 
     internal fun activeNetwork(connectivity: ConnectivityManager): Network? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) connectivity.activeNetwork else null
+
+    internal fun activeNetworkChanges(connectivity: ConnectivityManager) = callbackFlow {
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) { trySend(activeNetwork(connectivity)) }
+            override fun onLost(network: Network) { trySend(activeNetwork(connectivity)?.takeUnless { it == network }) }
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                trySend(activeNetwork(connectivity))
+            }
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                connectivity.registerDefaultNetworkCallback(callback)
+            } else {
+                connectivity.registerNetworkCallback(
+                    NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build(), callback
+                )
+            }
+        } catch (_: RuntimeException) {
+            close()
+            return@callbackFlow
+        }
+        trySend(activeNetwork(connectivity))
+        awaitClose { connectivity.unregisterNetworkCallback(callback) }
+    }.distinctUntilChanged()
 
     fun acquire(context: Context, hostIpv4: String): Lease {
         check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) { "LAN enrollment requires Android 6 or later" }

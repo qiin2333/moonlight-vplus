@@ -13,6 +13,7 @@ import com.limelight.nvstream.http.RouteEndpoint
 import com.limelight.nvstream.http.RouteSource
 import com.limelight.nvstream.http.mergeHostRoutes
 import com.limelight.utils.ConfigurationSyncManager
+import com.limelight.utils.easytier.isTemporaryDirectEndpoint
 
 import org.json.JSONException
 import org.json.JSONObject
@@ -137,7 +138,8 @@ class ComputerDatabaseManager(c: Context) {
         }
 
     fun setPreferredRoute(uuid: String, endpoint: RouteEndpoint?): Boolean = editRoutes(uuid) { details ->
-        if (endpoint != null && details.knownRoutes().none { it.endpoint == endpoint }) return@editRoutes false
+        if (endpoint != null && (details.isTemporaryDirectEndpoint(endpoint) ||
+            details.knownRoutes().none { it.endpoint == endpoint })) return@editRoutes false
         if (details.preferredRoute != endpoint) {
             details.preferredRoute = endpoint
             advanceRouteClock(details)
@@ -189,7 +191,18 @@ class ComputerDatabaseManager(c: Context) {
         }
     }
 
-    private fun writeComputer(details: ComputerDetails, previousDetails: ComputerDetails?): Boolean {
+    private fun writeComputer(incoming: ComputerDetails, previousDetails: ComputerDetails?): Boolean {
+        val details = ComputerDetails(incoming).apply {
+            if (RouteEndpoint.fromLegacy(activeAddress)?.let(::isTemporaryDirectEndpoint) == true) {
+                activeAddress = previousDetails?.activeAddress
+                httpsPort = previousDetails?.httpsPort ?: 0
+            }
+            preferredRoute = preferredRoute?.takeUnless(::isTemporaryDirectEndpoint)
+            savedRoutes = savedRoutes.filterNot { isTemporaryDirectEndpoint(it.endpoint) }
+            availableAddresses.removeAll { address ->
+                RouteEndpoint.fromLegacy(address)?.let(::isTemporaryDirectEndpoint) == true
+            }
+        }
         val values = ContentValues()
         values.put(COMPUTER_UUID_COLUMN_NAME, details.uuid)
         values.put(COMPUTER_NAME_COLUMN_NAME, details.name)
@@ -205,12 +218,8 @@ class ComputerDatabaseManager(c: Context) {
             addresses.put(AddressFields.IPv6, tupleToJson(details.ipv6Address))
             addresses.put(AddressFields.IPv6_DISABLED, details.ipv6Disabled)
             // 仅持久化非默认值，保持 JSON 紧凑；读取端会 fallback 到 0/null。
-            if (details.httpsPort != 0) {
-                addresses.put(AddressFields.HTTPS_PORT, details.httpsPort)
-            }
-            tupleToJson(details.activeAddress)?.let {
-                addresses.put(AddressFields.LAST_ACTIVE, it)
-            }
+            if (details.httpsPort != 0) addresses.put(AddressFields.HTTPS_PORT, details.httpsPort)
+            tupleToJson(details.activeAddress)?.let { addresses.put(AddressFields.LAST_ACTIVE, it) }
             HostRouteJson.write(addresses, details.knownRoutes(), details.preferredRoute)
             addresses.put(HostRouteJson.UPDATED_AT, details.routeSettingsUpdatedAt)
             values.put(ADDRESSES_COLUMN_NAME, addresses.toString())
@@ -294,7 +303,12 @@ class ComputerDatabaseManager(c: Context) {
             details.httpsPort = addresses.optInt(AddressFields.HTTPS_PORT, 0)
             details.activeAddress = tupleFromJson(addresses, AddressFields.LAST_ACTIVE)
             details.savedRoutes = HostRouteJson.routes(addresses)
-            details.preferredRoute = HostRouteJson.preferred(addresses)
+            details.savedRoutes = details.savedRoutes.filterNot { details.isTemporaryDirectEndpoint(it.endpoint) }
+            details.preferredRoute = HostRouteJson.preferred(addresses)?.takeUnless(details::isTemporaryDirectEndpoint)
+            if (RouteEndpoint.fromLegacy(details.activeAddress)?.let(details::isTemporaryDirectEndpoint) == true) {
+                details.activeAddress = null
+                details.httpsPort = 0
+            }
             details.routeSettingsUpdatedAt = addresses.optLong(HostRouteJson.UPDATED_AT, 0L)
         } catch (e: JSONException) {
             throw RuntimeException(e)

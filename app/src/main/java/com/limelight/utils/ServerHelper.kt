@@ -67,6 +67,7 @@ object ServerHelper {
             putExtra(Game.EXTRA_HOST, selected.address)
             putExtra(Game.EXTRA_PORT, selected.port)
             putExtra(Game.EXTRA_HTTPS_PORT, direct?.let { it.port + LanDirectConfig.HTTPS_OFFSET } ?: computer.httpsPort)
+            if (direct != null) LanDirectRuntime.reserveLaunch(this, computer)
             putExtra(Game.EXTRA_APP_NAME, app.appName)
             putExtra(Game.EXTRA_APP_ID, app.appId)
             putExtra(Game.EXTRA_APP_HDR, app.isHdrSupported())
@@ -150,6 +151,7 @@ object ServerHelper {
             Toast.LENGTH_SHORT
         ).show()
 
+        val directUse = LanDirectRuntime.retainSelection(computer)
         Thread {
             var message: String
             try {
@@ -181,6 +183,7 @@ object ServerHelper {
                     else -> throw e
                 }
             } finally {
+                directUse?.close()
                 onComplete?.run()
             }
 
@@ -202,6 +205,7 @@ object ServerHelper {
             Toast.LENGTH_SHORT
         ).show()
 
+        val directUse = LanDirectRuntime.retainSelection(computer)
         Thread {
             var message: String
             try {
@@ -236,6 +240,7 @@ object ServerHelper {
                     else -> throw e
                 }
             } finally {
+                directUse?.close()
                 onComplete?.run()
             }
 

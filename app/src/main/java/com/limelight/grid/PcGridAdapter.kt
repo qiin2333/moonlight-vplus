@@ -38,6 +38,7 @@ import com.limelight.nvstream.http.PairingManager
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.utils.CacheHelper
 import com.limelight.utils.HostCacheKey
+import com.limelight.utils.easytier.LanEnrolledHostRoute
 
 import java.io.StringReader
 import java.lang.ref.WeakReference
@@ -54,10 +55,24 @@ class PcGridAdapter(
     private val sharedPreferences: SharedPreferences = PreferenceManager.getDefaultSharedPreferences(context)
     private val boxArtCache: MutableMap<String, Bitmap> = ConcurrentHashMap()
     private val loadingUuids: MutableSet<String> = Collections.synchronizedSet(HashSet())
+    private var verifiedDirectHost: ComputerDetails? = null
 
     private var showUnpairedDevices: Boolean = sharedPreferences.getBoolean(PREF_SHOW_UNPAIRED_DEVICES, true)
 
     var onAvatarClick: ((ComputerDetails) -> Unit)? = null
+
+    internal fun setVerifiedDirectHost(host: ComputerDetails?) {
+        if (verifiedDirectHost === host) return
+        verifiedDirectHost = host
+        resort()
+        notifyDataSetChanged()
+    }
+
+    internal fun hasVerifiedDirectHost(details: ComputerDetails): Boolean {
+        val verified = verifiedDirectHost ?: return false
+        val certificate = LanEnrolledHostRoute.probeCertificate(details) ?: return false
+        return details.uuid == verified.uuid && certificate == verified.serverCert
+    }
 
     fun updateLayoutWithPreferences(context: Context, prefs: PreferenceConfiguration) {
         setLayoutId(R.layout.pc_grid_item)
@@ -166,8 +181,8 @@ class PcGridAdapter(
             if (!lhsIsAdd && rhsIsAdd) return@sortWith -1
             if (lhsIsAdd) return@sortWith 0
 
-            val lhsOnline = lhs.details.state == ComputerDetails.State.ONLINE
-            val rhsOnline = rhs.details.state == ComputerDetails.State.ONLINE
+            val lhsOnline = lhs.details.state == ComputerDetails.State.ONLINE || hasVerifiedDirectHost(lhs.details)
+            val rhsOnline = rhs.details.state == ComputerDetails.State.ONLINE || hasVerifiedDirectHost(rhs.details)
             if (lhsOnline && !rhsOnline) return@sortWith -1
             if (!lhsOnline && rhsOnline) return@sortWith 1
 
@@ -366,11 +381,12 @@ class PcGridAdapter(
     }
 
     private fun populateComputerCard(parentView: View, imgView: ImageView, spinnerView: View, txtView: TextView, overlayView: ImageView, details: ComputerDetails, accentBucket: Int) {
-        val isOnline = details.state == ComputerDetails.State.ONLINE
-        val isUnknown = details.state == ComputerDetails.State.UNKNOWN
-        val isOffline = details.state == ComputerDetails.State.OFFLINE
+        val isOnline = details.state == ComputerDetails.State.ONLINE || hasVerifiedDirectHost(details)
+        val isUnknown = !isOnline && details.state == ComputerDetails.State.UNKNOWN
+        val isOffline = !isOnline && details.state == ComputerDetails.State.OFFLINE
 
-        val hasBoxArt = details.uuid != null && loadFirstAppBoxArt(imgView, details, isOnline)
+        val hasBoxArt = details.uuid != null &&
+            loadFirstAppBoxArt(imgView, details, details.state == ComputerDetails.State.ONLINE)
         if (!hasBoxArt) {
             imgView.setImageResource(R.drawable.ic_computer)
             imgView.scaleType = ImageView.ScaleType.FIT_CENTER
