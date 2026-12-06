@@ -78,7 +78,7 @@ internal object HostRouteLauncher {
         suspend fun probeCandidates(excluding: RouteEndpoint? = null): List<RouteProbeResult> {
             val results = withProgress(activity, onCancel) {
                 binder.probeRoutes(uuid, excluding = excluding, forPairing = forPairing,
-                    includeTemporaryDirect = directFallback == null)
+                    includeTemporaryDirect = !refresh && directFallback == null)
             }
             val latest = binder.getComputerSnapshot(uuid)
             if (latest == null || latest.serverCert != host.serverCert) return emptyList()

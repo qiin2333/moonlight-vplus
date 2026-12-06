@@ -53,7 +53,6 @@ internal object LanEnrolledHostRoute {
     fun fromPolledLan(context: Context, host: ComputerDetails): Result.VerifiedLan? {
         if (host.serverCert == null || host.httpsPort !in 1..65535) return null
         val route = host.activePolledRoute()?.copy(httpsPort = host.httpsPort) ?: return null
-        if (host.preferredRoute != null && host.preferredRoute != route.endpoint) return null
         val address = route.endpoint.host
         val network = runCatching { LanEnrollmentNetwork.routeNetwork(context, address) }.getOrNull() ?: return null
         return Result.VerifiedLan(route, network) { LanEnrollmentNetwork.routeNetwork(context, address) == network }

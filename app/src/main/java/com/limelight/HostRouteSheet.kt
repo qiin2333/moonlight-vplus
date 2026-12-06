@@ -216,7 +216,11 @@ internal fun showHostRouteSheet(context: Context, computer: ComputerDetails, bin
                             AppActionSheet.ActionSheetRow(
                                 AppActionSheet.Action(0, stringResource(actionLabel), enabled = !writing),
                                 modifier = Modifier.focusRequester(focus),
-                                onAction = { persist { binder.setPreferredRoute(uuid, managed.endpoint.takeUnless { isPreferred }) } }
+                                onAction = {
+                                    persist(recheck = isPreferred) {
+                                        binder.setPreferredRoute(uuid, managed.endpoint.takeUnless { isPreferred })
+                                    }
+                                }
                             )
                         }
                         if (RouteSource.MANUAL in managed.sources) {
@@ -263,7 +267,7 @@ internal fun showHostRouteSheet(context: Context, computer: ComputerDetails, bin
                                 checked = preferred == null, enabled = !writing),
                             modifier = if (selected == null) Modifier.focusRequester(focus) else Modifier,
                             singleChoice = true, onAction = {
-                                if (preferred != null) persist { binder.setPreferredRoute(uuid, null) }
+                                if (preferred != null) persist(recheck = true) { binder.setPreferredRoute(uuid, null) }
                             }
                         )
                         val (manual, discovered) = routes.withIndex().partition { RouteSource.MANUAL in it.value.sources }

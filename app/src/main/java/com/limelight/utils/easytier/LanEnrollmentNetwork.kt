@@ -98,9 +98,9 @@ internal object LanEnrollmentNetwork {
         val network = requireNotNull(activeNetwork(connectivity))
         check(isPhysicalLan(connectivity.getNetworkCapabilities(network)))
         val properties = requireNotNull(connectivity.getLinkProperties(network))
-        check(properties.linkAddresses.none { it.address == host } && properties.routes.any {
-            it.gateway?.isAnyLocalAddress != false && !it.isDefaultRoute && it.matches(host)
-        })
+        val route = properties.routes.filter { it.matches(host) }.maxByOrNull { it.destination.prefixLength }
+        check(properties.linkAddresses.none { it.address == host } &&
+            route != null && !route.isDefaultRoute && route.gateway?.isAnyLocalAddress != false)
         check(activeNetwork(connectivity) == network)
         return network
     }
