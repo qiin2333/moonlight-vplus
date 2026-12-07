@@ -3417,8 +3417,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                     openSavedRoute(it, action, binder)
                 }
             }
-            pcGridAdapter.hasVerifiedDirectHost(current) || LanDirectRuntime.activeAddress(current) != null ->
-                openRemoteHost(current, action, recoverSavedRoutes)
+            // A warm EasyTier route may still be visible after the phone changes networks.
             LanDirectRuntime.isFeatureEnabled() && current.serverCert != null && current.pairState != PairState.NOT_PAIRED ->
                 openEnrolledHost(current, action, binder, recoverSavedRoutes)
             recoverSavedRoutes != null -> recoverSavedRoutes()
