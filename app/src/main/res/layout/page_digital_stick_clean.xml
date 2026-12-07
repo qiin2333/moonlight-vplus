@@ -43,6 +43,29 @@
                     app:crownSectionIcon="@drawable/phc_gamepad"
                     style="@style/CrownSectionLabel"
                     android:layout_marginBottom="10dp"/>
+
+                <!-- 摇杆帽显示文本 -->
+                <LinearLayout
+                    android:orientation="vertical"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/layout_page_digital_combine_button_text_bab9f"
+                        android:textSize="12sp"
+                        android:textColor="@color/crown_text_secondary"
+                        android:layout_marginBottom="6dp"/>
+                    <com.limelight.binding.input.advance_setting.superpage.ElementEditText
+                        android:id="@+id/page_digital_stick_text"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:gravity="center"
+                        android:background="@drawable/crown_config_input_bg"
+                        android:textSize="15sp"
+                        android:paddingHorizontal="12dp"/>
+                </LinearLayout>
                 
                 <TextView
                     android:layout_width="wrap_content"

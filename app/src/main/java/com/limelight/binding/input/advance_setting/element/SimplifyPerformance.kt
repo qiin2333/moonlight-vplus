@@ -6,6 +6,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Paint
+import android.graphics.Color
 import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
@@ -60,7 +61,7 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
             contentValues.put(COLUMN_INT_ELEMENT_RADIUS, 19)
             contentValues.put(COLUMN_INT_SIMPLIFY_PERFORMANCE_TEXT_SIZE, 30)
             contentValues.put(COLUMN_INT_SIMPLIFY_PERFORMANCE_TEXT_COLOR, 0xB3FFFFFF.toInt())
-            contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, 0xF0555555.toInt())
+            contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, 0xB8111622.toInt())
             return contentValues
         }
     }
@@ -94,9 +95,12 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
     private var centralYNumberSeekbar: NumberSeekbar? = null
     private var radiusNumberSeekbar: NumberSeekbar? = null
 
-    private val paintBackground = Paint()
-    private val paintText = Paint()
-    private val paintEdit = Paint()
+    private val paintBackground = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val paintText = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val paintEdit = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val paintRim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+    }
     private val rect = RectF()
 
     // --- 自驱动心跳机制 ---
@@ -118,8 +122,8 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
         heightMin = 0
 
         paintEdit.style = Paint.Style.STROKE
-        paintEdit.strokeWidth = 4f
-        paintEdit.pathEffect = DashPathEffect(floatArrayOf(10f, 20f), 0f)
+        paintEdit.strokeWidth = 3f
+        paintEdit.pathEffect = DashPathEffect(floatArrayOf(10f, 16f), 0f)
         paintText.textAlign = Paint.Align.LEFT
         paintBackground.style = Paint.Style.FILL
 
@@ -275,45 +279,40 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
     }
 
     override fun onElementDraw(canvas: Canvas) {
-        // 设置画笔颜色
-        paintText.setColor(textColor)
-        paintBackground.setColor(backgroundColor)
+        val density = resources.displayMetrics.density
+        val w = getElementWidth().toFloat()
+        val h = getElementHeight().toFloat()
+        val r = radius.toFloat().coerceAtMost(minOf(w, h) * 0.5f)
 
-        // 定义背景绘制范围
-        rect.left = 0f
-        rect.top = 0f
-        rect.right = getElementWidth().toFloat()
-        rect.bottom = getElementHeight().toFloat()
+        val theme = currentMaterialTheme
+        if (theme != null || Color.alpha(backgroundColor) != 0) {
+            surfaceRenderer.drawButtonSurface(
+                canvas, w, h, r, 0.9f * density, density,
+                0x28FFFFFF, 0x28FFFFFF, backgroundColor, 0f, theme
+            )
+        }
 
-        // 绘制圆角背景
-        canvas.drawRoundRect(rect, radius.toFloat(), radius.toFloat(), paintBackground)
-
-        // [修改] 逐行绘制文本以支持换行
+        paintText.color = textColor
+        paintText.setShadowLayer(2f * density, 0f, 1f * density, 0x99000000.toInt())
         val lines = afterParseText.split("\n")
         val fontMetrics = paintText.fontMetrics
         val lineHeight = fontMetrics.bottom - fontMetrics.top
-
-        // 计算第一行文本的基线 (baseline) Y坐标
-        // y坐标在 drawText 中是基线的位置，而不是文本的顶部。
-        // -fontMetrics.top 可以得到从顶部到基线的距离
         val startY = verticalPadding - fontMetrics.top
-
         for (i in lines.indices) {
-            // 计算当前行的Y坐标
             val currentY = startY + (i * lineHeight)
-            // 从水平内边距开始绘制
             canvas.drawText(lines[i], horizontalPadding.toFloat(), currentY, paintText)
         }
+        paintText.clearShadowLayer()
 
-        // 绘制编辑模式下的边框
         val mode = elementController.getMode()
-        if (mode === ElementController.Mode.Edit || mode === ElementController.Mode.Select) {
-            rect.left = 2f
-            rect.top = 2f
-            rect.right = getElementWidth() - 2f
-            rect.bottom = getElementHeight() - 2f
-            paintEdit.setColor(editColor)
-            canvas.drawRect(rect, paintEdit)
+        if (mode === ElementController.Mode.Select ||
+            (mode === ElementController.Mode.Edit &&
+                !elementController.isSelectedElement(this) &&
+                !elementController.isInMultiSelection(this))) {
+            val inset = 1.5f * density
+            rect.set(inset, inset, w - inset, h - inset)
+            paintEdit.color = if (mode === ElementController.Mode.Edit) 0x55FFFFFF else editColor
+            canvas.drawRoundRect(rect, r.coerceAtLeast(4f * density), r.coerceAtLeast(4f * density), paintEdit)
         }
     }
 
@@ -506,6 +505,41 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
     fun setElementBackgroundColor(backgroundColor: Int) {
         this.backgroundColor = backgroundColor
         invalidate()
+    }
+
+    override fun getCrownStyle(): CrownElementStyle {
+        return CrownElementStyle(
+            normalColor = textColor,
+            pressedColor = textColor,
+            backgroundColor = backgroundColor,
+            normalTextColor = textColor,
+            pressedTextColor = textColor,
+            radius = radius,
+            thick = null,
+            textSizePercent = null
+        )
+    }
+
+    override fun applyCrownStyle(style: CrownElementStyle) {
+        style.normalTextColor?.let { textColor = it }
+        backgroundColor = style.backgroundColor
+        style.radius?.let { radius = it.coerceAtMost(minOf(getElementWidth(), getElementHeight()) / 2) }
+        invalidate()
+        updatePage()
+    }
+
+    override fun getOverallOpacityPercent(): Int {
+        return ((Color.alpha(textColor) * 100 + 127) / 255).coerceIn(10, 100)
+    }
+
+    override fun setOverallOpacityPercent(percent: Int) {
+        val p = percent.coerceIn(10, 100)
+        val textAlpha = p * 255 / 100
+        val bgAlpha = if (Color.alpha(backgroundColor) == 0) 0 else (0xB8 * p / 100f).toInt().coerceIn(12, 220)
+        textColor = (textColor and 0x00FFFFFF) or (textAlpha shl 24)
+        backgroundColor = (backgroundColor and 0x00FFFFFF) or (bgAlpha shl 24)
+        invalidate()
+        updatePage()
     }
 
     // --- 其他 ---

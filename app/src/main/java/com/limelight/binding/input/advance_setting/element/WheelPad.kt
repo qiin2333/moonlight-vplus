@@ -74,10 +74,10 @@ class WheelPad(attributesMap: Map<String, Any>,
             contentValues.put(COLUMN_INT_ELEMENT_LAYER, 40)
             contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_X, 250)
             contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_Y, 250)
-            contentValues.put(COLUMN_INT_ELEMENT_THICK, 5)
-            contentValues.put(COLUMN_INT_ELEMENT_NORMAL_COLOR, 0xF0888888.toInt())
-            contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, 0xF00000FF.toInt())
-            contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, 0xAA444444.toInt())
+            contentValues.put(COLUMN_INT_ELEMENT_THICK, 3)
+            contentValues.put(COLUMN_INT_ELEMENT_NORMAL_COLOR, CrownMaterialTheme.FROSTED_GLASS.defaultNormalColor)
+            contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, CrownMaterialTheme.FROSTED_GLASS.defaultPressedColor)
+            contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, 0x88111622.toInt())
             contentValues.put(COLUMN_INT_ELEMENT_MODE, 8)
             contentValues.put(COLUMN_INT_ELEMENT_SENSE, 30)
             contentValues.put(COLUMN_INT_ELEMENT_FLAG1, 1)
@@ -126,7 +126,7 @@ class WheelPad(attributesMap: Map<String, Any>,
 
     private val paintBackground = Paint(Paint.ANTI_ALIAS_FLAG)
     private val paintText = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val paintEdit = Paint()
+    private val paintEdit = Paint(Paint.ANTI_ALIAS_FLAG)
     private val paintCenterText = Paint(Paint.ANTI_ALIAS_FLAG)
     private val paintGlassFill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val paintGlassStroke = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -199,8 +199,8 @@ class WheelPad(attributesMap: Map<String, Any>,
         paintText.textSize = 30f
         paintText.textAlign = Paint.Align.CENTER
         paintEdit.style = Paint.Style.STROKE
-        paintEdit.strokeWidth = 4f
-        paintEdit.pathEffect = DashPathEffect(floatArrayOf(10f, 20f), 0f)
+        paintEdit.strokeWidth = 3f
+        paintEdit.pathEffect = DashPathEffect(floatArrayOf(10f, 16f), 0f)
         paintCenterText.setColor(0xFFFFFFFF.toInt())
         paintCenterText.textSize = 60f
         paintCenterText.textAlign = Paint.Align.CENTER
@@ -353,6 +353,12 @@ class WheelPad(attributesMap: Map<String, Any>,
         return getWheelFillOuterRadius() * (innerRadiusPercent / 100.0f)
     }
 
+    private fun shouldDrawCentralPreview(): Boolean = when (elementController.getMode()) {
+        ElementController.Mode.Normal -> isWheelActive
+        ElementController.Mode.Edit -> elementController.isSelectedElement(this)
+        else -> false
+    }
+
     private fun getTriggerRadius(): Float {
         if (isPopupMode && popupAtScreenCenter) {
             val inset = Math.max(4f, thick * 0.4f)
@@ -401,10 +407,7 @@ class WheelPad(attributesMap: Map<String, Any>,
 
         if (isPopupMode && popupAtScreenCenter) {
             drawInactivePopupCenter(canvas)
-            val shouldDrawCentralPreview = (currentMode === ElementController.Mode.Normal && isWheelActive) ||
-                (currentMode === ElementController.Mode.Edit && isTheOneBeingEdited)
-
-            if (shouldDrawCentralPreview) {
+            if (shouldDrawCentralPreview()) {
                 canvas.save()
                 val translateX = screenWidth / 2.0f - getElementCentralX()
                 val translateY = screenHeight / 2.0f - getElementCentralY()
@@ -432,13 +435,18 @@ class WheelPad(attributesMap: Map<String, Any>,
             }
         }
 
-        if (currentMode === ElementController.Mode.Edit || currentMode === ElementController.Mode.Select) {
-            rect.left = 2f
-            rect.top = rect.left
-            rect.right = width - 2f
-            rect.bottom = height - 2f
-            paintEdit.setColor(editColor)
-            canvas.drawRect(rect, paintEdit)
+        if (currentMode === ElementController.Mode.Select ||
+            (currentMode === ElementController.Mode.Edit &&
+                !elementController.isSelectedElement(this) &&
+                !elementController.isInMultiSelection(this))) {
+            val inset = 1.5f * resources.displayMetrics.density
+            rect.left = inset
+            rect.top = inset
+            rect.right = width - inset
+            rect.bottom = height - inset
+            paintEdit.setColor(if (currentMode === ElementController.Mode.Edit) 0x55FFFFFF else editColor)
+            val corner = minOf(width, height) * 0.5f
+            canvas.drawRoundRect(rect, corner, corner, paintEdit)
         }
     }
 
@@ -477,39 +485,15 @@ class WheelPad(attributesMap: Map<String, Any>,
         val centerY = height / 2.0f
         val triggerRadius = getTriggerRadius()
 
-        val bgAlpha = Color.alpha(backgroundColor)
-        val innerGlass = Color.argb(Math.round(bgAlpha * 0.65f),
-            Color.red(backgroundColor), Color.green(backgroundColor), Color.blue(backgroundColor))
-        val outerGlass = Color.argb(Math.round(bgAlpha * 0.92f),
-            Color.red(backgroundColor) / 2, Color.green(backgroundColor) / 2, Color.blue(backgroundColor) / 2)
-
-        if (cachedTriggerShader == null || lastTrigCx != centerX || lastTrigCy != centerY ||
-            lastTrigR != triggerRadius || lastTrigBgColor != backgroundColor) {
-            cachedTriggerShader = RadialGradient(
-                centerX, centerY - triggerRadius * 0.25f, Math.max(1f, triggerRadius * 1.2f),
-                innerGlass, outerGlass, Shader.TileMode.CLAMP)
-            lastTrigCx = centerX
-            lastTrigCy = centerY
-            lastTrigR = triggerRadius
-            lastTrigBgColor = backgroundColor
-        }
-
-        paintGlassFill.shader = cachedTriggerShader
-        paintGlassFill.setShadowLayer(Math.max(4f, thick * 1.2f), 0f, 2f, 0x66000000)
-        canvas.drawCircle(centerX, centerY, triggerRadius, paintGlassFill)
-        paintGlassFill.setShadowLayer(0f, 0f, 0f, 0)
-        paintGlassFill.shader = null
-
-        // 微透外边
-        val glassStroke = Math.max(1.5f, thick * 0.45f)
-        paintGlassStroke.strokeWidth = glassStroke
-        paintGlassStroke.color = scaleAlpha(normalColor, 150)
-        canvas.drawCircle(centerX, centerY, Math.max(1f, triggerRadius - glassStroke / 2f), paintGlassStroke)
-
-        // 内沿微弱白色高光环（玻璃质感）
-        paintGlassStroke.strokeWidth = 1.2f
-        paintGlassStroke.color = 0x2EFFFFFF
-        canvas.drawCircle(centerX, centerY, Math.max(1f, triggerRadius - glassStroke - 2.5f), paintGlassStroke)
+        val density = resources.displayMetrics.density
+        val triggerSize = triggerRadius * 2f
+        val triggerSave = canvas.save()
+        canvas.translate(centerX - triggerRadius, centerY - triggerRadius)
+        surfaceRenderer.drawButtonSurface(
+            canvas, triggerSize, triggerSize, triggerRadius, thick.toFloat(), density,
+            normalColor, pressedColor, backgroundColor, if (isPressed) 1f else 0f, currentMaterialTheme
+        )
+        canvas.restoreToCount(triggerSave)
 
         paintCenterText.setColor(this.centerTextColor)
         val triggerTextSize = (triggerRadius * 2f) * (this.triggerTextSizePercent / 100.0f)
@@ -1755,6 +1739,63 @@ class WheelPad(attributesMap: Map<String, Any>,
     fun setElementCenterTextColor(centerTextColor: Int) {
         this.centerTextColor = centerTextColor
         invalidateWheel()
+    }
+
+    override fun onCornerResized(newWidth: Int, newHeight: Int) {
+        val size = minOf(newWidth, newHeight)
+        if (isPopupMode && popupAtScreenCenter) {
+            setTriggerDiameter(size)
+        } else {
+            setDiameter(size)
+        }
+    }
+
+    override fun getCrownStyle(): CrownElementStyle {
+        return CrownElementStyle(
+            normalColor = normalColor,
+            pressedColor = pressedColor,
+            backgroundColor = backgroundColor,
+            normalTextColor = normalTextColor,
+            pressedTextColor = pressedTextColor,
+            radius = null,
+            thick = thick,
+            textSizePercent = textSizePercent
+        )
+    }
+
+    override fun applyCrownStyle(style: CrownElementStyle) {
+        normalColor = style.normalColor
+        pressedColor = style.pressedColor
+        backgroundColor = style.backgroundColor
+        style.normalTextColor?.let {
+            normalTextColor = it
+            centerTextColor = it
+        }
+        style.pressedTextColor?.let { pressedTextColor = it }
+        style.thick?.let { thick = it }
+        style.textSizePercent?.let { textSizePercent = it }
+        invalidateWheel()
+        updatePage()
+    }
+
+    override fun getOverallOpacityPercent(): Int {
+        return ((Color.alpha(normalColor) * 100 + 127) / 255).coerceIn(10, 100)
+    }
+
+    override fun setOverallOpacityPercent(percent: Int) {
+        val p = percent.coerceIn(10, 100)
+        val borderAlpha = (p * 255f / 100f).toInt().coerceIn(25, 255)
+        val pressedAlpha = maxOf(borderAlpha, (borderAlpha * 1.15f).toInt().coerceAtMost(255))
+        val bgAlpha = if (Color.alpha(backgroundColor) == 0) 0 else (0x88 * p / 100f).toInt().coerceIn(12, 220)
+        val textAlpha = (p * 255f / 100f).toInt().coerceIn(50, 255)
+        normalColor = (normalColor and 0x00FFFFFF) or (borderAlpha shl 24)
+        pressedColor = (pressedColor and 0x00FFFFFF) or (pressedAlpha shl 24)
+        backgroundColor = (backgroundColor and 0x00FFFFFF) or (bgAlpha shl 24)
+        normalTextColor = (normalTextColor and 0x00FFFFFF) or (textAlpha shl 24)
+        pressedTextColor = (pressedTextColor and 0x00FFFFFF) or (textAlpha shl 24)
+        centerTextColor = (centerTextColor and 0x00FFFFFF) or (textAlpha shl 24)
+        invalidateWheel()
+        updatePage()
     }
 
     protected fun setCenterText(text: String?) {

@@ -6,11 +6,13 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Paint
+import android.graphics.Color
 import android.graphics.RectF
 import android.util.DisplayMetrics
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
+import kotlin.math.roundToInt
 import android.widget.Button
 import android.widget.SeekBar
 import android.widget.TextView
@@ -82,7 +84,7 @@ class DigitalSwitchButton(attributesMap: Map<String, Any>,
     private val paintBorder = Paint()
     private val paintBackground = Paint()
     private val paintText = Paint()
-    private val paintEdit = Paint()
+    private val paintEdit = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
 
     init {
@@ -101,8 +103,8 @@ class DigitalSwitchButton(attributesMap: Map<String, Any>,
         heightMin = 50
 
         paintEdit.style = Paint.Style.STROKE
-        paintEdit.strokeWidth = 4f
-        paintEdit.pathEffect = DashPathEffect(floatArrayOf(10f, 20f), 0f)
+        paintEdit.strokeWidth = 3f
+        paintEdit.pathEffect = DashPathEffect(floatArrayOf(10f, 16f), 0f)
         paintText.textAlign = Paint.Align.CENTER
         paintBorder.style = Paint.Style.STROKE
         paintBackground.style = Paint.Style.FILL
@@ -152,56 +154,36 @@ class DigitalSwitchButton(attributesMap: Map<String, Any>,
         }
     }
 
+    override fun getPressVisualProgress(): Float = if (isPressed) 0.55f else 0f
+
     override fun onElementDraw(canvas: Canvas) {
-        // 获取元素尺寸
-        val elementWidth = getElementWidth()
-        val elementHeight = getElementHeight()
+        val density = resources.displayMetrics.density
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val pressProgress = getPressVisualProgress()
 
-        // 1. 设置画笔属性
-        // 根据百分比设置字体大小
-        val textSize = getPercent(elementHeight.toFloat(), textSizePercent.toFloat())
-        paintText.textSize = textSize
-        // 设置字体颜色
-        paintText.setColor(if (isPressed) pressedTextColor else normalTextColor)
-        // 边框
-        paintBorder.strokeWidth = thick.toFloat()
-        paintBorder.setColor(if (isPressed) pressedColor else normalColor)
-        // 背景颜色
-        paintBackground.setColor(backgroundColor)
+        surfaceRenderer.drawButtonSurface(
+            canvas, w, h, radius.toFloat(), thick.toFloat(), density,
+            normalColor, pressedColor, backgroundColor, pressProgress, currentMaterialTheme
+        )
+        drawCrownButtonContent(
+            canvas, w, h, density, text, value,
+            textSizePercent, normalTextColor, pressedTextColor, pressProgress
+        )
+        surfaceRenderer.drawSwitchIndicator(
+            canvas, w, h, density, isPressed, normalColor, pressedColor
+        )
 
-        // 2. 计算精确的居中坐标
-        // 水平中心 X 坐标
-        val centerX = elementWidth / 2f
-
-        // 计算垂直居中的基线 Y 坐标
-        val fontMetrics = paintText.fontMetrics
-        val baselineY = elementHeight / 2f - (fontMetrics.top + fontMetrics.bottom) / 2f
-
-        // 3. 开始绘制
-        // 绘画范围
-        rect.left = thick.toFloat() / 2
-        rect.top = rect.left
-        rect.right = elementWidth - rect.left
-        rect.bottom = elementHeight - rect.top
-        // 绘制背景
-        canvas.drawRoundRect(rect, radius.toFloat(), radius.toFloat(), paintBackground)
-        // 绘制边框
-        canvas.drawRoundRect(rect, radius.toFloat(), radius.toFloat(), paintBorder)
-
-        // 绘制文字 (使用计算出的精确坐标)
-        canvas.drawText(text!!, centerX, baselineY, paintText)
-
-        // 4. 绘制编辑模式的虚线框
         val mode = elementController.getMode()
-        if (mode === ElementController.Mode.Edit || mode === ElementController.Mode.Select) {
-            // 绘画范围
-            rect.left = 2f
-            rect.top = rect.left
-            rect.right = width - 2f
-            rect.bottom = height - 2f
-            // 边框
-            paintEdit.setColor(editColor)
-            canvas.drawRect(rect, paintEdit)
+        if (mode === ElementController.Mode.Select ||
+            (mode === ElementController.Mode.Edit &&
+                !elementController.isSelectedElement(this) &&
+                !elementController.isInMultiSelection(this))) {
+            val inset = 1.5f * density
+            rect.set(inset, inset, w - inset, h - inset)
+            paintEdit.color = if (mode === ElementController.Mode.Edit) 0x55FFFFFF else editColor
+            val corner = radius.toFloat().coerceIn(4f * density, minOf(w, h) * 0.5f)
+            canvas.drawRoundRect(rect, corner, corner, paintEdit)
         }
     }
 
@@ -493,7 +475,6 @@ class DigitalSwitchButton(attributesMap: Map<String, Any>,
                 contentValues.put(COLUMN_INT_ELEMENT_NORMAL_COLOR, normalColor)
                 contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, pressedColor)
                 contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, backgroundColor)
-                // Add new properties for copy
                 contentValues.put(COLUMN_INT_ELEMENT_NORMAL_TEXT_COLOR, normalTextColor)
                 contentValues.put(COLUMN_INT_ELEMENT_PRESSED_TEXT_COLOR, pressedTextColor)
                 contentValues.put(COLUMN_INT_ELEMENT_TEXT_SIZE_PERCENT, textSizePercent)
@@ -546,7 +527,6 @@ class DigitalSwitchButton(attributesMap: Map<String, Any>,
         invalidate()
     }
 
-    // New setter methods for text properties
     fun setElementNormalTextColor(normalTextColor: Int) {
         this.normalTextColor = normalTextColor
         invalidate()
@@ -562,6 +542,71 @@ class DigitalSwitchButton(attributesMap: Map<String, Any>,
         invalidate()
     }
 
+    override fun getCrownStyle(): CrownElementStyle {
+        return CrownElementStyle(
+            normalColor = normalColor,
+            pressedColor = pressedColor,
+            backgroundColor = backgroundColor,
+            normalTextColor = normalTextColor,
+            pressedTextColor = pressedTextColor,
+            radius = radius,
+            thick = thick,
+            textSizePercent = textSizePercent
+        )
+    }
+
+    override fun applyCrownStyle(style: CrownElementStyle) {
+        normalColor = style.normalColor
+        pressedColor = style.pressedColor
+        backgroundColor = style.backgroundColor
+        style.normalTextColor?.let { normalTextColor = it }
+        style.pressedTextColor?.let { pressedTextColor = it }
+        style.radius?.let { radius = it }
+        style.thick?.let { thick = it }
+        style.textSizePercent?.let { textSizePercent = it }
+        invalidate()
+    }
+
+    override fun getOverallOpacityPercent(): Int {
+        val alpha = maxOf(
+            android.graphics.Color.alpha(normalColor),
+            android.graphics.Color.alpha(backgroundColor)
+        )
+        return ((alpha * 100f) / 255f).roundToInt().coerceIn(10, 100)
+    }
+
+    override fun setOverallOpacityPercent(percent: Int) {
+        val factor = percent.coerceIn(10, 100) / 100f
+        normalColor = CrownMaterialTheme.FROSTED_GLASS.scaleColorAlpha(normalColor, (0xFF * factor).roundToInt())
+        pressedColor = CrownMaterialTheme.FROSTED_GLASS.scaleColorAlpha(pressedColor, (0xFF * factor).toInt())
+        if (android.graphics.Color.alpha(backgroundColor) != 0) {
+            backgroundColor = CrownMaterialTheme.FROSTED_GLASS.scaleColorAlpha(backgroundColor, (0x48 * factor).toInt())
+        }
+        normalTextColor = CrownMaterialTheme.FROSTED_GLASS.scaleColorAlpha(normalTextColor, (0xF2 * factor).toInt().coerceAtLeast(0x30))
+        invalidate()
+    }
+
+    override fun setRoundedPreset(preset: Int) {
+        val minDim = minOf(getElementWidth(), getElementHeight())
+        radius = when (preset) {
+            0 -> 4
+            1 -> (minDim * 0.24f).toInt().coerceAtLeast(10)
+            else -> minDim / 2
+        }
+        invalidate()
+    }
+
+    override fun supportsPrimaryKeyBinding(): Boolean = true
+
+    override fun bindPrimaryKey(valueTag: String, label: String) {
+        setElementValue(valueTag)
+        setElementText(label)
+        updatePage()
+        save()
+    }
+
+    override fun getPrimaryKeyValue(): String? = value
+
     companion object {
         @JvmStatic
         fun getInitialInfo(): ContentValues {
@@ -574,15 +619,10 @@ class DigitalSwitchButton(attributesMap: Map<String, Any>,
             contentValues.put(COLUMN_INT_ELEMENT_LAYER, 50)
             contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_X, 100)
             contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_Y, 100)
-            contentValues.put(COLUMN_INT_ELEMENT_RADIUS, 0)
-            contentValues.put(COLUMN_INT_ELEMENT_THICK, 5)
-            contentValues.put(COLUMN_INT_ELEMENT_NORMAL_COLOR, 0xF0888888.toInt())
-            contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, 0xF00000FF.toInt())
-            contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, 0x00FFFFFF)
-            // Add new text properties with good defaults for new buttons
-            contentValues.put(COLUMN_INT_ELEMENT_NORMAL_TEXT_COLOR, 0xFFFFFFFF.toInt()) // White
-            contentValues.put(COLUMN_INT_ELEMENT_PRESSED_TEXT_COLOR, 0xFFCCCCCC.toInt()) // Light Grey for pressed state
-            contentValues.put(COLUMN_INT_ELEMENT_TEXT_SIZE_PERCENT, 25)
+            contentValues.put(COLUMN_INT_ELEMENT_RADIUS, 24)
+            contentValues.put(COLUMN_INT_ELEMENT_THICK, 3)
+            CrownMaterialTheme.FROSTED_GLASS.applyColorsToContentValues(contentValues)
+            contentValues.put(COLUMN_INT_ELEMENT_TEXT_SIZE_PERCENT, 28)
             return contentValues
         }
     }

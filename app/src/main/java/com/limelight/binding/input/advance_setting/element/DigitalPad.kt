@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Color
 import android.graphics.RectF
 import android.util.DisplayMetrics
 import android.view.LayoutInflater
@@ -49,10 +50,10 @@ class DigitalPad(attributesMap: Map<String, Any>,
             contentValues.put(COLUMN_INT_ELEMENT_LAYER, 50)
             contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_X, 100)
             contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_Y, 100)
-            contentValues.put(COLUMN_INT_ELEMENT_THICK, 5)
-            contentValues.put(COLUMN_INT_ELEMENT_NORMAL_COLOR, 0xF0888888.toInt())
-            contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, 0xF00000FF.toInt())
-            contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, 0x00FFFFFF)
+            contentValues.put(COLUMN_INT_ELEMENT_THICK, 3)
+            contentValues.put(COLUMN_INT_ELEMENT_NORMAL_COLOR, CrownMaterialTheme.FROSTED_GLASS.defaultNormalColor)
+            contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, CrownMaterialTheme.FROSTED_GLASS.defaultPressedColor)
+            contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, CrownMaterialTheme.FROSTED_GLASS.defaultBackgroundColor)
             return contentValues
         }
     }
@@ -87,7 +88,7 @@ class DigitalPad(attributesMap: Map<String, Any>,
     private val paintBackground = Paint()
     private val pathBackground = Path()
     private val paintText = Paint()
-    private val paintEdit = Paint()
+    private val paintEdit = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
 
     init {
@@ -109,8 +110,8 @@ class DigitalPad(attributesMap: Map<String, Any>,
         paintBorder.style = Paint.Style.STROKE
         paintBackground.style = Paint.Style.FILL
         paintEdit.style = Paint.Style.STROKE
-        paintEdit.strokeWidth = 4f
-        paintEdit.pathEffect = DashPathEffect(floatArrayOf(10f, 20f), 0f)
+        paintEdit.strokeWidth = 3f
+        paintEdit.pathEffect = DashPathEffect(floatArrayOf(10f, 16f), 0f)
 
         thick = (attributesMap.get(COLUMN_INT_ELEMENT_THICK) as Long).toInt()
         normalColor = (attributesMap.get(COLUMN_INT_ELEMENT_NORMAL_COLOR) as Long).toInt()
@@ -146,133 +147,29 @@ class DigitalPad(attributesMap: Map<String, Any>,
     }
 
     override fun onElementDraw(canvas: Canvas) {
-        paintBorder.strokeWidth = thick.toFloat()
-        val correctedBorderPosition = thick + DPAD_MARGIN
+        val density = resources.displayMetrics.density
+        val w = width.toFloat()
+        val h = height.toFloat()
 
-        paintBackground.style = Paint.Style.FILL
-        paintBackground.strokeWidth = 10f
-        paintBackground.setColor(backgroundColor)
-        pathBackground.reset()
-        pathBackground.moveTo(getPercent(width.toFloat(), 33f), correctedBorderPosition.toFloat())
-        pathBackground.lineTo(getPercent(width.toFloat(), 66f), correctedBorderPosition.toFloat())
-        pathBackground.lineTo((width - correctedBorderPosition).toFloat(), getPercent(height.toFloat(), 33f))
-        pathBackground.lineTo((width - correctedBorderPosition).toFloat(), getPercent(height.toFloat(), 66f))
-        pathBackground.lineTo(getPercent(width.toFloat(), 66f), (height - correctedBorderPosition).toFloat())
-        pathBackground.lineTo(getPercent(width.toFloat(), 33f), (height - correctedBorderPosition).toFloat())
-        pathBackground.lineTo(correctedBorderPosition.toFloat(), getPercent(height.toFloat(), 66f))
-        pathBackground.lineTo(correctedBorderPosition.toFloat(), getPercent(height.toFloat(), 33f))
-        pathBackground.lineTo(getPercent(width.toFloat(), 33f), correctedBorderPosition.toFloat())
-        canvas.drawPath(pathBackground, paintBackground)
-
-        if (direction == DIGITAL_PAD_DIRECTION_NO_DIRECTION) {
-            // draw no direction rect
-            paintBorder.style = Paint.Style.STROKE
-            paintBorder.setColor(normalColor)
-            canvas.drawRect(
-                getPercent(width.toFloat(), 36f), getPercent(height.toFloat(), 36f),
-                getPercent(width.toFloat(), 63f), getPercent(height.toFloat(), 63f),
-                paintBorder
-            )
-        }
-
-        // draw left rect
-        paintBorder.setColor(
-            if ((direction and DIGITAL_PAD_DIRECTION_LEFT) > 0) pressedColor else normalColor)
-        paintBorder.style = Paint.Style.STROKE
-        canvas.drawRect(
-            correctedBorderPosition.toFloat(), getPercent(height.toFloat(), 33f),
-            getPercent(width.toFloat(), 33f), getPercent(height.toFloat(), 66f),
-            paintBorder
-        )
-
-        // draw up rect
-        paintBorder.setColor(
-            if ((direction and DIGITAL_PAD_DIRECTION_UP) > 0) pressedColor else normalColor)
-        paintBorder.style = Paint.Style.STROKE
-        canvas.drawRect(
-            getPercent(width.toFloat(), 33f), correctedBorderPosition.toFloat(),
-            getPercent(width.toFloat(), 66f), getPercent(height.toFloat(), 33f),
-            paintBorder
-        )
-
-        // draw right rect
-        paintBorder.setColor(
-            if ((direction and DIGITAL_PAD_DIRECTION_RIGHT) > 0) pressedColor else normalColor)
-        paintBorder.style = Paint.Style.STROKE
-        canvas.drawRect(
-            getPercent(width.toFloat(), 66f), getPercent(height.toFloat(), 33f),
-            (width - correctedBorderPosition).toFloat(), getPercent(height.toFloat(), 66f),
-            paintBorder
-        )
-
-        // draw down rect
-        paintBorder.setColor(
-            if ((direction and DIGITAL_PAD_DIRECTION_DOWN) > 0) pressedColor else normalColor)
-        paintBorder.style = Paint.Style.STROKE
-        canvas.drawRect(
-            getPercent(width.toFloat(), 33f), getPercent(height.toFloat(), 66f),
-            getPercent(width.toFloat(), 66f), (height - correctedBorderPosition).toFloat(),
-            paintBorder
-        )
-
-        // draw left up line
-        paintBorder.setColor(
-            if ((direction and DIGITAL_PAD_DIRECTION_LEFT) > 0 &&
-                (direction and DIGITAL_PAD_DIRECTION_UP) > 0) pressedColor else normalColor
-        )
-        paintBorder.style = Paint.Style.STROKE
-        canvas.drawLine(
-            correctedBorderPosition.toFloat(), getPercent(height.toFloat(), 33f),
-            getPercent(width.toFloat(), 33f), correctedBorderPosition.toFloat(),
-            paintBorder
-        )
-
-        // draw up right line
-        paintBorder.setColor(
-            if ((direction and DIGITAL_PAD_DIRECTION_UP) > 0 &&
-                (direction and DIGITAL_PAD_DIRECTION_RIGHT) > 0) pressedColor else normalColor
-        )
-        paintBorder.style = Paint.Style.STROKE
-        canvas.drawLine(
-            getPercent(width.toFloat(), 66f), correctedBorderPosition.toFloat(),
-            (width - correctedBorderPosition).toFloat(), getPercent(height.toFloat(), 33f),
-            paintBorder
-        )
-
-        // draw right down line
-        paintBorder.setColor(
-            if ((direction and DIGITAL_PAD_DIRECTION_RIGHT) > 0 &&
-                (direction and DIGITAL_PAD_DIRECTION_DOWN) > 0) pressedColor else normalColor
-        )
-        paintBorder.style = Paint.Style.STROKE
-        canvas.drawLine(
-            width - paintBorder.strokeWidth, getPercent(height.toFloat(), 66f),
-            getPercent(width.toFloat(), 66f), (height - correctedBorderPosition).toFloat(),
-            paintBorder
-        )
-
-        // draw down left line
-        paintBorder.setColor(
-            if ((direction and DIGITAL_PAD_DIRECTION_DOWN) > 0 &&
-                (direction and DIGITAL_PAD_DIRECTION_LEFT) > 0) pressedColor else normalColor
-        )
-        paintBorder.style = Paint.Style.STROKE
-        canvas.drawLine(
-            getPercent(width.toFloat(), 33f), (height - correctedBorderPosition).toFloat(),
-            correctedBorderPosition.toFloat(), getPercent(height.toFloat(), 66f),
-            paintBorder
+        surfaceRenderer.drawModernDpad(
+            canvas, w, h, thick.toFloat(), density,
+            direction,
+            DIGITAL_PAD_DIRECTION_LEFT,
+            DIGITAL_PAD_DIRECTION_UP,
+            DIGITAL_PAD_DIRECTION_RIGHT,
+            DIGITAL_PAD_DIRECTION_DOWN,
+            normalColor, pressedColor, backgroundColor, currentMaterialTheme
         )
 
         val mode = elementController.getMode()
-        if (mode === ElementController.Mode.Edit || mode === ElementController.Mode.Select) {
-            // 绘画范围
-            rect.left = 2f
-            rect.top = rect.left
-            rect.right = width - 2f
-            rect.bottom = height - 2f
-            // 边框
-            paintEdit.setColor(editColor)
-            canvas.drawRect(rect, paintEdit)
+        if (mode === ElementController.Mode.Select ||
+            (mode === ElementController.Mode.Edit &&
+                !elementController.isSelectedElement(this) &&
+                !elementController.isInMultiSelection(this))) {
+            val inset = 1.5f * density
+            rect.set(inset, inset, w - inset, h - inset)
+            paintEdit.color = if (mode === ElementController.Mode.Edit) 0x55FFFFFF else editColor
+            canvas.drawRoundRect(rect, 18f * density, 18f * density, paintEdit)
         }
     }
 
@@ -552,6 +449,44 @@ class DigitalPad(attributesMap: Map<String, Any>,
     fun setElementBackgroundColor(backgroundColor: Int) {
         this.backgroundColor = backgroundColor
         invalidate()
+    }
+
+    override fun getCrownStyle(): CrownElementStyle {
+        return CrownElementStyle(
+            normalColor = normalColor,
+            pressedColor = pressedColor,
+            backgroundColor = backgroundColor,
+            normalTextColor = null,
+            pressedTextColor = null,
+            radius = null,
+            thick = thick,
+            textSizePercent = null
+        )
+    }
+
+    override fun applyCrownStyle(style: CrownElementStyle) {
+        normalColor = style.normalColor
+        pressedColor = style.pressedColor
+        backgroundColor = style.backgroundColor
+        style.thick?.let { thick = it }
+        invalidate()
+        updatePage()
+    }
+
+    override fun getOverallOpacityPercent(): Int {
+        return ((Color.alpha(normalColor) * 100 + 127) / 255).coerceIn(10, 100)
+    }
+
+    override fun setOverallOpacityPercent(percent: Int) {
+        val p = percent.coerceIn(10, 100)
+        val borderAlpha = (p * 255f / 100f).toInt().coerceIn(25, 255)
+        val pressedAlpha = maxOf(borderAlpha, (borderAlpha * 1.15f).toInt().coerceAtMost(255))
+        val bgAlpha = if (Color.alpha(backgroundColor) == 0) 0 else (0x48 * p / 100f).toInt().coerceIn(8, 220)
+        normalColor = (normalColor and 0x00FFFFFF) or (borderAlpha shl 24)
+        pressedColor = (pressedColor and 0x00FFFFFF) or (pressedAlpha shl 24)
+        backgroundColor = (backgroundColor and 0x00FFFFFF) or (bgAlpha shl 24)
+        invalidate()
+        updatePage()
     }
 
     override fun onElementTouchEvent(event: MotionEvent): Boolean {

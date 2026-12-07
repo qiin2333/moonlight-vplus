@@ -6,6 +6,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.graphics.Paint
+import android.graphics.Color
 import android.graphics.RectF
 import android.util.DisplayMetrics
 import android.view.LayoutInflater
@@ -104,9 +105,9 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
             contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_X, 400)
             contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_Y, 400)
             contentValues.put(COLUMN_INT_ELEMENT_RADIUS, 100)
-            contentValues.put(COLUMN_INT_ELEMENT_THICK, 5)
-            contentValues.put(COLUMN_INT_ELEMENT_NORMAL_COLOR, 0xF0888888.toInt())
-            contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, 0xF00000FF.toInt())
+            contentValues.put(COLUMN_INT_ELEMENT_THICK, 3)
+            contentValues.put(COLUMN_INT_ELEMENT_NORMAL_COLOR, CrownMaterialTheme.FROSTED_GLASS.defaultNormalColor)
+            contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, CrownMaterialTheme.FROSTED_GLASS.defaultPressedColor)
             contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, 0x00FFFFFF)
             return contentValues
         }
@@ -212,9 +213,9 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
     private var centralXNumberSeekbar: NumberSeekbar? = null
     private var centralYNumberSeekbar: NumberSeekbar? = null
 
-    private val paintStick = Paint()
-    private val paintBackground = Paint()
-    private val paintEdit = Paint()
+    private val paintStick = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val paintBackground = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val paintEdit = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
 
     private var stick_state = InvisibleAnalogStick.STICK_STATE.NO_MOVEMENT
@@ -248,8 +249,8 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         paintBackground.style = Paint.Style.FILL
         paintStick.style = Paint.Style.STROKE
         paintEdit.style = Paint.Style.STROKE
-        paintEdit.strokeWidth = 4f
-        paintEdit.pathEffect = DashPathEffect(floatArrayOf(10f, 20f), 0f)
+        paintEdit.strokeWidth = 3f
+        paintEdit.pathEffect = DashPathEffect(floatArrayOf(10f, 16f), 0f)
 
         radius = (attributesMap.get(COLUMN_INT_ELEMENT_RADIUS) as Long).toInt()
         deadZoneRadius = (attributesMap.get(COLUMN_INT_ELEMENT_DEAD_ZONE_RADIUS) as Long).toInt()
@@ -281,9 +282,7 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
             }
         }
 
-        radius_complete = getPercent(radius.toFloat(), 100f) - 2 * thick
-        radius_dead_zone = getPercent(radius.toFloat(), deadZoneRadius.toFloat())
-        radius_analog_stick = getPercent(radius.toFloat(), 20f)
+        updateStickGeometry()
     }
 
     private fun notifyOnMovement(x: Float, y: Float) {
@@ -539,71 +538,56 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
     }
 
     override fun onElementDraw(canvas: Canvas) {
-        // set transparent background
-        paintBackground.setColor(backgroundColor)
-        rect.top = 0f
-        rect.left = 0f
-        rect.right = width.toFloat()
-        rect.bottom = height.toFloat()
-        canvas.drawRect(rect, paintBackground)
+        val density = resources.displayMetrics.density
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val outerR = radius_complete.coerceAtLeast(10f)
+
+        if (Color.alpha(backgroundColor) > 0) {
+            paintBackground.color = backgroundColor
+            rect.set(0f, 0f, w, h)
+            canvas.drawRoundRect(rect, 16f * density, 16f * density, paintBackground)
+        }
 
         val mode = elementController.getMode()
         if (mode === ElementController.Mode.Edit || mode === ElementController.Mode.Select) {
-            // 绘画范围
-            rect.left = 2f
-            rect.top = rect.left
-            rect.right = width - 2f
-            rect.bottom = height - 2f
-            // 边框
-            paintEdit.setColor(editColor)
-            canvas.drawRect(rect, paintEdit)
-
-            paintStick.strokeWidth = thick.toFloat()
-            // draw outer circle
-            if (!isPressed || click_state === InvisibleAnalogStick.CLICK_STATE.SINGLE) {
-                paintStick.setColor(normalColor)
-            } else {
-                paintStick.setColor(pressedColor)
+            if (mode === ElementController.Mode.Select ||
+                (!elementController.isSelectedElement(this) &&
+                    !elementController.isInMultiSelection(this))) {
+                val inset = 1.5f * density
+                rect.set(inset, inset, w - inset, h - inset)
+                paintEdit.color = if (mode === ElementController.Mode.Edit) 0x55FFFFFF else editColor
+                canvas.drawRoundRect(rect, 16f * density, 16f * density, paintEdit)
             }
-            canvas.drawCircle((width / 2).toFloat(), (height / 2).toFloat(), radius_complete, paintStick)
-
-            paintStick.setColor(normalColor)
-            // draw dead zone
-            canvas.drawCircle((width / 2).toFloat(), (height / 2).toFloat(), radius_dead_zone, paintStick)
-
-            paintStick.setColor(normalColor)
-            canvas.drawCircle((width / 2).toFloat(), (height / 2).toFloat(), radius_analog_stick, paintStick)
+            val cx = w * 0.5f
+            val cy = h * 0.5f
+            surfaceRenderer.drawStickBase(
+                canvas, cx, cy, outerR, radius_dead_zone, thick.toFloat(), density,
+                normalColor, pressedColor, backgroundColor, 0f,
+                true, 0f, 0f, currentMaterialTheme
+            )
+            surfaceRenderer.drawStickCap(
+                canvas, cx, cy, maxOf(radius_analog_stick, outerR * 0.27f),
+                thick.toFloat(), density, normalColor, pressedColor, 0f, currentMaterialTheme
+            )
         }
 
-        if (!isPressed) {
-            return
-        }
+        if (!isPressed) return
 
-        paintStick.style = Paint.Style.STROKE
-        paintStick.strokeWidth = thick.toFloat()
-        // draw outer circle
-        if (!isPressed || click_state === InvisibleAnalogStick.CLICK_STATE.SINGLE) {
-            paintStick.setColor(normalColor)
-        } else {
-            paintStick.setColor(pressedColor)
-        }
-        canvas.drawCircle(circleCenterX, circleCenterY, radius_complete, paintStick)
-
-        paintStick.setColor(normalColor)
-        // draw dead zone
-        canvas.drawCircle(circleCenterX, circleCenterY, radius_dead_zone, paintStick)
-
-        // draw stick depending on state
-        when (stick_state) {
-            InvisibleAnalogStick.STICK_STATE.NO_MOVEMENT -> {
-                paintStick.setColor(normalColor)
-                canvas.drawCircle(circleCenterX, circleCenterY, radius_analog_stick, paintStick)
-            }
-            InvisibleAnalogStick.STICK_STATE.MOVED_IN_DEAD_ZONE, InvisibleAnalogStick.STICK_STATE.MOVED_ACTIVE -> {
-                paintStick.setColor(pressedColor)
-                canvas.drawCircle(position_stick_x, position_stick_y, radius_analog_stick, paintStick)
-            }
-        }
+        val isMoving = stick_state === InvisibleAnalogStick.STICK_STATE.MOVED_IN_DEAD_ZONE ||
+            stick_state === InvisibleAnalogStick.STICK_STATE.MOVED_ACTIVE
+        val knobX = if (isMoving) position_stick_x else circleCenterX
+        val knobY = if (isMoving) position_stick_y else circleCenterY
+        val activeProgress = if (isMoving) 0.88f else 0.55f
+        surfaceRenderer.drawStickBase(
+            canvas, circleCenterX, circleCenterY, outerR, radius_dead_zone, thick.toFloat(), density,
+            normalColor, pressedColor, backgroundColor, activeProgress,
+            false, knobX - circleCenterX, knobY - circleCenterY, currentMaterialTheme
+        )
+        surfaceRenderer.drawStickCap(
+            canvas, knobX, knobY, maxOf(radius_analog_stick, outerR * 0.27f),
+            thick.toFloat(), density, normalColor, pressedColor, activeProgress, currentMaterialTheme
+        )
     }
 
     private fun updatePosition(eventTime: Long) {
@@ -712,22 +696,33 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
         middleValueSendHandler = elementController.getSendEventHandler(middleValue)
     }
 
-    fun setElementRadius(radius: Int) {
-        this.radius = radius
-        radius_complete = getPercent(radius.toFloat(), 100f) - 2 * thick
-        radius_dead_zone = getPercent(radius.toFloat(), deadZoneRadius.toFloat())
+    private fun updateStickGeometry() {
+        radius = radius.coerceAtLeast(1)
         radius_analog_stick = getPercent(radius.toFloat(), 20f)
+        // Reserve travel beyond the cap even at the largest supported thickness.
+        val maxThick = ((radius - radius_analog_stick - 1f) / 2f).toInt().coerceAtLeast(0)
+        thick = thick.coerceIn(0, maxThick)
+        radius_complete = radius.toFloat() - 2 * thick
+        val travel = radius_complete - radius_analog_stick
+        radius_dead_zone = getPercent(radius.toFloat(), deadZoneRadius.toFloat())
+            .coerceIn(0f, (travel - 1f).coerceAtLeast(0f))
+    }
+
+    fun setElementRadius(radius: Int) {
+        this.radius = radius.coerceAtMost(minOf(getElementWidth(), getElementHeight()) / 2)
+        updateStickGeometry()
         invalidate()
     }
 
     fun setElementDeadZoneRadius(deadZoneRadius: Int) {
         this.deadZoneRadius = deadZoneRadius
-        radius_dead_zone = getPercent(radius.toFloat(), deadZoneRadius.toFloat())
+        updateStickGeometry()
         invalidate()
     }
 
     fun setElementThick(thick: Int) {
         this.thick = thick
+        updateStickGeometry()
         invalidate()
     }
 
@@ -744,5 +739,50 @@ class InvisibleAnalogStick(attributesMap: Map<String, Any>,
     fun setElementBackgroundColor(backgroundColor: Int) {
         this.backgroundColor = backgroundColor
         invalidate()
+    }
+
+    override fun onCornerResized(newWidth: Int, newHeight: Int) {
+        radius = radius.coerceAtMost(minOf(newWidth, newHeight) / 2)
+        updateStickGeometry()
+        invalidate()
+    }
+
+    override fun getCrownStyle(): CrownElementStyle {
+        return CrownElementStyle(
+            normalColor = normalColor,
+            pressedColor = pressedColor,
+            backgroundColor = backgroundColor,
+            normalTextColor = null,
+            pressedTextColor = null,
+            radius = null,
+            thick = thick,
+            textSizePercent = null
+        )
+    }
+
+    override fun applyCrownStyle(style: CrownElementStyle) {
+        normalColor = style.normalColor
+        pressedColor = style.pressedColor
+        backgroundColor = style.backgroundColor
+        style.thick?.let { thick = it }
+        updateStickGeometry()
+        invalidate()
+        updatePage()
+    }
+
+    override fun getOverallOpacityPercent(): Int {
+        return ((Color.alpha(normalColor) * 100 + 127) / 255).coerceIn(10, 100)
+    }
+
+    override fun setOverallOpacityPercent(percent: Int) {
+        val p = percent.coerceIn(10, 100)
+        val borderAlpha = (p * 255f / 100f).toInt().coerceIn(25, 255)
+        val pressedAlpha = maxOf(borderAlpha, (borderAlpha * 1.15f).toInt().coerceAtMost(255))
+        val bgAlpha = if (Color.alpha(backgroundColor) == 0) 0 else (0x36 * p / 100f).toInt().coerceIn(6, 180)
+        normalColor = (normalColor and 0x00FFFFFF) or (borderAlpha shl 24)
+        pressedColor = (pressedColor and 0x00FFFFFF) or (pressedAlpha shl 24)
+        backgroundColor = (backgroundColor and 0x00FFFFFF) or (bgAlpha shl 24)
+        invalidate()
+        updatePage()
     }
 }

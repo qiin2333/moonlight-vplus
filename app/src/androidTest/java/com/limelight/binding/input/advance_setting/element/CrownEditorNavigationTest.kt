@@ -4,6 +4,7 @@ import android.content.Intent
 import android.view.View
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
+import androidx.core.view.children
 import androidx.test.ext.junit.rules.ActivityScenarioRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -21,6 +22,12 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class CrownEditorNavigationTest {
     @get:Rule val activity = ActivityScenarioRule(ComponentActivity::class.java)
+
+    private fun assertEditorLayers(elements: FrameLayout, editing: Boolean) {
+        val expected = if (editing) 1 else 0
+        assertEquals("Grid layer", expected, elements.children.count { it is EditGridView })
+        assertEquals("Resize layer", expected, elements.children.count { it is CrownResizeOverlayView })
+    }
 
     /** A real Crown controller hosted without starting a streaming connection. */
     @Suppress("DEPRECATION")
@@ -62,7 +69,7 @@ class CrownEditorNavigationTest {
             val editor = manager.elementController!!
             val pages = manager.superPagesController!!
             editor.enterEditMode { returnedToGameMenu++ }
-            assertEquals(2, elements.childCount)
+            assertEditorLayers(elements, editing = true)
             pages.returnOperation()
             pages.pageNow.endAnimator()
             assertNotNull(pages.pageNow.findViewById<View>(R.id.page_edit_exit_edit_mode))
@@ -81,7 +88,7 @@ class CrownEditorNavigationTest {
             val pages = manager.superPagesController!!
             assertEquals(1, returnedToGameMenu)
             assertEquals(Game.BackKeyMenuMode.GAME_MENU, game.getCurrentBackKeyMenuMode())
-            assertEquals(1, elements.childCount)
+            assertEditorLayers(elements, editing = false)
             assertEquals(pages.pageNull, pages.pageNow)
             assertNull(pages.pageNow.findViewById<View>(R.id.page_super_menu_edit_mode))
             manager.superConfigDatabaseHelper?.close()
@@ -110,7 +117,7 @@ class CrownEditorNavigationTest {
             pages.pageNow.endAnimator()
             val editPage: SuperPageLayout = pages.pageNow
             assertNotNull(editPage.findViewById<View>(R.id.page_edit_exit_edit_mode))
-            assertEquals(2, elements.childCount)
+            assertEditorLayers(elements, editing = true)
             editPage.findViewById<View>(R.id.page_edit_exit_edit_mode).performClick()
         }
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
@@ -119,7 +126,7 @@ class CrownEditorNavigationTest {
             pages.pageNow.endAnimator()
             assertNotNull(pages.pageNow.findViewById<View>(R.id.page_super_menu_edit_mode))
             assertEquals(Game.BackKeyMenuMode.CROWN_MODE, game.getCurrentBackKeyMenuMode())
-            assertEquals(1, elements.childCount)
+            assertEditorLayers(elements, editing = false)
             manager.superConfigDatabaseHelper?.close()
         }
     }

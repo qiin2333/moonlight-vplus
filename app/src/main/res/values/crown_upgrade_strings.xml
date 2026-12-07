@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crown_theme_frosted">Frosted Glass</string>
+    <string name="crown_theme_stealth">Stealth Outline</string>
+    <string name="crown_theme_cyber">Cyber Glow</string>
+    <string name="crown_theme_tactile">Tactile Cap</string>
+    <string name="crown_theme_section">Material Theme</string>
+    <string name="crown_theme_applied">Applied %1$s theme</string>
+    <string name="crown_idle_fade_switch">Idle auto-fade</string>
+    <string name="crown_idle_fade_summary">Dim buttons after 3 seconds without touching a quick control. Touch a quick control to restore brightness.</string>
+    <string name="crown_bundle_canvas_too_small">The canvas is too small for a template</string>
+    <string name="crown_expand_toolbar">Expand editing toolbar</string>
+    <string name="crown_collapse_toolbar">Collapse editing toolbar</string>
+    <string name="crown_safe_area_switch">Safe area warnings</string>
+    <string name="crown_safe_area_summary">Highlight camera cutouts and gesture zones</string>
+
+    <string name="crown_toolbar_add">Add</string>
+    <string name="crown_toolbar_multiselect">Multi</string>
+    <string name="crown_toolbar_tap_bind">Quick Bind</string>
+    <string name="crown_toolbar_theme">Theme</string>
+    <string name="crown_toolbar_undo">Undo</string>
+    <string name="crown_toolbar_redo">Redo</string>
+    <string name="crown_toolbar_done">Done</string>
+
+    <string name="crown_ctx_bind">Key</string>
+    <string name="crown_ctx_size">Size</string>
+    <string name="crown_ctx_brush">Brush</string>
+    <string name="crown_ctx_copy">Copy</string>
+    <string name="crown_ctx_delete">Delete</string>
+    <string name="crown_ctx_more">More</string>
+    <string name="crown_back">‹ Back</string>
+
+    <string name="crown_brush_armed">Style copied — tap any control to apply</string>
+    <string name="crown_brush_applied">Style applied</string>
+    <string name="crown_brush_cancelled">Style brush cancelled</string>
+
+    <string name="crown_popover_size">Width / Size</string>
+    <string name="crown_popover_opacity">Opacity</string>
+    <string name="crown_popover_aspect_lock">Lock Aspect</string>
+    <string name="crown_popover_radius">Corner</string>
+    <string name="crown_radius_sharp">Sharp</string>
+    <string name="crown_radius_pill">Soft</string>
+    <string name="crown_radius_round">Round</string>
+
+    <string name="crown_multi_count">%1$d selected</string>
+    <string name="crown_multi_align_left">Align L</string>
+    <string name="crown_multi_align_bottom">Align B</string>
+    <string name="crown_multi_distribute_h">Dist H</string>
+    <string name="crown_multi_distribute_v">Dist V</string>
+    <string name="crown_multi_mirror">Mirror</string>
+    <string name="crown_multi_popup_align">Align</string>
+    <string name="crown_multi_popup_size">Size</string>
+    <string name="crown_multi_popup_appearance">Look</string>
+    <string name="crown_multi_fill_short">Fill</string>
+    <string name="crown_multi_layout_row">Row</string>
+    <string name="crown_multi_layout_col">Column</string>
+    <string name="crown_multi_layout_grid">Grid</string>
+    <string name="crown_multi_fine_align">Fine Align</string>
+    <string name="crown_multi_sync_style">Sync Style</string>
+    <string name="crown_multi_quick_fill">Quick Fill</string>
+    <string name="crown_fill_1234">1-2-3-4</string>
+    <string name="crown_fill_qwer">Q-W-E-R</string>
+    <string name="crown_fill_f1f4">F1-F4</string>
+    <string name="crown_fill_abxy">A-B-X-Y</string>
+    <string name="crown_multi_fill_applied">Filled %1$d controls</string>
+    <string name="crown_multi_unify_opacity">Opacity</string>
+    <string name="crown_multi_same_size">Same Size</string>
+    <string name="crown_multi_center_h">Center H</string>
+    <string name="crown_multi_center_v">Center V</string>
+    <string name="crown_multi_copy">Copy</string>
+    <string name="crown_multi_delete">Delete</string>
+    <string name="crown_multi_scale_up">+10%</string>
+    <string name="crown_multi_scale_down">-10%</string>
+    <string name="crown_multi_exit">Exit</string>
+    <string name="crown_multi_mirrored">Mirrored %1$d controls</string>
+
+    <string name="crown_bind_hint">Tap a canvas button, then tap a key below</string>
+    <string name="crown_bind_full_keyboard">All Keys…</string>
+    <string name="crown_bind_applied">Bound to %1$s</string>
+    <string name="crown_bind_unsupported">This control does not support quick binding</string>
+
+    <string name="crown_edit_section_bundles">Quick Bundles</string>
+    <string name="crown_bundle_gamepad">Gamepad Standard Bundle</string>
+    <string name="crown_bundle_fps">FPS / TPS Mouse-Key Bundle</string>
+    <string name="crown_bundle_moba">MOBA / ARPG Skill Bundle</string>
+    <string name="crown_bundle_desktop">Desktop Shortcut Bundle</string>
+    <string name="crown_bundle_added">Added %1$s</string>
+
+    <string name="crown_toolbar_grid">Grid</string>
+    <string name="crown_ctx_icon">Icon</string>
+    <string name="crown_icon_title">Icon &amp; Content</string>
+    <string name="crown_content_mode_text">Text</string>
+    <string name="crown_content_mode_icon">Icon</string>
+    <string name="crown_content_mode_icon_text">Icon+Key</string>
+    <string name="crown_theme_upgrade_classic">Upgrade classic controls</string>
+    <string name="crown_multi_align_right">Align R</string>
+    <string name="crown_multi_align_top">Align T</string>
+
+    <string name="crown_inspector_advanced">Advanced Appearance &amp; Coords</string>
+    <string name="crown_inspector_apply_all">Apply Style to All</string>
+    <string name="crown_inspector_apply_same_type">Apply Style to Same Type</string>
+    <string name="crown_style_applied_count">Applied style to %1$d controls</string>
+</resources>
