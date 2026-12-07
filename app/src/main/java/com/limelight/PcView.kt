@@ -2560,16 +2560,21 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         startActivity(intent)
     }
 
-    private suspend fun resolveQuickStartApp(computer: ComputerDetails): NvApp? = withContext(Dispatchers.IO) {
-        if (computer.runningGameId != 0) getNvAppById(computer.runningGameId, computer.uuid!!)
-        else getDefaultQuickStartApp(computer)
-    }
+    private suspend fun resolveQuickStartApp(computer: ComputerDetails, secondaryScreen: Boolean): NvApp? =
+        withContext(Dispatchers.IO) {
+            val runningGameId = computer.runningGameId
+            when {
+                runningGameId == 0 -> getDefaultQuickStartApp(computer)
+                secondaryScreen -> resolveRunningApp(runningGameId, computer.uuid!!)
+                else -> getNvAppById(runningGameId, computer.uuid!!)
+            }
+        }
 
     private fun quickStartOnRoute(computer: ComputerDetails, secondaryScreen: Boolean = false,
                                   verifiedLan: LanEnrolledHostRoute.Result.VerifiedLan? = null) {
         val binder = managerBinder ?: return
         uiScope.launch {
-            val app = resolveQuickStartApp(computer)
+            val app = resolveQuickStartApp(computer, secondaryScreen)
             if (!inForeground || verifiedLan?.isCurrent() == false) return@launch
             if (app == null) {
                 showToast(getString(R.string.quick_start_load_app_list_first))
@@ -2678,6 +2683,9 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         }
         return AppCacheManager(this).getAppInfo(uuid, appId)
     }
+
+    private fun resolveRunningApp(appId: Int, uuid: String): NvApp =
+        getNvAppById(appId, uuid) ?: NvApp("app", appId, false)
 
     private fun restoreLastSession() {
         if (managerBinder == null) {
@@ -3247,10 +3255,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             showToast(getString(R.string.no_online_computer_with_running_game))
             return
         }
-        var app = getNvAppById(details.runningGameId, details.uuid!!)
-        if (app == null) {
-            app = NvApp("app", details.runningGameId, false)
-        }
+        val app = resolveRunningApp(details.runningGameId, details.uuid!!)
         val binder = managerBinder!!
         uiScope.launch {
             if (PairStatePreflight.isConfirmedNotPaired(details, binder, "Resume session")) {
@@ -3721,7 +3726,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             return
         }
         val app = withContext(Dispatchers.IO) {
-            if (runningGame != 0) getNvAppById(runningGame, uuid) ?: NvApp("app", runningGame, false)
+            if (runningGame != 0) resolveRunningApp(runningGame, uuid)
             else getDefaultQuickStartApp(live)
         }
         if (!isCurrent()) return
