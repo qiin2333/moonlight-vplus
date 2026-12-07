@@ -2827,123 +2827,92 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     fun alignMultiSelectionLeft() {
         if (multiSelection.size < 2) return
-        val db = controllerManager.superConfigDatabaseHelper ?: return
-        val before = historyManager.captureConfigSnapshot(db, currentConfigId)
-        val minLeft = multiSelection.minOf { it.getElementCentralX() - it.getElementWidth() / 2 }
-        for (el in multiSelection) {
-            el.setElementCentralX(minLeft + el.getElementWidth() / 2)
-            el.updatePage()
-            el.save()
-            el.persistCrownLayoutExtras()
-        }
-        val after = historyManager.captureConfigSnapshot(db, currentConfigId)
-        historyManager.commitFullConfig(before, after, selectedElement?.elementId)
-        floatingToolbarController.refresh()
+        val left = multiSelection.minOf { it.getElementCentralX() - it.getElementWidth() / 2 }
+        moveSelectedElements { el -> Pair(left + el.getElementWidth() / 2, el.getElementCentralY()) }
     }
 
     fun alignMultiSelectionBottom() {
         if (multiSelection.size < 2) return
-        val db = controllerManager.superConfigDatabaseHelper ?: return
-        val before = historyManager.captureConfigSnapshot(db, currentConfigId)
-        val maxBottom = multiSelection.maxOf { it.getElementCentralY() + it.getElementHeight() / 2 }
-        for (el in multiSelection) {
-            el.setElementCentralY(maxBottom - el.getElementHeight() / 2)
-            el.updatePage()
-            el.save()
-            el.persistCrownLayoutExtras()
-        }
-        val after = historyManager.captureConfigSnapshot(db, currentConfigId)
-        historyManager.commitFullConfig(before, after, selectedElement?.elementId)
-        floatingToolbarController.refresh()
+        val bottom = multiSelection.maxOf { it.getElementCentralY() + (it.getElementHeight() + 1) / 2 }
+        moveSelectedElements { el -> Pair(el.getElementCentralX(), bottom - (el.getElementHeight() + 1) / 2) }
     }
 
     fun alignMultiSelectionTop() {
         if (multiSelection.size < 2) return
-        val db = controllerManager.superConfigDatabaseHelper ?: return
-        val before = historyManager.captureConfigSnapshot(db, currentConfigId)
-        val minTop = multiSelection.minOf { it.getElementCentralY() - it.getElementHeight() / 2 }
-        for (el in multiSelection) {
-            el.setElementCentralY(minTop + el.getElementHeight() / 2)
-            el.updatePage()
-            el.save()
-            el.persistCrownLayoutExtras()
-        }
-        val after = historyManager.captureConfigSnapshot(db, currentConfigId)
-        historyManager.commitFullConfig(before, after, selectedElement?.elementId)
-        floatingToolbarController.refresh()
+        val top = multiSelection.minOf { it.getElementCentralY() - it.getElementHeight() / 2 }
+        moveSelectedElements { el -> Pair(el.getElementCentralX(), top + el.getElementHeight() / 2) }
     }
 
     fun alignMultiSelectionRight() {
         if (multiSelection.size < 2) return
-        val db = controllerManager.superConfigDatabaseHelper ?: return
-        val before = historyManager.captureConfigSnapshot(db, currentConfigId)
-        val maxRight = multiSelection.maxOf { it.getElementCentralX() + it.getElementWidth() / 2 }
-        for (el in multiSelection) {
-            el.setElementCentralX(maxRight - el.getElementWidth() / 2)
-            el.updatePage()
-            el.save()
-            el.persistCrownLayoutExtras()
-        }
-        val after = historyManager.captureConfigSnapshot(db, currentConfigId)
-        historyManager.commitFullConfig(before, after, selectedElement?.elementId)
-        floatingToolbarController.refresh()
+        val right = multiSelection.maxOf { it.getElementCentralX() + (it.getElementWidth() + 1) / 2 }
+        moveSelectedElements { el -> Pair(right - (el.getElementWidth() + 1) / 2, el.getElementCentralY()) }
     }
 
-    fun distributeMultiSelectionHorizontally() {
-        if (multiSelection.size < 3) return
-        val db = controllerManager.superConfigDatabaseHelper ?: return
-        val before = historyManager.captureConfigSnapshot(db, currentConfigId)
-        val sorted = multiSelection.sortedBy { it.getElementCentralX() }
-        val startX = sorted.first().getElementCentralX().toFloat()
-        val endX = sorted.last().getElementCentralX().toFloat()
-        val step = (endX - startX) / (sorted.size - 1)
-        for (i in 1 until sorted.size - 1) {
-            val el = sorted[i]
-            el.setElementCentralX((startX + step * i).roundToInt())
-            el.updatePage()
-            el.save()
-            el.persistCrownLayoutExtras()
-        }
-        val after = historyManager.captureConfigSnapshot(db, currentConfigId)
-        historyManager.commitFullConfig(before, after, selectedElement?.elementId)
-        floatingToolbarController.refresh()
-    }
+    fun distributeMultiSelectionHorizontally() = distributeMultiSelection(horizontal = true)
 
-    fun distributeMultiSelectionVertically() {
+    fun distributeMultiSelectionVertically() = distributeMultiSelection(horizontal = false)
+
+    private fun distributeMultiSelection(horizontal: Boolean) {
         if (multiSelection.size < 3) return
-        val db = controllerManager.superConfigDatabaseHelper ?: return
-        val before = historyManager.captureConfigSnapshot(db, currentConfigId)
-        val sorted = multiSelection.sortedBy { it.getElementCentralY() }
-        val startY = sorted.first().getElementCentralY().toFloat()
-        val endY = sorted.last().getElementCentralY().toFloat()
-        val step = (endY - startY) / (sorted.size - 1)
-        for (i in 1 until sorted.size - 1) {
-            val el = sorted[i]
-            el.setElementCentralY((startY + step * i).roundToInt())
-            el.updatePage()
-            el.save()
-            el.persistCrownLayoutExtras()
-        }
-        val after = historyManager.captureConfigSnapshot(db, currentConfigId)
-        historyManager.commitFullConfig(before, after, selectedElement?.elementId)
-        floatingToolbarController.refresh()
+        fun center(el: Element) = if (horizontal) el.getElementCentralX() else el.getElementCentralY()
+        val sorted = multiSelection.sortedBy(::center)
+        val start = center(sorted.first())
+        val step = (center(sorted.last()) - start).toFloat() / sorted.lastIndex
+        val targets = sorted.mapIndexed { index, el ->
+            val target = (start + step * index).roundToInt()
+            el to if (horizontal) Pair(target, el.getElementCentralY()) else Pair(el.getElementCentralX(), target)
+        }.toMap()
+        applyLayoutPositions(targets)
     }
 
     fun mirrorMultiSelectionHorizontally() {
         if (multiSelection.isEmpty()) return
-        val db = controllerManager.superConfigDatabaseHelper ?: return
-        val before = historyManager.captureConfigSnapshot(db, currentConfigId)
         val canvasW = elementsLayout.width.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels
-        for (el in multiSelection) {
-            el.setElementCentralX(canvasW - el.getElementCentralX())
+        val byId = multiSelection.associateBy { it.elementId }
+        val targets = CrownBatchOps.mirrorX(multiSelection.mapNotNull(::batchItem), canvasW)
+        if (applyLayoutPositions(targets.mapNotNull { placement ->
+                byId[placement.id]?.let { it to Pair(placement.centralX, placement.centralY) }
+            }.toMap())) {
+            showToast(context.getString(R.string.crown_multi_mirrored, multiSelection.size))
+        }
+    }
+
+    private fun moveSelectedElements(position: (Element) -> Pair<Int, Int>) =
+        applyLayoutPositions(multiSelection.associateWith(position))
+
+    private fun batchItem(el: Element): CrownBatchOps.Item? {
+        val id = el.elementId ?: return null
+        return CrownBatchOps.Item(id, el.elementType, el.getElementCentralX(), el.getElementCentralY(),
+            el.getElementWidth(), el.getElementHeight())
+    }
+
+    private fun applyLayoutPositions(targets: Map<Element, Pair<Int, Int>>): Boolean {
+        if (targets.isEmpty()) return false
+        val db = controllerManager.superConfigDatabaseHelper ?: return false
+        val before = historyManager.captureConfigSnapshot(db, currentConfigId)
+        val visited = HashSet<Element>()
+        fun move(el: Element, x: Int, y: Int) {
+            if (!visited.add(el)) return
+            val oldX = el.getElementCentralX()
+            val oldY = el.getElementCentralY()
+            el.applySnappedCentralPosition(x, y)
+            val dx = el.getElementCentralX() - oldX
+            val dy = el.getElementCentralY() - oldY
+            if (dx == 0 && dy == 0) return
             el.updatePage()
             el.save()
             el.persistCrownLayoutExtras()
+            (el as? GroupButton)?.positionFollowers()?.forEach { child ->
+                // A selected child has its own target. Apply that target exactly once.
+                if (child !in targets) move(child, child.getElementCentralX() + dx, child.getElementCentralY() + dy)
+            }
         }
+        for ((el, position) in targets) move(el, position.first, position.second)
         val after = historyManager.captureConfigSnapshot(db, currentConfigId)
         historyManager.commitFullConfig(before, after, selectedElement?.elementId)
         floatingToolbarController.refresh()
-        showToast(context.getString(R.string.crown_multi_mirrored, multiSelection.size))
+        return true
     }
 
     fun unifyMultiSelectionOpacity() {
@@ -3240,70 +3209,33 @@ class ElementController(private val controllerManager: ControllerManager, layout
     private fun layoutMultiSelection(mode: LayoutMode) {
         if (multiSelection.size < 2) return
         if (mode == LayoutMode.GRID && multiSelection.size < 4) return
-        val db = controllerManager.superConfigDatabaseHelper ?: return
         val canvasW = elementsLayout.width.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels
         val canvasH = elementsLayout.height.takeIf { it > 0 } ?: context.resources.displayMetrics.heightPixels
         val gap = dp(10)
-        val before = historyManager.captureConfigSnapshot(db, currentConfigId)
-
-        val items = multiSelection.mapNotNull { el ->
-            val id = el.elementId ?: return@mapNotNull null
-            CrownBatchOps.Item(
-                id, el.elementType, el.getElementCentralX(), el.getElementCentralY(),
-                el.getElementWidth(), el.getElementHeight()
-            )
-        }
+        val items = multiSelection.mapNotNull(::batchItem)
         val placements = when (mode) {
             LayoutMode.ROW -> CrownBatchOps.layoutRow(items, canvasW, canvasH, gap)
             LayoutMode.COLUMN -> CrownBatchOps.layoutColumn(items, canvasW, canvasH, gap)
             LayoutMode.GRID -> CrownBatchOps.layoutGrid(items, canvasW, canvasH, gap)
         }
         val byId = multiSelection.associateBy { it.elementId }
-        for (placement in placements) {
-            val el = byId[placement.id] ?: continue
-            el.applySnappedCentralPosition(placement.centralX, placement.centralY)
-            el.updatePage()
-            el.save()
-            el.persistCrownLayoutExtras()
-        }
-
-        val after = historyManager.captureConfigSnapshot(db, currentConfigId)
-        historyManager.commitFullConfig(before, after, selectedElement?.elementId)
-        floatingToolbarController.refresh()
+        applyLayoutPositions(placements.mapNotNull { placement ->
+            byId[placement.id]?.let { it to Pair(placement.centralX, placement.centralY) }
+        }.toMap())
     }
 
     fun alignMultiSelectionCenterH() {
         if (multiSelection.size < 2) return
-        val db = controllerManager.superConfigDatabaseHelper ?: return
-        val before = historyManager.captureConfigSnapshot(db, currentConfigId)
-        val center = (multiSelection.minOf { it.getElementCentralX() - it.getElementWidth() / 2f } +
-            multiSelection.maxOf { it.getElementCentralX() + it.getElementWidth() / 2f }) / 2f
-        for (el in multiSelection) {
-            el.setElementCentralX(center.roundToInt())
-            el.updatePage()
-            el.save()
-            el.persistCrownLayoutExtras()
-        }
-        val after = historyManager.captureConfigSnapshot(db, currentConfigId)
-        historyManager.commitFullConfig(before, after, selectedElement?.elementId)
-        floatingToolbarController.refresh()
+        val center = (multiSelection.minOf { it.getElementCentralX() - it.getElementWidth() / 2 } +
+            multiSelection.maxOf { it.getElementCentralX() + (it.getElementWidth() + 1) / 2 }) / 2f
+        moveSelectedElements { el -> Pair(center.roundToInt(), el.getElementCentralY()) }
     }
 
     fun alignMultiSelectionCenterV() {
         if (multiSelection.size < 2) return
-        val db = controllerManager.superConfigDatabaseHelper ?: return
-        val before = historyManager.captureConfigSnapshot(db, currentConfigId)
-        val center = (multiSelection.minOf { it.getElementCentralY() - it.getElementHeight() / 2f } +
-            multiSelection.maxOf { it.getElementCentralY() + it.getElementHeight() / 2f }) / 2f
-        for (el in multiSelection) {
-            el.setElementCentralY(center.roundToInt())
-            el.updatePage()
-            el.save()
-            el.persistCrownLayoutExtras()
-        }
-        val after = historyManager.captureConfigSnapshot(db, currentConfigId)
-        historyManager.commitFullConfig(before, after, selectedElement?.elementId)
-        floatingToolbarController.refresh()
+        val center = (multiSelection.minOf { it.getElementCentralY() - it.getElementHeight() / 2 } +
+            multiSelection.maxOf { it.getElementCentralY() + (it.getElementHeight() + 1) / 2 }) / 2f
+        moveSelectedElements { el -> Pair(el.getElementCentralX(), center.roundToInt()) }
     }
 
     fun unifyMultiSelectionSize() {
