@@ -1513,11 +1513,11 @@ class ComputerManagerService : Service() {
                                 }
                                 if (appList.isNotEmpty() && (list.isNotEmpty() || emptyAppListResponses >= EMPTY_LIST_THRESHOLD)) {
                                     if (list.isNotEmpty()) emptyAppListResponses = 0
-                                    val initial = !receivedAppList
-                                    publishAppList(uuid, appList)
-                                    if (initial && onInitialRead != null) {
+                                    // Publishing can make AppView replace this poller. Queue success first.
+                                    if (!receivedAppList && onInitialRead != null) {
                                         request.host.serverCert?.let { onInitialRead(InitialAppListRead.Loaded(it)) }
                                     }
+                                    publishAppList(uuid, appList)
                                 } else if (appList.isEmpty()) {
                                     LimeLog.warning("Null app list received from $uuid")
                                 }
