@@ -28,6 +28,7 @@ internal class HardwareTouchpadGesture {
             cancel(sendCancel)
             if (cancelPending || (!systemPointer && !captureActive)) return
         }
+        val allowContactContinuation = !systemPointer && captureActive
         val contactsAfter = when (action) {
             MotionEvent.ACTION_DOWN -> {
                 if (contactsDown || (owner != null && owner != deviceId)) cancel(sendCancel)
@@ -36,7 +37,10 @@ internal class HardwareTouchpadGesture {
             }
             MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_MOVE,
             MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP -> {
-                if (!ownsContacts(deviceId)) return
+                // Captured devices can start reporting mid-gesture. A missing or failed
+                // first frame must not block subsequent contacts from the same device.
+                if (!ownsContacts(deviceId) &&
+                    (!allowContactContinuation || (owner != null && owner != deviceId))) return
                 action != MotionEvent.ACTION_UP
             }
             MotionEvent.ACTION_BUTTON_PRESS, MotionEvent.ACTION_BUTTON_RELEASE -> {
@@ -57,7 +61,9 @@ internal class HardwareTouchpadGesture {
             contactsDown = contactsAfter
             // Every raw frame carries the current physical button state, even the final UP.
             owner = if (contactsDown || primaryButtonDown) deviceId else null
-        } else if (owner == deviceId) {
+        } else if (owner == deviceId && (!allowContactContinuation ||
+                action == MotionEvent.ACTION_POINTER_UP || action == MotionEvent.ACTION_UP ||
+                action == MotionEvent.ACTION_BUTTON_RELEASE)) {
             cancel(sendCancel)
         }
     }

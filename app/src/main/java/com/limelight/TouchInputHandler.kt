@@ -1678,9 +1678,13 @@ class TouchInputHandler(private val game: Game) {
 
     @RequiresApi(34)
     private fun handleSystemTouchpadScroll(view: View?, event: MotionEvent) {
-        if (event.actionMasked != MotionEvent.ACTION_MOVE || hardwareTouchpadGesture.ownsContacts(event.deviceId)) {
+        val ownsContacts = hardwareTouchpadGesture.ownsContacts(event.deviceId)
+        if (event.actionMasked != MotionEvent.ACTION_MOVE || ownsContacts) {
             systemScrollX.reset()
             systemScrollY.reset()
+            if (!ownsContacts && event.actionMasked == MotionEvent.ACTION_SCROLL) {
+                sendMouseScroll(event)
+            }
             return
         }
         val conn = game.conn ?: return
