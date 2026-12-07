@@ -40,6 +40,7 @@ import com.limelight.networkquality.StreamNetworkRecommendation
 import com.limelight.networkquality.StreamNetworkTestResult
 import com.limelight.networkquality.supportsNetworkQualityProbe
 import com.limelight.computers.HostRouteLauncher
+import com.limelight.computers.currentReachableRoutes
 import com.limelight.grid.PcGridAdapter
 import com.limelight.grid.assets.DiskAssetLoader
 import com.limelight.nvstream.http.ComputerDetails
@@ -2587,9 +2588,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         val failed = RouteEndpoint.fromLegacy(ComputerDetails.AddressTuple(address,
             data.getIntExtra(AppView.SELECTED_PORT_EXTRA, 0))) ?: return
         val certificate = data.getByteArrayExtra(AppView.INITIAL_ROUTE_CERT_EXTRA) ?: return
-        val action = if (data.getBooleanExtra(AppView.SHOW_HIDDEN_APPS_EXTRA, false)) {
-            DirectHostAction.FULL_APP_LIST
-        } else DirectHostAction.APP_LIST
+        val showHiddenApps = data.getBooleanExtra(AppView.SHOW_HIDDEN_APPS_EXTRA, false)
         val failedDirect = data.getBooleanExtra(AppView.STRICT_DIRECT_EXTRA, false)
         fun currentHost() = binder.getComputerSnapshot(uuid)?.takeIf {
             it.preferredRoute == null && it.pairState != PairState.NOT_PAIRED &&
@@ -2598,43 +2597,48 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
 
         if (directConnectPending || HostRouteLauncher.isRunning(this)) return
         val host = currentHost() ?: return showToast(getString(R.string.lost_connection))
+        fun latestHost() = currentHost()?.takeIf { it.routeNetworkGeneration == host.routeNetworkGeneration }
+        fun canContinue() = inForeground && !isFinishing && !isDestroyed && managerBinder === binder
+
         directConnectPending = true
         val job = uiScope.launch(start = CoroutineStart.LAZY) {
-            val (results, canTryDirect) = try {
+            val canTryDirect = try {
                 val opening = coroutineContext[Job]
-                HostRouteLauncher.withProgress(this@PcView, onCancel = { opening?.cancel() }) {
-                    val routes = binder.probeRoutes(uuid, excluding = failed, includeTemporaryDirect = false)
-                    val direct = routes.none { it.reachable } && !failedDirect &&
-                        LanDirectRuntime.isFeatureEnabled() && withContext(Dispatchers.IO) {
-                            LanEnrolledHostRoute.hasEnrollment(applicationContext, host)
-                        }
-                    routes to direct
+                val results = HostRouteLauncher.withProgress(this@PcView, onCancel = { opening?.cancel() }) {
+                    binder.probeRoutes(uuid, excluding = failed, includeTemporaryDirect = false)
+                }
+                if (!canContinue()) return@launch
+                val current = latestHost()
+                if (current == null) {
+                    showToast(getString(R.string.lost_connection))
+                    return@launch
+                }
+                val reachable = results.currentReachableRoutes(current).mapNotNull { it.computer }
+                val lan = reachable.firstNotNullOfOrNull { candidate ->
+                    LanEnrolledHostRoute.fromPolledLan(applicationContext, candidate)?.let { candidate to it }
+                }
+                val candidate = lan?.first ?: reachable.firstOrNull()
+                if (candidate != null) {
+                    openAppList(candidate, newlyPaired = false, showHiddenGames = showHiddenApps,
+                        verifiedLan = lan?.second, retriedRoute = true)
+                    return@launch
+                }
+                !failedDirect && LanDirectRuntime.isFeatureEnabled() && withContext(Dispatchers.IO) {
+                    LanEnrolledHostRoute.hasEnrollment(applicationContext, current)
                 }
             } finally {
                 directConnectPending = false
                 appListRecoveryJob = null
             }
-            if (!inForeground || isFinishing || isDestroyed || managerBinder !== binder) return@launch
-            val current = currentHost()
-            if (current == null || current.routeNetworkGeneration != host.routeNetworkGeneration) {
+            if (!canContinue()) return@launch
+            val current = latestHost()
+            if (!canTryDirect || current == null) {
                 showToast(getString(R.string.lost_connection))
                 return@launch
             }
-            val reachable = results.filter { it.isCurrentFor(current) }
-                .mapNotNull { it.computer }
-                .sortedBy { it.activeAddress != current.activeAddress }
-            val lan = reachable.firstNotNullOfOrNull { candidate ->
-                LanEnrolledHostRoute.fromPolledLan(applicationContext, candidate)?.let { candidate to it }
-            }
-            val showHiddenApps = action == DirectHostAction.FULL_APP_LIST
-            val candidate = lan?.first ?: reachable.firstOrNull()
-            if (candidate != null) {
-                openAppList(candidate, newlyPaired = false, showHiddenGames = showHiddenApps,
-                    verifiedLan = lan?.second, retriedRoute = true)
-            } else if (canTryDirect) {
-                openRemoteHost(current, action, onFailure = { showToast(getString(R.string.lost_connection)) },
-                    retriedAppListRoute = true)
-            } else showToast(getString(R.string.lost_connection))
+            val action = if (showHiddenApps) DirectHostAction.FULL_APP_LIST else DirectHostAction.APP_LIST
+            openRemoteHost(current, action, onFailure = { showToast(getString(R.string.lost_connection)) },
+                retriedAppListRoute = true)
         }
         appListRecoveryJob = job
         job.start()

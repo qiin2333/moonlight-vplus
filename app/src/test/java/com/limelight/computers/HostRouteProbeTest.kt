@@ -214,6 +214,22 @@ class HostRouteProbeTest {
         assertFalse(verifiedRouteResult(host, route, reply).reachable)
     }
 
+    @Test fun routeSelectionIgnoresAReachableResultAfterItsRouteIsRemoved() {
+        val primaryRoute = HostRoute(primary, httpsPort = 4810)
+        val backupRoute = HostRoute(secondary, httpsPort = 4910)
+        val host = hostAt(primary, 4810).apply {
+            serverCert = certificate
+            recordRoute(backupRoute)
+        }
+        val backup = verifiedRouteResult(host, backupRoute, trustedReply(secondary, 4910))
+        val active = verifiedRouteResult(host, primaryRoute, trustedReply(primary, 4810))
+
+        assertEquals(listOf(active, backup), listOf(backup, active).currentReachableRoutes(host))
+        host.savedRoutes = emptyList()
+        assertEquals(listOf(active), listOf(backup, active).currentReachableRoutes(host))
+        assertTrue(listOf(backup).currentReachableRoutes(host).isEmpty())
+    }
+
     @Test fun rePairingAcceptsOnlyTheSameHostAndAnAuthenticatedPairState() {
         val host = hostAt(primary, 4810).apply {
             serverCert = certificate

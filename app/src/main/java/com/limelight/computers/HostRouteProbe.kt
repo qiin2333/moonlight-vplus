@@ -49,6 +49,11 @@ data class RouteProbeResult(
 internal fun isProbePortCurrent(current: Int, initial: Int, observed: Int): Boolean =
     current == initial || current == observed
 
+internal fun List<RouteProbeResult>.currentReachableRoutes(host: ComputerDetails): List<RouteProbeResult> {
+    val active = RouteEndpoint.fromLegacy(host.activeAddress)
+    return filter { it.reachable && it.isCurrentFor(host) }.sortedBy { it.route.endpoint != active }
+}
+
 internal fun canPollAppList(host: ComputerDetails, sessionRoute: HostRoute?): Boolean {
     if (sessionRoute == null) {
         return host.state == ComputerDetails.State.ONLINE && host.pairState == PairingManager.PairState.PAIRED
