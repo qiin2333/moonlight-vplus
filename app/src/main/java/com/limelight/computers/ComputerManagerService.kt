@@ -1481,7 +1481,7 @@ class ComputerManagerService : Service() {
             emitComputerUpdate(computer)
         }
 
-        fun start() {
+        internal fun start(onInitialRead: ((InitialAppListRead) -> Unit)? = null) {
             if (job?.isActive == true) return
             job = serviceScope.launch {
                 var emptyAppListResponses = 0
@@ -1513,6 +1513,10 @@ class ComputerManagerService : Service() {
                                 }
                                 if (appList.isNotEmpty() && (list.isNotEmpty() || emptyAppListResponses >= EMPTY_LIST_THRESHOLD)) {
                                     if (list.isNotEmpty()) emptyAppListResponses = 0
+                                    // Publishing can make AppView replace this poller. Queue success first.
+                                    if (!receivedAppList && onInitialRead != null) {
+                                        request.host.serverCert?.let { onInitialRead(InitialAppListRead.Loaded(it)) }
+                                    }
                                     publishAppList(uuid, appList)
                                 } else if (appList.isEmpty()) {
                                     LimeLog.warning("Null app list received from $uuid")
@@ -1527,6 +1531,9 @@ class ComputerManagerService : Service() {
                         }
                         e.printStackTrace()
                     } catch (e: IOException) {
+                        if (!receivedAppList && isCurrent(request) && e.isAppListTransportFailure()) {
+                            onInitialRead?.invoke(InitialAppListRead.TransportFailed)
+                        }
                         e.printStackTrace()
                     } catch (e: XmlPullParserException) {
                         e.printStackTrace()

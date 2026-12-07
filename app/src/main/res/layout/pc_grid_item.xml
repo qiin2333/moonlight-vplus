@@ -130,6 +130,23 @@
             android:orientation="horizontal"
             android:visibility="gone">
 
+            <TextView
+                android:id="@+id/grid_p2p_badge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/pc_p2p_badge_bg"
+                android:fontFamily="sans-serif-medium"
+                android:importantForAccessibility="no"
+                android:paddingStart="5dp"
+                android:paddingEnd="5dp"
+                android:paddingTop="1dp"
+                android:paddingBottom="1dp"
+                android:text="@string/pc_p2p_badge"
+                android:textColor="@color/pc_item_text_primary"
+                android:textSize="10sp"
+                android:visibility="gone" />
+
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/grid_route_icon"
                 android:layout_width="13dp"

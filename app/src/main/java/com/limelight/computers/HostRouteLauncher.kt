@@ -86,9 +86,7 @@ internal object HostRouteLauncher {
             }
             val latest = binder.getComputerSnapshot(uuid)
             if (latest == null || latest.serverCert != host.serverCert) return emptyList()
-            val active = RouteEndpoint.fromLegacy(latest.activeAddress)
-            return results.filter { it.reachable && it.isCurrentFor(latest) }
-                .sortedBy { it.route.endpoint != active }
+            return results.currentReachableRoutes(latest)
         }
 
         val job = scope.launch(start = CoroutineStart.LAZY) {
