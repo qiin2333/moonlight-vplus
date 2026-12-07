@@ -82,10 +82,11 @@ internal object LanEnrolledHostRoute {
             }
             var remaining = 4
             for (route in candidates(host, record?.httpPort)) {
+                if (remaining == 0) break
                 val address = route.endpoint.host
                 if (host.ipv6Disabled && ':' in address) continue
                 val network = runCatching { LanEnrollmentNetwork.routeNetwork(context, address) }.getOrNull() ?: continue
-                if (remaining-- == 0) break
+                remaining--
                 val lan = Result.VerifiedLan(route, network) { LanEnrollmentNetwork.routeNetwork(context, address) == network }
                 if (probe(lan) && lan.isCurrent()) return lan
                 if (!allowHandshake) continue
