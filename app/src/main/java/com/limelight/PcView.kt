@@ -3482,10 +3482,10 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             }
             if (current.preferredRoute != snapshot.preferredRoute ||
                 current.routeNetworkGeneration != snapshot.routeNetworkGeneration) {
-                openHost(current, action)
+                openHost(current, action, retrySavedRoutes = recoverSavedRoutes != null)
                 return@launch
             }
-            LanEnrolledHostRoute.reusePolledRoute(route, current)?.let {
+            LanEnrolledHostRoute.reusePolledRoute(route, current, refresh = recoverSavedRoutes != null)?.let {
                 openOnHostRoute(current.forRoute(it), action)
                 return@launch
             }

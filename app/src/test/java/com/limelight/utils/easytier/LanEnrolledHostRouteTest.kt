@@ -31,6 +31,8 @@ class LanEnrolledHostRouteTest {
         host.preferredRoute = endpoint
         assertNull(LanEnrolledHostRoute.reusePolledRoute(remote, host))
         host.preferredRoute = null
+        // Clearing a failed preference does not invalidate the earlier ONLINE result.
+        assertNull(LanEnrolledHostRoute.reusePolledRoute(remote, host, refresh = true))
         host.state = ComputerDetails.State.UNKNOWN
         assertNull(LanEnrolledHostRoute.reusePolledRoute(remote, host))
         host.state = ComputerDetails.State.ONLINE

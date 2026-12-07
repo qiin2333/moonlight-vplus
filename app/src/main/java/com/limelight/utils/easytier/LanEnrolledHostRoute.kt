@@ -54,8 +54,8 @@ internal object LanEnrolledHostRoute {
     }
 
     /** Fall back to the current pinned poll result when no physical LAN route was verified. */
-    fun reusePolledRoute(result: Result, host: ComputerDetails): HostRoute? {
-        if (result != Result.Remote && result != Result.Failed) return null
+    fun reusePolledRoute(result: Result, host: ComputerDetails, refresh: Boolean = false): HostRoute? {
+        if (refresh || (result != Result.Remote && result != Result.Failed)) return null
         // EasyTier still needs to revalidate and claim its runtime before launching a child.
         return host.hotAutomaticRoute()?.takeUnless { it.endpoint.host == LanDirectConfig.LOOPBACK }
     }
