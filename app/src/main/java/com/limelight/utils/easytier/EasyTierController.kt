@@ -141,7 +141,7 @@ class EasyTierController(
 
     fun startOnEntry() {
         if (prefs.getBoolean(KEY_AUTO_START, false) && !EasyTierVpnService.isRequested && checkNativeLibrariesAvailable()) {
-            vpnCallback.requestVpnPermission()
+            requestStart()
         }
     }
 
@@ -173,6 +173,12 @@ class EasyTierController(
             LimeLog.warning("$TAG: VPN权限被拒绝。")
             Toast.makeText(activity, R.string.easytier_vpn_permission_required, Toast.LENGTH_LONG).show()
         }
+    }
+
+    /** Without the VPN (`no_tun`) there is no consent to ask for. */
+    private fun requestStart() {
+        if (EasyTierLocalForward.isNoTun(getEasyTierConfig())) handleVpnPermissionResult(Activity.RESULT_OK)
+        else vpnCallback.requestVpnPermission()
     }
 
     private fun checkNativeLibrariesAvailable(): Boolean {
@@ -251,7 +257,7 @@ class EasyTierController(
                     }
                 } else {
                     saveConfiguration(state.config, showToast = false)
-                    vpnCallback.requestVpnPermission()
+                    requestStart()
                     currentDialog?.dismiss()
                 }
             }
@@ -603,6 +609,7 @@ class EasyTierController(
                     placeholder = stringResource(R.string.layout_dlg_easytier_panel_hint_eabff),
                     minLines = 2
             )
+            EasyTierSwitchRow(stringResource(R.string.easytier_no_vpn), config.noVpn) { onConfigChange(config.copy(noVpn = it)) }
 
             TextButton(
                     onClick = { onAdvancedExpandedChange(!advancedExpanded) },

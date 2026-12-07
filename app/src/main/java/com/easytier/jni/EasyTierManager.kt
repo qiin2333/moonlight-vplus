@@ -13,7 +13,7 @@ import java.util.Objects
 
 class EasyTierManager(
     private val instanceName: String,
-    private val networkConfig: String,
+    private var networkConfig: String,
     private val updateTunnel: (String?, List<String>) -> Boolean
 ) {
     private val handler = Handler(Looper.getMainLooper())
@@ -52,6 +52,46 @@ class EasyTierManager(
         } catch (e: Exception) {
             Log.e(TAG, "启动 EasyTier 实例时发生异常", e)
         }
+    }
+
+    /** Runs the instance again with [config]; back on the previous config when that fails. */
+    fun restart(config: String): Boolean {
+        if (!nativeStarted || !stopManualRuntime()) return false
+        if (EasyTierJNI.runNetworkInstance(config) == 0) {
+            networkConfig = config
+            return true
+        }
+        Log.e(TAG, "EasyTier 实例重启失败: ${EasyTierJNI.getLastError()}")
+        nativeStarted = EasyTierJNI.runNetworkInstance(networkConfig) == 0
+        isRunning = nativeStarted
+        return false
+    }
+
+    /** Waits up to [timeoutMs] until the network has a route to each of [ips]; whether it has. */
+    fun awaitRoutes(ips: Collection<String>, timeoutMs: Long): Boolean {
+        val deadline = System.currentTimeMillis() + timeoutMs
+        while (true) {
+            val known = try {
+                routeIps(EasyTierJNI.collectNetworkInfos())
+            } catch (e: Exception) {
+                emptySet()
+            }
+            if (known.containsAll(ips)) return true
+            if (System.currentTimeMillis() >= deadline) return false
+            Thread.sleep(ROUTE_POLL_INTERVAL)
+        }
+    }
+
+    private fun routeIps(infosJson: String?): Set<String> {
+        if (infosJson.isNullOrEmpty()) return emptySet()
+        val instance = resolveInstanceInfo(JSONObject(infosJson)) ?: return emptySet()
+        val routes = instance.optJSONArray("routes") ?: return emptySet()
+        val ips = HashSet<String>()
+        for (i in 0 until routes.length()) {
+            val address = routes.getJSONObject(i).optJSONObject("ipv4_addr")?.optJSONObject("address") ?: continue
+            ips.add(ipFromInt(address.getInt("addr")))
+        }
+        return ips
     }
 
     fun stop(): Boolean {
@@ -204,5 +244,6 @@ class EasyTierManager(
 
         private const val TAG = "EasyTierManager"
         private const val MONITOR_INTERVAL = 3000L
+        private const val ROUTE_POLL_INTERVAL = 200L
     }
 }

@@ -47,6 +47,7 @@ import com.limelight.LimeLog
 import com.limelight.nvstream.ConnectionContext
 import com.limelight.nvstream.http.PairingManager.PairState
 import com.limelight.nvstream.jni.MoonBridge
+import com.limelight.utils.easytier.EasyTierLocalForward
 
 import okhttp3.ConnectionPool
 import okhttp3.HttpUrl
@@ -233,7 +234,8 @@ class NvHTTP(
         this.httpsPort = httpsPort
 
         try {
-            var addressString = address.address
+            // A host in the manual EasyTier network without the VPN is reached through its forward.
+            var addressString = EasyTierLocalForward.translate(address).address
             if (addressString.contains(":") && addressString.contains(".")) {
                 val addr = InetAddress.getByName(addressString)
                 if (addr is Inet4Address) {

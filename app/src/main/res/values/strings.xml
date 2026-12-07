@@ -2177,6 +2177,8 @@ Tap again to replace it.</string>
     <string name="easytier_config_saved">Configuration saved.</string>
     <string name="easytier_auto_start">Start ET when Moonlight opens</string>
     <string name="easytier_quick_tile">Enable ET Quick Settings tile</string>
+    <string name="easytier_no_vpn">Without the system VPN (Moonlight only)</string>
+    <string name="easytier_no_vpn_no_hosts">No host with an address in this network yet. Add the host by its virtual IP, then restart ET</string>
     <string name="easytier_tile_name">EasyTier</string>
     <string name="easytier_tile_needs_consent">Start ET once in Moonlight and approve the VPN connection first.</string>
     <string name="easytier_tile_hint">Edit Quick Settings to add the EasyTier tile.</string>

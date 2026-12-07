@@ -19,6 +19,7 @@ import com.limelight.utils.NetHelper
 import com.limelight.utils.ServerHelper
 import com.limelight.utils.SpinnerDialog
 import com.limelight.utils.UiHelper
+import com.limelight.utils.easytier.EasyTierLocalForward
 
 import android.app.Activity
 import android.app.Service
@@ -173,7 +174,8 @@ class AddComputerManually : ThemedActivity() {
                 addedComputerUuid = details.uuid
             } else {
                 activeNetworkIsVpn = NetHelper.isActiveNetworkVpn(this)
-                wrongSiteLocal = !activeNetworkIsVpn && isWrongSubnetSiteLocalAddress(host)
+                wrongSiteLocal = !activeNetworkIsVpn && !EasyTierLocalForward.reaches(host) &&
+                        isWrongSubnetSiteLocalAddress(host)
             }
         } catch (e: InterruptedException) {
             dialog.dismiss()

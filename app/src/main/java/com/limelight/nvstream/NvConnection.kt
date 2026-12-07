@@ -45,6 +45,7 @@ import com.limelight.nvstream.http.HttpRequestDeadline
 import com.limelight.nvstream.input.MouseButtonPacket
 import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.utils.HdrCapabilityHelper
+import com.limelight.utils.easytier.EasyTierLocalForward
 
 open class NvConnection(
     private val appContext: Context,
@@ -85,7 +86,8 @@ open class NvConnection(
         private set
 
     init {
-        context.serverAddress = host
+        // A host in the manual EasyTier network without the VPN is reached through its forward.
+        context.serverAddress = EasyTierLocalForward.translate(host)
         context.httpsPort = httpsPort
         context.streamConfig = config
         context.serverCert = serverCert

@@ -6,6 +6,8 @@ internal data class EasyTierConfigUiState(
         val ipv4: String = "",
         val listeners: String = "",
         val peers: String = "",
+        /** Run without the system VPN (`no_tun`): only Moonlight reaches the hosts, through port forwards. */
+        val noVpn: Boolean = false,
         val useSmoltcp: Boolean = false,
         val latencyFirst: Boolean = false,
         val disableP2p: Boolean = false,
@@ -42,6 +44,7 @@ internal object EasyTierTomlCodec {
                 ipv4 = ipv4,
                 listeners = extractListAsString(toml, "listeners"),
                 peers = extractListAsString(toml, "uri"),
+                noVpn = extractValue(toml, "no_tun", "false").toBoolean(),
                 useSmoltcp = extractValue(toml, "use_smoltcp", "false").toBoolean(),
                 latencyFirst = extractValue(toml, "latency_first", "false").toBoolean(),
                 disableP2p = extractValue(toml, "disable_p2p", "false").toBoolean(),
@@ -78,6 +81,12 @@ internal object EasyTierTomlCodec {
         }
 
         sb.append("\n[flags]\n")
+        appendFlagIfNotDefault(sb, "no_tun", config.noVpn, false)
+        if (config.noVpn) {
+            // Direct links try UDP first instead of TCP: over TCP one lost segment stalls the video
+            // behind it. Only Moonlight's streams use this network then.
+            appendTomlString(sb, "default_protocol", "udp")
+        }
         appendFlagIfNotDefault(sb, "use_smoltcp", config.useSmoltcp, false)
         appendFlagIfNotDefault(sb, "latency_first", config.latencyFirst, false)
         appendFlagIfNotDefault(sb, "disable_p2p", config.disableP2p, false)
