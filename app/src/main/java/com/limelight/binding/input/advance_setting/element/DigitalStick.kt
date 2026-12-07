@@ -280,9 +280,7 @@ class DigitalStick(attributesMap: Map<String, Any>,
         leftValueSendHandler = controller.getSendEventHandler(leftValue)
         rightValueSendHandler = controller.getSendEventHandler(rightValue)
 
-        radius_complete = getPercent(radius.toFloat(), 100f) - 2 * thick
-        radius_dead_zone = getPercent(radius.toFloat(), deadZoneRadius.toFloat())
-        radius_analog_stick = getPercent(radius.toFloat(), 20f)
+        updateStickGeometry()
 
         listener = object : DigitalStickListener {
             override fun onMovement(x: Float, y: Float) {
@@ -432,8 +430,8 @@ class DigitalStick(attributesMap: Map<String, Any>,
         val correlated_x = (Math.cos(Math.PI / 2 - movement_angle) * movement_radius).toFloat()
 
         // update positions
-        position_stick_x = radius - correlated_x
-        position_stick_y = radius - correlated_y
+        position_stick_x = width * 0.5f - correlated_x
+        position_stick_y = height * 0.5f - correlated_y
 
         // Stay active even if we're back in the deadzone because we know the user is actively
         // giving analog stick input and we don't want to snap back into the deadzone.
@@ -454,8 +452,8 @@ class DigitalStick(attributesMap: Map<String, Any>,
         val lastClickState = click_state
 
         // get absolute way for each axis
-        relative_x = -(radius - event.x)
-        relative_y = -(radius - event.y)
+        relative_x = event.x - width * 0.5f
+        relative_y = event.y - height * 0.5f
 
         // get radius and angel of movement from center
         movement_radius = getMovementRadius(relative_x, relative_y)
@@ -795,24 +793,35 @@ class DigitalStick(attributesMap: Map<String, Any>,
         invalidate()
     }
 
+    private fun updateStickGeometry() {
+        radius = radius.coerceAtLeast(1)
+        radius_analog_stick = getPercent(radius.toFloat(), 20f)
+        // Reserve travel beyond the cap even at the largest supported thickness.
+        val maxThick = ((radius - radius_analog_stick - 1f) / 2f).toInt().coerceAtLeast(0)
+        thick = thick.coerceIn(0, maxThick)
+        radius_complete = radius.toFloat() - 2 * thick
+        val travel = radius_complete - radius_analog_stick
+        radius_dead_zone = getPercent(radius.toFloat(), deadZoneRadius.toFloat())
+            .coerceIn(0f, (travel - 1f).coerceAtLeast(0f))
+    }
+
     fun setElementRadius(radius: Int) {
         this.radius = radius
-        radius_complete = getPercent(radius.toFloat(), 100f) - 2 * thick
-        radius_dead_zone = getPercent(radius.toFloat(), deadZoneRadius.toFloat())
-        radius_analog_stick = getPercent(radius.toFloat(), 20f)
-        setElementWidth(radius * 2)
-        setElementHeight(radius * 2)
+        updateStickGeometry()
+        setElementWidth(this.radius * 2)
+        setElementHeight(this.radius * 2)
         invalidate()
     }
 
     fun setElementDeadZoneRadius(deadZoneRadius: Int) {
         this.deadZoneRadius = deadZoneRadius
-        radius_dead_zone = getPercent(radius.toFloat(), deadZoneRadius.toFloat())
+        updateStickGeometry()
         invalidate()
     }
 
     fun setElementThick(thick: Int) {
         this.thick = thick
+        updateStickGeometry()
         invalidate()
     }
 
@@ -833,9 +842,7 @@ class DigitalStick(attributesMap: Map<String, Any>,
 
     override fun onCornerResized(newWidth: Int, newHeight: Int) {
         radius = minOf(newWidth, newHeight) / 2
-        radius_complete = getPercent(radius.toFloat(), 100f) - 2 * thick
-        radius_dead_zone = getPercent(radius.toFloat(), deadZoneRadius.toFloat())
-        radius_analog_stick = getPercent(radius.toFloat(), 20f)
+        updateStickGeometry()
         invalidate()
     }
 
@@ -857,13 +864,13 @@ class DigitalStick(attributesMap: Map<String, Any>,
         pressedColor = style.pressedColor
         backgroundColor = style.backgroundColor
         style.thick?.let { thick = it }
-        radius_complete = getPercent(radius.toFloat(), 100f) - 2 * thick
+        updateStickGeometry()
         invalidate()
         updatePage()
     }
 
     override fun getOverallOpacityPercent(): Int {
-        return ((Color.alpha(normalColor) / 255f) * 100f).toInt().coerceIn(10, 100)
+        return ((Color.alpha(normalColor) * 100 + 127) / 255).coerceIn(10, 100)
     }
 
     override fun setOverallOpacityPercent(percent: Int) {

@@ -8,6 +8,7 @@ import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.limelight.binding.input.advance_setting.element.Element
+import com.limelight.binding.input.advance_setting.element.CrownEditHistoryManager
 import com.limelight.binding.input.advance_setting.ai.CrownAiProfileMemory
 import com.limelight.binding.input.advance_setting.element.DigitalCommonButton
 import com.limelight.binding.input.advance_setting.config.PageConfigController
@@ -17,6 +18,9 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -293,6 +297,57 @@ class SuperConfigDatabaseHelperTest {
                 assertEquals(listOf(1L, 2L), helper.queryAllElementIds(42))
             }
             cleanup()
+        }
+    }
+
+    @Test
+    fun undoRestoresSqlNullAndKeepsFailedEntriesRetryable() {
+        SuperConfigDatabaseHelper(context).use { helper ->
+            val database = helper.writableDatabase
+            database.execSQL("INSERT INTO config (config_id, config_name) VALUES (42, 'layout')")
+            database.execSQL("INSERT INTO element (config_id, element_id, element_layer, element_text) VALUES (42, 1, 0, NULL)")
+            val history = CrownEditHistoryManager()
+            val before = history.captureElementSnapshot(helper, 42, 1)
+            database.execSQL("UPDATE element SET element_text = 'custom' WHERE config_id = 42")
+            history.commitSingleElement(1, before, history.captureElementSnapshot(helper, 42, 1))
+            assertEquals(1L, history.undo(helper, 42)?.focusElementId)
+            assertNull(helper.queryElementAttribute(42, 1, "element_text"))
+            database.execSQL("DELETE FROM element WHERE config_id = 42")
+            assertNull(history.redo(helper, 42))
+            assertTrue(history.canRedo())
+            assertFalse(history.canUndo())
+        }
+    }
+
+    @Test
+    fun failedUndoRollsBackAllElementsAndKeepsTheHistoryEntry() {
+        SuperConfigDatabaseHelper(context).use { helper ->
+            val database = helper.writableDatabase
+            database.execSQL("INSERT INTO config (config_id, config_name) VALUES (42, 'layout')")
+            database.execSQL("INSERT INTO element (config_id, element_id, element_layer, element_text) VALUES (42, 1, 0, 'first'), (42, 2, 0, 'second')")
+            val history = CrownEditHistoryManager()
+            val before = history.captureConfigSnapshot(helper, 42)
+            database.execSQL("UPDATE element SET element_text = 'changed' WHERE config_id = 42")
+            history.commitFullConfig(before, history.captureConfigSnapshot(helper, 42), themeBefore = "old", themeAfter = "new")
+            database.execSQL("""
+                CREATE TRIGGER reject_undo BEFORE INSERT ON element
+                WHEN NEW.element_id = 2
+                BEGIN SELECT RAISE(ABORT, 'test undo failure'); END
+            """.trimIndent())
+
+            assertNull(history.undo(helper, 42))
+            assertTrue(history.canUndo())
+            assertFalse(history.canRedo())
+            assertEquals(listOf(1L, 2L), helper.queryAllElementIds(42))
+            assertEquals("changed", helper.queryElementAttribute(42, 1, "element_text"))
+            assertEquals("changed", helper.queryElementAttribute(42, 2, "element_text"))
+
+            database.execSQL("DROP TRIGGER reject_undo")
+            assertEquals("old", history.undo(helper, 42)?.theme)
+            assertEquals("first", helper.queryElementAttribute(42, 1, "element_text"))
+            assertEquals("second", helper.queryElementAttribute(42, 2, "element_text"))
+            assertEquals("new", history.redo(helper, 42)?.theme)
+            assertEquals("changed", helper.queryElementAttribute(42, 1, "element_text"))
         }
     }
 

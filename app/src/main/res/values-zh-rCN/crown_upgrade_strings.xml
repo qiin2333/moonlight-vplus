@@ -7,7 +7,11 @@
     <string name="crown_theme_section">质感主题</string>
     <string name="crown_theme_applied">已应用「%1$s」质感</string>
     <string name="crown_idle_fade_switch">闲置自动淡化</string>
-    <string name="crown_idle_fade_summary">无操作 3 秒后淡化按键，触摸即刻唤醒</string>
+    <string name="crown_idle_fade_summary">3 秒未触摸快捷控件时淡化，触摸快捷控件后恢复显示</string>
+    <string name="crown_bind_unsupported">此控件不支持快速绑定</string>
+    <string name="crown_bundle_canvas_too_small">画布太小，无法添加模板</string>
+    <string name="crown_expand_toolbar">展开编辑工具栏</string>
+    <string name="crown_collapse_toolbar">折叠编辑工具栏</string>
     <string name="crown_safe_area_switch">安全区红线预警</string>
     <string name="crown_safe_area_summary">在画布标示挖孔区与系统手势边缘</string>
 

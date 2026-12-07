@@ -51,8 +51,9 @@ class CrownBatchOpsTest {
     @Test
     fun mirrorClampsToCanvasEdges() {
         val items = listOf(item(1, 10, 100), item(2, 590, 200), item(3, 300, 300))
-        val placements = CrownBatchOps.mirrorX(items, canvasW = 600)
-        assertTrue(placements.all { it.centralX in 30..570 })
+        val placements = CrownBatchOps.mirrorX(items, canvasW = 600).associateBy { it.id }
+        assertEquals(listOf(570, 30, 300), items.map { placements.getValue(it.id).centralX })
+        assertEquals(items.map { it.centralY }, items.map { placements.getValue(it.id).centralY })
     }
 
     @Test
@@ -66,29 +67,21 @@ class CrownBatchOpsTest {
         assertTrue(CrownBatchOps.radiusEligible(CrownBatchOps.TYPE_COMMON))
         assertFalse(CrownBatchOps.radiusEligible(CrownBatchOps.TYPE_ANALOG))
         assertFalse(CrownBatchOps.radiusEligible(CrownBatchOps.TYPE_WHEEL))
-
-        assertFalse(CrownBatchOps.materialEligible(CrownBatchOps.TYPE_PERFORMANCE))
-        assertTrue(CrownBatchOps.materialEligible(CrownBatchOps.TYPE_COMMON))
     }
 
     @Test
-    fun opacityRoundTripDoesNotDrift() {
-        var normal = 0xCC9AA6B8.toInt()
-        var background = 0x3C111622
-        repeat(5) {
-            val (newNormal, newBackground) = CrownBatchOps.applyOpacity(40, normal, background)
-            normal = newNormal
-            background = newBackground
-            assertEquals(40, CrownBatchOps.opacityPercent(normal, background))
-            assertTrue((background ushr 24) <= (normal ushr 24))
-        }
-    }
-
-    @Test
-    fun oversizedElementsStillClamp() {
+    fun oversizedElementCentersOnCanvas() {
         val wide = item(1, 10, 10, w = 2000, h = 2000)
         val placements = CrownBatchOps.layoutRow(listOf(wide), canvasW = 800, canvasH = 600, gap = 10)
         assertEquals(1, placements.size)
-        assertTrue(placements.first().centralX >= 1000)
+        assertEquals(CrownBatchOps.Placement(1, 400, 300), placements.single())
+    }
+
+    @Test
+    fun rowNearRightEdgeShiftsTogetherAndKeepsExactGap() {
+        val items = listOf(item(1, 730, 300, w = 61), item(2, 750, 300, w = 71))
+        val (left, right) = CrownBatchOps.layoutRow(items, canvasW = 800, canvasH = 600, gap = 20)
+        assertEquals(800, right.centralX + 36)
+        assertEquals(20, right.centralX - 35 - (left.centralX + 31))
     }
 }

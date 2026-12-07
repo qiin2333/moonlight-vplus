@@ -96,26 +96,19 @@ class CrownSurfaceRenderer {
 
         // 2. Backdrop fill
         val bgAlpha = Color.alpha(backgroundColor)
-        val effectiveBg = if (theme == null) {
-            backgroundColor
-        } else if (bgAlpha == 0 && theme != CrownMaterialTheme.STEALTH_OUTLINE) {
-            theme.scaleColorAlpha(0xFF0E131E.toInt(), theme.backdropFallbackAlpha)
-        } else {
-            backgroundColor
-        }
-        if (Color.alpha(effectiveBg) > 0) {
+        if (bgAlpha > 0) {
             fillPaint.shader = null
-            fillPaint.color = effectiveBg
+            fillPaint.color = backgroundColor
             canvas.drawPath(clipPath, fillPaint)
         }
 
         // 3. Layered glass gloss/shade bands (immune to OEM linear shader overrides)
-        if (theme != null && theme.glossStrength > 0.01f) {
+        if (theme != null && bgAlpha > 0 && theme.glossStrength > 0.01f) {
             val bandCheckpoint = canvas.save()
             canvas.clipPath(clipPath)
             val bands = 20
             val bandHeight = surfaceRect.height() / bands
-            val baseOpacity = if (bgAlpha > 0) maxOf(bgAlpha, 140) else 155
+            val baseOpacity = bgAlpha
             for (band in 0 until bands) {
                 val pos = (band + 0.5f) / bands
                 val strength = when {
@@ -196,14 +189,21 @@ class CrownSurfaceRenderer {
                 else -> 2
             }
         }
+        val showBoth = mode == 2 && label.isNotEmpty()
+        val iconCenterY = if (showBoth) height * 0.34f else cy
+        val iconSide = min(width, if (showBoth) height * 0.68f else height)
         if (resolvedIcon != null && mode != 0 &&
-            drawVectorIcon(canvas, resolvedIcon, cx, cy, min(width, height), density, contentColor)) {
-            if (mode == 2 && label.isNotEmpty()) {
+            drawVectorIcon(canvas, resolvedIcon, cx, iconCenterY, iconSide, density, contentColor)) {
+            if (showBoth) {
                 textPaint.color = withAlpha(contentColor, (Color.alpha(contentColor) * 0.86f).toInt())
-                textPaint.textSize = (min(width, height) * 0.17f).coerceAtLeast(8f * density)
+                textPaint.textSize = (height * (textSizePercent / 100f) * 0.5f).coerceIn(1f, maxOf(1f, height * 0.27f))
                 textPaint.isFakeBoldText = true
+                val measured = textPaint.measureText(label)
+                val maxWidth = width * 0.8f
+                if (measured > maxWidth && measured > 0f) textPaint.textSize *= maxWidth / measured
                 textPaint.setShadowLayer(2f * density, 0f, 1f * density, 0xAA000000.toInt())
-                canvas.drawText(label.take(6), width * 0.72f, height * 0.80f, textPaint)
+                textPaint.getFontMetrics(fontMetrics)
+                canvas.drawText(label, cx, height * 0.76f - (fontMetrics.ascent + fontMetrics.descent) * 0.5f, textPaint)
                 textPaint.clearShadowLayer()
             }
             canvas.restoreToCount(checkpoint)

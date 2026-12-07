@@ -284,10 +284,13 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
         val h = getElementHeight().toFloat()
         val r = radius.toFloat().coerceAtMost(minOf(w, h) * 0.5f)
 
-        surfaceRenderer.drawButtonSurface(
-            canvas, w, h, r, 0.9f * density, density,
-            0x28FFFFFF, 0x28FFFFFF, backgroundColor, 0f, currentMaterialTheme
-        )
+        val theme = currentMaterialTheme
+        if (theme != null || Color.alpha(backgroundColor) != 0) {
+            surfaceRenderer.drawButtonSurface(
+                canvas, w, h, r, 0.9f * density, density,
+                0x28FFFFFF, 0x28FFFFFF, backgroundColor, 0f, theme
+            )
+        }
 
         paintText.color = textColor
         paintText.setShadowLayer(2f * density, 0f, 1f * density, 0x99000000.toInt())
@@ -526,12 +529,12 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
     }
 
     override fun getOverallOpacityPercent(): Int {
-        return ((Color.alpha(textColor) / 255f) * 100f).toInt().coerceIn(10, 100)
+        return ((Color.alpha(textColor) * 100 + 127) / 255).coerceIn(10, 100)
     }
 
     override fun setOverallOpacityPercent(percent: Int) {
         val p = percent.coerceIn(10, 100)
-        val textAlpha = (p * 255f / 100f).toInt().coerceIn(50, 255)
+        val textAlpha = p * 255 / 100
         val bgAlpha = if (Color.alpha(backgroundColor) == 0) 0 else (0xB8 * p / 100f).toInt().coerceIn(12, 220)
         textColor = (textColor and 0x00FFFFFF) or (textAlpha shl 24)
         backgroundColor = (backgroundColor and 0x00FFFFFF) or (bgAlpha shl 24)

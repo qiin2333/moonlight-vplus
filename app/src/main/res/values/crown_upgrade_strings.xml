@@ -7,7 +7,10 @@
     <string name="crown_theme_section">Material Theme</string>
     <string name="crown_theme_applied">Applied %1$s theme</string>
     <string name="crown_idle_fade_switch">Idle auto-fade</string>
-    <string name="crown_idle_fade_summary">Dim buttons after 3s idle and wake on touch</string>
+    <string name="crown_idle_fade_summary">Dim buttons after 3 seconds without touching a quick control. Touch a quick control to restore brightness.</string>
+    <string name="crown_bundle_canvas_too_small">The canvas is too small for a template</string>
+    <string name="crown_expand_toolbar">Expand editing toolbar</string>
+    <string name="crown_collapse_toolbar">Collapse editing toolbar</string>
     <string name="crown_safe_area_switch">Safe area warnings</string>
     <string name="crown_safe_area_summary">Highlight camera cutouts and gesture zones</string>
 
@@ -74,6 +77,7 @@
     <string name="crown_bind_hint">Tap a canvas button, then tap a key below</string>
     <string name="crown_bind_full_keyboard">All Keys…</string>
     <string name="crown_bind_applied">Bound to %1$s</string>
+    <string name="crown_bind_unsupported">This control does not support quick binding</string>
 
     <string name="crown_edit_section_bundles">Quick Bundles</string>
     <string name="crown_bundle_gamepad">Gamepad Standard Bundle</string>

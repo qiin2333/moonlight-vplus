@@ -603,7 +603,7 @@ class DigitalCommonButton(attributesMap: Map<String, Any>,
     }
 
     override fun getOverallOpacityPercent(): Int {
-        return ((Color.alpha(normalColor) / 255f) * 100f).toInt().coerceIn(10, 100)
+        return ((Color.alpha(normalColor) * 100 + 127) / 255).coerceIn(10, 100)
     }
 
     override fun setOverallOpacityPercent(percent: Int) {
@@ -631,6 +631,8 @@ class DigitalCommonButton(attributesMap: Map<String, Any>,
         invalidate()
         updatePage()
     }
+
+    override fun supportsPrimaryKeyBinding(): Boolean = true
 
     override fun bindPrimaryKey(valueTag: String, label: String) {
         setElementValue(valueTag)

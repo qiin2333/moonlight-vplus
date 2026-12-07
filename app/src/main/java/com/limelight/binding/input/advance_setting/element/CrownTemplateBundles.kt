@@ -29,20 +29,22 @@ object CrownTemplateBundles {
         theme: CrownMaterialTheme,
         insertElement: (ContentValues) -> Element
     ): List<Element> {
-        val w = screenWidth.coerceAtLeast(640)
-        val h = screenHeight.coerceAtLeast(360)
+        if (screenWidth < 50 || screenHeight < 50) return emptyList()
+        val w = screenWidth
+        val h = screenHeight
+        val scale = minOf(density, w / 640f, h / 360f)
         val created = ArrayList<Element>()
 
-        fun dpPx(dp: Int): Int = (dp * density).roundToInt().coerceAtLeast(36)
+        fun dpPx(dp: Int): Int = (dp * scale).roundToInt().coerceAtLeast(1)
 
         fun clampX(cx: Int, elW: Int): Int {
-            val half = elW / 2 + dpPx(8)
-            return cx.coerceIn(half, (w - half).coerceAtLeast(half))
+            val padding = minOf(dpPx(8), (w - elW) / 2)
+            return cx.coerceIn(elW / 2 + padding, w - (elW + 1) / 2 - padding)
         }
 
         fun clampY(cy: Int, elH: Int): Int {
-            val half = elH / 2 + dpPx(8)
-            return cy.coerceIn(half, (h - half).coerceAtLeast(half))
+            val padding = minOf(dpPx(8), (h - elH) / 2)
+            return cy.coerceIn(elH / 2 + padding, h - (elH + 1) / 2 - padding)
         }
 
         fun addCombine(
@@ -65,7 +67,7 @@ object CrownTemplateBundles {
             val bh = dpPx(heightDp)
             cv.put(Element.COLUMN_INT_ELEMENT_WIDTH, bw)
             cv.put(Element.COLUMN_INT_ELEMENT_HEIGHT, bh)
-            cv.put(Element.COLUMN_INT_ELEMENT_RADIUS, dpPx(10))
+            cv.put(Element.COLUMN_INT_ELEMENT_RADIUS, minOf(dpPx(10), minOf(bw, bh) / 2))
             cv.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX((w * cxRatio).roundToInt(), bw))
             cv.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY((h * cyRatio).roundToInt(), bh))
             created.add(insertElement(cv))
@@ -89,7 +91,8 @@ object CrownTemplateBundles {
             cv.put(Element.COLUMN_STRING_ELEMENT_VALUE, valueTag)
             cv.put(Element.COLUMN_INT_ELEMENT_WIDTH, bw)
             cv.put(Element.COLUMN_INT_ELEMENT_HEIGHT, bh)
-            cv.put(Element.COLUMN_INT_ELEMENT_RADIUS, if (roundPill) minOf(bw, bh) / 2 else dpPx(10))
+            val maxRadius = minOf(bw, bh) / 2
+            cv.put(Element.COLUMN_INT_ELEMENT_RADIUS, if (roundPill) maxRadius else minOf(dpPx(10), maxRadius))
             cv.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX((w * cxRatio).roundToInt(), bw))
             cv.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY((h * cyRatio).roundToInt(), bh))
             created.add(insertElement(cv))

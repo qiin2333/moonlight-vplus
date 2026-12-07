@@ -20,12 +20,15 @@ class CrownEditHistoryManager {
         data class FullConfig(
             val before: List<ContentValues>,
             val after: List<ContentValues>,
-            val focusElementId: Long? = null
+            val focusElementId: Long? = null,
+            val themeBefore: String? = null,
+            val themeAfter: String? = null
         ) : HistoryEntry()
     }
 
     data class ReplayResult(
-        val focusElementId: Long?
+        val focusElementId: Long?,
+        val theme: String? = null
     )
 
     private val undoStack = ArrayDeque<HistoryEntry>()
@@ -45,25 +48,14 @@ class CrownEditHistoryManager {
         configId: Long,
         elementId: Long?
     ): ContentValues? {
-        if (elementId == null) return null
-        val attrs = dbHelper.queryAllElementAttributes(configId, elementId)
-        if (attrs.isEmpty()) return null
-        return mapToContentValues(attrs)
+        return elementId?.let { dbHelper.snapshotElement(configId, it) }
     }
 
     fun captureConfigSnapshot(
         dbHelper: SuperConfigDatabaseHelper,
         configId: Long
     ): List<ContentValues> {
-        val ids = dbHelper.queryAllElementIds(configId)
-        val rows = ArrayList<ContentValues>(ids.size)
-        for (id in ids) {
-            val attrs = dbHelper.queryAllElementAttributes(configId, id)
-            if (attrs.isNotEmpty()) {
-                rows.add(mapToContentValues(attrs))
-            }
-        }
-        return rows
+        return dbHelper.snapshotElements(configId)
     }
 
     fun commitSingleElement(elementId: Long?, before: ContentValues?, after: ContentValues?) {
@@ -75,49 +67,50 @@ class CrownEditHistoryManager {
     fun commitFullConfig(
         before: List<ContentValues>,
         after: List<ContentValues>,
-        focusElementId: Long? = null
+        focusElementId: Long? = null,
+        themeBefore: String? = null,
+        themeAfter: String? = null
     ) {
         val clonedBefore = before.map { ContentValues(it) }
         val clonedAfter = after.map { ContentValues(it) }
-        if (clonedBefore.size == clonedAfter.size &&
+        if (themeBefore == themeAfter && clonedBefore.size == clonedAfter.size &&
             clonedBefore.indices.all { contentValuesEqual(clonedBefore[it], clonedAfter[it]) }) {
             return
         }
-        pushUndo(HistoryEntry.FullConfig(clonedBefore, clonedAfter, focusElementId))
+        pushUndo(HistoryEntry.FullConfig(clonedBefore, clonedAfter, focusElementId, themeBefore, themeAfter))
     }
 
     fun undo(dbHelper: SuperConfigDatabaseHelper, configId: Long): ReplayResult? {
-        if (undoStack.isEmpty()) return null
-        val entry = undoStack.removeLast()
-        redoStack.addLast(entry)
-        return when (entry) {
-            is HistoryEntry.SingleElement -> {
-                val values = ContentValues(entry.before)
-                dbHelper.updateElement(configId, entry.elementId, values)
-                ReplayResult(entry.elementId)
-            }
-            is HistoryEntry.FullConfig -> {
-                replaceConfigElements(dbHelper, configId, entry.before)
-                ReplayResult(entry.focusElementId)
-            }
-        }
+        return replay(dbHelper, configId, undoStack, redoStack, undo = true)
     }
 
     fun redo(dbHelper: SuperConfigDatabaseHelper, configId: Long): ReplayResult? {
-        if (redoStack.isEmpty()) return null
-        val entry = redoStack.removeLast()
-        undoStack.addLast(entry)
-        return when (entry) {
+        return replay(dbHelper, configId, redoStack, undoStack, undo = false)
+    }
+
+    private fun replay(
+        dbHelper: SuperConfigDatabaseHelper,
+        configId: Long,
+        source: ArrayDeque<HistoryEntry>,
+        destination: ArrayDeque<HistoryEntry>,
+        undo: Boolean
+    ): ReplayResult? {
+        val entry = source.peekLast() ?: return null
+        val result = when (entry) {
             is HistoryEntry.SingleElement -> {
-                val values = ContentValues(entry.after)
-                dbHelper.updateElement(configId, entry.elementId, values)
+                val row = if (undo) entry.before else entry.after
+                if (!dbHelper.restoreElement(configId, entry.elementId, row)) return null
                 ReplayResult(entry.elementId)
             }
             is HistoryEntry.FullConfig -> {
-                replaceConfigElements(dbHelper, configId, entry.after)
-                ReplayResult(entry.focusElementId)
+                val rows = if (undo) entry.before else entry.after
+                if (!dbHelper.restoreElements(configId, rows)) return null
+                ReplayResult(entry.focusElementId, if (undo) entry.themeBefore else entry.themeAfter)
             }
         }
+        source.removeLast()
+        destination.addLast(entry)
+        return result
     }
 
     private fun pushUndo(entry: HistoryEntry) {
@@ -126,39 +119,6 @@ class CrownEditHistoryManager {
         }
         undoStack.addLast(entry)
         redoStack.clear()
-    }
-
-    private fun replaceConfigElements(
-        dbHelper: SuperConfigDatabaseHelper,
-        configId: Long,
-        targetRows: List<ContentValues>
-    ) {
-        val existingIds = dbHelper.queryAllElementIds(configId)
-        for (id in existingIds) {
-            dbHelper.deleteElement(configId, id)
-        }
-        for (row in targetRows) {
-            val copy = ContentValues(row)
-            copy.put(Element.COLUMN_LONG_CONFIG_ID, configId)
-            dbHelper.insertElement(copy)
-        }
-    }
-
-    private fun mapToContentValues(attrs: Map<String, Any>): ContentValues {
-        val cv = ContentValues()
-        for ((key, value) in attrs) {
-            if (key == "_id") continue
-            when (value) {
-                is Long -> cv.put(key, value)
-                is Int -> cv.put(key, value)
-                is Double -> cv.put(key, value)
-                is Float -> cv.put(key, value)
-                is String -> cv.put(key, value)
-                is ByteArray -> cv.put(key, value)
-                is Boolean -> cv.put(key, if (value) 1 else 0)
-            }
-        }
-        return cv
     }
 
     private fun contentValuesEqual(a: ContentValues, b: ContentValues): Boolean {

@@ -141,17 +141,17 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     @JvmField
     protected val elementController: ElementController = elementController
 
-    private val crownExtras: MutableMap<String, Any> = parseCrownExtras(attributesMap)
+    private val crownExtras: MutableMap<String, Any> =
+        parseCrownExtras(attributesMap[COLUMN_STRING_EXTRA_ATTRIBUTES] as? String)
 
     protected val surfaceRenderer: CrownSurfaceRenderer
         get() = elementController.surfaceRenderer
 
     protected val currentMaterialTheme: CrownMaterialTheme?
-        get() = if (crownMaterialPresetId() == null) null else elementController.materialTheme
+        get() = crownMaterialPresetId()?.let(CrownMaterialTheme::fromId)
 
-    private fun parseCrownExtras(source: Map<String, Any>): MutableMap<String, Any> {
-        val raw = source[COLUMN_STRING_EXTRA_ATTRIBUTES] as? String ?: return mutableMapOf()
-        if (raw.isBlank()) return mutableMapOf()
+    private fun parseCrownExtras(raw: String?): MutableMap<String, Any> {
+        if (raw.isNullOrBlank()) return mutableMapOf()
         return try {
             val type = object : TypeToken<MutableMap<String, Any>>() {}.type
             Gson().fromJson<MutableMap<String, Any>>(raw, type) ?: mutableMapOf()
@@ -233,16 +233,37 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
 
     fun persistCrownLayoutExtras() {
         val parentView = parent as? View ?: return
-        val canvasW = parentView.width.takeIf { it > 0 } ?: return
-        val canvasH = parentView.height.takeIf { it > 0 } ?: return
-        val shortSide = minOf(canvasW, canvasH).toFloat().coerceAtLeast(1f)
+        val canvasW = parentView.width
+        val canvasH = parentView.height
+        if (canvasW <= 0 || canvasH <= 0) return
+        recordCrownLayout(canvasW, canvasH, getElementCentralX(), getElementCentralY(), getElementWidth(), getElementHeight())
+        persistCrownExtras()
+    }
+
+    internal fun writeCrownLayoutExtras(values: ContentValues) {
+        val x = values.getAsInteger(COLUMN_INT_ELEMENT_CENTRAL_X) ?: return
+        val y = values.getAsInteger(COLUMN_INT_ELEMENT_CENTRAL_Y) ?: return
+        val width = values.getAsInteger(COLUMN_INT_ELEMENT_WIDTH) ?: return
+        val height = values.getAsInteger(COLUMN_INT_ELEMENT_HEIGHT) ?: return
+        val extraAttributes = values.getAsString(COLUMN_STRING_EXTRA_ATTRIBUTES)
+        if (extraAttributes != null) crownExtras.putAll(parseCrownExtras(extraAttributes))
+        val parentView = parent as? View
+        if (parentView != null && parentView.width > 0 && parentView.height > 0) {
+            recordCrownLayout(parentView.width, parentView.height, x, y, width, height)
+        } else if (extraAttributes == null) {
+            return
+        }
+        values.put(COLUMN_STRING_EXTRA_ATTRIBUTES, crownExtrasJson())
+    }
+
+    private fun recordCrownLayout(canvasW: Int, canvasH: Int, x: Int, y: Int, width: Int, height: Int) {
+        val shortSide = minOf(canvasW, canvasH).toFloat()
         setCrownExtra(CROWN_EXTRA_REF_WIDTH, canvasW)
         setCrownExtra(CROWN_EXTRA_REF_HEIGHT, canvasH)
-        setCrownExtra(CROWN_EXTRA_ANCHOR_X, getElementCentralX().toFloat() / canvasW)
-        setCrownExtra(CROWN_EXTRA_ANCHOR_Y, getElementCentralY().toFloat() / canvasH)
-        setCrownExtra(CROWN_EXTRA_REL_WIDTH, getElementWidth().toFloat() / shortSide)
-        setCrownExtra(CROWN_EXTRA_REL_HEIGHT, getElementHeight().toFloat() / shortSide)
-        persistCrownExtras()
+        setCrownExtra(CROWN_EXTRA_ANCHOR_X, x.toFloat() / canvasW)
+        setCrownExtra(CROWN_EXTRA_ANCHOR_Y, y.toFloat() / canvasH)
+        setCrownExtra(CROWN_EXTRA_REL_WIDTH, width / shortSide)
+        setCrownExtra(CROWN_EXTRA_REL_HEIGHT, height / shortSide)
     }
 
     fun applyStoredCrownAnchor(canvasW: Int, canvasH: Int) {
@@ -253,14 +274,22 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
 
         val relW = crownExtraFloat(CROWN_EXTRA_REL_WIDTH)
         val relH = crownExtraFloat(CROWN_EXTRA_REL_HEIGHT)
-        if (relW != null && relH != null && relW > 0f && relH > 0f) {
+        if (relW != null && relH != null && relW.isFinite() && relH.isFinite() && relW > 0f && relH > 0f) {
             val shortNew = minOf(canvasW, canvasH).toFloat()
-            resizeTo((relW * shortNew).roundToInt().coerceAtLeast(1), (relH * shortNew).roundToInt().coerceAtLeast(1))
+            val width = (relW * shortNew).roundToInt()
+            val height = (relH * shortNew).roundToInt()
+            // Group members restore their own anchors independently.
+            if (this is GroupButton) {
+                setLayoutWidth(width)
+                setLayoutHeight(height)
+            } else {
+                resizeTo(width, height)
+            }
         }
 
         val anchorX = crownExtraFloat(CROWN_EXTRA_ANCHOR_X)
         val anchorY = crownExtraFloat(CROWN_EXTRA_ANCHOR_Y)
-        if (anchorX != null && anchorY != null) {
+        if (anchorX != null && anchorY != null && anchorX.isFinite() && anchorY.isFinite()) {
             val shortOld = minOf(refW, refH).toFloat().coerceAtLeast(1f)
             val scale = minOf(canvasW, canvasH).toFloat() / shortOld
             fun resolve(value: Float, oldSize: Int, newSize: Int): Int {
@@ -271,10 +300,22 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
                     else -> (newSize / 2f + (value - 0.5f) * oldSize * scale).roundToInt()
                 }
             }
-            setElementCentralX(resolve(anchorX, refW, canvasW))
-            setElementCentralY(resolve(anchorY, refH, canvasH))
+            applySnappedCentralPosition(resolve(anchorX, refW, canvasW), resolve(anchorY, refH, canvasH))
         }
-        persistCrownLayoutExtras()
+        updatePage()
+        recordCrownLayout(canvasW, canvasH, getElementCentralX(), getElementCentralY(), getElementWidth(), getElementHeight())
+        if (this is GroupButton) {
+            val values = ContentValues().apply {
+                put(COLUMN_INT_ELEMENT_CENTRAL_X, getElementCentralX())
+                put(COLUMN_INT_ELEMENT_CENTRAL_Y, getElementCentralY())
+                put(COLUMN_INT_ELEMENT_WIDTH, getElementWidth())
+                put(COLUMN_INT_ELEMENT_HEIGHT, getElementHeight())
+                put(COLUMN_STRING_EXTRA_ATTRIBUTES, crownExtrasJson())
+            }
+            elementId?.let { elementController.updateElement(it, values) }
+        } else {
+            save()
+        }
     }
 
     protected fun drawCrownButtonContent(
@@ -319,8 +360,6 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     @JvmField
     protected var heightMin = 0
 
-    private var lastX = 0f
-    private var lastY = 0f
     private var lastRawX = 0f
     private var lastRawY = 0f
     private var dragStartCentralX = 0
@@ -331,7 +370,8 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     private var resizeStartCentralX = 0
     private var resizeStartCentralY = 0
     private var editSnapshotBeforeGesture: android.content.ContentValues? = null
-    private var isClick = true
+    private var tapCandidate = false
+    private var editTransformStarted = false
     private var aspectLockedOverride: Boolean? = crownExtraBoolean(CROWN_EXTRA_ASPECT_LOCK)
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat().coerceAtLeast(4f)
 
@@ -413,6 +453,10 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     }
 
     open fun setElementWidth(width: Int) {
+        setLayoutWidth(width)
+    }
+
+    private fun setLayoutWidth(width: Int) {
         val centralPosX = getElementCentralX()
         val layoutParams = layoutParams as FrameLayout.LayoutParams
         if (width > widthMax) {
@@ -426,6 +470,10 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     }
 
     open fun setElementHeight(height: Int) {
+        setLayoutHeight(height)
+    }
+
+    private fun setLayoutHeight(height: Int) {
         val centralPosY = getElementCentralY()
         val layoutParams = layoutParams as FrameLayout.LayoutParams
         if (height > heightMax) {
@@ -526,6 +574,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
 
     fun beginOverlayResize(corner: Int, rawX: Float, rawY: Float) {
         activeResizeCorner = corner
+        editTransformStarted = false
         overlayRawStartX = rawX
         overlayRawStartY = rawY
         resizeStartWidth = getElementWidth()
@@ -540,18 +589,25 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
 
     fun updateOverlayResize(rawX: Float, rawY: Float) {
         if (activeResizeCorner == CORNER_NONE) return
-        applyCornerResize(rawX - overlayRawStartX, rawY - overlayRawStartY)
+        val dx = rawX - overlayRawStartX
+        val dy = rawY - overlayRawStartY
+        if (!editTransformStarted && hypot(dx, dy) < touchSlop) return
+        editTransformStarted = true
+        applyCornerResize(dx, dy)
         updatePage()
         elementController.notifySafeHazard(this)
+        elementController.notifyElementTransformed(this)
         invalidate()
     }
 
     fun finishOverlayResize() {
         if (activeResizeCorner == CORNER_NONE) return
-        save()
-        persistCrownLayoutExtras()
-        elementController.commitElementChange(this, editSnapshotBeforeGesture)
+        if (editTransformStarted) {
+            save()
+            elementController.commitElementChange(this, editSnapshotBeforeGesture)
+        }
         editSnapshotBeforeGesture = null
+        editTransformStarted = false
         activeResizeCorner = CORNER_NONE
         editColor = EDIT_COLOR_EDIT
         elementController.notifyElementTransformFinished(this)
@@ -677,6 +733,8 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     }
 
     open fun onModeChanged(newMode: ElementController.Mode) {
+        tapCandidate = false
+        elementController.getHandler().removeCallbacks(longPressRunnable)
         if (newMode != ElementController.Mode.Normal && isPressed) {
             isPressed = false
             pressVisualProgress = 0f
@@ -686,7 +744,26 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     open fun releaseLatchedInput() {
     }
 
+    private fun beginTap(event: MotionEvent) {
+        lastRawX = event.rawX
+        lastRawY = event.rawY
+        tapCandidate = true
+    }
+
+    private fun updateTap(dx: Float, dy: Float) {
+        if (tapCandidate && hypot(dx, dy) >= touchSlop) {
+            tapCandidate = false
+            elementController.getHandler().removeCallbacks(longPressRunnable)
+        }
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (elementController.getMode() !== ElementController.Mode.Normal &&
+            event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
+            tapCandidate = false
+            elementController.getHandler().removeCallbacks(longPressRunnable)
+            return true
+        }
         if (event.actionIndex != 0) {
             return true
         }
@@ -709,17 +786,14 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
             ElementController.Mode.Edit -> {
                 when (event.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
-                        lastX = event.x
-                        lastY = event.y
-                        lastRawX = event.rawX
-                        lastRawY = event.rawY
+                        beginTap(event)
                         dragStartCentralX = getElementCentralX()
                         dragStartCentralY = getElementCentralY()
                         resizeStartWidth = getElementWidth()
                         resizeStartHeight = getElementHeight()
                         resizeStartCentralX = dragStartCentralX
                         resizeStartCentralY = dragStartCentralY
-                        isClick = true
+                        editTransformStarted = false
                         longPressDetected = false
                         activeResizeCorner = if (elementController.isStyleBrushArmed() ||
                             elementController.isMultiSelectMode() ||
@@ -746,11 +820,10 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
                     MotionEvent.ACTION_MOVE -> {
                         val rawDx = event.rawX - lastRawX
                         val rawDy = event.rawY - lastRawY
-                        if (isClick && hypot(rawDx.toDouble(), rawDy.toDouble()) < touchSlop) {
-                            return true
-                        }
+                        updateTap(rawDx, rawDy)
+                        if (!editTransformStarted && hypot(rawDx, rawDy) < touchSlop) return true
                         if (activeResizeCorner != CORNER_NONE) {
-                            isClick = false
+                            editTransformStarted = true
                             applyCornerResize(rawDx, rawDy)
                             updatePage()
                             elementController.notifySafeHazard(this)
@@ -758,11 +831,11 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
                             return true
                         }
                         if (!elementController.isDragEditEnabled() || longPressDetected) {
-                            if (isClick) {
-                                isClick = false
+                            if (!editTransformStarted) {
+                                editTransformStarted = true
                                 elementController.onBeginElementDrag(this)
                             }
-                            if (elementController.isMultiSelectMode() && elementController.isInMultiSelection(this)) {
+                            if (elementController.isSharedElementDrag()) {
                                 elementController.moveMultiSelectionBy(rawDx.roundToInt(), rawDy.roundToInt())
                             } else {
                                 val snapResult = elementController.snapElementPosition(
@@ -779,22 +852,28 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
                         return true
                     }
                     MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> {
+                        if (event.actionMasked == MotionEvent.ACTION_UP) {
+                            updateTap(event.rawX - lastRawX, event.rawY - lastRawY)
+                        }
                         elementController.getHandler().removeCallbacks(longPressRunnable)
                         elementController.clearAlignmentGuides()
                         editColor = EDIT_COLOR_EDIT
                         invalidate()
-                        if (!isClick || activeResizeCorner != CORNER_NONE) {
-                            if (elementController.isMultiSelectMode() && elementController.isInMultiSelection(this)) {
+                        if (editTransformStarted) {
+                            if (elementController.isSharedElementDrag()) {
                                 elementController.saveMultiSelection()
                             } else {
                                 save()
-                                persistCrownLayoutExtras()
                                 elementController.commitElementChange(this, editSnapshotBeforeGesture)
                             }
                             elementController.notifyElementTransformFinished(this)
-                        } else {
+                        } else if (activeResizeCorner != CORNER_NONE) {
+                            elementController.notifyElementTransformFinished(this)
+                        } else if (event.actionMasked == MotionEvent.ACTION_UP && tapCandidate) {
                             elementController.handleElementTapInEditMode(this)
                         }
+                        tapCandidate = false
+                        editTransformStarted = false
                         activeResizeCorner = CORNER_NONE
                         editSnapshotBeforeGesture = null
                         return true
@@ -803,8 +882,16 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
                 return true
             }
             ElementController.Mode.Select -> {
-                if (event.actionMasked == MotionEvent.ACTION_UP) {
-                    elementSelectedCallBack?.elementSelected(this)
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> beginTap(event)
+                    MotionEvent.ACTION_MOVE -> updateTap(event.rawX - lastRawX, event.rawY - lastRawY)
+                    MotionEvent.ACTION_CANCEL -> tapCandidate = false
+                    MotionEvent.ACTION_UP -> {
+                        updateTap(event.rawX - lastRawX, event.rawY - lastRawY)
+                        val tapped = tapCandidate
+                        tapCandidate = false
+                        if (tapped) elementSelectedCallBack?.elementSelected(this)
+                    }
                 }
                 return true
             }
@@ -818,8 +905,8 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         val deltaH = (rawDy * signY).roundToInt()
         val density = resources.displayMetrics.density
         val minSide = (36f * density).roundToInt()
-        val minW = maxOf(widthMin, minSide)
-        val minH = maxOf(heightMin, minSide)
+        val minW = maxOf(widthMin, minSide).coerceAtMost(widthMax)
+        val minH = maxOf(heightMin, minSide).coerceAtMost(heightMax)
         val maxW = if (elementType == ELEMENT_TYPE_WHEEL_PAD) widthMax
         else minOf(widthMax, (260f * density).roundToInt()).coerceAtLeast(minW)
         val maxH = if (elementType == ELEMENT_TYPE_WHEEL_PAD) heightMax
@@ -842,19 +929,38 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
             targetH = side.coerceIn(minH, maxH)
         }
 
-        val appliedDeltaW = targetW - resizeStartWidth
-        val appliedDeltaH = targetH - resizeStartHeight
-        val newCentralX = (resizeStartCentralX + signX * appliedDeltaW / 2).coerceIn(centralXMin, centralXMax)
-        val newCentralY = (resizeStartCentralY + signY * appliedDeltaH / 2).coerceIn(centralYMin, centralYMax)
-
         setElementWidth(targetW)
         setElementHeight(targetH)
-        innerSetElementCentralX(newCentralX)
-        innerSetElementCentralY(newCentralY)
-        onCornerResized(targetW, targetH)
+        onCornerResized(getElementWidth(), getElementHeight())
+
+        val width = getElementWidth()
+        val height = getElementHeight()
+        val left = resizeStartCentralX - resizeStartWidth / 2
+        val top = resizeStartCentralY - resizeStartHeight / 2
+        val newLeft = if (signX < 0) left + resizeStartWidth - width else left
+        val newTop = if (signY < 0) top + resizeStartHeight - height else top
+        applySnappedCentralPosition(newLeft + width / 2, newTop + height / 2)
     }
 
     fun getMaxWidthLimit(): Int = widthMax
+
+    fun getSliderWidthLimit(startWidth: Int, startHeight: Int): Int {
+        if (!isAspectRatioLocked() || startWidth <= 0 || startHeight <= 0) return widthMax
+        return minOf(widthMax, (heightMax.toLong() * startWidth / startHeight).toInt())
+    }
+
+    fun resizeFromWidth(targetWidth: Int, startWidth: Int, startHeight: Int) {
+        if (!isAspectRatioLocked() || startWidth <= 0 || startHeight <= 0) {
+            resizeTo(targetWidth, startHeight)
+            return
+        }
+        val ratio = startHeight.toDouble() / startWidth
+        val maxWidth = getSliderWidthLimit(startWidth, startHeight)
+        val minWidth = maxOf(widthMin, 36, kotlin.math.ceil(maxOf(heightMin, 36) / ratio).toInt())
+        if (maxWidth < minWidth) return
+        val width = targetWidth.coerceIn(minWidth, maxWidth)
+        resizeTo(width, (width * ratio).roundToInt())
+    }
 
     fun resizeTo(targetWidth: Int, targetHeight: Int) {
         val maxW = widthMax.coerceAtLeast(widthMin.coerceAtLeast(36))
@@ -863,7 +969,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         val clampedH = targetHeight.coerceIn(heightMin.coerceAtLeast(36), maxH)
         setElementWidth(clampedW)
         setElementHeight(clampedH)
-        onCornerResized(clampedW, clampedH)
+        onCornerResized(getElementWidth(), getElementHeight())
         updatePage()
     }
 
@@ -883,6 +989,8 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     }
 
     open fun bindPrimaryKey(valueTag: String, label: String) {}
+
+    open fun supportsPrimaryKeyBinding(): Boolean = false
 
     open fun getPrimaryKeyValue(): String? = null
 

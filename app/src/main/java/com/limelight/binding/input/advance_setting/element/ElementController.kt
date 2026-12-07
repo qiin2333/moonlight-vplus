@@ -110,6 +110,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
     private var multiSelectMode = false
     private var multiDragStartCenters: Map<Element, Pair<Int, Int>> = emptyMap()
     private var multiDragBeforeSnapshot: List<ContentValues>? = null
+    private var multiBatchBeforeSnapshot: List<ContentValues>? = null
     private var armedStyle: CrownElementStyle? = null
     private var tapToBindMode = false
 
@@ -620,6 +621,10 @@ class ElementController(private val controllerManager: ControllerManager, layout
             density = context.resources.displayMetrics.density,
             theme = materialTheme
         ) { cv -> addElement(cv) }
+        if (created.isEmpty()) {
+            showToast(context.getString(R.string.crown_bundle_canvas_too_small))
+            return
+        }
         for (element in created) {
             element.setCrownExtra(Element.CROWN_EXTRA_MATERIAL_PRESET, materialTheme.id)
             element.persistCrownExtras()
@@ -669,22 +674,23 @@ class ElementController(private val controllerManager: ControllerManager, layout
             return false
         }
 
-        if (!collides(startX, startY)) {
-            return Pair(editGridHandle(startX), editGridHandle(startY))
-        }
+        fun snapX(x: Int) = editGridHandle(x).coerceIn(halfW, (canvasW - (targetW - halfW)).coerceAtLeast(halfW))
+        fun snapY(y: Int) = editGridHandle(y).coerceIn(halfH, (canvasH - (targetH - halfH)).coerceAtLeast(halfH))
+        val center = Pair(snapX(startX), snapY(startY))
+        if (!collides(center.first, center.second)) return center
         for (ring in 1..6) {
             for (dxRing in -ring..ring) {
                 for (dyRing in -ring..ring) {
                     if (Math.abs(dxRing) != ring && Math.abs(dyRing) != ring) continue
-                    val cx = (startX + dxRing * step).coerceIn(halfW, (canvasW - halfW).coerceAtLeast(halfW))
-                    val cy = (startY + dyRing * step).coerceIn(halfH, (canvasH - halfH).coerceAtLeast(halfH))
+                    val cx = snapX(startX + dxRing * step)
+                    val cy = snapY(startY + dyRing * step)
                     if (!collides(cx, cy)) {
-                        return Pair(editGridHandle(cx), editGridHandle(cy))
+                        return Pair(cx, cy)
                     }
                 }
             }
         }
-        return Pair(editGridHandle(startX), editGridHandle(startY))
+        return center
     }
 
     private fun exitCrownEditMode() {
@@ -744,6 +750,29 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     fun loadAllElement(configId: Long) {
         directConfigSwitch.reset()
+        val profileChanged = currentConfigId != configId
+        if (profileChanged) {
+            historyManager.clear()
+            multiSelectMode = false
+            armedStyle = null
+            tapToBindMode = false
+            editGridView.setMarqueeEnabled(false)
+            floatingToolbarController.dismissPopovers()
+            if (mode === Mode.Edit) {
+                controllerManager.superPagesController?.let { pages ->
+                    if (pages.pageNow !== pageEdit) pages.openNewPage(pages.pageNull)
+                }
+            }
+        }
+        multiSelection.clear()
+        selectedElement = null
+        lastTapElement = null
+        lastTapTimeMs = 0L
+        hazardHapticElement = null
+        multiDragStartCenters = emptyMap()
+        multiDragBeforeSnapshot = null
+        multiBatchBeforeSnapshot = null
+        clearAlignmentGuides()
         currentConfigId = configId
         removeAllElementsOnScreen()
         elementIds = controllerManager.superConfigDatabaseHelper!!.queryAllElementIds(configId)
@@ -774,6 +803,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
             scheduleIdleFade()
         }
         elementsLayout.post { applyStoredAnchors() }
+        if (mode === Mode.Edit) floatingToolbarController.onElementDragFinished()
     }
 
     private fun applyStoredAnchors() {
@@ -819,20 +849,21 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     fun deleteElement(element: Element) {
+        if (element !in elementList) return
         controllerManager.superConfigDatabaseHelper!!.deleteElement(currentConfigId, element.elementId!!)
-        if (elementList.contains(element)) {
-            element.releaseLatchedInput()
-            elementsLayout.removeView(element)
-            elementList.remove(element)
-        }
+        detachElement(element)
+        elementList.remove(element)
     }
 
     private fun removeAllElementsOnScreen() {
-        for (element in elementList) {
-            element.releaseLatchedInput()
-            elementsLayout.removeView(element)
-        }
+        for (element in elementList) detachElement(element)
         elementList.clear()
+    }
+
+    private fun detachElement(element: Element) {
+        element.releaseLatchedInput()
+        if (element is SimplifyPerformance) element.destroy()
+        elementsLayout.removeView(element)
     }
 
     private fun loadElement(elementId: Long): Element {
@@ -1173,6 +1204,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
             setTypeface(typeface, Typeface.BOLD)
         }
         var opacitySnapshot: ContentValues? = null
+        var trackingOpacity = false
         val opacitySeek = SeekBar(context).apply {
             max = 90
             val accent = ColorStateList.valueOf(context.resources.getColor(R.color.ui_shell_accent))
@@ -1183,21 +1215,29 @@ class ElementController(private val controllerManager: ControllerManager, layout
             opacityLabel.text = context.getString(R.string.crown_popover_opacity) + ": $current%"
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onStartTrackingTouch(seekBar: SeekBar) {
+                    trackingOpacity = true
                     opacitySnapshot = captureSnapshot(owner)
                 }
 
                 override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
                     if (!fromUser) return
+                    val before = if (trackingOpacity) null else captureSnapshot(owner)
                     val percent = (progress + 10).coerceIn(10, 100)
                     owner.setOverallOpacityPercent(percent)
                     opacityLabel.text = context.getString(R.string.crown_popover_opacity) + ": $percent%"
+                    if (!trackingOpacity) saveOpacity(before)
                 }
 
                 override fun onStopTrackingTouch(seekBar: SeekBar) {
+                    trackingOpacity = false
+                    saveOpacity(opacitySnapshot)
+                    opacitySnapshot = null
+                }
+
+                private fun saveOpacity(before: ContentValues?) {
                     owner.updatePage()
                     owner.save()
-                    commitElementChange(owner, opacitySnapshot)
-                    opacitySnapshot = null
+                    commitElementChange(owner, before)
                 }
             })
         }
@@ -1663,7 +1703,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         if (deleteButton != null) {
             val deleteAction = createCrownTextActionButton(
                 deleteButton.text ?: context.getString(R.string.crown_ctx_delete), false
-            ) { deleteButton.performClick() }
+            ) { deleteInspectorElement(page) }
             (deleteAction.getChildAt(0) as? TextView)?.setTextColor(
                 context.resources.getColor(R.color.app_action_sheet_danger)
             )
@@ -1748,7 +1788,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 originalDelete.contentDescription
             else
                 originalDelete.text
-        ) { originalDelete.performClick() }
+        ) { deleteInspectorElement(page) }
         deleteButton.tag = "crown_header_delete"
         deleteButton.setColorFilter(
             context.resources.getColor(R.color.app_action_sheet_danger))
@@ -2033,6 +2073,9 @@ class ElementController(private val controllerManager: ControllerManager, layout
             return
         }
 
+        if (this.mode === Mode.Normal) {
+            elementList.forEach { it.releaseLatchedInput() }
+        }
         this.mode = mode
         when (mode) {
             Mode.Normal -> {
@@ -2132,21 +2175,12 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     private fun handleEmptyCanvasTap(tapX: Float = Float.NaN, tapY: Float = Float.NaN) {
-        if (!tapX.isNaN() && !tapY.isNaN()) {
-            val wheel = elementList.filterIsInstance<WheelPad>().firstOrNull {
-                it.hitTestCentralWheel(tapX, tapY)
-            }
+        if (!multiSelectMode && !tapX.isNaN() && !tapY.isNaN()) {
+            val wheel = elementList.asSequence().filterIsInstance<WheelPad>()
+                .filter { it.visibility == View.VISIBLE && it.hitTestCentralWheel(tapX, tapY) }
+                .maxWithOrNull(compareBy({ it.z }, { elementsLayout.indexOfChild(it) }))
             if (wheel != null) {
-                val now = SystemClock.uptimeMillis()
-                val isDoubleTap = wheel === lastTapElement && now - lastTapTimeMs <= 320L
-                lastTapElement = wheel
-                lastTapTimeMs = now
-                setSelectedElement(wheel)
-                if (isDoubleTap) {
-                    toggleInfoPage(wheel.getInfoPage())
-                    wheel.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                }
-                floatingToolbarController.refresh()
+                handleElementTapInEditMode(wheel)
                 return
             }
         }
@@ -2175,11 +2209,13 @@ class ElementController(private val controllerManager: ControllerManager, layout
     // --- Plan B Edit UX, History, Multi-select & Theme Integration ---
 
     fun captureSnapshot(element: Element): ContentValues? {
+        if (element !in elementList) return null
         val db = controllerManager.superConfigDatabaseHelper ?: return null
         return historyManager.captureElementSnapshot(db, currentConfigId, element.elementId)
     }
 
     fun commitElementChange(element: Element, before: ContentValues?) {
+        if (element !in elementList) return
         val after = captureSnapshot(element)
         historyManager.commitSingleElement(element.elementId, before, after)
         if (mode === Mode.Edit) {
@@ -2205,6 +2241,10 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     private fun replayHistoryResult(result: CrownEditHistoryManager.ReplayResult) {
         val selectedIds = multiSelection.mapNotNull { it.elementId }.toSet()
+        result.theme?.let { id ->
+            materialTheme = CrownMaterialTheme.fromId(id)
+            CrownMaterialTheme.setCurrent(context, materialTheme)
+        }
         loadAllElement(currentConfigId)
         for (el in elementList) {
             el.onModeChanged(mode)
@@ -2445,16 +2485,17 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     fun onBeginElementDrag(element: Element) {
-        if (multiSelectMode && multiSelection.contains(element)) {
+        val isBatch = multiSelectMode && element in multiSelection
+        val moving = linkedSetOf<Element>()
+        fun collect(el: Element) {
+            if (el !in elementList || !moving.add(el)) return
+            (el as? GroupButton)?.positionFollowers()?.forEach(::collect)
+        }
+        if (isBatch) multiSelection.forEach(::collect) else collect(element)
+        if (isBatch || moving.size > 1) {
             val db = controllerManager.superConfigDatabaseHelper
-            if (db != null) {
-                multiDragBeforeSnapshot = historyManager.captureConfigSnapshot(db, currentConfigId)
-            }
-            val starts = HashMap<Element, Pair<Int, Int>>()
-            for (el in multiSelection) {
-                starts[el] = Pair(el.getElementCentralX(), el.getElementCentralY())
-            }
-            multiDragStartCenters = starts
+            multiDragBeforeSnapshot = db?.let { historyManager.captureConfigSnapshot(it, currentConfigId) }
+            multiDragStartCenters = moving.associateWith { Pair(it.getElementCentralX(), it.getElementCentralY()) }
         } else {
             multiDragBeforeSnapshot = null
             multiDragStartCenters = emptyMap()
@@ -2462,11 +2503,14 @@ class ElementController(private val controllerManager: ControllerManager, layout
         floatingToolbarController.onElementDragStarted()
     }
 
+    fun isSharedElementDrag(): Boolean = multiDragStartCenters.isNotEmpty()
+
     fun moveMultiSelectionBy(dx: Int, dy: Int) {
-        var adjustedDx = dx
-        var adjustedDy = dy
-        var snappedX = false
-        var snappedY = false
+        if (multiDragStartCenters.isEmpty()) return
+        var adjustedDx = editGridHandle(dx)
+        var adjustedDy = editGridHandle(dy)
+        var xGuide = EditGridView.NO_GUIDE
+        var yGuide = EditGridView.NO_GUIDE
 
         if (alignmentSnapEnabled && multiDragStartCenters.isNotEmpty()) {
             var minLeft = Int.MAX_VALUE
@@ -2498,7 +2542,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 considerAxisGuides(ySnap, centerY, yOffsets, intArrayOf(0, layoutHeight / 2, layoutHeight), threshold)
             }
             for (el in elementList) {
-                if (multiSelection.contains(el) || el.visibility != View.VISIBLE) {
+                if (el in multiDragStartCenters || el.visibility != View.VISIBLE) {
                     continue
                 }
                 val elementHalfWidth = el.getElementWidth() / 2
@@ -2518,34 +2562,34 @@ class ElementController(private val controllerManager: ControllerManager, layout
             }
 
             if (xSnap.isMatched()) {
-                snappedX = true
                 adjustedDx = dx + (xSnap.getCenter() - centerX)
+                xGuide = xSnap.getGuide(xSnap.getCenter())
             }
             if (ySnap.isMatched()) {
-                snappedY = true
                 adjustedDy = dy + (ySnap.getCenter() - centerY)
+                yGuide = ySnap.getGuide(ySnap.getCenter())
             }
-            updateAlignmentGuides(
-                if (snappedX) xSnap.getGuide(xSnap.getCenter()) else EditGridView.NO_GUIDE,
-                if (snappedY) ySnap.getGuide(ySnap.getCenter()) else EditGridView.NO_GUIDE
-            )
-        } else {
-            clearAlignmentGuides()
         }
 
+        // Keep each member's offset from the others, including linked group children.
+        val minDx = multiDragStartCenters.maxOf { (el, start) -> minOf(0, el.centralXMin - start.first) }
+        val maxDx = multiDragStartCenters.minOf { (el, start) -> maxOf(0, el.centralXMax - start.first) }
+        val minDy = multiDragStartCenters.maxOf { (el, start) -> minOf(0, el.centralYMin - start.second) }
+        val maxDy = multiDragStartCenters.minOf { (el, start) -> maxOf(0, el.centralYMax - start.second) }
+        val clampedDx = adjustedDx.coerceIn(minDx, maxDx)
+        val clampedDy = adjustedDy.coerceIn(minDy, maxDy)
+        updateAlignmentGuides(
+            if (clampedDx == adjustedDx) xGuide else EditGridView.NO_GUIDE,
+            if (clampedDy == adjustedDy) yGuide else EditGridView.NO_GUIDE
+        )
         for ((el, start) in multiDragStartCenters) {
-            val targetX = start.first + adjustedDx
-            val targetY = start.second + adjustedDy
-            el.applySnappedCentralPosition(
-                if (snappedX) targetX else editGridHandle(targetX),
-                if (snappedY) targetY else editGridHandle(targetY)
-            )
+            el.applySnappedCentralPosition(start.first + clampedDx, start.second + clampedDy)
             el.updatePage()
         }
     }
 
     fun saveMultiSelection() {
-        for (el in multiSelection) {
+        for (el in multiDragStartCenters.keys) {
             el.save()
             el.persistCrownLayoutExtras()
         }
@@ -2569,18 +2613,11 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     fun openQuickKeyPicker(element: Element) {
-        val before = captureSnapshot(element)
+        if (!element.supportsPrimaryKeyBinding()) return
         val callback = PageDeviceController.DeviceCallBack { key ->
             val valueTag = key.tag?.toString() ?: return@DeviceCallBack
             val label = key.text?.toString() ?: pageDeviceController.getKeyNameByValue(valueTag)
-            element.bindPrimaryKey(valueTag, label)
-            applySmartBindIcon(element, valueTag, label)
-            element.updatePage()
-            element.save()
-            commitElementChange(element, before)
-            advanceTapBindSelection(element)
-            floatingToolbarController.refresh()
-            showToast(context.getString(R.string.crown_bind_applied, label))
+            applyQuickKey(element, valueTag, label)
         }
         pageDeviceController.open(callback, View.VISIBLE, View.VISIBLE, View.VISIBLE)
     }
@@ -2589,6 +2626,15 @@ class ElementController(private val controllerManager: ControllerManager, layout
         val target = selectedElement
         if (target == null) {
             showToast(context.getString(R.string.crown_bind_hint))
+            return
+        }
+        applyQuickKey(target, valueTag, label)
+    }
+
+    private fun applyQuickKey(target: Element, valueTag: String, label: String) {
+        if (target !in elementList) return
+        if (!target.supportsPrimaryKeyBinding()) {
+            showToast(context.getString(R.string.crown_bind_unsupported))
             return
         }
         val before = captureSnapshot(target)
@@ -2641,9 +2687,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     private fun advanceTapBindSelection(current: Element) {
         if (!tapToBindMode) return
-        val ordered = elementList.sortedWith(
-            compareBy({ it.getElementCentralY() }, { it.getElementCentralX() })
-        )
+        val ordered = elementList.filter { it.visibility == View.VISIBLE && it.supportsPrimaryKeyBinding() }
+            .sortedWith(compareBy({ it.getElementCentralY() }, { it.getElementCentralX() }))
         val index = ordered.indexOf(current)
         val next = ordered.getOrNull(index + 1) ?: ordered.firstOrNull()
         if (next != null && next !== current) {
@@ -2673,6 +2718,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     fun deleteElementWithHistory(element: Element) {
+        if (element !in elementList) return
         val db = controllerManager.superConfigDatabaseHelper ?: return
         val before = historyManager.captureConfigSnapshot(db, currentConfigId)
         controllerManager.superPagesController?.let { pages ->
@@ -2690,14 +2736,22 @@ class ElementController(private val controllerManager: ControllerManager, layout
         floatingToolbarController.refresh()
     }
 
+    private fun deleteInspectorElement(page: SuperPageLayout) {
+        getCrownAutoColorOwner(page)?.let(::deleteElementWithHistory)
+    }
+
     fun applyMaterialThemeToAll(theme: CrownMaterialTheme) {
+        val previousTheme = materialTheme
         materialTheme = theme
         CrownMaterialTheme.setCurrent(context, theme)
         val db = controllerManager.superConfigDatabaseHelper
         val before = db?.let { historyManager.captureConfigSnapshot(it, currentConfigId) }
         for (el in elementList) {
             el.markCrownMaterial(theme)
-            if (el is SimplifyPerformance) continue
+            if (el is SimplifyPerformance) {
+                el.save()
+                continue
+            }
             val currentStyle = el.getCrownStyle() ?: continue
             el.applyCrownStyle(
                 CrownElementStyle(
@@ -2716,7 +2770,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         }
         if (db != null && before != null) {
             val after = historyManager.captureConfigSnapshot(db, currentConfigId)
-            historyManager.commitFullConfig(before, after, selectedElement?.elementId)
+            historyManager.commitFullConfig(before, after, selectedElement?.elementId, previousTheme.id, theme.id)
         }
         floatingToolbarController.refresh()
         showToast(context.getString(R.string.crown_theme_applied, context.getString(theme.labelRes)))
@@ -3025,9 +3079,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     fun multiSelectionOpacityPercent(): Int {
-        val reference = selectedElement?.takeIf { multiSelection.contains(it) } ?: multiSelection.firstOrNull()
-        val style = reference?.getCrownStyle() ?: return 100
-        return CrownBatchOps.opacityPercent(style.normalColor, style.backgroundColor)
+        val selectedOpacity = selectedElement?.takeIf { it in multiSelection }?.getOverallOpacityPercent()
+        return selectedOpacity ?: multiSelection.firstNotNullOfOrNull { it.getOverallOpacityPercent() } ?: 100
     }
 
     fun beginMultiBatch(): List<ContentValues>? {
@@ -3038,9 +3091,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
     fun previewMultiSelectionOpacity(percent: Int) {
         val p = percent.coerceIn(10, 100)
         for (el in multiSelection) {
-            val style = el.getCrownStyle() ?: continue
-            val (normal, background) = CrownBatchOps.applyOpacity(p, style.normalColor, style.backgroundColor)
-            el.applyCrownStyle(style.copy(normalColor = normal, backgroundColor = background))
+            el.setOverallOpacityPercent(p)
             el.invalidate()
         }
     }
@@ -3131,7 +3182,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
         val db = controllerManager.superConfigDatabaseHelper ?: return
         val before = historyManager.captureConfigSnapshot(db, currentConfigId)
         for (el in multiSelection) {
-            if (!CrownBatchOps.materialEligible(el.elementType)) continue
             el.markCrownMaterial(theme)
             if (el is SimplifyPerformance) {
                 el.save()
@@ -3169,7 +3219,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 el.getElementWidth(), el.getElementHeight()
             )
         }
-        val eligibleIds = items.filter { CrownBatchOps.quickFillEligible(it.type) }.map { it.id }.toSet()
+        val eligibleIds = multiSelection.filter { it.supportsPrimaryKeyBinding() }.mapNotNull { it.elementId }.toSet()
         val orderedIds = CrownBatchOps.visualOrder(items).map { it.id }.filter { it in eligibleIds }
         val byId = multiSelection.associateBy { it.elementId }
         var filled = 0
@@ -3220,8 +3270,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         val byId = multiSelection.associateBy { it.elementId }
         for (placement in placements) {
             val el = byId[placement.id] ?: continue
-            el.setElementCentralX(placement.centralX)
-            el.setElementCentralY(placement.centralY)
+            el.applySnappedCentralPosition(placement.centralX, placement.centralY)
             el.updatePage()
             el.save()
             el.persistCrownLayoutExtras()

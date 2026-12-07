@@ -577,9 +577,11 @@ class DigitalSwitchButton(attributesMap: Map<String, Any>,
 
     override fun setOverallOpacityPercent(percent: Int) {
         val factor = percent.coerceIn(10, 100) / 100f
-        normalColor = CrownMaterialTheme.FROSTED_GLASS.scaleColorAlpha(normalColor, (0xCC * factor).toInt())
+        normalColor = CrownMaterialTheme.FROSTED_GLASS.scaleColorAlpha(normalColor, (0xFF * factor).roundToInt())
         pressedColor = CrownMaterialTheme.FROSTED_GLASS.scaleColorAlpha(pressedColor, (0xFF * factor).toInt())
-        backgroundColor = CrownMaterialTheme.FROSTED_GLASS.scaleColorAlpha(backgroundColor, (0x48 * factor).toInt())
+        if (android.graphics.Color.alpha(backgroundColor) != 0) {
+            backgroundColor = CrownMaterialTheme.FROSTED_GLASS.scaleColorAlpha(backgroundColor, (0x48 * factor).toInt())
+        }
         normalTextColor = CrownMaterialTheme.FROSTED_GLASS.scaleColorAlpha(normalTextColor, (0xF2 * factor).toInt().coerceAtLeast(0x30))
         invalidate()
     }
@@ -593,6 +595,8 @@ class DigitalSwitchButton(attributesMap: Map<String, Any>,
         }
         invalidate()
     }
+
+    override fun supportsPrimaryKeyBinding(): Boolean = true
 
     override fun bindPrimaryKey(valueTag: String, label: String) {
         setElementValue(valueTag)

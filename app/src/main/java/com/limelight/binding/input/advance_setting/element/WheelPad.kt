@@ -354,11 +354,17 @@ class WheelPad(attributesMap: Map<String, Any>,
     }
 
     fun hitTestCentralWheel(parentX: Float, parentY: Float): Boolean {
-        if (!(isPopupMode && popupAtScreenCenter)) return false
+        if (!(isPopupMode && popupAtScreenCenter && shouldDrawCentralPreview())) return false
         val radius = diameter / 2f + thick
         val dx = parentX - screenWidth / 2f
         val dy = parentY - screenHeight / 2f
         return Math.hypot(dx.toDouble(), dy.toDouble()) <= radius
+    }
+
+    private fun shouldDrawCentralPreview(): Boolean = when (elementController.getMode()) {
+        ElementController.Mode.Normal -> isWheelActive
+        ElementController.Mode.Edit -> elementController.isSelectedElement(this)
+        else -> false
     }
 
     private fun getTriggerRadius(): Float {
@@ -409,10 +415,7 @@ class WheelPad(attributesMap: Map<String, Any>,
 
         if (isPopupMode && popupAtScreenCenter) {
             drawInactivePopupCenter(canvas)
-            val shouldDrawCentralPreview = (currentMode === ElementController.Mode.Normal && isWheelActive) ||
-                (currentMode === ElementController.Mode.Edit && elementController.isSelectedElement(this))
-
-            if (shouldDrawCentralPreview) {
+            if (shouldDrawCentralPreview()) {
                 canvas.save()
                 val translateX = screenWidth / 2.0f - getElementCentralX()
                 val translateY = screenHeight / 2.0f - getElementCentralY()
@@ -1778,12 +1781,13 @@ class WheelPad(attributesMap: Map<String, Any>,
         }
         style.pressedTextColor?.let { pressedTextColor = it }
         style.thick?.let { thick = it }
+        style.textSizePercent?.let { textSizePercent = it }
         invalidateWheel()
         updatePage()
     }
 
     override fun getOverallOpacityPercent(): Int {
-        return ((Color.alpha(normalColor) / 255f) * 100f).toInt().coerceIn(10, 100)
+        return ((Color.alpha(normalColor) * 100 + 127) / 255).coerceIn(10, 100)
     }
 
     override fun setOverallOpacityPercent(percent: Int) {

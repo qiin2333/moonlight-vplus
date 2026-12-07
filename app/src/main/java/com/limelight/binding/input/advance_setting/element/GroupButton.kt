@@ -910,6 +910,9 @@ class GroupButton(attributesMap: Map<String, Any>,
         return childIds
     }
 
+    internal fun positionFollowers(): List<Element> =
+        if (childPositionAttributeFollow) childElementList.toList() else emptyList()
+
     protected fun setElementText(text: String?) {
         this.text = text
         invalidate()
@@ -1250,7 +1253,7 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     override fun getOverallOpacityPercent(): Int {
-        return ((Color.alpha(normalColor) / 255f) * 100f).toInt().coerceIn(10, 100)
+        return ((Color.alpha(normalColor) * 100 + 127) / 255).coerceIn(10, 100)
     }
 
     override fun setOverallOpacityPercent(percent: Int) {

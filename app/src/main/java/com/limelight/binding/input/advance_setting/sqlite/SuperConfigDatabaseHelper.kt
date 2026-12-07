@@ -228,6 +228,38 @@ class SuperConfigDatabaseHelper(context: Context?) :
         notifyConfigSyncChanged()
     }
 
+    internal fun snapshotElement(configId: Long, elementId: Long): ContentValues? =
+        readableDataBase.query("element", null, "config_id = ? AND element_id = ?",
+            arrayOf(configId.toString(), elementId.toString()), null, null, null).use { cursor ->
+            if (cursor.moveToFirst()) cursor.readContentValues(includeNulls = true) else null
+        }
+
+    internal fun snapshotElements(configId: Long): List<ContentValues> =
+        readableDataBase.query("element", null, "config_id = ?", arrayOf(configId.toString()),
+            null, null, "element_id + (element_layer * 281474976710656) ASC, _id ASC").use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) add(cursor.readContentValues(includeNulls = true))
+            }
+        }
+
+    internal fun restoreElement(configId: Long, elementId: Long, row: ContentValues): Boolean =
+        writeConfigTransaction {
+            check(configExists(configId))
+            val rows = writableDataBase.update("element", row, "config_id = ? AND element_id = ?",
+                arrayOf(configId.toString(), elementId.toString()))
+            check(rows == 1) { "Expected one Crown element to restore, found $rows" }
+        }
+
+    internal fun restoreElements(configId: Long, rows: List<ContentValues>): Boolean =
+        writeConfigTransaction {
+            check(configExists(configId))
+            writableDataBase.delete("element", "config_id = ?", arrayOf(configId.toString()))
+            for (row in rows) {
+                val copy = ContentValues(row).apply { put(Element.COLUMN_LONG_CONFIG_ID, configId) }
+                writableDataBase.insertOrThrow("element", null, copy)
+            }
+        }
+
     fun queryAllElementIds(configId: Long): MutableList<Long> =
         readableDataBase.query("element", arrayOf("element_id", "element_layer"), "config_id = ?",
             arrayOf(configId.toString()), null, null, "element_id + (element_layer * 281474976710656) ASC").use { cursor ->
@@ -350,11 +382,12 @@ class SuperConfigDatabaseHelper(context: Context?) :
         else -> null
     }
 
-    private fun Cursor.readContentValues(): ContentValues = ContentValues().apply {
+    private fun Cursor.readContentValues(includeNulls: Boolean = false): ContentValues = ContentValues().apply {
         for (index in 0 until columnCount) {
             val name = getColumnName(index)
             if (name == "_id") continue
             when (val value = readValue(index)) {
+                null -> if (includeNulls) putNull(name)
                 is Long -> put(name, value)
                 is Double -> put(name, value)
                 is String -> put(name, value)

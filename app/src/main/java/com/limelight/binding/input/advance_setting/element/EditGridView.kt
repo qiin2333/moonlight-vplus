@@ -113,25 +113,32 @@ class EditGridView(context: Context) : View(context) {
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
+                if (!marqueeActive) return true
                 marqueeEndX = event.x
                 marqueeEndY = event.y
                 invalidate()
                 return true
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+            MotionEvent.ACTION_UP -> {
+                if (!marqueeActive) return true
+                marqueeEndX = event.x
+                marqueeEndY = event.y
                 val left = min(marqueeStartX, marqueeEndX)
                 val top = min(marqueeStartY, marqueeEndY)
                 val right = max(marqueeStartX, marqueeEndX)
                 val bottom = max(marqueeStartY, marqueeEndY)
                 marqueeActive = false
                 invalidate()
-                if (event.actionMasked == MotionEvent.ACTION_UP) {
-                    if (right - left < 8f && bottom - top < 8f) {
-                        performClick()
-                    } else {
-                        marqueeListener?.invoke(left, top, right, bottom)
-                    }
+                if (right - left < 8f && bottom - top < 8f) {
+                    performClick()
+                } else {
+                    marqueeListener?.invoke(left, top, right, bottom)
                 }
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                marqueeActive = false
+                invalidate()
                 return true
             }
         }

@@ -328,9 +328,7 @@ class InvisibleDigitalStick(attributesMap: Map<String, Any>,
             }
         }
 
-        radius_complete = getPercent(radius.toFloat(), 100f) - 2 * thick
-        radius_dead_zone = getPercent(radius.toFloat(), deadZoneRadius.toFloat())
-        radius_analog_stick = getPercent(radius.toFloat(), 20f)
+        updateStickGeometry()
     }
 
     private fun notifyOnMovement(x: Float, y: Float) {
@@ -807,22 +805,33 @@ class InvisibleDigitalStick(attributesMap: Map<String, Any>,
         middleValueSendHandler = elementController.getSendEventHandler(middleValue)
     }
 
-    fun setElementRadius(radius: Int) {
-        this.radius = radius
-        radius_complete = getPercent(radius.toFloat(), 100f) - 2 * thick
-        radius_dead_zone = getPercent(radius.toFloat(), deadZoneRadius.toFloat())
+    private fun updateStickGeometry() {
+        radius = radius.coerceAtLeast(1)
         radius_analog_stick = getPercent(radius.toFloat(), 20f)
+        // Reserve travel beyond the cap even at the largest supported thickness.
+        val maxThick = ((radius - radius_analog_stick - 1f) / 2f).toInt().coerceAtLeast(0)
+        thick = thick.coerceIn(0, maxThick)
+        radius_complete = radius.toFloat() - 2 * thick
+        val travel = radius_complete - radius_analog_stick
+        radius_dead_zone = getPercent(radius.toFloat(), deadZoneRadius.toFloat())
+            .coerceIn(0f, (travel - 1f).coerceAtLeast(0f))
+    }
+
+    fun setElementRadius(radius: Int) {
+        this.radius = radius.coerceAtMost(minOf(getElementWidth(), getElementHeight()) / 2)
+        updateStickGeometry()
         invalidate()
     }
 
     fun setElementDeadZoneRadius(deadZoneRadius: Int) {
         this.deadZoneRadius = deadZoneRadius
-        radius_dead_zone = getPercent(radius.toFloat(), deadZoneRadius.toFloat())
+        updateStickGeometry()
         invalidate()
     }
 
     fun setElementThick(thick: Int) {
         this.thick = thick
+        updateStickGeometry()
         invalidate()
     }
 
@@ -842,10 +851,8 @@ class InvisibleDigitalStick(attributesMap: Map<String, Any>,
     }
 
     override fun onCornerResized(newWidth: Int, newHeight: Int) {
-        radius = radius.coerceAtMost(minOf(newWidth, newHeight) / 2).coerceAtLeast(30)
-        radius_complete = getPercent(radius.toFloat(), 100f) - 2 * thick
-        radius_dead_zone = getPercent(radius.toFloat(), deadZoneRadius.toFloat())
-        radius_analog_stick = getPercent(radius.toFloat(), 20f)
+        radius = radius.coerceAtMost(minOf(newWidth, newHeight) / 2)
+        updateStickGeometry()
         invalidate()
     }
 
@@ -867,13 +874,13 @@ class InvisibleDigitalStick(attributesMap: Map<String, Any>,
         pressedColor = style.pressedColor
         backgroundColor = style.backgroundColor
         style.thick?.let { thick = it }
-        radius_complete = getPercent(radius.toFloat(), 100f) - 2 * thick
+        updateStickGeometry()
         invalidate()
         updatePage()
     }
 
     override fun getOverallOpacityPercent(): Int {
-        return ((Color.alpha(normalColor) / 255f) * 100f).toInt().coerceIn(10, 100)
+        return ((Color.alpha(normalColor) * 100 + 127) / 255).coerceIn(10, 100)
     }
 
     override fun setOverallOpacityPercent(percent: Int) {
