@@ -9,6 +9,14 @@ import org.junit.Test
 
 class LanEnrolledHostRouteTest {
     @Test
+    fun coldIpv6CandidateRespectsTheHostPreference() {
+        val host = ComputerDetails().apply { ipv6Address = ComputerDetails.AddressTuple("fd12::2", 47989) }
+        assertEquals(host.ipv6Address, LanEnrolledHostRoute.candidates(host, 47989).single().endpoint.asTuple())
+        host.ipv6Disabled = true
+        assertEquals(emptyList<HostRoute>(), LanEnrolledHostRoute.candidates(host, 47989))
+    }
+
+    @Test
     fun offlineHostCanReturnToItsLanAfterRemoteStreaming() {
         val host = ComputerDetails().apply {
             state = ComputerDetails.State.OFFLINE

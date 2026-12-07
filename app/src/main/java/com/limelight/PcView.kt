@@ -3475,12 +3475,16 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         val uuid = snapshot.uuid ?: return
         directConnectPending = true
         uiScope.launch {
+            var probeResult: com.limelight.computers.RouteProbeResult? = null
             suspend fun decideLan() = withContext(Dispatchers.IO) {
-                LanEnrolledHostRoute.decide(applicationContext, snapshot)
+                LanEnrolledHostRoute.decide(applicationContext, snapshot, action.opensAppList || action == DirectHostAction.QUICK_START) { lan ->
+                    probeResult = if (action.opensAppList) null else binder.probeRoute(uuid, lan)
+                    probeResult?.reachable == true
+                }
             }
             val route = try {
-                if (snapshot.state == ComputerDetails.State.ONLINE) decideLan()
-                else HostRouteLauncher.withProgress(this@PcView) { decideLan() }
+                val job = coroutineContext[Job]
+                HostRouteLauncher.withProgress(this@PcView, onCancel = { job?.cancel() }) { decideLan() }
             } finally {
                 directConnectPending = false
             }
@@ -3509,32 +3513,11 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                         return@launch
                     }
 
-                    // Resume and secondary-screen launches also need the current game state from this LAN route.
-                    directConnectPending = true
-                    val result = try {
-                        val probeJob = coroutineContext[Job]
-                        HostRouteLauncher.withProgress(this@PcView, onCancel = { probeJob?.cancel() }) {
-                            binder.probeRoute(uuid, route)
-                        }
-                    } finally {
-                        directConnectPending = false
-                    }
-                    if (!inForeground || managerBinder !== binder) return@launch
-                    val latest = binder.getComputerSnapshot(uuid)
-                    if (latest == null || latest.serverCert != current.serverCert) return@launch
-                    if (latest.preferredRoute != null) {
-                        openHost(latest, action)
-                        return@launch
-                    }
-                    if (!route.isCurrent()) {
-                        showDirectRetry { openHost(latest, action) }
-                        return@launch
-                    }
-                    val ready = result?.takeIf { it.isCurrentFor(latest) }?.computer
+                    val ready = probeResult?.takeIf { it.isCurrentFor(current) }?.computer
                     when {
                         ready != null -> openOnHostRoute(ready, action, route)
                         action == DirectHostAction.QUICK_START -> openOnHostRoute(target, DirectHostAction.APP_LIST, route)
-                        else -> openRemoteHost(latest, action, recoverSavedRoutes)
+                        else -> openRemoteHost(current, action, recoverSavedRoutes)
                     }
                 }
             }

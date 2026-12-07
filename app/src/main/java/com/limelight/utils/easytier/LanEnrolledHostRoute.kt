@@ -59,7 +59,8 @@ internal object LanEnrolledHostRoute {
     }
 
     /** Call from a worker. Pending and imported records never create a new enrollment. */
-    fun decide(context: Context, host: ComputerDetails): Result {
+    suspend fun decide(context: Context, host: ComputerDetails, allowHandshake: Boolean,
+                       probe: suspend (Result.VerifiedLan) -> Boolean): Result {
         val uuid = host.uuid ?: return Result.NotEnrolled
         val certificate = host.serverCert ?: return Result.NotEnrolled
         val crypto = try { PlatformBinding.getCryptoProvider(context.applicationContext) } catch (_: Exception) {
@@ -71,33 +72,40 @@ internal object LanEnrolledHostRoute {
         } catch (_: Exception) { null } catch (_: LinkageError) { null }
         return try {
             // A broken remote enrollment must not hide a still-paired physical LAN host.
-            val pin = MessageDigest.getInstance("SHA-256").digest(certificate.encoded)
-            val tls = try {
-                EnrollmentTlsTrust.create(pin, arrayOf(EnrollmentTlsTrust.clientKeyManager(crypto)))
-            } finally {
-                pin.fill(0)
+            val tls by lazy {
+                val pin = MessageDigest.getInstance("SHA-256").digest(certificate.encoded)
+                try {
+                    EnrollmentTlsTrust.create(pin, arrayOf(EnrollmentTlsTrust.clientKeyManager(crypto)))
+                } finally {
+                    pin.fill(0)
+                }
             }
-            for ((route, lease) in lanCandidates(context, host, record?.httpPort)) {
+            var remaining = 4
+            for (route in candidates(host, record?.httpPort)) {
                 val address = route.endpoint.host
+                if (host.ipv6Disabled && ':' in address) continue
+                val network = runCatching { LanEnrollmentNetwork.routeNetwork(context, address) }.getOrNull() ?: continue
+                if (remaining-- == 0) break
+                val lan = Result.VerifiedLan(route, network) { LanEnrollmentNetwork.routeNetwork(context, address) == network }
+                if (probe(lan) && lan.isCurrent()) return lan
+                if (!allowHandshake) continue
                 val port = route.httpsPort
                 try {
-                    lease.network.socketFactory.createSocket().use { socket ->
+                    network.socketFactory.createSocket().use { socket ->
                         socket.connect(InetSocketAddress(address, port), 1500)
                         socket.soTimeout = 1500
                         (tls.context.socketFactory.createSocket(socket, address, port, true) as SSLSocket).use {
                             it.startHandshake()
                         }
                     }
-                    lease.requireCurrent()
-                    return Result.VerifiedLan(route, lease.network) {
-                        lease.requireCurrent()
-                        true
-                    }
+                    if (lan.isCurrent()) return lan
                 } catch (_: Exception) {
                     // Another Wi-Fi can have the same subnet and even have another host at this IP.
                 }
             }
             if (record == null) Result.Failed else Result.Remote
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             Result.Failed
         } catch (_: LinkageError) {
@@ -114,7 +122,7 @@ internal object LanEnrolledHostRoute {
     internal fun candidates(host: ComputerDetails, enrolledHttpPort: Int?): List<HostRoute> {
         val known = host.knownRoutes().associateBy(HostRoute::endpoint)
         val preferred = listOfNotNull(host.preferredRoute, RouteEndpoint.fromLegacy(host.activeAddress),
-            RouteEndpoint.fromLegacy(host.localAddress))
+            RouteEndpoint.fromLegacy(host.localAddress), RouteEndpoint.fromLegacy(host.ipv6Address)?.takeUnless { host.ipv6Disabled })
         val savedLan = host.savedRoutes.filter { RouteSource.LOCAL in it.sources || RouteSource.MDNS in it.sources }
         return (preferred + savedLan.map(HostRoute::endpoint)).distinct().mapNotNull { endpoint ->
             if (endpoint.host == LanDirectConfig.LOOPBACK) return@mapNotNull null
