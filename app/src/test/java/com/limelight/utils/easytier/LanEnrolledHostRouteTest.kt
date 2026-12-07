@@ -39,8 +39,11 @@ class LanEnrolledHostRouteTest {
         host.serverInfoTrustedByCert = false
         assertNull(LanEnrolledHostRoute.reusePolledRoute(remote, host))
         host.serverInfoTrustedByCert = true
-        host.activeAddress = RouteEndpoint(LanDirectConfig.LOOPBACK, 48989).asTuple()
+        val loopback = RouteEndpoint(LanDirectConfig.LOOPBACK, 48989)
+        host.activeAddress = loopback.asTuple()
         assertNull(LanEnrolledHostRoute.reusePolledRoute(remote, host))
+        host.manualAddress = loopback.asTuple()
+        assertEquals(loopback, LanEnrolledHostRoute.reusePolledRoute(remote, host)?.endpoint)
     }
 
     @Test
