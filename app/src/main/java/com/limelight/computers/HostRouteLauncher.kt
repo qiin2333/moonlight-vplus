@@ -75,8 +75,12 @@ internal object HostRouteLauncher {
                 it.serverCert == host.serverCert && it.preferredRoute == preferred
             }
 
+        val cancelCheck = {
+            cancel(activity)
+            onCancel()
+        }
         suspend fun probeCandidates(excluding: RouteEndpoint? = null): List<RouteProbeResult> {
-            val results = withProgress(activity, onCancel) {
+            val results = withProgress(activity, cancelCheck) {
                 binder.probeRoutes(uuid, excluding = excluding, forPairing = forPairing,
                     includeTemporaryDirect = !refresh && directFallback == null)
             }
@@ -91,7 +95,7 @@ internal object HostRouteLauncher {
             try {
                 val preferred = host.preferredRoute
                 if (preferred != null) {
-                    val fixed = withProgress(activity, onCancel) {
+                    val fixed = withProgress(activity, cancelCheck) {
                         binder.probeRoute(uuid, preferred, forPairing = forPairing)
                     }
                     if (activity.isFinishing || activity.isDestroyed) return@launch
@@ -130,7 +134,7 @@ internal object HostRouteLauncher {
                     when (choice) {
                         is FallbackChoice.Once -> {
                             // The network or pairing can change while the chooser is open.
-                            val current = withProgress(activity, onCancel) {
+                            val current = withProgress(activity, cancelCheck) {
                                 binder.probeRoute(uuid, choice.result.route.endpoint, forPairing = forPairing)
                             }?.takeIf { it.isCurrentFor(binder.getComputerSnapshot(uuid)) }
                             if (current?.reachable != true) {
@@ -183,15 +187,15 @@ internal object HostRouteLauncher {
         job.start()
     }
 
-    private suspend fun <T> withProgress(activity: Activity, onCancel: () -> Unit, block: suspend () -> T): T = coroutineScope {
+    internal suspend fun <T> withProgress(activity: Activity, onCancel: (() -> Unit)? = null,
+                                          block: suspend () -> T): T = coroutineScope {
         var spinner: SpinnerDialog? = null
         val feedback = launch {
             delay(350)
-            spinner = SpinnerDialog.displayDialog(activity, activity.getString(R.string.conn_establishing_title),
-                activity.getString(R.string.route_launch_checking)) {
-                cancel(activity)
-                onCancel()
-            }
+            val title = activity.getString(R.string.conn_establishing_title)
+            val message = activity.getString(R.string.route_launch_checking)
+            spinner = if (onCancel == null) SpinnerDialog.displayDialog(activity, title, message, false)
+            else SpinnerDialog.displayDialog(activity, title, message, onCancel)
         }
         try {
             block()

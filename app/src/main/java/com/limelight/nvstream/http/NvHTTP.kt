@@ -27,6 +27,7 @@ import kotlin.math.abs
 
 import org.json.JSONObject
 
+import javax.net.SocketFactory
 import javax.net.ssl.HostnameVerifier
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.KeyManager
@@ -78,7 +79,8 @@ class NvHTTP(
     clientName: String,
     serverCert: X509Certificate?,
     private val cryptoProvider: LimelightCryptoProvider,
-    private val timeoutConfig: TimeoutConfig = TimeoutConfig.DEFAULT
+    private val timeoutConfig: TimeoutConfig = TimeoutConfig.DEFAULT,
+    private val socketFactory: SocketFactory? = null
 ) {
     private var uniqueId: String = "0123456789ABCDEF"
     val pairingManager: PairingManager
@@ -299,6 +301,7 @@ class NvHTTP(
         val sc = createSslContext()
 
         httpClientLongConnectTimeout = OkHttpClient.Builder()
+            .apply { this@NvHTTP.socketFactory?.let { socketFactory(it) } }
             .connectionPool(ConnectionPool(0, 1, TimeUnit.MILLISECONDS))
             .hostnameVerifier(hv)
             .sslSocketFactory(sc.socketFactory, trustManager)

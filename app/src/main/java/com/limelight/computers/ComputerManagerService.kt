@@ -373,6 +373,10 @@ class ComputerManagerService : Service() {
         suspend fun probeRoute(uuid: String, endpoint: RouteEndpoint, forPairing: Boolean = false): RouteProbeResult? =
             probeKnownRoutes(uuid, endpoint, forPairing = forPairing).firstOrNull()
 
+        internal suspend fun probeRoute(uuid: String, lan: LanEnrolledHostRoute.Result.VerifiedLan): RouteProbeResult? =
+            if (lan.isCurrent()) probeKnownRoutes(uuid, lan.route.endpoint, forPairing = false,
+                verifiedLan = lan).firstOrNull() else null
+
         fun setPreferredRoute(uuid: String, endpoint: RouteEndpoint?): Boolean =
             editRouteSettings(uuid) { dbManager.setPreferredRoute(uuid, endpoint) }
 
@@ -1008,11 +1012,12 @@ class ComputerManagerService : Service() {
     }
 
     private suspend fun readEndpoint(
-        host: ComputerDetails, route: HostRoute, generation: Int, pairEpoch: Long, strictDirect: Boolean = false
+        host: ComputerDetails, route: HostRoute, generation: Int, pairEpoch: Long,
+        strictDirect: Boolean = false, boundNetwork: Network? = null
     ): ComputerDetails? {
         val endpoint = route.endpoint
         val key = EndpointRequest(generation, pairEpoch, host.uuid, host.serverCert, endpoint, route.httpsPort,
-            host.routePortVersions[endpoint] ?: 0L)
+            host.routePortVersions[endpoint] ?: 0L, boundNetwork)
         val likelyOnline = host.state == ComputerDetails.State.ONLINE && host.activeAddress == endpoint.asTuple()
         return endpointProbes.request(key) {
             if (networkGeneration.get() != generation) return@request null
@@ -1024,7 +1029,8 @@ class ComputerManagerService : Service() {
                 val work = async(Dispatchers.IO) {
                     fun read(httpsPort: Int): ComputerDetails {
                         val http = NvHTTP(endpoint.asTuple(), httpsPort, idManager.uniqueId, "", key.certificate,
-                            PlatformBinding.getCryptoProvider(this@ComputerManagerService), config)
+                            PlatformBinding.getCryptoProvider(this@ComputerManagerService), config,
+                            socketFactory = boundNetwork?.socketFactory)
                         return http.getComputerDetails(http.getServerInfo(likelyOnline, deadline))
                     }
                     try {
@@ -1069,7 +1075,8 @@ class ComputerManagerService : Service() {
     }
 
     private suspend fun probeKnownRoutes(uuid: String, only: RouteEndpoint?, excluding: RouteEndpoint? = null,
-                                         forPairing: Boolean, includeTemporaryDirect: Boolean = true): List<RouteProbeResult> {
+                                         forPairing: Boolean, includeTemporaryDirect: Boolean = true,
+                                         verifiedLan: LanEnrolledHostRoute.Result.VerifiedLan? = null): List<RouteProbeResult> {
         val request = captureRouteInspection(uuid) ?: return emptyList()
         val (tuple, host, generation, epoch) = request
         val routes = host.knownRoutes().filter {
@@ -1079,8 +1086,14 @@ class ComputerManagerService : Service() {
         val results = coroutineScope {
             routes.map { route ->
                 async {
+                    // Use the LAN handshake's port for this request without treating it as a cached observation.
+                    val probe = if (route.httpsPort == 0 && verifiedLan != null) {
+                        route.copy(httpsPort = verifiedLan.route.httpsPort)
+                    } else route
                     val reply = if (host.ipv6Disabled && ':' in route.endpoint.host) null else try {
-                        withTimeoutOrNull(ROUTE_PROBE_TIMEOUT_MS) { readEndpoint(host, route, generation, epoch) }
+                        withTimeoutOrNull(ROUTE_PROBE_TIMEOUT_MS) {
+                            readEndpoint(host, probe, generation, epoch, boundNetwork = verifiedLan?.network)
+                        }
                     } catch (_: CancellationException) {
                         currentCoroutineContext().ensureActive()
                         null // Network, host or pairing identity changed while the request was running.
@@ -1094,7 +1107,7 @@ class ComputerManagerService : Service() {
             synchronized(hostWrites) {
                 if (!getLocalDatabaseReference()) return@synchronized emptyList()
                 try {
-                    if (!isCurrent(request)) return@synchronized emptyList()
+                    if (!isCurrent(request) || verifiedLan?.isCurrent() == false) return@synchronized emptyList()
                     val current = tuple.computer
                     val usable = results.zip(routes).filter { (result, original) ->
                         result.portVersion == (current.routePortVersions[original.endpoint] ?: 0L)
@@ -1584,7 +1597,7 @@ private data class AppListClientKey(
 )
 private data class EndpointRequest(
     val network: Int, val pairEpoch: Long, val uuid: String?, val certificate: X509Certificate?,
-    val endpoint: RouteEndpoint, val httpsPort: Int, val portVersion: Long
+    val endpoint: RouteEndpoint, val httpsPort: Int, val portVersion: Long, val boundNetwork: Network?
 )
 internal data class RouteInspection(
     val tuple: PollingTuple, val host: ComputerDetails, val generation: Int, val pairEpoch: Long
