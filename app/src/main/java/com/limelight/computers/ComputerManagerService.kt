@@ -1481,7 +1481,7 @@ class ComputerManagerService : Service() {
             emitComputerUpdate(computer)
         }
 
-        fun start() {
+        internal fun start(onInitialRead: ((InitialAppListRead) -> Unit)? = null) {
             if (job?.isActive == true) return
             job = serviceScope.launch {
                 var emptyAppListResponses = 0
@@ -1513,7 +1513,9 @@ class ComputerManagerService : Service() {
                                 }
                                 if (appList.isNotEmpty() && (list.isNotEmpty() || emptyAppListResponses >= EMPTY_LIST_THRESHOLD)) {
                                     if (list.isNotEmpty()) emptyAppListResponses = 0
+                                    val initial = !receivedAppList
                                     publishAppList(uuid, appList)
+                                    if (initial) onInitialRead?.invoke(InitialAppListRead.LOADED)
                                 } else if (appList.isEmpty()) {
                                     LimeLog.warning("Null app list received from $uuid")
                                 }
@@ -1527,6 +1529,9 @@ class ComputerManagerService : Service() {
                         }
                         e.printStackTrace()
                     } catch (e: IOException) {
+                        if (!receivedAppList && isCurrent(request) && e.isAppListTransportFailure()) {
+                            onInitialRead?.invoke(InitialAppListRead.TRANSPORT_FAILED)
+                        }
                         e.printStackTrace()
                     } catch (e: XmlPullParserException) {
                         e.printStackTrace()

@@ -20,8 +20,20 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
+import java.net.ConnectException
+import java.net.SocketTimeoutException
+import javax.net.ssl.SSLHandshakeException
 
 class HostRouteProbeTest {
+    @Test fun onlyTransportErrorsQualifyForAppListRecovery() {
+        assertTrue(ConnectException().isAppListTransportFailure())
+        assertTrue(IOException(SocketTimeoutException()).isAppListTransportFailure())
+        assertFalse(IOException("Invalid app list").isAppListTransportFailure())
+        val tlsError = SSLHandshakeException("Untrusted host").apply { initCause(ConnectException()) }
+        assertFalse(IOException(tlsError).isAppListTransportFailure())
+    }
+
     private val primary = RouteEndpoint("desk.example", 4800)
     private val secondary = RouteEndpoint("vpn.example", 4900)
     private val certificate by lazy { HeldCertificate.Builder().build().certificate }

@@ -11,6 +11,19 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import java.io.IOException
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+
+internal enum class InitialAppListRead { LOADED, TRANSPORT_FAILED }
+
+internal fun IOException.isAppListTransportFailure(): Boolean = when {
+    this is SocketException || this is SocketTimeoutException || this is UnknownHostException -> true
+    // Port discovery may wrap a transport error in a plain IOException.
+    javaClass == IOException::class.java -> (cause as? IOException)?.isAppListTransportFailure() == true
+    else -> false
+}
 
 data class RouteProbeResult(
     val route: HostRoute,
