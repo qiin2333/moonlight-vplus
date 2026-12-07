@@ -3516,7 +3516,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                     // Resume and secondary-screen launches also need the current game state from this LAN route.
                     directConnectPending = true
                     val result = try {
-                        binder.probeRoute(uuid, route.route.endpoint)
+                        binder.probeRoute(uuid, route)
                     } finally {
                         directConnectPending = false
                     }
@@ -3535,7 +3535,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                     when {
                         ready != null -> openOnHostRoute(ready, action, route)
                         action == DirectHostAction.QUICK_START -> openOnHostRoute(target, DirectHostAction.APP_LIST, route)
-                        else -> showToast(getString(R.string.error_pc_offline))
+                        else -> openRemoteHost(latest, action, recoverSavedRoutes)
                     }
                 }
             }
