@@ -3475,17 +3475,13 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         val uuid = snapshot.uuid ?: return
         directConnectPending = true
         uiScope.launch {
-            var spinner: SpinnerDialog? = null
-            val spinnerJob = if (snapshot.state != ComputerDetails.State.ONLINE) launch {
-                delay(300)
-                spinner = SpinnerDialog.displayDialog(this@PcView,
-                    getString(R.string.conn_establishing_title), getString(R.string.route_launch_checking), false)
-            } else null
+            suspend fun decideLan() = withContext(Dispatchers.IO) {
+                LanEnrolledHostRoute.decide(applicationContext, snapshot)
+            }
             val route = try {
-                withContext(Dispatchers.IO) { LanEnrolledHostRoute.decide(applicationContext, snapshot) }
+                if (snapshot.state == ComputerDetails.State.ONLINE) decideLan()
+                else HostRouteLauncher.withProgress(this@PcView) { decideLan() }
             } finally {
-                spinnerJob?.cancel()
-                spinner?.dismiss()
                 directConnectPending = false
             }
             if (!inForeground || isFinishing || isDestroyed || managerBinder !== binder) return@launch
@@ -3516,7 +3512,10 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                     // Resume and secondary-screen launches also need the current game state from this LAN route.
                     directConnectPending = true
                     val result = try {
-                        binder.probeRoute(uuid, route)
+                        val probeJob = coroutineContext[Job]
+                        HostRouteLauncher.withProgress(this@PcView, onCancel = { probeJob?.cancel() }) {
+                            binder.probeRoute(uuid, route)
+                        }
                     } finally {
                         directConnectPending = false
                     }

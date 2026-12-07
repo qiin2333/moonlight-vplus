@@ -40,7 +40,7 @@ internal object LanEnrolledHostRoute {
         data object NotEnrolled : Result
         data object Remote : Result
         data object Failed : Result
-        class VerifiedLan internal constructor(val route: HostRoute, private val network: Network,
+        class VerifiedLan internal constructor(val route: HostRoute, internal val network: Network,
                                                private val current: () -> Boolean) : Result {
             val networkHandle: Long get() =
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) network.networkHandle else 0L

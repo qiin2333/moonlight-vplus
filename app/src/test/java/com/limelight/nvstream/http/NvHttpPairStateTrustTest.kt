@@ -2,10 +2,14 @@ package com.limelight.nvstream.http
 
 import java.io.IOException
 import java.io.StringReader
+import java.net.InetAddress
+import java.net.Socket
 import java.security.PrivateKey
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import javax.net.SocketFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -23,6 +27,35 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NvHttpPairStateTrustTest {
+    @Test(timeout = 10_000)
+    fun serverInfoUsesTheSelectedSocketFactory() {
+        val pin = certificate("host")
+        MockWebServer().use { server ->
+            configureHttps(server, pin)
+            server.start()
+            server.enqueue(serverInfoResponse(server.port, pairStatus = 1))
+            val sockets = AtomicInteger()
+            val factory = object : SocketFactory() {
+                override fun createSocket(): Socket {
+                    sockets.incrementAndGet()
+                    return Socket()
+                }
+
+                override fun createSocket(host: String, port: Int): Socket = error("Expected an unconnected socket")
+                override fun createSocket(host: String, port: Int, localHost: InetAddress, localPort: Int): Socket =
+                    error("Expected an unconnected socket")
+                override fun createSocket(host: InetAddress, port: Int): Socket = error("Expected an unconnected socket")
+                override fun createSocket(host: InetAddress, port: Int, localHost: InetAddress, localPort: Int): Socket =
+                    error("Expected an unconnected socket")
+            }
+            val http = client(server, pinned = pin, socketFactory = factory)
+            val details = http.getComputerDetails(http.getServerInfo(true))
+            assertTrue(details.pairStateTrusted)
+            assertTrue(sockets.get() > 0)
+            assertEquals(1, server.requestCount)
+        }
+    }
+
     @Test(timeout = 10_000)
     fun crownAiUsesOnlyThePairedHttpsRouteAndNeverReplaysTheBody() {
         val pin = certificate("host")
@@ -375,7 +408,8 @@ class NvHttpPairStateTrustTest {
         httpsServer: MockWebServer = httpServer,
         pinned: HeldCertificate?,
         httpsPort: Int = httpsServer.port,
-        clientIdentity: HeldCertificate = certificate("client")
+        clientIdentity: HeldCertificate = certificate("client"),
+        socketFactory: SocketFactory? = null
     ): NvHTTP {
         return NvHTTP(
             ComputerDetails.AddressTuple(httpServer.hostName, httpServer.port),
@@ -383,7 +417,8 @@ class NvHttpPairStateTrustTest {
             "test-client-id",
             "test-client",
             pinned?.certificate,
-            TestCryptoProvider(clientIdentity)
+            TestCryptoProvider(clientIdentity),
+            socketFactory = socketFactory
         )
     }
 
