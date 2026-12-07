@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="pc_p2p_badge" translatable="false">P2P</string>
     <string name="lan_direct_connect_title">Connecting</string>
     <string name="lan_direct_connect_message">Establishing a direct connection…</string>
     <string name="lan_direct_connect_failed">Can’t reach this host right now</string>

@@ -36,6 +36,7 @@ import com.limelight.nvstream.http.PairingManager
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.utils.CacheHelper
 import com.limelight.utils.HostCacheKey
+import com.limelight.utils.easytier.LanDirectRuntime
 import com.limelight.utils.easytier.LanEnrolledHostRoute
 
 import java.io.StringReader
@@ -271,24 +272,31 @@ class PcGridAdapter(
 
     private fun updateCardFooter(view: View, computer: PcView.ComputerObject) {
         val routeIcon = view.findViewById<ImageView>(R.id.grid_route_icon)
+        val p2pBadge = view.findViewById<TextView>(R.id.grid_p2p_badge)
         val networkQualityView = view.findViewById<LinearLayout>(R.id.grid_network_quality)
         val networkQualityText = view.findViewById<TextView>(R.id.grid_network_quality_text)
         updateNetworkQuality(networkQualityView, networkQualityText, computer)
 
         val isAddCard = isAddComputerCard(computer)
         val details = computer.details
+        val hasP2pRoute = !isAddCard && (hasVerifiedDirectHost(details) ||
+            (details.state == ComputerDetails.State.ONLINE &&
+                details.pairState != PairingManager.PairState.NOT_PAIRED &&
+                details.activeAddress?.let { it == LanDirectRuntime.activeAddress(details) } == true))
+        p2pBadge.visibility = if (hasP2pRoute) View.VISIBLE else View.GONE
         val hasMultipleRoutes = !isAddCard && details.state == ComputerDetails.State.ONLINE &&
                 details.availableAddresses.size > 1
         routeIcon.visibility = if (hasMultipleRoutes) View.VISIBLE else View.GONE
         val hasNetworkQuality = networkQualityView.visibility == View.VISIBLE
         view.findViewById<View>(R.id.grid_card_footer).visibility =
-            if (hasMultipleRoutes || hasNetworkQuality) View.VISIBLE else View.GONE
+            if (hasP2pRoute || hasMultipleRoutes || hasNetworkQuality) View.VISIBLE else View.GONE
 
         // Announce the marker with the card instead of adding a separate accessibility target.
         view.contentDescription = if (isAddCard) null else {
             val title = view.findViewById<TextView>(R.id.grid_text)
             buildList {
                 add(title.contentDescription ?: title.text)
+                if (hasP2pRoute) add(context.getString(R.string.lan_direct_active_route))
                 if (hasMultipleRoutes) add(context.getString(R.string.pc_multiple_addresses_description))
                 if (hasNetworkQuality) add(networkQualityText.text)
             }.joinToString(", ")
@@ -356,6 +364,10 @@ class PcGridAdapter(
             ColorStateList.valueOf(accentColor)
         parentView.findViewById<ImageView>(R.id.grid_route_icon)?.imageTintList =
             ColorStateList.valueOf(ColorUtils.blendARGB(PcCardDecor.textColor(context), accentColor, 0.22f))
+        parentView.findViewById<TextView>(R.id.grid_p2p_badge)?.apply {
+            backgroundTintList = ColorStateList.valueOf(ColorUtils.setAlphaComponent(accentColor, 56))
+            setTextColor(PcCardDecor.textColor(context))
+        }
         // 装饰层按色相桶换装（光晕/图标底；表面渐变在 populate* 里设置）
         parentView.findViewById<View>(R.id.pcIconGlow)?.background = PcCardDecor.glow(context, accentBucket)
         parentView.findViewById<View>(R.id.pcIconBg)?.background = PcCardDecor.iconBg(context, accentBucket)
