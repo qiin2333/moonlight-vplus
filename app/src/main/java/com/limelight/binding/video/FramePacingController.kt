@@ -52,8 +52,6 @@ internal class FramePacingController(
         prefs.outputBufferQueueLimit, prefs.framePacing == PreferenceConfiguration.FRAME_PACING_PRECISE_SYNC
     )
     private val outputBufferQueue = ArrayDeque<Int>(baseQueueLimit + 2)
-    // Only the codec output thread uses this scratch space. Release buffers outside the queue lock.
-    private val discardedBuffers = IntArray(baseQueueLimit + 1)
     val burstBufferEnabled: Boolean get() = burstQueue != null
 
     // ---- PRECISE_SYNC 两步 host-cadence 呈现（step1: host-PI 去抖 → step2: snap 到本地 vsync）----
@@ -156,6 +154,7 @@ internal class FramePacingController(
      * @param pacingPtsUs Async presentation time, which may use the legacy local fallback.
      */
     fun offerOutputBuffer(bufferIndex: Int, senderPtsUs: Long, pacingPtsUs: Long) {
+        val decoder = videoDecoder
         if (useHostCadencePreciseSync && pacingPtsUs >= 0 &&
             prefs.framePacing == PreferenceConfiguration.FRAME_PACING_PRECISE_SYNC
         ) {
@@ -166,27 +165,25 @@ internal class FramePacingController(
                 hostTargetByIndex.put(bufferIndex, targetNs)
             }
         }
-        var discarded = 0
-        synchronized(outputBufferQueue) {
+        val discardedBuffers = synchronized(outputBufferQueue) {
             if (stopping) {
-                discardedBuffers[discarded++] = bufferIndex
+                intArrayOf(bufferIndex)
             } else {
                 // Count, trim and enqueue against the same depth the policy observed.
                 val limit = burstQueue?.limitForOffer(
                     System.nanoTime(), effectiveFrameIntervalNs(), outputBufferQueue.size, senderPtsUs
                 ) ?: baseQueueLimit
-                while (outputBufferQueue.size >= limit) {
-                    discardedBuffers[discarded++] = outputBufferQueue.removeFirst()
-                }
-                queueDrops += discarded
+                val count = outputBufferQueue.size + 1 - limit
+                val dropped = if (count > 0) IntArray(count) { outputBufferQueue.removeFirst() } else null
+                if (dropped != null) queueDrops += dropped.size
                 outputBufferQueue.addLast(bufferIndex)
+                dropped
             }
-        }
-        for (i in 0 until discarded) {
-            val dropped = discardedBuffers[i]
+        } ?: return
+        for (dropped in discardedBuffers) {
             takeHostTarget(dropped)
             try {
-                videoDecoder?.releaseOutputBuffer(dropped, false)
+                decoder?.releaseOutputBuffer(dropped, false)
             } catch (_: IllegalStateException) {
                 // Buffer index may be stale after codec recovery
             }
