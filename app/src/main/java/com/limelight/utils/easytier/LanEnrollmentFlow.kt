@@ -10,7 +10,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
@@ -24,7 +23,7 @@ internal class LanEnrollmentFlow(private val activity: Activity, private val sco
         pendingLanEnrollment?.dismissConfirmation()
     }
 
-    private class PendingLanEnrollment(val uuid: String, var onFinished: (() -> Unit)?) {
+    private class PendingLanEnrollment(val uuid: String, val onApproval: ((String?) -> Unit)?) {
         lateinit var job: Job
         var confirmation: AlertDialog? = null
         var shownCode: String? = null
@@ -32,6 +31,7 @@ internal class LanEnrollmentFlow(private val activity: Activity, private val sco
         fun dismissConfirmation() {
             confirmation?.dismiss()
             confirmation = null
+            if (shownCode != null) onApproval?.invoke(null)
             shownCode = null
         }
     }
@@ -40,31 +40,19 @@ internal class LanEnrollmentFlow(private val activity: Activity, private val sco
 
     fun start(
         uuid: String,
-        onFinished: (() -> Unit)? = null,
         replacePending: Boolean = false,
         onActivation: ((Int) -> Unit)? = null,
-        alreadyOnLan: Boolean = false,
+        onApproval: ((String?) -> Unit)? = null,
         attempt: () -> Boolean,
     ) {
         scope.launch {
             val current = pendingLanEnrollment
             if (!replacePending && current?.uuid == uuid && current.job.isActive) {
-                if (onFinished != null) {
-                    current.onFinished = onFinished
-                    current.confirmation?.getButton(AlertDialog.BUTTON_NEGATIVE)
-                        ?.setText(R.string.lan_enrollment_continue_lan)
-                }
                 return@launch
             }
             current?.job?.cancel()
-            val pendingEnrollment = PendingLanEnrollment(uuid, onFinished)
-            pendingEnrollment.job = launch(start = CoroutineStart.LAZY) enrollment@ {
-                fun continueOnLan() {
-                    val continuation = pendingEnrollment.onFinished
-                    pendingEnrollment.onFinished = null
-                    if (canPresent()) continuation?.invoke()
-                }
-
+            val pendingEnrollment = PendingLanEnrollment(uuid, onApproval)
+            pendingEnrollment.job = launch(start = CoroutineStart.LAZY) {
                 val deadline = SystemClock.elapsedRealtime() + 180_000
                 var reportedPending = false
                 var resultMessage = R.string.lan_pair_local_available
@@ -84,24 +72,10 @@ internal class LanEnrollmentFlow(private val activity: Activity, private val sco
                                 }
                             } else if (pendingEnrollment.shownCode != pending.code) {
                                 pendingEnrollment.shownCode = pending.code
-                                val message = activity.getString(R.string.lan_enrollment_approval, pending.code)
-                                val confirmation = pendingEnrollment.confirmation
-                                if (confirmation == null) {
-                                    val action = if (alreadyOnLan || pendingEnrollment.onFinished != null) {
-                                        R.string.lan_enrollment_continue_lan
-                                    } else android.R.string.cancel
-                                    pendingEnrollment.confirmation = AlertDialog.Builder(activity, R.style.AppDialogStyle)
-                                        .setTitle(R.string.lan_enrollment_approval_title)
-                                        .setMessage(message)
-                                        .setCancelable(false)
-                                        .setNegativeButton(action) { _, _ ->
-                                            this@enrollment.cancel()
-                                            onActivation?.invoke(R.string.lan_pair_local_available)
-                                            continueOnLan()
-                                        }
-                                        .show()
+                                if (onApproval != null) {
+                                    onApproval(pending.code)
                                 } else {
-                                    confirmation.setMessage(message)
+                                    showApprovalDialog(pendingEnrollment, pending.code, onActivation)
                                 }
                             }
                             delay((deadline - SystemClock.elapsedRealtime()).coerceIn(0, 5_000))
@@ -126,10 +100,27 @@ internal class LanEnrollmentFlow(private val activity: Activity, private val sco
                         R.string.lan_pair_local_available
                     } else resultMessage
                 )
-                continueOnLan()
             }
             pendingLanEnrollment = pendingEnrollment
             pendingEnrollment.job.start()
+        }
+    }
+
+    private fun showApprovalDialog(pending: PendingLanEnrollment, code: String, onActivation: ((Int) -> Unit)?) {
+        val message = activity.getString(R.string.lan_enrollment_approval, code)
+        val confirmation = pending.confirmation
+        if (confirmation == null) {
+            pending.confirmation = AlertDialog.Builder(activity, R.style.AppDialogStyle)
+                .setTitle(R.string.lan_enrollment_approval_title)
+                .setMessage(message)
+                .setCancelable(false)
+                .setNegativeButton(android.R.string.cancel) { _, _ ->
+                    pending.job.cancel()
+                    onActivation?.invoke(R.string.lan_pair_local_available)
+                }
+                .show()
+        } else {
+            confirmation.setMessage(message)
         }
     }
 }

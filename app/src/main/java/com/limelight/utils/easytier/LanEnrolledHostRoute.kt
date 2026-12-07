@@ -14,6 +14,9 @@ import java.net.InetSocketAddress
 import java.security.MessageDigest
 import java.security.cert.X509Certificate
 import javax.net.ssl.SSLSocket
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /** A matching private IPv4 prefix alone does not identify the paired LAN. */
 internal object LanEnrolledHostRoute {
@@ -59,7 +62,8 @@ internal object LanEnrolledHostRoute {
     }
 
     /** Call from a worker. Pending and imported records never create a new enrollment. */
-    fun decide(context: Context, host: ComputerDetails): Result {
+    suspend fun decide(context: Context, host: ComputerDetails, allowHandshake: Boolean,
+                       probe: suspend (Result.VerifiedLan) -> Boolean): Result {
         val uuid = host.uuid ?: return Result.NotEnrolled
         val certificate = host.serverCert ?: return Result.NotEnrolled
         val crypto = try { PlatformBinding.getCryptoProvider(context.applicationContext) } catch (_: Exception) {
@@ -71,33 +75,45 @@ internal object LanEnrolledHostRoute {
         } catch (_: Exception) { null } catch (_: LinkageError) { null }
         return try {
             // A broken remote enrollment must not hide a still-paired physical LAN host.
-            val pin = MessageDigest.getInstance("SHA-256").digest(certificate.encoded)
-            val tls = try {
-                EnrollmentTlsTrust.create(pin, arrayOf(EnrollmentTlsTrust.clientKeyManager(crypto)))
-            } finally {
-                pin.fill(0)
+            val tls by lazy {
+                val pin = MessageDigest.getInstance("SHA-256").digest(certificate.encoded)
+                try {
+                    EnrollmentTlsTrust.create(pin, arrayOf(EnrollmentTlsTrust.clientKeyManager(crypto)))
+                } finally {
+                    pin.fill(0)
+                }
             }
-            for ((route, lease) in lanCandidates(context, host, record?.httpPort)) {
+            var remainingIpv4 = 4
+            var tryIpv6 = !host.ipv6Disabled
+            for (route in candidates(host, record?.httpPort)) {
+                currentCoroutineContext().ensureActive()
+                if (remainingIpv4 == 0 && !tryIpv6) break
                 val address = route.endpoint.host
+                val ipv6 = ':' in address
+                if ((ipv6 && !tryIpv6) || (!ipv6 && remainingIpv4 == 0)) continue
+                val network = runCatching { LanEnrollmentNetwork.routeNetwork(context, address) }.getOrNull() ?: continue
+                if (ipv6) tryIpv6 = false else remainingIpv4--
+                val lan = Result.VerifiedLan(route, network) { LanEnrollmentNetwork.routeNetwork(context, address) == network }
+                if (probe(lan) && lan.isCurrent()) return lan
+                if (!allowHandshake) continue
+                currentCoroutineContext().ensureActive()
                 val port = route.httpsPort
                 try {
-                    lease.network.socketFactory.createSocket().use { socket ->
+                    network.socketFactory.createSocket().use { socket ->
                         socket.connect(InetSocketAddress(address, port), 1500)
                         socket.soTimeout = 1500
                         (tls.context.socketFactory.createSocket(socket, address, port, true) as SSLSocket).use {
                             it.startHandshake()
                         }
                     }
-                    lease.requireCurrent()
-                    return Result.VerifiedLan(route, lease.network) {
-                        lease.requireCurrent()
-                        true
-                    }
+                    if (lan.isCurrent()) return lan
                 } catch (_: Exception) {
                     // Another Wi-Fi can have the same subnet and even have another host at this IP.
                 }
             }
             if (record == null) Result.Failed else Result.Remote
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
             Result.Failed
         } catch (_: LinkageError) {
@@ -114,7 +130,7 @@ internal object LanEnrolledHostRoute {
     internal fun candidates(host: ComputerDetails, enrolledHttpPort: Int?): List<HostRoute> {
         val known = host.knownRoutes().associateBy(HostRoute::endpoint)
         val preferred = listOfNotNull(host.preferredRoute, RouteEndpoint.fromLegacy(host.activeAddress),
-            RouteEndpoint.fromLegacy(host.localAddress))
+            RouteEndpoint.fromLegacy(host.localAddress), RouteEndpoint.fromLegacy(host.ipv6Address)?.takeUnless { host.ipv6Disabled })
         val savedLan = host.savedRoutes.filter { RouteSource.LOCAL in it.sources || RouteSource.MDNS in it.sources }
         return (preferred + savedLan.map(HostRoute::endpoint)).distinct().mapNotNull { endpoint ->
             if (endpoint.host == LanDirectConfig.LOOPBACK) return@mapNotNull null

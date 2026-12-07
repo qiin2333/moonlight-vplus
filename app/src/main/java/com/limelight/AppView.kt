@@ -217,6 +217,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val lanEnrollment = LanEnrollmentFlow(this, uiScope) { inForeground }
     private var lanEnrollmentStarted = false
+    private var lanApprovalDismissed = false
     private var pollingCollectJob: Job? = null
     private var sessionReachabilityJob: Job? = null
     private var nextSessionCheckMs = 0L
@@ -518,18 +519,30 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         val previous = poller
         poller = managerBinder?.getAppListPoller(details, sessionRoute, previous)
         if (resume || poller !== previous) poller?.start()
-        if (poller != null && route != null) beginVerifiedLanEnrollment(details, route)
+        if (poller != null) beginLanEnrollment(details, route)
         return poller != null
     }
 
-    private fun beginVerifiedLanEnrollment(details: ComputerDetails, route: HostRoute) {
-        if (!inForeground || lanEnrollmentStarted || !intent.hasExtra(VERIFIED_LAN_NETWORK_EXTRA)) return
+    private fun beginLanEnrollment(details: ComputerDetails, route: HostRoute?) {
+        if (!inForeground || lanEnrollmentStarted || !LanDirectRuntime.isFeatureEnabled() ||
+            details.serverCert == null || details.pairState == PairingManager.PairState.NOT_PAIRED ||
+            intent.getBooleanExtra(NEW_PAIR_EXTRA, false) || intent.getBooleanExtra(STRICT_DIRECT_EXTRA, false)) return
         lanEnrollmentStarted = true
-        val target = details.forRoute(route)
-        lanEnrollment.start(uuidString, alreadyOnLan = true) {
+        val target = route?.let(details::forRoute) ?: details
+        lanEnrollment.start(uuidString, onApproval = ::showLanApproval) {
             LanEnrollmentClient.enrollPairedHost(applicationContext, target,
                 PlatformBinding.getCryptoProvider(applicationContext))
         }
+    }
+
+    private fun showLanApproval(code: String?) {
+        val banner = findViewById<View>(R.id.lanApprovalNotice)
+        if (code == null || lanApprovalDismissed || !inForeground) {
+            banner.visibility = View.GONE
+            return
+        }
+        findViewById<TextView>(R.id.lanApprovalMessage).text = getString(R.string.lan_enrollment_approval, code)
+        banner.visibility = View.VISIBLE
     }
 
     private fun handleComputerUpdate(details: ComputerDetails) {
@@ -731,6 +744,10 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                 or View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
 
         setContentView(R.layout.activity_app_view)
+        findViewById<View>(R.id.lanApprovalDismiss).setOnClickListener {
+            lanApprovalDismissed = true
+            showLanApproval(null)
+        }
 
         // Initialize background image views
         appBackgroundImageBlur = findViewById(R.id.appBackgroundImageBlur)

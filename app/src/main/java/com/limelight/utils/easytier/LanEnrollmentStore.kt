@@ -141,10 +141,12 @@ internal object LanEnrollmentStore {
             } else {
                 stored.put(DISCOVERY_PEERS, JSONArray(listOf(config.discoveryPeer) + config.discoveryBackupPeers))
             }
+            val expectedRecord = requireNotNull(record(stored))
+            if (previous == expectedRecord) return@withStored previous
             writeStored(context, binding, stored, privateKey)
             val result = requireNotNull(record(requireNotNull(readStored(context, binding))))
             require(result.clientPublicKeyHex == identity.clientPublicKeyHex) { "Enrollment identity changed" }
-            require(result == record(stored)) { "Enrollment configuration was not committed" }
+            require(result == expectedRecord) { "Enrollment configuration was not committed" }
             if (result != previous) {
                 val revisions = _activeRevisions.value
                 _activeRevisions.value = revisions + (identity.hostUuid to ((revisions[identity.hostUuid] ?: 0L) + 1))

@@ -138,6 +138,35 @@
         android:orientation="vertical"
         android:gravity="end">
 
+        <LinearLayout
+            android:id="@+id/lanApprovalNotice"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/app_dialog_bg_cute"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/lanApprovalMessage"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:accessibilityLiveRegion="polite"
+                android:textColor="@color/app_dialog_text_secondary" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/lanApprovalDismiss"
+                style="@style/Widget.AppCompat.Button.Borderless"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="@string/dialog_button_close"
+                android:textColor="@color/app_dialog_text_secondary" />
+        </LinearLayout>
+
         <!-- 上一次设置：收起为一行胶囊，点按展开分组详情 -->
         <androidx.compose.ui.platform.ComposeView
             android:id="@+id/lastSettingsInfo"
