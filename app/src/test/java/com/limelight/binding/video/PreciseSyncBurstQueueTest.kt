@@ -25,6 +25,8 @@ class PreciseSyncBurstQueueTest {
     private fun expand() {
         repeat(5) { offer(10, 0) }
         assertEquals(2, burst())
+        offer(15, 1)
+        assertEquals(2, offer(1, 2)) // Another collision, but no new empty poll.
         assertEquals(3, burst())
     }
 

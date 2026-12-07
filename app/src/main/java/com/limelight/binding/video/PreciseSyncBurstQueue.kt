@@ -72,6 +72,7 @@ internal class PreciseSyncBurstQueue private constructor() {
             gapNs = Long.MIN_VALUE
             val emptyNs = lastEmptyNs
             if (expanded || (emptyNs != Long.MIN_VALUE && nowNs - emptyNs in 0..3 * periodNs)) {
+                lastEmptyNs = Long.MIN_VALUE // Each empty poll can confirm at most one burst.
                 if (!expanded && lastBurstNs != Long.MIN_VALUE && nowNs - lastBurstNs <= CONFIRM_NS) {
                     expanded = true
                     expansions++
