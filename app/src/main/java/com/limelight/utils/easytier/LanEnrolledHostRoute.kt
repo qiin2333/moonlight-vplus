@@ -14,6 +14,9 @@ import java.net.InetSocketAddress
 import java.security.MessageDigest
 import java.security.cert.X509Certificate
 import javax.net.ssl.SSLSocket
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /** A matching private IPv4 prefix alone does not identify the paired LAN. */
 internal object LanEnrolledHostRoute {
@@ -80,16 +83,20 @@ internal object LanEnrolledHostRoute {
                     pin.fill(0)
                 }
             }
-            var remaining = 4
+            var remainingIpv4 = 4
+            var tryIpv6 = !host.ipv6Disabled
             for (route in candidates(host, record?.httpPort)) {
-                if (remaining == 0) break
+                currentCoroutineContext().ensureActive()
+                if (remainingIpv4 == 0 && !tryIpv6) break
                 val address = route.endpoint.host
-                if (host.ipv6Disabled && ':' in address) continue
+                val ipv6 = ':' in address
+                if ((ipv6 && !tryIpv6) || (!ipv6 && remainingIpv4 == 0)) continue
                 val network = runCatching { LanEnrollmentNetwork.routeNetwork(context, address) }.getOrNull() ?: continue
-                remaining--
+                if (ipv6) tryIpv6 = false else remainingIpv4--
                 val lan = Result.VerifiedLan(route, network) { LanEnrollmentNetwork.routeNetwork(context, address) == network }
                 if (probe(lan) && lan.isCurrent()) return lan
                 if (!allowHandshake) continue
+                currentCoroutineContext().ensureActive()
                 val port = route.httpsPort
                 try {
                     network.socketFactory.createSocket().use { socket ->
@@ -105,7 +112,7 @@ internal object LanEnrolledHostRoute {
                 }
             }
             if (record == null) Result.Failed else Result.Remote
-        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             Result.Failed
