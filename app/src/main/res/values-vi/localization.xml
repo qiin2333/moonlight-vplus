@@ -53,6 +53,7 @@
     <string name="direction_down">XUỐNG</string>
     <string name="editor_title">Tiêu đề:</string>
     <string name="pc_icon_description">Biểu tượng PC</string>
+    <string name="pc_avatar_quick_start">Khởi chạy nhanh: %1$s</string>
     <string name="pc_status_description">Lớp phủ trạng thái</string>
     <string name="loading_description">Đang tải</string>
     <string name="root_mouse_unavailable">Thiết bị chưa root: không thể thu chuột</string>

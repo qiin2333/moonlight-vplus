@@ -53,6 +53,7 @@
     <string name="direction_down">DOLŮ</string>
     <string name="editor_title">Název:</string>
     <string name="pc_icon_description">Ikona PC</string>
+    <string name="pc_avatar_quick_start">Rychlé spuštění: %1$s</string>
     <string name="pc_status_description">Překrytí stavu</string>
     <string name="loading_description">Načítání</string>
     <string name="root_mouse_unavailable">Toto zařízení nemá root: zachytávání myši není k dispozici</string>

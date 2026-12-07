@@ -343,4 +343,5 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d eklendi, %2$d güncellendi</string>
     <!-- Special key panel: list edit hint -->
+    <string name="pc_avatar_quick_start">Hızlı başlat: %1$s</string>
 </resources>

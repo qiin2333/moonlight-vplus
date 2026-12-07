@@ -53,6 +53,7 @@
     <string name="direction_down">BAS</string>
     <string name="editor_title">Titre :</string>
     <string name="pc_icon_description">Icône du PC</string>
+    <string name="pc_avatar_quick_start">Lancement rapide : %1$s</string>
     <string name="pc_status_description">État du PC</string>
     <string name="loading_description">Chargement</string>
     <string name="root_mouse_unavailable">Appareil non rooté : capture de la souris indisponible</string>

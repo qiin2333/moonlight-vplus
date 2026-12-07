@@ -53,6 +53,7 @@
     <string name="direction_down">UNTEN</string>
     <string name="editor_title">Titel:</string>
     <string name="pc_icon_description">PC-Symbol</string>
+    <string name="pc_avatar_quick_start">Schnellstart: %1$s</string>
     <string name="pc_status_description">PC-Status</string>
     <string name="loading_description">Wird geladen</string>
     <string name="root_mouse_unavailable">Gerät nicht gerootet – Mauserfassung nicht verfügbar</string>

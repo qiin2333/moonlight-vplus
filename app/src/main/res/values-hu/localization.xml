@@ -53,6 +53,7 @@
     <string name="direction_down">LE</string>
     <string name="editor_title">Cím:</string>
     <string name="pc_icon_description">PC ikon</string>
+    <string name="pc_avatar_quick_start">Gyorsindítás: %1$s</string>
     <string name="pc_status_description">Állapotátfedés</string>
     <string name="loading_description">Betöltés</string>
     <string name="root_mouse_unavailable">Ez az eszköz nincs rootolva: az egérrögzítés nem érhető el</string>

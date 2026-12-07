@@ -53,6 +53,7 @@
     <string name="direction_down">ΚΑΤΩ</string>
     <string name="editor_title">Τίτλος:</string>
     <string name="pc_icon_description">Εικονίδιο PC</string>
+    <string name="pc_avatar_quick_start">Γρήγορη εκκίνηση: %1$s</string>
     <string name="pc_status_description">Επικάλυψη κατάστασης</string>
     <string name="loading_description">Φόρτωση</string>
     <string name="root_mouse_unavailable">Η συσκευή δεν έχει root: η κατάληψη ποντικιού δεν είναι διαθέσιμη</string>

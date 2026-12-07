@@ -53,6 +53,7 @@
     <string name="direction_down">ABAJO</string>
     <string name="editor_title">Título:</string>
     <string name="pc_icon_description">Icono del PC</string>
+    <string name="pc_avatar_quick_start">Inicio rápido: %1$s</string>
     <string name="pc_status_description">Estado del PC</string>
     <string name="loading_description">Cargando</string>
     <string name="root_mouse_unavailable">El dispositivo no tiene root: captura de ratón no disponible</string>

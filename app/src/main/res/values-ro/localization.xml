@@ -53,6 +53,7 @@
     <string name="direction_down">JOS</string>
     <string name="editor_title">Titlu:</string>
     <string name="pc_icon_description">Pictogramă PC</string>
+    <string name="pc_avatar_quick_start">Pornire rapidă: %1$s</string>
     <string name="pc_status_description">Suprapunere stare</string>
     <string name="loading_description">Se încarcă</string>
     <string name="root_mouse_unavailable">Acest dispozitiv nu are root: captura mouseului nu este disponibilă</string>

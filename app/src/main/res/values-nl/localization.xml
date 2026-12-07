@@ -53,6 +53,7 @@
     <string name="direction_down">OMLAAG</string>
     <string name="editor_title">Titel:</string>
     <string name="pc_icon_description">Pc-pictogram</string>
+    <string name="pc_avatar_quick_start">Snel starten: %1$s</string>
     <string name="pc_status_description">Status-overlay</string>
     <string name="loading_description">Laden</string>
     <string name="root_mouse_unavailable">Dit apparaat is niet geroot: muiscapture niet beschikbaar</string>

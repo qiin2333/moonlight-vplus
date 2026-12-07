@@ -53,6 +53,7 @@
     <string name="direction_down">NED</string>
     <string name="editor_title">Titel:</string>
     <string name="pc_icon_description">PC-ikon</string>
+    <string name="pc_avatar_quick_start">Snabbstart: %1$s</string>
     <string name="pc_status_description">Statusöverlägg</string>
     <string name="loading_description">Läser in</string>
     <string name="root_mouse_unavailable">Enheten är inte rootad: musinfångning är inte tillgänglig</string>
