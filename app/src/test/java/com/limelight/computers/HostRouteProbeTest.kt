@@ -20,8 +20,10 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.EOFException
 import java.io.IOException
 import java.net.ConnectException
+import java.net.ProtocolException
 import java.net.SocketTimeoutException
 import javax.net.ssl.SSLHandshakeException
 
@@ -30,8 +32,16 @@ class HostRouteProbeTest {
         assertTrue(ConnectException().isAppListTransportFailure())
         assertTrue(IOException(SocketTimeoutException()).isAppListTransportFailure())
         assertFalse(IOException("Invalid app list").isAppListTransportFailure())
-        val tlsError = SSLHandshakeException("Untrusted host").apply { initCause(ConnectException()) }
+        val tlsError = SSLHandshakeException("Untrusted host").apply { initCause(EOFException()) }
+        assertFalse(tlsError.isAppListTransportFailure())
         assertFalse(IOException(tlsError).isAppListTransportFailure())
+        assertFalse(ProtocolException("invalid HTTP status line").isAppListTransportFailure())
+        assertFalse(EOFException().isAppListTransportFailure())
+    }
+
+    @Test fun incompleteHttpResponsesQualifyForAppListRecovery() {
+        assertTrue(IOException(EOFException()).isAppListTransportFailure())
+        assertTrue(ProtocolException("unexpected end of stream").isAppListTransportFailure())
     }
 
     private val primary = RouteEndpoint("desk.example", 4800)

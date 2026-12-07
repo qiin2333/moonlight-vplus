@@ -11,17 +11,29 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import java.io.EOFException
 import java.io.IOException
+import java.net.ProtocolException
 import java.net.SocketException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.security.cert.X509Certificate
 
-internal enum class InitialAppListRead { LOADED, TRANSPORT_FAILED }
+internal sealed interface InitialAppListRead {
+    data class Loaded(val certificate: X509Certificate) : InitialAppListRead
+    data object TransportFailed : InitialAppListRead
+}
 
 internal fun IOException.isAppListTransportFailure(): Boolean = when {
     this is SocketException || this is SocketTimeoutException || this is UnknownHostException -> true
-    // Port discovery may wrap a transport error in a plain IOException.
-    javaClass == IOException::class.java -> (cause as? IOException)?.isAppListTransportFailure() == true
+    // OkHttp HTTP/1 reports a body cut short with this specific error.
+    this is ProtocolException -> message == "unexpected end of stream"
+    // OkHttp wraps an EOF while reading response headers in a plain IOException.
+    javaClass == IOException::class.java -> when (val wrapped = cause) {
+        is EOFException -> true
+        is IOException -> wrapped.isAppListTransportFailure()
+        else -> false
+    }
     else -> false
 }
 

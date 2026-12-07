@@ -648,10 +648,22 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
             return
         }
         current.start { result ->
-            uiScope.launch {
-                if (poller !== current || isFinishing || isDestroyed) return@launch
-                if (result == InitialAppListRead.LOADED) initialAppListLoaded = true
-                else finishInitialRouteFailure(managerBinder?.getComputerSnapshot(uuidString), sessionRoute?.endpoint)
+            uiScope.launch { handleInitialAppListRead(current, result) }
+        }
+    }
+
+    private fun handleInitialAppListRead(current: ComputerManagerService.ApplistPoller, result: InitialAppListRead) {
+        if (isFinishing || isDestroyed) return
+        when (result) {
+            is InitialAppListRead.Loaded -> {
+                // A port refresh can replace the poller after it has published a valid list.
+                val host = managerBinder?.getComputerSnapshot(uuidString) ?: return
+                if (host.serverCert == result.certificate && host.pairState != PairingManager.PairState.NOT_PAIRED) {
+                    initialAppListLoaded = true
+                }
+            }
+            InitialAppListRead.TransportFailed -> if (poller === current) {
+                finishInitialRouteFailure(managerBinder?.getComputerSnapshot(uuidString), sessionRoute?.endpoint)
             }
         }
     }

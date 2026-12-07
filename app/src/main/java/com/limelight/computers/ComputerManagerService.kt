@@ -1515,7 +1515,9 @@ class ComputerManagerService : Service() {
                                     if (list.isNotEmpty()) emptyAppListResponses = 0
                                     val initial = !receivedAppList
                                     publishAppList(uuid, appList)
-                                    if (initial) onInitialRead?.invoke(InitialAppListRead.LOADED)
+                                    if (initial && onInitialRead != null) {
+                                        request.host.serverCert?.let { onInitialRead(InitialAppListRead.Loaded(it)) }
+                                    }
                                 } else if (appList.isEmpty()) {
                                     LimeLog.warning("Null app list received from $uuid")
                                 }
@@ -1530,7 +1532,7 @@ class ComputerManagerService : Service() {
                         e.printStackTrace()
                     } catch (e: IOException) {
                         if (!receivedAppList && isCurrent(request) && e.isAppListTransportFailure()) {
-                            onInitialRead?.invoke(InitialAppListRead.TRANSPORT_FAILED)
+                            onInitialRead?.invoke(InitialAppListRead.TransportFailed)
                         }
                         e.printStackTrace()
                     } catch (e: XmlPullParserException) {
