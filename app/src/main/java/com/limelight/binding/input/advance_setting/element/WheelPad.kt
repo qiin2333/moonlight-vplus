@@ -353,14 +353,6 @@ class WheelPad(attributesMap: Map<String, Any>,
         return getWheelFillOuterRadius() * (innerRadiusPercent / 100.0f)
     }
 
-    fun hitTestCentralWheel(parentX: Float, parentY: Float): Boolean {
-        if (!(isPopupMode && popupAtScreenCenter && shouldDrawCentralPreview())) return false
-        val radius = diameter / 2f + thick
-        val dx = parentX - screenWidth / 2f
-        val dy = parentY - screenHeight / 2f
-        return Math.hypot(dx.toDouble(), dy.toDouble()) <= radius
-    }
-
     private fun shouldDrawCentralPreview(): Boolean = when (elementController.getMode()) {
         ElementController.Mode.Normal -> isWheelActive
         ElementController.Mode.Edit -> elementController.isSelectedElement(this)

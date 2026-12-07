@@ -49,10 +49,6 @@ class EditGridView(context: Context) : View(context) {
     private var safeAreaEnabled: Boolean = CrownMaterialTheme.isSafeAreaEnabled(context)
     private var gridVisible = true
 
-    var lastTouchX = 0f
-        private set
-    var lastTouchY = 0f
-        private set
     private var marqueeEnabled = false
     private var marqueeActive = false
     private var marqueeStartX = 0f
@@ -95,12 +91,6 @@ class EditGridView(context: Context) : View(context) {
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN ||
-            event.actionMasked == MotionEvent.ACTION_MOVE ||
-            event.actionMasked == MotionEvent.ACTION_UP) {
-            lastTouchX = event.x
-            lastTouchY = event.y
-        }
         if (!marqueeEnabled) return super.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {

@@ -2115,7 +2115,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 editGridView.setGridVisible(gridSnapVisible)
                 editGridView.setMarqueeEnabled(false)
                 editGridView.setOnClickListener {
-                    handleEmptyCanvasTap(editGridView.lastTouchX, editGridView.lastTouchY)
+                    handleEmptyCanvasTap()
                 }
                 elementsLayout.addView(editGridView, bottomViewAmount, layoutParams)
                 elementsLayout.removeView(resizeOverlay)
@@ -2174,16 +2174,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         floatingToolbarController.onModeChanged(mode)
     }
 
-    private fun handleEmptyCanvasTap(tapX: Float = Float.NaN, tapY: Float = Float.NaN) {
-        if (!multiSelectMode && !tapX.isNaN() && !tapY.isNaN()) {
-            val wheel = elementList.asSequence().filterIsInstance<WheelPad>()
-                .filter { it.visibility == View.VISIBLE && it.hitTestCentralWheel(tapX, tapY) }
-                .maxWithOrNull(compareBy({ it.z }, { elementsLayout.indexOfChild(it) }))
-            if (wheel != null) {
-                handleElementTapInEditMode(wheel)
-                return
-            }
-        }
+    private fun handleEmptyCanvasTap() {
         if (floatingToolbarController.hasOpenPopovers()) {
             floatingToolbarController.dismissPopovers()
             floatingToolbarController.refresh()
