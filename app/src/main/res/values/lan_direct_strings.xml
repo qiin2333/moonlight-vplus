@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lan_direct_connect_title">Connecting</string>
+    <string name="lan_direct_connect_message">Establishing a direct connection…</string>
+    <string name="lan_direct_connect_failed">Can’t reach this host right now</string>
+    <string name="lan_direct_busy">A direct connection is already in use. Close the current stream or app list, then try again.</string>
+    <string name="lan_direct_retry_probe">Retry direct connection check</string>
+    <string name="lan_direct_retry_action">Retry</string>
+    <string name="lan_direct_retry_message">Check that the host is awake and connected, then try again.</string>
+    <string name="lan_direct_probe_running">Checking the direct connection…</string>
+    <string name="lan_direct_probe_ready">Direct connection ready</string>
+    <string name="lan_direct_active_route">Remote direct connection</string>
+    <string name="lan_direct_status_ready">Remote direct streaming is enabled</string>
+    <string name="lan_direct_status_unavailable">Remote direct streaming is not yet enabled</string>
+    <string name="lan_pair_direct_ready">Paired. Remote direct streaming is enabled.</string>
+    <string name="lan_pair_direct_pending">Paired. Remote direct streaming still needs approval in Sunshine.</string>
+    <string name="lan_pair_local_available">Paired. You can stream on this network. Remote direct streaming is not yet enabled.</string>
+    <string name="easytier_remote_streaming_tip_label">Remote streaming help</string>
+    <string name="easytier_remote_streaming_tip">For hosts that support remote direct connections, pair once on the same network. When away, open the host card to stream without starting EasyTier here.</string>
+    <string name="lan_enrollment_approval_title">Approve remote access</string>
+    <string name="lan_enrollment_continue_lan">Continue on LAN</string>
+    <string name="lan_enrollment_approval">Approve remote access in Sunshine. Compare code %1$s.</string>
+</resources>

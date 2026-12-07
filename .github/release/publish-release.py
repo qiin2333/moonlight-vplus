@@ -65,7 +65,8 @@ def update_empty_release(repo, tag, release, **changes):
     current = request_json(f'repos/{repo}/releases/{release["id"]}')
     if not isinstance(current, dict) or any(current.get(key) != value for key, value in expected.items()):
         raise ValueError('release changed before preparing an empty draft; review before retrying')
-    fields = []
+    # A metadata-only PATCH may detach a draft from its existing tag.
+    fields = ['--raw-field', f'tag_name={tag}']
     for key, value in changes.items():
         if isinstance(value, bool):
             fields.extend(['--field', f'{key}={str(value).lower()}'])
@@ -124,7 +125,16 @@ def recover(repo, tag, dest):
         if rel.get('prerelease') is not ('-' in tag):
             raise ValueError('empty release channel differs from tag')
         if rel.get('body'):
-            raise ValueError('published release has no APK but contains release notes; review and resolve before retrying')
+            raise ValueError('published release has notes but no APK; review and restore an empty draft manually')
+        # A reserved version may already have been distributed; missing assets
+        # alone do not prove that a published release is safe to rebuild.
+        ledger = request_json('-H', 'Accept: application/vnd.github.raw+json',
+                              f'repos/{repo}/contents/version-codes.json?ref=release-versions')
+        if (not isinstance(ledger, dict) or ledger.get('schema') != 1
+                or not isinstance(ledger.get('assignments'), dict)):
+            raise ValueError('invalid release version ledger; review before retrying')
+        if tag in ledger['assignments']:
+            raise ValueError('published release has no APK but already reserved a versionCode; review before retrying')
         # Notes generation rejects already published tags. Restore the draft
         # before building; preflight will fill its empty notes after the APK exists.
         update_empty_release(repo, tag, rel, draft=True)

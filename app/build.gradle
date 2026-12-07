@@ -1,3 +1,8 @@
+import com.android.build.api.instrumentation.*
+import org.objectweb.asm.*
+import org.objectweb.asm.tree.*
+import static org.objectweb.asm.Opcodes.*
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -45,6 +50,37 @@ if (hasGoogleServicesJson && (project.hasProperty('enableAnalytics') || gradle.s
     logger.lifecycle("google-services.json not found; skipping Google Services + Crashlytics plugins")
 }
 
+// Opt-in builds replace the stock ARM64 FFI with the pinned shared EasyTier core.
+def strictEasyTierDigest = (project.findProperty("strictEasyTierSha256") ?: "").toString()
+def strictEasyTierJniDir = (project.findProperty("strictEasyTierJniDir") ?: "").toString()
+if (strictEasyTierDigest.isEmpty() != strictEasyTierJniDir.isEmpty()) {
+    throw new GradleException("strictEasyTierSha256 and strictEasyTierJniDir must be provided together")
+}
+def strictEasyTierStage = strictEasyTierJniDir.isEmpty() ? null : file(strictEasyTierJniDir)
+if (strictEasyTierStage != null) {
+    if (!(strictEasyTierDigest ==~ /[0-9a-f]{64}/)) throw new GradleException("Invalid shared EasyTier core SHA-256")
+    def sha256 = { File input ->
+        def md = java.security.MessageDigest.getInstance("SHA-256")
+        input.withInputStream { stream ->
+            byte[] buffer = new byte[65536]
+            int n
+            while ((n = stream.read(buffer)) != -1) md.update(buffer, 0, n)
+        }
+        md.digest().collect { String.format("%02x", it & 0xff) }.join()
+    }
+    def jniLibs = new File(strictEasyTierStage, "jniLibs")
+    def strictLib = new File(jniLibs, "arm64-v8a/libeasytier_ffi.so")
+    if (fileTree(jniLibs).matching { include "**/*.so" }.files != ([strictLib] as Set) ||
+            !strictLib.isFile() || sha256(strictLib) != strictEasyTierDigest) {
+        throw new GradleException("Staged EasyTier FFI is missing or does not match strictEasyTierSha256")
+    }
+    def notices = new File(strictEasyTierStage, "assets/open_source_notices")
+    if (!new File(notices, "strict-easytier.json").isFile() ||
+            !new File(notices, "strict-easytier-LICENSE.txt").isFile()) {
+        throw new GradleException("Staged EasyTier FFI requires corresponding-source and license notices")
+    }
+}
+
 android {
     ndkVersion "28.2.13676358"
 
@@ -68,13 +104,14 @@ android {
 
         // 记录最近一次发布的版本。发版时由 CI 依据 tag 和发布历史覆写
         // （见 .github/release/version-code.sh）。
-        versionName "12.17-rc.3"
-        versionCode = 121531010
+        versionName "12.18-rc4"
+        versionCode = 121531016
 
         // Optional GitHub OAuth App client ID. Enable Device Flow on the OAuth app,
         // then set githubOAuthClientId in local.properties, pass -PgithubOAuthClientId=...,
         // or set GITHUB_OAUTH_CLIENT_ID in the environment.
         buildConfigField "String", "GITHUB_OAUTH_CLIENT_ID", "\"${escapeBuildConfigString(githubOAuthClientId)}\""
+        buildConfigField "String", "LAN_STRICT_EASYTIER_SHA256", "\"${strictEasyTierDigest}\""
 
         externalNativeBuild {
             ndkBuild {
@@ -100,6 +137,14 @@ android {
         aidl = true
         buildConfig = true
         compose = true
+    }
+
+    if (strictEasyTierStage != null) {
+        packaging { jniLibs { keepDebugSymbols += ["**/libeasytier_ffi.so"] } }
+        sourceSets.main.jniLibs.srcDir(new File(strictEasyTierStage, "jniLibs"))
+        sourceSets.main.assets.srcDir(new File(strictEasyTierStage, "assets"))
+    } else {
+        sourceSets.main.jniLibs.srcDir("src/legacyEasyTier/jniLibs")
     }
 
     productFlavors {
@@ -242,6 +287,68 @@ android {
     }
 }
 
+// Remove this backport and its version constraint once Compose can be upgraded to
+// a release containing androidx/androidx@7a2b72d8 without dropping API 22.
+abstract class ComposeClipboardBackport implements AsmClassVisitorFactory<InstrumentationParameters.None> {
+    boolean isInstrumentable(ClassData data) {
+        data.className == 'androidx.compose.ui.platform.AndroidClipboardManager'
+    }
+
+    ClassVisitor createClassVisitor(ClassContext context, ClassVisitor next) {
+        new ClipboardManagerNode(next)
+    }
+}
+
+class ClipboardManagerNode extends ClassNode {
+    private static final String MANAGER = 'Landroid/content/ClipboardManager;'
+    private static final String CONTEXT = 'Landroid/content/Context;'
+    private static final String REF = 'com/limelight/compat/ComposeClipboardService'
+    private final ClassVisitor output
+
+    ClipboardManagerNode(ClassVisitor output) { super(ASM9); this.output = output }
+
+    @Override void visitEnd() {
+        String refType = "L${REF};"
+        def field = fields.find { it.name == 'clipboardManager' && it.desc == MANAGER }
+        def constructors = methods.findAll { it.name == '<init>' }
+        if (!field || constructors*.desc.toSet() != ["(${CONTEXT})V".toString(), "(${MANAGER})V".toString()].toSet()) {
+            throw new GradleException('Unexpected Compose clipboard implementation; re-evaluate the backport')
+        }
+        field.desc = refType
+        for (MethodNode m : methods) {
+            if (m.name == '<init>') {
+                boolean fromContext = m.desc == "(${CONTEXT})V"
+                m.instructions.clear()
+                m.localVariables?.clear()
+                m.visitVarInsn(ALOAD, 0)
+                m.visitMethodInsn(INVOKESPECIAL, 'java/lang/Object', '<init>', '()V', false)
+                m.visitVarInsn(ALOAD, 0)
+                m.visitVarInsn(ALOAD, 1)
+                m.visitMethodInsn(INVOKESTATIC, REF, fromContext ? 'fromContext' : 'fromService',
+                        "(${fromContext ? CONTEXT : MANAGER})${refType}", false)
+                m.visitFieldInsn(PUTFIELD, name, field.name, refType)
+                m.visitInsn(RETURN)
+            } else {
+                for (def insn : m.instructions.toArray()) {
+                    if (insn instanceof FieldInsnNode && insn.owner == name && insn.name == field.name) {
+                        if (insn.opcode != GETFIELD || insn.desc != MANAGER) {
+                            throw new GradleException('Unexpected Compose clipboard field access')
+                        }
+                        insn.desc = refType
+                        m.instructions.insert(insn, new MethodInsnNode(INVOKEVIRTUAL, REF, 'get', "()${MANAGER}", false))
+                    }
+                }
+            }
+        }
+        accept(output)
+    }
+}
+
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    variant.instrumentation.transformClassesWith(ComposeClipboardBackport, InstrumentationScope.ALL,
+            { params -> kotlin.Unit.INSTANCE } as kotlin.jvm.functions.Function1)
+}
+
 dependencies {
     implementation project(':pyrowave-runtime')
     implementation project(':usbip-backend')
@@ -282,6 +389,12 @@ dependencies {
     implementation libs.androidx.compose.foundation
     implementation libs.androidx.compose.material3
     implementation libs.androidx.compose.ui
+    constraints {
+        implementation('androidx.compose.ui:ui-android') {
+            version { strictly '1.9.0' }
+            because 'Re-evaluate ComposeClipboardBackport before changing the instrumented class'
+        }
+    }
     implementation libs.androidx.compose.ui.tooling.preview
     implementation libs.compose.showcase.sequence
 
@@ -301,6 +414,7 @@ dependencies {
 
     testImplementation libs.junit
     testImplementation libs.json
+    testImplementation 'org.tomlj:tomlj:2.2.0'
     testImplementation libs.okhttp.tls
     testImplementation libs.okhttp.mockwebserver
     testImplementation libs.kxml2

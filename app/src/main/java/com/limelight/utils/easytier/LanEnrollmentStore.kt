@@ -1,0 +1,348 @@
+package com.limelight.utils.easytier
+
+import android.content.Context
+import android.os.Build
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import androidx.annotation.RequiresApi
+import androidx.core.util.AtomicFile
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.FileNotFoundException
+import java.io.IOException
+import java.security.KeyStore
+import java.security.MessageDigest
+import java.security.cert.X509Certificate
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/** Public, authenticated per-host connection information. No private key is exposed here. */
+internal data class LanEnrollmentRecord internal constructor(
+    val hostUuid: String,
+    val hostCertificateSha256: String,
+    val clientCertificateSha256: String,
+    val clientPublicKeyHex: String,
+    val networkName: String,
+    val hostPublicKeyHex: String,
+    val hostVirtualIpv4: String,
+    val clientVirtualIpv4: String,
+    val discoveryPeer: String,
+    val httpPort: Int,
+    internal val storageId: String,
+    internal val legacyKeyRecordId: String?,
+    val discoveryBackupPeers: List<String> = emptyList()
+)
+
+/** A key wrapped and durably recorded before it is submitted for approval. */
+internal data class LanEnrollmentIdentity internal constructor(
+    val hostUuid: String,
+    val hostCertificateSha256: String,
+    val clientCertificateSha256: String,
+    val clientPublicKeyHex: String,
+    internal val storageId: String,
+    internal val legacyKeyRecordId: String?
+)
+
+/** The previously authenticated state used for a compare-before-commit refresh. */
+internal data class ExistingLanEnrollment internal constructor(
+    val identity: LanEnrollmentIdentity,
+    val activeRecord: LanEnrollmentRecord?
+)
+
+/**
+ * Authenticated no-backup state for a host already authenticated by GameStream.
+ * The caller must establish that provenance; this store never establishes pairing.
+ */
+internal object LanEnrollmentStore {
+    private val lock = Any()
+    private val _activeRevisions = MutableStateFlow<Map<String, Long>>(emptyMap())
+    val activeRevisions = _activeRevisions.asStateFlow()
+    private const val DIRECTORY = "lan-enrollment-v1"
+    private const val ALIAS_PREFIX = "vplus-lan-enrollment-"
+    private const val DISCOVERY_PEERS = "discovery_peers"
+    private const val MAX_RECORD = 8192
+    private val legacyMagic = "VPLANS01".toByteArray(Charsets.US_ASCII)
+    private val magic = "VPLANS02".toByteArray(Charsets.US_ASCII)
+
+    fun read(context: Context, hostUuid: String, trustedServerCert: X509Certificate, clientCert: X509Certificate): LanEnrollmentRecord? = synchronized(lock) {
+        requireSupported()
+        val key = binding(hostUuid, trustedServerCert, clientCert)
+        val stored = readStored(context, key) ?: return@synchronized null
+        record(stored)
+    }
+
+    /** A pending record holds the local identity for an incomplete enrollment. */
+    internal fun pending(context: Context, hostUuid: String, trustedServerCert: X509Certificate, clientCert: X509Certificate): LanEnrollmentIdentity? = synchronized(lock) {
+        requireSupported()
+        val stored = readStored(context, binding(hostUuid, trustedServerCert, clientCert)) ?: return@synchronized null
+        when (stored.getString("state")) {
+            "pending" -> identity(stored)
+            "active" -> null
+            else -> throw IllegalArgumentException("Invalid enrollment state")
+        }
+    }
+
+    /** Returns only an already persisted pending or active identity; never creates one. */
+    internal fun existing(context: Context, hostUuid: String, trustedServerCert: X509Certificate, clientCert: X509Certificate): ExistingLanEnrollment? = synchronized(lock) {
+        requireSupported()
+        val stored = readStored(context, binding(hostUuid, trustedServerCert, clientCert)) ?: return@synchronized null
+        ExistingLanEnrollment(identity(stored), record(stored))
+    }
+
+    /** Called after the pinned GameStream host accepts the LAN enrollment challenge. */
+    fun prepare(context: Context, hostUuid: String, trustedServerCert: X509Certificate, clientCert: X509Certificate): LanEnrollmentIdentity = synchronized(lock) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            throw IllegalStateException("Secure enrollment requires Android 6 or later")
+        }
+        val binding = binding(hostUuid, trustedServerCert, clientCert)
+        val existing = readStored(context, binding)
+        if (existing != null) return@synchronized identity(existing)
+        val alias = ALIAS_PREFIX + binding.storageId
+        // An alias without a committed record can be left by interrupted creation.
+        // Never replace it or recreate the identity when a record already exists.
+        if (!keyStore().containsAlias(alias)) Api23.createKey(alias)
+        EasyTierDeviceKey.generate().use { pair ->
+            val pending = JSONObject()
+                .put("version", 2).put("state", "pending")
+                .put("host_uuid", binding.hostUuid)
+                .put("host_certificate_sha256", binding.hostCertificateSha256)
+                .put("client_certificate_sha256", binding.clientCertificateSha256)
+                .put("client_public_key", LanEnrollmentProof.encodeHex(pair.publicKey))
+            writeStored(context, binding, pending, pair.privateKey)
+
+            // Authenticate the committed record before Sunshine can grant this key.
+            val identity = identity(requireNotNull(readStored(context, binding)))
+            require(identity.clientPublicKeyHex == pending.getString("client_public_key")) { "Enrollment identity changed" }
+            identity
+        }
+    }
+
+    fun activate(context: Context, identity: LanEnrollmentIdentity, configuration: LanEnrollmentProtocol.Configuration,
+                 expected: ExistingLanEnrollment? = null): LanEnrollmentRecord = synchronized(lock) {
+        requireSupported()
+        val binding = binding(identity)
+        requireNotNull(withStored(context, binding) { stored, privateKey ->
+            require(identity(stored) == identity) { "Enrollment identity changed" }
+            val previous = record(stored)
+            if (expected != null) {
+                require(expected.identity == identity && previous == expected.activeRecord) { "Enrollment changed during refresh" }
+            }
+            // Reparse the exact public configuration before it becomes trusted state.
+            val config = LanEnrollmentProtocol.configuration(configurationJson(configuration).toString(),
+                configuration.discoveryBackupPeers)
+            stored.put("state", "active").put("configuration", configurationJson(config))
+            if (config.discoveryBackupPeers.isEmpty()) {
+                stored.remove(DISCOVERY_PEERS)
+            } else {
+                stored.put(DISCOVERY_PEERS, JSONArray(listOf(config.discoveryPeer) + config.discoveryBackupPeers))
+            }
+            writeStored(context, binding, stored, privateKey)
+            val result = requireNotNull(record(requireNotNull(readStored(context, binding))))
+            require(result.clientPublicKeyHex == identity.clientPublicKeyHex) { "Enrollment identity changed" }
+            require(result == record(stored)) { "Enrollment configuration was not committed" }
+            if (result != previous) {
+                val revisions = _activeRevisions.value
+                _activeRevisions.value = revisions + (identity.hostUuid to ((revisions[identity.hostUuid] ?: 0L) + 1))
+            }
+            result
+        }) { "Enrollment identity unavailable" }
+    }
+
+    fun <T> withPrivateKey(context: Context, record: LanEnrollmentRecord, action: (ByteArray) -> T): T = synchronized(lock) {
+        requireSupported()
+        withStored(context, binding(record)) { stored, privateKey ->
+            require(this.record(stored) == record) { "Enrollment changed" }
+            return@synchronized action(privateKey)
+        }
+        throw IllegalStateException("Enrollment unavailable")
+    }
+
+    internal fun <T> withIdentityPrivateKey(context: Context, identity: LanEnrollmentIdentity, action: (ByteArray) -> T): T = synchronized(lock) {
+        requireSupported()
+        withStored(context, binding(identity)) { stored, privateKey ->
+            require(identity(stored) == identity) { "Enrollment identity changed" }
+            return@synchronized action(privateKey)
+        }
+        throw IllegalStateException("Enrollment identity unavailable")
+    }
+
+    private data class Binding(val hostUuid: String, val hostCertificateSha256: String, val clientCertificateSha256: String, val storageId: String)
+
+    private fun binding(hostUuid: String, host: X509Certificate, client: X509Certificate): Binding =
+        binding(hostUuid, fingerprint(host), fingerprint(client))
+
+    private fun binding(identity: LanEnrollmentIdentity): Binding =
+        binding(identity.hostUuid, identity.hostCertificateSha256, identity.clientCertificateSha256).also { require(it.storageId == identity.storageId) }
+
+    private fun binding(record: LanEnrollmentRecord): Binding =
+        binding(record.hostUuid, record.hostCertificateSha256, record.clientCertificateSha256).also { require(it.storageId == record.storageId) }
+
+    private fun binding(hostUuid: String, hostHash: String, clientHash: String): Binding {
+        require(hostUuid.length in 1..128 && hostUuid.all { it.code in 0x21..0x7e }) { "Invalid host identity" }
+        LanEnrollmentProof.decodeHex(hostHash)
+        LanEnrollmentProof.decodeHex(clientHash)
+        val material = "VPLUS-LAN-ENROLLMENT-V1\u0000$hostUuid\u0000$hostHash\u0000$clientHash".toByteArray(Charsets.UTF_8)
+        return Binding(hostUuid, hostHash, clientHash, LanEnrollmentProof.encodeHex(MessageDigest.getInstance("SHA-256").digest(material)))
+    }
+
+    private fun fingerprint(cert: X509Certificate): String = LanEnrollmentProof.encodeHex(MessageDigest.getInstance("SHA-256").digest(cert.encoded))
+
+    private fun identity(json: JSONObject): LanEnrollmentIdentity {
+        val keyId = when (json.getInt("version")) {
+            1 -> json.getString("key_record_id").also { require(it.matches(Regex("[0-9a-f]{64}"))) }
+            2 -> null
+            else -> throw IllegalArgumentException("Invalid enrollment record version")
+        }
+        val hostUuid = json.getString("host_uuid")
+        val hostHash = json.getString("host_certificate_sha256")
+        val clientHash = json.getString("client_certificate_sha256")
+        val publicKey = json.getString("client_public_key")
+        require(LanEnrollmentProof.isUsablePublicKey(LanEnrollmentProof.decodeHex(publicKey)))
+        val binding = binding(hostUuid, hostHash, clientHash)
+        return LanEnrollmentIdentity(hostUuid, hostHash, clientHash, publicKey, binding.storageId, keyId)
+    }
+
+    private fun record(json: JSONObject): LanEnrollmentRecord? {
+        when (json.getString("state")) {
+            "pending" -> return null
+            "active" -> Unit
+            else -> throw IllegalArgumentException("Invalid enrollment state")
+        }
+        val id = identity(json)
+        val configuration = json.getJSONObject("configuration")
+        val backups = if (json.has(DISCOVERY_PEERS)) {
+            val peers = json.getJSONArray(DISCOVERY_PEERS)
+            require(peers.length() in 2..(1 + LanEnrollmentProtocol.MAX_BACKUP_PEERS)) { "Invalid stored discovery peers" }
+            val endpoints = List(peers.length()) { index ->
+                requireNotNull(peers.get(index) as? String) { "Invalid stored discovery peer" }
+            }
+            // A previous app version can still read and refresh the v1 configuration.
+            endpoints.drop(1).takeIf { endpoints.first() == configuration.getString("discovery_peer") }.orEmpty()
+        } else emptyList()
+        val config = LanEnrollmentProtocol.configuration(configuration.toString(), backups)
+        return LanEnrollmentRecord(id.hostUuid, id.hostCertificateSha256, id.clientCertificateSha256, id.clientPublicKeyHex,
+            config.networkName, config.hostPublicKeyHex, config.hostVirtualIpv4, config.clientVirtualIpv4,
+            config.discoveryPeer, config.httpPort, id.storageId, id.legacyKeyRecordId, config.discoveryBackupPeers)
+    }
+
+    private fun configurationJson(config: LanEnrollmentProtocol.Configuration) = JSONObject()
+        .put("version", 1).put("network_name", config.networkName).put("host_public_key", config.hostPublicKeyHex)
+        .put("host_virtual_ipv4", config.hostVirtualIpv4).put("client_virtual_ipv4", config.clientVirtualIpv4)
+        .put("discovery_peer", config.discoveryPeer).put("http_port", config.httpPort)
+
+    private fun readStored(context: Context, binding: Binding): JSONObject? =
+        withStored(context, binding) { json, _ -> json }
+
+    private inline fun <T> withStored(context: Context, binding: Binding, action: (JSONObject, ByteArray) -> T): T? {
+        val file = AtomicFile(File(directory(context), binding.storageId + ".bin"))
+        val input = try {
+            file.openRead()
+        } catch (e: FileNotFoundException) {
+            // AtomicFile restores a legacy .bak before opening. An uncommitted .new
+            // alone has never been returned to the caller for use on the wire.
+            if (file.baseFile.exists() || File(file.baseFile.path + ".bak").exists()) throw e
+            return null
+        }
+
+        val buffer = ByteArray(MAX_RECORD + 1)
+        try {
+            val size = input.use { stream ->
+                var length = 0
+                while (length < buffer.size) {
+                    val n = stream.read(buffer, length, buffer.size - length)
+                    if (n < 0) break
+                    length += n
+                }
+                length
+            }
+            require(size in 37..MAX_RECORD) { "Invalid enrollment record" }
+            val header = buffer.copyOfRange(0, magic.size)
+            val legacy = header.contentEquals(legacyMagic)
+            require(legacy || header.contentEquals(magic)) { "Invalid enrollment record" }
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, existingKey(ALIAS_PREFIX + binding.storageId), GCMParameterSpec(128, buffer.copyOfRange(8, 20)))
+            cipher.updateAAD(binding.storageId.toByteArray(Charsets.US_ASCII))
+            if (!legacy) cipher.updateAAD(magic)
+            val plain = cipher.doFinal(buffer, 20, size - 20)
+            try {
+                val keyLength = if (legacy) 0 else EasyTierDeviceKey.KEY_BYTES
+                require(plain.size > keyLength) { "Invalid enrollment record" }
+                val json = JSONObject(String(plain, keyLength, plain.size - keyLength, Charsets.UTF_8))
+                val actual = identity(json)
+                val keyRecordId = actual.legacyKeyRecordId
+                require(binding(actual) == binding && ((keyRecordId != null) == legacy)) { "Enrollment identity mismatch" }
+                val publicKey = LanEnrollmentProof.decodeHex(actual.clientPublicKeyHex)
+                val privateKey = if (keyRecordId == null) {
+                    plain.copyOfRange(0, keyLength)
+                } else {
+                    val keyDir = File(directory(context), "keys")
+                    EnrollmentKeyStoreV1.read(context, keyDir, keyRecordId, LanEnrollmentProof.decodeHex(actual.hostCertificateSha256), publicKey)
+                }
+                try {
+                    check(legacy || EasyTierDeviceKey.matches(privateKey, publicKey)) {
+                        "Enrollment key does not match its public identity"
+                    }
+                    return action(json, privateKey)
+                } finally { privateKey.fill(0) }
+            } finally { plain.fill(0) }
+        } finally { buffer.fill(0) }
+    }
+
+    private fun writeStored(context: Context, binding: Binding, json: JSONObject, privateKey: ByteArray) {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        val legacy = json.getInt("version") == 1
+        val metadata = json.toString().toByteArray(Charsets.UTF_8)
+        val plaintext = if (legacy) metadata else privateKey + metadata
+        val encrypted = try {
+            require(plaintext.size <= MAX_RECORD - 36) { "Enrollment record too large" }
+            cipher.init(Cipher.ENCRYPT_MODE, existingKey(ALIAS_PREFIX + binding.storageId))
+            require(cipher.iv.size == 12)
+            cipher.updateAAD(binding.storageId.toByteArray(Charsets.US_ASCII))
+            if (!legacy) cipher.updateAAD(magic)
+            cipher.doFinal(plaintext)
+        } finally { plaintext.fill(0) }
+        try {
+            val file = AtomicFile(File(directory(context), binding.storageId + ".bin"))
+            val output = file.startWrite()
+            try {
+                output.write(if (legacy) legacyMagic else magic)
+                output.write(cipher.iv)
+                output.write(encrypted)
+                output.fd.sync()
+                file.finishWrite(output)
+            } catch (e: Exception) {
+                file.failWrite(output)
+                throw IOException("Unable to persist enrollment", e)
+            }
+        } finally { encrypted.fill(0) }
+    }
+
+    private fun directory(context: Context): File {
+        val root = context.applicationContext.noBackupFilesDir.canonicalFile
+        val dir = File(root, DIRECTORY).canonicalFile
+        require(dir.path.startsWith(root.path + File.separator))
+        if (!dir.isDirectory && !dir.mkdirs()) throw IOException("Unable to create enrollment directory")
+        return dir
+    }
+
+    private fun requireSupported() { check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) { "Secure enrollment requires Android 6 or later" } }
+    private fun keyStore() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+    private fun existingKey(alias: String): SecretKey = (keyStore().getKey(alias, null) as? SecretKey)
+        ?.also { check(it.algorithm == "AES" && it.encoded == null) } ?: throw IllegalStateException("Enrollment key unavailable")
+
+    @RequiresApi(Build.VERSION_CODES.M)
+    private object Api23 {
+        fun createKey(alias: String) {
+            val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+            generator.init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                .setKeySize(256).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setRandomizedEncryptionRequired(true).build())
+            check(generator.generateKey().encoded == null)
+        }
+    }
+}

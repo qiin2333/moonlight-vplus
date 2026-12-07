@@ -10,6 +10,8 @@ import re
 import subprocess
 import sys
 
+from strict_easytier import read_pin
+
 TAG_RE = re.compile(r'^v(\d+)\.(\d+)(?:\.(\d+))?(?:[-.]([A-Za-z0-9][A-Za-z0-9.-]*))?$', re.I)
 RELEASE_TAG_RE = re.compile(r'^v[0-9]+\.[0-9]+(?:\.[0-9]+)?(?:-(beta\.[0-9]+|beta\.mat\.[0-9]+|rc\.[0-9]+|rc[0-9]+))?$')
 COMMIT_RE = re.compile(r'^(feat|fix|perf|refactor|remove|chore|ci|docs|style|test|build)(?:\([^)]*\))?!?:\s+(.+)$')
@@ -225,8 +227,17 @@ def render(tag, prerelease, apk, repo, releases):
         out.extend(['### 更新内容', *(f'- {item}' for item in unmatched), ''])
     if previous:
         out.extend([f'[查看完整变更](https://github.com/{repo}/compare/{previous}...{tag})', ''])
-    issues = f'https://github.com/{repo}/issues'
-    out.extend(['### 📦 下载', f'- APK 文件：`{os.path.basename(apk)}`', '', '### SHA256', '',
+    repository = f'https://github.com/{repo}'
+    commit = run('git', 'rev-parse', '--verify', f'refs/tags/{tag}^{{commit}}')
+    out.extend(['### 📦 下载', f'- APK 文件：`{os.path.basename(apk)}`',
+                f'- [VPlus 对应源码（固定提交）]({repository}/tree/{commit})',
+                f'- [源码获取和重建说明]({repository}/blob/{commit}/.github/release/README.md)'])
+    if pin := read_pin():
+        out.append(f'- [EasyTier 合并核心的对应源码]({pin["source_url"]})')
+    out.append('- [旧 EasyTier JNI 的上游源码（v2.6.4）]'
+               '(https://github.com/EasyTier/EasyTier/tree/v2.6.4/easytier-contrib/easytier-android-jni)')
+    issues = f'{repository}/issues'
+    out.extend(['', '### SHA256', '',
                 '```text', f'{sha256.hexdigest()}  {os.path.basename(apk)}', '```', '',
                 '---', f'如遇到问题，请在 [Issues]({issues}) 反馈。🎮', ''])
     return '\n'.join(out)

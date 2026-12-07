@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lan_direct_connect_title">正在连接</string>
+    <string name="lan_direct_connect_message">正在建立直连…</string>
+    <string name="lan_direct_connect_failed">暂时连不上这台主机</string>
+    <string name="lan_direct_busy">已有直连正在使用，请退出当前串流或应用列表后重试。</string>
+    <string name="lan_direct_retry_probe">重新探测</string>
+    <string name="lan_direct_retry_action">重试</string>
+    <string name="lan_direct_retry_message">确认主机已唤醒并联网后，可以重试。</string>
+    <string name="lan_direct_probe_running">正在探测直连…</string>
+    <string name="lan_direct_probe_ready">直连已就绪</string>
+    <string name="lan_direct_active_route">异地直连</string>
+    <string name="lan_direct_status_ready">异地直连已开通</string>
+    <string name="lan_direct_status_unavailable">异地直连尚未开通</string>
+    <string name="lan_pair_direct_ready">已配对，异地直连已开通。</string>
+    <string name="lan_pair_direct_pending">已配对，异地直连等待 Sunshine 确认。</string>
+    <string name="lan_pair_local_available">已配对，可继续同网串流。异地直连尚未开通。</string>
+    <string name="easytier_remote_streaming_tip_label">异地串流说明</string>
+    <string name="easytier_remote_streaming_tip">支持异地直连的主机，同网配对一次后，异地可直接点主机卡片串流，无需在这里启动 EasyTier。</string>
+    <string name="lan_enrollment_approval_title">确认异地直连</string>
+    <string name="lan_enrollment_continue_lan">暂不启用，继续同网串流</string>
+    <string name="lan_enrollment_approval">请在 Sunshine 中确认异地直连，核对码 %1$s。</string>
+</resources>

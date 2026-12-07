@@ -25,12 +25,14 @@ runs:
       with:
         distribution: 'temurin'
         java-version: '17'
-        cache: 'gradle'
 
-    # Each workload refreshes its Gradle task cache on branches and PRs.
-    # Tags only restore it because their snapshots cannot warm later tags.
-    - name: Restore Gradle task cache for tag
-      if: github.ref_type == 'tag'
+    - uses: ./.github/actions/cache-android-dependencies
+      with:
+        workload: ${{ inputs.cache-scope }}
+
+    # Publish rolling task outputs only on master. PRs and tags can reuse them.
+    - name: Restore Gradle task cache
+      if: github.ref != 'refs/heads/master'
       uses: actions/cache/restore@v4
       with:
         path: ~/.gradle/caches/build-cache-1
@@ -40,7 +42,7 @@ runs:
           buildcache-
 
     - name: Cache Gradle build cache (rolling)
-      if: github.ref_type != 'tag'
+      if: github.ref == 'refs/heads/master'
       uses: actions/cache@v4
       with:
         path: ~/.gradle/caches/build-cache-1

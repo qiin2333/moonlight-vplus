@@ -21,7 +21,6 @@ object PcCardDecor {
     )
 
     fun selector(context: Context, bucket: Int): Drawable = drawable(context, bucket, R.drawable.pc_item_selector)
-    fun multiSelector(context: Context, bucket: Int): Drawable = drawable(context, bucket, R.drawable.pc_item_multiple_addresses_selector)
     fun glow(context: Context, bucket: Int): Drawable = radialDrawable(
         context,
         bucket,

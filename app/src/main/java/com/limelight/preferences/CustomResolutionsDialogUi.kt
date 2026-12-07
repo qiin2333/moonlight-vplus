@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,17 +36,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.colorResource
@@ -495,15 +499,7 @@ private fun AddButton(
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val showFocus = focusIndicationVisible(focused)
-    val ink = colorResource(R.color.add_pc_on_accent)
-    val accent = appAccentColor()
-    val gradient = Brush.linearGradient(
-        listOf(
-            accent,
-            accent.copy(alpha = 0.7f),
-            accent.copy(alpha = 0.45f)
-        )
-    )
+    val ink = colorResource(R.color.app_dialog_text_primary)
     Row(
         modifier = Modifier
             .focusRequester(focus)
@@ -514,7 +510,7 @@ private fun AddButton(
                 down = downTarget
             }
             .clip(CircleShape)
-            .background(gradient)
+            .background(colorResource(R.color.app_dialog_surface))
             .then(
                 if (showFocus) {
                     Modifier.border(2.dp, colorResource(R.color.theme_blue_primary), CircleShape)
@@ -532,7 +528,16 @@ private fun AddButton(
             painter = painterResource(R.drawable.ic_add),
             contentDescription = null,
             tint = ink,
-            modifier = Modifier.size(14.dp)
+            modifier = Modifier.size(14.dp).then(
+                if (isSystemInDarkTheme()) Modifier.drawWithCache {
+                    // Flyme may invert the vector tint; color the composited silhouette instead.
+                    val layer = obtainGraphicsLayer().apply { colorFilter = ColorFilter.tint(Color.White) }
+                    onDrawWithContent {
+                        layer.record { this@onDrawWithContent.drawContent() }
+                        drawLayer(layer)
+                    }
+                } else Modifier
+            )
         )
         Text(
             text = stringResource(R.string.custom_resolution_add_short),

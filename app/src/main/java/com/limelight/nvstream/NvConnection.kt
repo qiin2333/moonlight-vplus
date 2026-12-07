@@ -59,7 +59,8 @@ open class NvConnection(
     displayName: String? = null,
     forceResumeCurrentSession: Boolean = false,
     forceLaunchCurrentSession: Boolean = false,
-    hostRestartFailed: Boolean = false
+    hostRestartFailed: Boolean = false,
+    private val resumeIfRunning: Boolean = false
 ) {
     private val clientName: String =
         pairName.ifEmpty {
@@ -74,6 +75,8 @@ open class NvConnection(
     private var stopped = false
     @Volatile private var crownAiHost: NvHTTP? = null
     @Volatile private var confirmedLaunchItem = false
+    @Volatile internal var resumedAppId: Int? = null
+        private set
     private val connectionSlotOwned = AtomicBoolean(false)
     private val stopLock = ReentrantLock()
 
@@ -425,6 +428,8 @@ open class NvConnection(
         }
 
         val currentGameId = h.getCurrentGame(serverInfo)
+        val resumeAnyGame = context.forceResumeCurrentSession || (resumeIfRunning && currentGameId != 0)
+        val resumeAppId = if (currentGameId != 0) currentGameId else app.appId
 
         val started = when {
             context.forceLaunchCurrentSession && currentGameId != 0 -> {
@@ -436,19 +441,19 @@ open class NvConnection(
                 }
             }
             context.forceLaunchCurrentSession -> timeConnectionStep("launch app") { launchNotRunningApp(h, context) }
-            context.forceResumeCurrentSession -> {
-                val resumeAppId = if (currentGameId != 0) currentGameId else app.appId
-                timeConnectionStep("resume app") { resumeExistingSession(h, context, resumeAppId) }
-            }
+            resumeAnyGame -> timeConnectionStep("resume app") { resumeExistingSession(h, context, resumeAppId) }
             currentGameId != 0 && currentGameId == app.appId ->
                 timeConnectionStep("resume app") { resumeExistingSession(h, context, app.appId) }
             currentGameId != 0 -> timeConnectionStep("quit and launch app") { quitAndLaunch(h, context) }
             else -> timeConnectionStep("launch app") { launchNotRunningApp(h, context) }
         }
         if (started && PairStateTrust.isTrustedPaired(details)) {
+            if (resumeAnyGame && !context.forceLaunchCurrentSession && resumeAppId != app.appId) {
+                resumedAppId = resumeAppId
+            }
             // A forced resume can attach to a different game than the one named by the launch intent.
             confirmedLaunchItem = streamConfig.app.isInitialized() && app.appId != StreamConfiguration.INVALID_APP_ID &&
-                    (context.forceLaunchCurrentSession || !context.forceResumeCurrentSession || currentGameId == app.appId)
+                    (context.forceLaunchCurrentSession || !resumeAnyGame || currentGameId == app.appId)
             if (NvHTTP.getXmlString(serverInfo, "AiCapability", false) == "1") crownAiHost = h
         }
         return started
@@ -541,9 +546,15 @@ open class NvConnection(
         return false
     }
 
-    fun start(audioRenderer: AudioRenderer, videoDecoderRenderer: VideoDecoderRenderer, connectionListener: NvConnectionListener) {
-        Thread {
-            if (stopped) return@Thread
+    fun start(
+        audioRenderer: AudioRenderer,
+        videoDecoderRenderer: VideoDecoderRenderer,
+        connectionListener: NvConnectionListener,
+        checkRoute: (() -> Boolean)? = null,
+        onStartupFinished: (() -> Unit)? = null
+    ) {
+        val startup = Runnable {
+            if (stopped) return@Runnable
             context.connListener = connectionListener
             val appName = context.streamConfig.app.appName
             // The preflight creates and tears down the Vulkan/Surface candidate.
@@ -551,16 +562,22 @@ open class NvConnection(
             // and complete it before capability/RTSP negotiation begins.
             if (!preparePyrowaveForSurface(videoDecoderRenderer)) {
                 context.connListener.stageFailed(appName, 0, 0)
-                return@Thread
+                return@Runnable
             }
             context.videoCapabilities = videoDecoderRenderer.getCapabilities()
 
             context.connListener.stageStarting(appName)
+            if (checkRoute?.invoke() == false) {
+                context.connListener.displayMessage(appContext.getString(R.string.lan_direct_connect_failed))
+                context.connListener.stageFailed(appName, 0, 0)
+                return@Runnable
+            }
+            if (stopped) return@Runnable
 
             try {
                 if (!timeConnectionStep("app negotiation") { startApp() }) {
                     context.connListener.stageFailed(appName, 0, 0)
-                    return@Thread
+                    return@Runnable
                 }
                 context.connListener.stageComplete(appName)
             } catch (e: HostHttpResponseException) {
@@ -574,27 +591,27 @@ open class NvConnection(
                 }
                 context.connListener.displayMessage(hostMessage)
                 context.connListener.stageFailed(appName, 0, e.getErrorCode())
-                return@Thread
+                return@Runnable
             } catch (e: XmlPullParserException) {
                 e.printStackTrace()
                 context.connListener.displayMessage(e.message ?: "")
                 context.connListener.stageFailed(appName, MoonBridge.ML_PORT_FLAG_TCP_47984 or MoonBridge.ML_PORT_FLAG_TCP_47989, 0)
-                return@Thread
+                return@Runnable
             } catch (e: IOException) {
                 e.printStackTrace()
                 context.connListener.displayMessage(e.message ?: "")
                 context.connListener.stageFailed(appName, MoonBridge.ML_PORT_FLAG_TCP_47984 or MoonBridge.ML_PORT_FLAG_TCP_47989, 0)
-                return@Thread
+                return@Runnable
             } catch (e: InterruptedException) {
                 context.connListener.displayMessage(appContext.getString(R.string.connection_interrupted))
                 context.connListener.stageFailed(appName, 0, 0)
-                return@Thread
+                return@Runnable
             }
 
             val ib = ByteBuffer.allocate(16)
             ib.putInt(context.riKeyId)
 
-            if (stopped) return@Thread
+            if (stopped) return@Runnable
             try {
                 val waitStartTime = SystemClock.elapsedRealtime()
                 connectionAllowed.acquire()
@@ -606,7 +623,7 @@ open class NvConnection(
             } catch (e: InterruptedException) {
                 context.connListener.displayMessage(e.message ?: "")
                 context.connListener.stageFailed(appName, 0, 0)
-                return@Thread
+                return@Runnable
             }
 
             synchronized(MoonBridge::class.java) {
@@ -629,6 +646,13 @@ open class NvConnection(
                     return@synchronized
                 }
             }
+        }
+        Thread {
+            try {
+                startup.run()
+            } finally {
+                onStartupFinished?.invoke()
+            }
         }.start()
     }
 
@@ -638,7 +662,7 @@ open class NvConnection(
         }
     }
 
-    fun sendMousePosition(x: Short, y: Short, referenceWidth: Short, referenceHeight: Short) {
+    open fun sendMousePosition(x: Short, y: Short, referenceWidth: Short, referenceHeight: Short) {
         if (!isMonkey) {
             MoonBridge.sendMousePosition(x, y, referenceWidth, referenceHeight)
         }
@@ -705,13 +729,13 @@ open class NvConnection(
         }
     }
 
-    fun sendMouseHighResScroll(scrollAmount: Short) {
+    open fun sendMouseHighResScroll(scrollAmount: Short) {
         if (!isMonkey) {
             MoonBridge.sendMouseHighResScroll(scrollAmount)
         }
     }
 
-    fun sendMouseHighResHScroll(scrollAmount: Short) {
+    open fun sendMouseHighResHScroll(scrollAmount: Short) {
         if (!isMonkey) {
             MoonBridge.sendMouseHighResHScroll(scrollAmount)
         }
@@ -818,26 +842,20 @@ open class NvConnection(
         }
     }
 
-    @Throws(IOException::class, XmlPullParserException::class)
-    fun doStopAndQuit() {
+    fun doStopAndQuit(onFinished: (() -> Unit)? = null) {
         Thread {
-            // Native shutdown joins the input thread and may wait on network I/O.
-            // Complete it here before quitting the host app, away from the UI thread.
-            this.stop()
-            val h: NvHTTP
             try {
-                h = NvHTTP(context.serverAddress, context.httpsPort, uniqueId, clientName, context.serverCert, cryptoProvider)
-            } catch (e: IOException) {
-                throw RuntimeException(e)
-            }
-            try {
-                h.quitApp()
+                // Complete native shutdown before quitting the host app.
+                stop()
+                createNvHttp().quitApp()
             } catch (e: InterruptedException) {
                 LimeLog.info("Quit app interrupted")
             } catch (e: IOException) {
                 e.printStackTrace()
             } catch (e: XmlPullParserException) {
                 e.printStackTrace()
+            } finally {
+                onFinished?.invoke()
             }
         }.start()
     }

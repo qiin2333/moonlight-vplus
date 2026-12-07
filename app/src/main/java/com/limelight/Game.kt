@@ -93,6 +93,8 @@ import com.limelight.utils.UiHelper
 import com.limelight.utils.AnalyticsManager
 import com.limelight.utils.AppCacheManager
 import com.limelight.utils.AppSettingsManager
+import com.limelight.utils.easytier.LanDirectActivityRoute
+import com.limelight.utils.easytier.LanDirectRuntime
 import com.limelight.unlock.HostUnlockController
 import com.limelight.services.KeyboardAccessibilityEnabler
 import com.limelight.services.KeyboardAccessibilityService
@@ -141,6 +143,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.app.ActivityCompat
 import androidx.annotation.RequiresApi
+import androidx.lifecycle.ViewModelProvider
 
 import java.io.ByteArrayInputStream
 import java.lang.reflect.InvocationTargetException
@@ -201,6 +204,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private lateinit var tombstonePrefs: SharedPreferences
 
     private val streamSession = StreamSessionCoordinator()
+    private val directRoute by lazy { ViewModelProvider(this)[LanDirectActivityRoute::class.java] }
+    private var directStreamUse: LanDirectRuntime.Use? = null
     var conn: NvConnection? = null
         private set
     var progressOverlay: FullscreenProgressOverlay? = null
@@ -272,7 +277,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private var streamInForeground = false
     private var bitrateCardControllerCache: Pair<NvConnection, BitrateCardController>? = null
     private var crownConfigHasFocus = false
-    private var crownProfileNameDialog: android.app.AlertDialog? = null
+    private var crownInputDialog: android.app.AlertDialog? = null
     private var crownConfigPicker: CrownConfigPickerDialog? = null
     private var controllerShortcutHintView: View? = null
     private var startHoldWheelView: ComposeView? = null
@@ -410,6 +415,10 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (LanDirectRuntime.hasLaunchClaim(intent)) {
+            directRoute.claim(intent, intent.getStringExtra(EXTRA_PC_UUID),
+                intent.getStringExtra(EXTRA_HOST), intent.getIntExtra(EXTRA_PORT, 0))
+        }
         usbAutoShareSession = UsbAutoShareSession(savedInstanceState?.getStringArrayList("usb_auto_suppressed").orEmpty())
 
         isChangingResolution = false
@@ -1056,7 +1065,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             currentTargetDisplay, displayName,
             forceResumeCurrentSession = forceResumeCurrentSession,
             forceLaunchCurrentSession = forceLaunchCurrentSession,
-            hostRestartFailed = hostRestartFailed
+            hostRestartFailed = hostRestartFailed,
+            resumeIfRunning = intent.getBooleanExtra(EXTRA_RESUME_IF_RUNNING, false)
         )
         val connection = conn!!
         if (::streamConnectionListener.isInitialized) {
@@ -1081,7 +1091,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             onStartWheelAction = ::runStartWheelAction
         )
         virtualController?.rebindControllerHandler(controllerHandler)
-        if (crownProfileNameDialog?.isShowing == true) controllerHandler.onExternalGameMenuOpened()
+        if (crownInputDialog?.isShowing == true) controllerHandler.onExternalGameMenuOpened()
         // Re-arm the persisted gyro assistant; a physical gamepad that shows up later
         // re-runs this path once it claims controller 0.
         controllerHandler.onSensorsReenabled()
@@ -2128,7 +2138,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     override fun onDestroy() {
         destroying = true
-        crownProfileNameDialog?.dismiss()
+        crownInputDialog?.dismiss()
         endStartWheelDisconnect(disconnect = false)
         resolutionSwitchController.cancel()
         if (conn != null) stopConnection(StreamStopReason.ACTIVITY_DESTROYED)
@@ -2237,7 +2247,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     private fun updateKeyboardInterception() {
         val overlayVisible = activeGameMenu?.isShowing() == true || Dialog.hasVisibleDialog() ||
-            crownConfigHasFocus || crownProfileNameDialog?.isShowing == true ||
+            crownConfigHasFocus || crownInputDialog?.isShowing == true ||
             hostUnlockController?.isOverlayVisible == true
         val intercepting = streamInForeground && !overlayVisible
         if (!intercepting && ::keyboardInputHandler.isInitialized) {
@@ -2391,9 +2401,16 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             return
         }
 
+        adoptResumedApp(connection)
+        val hostRequest = directStreamUse?.retain()
         stopConnection(StreamStopReason.USER_REQUEST)
         Thread {
-            val hostIdle = connection.stopAndQuitHost(HOST_APP_EXIT_TIMEOUT_MS)
+            val hostIdle = try {
+                if (LanDirectRuntime.hasLaunchClaim(intent) && hostRequest == null) false
+                else connection.stopAndQuitHost(HOST_APP_EXIT_TIMEOUT_MS)
+            } finally {
+                hostRequest?.close()
+            }
             runOnUiThread {
                 if (!isFinishing && !destroying && isChangingResolution) {
                     intent.putExtra(EXTRA_FORCE_LAUNCH_CURRENT_APP, true)
@@ -2585,6 +2602,10 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     }
 
     fun setInputGrabState(grab: Boolean) {
+        val capturePointer = grab && !prefConfig.usesSystemMousePointer
+        if (::touchInputHandler.isInitialized && (!grab || capturePointer != inputCaptureProvider.isCapturingEnabled())) {
+            touchInputHandler.cancelNonRootTouchpad()
+        }
         if (!grab && ::touchInputHandler.isInitialized) {
             touchInputHandler.releaseMouseNavigationButtons()
         }
@@ -2592,15 +2613,12 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             resetVirtualKeyboardInput()
             keyboardInputHandler.releaseForwardedKeys()
         }
-        if (grab && !prefConfig.usesSystemMousePointer) {
+        if (capturePointer) {
             inputCaptureProvider.enableCapture()
             if (cursorVisible) {
                 inputCaptureProvider.showCursor()
             }
         } else {
-            if (::touchInputHandler.isInitialized) {
-                touchInputHandler.cancelNonRootTouchpad()
-            }
             inputCaptureProvider.disableCapture()
         }
         setMetaKeyCaptureState(grab && connected)
@@ -2838,10 +2856,27 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     /** Accepted on the UI thread, together with connection resources and PiP state. */
     private fun onConnectionEstablished(): Boolean {
         if (!streamSession.markConnectionEstablished()) return false
+        conn?.let(::adoptResumedApp)
         setMetaKeyCaptureState(grabbedInput)
         orientationManager.connected = true
         updatePipAutoEnter()
         return true
+    }
+
+    private fun adoptResumedApp(connection: NvConnection) {
+        val appId = connection.resumedAppId ?: return
+        if (appId == app.appId) return
+        val cached = AppCacheManager(this).getAppInfo(computerUuid, appId)
+        val name = if (appId == NvApp.DESKTOP_APP_ID) NvApp.DESKTOP_APP_NAME else "app"
+        val currentApp = cached ?: NvApp(name, appId, false)
+        app = currentApp
+        appName = currentApp.appName
+        intent.putExtra(EXTRA_APP_ID, appId)
+        intent.putExtra(EXTRA_APP_NAME, currentApp.appName)
+        intent.putExtra(EXTRA_APP_HDR, currentApp.isHdrSupported())
+        val commands = currentApp.cmdList
+        if (commands != null) intent.putExtra(EXTRA_APP_CMD, commands.toString())
+        else intent.removeExtra(EXTRA_APP_CMD)
     }
 
     /**
@@ -2850,6 +2885,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
      */
     private fun stopConnection(reason: StreamStopReason) {
         if (::touchInputHandler.isInitialized) {
+            touchInputHandler.cancelNonRootTouchpad()
             touchInputHandler.releaseMouseNavigationButtons()
         }
         if (::keyboardInputHandler.isInitialized) {
@@ -2868,6 +2904,12 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         )
 
         if (!decision.keepAliveService) cancelKeepAliveNotification()
+        val directUse = directStreamUse
+        directStreamUse = null
+        // The retained Activity owner covers explicit resume and recreation. A terminal
+        // protocol failure can release it before the error dialog is dismissed.
+        if (reason == StreamStopReason.CONNECTION_TERMINATED && !isChangingResolution &&
+            LanDirectRuntime.hasLaunchClaim(intent)) directRoute.release()
         stopAudioHapticsForStream()
 
         if (wasConnected) {
@@ -2907,7 +2949,17 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
         // A pending startup also needs teardown, even before connectionStarted().
         // Native shutdown remains off the UI thread.
-        if (connection != null) Thread { connection.stop() }.start()
+        if (connection == null) {
+            directUse?.close()
+        } else {
+            Thread {
+                try {
+                    connection.stop()
+                } finally {
+                    directUse?.close()
+                }
+            }.start()
+        }
     }
 
     override fun connectionStarted() {
@@ -3431,7 +3483,27 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                     )
                 }
             )
-            conn?.start(this.audioRenderer!!, decoderRenderer!!, streamConnectionListener)
+            val direct = LanDirectRuntime.hasLaunchClaim(intent)
+            val use = if (direct) directRoute.use?.retain() else null
+            val startup = use?.retain()
+            directStreamUse = use
+            if (direct && startup == null) {
+                stopConnection(StreamStopReason.CONNECTION_TERMINATED)
+                Toast.makeText(this, R.string.lan_direct_connect_failed, Toast.LENGTH_SHORT).show()
+                finish()
+                return
+            }
+            val connection = conn
+            if (connection == null) {
+                startup?.close()
+                stopConnection(StreamStopReason.CONNECTION_TERMINATED)
+                finish()
+                return
+            }
+            val appContext = applicationContext
+            connection.start(this.audioRenderer!!, decoderRenderer!!, streamConnectionListener,
+                checkRoute = startup?.let { { LanDirectRuntime.verifyUse(appContext, it) } },
+                onStartupFinished = startup?.let { it::close })
 
             streamView.post { cursorServiceManager.syncCursorWithStream() }
         } else if (connected && isExtremeResumeEnabled) {
@@ -3883,7 +3955,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             }
             return true
         }
-        crownProfileNameDialog?.takeIf { it.isShowing }?.let {
+        crownInputDialog?.takeIf { it.isShowing }?.let {
             it.dispatchKeyEvent(event)
             return true
         }
@@ -3904,8 +3976,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         rightStickX: Float,
         rightStickY: Float
     ): Boolean {
-        // The naming dialog accepts digital keys. Keep stick motion local while editing.
-        if (startWheelDisconnectPending || crownProfileNameDialog?.isShowing == true) return true
+        // Crown input dialogs accept digital keys. Keep stick motion local while editing.
+        if (startWheelDisconnectPending || crownInputDialog?.isShowing == true) return true
         if (virtualController?.dispatchMenuAxes(ControllerHandler.usbGameMenuAxisSourceId(controllerId),
                 leftStickX, leftStickY, rightStickY) == true) return true
         crownConfigPicker?.takeIf { it.isShowing }?.let {
@@ -3936,11 +4008,11 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         activeGameMenu?.releaseControllerAxisSource(sourceId)
     }
 
-    fun showCrownProfileNameDialog(dialog: android.app.AlertDialog) {
-        if (isFinishing || isDestroyed || crownProfileNameDialog != null) return
+    fun showCrownInputDialog(dialog: android.app.AlertDialog) {
+        if (isFinishing || isDestroyed || crownInputDialog != null) return
         dialog.setOnDismissListener {
-            if (crownProfileNameDialog !== dialog) return@setOnDismissListener
-            crownProfileNameDialog = null
+            if (crownInputDialog !== dialog) return@setOnDismissListener
+            crownInputDialog = null
             controllerHandler.onExternalGameMenuDismissed()
             updateKeyboardInterception()
         }
@@ -3949,7 +4021,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         } catch (_: android.view.WindowManager.BadTokenException) {
             return
         }
-        crownProfileNameDialog = dialog
+        crownInputDialog = dialog
         controllerHandler.onExternalGameMenuOpened()
         updateKeyboardInterception()
     }
@@ -4197,6 +4269,16 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     fun disconnect() {
         performanceOverlayManager?.cancelPendingTasks()
         finish()
+    }
+
+    internal fun disconnectAndQuitHost() {
+        val connection = conn
+        val direct = LanDirectRuntime.hasLaunchClaim(intent)
+        val hostRequest = if (direct && connection != null) directRoute.use?.retain() else null
+        disconnect()
+        if (!direct || hostRequest != null) {
+            connection?.doStopAndQuit(onFinished = hostRequest?.let { it::close })
+        }
     }
 
     @SuppressLint("MissingSuperCall")
@@ -4515,6 +4597,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         val EXTRA_DISPLAY_NAME = "DisplayName"
         val EXTRA_SCREEN_COMBINATION_MODE = "Screen combination mode"
         val EXTRA_FORCE_RESUME_CURRENT_SESSION = "ForceResumeCurrentSession"
+        internal const val EXTRA_RESUME_IF_RUNNING = "ResumeIfRunning"
         val EXTRA_FORCE_LAUNCH_CURRENT_APP = "ForceLaunchCurrentApp"
         val EXTRA_HOST_RESTART_FAILED = "HostRestartFailed"
 

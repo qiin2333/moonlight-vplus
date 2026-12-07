@@ -13,6 +13,7 @@ import com.limelight.nvstream.http.RouteEndpoint
 import com.limelight.nvstream.http.RouteSource
 import com.limelight.nvstream.http.mergeHostRoutes
 import com.limelight.utils.ConfigurationSyncManager
+import com.limelight.utils.easytier.isTemporaryDirectEndpoint
 
 import org.json.JSONException
 import org.json.JSONObject
@@ -111,16 +112,23 @@ class ComputerDatabaseManager(c: Context) {
             val merged = ComputerDetails(details)
             if (previous != null && !restore) merged.ipv6Disabled = previous.ipv6Disabled
             if (previous != null && !hasRouteSettings && (!restore || sameCertificate(previous, merged))) {
-                merged.preferredRoute = previous.preferredRoute
-                merged.routeSettingsUpdatedAt = previous.routeSettingsUpdatedAt
                 val previousRoutes = previous.knownRoutes()
                 val previousByEndpoint = previousRoutes.associateBy { it.endpoint }
+                val staleSettings = !restore && !allowInsert && merged.routeSettingsUpdatedAt < previous.routeSettingsUpdatedAt
+                if (staleSettings) {
+                    merged.knownRoutes().filter {
+                        RouteSource.MANUAL in it.sources &&
+                            previousByEndpoint[it.endpoint]?.sources?.contains(RouteSource.MANUAL) != true
+                    }.forEach { merged.forgetManualRoute(it) }
+                }
+                merged.preferredRoute = previous.preferredRoute
+                merged.routeSettingsUpdatedAt = previous.routeSettingsUpdatedAt
                 val contacted = merged.availableAddresses.mapNotNull(RouteEndpoint::fromLegacy).toSet() +
                         listOfNotNull(RouteEndpoint.fromLegacy(merged.activeAddress))
                 val incoming = merged.knownRoutes().map { route ->
                     val existing = previousByEndpoint[route.endpoint]
                     route.copy(
-                        label = existing?.label ?: route.label,
+                        label = if (staleSettings) existing?.label else existing?.label ?: route.label,
                         httpsPort = if (existing != null && route.endpoint !in contacted) existing.httpsPort else route.httpsPort
                     )
                 }
@@ -136,8 +144,14 @@ class ComputerDatabaseManager(c: Context) {
             writeComputer(merged, previous)
         }
 
-    fun setPreferredRoute(uuid: String, endpoint: RouteEndpoint?): Boolean = editRoutes(uuid) { details ->
-        if (endpoint != null && details.knownRoutes().none { it.endpoint == endpoint }) return@editRoutes false
+    fun setPreferredRoute(uuid: String, endpoint: RouteEndpoint?): Boolean = updatePreferredRoute(uuid, endpoint, null)
+
+    fun clearPreferredRoute(uuid: String, expected: RouteEndpoint): Boolean = updatePreferredRoute(uuid, null, expected)
+
+    private fun updatePreferredRoute(uuid: String, endpoint: RouteEndpoint?, expected: RouteEndpoint?): Boolean = editRoutes(uuid) { details ->
+        if (expected != null && details.preferredRoute != expected) return@editRoutes false
+        if (endpoint != null && (details.isTemporaryDirectEndpoint(endpoint) ||
+            details.knownRoutes().none { it.endpoint == endpoint })) return@editRoutes false
         if (details.preferredRoute != endpoint) {
             details.preferredRoute = endpoint
             advanceRouteClock(details)
@@ -151,6 +165,7 @@ class ComputerDatabaseManager(c: Context) {
     }
 
     fun addManualRoute(uuid: String, endpoint: RouteEndpoint, label: String?): Boolean = editRoutes(uuid) { details ->
+        if (details.isTemporaryDirectEndpoint(endpoint)) return@editRoutes false
         val before = details.knownRoutes().firstOrNull { it.endpoint == endpoint }
         val newLabel = label?.trim()?.takeIf { it.isNotEmpty() }
         if (before == null || RouteSource.MANUAL !in before.sources || (newLabel != null && before.label != newLabel)) {
@@ -158,6 +173,53 @@ class ComputerDatabaseManager(c: Context) {
             advanceRouteClock(details)
         }
         true
+    }
+
+    fun updateManualRoute(uuid: String, previous: RouteEndpoint, endpoint: RouteEndpoint, label: String?): Boolean =
+        editRoutes(uuid) { details ->
+            val routes = details.knownRoutes()
+            val route = routes.firstOrNull { it.endpoint == previous && RouteSource.MANUAL in it.sources }
+                ?: return@editRoutes false
+            if (details.isTemporaryDirectEndpoint(endpoint) ||
+                (previous != endpoint && routes.any { it.endpoint == endpoint })) return@editRoutes false
+            val newLabel = label?.trim()?.takeIf { it.isNotEmpty() }
+            if (previous == endpoint) {
+                if (route.label == newLabel) return@editRoutes true
+                details.savedRoutes = routes.map { if (it.endpoint == previous) it.copy(label = newLabel) else it }
+            } else {
+                details.forgetManualRoute(route)
+                details.recordRoute(HostRoute(endpoint, newLabel, sources = setOf(RouteSource.MANUAL)))
+                if (details.preferredRoute == previous) details.preferredRoute = endpoint
+            }
+            advanceRouteClock(details)
+            true
+        }
+
+    fun removeManualRoute(uuid: String, endpoint: RouteEndpoint): Boolean = editRoutes(uuid) { details ->
+        val route = details.knownRoutes().firstOrNull { it.endpoint == endpoint && RouteSource.MANUAL in it.sources }
+            ?: return@editRoutes false
+        details.forgetManualRoute(route)
+        if (details.preferredRoute == endpoint) details.preferredRoute = null
+        advanceRouteClock(details)
+        true
+    }
+
+    private fun ComputerDetails.forgetManualRoute(route: HostRoute) {
+        val endpoint = route.endpoint
+        if (RouteEndpoint.fromLegacy(manualAddress) == endpoint) manualAddress = null
+        val discoveredSources = route.sources - RouteSource.MANUAL - RouteSource.LAST_ACTIVE
+        val remaining = knownRoutes().filterNot { it.endpoint == endpoint }
+        savedRoutes = if (discoveredSources.isNotEmpty()) {
+            remaining + route.copy(label = null, sources = route.sources - RouteSource.MANUAL)
+        } else {
+            // Cached reachability alone must not keep a removed manual address in automatic selection.
+            availableAddresses.removeAll { RouteEndpoint.fromLegacy(it) == endpoint }
+            if (RouteEndpoint.fromLegacy(activeAddress) == endpoint) {
+                activeAddress = null
+                httpsPort = 0
+            }
+            remaining
+        }
     }
 
     private fun advanceRouteClock(details: ComputerDetails) {
@@ -189,7 +251,18 @@ class ComputerDatabaseManager(c: Context) {
         }
     }
 
-    private fun writeComputer(details: ComputerDetails, previousDetails: ComputerDetails?): Boolean {
+    private fun writeComputer(incoming: ComputerDetails, previousDetails: ComputerDetails?): Boolean {
+        val details = ComputerDetails(incoming).apply {
+            if (RouteEndpoint.fromLegacy(activeAddress)?.let(::isTemporaryDirectEndpoint) == true) {
+                activeAddress = previousDetails?.activeAddress
+                httpsPort = previousDetails?.httpsPort ?: 0
+            }
+            preferredRoute = preferredRoute?.takeUnless(::isTemporaryDirectEndpoint)
+            savedRoutes = savedRoutes.filterNot { isTemporaryDirectEndpoint(it.endpoint) }
+            availableAddresses.removeAll { address ->
+                RouteEndpoint.fromLegacy(address)?.let(::isTemporaryDirectEndpoint) == true
+            }
+        }
         val values = ContentValues()
         values.put(COMPUTER_UUID_COLUMN_NAME, details.uuid)
         values.put(COMPUTER_NAME_COLUMN_NAME, details.name)
@@ -205,12 +278,8 @@ class ComputerDatabaseManager(c: Context) {
             addresses.put(AddressFields.IPv6, tupleToJson(details.ipv6Address))
             addresses.put(AddressFields.IPv6_DISABLED, details.ipv6Disabled)
             // 仅持久化非默认值，保持 JSON 紧凑；读取端会 fallback 到 0/null。
-            if (details.httpsPort != 0) {
-                addresses.put(AddressFields.HTTPS_PORT, details.httpsPort)
-            }
-            tupleToJson(details.activeAddress)?.let {
-                addresses.put(AddressFields.LAST_ACTIVE, it)
-            }
+            if (details.httpsPort != 0) addresses.put(AddressFields.HTTPS_PORT, details.httpsPort)
+            tupleToJson(details.activeAddress)?.let { addresses.put(AddressFields.LAST_ACTIVE, it) }
             HostRouteJson.write(addresses, details.knownRoutes(), details.preferredRoute)
             addresses.put(HostRouteJson.UPDATED_AT, details.routeSettingsUpdatedAt)
             values.put(ADDRESSES_COLUMN_NAME, addresses.toString())
@@ -294,7 +363,12 @@ class ComputerDatabaseManager(c: Context) {
             details.httpsPort = addresses.optInt(AddressFields.HTTPS_PORT, 0)
             details.activeAddress = tupleFromJson(addresses, AddressFields.LAST_ACTIVE)
             details.savedRoutes = HostRouteJson.routes(addresses)
-            details.preferredRoute = HostRouteJson.preferred(addresses)
+            details.savedRoutes = details.savedRoutes.filterNot { details.isTemporaryDirectEndpoint(it.endpoint) }
+            details.preferredRoute = HostRouteJson.preferred(addresses)?.takeUnless(details::isTemporaryDirectEndpoint)
+            if (RouteEndpoint.fromLegacy(details.activeAddress)?.let(details::isTemporaryDirectEndpoint) == true) {
+                details.activeAddress = null
+                details.httpsPort = 0
+            }
             details.routeSettingsUpdatedAt = addresses.optLong(HostRouteJson.UPDATED_AT, 0L)
         } catch (e: JSONException) {
             throw RuntimeException(e)

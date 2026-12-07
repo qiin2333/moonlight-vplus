@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 script_dir=$(cd "$(dirname "$0")" && pwd)
-verifier="$script_dir/verify-release-apk.py"
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/verify-release-apk-test.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
+cp "$script_dir/verify-release-apk.py" "$script_dir/strict_easytier.py" "$tmp/"
+printf '%s\n' null > "$tmp/strict-easytier-android.json"
+verifier="$tmp/verify-release-apk.py"
 
 cat > "$tmp/apksigner" <<'EOF'
 #!/usr/bin/env bash
@@ -33,7 +35,8 @@ libs = ['libmoonlight-core.so', 'libmoonlight_haptics_android.so', 'libmoonlight
 for variant in ('valid', 'missing', 'empty'):
     with zipfile.ZipFile(root / f'{variant}.apk', 'w') as archive:
         for abi in ('arm64-v8a', 'armeabi-v7a'):
-            for lib in libs:
+            libraries = libs + ['libeasytier_android_jni.so', 'libeasytier_ffi.so'] if abi == 'arm64-v8a' else libs
+            for lib in libraries:
                 if variant == 'missing' and abi == 'armeabi-v7a' and lib == 'libmoonlight_usbip.so':
                     continue
                 content = b'' if variant == 'empty' and abi == 'arm64-v8a' and lib == 'libmoonlight-core.so' else b'dummy library'

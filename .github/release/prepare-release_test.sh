@@ -1,9 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 script_dir=$(cd "$(dirname "$0")" && pwd)
-script="$script_dir/prepare-release.py"
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/release-prepare-test.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
+tools="$tmp/tools"
+mkdir "$tools"
+cp "$script_dir/prepare-release.py" "$script_dir/strict_easytier.py" "$tools/"
+cat > "$tools/strict-easytier-android.json" <<'JSON'
+{
+  "url": "https://example.invalid/libeasytier_ffi.so",
+  "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+  "source_url": "https://example.invalid/strict-easytier-android-source.zip",
+  "source_sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+}
+JSON
+script="$tools/prepare-release.py"
+export PYTHONPATH="$tools${PYTHONPATH:+:$PYTHONPATH}"
 git init -q -b master "$tmp/repo"
 cd "$tmp/repo"
 git config user.name Test
@@ -141,6 +153,13 @@ grep -Fq 'v12.15.17 之后至 v12.15.31' "$tmp/stable.md"
 for text in '王冠预览' '修复音频兼容' '暂停输入' '商店导入' 'https://github.com/example/project/pull/855' 'SHA256'; do
   grep -Fq "$text" "$tmp/stable.md"
 done
+release_commit=$(git rev-parse 'refs/tags/v12.15.31^{commit}')
+easytier_source=$(python3 -c 'import strict_easytier; print(strict_easytier.read_pin()["source_url"])')
+sed -n '/^### 📦 下载$/,/^### SHA256$/p' "$tmp/stable.md" > "$tmp/download.md"
+grep -Fq "https://github.com/example/project/tree/$release_commit" "$tmp/download.md"
+grep -Fq "https://github.com/example/project/blob/$release_commit/.github/release/README.md" "$tmp/download.md"
+grep -Fq "$easytier_source" "$tmp/download.md"
+grep -Fq 'https://github.com/EasyTier/EasyTier/tree/v2.6.4/easytier-contrib/easytier-android-jni' "$tmp/download.md"
 assert_absent '独立分支' "$tmp/stable.md"
 assert_absent '新功能' "$tmp/stable.md"
 # Resolve curated bodies beside the script, not from the current Git directory.
@@ -148,6 +167,7 @@ assert_absent '新功能' "$tmp/stable.md"
 mkdir -p "$tmp/curated/notes"
 curated_script="$tmp/curated/prepare-release.py"
 cp "$script" "$curated_script"
+cp "$tools/strict_easytier.py" "$tools/strict-easytier-android.json" "$tmp/curated/"
 cat > "$tmp/curated-body.md" <<'MD'
 ### 使用体验
 
@@ -171,6 +191,11 @@ PY
 rm "$tmp/curated/notes/v12.15.31.md"
 python3 "$curated_script" notes v12.15.31 "$tmp/app.apk" > "$tmp/fallback.md"
 cmp "$tmp/stable.md" "$tmp/fallback.md"
+printf 'null\n' > "$tmp/curated/strict-easytier-android.json"
+python3 "$curated_script" notes v12.15.31 "$tmp/app.apk" > "$tmp/stock.md"
+grep -Fq "https://github.com/example/project/tree/$release_commit" "$tmp/stock.md"
+assert_absent "$easytier_source" "$tmp/stock.md"
+cp "$tools/strict-easytier-android.json" "$tmp/curated/"
 printf ' \n\t\n' > "$tmp/curated/notes/v12.15.31.md"
 expect_failure python3 "$curated_script" notes v12.15.31 "$tmp/app.apk"
 grep -Fq 'curated release notes are empty' "$tmp/rejected.err"

@@ -342,8 +342,7 @@ class StreamActionExecutor(
 
     private fun finishDisconnectAndQuit() {
         try {
-            game.disconnect()
-            connProvider()?.doStopAndQuit()
+            game.disconnectAndQuitHost()
         } catch (e: Exception) {
             Toast.makeText(game, game.getString(R.string.toast_disconnect_error, e.message), Toast.LENGTH_SHORT).show()
         }

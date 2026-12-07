@@ -603,6 +603,7 @@ object AppActionSheet {
         respectNavigationBars: Boolean = true,
         shieldBackgroundTouches: Boolean = false,
         outerPadding: PaddingValues = PaddingValues(start = horizontalInset, end = horizontalInset, bottom = 10.dp),
+        modifier: Modifier = Modifier,
         content: @Composable ColumnScope.() -> Unit
     ) {
         val shape = AppShapes.overlay
@@ -617,7 +618,7 @@ object AppActionSheet {
         )
 
         Box(
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxWidth()
                 .then(if (respectNavigationBars) Modifier.navigationBarsPadding() else Modifier)
                 .then(touchShield?.let {
@@ -649,19 +650,33 @@ object AppActionSheet {
         pressedScale: Float = ExpressiveMotion.PRESS_SCALE,
         focusedScale: Float = 1.02f
     ): Modifier {
-        var confirmPressed by remember(interactionSource, enabled) { mutableStateOf(false) }
+        var confirmPress by remember(interactionSource, enabled) {
+            mutableStateOf<Pair<Int, Long>?>(null)
+        }
         return expressivePressFeedback(
-            interactionSource, enabled, pressedScale, focusedScale, confirmPressed
+            interactionSource, enabled, pressedScale, focusedScale, confirmPress != null
         )
             .onFocusChanged {
                 onFocused(it.isFocused)
-                if (!it.isFocused) confirmPressed = false
+                if (!it.isFocused) confirmPress = null
             }
             .onPreviewKeyEvent { event ->
                 val nativeEvent = event.nativeKeyEvent
                 if (enabled && nativeEvent.keyCode == KeyEvent.KEYCODE_BUTTON_A) {
-                    confirmPressed = nativeEvent.action == KeyEvent.ACTION_DOWN && !nativeEvent.isCanceled
-                    if (nativeEvent.action == KeyEvent.ACTION_UP && !nativeEvent.isCanceled) onClick()
+                    when {
+                        nativeEvent.isCanceled -> confirmPress = null
+                        nativeEvent.action == KeyEvent.ACTION_DOWN -> {
+                            // Repeats can arrive from the press that opened this sheet.
+                            if (nativeEvent.repeatCount == 0) {
+                                confirmPress = nativeEvent.deviceId to nativeEvent.downTime
+                            }
+                        }
+                        nativeEvent.action == KeyEvent.ACTION_UP -> {
+                            val shouldClick = confirmPress == (nativeEvent.deviceId to nativeEvent.downTime)
+                            confirmPress = null
+                            if (shouldClick) onClick()
+                        }
+                    }
                     true
                 } else {
                     false
@@ -778,14 +793,15 @@ object AppActionSheet {
         onAction: (Action) -> Unit,
         modifier: Modifier = Modifier,
         singleChoice: Boolean = false,
-        multiChoice: Boolean = false
+        multiChoice: Boolean = false,
+        containerModifier: Modifier = Modifier
     ) {
         val rowShape = AppShapes.medium
         val emphasizedColor = if (action.emphasized && action.enabled) MaterialTheme.colorScheme.primary else null
         var focused by remember(action.id) { mutableStateOf(false) }
         val interactionSource = remember(action.id) { MutableInteractionSource() }
         val activate = { if (action.enabled) onAction(action) }
-        Column {
+        Column(containerModifier) {
             if (action.sectionStart) {
                 HorizontalDivider(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp),
