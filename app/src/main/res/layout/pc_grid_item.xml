@@ -63,6 +63,15 @@
                 android:clipToOutline="true"
                 android:elevation="2dp"
                 android:contentDescription="@string/pc_icon_description" />
+
+            <View
+                android:id="@+id/grid_avatar_highlight"
+                android:layout_width="80dp"
+                android:layout_height="80dp"
+                android:layout_centerInParent="true"
+                android:background="@drawable/pc_avatar_highlight"
+                android:elevation="3dp"
+                android:importantForAccessibility="no" />
             
             <!-- 状态覆盖图标 -->
             <ImageView
