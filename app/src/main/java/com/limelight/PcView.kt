@@ -3401,7 +3401,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 val latest = binder.getComputerSnapshot(uuid)
                 if (inForeground && managerBinder === binder && latest != null &&
                     latest.serverCert == current.serverCert && latest.preferredRoute == null) {
-                    withHostRoute(latest, refresh = true) { openSavedRoute(it, action, binder) }
+                    withHostRoute(latest, refresh = true) { openSavedRoute(it, action) }
                 }
             }
         }
@@ -3418,7 +3418,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                     openAutomatic = { openHost(it, action, retrySavedRoutes = true) }
                 )
                 withHostRoute(current, directFallback = fallback) {
-                    openSavedRoute(it, action, binder)
+                    openSavedRoute(it, action)
                 }
             }
             // A warm EasyTier route may still be visible after the phone changes networks.
@@ -3429,22 +3429,8 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         }
     }
 
-    private fun openSavedRoute(target: ComputerDetails, action: DirectHostAction,
-                               binder: ComputerManagerService.ComputerManagerBinder) {
-        if (openPolledLan(target, action)) return
-        if (action != DirectHostAction.APP_LIST) {
-            openOnHostRoute(target, action)
-            return
-        }
-        enrollPairedHostOnLan(target) {
-            val saved = target.uuid?.let(binder::getComputerSnapshot)
-            val endpoint = RouteEndpoint.fromLegacy(target.activeAddress)
-            if (inForeground && saved != null && saved.serverCert == target.serverCert &&
-                saved.routeNetworkGeneration == target.routeNetworkGeneration &&
-                saved.knownRoutes().any { it.endpoint == endpoint }) {
-                openOnHostRoute(target, action)
-            }
-        }
+    private fun openSavedRoute(target: ComputerDetails, action: DirectHostAction) {
+        if (!openPolledLan(target, action)) openOnHostRoute(target, action)
     }
 
     private fun openPolledLan(host: ComputerDetails, action: DirectHostAction): Boolean {
@@ -3537,24 +3523,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         } else if (action == DirectHostAction.QUICK_START) {
             withHostRoute(computer) { openOnHostRoute(it, action) }
         } else {
-            enrollPairedHostOnLan(computer) {
-                val current = computer.uuid?.let { managerBinder?.getComputerSnapshot(it) }
-                if (current?.pairState == PairState.PAIRED && current.serverCert == computer.serverCert) {
-                    doAppList(current, newlyPaired = false, showHiddenGames = false)
-                }
-            }
-        }
-    }
-
-    private fun enrollPairedHostOnLan(computer: ComputerDetails, onFinished: (() -> Unit)? = null) {
-        val uuid = computer.uuid
-        if (!LanDirectRuntime.isFeatureEnabled() || computer.serverCert == null || uuid == null) {
-            onFinished?.invoke()
-            return
-        }
-        lanEnrollment.start(uuid, onFinished) {
-            LanEnrollmentClient.enrollPairedHost(applicationContext, computer,
-                PlatformBinding.getCryptoProvider(applicationContext))
+            doAppList(computer, newlyPaired = false, showHiddenGames = false)
         }
     }
 
