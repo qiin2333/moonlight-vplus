@@ -22,6 +22,7 @@ internal class FrameTimestampTracker(private val capacity: Int = DEFAULT_CAPACIT
         enqueueTimeMs: Long,
         hostPresentationTimeUs: Long,
         hasHostPresentationTime: Boolean,
+        fromSender: Boolean = true,
     ) {
         synchronized(lock) {
             val slot = allocateSlotLocked()
@@ -30,7 +31,7 @@ internal class FrameTimestampTracker(private val capacity: Int = DEFAULT_CAPACIT
             var frameFlags = FLAG_ENQUEUE_TIME
             if (hasHostPresentationTime) {
                 hostPresentationTimesUs[slot] = hostPresentationTimeUs
-                frameFlags = frameFlags or FLAG_HOST_PRESENTATION_TIME
+                frameFlags = frameFlags or if (fromSender) FLAG_HOST_PRESENTATION_TIME else FLAG_LOCAL_PRESENTATION_TIME
             }
             flags[slot] = frameFlags.toByte()
         }
@@ -42,6 +43,10 @@ internal class FrameTimestampTracker(private val capacity: Int = DEFAULT_CAPACIT
 
     fun takeHostPresentationTime(timestampUs: Long, defaultValue: Long): Long = synchronized(lock) {
         takeValueLocked(timestampUs, FLAG_HOST_PRESENTATION_TIME, hostPresentationTimesUs, defaultValue)
+    }
+
+    fun takeLocalPresentationTime(timestampUs: Long): Long = synchronized(lock) {
+        takeValueLocked(timestampUs, FLAG_LOCAL_PRESENTATION_TIME, hostPresentationTimesUs, -1L)
     }
 
     fun clear() {
@@ -91,5 +96,6 @@ internal class FrameTimestampTracker(private val capacity: Int = DEFAULT_CAPACIT
         private const val DEFAULT_CAPACITY = 256
         private const val FLAG_ENQUEUE_TIME = 1
         private const val FLAG_HOST_PRESENTATION_TIME = 1 shl 1
+        private const val FLAG_LOCAL_PRESENTATION_TIME = 1 shl 2
     }
 }
