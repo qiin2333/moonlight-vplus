@@ -53,6 +53,7 @@
     <string name="direction_down">למטה</string>
     <string name="editor_title">כותרת:</string>
     <string name="pc_icon_description">סמל PC</string>
+    <string name="pc_avatar_quick_start">הפעלה מהירה: %1$s</string>
     <string name="pc_status_description">שכבת על של מצב</string>
     <string name="loading_description">טוען</string>
     <string name="root_mouse_unavailable">המכשיר אינו root - לכידת עכבר אינה זמינה</string>

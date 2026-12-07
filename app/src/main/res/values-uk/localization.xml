@@ -53,6 +53,7 @@
     <string name="direction_down">ВНИЗ</string>
     <string name="editor_title">Назва:</string>
     <string name="pc_icon_description">Значок PC</string>
+    <string name="pc_avatar_quick_start">Швидкий запуск: %1$s</string>
     <string name="pc_status_description">Накладка стану</string>
     <string name="loading_description">Завантаження</string>
     <string name="root_mouse_unavailable">Пристрій без root: захоплення миші недоступне</string>

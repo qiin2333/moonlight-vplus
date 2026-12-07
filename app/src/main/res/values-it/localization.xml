@@ -53,6 +53,7 @@
     <string name="direction_down">GIÙ</string>
     <string name="editor_title">Titolo:</string>
     <string name="pc_icon_description">Icona PC</string>
+    <string name="pc_avatar_quick_start">Avvio rapido: %1$s</string>
     <string name="pc_status_description">Overlay di stato</string>
     <string name="loading_description">Caricamento</string>
     <string name="root_mouse_unavailable">Dispositivo non rootato: cattura del mouse non disponibile</string>

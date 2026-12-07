@@ -53,6 +53,7 @@
     <string name="direction_down">아래</string>
     <string name="editor_title">제목:</string>
     <string name="pc_icon_description">PC 아이콘</string>
+    <string name="pc_avatar_quick_start">빠른 실행: %1$s</string>
     <string name="pc_status_description">상태 오버레이</string>
     <string name="loading_description">불러오는 중</string>
     <string name="root_mouse_unavailable">이 기기는 root되지 않아 마우스 캡처를 사용할 수 없습니다</string>

@@ -53,6 +53,7 @@
     <string name="direction_down">下</string>
     <string name="editor_title">タイトル:</string>
     <string name="pc_icon_description">PC アイコン</string>
+    <string name="pc_avatar_quick_start">クイック起動：%1$s</string>
     <string name="pc_status_description">ステータスオーバーレイ</string>
     <string name="loading_description">読み込み中</string>
     <string name="root_mouse_unavailable">この端末は root 化されていないため、マウスキャプチャを利用できません</string>

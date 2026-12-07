@@ -53,6 +53,7 @@
     <string name="direction_down">NED</string>
     <string name="editor_title">Tittel:</string>
     <string name="pc_icon_description">PC-ikon</string>
+    <string name="pc_avatar_quick_start">Hurtigstart: %1$s</string>
     <string name="pc_status_description">Statusoverlegg</string>
     <string name="loading_description">Laster</string>
     <string name="root_mouse_unavailable">Denne enheten er ikke rootet: musefangst er utilgjengelig</string>

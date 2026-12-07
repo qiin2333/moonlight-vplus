@@ -313,4 +313,5 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Добавени: %1$d, обновени: %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="pc_avatar_quick_start">Бързо стартиране: %1$s</string>
 </resources>

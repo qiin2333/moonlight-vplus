@@ -53,6 +53,7 @@
     <string name="direction_down">BAWAH</string>
     <string name="editor_title">Judul:</string>
     <string name="pc_icon_description">Ikon PC</string>
+    <string name="pc_avatar_quick_start">Mulai cepat: %1$s</string>
     <string name="pc_status_description">Overlay status</string>
     <string name="loading_description">Memuat</string>
     <string name="root_mouse_unavailable">Perangkat ini tidak di-root: tangkapan mouse tidak tersedia</string>
