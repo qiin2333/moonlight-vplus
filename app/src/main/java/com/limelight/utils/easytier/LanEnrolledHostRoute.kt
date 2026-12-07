@@ -5,6 +5,7 @@ import android.net.Network
 import android.os.Build
 import com.limelight.binding.PlatformBinding
 import com.limelight.computers.activePolledRoute
+import com.limelight.computers.hotAutomaticRoute
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.HostRoute
 import com.limelight.nvstream.http.PairingManager.PairState
@@ -49,6 +50,16 @@ internal object LanEnrolledHostRoute {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) network.networkHandle else 0L
 
             fun isCurrent(): Boolean = runCatching(current).getOrDefault(false)
+        }
+    }
+
+    /** Fall back to the current pinned poll result when no physical LAN route was verified. */
+    fun reusePolledRoute(result: Result, host: ComputerDetails, refresh: Boolean = false): HostRoute? {
+        if (refresh || (result != Result.Remote && result != Result.Failed)) return null
+        // EasyTier still needs to revalidate and claim its runtime before launching a child.
+        return host.hotAutomaticRoute()?.takeUnless {
+            host.isTemporaryDirectEndpoint(it.endpoint) ||
+                LanDirectRuntime.activeAddress(host) == it.endpoint.asTuple()
         }
     }
 

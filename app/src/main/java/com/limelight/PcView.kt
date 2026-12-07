@@ -3372,15 +3372,15 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     }
 
     private fun setupListItemClick(listView: AbsListView) {
-        listView.setOnItemClickListener { _, view, pos, _ ->
-            val computer = pcGridAdapter.getItem(pos) as ComputerObject
-
-            if (PcGridAdapter.isAddComputerCard(computer)) {
+        listView.setOnItemClickListener { _, view, _, _ ->
+            // The adapter can sort before the visible cards are rebound.
+            val uuid = view?.getTag(R.id.grid_text) as? String ?: return@setOnItemClickListener
+            if (uuid == PcGridAdapter.ADD_COMPUTER_UUID) {
                 showAddComputerActionSheet()
                 return@setOnItemClickListener
             }
 
-            openHost(computer.details, DirectHostAction.APP_LIST)
+            findComputerByUuid(uuid)?.let { openHost(it.details, DirectHostAction.APP_LIST) }
         }
     }
 
@@ -3480,8 +3480,13 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 showToast(getString(R.string.lan_direct_connect_failed))
                 return@launch
             }
-            if (current.preferredRoute != snapshot.preferredRoute) {
-                openHost(current, action)
+            if (current.preferredRoute != snapshot.preferredRoute ||
+                current.routeNetworkGeneration != snapshot.routeNetworkGeneration) {
+                openHost(current, action, retrySavedRoutes = recoverSavedRoutes != null)
+                return@launch
+            }
+            LanEnrolledHostRoute.reusePolledRoute(route, current, refresh = recoverSavedRoutes != null)?.let {
+                openOnHostRoute(current.forRoute(it), action)
                 return@launch
             }
             when (route) {
@@ -3726,14 +3731,11 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     }
 
     private fun setupHostActionSheet(listView: AbsListView) {
-        listView.setOnItemLongClickListener { _, _, position, _ ->
-            val computer = pcGridAdapter.getItem(position) as ComputerObject
-            if (PcGridAdapter.isAddComputerCard(computer)) {
-                false
-            } else {
-                showHostActionSheet(computer.details)
-                true
-            }
+        listView.setOnItemLongClickListener { _, view, _, _ ->
+            val uuid = view?.getTag(R.id.grid_text) as? String ?: return@setOnItemLongClickListener false
+            val computer = findComputerByUuid(uuid) ?: return@setOnItemLongClickListener false
+            showHostActionSheet(computer.details)
+            true
         }
     }
 
