@@ -11,9 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import android.text.SpannableStringBuilder
 import android.text.Spanned
-import android.view.GestureDetector
 import android.view.LayoutInflater
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -58,6 +56,7 @@ class PcGridAdapter(
     private var verifiedDirectHost: ComputerDetails? = null
 
     private var showUnpairedDevices: Boolean = sharedPreferences.getBoolean(PREF_SHOW_UNPAIRED_DEVICES, true)
+    private val hostRowIds = mutableMapOf<String?, Long>()
 
     var onAvatarClick: ((ComputerDetails) -> Unit)? = null
 
@@ -226,6 +225,16 @@ class PcGridAdapter(
 
     override fun getCount(): Int = getFilteredItems().size
 
+    override fun hasStableIds(): Boolean = true
+
+    override fun getItemId(i: Int): Long {
+        val computer = getItem(i) as? PcView.ComputerObject ?: return -1L
+        return rowId(computer)
+    }
+
+    private fun rowId(computer: PcView.ComputerObject): Long =
+        hostRowIds.getOrPut(computer.details.uuid) { hostRowIds.size.toLong() }
+
     override fun getItem(i: Int): Any? {
         val filtered = getFilteredItems()
         if (i < 0 || i >= filtered.size) return null
@@ -249,11 +258,12 @@ class PcGridAdapter(
         // 把 UUID 挂到 view tag 上，PcView FLIP 重排动画需要从可见 view 反查"当前显示的 PC"
         // —— 不能依赖 adapter.getItem(pos) 因为 itemList 在 sortList() 后已同步重排
         view.setTag(R.id.grid_text, computer.details?.uuid)
+        view.setTag(R.id.grid_avatar_highlight, rowId(computer))
         populateView(view, imgView, spinnerView, txtView, overlayView, computer)
         updateCardFooter(view, computer)
 
         if (imgView != null) {
-            setupImageTouchListener(imgView, view, computer)
+            bindAvatarActions(imgView, view, computer)
         }
 
         return view
@@ -319,29 +329,22 @@ class PcGridAdapter(
         container.visibility = View.VISIBLE
     }
 
-    @SuppressLint("ClickableViewAccessibility")
-    private fun setupImageTouchListener(imageView: ImageView, itemView: View, computer: PcView.ComputerObject) {
+    private fun bindAvatarActions(imageView: ImageView, itemView: View, computer: PcView.ComputerObject) {
         if (isAddComputerCard(computer) || onAvatarClick == null) {
-            imageView.setOnTouchListener(null)
+            imageView.setOnClickListener(null)
+            imageView.setOnLongClickListener(null)
             imageView.isClickable = false
+            imageView.isLongClickable = false
+            imageView.contentDescription = null
             return
         }
 
-        val computerDetails = computer.details
-
-        val gestureDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onSingleTapUp(e: MotionEvent): Boolean {
-                onAvatarClick?.invoke(computerDetails)
-                return true
-            }
-
-            override fun onLongPress(e: MotionEvent) {
-                itemView.performLongClick()
-            }
-        })
-
-        imageView.setOnTouchListener { _, event -> gestureDetector.onTouchEvent(event) }
-        imageView.isClickable = true
+        imageView.setOnClickListener { onAvatarClick?.invoke(computer.details) }
+        imageView.setOnLongClickListener {
+            itemView.performLongClick()
+            true
+        }
+        imageView.contentDescription = context.getString(R.string.pc_avatar_quick_start, computer.details.name)
         imageView.isFocusable = false
     }
 
