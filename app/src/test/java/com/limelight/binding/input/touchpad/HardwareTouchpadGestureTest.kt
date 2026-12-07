@@ -58,6 +58,35 @@ class HardwareTouchpadGestureTest {
     }
 
     @Test
+    fun captureForwardsMultiFingerContactsEvenWithoutAnAcceptedDown() {
+        for (failedDown in listOf(false, true)) {
+            forwarded.clear()
+            if (failedDown) event(ACTION_DOWN, desktop = false, captured = true, accepted = false)
+            val remaining = listOf(ACTION_POINTER_DOWN, ACTION_POINTER_DOWN, ACTION_MOVE,
+                ACTION_POINTER_UP, ACTION_POINTER_UP, ACTION_UP)
+            remaining.forEach { event(it, desktop = false, captured = true) }
+            assertEquals((if (failedDown) listOf(ACTION_DOWN) else emptyList()) + remaining, forwarded)
+            assertFalse(gesture.ownsContacts(1))
+        }
+        assertEquals(0, cancels)
+    }
+
+    @Test
+    fun captureKeepsForwardingAfterFailedMoveAndCleansUpOnRelease() {
+        event(ACTION_POINTER_DOWN, desktop = false, captured = true)
+        event(ACTION_MOVE, desktop = false, captured = true, accepted = false)
+        event(ACTION_MOVE, desktop = false, captured = true, device = 2)
+        event(ACTION_POINTER_DOWN, desktop = false, captured = true)
+        event(ACTION_MOVE, desktop = false, captured = true)
+        assertEquals(listOf(ACTION_POINTER_DOWN, ACTION_MOVE, ACTION_POINTER_DOWN, ACTION_MOVE), forwarded)
+        assertEquals(0, cancels)
+        event(ACTION_MOVE, desktop = false)
+        event(ACTION_CANCEL)
+        assertEquals(1, cancels)
+        assertFalse(gesture.ownsContacts(1))
+    }
+
+    @Test
     fun losingCaptureCancelsOnceAndDesktopWaitsForANewDown() {
         event(ACTION_DOWN, desktop = false, captured = true)
         event(ACTION_POINTER_DOWN, desktop = false, captured = true)
