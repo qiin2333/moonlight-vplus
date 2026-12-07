@@ -1045,7 +1045,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         private const val DEFAULT_CONTROL_ONLY = false
 
         // 输出缓冲区队列大小默认值
-        private const val DEFAULT_OUTPUT_BUFFER_QUEUE_LIMIT = 2
+        private const val DEFAULT_OUTPUT_BUFFER_QUEUE_LIMIT = 0 // Automatic; stored 1..5 are fixed limits.
 
         private const val DEFAULT_ENABLE_DOUBLE_CLICK_DRAG = false
         private const val DEFAULT_DOUBLE_TAP_TIME_THRESHOLD = 125 // 默认125ms
@@ -1889,13 +1889,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
             config.controlOnly = prefs.getBoolean(CONTROL_ONLY_PREF_STRING, DEFAULT_CONTROL_ONLY)
 
             // 读取输出缓冲区队列大小设置
-            config.outputBufferQueueLimit = prefs.getInt(OUTPUT_BUFFER_QUEUE_LIMIT_PREF_STRING, DEFAULT_OUTPUT_BUFFER_QUEUE_LIMIT)
-            // 确保值在合理范围内 (1-5)
-            if (config.outputBufferQueueLimit < 1) {
-                config.outputBufferQueueLimit = 1
-            } else if (config.outputBufferQueueLimit > 5) {
-                config.outputBufferQueueLimit = 5
-            }
+            config.outputBufferQueueLimit = prefs.getInt(OUTPUT_BUFFER_QUEUE_LIMIT_PREF_STRING, DEFAULT_OUTPUT_BUFFER_QUEUE_LIMIT).coerceIn(0, 5)
 
             config.reverseResolution = prefs.getBoolean(REVERSE_RESOLUTION_PREF_STRING, DEFAULT_REVERSE_RESOLUTION)
             config.rotableScreen = prefs.getBoolean(ROTABLE_SCREEN_PREF_STRING, DEFAULT_ROTABLE_SCREEN)

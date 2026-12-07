@@ -98,6 +98,27 @@ class StreamSettingsDisplayChoiceTest {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
     }
 
+    @Test fun decodedQueueDefaultsToAutoAndRetainsLegacyIntegerLimits() {
+        val key = "seekbar_output_buffer_queue_limit"
+        preferences.edit().remove(key).commit()
+        launchSettings()
+        requireNotNull(scenario).onActivity { activity ->
+            val row = requireNotNull(fragment(activity).findPreference<DecodedFrameQueuePreference>(key))
+            assertEquals("0", row.value)
+        }
+        requireNotNull(scenario).close()
+        // Simulate the old slider, including an explicitly chosen value equal to its old default.
+        preferences.edit().putInt(key, 2).commit()
+        launchSettings()
+        requireNotNull(scenario).onActivity { activity ->
+            val row = requireNotNull(fragment(activity).findPreference<DecodedFrameQueuePreference>(key))
+            assertEquals("2", row.value)
+            row.value = "0"
+            assertEquals(0, preferences.getInt(key, -1))
+            assertEquals(0, PreferenceConfiguration.readPreferences(context).outputBufferQueueLimit)
+        }
+    }
+
     /** Virtual displays model a portrait launcher without changing the test device's orientation. */
     @Test
     fun nativePreferencesMatchTheMenuAcrossDisplayOrientationsAndReversal() {

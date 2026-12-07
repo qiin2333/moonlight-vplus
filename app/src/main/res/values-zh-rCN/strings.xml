@@ -1272,7 +1272,7 @@
 
     <!-- 输出缓冲区队列大小 -->
     <string name="title_seekbar_output_buffer_queue_limit">解码帧队列</string>
-    <string name="summary_seekbar_output_buffer_queue_limit">控制渲染前可排队的解码帧数上限。较小值可降低延迟但可能导致丢帧，较大值可提升流畅度但会增加延迟。⚠️ 设为1帧可能在部分设备上导致崩溃。默认值：2。</string>
+    <string name="summary_seekbar_output_buffer_queue_limit">自动通常最多保留 2 帧。精确同步在主机时间戳可靠且帧反复成批到达时，临时增至 3 帧。选择 1～5 可固定上限。部分设备设为 1 帧可能不稳定。</string>
     <string name="suffix_seekbar_output_buffer_queue_limit">帧</string>
 
     <!-- 屏幕组合模式 -->
