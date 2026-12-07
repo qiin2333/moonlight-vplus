@@ -2,12 +2,45 @@ package com.limelight.utils.easytier
 
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.HostRoute
+import com.limelight.nvstream.http.PairingManager.PairState
 import com.limelight.nvstream.http.RouteEndpoint
 import com.limelight.nvstream.http.RouteSource
+import okhttp3.tls.HeldCertificate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class LanEnrolledHostRouteTest {
+    @Test
+    fun remoteAutomaticOpenReusesThePinnedOnlineEndpoint() {
+        val endpoint = RouteEndpoint("desk.example", 48989)
+        val host = ComputerDetails().apply {
+            state = ComputerDetails.State.ONLINE
+            activeAddress = endpoint.asTuple()
+            httpsPort = 48984
+            serverCert = HeldCertificate.Builder().build().certificate
+            pairState = PairState.PAIRED
+            pairStateTrusted = true
+            serverInfoTrustedByCert = true
+        }
+        val remote = LanEnrolledHostRoute.Result.Remote
+
+        assertEquals(endpoint, LanEnrolledHostRoute.reusePolledRoute(remote, host)?.endpoint)
+        assertEquals(48984, LanEnrolledHostRoute.reusePolledRoute(remote, host)?.httpsPort)
+
+        host.preferredRoute = endpoint
+        assertNull(LanEnrolledHostRoute.reusePolledRoute(remote, host))
+        host.preferredRoute = null
+        host.state = ComputerDetails.State.UNKNOWN
+        assertNull(LanEnrolledHostRoute.reusePolledRoute(remote, host))
+        host.state = ComputerDetails.State.ONLINE
+        host.serverInfoTrustedByCert = false
+        assertNull(LanEnrolledHostRoute.reusePolledRoute(remote, host))
+        host.serverInfoTrustedByCert = true
+        host.activeAddress = RouteEndpoint(LanDirectConfig.LOOPBACK, 48989).asTuple()
+        assertNull(LanEnrolledHostRoute.reusePolledRoute(remote, host))
+    }
+
     @Test
     fun coldIpv6CandidateRespectsTheHostPreference() {
         val host = ComputerDetails().apply { ipv6Address = ComputerDetails.AddressTuple("fd12::2", 47989) }

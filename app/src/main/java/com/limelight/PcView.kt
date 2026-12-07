@@ -3480,8 +3480,13 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 showToast(getString(R.string.lan_direct_connect_failed))
                 return@launch
             }
-            if (current.preferredRoute != snapshot.preferredRoute) {
+            if (current.preferredRoute != snapshot.preferredRoute ||
+                current.routeNetworkGeneration != snapshot.routeNetworkGeneration) {
                 openHost(current, action)
+                return@launch
+            }
+            LanEnrolledHostRoute.reusePolledRoute(route, current)?.let {
+                openOnHostRoute(current.forRoute(it), action)
                 return@launch
             }
             when (route) {
