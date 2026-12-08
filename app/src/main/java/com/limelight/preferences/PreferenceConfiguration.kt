@@ -453,9 +453,20 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
                 )
                 .putBoolean(ENABLE_DOUBLE_CLICK_DRAG_PREF_STRING, enableDoubleClickDrag)
                 .putBoolean(ENABLE_LOCAL_CURSOR_RENDERING_PREF_STRING, enableLocalCursorRendering)
-                .putBoolean(OPTIMIZE_HARDWARE_TOUCHPAD_PREF_STRING, optimizeHardwareTouchpad)
-                .putBoolean(HARDWARE_TOUCHPAD_AXIS_CORRECTION_PREF_STRING, hardwareTouchpadAxisCorrection)
-                .putInt(HARDWARE_TOUCHPAD_POINTER_SPEED_PREF_STRING, hardwareTouchpadPointerSpeedPercent)
+                // No in-game editor changes these touchpad fields, so unrelated saves must
+                // preserve stored values that config sync may have updated mid-stream.
+                .putBoolean(
+                    OPTIMIZE_HARDWARE_TOUCHPAD_PREF_STRING,
+                    prefs.getBoolean(OPTIMIZE_HARDWARE_TOUCHPAD_PREF_STRING, optimizeHardwareTouchpad)
+                )
+                .putBoolean(
+                    HARDWARE_TOUCHPAD_AXIS_CORRECTION_PREF_STRING,
+                    prefs.getBoolean(HARDWARE_TOUCHPAD_AXIS_CORRECTION_PREF_STRING, hardwareTouchpadAxisCorrection)
+                )
+                .putInt(
+                    HARDWARE_TOUCHPAD_POINTER_SPEED_PREF_STRING,
+                    prefs.getInt(HARDWARE_TOUCHPAD_POINTER_SPEED_PREF_STRING, hardwareTouchpadPointerSpeedPercent)
+                )
                 .putFloat(GYRO_SENSITIVITY_MULTIPLIER_PREF_STRING, gyroSensitivityMultiplier)
                 .putBoolean(GYRO_INVERT_X_AXIS_PREF_STRING, gyroInvertXAxis)
                 .putBoolean(GYRO_INVERT_Y_AXIS_PREF_STRING, gyroInvertYAxis)
