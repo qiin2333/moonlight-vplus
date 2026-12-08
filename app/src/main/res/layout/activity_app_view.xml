@@ -97,6 +97,8 @@
                 android:preferKeepClear="true"
                 android:clickable="true"
                 android:focusable="true"
+                android:defaultFocusHighlightEnabled="false"
+                tools:targetApi="o"
                 android:background="@drawable/appview_title_background" />
 
             <!-- 常驻提示当前生效的非默认屏幕组合/显示器；仅用于信息展示。 -->
@@ -198,7 +200,9 @@
         android:gravity="center"
         android:clickable="true"
         android:focusable="true"
-        android:focusableInTouchMode="false" />
+        android:focusableInTouchMode="false"
+        android:defaultFocusHighlightEnabled="false"
+        tools:targetApi="o" />
 
     <!-- 顶部下拉面板 -->
 
