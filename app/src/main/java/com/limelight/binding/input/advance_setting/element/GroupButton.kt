@@ -164,8 +164,7 @@ class GroupButton(attributesMap: Map<String, Any>,
         this.groupButton = this
         this.superPagesController = superPagesController
 
-        val displayMetrics = DisplayMetrics()
-        (context as Game).windowManager.defaultDisplay.getRealMetrics(displayMetrics)
+        val displayMetrics = context.resources.displayMetrics
         initialCentralXMax = displayMetrics.widthPixels
         initialCentralXMin = 0
         initialCentralYMax = displayMetrics.heightPixels

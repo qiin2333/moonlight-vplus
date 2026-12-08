@@ -180,8 +180,7 @@ class WheelPad(attributesMap: Map<String, Any>,
     init {
         this.wheelPad = this
 
-        val displayMetrics = DisplayMetrics()
-        (context as Game).windowManager.defaultDisplay.getRealMetrics(displayMetrics)
+        val displayMetrics = context.resources.displayMetrics
         this.screenWidth = displayMetrics.widthPixels
         this.screenHeight = displayMetrics.heightPixels
 

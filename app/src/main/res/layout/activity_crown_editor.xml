@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/crown_editor_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF0B0E13">
+
+    <FrameLayout
+        android:id="@+id/advance_setting_view"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <include layout="@layout/layer_2_element" />
+        <include layout="@layout/super_pages_box" />
+    </FrameLayout>
+
+</FrameLayout>

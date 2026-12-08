@@ -132,8 +132,7 @@ class DigitalCombineButton(attributesMap: Map<String, Any>,
         this.pageDeviceController = pageDeviceController
         this.digitalCombineButton = this
 
-        val displayMetrics = DisplayMetrics()
-        (context as Game).windowManager.defaultDisplay.getRealMetrics(displayMetrics)
+        val displayMetrics = context.resources.displayMetrics
         centralXMax = displayMetrics.widthPixels
         centralXMin = 0
         centralYMax = displayMetrics.heightPixels

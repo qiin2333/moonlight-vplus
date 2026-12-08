@@ -111,7 +111,7 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
 
     init {
         simplifyPerformance = this
-        (context as Game).windowManager.defaultDisplay.getRealMetrics(displayMetrics)
+        displayMetrics.setTo(context.resources.displayMetrics)
         centralXMax = displayMetrics.widthPixels
         centralXMin = 0
         centralYMax = displayMetrics.heightPixels
@@ -178,7 +178,7 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
                 changeSize()
             }
         }
-        (context as Game).addPerformanceInfoDisplay(performanceInfoDisplayListener)
+        (context as? Game)?.addPerformanceInfoDisplay(performanceInfoDisplayListener)
 
         // 2. 初始化并启动心跳
         initializeHeartbeat()
@@ -235,7 +235,7 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
     fun destroy() {
         stopHeartbeat()
         if (context is Game && performanceInfoDisplayListener != null) {
-            (context as Game).removePerformanceInfoDisplay(performanceInfoDisplayListener)
+            (context as? Game)?.removePerformanceInfoDisplay(performanceInfoDisplayListener)
         }
     }
 

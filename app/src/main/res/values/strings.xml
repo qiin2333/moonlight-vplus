@@ -959,6 +959,7 @@
     <string name="crown_store_profile_active">Active</string>
     <string name="crown_store_legacy_tool_summary">Restore a Crown profile from a legacy .mdat file.</string>
     <string name="crown_store_action_open">Open</string>
+    <string name="crown_store_action_edit">Edit</string>
     <string name="crown_store_action_import_package">Import package</string>
     <string name="crown_store_action_refresh">Refresh</string>
     <string name="crown_store_search_hint">Search crowns</string>

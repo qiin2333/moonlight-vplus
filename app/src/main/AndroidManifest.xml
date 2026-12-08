@@ -381,6 +381,13 @@
                 android:value="true" />
         </activity>
 
+        <activity
+            android:name=".preferences.CrownEditorActivity"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection|density"
+            android:screenOrientation="sensorLandscape"
+            android:exported="false"
+            android:theme="@style/StreamTheme" />
+
         <service
             android:name=".discovery.DiscoveryService"
             android:label="mDNS PC Auto-Discovery Service" />
