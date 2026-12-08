@@ -121,10 +121,16 @@ object ViewFeatureGuide {
     private const val DEFAULT_READY_TIMEOUT_MS = 5_000L
     private const val READY_RETRY_MS = 120L
 
+    fun isShowing(activity: Activity): Boolean {
+        val content = activity.findViewById<ViewGroup>(android.R.id.content) ?: return false
+        return content.findViewWithTag<View>(OVERLAY_TAG) != null
+    }
+
     fun show(
         activity: Activity,
         spec: FeatureGuideSpec,
-        steps: List<ViewFeatureGuideStep>
+        steps: List<ViewFeatureGuideStep>,
+        onDismiss: (() -> Unit)? = null
     ): Boolean {
         if (steps.isEmpty() || activity.isFinishing || activity.isDestroyed) return false
         val store = FeatureGuideStore(activity)
@@ -142,7 +148,8 @@ object ViewFeatureGuide {
         val overlay = FeatureGuideOverlay(
             activity = activity,
             steps = visibleSteps,
-            onRemembered = { store.markCompleted(spec) }
+            onRemembered = { store.markCompleted(spec) },
+            onDismiss = onDismiss
         ).apply { tag = OVERLAY_TAG }
         content.addView(
             overlay,
@@ -159,6 +166,7 @@ object ViewFeatureGuide {
         activity: Activity,
         spec: FeatureGuideSpec,
         timeoutMillis: Long = DEFAULT_READY_TIMEOUT_MS,
+        onDismiss: (() -> Unit)? = null,
         stepsProvider: () -> List<ViewFeatureGuideStep>
     ) {
         val content = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
@@ -172,7 +180,7 @@ object ViewFeatureGuide {
                     stop()
                     return
                 }
-                if (activity.hasWindowFocus() && show(activity, spec, stepsProvider())) {
+                if (activity.hasWindowFocus() && show(activity, spec, stepsProvider(), onDismiss)) {
                     stop()
                     return
                 }
@@ -205,7 +213,8 @@ object ViewFeatureGuide {
 private class FeatureGuideOverlay(
     private val activity: Activity,
     private val steps: List<ViewFeatureGuideStep>,
-    private val onRemembered: () -> Unit
+    private val onRemembered: () -> Unit,
+    private val onDismiss: (() -> Unit)? = null
 ) : FrameLayout(activity) {
     private val density = resources.displayMetrics.density
     private val accent = UiHelper.accentColor(activity)
@@ -691,9 +700,22 @@ private class FeatureGuideOverlay(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && backCallback != null) {
             activity.onBackInvokedDispatcher.unregisterOnBackInvokedCallback(backCallback)
         }
-        (parent as? ViewGroup)?.removeView(this)
-        previousFocus?.post {
-            if (previousFocus.isShown) previousFocus.requestFocus()
+        val host = parent as? ViewGroup
+        host?.removeView(this)
+        val restoreFocus = {
+            if (previousFocus != null && previousFocus.isShown) {
+                previousFocus.requestFocus()
+            }
+            onDismiss?.invoke()
+            Unit
+        }
+        if (host != null) {
+            host.post(restoreFocus)
+        } else {
+            previousFocus?.post {
+                if (previousFocus.isShown) previousFocus.requestFocus()
+                onDismiss?.invoke()
+            } ?: onDismiss?.invoke()
         }
     }
 

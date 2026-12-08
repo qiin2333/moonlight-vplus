@@ -56,8 +56,8 @@ class SelectionIndicatorAnimator(
         val rv = recyclerView ?: return false
 
         val viewHolder = rv.findViewHolderForAdapterPosition(position)
-        if (viewHolder != null) {
-            setIndicatorPositionFast(viewHolder.itemView)
+        if (viewHolder != null && viewHolder.itemView.width > 0 && viewHolder.itemView.height > 0) {
+            setIndicatorPosition(viewHolder.itemView, withAnimation = false)
             return true
         }
         return false
@@ -85,16 +85,6 @@ class SelectionIndicatorAnimator(
             parent = parent.parent
         }
         return loc
-    }
-
-    private fun setIndicatorPositionFast(targetView: View) {
-        updateCornerRadius(targetView)
-
-        val targetLoc = layoutPositionInRoot(targetView)
-
-        selectionIndicator.translationX = targetLoc[0].toFloat()
-        selectionIndicator.translationY = targetLoc[1].toFloat()
-        selectionIndicator.visibility = View.VISIBLE
     }
 
     private fun isValidPosition(position: Int): Boolean =
@@ -139,14 +129,15 @@ class SelectionIndicatorAnimator(
     }
 
     private fun setIndicatorPosition(targetView: View, withAnimation: Boolean) {
+        val targetWidth = targetView.width
+        val targetHeight = targetView.height
+        if (targetWidth <= 0 || targetHeight <= 0) return
+
         updateCornerRadius(targetView)
 
         val targetLoc = layoutPositionInRoot(targetView)
         val targetX = targetLoc[0].toFloat()
         val targetY = targetLoc[1].toFloat()
-
-        val targetWidth = targetView.width
-        val targetHeight = targetView.height
 
         val params = selectionIndicator.layoutParams
         if (params.width != targetWidth || params.height != targetHeight) {
@@ -165,6 +156,7 @@ class SelectionIndicatorAnimator(
                 .setInterpolator(DecelerateInterpolator(1.5f))
                 .start()
         } else {
+            selectionIndicator.animate().cancel()
             selectionIndicator.translationX = targetX
             selectionIndicator.translationY = targetY
         }

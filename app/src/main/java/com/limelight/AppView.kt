@@ -31,6 +31,7 @@ import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.animation.PathInterpolator
 import android.widget.AbsListView
 import android.widget.FrameLayout
@@ -128,6 +129,7 @@ import androidx.core.content.edit
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnNextLayout
 import androidx.core.view.isVisible
 import androidx.core.view.isNotEmpty
 import androidx.preference.PreferenceManager
@@ -139,6 +141,32 @@ internal fun shouldScheduleAppViewFeatureGuide(
 ): Boolean = !alreadyScheduled && initialComputerStateLoaded
 
 internal fun shouldEnableAppViewResumeTitle(runningAppId: Int): Boolean = runningAppId != 0
+
+internal fun resolveInitialAppFocusPosition(
+    visibleAppIds: List<Int>,
+    runningAppId: Int
+): Int {
+    if (visibleAppIds.isEmpty()) return -1
+    if (runningAppId != 0) {
+        val runningIndex = visibleAppIds.indexOf(runningAppId)
+        if (runningIndex >= 0) return runningIndex
+    }
+    return 0
+}
+
+internal fun shouldAttemptInitialAppFocus(
+    pendingInitialFocus: Boolean,
+    hasUserMovedFocus: Boolean,
+    runningAppId: Int,
+    initialFocusedAppId: Int,
+    visibleAppIds: List<Int>
+): Boolean {
+    if (visibleAppIds.isEmpty() || hasUserMovedFocus) return false
+    if (pendingInitialFocus) return true
+    return runningAppId != 0 &&
+        initialFocusedAppId != runningAppId &&
+        runningAppId in visibleAppIds
+}
 
 internal fun restoreAppViewRoute(host: ComputerDetails, address: String?, port: Int, httpsPort: Int): HostRoute? {
     val explicit = address?.let { runCatching { RouteEndpoint(it, port) }.getOrNull() }
@@ -268,6 +296,8 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         private const val NOT_PAIRED_EXIT_CONFIRMATION_UPDATES = 2
         private const val SCREEN_COMBINATION_MODE_PREF_KEY = "list_screen_combination_mode"
         private const val TITLE_HOST_SCALE = 0.86f
+        private const val MAX_INITIAL_FOCUS_RETRIES = 6
+        private const val INITIAL_FOCUS_RETRY_DELAY_MS = 50L
     }
 
     // ==================== 核心数据 ====================
@@ -311,7 +341,22 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
     private var currentAdapterBridge: AdapterRecyclerBridge? = null
     private var pendingAdapterFragmentView: View? = null
     private var selectedPosition = -1
+    private var selectedAppId = 0
     private var isFirstFocus = true
+    private var pendingInitialAppFocus = true
+    private var hasUserInteractedWithFocus = false
+    private var initialFocusedAppId = 0
+    private var applyingInitialAppFocus = false
+    private var initialFocusRetryCount = 0
+    private var pendingInitialFocusRunnable: Runnable? = null
+    private var touchModeListenerRegistered = false
+    private val touchModeChangeListener = ViewTreeObserver.OnTouchModeChangeListener { isInTouchMode ->
+        if (!isInTouchMode) {
+            // Delay focus assignment past ViewRootImpl.leaveTouchMode() so Android consumes the
+            // touch-mode-exit navigation key instead of also moving right to the second item.
+            scheduleInitialAppFocus()
+        }
+    }
     private var frameMetricsLogger: FrameMetricsLogger? = null
 
     // ==================== UI 组件 - 上一次设置 ====================
@@ -396,6 +441,12 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
 
                 if (isFinishing || isChangingConfigurations) return@launch
 
+                val snapshotRunningGameId = computer?.runningGameId ?: 0
+                if (snapshotRunningGameId != 0 && lastRunningAppId == 0) {
+                    lastRunningAppId = snapshotRunningGameId
+                    refreshTitle()
+                }
+
                 populateAppGridWithCache()
                 startComputerUpdates()
                 scheduleDisplayCheck()
@@ -438,6 +489,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
             // Update the app grid adapter to create grid items with the correct layout
             appGridAdapter?.updateLayoutWithPreferences(this, PreferenceConfiguration.readPreferences(this))
 
+            val restoreGridFocus = currentRecyclerView?.hasFocus() == true
             try {
                 // Reinflate the app grid itself to pick up the layout change
                 fragmentManager.beginTransaction()
@@ -446,8 +498,11 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
 
                 // 延迟检查布局，等待Fragment重新创建完成
                 Handler(Looper.getMainLooper()).postDelayed({
-                    if (currentRecyclerView != null) {
-                        checkAndUpdateLayout(currentRecyclerView!!)
+                    currentRecyclerView?.let { rv ->
+                        checkAndUpdateLayout(rv)
+                        if (restoreGridFocus && selectedPosition >= 0 && !rv.hasFocus()) {
+                            focusSelectedApp()
+                        }
                     }
                 }, 100)
             } catch (e: IllegalStateException) {
@@ -788,9 +843,9 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
 
         try {
             val parsedAppList = NvHTTP.getAppListByReader(StringReader(details.rawAppList))
+            lastRunningAppId = details.runningGameId
             updateUiWithAppList(parsedAppList)
 
-            lastRunningAppId = details.runningGameId
             lastRawApplist = details.rawAppList
             hasUsableAppList = true
             initialComputerStateLoaded = true
@@ -800,6 +855,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                 blockingLoadSpinner?.dismiss()
                 blockingLoadSpinner = null
             }
+            scheduleInitialAppFocus()
             maybeShowAppViewFeatureGuide()
         } catch (e: XmlPullParserException) {
             e.printStackTrace()
@@ -972,6 +1028,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         refreshTitle()
         // 点击标题恢复串流
         label.setOnClickListener {
+            markUserInteractedWithFocus()
             LimeLog.info("Title clicked, lastRunningAppId=$lastRunningAppId")
             if (lastRunningAppId != 0 && appGridAdapter != null) {
                 for (i in 0 until (appGridAdapter?.count ?: 0)) {
@@ -991,15 +1048,20 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                 }
                 KeyEvent.KEYCODE_DPAD_LEFT -> {
                     if (event.action == KeyEvent.ACTION_DOWN) {
+                        markUserInteractedWithFocus()
                         findViewById<View>(R.id.topPanelToggle).requestFocus()
                     }
                     true
                 }
                 KeyEvent.KEYCODE_DPAD_DOWN -> {
                     if (!hasAppsForControllerFocus()) return@setOnKeyListener false
-                    if (event.action == KeyEvent.ACTION_DOWN) focusSelectedApp()
+                    if (event.action == KeyEvent.ACTION_DOWN) {
+                        markUserInteractedWithFocus()
+                        focusSelectedApp()
+                    }
                     true
                 }
+                KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP -> true
                 else -> false
             }
         }
@@ -1010,7 +1072,10 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         topPanelToggle.contentDescription = getString(R.string.appview_quick_settings_title)
         topPanelHandleController = TopPanelHandleController(topPanelToggle)
         AppTheme.observeAccent(this, this) { topPanelHandleController.refreshAccentColor() }
-        topPanelToggle.setOnClickListener { toggleTopPanel() }
+        topPanelToggle.setOnClickListener {
+            markUserInteractedWithFocus()
+            toggleTopPanel()
+        }
         topPanelToggle.setOnKeyListener { _, keyCode, event ->
             when (keyCode) {
                 KeyEvent.KEYCODE_BUTTON_A -> {
@@ -1019,15 +1084,21 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                 }
                 KeyEvent.KEYCODE_DPAD_DOWN -> {
                     if (!hasAppsForControllerFocus()) return@setOnKeyListener false
-                    if (event.action == KeyEvent.ACTION_DOWN) focusSelectedApp()
+                    if (event.action == KeyEvent.ACTION_DOWN) {
+                        markUserInteractedWithFocus()
+                        focusSelectedApp()
+                    }
                     true
                 }
                 KeyEvent.KEYCODE_DPAD_RIGHT -> {
                     val resumeTitle = findViewById<View>(R.id.appListText)
-                    if (!resumeTitle.isFocusable) return@setOnKeyListener false
-                    if (event.action == KeyEvent.ACTION_DOWN) resumeTitle.requestFocus()
+                    if (resumeTitle.isFocusable && event.action == KeyEvent.ACTION_DOWN) {
+                        markUserInteractedWithFocus()
+                        resumeTitle.requestFocus()
+                    }
                     true
                 }
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_UP -> true
                 else -> false
             }
         }
@@ -1043,10 +1114,20 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         }
 
         // Bind to the computer manager service
+        window.decorView.viewTreeObserver.addOnTouchModeChangeListener(touchModeChangeListener)
+        touchModeListenerRegistered = true
+
         bindService(Intent(this, ComputerManagerService::class.java), serviceConnection,
             BIND_AUTO_CREATE
         )
 
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            scheduleInitialAppFocus()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -1227,10 +1308,6 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         label.isFocusable = enabled
     }
 
-    private fun changeBackgroundWithDebounce(app: AppObject?) {
-        requestAppBackground(app, debounce = true)
-    }
-
     private fun requestAppBackground(app: AppObject?, debounce: Boolean, force: Boolean = false) {
         backgroundChangeRunnable?.let { backgroundChangeHandler.removeCallbacks(it) }
         if (app == null || !isBackgroundEligible(app)) {
@@ -1383,15 +1460,21 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
      * @param position 选中位置
      * @param app      选中的应用对象
      */
-    private fun handleSelectionChange(position: Int, app: AppObject) {
+    private fun handleSelectionChange(position: Int, app: AppObject, immediateBackground: Boolean = false) {
+        if (!isFirstFocus && selectedPosition == position && selectedAppId == app.app.appId) {
+            updateSelectionPosition()
+            return
+        }
+
         selectedPosition = position
+        selectedAppId = app.app.appId
         refreshTitle()
         if (appGridAdapter != null) {
             appGridAdapter?.selectedPosition = position
         }
 
-        // 防抖切换背景
-        changeBackgroundWithDebounce(app)
+        // 切换背景（首次落焦或纠偏时直接加载，避免多余防抖闪烁）
+        requestAppBackground(app, debounce = !immediateBackground)
 
         // 移动选中框动画
         if (selectionAnimator != null) {
@@ -1470,6 +1553,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
     @SuppressLint("SetTextI18n")
     private fun openTopPanel() {
         if (isPanelOpen) return
+        markUserInteractedWithFocus()
         isPanelOpen = true
         topPanelBackCallback.isEnabled = true
 
@@ -1841,6 +1925,8 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         }
 
         val orientation = resources.configuration.orientation
+        var layoutManagerReplaced = false
+        val hadFocusInGrid = recyclerView.hasFocus()
         if (orientation == Configuration.ORIENTATION_PORTRAIT) {
             val currentSpanCount = (recyclerView.layoutManager as GridLayoutManager).spanCount
             val optimalSpanCount = calculateOptimalSpanCount(orientation)
@@ -1849,12 +1935,33 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                 // 需要更新布局
                 val newGlm = GridLayoutManager(this, optimalSpanCount, GridLayoutManager.HORIZONTAL, false)
                 recyclerView.layoutManager = newGlm
+                layoutManagerReplaced = true
             }
         }
 
-        // 屏幕旋转后，延迟重新计算选中框位置，等待布局完成
-        if (selectionAnimator != null && selectedPosition >= 0) {
-            recyclerView.post { selectionAnimator?.moveToPosition(selectedPosition, false) }
+        if (layoutManagerReplaced) {
+            if (shouldAttemptInitialAppFocusNow()) {
+                scheduleInitialAppFocus(recyclerView)
+            } else if (hadFocusInGrid && selectedPosition >= 0) {
+                runAfterRecyclerViewLayout(recyclerView) {
+                    if (selectedPosition >= 0) {
+                        focusSelectedApp()
+                    }
+                }
+            }
+        } else if (selectionAnimator != null && selectedPosition >= 0 &&
+                !isPanelOpen &&
+                currentFocus?.id != R.id.topPanelToggle &&
+                currentFocus?.id != R.id.appListText) {
+            // 屏幕旋转后，等待布局完成后重新计算选中框位置
+            runAfterRecyclerViewLayout(recyclerView) {
+                if (selectedPosition >= 0 &&
+                        !isPanelOpen &&
+                        currentFocus?.id != R.id.topPanelToggle &&
+                        currentFocus?.id != R.id.appListText) {
+                    selectionAnimator?.moveToPosition(selectedPosition, false)
+                }
+            }
         }
     }
 
@@ -1897,6 +2004,12 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
     override fun onDestroy() {
         if (::topPanelHandleController.isInitialized) {
             topPanelHandleController.release()
+        }
+        pendingInitialFocusRunnable?.let { currentRecyclerView?.removeCallbacks(it) }
+        pendingInitialFocusRunnable = null
+        if (touchModeListenerRegistered && window.decorView.viewTreeObserver.isAlive) {
+            window.decorView.viewTreeObserver.removeOnTouchModeChangeListener(touchModeChangeListener)
+            touchModeListenerRegistered = false
         }
         super.onDestroy()
 
@@ -1957,7 +2070,8 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         featureGuideScheduled = true
         ViewFeatureGuide.showWhenReady(
             activity = this,
-            spec = FeatureGuideRegistry.AppViewDiscovery
+            spec = FeatureGuideRegistry.AppViewDiscovery,
+            onDismiss = { scheduleInitialAppFocus() }
         ) {
             buildList {
                 findViewById<View>(R.id.topPanelToggle)?.let {
@@ -2173,6 +2287,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                     // This app was running and still is, so we're done now
                     // 但仍需要确保箭头可见
                     refreshTitle()
+                    scheduleInitialAppFocus()
                     return@runOnUiThread
                 } else if (existingApp.app.appId == details.runningGameId) {
                     // This app wasn't running but now is
@@ -2197,6 +2312,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
 
             // 根据是否有运行中的应用来显示/隐藏恢复按钮
             refreshTitle()
+            scheduleInitialAppFocus()
         }
     }
 
@@ -2222,11 +2338,14 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                 }
 
                 if (existingApp != null) {
-                    // Use existing AppObject to preserve state (like isRunning)
+                    // Use existing AppObject and keep running state aligned with lastRunningAppId
+                    existingApp.isRunning = lastRunningAppId != 0 && app.appId == lastRunningAppId
                     newAppObjects.add(existingApp)
                 } else {
                     // Create new AppObject for new app
-                    val newAppObject = AppObject(app)
+                    val newAppObject = AppObject(app).apply {
+                        isRunning = lastRunningAppId != 0 && app.appId == lastRunningAppId
+                    }
                     newAppObjects.add(newAppObject)
 
                     // Enable shortcuts for new apps
@@ -2255,6 +2374,13 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
             appGridAdapter?.rebuildAppList(newAppObjects)
             appGridAdapter?.notifyDataSetChanged()
 
+            val visibleCount = appGridAdapter?.count ?: 0
+            if (selectedPosition >= visibleCount) {
+                selectedPosition = -1
+                selectedAppId = 0
+                selectionAnimator?.hideIndicator()
+            }
+
             // Establish the initial background from the same priority path used by focus changes.
             setFirstAppAsBackground(newAppObjects)
 
@@ -2262,7 +2388,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
             if (currentRecyclerView != null) {
                 checkAndUpdateLayout(currentRecyclerView!!)
 
-                // 重新计算居中布局
+                // 重新计算居中布局并在布局完成后处理初始落焦/选中框同步
                 val orientation = resources.configuration.orientation
                 val spanCount = calculateOptimalSpanCount(orientation)
                 setupCenterAlignment(currentRecyclerView!!, spanCount)
@@ -2350,31 +2476,117 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         setupRecyclerViewListeners(rv)
     }
 
-    /**
-     * 将焦点设置到第一个应用上
-     */
-    private fun focusFirstApp(rv: RecyclerView) {
-        // 确保布局完成后再设置焦点
-        rv.post {
-            // 再次延迟，确保所有布局计算都已完成
-            rv.postDelayed({
-                if (appGridAdapter != null && (appGridAdapter?.count ?: 0) > 0) {
-                    val holder = rv.findViewHolderForAdapterPosition(0)
-                    if (holder != null) {
-                        // 确保itemView已经完成布局测量
-                        if (holder.itemView.width > 0 && holder.itemView.height > 0) {
-                            holder.itemView.requestFocus()
-                            // 触发选中状态变化
-                            val app = appGridAdapter?.getItem(0) as AppObject
-                            handleSelectionChange(0, app)
-                        } else {
-                            // 如果布局还未完成，再次延迟
-                            rv.postDelayed({ focusFirstApp(rv) }, 50)
-                        }
+    private fun visibleAppIds(): List<Int> {
+        val adapter = appGridAdapter ?: return emptyList()
+        return List(adapter.count) { index -> (adapter.getItem(index) as AppObject).app.appId }
+    }
+
+    private fun markUserInteractedWithFocus() {
+        hasUserInteractedWithFocus = true
+        pendingInitialAppFocus = false
+    }
+
+    private fun canApplyInitialAppFocusNow(): Boolean {
+        if (isFinishing || isDestroyed || !inForeground || !hasWindowFocus()) return false
+        if (isPanelOpen || screenCombinationModeOverlay.isVisible || blockingLoadSpinner != null) return false
+        if (ViewFeatureGuide.isShowing(this)) return false
+        return true
+    }
+
+    private fun shouldAttemptInitialAppFocusNow(): Boolean = shouldAttemptInitialAppFocus(
+        pendingInitialFocus = pendingInitialAppFocus,
+        hasUserMovedFocus = hasUserInteractedWithFocus,
+        runningAppId = lastRunningAppId,
+        initialFocusedAppId = initialFocusedAppId,
+        visibleAppIds = visibleAppIds()
+    )
+
+    private fun runAfterRecyclerViewLayout(rv: RecyclerView, action: () -> Unit) {
+        if (rv.isLayoutRequested || rv.width == 0 || rv.height == 0) {
+            rv.doOnNextLayout {
+                rv.post {
+                    if (!isFinishing && !isDestroyed && currentRecyclerView === rv) {
+                        action()
                     }
                 }
-            }, 100)
+            }
+        } else {
+            rv.post {
+                if (!isFinishing && !isDestroyed && currentRecyclerView === rv) {
+                    action()
+                }
+            }
         }
+    }
+
+    private fun scheduleInitialAppFocus(rv: RecyclerView? = currentRecyclerView) {
+        val recyclerView = rv ?: return
+        if (!shouldAttemptInitialAppFocusNow()) return
+
+        initialFocusRetryCount = 0
+        pendingInitialFocusRunnable?.let { recyclerView.removeCallbacks(it) }
+        val attempt = Runnable {
+            pendingInitialFocusRunnable = null
+            if (!isFinishing && !isDestroyed && currentRecyclerView === recyclerView) {
+                tryApplyInitialAppFocus(recyclerView)
+            }
+        }
+        pendingInitialFocusRunnable = attempt
+        runAfterRecyclerViewLayout(recyclerView) {
+            if (pendingInitialFocusRunnable === attempt) {
+                attempt.run()
+            }
+        }
+    }
+
+    private fun tryApplyInitialAppFocus(rv: RecyclerView) {
+        if (!canApplyInitialAppFocusNow() || !shouldAttemptInitialAppFocusNow()) return
+        val adapter = appGridAdapter ?: return
+        val targetPosition = resolveInitialAppFocusPosition(visibleAppIds(), lastRunningAppId)
+        if (targetPosition !in 0 until adapter.count) return
+
+        val holder = rv.findViewHolderForAdapterPosition(targetPosition)
+        if (holder == null) {
+            if (initialFocusRetryCount >= MAX_INITIAL_FOCUS_RETRIES) return
+            initialFocusRetryCount++
+            rv.scrollToPosition(targetPosition)
+            scheduleInitialAppFocusRetry(rv)
+            return
+        }
+
+        val itemView = holder.itemView
+        if (itemView.width <= 0 || itemView.height <= 0) {
+            if (initialFocusRetryCount >= MAX_INITIAL_FOCUS_RETRIES) return
+            initialFocusRetryCount++
+            scheduleInitialAppFocusRetry(rv)
+            return
+        }
+
+        val focused = try {
+            applyingInitialAppFocus = true
+            itemView.requestFocus()
+        } finally {
+            applyingInitialAppFocus = false
+        }
+        if (!focused) return
+
+        val app = adapter.getItem(targetPosition) as AppObject
+        pendingInitialAppFocus = false
+        initialFocusedAppId = app.app.appId
+        initialFocusRetryCount = 0
+        handleSelectionChange(targetPosition, app, immediateBackground = true)
+    }
+
+    private fun scheduleInitialAppFocusRetry(rv: RecyclerView) {
+        pendingInitialFocusRunnable?.let { rv.removeCallbacks(it) }
+        val retry = Runnable {
+            pendingInitialFocusRunnable = null
+            if (!isFinishing && !isDestroyed && currentRecyclerView === rv) {
+                tryApplyInitialAppFocus(rv)
+            }
+        }
+        pendingInitialFocusRunnable = retry
+        rv.postDelayed(retry, INITIAL_FOCUS_RETRY_DELAY_MS)
     }
 
     private fun setupBridgeAdapter(rv: RecyclerView) {
@@ -2406,26 +2618,16 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         // 设置预加载
         glm.initialPrefetchItemCount = (spanCount * 4).coerceAtLeast(4)
 
-        // 设置居中布局，并标记需要在布局完成后聚焦第一个应用
-        setupCenterAlignment(rv, spanCount, true)
+        // 设置居中布局，布局完成后按优先级执行初始落焦
+        setupCenterAlignment(rv, spanCount)
     }
 
     /**
      * 设置RecyclerView的居中对齐
      */
     private fun setupCenterAlignment(rv: RecyclerView, spanCount: Int) {
-        setupCenterAlignment(rv, spanCount, false)
-    }
-
-    /**
-     * 设置RecyclerView的居中对齐
-     * @param rv RecyclerView
-     * @param spanCount 列数
-     * @param shouldFocusFirstApp 是否在布局完成后聚焦第一个应用
-     */
-    private fun setupCenterAlignment(rv: RecyclerView, spanCount: Int, shouldFocusFirstApp: Boolean) {
         rv.post {
-            if (appGridAdapter == null) {
+            if (isFinishing || isDestroyed || currentRecyclerView !== rv || appGridAdapter == null) {
                 return@post
             }
 
@@ -2456,22 +2658,26 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
             } else {
                 minimumEdgePadding
             }
-            rv.setPadding(
-                safeLeft + contentPadding,
-                rv.paddingTop,
-                safeRight + contentPadding,
-                rv.paddingBottom
-            )
+            val newLeftPadding = safeLeft + contentPadding
+            val newRightPadding = safeRight + contentPadding
+            val paddingChanged = rv.paddingLeft != newLeftPadding || rv.paddingRight != newRightPadding
+            if (paddingChanged) {
+                rv.setPadding(
+                    newLeftPadding,
+                    rv.paddingTop,
+                    newRightPadding,
+                    rv.paddingBottom
+                )
+            }
 
-            // 如果需要聚焦第一个应用，等待布局完成后再设置焦点和聚焦框位置
-            if (shouldFocusFirstApp) {
-                rv.post {
-                    // 再次延迟，确保padding生效后布局完全完成
-                    rv.postDelayed({
-                        if (isFirstFocus && appGridAdapter != null && (appGridAdapter?.count ?: 0) > 0) {
-                            focusFirstApp(rv)
-                        }
-                    }, 50)
+            // padding 生效并完成布局后再执行初始落焦，或在已聚焦时重新对齐选中框
+            if (shouldAttemptInitialAppFocusNow()) {
+                scheduleInitialAppFocus(rv)
+            } else if (paddingChanged && selectedPosition >= 0 && rv.hasFocus()) {
+                runAfterRecyclerViewLayout(rv) {
+                    if (rv.hasFocus() && selectedPosition >= 0) {
+                        updateSelectionPosition()
+                    }
                 }
             }
         }
@@ -2519,7 +2725,15 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         return object : RecyclerView.OnChildAttachStateChangeListener {
             override fun onChildViewAttachedToWindow(view: View) {
                 view.onFocusChangeListener = View.OnFocusChangeListener { v, hasFocus ->
-                    if (!hasFocus) return@OnFocusChangeListener
+                    if (!hasFocus) {
+                        v.post {
+                            if (!isFinishing && !isDestroyed && !rv.isInTouchMode && !rv.hasFocus()) {
+                                selectionAnimator?.hideIndicator()
+                            }
+                        }
+                        return@OnFocusChangeListener
+                    }
+                    val fromInitialFocus = applyingInitialAppFocus
 
                     // 延迟处理焦点变化，确保点击事件优先处理
                     v.post {
@@ -2529,6 +2743,9 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                         if (pos < 0 || pos >= (appGridAdapter?.count ?: 0)) return@post
 
                         val app = appGridAdapter?.getItem(pos) as AppObject
+                        if (!fromInitialFocus) {
+                            markUserInteractedWithFocus()
+                        }
                         handleSelectionChange(pos, app)
                     }
                 }
@@ -2543,6 +2760,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
     // ==================== 事件处理 ====================
 
     private fun handleItemClick(position: Int, item: Any) {
+        markUserInteractedWithFocus()
         val app = item as AppObject
         handleSelectionChange(position, app)
 
@@ -2559,6 +2777,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         }
 
         if (keyCode == KeyEvent.KEYCODE_DPAD_UP && isAppInTopVisualRow(position)) {
+            markUserInteractedWithFocus()
             selectionAnimator?.hideIndicator()
             findViewById<View>(R.id.topPanelToggle).requestFocus()
             return true
@@ -2566,6 +2785,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
 
         if (keyCode == android.view.KeyEvent.KEYCODE_BUTTON_X ||
                 keyCode == android.view.KeyEvent.KEYCODE_BUTTON_Y) {
+            markUserInteractedWithFocus()
             val app = item as AppObject
             handleSelectionChange(position, app)
             showAppActionSheetForPosition(position)
@@ -2589,19 +2809,21 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         val itemCount = appGridAdapter?.count ?: return
         if (itemCount <= 0) return
 
-        val targetPosition = selectedPosition.takeIf { it in 0 until itemCount } ?: 0
+        val targetPosition = selectedPosition.takeIf { it in 0 until itemCount }
+            ?: resolveInitialAppFocusPosition(visibleAppIds(), lastRunningAppId).coerceAtLeast(0)
         val holder = recyclerView.findViewHolderForAdapterPosition(targetPosition)
         if (holder?.itemView?.requestFocus() == true) {
             return
         }
 
         recyclerView.scrollToPosition(targetPosition)
-        recyclerView.post {
+        runAfterRecyclerViewLayout(recyclerView) {
             recyclerView.findViewHolderForAdapterPosition(targetPosition)?.itemView?.requestFocus()
         }
     }
 
     private fun handleItemLongClick(position: Int, item: Any): Boolean {
+        markUserInteractedWithFocus()
         val app = item as AppObject
         handleSelectionChange(position, app)
         return showAppActionSheetForPosition(position)
