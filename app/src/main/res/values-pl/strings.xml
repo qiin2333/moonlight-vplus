@@ -107,9 +107,9 @@
     <string name="title_video_format">Zmiana ustawień kodeka</string>
     <string name="summary_video_format">Nie wiesz, co wybrać? Użyj opcji Automatycznie. HEVC jest zalecany dla większości nowoczesnych urządzeń i zwykle zapewnia dobry kompromis między jakością obrazu, przepustowością i HDR. AV1 może oszczędzać przepustowość, jeśli obsługują go obie strony, ale na niektórych urządzeniach może mieć większe opóźnienie dekodowania. H.264 ma najlepszą zgodność, ale wymaga większej przepustowości i nie obsługuje HDR.</string>
     <string name="summary_disable_frame_drop">Może zmniejszyć mikroprzycięcia na niektórych urządzeniach, ale może zwiększyć opóźnienia</string>
-    <string name="title_enable_hdr">Włącz HDR (eksperymentalnie)</string>
+    <string name="title_enable_hdr">Włącz HDR</string>
     <string name="summary_enable_hdr">Przesyłaj strumieniowo HDR, gdy gra i procesor graficzny komputera obsługują tę funkcję. HDR wymaga GPU z obsługą kodowania HEVC Main 10.</string>
-    <string name="title_full_range">Wymuś pełny zakres wideo (eksperymentalne)</string>
+    <string name="title_full_range">Wymuś pełny zakres wideo</string>
     <string name="title_enable_post_stream_toast">Wyświetlanie komunikatu o opóźnieniu po przesyłaniu strumieniowym</string>
     <string name="summary_full_range">Spowoduje to utratę szczegółów w jasnych i ciemnych obszarach, jeśli urządzenie nie wyświetla prawidłowo treści wideo w pełnym zakresie.</string>
     <string name="summary_enable_post_stream_toast">Wyświetlanie komunikatu informującego o opóźnieniu po zakończeniu strumienia</string>
@@ -257,7 +257,7 @@
     <string name="resolution_1440p">1440p</string>
     <string name="audioconf_stereo">Stereo</string>
     <string name="videoformat_auto">Automatycznie (zalecane)</string>
-    <string name="videoformat_av1always">Preferowany AV1 (eksperymentalny)</string>
+    <string name="videoformat_av1always">Preferowany AV1</string>
     <string name="summary_setup_guide">Wyświetl instrukcje, jak skonfigurować komputer do gier do streamowania</string>
     <string name="title_screen_combination_mode">Kombinacja ekranów</string>
     <string name="summary_screen_combination_mode">Sterowanie ekranami Foundation Sunshine</string>

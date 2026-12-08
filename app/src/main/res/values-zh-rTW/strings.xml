@@ -172,10 +172,10 @@
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">Xbox 360/One USB 手把驅動程式</string>
     <string name="summary_checkbox_xb1_driver">為缺少原生 Xbox 控制器支援的裝置啟用內建 USB 驅動程式</string>
-    <string name="title_dualsense_direct_bluetooth">DualSense 系統藍牙輸出（實驗性）</string>
+    <string name="title_dualsense_direct_bluetooth">DualSense 系統藍牙輸出</string>
     <string name="summary_dualsense_direct_bluetooth">直接使用 Android 12+ 已配對的 DualSense 輸出振動、自適應扳機與燈光；輸入仍由 Android 處理，實際可用性取決於系統 ROM。</string>
     <string name="toast_dualsense_bluetooth_permission_denied">需要「附近的裝置」權限才能使用 DualSense 系統藍牙輸出。</string>
-    <string name="title_dualsense_wireless_bridge">DualSense 無線橋接（實驗性）</string>
+    <string name="title_dualsense_wireless_bridge">DualSense 無線橋接</string>
     <string name="summary_dualsense_wireless_bridge">使用獨立的外接 USB 藍牙介面卡，在串流時自動尋找並連接一個 DualSense；該介面卡不能同時交給 Android 系統藍牙使用。</string>
     <string name="title_checkbox_usb_bind_all">覆寫原生 Xbox 手把支援</string>
     <string name="summary_checkbox_usb_bind_all">強制 Moonlight 的 USB 驅動程式接管所有受支援的原生 Xbox 控制器</string>
@@ -334,7 +334,7 @@
     <string name="summary_disable_frame_drop">可能會減少在一些裝置上的卡頓，但會增加延時</string>
     <string name="title_video_format">視訊編解碼器</string>
     <string name="summary_video_format">不確定怎麼選？請使用自動。大多數現代裝置建議使用 HEVC，通常能兼顧畫質、頻寬與 HDR；主機和裝置都支援時，AV1 可在相同畫質下節省頻寬，但部分裝置的解碼延遲可能更高；H.264 相容性最好，但需要更多頻寬且不支援 HDR；PyroWave 會在相容的 Sunshine 主機上使用實驗性 Vulkan 路徑，顏色範圍跟隨目前設定，且不支援幀生成。</string>
-    <string name="title_enable_hdr">啟用 HDR (實驗性)</string>
+    <string name="title_enable_hdr">啟用 HDR</string>
     <string name="summary_enable_hdr">在遊戲、主機編碼器和本裝置皆支援時啟用 HDR 串流。串流選單中的 HDR 開關用於切換 Windows HDR。</string>
     <string name="title_perf_overlay_bg_opacity">效能統計背景不透明度</string>
     <string name="summary_perf_overlay_bg_opacity">調整效能文字後方背景的不透明程度。</string>
@@ -424,7 +424,7 @@
     <string name="frame_conversion_error">主機電腦回報了一個嚴重的視訊編碼錯誤。
 \n
 \n嘗試停用 HDR 模式，變更串流解析度，或變更您的主機電腦的顯示器解析度。</string>
-    <string name="title_full_range">強制全範圍色彩（實驗性）</string>
+    <string name="title_full_range">強制全範圍色彩</string>
     <string name="summary_full_range">要求主機傳送全範圍視訊，並以全範圍解碼。僅在有限/全範圍不相符造成畫面泛灰、暗部壓死或亮部細節遺失時嘗試；此設定與 HDR 無關。</string>
     <string name="pair_pairing_help">若您的主機電腦正在執行 Sunshine，請導覽至 Sunshine 網頁 UI 並輸入 PIN 碼。</string>
     <string name="pcview_menu_eol">NVIDIA GameStream 終止服務</string>
@@ -436,7 +436,7 @@
     <string name="perf_overlay_hostprocessinglatency">主機處理延遲最小值/最大值/平均值：%1$.1f/%2$.1f/%3$.1f ms</string>
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">強制手把觸摸板輸入以控制主機滑鼠，即使在使用觸摸板模擬手把時。</string>
     <string name="title_checkbox_gamepad_motion_sensors">一律使用手把動態感測器</string>
-    <string name="videoformat_av1always">偏好 AV1 (實驗性)</string>
+    <string name="videoformat_av1always">偏好 AV1</string>
     <string name="toast_controller_type_changed">手把類型可能會因動態感測器模擬而變更</string>
     <string name="summary_checkbox_gamepad_motion_fallback">當手把無法提供動態資料時，用目前 Android 裝置的感測器模擬手把動態；主機可能會將手把識別為 PlayStation 手把。</string>
     <string name="title_checkbox_gamepad_motion_fallback">使用裝置感測器模擬手把動態</string>

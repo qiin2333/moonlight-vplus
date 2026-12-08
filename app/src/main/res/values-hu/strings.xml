@@ -3,7 +3,7 @@
     <string name="summary_enable_post_stream_toast">Késleltetési információs üzenet megjelenítése az adatfolyam vége után</string>
     <string name="title_enable_post_stream_toast">A késleltetési üzenet megjelenítése streaming után</string>
     <string name="summary_enable_hdr">Streaming HDR, amikor a játék és a PC GPU támogatja. A HDR-hez GTX 1000 sorozatú vagy újabb verzió szükséges.</string>
-    <string name="title_enable_hdr">HDR engedélyezése (kísérleti)</string>
+    <string name="title_enable_hdr">HDR engedélyezése</string>
     <string name="summary_video_format">Nem tudja, mit válasszon? Válassza az Automatikus lehetőséget. A legtöbb modern eszközhöz a HEVC ajánlott, mert általában jól egyensúlyoz a képminőség, a sávszélesség és a HDR között; az AV1 mindkét oldali támogatás esetén sávszélességet takaríthat meg, de egyes eszközökön nagyobb dekódolási késleltetést okozhat; a H.264 kompatibilitása a legjobb, de több sávszélességet igényel és nem támogatja a HDR-t.</string>
     <string name="title_video_format">Módosítsa a Kodek beállításait</string>
     <string name="summary_disable_frame_drop">Csökkentheti a mikrodadogást egyes eszközökön, de növelheti a késést</string>
@@ -209,7 +209,7 @@
     <string name="resolution_4k">4K</string>
     <string name="pacing_smoothness">Folyamatosság elsőként (nagyobb késleltetés)</string>
     <string name="category_help">Segítség</string>
-    <string name="videoformat_av1always">AV1 előnyben részesítése (kísérleti)</string>
+    <string name="videoformat_av1always">AV1 előnyben részesítése</string>
     <string name="audioconf_71surround">7.1 Térhatású hangzás</string>
     <string name="pcview_menu_eol">NVIDIA GameStream szolgáltatás vége</string>
     <string name="title_checkbox_gamepad_motion_sensors">Gamepad mozgásérzékelők használatának engedélyezése</string>
@@ -236,7 +236,7 @@
     <string name="category_gamepad_settings">Gamepad beállítások</string>
     <string name="summary_troubleshooting">Tippek a gyakori streaming problémák diagnosztizálásához és javításához</string>
     <string name="title_checkbox_absolute_mouse_mode">Távoli asztali egér mód</string>
-    <string name="title_full_range">Teljeskörű videó erőltetése (kísérleti)</string>
+    <string name="title_full_range">Teljeskörű videó erőltetése</string>
     <string name="summary_checkbox_reduce_refresh_rate">Az alacsonyabb kijelzőfrissítési frekvencia energiát takaríthat meg némi további videokésleltetés árán</string>
     <string name="summary_checkbox_absolute_mouse_mode">Ezáltal az egérgyorsítás természetesebben viselkedik a távoli asztali használat során, de sok játékkal nem kompatibilis.</string>
     <string name="pair_pairing_help">Ha a számítógépen Sunshine fut, lépj a Sunshine webes felhasználói felületére a PIN-kód megadásához.</string>
