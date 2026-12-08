@@ -661,7 +661,7 @@
     
     <!-- Output Buffer Queue -->
     <string name="title_seekbar_output_buffer_queue_limit">Limite da fila de buffer de saída</string>
-    <string name="summary_seekbar_output_buffer_queue_limit">O modo automático usa até 2 quadros. Na sincronização precisa, o limite sobe temporariamente para 3 se os quadros chegarem em rajadas repetidas com marcas de tempo confiáveis do host. Selecione de 1 a 5 para fixar o limite. O valor 1 pode ser instável em alguns dispositivos.</string>
+    <string name="summary_seekbar_output_buffer_queue_limit">O modo automático percebe pequenas variações no ritmo da transmissão e se adapta para manter a imagem fluida e os controles responsivos.\nUm limite fixo de 1 quadro pode causar instabilidade na reprodução em alguns dispositivos.</string>
     <string name="suffix_seekbar_output_buffer_queue_limit">quadros</string>
     <string name="unpaired_devices_shown">Dispositivos não pareados exibidos</string>
     <string name="unpaired_devices_hidden">Dispositivos não pareados ocultos</string>
