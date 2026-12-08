@@ -1078,6 +1078,10 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                     }
                     true
                 }
+                KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP -> {
+                    if (event.action == KeyEvent.ACTION_DOWN) markUserInteractedWithFocus()
+                    true
+                }
                 else -> false
             }
         }
@@ -1107,12 +1111,17 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                     true
                 }
                 KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                    val resumeTitle = findViewById<View>(R.id.appListText)
-                    if (!resumeTitle.isFocusable) return@setOnKeyListener false
                     if (event.action == KeyEvent.ACTION_DOWN) {
                         markUserInteractedWithFocus()
-                        resumeTitle.requestFocus()
+                        val resumeTitle = findViewById<View>(R.id.appListText)
+                        if (resumeTitle.isFocusable) {
+                            resumeTitle.requestFocus()
+                        }
                     }
+                    true
+                }
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_UP -> {
+                    if (event.action == KeyEvent.ACTION_DOWN) markUserInteractedWithFocus()
                     true
                 }
                 else -> false
