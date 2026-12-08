@@ -117,8 +117,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -220,7 +222,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
     // 主线程作用域，用于收集 ComputerManagerService 的 Flow。
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val lanEnrollment = LanEnrollmentFlow(this, uiScope) { inForeground }
-    private var lanEnrollmentStarted = false
+    private var lanEnrollmentCertificate: X509Certificate? = null
     private var lanApprovalDismissed = false
     private var lanApprovalText: String? = null
     private var lanEnrollmentResult: Int? = null
@@ -534,28 +536,11 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
 
     private fun beginLanEnrollment(details: ComputerDetails, route: HostRoute?) {
         val certificate = details.serverCert ?: return
-        if (!inForeground || lanEnrollmentStarted || !LanDirectRuntime.isFeatureEnabled() ||
+        if (!inForeground || lanEnrollmentCertificate != null || !LanDirectRuntime.isFeatureEnabled() ||
             details.pairState == PairingManager.PairState.NOT_PAIRED || intent.getBooleanExtra(STRICT_DIRECT_EXTRA, false)) return
-        lanEnrollmentStarted = true
+        lanEnrollmentCertificate = certificate
         if (intent.getBooleanExtra(NEW_PAIR_EXTRA, false)) {
-            // PcView owns the fresh PIN enrollment. Wait for the phone to save the grant.
-            uiScope.launch {
-                val pending = launch {
-                    lanEnrollment.approvalUpdates(uuidString, certificate).collect(::showLanApprovalMessage)
-                }
-                try {
-                    LanEnrollmentStore.activeRevisions.first { revisions ->
-                        revisions.containsKey(uuidString) && withContext(Dispatchers.IO) {
-                            LanEnrolledHostRoute.hasEnrollment(applicationContext, details)
-                        }
-                    }
-                    if (managerBinder?.getComputerSnapshot(uuidString)?.serverCert == certificate) {
-                        showLanEnrollmentResult(R.string.lan_pair_direct_ready)
-                    }
-                } finally {
-                    pending.cancel()
-                }
-            }
+            observeFreshLanEnrollment(details, certificate)
             return
         }
         val target = route?.let(details::forRoute) ?: details
@@ -570,6 +555,27 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
             if (wasEnrolled == null) wasEnrolled = LanEnrolledHostRoute.hasEnrollment(applicationContext, target)
             LanEnrollmentClient.enrollPairedHost(applicationContext, target,
                 PlatformBinding.getCryptoProvider(applicationContext))
+        }
+    }
+
+    private fun observeFreshLanEnrollment(details: ComputerDetails, certificate: X509Certificate) {
+        // PcView owns the PIN enrollment. Saved grants survive process-local revisions.
+        uiScope.launch {
+            val pending = launch {
+                lanEnrollment.approvalUpdates(uuidString, certificate).collect(::showLanApprovalMessage)
+            }
+            try {
+                LanEnrollmentStore.activeRevisions.map { it[uuidString] }.distinctUntilChanged().first {
+                    withContext(Dispatchers.IO) {
+                        LanEnrolledHostRoute.hasEnrollment(applicationContext, details)
+                    }
+                }
+                if (managerBinder?.getComputerSnapshot(uuidString)?.serverCert == certificate) {
+                    showLanEnrollmentResult(R.string.lan_pair_direct_ready)
+                }
+            } finally {
+                pending.cancel()
+            }
         }
     }
 
@@ -591,7 +597,8 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
     private fun renderLanEnrollmentNotice() {
         val banner = findViewById<View>(R.id.lanApprovalNotice)
         val message = lanApprovalText ?: lanEnrollmentResult?.let { getString(it) }
-        if (message == null || lanApprovalDismissed || !inForeground) {
+        if (message == null || lanApprovalDismissed || !inForeground ||
+            lanEnrollmentCertificate != computer?.serverCert) {
             banner.visibility = View.GONE
             return
         }
@@ -742,7 +749,13 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
     }
 
     private fun useSession(session: ComputerDetails) {
+        val certificateChanged = computer?.serverCert != session.serverCert
         computer = session
+        if (certificateChanged) {
+            lanApprovalText = null
+            lanEnrollmentResult = null
+            renderLanEnrollmentNotice()
+        }
         appGridAdapter?.updateSessionComputer(session)
         scheduleDisplayCheck()
     }
