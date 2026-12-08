@@ -1,5 +1,6 @@
 package com.limelight
 
+import android.view.KeyEvent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -123,5 +124,16 @@ class AppViewInitialFocusPolicyTest {
                 visibleAppIds = listOf(10, 20, 30)
             )
         )
+    }
+
+    @Test
+    fun recognizesDirectionalNavigationKeysAsUserFocusInput() {
+        assertTrue(isAppViewFocusNavigationKey(KeyEvent.KEYCODE_DPAD_UP))
+        assertTrue(isAppViewFocusNavigationKey(KeyEvent.KEYCODE_DPAD_DOWN))
+        assertTrue(isAppViewFocusNavigationKey(KeyEvent.KEYCODE_DPAD_LEFT))
+        assertTrue(isAppViewFocusNavigationKey(KeyEvent.KEYCODE_DPAD_RIGHT))
+        assertTrue(isAppViewFocusNavigationKey(KeyEvent.KEYCODE_TAB))
+        assertFalse(isAppViewFocusNavigationKey(KeyEvent.KEYCODE_BUTTON_A))
+        assertFalse(isAppViewFocusNavigationKey(KeyEvent.KEYCODE_BACK))
     }
 }

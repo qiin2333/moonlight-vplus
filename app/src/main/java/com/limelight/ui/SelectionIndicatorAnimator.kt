@@ -21,6 +21,8 @@ class SelectionIndicatorAnimator(
 ) {
 
     private var positionProvider: PositionProvider? = null
+    private var pendingAnimateRetry: Runnable? = null
+    private var pendingScrollRunnable: Runnable? = null
 
     fun interface PositionProvider {
         fun getCurrentPosition(): Int
@@ -31,6 +33,7 @@ class SelectionIndicatorAnimator(
     }
 
     fun updateReferences(recyclerView: RecyclerView, adapter: GenericGridAdapter<*>) {
+        cancelPendingCallbacks()
         this.recyclerView = recyclerView
         this.adapter = adapter
     }
@@ -64,6 +67,8 @@ class SelectionIndicatorAnimator(
     }
 
     fun hideIndicator() {
+        cancelPendingCallbacks()
+        selectionIndicator.animate().cancel()
         selectionIndicator.visibility = View.INVISIBLE
     }
 
@@ -90,22 +95,41 @@ class SelectionIndicatorAnimator(
     private fun isValidPosition(position: Int): Boolean =
         position >= 0 && (adapter?.let { position < it.count } ?: false)
 
+    private fun cancelPendingCallbacks() {
+        val rv = recyclerView ?: return
+        pendingAnimateRetry?.let { rv.removeCallbacks(it) }
+        pendingAnimateRetry = null
+        pendingScrollRunnable?.let { rv.removeCallbacks(it) }
+        pendingScrollRunnable = null
+    }
+
+    private fun canShowIndicatorForGrid(rv: RecyclerView): Boolean =
+        rv.isInTouchMode || rv.hasFocus()
+
     private fun animateToView(targetView: View) {
         val rv = recyclerView ?: return
+        pendingAnimateRetry?.let { rv.removeCallbacks(it) }
+        pendingAnimateRetry = null
         if (rv.scrollState != RecyclerView.SCROLL_STATE_IDLE) {
-            rv.postDelayed({
+            val retry = Runnable {
+                pendingAnimateRetry = null
+                if (!canShowIndicatorForGrid(rv)) return@Runnable
                 val viewHolder = rv.findViewHolderForAdapterPosition(getCurrentPosition())
                 if (viewHolder != null) {
                     animateToView(viewHolder.itemView)
                 }
-            }, RETRY_DELAY.toLong())
+            }
+            pendingAnimateRetry = retry
+            rv.postDelayed(retry, RETRY_DELAY.toLong())
         } else {
+            if (!canShowIndicatorForGrid(rv)) return
             setIndicatorPosition(targetView, withAnimation = true)
         }
     }
 
     private fun scrollToPositionAndAnimate(position: Int) {
         val rv = recyclerView ?: return
+        cancelPendingCallbacks()
         selectionIndicator.visibility = View.INVISIBLE
         rv.smoothScrollToPosition(position)
 
@@ -114,13 +138,17 @@ class SelectionIndicatorAnimator(
                 if (newState == RecyclerView.SCROLL_STATE_IDLE) {
                     recyclerView.removeOnScrollListener(this)
 
-                    recyclerView.postDelayed({
+                    val showAfterScroll = Runnable {
+                        pendingScrollRunnable = null
+                        if (!canShowIndicatorForGrid(recyclerView)) return@Runnable
                         val viewHolder = recyclerView.findViewHolderForAdapterPosition(position)
                         if (viewHolder != null) {
                             setIndicatorPosition(viewHolder.itemView, withAnimation = true)
                             addScaleAnimation()
                         }
-                    }, SCROLL_WAIT_DELAY.toLong())
+                    }
+                    pendingScrollRunnable = showAfterScroll
+                    recyclerView.postDelayed(showAfterScroll, SCROLL_WAIT_DELAY.toLong())
                 }
             }
         }
@@ -157,6 +185,8 @@ class SelectionIndicatorAnimator(
                 .start()
         } else {
             selectionIndicator.animate().cancel()
+            selectionIndicator.scaleX = 1.0f
+            selectionIndicator.scaleY = 1.0f
             selectionIndicator.translationX = targetX
             selectionIndicator.translationY = targetY
         }
