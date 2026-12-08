@@ -661,7 +661,7 @@
     
     <!-- Output Buffer Queue -->
     <string name="title_seekbar_output_buffer_queue_limit">Limite da fila de buffer de saída</string>
-    <string name="summary_seekbar_output_buffer_queue_limit">Recomendamos o modo automático para equilibrar a fluidez da imagem e a resposta dos controles.</string>
+    <string name="summary_seekbar_output_buffer_queue_limit">O modo automático percebe pequenas variações no ritmo da transmissão e se adapta para manter a imagem fluida e os controles responsivos.</string>
     <string name="suffix_seekbar_output_buffer_queue_limit">quadros</string>
     <string name="unpaired_devices_shown">Dispositivos não pareados exibidos</string>
     <string name="unpaired_devices_hidden">Dispositivos não pareados ocultos</string>
