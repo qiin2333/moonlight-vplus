@@ -1561,7 +1561,7 @@
 
     <!-- Output Buffer Queue Limit -->
     <string name="title_seekbar_output_buffer_queue_limit">Decoded frame queue</string>
-    <string name="summary_seekbar_output_buffer_queue_limit">Automatic uses 2 frames. In Precise Sync, repeated bursts with reliable host timestamps temporarily allow 3. Selecting 1–5 sets a fixed maximum. A limit of 1 may be unstable on some devices.</string>
+    <string name="summary_seekbar_output_buffer_queue_limit">Choose Automatic for a balance of smooth video and responsive controls.</string>
     <string name="suffix_seekbar_output_buffer_queue_limit">frames</string>
     <string name="title_force_mtk_max_operating_rate">Force MediaTek decoder maximum rate (Experimental)</string>
     <string name="summary_force_mtk_max_operating_rate">Compatibility override for MediaTek decoders only. It may reduce latency on some devices, but can cause severe delay on others. Leave off unless testing a known MediaTek decoder issue.</string>

@@ -1232,7 +1232,7 @@
     <string name="notification_channel_name">Служба трансляции</string>
     <string name="notification_channel_desc">Поддержание связи, когда Moonlight работает в фоне</string>
     <string name="title_seekbar_output_buffer_queue_limit">Очередь кадров</string>
-    <string name="summary_seekbar_output_buffer_queue_limit">В автоматическом режиме предел — 2 кадра. При точной синхронизации он временно возрастает до 3, если кадры регулярно поступают группами и метки времени хоста надёжны. Значения от 1 до 5 задают фиксированный предел. На некоторых устройствах значение 1 может работать нестабильно.</string>
+    <string name="summary_seekbar_output_buffer_queue_limit">Рекомендуем автоматический режим для плавного видео и отзывчивого управления.</string>
     <string name="suffix_seekbar_output_buffer_queue_limit">кадр.</string>
     <string name="title_force_mtk_max_operating_rate">Макс. скорость MediaTek (эксп.)</string>
     <string name="summary_force_mtk_max_operating_rate">Только для декодеров MediaTek. Может снизить задержку на одних устройствах и сильно повысить на других. Включайте лишь для проверки известной проблемы MediaTek.</string>
