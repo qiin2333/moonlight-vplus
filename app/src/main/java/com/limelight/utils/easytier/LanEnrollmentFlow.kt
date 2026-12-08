@@ -9,15 +9,55 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
+import java.security.cert.X509Certificate
 
 /** Presents one LAN enrollment and its optional host approval in the Activity that owns it. */
 internal class LanEnrollmentFlow(private val activity: Activity, private val scope: CoroutineScope,
                                  private val inForeground: () -> Boolean) {
+    private data class Approval(val certificate: X509Certificate, val code: String, val until: Long)
+
+    companion object {
+        private const val APPROVAL_WAIT_MS = 180_000L
+        // Both Activities run on Main. Keep the latest request available from host details.
+        private val approvals = MutableStateFlow<Map<String, Approval>>(emptyMap())
+    }
+
     private fun canPresent() = inForeground() && !activity.isFinishing && !activity.isDestroyed
+
+    fun approvalMessage(uuid: String, certificate: X509Certificate): String? {
+        val approval = approvals.value[uuid]?.takeIf { it.certificate == certificate } ?: return null
+        return formatApproval(approval)
+    }
+
+    private fun formatApproval(approval: Approval): String =
+        if (SystemClock.elapsedRealtime() >= approval.until) activity.getString(R.string.lan_enrollment_expired)
+        else activity.getString(R.string.lan_enrollment_approval, approval.code)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun approvalUpdates(uuid: String, certificate: X509Certificate) = approvals
+        .map { it[uuid]?.takeIf { approval -> approval.certificate == certificate } }
+        .distinctUntilChanged()
+        .transformLatest { approval ->
+            if (approval == null) {
+                emit(null)
+                return@transformLatest
+            }
+            val remaining = approval.until - SystemClock.elapsedRealtime()
+            if (remaining > 0) {
+                emit(activity.getString(R.string.lan_enrollment_approval, approval.code))
+                delay(remaining)
+            }
+            emit(activity.getString(R.string.lan_enrollment_expired))
+        }
 
     fun dismissConfirmation() {
         pendingLanEnrollment?.dismissConfirmation()
@@ -40,6 +80,7 @@ internal class LanEnrollmentFlow(private val activity: Activity, private val sco
 
     fun start(
         uuid: String,
+        certificate: X509Certificate,
         replacePending: Boolean = false,
         onActivation: ((Int) -> Unit)? = null,
         onApproval: ((String?) -> Unit)? = null,
@@ -53,18 +94,25 @@ internal class LanEnrollmentFlow(private val activity: Activity, private val sco
             current?.job?.cancel()
             val pendingEnrollment = PendingLanEnrollment(uuid, onApproval)
             pendingEnrollment.job = launch(start = CoroutineStart.LAZY) {
-                val deadline = SystemClock.elapsedRealtime() + 180_000
+                val deadline = SystemClock.elapsedRealtime() + APPROVAL_WAIT_MS
                 var reportedPending = false
                 var resultMessage = R.string.lan_pair_local_available
                 try {
                     do {
                         try {
                             resultMessage = if (runInterruptible(Dispatchers.IO) { attempt() }) {
+                                if (approvals.value[uuid]?.certificate == certificate) {
+                                    approvals.value -= uuid
+                                }
                                 R.string.lan_pair_direct_ready
                             } else R.string.lan_pair_local_available
                             break
                         } catch (pending: LanEnrollmentClient.ApprovalRequired) {
                             resultMessage = R.string.lan_pair_direct_pending
+                            val previous = approvals.value[uuid]
+                            if (previous?.certificate != certificate || previous.code != pending.code) {
+                                approvals.value += uuid to Approval(certificate, pending.code, deadline)
+                            }
                             if (!canPresent()) {
                                 if (!reportedPending) {
                                     onActivation?.invoke(resultMessage)
@@ -97,7 +145,7 @@ internal class LanEnrollmentFlow(private val activity: Activity, private val sco
                 }
                 onActivation?.invoke(
                     if (resultMessage == R.string.lan_pair_direct_pending && SystemClock.elapsedRealtime() >= deadline) {
-                        R.string.lan_pair_local_available
+                        R.string.lan_enrollment_expired
                     } else resultMessage
                 )
             }
@@ -114,7 +162,7 @@ internal class LanEnrollmentFlow(private val activity: Activity, private val sco
                 .setTitle(R.string.lan_enrollment_approval_title)
                 .setMessage(message)
                 .setCancelable(false)
-                .setNegativeButton(android.R.string.cancel) { _, _ ->
+                .setNegativeButton(R.string.lan_enrollment_later) { _, _ ->
                     pending.job.cancel()
                     onActivation?.invoke(R.string.lan_pair_local_available)
                 }

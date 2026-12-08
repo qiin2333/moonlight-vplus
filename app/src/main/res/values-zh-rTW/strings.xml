@@ -377,7 +377,8 @@
     <string name="nettest_title_waiting">正在測試網路連線</string>
     <string name="pcview_menu_test_network">測試網路連線</string>
     <string name="pcview_menu_header_unknown">正在重新整理</string>
-    <string name="pcview_menu_header_offline">離線</string>
+    <string name="pcview_menu_header_offline">目前未連通</string>
+    <string name="easytier_panel_title">手動組網</string>
     <string name="pcview_menu_header_online">線上</string>
     <string name="perf_overlay_netlatency">平均網路延時：%1$d ms (抖動：%2$d ms)</string>
     <string name="perf_overlay_streamdetails">視訊串流：%1$s %2$.2f FPS</string>

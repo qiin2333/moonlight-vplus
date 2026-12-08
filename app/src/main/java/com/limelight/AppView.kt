@@ -101,6 +101,8 @@ import com.limelight.utils.easytier.LanDirectRuntime
 import com.limelight.utils.easytier.LanEnrollmentClient
 import com.limelight.utils.easytier.LanEnrollmentFlow
 import com.limelight.utils.easytier.LanEnrollmentNetwork
+import com.limelight.utils.easytier.LanEnrollmentStore
+import com.limelight.utils.easytier.LanEnrolledHostRoute
 import com.limelight.utils.ShortcutHelper
 import com.limelight.utils.SoftBackgroundColorExtractor
 import com.limelight.utils.SpinnerDialog
@@ -116,6 +118,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -219,6 +222,8 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
     private val lanEnrollment = LanEnrollmentFlow(this, uiScope) { inForeground }
     private var lanEnrollmentStarted = false
     private var lanApprovalDismissed = false
+    private var lanApprovalText: String? = null
+    private var lanEnrollmentResult: Int? = null
     private var pollingCollectJob: Job? = null
     private var sessionReachabilityJob: Job? = null
     private var nextSessionCheckMs = 0L
@@ -528,24 +533,69 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
     }
 
     private fun beginLanEnrollment(details: ComputerDetails, route: HostRoute?) {
+        val certificate = details.serverCert ?: return
         if (!inForeground || lanEnrollmentStarted || !LanDirectRuntime.isFeatureEnabled() ||
-            details.serverCert == null || details.pairState == PairingManager.PairState.NOT_PAIRED ||
-            intent.getBooleanExtra(NEW_PAIR_EXTRA, false) || intent.getBooleanExtra(STRICT_DIRECT_EXTRA, false)) return
+            details.pairState == PairingManager.PairState.NOT_PAIRED || intent.getBooleanExtra(STRICT_DIRECT_EXTRA, false)) return
         lanEnrollmentStarted = true
+        if (intent.getBooleanExtra(NEW_PAIR_EXTRA, false)) {
+            // PcView owns the fresh PIN enrollment. Wait for the phone to save the grant.
+            uiScope.launch {
+                val pending = launch {
+                    lanEnrollment.approvalUpdates(uuidString, certificate).collect(::showLanApprovalMessage)
+                }
+                try {
+                    LanEnrollmentStore.activeRevisions.first { revisions ->
+                        revisions.containsKey(uuidString) && withContext(Dispatchers.IO) {
+                            LanEnrolledHostRoute.hasEnrollment(applicationContext, details)
+                        }
+                    }
+                    if (managerBinder?.getComputerSnapshot(uuidString)?.serverCert == certificate) {
+                        showLanEnrollmentResult(R.string.lan_pair_direct_ready)
+                    }
+                } finally {
+                    pending.cancel()
+                }
+            }
+            return
+        }
         val target = route?.let(details::forRoute) ?: details
-        lanEnrollment.start(uuidString, onApproval = ::showLanApproval) {
+        var wasEnrolled: Boolean? = null
+        lanEnrollment.start(uuidString, certificate, onApproval = ::showLanApproval, onActivation = { message ->
+            if (managerBinder?.getComputerSnapshot(uuidString)?.serverCert == certificate &&
+                (message == R.string.lan_enrollment_expired ||
+                    (message == R.string.lan_pair_direct_ready && wasEnrolled == false))) {
+                showLanEnrollmentResult(message)
+            }
+        }) {
+            if (wasEnrolled == null) wasEnrolled = LanEnrolledHostRoute.hasEnrollment(applicationContext, target)
             LanEnrollmentClient.enrollPairedHost(applicationContext, target,
                 PlatformBinding.getCryptoProvider(applicationContext))
         }
     }
 
+    private fun showLanEnrollmentResult(message: Int) {
+        lanEnrollmentResult = message
+        lanApprovalDismissed = false
+        showLanApproval(null)
+    }
+
     private fun showLanApproval(code: String?) {
+        showLanApprovalMessage(code?.let { getString(R.string.lan_enrollment_approval, it) })
+    }
+
+    private fun showLanApprovalMessage(message: String?) {
+        lanApprovalText = message
+        renderLanEnrollmentNotice()
+    }
+
+    private fun renderLanEnrollmentNotice() {
         val banner = findViewById<View>(R.id.lanApprovalNotice)
-        if (code == null || lanApprovalDismissed || !inForeground) {
+        val message = lanApprovalText ?: lanEnrollmentResult?.let { getString(it) }
+        if (message == null || lanApprovalDismissed || !inForeground) {
             banner.visibility = View.GONE
             return
         }
-        findViewById<TextView>(R.id.lanApprovalMessage).text = getString(R.string.lan_enrollment_approval, code)
+        findViewById<TextView>(R.id.lanApprovalMessage).text = message
         banner.visibility = View.VISIBLE
     }
 
@@ -800,7 +850,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         setContentView(R.layout.activity_app_view)
         findViewById<View>(R.id.lanApprovalDismiss).setOnClickListener {
             lanApprovalDismissed = true
-            showLanApproval(null)
+            renderLanEnrollmentNotice()
         }
 
         // Initialize background image views
@@ -1875,6 +1925,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
 
         inForeground = true
         managerBinder?.setForegroundComputer(uuidString)
+        renderLanEnrollmentNotice()
         refreshScreenCombinationModeFromPreferences()
         startComputerUpdates()
         scheduleDisplayCheck()

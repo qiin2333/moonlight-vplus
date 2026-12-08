@@ -14,7 +14,7 @@
 
     <!-- PC view menu entries -->
     <string name="pcview_menu_header_online">Online</string>
-    <string name="pcview_menu_header_offline">Offline</string>
+    <string name="pcview_menu_header_offline">Not currently reachable</string>
     <string name="pcview_menu_header_unknown">Refreshing</string>
     <string name="pcview_menu_app_list">View All Apps</string>
 
@@ -2143,7 +2143,7 @@ Tap again to replace it.</string>
     <string name="wheel_select_group_title">Select Group Button</string>
     <string name="wheel_new_group_created">New group button created and linked. Configure it next.</string>
     <string name="wheel_section_title">Section %1$d</string>
-    <string name="easytier_panel_title">EasyTier</string>
+    <string name="easytier_panel_title">Manual networking</string>
     <string name="easytier_status_running">Running</string>
     <string name="easytier_status_stopped">Stopped or connecting</string>
     <string name="easytier_pill_running">Running</string>
