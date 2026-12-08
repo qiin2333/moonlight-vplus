@@ -4236,16 +4236,21 @@ class StreamSettings : ThemedAppCompatActivity() {
                 PackageManager.FEATURE_TOUCHSCREEN
             )
             val touchMode = modeStore.touchState(hasTouchscreen)
+            val desktopModeSupported = PreferenceConfiguration.supportsDesktopMouseMode(requireContext())
+            val desktopModeEnabled = prefs.getBoolean(
+                PreferenceConfiguration.ABSOLUTE_MOUSE_MODE_PREF_STRING, false
+            )
             val externalMouseMode = ExternalMouseMode.resolve(
                 externalMouseSelected = touchMode.nativeMousePointer,
-                desktopModeSupported = PreferenceConfiguration.supportsDesktopMouseMode(requireContext()),
-                desktopModeEnabled = prefs.getBoolean(
-                    PreferenceConfiguration.ABSOLUTE_MOUSE_MODE_PREF_STRING, false
-                ),
+                desktopModeSupported = desktopModeSupported,
+                desktopModeEnabled = desktopModeEnabled,
             )
-            val usesSystemPointer = externalMouseMode == ExternalMouseMode.SYSTEM_POINTER
+            // Pre-Oreo and SHIELD devices keep the system pointer without exposing the remote
+            // desktop switch, so the hint must only name a control the user can actually turn off.
+            val conflictsWithRemoteDesktop = externalMouseMode == ExternalMouseMode.SYSTEM_POINTER &&
+                desktopModeSupported && desktopModeEnabled
             touchpad.setSummary(
-                if (prefs.getBoolean("checkbox_optimize_hardware_touchpad", false) && usesSystemPointer) {
+                if (prefs.getBoolean("checkbox_optimize_hardware_touchpad", false) && conflictsWithRemoteDesktop) {
                     R.string.summary_optimize_hardware_touchpad_system_pointer
                 } else {
                     R.string.summary_optimize_hardware_touchpad
