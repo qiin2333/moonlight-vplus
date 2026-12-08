@@ -1626,7 +1626,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             externalMouseSelected = latest.enableNativeMousePointer
         )
         prefConfig.refreshControllerMotionPreferencesFrom(latest)
-        prefConfig.hardwareTouchpadAxisCorrection = latest.hardwareTouchpadAxisCorrection
+        prefConfig.refreshHardwareTouchpadPreferencesFrom(latest)
     }
 
     private fun refreshDesktopMouseMode(

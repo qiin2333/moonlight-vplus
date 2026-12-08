@@ -50,6 +50,12 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         gamepadMotionSensorsFallbackToDevice = latest.gamepadMotionSensorsFallbackToDevice
     }
 
+    internal fun refreshHardwareTouchpadPreferencesFrom(latest: PreferenceConfiguration) {
+        optimizeHardwareTouchpad = latest.optimizeHardwareTouchpad
+        hardwareTouchpadAxisCorrection = latest.hardwareTouchpadAxisCorrection
+        hardwareTouchpadPointerSpeedPercent = latest.hardwareTouchpadPointerSpeedPercent
+    }
+
     enum class FormatOption {
         AUTO,
         FORCE_PYROWAVE,
