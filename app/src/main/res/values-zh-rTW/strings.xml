@@ -865,7 +865,7 @@
     <string name="title_checkbox_rotable_screen">跟隨裝置旋轉</string>
     <string name="summary_checkbox_rotable_screen">在裝置切換直向或橫向時自動同步旋轉串流版面。</string>
     <string name="title_seekbar_output_buffer_queue_limit">解碼影格佇列</string>
-    <string name="summary_seekbar_output_buffer_queue_limit">「自動」感知串流節奏的細微變化，適應性調整，兼顧畫面流暢與操控反應。</string>
+    <string name="summary_seekbar_output_buffer_queue_limit">「自動」感知串流節奏的細微變化，適應性調整，兼顧畫面流暢與操控反應。\n手動設為 1 個影格時，部分裝置的畫面可能不穩定。</string>
     <string name="title_capability_diagnostic">視訊能力報告</string>
     <string name="summary_capability_diagnostic">查看本機解碼器、HDR 格式、顯示模式和色彩能力。</string>
     <string name="title_extreme_resume">在背景保持串流連線</string>

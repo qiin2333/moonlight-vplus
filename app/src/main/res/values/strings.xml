@@ -1561,7 +1561,7 @@
 
     <!-- Output Buffer Queue Limit -->
     <string name="title_seekbar_output_buffer_queue_limit">Decoded frame queue</string>
-    <string name="summary_seekbar_output_buffer_queue_limit">Automatic senses subtle shifts in the rhythm of your stream and adapts for smooth motion and responsive controls.</string>
+    <string name="summary_seekbar_output_buffer_queue_limit">Automatic senses subtle shifts in the rhythm of your stream and adapts for smooth motion and responsive controls.\nA fixed limit of 1 frame may cause unstable playback on some devices.</string>
     <string name="suffix_seekbar_output_buffer_queue_limit">frames</string>
     <string name="title_force_mtk_max_operating_rate">Force MediaTek decoder maximum rate (Experimental)</string>
     <string name="summary_force_mtk_max_operating_rate">Compatibility override for MediaTek decoders only. It may reduce latency on some devices, but can cause severe delay on others. Leave off unless testing a known MediaTek decoder issue.</string>

@@ -1272,7 +1272,7 @@
 
     <!-- 输出缓冲区队列大小 -->
     <string name="title_seekbar_output_buffer_queue_limit">解码帧队列</string>
-    <string name="summary_seekbar_output_buffer_queue_limit">「自动」感知串流节奏的细微变化，自适应调校，让画面流畅、操控跟手。</string>
+    <string name="summary_seekbar_output_buffer_queue_limit">「自动」感知串流节奏的细微变化，自适应调校，让画面流畅、操控跟手。\n手动设为 1 帧时，部分设备的画面可能不稳定。</string>
     <string name="suffix_seekbar_output_buffer_queue_limit">帧</string>
 
     <!-- 屏幕组合模式 -->
