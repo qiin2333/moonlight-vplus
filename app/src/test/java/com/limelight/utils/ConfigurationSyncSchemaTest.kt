@@ -56,6 +56,8 @@ class ConfigurationSyncSchemaTest {
             "checkbox_shizuku_keyboard_accessibility",
             "checkbox_show_audio_haptics_card",
             "checkbox_show_display_settings_card",
+            PreferenceConfiguration.HARDWARE_TOUCHPAD_AXIS_CORRECTION_PREF_STRING,
+            "checkbox_optimize_hardware_touchpad",
         ).forEach { key ->
             assertTrue("Expected portable key: $key", ConfigurationSyncManager.isPortableDefaultPreferenceKey(key))
         }

@@ -87,6 +87,7 @@ import com.limelight.ui.showAppInfoSheet
 import rikka.shizuku.Shizuku
 import com.limelight.utils.AppTheme
 import com.limelight.LimeLog
+import com.limelight.BuildConfig
 import com.limelight.PcView
 import com.limelight.R
 import com.limelight.nvstream.http.AdaptiveBitrateService
@@ -4162,6 +4163,14 @@ class StreamSettings : ThemedAppCompatActivity() {
                 refreshModeSelectors()
             }
             if (changedKey == null || changedKey in setOf(
+                    "checkbox_optimize_hardware_touchpad",
+                    PreferenceConfiguration.ABSOLUTE_MOUSE_MODE_PREF_STRING,
+                    PreferenceConfiguration.ENABLE_NATIVE_MOUSE_POINTER_PREF_STRING,
+                    PreferenceConfiguration.NATIVE_MOUSE_MODE_PRESET_PREF_STRING,
+                )) {
+                updateTouchpadPreferences()
+            }
+            if (changedKey == null || changedKey in setOf(
                     "checkbox_adaptive_bitrate", "list_abr_mode",
                     PreferenceConfiguration.BITRATE_PREF_STRING,
                     PreferenceConfiguration.ENABLE_METERED_BITRATE_PREF_STRING,
@@ -4211,6 +4220,37 @@ class StreamSettings : ThemedAppCompatActivity() {
                 visibilityController.refreshSearch()
                 refreshSearchPresentation()
             }
+        }
+
+        /** The touchpad rows depend on the parent switch and on the effective mouse pointer mode. */
+        private fun updateTouchpadPreferences() {
+            val prefs = preferenceManager.sharedPreferences ?: return
+            // Root builds route touchpads through the evdev capture provider, which has no axis swap.
+            updateRuntimeVisibility(
+                findPreference(PreferenceConfiguration.HARDWARE_TOUCHPAD_AXIS_CORRECTION_PREF_STRING),
+                !BuildConfig.ROOT_BUILD,
+            )
+
+            val touchpad = findPreference<CheckBoxPreference>("checkbox_optimize_hardware_touchpad") ?: return
+            val hasTouchscreen = requireContext().packageManager.hasSystemFeature(
+                PackageManager.FEATURE_TOUCHSCREEN
+            )
+            val touchMode = modeStore.touchState(hasTouchscreen)
+            val externalMouseMode = ExternalMouseMode.resolve(
+                externalMouseSelected = touchMode.nativeMousePointer,
+                desktopModeSupported = PreferenceConfiguration.supportsDesktopMouseMode(requireContext()),
+                desktopModeEnabled = prefs.getBoolean(
+                    PreferenceConfiguration.ABSOLUTE_MOUSE_MODE_PREF_STRING, false
+                ),
+            )
+            val usesSystemPointer = externalMouseMode == ExternalMouseMode.SYSTEM_POINTER
+            touchpad.setSummary(
+                if (prefs.getBoolean("checkbox_optimize_hardware_touchpad", false) && usesSystemPointer) {
+                    R.string.summary_optimize_hardware_touchpad_system_pointer
+                } else {
+                    R.string.summary_optimize_hardware_touchpad
+                }
+            )
         }
 
         private fun updateHapticsPreferences() {
