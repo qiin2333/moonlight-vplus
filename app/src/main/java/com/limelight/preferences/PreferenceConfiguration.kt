@@ -785,6 +785,10 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         internal const val FULL_RANGE_PREF_STRING = "checkbox_full_range"
         private const val GAMEPAD_TOUCHPAD_AS_MOUSE_PREF_STRING = "checkbox_gamepad_touchpad_as_mouse"
         private const val GAMEPAD_MOTION_SENSORS_PREF_STRING = "checkbox_gamepad_motion_sensors"
+        private const val GAMEPAD_MOTION_SENSORS_ANDROID12_MIGRATION_PREF_STRING =
+            "gamepad_motion_sensors_android12_opt_in_migrated"
+        internal const val GAMEPAD_MOTION_SENSORS_ANDROID12_CONFIRMED_PREF_STRING =
+            "gamepad_motion_sensors_android12_opt_in_confirmed"
         private const val GAMEPAD_MOTION_FALLBACK_PREF_STRING = "checkbox_gamepad_motion_fallback"
 
         // 陀螺仪偏好设置
@@ -1367,6 +1371,8 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
 
         /** Settings owned by this reader that have no persistent row in preferences.xml. */
         internal val nonXmlResetPreferenceKeys = setOf(
+            GAMEPAD_MOTION_SENSORS_ANDROID12_MIGRATION_PREF_STRING,
+            GAMEPAD_MOTION_SENSORS_ANDROID12_CONFIRMED_PREF_STRING,
             SCREEN_DS5_TOUCHPAD_ZONE_RECT_PREF_STRING,
             LEGACY_RES_FPS_PREF_STRING,
             LEGACY_ENABLE_51_SURROUND_PREF_STRING,
@@ -1523,6 +1529,32 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
                 // We need to write small icon mode's default to disk for the settings page to display
                 // the current state of the option properly
                 prefs.edit().putBoolean(SMALL_ICONS_PREF_STRING, getDefaultSmallMode(context)).apply()
+            }
+
+            if (InputDeviceSensorPolicy.isSupported(Build.VERSION.SDK_INT) &&
+                !InputDeviceSensorPolicy.isStable(Build.VERSION.SDK_INT)
+            ) {
+                val migrationComplete = prefs.getBoolean(
+                    GAMEPAD_MOTION_SENSORS_ANDROID12_MIGRATION_PREF_STRING,
+                    false
+                )
+                val confirmedInApp = prefs.getBoolean(
+                    GAMEPAD_MOTION_SENSORS_ANDROID12_CONFIRMED_PREF_STRING,
+                    false
+                )
+                if (!migrationComplete ||
+                    (prefs.getBoolean(GAMEPAD_MOTION_SENSORS_PREF_STRING, false) && !confirmedInApp)
+                ) {
+                    // Android 12/12L has a framework hotplug crash in InputDeviceSensorManager.
+                    // Keep the opt-in visible, but default it off until the user confirms it in-app.
+                    // The confirmation marker is device-local, so a restored portable preference
+                    // cannot enable the risky path by itself.
+                    // https://cs.android.com/android/_/android/platform/frameworks/base/+/8970010a5e9f3dc5c069f56b4147552accfcbbeb
+                    prefs.edit()
+                        .putBoolean(GAMEPAD_MOTION_SENSORS_PREF_STRING, false)
+                        .putBoolean(GAMEPAD_MOTION_SENSORS_ANDROID12_MIGRATION_PREF_STRING, true)
+                        .apply()
+                }
             }
 
             // This must happen after the preferences migration to ensure the preferences are populated

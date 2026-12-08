@@ -97,6 +97,8 @@ class SettingsResetManagerTest {
             .putBoolean("checkbox_enable_mic", true).putFloat("gyro_sensitivity_multiplier", 3f)
             .putBoolean("checkbox_show_QuickKeyCard", true)
             .putBoolean("checkbox_enable_native_mouse_pointer", true)
+            .putBoolean("gamepad_motion_sensors_android12_opt_in_migrated", true)
+            .putBoolean("gamepad_motion_sensors_android12_opt_in_confirmed", true)
             .putString("string_screen_ds5_touchpad_zone_rect", "0.1,0.1,0.3,0.3")
             .putString("background_source", "api").putString("background_image_type", "api")
             .putLong("current_config_id", 82L)
@@ -143,7 +145,9 @@ class SettingsResetManagerTest {
             runBlocking { SettingsResetManager.reset(context) {} }
             assertConfigurationEquals(expected, PreferenceConfiguration.readPreferences(context))
             val baselineDefaults = PreferenceManager.getDefaultSharedPreferences(baseline).all
-            listOf("string_screen_ds5_touchpad_zone_rect").forEach {
+            listOf("gamepad_motion_sensors_android12_opt_in_migrated",
+                "gamepad_motion_sensors_android12_opt_in_confirmed",
+                "string_screen_ds5_touchpad_zone_rect").forEach {
                 assertEquals("Device default differs for $it", baselineDefaults[it], defaults.all[it])
             }
             assertEquals(preservedDefaults, defaults.all.filterKeys { it in preservedDefaultKeys })
