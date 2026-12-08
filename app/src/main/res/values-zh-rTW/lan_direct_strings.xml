@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lan_direct_connect_title">正在連線</string>
+    <string name="lan_direct_connect_message">正在建立直連…</string>
+    <string name="lan_direct_connect_failed">目前無法連到這台主機</string>
+    <string name="lan_direct_busy">已有直連正在使用。請結束目前的串流或關閉應用程式清單再試。</string>
+    <string name="lan_direct_retry_probe">重新探測</string>
+    <string name="lan_direct_retry_action">重試</string>
+    <string name="lan_direct_retry_open_list">重試開啟應用程式清單</string>
+    <string name="lan_direct_retry_message">請檢查兩端網路和主機電源，也可以換個網路再試。</string>
+    <string name="lan_direct_probe_running">正在探測直連…</string>
+    <string name="lan_direct_probe_ready">直連已就緒</string>
+    <string name="lan_direct_active_route">遠端直連</string>
+    <string name="lan_direct_status_ready">遠端直連已啟用</string>
+    <string name="lan_direct_status_unavailable">遠端直連尚未啟用。請回到同一區域網路，在 V+ 開啟這台主機完成設定。</string>
+    <string name="lan_pair_direct_ready">遠端直連已啟用，可以離開此網路。</string>
+    <string name="lan_pair_direct_pending">已配對，正在等待 Sunshine 確認遠端直連。</string>
+    <string name="lan_pair_local_available">已配對，可繼續在同一網路串流。遠端直連尚未啟用。</string>
+    <string name="easytier_remote_streaming_tip_label">遠端串流說明</string>
+    <string name="easytier_remote_streaming_tip">支援遠端直連的主機，在同一網路配對一次後，即可在其他網路點選主機卡片串流，無需在這裡啟動 EasyTier。</string>
+    <string name="lan_enrollment_approval_title">允許此裝置遠端直連</string>
+    <string name="lan_enrollment_approval">請在 Sunshine 確認一次，核對碼 %1$s。設定完成前請保持在同一區域網路。</string>
+    <string name="lan_enrollment_expired">等待確認逾時。請回到同一區域網路，重新開啟這台主機以提出確認請求。</string>
+    <string name="lan_enrollment_later">稍後</string>
+</resources>

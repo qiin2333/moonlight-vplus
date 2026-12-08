@@ -643,7 +643,7 @@
     <string name="sunshine_webui_auth_pass_hint">密码</string>
     <string name="about_dialog_official_site">访问官网</string>
     <string name="pcview_menu_header_unknown">刷新中</string>
-    <string name="pcview_menu_header_offline">离线</string>
+    <string name="pcview_menu_header_offline">当前未连通</string>
     <string name="pcview_menu_header_online">在线</string>
     <string name="resolution_prefix_native">原生</string>
     <string name="text_native_res_dialog">流媒体服务器可能不支持原始分辨率或者 FPS。您可能需要手动为主机配置匹配的自定义显示模式。
@@ -2069,7 +2069,7 @@
     <string name="wheel_select_group_title">选择一个组按键</string>
     <string name="wheel_new_group_created">新组按键已创建并关联，请进行配置</string>
     <string name="wheel_section_title">分区 %1$d</string>
-    <string name="easytier_panel_title">EasyTier 控制面板</string>
+    <string name="easytier_panel_title">手动组网</string>
     <string name="easytier_status_running">服务正在运行</string>
     <string name="easytier_status_stopped">服务未运行或正在连接</string>
     <string name="easytier_pill_running">运行</string>

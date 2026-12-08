@@ -1732,7 +1732,7 @@
     <string name="wheel_select_group_title">Выберите группу</string>
     <string name="wheel_new_group_created">Группа создана и привязана. Настройте её.</string>
     <string name="wheel_section_title">Сектор %1$d</string>
-    <string name="easytier_panel_title">EasyTier</string>
+    <string name="easytier_panel_title">Ручная настройка сети</string>
     <string name="easytier_status_running">Работает</string>
     <string name="easytier_status_stopped">Остановлен или подключается</string>
     <string name="easytier_pill_running">Работает</string>
