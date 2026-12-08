@@ -108,7 +108,7 @@
     <string name="summary_checkbox_disable_warnings">Desativa as mensagens de aviso de conexão no ecrã durante a transmissão</string>
     <string name="summary_disable_frame_drop">Talvez reduza o micro-stuttering em alguns aparelhos, mas pode aumentar a latência</string>
     <string name="summary_video_format">Não sabe qual escolher? Use Automático. O HEVC é recomendado para a maioria dos dispositivos modernos e normalmente equilibra qualidade de imagem, largura de banda e HDR. O AV1 pode poupar largura de banda se for suportado pelas duas partes, mas pode ter maior latência de descodificação em alguns dispositivos. O H.264 tem a melhor compatibilidade, mas requer mais largura de banda e não suporta HDR.</string>
-    <string name="title_enable_hdr">Ativar HDR (Experimental)</string>
+    <string name="title_enable_hdr">Ativar HDR</string>
     <string name="summary_full_range">Isso causará perda de detalhes em áreas claras e escuras se o seu aparelho não exibir corretamente todo o conteúdo de vídeo em cores.</string>
     <string name="title_disable_frame_drop">Nunca dropar quadros</string>
     <string name="title_enable_post_stream_toast">Mostrar aviso de latência após terminar a transmissão</string>
@@ -213,7 +213,7 @@
     <string name="error_manager_not_running">O serviço ComputerManager não está em execução. Aguarde alguns segundos ou reinicie a app..</string>
     <string name="error_unknown_host">Falha ao encontrar o host</string>
     <string name="title_setup_guide">Guia de configuração</string>
-    <string name="title_full_range">Forçar vídeo de gama completa de cores (Experimental)</string>
+    <string name="title_full_range">Forçar vídeo de gama completa de cores</string>
     <string name="conn_establishing_title">Estabelecendo Conexão</string>
     <string name="conn_establishing_msg">Iniciando a conexão</string>
     <string name="addpc_fail">Não foi possível conectar ao computador especificado. Certifique-se de que as portas necessárias sejam permitidas pelo firewall.</string>
@@ -420,7 +420,7 @@
     <string name="toast_controller_type_changed">O tipo de gamepad pode ter mudado devido à emulação do sensor de movimento</string>
     
     <!-- Video format -->
-    <string name="videoformat_av1always">Preferir AV1 (Experimental)</string>
+    <string name="videoformat_av1always">Preferir AV1</string>
     <string name="videoformat_h264always">Preferir H.264</string>
     <string name="pacing_experimental_low_latency">Latência ultrabaixa (experimental)</string>
     <string name="pacing_precise_sync">Ritmo de frames preciso (recomendado)</string>

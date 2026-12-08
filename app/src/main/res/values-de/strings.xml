@@ -188,7 +188,7 @@
     <string name="summary_disable_frame_drop">Kann das Mikro-Ruckeln auf einigen Geräten reduzieren, allerdings erhöht dies gleichzeitig die Latenz</string>
     <string name="title_video_format">HEVC Einstellungen ändern</string>
     <string name="summary_video_format">Unsicher, was du wählen sollst? Verwende „Automatisch“. HEVC wird für die meisten modernen Geräte empfohlen und bietet meist ein gutes Gleichgewicht aus Bildqualität, Bandbreite und HDR; AV1 kann bei Unterstützung auf beiden Seiten Bandbreite sparen, verursacht auf manchen Geräten aber eine höhere Dekodierlatenz; H.264 ist am kompatibelsten, benötigt jedoch mehr Bandbreite und unterstützt kein HDR.</string>
-    <string name="title_enable_hdr">HDR aktivieren (experimentell)</string>
+    <string name="title_enable_hdr">HDR aktivieren</string>
     <string name="summary_enable_hdr">HDR-Streaming sofern dies von der Host-GPU unterstützt wird. HDR erfordert eine GPU der GTX 1000 Serie oder neuer.</string>
     <string name="title_enable_post_stream_toast">Zeige Latenz-Informationen nach dem Streaming</string>
     <string name="summary_enable_post_stream_toast">Anzeige einer Informationsmeldung über die Latenz nach dem Ende des Streams</string>
@@ -249,7 +249,7 @@
     <string name="frame_conversion_error">Der Host-PC hat einen schwerwiegenden Videocodierungsfehler gemeldet.
 \n
 \nVersuchen Sie, den HDR-Modus zu deaktivieren, die Streaming-Auflösung zu ändern oder die Bildschirmauflösung des Host-PCs zu ändern.</string>
-    <string name="videoformat_av1always">Immer AV1 verwenden (Experimentell)</string>
+    <string name="videoformat_av1always">Immer AV1 verwenden</string>
     <string name="title_checkbox_gamepad_motion_sensors">Erlaube Benutzen von Gamepad Bewegungssensoren</string>
     <string name="videoformat_h264always">Immer H.264 verwenden</string>
     <string name="fps_suffix_fps">FPS</string>
