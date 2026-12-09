@@ -531,8 +531,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
         notificationOverlayManager = NotificationOverlayManager(
             findViewById(R.id.notificationOverlay),
+            findViewById(R.id.notificationContent),
             findViewById(R.id.notificationText)
-        ) { prefConfig.bitrate }
+        )
         controllerShortcutHintView = findViewById(R.id.controllerShortcutHint)
 
         micButton = findViewById(R.id.micButton)
@@ -1884,7 +1885,6 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         performanceOverlayManager?.applyRequestedVisibility()
         jitterMonitorManager?.applyVisibility()
         notificationOverlayManager.setHiding(false)
-        notificationOverlayManager.applyVisibility()
         micButton?.visibility = if (
             snapshot.microphoneButtonVisible && prefConfig.enableMic
         ) View.VISIBLE else View.GONE
@@ -2884,6 +2884,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
      * 后台恢复保留保活服务，Surface 销毁和 onStop 的先后顺序不影响该决定。
      */
     private fun stopConnection(reason: StreamStopReason) {
+        if (::notificationOverlayManager.isInitialized) notificationOverlayManager.reset()
         if (::touchInputHandler.isInitialized) {
             touchInputHandler.cancelNonRootTouchpad()
             touchInputHandler.releaseMouseNavigationButtons()
