@@ -29,7 +29,7 @@ class ControllerManager(layout: FrameLayout, context: Context) {
                 val layerElement =
                     advanceSettingView!!.findViewById<FrameLayout>(R.id.layer_2_element)
                 field = TouchController(
-                    (context as Game?)!!,
+                    context as? Game,
                     this,
                     layerElement.findViewById<View>(R.id.element_touch_view)
                 )

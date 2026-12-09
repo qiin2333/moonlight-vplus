@@ -60,7 +60,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     // 空按键
     private val context: Context = context
-    private val game: Game = context as Game
+    private val game: Game? = context as? Game
     private val handler: Handler = Handler(Looper.getMainLooper())
     private var currentToast: Toast? = null
     private val directConfigSwitch = DirectConfigSwitchState()
@@ -698,22 +698,31 @@ class ElementController(private val controllerManager: ControllerManager, layout
         val returnToGameMenu = returnToGameMenuAfterEdit
         returnToGameMenuAfterEdit = null
         changeMode(Mode.Normal)
-        controllerManager.pageSuperMenuController!!.open()
+        val activeGame = game
+        if (activeGame != null) {
+            controllerManager.pageSuperMenuController!!.open()
+        }
         val pages = controllerManager.superPagesController!!
         if (returnToGameMenu != null) {
-            game.setcurrentBackKeyMenu(Game.BackKeyMenuMode.GAME_MENU)
+            activeGame?.setcurrentBackKeyMenu(Game.BackKeyMenuMode.GAME_MENU)
             returnToGameMenu()
             return
         }
-        val returnMode = if (game.getCurrentBackKeyMenuMode() === Game.BackKeyMenuMode.NO_MENU)
+        if (activeGame == null) return
+        val returnMode = if (activeGame.getCurrentBackKeyMenuMode() === Game.BackKeyMenuMode.NO_MENU)
             Game.BackKeyMenuMode.GAME_MENU else Game.BackKeyMenuMode.CROWN_MODE
-        game.setcurrentBackKeyMenu(returnMode)
+        activeGame.setcurrentBackKeyMenu(returnMode)
         if (pages.pageNow === pages.pageNull) {
             handler.post {
                 if (mode === Mode.Normal && pages.pageNow === pages.pageNull &&
-                    game.getCurrentBackKeyMenuMode() === returnMode) pages.returnOperation()
+                    activeGame.getCurrentBackKeyMenuMode() === returnMode) pages.returnOperation()
             }
         }
+    }
+
+    fun dispose() {
+        handler.removeCallbacksAndMessages(null)
+        removeAllElementsOnScreen()
     }
 
     fun getHandler(): Handler {
@@ -741,7 +750,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
             directConfigSwitch.reset()
         } else if (action == MotionEvent.ACTION_UP) {
             val target = directConfigSwitch.takeCompletedTarget()
-            if (target != null && !game.isFinishing && !game.isDestroyed
+            val activeGame = game
+            if (target != null && activeGame != null && !activeGame.isFinishing && !activeGame.isDestroyed
                 && mode === Mode.Normal && elementsLayout.isAttachedToWindow) {
                 controllerManager.pageConfigController!!.switchDirectlyToConfig(target)
             }
@@ -862,7 +872,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     private fun detachElement(element: Element) {
         element.releaseLatchedInput()
-        if (element is SimplifyPerformance) element.destroy()
         elementsLayout.removeView(element)
     }
 
@@ -3286,15 +3295,16 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     // 添加开始滚轮按住的方法
     fun startMouseScrollHold(scrollDirection: Int) {
+        val activeGame = game ?: return
         // 立即发送一次滚轮事件（按下事件）
-        game.mouseVScroll(scrollDirection.toByte())
+        activeGame.mouseVScroll(scrollDirection.toByte())
 
         // 创建持续滚动的Runnable
         val direction = scrollDirection
         val scrollRunnable = object : Runnable {
             override fun run() {
                 // 发送重复的滚轮事件（按住事件）
-                game.mouseVScroll(direction.toByte())
+                activeGame.mouseVScroll(direction.toByte())
                 // 继续安排下一次滚动
                 handler.postDelayed(this, MOUSE_SCROLL_REPEAT_INTERVAL.toLong())
             }
@@ -3555,7 +3565,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
             return object : SendEventHandler {
                 override fun sendEvent(down: Boolean) {
                     if (down) {
-                        val enabled = game.screenDs5Touchpad.toggle()
+                        val activeGame = game ?: return
+                        val enabled = activeGame.screenDs5Touchpad.toggle()
                         val toastRes = if (enabled) R.string.toast_ds5_touchpad_on
                         else R.string.toast_ds5_touchpad_off
                         showToast(context.getString(toastRes))
@@ -3569,7 +3580,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
             return object : SendEventHandler {
                 override fun sendEvent(down: Boolean) {
                     if (down) {
-                        game.toggleVirtualKeyboard()
+                        game?.toggleVirtualKeyboard()
                     }
                 }
 
@@ -3580,7 +3591,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
             return object : SendEventHandler {
                 override fun sendEvent(down: Boolean) {
                     if (down) {
-                        game.toggleKeyboard()
+                        game?.toggleKeyboard()
                     }
                 }
 
@@ -3600,7 +3611,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
                         val allConfigIds = controllerManager.superConfigDatabaseHelper!!.queryAllConfigIds()
                         val choices = CrownConfigChoiceFactory.create(
                             controllerManager.superConfigDatabaseHelper!!, allConfigIds, currentConfigId)
-                        game.showCrownConfigPicker(choices, { choice ->
+                        game?.showCrownConfigPicker(choices, { choice ->
                             if (!choice.isSelectable || choice.configId == currentConfigId) {
                                 return@showCrownConfigPicker
                             }
@@ -3620,10 +3631,11 @@ class ElementController(private val controllerManager: ControllerManager, layout
             return object : SendEventHandler {
                 override fun sendEvent(down: Boolean) {
                     if (down) {
-                        Toast.makeText(game,
-                            if (game.getisTouchOverrideEnabled()) R.string.toast_pan_zoom_disabled_short else R.string.toast_pan_zoom_enabled_short,
+                        val activeGame = game ?: return
+                        Toast.makeText(activeGame,
+                            if (activeGame.getisTouchOverrideEnabled()) R.string.toast_pan_zoom_disabled_short else R.string.toast_pan_zoom_enabled_short,
                             Toast.LENGTH_SHORT).show()
-                        game.setisTouchOverrideEnabled(!game.getisTouchOverrideEnabled())
+                        activeGame.setisTouchOverrideEnabled(!activeGame.getisTouchOverrideEnabled())
                     }
                 }
 
@@ -3634,7 +3646,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
             return object : SendEventHandler {
                 override fun sendEvent(down: Boolean) {
                     if (down) {
-                        game.showGameMenu(null)
+                        game?.showGameMenu(null)
                     }
                 }
 
@@ -3646,7 +3658,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 override fun sendEvent(down: Boolean) {
                     if (down) {
                         buttonVibrator()
-                        game.toggleBackKeyMenuType()
+                        game?.toggleBackKeyMenuType()
                         enterEditMode()
                     }
                 }
@@ -3680,8 +3692,9 @@ class ElementController(private val controllerManager: ControllerManager, layout
             return object : SendEventHandler {
                 override fun sendEvent(down: Boolean) {
                     if (down) {
-                        game.toggleMouseMoveOnly()
-                        if (game.isMouseMoveOnlyEnabled) {
+                        val activeGame = game ?: return
+                        activeGame.toggleMouseMoveOnly()
+                        if (activeGame.isMouseMoveOnlyEnabled) {
                             showToast(context.getString(R.string.layout_page_device_text_mmo_true_text))
                         } else {
                             showToast(context.getString(R.string.layout_page_device_text_mmo_false_text))
@@ -3718,11 +3731,12 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     fun sendKeyEvent(buttonDown: Boolean, keyCode: Short) {
-        game.keyboardEvent(buttonDown, keyCode)
+        val activeGame = game ?: return
+        activeGame.keyboardEvent(buttonDown, keyCode)
         //如果map中有对应按键的runnable，则删除该按键的runnable。
         keyEventRunnableMap[keyCode]?.let { handler.removeCallbacks(it) }
         val runnable = Runnable {
-            game.keyboardEvent(buttonDown, keyCode)
+            activeGame.keyboardEvent(buttonDown, keyCode)
         }
         //把这个按键的runnable放到map中，以便这个按键重新发送的时候，重置runnable。
         keyEventRunnableMap[keyCode] = runnable
@@ -3732,10 +3746,11 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     fun sendMouseEvent(mouseId: Int, down: Boolean) {
-        game.mouseButtonEvent(mouseId, down)
+        val activeGame = game ?: return
+        activeGame.mouseButtonEvent(mouseId, down)
         mouseEventRunnableMap[mouseId]?.let { handler.removeCallbacks(it) }
         val runnable = Runnable {
-            game.mouseButtonEvent(mouseId, down)
+            activeGame.mouseButtonEvent(mouseId, down)
         }
         //把这个按键的runnable放到map中，以便这个按键重新发送的时候，重置runnable。
         mouseEventRunnableMap[mouseId] = runnable
@@ -3745,16 +3760,18 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     fun sendMouseScroll(scrollDirection: Int) {
-        game.mouseVScroll(scrollDirection.toByte())
+        val activeGame = game ?: return
+        activeGame.mouseVScroll(scrollDirection.toByte())
         val runnable = Runnable {
-            game.mouseVScroll(scrollDirection.toByte())
+            activeGame.mouseVScroll(scrollDirection.toByte())
         }
         handler.postDelayed(runnable, 50)
         handler.postDelayed(runnable, 75)
     }
 
     fun sendGamepadEvent() {
-        game.controllerHandler.reportOscState(
+        val activeGame = game ?: return
+        activeGame.controllerHandler.reportOscState(
             gamepadInputContext.inputMap.toInt(),
             gamepadInputContext.leftStickX,
             gamepadInputContext.leftStickY,
@@ -3765,7 +3782,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         )
 
         val runnable = Runnable {
-            game.controllerHandler.reportOscState(
+            activeGame.controllerHandler.reportOscState(
                 gamepadInputContext.inputMap.toInt(),
                 gamepadInputContext.leftStickX,
                 gamepadInputContext.leftStickY,
@@ -3786,7 +3803,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
     fun setGameVibrator(gameVibrator: Boolean) {
         this.gameVibrator = gameVibrator
         if (!gameVibrator) {
-            game.controllerHandler.submitLegacyDeviceRumble(0.toShort(), 0.toShort())
+            game?.controllerHandler?.submitLegacyDeviceRumble(0.toShort(), 0.toShort())
         }
     }
 
@@ -3798,11 +3815,11 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     fun gameVibrator(lowFreqMotor: Short, highFreqMotor: Short) {
         if (gameVibrator) {
-            game.controllerHandler.submitLegacyDeviceRumble(lowFreqMotor, highFreqMotor)
+            game?.controllerHandler?.submitLegacyDeviceRumble(lowFreqMotor, highFreqMotor)
         }
     }
 
     fun rumbleSingleVibrator(lowFreqMotor: Short, highFreqMotor: Short, vibratorTime: Int) {
-        game.controllerHandler.playDeviceTouchHaptic(lowFreqMotor, highFreqMotor, vibratorTime)
+        game?.controllerHandler?.playDeviceTouchHaptic(lowFreqMotor, highFreqMotor, vibratorTime)
     }
 }

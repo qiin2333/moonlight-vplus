@@ -1889,6 +1889,7 @@
     <string name="crown_store_profile_active">当前使用</string>
     <string name="crown_store_legacy_tool_summary">从旧版 .mdat 文件恢复王冠配置。</string>
     <string name="crown_store_action_open">打开</string>
+    <string name="crown_store_action_edit">编辑</string>
     <string name="crown_store_action_import_package">导入分享包</string>
     <string name="crown_store_action_refresh">刷新一下</string>
     <string name="crown_store_search_hint">搜索王冠</string>

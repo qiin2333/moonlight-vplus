@@ -1369,6 +1369,23 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
                         onDismissRequest = { menuExpanded = false }
                     ) {
                         DropdownMenuItem(
+                            text = { Text(stringResource(R.string.crown_store_action_edit)) },
+                            leadingIcon = {
+                                Icon(
+                                    painterResource(R.drawable.phc_action_edit),
+                                    contentDescription = null
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                startActivity(
+                                    CrownEditorActivity.createIntent(
+                                        this@CrownStoreActivity, profile.id.toLong()
+                                    )
+                                )
+                            }
+                        )
+                        DropdownMenuItem(
                             text = {
                                 Text(
                                     if (profile.isActive) {

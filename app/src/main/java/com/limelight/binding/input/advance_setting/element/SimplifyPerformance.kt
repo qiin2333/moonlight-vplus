@@ -11,7 +11,6 @@ import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
-import android.util.DisplayMetrics
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -68,11 +67,11 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
 
     private val simplifyPerformance: SimplifyPerformance
     private val pattern = Pattern.compile("##(.*?)##")
-    private val displayMetrics = DisplayMetrics()
 
-    private var afterParseText = "null"
+    private var afterParseText = ""
+    private var latestPerformanceAttrs: Map<String, String> = emptyMap()
 
-    private var preParseText: String?
+    private var preParseText: String
     private var radius: Int
     private var verticalPadding = 10 // 给一个默认的垂直内边距，使文本看起来更舒适
     private var horizontalPadding = 10 // 增加一个水平内边距
@@ -105,13 +104,22 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
 
     // --- 自驱动心跳机制 ---
     private val heartbeatHandler = Handler(Looper.getMainLooper())
-    private var heartbeatRunnable: Runnable? = null
-    private var isHeartbeatActive = false
-    private val performanceInfoDisplayListener: Game.PerformanceInfoDisplay
+    private val heartbeat = object : Runnable {
+        override fun run() {
+            renderPerformanceText()
+            heartbeatHandler.postDelayed(this, HEARTBEAT_INTERVAL_MS)
+        }
+    }
+    private val performanceInfoDisplayListener = object : Game.PerformanceInfoDisplay {
+        override fun display(performanceAttrs: Map<String, String>) {
+            latestPerformanceAttrs = performanceAttrs
+            renderPerformanceText()
+        }
+    }
 
     init {
         simplifyPerformance = this
-        (context as Game).windowManager.defaultDisplay.getRealMetrics(displayMetrics)
+        val displayMetrics = controlDisplayMetrics()
         centralXMax = displayMetrics.widthPixels
         centralXMin = 0
         centralYMax = displayMetrics.heightPixels
@@ -127,7 +135,7 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
         paintText.textAlign = Paint.Align.LEFT
         paintBackground.style = Paint.Style.FILL
 
-        preParseText = attributesMap.get(COLUMN_INT_SIMPLIFY_PERFORMANCE_PRE_PARSE_TEXT) as String?
+        preParseText = attributesMap[COLUMN_INT_SIMPLIFY_PERFORMANCE_PRE_PARSE_TEXT] as? String ?: context.getString(R.string.crown_performance_default)
         radius = (attributesMap.get(COLUMN_INT_ELEMENT_RADIUS) as Long).toInt()
         layerValue = (attributesMap.get(COLUMN_INT_ELEMENT_LAYER) as Long).toInt()
         textSize = (attributesMap.get(COLUMN_INT_SIMPLIFY_PERFORMANCE_TEXT_SIZE) as Long).toInt()
@@ -136,107 +144,37 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
 
         // 检查是否包含时钟占位符
         checkForClockPlaceholder()
-
-        // 1. 创建监听器并持有其引用
-        performanceInfoDisplayListener = object : Game.PerformanceInfoDisplay {
-            override fun display(performanceAttrs: Map<String, String>) {
-                // 先复制原始文本
-                var tempText = preParseText
-
-                // 处理性能数据占位符
-                val matcher = pattern.matcher(tempText)
-                val sb = StringBuffer()
-                try {
-                    while (matcher.find()) {
-                        val key = matcher.group(1)
-                        val replacement = performanceAttrs.getOrDefault(
-                            com.limelight.utils.PerformanceTemplateTokens.canonicalize(key), "N/A")
-                        matcher.appendReplacement(sb, Matcher.quoteReplacement(replacement))
-                    }
-                    matcher.appendTail(sb)
-                    tempText = sb.toString()
-                } catch (e: Exception) {
-                    // 如果处理出错，保留原始文本
-                    tempText = preParseText
-                }
-
-                // 处理时钟占位符
-                if (showClock) {
-                    val calendar = Calendar.getInstance()
-                    val hour = hourFormat.format(calendar.time)
-                    val minute = minuteFormat.format(calendar.time)
-                    val second = secondFormat.format(calendar.time)
-
-                    tempText = tempText!!.replace("HH", hour)
-                    tempText = tempText.replace("MM", minute)
-                    tempText = tempText.replace("SS", second)
-                }
-
-                afterParseText = tempText!!
-
-                // 数据更新后，立即重算尺寸
-                changeSize()
-            }
-        }
-        (context as Game).addPerformanceInfoDisplay(performanceInfoDisplayListener)
-
-        // 2. 初始化并启动心跳
-        initializeHeartbeat()
-        startHeartbeat()
     }
 
-    // --- 心跳和生命周期管理 ---
-
-    private fun initializeHeartbeat() {
-        heartbeatRunnable = Runnable {
-            if (isHeartbeatActive) {// 如果显示时钟，则每秒更新一次
-                if (showClock) {
-                    // 更新时间显示
-                    if (!"null".equals(afterParseText) && !afterParseText.isEmpty()) {
-                        val calendar = Calendar.getInstance()
-                        val hour = hourFormat.format(calendar.time)
-                        val minute = minuteFormat.format(calendar.time)
-                        val second = secondFormat.format(calendar.time)
-
-                        // 先复制当前文本
-                        var tempText = afterParseText
-
-                        // 更新时间占位符
-                        tempText = tempText.replace("HH", hour)
-                        tempText = tempText.replace("MM", minute)
-                        tempText = tempText.replace("SS", second)
-
-                        afterParseText = tempText
-                    }
-                    invalidate()
-                } else {
-                    invalidate() // 周期性地请求重绘
-                }
-                heartbeatHandler.postDelayed(heartbeatRunnable!!, HEARTBEAT_INTERVAL_MS)
-            }
-        }
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        (context as? Game)?.addPerformanceInfoDisplay(performanceInfoDisplayListener)
+        renderPerformanceText()
+        if (showClock) heartbeatHandler.postDelayed(heartbeat, HEARTBEAT_INTERVAL_MS)
     }
 
-    private fun startHeartbeat() {
-        if (!isHeartbeatActive) {
-            isHeartbeatActive = true
-            heartbeatHandler.post(heartbeatRunnable!!)
-        }
+    override fun onDetachedFromWindow() {
+        heartbeatHandler.removeCallbacks(heartbeat)
+        (context as? Game)?.removePerformanceInfoDisplay(performanceInfoDisplayListener)
+        super.onDetachedFromWindow()
     }
 
-    private fun stopHeartbeat() {
-        isHeartbeatActive = false
-        heartbeatHandler.removeCallbacks(heartbeatRunnable!!)
-    }
-
-    /**
-     * 元素销毁时调用的清理方法
-     */
-    fun destroy() {
-        stopHeartbeat()
-        if (context is Game && performanceInfoDisplayListener != null) {
-            (context as Game).removePerformanceInfoDisplay(performanceInfoDisplayListener)
+    private fun renderPerformanceText() {
+        val matcher = pattern.matcher(preParseText)
+        val text = StringBuffer()
+        while (matcher.find()) {
+            val key = com.limelight.utils.PerformanceTemplateTokens.canonicalize(matcher.group(1))
+            matcher.appendReplacement(text, Matcher.quoteReplacement(latestPerformanceAttrs[key] ?: "N/A"))
         }
+        matcher.appendTail(text)
+        afterParseText = text.toString()
+        if (showClock) {
+            val now = Calendar.getInstance().time
+            afterParseText = afterParseText.replace("HH", hourFormat.format(now))
+                .replace("MM", minuteFormat.format(now))
+                .replace("SS", secondFormat.format(now))
+        }
+        changeSize()
     }
 
     // --- 尺寸和绘制 ---
@@ -391,7 +329,7 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
         textEditText.setSingleLine(false)
         textEditText.setInputType(InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE)
         textEditText.gravity = Gravity.TOP or Gravity.START
-        textEditText.setText(preParseText!!.replace("\\n", "\n"))
+        textEditText.setText(preParseText.replace("\\n", "\n"))
         textEnsureButton.setOnClickListener {
             setElementPreParseText(textEditText.getText().toString())
             save()
@@ -443,7 +381,6 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
         }
 
         deleteButton.setOnClickListener {
-            destroy() // 在删除前清理资源
             elementController.toggleInfoPage(simplifyPerformancePage)
             elementController.deleteElement(simplifyPerformance)
         }
@@ -484,7 +421,12 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
 
     fun setElementPreParseText(preParseText: String) {
         this.preParseText = if (preParseText.isEmpty()) " " else preParseText
-        checkForClockPlaceholder() // 检查是否包含时钟占位符
+        checkForClockPlaceholder()
+        if (isAttachedToWindow) {
+            renderPerformanceText()
+            heartbeatHandler.removeCallbacks(heartbeat)
+            if (showClock) heartbeatHandler.postDelayed(heartbeat, HEARTBEAT_INTERVAL_MS)
+        }
     }
 
     fun setElementRadius(radius: Int) {
@@ -550,6 +492,6 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
 
     // 添加检查时钟占位符的方法
     private fun checkForClockPlaceholder() {
-        showClock = preParseText!!.contains("HH") || preParseText!!.contains("MM") || preParseText!!.contains("SS")
+        showClock = preParseText.contains("HH") || preParseText.contains("MM") || preParseText.contains("SS")
     }
 }
