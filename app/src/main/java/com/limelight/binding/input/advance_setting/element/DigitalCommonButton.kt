@@ -8,7 +8,6 @@ import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Color
 import android.graphics.RectF
-import android.util.DisplayMetrics
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -16,7 +15,6 @@ import android.widget.Button
 import android.widget.SeekBar
 import android.widget.TextView
 
-import com.limelight.Game
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.PageDeviceController
 import com.limelight.binding.input.advance_setting.superpage.ElementEditText
@@ -89,8 +87,7 @@ class DigitalCommonButton(attributesMap: Map<String, Any>,
         this.pageDeviceController = pageDeviceController
         this.digitalCommonButton = this
 
-        val displayMetrics = DisplayMetrics()
-        (context as Game).windowManager.defaultDisplay.getRealMetrics(displayMetrics)
+        val displayMetrics = controlDisplayMetrics()
         centralXMax = displayMetrics.widthPixels
         centralXMin = 0
         centralYMax = displayMetrics.heightPixels

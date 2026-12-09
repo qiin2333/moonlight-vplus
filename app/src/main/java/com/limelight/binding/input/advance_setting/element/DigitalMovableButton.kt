@@ -10,7 +10,6 @@ import android.graphics.Color
 import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
-import android.util.DisplayMetrics
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -117,7 +116,7 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
     private var normalTextColor: Int
     private var pressedTextColor: Int
     private var textSizePercent: Int
-    private val game: Game
+    private val game: Game?
 
     private var enableTouch = 0 // 0 = 按钮, 1 = 摇杆。
     private var isTrackpadMode = false
@@ -163,10 +162,9 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         this.touchController = touchController
         this.pageDeviceController = pageDeviceController
         this.digitalMovableButton = this
-        this.game = context as Game
+        this.game = context as? Game
 
-        val displayMetrics = DisplayMetrics()
-        game.windowManager.defaultDisplay.getRealMetrics(displayMetrics)
+        val displayMetrics = controlDisplayMetrics()
         centralXMax = displayMetrics.widthPixels
         centralXMin = 0
         centralYMax = displayMetrics.heightPixels
@@ -404,6 +402,7 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
     }
 
     private fun handleJoystickTouchEvent(event: MotionEvent): Boolean {
+        val activeGame = game ?: return true
         val action = event.actionMasked
         when (action) {
             MotionEvent.ACTION_DOWN -> {
@@ -425,16 +424,16 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         }
         val touchXTemp: Float
         val touchYTemp: Float
-        touchXTemp = (game.streamView.width / 2 + (event.x - FirstTouchX) * sense * 0.01).toFloat()
-        touchYTemp = (game.streamView.height / 2 + (event.y - FirstTouchY) * sense * 0.01).toFloat()
+        touchXTemp = (activeGame.streamView.width / 2 + (event.x - FirstTouchX) * sense * 0.01).toFloat()
+        touchYTemp = (activeGame.streamView.height / 2 + (event.y - FirstTouchY) * sense * 0.01).toFloat()
         val EventTemp = MotionEvent.obtain(event.downTime, event.eventTime, action, touchXTemp, touchYTemp, event.pressure, event.size, event.metaState, event.xPrecision, event.yPrecision, event.deviceId, event.edgeFlags)
-        if (touchXTemp < 0 || touchXTemp > game.streamView.width || touchYTemp < 0 || touchYTemp > game.streamView.height) {
+        if (touchXTemp < 0 || touchXTemp > activeGame.streamView.width || touchYTemp < 0 || touchYTemp > activeGame.streamView.height) {
             FirstTouchX = event.x
             FirstTouchY = event.y
             EventTemp.action = MotionEvent.ACTION_CANCEL
         }
         try {
-            game.getHandleMotionEvent(game.streamView, EventTemp)
+            activeGame.getHandleMotionEvent(activeGame.streamView, EventTemp)
         } catch (e: NullPointerException) {
             println("NullPointerException")
         }

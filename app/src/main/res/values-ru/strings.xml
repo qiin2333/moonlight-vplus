@@ -832,6 +832,7 @@
     <string name="crown_store_profile_active">Активен</string>
     <string name="crown_store_legacy_tool_summary">Восстановить профиль Crown из старого файла .mdat.</string>
     <string name="crown_store_action_open">Открыть</string>
+    <string name="crown_store_action_edit">Изменить</string>
     <string name="crown_store_action_import_package">Импорт пакета</string>
     <string name="crown_store_action_refresh">Обновить</string>
     <string name="crown_store_action_import_profile">Добавить себе</string>

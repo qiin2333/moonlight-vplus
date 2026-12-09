@@ -15,7 +15,6 @@ import android.graphics.Shader
 import android.os.SystemClock
 import android.text.TextPaint
 import android.text.TextUtils
-import android.util.DisplayMetrics
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -35,7 +34,6 @@ import androidx.appcompat.widget.SwitchCompat
 
 import com.google.gson.Gson
 import com.google.gson.JsonObject
-import com.limelight.Game
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.PageDeviceController
 import com.limelight.binding.input.advance_setting.superpage.ElementEditText
@@ -180,8 +178,7 @@ class WheelPad(attributesMap: Map<String, Any>,
     init {
         this.wheelPad = this
 
-        val displayMetrics = DisplayMetrics()
-        (context as Game).windowManager.defaultDisplay.getRealMetrics(displayMetrics)
+        val displayMetrics = controlDisplayMetrics()
         this.screenWidth = displayMetrics.widthPixels
         this.screenHeight = displayMetrics.heightPixels
 
