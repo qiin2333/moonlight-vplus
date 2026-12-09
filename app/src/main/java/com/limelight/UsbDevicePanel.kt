@@ -193,7 +193,6 @@ private fun UsbControllerHints() {
 
 @Composable
 private fun UsbPanelHeader(hostName: String, onDismiss: () -> Unit) {
-    val accent = usbPanelAccent()
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(painterResource(R.drawable.ic_usb_type_generic), null, Modifier.size(26.dp),
             tint = MaterialTheme.colorScheme.onSurface)
@@ -201,10 +200,6 @@ private fun UsbPanelHeader(hostName: String, onDismiss: () -> Unit) {
         Text(stringResource(R.string.usb_forward_title), fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-        Text(stringResource(R.string.usb_forward_experimental),
-            modifier = Modifier.background(accent.copy(alpha = 0.1f), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 5.dp),
-            color = accent, style = MaterialTheme.typography.labelMedium)
-        Spacer(Modifier.width(8.dp))
         UsbPanelCloseButton(onDismiss)
     }
     Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {

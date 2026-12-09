@@ -1,11 +1,11 @@
 <resources>
-    <string name="usb_forward_enable">USB forwarding (experimental)</string>
+    <string name="usb_forward_enable">USB forwarding</string>
     <string name="usb_forward_enable_description">Enable for this computer only. Devices are shared only after you select them.</string>
     <string name="usb_forward_on">On</string>
     <string name="usb_forward_off">Off</string>
     <string name="usb_forward_disabled">USB forwarding is off for this computer.</string>
-    <string name="usb_forward_unsupported">USB forwarding requires Android 9 or later on ARM64 or ARMv7 (experimental).</string>
-    <string name="usb_forward_armv7_experimental">ARMv7 USB forwarding is experimental and has not yet been validated on physical devices.</string>
+    <string name="usb_forward_unsupported">USB forwarding requires Android 9 or later on ARM64 or ARMv7.</string>
+    <string name="usb_forward_armv7_experimental">ARMv7 USB forwarding has not yet been validated on physical devices.</string>
     <string name="usb_forward_checking">Checking paired host capability…</string>
     <string name="usb_forward_host_update">This host does not support USB setup. Update Sunshine.</string>
     <string name="usb_forward_host_error">Cannot verify the paired host. Check the connection and pairing, then retry.</string>
@@ -34,7 +34,6 @@
     <string name="usb_forward_failed_short">Sharing failed</string>
     <string name="usb_forward_host_releasing">The host is still releasing this device. Try again in a moment.</string>
     <string name="usb_forward_host_attach_failed">The host could not attach this device. Restart Sunshine on the host, then try again.</string>
-    <string name="usb_forward_experimental">Experimental</string>
     <string name="usb_forward_toggle_title">USB sharing</string>
     <string name="usb_forward_toggle_hint">Only for this computer</string>
     <string name="usb_forward_devices_count">Connected devices · %1$d</string>

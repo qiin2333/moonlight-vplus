@@ -7,17 +7,20 @@
     <string name="lan_direct_busy">A direct connection is already in use. Close the current stream or app list, then try again.</string>
     <string name="lan_direct_retry_probe">Retry direct connection check</string>
     <string name="lan_direct_retry_action">Retry</string>
-    <string name="lan_direct_retry_message">Check that the host is awake and connected, then try again.</string>
+    <string name="lan_direct_retry_open_list">Retry opening the app list</string>
+    <string name="lan_direct_retry_message">Check that both devices are connected and the host is awake. You can also try another network.</string>
     <string name="lan_direct_probe_running">Checking the direct connection…</string>
     <string name="lan_direct_probe_ready">Direct connection ready</string>
     <string name="lan_direct_active_route">Remote direct connection</string>
     <string name="lan_direct_status_ready">Remote direct streaming is enabled</string>
-    <string name="lan_direct_status_unavailable">Remote direct streaming is not yet enabled</string>
-    <string name="lan_pair_direct_ready">Paired. Remote direct streaming is enabled.</string>
+    <string name="lan_direct_status_unavailable">Remote direct streaming is not set up. On the same local network, open this host in V+ to finish setup.</string>
+    <string name="lan_pair_direct_ready">Remote direct streaming is enabled. You can leave this network.</string>
     <string name="lan_pair_direct_pending">Paired. Remote direct streaming still needs approval in Sunshine.</string>
     <string name="lan_pair_local_available">Paired. You can stream on this network. Remote direct streaming is not yet enabled.</string>
     <string name="easytier_remote_streaming_tip_label">Remote streaming help</string>
     <string name="easytier_remote_streaming_tip">For hosts that support remote direct connections, pair once on the same network. When away, open the host card to stream without starting EasyTier here.</string>
-    <string name="lan_enrollment_approval_title">Approve remote access</string>
-    <string name="lan_enrollment_approval">Approve remote access in Sunshine. Compare code %1$s.</string>
+    <string name="lan_enrollment_approval_title">Allow remote direct access</string>
+    <string name="lan_enrollment_approval">Approve this device once in Sunshine. Compare code %1$s and stay on the same local network until setup is complete.</string>
+    <string name="lan_enrollment_expired">Approval timed out. On the same local network, reopen this host to request approval again.</string>
+    <string name="lan_enrollment_later">Later</string>
 </resources>

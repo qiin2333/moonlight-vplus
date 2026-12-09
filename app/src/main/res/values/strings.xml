@@ -14,7 +14,7 @@
 
     <!-- PC view menu entries -->
     <string name="pcview_menu_header_online">Online</string>
-    <string name="pcview_menu_header_offline">Offline</string>
+    <string name="pcview_menu_header_offline">Not currently reachable</string>
     <string name="pcview_menu_header_unknown">Refreshing</string>
     <string name="pcview_menu_app_list">View All Apps</string>
 
@@ -398,10 +398,10 @@
     <string name="toast_zero_deadzone_warning" formatted="false">0% deadzone sends every non-zero stick movement. Controller drift may cause unintended movement.</string>
     <string name="title_checkbox_xb1_driver">Xbox 360/One USB gamepad driver</string>
     <string name="summary_checkbox_xb1_driver">Enables a built-in USB driver for devices without native Xbox controller support</string>
-    <string name="title_dualsense_direct_bluetooth">DualSense system Bluetooth output (experimental)</string>
+    <string name="title_dualsense_direct_bluetooth">DualSense system Bluetooth output</string>
     <string name="summary_dualsense_direct_bluetooth">Use an Android 12+ paired DualSense directly for rumble, adaptive triggers, and lightbar output. Input continues through Android; availability depends on the device ROM.</string>
     <string name="toast_dualsense_bluetooth_permission_denied">Nearby devices permission is required for direct DualSense Bluetooth output.</string>
-    <string name="title_dualsense_wireless_bridge">DualSense Wireless Bridge (experimental)</string>
+    <string name="title_dualsense_wireless_bridge">DualSense Wireless Bridge</string>
     <string name="summary_dualsense_wireless_bridge">Use a dedicated external USB Bluetooth adapter to find and connect one DualSense while streaming. The adapter cannot be shared with Android Bluetooth.</string>
     <string name="title_checkbox_usb_bind_all">Override native Xbox gamepad support</string>
     <string name="summary_checkbox_usb_bind_all">Use Moonlight\'s USB driver for all supported gamepads, even if native Xbox controller support is present</string>
@@ -523,9 +523,9 @@
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">Forces gamepad touchpad input to control the host mouse, even when emulating a gamepad with a touchpad.</string>
     <string name="title_checkbox_gamepad_motion_sensors">Allow use of gamepad motion sensors</string>
     <string name="summary_checkbox_gamepad_motion_sensors">Enables supported hosts to request motion sensor data when emulating a gamepad with motion sensors. Disabling may slightly reduce power and network usage if motion sensors are not being used in game.</string>
-    <string name="summary_checkbox_gamepad_motion_sensors_android12">Experimental on Android 12/12L. Off by default because disconnecting a controller may crash Android; enable only for testing.</string>
+    <string name="summary_checkbox_gamepad_motion_sensors_android12">Off by default on Android 12/12L because disconnecting a controller may crash Android.</string>
     <string name="title_gamepad_motion_sensors_android12_experimental">Enable gamepad motion sensors on Android 12/12L?</string>
-    <string name="message_gamepad_motion_sensors_android12_experimental">Android 12/12L may crash while handling a controller disconnect when this is enabled. The stream may stop. Continue only if you are testing this compatibility path.</string>
+    <string name="message_gamepad_motion_sensors_android12_experimental">Android 12/12L may crash while handling a controller disconnect when this is enabled. The stream may stop. Do you want to continue?</string>
     <string name="title_checkbox_gamepad_motion_fallback">Use device sensors for controller motion</string>
     <string name="summary_checkbox_gamepad_motion_fallback">Emulate controller motion with this Android device’s sensors when the controller cannot provide it. The host may identify the controller as a PlayStation controller.</string>
 
@@ -740,7 +740,7 @@
     <string name="summary_disable_frame_drop">May reduce micro-stuttering on some devices, but can increase latency</string>
     <string name="title_video_format">Video codec</string>
     <string name="summary_video_format">Not sure what to choose? Use Auto. HEVC is recommended for most modern devices and usually balances image quality, bandwidth, and HDR; AV1 can save bandwidth when both ends support it, but may have higher decoding latency on some devices; H.264 has the best compatibility, but needs more bandwidth and does not support HDR.</string>
-    <string name="title_enable_hdr">Enable HDR (Experimental)</string>
+    <string name="title_enable_hdr">Enable HDR</string>
     <string name="summary_enable_hdr">Enable HDR streaming when supported by the game, host encoder, and this device. The HDR switch in the stream menu controls Windows HDR.</string>
     <string name="title_enable_hdr_high_brightness">Maximum display brightness for HDR</string>
     <string name="summary_enable_hdr_high_brightness">Set this device\'s display to maximum brightness during HDR streams. This can increase power use and heat.</string>
@@ -761,7 +761,7 @@
     <string name="hdr_mode_pyrowave_vivid_hlg" translatable="false">HDR Vivid → HLG</string>
     <string name="hdr_mode_pyrowave_dv81" translatable="false">Dolby Vision 8.1 → PQ</string>
     <string name="hdr_mode_pyrowave_dv84" translatable="false">Dolby Vision 8.4 → HLG</string>
-    <string name="title_full_range">Force full color range (Experimental)</string>
+    <string name="title_full_range">Force full color range</string>
     <string name="summary_full_range">Requests full-range video from the host and decodes it as full range. Leave this off unless limited/full range mismatch makes the picture look washed out or crushes shadow and highlight detail. This is separate from HDR.</string>
     <string name="title_enable_perf_overlay">Show performance stats while streaming</string>
     <string name="summary_enable_perf_overlay">Display real-time stream performance information while streaming</string>
@@ -892,7 +892,7 @@
 
     <string name="videoformat_auto">Automatic (Recommended)</string>
     <string name="videoformat_pyrowave">PyroWave (Experimental, no frame generation)</string>
-    <string name="videoformat_av1always">Prefer AV1 (Experimental)</string>
+    <string name="videoformat_av1always">Prefer AV1</string>
     <string name="videoformat_hevcalways">Prefer HEVC</string>
     <string name="videoformat_h264always">Prefer H.264</string>
 
@@ -1562,7 +1562,7 @@
 
     <!-- Output Buffer Queue Limit -->
     <string name="title_seekbar_output_buffer_queue_limit">Decoded frame queue</string>
-    <string name="summary_seekbar_output_buffer_queue_limit">Automatic uses 2 frames. In Precise Sync, repeated bursts with reliable host timestamps temporarily allow 3. Selecting 1–5 sets a fixed maximum. A limit of 1 may be unstable on some devices.</string>
+    <string name="summary_seekbar_output_buffer_queue_limit">Automatic senses subtle shifts in the rhythm of your stream and adapts for smooth motion and responsive controls.\nA fixed limit of 1 frame may cause unstable playback on some devices.</string>
     <string name="suffix_seekbar_output_buffer_queue_limit">frames</string>
     <string name="title_force_mtk_max_operating_rate">Force MediaTek decoder maximum rate (Experimental)</string>
     <string name="summary_force_mtk_max_operating_rate">Compatibility override for MediaTek decoders only. It may reduce latency on some devices, but can cause severe delay on others. Leave off unless testing a known MediaTek decoder issue.</string>
@@ -2144,7 +2144,7 @@ Tap again to replace it.</string>
     <string name="wheel_select_group_title">Select Group Button</string>
     <string name="wheel_new_group_created">New group button created and linked. Configure it next.</string>
     <string name="wheel_section_title">Section %1$d</string>
-    <string name="easytier_panel_title">EasyTier</string>
+    <string name="easytier_panel_title">Manual networking</string>
     <string name="easytier_status_running">Running</string>
     <string name="easytier_status_stopped">Stopped or connecting</string>
     <string name="easytier_pill_running">Running</string>

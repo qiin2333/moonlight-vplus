@@ -15,7 +15,7 @@
     <string name="help_loading_title">עזרה</string>
     <string name="scut_invalid_uuid">המחשב אינו תואם</string>
     <string name="scut_invalid_app_id">האפליקציה אינה מתאימה</string>
-    <string name="pcview_menu_header_offline">כבוי</string>
+    <string name="pcview_menu_header_offline">לא ניתן להתחבר כרגע</string>
     <string name="pcview_menu_header_unknown">מרענן</string>
     <string name="pcview_menu_app_list">הראה את כל האפליקציות</string>
     <string name="pcview_menu_pair_pc">אמת מחשב</string>

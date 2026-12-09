@@ -309,10 +309,10 @@
     <string name="toast_zero_deadzone_warning" formatted="false">0% 死区会发送所有非零摇杆位移，手柄漂移可能导致意外移动。</string>
     <string name="title_checkbox_xb1_driver">Xbox 360/One USB 手柄驱动</string>
     <string name="summary_checkbox_xb1_driver">为缺少原生 Xbox 手柄支持的设备启用内置 USB 驱动。</string>
-    <string name="title_dualsense_direct_bluetooth">DualSense 系统蓝牙输出（实验性）</string>
+    <string name="title_dualsense_direct_bluetooth">DualSense 系统蓝牙输出</string>
     <string name="summary_dualsense_direct_bluetooth">直接使用 Android 12+ 已配对的 DualSense 输出振动、自适应扳机和灯光；输入仍由 Android 处理，具体可用性取决于系统 ROM。</string>
     <string name="toast_dualsense_bluetooth_permission_denied">需要“附近的设备”权限才能使用 DualSense 系统蓝牙输出。</string>
-    <string name="title_dualsense_wireless_bridge">DualSense 无线桥接（实验性）</string>
+    <string name="title_dualsense_wireless_bridge">DualSense 无线桥接</string>
     <string name="summary_dualsense_wireless_bridge">使用独立的外置 USB 蓝牙适配器，在串流时自动查找并连接一个 DualSense；该适配器不能同时交给 Android 系统蓝牙使用。</string>
     <string name="title_checkbox_usb_bind_all">覆盖 Android 原生手柄支持</string>
     <string name="summary_checkbox_usb_bind_all">强制 Moonlight 的 USB 驱动接管所有受支持的 Xbox 手柄。</string>
@@ -557,7 +557,7 @@
     <string name="summary_disable_frame_drop"> 可能会减少在一些设备上的卡顿，但会增加延迟。 </string>
     <string name="title_video_format">视频编解码器</string>
     <string name="summary_video_format">不确定怎么选？请使用自动。大多数现代设备推荐 HEVC，通常能兼顾画质、带宽和 HDR；主机与设备都支持时，AV1 同等画质通常更省带宽，但部分设备解码延迟可能更高；H.264 兼容性最好，但需要更多带宽且不支持 HDR。</string>
-    <string name="title_enable_hdr">启用 HDR（实验性）</string>
+    <string name="title_enable_hdr">启用 HDR</string>
     <string name="summary_enable_hdr">在游戏、主机编码器和本设备均支持时启用 HDR 串流。串流菜单中的 HDR 开关用于切换 Windows HDR。</string>
     <string name="title_enable_hdr_high_brightness">HDR 使用屏幕最高亮度</string>
     <string name="summary_enable_hdr_high_brightness">HDR 串流期间把本机屏幕设为最高亮度，这会增加耗电与发热。</string>
@@ -643,7 +643,7 @@
     <string name="sunshine_webui_auth_pass_hint">密码</string>
     <string name="about_dialog_official_site">访问官网</string>
     <string name="pcview_menu_header_unknown">刷新中</string>
-    <string name="pcview_menu_header_offline">离线</string>
+    <string name="pcview_menu_header_offline">当前未连通</string>
     <string name="pcview_menu_header_online">在线</string>
     <string name="resolution_prefix_native">原生</string>
     <string name="text_native_res_dialog">流媒体服务器可能不支持原始分辨率或者 FPS。您可能需要手动为主机配置匹配的自定义显示模式。
@@ -794,7 +794,7 @@
 \n
 \n尝试禁用 HDR 模式、更改流分辨率或更改主机 PC 的显示分辨率。</string>
     <string name="summary_full_range">请求主机发送全范围视频，并按全范围解码。仅在有限/全范围不匹配导致画面发灰、暗部压死或亮部细节丢失时尝试；此设置与 HDR 无关。</string>
-    <string name="title_full_range">强制全范围色彩（实验性）</string>
+    <string name="title_full_range">强制全范围色彩</string>
     <string name="pair_pairing_help">如果你的主机运行的是 Sunshine，那请前往Sunshine的网页界面输入PIN码。</string>
     <string name="pcview_menu_eol">NVIDIA GameStream 终止服务</string>
     <string name="perf_overlay_hostprocessinglatency">主机处理延迟最小值/最大值/平均值: %1$.1f/%2$.1f/%3$.1f ms</string>
@@ -803,10 +803,10 @@
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">强制使用手柄触摸板来控制主机鼠标，即使在使用触摸板模拟游戏板时也是如此。</string>
     <string name="title_checkbox_gamepad_motion_sensors">允许使用手柄的运动传感器</string>
     <string name="summary_checkbox_gamepad_motion_sensors">使支持的主机能够在模拟具有运动传感器的游戏手柄时请求运动传感器数据。如果在游戏中未使用运动传感器，禁用可能会略微降低电源和网络使用量。</string>
-    <string name="summary_checkbox_gamepad_motion_sensors_android12">Android 12/12L 实验性功能，默认关闭。手柄断连时可能触发系统崩溃，仅用于测试。</string>
+    <string name="summary_checkbox_gamepad_motion_sensors_android12">Android 12/12L 默认关闭。手柄断连时可能触发系统崩溃。</string>
     <string name="title_gamepad_motion_sensors_android12_experimental">要在 Android 12/12L 上启用手柄运动传感器吗？</string>
-    <string name="message_gamepad_motion_sensors_android12_experimental">Android 12/12L 在启用此功能后处理手柄断连时可能崩溃，串流也可能中断。仅在测试此兼容路径时继续。</string>
-    <string name="videoformat_av1always">首选 AV1（实验性）</string>
+    <string name="message_gamepad_motion_sensors_android12_experimental">Android 12/12L 在启用此功能后处理手柄断连时可能崩溃，串流也可能中断。是否继续？</string>
+    <string name="videoformat_av1always">首选 AV1</string>
     <string name="videoformat_h264always">首选 H.264</string>
     <string name="toast_controller_type_changed">游戏手柄类型可能会因运动传感器模拟而改变</string>
     <string name="summary_checkbox_gamepad_motion_fallback">当手柄无法提供运动数据时，用当前 Android 设备的传感器模拟手柄运动；主机可能会将手柄识别为 PlayStation 手柄。</string>
@@ -1272,7 +1272,7 @@
 
     <!-- 输出缓冲区队列大小 -->
     <string name="title_seekbar_output_buffer_queue_limit">解码帧队列</string>
-    <string name="summary_seekbar_output_buffer_queue_limit">自动通常最多保留 2 帧。精确同步在主机时间戳可靠且帧反复成批到达时，临时增至 3 帧。选择 1～5 可固定上限。部分设备设为 1 帧可能不稳定。</string>
+    <string name="summary_seekbar_output_buffer_queue_limit">「自动」感知串流节奏的细微变化，自适应调校，让画面流畅、操控跟手。\n手动设为 1 帧时，部分设备的画面可能不稳定。</string>
     <string name="suffix_seekbar_output_buffer_queue_limit">帧</string>
 
     <!-- 屏幕组合模式 -->
@@ -2070,7 +2070,7 @@
     <string name="wheel_select_group_title">选择一个组按键</string>
     <string name="wheel_new_group_created">新组按键已创建并关联，请进行配置</string>
     <string name="wheel_section_title">分区 %1$d</string>
-    <string name="easytier_panel_title">EasyTier 控制面板</string>
+    <string name="easytier_panel_title">手动组网</string>
     <string name="easytier_status_running">服务正在运行</string>
     <string name="easytier_status_stopped">服务未运行或正在连接</string>
     <string name="easytier_pill_running">运行</string>

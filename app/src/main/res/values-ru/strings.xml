@@ -344,10 +344,10 @@
     <string name="toast_zero_deadzone_warning" formatted="false">При зоне 0% передаётся любое движение стика. Дрифт может вызывать самопроизвольное движение.</string>
     <string name="title_checkbox_xb1_driver">USB-драйвер Xbox 360/One</string>
     <string name="summary_checkbox_xb1_driver">Встроенный USB-драйвер для устройств без системной поддержки геймпадов Xbox</string>
-    <string name="title_dualsense_direct_bluetooth">DualSense: системный Bluetooth (эксп.)</string>
+    <string name="title_dualsense_direct_bluetooth">DualSense: системный Bluetooth</string>
     <string name="summary_dualsense_direct_bluetooth">Прямая вибрация, адаптивные курки и подсветка сопряжённого DualSense на Android 12+. Ввод — через Android; доступность зависит от прошивки.</string>
     <string name="toast_dualsense_bluetooth_permission_denied">Для прямого вывода DualSense по Bluetooth нужен доступ к устройствам поблизости.</string>
-    <string name="title_dualsense_wireless_bridge">DualSense Wireless Bridge (эксп.)</string>
+    <string name="title_dualsense_wireless_bridge">DualSense Wireless Bridge</string>
     <string name="summary_dualsense_wireless_bridge">Поиск и подключение одного DualSense через отдельный USB Bluetooth-адаптер при трансляции. Android не сможет использовать этот адаптер для Bluetooth.</string>
     <string name="title_checkbox_usb_bind_all">Заменить системный драйвер Xbox</string>
     <string name="summary_checkbox_usb_bind_all">USB-драйвер Moonlight для всех поддерживаемых геймпадов, даже при наличии системной поддержки Xbox</string>
@@ -468,9 +468,9 @@
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">Тачпад геймпада всегда управляет мышью ПК, даже при эмуляции геймпада с тачпадом.</string>
     <string name="title_checkbox_gamepad_motion_sensors">Датчики движения геймпада</string>
     <string name="summary_checkbox_gamepad_motion_sensors">Разрешить ПК запрашивать данные датчиков при эмуляции геймпада с их поддержкой. Отключение может немного снизить расход заряда и трафика, если игра не использует датчики.</string>
-    <string name="summary_checkbox_gamepad_motion_sensors_android12">Экспериментальная функция Android 12/12L, отключена по умолчанию. Отключение геймпада может вызвать сбой Android; включайте только для тестирования.</string>
+    <string name="summary_checkbox_gamepad_motion_sensors_android12">На Android 12/12L отключено по умолчанию. Отключение геймпада может вызвать сбой Android.</string>
     <string name="title_gamepad_motion_sensors_android12_experimental">Включить датчики движения геймпада на Android 12/12L?</string>
-    <string name="message_gamepad_motion_sensors_android12_experimental">Android 12/12L может аварийно завершить работу при отключении геймпада, если эта функция включена. Трансляция может остановиться. Продолжайте только для тестирования этого режима совместимости.</string>
+    <string name="message_gamepad_motion_sensors_android12_experimental">Android 12/12L может аварийно завершить работу при отключении геймпада, если эта функция включена. Трансляция может остановиться. Продолжить?</string>
     <string name="title_checkbox_gamepad_motion_fallback">Датчики устройства для геймпада</string>
     <string name="summary_checkbox_gamepad_motion_fallback">Использовать датчики Android, если геймпад не передаёт движение. На ПК он может определяться как геймпад PlayStation.</string>
     <string name="category_input_settings">Ввод</string>
@@ -662,7 +662,7 @@
     <string name="summary_disable_frame_drop">Может уменьшить микрорывки на некоторых устройствах, но повысить задержку</string>
     <string name="title_video_format">Видеокодек</string>
     <string name="summary_video_format">Не знаете, что выбрать? Используйте «Автоматически». HEVC рекомендуется для большинства современных устройств и обычно хорошо сочетает качество изображения, расход трафика и HDR. AV1 может сэкономить трафик при поддержке с обеих сторон, но на некоторых устройствах декодирование может иметь большую задержку. H.264 лучше всего совместим, но требует больше трафика и не поддерживает HDR.</string>
-    <string name="title_enable_hdr">HDR (экспериментально)</string>
+    <string name="title_enable_hdr">HDR</string>
     <string name="summary_enable_hdr">Включать трансляцию HDR, если её поддерживают игра, кодировщик на ПК и это устройство. Переключатель HDR в меню трансляции управляет HDR в Windows.</string>
     <string name="title_enable_hdr_high_brightness">Макс. яркость для HDR</string>
     <string name="summary_enable_hdr_high_brightness">Максимальная яркость экрана при HDR-трансляции. Может увеличить нагрев и расход заряда.</string>
@@ -678,7 +678,7 @@
     <string name="hdr_mode_hlg">HLG (Hybrid Log-Gamma)</string>
     <string name="hdr_mode_dolby_vision">Dolby Vision 8.1 (начните с этого)</string>
     <string name="hdr_mode_dolby_vision_84">Dolby Vision 8.4 HLG (если 8.1 без видео)</string>
-    <string name="title_full_range">Полный диапазон цвета (эксп.)</string>
+    <string name="title_full_range">Полный диапазон цвета</string>
     <string name="summary_full_range">Запрашивать и декодировать видео в полном диапазоне. Включайте только при блеклой картинке или потере деталей в тенях и светах из-за несовпадения диапазонов. Не связано с HDR.</string>
     <string name="title_enable_perf_overlay">Статистика трансляции</string>
     <string name="summary_enable_perf_overlay">Показывать показатели трансляции в реальном времени</string>
@@ -772,7 +772,7 @@
     <string name="audioconf_71surround">Объёмный звук 7.1</string>
     <string name="audioconf_714surround">Объёмный 7.1.4 (Atmos)</string>
     <string name="videoformat_auto">Авто (рекомендуется)</string>
-    <string name="videoformat_av1always">Предпочитать AV1 (эксп.)</string>
+    <string name="videoformat_av1always">Предпочитать AV1</string>
     <string name="videoformat_hevcalways">Приоритет HEVC</string>
     <string name="videoformat_h264always">Приоритет H.264</string>
     <string name="title_frame_pacing">Вывод кадров</string>
@@ -1233,7 +1233,7 @@
     <string name="notification_channel_name">Служба трансляции</string>
     <string name="notification_channel_desc">Поддержание связи, когда Moonlight работает в фоне</string>
     <string name="title_seekbar_output_buffer_queue_limit">Очередь кадров</string>
-    <string name="summary_seekbar_output_buffer_queue_limit">В автоматическом режиме предел — 2 кадра. При точной синхронизации он временно возрастает до 3, если кадры регулярно поступают группами и метки времени хоста надёжны. Значения от 1 до 5 задают фиксированный предел. На некоторых устройствах значение 1 может работать нестабильно.</string>
+    <string name="summary_seekbar_output_buffer_queue_limit">Автоматический режим улавливает малейшие изменения ритма трансляции и подстраивается, чтобы сохранить плавность изображения и отзывчивость управления.\nПри фиксированном лимите в 1 кадр воспроизведение на некоторых устройствах может быть нестабильным.</string>
     <string name="suffix_seekbar_output_buffer_queue_limit">кадр.</string>
     <string name="title_force_mtk_max_operating_rate">Макс. скорость MediaTek (эксп.)</string>
     <string name="summary_force_mtk_max_operating_rate">Только для декодеров MediaTek. Может снизить задержку на одних устройствах и сильно повысить на других. Включайте лишь для проверки известной проблемы MediaTek.</string>
@@ -1733,7 +1733,7 @@
     <string name="wheel_select_group_title">Выберите группу</string>
     <string name="wheel_new_group_created">Группа создана и привязана. Настройте её.</string>
     <string name="wheel_section_title">Сектор %1$d</string>
-    <string name="easytier_panel_title">EasyTier</string>
+    <string name="easytier_panel_title">Ручная настройка сети</string>
     <string name="easytier_status_running">Работает</string>
     <string name="easytier_status_stopped">Остановлен или подключается</string>
     <string name="easytier_pill_running">Работает</string>

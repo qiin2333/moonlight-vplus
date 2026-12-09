@@ -155,9 +155,9 @@
     <string name="summary_disable_frame_drop">Kan minska mikrohack på vissa enheter, men kan öka latensen</string>
     <string name="title_video_format">Ändra codec-inställningar</string>
     <string name="summary_video_format">Osäker på vad du ska välja? Använd Automatiskt. HEVC rekommenderas för de flesta moderna enheter och ger vanligtvis en bra balans mellan bildkvalitet, bandbredd och HDR. AV1 kan spara bandbredd när båda sidor stöder det, men kan ge högre avkodningsfördröjning på vissa enheter. H.264 har bäst kompatibilitet, men kräver mer bandbredd och stöder inte HDR.</string>
-    <string name="title_enable_hdr">Sätt på HDR (Prövning)</string>
+    <string name="title_enable_hdr">Sätt på HDR</string>
     <string name="summary_enable_hdr">Strömma HDR när spelet och datorns GPU stöder det. HDR kräver en GPU med stöd för HEVC Main 10-kodning.</string>
-    <string name="title_full_range">Tvinga video med fullt omfång (Prövning)</string>
+    <string name="title_full_range">Tvinga video med fullt omfång</string>
     <string name="summary_enable_post_stream_toast">Visa ett meddelande med information om latens när strömmen avslutas</string>
     <string name="category_help">Hjälp</string>
     <string name="title_setup_guide">Installationsguide</string>
@@ -239,7 +239,7 @@
     <string name="category_gamepad_settings">Spelkontroller inställningar</string>
     <string name="title_checkbox_gamepad_motion_sensors">Tillåt användning av spelkontrollens rörelsesensorer</string>
     <string name="videoformat_auto">Automatisk (Rekommenderad)</string>
-    <string name="videoformat_av1always">Föredra AV1 (experimentell)</string>
+    <string name="videoformat_av1always">Föredra AV1</string>
     <string name="videoformat_hevcalways">Föredra HEVC</string>
     <string name="videoformat_h264always">Föredra H.264</string>
     <string name="perf_overlay_hostprocessinglatency">Värdbearbetningsfördröjning min/max/genomsnitt: %1$.1f/%2$.1f/%3$.1f ms</string>
