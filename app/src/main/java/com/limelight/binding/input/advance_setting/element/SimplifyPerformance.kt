@@ -140,49 +140,55 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
         // 1. 创建监听器并持有其引用
         performanceInfoDisplayListener = object : Game.PerformanceInfoDisplay {
             override fun display(performanceAttrs: Map<String, String>) {
-                // 先复制原始文本
-                var tempText = preParseText
-
-                // 处理性能数据占位符
-                val matcher = pattern.matcher(tempText)
-                val sb = StringBuffer()
-                try {
-                    while (matcher.find()) {
-                        val key = matcher.group(1)
-                        val replacement = performanceAttrs.getOrDefault(
-                            com.limelight.utils.PerformanceTemplateTokens.canonicalize(key), "N/A")
-                        matcher.appendReplacement(sb, Matcher.quoteReplacement(replacement))
-                    }
-                    matcher.appendTail(sb)
-                    tempText = sb.toString()
-                } catch (e: Exception) {
-                    // 如果处理出错，保留原始文本
-                    tempText = preParseText
-                }
-
-                // 处理时钟占位符
-                if (showClock) {
-                    val calendar = Calendar.getInstance()
-                    val hour = hourFormat.format(calendar.time)
-                    val minute = minuteFormat.format(calendar.time)
-                    val second = secondFormat.format(calendar.time)
-
-                    tempText = tempText!!.replace("HH", hour)
-                    tempText = tempText.replace("MM", minute)
-                    tempText = tempText.replace("SS", second)
-                }
-
-                afterParseText = tempText!!
-
-                // 数据更新后，立即重算尺寸
-                changeSize()
+                renderPerformanceText(performanceAttrs)
             }
         }
         (context as? Game)?.addPerformanceInfoDisplay(performanceInfoDisplayListener)
+        // 无串流数据（离线编辑器）或首次回调前，先按空数据渲染模板，避免显示字面 "null"。
+        renderPerformanceText(emptyMap())
 
         // 2. 初始化并启动心跳
         initializeHeartbeat()
         startHeartbeat()
+    }
+
+    private fun renderPerformanceText(performanceAttrs: Map<String, String>) {
+        // 先复制原始文本
+        var tempText = preParseText
+
+        // 处理性能数据占位符
+        val matcher = pattern.matcher(tempText)
+        val sb = StringBuffer()
+        try {
+            while (matcher.find()) {
+                val key = matcher.group(1)
+                val replacement = performanceAttrs.getOrDefault(
+                    com.limelight.utils.PerformanceTemplateTokens.canonicalize(key), "N/A")
+                matcher.appendReplacement(sb, Matcher.quoteReplacement(replacement))
+            }
+            matcher.appendTail(sb)
+            tempText = sb.toString()
+        } catch (e: Exception) {
+            // 如果处理出错，保留原始文本
+            tempText = preParseText
+        }
+
+        // 处理时钟占位符
+        if (showClock) {
+            val calendar = Calendar.getInstance()
+            val hour = hourFormat.format(calendar.time)
+            val minute = minuteFormat.format(calendar.time)
+            val second = secondFormat.format(calendar.time)
+
+            tempText = tempText!!.replace("HH", hour)
+            tempText = tempText.replace("MM", minute)
+            tempText = tempText.replace("SS", second)
+        }
+
+        afterParseText = tempText!!
+
+        // 数据更新后，立即重算尺寸
+        changeSize()
     }
 
     // --- 心跳和生命周期管理 ---

@@ -3,12 +3,15 @@ package com.limelight.preferences
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.ControllerManager
+import com.limelight.utils.UiHelper
 
 /**
  * Standalone Crown layout editor. Hosts the same overlay hierarchy as the in-stream
@@ -27,6 +30,12 @@ class CrownEditorActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        UiHelper.setLocale(this)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            // Match the stream window so the canvas keeps the same anchor basis with cutouts.
+            window.attributes.layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
             hide(WindowInsetsCompat.Type.systemBars())
