@@ -8,7 +8,6 @@ import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Color
 import android.graphics.RectF
-import android.util.DisplayMetrics
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -22,7 +21,6 @@ import com.limelight.utils.AppSwitchStyle
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
-import com.limelight.Game
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.superpage.ElementEditText
 import com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
@@ -164,7 +162,7 @@ class GroupButton(attributesMap: Map<String, Any>,
         this.groupButton = this
         this.superPagesController = superPagesController
 
-        val displayMetrics = context.resources.displayMetrics
+        val displayMetrics = controlDisplayMetrics()
         initialCentralXMax = displayMetrics.widthPixels
         initialCentralXMin = 0
         initialCentralYMax = displayMetrics.heightPixels

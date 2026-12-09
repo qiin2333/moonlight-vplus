@@ -10,7 +10,6 @@ import android.graphics.Color
 import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
-import android.util.DisplayMetrics
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
@@ -165,7 +164,7 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         this.digitalMovableButton = this
         this.game = context as? Game
 
-        val displayMetrics = context.resources.displayMetrics
+        val displayMetrics = controlDisplayMetrics()
         centralXMax = displayMetrics.widthPixels
         centralXMin = 0
         centralYMax = displayMetrics.heightPixels

@@ -693,12 +693,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
         return center
     }
 
-    fun requestExitEditMode() {
-        exitCrownEditMode()
-    }
-
-    fun isEditing(): Boolean = mode === Mode.Edit
-
     private fun exitCrownEditMode() {
         if (mode !== Mode.Edit) return
         val returnToGameMenu = returnToGameMenuAfterEdit
@@ -878,7 +872,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     private fun detachElement(element: Element) {
         element.releaseLatchedInput()
-        if (element is SimplifyPerformance) element.destroy()
         elementsLayout.removeView(element)
     }
 

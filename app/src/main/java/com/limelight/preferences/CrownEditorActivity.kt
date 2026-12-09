@@ -45,12 +45,13 @@ class CrownEditorActivity : Activity() {
 
         val configId = intent.getLongExtra(EXTRA_CONFIG_ID, 0L)
         val manager = ControllerManager(findViewById(R.id.crown_editor_root), this)
-        controllerManager = manager
         val database = manager.superConfigDatabaseHelper
         if (database == null || !database.configExists(configId)) {
+            database?.close()
             finish()
             return
         }
+        controllerManager = manager
         manager.pageConfigController!!.currentConfigId = configId
         val elementController = manager.elementController!!
         elementController.loadAllElement(configId)
@@ -70,6 +71,7 @@ class CrownEditorActivity : Activity() {
 
     override fun onDestroy() {
         controllerManager?.elementController?.dispose()
+        controllerManager?.superConfigDatabaseHelper?.close()
         controllerManager = null
         super.onDestroy()
     }

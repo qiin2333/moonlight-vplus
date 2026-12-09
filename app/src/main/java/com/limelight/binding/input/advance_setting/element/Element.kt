@@ -385,6 +385,13 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     var editColor = EDIT_COLOR_EDIT
     private var elementSelectedCallBack: ElementSelectedCallBack? = null
 
+    /** Keep control bounds aligned with the full-screen stream and editor displays. */
+    @Suppress("DEPRECATION")
+    protected fun controlDisplayMetrics(): android.util.DisplayMetrics {
+        val manager = context.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager
+        return android.util.DisplayMetrics().also { manager.defaultDisplay.getRealMetrics(it) }
+    }
+
     fun getElementCentralX(): Int {
         val layoutParams = layoutParams as FrameLayout.LayoutParams
         return layoutParams.leftMargin + layoutParams.width / 2
