@@ -361,4 +361,7 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d ditambahkan, %2$d diperbarui</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Kunci mouse di dalam tampilan streaming</string>
+    <string name="absolute_mouse_lock_summary">Mouse tetap berada di dalam tampilan streaming. Membuka menu streaming akan melepaskannya sementara. (Ctrl+Alt+Shift+L)</string>
+    <string name="absolute_mouse_lock_failed">Mouse tidak dapat dikunci. Penunjuk sistem digunakan.</string>
 </resources>

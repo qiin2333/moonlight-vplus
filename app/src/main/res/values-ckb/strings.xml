@@ -158,4 +158,7 @@
     <string name="special_key_import_result">%1$d زیادکران، %2$d نوێکرانهوە</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">دەستپێکردنی خێرا: %1$s</string>
+    <string name="absolute_mouse_lock">بەستنەوەی ماوس بە وێنەی ستریم</string>
+    <string name="absolute_mouse_lock_summary">ماوس لە ناو وێنەی ستریم دەمێنێتەوە. کردنەوەی مێنیو بۆ ماوەیەک ئازادی دەکات. (Ctrl+Alt+Shift+L)</string>
+    <string name="absolute_mouse_lock_failed">بەستنەوەی ماوس سەرکەوتوو نەبوو. نیشاندەری سیستەم بەکاردێت.</string>
 </resources>

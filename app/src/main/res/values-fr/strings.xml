@@ -443,4 +443,7 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d ajoutées, %2$d mises à jour</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Verrouiller la souris dans l’image</string>
+    <string name="absolute_mouse_lock_summary">La souris reste dans l’image du flux. Ouvrir le menu la libère temporairement. (Ctrl+Alt+Shift+L)</string>
+    <string name="absolute_mouse_lock_failed">Impossible de capturer la souris. Le pointeur système est utilisé.</string>
 </resources>

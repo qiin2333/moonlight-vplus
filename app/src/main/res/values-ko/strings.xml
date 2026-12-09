@@ -447,4 +447,7 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d개 추가, %2$d개 업데이트</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">마우스를 스트리밍 화면 안에 고정</string>
+    <string name="absolute_mouse_lock_summary">마우스가 스트리밍 화면 안에서만 움직입니다. 스트리밍 메뉴를 열면 일시적으로 고정이 해제됩니다. (Ctrl+Alt+Shift+L)</string>
+    <string name="absolute_mouse_lock_failed">마우스를 고정할 수 없어 시스템 포인터를 사용합니다.</string>
 </resources>

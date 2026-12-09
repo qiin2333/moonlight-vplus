@@ -12,6 +12,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.widget.Toast
 import androidx.annotation.RequiresApi
+import com.limelight.binding.input.DesktopMousePosition
 import com.limelight.binding.input.touch.AbsoluteTouchContext
 import com.limelight.binding.input.touch.EnhancedTouchGestureRouteOwner
 import com.limelight.binding.input.touch.NativeTouchContext
@@ -130,6 +131,7 @@ class TouchInputHandler(private val game: Game) {
     // ---- 触控私有状态 ----
     // Mouse-only baseline. Pen packets carry their full button state independently.
     private var lastButtonState = 0
+    private var desktopMousePosition = DesktopMousePosition()
     private val navigationButtons = MouseNavigationButtons { button, down ->
         if (down) game.conn?.sendMouseButtonDown(button) else game.conn?.sendMouseButtonUp(button)
     }
@@ -200,7 +202,7 @@ class TouchInputHandler(private val game: Game) {
             !hasStylusTool &&
             NonRootTouchpadHandler.isHardwareTouchpadEvent(event)) {
             hardwareTouchpadGesture.dispatch(
-                event.deviceId, event.actionMasked, game.prefConfig.usesSystemMousePointer,
+                event.deviceId, event.actionMasked, game.prefConfig.usesSystemMousePointer && !game.absoluteMouseLocked,
                 game.inputCaptureProvider.isCapturingActive(),
                 primaryButtonDown = event.buttonState and MotionEvent.BUTTON_PRIMARY != 0,
                 sendContacts = { nonRootTouchpadHandler.handleMotionEvent(event, game.conn) },
@@ -306,13 +308,20 @@ class TouchInputHandler(private val game: Game) {
         val deviceSources = event.device?.sources ?: 0
 
         // 本地鼠标指针模式
-        if (game.prefConfig.usesSystemMousePointer && (eventSource and InputDevice.SOURCE_CLASS_POINTER) != 0) {
+        val capturedDesktopMouse = game.absoluteMouseLocked &&
+                game.inputCaptureProvider.eventHasRelativeMouseAxes(event)
+        if (game.prefConfig.usesSystemMousePointer &&
+            ((eventSource and InputDevice.SOURCE_CLASS_POINTER) != 0 || capturedDesktopMouse)) {
             val isActualMouse = eventSource == InputDevice.SOURCE_MOUSE ||
                 eventSource == InputDevice.SOURCE_MOUSE_RELATIVE ||
                 (event.pointerCount >= 1 && event.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE) ||
                 eventSource == 12290
 
-            if (isActualMouse) {
+            if (isActualMouse || capturedDesktopMouse) {
+                if (capturedDesktopMouse && event.actionMasked == MotionEvent.ACTION_CANCEL) {
+                    releaseDesktopMouseButtons()
+                    return true
+                }
                 LimeLog.info(
                     "Native mouse event (processing): ${event.actionMasked}" +
                         ", source: $eventSource, x: ${event.x}, y: ${event.y}" +
@@ -320,7 +329,10 @@ class TouchInputHandler(private val game: Game) {
                 )
                 // Some touchpads also report mouse events while the host is processing their contacts.
                 val touchpadOwnsMotion = hardwareTouchpadGesture.ownsContacts(event.deviceId)
-                if (!touchpadOwnsMotion) updateMousePosition(view, event)
+                if (!touchpadOwnsMotion) {
+                    if (capturedDesktopMouse) updateLockedMousePosition(event)
+                    else updateMousePosition(view, event)
+                }
 
                 val buttonState = event.buttonState
                 val changedButtons = buttonState xor lastButtonState
@@ -353,7 +365,7 @@ class TouchInputHandler(private val game: Game) {
 
                 navigationButtons.update(buttonState)
                 lastButtonState = buttonState
-                game.cursorServiceManager.hideTouchCursor()
+                if (!capturedDesktopMouse) game.cursorServiceManager.hideTouchCursor()
                 return true
             }
         }
@@ -903,6 +915,10 @@ class TouchInputHandler(private val game: Game) {
             eventY = eventY.coerceIn(0f, activeStreamView.height.toFloat())
         }
 
+        if (game.prefConfig.usesSystemMousePointer) {
+            desktopMousePosition.remember(eventX, eventY, activeStreamView.width, activeStreamView.height)
+            if (game.absoluteMouseLocked) showLockedMousePosition()
+        }
         game.conn?.sendMousePosition(eventX.toInt().toShort(), eventY.toInt().toShort(), activeStreamView.width.toShort(), activeStreamView.height.toShort())
     }
 
@@ -1602,8 +1618,14 @@ class TouchInputHandler(private val game: Game) {
         actionIndex: Int,
         coords: FloatArray
     ) {
-        if (!game.cursorVisible) return
         if (event.getToolType(actionIndex) != MotionEvent.TOOL_TYPE_FINGER) return
+        if (game.absoluteMouseLocked) {
+            val target = game.activeStreamView ?: return
+            desktopMousePosition.remember(coords[0], coords[1], target.width, target.height)
+            showLockedMousePosition()
+            return
+        }
+        if (!game.cursorVisible) return
         game.cursorServiceManager.showTouchCursorAt(coords[0], coords[1])
     }
 
@@ -1714,6 +1736,35 @@ class TouchInputHandler(private val game: Game) {
         hardwareTouchpadGesture.cancel { nonRootTouchpadHandler.cancelAll(game.conn) }
     }
 
+    private fun updateLockedMousePosition(event: MotionEvent) {
+        val target = game.activeStreamView ?: return
+        if (target.width <= 1 || target.height <= 1) return
+        val provider = game.inputCaptureProvider
+        val (dx, dy) = game.prefConfig.mouseAxisCorrection.apply(
+            provider.getRelativeAxisX(event), provider.getRelativeAxisY(event)
+        )
+        desktopMousePosition.move(dx, dy, target.width, target.height)
+        val x = desktopMousePosition.pixelX(target.width)
+        val y = desktopMousePosition.pixelY(target.height)
+        game.cursorServiceManager.positionDesktopCursor(x, y)
+        game.conn?.sendMousePosition(x.toShort(), y.toShort(), target.width.toShort(), target.height.toShort())
+    }
+
+    internal fun showLockedMousePosition() {
+        val target = game.activeStreamView ?: return
+        game.cursorServiceManager.positionDesktopCursor(
+            desktopMousePosition.pixelX(target.width), desktopMousePosition.pixelY(target.height)
+        )
+    }
+
+    internal fun releaseDesktopMouseButtons() {
+        if (lastButtonState and MotionEvent.BUTTON_PRIMARY != 0) game.conn?.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT)
+        if (lastButtonState and MotionEvent.BUTTON_SECONDARY != 0) game.conn?.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT)
+        if (lastButtonState and MotionEvent.BUTTON_TERTIARY != 0) game.conn?.sendMouseButtonUp(MouseButtonPacket.BUTTON_MIDDLE)
+        lastButtonState = 0
+        navigationButtons.releaseAll()
+    }
+
     fun releaseMouseNavigationButtons() {
         navigationButtons.releaseAll()
     }
@@ -1722,6 +1773,7 @@ class TouchInputHandler(private val game: Game) {
      * 初始化触控上下文（由 Game 在 onCreate / prepareConnection 中调用）
      */
     fun initTouchContexts(conn: NvConnection, streamView: StreamView, prefConfig: PreferenceConfiguration) {
+        desktopMousePosition = DesktopMousePosition()
         // Contact ownership and the negotiated touchpad protocol belong to this connection.
         hardwareTouchpadGesture = HardwareTouchpadGesture()
         nonRootTouchpadHandler = NonRootTouchpadHandler { game.prefConfig.hardwareTouchpadPointerSpeedPercent }

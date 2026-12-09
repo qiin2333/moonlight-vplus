@@ -1351,4 +1351,7 @@
     <string name="special_key_import_result">新增 %1$d 個，更新 %2$d 個</string>
     <!-- Special key panel: list edit hint -->
     <string name="crown_store_my_empty_message">可以在這裡匯入設定檔，或在串流中開啟「Crown → 切換配置 → 佈局」並新增。</string>
+    <string name="absolute_mouse_lock">將滑鼠鎖定在串流畫面</string>
+    <string name="absolute_mouse_lock_summary">滑鼠只能在串流畫面內移動。開啟串流選單時暫時解鎖。 (Ctrl+Alt+Shift+L)</string>
+    <string name="absolute_mouse_lock_failed">無法鎖定滑鼠，已恢復系統指標。</string>
 </resources>

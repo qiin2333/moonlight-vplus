@@ -19,8 +19,13 @@
     public void sendMouseHighResScroll(short);
     public void sendMouseHighResHScroll(short);
     public void sendMousePosition(short,short,short,short);
+    public void sendMouseButtonDown(byte);
+    public void sendMouseButtonUp(byte);
 }
 -keepclassmembers class com.limelight.Game {
+    *** setAbsoluteMouseLock*(boolean);
+    *** getAbsoluteMouseLocked*();
+    com.limelight.StreamSessionCoordinator streamSession;
     public void setControllerManager(com.limelight.binding.input.advance_setting.ControllerManager);
 }
 -keepclassmembers class com.limelight.R$style {

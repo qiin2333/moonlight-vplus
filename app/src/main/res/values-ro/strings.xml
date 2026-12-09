@@ -328,4 +328,7 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Adăugate: %1$d, actualizate: %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Blochează mouse-ul în imaginea transmisiei</string>
+    <string name="absolute_mouse_lock_summary">Mouse-ul rămâne în limitele imaginii. Deschiderea meniului de transmisie îl eliberează temporar. (Ctrl+Alt+Shift+L)</string>
+    <string name="absolute_mouse_lock_failed">Mouse-ul nu a putut fi capturat. Se folosește indicatorul sistemului.</string>
 </resources>

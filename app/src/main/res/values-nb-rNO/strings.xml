@@ -356,4 +356,7 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">La til %1$d, oppdaterte %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Lås musen til strømmebildet</string>
+    <string name="absolute_mouse_lock_summary">Musen holdes innenfor strømmebildet. Den frigjøres midlertidig når du åpner menyen. (Ctrl+Alt+Shift+L)</string>
+    <string name="absolute_mouse_lock_failed">Kunne ikke låse musen. Systempekeren brukes.</string>
 </resources>

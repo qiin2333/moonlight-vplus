@@ -322,4 +322,7 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d 件追加、%2$d 件更新しました</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">マウスを配信画面内に固定</string>
+    <string name="absolute_mouse_lock_summary">マウスの移動を配信画面内に制限します。配信メニューを開くと一時的に解除されます。 (Ctrl+Alt+Shift+L)</string>
+    <string name="absolute_mouse_lock_failed">マウスを固定できませんでした。システムのポインターを使用します。</string>
 </resources>

@@ -379,4 +379,7 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Đã thêm %1$d, cập nhật %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Khóa chuột trong khung hình</string>
+    <string name="absolute_mouse_lock_summary">Chuột chỉ di chuyển trong khung hình. Mở trình đơn phát trực tuyến để tạm thời thả chuột. (Ctrl+Alt+Shift+L)</string>
+    <string name="absolute_mouse_lock_failed">Không thể khóa chuột. Đang dùng con trỏ hệ thống.</string>
 </resources>
