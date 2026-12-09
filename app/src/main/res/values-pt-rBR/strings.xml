@@ -413,4 +413,7 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d adicionadas, %2$d atualizadas</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Prender o mouse na imagem da transmissão</string>
+    <string name="absolute_mouse_lock_summary">O mouse fica dentro da imagem. Abrir o menu da transmissão o libera temporariamente. (Ctrl+Alt+Shift+L)</string>
+    <string name="absolute_mouse_lock_failed">Não foi possível capturar o mouse. O ponteiro do sistema será usado.</string>
 </resources>

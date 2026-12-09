@@ -2627,4 +2627,7 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">新增 %1$d 个，更新 %2$d 个</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">锁定鼠标到串流画面</string>
+    <string name="absolute_mouse_lock_summary">鼠标只能在串流画面内移动。打开串流菜单时暂时解锁。 (Ctrl+Alt+Shift+L)</string>
+    <string name="absolute_mouse_lock_failed">未能锁定鼠标，已恢复系统指针。</string>
 </resources>

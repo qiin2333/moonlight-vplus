@@ -433,4 +433,7 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d hinzugefügt, %2$d aktualisiert</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Maus im Streamfenster sperren</string>
+    <string name="absolute_mouse_lock_summary">Die Maus bleibt im Streambild. Beim Öffnen des Streammenüs wird sie vorübergehend freigegeben. (Ctrl+Alt+Shift+L)</string>
+    <string name="absolute_mouse_lock_failed">Die Maus konnte nicht erfasst werden. Der Systemzeiger wird verwendet.</string>
 </resources>

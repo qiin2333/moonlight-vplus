@@ -158,4 +158,7 @@
     <string name="special_key_import_result">%1$d افزوده، %2$d به‌روزرسانی شد</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">اجرای سریع: %1$s</string>
+    <string name="absolute_mouse_lock">محدود کردن ماوس به تصویر پخش</string>
+    <string name="absolute_mouse_lock_summary">ماوس در محدودهٔ تصویر می‌ماند. با باز کردن منوی پخش، ماوس موقتاً آزاد می‌شود. (Ctrl+Alt+Shift+L)</string>
+    <string name="absolute_mouse_lock_failed">محدود کردن ماوس ممکن نشد. نشانگر سیستم استفاده می‌شود.</string>
 </resources>

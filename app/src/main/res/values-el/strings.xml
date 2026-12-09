@@ -361,4 +361,7 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Προστέθηκαν %1$d, ενημερώθηκαν %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Κλείδωμα ποντικιού στην εικόνα</string>
+    <string name="absolute_mouse_lock_summary">Το ποντίκι παραμένει μέσα στην εικόνα της ροής. Το άνοιγμα του μενού το απελευθερώνει προσωρινά. (Ctrl+Alt+Shift+L)</string>
+    <string name="absolute_mouse_lock_failed">Η δέσμευση του ποντικιού απέτυχε. Χρησιμοποιείται ο δείκτης του συστήματος.</string>
 </resources>

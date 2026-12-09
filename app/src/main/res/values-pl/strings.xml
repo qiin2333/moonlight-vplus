@@ -431,4 +431,7 @@
     <string name="special_key_import_result">Dodano: %1$d, zaktualizowano: %2$d</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">Szybkie uruchamianie: %1$s</string>
+    <string name="absolute_mouse_lock">Zablokuj mysz w obrazie transmisji</string>
+    <string name="absolute_mouse_lock_summary">Mysz pozostaje w granicach obrazu. Otwarcie menu transmisji tymczasowo ją zwalnia. (Ctrl+Alt+Shift+L)</string>
+    <string name="absolute_mouse_lock_failed">Nie udało się przechwycić myszy. Zostanie użyty wskaźnik systemowy.</string>
 </resources>

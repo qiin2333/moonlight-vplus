@@ -3349,6 +3349,9 @@ class StreamSettings : ThemedAppCompatActivity() {
 
             // Hide remote desktop mouse mode on pre-Oreo (which doesn't have pointer capture)
             // and NVIDIA SHIELD devices (which support raw mouse input in pointer capture mode)
+            if (!PreferenceConfiguration.supportsDesktopMouseMode(requireContext()) || com.limelight.BuildConfig.ROOT_BUILD) {
+                findPreference<Preference>(PreferenceConfiguration.ABSOLUTE_MOUSE_LOCK_PREF_STRING)?.let { it.parent?.removePreference(it) }
+            }
             if (!PreferenceConfiguration.supportsDesktopMouseMode(requireContext())) {
                 findPreference<Preference>(PreferenceConfiguration.ABSOLUTE_MOUSE_MODE_PREF_STRING)?.let { it.parent?.removePreference(it) }
             }

@@ -314,4 +314,7 @@
     <string name="special_key_import_result">Добавени: %1$d, обновени: %2$d</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">Бързо стартиране: %1$s</string>
+    <string name="absolute_mouse_lock">Заключване на мишката в картината</string>
+    <string name="absolute_mouse_lock_summary">Мишката остава в картината на потока. Отварянето на менюто временно я освобождава. (Ctrl+Alt+Shift+L)</string>
+    <string name="absolute_mouse_lock_failed">Мишката не можа да бъде заключена. Използва се системният показалец.</string>
 </resources>

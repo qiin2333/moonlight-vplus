@@ -2352,4 +2352,7 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Добавлено: %1$d, обновлено: %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Удерживать мышь в пределах трансляции</string>
+    <string name="absolute_mouse_lock_summary">Указатель остаётся в пределах изображения. При открытии меню трансляции мышь временно освобождается. (Ctrl+Alt+Shift+L)</string>
+    <string name="absolute_mouse_lock_failed">Не удалось захватить мышь. Используется системный указатель.</string>
 </resources>

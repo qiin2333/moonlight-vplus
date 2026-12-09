@@ -406,4 +406,7 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Přidáno: %1$d, aktualizováno: %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Uzamknout myš v obrazu streamu</string>
+    <string name="absolute_mouse_lock_summary">Myš zůstane v obrazu streamu. Otevřením nabídky se dočasně uvolní. (Ctrl+Alt+Shift+L)</string>
+    <string name="absolute_mouse_lock_failed">Myš se nepodařilo zachytit. Použije se systémový ukazatel.</string>
 </resources>

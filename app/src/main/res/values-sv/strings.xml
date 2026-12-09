@@ -430,4 +430,7 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Lade till %1$d, uppdaterade %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Lås musen till strömningsbilden</string>
+    <string name="absolute_mouse_lock_summary">Musen hålls inom strömningsbilden. När du öppnar menyn frigörs musen tillfälligt. (Ctrl+Alt+Shift+L)</string>
+    <string name="absolute_mouse_lock_failed">Det gick inte att låsa musen. Systempekaren används.</string>
 </resources>

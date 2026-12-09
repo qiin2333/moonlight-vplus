@@ -310,4 +310,7 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d נוספו, %2$d עודכנו</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">נעילת העכבר בתוך תמונת השידור</string>
+    <string name="absolute_mouse_lock_summary">העכבר נשאר בגבולות תמונת השידור. פתיחת תפריט השידור משחררת אותו זמנית. (Ctrl+Alt+Shift+L)</string>
+    <string name="absolute_mouse_lock_failed">לא ניתן לנעול את העכבר. ייעשה שימוש במצביע המערכת.</string>
 </resources>

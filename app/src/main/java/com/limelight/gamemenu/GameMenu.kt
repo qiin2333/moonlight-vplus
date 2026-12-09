@@ -760,6 +760,17 @@ class GameMenu(
                     presentation = GameMenuOptionPresentation.COMPATIBLE_ACTION
                 )
             )
+            if (game.prefConfig.absoluteMouseMode && game.supportsAbsoluteMouseLock) {
+                val toggleLock = Runnable { game.setAbsoluteMouseLock(!game.absoluteMouseLockEnabled) }
+                touchModeOptionsList.add(MenuOption(
+                    label = getString(R.string.absolute_mouse_lock),
+                    subtitle = getString(R.string.absolute_mouse_lock_summary),
+                    isWithGameFocus = false, runnable = toggleLock, isKeepDialog = true,
+                    iconKey = null, isShowIcon = false,
+                    inlineControl = InlineControl.Toggle(game.absoluteMouseLockEnabled, toggleAction = toggleLock),
+                    presentation = GameMenuOptionPresentation.COMPATIBLE_ACTION
+                ))
+            }
         }
 
         if (game.prefConfig.screenDs5Touchpad) {

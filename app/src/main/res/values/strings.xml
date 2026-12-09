@@ -2707,4 +2707,7 @@ Tap again to replace it.</string>
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Added %1$d, updated %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Lock mouse to stream</string>
+    <string name="absolute_mouse_lock_summary">Keep the mouse inside the stream. Opening the stream menu temporarily releases it. (Ctrl+Alt+Shift+L)</string>
+    <string name="absolute_mouse_lock_failed">Mouse capture unavailable. Using the system pointer.</string>
 </resources>

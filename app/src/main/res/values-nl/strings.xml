@@ -372,4 +372,7 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d toegevoegd, %2$d bijgewerkt</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Muis binnen het streambeeld houden</string>
+    <string name="absolute_mouse_lock_summary">De muis blijft binnen het streambeeld. Het openen van het streammenu geeft de muis tijdelijk vrij. (Ctrl+Alt+Shift+L)</string>
+    <string name="absolute_mouse_lock_failed">De muis kon niet worden vastgezet. De systeemaanwijzer wordt gebruikt.</string>
 </resources>

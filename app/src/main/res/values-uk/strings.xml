@@ -441,4 +441,7 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Додано: %1$d, оновлено: %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Утримувати мишу в межах трансляції</string>
+    <string name="absolute_mouse_lock_summary">Вказівник залишається в межах зображення. Відкриття меню трансляції тимчасово звільняє мишу. (Ctrl+Alt+Shift+L)</string>
+    <string name="absolute_mouse_lock_failed">Не вдалося захопити мишу. Використовується системний вказівник.</string>
 </resources>
