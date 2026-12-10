@@ -213,54 +213,42 @@
         android:id="@+id/notificationOverlay"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginRight="20dp"
-        android:layout_marginEnd="20dp"
-        android:layout_marginTop="20dp"
-        android:layout_gravity="right"
+        android:layout_gravity="top|end"
+        android:layout_marginEnd="18dp"
+        android:layout_marginTop="18dp"
         android:visibility="gone"
         android:preferKeepClear="true"
-        app:cardCornerRadius="@dimen/corner_radius_overlay"
-        app:cardElevation="16dp"
-        app:cardBackgroundColor="#80FF5722"
-        app:cardUseCompatPadding="true"
-        app:cardPreventCornerOverlap="false"
-        android:stateListAnimator="@null">
+        app:cardElevation="0dp"
+        app:cardCornerRadius="@dimen/corner_radius_medium"
+        app:cardBackgroundColor="#F016171B">
 
         <LinearLayout
+            android:id="@+id/notificationContent"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:padding="16dp"
-            android:background="@drawable/notification_background">
+            android:contentDescription="@string/stream_network_unstable"
+            android:importantForAccessibility="yes"
+            android:padding="3dp">
 
             <ImageView
-                android:id="@+id/notificationIcon"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:layout_marginEnd="12dp"
-                android:src="@drawable/ic_warning"
-                android:tint="#FFFFFF"
-                android:contentDescription="@string/notification_icon"
-                android:background="@drawable/icon_pulse_background" />
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_link_ripple" />
 
             <TextView
+                android:importantForAccessibility="no"
                 android:id="@+id/notificationText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textAppearance="?android:attr/textAppearanceMedium"
-                android:textColor="#FFFFFF"
-                android:textStyle="bold"
-                android:maxLines="3"
-                android:ellipsize="end"
-                android:gravity="center_vertical"
-                android:shadowColor="#80000000"
-                android:shadowDx="1"
-                android:shadowDy="1"
-                android:shadowRadius="2" />
-
+                android:layout_marginStart="6dp"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
+                android:text="@string/stream_network_unstable"
+                android:textColor="#F7F3F7"
+                android:textSize="13sp" />
         </LinearLayout>
-
     </androidx.cardview.widget.CardView>
 
     <!-- USB controller shortcut hint -->
