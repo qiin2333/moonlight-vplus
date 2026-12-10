@@ -227,6 +227,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
+            android:contentDescription="@string/stream_network_unstable"
+            android:importantForAccessibility="yes"
             android:padding="3dp">
 
             <ImageView
@@ -236,6 +238,7 @@
                 android:src="@drawable/ic_link_ripple" />
 
             <TextView
+                android:importantForAccessibility="no"
                 android:id="@+id/notificationText"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
