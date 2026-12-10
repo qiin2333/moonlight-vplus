@@ -229,12 +229,11 @@
             android:gravity="center_vertical"
             android:padding="3dp">
 
-            <androidx.cardview.widget.CardView
-                android:layout_width="8dp"
-                android:layout_height="8dp"
-                app:cardBackgroundColor="#F2C14E"
-                app:cardCornerRadius="4dp"
-                app:cardElevation="0dp" />
+            <ImageView
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_link_ripple" />
 
             <TextView
                 android:id="@+id/notificationText"
