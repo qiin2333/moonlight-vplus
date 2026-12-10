@@ -484,9 +484,9 @@
     <string name="summary_seekbar_long_press_flat_region">Пока палец внутри радиуса, передаётся начальная позиция. Это уменьшает дрожание при удержании по всему экрану. 0 — отключить.</string>
     <string name="suffix_seekbar_flat_region_pixels">пикс.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Вызов клавиатуры пальцами</string>
-    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">В режиме прямых касаний одновременное касание несколькими пальцами показывает или скрывает клавиатуру Android.</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Коснитесь экрана трансляции несколькими пальцами одновременно, чтобы показать или скрыть экранную клавиатуру Android. Работает в режиме прямых касаний и тачпада.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Число пальцев для клавиатуры</string>
-    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Минимум одновременных касаний в прямом режиме. В режиме тачпада — всегда три и более.</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Минимальное число одновременных касаний в расширенном режиме. В режиме совместимости и в режиме тачпада нужно не менее трёх пальцев.</string>
     <string name="suffix_seekbar_keyboard_toggle_fingers_native_touch"> </string>
     <string name="title_checkbox_absolute_mouse_mode">Мышь рабочего стола</string>
     <string name="summary_checkbox_absolute_mouse_mode">Более естественное ускорение мыши для удалённого рабочего стола, но несовместимо со многими играми.</string>

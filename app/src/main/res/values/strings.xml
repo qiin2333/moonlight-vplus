@@ -546,9 +546,9 @@
     <string name="suffix_seekbar_flat_region_pixels">pixels</string>
 
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Multi-finger keyboard shortcut</string>
-    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">In direct-touch modes, tap with several fingers at once to show or hide the Android on-screen keyboard.</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Tap with several fingers at once on the stream to show or hide the Android on-screen keyboard. Works in direct touch and touchscreen trackpad modes.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Keyboard shortcut finger count</string>
-    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimum simultaneous fingers required in direct-touch modes. Trackpad mode always uses three or more fingers.</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimum simultaneous fingers required in enhanced touch mode. Compatibility touch and touchscreen trackpad modes always use three or more.</string>
     <string name="suffix_seekbar_keyboard_toggle_fingers_native_touch"> </string>
 
     <string name="title_checkbox_absolute_mouse_mode">Remote desktop mouse mode</string>

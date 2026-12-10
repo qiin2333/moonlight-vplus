@@ -731,9 +731,9 @@
     <string name="title_seekbar_long_press_flat_region">長按防抖半徑</string>
     <string name="summary_seekbar_long_press_flat_region">手指停留在此半徑內時持續傳送初始位置，以減少全螢幕長按抖動；設為 0 則關閉。</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">多指鍵盤快捷手勢</string>
-    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">在直接觸控模式下，同時用多根手指輕觸以顯示或隱藏 Android 螢幕鍵盤。</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">同時用多根手指輕觸串流畫面，顯示或隱藏 Android 螢幕鍵盤。直接觸控和觸控板模式皆可使用。</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">鍵盤手勢手指數</string>
-    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">直接觸控模式下同時輕觸的最少手指數；觸控板模式固定為三指或更多。</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">增強觸控模式下同時輕觸的最少手指數；相容觸控和觸控板模式固定為三指或更多。</string>
     <string name="title_checkbox_enable_esc_menu">雙擊按鍵開啟串流選單</string>
     <string name="summary_checkbox_enable_esc_menu">雙擊所選按鍵開啟串流返回選單；單擊仍會傳送到主機。</string>
     <string name="title_list_esc_menu_key">串流選單快捷鍵</string>

@@ -1627,6 +1627,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             externalMouseSelected = latest.enableNativeMousePointer
         )
         prefConfig.refreshControllerMotionPreferencesFrom(latest)
+        prefConfig.nativeTouchFingersToToggleKeyboard = latest.nativeTouchFingersToToggleKeyboard
     }
 
     private fun refreshDesktopMouseMode(
@@ -1720,6 +1721,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                 connectionRetained = true,
                 externalMouseSelected = latest.enableNativeMousePointer
             )
+            prefConfig.nativeTouchFingersToToggleKeyboard = latest.nativeTouchFingersToToggleKeyboard
         }
         usbForeground = true
         withUsbForwarding { it.startForeground() }

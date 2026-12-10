@@ -294,9 +294,9 @@
     <string name="summary_checkbox_sync_touch_event_with_display">将触控更新按本机屏幕刷新节奏批量提交，可能使输入更稳定，也可能增加输入延迟。</string>
 
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">多指键盘快捷手势</string>
-    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">在直接触控模式下，同时用多根手指轻触以显示或隐藏 Android 屏幕键盘。</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">同时用多根手指轻触串流画面，显示或隐藏 Android 屏幕键盘。直接触控和触控板模式均可使用。</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">键盘手势手指数</string>
-    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">直接触控模式下同时轻触的最少手指数；触控板模式固定为三指或更多。</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">增强触控模式下同时轻触的最少手指数；兼容触控和触控板模式固定为三指或更多。</string>
 
     <string name="title_checkbox_multi_controller">将手柄识别为独立玩家</string>
     <string name="summary_checkbox_multi_controller">让主机分别识别每个已连接手柄；关闭后会将它们合并为一个手柄。</string>
