@@ -924,6 +924,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
             override fun onKeyboardVisibilityChanged(visible: Boolean) {
                 controllerManager?.setVirtualElementsSuppressedByKeyboard(visible)
+                virtualController?.setKeyboardSuppressed(visible)
             }
         }
     }
@@ -1849,7 +1850,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             }
             val isFirstEntry = pipInteractiveOverlayState.enter(
                 pendingSnapshot ?: PipInteractiveOverlaySnapshot(
-                    virtualControllerVisible = isVirtualControllerVisible(),
+                    virtualControllerVisible = virtualController?.isVisibilityRequested == true,
                     crownControllerVisible = controllerManager?.isVisible() == true,
                     microphoneButtonVisible = micButton?.visibility == View.VISIBLE,
                     floatBallVisible = ::floatBallHandler.isInitialized &&
@@ -2474,7 +2475,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
         if (!isFinishing) {
             virtualControllerVisibleBeforeStop =
-                pipInteractiveOverlayState.virtualControllerVisibleForStop(isVirtualControllerVisible())
+                pipInteractiveOverlayState.virtualControllerVisibleForStop(virtualController?.isVisibilityRequested == true)
         }
         if (virtualController != null) {
             virtualController?.hide()
@@ -3856,19 +3857,35 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         return showGameMenuInternal(device, openedFromUsbShortcut = false)
     }
 
+    internal fun showOverlayControlCenter(): Boolean {
+        if (destroying || isFinishing || isDestroyed || conn == null) return false
+        val fromStream = activeGameMenu?.isShowing() != true
+        return showGameMenuInternal(null, openedFromUsbShortcut = false) { it.showOverlayCenter(asRoot = fromStream) }
+    }
+
+    internal fun hideVirtualKeyboardForLayoutEdit() {
+        standaloneKeyboardUI?.takeIf { it.isVisible }?.hide()
+    }
+
+    internal fun setOverlayCenterOpen(open: Boolean) {
+        if (!::floatBallHandler.isInitialized) return
+        val canRestore = streamInForeground && !destroying && !isFinishing &&
+                (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !isInPictureInPictureMode) &&
+                !pipInteractiveOverlayState.isActive() && pendingPipExitSnapshot == null
+        floatBallHandler.setOverlayCenterOpen(open, canRestore)
+    }
+
     fun showPerformanceOverlayMenu(): Boolean {
         return showGameMenuInternal(null, openedFromUsbShortcut = false) { menu ->
             menu.showPerformancePage()
         }
     }
 
-    internal fun reopenCrownGameMenu(device: GameInputDevice?): Boolean {
+    internal fun reopenCrownGameMenu(device: GameInputDevice?, openPage: (GameMenu) -> Unit): Boolean {
         if (destroying || isFinishing || isDestroyed || conn == null) return false
         // This is a new menu opening, not an active USB shortcut request: restore
         // controller capture for all devices, including the original opener.
-        return showGameMenuInternal(device, openedFromUsbShortcut = false) { menu ->
-            menu.showCrownFunctionMenu()
-        }
+        return showGameMenuInternal(device, openedFromUsbShortcut = false, directPage = openPage)
     }
 
     private fun showGameMenuInternal(
@@ -4424,12 +4441,14 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     fun toggleVirtualController() {
         if (virtualController != null && virtualController?.elements?.isNotEmpty() == true) {
-            if (isVirtualControllerVisible()) {
+            if (virtualController?.isVisibilityRequested == true) {
                 virtualController?.hide()
                 Toast.makeText(this, getString(R.string.toast_virtual_controller_hidden), Toast.LENGTH_SHORT).show()
             } else {
                 virtualController?.show()
-                Toast.makeText(this, getString(R.string.toast_virtual_controller_shown), Toast.LENGTH_SHORT).show()
+                val status = if (virtualController?.keyboardSuppressed == true) R.string.overlay_keyboard_hidden
+                    else R.string.toast_virtual_controller_shown
+                Toast.makeText(this, status, Toast.LENGTH_SHORT).show()
             }
         } else {
             Toast.makeText(this, getString(R.string.toast_virtual_controller_not_enabled), Toast.LENGTH_SHORT).show()

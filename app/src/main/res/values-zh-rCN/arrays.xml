@@ -33,6 +33,7 @@
         <item>无动作</item>
         <item>打开虚拟键盘</item>
         <item>打开菜单</item>
+        <item>@string/overlay_center_title</item>
         <item>切换悬浮球显隐</item>
         <item>显示性能监控图层</item>
         <item>指纹解锁主机</item>

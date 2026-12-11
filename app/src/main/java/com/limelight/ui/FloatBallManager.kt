@@ -90,6 +90,8 @@ class FloatBallManager constructor(
     private var currentEdge = FloatBallEdge.RIGHT
     private var snapAnimator: ValueAnimator? = null
     private var released = false
+    // A gesture can open a menu and hide this window before its ACTION_UP finishes.
+    private var windowRequested = false
 
     private val handler = Handler(context.mainLooper)
     private val autoHideRunnable = AutoHideRunnable()
@@ -127,7 +129,7 @@ class FloatBallManager constructor(
     private fun initGestureDetector(context: Context): GestureDetector =
         GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                listener?.onSingleClick()
+                if (windowRequested) listener?.onSingleClick()
                 return true
             }
 
@@ -137,7 +139,7 @@ class FloatBallManager constructor(
             }
 
             override fun onLongPress(e: MotionEvent) {
-                if (!isDragging) listener?.onLongClick()
+                if (windowRequested && !isDragging) listener?.onLongClick()
             }
 
             override fun onFling(
@@ -370,7 +372,9 @@ class FloatBallManager constructor(
     }
 
     private fun handleTouchEvent(event: MotionEvent): Boolean {
+        if (!windowRequested) return true
         gestureDetector.onTouchEvent(event)
+        if (!windowRequested) return true
 
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -486,7 +490,7 @@ class FloatBallManager constructor(
     }
 
     private fun updateViewPosition() {
-        if (released) return
+        if (!windowRequested || released) return
         val context = getContext()
         val view = floatBall
         if (view == null || context == null) return
@@ -520,7 +524,7 @@ class FloatBallManager constructor(
     }
 
     private fun startAutoHideTimer() {
-        if (released) return
+        if (!windowRequested || released) return
         handler.removeCallbacks(autoHideRunnable)
         if (autoHideDelay > 0) {
             handler.postDelayed(autoHideRunnable, autoHideDelay)
@@ -529,6 +533,7 @@ class FloatBallManager constructor(
 
     fun showFloatBall() {
         if (released) return
+        windowRequested = true
         updateScreenSize()
         val wasHalfShown = isHalfShown
         isHalfShown = false
@@ -541,6 +546,8 @@ class FloatBallManager constructor(
     }
 
     fun hideFloatBall() {
+        windowRequested = false
+        resetTouchState()
         cancelSnapAnimation()
         handler.removeCallbacksAndMessages(null)
         val view = floatBall ?: return

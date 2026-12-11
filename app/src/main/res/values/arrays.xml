@@ -624,6 +624,7 @@
         <item>@string/float_ball_action_none</item>
         <item>@string/float_ball_action_open_keyboard</item>
         <item>@string/float_ball_action_open_menu</item>
+        <item>@string/overlay_center_title</item>
         <item>@string/float_ball_action_toggle_visibility</item>
         <item>@string/float_ball_action_show_perf_overlay</item>
         <item>@string/quick_btn_unlock_host</item>
@@ -632,6 +633,7 @@
         <item>none</item>
         <item>open_keyboard</item>
         <item>open_menu</item>
+        <item>open_overlay_center</item>
         <item>toggle_visibility</item>
         <item>show_perf_overlay</item>
         <item>unlock_host</item>

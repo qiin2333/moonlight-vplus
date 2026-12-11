@@ -14,13 +14,14 @@ class FloatBallHandler(private val game: Game, private val prefConfig: Preferenc
         private set
     private val actionExecutor = StreamActionExecutor(game, { game.conn })
     private var requestedVisible = false
+    private var overlayCenterOpen = false
 
     /**
      * 根据设置决定是否创建悬浮球并注册交互监听器。
      * 应在 onCreate 末尾调用。
      */
     fun initialize() {
-        if (!prefConfig.enableFloatBall) return
+        if (!prefConfig.enableFloatBall || manager != null) return
         requestedVisible = true
 
         // 大小固定为50dp，透明度固定为100%
@@ -81,7 +82,24 @@ class FloatBallHandler(private val game: Game, private val prefConfig: Preferenc
 
     fun show() {
         requestedVisible = true
-        manager?.showFloatBall()
+        if (!overlayCenterOpen) manager?.showFloatBall()
+    }
+
+    internal fun setOverlayCenterOpen(open: Boolean, canRestore: Boolean) {
+        if (overlayCenterOpen == open) return
+        overlayCenterOpen = open
+        if (open) suppress() else if (canRestore && requestedVisible) show()
+    }
+
+    internal fun setEnabledForSession(enabled: Boolean) {
+        prefConfig.enableFloatBall = enabled
+        if (enabled) {
+            initialize()
+            show()
+        } else {
+            hide()
+            release()
+        }
     }
 
     fun hide() {

@@ -93,6 +93,7 @@ class ControllerManager(layout: FrameLayout, context: Context) {
 
                         override fun onKeyboardVisibilityChanged(visible: Boolean) {
                             setVirtualElementsSuppressedByKeyboard(visible)
+                            (context as? Game)?.virtualController?.setKeyboardSuppressed(visible)
                         }
                     }, context)
                 }
@@ -138,6 +139,18 @@ class ControllerManager(layout: FrameLayout, context: Context) {
     }
 
     fun isVisible(): Boolean = advanceSettingView?.visibility == View.VISIBLE
+
+    val elementsRequestedVisible: Boolean
+        get() = (virtualElementsVisibilityBeforeKeyboard ?: virtualElementsLayer?.visibility) == View.VISIBLE
+
+    val elementsSuppressedByKeyboard: Boolean
+        get() = virtualElementsVisibilityBeforeKeyboard != null
+
+    fun setElementsVisible(visible: Boolean) {
+        val visibility = if (visible) View.VISIBLE else View.INVISIBLE
+        if (elementsSuppressedByKeyboard) virtualElementsVisibilityBeforeKeyboard = visibility
+        else virtualElementsLayer?.visibility = visibility
+    }
 
     fun setVirtualElementsSuppressedByKeyboard(suppressed: Boolean) {
         val layer = virtualElementsLayer ?: return

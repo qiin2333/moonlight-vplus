@@ -23,6 +23,8 @@ import android.widget.Toast
 import androidx.core.view.OneShotPreDrawListener
 import androidx.preference.PreferenceManager
 import com.limelight.utils.AppActionSheet
+import com.limelight.Game
+import com.limelight.binding.input.advance_setting.element.ElementController
 import com.limelight.R
 import com.limelight.binding.input.ControllerHandler
 import com.limelight.ui.FloatingButtonCoordinates
@@ -84,7 +86,11 @@ class VirtualController(
         }
     }
 
-    private var hidden = false
+    internal var isVisibilityRequested = true
+        private set
+    internal var keyboardSuppressed = false
+        private set
+    private val hidden get() = !isVisibilityRequested || keyboardSuppressed
     private var pendingLayoutRefresh: OneShotPreDrawListener? = null
     private val delayedRetransmit = Runnable { sendControllerInputContextInternal() }
     private var optionsDialog: VirtualControllerOptionsDialog? = null
@@ -118,7 +124,10 @@ class VirtualController(
         ::defaultSettingsButtonPosition
     )
 
-    private fun showOptions() {
+    internal fun showOptions(
+        hostDialog: ((android.app.Dialog, () -> Unit) -> Unit)? = null,
+        onEditingStarted: () -> Unit = {}
+    ) {
         if (optionsDialog?.isShowing == true) return
         if ((context as? Activity)?.let { it.isFinishing || it.isDestroyed } == true) return
         releaseInputs()
@@ -196,8 +205,10 @@ class VirtualController(
             onAction = { id ->
                 when (id) {
                     in VirtualControllerLayout.entries.indices -> switchLayout(VirtualControllerLayout.entries[id])
-                    100 -> startEditing(ControllerMode.MoveButtons)
-                    101 -> startEditing(ControllerMode.ResizeButtons)
+                    100, 101 -> {
+                        val mode = if (id == 100) ControllerMode.MoveButtons else ControllerMode.ResizeButtons
+                        if (startEditing(mode)) onEditingStarted()
+                    }
                     102 -> finishEditing()
                     VirtualControllerOptionsDialog.ACTION_RESET -> settingsButtonPosition.resetPosition()
                     VirtualControllerOptionsDialog.ACTION_RESET_CONTROLLER_LAYOUT -> resetSavedLayout()
@@ -206,15 +217,20 @@ class VirtualController(
             hostWindow = (context as? Activity)?.window,
         )
         optionsDialog = dialog
-        dialog.setOnDismissListener {
+        val onClosed = {
             if (optionsDialog === dialog) {
                 optionsDialog = null
-                controllerHandler?.onExternalGameMenuDismissed()
+                if (hostDialog == null) controllerHandler?.onExternalGameMenuDismissed()
             }
         }
         try {
             dialog.showMenu()
-            controllerHandler?.onExternalGameMenuOpened()
+            if (hostDialog == null) {
+                dialog.setOnDismissListener { onClosed() }
+                controllerHandler?.onExternalGameMenuOpened()
+            } else {
+                hostDialog(dialog, onClosed)
+            }
         } catch (_: android.view.WindowManager.BadTokenException) {
             optionsDialog = null
             dialog.dismiss()
@@ -243,16 +259,26 @@ class VirtualController(
         refreshLayout()
     }
 
-    internal fun startEditing(mode: ControllerMode) {
+    internal fun startEditing(mode: ControllerMode): Boolean {
         require(mode != ControllerMode.Active)
+        val game = context as? Game
+        val crownMode = game?.controllerManager?.elementController?.getMode()
+        if (crownMode != null && crownMode != ElementController.Mode.Normal) {
+            Toast.makeText(context, R.string.overlay_finish_crown_edit, Toast.LENGTH_SHORT).show()
+            return false
+        }
+        game?.hideVirtualKeyboardForLayoutEdit()
+        show()
         releaseInputs()
         controllerMode = mode
         Toast.makeText(context, if (mode == ControllerMode.MoveButtons) R.string.osc_move_buttons
             else R.string.osc_resize_buttons, Toast.LENGTH_SHORT).show()
         elements.forEach { it.invalidate() }
+        return true
     }
 
     internal fun finishEditing() {
+        if (controllerMode == ControllerMode.Active) return
         VirtualControllerConfigurationLoader.saveProfile(this, context)
         controllerMode = ControllerMode.Active
         elements.forEach { it.invalidate() }
@@ -272,18 +298,30 @@ class VirtualController(
     }
 
     fun hide() {
-        optionsDialog?.dismiss()
-        settingsButtonPosition.cancelGesture()
-        releaseInputs()
-        hidden = true
-        elements.forEach { it.visibility = View.INVISIBLE }
-        buttonConfigure.visibility = View.INVISIBLE
+        isVisibilityRequested = false
+        applyVisibility()
     }
 
     fun show() {
-        hidden = false
-        elements.forEach { it.visibility = View.VISIBLE }
-        buttonConfigure.visibility = View.VISIBLE
+        isVisibilityRequested = true
+        applyVisibility()
+    }
+
+    internal fun setKeyboardSuppressed(suppressed: Boolean) {
+        if (keyboardSuppressed == suppressed) return
+        keyboardSuppressed = suppressed
+        applyVisibility()
+    }
+
+    private fun applyVisibility() {
+        if (hidden) {
+            optionsDialog?.dismiss()
+            settingsButtonPosition.cancelGesture()
+            releaseInputs()
+        }
+        val visibility = if (hidden) View.INVISIBLE else View.VISIBLE
+        elements.forEach { it.visibility = visibility }
+        buttonConfigure.visibility = visibility
     }
 
     /** Replaces the stream-scoped input sink after an automatic reconnect. */

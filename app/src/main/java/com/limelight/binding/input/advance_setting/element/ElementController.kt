@@ -2083,6 +2083,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
         }
 
         if (this.mode === Mode.Normal) {
+            game?.virtualController?.finishEditing()
+            game?.hideVirtualKeyboardForLayoutEdit()
             elementList.forEach { it.releaseLatchedInput() }
         }
         this.mode = mode

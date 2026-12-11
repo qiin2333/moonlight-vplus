@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="overlay_center_title">Overlay controls</string>
+    <string name="overlay_ball_purpose">Open the keyboard or menu with a gesture</string>
+    <string name="overlay_crown_purpose">Place custom keys and shortcuts for each game</string>
+    <string name="overlay_pad_purpose">Use sticks and ABXY as a standard gamepad</string>
+    <string name="overlay_shown">Shown</string>
+    <string name="overlay_ball_on_return">Shown after closing</string>
+    <string name="overlay_keyboard_hidden">Hidden by the keyboard</string>
+    <string name="overlay_enable_session">Enable for this stream</string>
+    <string name="overlay_enable_next_stream">Enable for the next stream</string>
+    <string name="overlay_show_module">Show %1$s</string>
+    <string name="overlay_enabled_modules">Enabled: %1$s</string>
+    <string name="overlay_finish_crown_edit">Finish editing the Crown layout first</string>
+    <string name="overlay_gamepad">On-screen gamepad</string>
+</resources>
