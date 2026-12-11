@@ -42,6 +42,7 @@ internal class ControllerMouseHud(context: Context, parent: FrameLayout) {
     private data class Hint(
         val fromWheel: Boolean,
         val scrolling: AnalogStickForScrolling,
+        val flipFaceButtons: Boolean,
     )
 
     private val hint = mutableStateOf<Hint?>(null)
@@ -63,9 +64,9 @@ internal class ControllerMouseHud(context: Context, parent: FrameLayout) {
         ))
     }
 
-    fun showFirstUseGuide(fromWheel: Boolean, scrolling: AnalogStickForScrolling): Boolean {
+    fun showFirstUseGuide(fromWheel: Boolean, scrolling: AnalogStickForScrolling, flipFaceButtons: Boolean): Boolean {
         if (seenGuide) return false
-        pending = Hint(fromWheel, scrolling)
+        pending = Hint(fromWheel, scrolling, flipFaceButtons)
         if (view.hasWindowFocus()) showPending()
         return true
     }
@@ -123,8 +124,8 @@ internal class ControllerMouseHud(context: Context, parent: FrameLayout) {
                     KeyHint(if (hint.scrolling == AnalogStickForScrolling.LEFT) "L" else "R",
                         R.string.controller_mouse_hud_scroll, outlined = true)
                 }
-                KeyHint("A", R.string.controller_mouse_hud_left, face = true)
-                KeyHint("B", R.string.controller_mouse_hud_right, face = true)
+                KeyHint(if (hint.flipFaceButtons) "B" else "A", R.string.controller_mouse_hud_left, face = true)
+                KeyHint(if (hint.flipFaceButtons) "A" else "B", R.string.controller_mouse_hud_right, face = true)
                 KeyHint("RT", R.string.controller_mouse_hud_drag)
                 KeyHint("LT", R.string.controller_mouse_hud_precision)
                 HudText(

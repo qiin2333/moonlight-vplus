@@ -66,7 +66,8 @@ class ControllerHandler(
     private val onTogglePerformanceOverlay: () -> Unit = {},
     private val onExitStream: () -> Unit = { activityContext.finish() },
     private val onStartWheelAction: (StartWheelAction) -> Unit = {},
-    private val onControllerMouseMode: (enabled: Boolean, fromWheel: Boolean) -> Unit = { _, _ -> }
+    private val onControllerMouseMode: (enabled: Boolean, fromWheel: Boolean, flipFaceButtons: Boolean) -> Unit =
+        { _, _, _ -> }
 ) : InputManager.InputDeviceListener, UsbDriverListener {
 
     /**
@@ -2921,7 +2922,7 @@ class ControllerHandler(
     }
 
     private fun updateControllerMouseButtons(context: GenericControllerContext) {
-        val drag = context.mouseMotion.updateTriggers(context.leftTrigger, context.rightTrigger)
+        val drag = context.mouseMotion.updateDragTrigger(context.rightTrigger)
         val buttons = context.inputMap and MOUSE_BUTTON_MASK
         updateEmulatedMouseButtonsLocked(context, if (drag) buttons or ControllerPacket.A_FLAG else buttons)
 
@@ -2945,11 +2946,14 @@ class ControllerHandler(
         updateEmulatedDpadKeysLocked(context, 0)
     }
 
-    internal fun notifyControllerMouseMode(enabled: Boolean, fromWheel: Boolean) {
-        onControllerMouseMode(enabled, fromWheel)
+    internal fun notifyControllerMouseMode(context: GenericControllerContext, fromWheel: Boolean) {
+        // The preference swaps Android KeyEvents. Driver and virtual inputs supply button flags.
+        val flipFaceButtons = context is InputDeviceContext && context !== defaultContext && prefConfig.flipFaceButtons
+        onControllerMouseMode(context.mouseEmulationActive, fromWheel, flipFaceButtons)
     }
 
     fun onControllerMouseWindowFocusChanged(focused: Boolean) = withControllerInputLock {
+        if (mouseWindowFocused == focused) return@withControllerInputLock
         mouseWindowFocused = focused
         if (!focused) {
             for (context in localControllerContexts() + defaultContext) {
@@ -2958,6 +2962,7 @@ class ControllerHandler(
                 // Android may deliver neither a key-up nor a centering event while a dialog owns
                 // focus. Require fresh input from these devices before moving the pointer again.
                 if (context is InputDeviceContext) {
+                    context.joyCon?.dpad?.clear()
                     context.inputMap = context.inputMap and (MOUSE_BUTTON_MASK or ControllerDpadState.MASK).inv()
                     context.leftTrigger = 0
                     context.rightTrigger = 0
@@ -3005,6 +3010,11 @@ class ControllerHandler(
         }
 
         val motion = context.mouseMotion
+        val peer = (context as? InputDeviceContext)?.let(joyConSupport::peer)
+        // Each half integrates its own stick. The paired right half also uses the left half's ZL.
+        val precisionTrigger = if (peer?.joyCon?.side == JoyConSide.LEFT &&
+            peer.mouseEmulationActive && !peer.retired) peer.leftTrigger else context.leftTrigger
+        motion.updatePrecisionTrigger(precisionTrigger)
         val now = SystemClock.uptimeMillis()
         val speed = prefConfig.controllerMouseSpeedPercent
         val leftX = context.leftStickX

@@ -19,6 +19,11 @@ internal class ControllerDpadState {
         if (y > 0.5f) hat = hat or ControllerPacket.DOWN_FLAG
     }
 
+    fun clear() {
+        keys.clear()
+        hat = 0
+    }
+
     fun applyTo(buttons: Int): Int =
         (buttons and MASK.inv()) or keys.values.fold(hat) { state, flags -> state or flags }
 

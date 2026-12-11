@@ -101,7 +101,7 @@ open class GenericControllerContext(
         if (!handler.isContextUsable(this)) return
         setMouseEmulation(!mouseEmulationActive)
         onMouseEmulationChanged()
-        handler.notifyControllerMouseMode(mouseEmulationActive, fromWheel)
+        handler.notifyControllerMouseMode(this, fromWheel)
     }
 
     internal fun setMouseEmulation(enabled: Boolean) {

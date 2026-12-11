@@ -23,10 +23,13 @@ internal class ControllerMouseMotion {
     private var precision = false
     private val dpadRepeatAt = LongArray(ControllerDpadState.DIRECTION_FLAGS.size)
 
-    fun updateTriggers(left: Byte, right: Byte): Boolean {
-        precision = isTriggerHeld(left, precision)
+    fun updateDragTrigger(right: Byte): Boolean {
         drag = isTriggerHeld(right, drag)
         return drag
+    }
+
+    fun updatePrecisionTrigger(left: Byte) {
+        precision = isTriggerHeld(left, precision)
     }
 
     private fun isTriggerHeld(value: Byte, held: Boolean): Boolean =

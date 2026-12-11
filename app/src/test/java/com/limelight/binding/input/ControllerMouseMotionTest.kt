@@ -21,7 +21,7 @@ class ControllerMouseMotionTest {
     fun sameElapsedTimeProducesSameFullTiltMovementAndPrecisionIsOneQuarter() {
         fun movement(interval: Long, precision: Boolean): Int {
             val motion = ControllerMouseMotion()
-            if (precision) motion.updateTriggers(0xff.toByte(), 0)
+            if (precision) motion.updatePrecisionTrigger(0xff.toByte())
             var total = 0
             for (now in 100L..1100 step interval) {
                 motion.move(now, 32766, 0, 0, 0, 100) { dx, _ -> total += dx }
@@ -36,13 +36,13 @@ class ControllerMouseMotionTest {
     @Test
     fun dragUsesUnsignedTriggerValuesWithHysteresisAndClearsOnReset() {
         val motion = ControllerMouseMotion()
-        assertFalse(motion.updateTriggers(0, 127))
-        assertTrue(motion.updateTriggers(0, 128.toByte()))
-        assertTrue(motion.updateTriggers(0, 105))
-        assertFalse(motion.updateTriggers(0, 95))
-        assertTrue(motion.updateTriggers(0, 255.toByte()))
+        assertFalse(motion.updateDragTrigger(127))
+        assertTrue(motion.updateDragTrigger(128.toByte()))
+        assertTrue(motion.updateDragTrigger(105))
+        assertFalse(motion.updateDragTrigger(95))
+        assertTrue(motion.updateDragTrigger(255.toByte()))
         motion.reset()
-        assertFalse(motion.updateTriggers(0, 105))
+        assertFalse(motion.updateDragTrigger(105))
     }
 
     @Test

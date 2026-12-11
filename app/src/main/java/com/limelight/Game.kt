@@ -845,6 +845,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
             override fun onExternalDisplayDisconnected() {
                 externalStreamView = null
+                updateControllerMouseWindowFocus()
                 externalCaptureProviderReady = false
                 LimeLog.info("External display disconnected, cleared externalStreamView")
                 retargetTouchContexts(this@Game.streamView)
@@ -858,6 +859,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
             override fun onStreamViewReady(streamView: StreamView) {
                 externalStreamView = streamView
+                updateControllerMouseWindowFocus()
                 retargetTouchContexts(streamView)
                 setupStreamViewListeners(streamView)
                 inputCaptureProvider.disableCapture()
@@ -878,6 +880,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
             override fun onExternalDisplayWindowFocusChanged(hasFocus: Boolean) {
                 if (externalStreamView != null) {
+                    updateControllerMouseWindowFocus()
                     inputCaptureProvider.onWindowFocusChanged(hasFocus)
                 }
             }
@@ -1095,6 +1098,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             onStartWheelAction = ::runStartWheelAction,
             onControllerMouseMode = ::showControllerMouseModeFeedback
         )
+        updateControllerMouseWindowFocus()
         virtualController?.rebindControllerHandler(controllerHandler)
         if (crownInputDialog?.isShowing == true) controllerHandler.onExternalGameMenuOpened()
         // Re-arm the persisted gyro assistant; a physical gamepad that shows up later
@@ -1744,6 +1748,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             if (connected) audioVibrationService?.resumeAfterForeground()
         }
         streamInForeground = true
+        updateControllerMouseWindowFocus()
         hostUnlockController?.onStreamForegroundChanged(true)
         Dialog.setVisibilityListener { updateKeyboardInterception() }
         KeyboardAccessibilityService.connectionListener = keyboardAccessibilityConnectionListener
@@ -2046,7 +2051,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (::controllerHandler.isInitialized) controllerHandler.onControllerMouseWindowFocusChanged(hasFocus)
+        updateControllerMouseWindowFocus()
         if (::controllerMouseHud.isInitialized) controllerMouseHud.onWindowFocusChanged(hasFocus)
         resetVirtualKeyboardInput()
         inputCaptureProvider.onWindowFocusChanged(hasFocus)
@@ -2252,10 +2257,19 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         super.onPause()
     }
 
+    private fun hasLocalInputOverlay(): Boolean =
+        activeGameMenu?.isShowing() == true || Dialog.hasVisibleDialog() ||
+            crownConfigHasFocus || crownInputDialog?.isShowing == true || hostUnlockController?.isOverlayVisible == true
+
+    private fun updateControllerMouseWindowFocus(overlayVisible: Boolean = hasLocalInputOverlay()) {
+        if (!::controllerHandler.isInitialized) return
+        val streamWindowFocused = hasWindowFocus() || externalStreamView?.hasWindowFocus() == true
+        controllerHandler.onControllerMouseWindowFocusChanged(streamInForeground && streamWindowFocused && !overlayVisible)
+    }
+
     private fun updateKeyboardInterception() {
-        val overlayVisible = activeGameMenu?.isShowing() == true || Dialog.hasVisibleDialog() ||
-            crownConfigHasFocus || crownInputDialog?.isShowing == true ||
-            hostUnlockController?.isOverlayVisible == true
+        val overlayVisible = hasLocalInputOverlay()
+        updateControllerMouseWindowFocus(overlayVisible)
         val intercepting = streamInForeground && !overlayVisible
         if (!intercepting && ::keyboardInputHandler.isInitialized) {
             resetVirtualKeyboardInput()
@@ -4076,10 +4090,12 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         controllerShortcutHintView?.visibility = View.GONE
     }
 
-    private fun showControllerMouseModeFeedback(enabled: Boolean, fromWheel: Boolean) {
+    private fun showControllerMouseModeFeedback(enabled: Boolean, fromWheel: Boolean, flipFaceButtons: Boolean) {
         runOnUiThread {
             if (!streamInForeground || isFinishing || destroying) return@runOnUiThread
-            if (enabled && controllerMouseHud.showFirstUseGuide(fromWheel, prefConfig.analogStickForScrolling)) {
+            if (enabled && controllerMouseHud.showFirstUseGuide(
+                    fromWheel, prefConfig.analogStickForScrolling, flipFaceButtons,
+                )) {
                 return@runOnUiThread
             }
             if (!enabled) controllerMouseHud.clear()

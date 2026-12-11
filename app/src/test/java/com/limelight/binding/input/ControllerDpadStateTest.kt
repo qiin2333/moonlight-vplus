@@ -49,4 +49,14 @@ class ControllerDpadStateTest {
         state.key(268, ControllerPacket.UP_FLAG or ControllerPacket.LEFT_FLAG, false)
         assertEquals(ControllerPacket.UP_FLAG, state.applyTo(0))
     }
+
+    @Test fun clearingInputDropsBothStoredDirectionsAndAllowsAFreshPress() {
+        val state = ControllerDpadState()
+        state.key(19, ControllerPacket.UP_FLAG, true)
+        state.hat(-1f, 0f)
+        state.clear()
+        assertEquals(ControllerPacket.A_FLAG, state.applyTo(ControllerPacket.A_FLAG or ControllerDpadState.MASK))
+        state.key(19, ControllerPacket.UP_FLAG, true)
+        assertEquals(ControllerPacket.UP_FLAG, state.applyTo(0))
+    }
 }
