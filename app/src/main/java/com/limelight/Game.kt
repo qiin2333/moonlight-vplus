@@ -73,6 +73,7 @@ import com.limelight.preferences.LegacySettingsModeStore
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.services.StreamNotificationService
 import com.limelight.ui.CursorView
+import com.limelight.ui.ControllerMouseHud
 import com.limelight.ui.GameGestures
 import com.limelight.ui.GameMenuAxisSourceLifecycle
 import com.limelight.ui.StreamView
@@ -281,6 +282,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private var crownConfigPicker: CrownConfigPickerDialog? = null
     private var controllerShortcutHintView: View? = null
     private var startHoldWheelView: ComposeView? = null
+    private lateinit var controllerMouseHud: ControllerMouseHud
     private val startHoldWheelState = mutableStateOf(StartWheelUiState())
     // The controller that opened the wheel; its mouse mode is what the wheel reports.
     private var startHoldWheelDevice: GameInputDevice? = null
@@ -513,6 +515,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         streamView.setOnGenericMotionListener(this)
         streamView.setOnKeyListener(this)
         streamView.setInputCallbacks(this)
+        controllerMouseHud = ControllerMouseHud(this, streamView.parent as FrameLayout)
         installStartHoldWheelOverlay(streamView.parent as FrameLayout)
 
         screenDs5Touchpad.attachIfEnabled(streamView.parent as FrameLayout)
@@ -1089,7 +1092,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             prefConfig,
             onTogglePerformanceOverlay = ::togglePerformanceOverlay,
             onExitStream = ::exitStreamFromDriverShortcut,
-            onStartWheelAction = ::runStartWheelAction
+            onStartWheelAction = ::runStartWheelAction,
+            onControllerMouseMode = ::showControllerMouseModeFeedback
         )
         virtualController?.rebindControllerHandler(controllerHandler)
         if (crownInputDialog?.isShowing == true) controllerHandler.onExternalGameMenuOpened()
@@ -2042,6 +2046,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        if (::controllerHandler.isInitialized) controllerHandler.onControllerMouseWindowFocusChanged(hasFocus)
+        if (::controllerMouseHud.isInitialized) controllerMouseHud.onWindowFocusChanged(hasFocus)
         resetVirtualKeyboardInput()
         inputCaptureProvider.onWindowFocusChanged(hasFocus)
         if (hasFocus) {
@@ -2213,6 +2219,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     }
 
     override fun onPause() {
+        if (::controllerMouseHud.isInitialized) controllerMouseHud.clear()
         performanceOverlayManager?.cancelOverlayInteraction()
         if (::prefConfig.isInitialized && prefConfig.screenDs5Touchpad &&
             ::touchInputHandler.isInitialized && ::controllerHandler.isInitialized
@@ -4067,6 +4074,18 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     override fun hideUsbControllerShortcutHint() {
         controllerShortcutHintView?.visibility = View.GONE
+    }
+
+    private fun showControllerMouseModeFeedback(enabled: Boolean, fromWheel: Boolean) {
+        runOnUiThread {
+            if (!streamInForeground || isFinishing || destroying) return@runOnUiThread
+            if (enabled && controllerMouseHud.showFirstUseGuide(fromWheel, prefConfig.analogStickForScrolling)) {
+                return@runOnUiThread
+            }
+            if (!enabled) controllerMouseHud.clear()
+            val message = if (enabled) R.string.game_menu_toggle_mouse_on else R.string.game_menu_toggle_mouse_off
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun installStartHoldWheelOverlay(parent: FrameLayout) {
