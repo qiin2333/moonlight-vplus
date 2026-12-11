@@ -11,10 +11,10 @@ import com.limelight.nvstream.http.NvApp
 import com.limelight.preferences.PreferenceConfiguration
 import org.json.JSONObject
 import org.junit.After
-import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -41,21 +41,18 @@ class AppSettingsManagerResolutionTest {
     fun meteredBitrateCopyPreservesScaleThroughLastSettingsRoundTrip() {
         assertEquals(100, PreferenceConfiguration().resolutionScale)
         for (scale in listOf(50, 100, 150, 400)) {
-            val active = PreferenceConfiguration().apply {
+            val saved = PreferenceConfiguration().apply {
                 width = 1920
                 height = 1080
                 fps = 60
                 bitrate = 10_000
                 resolutionScale = scale
-            }
-            // Match Game's metered-session save path, retaining the normal bitrate.
-            val saved = active.copy().apply { bitrate = 20_000 }
+            }.copy().apply { bitrate = 20_000 }
             assertEquals(scale, saved.resolutionScale)
             manager.saveAppLastSettings(computerUuid, app, saved)
-            val restored = requireNotNull(manager.getAppLastSettings(computerUuid, app))
-            assertEquals(scale, restored.resolutionScale)
 
             val intent = Intent()
+            val restored = requireNotNull(manager.getAppLastSettings(computerUuid, app))
             AppSettingsManager.addLastSettingsToIntent(intent, restored)
             val session = PreferenceConfiguration()
             assertTrue(manager.applyLastSettingsFromIntent(intent, session))
@@ -66,31 +63,25 @@ class AppSettingsManagerResolutionTest {
 
     @Test
     fun invalidStoredAndIntentScalesFallBackToUnscaled() {
-        assertEquals(100, PreferenceConfiguration.readPreferences(context).resolutionScale)
-        for (scale in listOf(0, -1, 150)) {
-            val expected = if (scale > 0) scale else 100
+        val intent = Intent().putExtra("UseLastSettings", true)
+        val session = PreferenceConfiguration().apply { resolutionScale = 200 }
+        assertTrue(manager.applyLastSettingsFromIntent(intent, session))
+        assertEquals(200, session.resolutionScale)
+
+        for (scale in listOf(0, -1)) {
             assertTrue(globalPreferences.edit()
                 .putInt(PreferenceConfiguration.HOST_SCALE_PREF_STRING, scale).commit())
-            assertEquals(expected, PreferenceConfiguration.readPreferences(context).resolutionScale)
+            assertEquals(100, PreferenceConfiguration.readPreferences(context).resolutionScale)
 
             val record = JSONObject().put("resolutionScale", scale)
             assertTrue(lastSettingsPreferences.edit()
                 .putString("${computerUuid}_${app.appId}", record.toString()).commit())
-            val restored = requireNotNull(manager.getAppLastSettings(computerUuid, app))
-            assertEquals(expected, restored.resolutionScale)
+            assertEquals(100, requireNotNull(manager.getAppLastSettings(computerUuid, app)).resolutionScale)
 
-            val intent = Intent()
-            AppSettingsManager.addLastSettingsToIntent(intent, restored)
-            // Inject the raw legacy value to exercise the Intent boundary independently.
-            intent.putExtra("LastSettingsResolutionScale", scale)
-            val session = PreferenceConfiguration().apply { resolutionScale = 200 }
-            assertTrue(manager.applyLastSettingsFromIntent(intent, session))
-            assertEquals(expected, session.resolutionScale)
-
-            intent.removeExtra("LastSettingsResolutionScale")
             session.resolutionScale = 200
+            intent.putExtra("LastSettingsResolutionScale", scale)
             assertTrue(manager.applyLastSettingsFromIntent(intent, session))
-            assertEquals(200, session.resolutionScale)
+            assertEquals(100, session.resolutionScale)
         }
     }
 

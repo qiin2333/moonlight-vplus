@@ -3238,11 +3238,10 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         val baseWidth: Int
         val baseHeight: Int
 
-        val resolutionScale = prefConfig.resolutionScale
-        if (resolutionScale != 100) {
-            baseWidth = (alignedWidth * 100 / resolutionScale) and 1.inv()
-            baseHeight = (alignedHeight * 100 / resolutionScale) and 1.inv()
-            LimeLog.info("Resolution scale conversion: actual=${alignedWidth}x${alignedHeight}, base=${baseWidth}x${baseHeight}, scale=${resolutionScale}%")
+        if (prefConfig.resolutionScale != 100) {
+            baseWidth = (alignedWidth * 100 / prefConfig.resolutionScale) and 1.inv()
+            baseHeight = (alignedHeight * 100 / prefConfig.resolutionScale) and 1.inv()
+            LimeLog.info("Resolution scale conversion: actual=${alignedWidth}x${alignedHeight}, base=${baseWidth}x${baseHeight}, scale=${prefConfig.resolutionScale}%")
         } else {
             baseWidth = alignedWidth
             baseHeight = alignedHeight
