@@ -237,14 +237,18 @@ class InputDeviceContext internal constructor(
 
     // Note: startDownTime is inherited from GenericControllerContext
 
-    val batteryStateUpdateRunnable: Runnable = object : Runnable {
-        override fun run() {
-            if (retired) return
-            handler.rumbleManager.sendControllerBatteryPacket(this@InputDeviceContext)
+    private val batteryStateUpdateRunnable = Runnable {
+        handler.rumbleManager.sendControllerBatteryPacket(this)
+    }
 
-            // Requeue the callback
-            if (!retired) handler.backgroundThreadHandler.postDelayed(this, ControllerHandler.BATTERY_RECHECK_INTERVAL_MS.toLong())
-        }
+    internal fun requestShieldBatteryUpdate() {
+        val device = inputDevice ?: return
+        if (!handler.isContextUsable(this) || !controllerArrival.isReported ||
+            !handler.sceManager.isRecognizedDevice(device)) return
+
+        // Coalesce successive SCE notifications; never schedule a periodic query.
+        handler.backgroundThreadHandler.removeCallbacks(batteryStateUpdateRunnable)
+        handler.backgroundThreadHandler.post(batteryStateUpdateRunnable)
     }
 
     val enableSensorRunnable: Runnable = Runnable {
@@ -410,10 +414,9 @@ class InputDeviceContext internal constructor(
             capabilities = (capabilities.toInt() or MoonBridge.LI_CCAP_RUMBLE.toInt()).toShort()
         }
 
-        // Only SHIELD's dedicated API is polled. The generic Android battery
-        // query can stall system-wide input even when called off the main thread.
-        val isShieldController = handler.sceManager.isRecognizedDevice(inputDev)
-        if (isShieldController) {
+        // SHIELD battery telemetry comes only from its dedicated service.
+        // Do not query or advertise the generic Android battery API.
+        if (handler.sceManager.isRecognizedDevice(inputDev)) {
             capabilities = (capabilities.toInt() or MoonBridge.LI_CCAP_RUMBLE.toInt() or MoonBridge.LI_CCAP_BATTERY_STATE.toInt()).toShort()
         }
 
@@ -435,7 +438,7 @@ class InputDeviceContext internal constructor(
             return result
         }
 
-        // Metadata refreshes must not repeat first-arrival side effects or start another poller.
+        // Metadata refreshes must not repeat first-arrival side effects.
         if (controllerArrival.isReported) {
             return result
         }
@@ -448,9 +451,6 @@ class InputDeviceContext internal constructor(
             ).show()
         }
 
-        if (isShieldController) {
-            handler.backgroundThreadHandler.post(batteryStateUpdateRunnable)
-        }
         return result
     }
 
@@ -505,10 +505,6 @@ class InputDeviceContext internal constructor(
         // Re-enable sensors on the new context
         enableSensors()
 
-        // Resume SHIELD battery polling only after a successful arrival.
-        if (controllerArrival.isReported && handler.sceManager.isRecognizedDevice(inputDevice)) {
-            handler.backgroundThreadHandler.post(batteryStateUpdateRunnable)
-        }
     }
 
     fun disableSensors() {

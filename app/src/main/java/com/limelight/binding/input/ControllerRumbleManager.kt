@@ -670,23 +670,33 @@ class ControllerRumbleManager(private val handler: ControllerHandler) {
         }
     }
 
-    // This must not be called on the main thread due to risk of ANRs!
+    // Only called on the controller background thread, not from a Binder callback.
     @TargetApi(31)
     fun sendControllerBatteryPacket(context: InputDeviceContext) {
-        if (!handler.isContextUsable(context)) return
+        if (!handler.isContextUsable(context) || !context.controllerArrival.isReported) return
         val inputDevice = context.inputDevice ?: return
         if (!handler.sceManager.isRecognizedDevice(inputDevice)) return
 
-        // SHIELD's proprietary API is independent of InputDevice.getBatteryState().
-        val batteryPercentage = handler.sceManager.getBatteryPercentage(inputDevice)
-        val currentBatteryCapacity = if (batteryPercentage < 0) {
+        // SCE may disconnect while reading the snapshot. A failed optional
+        // telemetry read must not crash the session or invent a battery level.
+        val batteryPercentage: Int
+        val connectionType: SceConnectionType
+        val chargingState: SceChargingState
+        try {
+            batteryPercentage = handler.sceManager.getBatteryPercentage(inputDevice)
+            connectionType = handler.sceManager.getConnectionType(inputDevice)
+            chargingState = handler.sceManager.getChargingState(inputDevice)
+        } catch (e: RuntimeException) {
+            LimeLog.warning("Failed to read SHIELD battery state: $e")
+            return
+        }
+        if (batteryPercentage !in 0..100 && connectionType == SceConnectionType.UNKNOWN &&
+            chargingState == SceChargingState.UNKNOWN) return
+        val currentBatteryCapacity = if (batteryPercentage !in 0..100) {
             Float.NaN
         } else {
             batteryPercentage / 100f
         }
-
-        val connectionType = handler.sceManager.getConnectionType(inputDevice)
-        val chargingState = handler.sceManager.getChargingState(inputDevice)
 
         // We can make some assumptions about charge state based on the connection type
         val currentBatteryStatus = if (connectionType == SceConnectionType.WIRED || connectionType == SceConnectionType.BOTH) {
@@ -716,28 +726,37 @@ class ControllerRumbleManager(private val handler: ControllerHandler) {
             }
         }
 
-        if (currentBatteryStatus != context.lastReportedBatteryStatus ||
-            !areBatteryCapacitiesEqual(currentBatteryCapacity, context.lastReportedBatteryCapacity)
-        ) {
-            val state: Byte = when (currentBatteryStatus) {
-                BatteryState.STATUS_UNKNOWN -> MoonBridge.LI_BATTERY_STATE_UNKNOWN
-                BatteryState.STATUS_CHARGING -> MoonBridge.LI_BATTERY_STATE_CHARGING
-                BatteryState.STATUS_DISCHARGING -> MoonBridge.LI_BATTERY_STATE_DISCHARGING
-                BatteryState.STATUS_NOT_CHARGING -> MoonBridge.LI_BATTERY_STATE_NOT_CHARGING
-                BatteryState.STATUS_FULL -> MoonBridge.LI_BATTERY_STATE_FULL
-                else -> return
+        // Revalidate the live slot after Binder calls, without holding an input
+        // lock during those calls. Serialize the send with arrival/removal.
+        handler.withControllerInputLock {
+            if (!handler.isContextUsable(context) || !context.assignedControllerNumber ||
+                !context.controllerArrival.isReported || !handler.isControllerSlotEnabled(context.controllerNumber) ||
+                handler.inputDeviceContextSnapshot.none { it === context } ||
+                !handler.sceManager.isRecognizedDevice(inputDevice)) return@withControllerInputLock
+
+            if (currentBatteryStatus != context.lastReportedBatteryStatus ||
+                !areBatteryCapacitiesEqual(currentBatteryCapacity, context.lastReportedBatteryCapacity)
+            ) {
+                val state: Byte = when (currentBatteryStatus) {
+                    BatteryState.STATUS_UNKNOWN -> MoonBridge.LI_BATTERY_STATE_UNKNOWN
+                    BatteryState.STATUS_CHARGING -> MoonBridge.LI_BATTERY_STATE_CHARGING
+                    BatteryState.STATUS_DISCHARGING -> MoonBridge.LI_BATTERY_STATE_DISCHARGING
+                    BatteryState.STATUS_NOT_CHARGING -> MoonBridge.LI_BATTERY_STATE_NOT_CHARGING
+                    BatteryState.STATUS_FULL -> MoonBridge.LI_BATTERY_STATE_FULL
+                    else -> return@withControllerInputLock
+                }
+
+                val percentage: Byte = if (currentBatteryCapacity.isNaN()) {
+                    MoonBridge.LI_BATTERY_PERCENTAGE_UNKNOWN
+                } else {
+                    (currentBatteryCapacity * 100).toInt().toByte()
+                }
+
+                if (handler.conn.sendControllerBatteryEvent(context.controllerNumber.toByte(), state, percentage) == 0) {
+                    context.lastReportedBatteryStatus = currentBatteryStatus
+                    context.lastReportedBatteryCapacity = currentBatteryCapacity
+                }
             }
-
-            val percentage: Byte = if (currentBatteryCapacity.isNaN()) {
-                MoonBridge.LI_BATTERY_PERCENTAGE_UNKNOWN
-            } else {
-                (currentBatteryCapacity * 100).toInt().toByte()
-            }
-
-            handler.conn.sendControllerBatteryEvent(context.controllerNumber.toByte(), state, percentage)
-
-            context.lastReportedBatteryStatus = currentBatteryStatus
-            context.lastReportedBatteryCapacity = currentBatteryCapacity
         }
     }
 
