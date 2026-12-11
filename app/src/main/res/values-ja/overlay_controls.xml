@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="overlay_center_title">オーバーレイ操作</string>
+    <string name="overlay_ball_purpose">ジェスチャーでキーボードやメニューを開く</string>
+    <string name="overlay_crown_purpose">ゲームに合わせてキーやショートカットを配置</string>
+    <string name="overlay_pad_purpose">スティックと ABXY でゲームパッドを操作</string>
+    <string name="overlay_shown">表示中</string>
+    <string name="overlay_ball_on_return">メニューを閉じると表示</string>
+    <string name="overlay_keyboard_hidden">キーボードの表示中は非表示</string>
+    <string name="overlay_enable_session">今回のストリーミングで有効にする</string>
+    <string name="overlay_enable_next_stream">次回のストリーミングで有効にする</string>
+    <string name="overlay_show_module">%1$sを表示</string>
+    <string name="overlay_enabled_modules">有効：%1$s</string>
+    <string name="overlay_finish_crown_edit">先にクラウンのレイアウト編集を完了してください</string>
+    <string name="overlay_gamepad">画面上のゲームパッド</string>
+</resources>

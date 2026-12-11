@@ -41,6 +41,7 @@ import com.limelight.utils.AppSwitchStyle
 
 import com.limelight.Game
 import com.limelight.LimeLog
+import com.limelight.binding.input.ScreenGamepadState
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.ControllerManager
 import com.limelight.binding.input.advance_setting.CrownConfigChoiceFactory
@@ -2083,6 +2084,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
         }
 
         if (this.mode === Mode.Normal) {
+            game?.virtualController?.finishEditing()
+            game?.hideVirtualKeyboardForLayoutEdit()
             elementList.forEach { it.releaseLatchedInput() }
         }
         this.mode = mode
@@ -3771,27 +3774,15 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     fun sendGamepadEvent() {
         val activeGame = game ?: return
-        activeGame.controllerHandler.reportOscState(
-            gamepadInputContext.inputMap.toInt(),
-            gamepadInputContext.leftStickX,
-            gamepadInputContext.leftStickY,
-            gamepadInputContext.rightStickX,
-            gamepadInputContext.rightStickY,
-            gamepadInputContext.leftTrigger,
-            gamepadInputContext.rightTrigger
-        )
-
         val runnable = Runnable {
-            activeGame.controllerHandler.reportOscState(
-                gamepadInputContext.inputMap.toInt(),
-                gamepadInputContext.leftStickX,
-                gamepadInputContext.leftStickY,
-                gamepadInputContext.rightStickX,
-                gamepadInputContext.rightStickY,
-                gamepadInputContext.leftTrigger,
-                gamepadInputContext.rightTrigger
-            )
+            with(gamepadInputContext) {
+                activeGame.controllerHandler.reportCrownGamepadState(ScreenGamepadState(
+                    inputMap.toInt() and 0xFFFF, leftStickX, leftStickY,
+                    rightStickX, rightStickY, leftTrigger, rightTrigger
+                ))
+            }
         }
+        runnable.run()
         handler.postDelayed(runnable, 50)
         handler.postDelayed(runnable, 75)
     }

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="overlay_center_title">Overlay-Steuerung</string>
+    <string name="overlay_ball_purpose">Tastatur oder Menü per Geste öffnen</string>
+    <string name="overlay_crown_purpose">Tasten und Tastenkürzel für jedes Spiel anordnen</string>
+    <string name="overlay_pad_purpose">Sticks und ABXY als Gamepad nutzen</string>
+    <string name="overlay_shown">Sichtbar</string>
+    <string name="overlay_ball_on_return">Nach dem Schließen sichtbar</string>
+    <string name="overlay_keyboard_hidden">Bei geöffneter Tastatur ausgeblendet</string>
+    <string name="overlay_enable_session">Für diesen Stream aktivieren</string>
+    <string name="overlay_enable_next_stream">Für den nächsten Stream aktivieren</string>
+    <string name="overlay_show_module">%1$s anzeigen</string>
+    <string name="overlay_enabled_modules">Aktiv: %1$s</string>
+    <string name="overlay_finish_crown_edit">Zuerst die Bearbeitung des Crown-Layouts beenden</string>
+    <string name="overlay_gamepad">Bildschirm-Gamepad</string>
+</resources>

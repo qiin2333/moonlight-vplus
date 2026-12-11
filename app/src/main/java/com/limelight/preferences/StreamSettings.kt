@@ -89,6 +89,7 @@ import com.limelight.utils.AppTheme
 import com.limelight.LimeLog
 import com.limelight.PcView
 import com.limelight.R
+import com.limelight.StreamOverlay
 import com.limelight.nvstream.http.AdaptiveBitrateService
 import com.limelight.ExternalDisplayManager
 import com.limelight.TargetDisplayResolver
@@ -3290,6 +3291,7 @@ class StreamSettings : ThemedAppCompatActivity() {
             setupPerfOverlayPreferences()
             setupMicrophoneButtonPositionPreference()
             setupFloatBallSettings()
+            setupOverlayControlSettings()
             setupLegacyBackedModeSelectors()
             setupShizukuKeyboardAuthorization()
 
@@ -4546,27 +4548,46 @@ class StreamSettings : ThemedAppCompatActivity() {
             updateFloatBallSettingsSummary()
         }
 
+        private fun setupOverlayControlSettings() {
+            val entry = findPreference<Preference>("settings_overlay_controls") ?: return
+            entry.summary = StreamOverlay.entries.joinToString(" · ") { getString(it.title) }
+            entry.setOnPreferenceClickListener {
+                val actions = StreamOverlay.entries.map { module ->
+                    val target = findPreference<Preference>(module.settingsKey)
+                    AppActionSheet.Action(module.ordinal, getString(module.title), getString(module.purpose),
+                        enabled = target != null && visibilityController.isRuntimeVisible(target), opensSubmenu = true)
+                }
+                var selected: Preference? = null
+                showSettingsChoiceDialog(entry, restoreOnDismiss = { selected == null }) { _, dismissed ->
+                    AppActionSheet.show(requireContext(), title = entry.title ?: "", actions = actions,
+                        onAction = { selected = findPreference(StreamOverlay.entries[it.id].settingsKey) },
+                        onDismiss = {
+                            dismissed()
+                            val target = selected
+                            if (target != null && isAdded && !settingsChoiceViewDestroyed) {
+                                if (target is PreferenceScreen) {
+                                    searchReturnPreferenceKey = entry.key
+                                    openSettingsScreen(target.key)
+                                } else {
+                                    if (visibilityController.isSearching()) (activity as? StreamSettings)?.clearSearchQuery()
+                                    pendingNavigationFocusKey = target.key
+                                    restoreNavigationFocus()
+                                }
+                            }
+                        })
+                }
+                true
+            }
+        }
+
         private fun updateFloatBallSettingsSummary() {
             val screen = findPreference<PreferenceScreen>(FLOAT_BALL_SCREEN_KEY) ?: return
             val prefs = PreferenceManager.getDefaultSharedPreferences(requireContext())
             val status = if (!prefs.getBoolean("checkbox_enable_float_ball", true)) {
                 getString(R.string.game_menu_option_disabled)
             } else {
-                val positionStore = FloatBallPositionStore(requireContext())
-                val position = if (positionStore.customPosition() != null || positionStore.legacyPosition() != null) {
-                    getString(R.string.float_ball_summary_custom_position)
-                } else {
-                    val value = FloatBallPreferences(requireContext()).presetPosition()
-                    val values = resources.getStringArray(R.array.float_ball_position_values)
-                    val labels = resources.getStringArray(R.array.float_ball_position_entries)
-                    labels.getOrNull(values.indexOf(value)).orEmpty()
-                }
-                val delayMs = prefs.getInt("seekbar_float_ball_auto_hide_delay", 2000).coerceIn(0, 5000)
-                val delay = if (delayMs == 0) getString(R.string.float_ball_summary_no_hide) else {
-                    val seconds = java.text.NumberFormat.getNumberInstance().format(delayMs / 1000.0)
-                    getString(R.string.float_ball_summary_delay, seconds)
-                }
-                getString(R.string.float_ball_summary_enabled, position, delay)
+                val delay = prefs.getInt("seekbar_float_ball_auto_hide_delay", 2000).coerceIn(0, 5000)
+                FloatBallPreferences(requireContext()).appearanceSummary(delay)
             }
             screen.summary = status
         }

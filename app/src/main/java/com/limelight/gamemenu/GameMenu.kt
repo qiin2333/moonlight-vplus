@@ -309,6 +309,8 @@ class GameMenu(
         hasGameFocus = game::hasWindowFocus,
         scheduleRetry = { action -> handler.postDelayed(action, GAME_FOCUS_RETRY_DELAY_MS) }
     )
+    private val overlayControls = OverlayControlMenu(game)
+    private var overlayCenterOpen = false
     private val actionExecutor = StreamActionExecutor(game, { conn }, handler)
     private val bitrateCardController = game.getBitrateCardController(conn)
     private val audioHapticsCardController = AudioHapticsCardController(game)
@@ -644,7 +646,8 @@ class GameMenu(
         val selected: Boolean = false,
         val presentation: GameMenuOptionPresentation = GameMenuOptionPresentation.DEFAULT,
         val focusKey: String? = null,
-        val tintIcon: Boolean = false
+        val tintIcon: Boolean = false,
+        val subtitleMaxLines: Int = if (selected || !showChevron) 3 else 1
     ) {
         constructor(label: String, runnable: Runnable?) :
                 this(label, false, runnable, null, true, false)
@@ -662,7 +665,8 @@ class GameMenu(
     sealed interface InlineControl {
         data class Toggle(
             val checked: Boolean,
-            val toggleAction: Runnable? = null
+            val toggleAction: Runnable? = null,
+            val description: String? = null
         ) : InlineControl
         data class Segmented(
             val segments: List<SegmentOption>,
@@ -1061,6 +1065,7 @@ class GameMenu(
         activeDialog ?: return
 
         menuStack.clear()
+        updateOverlayCenterOpen(false)
 
         val normalOptions = mutableListOf<MenuOption>()
         buildNormalMenuOptions(normalOptions)
@@ -1078,7 +1083,13 @@ class GameMenu(
     }
 
     private fun refreshCurrentMenuPage() {
-        when (composeUiState?.value?.pageLayout) {
+        val state = composeUiState ?: return
+        val layout = state.value.pageLayout
+        if (layout.isOverlayPage) {
+            state.value = state.value.copy(options = buildOverlayOptions(layout), crownToggleText = getCrownToggleText())
+            return
+        }
+        when (layout) {
             GameMenuPageLayout.MICROPHONE -> return
             GameMenuPageLayout.SPECIAL_KEYS -> refreshComposeCustomKeys()
             GameMenuPageLayout.TOUCH_MODE -> showTouchModeMenu()
@@ -1169,8 +1180,15 @@ class GameMenu(
                     game.setcurrentBackKeyMenu(Game.BackKeyMenuMode.NO_MENU)
                     val sourceGame = game
                     val sourceDevice = device
+                    val fromCenter = composeUiState?.value?.pageLayout == GameMenuPageLayout.OVERLAY_CROWN
+                    val directCenter = fromCenter && menuStack.none { it.layout == GameMenuPageLayout.STANDARD }
                     cm.elementController?.enterEditMode {
-                        sourceGame.reopenCrownGameMenu(sourceDevice)
+                        sourceGame.reopenCrownGameMenu(sourceDevice) { menu ->
+                            if (fromCenter) {
+                                menu.showOverlayCenter(asRoot = directCenter)
+                                menu.showOverlayPage(GameMenuPageLayout.OVERLAY_CROWN)
+                            } else menu.showCrownFunctionMenu()
+                        }
                     }
                     cm.superPagesController?.let { spc ->
                         if (spc.pageNow === spc.pageNull) {
@@ -1425,7 +1443,7 @@ class GameMenu(
             },
             onHapticFeedback = ::dispatchHapticFeedback,
             iconForOption = ::getIconForMenuOption,
-            onBack = { navigateBack() },
+            onBack = { handleDismissRequest(dialog) },
             onCrownToggle = ::toggleCrownFeature,
             onEditOpacity = ::showOpacityDialog,
             onOptionClick = { handleComposeOptionClick(it, dialog) },
@@ -1641,6 +1659,7 @@ class GameMenu(
             microphoneMenuController.stop()
             stopMicrophoneScroll()
             touchpadSensitivityController.dispose()
+            updateOverlayCenterOpen(false)
             menuStack.clear()
             onDismiss(this)
             // A zone switch made under this menu is only visible once it closes.
@@ -2203,21 +2222,24 @@ class GameMenu(
         val state = composeUiState ?: return
         commitSpecialKeys()
         val previousLayout = state.value.pageLayout
-        val performanceTransition = previousLayout != page.layout &&
-            (previousLayout.isPerformancePage() || page.layout.isPerformancePage())
-        if (performanceTransition) prepareForInputOwnerChange()
+        val focusTransition = previousLayout != page.layout &&
+            (previousLayout.isPerformancePage() || page.layout.isPerformancePage() ||
+                previousLayout.isOverlayPage || page.layout.isOverlayPage)
+        if (focusTransition) prepareForInputOwnerChange()
         if (state.value.pageLayout == GameMenuPageLayout.MICROPHONE && page.layout != GameMenuPageLayout.MICROPHONE) {
             microphoneMenuController.stop()
-            if (!performanceTransition) prepareForInputOwnerChange()
+            if (!focusTransition) prepareForInputOwnerChange()
         }
         val restoreMicrophoneEntry = state.value.pageLayout == GameMenuPageLayout.MICROPHONE &&
             page.layout == GameMenuPageLayout.STANDARD
         if (pushCurrent && !replaceCurrent) currentMenuPage()?.let(menuStack::push)
+        updateOverlayCenterOpen(page.layout.isOverlayPage || menuStack.any { it.layout.isOverlayPage })
         state.value = state.value.copy(
             title = page.title,
             options = page.options,
-            isSubmenu = menuStack.isNotEmpty(),
+            isSubmenu = menuStack.isNotEmpty() || page.layout.isOverlayPage,
             restoreMicrophoneEntry = restoreMicrophoneEntry,
+            crownToggleText = getCrownToggleText(),
             pageLayout = page.layout,
             // 页面切换时统一退出特殊按键的编辑/勾选状态，避免状态跨页面残留。
             specialKeyReorderMode = false,
@@ -2229,12 +2251,14 @@ class GameMenu(
             } else {
                 page.generation
             },
-            initialFocusOptionKey = if (page.layout == GameMenuPageLayout.SPECIAL_KEYS) {
-                SPECIAL_KEY_ADD_FOCUS_KEY
-            } else {
-                performancePageFocusKey(previousLayout, page.layout)
+            initialFocusOptionKey = when {
+                page.layout == GameMenuPageLayout.SPECIAL_KEYS -> SPECIAL_KEY_ADD_FOCUS_KEY
+                page.layout == GameMenuPageLayout.OVERLAY_CENTER ->
+                    previousLayout.takeIf { it.overlay != null }?.name ?: GameMenuPageLayout.OVERLAY_BALL.name
+                previousLayout == GameMenuPageLayout.OVERLAY_CENTER && menuStack.isEmpty() -> previousLayout.name
+                else -> performancePageFocusKey(previousLayout, page.layout)
             },
-            pageFocusRequest = if (performanceTransition && state.value.controllerNavigationActive) {
+            pageFocusRequest = if (focusTransition && state.value.controllerNavigationActive) {
                 state.value.pageFocusRequest + 1
             } else state.value.pageFocusRequest
         )
@@ -2248,6 +2272,9 @@ class GameMenu(
         val page = menuStack.pop()
         val currentLayout = composeUiState?.value?.pageLayout
         val freshPage = when {
+            page.layout.isOverlayPage -> page.copy(options = buildOverlayOptions(page.layout))
+            menuStack.isEmpty() && currentLayout == GameMenuPageLayout.OVERLAY_CENTER ->
+                page.copy(options = mutableListOf<MenuOption>().also(::buildNormalMenuOptions))
             currentLayout == GameMenuPageLayout.PERF_METRICS &&
                 page.layout == GameMenuPageLayout.PERF_OVERLAY ->
                 page.copy(options = buildPerformancePageOptions())
@@ -2261,11 +2288,8 @@ class GameMenu(
         return true
     }
 
-    // Game routes USB axes through this existing capability check. Performance pages
-    // use the same right-stick scrolling contract as the microphone list.
     fun usesMicrophoneInput(): Boolean = activeChildDialog == null &&
-        (composeUiState?.value?.pageLayout == GameMenuPageLayout.MICROPHONE ||
-            composeUiState?.value?.pageLayout?.isPerformancePage() == true)
+        composeUiState?.value?.pageLayout?.supportsAnalogScroll == true
 
     private fun stopMicrophoneScroll() {
         handler.removeCallbacks(microphoneScroll)
@@ -3326,6 +3350,8 @@ class GameMenu(
             inlineControl = InlineControl.Toggle(game.getisTouchOverrideEnabled())
         ))
 
+        normalOptions.add(overlayControls.entry { showOverlayCenter() })
+
         // 王冠功能
         val crownEnabled = game.isCrownFeatureEnabled
         normalOptions.add(MenuOption(
@@ -3363,7 +3389,7 @@ class GameMenu(
                 iconKey = "game_menu_toggle_virtual_controller",
                 isShowIcon = true,
                 isKeepDialog = true,
-                inlineControl = InlineControl.Toggle(game.isVirtualControllerVisible())
+                inlineControl = InlineControl.Toggle(game.virtualController?.isVisibilityRequested == true)
             ))
         }
 
@@ -3425,6 +3451,62 @@ class GameMenu(
                 runnable = Runnable { game.setPerfOverlayStyle(style) }
             )
         }
+    }
+
+    internal fun showOverlayCenter(asRoot: Boolean = false) {
+        if (activeChildDialog != null || composeUiState?.value?.pageLayout?.isOverlayPage == true) return
+        val page = GameMenuPageLayout.OVERLAY_CENTER
+        showSubMenu(getString(R.string.overlay_center_title), buildOverlayOptions(page).toTypedArray(), page,
+            replaceCurrent = asRoot, pageGeneration = 1)
+    }
+
+    private fun updateOverlayCenterOpen(open: Boolean) {
+        if (open != overlayCenterOpen) {
+            overlayCenterOpen = open
+            game.setOverlayCenterOpen(open)
+        }
+    }
+
+    private fun showOverlayPage(page: GameMenuPageLayout) {
+        val pad = game.virtualController
+        if (page == GameMenuPageLayout.OVERLAY_GAMEPAD && pad != null) {
+            pad.showOptions(hostDialog = { dialog, onClosed ->
+                registerChildDialog(dialog, onDismiss = {
+                    onClosed()
+                    if (activeDialog?.isShowing == true) refreshCurrentMenuPage()
+                })
+            }, onEditingStarted = ::dismiss)
+            return
+        }
+        val title = page.overlay?.title ?: R.string.overlay_center_title
+        showSubMenu(getString(title), buildOverlayOptions(page).toTypedArray(), page)
+    }
+
+    private fun buildOverlayOptions(page: GameMenuPageLayout): List<MenuOption> = when (page) {
+        GameMenuPageLayout.OVERLAY_CENTER -> overlayControls.modules(::showOverlayPage)
+        GameMenuPageLayout.OVERLAY_BALL -> overlayControls.ballOptions(::chooseFloatBallAction)
+        GameMenuPageLayout.OVERLAY_CROWN -> buildList {
+            add(overlayControls.crownSwitch { game.isCrownFeatureEnabled = !game.isCrownFeatureEnabled })
+            if (game.isCrownFeatureEnabled) addAll(buildEnabledCrownFunctionOptions(game.controllerManager))
+        }
+        GameMenuPageLayout.OVERLAY_GAMEPAD -> listOf(overlayControls.gamepadSetup())
+        else -> error("Unexpected overlay page: $page")
+    }
+
+    private fun chooseFloatBallAction(title: String, current: String, onSelected: (String) -> Unit) {
+        val values = game.resources.getStringArray(R.array.float_ball_action_values)
+        val names = game.resources.getStringArray(R.array.float_ball_action_names)
+        registerChildDialog(AppActionSheet.show(game, title = title,
+            actions = names.mapIndexed { index, name ->
+                AppActionSheet.Action(index, name, checked = values[index] == current)
+            },
+            initialActionId = values.indexOf(current).takeIf { it >= 0 },
+            singleChoice = true,
+            onAction = { action ->
+                onSelected(values[action.id])
+                refreshCurrentMenuPage()
+            }
+        ))
     }
 
     internal fun showPerformancePage() {
@@ -3623,6 +3705,8 @@ class GameMenu(
             "game_menu_change_resolution" to R.drawable.ic_resolution_cute,
             "game_menu_toggle_keyboard" to R.drawable.ic_candy_keyboard,
             "game_menu_toggle_performance_overlay" to R.drawable.ic_candy_performance,
+            "overlay_center" to R.drawable.phc_layers,
+            "overlay_ball" to R.drawable.phc_hand_tap,
             "game_menu_perf_overlay_style" to R.drawable.phc_layers,
             "game_menu_toggle_virtual_controller" to R.drawable.ic_candy_controller,
             "game_menu_disconnect" to R.drawable.ic_disconnect_cute,

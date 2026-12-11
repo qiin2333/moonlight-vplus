@@ -824,13 +824,13 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         private const val FLOAT_BALL_AUTO_HIDE_DELAY_PREF_STRING = "seekbar_float_ball_auto_hide_delay"
 
         // 悬浮球交互监听器设置
-        private const val FLOAT_BALL_SINGLE_CLICK_ACTION_PREF_STRING = "list_float_ball_single_click_action"
-        private const val FLOAT_BALL_DOUBLE_CLICK_ACTION_PREF_STRING = "list_float_ball_double_click_action"
-        private const val FLOAT_BALL_LONG_CLICK_ACTION_PREF_STRING = "list_float_ball_long_click_action"
-        private const val FLOAT_BALL_SWIPE_UP_ACTION_PREF_STRING = "list_float_ball_swipe_up_action"
-        private const val FLOAT_BALL_SWIPE_DOWN_ACTION_PREF_STRING = "list_float_ball_swipe_down_action"
-        private const val FLOAT_BALL_SWIPE_LEFT_ACTION_PREF_STRING = "list_float_ball_swipe_left_action"
-        private const val FLOAT_BALL_SWIPE_RIGHT_ACTION_PREF_STRING = "list_float_ball_swipe_right_action"
+        internal const val FLOAT_BALL_SINGLE_CLICK_ACTION_PREF_STRING = "list_float_ball_single_click_action"
+        internal const val FLOAT_BALL_DOUBLE_CLICK_ACTION_PREF_STRING = "list_float_ball_double_click_action"
+        internal const val FLOAT_BALL_LONG_CLICK_ACTION_PREF_STRING = "list_float_ball_long_click_action"
+        internal const val FLOAT_BALL_SWIPE_UP_ACTION_PREF_STRING = "list_float_ball_swipe_up_action"
+        internal const val FLOAT_BALL_SWIPE_DOWN_ACTION_PREF_STRING = "list_float_ball_swipe_down_action"
+        internal const val FLOAT_BALL_SWIPE_LEFT_ACTION_PREF_STRING = "list_float_ball_swipe_left_action"
+        internal const val FLOAT_BALL_SWIPE_RIGHT_ACTION_PREF_STRING = "list_float_ball_swipe_right_action"
 
         // 控制流only模式设置
         private const val CONTROL_ONLY_PREF_STRING = "checkbox_control_only"
@@ -839,7 +839,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         private const val OUTPUT_BUFFER_QUEUE_LIMIT_PREF_STRING = "seekbar_output_buffer_queue_limit"
 
         //wg
-        private const val ONSCREEN_CONTROLLER_PREF_STRING = "checkbox_show_onscreen_controls"
+        internal const val ONSCREEN_CONTROLLER_PREF_STRING = "checkbox_show_onscreen_controls"
 
         private const val REVERSE_RESOLUTION_PREF_STRING = "checkbox_reverse_resolution"
         private const val USE_EXTERNAL_DISPLAY_PREF_STRING = "use_external_display"

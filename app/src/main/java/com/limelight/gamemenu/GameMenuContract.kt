@@ -2,6 +2,7 @@ package com.limelight.gamemenu
 
 import androidx.annotation.DrawableRes
 import com.limelight.CustomKeyData
+import com.limelight.StreamOverlay
 
 internal data class GameMenuQuickAction(
     val id: String,
@@ -49,13 +50,23 @@ internal data class GameMenuComposeUiState(
     val controllerNavigationActive: Boolean = false
 )
 
-internal enum class GameMenuPageLayout {
+internal enum class GameMenuPageLayout(val overlay: StreamOverlay? = null) {
     STANDARD,
+    OVERLAY_CENTER,
+    OVERLAY_BALL(StreamOverlay.BALL),
+    OVERLAY_CROWN(StreamOverlay.CROWN),
+    OVERLAY_GAMEPAD(StreamOverlay.GAMEPAD),
     SPECIAL_KEYS,
     TOUCH_MODE,
     MICROPHONE,
     PERF_OVERLAY,
-    PERF_METRICS
+    PERF_METRICS;
+
+    val isOverlayPage: Boolean
+        get() = this == OVERLAY_CENTER || overlay != null
+
+    val supportsAnalogScroll: Boolean
+        get() = this == MICROPHONE || isPerformancePage() || isOverlayPage
 }
 
 /** 特殊按键矩阵面板与 GameMenu 之间的事件契约。 */

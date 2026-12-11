@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="overlay_center_title">Commandes en superposition</string>
+    <string name="overlay_ball_purpose">Ouvrez le clavier ou le menu d’un geste</string>
+    <string name="overlay_crown_purpose">Disposez vos touches et raccourcis pour chaque jeu</string>
+    <string name="overlay_pad_purpose">Jouez avec les sticks et les boutons ABXY</string>
+    <string name="overlay_shown">Visible</string>
+    <string name="overlay_ball_on_return">Visible à la fermeture du menu</string>
+    <string name="overlay_keyboard_hidden">Masqué tant que le clavier est ouvert</string>
+    <string name="overlay_enable_session">Activer pour cette session</string>
+    <string name="overlay_enable_next_stream">Activer pour la prochaine session</string>
+    <string name="overlay_show_module">Afficher %1$s</string>
+    <string name="overlay_enabled_modules">Activé : %1$s</string>
+    <string name="overlay_finish_crown_edit">Terminez d’abord la modification des commandes Crown</string>
+    <string name="overlay_gamepad">Manette à l’écran</string>
+</resources>

@@ -1141,6 +1141,11 @@
             android:key="game_menu_cards"
             android:title="@string/title_game_menu_cards"
             android:summary="@string/summary_game_menu_cards" />
+        <Preference
+            android:key="settings_overlay_controls"
+            android:title="@string/overlay_center_title"
+            android:persistent="false"
+            android:widgetLayout="@layout/preference_widget_navigation" />
         <PreferenceScreen
             android:key="settings_float_ball"
             android:title="@string/title_float_ball_settings"

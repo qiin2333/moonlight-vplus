@@ -285,7 +285,7 @@ private fun MenuOptionRow(
                     text = it,
                     color = colorResource(R.color.game_menu_text_secondary),
                     fontSize = 11.sp,
-                    maxLines = if (option.selected || !option.showChevron) 3 else 1,
+                    maxLines = option.subtitleMaxLines,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -295,7 +295,7 @@ private fun MenuOptionRow(
             is GameMenu.InlineControl.Toggle -> {
                 InlineToggle(
                     checked = inlineControl.checked,
-                    contentDescription = option.label,
+                    contentDescription = inlineControl.description ?: option.label,
                     modifier = if (inlineControlsFocusable) {
                         Modifier
                     } else {

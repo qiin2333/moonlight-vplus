@@ -415,6 +415,8 @@ class ControllerHandler(
     private val stickDeadzone: Double
 
     internal val defaultContext: InputDeviceContext
+    private var crownInput = ScreenGamepadState()
+    private var oscInput = ScreenGamepadState()
 
     // --- Managers ---
     internal val gyroManager = ControllerGyroManager(this)
@@ -759,6 +761,8 @@ class ControllerHandler(
         hapticsCoordinator.retireController(number)
         gyroManager.retireController(number)
         if (number.toInt() == 0) {
+            crownInput = ScreenGamepadState()
+            oscInput = ScreenGamepadState()
             defaultContext.setMouseEmulation(false)
             defaultContext.inputMap = 0
             defaultContext.leftTrigger = 0
@@ -3450,12 +3454,23 @@ class ControllerHandler(
 
     // ========== OSC / Virtual Controller ==========
 
-    fun reportOscState(
-        buttonFlags: Int,
-        leftStickX: Short, leftStickY: Short,
-        rightStickX: Short, rightStickY: Short,
-        leftTrigger: Byte, rightTrigger: Byte
-    ) {
+    internal fun reportOscState(state: ScreenGamepadState) {
+        synchronized(arrivalMetadataLock) {
+            oscInput = state
+            sendScreenGamepadStateLocked()
+        }
+    }
+
+    internal fun reportCrownGamepadState(state: ScreenGamepadState) {
+        synchronized(arrivalMetadataLock) {
+            crownInput = state
+            sendScreenGamepadStateLocked()
+        }
+    }
+
+    private fun sendScreenGamepadStateLocked() {
+        val (buttonFlags, leftStickX, leftStickY, rightStickX, rightStickY, leftTrigger, rightTrigger) =
+            oscInput.merge(crownInput)
         defaultContext.leftStickX = leftStickX
         defaultContext.leftStickY = leftStickY
 

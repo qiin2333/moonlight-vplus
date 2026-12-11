@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="overlay_center_title">Экранные элементы управления</string>
+    <string name="overlay_ball_purpose">Открывайте клавиатуру или меню жестом</string>
+    <string name="overlay_crown_purpose">Размещайте клавиши и сочетания для каждой игры</string>
+    <string name="overlay_pad_purpose">Играйте со стиками и кнопками ABXY</string>
+    <string name="overlay_shown">Показано</string>
+    <string name="overlay_ball_on_return">Появится после закрытия меню</string>
+    <string name="overlay_keyboard_hidden">Скрыто, пока открыта клавиатура</string>
+    <string name="overlay_enable_session">Включить для этого сеанса</string>
+    <string name="overlay_enable_next_stream">Включить для следующего сеанса</string>
+    <string name="overlay_show_module">Показать %1$s</string>
+    <string name="overlay_enabled_modules">Включено: %1$s</string>
+    <string name="overlay_finish_crown_edit">Сначала завершите редактирование раскладки Crown</string>
+    <string name="overlay_gamepad">Экранный геймпад</string>
+</resources>

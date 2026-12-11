@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="overlay_center_title">오버레이 컨트롤</string>
+    <string name="overlay_ball_purpose">제스처로 키보드나 메뉴 열기</string>
+    <string name="overlay_crown_purpose">게임에 맞게 키와 단축키 배치</string>
+    <string name="overlay_pad_purpose">스틱과 ABXY 버튼으로 게임패드 조작</string>
+    <string name="overlay_shown">표시 중</string>
+    <string name="overlay_ball_on_return">메뉴를 닫으면 표시</string>
+    <string name="overlay_keyboard_hidden">키보드 사용 중 숨김</string>
+    <string name="overlay_enable_session">이번 스트리밍에서 사용</string>
+    <string name="overlay_enable_next_stream">다음 스트리밍에서 사용</string>
+    <string name="overlay_show_module">%1$s 표시</string>
+    <string name="overlay_enabled_modules">사용 중: %1$s</string>
+    <string name="overlay_finish_crown_edit">먼저 크라운 레이아웃 편집을 마치세요</string>
+    <string name="overlay_gamepad">화면 게임패드</string>
+</resources>

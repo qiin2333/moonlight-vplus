@@ -284,6 +284,7 @@ internal fun GameMenuScreen(
 
             GameMenuDialogShell(
                 maxMenuWidth = maxMenuWidth,
+                dockOverlay = state.pageLayout.isOverlayPage,
                 onDismissRequest = callbacks.onDismiss,
                 onTouchInteraction = callbacks.onTouchInteraction
             ) { wideLayout ->
@@ -456,6 +457,7 @@ internal fun GameMenuDialogShell(
     onDismissRequest: () -> Unit,
     onTouchInteraction: () -> Unit = {},
     maxMenuWidth: Dp = AppOverlayWidths.expanded,
+    dockOverlay: Boolean = false,
     content: @Composable (wideLayout: Boolean) -> Unit
 ) {
     val widthFraction = if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
@@ -480,8 +482,10 @@ internal fun GameMenuDialogShell(
             GameMenuDimens.compactScreenInset
         }
         // Keep the existing small-screen margins, then cap the visible panel itself.
+        val sidePanel = dockOverlay && maxWidth > maxHeight
+        val widthLimit = if (sidePanel) minOf(maxMenuWidth, (maxWidth * 0.45f).coerceIn(300.dp, 420.dp)) else maxMenuWidth
         val panelWidth = (maxWidth * widthFraction - (safeHorizontalPadding + horizontalInset) * 2)
-            .coerceIn(0.dp, maxMenuWidth)
+            .coerceIn(0.dp, widthLimit)
         val contentWidth = (panelWidth - GameMenuDimens.outer * 2).coerceAtLeast(0.dp)
         val wideLayout = contentWidth >= GAME_MENU_WIDE_LAYOUT_MIN_WIDTH_DP.dp
         Box(
@@ -499,6 +503,8 @@ internal fun GameMenuDialogShell(
         )
         Box(
             modifier = Modifier
+                .then(if (sidePanel) Modifier.align(Alignment.CenterEnd)
+                    .padding(end = safeHorizontalPadding + horizontalInset) else Modifier)
                 .width(panelWidth)
                 .padding(
                     top = safeDrawingPadding.calculateTopPadding(),
@@ -600,18 +606,15 @@ private fun GameMenuContent(
     val wideTouchMode = wideLayout && state.pageLayout == GameMenuPageLayout.TOUCH_MODE
     val microphonePage = state.pageLayout == GameMenuPageLayout.MICROPHONE
     val performancePage = state.pageLayout.isPerformancePage()
+    val analogScroll = state.pageLayout.supportsAnalogScroll
     val specialKeysPage = state.pageLayout == GameMenuPageLayout.SPECIAL_KEYS
     val touchModeBackFocusRequester = remember { FocusRequester() }
 
-        DisposableEffect(microphonePage, performancePage, menuScrollState) {
-            if (microphonePage || performancePage) {
+    DisposableEffect(analogScroll, menuScrollState) {
+        if (analogScroll) {
             callbacks.onMicrophoneScrollReady { menuScrollState.dispatchRawDelta(it) }
         }
-            onDispose {
-                if (microphonePage || performancePage) {
-                    callbacks.onMicrophoneScrollReady(null)
-                }
-            }
+        onDispose { if (analogScroll) callbacks.onMicrophoneScrollReady(null) }
     }
 
     LaunchedEffect(state.title, state.isSubmenu) {
@@ -642,10 +645,10 @@ private fun GameMenuContent(
             callbacks = callbacks,
             crownGuideModifier = crownGuideModifier,
             backFocusRequester = touchModeBackFocusRequester.takeIf {
-                wideTouchMode || microphonePage || performancePage
+                wideTouchMode || analogScroll
             },
             backDownFocusRequester = initialFocusRequester.takeIf {
-                wideTouchMode || microphonePage || performancePage
+                wideTouchMode || analogScroll
             }
         )
 
@@ -728,7 +731,7 @@ private fun GameMenuContent(
                     initialFocusIconKey = "microphone_input".takeIf { state.restoreMicrophoneEntry },
                     initialFocusOptionKey = state.initialFocusOptionKey,
                     inlineControlsFocusable = !performancePage,
-                    stableFocusKeys = state.pageLayout == GameMenuPageLayout.SPECIAL_KEYS,
+                    stableFocusKeys = specialKeysPage || state.pageLayout.isOverlayPage,
                     optionFocusModifier = initialFocusModifier
                 )
                 if (state.pageLayout == GameMenuPageLayout.TOUCH_MODE) {

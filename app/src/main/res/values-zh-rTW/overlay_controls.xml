@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="overlay_center_title">懸浮控制</string>
+    <string name="overlay_ball_purpose">用手勢開啟鍵盤或選單</string>
+    <string name="overlay_crown_purpose">為遊戲擺放自訂按鍵和組合鍵</string>
+    <string name="overlay_pad_purpose">用搖桿和 ABXY 模擬標準手把</string>
+    <string name="overlay_shown">已顯示</string>
+    <string name="overlay_ball_on_return">關閉選單後顯示</string>
+    <string name="overlay_keyboard_hidden">鍵盤展開時暫時隱藏</string>
+    <string name="overlay_enable_session">在本次串流中啟用</string>
+    <string name="overlay_enable_next_stream">下次串流啟用</string>
+    <string name="overlay_show_module">顯示%1$s</string>
+    <string name="overlay_enabled_modules">已啟用：%1$s</string>
+    <string name="overlay_finish_crown_edit">請先完成王冠配置編輯</string>
+    <string name="overlay_gamepad">螢幕手把</string>
+</resources>
