@@ -2966,10 +2966,7 @@ class ControllerHandler(
                     context.inputMap = context.inputMap and (MOUSE_BUTTON_MASK or ControllerDpadState.MASK).inv()
                     context.leftTrigger = 0
                     context.rightTrigger = 0
-                    context.leftStickX = 0
-                    context.leftStickY = 0
-                    context.physRightStickX = 0
-                    context.physRightStickY = 0
+                    context.clearMouseStickAxes()
                 }
             }
         }
@@ -3002,9 +2999,11 @@ class ControllerHandler(
         return stickCenterStore.correct(device, axis, value)
     }
 
+    internal fun isControllerMouseInputCaptured(context: GenericControllerContext): Boolean =
+        !mouseWindowFocused || context.isLocalInputCaptureActive() || isControllerLocallyCaptured(context.controllerNumber)
+
     internal fun reportControllerMouseMotion(context: GenericControllerContext) {
-        if (!mouseWindowFocused || !isContextUsable(context) ||
-            context.isLocalInputCaptureActive() || isControllerLocallyCaptured(context.controllerNumber)) {
+        if (!isContextUsable(context) || isControllerMouseInputCaptured(context)) {
             clearControllerMouseOutput(context)
             return
         }

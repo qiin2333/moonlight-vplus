@@ -75,6 +75,17 @@ internal class ControllerMouseHud(context: Context, parent: FrameLayout) {
         if (focused) showPending() else hide()
     }
 
+    fun takePendingGuide(): Boolean {
+        if (pending == null) return false
+        pending = null
+        return true
+    }
+
+    fun resetForNewStream() {
+        clear()
+        seenGuide = false
+    }
+
     fun clear() {
         pending = null
         hide()

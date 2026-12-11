@@ -1022,6 +1022,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
      */
     private fun createConnectionAndHandler(meteredNetwork: Boolean) {
         resolveActiveBitrateProfile(meteredNetwork)
+        controllerMouseHud.resetForNewStream()
         usbForwarding?.close()
         usbForwarding = null
         framegenEnabledToastShown = false
@@ -2263,8 +2264,16 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     private fun updateControllerMouseWindowFocus(overlayVisible: Boolean = hasLocalInputOverlay()) {
         if (!::controllerHandler.isInitialized) return
-        val streamWindowFocused = hasWindowFocus() || externalStreamView?.hasWindowFocus() == true
-        controllerHandler.onControllerMouseWindowFocusChanged(streamInForeground && streamWindowFocused && !overlayVisible)
+        val focusedExternalView = externalStreamView?.takeIf { it.hasWindowFocus() }
+        val acceptsInput = streamInForeground && !overlayVisible
+        controllerHandler.onControllerMouseWindowFocusChanged(
+            acceptsInput && (hasWindowFocus() || focusedExternalView != null),
+        )
+        // A menu may have owned focus when the guide was requested. If input returns to the
+        // presentation, deliver the confirmation there instead of waiting for the phone window.
+        if (acceptsInput && focusedExternalView != null && controllerMouseHud.takePendingGuide()) {
+            showControllerMouseToast(true, focusedExternalView.context)
+        }
     }
 
     private fun updateKeyboardInterception() {
@@ -4093,15 +4102,21 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private fun showControllerMouseModeFeedback(enabled: Boolean, fromWheel: Boolean, flipFaceButtons: Boolean) {
         runOnUiThread {
             if (!streamInForeground || isFinishing || destroying) return@runOnUiThread
-            if (enabled && controllerMouseHud.showFirstUseGuide(
+            val focusedExternalView = externalStreamView?.takeIf { it.hasWindowFocus() }
+            if (enabled && focusedExternalView == null) {
+                val guideRequested = controllerMouseHud.showFirstUseGuide(
                     fromWheel, prefConfig.analogStickForScrolling, flipFaceButtons,
-                )) {
-                return@runOnUiThread
+                )
+                if (guideRequested) return@runOnUiThread
             }
             if (!enabled) controllerMouseHud.clear()
-            val message = if (enabled) R.string.game_menu_toggle_mouse_on else R.string.game_menu_toggle_mouse_off
-            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+            showControllerMouseToast(enabled, focusedExternalView?.context ?: this)
         }
+    }
+
+    private fun showControllerMouseToast(enabled: Boolean, context: android.content.Context) {
+        val message = if (enabled) R.string.game_menu_toggle_mouse_on else R.string.game_menu_toggle_mouse_off
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }
 
     private fun installStartHoldWheelOverlay(parent: FrameLayout) {

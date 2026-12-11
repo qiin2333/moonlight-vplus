@@ -109,12 +109,22 @@ open class GenericControllerContext(
             handler.mainThreadHandler.removeCallbacks(mouseEmulationRunnable)
             if (mouseEmulationActive != enabled) {
                 handler.clearControllerMouseOutput(this)
+                if (enabled && handler.isControllerMouseInputCaptured(this)) {
+                    clearMouseStickAxes()
+                }
             }
             mouseEmulationActive = enabled
             if (enabled) {
                 handler.mainThreadHandler.postDelayed(mouseEmulationRunnable, ControllerMouseMotion.REPORT_INTERVAL_MS)
             }
         }
+    }
+
+    internal fun clearMouseStickAxes() {
+        leftStickX = 0
+        leftStickY = 0
+        physRightStickX = 0
+        physRightStickY = 0
     }
 
     protected open fun onMouseEmulationChanged() = Unit
