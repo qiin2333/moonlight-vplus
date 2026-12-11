@@ -1,19 +1,89 @@
 package com.limelight.utils
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
+import android.content.SharedPreferences
+import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.limelight.nvstream.http.NvApp
 import com.limelight.preferences.PreferenceConfiguration
+import org.json.JSONObject
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class AppSettingsManagerResolutionTest {
-    private val manager = AppSettingsManager(ApplicationProvider.getApplicationContext<Context>())
+    private val context = object : ContextWrapper(ApplicationProvider.getApplicationContext<Context>()) {
+        override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences =
+            super.getSharedPreferences("app_settings_resolution_test_$name", mode)
+    }
+    private val globalPreferences = PreferenceManager.getDefaultSharedPreferences(context)
+    private val lastSettingsPreferences = context.getSharedPreferences("app_last_settings", Context.MODE_PRIVATE)
+    private val manager = AppSettingsManager(context)
+    private val app = NvApp("Resolution scale test", 17, false)
+    private val computerUuid = "resolution-scale-test"
+
+    @Before
+    @After
+    fun clearIsolatedPreferences() {
+        assertTrue(globalPreferences.edit().clear().commit())
+        assertTrue(lastSettingsPreferences.edit().clear().commit())
+    }
+
+    @Test
+    fun meteredBitrateCopyPreservesScaleThroughLastSettingsRoundTrip() {
+        assertEquals(100, PreferenceConfiguration().resolutionScale)
+        for (scale in listOf(50, 100, 150, 400)) {
+            val saved = PreferenceConfiguration().apply {
+                width = 1920
+                height = 1080
+                fps = 60
+                bitrate = 10_000
+                resolutionScale = scale
+            }.copy().apply { bitrate = 20_000 }
+            assertEquals(scale, saved.resolutionScale)
+            manager.saveAppLastSettings(computerUuid, app, saved)
+
+            val intent = Intent()
+            val restored = requireNotNull(manager.getAppLastSettings(computerUuid, app))
+            AppSettingsManager.addLastSettingsToIntent(intent, restored)
+            val session = PreferenceConfiguration()
+            assertTrue(manager.applyLastSettingsFromIntent(intent, session))
+            assertEquals(scale, session.resolutionScale)
+            assertEquals(20_000, session.bitrate)
+        }
+    }
+
+    @Test
+    fun invalidStoredAndIntentScalesFallBackToUnscaled() {
+        val intent = Intent().putExtra("UseLastSettings", true)
+        val session = PreferenceConfiguration().apply { resolutionScale = 200 }
+        assertTrue(manager.applyLastSettingsFromIntent(intent, session))
+        assertEquals(200, session.resolutionScale)
+
+        for (scale in listOf(0, -1)) {
+            assertTrue(globalPreferences.edit()
+                .putInt(PreferenceConfiguration.HOST_SCALE_PREF_STRING, scale).commit())
+            assertEquals(100, PreferenceConfiguration.readPreferences(context).resolutionScale)
+
+            val record = JSONObject().put("resolutionScale", scale)
+            assertTrue(lastSettingsPreferences.edit()
+                .putString("${computerUuid}_${app.appId}", record.toString()).commit())
+            assertEquals(100, requireNotNull(manager.getAppLastSettings(computerUuid, app)).resolutionScale)
+
+            session.resolutionScale = 200
+            intent.putExtra("LastSettingsResolutionScale", scale)
+            assertTrue(manager.applyLastSettingsFromIntent(intent, session))
+            assertEquals(100, session.resolutionScale)
+        }
+    }
 
     @Test
     fun savedDimensionsReplaceInheritedResolutionMode() {
