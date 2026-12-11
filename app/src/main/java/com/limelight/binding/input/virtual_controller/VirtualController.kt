@@ -27,6 +27,7 @@ import com.limelight.Game
 import com.limelight.binding.input.advance_setting.element.ElementController
 import com.limelight.R
 import com.limelight.binding.input.ControllerHandler
+import com.limelight.binding.input.ScreenGamepadState
 import com.limelight.ui.FloatingButtonCoordinates
 import kotlin.math.roundToInt
 
@@ -62,6 +63,7 @@ class VirtualController(
     internal var onlyL3R3 = false
     val elements = mutableListOf<VirtualControllerElement>()
     private val buttonSources = mutableMapOf<Any, Int>()
+    private var releasingInputs = false
 
     internal fun setButtonState(source: Any, flags: Int, pressed: Boolean) {
         if (pressed) buttonSources[source] = flags else buttonSources.remove(source)
@@ -332,10 +334,16 @@ class VirtualController(
     }
 
     private fun releaseInputs() {
-        elements.forEach { it.releaseTouch() }
-        buttonSources.clear()
-        controllerInputContext = ControllerInputContext()
-        sendControllerInputContext()
+        val hadInput = controllerInputContext.snapshot() != ScreenGamepadState()
+        releasingInputs = true
+        try {
+            elements.forEach { it.releaseTouch() }
+            buttonSources.clear()
+            controllerInputContext = ControllerInputContext()
+        } finally {
+            releasingInputs = false
+        }
+        if (hadInput) sendControllerInputContext()
     }
 
     fun removeElements() {
@@ -428,14 +436,17 @@ class VirtualController(
         )
     }
 
+    private fun ControllerInputContext.snapshot() = ScreenGamepadState(
+        inputMap.toInt() and 0xFFFF, leftStickX, leftStickY,
+        rightStickX, rightStickY, leftTrigger, rightTrigger
+    )
+
     private fun sendControllerInputContextInternal() {
-        with(controllerInputContext) {
-            controllerHandler?.reportOscState(inputMap.toInt(), leftStickX, leftStickY,
-                rightStickX, rightStickY, leftTrigger, rightTrigger)
-        }
+        controllerHandler?.reportOscState(controllerInputContext.snapshot())
     }
 
     fun sendControllerInputContext() {
+        if (releasingInputs) return
         handler.removeCallbacks(delayedRetransmit)
         sendControllerInputContextInternal()
         // GFE can drop closely spaced packets; repeat neutral states too to avoid stuck input.

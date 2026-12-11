@@ -1443,7 +1443,7 @@ class GameMenu(
             },
             onHapticFeedback = ::dispatchHapticFeedback,
             iconForOption = ::getIconForMenuOption,
-            onBack = { navigateBack() },
+            onBack = { handleDismissRequest(dialog) },
             onCrownToggle = ::toggleCrownFeature,
             onEditOpacity = ::showOpacityDialog,
             onOptionClick = { handleComposeOptionClick(it, dialog) },

@@ -23,7 +23,7 @@ internal class OverlayControlMenu(private val game: Game) {
             else game.getString(R.string.overlay_enabled_modules, enabled.joinToString(" · "))
         return MenuOption(game.getString(R.string.overlay_center_title), false, Runnable(onOpen),
             "overlay_center", true, true, subtitle = summary, showChevron = true,
-            focusKey = GameMenuPageLayout.OVERLAY_CENTER.name)
+            focusKey = GameMenuPageLayout.OVERLAY_CENTER.name, tintIcon = true)
     }
 
     fun modules(open: (GameMenuPageLayout) -> Unit): List<MenuOption> {
@@ -43,6 +43,7 @@ internal class OverlayControlMenu(private val game: Game) {
                 iconKey = icon, isShowIcon = true, isKeepDialog = true, showChevron = true,
                 subtitle = game.getString(overlay.purpose) + "\n" + status,
                 subtitleMaxLines = 4, focusKey = page.name,
+                tintIcon = page == GameMenuPageLayout.OVERLAY_BALL,
                 inlineControl = visible?.let {
                     InlineControl.Toggle(it, Runnable(toggle), game.getString(R.string.overlay_show_module, title))
                 }
