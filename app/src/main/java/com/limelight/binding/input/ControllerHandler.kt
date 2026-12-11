@@ -1201,6 +1201,7 @@ class ControllerHandler(
     }
 
     private fun forgetHeldSystemButtons(context: InputDeviceContext) {
+        context.joyCon?.dpad?.clear()
         context.inputMap = 0
         context.leftTrigger = 0
         context.rightTrigger = 0
@@ -2957,18 +2958,32 @@ class ControllerHandler(
         mouseWindowFocused = focused
         if (!focused) {
             for (context in localControllerContexts() + defaultContext) {
+                if (context is InputDeviceContext) clearJoyConDpadOnFocusLoss(context)
                 if (!context.mouseEmulationActive) continue
                 clearControllerMouseOutput(context)
                 // Android may deliver neither a key-up nor a centering event while a dialog owns
                 // focus. Require fresh input from these devices before moving the pointer again.
                 if (context is InputDeviceContext) {
-                    context.joyCon?.dpad?.clear()
                     context.inputMap = context.inputMap and (MOUSE_BUTTON_MASK or ControllerDpadState.MASK).inv()
                     context.leftTrigger = 0
                     context.rightTrigger = 0
                     context.clearMouseStickAxes()
                 }
             }
+        }
+    }
+
+    private fun clearJoyConDpadOnFocusLoss(context: InputDeviceContext) {
+        val dpad = context.joyCon?.dpad ?: return
+        dpad.clear()
+        val buttons = context.inputMap and ControllerDpadState.MASK.inv()
+        if (buttons == context.inputMap) return
+        context.inputMap = buttons
+        // Local capture already sends a neutral state. Otherwise publish the released directions
+        // now, even if Android never delivers a key-up or another gamepad event.
+        if (!context.mouseEmulationActive && context.controllerArrival.isReported &&
+            !isControllerLocallyCaptured(context.controllerNumber)) {
+            sendControllerInputPacketLocked(context)
         }
     }
 
