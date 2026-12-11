@@ -237,14 +237,18 @@ class InputDeviceContext internal constructor(
 
     // Note: startDownTime is inherited from GenericControllerContext
 
-    val batteryStateUpdateRunnable: Runnable = object : Runnable {
-        override fun run() {
-            if (retired) return
-            handler.rumbleManager.sendControllerBatteryPacket(this@InputDeviceContext)
+    private val batteryStateUpdateRunnable = Runnable {
+        handler.rumbleManager.sendControllerBatteryPacket(this)
+    }
 
-            // Requeue the callback
-            if (!retired) handler.backgroundThreadHandler.postDelayed(this, ControllerHandler.BATTERY_RECHECK_INTERVAL_MS.toLong())
-        }
+    internal fun requestShieldBatteryUpdate() {
+        val device = inputDevice ?: return
+        if (!handler.isContextUsable(this) || !controllerArrival.isReported ||
+            !handler.sceManager.isRecognizedDevice(device)) return
+
+        // Coalesce successive SCE notifications; never schedule a periodic query.
+        handler.backgroundThreadHandler.removeCallbacks(batteryStateUpdateRunnable)
+        handler.backgroundThreadHandler.post(batteryStateUpdateRunnable)
     }
 
     val enableSensorRunnable: Runnable = Runnable {
@@ -371,15 +375,6 @@ class InputDeviceContext internal constructor(
                 capabilities = (capabilities.toInt() or MoonBridge.LI_CCAP_RUMBLE.toInt()).toShort()
             }
 
-            // Calling InputDevice.getBatteryState() to see if a battery is present
-            // performs a Binder transaction that can cause ANRs on some devices.
-            // To avoid this, we will just claim we can report battery state for all
-            // external gamepad devices on Android S. If it turns out that no battery
-            // is actually present, we'll just report unknown battery state to the host.
-            if (external) {
-                capabilities = (capabilities.toInt() or MoonBridge.LI_CCAP_BATTERY_STATE.toInt()).toShort()
-            }
-
             // Light.hasRgbControl() was totally broken prior to Android 14.
             // It always returned true because LIGHT_CAPABILITY_RGB was defined as 0,
             // so we will just guess RGB is supported if it's a PlayStation controller.
@@ -419,7 +414,8 @@ class InputDeviceContext internal constructor(
             capabilities = (capabilities.toInt() or MoonBridge.LI_CCAP_RUMBLE.toInt()).toShort()
         }
 
-        // Shield controllers use special APIs for rumble and battery state
+        // SHIELD battery telemetry comes only from its dedicated service.
+        // Do not query or advertise the generic Android battery API.
         if (handler.sceManager.isRecognizedDevice(inputDev)) {
             capabilities = (capabilities.toInt() or MoonBridge.LI_CCAP_RUMBLE.toInt() or MoonBridge.LI_CCAP_BATTERY_STATE.toInt()).toShort()
         }
@@ -442,7 +438,7 @@ class InputDeviceContext internal constructor(
             return result
         }
 
-        // Metadata refreshes must not repeat first-arrival side effects or start another poller.
+        // Metadata refreshes must not repeat first-arrival side effects.
         if (controllerArrival.isReported) {
             return result
         }
@@ -455,8 +451,6 @@ class InputDeviceContext internal constructor(
             ).show()
         }
 
-        // After reporting arrival to the host, send initial battery state and begin monitoring
-        handler.backgroundThreadHandler.post(batteryStateUpdateRunnable)
         return result
     }
 
@@ -511,11 +505,6 @@ class InputDeviceContext internal constructor(
         // Re-enable sensors on the new context
         enableSensors()
 
-        // Resume battery polling only if the host already knows this controller.
-        // A pending arrival starts polling after its first successful retry.
-        if (controllerArrival.isReported) {
-            handler.backgroundThreadHandler.post(batteryStateUpdateRunnable)
-        }
     }
 
     fun disableSensors() {

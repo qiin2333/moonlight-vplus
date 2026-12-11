@@ -52,6 +52,9 @@ import com.limelight.ui.GameMenuAxisSourceLifecycle
 import com.limelight.utils.Vector2d
 import com.limelight.utils.CompletionSignal
 
+import org.cgutman.shieldcontrollerextensions.SceChargingState
+import org.cgutman.shieldcontrollerextensions.SceConnectionState
+import org.cgutman.shieldcontrollerextensions.SceConnectionType
 import org.cgutman.shieldcontrollerextensions.SceManager
 
 import java.lang.reflect.InvocationTargetException
@@ -110,8 +113,6 @@ class ControllerHandler(
         internal const val MAX_GAMEPADS: Short = 16 // Limited by bits in activeGamepadMask
 
         internal fun usbGameMenuAxisSourceId(controllerId: Int): Int = Int.MIN_VALUE + controllerId
-
-        const val BATTERY_RECHECK_INTERVAL_MS = 120 * 1000
 
         const val GYRO_ACTIVATION_ALWAYS = ControllerGyroManager.GYRO_ACTIVATION_ALWAYS
 
@@ -436,8 +437,7 @@ class ControllerHandler(
         deviceSensorManager = activityContext.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         inputManager = activityContext.getSystemService(Context.INPUT_SERVICE) as InputManager
 
-        // Create a HandlerThread to process battery state updates. These can be slow enough
-        // that they lead to ANRs if we do them on the main thread.
+        // Keep controller service calls and deferred updates off the main thread.
         backgroundHandlerThread = HandlerThread("ControllerHandler")
         backgroundHandlerThread.start()
         backgroundThreadHandler = Handler(backgroundHandlerThread.looper)
@@ -480,6 +480,22 @@ class ControllerHandler(
         }
 
         sceManager = SceManager(activityContext)
+        // SCE discovery can complete after the controller has arrived at the host.
+        // These callbacks run on Binder threads: defer all context access and reads.
+        sceManager.setDeviceListener(object : SceManager.SceDeviceListener() {
+            override fun onDeviceAdded(inputDeviceId: Int) = onShieldBatteryChanged(inputDeviceId)
+            override fun onBatteryPercentageChanged(inputDeviceId: Int, newBatteryPercentage: Int) =
+                onShieldBatteryChanged(inputDeviceId)
+            override fun onChargingStateChanged(inputDeviceId: Int, newChargingState: SceChargingState) =
+                onShieldBatteryChanged(inputDeviceId)
+            override fun onConnectionTypeChanged(inputDeviceId: Int, newConnectionType: SceConnectionType) =
+                onShieldBatteryChanged(inputDeviceId)
+            override fun onConnectionStateChanged(inputDeviceId: Int, newConnectionState: SceConnectionState) {
+                if (newConnectionState == SceConnectionState.CONNECTED) onShieldBatteryChanged(inputDeviceId)
+            }
+            override fun onInputDeviceIdChanged(oldInputDeviceId: Int, newInputDeviceId: Int) =
+                onShieldBatteryChanged(newInputDeviceId)
+        })
         sceManager.start()
 
         val ids = InputDevice.getDeviceIds()
@@ -669,7 +685,7 @@ class ControllerHandler(
                     if (isControllerSlotEnabled(number)) {
                         if (survivor != null) {
                             synchronized(survivor.controllerArrival) {
-                                survivor.controllerArrival.recordAttempt(survivor.sendControllerArrival())
+                                recordControllerArrivalAttempt(survivor, survivor.sendControllerArrival())
                             }
                             sendControllerInputPacketLocked(survivor)
                         } else if (number.toInt() == 0 &&
@@ -847,6 +863,13 @@ class ControllerHandler(
         lease.restored = true
     }
 
+    private fun onShieldBatteryChanged(deviceId: Int) {
+        if (stopped) return
+        mainThreadHandler.post {
+            inputDeviceContexts.get(deviceId)?.requestShieldBatteryUpdate()
+        }
+    }
+
     override fun onInputDeviceAdded(deviceId: Int) {
         registerRumbleContextIfNeeded(deviceId)
         refreshSystemWaveformRoutes()
@@ -943,6 +966,7 @@ class ControllerHandler(
             newContext.migrateContext(existingContext)
             updateInputDeviceContext(deviceId, newContext)
         }
+        newContext.requestShieldBatteryUpdate()
         refreshSystemWaveformRoutes()
         if (wasController0GyroSource || contextWasController0GyroSource(newContext)) {
             gyroManager.onControllerSourceChanged(newContext.controllerNumber)
@@ -1531,12 +1555,23 @@ class ControllerHandler(
                     0, controllerArrivalMetadata[0] ?: ControllerArrivalMetadata(
                         MoonBridge.LI_CTYPE_XBOX, STANDARD_GAMEPAD_BUTTON_FLAGS, 0))
             } else context.sendControllerArrival()
-            context.controllerArrival.recordAttempt(result).also { reported ->
+            recordControllerArrivalAttempt(context, result).also { reported ->
                 if (reported && context is InputDeviceContext) {
                     mainThreadHandler.post { refreshDirectBluetoothWaveformRoutes() }
                 }
             }
         }
+
+    // All callers hold the context's arrival lock. Queue the initial battery read
+    // only after the first successful arrival is visible to the background worker.
+    private fun recordControllerArrivalAttempt(context: GenericControllerContext, result: Int): Boolean {
+        val wasReported = context.controllerArrival.isReported
+        return context.controllerArrival.recordAttempt(result).also { reported ->
+            if (!wasReported && reported && context is InputDeviceContext) {
+                context.requestShieldBatteryUpdate()
+            }
+        }
+    }
 
     private fun slotOrder(context: GenericControllerContext): List<Int> =
         initialControllerSlots.allocationOrder(source(context))
@@ -1544,7 +1579,7 @@ class ControllerHandler(
     /** Recompute capabilities after a paired half disappears, even if arrival was reported. */
     private fun refreshControllerArrival(context: InputDeviceContext) {
         synchronized(context.controllerArrival) {
-            context.controllerArrival.recordAttempt(context.sendControllerArrival())
+            recordControllerArrivalAttempt(context, context.sendControllerArrival())
         }
     }
 
