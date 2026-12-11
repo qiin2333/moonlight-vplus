@@ -1,8 +1,10 @@
 package com.limelight.binding.input.advance_setting.element
 
+import android.app.Activity
 import android.content.ContentValues
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.pm.ActivityInfo
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.content.res.Resources
@@ -822,18 +824,15 @@ class ElementController(private val controllerManager: ControllerManager, layout
         if (canvasW <= 0 || canvasH <= 0) {
             // The window may still be settling right after connecting; wait for the real
             // canvas instead of trusting a possibly stale orientation from display metrics.
-            elementsLayout.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
-                override fun onLayoutChange(
-                    view: View,
-                    left: Int, top: Int, right: Int, bottom: Int,
-                    oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int
-                ) {
-                    if (right - left > 0 && bottom - top > 0) {
-                        view.removeOnLayoutChangeListener(this)
-                        applyStoredAnchors()
-                    }
-                }
-            })
+            waitForCanvasLayout()
+            return
+        }
+        val expectedLandscape = expectedCanvasLandscape()
+        if (expectedLandscape != null && expectedLandscape != (canvasW >= canvasH)) {
+            // The requested window rotation has not been applied yet. Restoring against
+            // this transient canvas would corrupt the layout and persist a wrong basis,
+            // so retry after the next size change instead.
+            waitForCanvasLayout()
             return
         }
         for (element in elementList) {
@@ -842,6 +841,40 @@ class ElementController(private val controllerManager: ControllerManager, layout
             } else {
                 element.applyStoredCrownAnchor(canvasW, canvasH)
             }
+        }
+    }
+
+    private fun waitForCanvasLayout() {
+        elementsLayout.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+            override fun onLayoutChange(
+                view: View,
+                left: Int, top: Int, right: Int, bottom: Int,
+                oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int
+            ) {
+                val width = right - left
+                val height = bottom - top
+                val sizeChanged = width != oldRight - oldLeft || height != oldBottom - oldTop
+                if (width > 0 && height > 0 && sizeChanged) {
+                    view.removeOnLayoutChangeListener(this)
+                    applyStoredAnchors()
+                }
+            }
+        })
+    }
+
+    /** Orientation the window is expected to settle at, or null when it may rotate freely. */
+    private fun expectedCanvasLandscape(): Boolean? {
+        val requested = (context as? Activity)?.requestedOrientation ?: return null
+        return when (requested) {
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
+            ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE,
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
+            ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE -> true
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
+            ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT,
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT,
+            ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT -> false
+            else -> null
         }
     }
 
