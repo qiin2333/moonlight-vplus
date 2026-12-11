@@ -65,7 +65,9 @@ class ControllerHandler(
     internal val prefConfig: PreferenceConfiguration,
     private val onTogglePerformanceOverlay: () -> Unit = {},
     private val onExitStream: () -> Unit = { activityContext.finish() },
-    private val onStartWheelAction: (StartWheelAction) -> Unit = {}
+    private val onStartWheelAction: (StartWheelAction) -> Unit = {},
+    private val onControllerMouseMode: (enabled: Boolean, fromWheel: Boolean, flipFaceButtons: Boolean) -> Unit =
+        { _, _, _ -> }
 ) : InputManager.InputDeviceListener, UsbDriverListener {
 
     /**
@@ -98,14 +100,8 @@ class ControllerHandler(
         const val PERFORMANCE_OVERLAY_COMBO_FLAGS: Int = ControllerPacket.BACK_FLAG or
             ControllerPacket.LB_FLAG or ControllerPacket.RB_FLAG or ControllerPacket.X_FLAG
 
-        private val USB_MENU_DIRECTION_MASK = ControllerPacket.UP_FLAG or
-            ControllerPacket.DOWN_FLAG or ControllerPacket.LEFT_FLAG or ControllerPacket.RIGHT_FLAG
-        private val MOUSE_DPAD_MASK = USB_MENU_DIRECTION_MASK
+        private const val USB_MENU_DIRECTION_MASK = ControllerDpadState.MASK
         private val MOUSE_BUTTON_MASK = ControllerPacket.A_FLAG or ControllerPacket.B_FLAG
-        private val MOUSE_DPAD_FLAGS = intArrayOf(
-            ControllerPacket.UP_FLAG, ControllerPacket.DOWN_FLAG,
-            ControllerPacket.LEFT_FLAG, ControllerPacket.RIGHT_FLAG
-        )
 
         private const val EMULATING_SPECIAL = 0x1
         private const val EMULATING_SELECT = 0x2
@@ -367,6 +363,7 @@ class ControllerHandler(
     private val mouseKeyboardTranslator by lazy { KeyboardTranslator() }
     private val emulatedDpadHolds = EmulatedButtonHolds()
     private val emulatedMouseButtonHolds = EmulatedButtonHolds()
+    private var mouseWindowFocused = activityContext.hasWindowFocus()
 
     internal val inputDeviceContexts = SparseArray<InputDeviceContext>()
     @Volatile internal var inputDeviceContextSnapshot: List<InputDeviceContext> = emptyList()
@@ -1145,7 +1142,7 @@ class ControllerHandler(
      * the activity hears about every item all the same, to count it.
      */
     private fun runStartWheelAction(context: GenericControllerContext, action: StartWheelAction) {
-        if (action == StartWheelAction.MOUSE) context.toggleMouseEmulation()
+        if (action == StartWheelAction.MOUSE) context.toggleMouseEmulation(fromWheel = true)
         onStartWheelAction(action)
     }
 
@@ -1204,6 +1201,7 @@ class ControllerHandler(
     }
 
     private fun forgetHeldSystemButtons(context: InputDeviceContext) {
+        context.joyCon?.dpad?.clear()
         context.inputMap = 0
         context.leftTrigger = 0
         context.rightTrigger = 0
@@ -2311,23 +2309,10 @@ class ControllerHandler(
         }
 
         if (originalContext.mouseEmulationActive) {
-            val changedMask = inputMap xor originalContext.mouseEmulationLastInputMap
-            originalContext.mouseEmulationLastInputMap = inputMap
-            updateEmulatedMouseButtonsLocked(originalContext,
-                if (forceNeutral) 0 else originalContext.inputMap and MOUSE_BUTTON_MASK)
-            if (prefConfig.controllerMouseDpadArrows) {
-                updateEmulatedDpadKeysLocked(originalContext,
-                    if (forceNeutral) 0 else originalContext.inputMap and MOUSE_DPAD_MASK)
+            if (forceNeutral || !mouseWindowFocused) {
+                clearControllerMouseOutput(originalContext)
             } else {
-                updateEmulatedDpadKeysLocked(originalContext, 0)
-                if ((changedMask and ControllerPacket.UP_FLAG) != 0 &&
-                    (inputMap and ControllerPacket.UP_FLAG) != 0) conn.sendMouseScroll(1.toByte())
-                if ((changedMask and ControllerPacket.DOWN_FLAG) != 0 &&
-                    (inputMap and ControllerPacket.DOWN_FLAG) != 0) conn.sendMouseScroll((-1).toByte())
-                if ((changedMask and ControllerPacket.RIGHT_FLAG) != 0 &&
-                    (inputMap and ControllerPacket.RIGHT_FLAG) != 0) conn.sendMouseHScroll(1.toByte())
-                if ((changedMask and ControllerPacket.LEFT_FLAG) != 0 &&
-                    (inputMap and ControllerPacket.LEFT_FLAG) != 0) conn.sendMouseHScroll((-1).toByte())
+                updateControllerMouseButtons(originalContext)
             }
 
             stateSender.submit(
@@ -2937,8 +2922,69 @@ class ControllerHandler(
         }
     }
 
-    internal fun releaseEmulatedMouseButtons(context: GenericControllerContext) {
-        withControllerInputLock { updateEmulatedMouseButtonsLocked(context, 0) }
+    private fun updateControllerMouseButtons(context: GenericControllerContext) {
+        val drag = context.mouseMotion.updateDragTrigger(context.rightTrigger)
+        val buttons = context.inputMap and MOUSE_BUTTON_MASK
+        updateEmulatedMouseButtonsLocked(context, if (drag) buttons or ControllerPacket.A_FLAG else buttons)
+
+        val dpad = context.inputMap and ControllerDpadState.MASK
+        val arrows = prefConfig.controllerMouseDpadArrows
+        updateEmulatedDpadKeysLocked(context, if (arrows) dpad else 0)
+        sendControllerMouseDpadScroll(context.mouseMotion.updateDpad(SystemClock.uptimeMillis(), if (arrows) 0 else dpad))
+    }
+
+    private fun sendControllerMouseDpadScroll(flags: Int) {
+        if ((flags and ControllerPacket.UP_FLAG) != 0) conn.sendMouseScroll(1)
+        if ((flags and ControllerPacket.DOWN_FLAG) != 0) conn.sendMouseScroll(-1)
+        if ((flags and ControllerPacket.RIGHT_FLAG) != 0) conn.sendMouseHScroll(1)
+        if ((flags and ControllerPacket.LEFT_FLAG) != 0) conn.sendMouseHScroll(-1)
+    }
+
+    // Called under the controller input lock, including on mode changes and device removal.
+    internal fun clearControllerMouseOutput(context: GenericControllerContext) {
+        context.mouseMotion.reset()
+        updateEmulatedMouseButtonsLocked(context, 0)
+        updateEmulatedDpadKeysLocked(context, 0)
+    }
+
+    internal fun notifyControllerMouseMode(context: GenericControllerContext, fromWheel: Boolean) {
+        // The preference swaps Android KeyEvents. Driver and virtual inputs supply button flags.
+        val flipFaceButtons = context is InputDeviceContext && context !== defaultContext && prefConfig.flipFaceButtons
+        onControllerMouseMode(context.mouseEmulationActive, fromWheel, flipFaceButtons)
+    }
+
+    fun onControllerMouseWindowFocusChanged(focused: Boolean) = withControllerInputLock {
+        if (mouseWindowFocused == focused) return@withControllerInputLock
+        mouseWindowFocused = focused
+        if (!focused) {
+            for (context in localControllerContexts() + defaultContext) {
+                if (context is InputDeviceContext) clearJoyConDpadOnFocusLoss(context)
+                if (!context.mouseEmulationActive) continue
+                clearControllerMouseOutput(context)
+                // Android may deliver neither a key-up nor a centering event while a dialog owns
+                // focus. Require fresh input from these devices before moving the pointer again.
+                if (context is InputDeviceContext) {
+                    context.inputMap = context.inputMap and (MOUSE_BUTTON_MASK or ControllerDpadState.MASK).inv()
+                    context.leftTrigger = 0
+                    context.rightTrigger = 0
+                    context.clearMouseStickAxes()
+                }
+            }
+        }
+    }
+
+    private fun clearJoyConDpadOnFocusLoss(context: InputDeviceContext) {
+        val dpad = context.joyCon?.dpad ?: return
+        dpad.clear()
+        val buttons = context.inputMap and ControllerDpadState.MASK.inv()
+        if (buttons == context.inputMap) return
+        context.inputMap = buttons
+        // Local capture already sends a neutral state. Otherwise publish the released directions
+        // now, even if Android never delivers a key-up or another gamepad event.
+        if (!context.mouseEmulationActive && context.controllerArrival.isReported &&
+            !isControllerLocallyCaptured(context.controllerNumber)) {
+            sendControllerInputPacketLocked(context)
+        }
     }
 
     private fun sendEmulatedDpadKey(flag: Int, pressed: Boolean) {
@@ -2955,15 +3001,11 @@ class ControllerHandler(
 
     private fun updateEmulatedDpadKeysLocked(context: GenericControllerContext, mask: Int) {
         val changedMask = emulatedDpadHolds.update(context, mask)
-        for (flag in MOUSE_DPAD_FLAGS) {
+        for (flag in ControllerDpadState.DIRECTION_FLAGS) {
             if ((changedMask and flag) != 0) {
                 sendEmulatedDpadKey(flag, (emulatedDpadHolds.heldMask and flag) != 0)
             }
         }
-    }
-
-    internal fun releaseEmulatedDpadKeys(context: GenericControllerContext) {
-        withControllerInputLock { updateEmulatedDpadKeysLocked(context, 0) }
     }
 
     private fun calibratedStickAxis(event: MotionEvent, axis: Int): Float {
@@ -2972,44 +3014,45 @@ class ControllerHandler(
         return stickCenterStore.correct(device, axis, value)
     }
 
-    private fun convertRawStickAxisToPixelMovement(stickX: Short, stickY: Short): Vector2d {
-        val vector = Vector2d()
-        vector.initialize(stickX.toFloat(), stickY.toFloat())
-        vector.scalarMultiply((1 / 32766.0f).toDouble())
-        vector.scalarMultiply(4.0)
-        if (vector.magnitude > 0) {
-            // Move faster as the stick is pressed further from center
-            vector.scalarMultiply(Math.pow(vector.magnitude, 2.0))
-        }
-        return vector
-    }
+    internal fun isControllerMouseInputCaptured(context: GenericControllerContext): Boolean =
+        !mouseWindowFocused || context.isLocalInputCaptureActive() || isControllerLocallyCaptured(context.controllerNumber)
 
-    internal fun sendEmulatedMouseMove(context: GenericControllerContext, x: Short, y: Short) {
-        val vector = convertRawStickAxisToPixelMovement(x, y)
-        if (vector.magnitude >= 1) {
-            if (prefConfig.controllerMouseSpeedPercent == 100) {
-                conn.sendMouseMove(vector.x.toInt().toShort(), (-vector.y).toInt().toShort())
-            } else {
-                val scale = prefConfig.controllerMouseSpeedPercent / 100.0
-                val scaledX = vector.x * scale + context.mouseEmulationRemainderX
-                val scaledY = -vector.y * scale + context.mouseEmulationRemainderY
-                val moveX = scaledX.toInt()
-                val moveY = scaledY.toInt()
-                context.mouseEmulationRemainderX = scaledX - moveX
-                context.mouseEmulationRemainderY = scaledY - moveY
-                if (moveX != 0 || moveY != 0) {
-                    conn.sendMouseMove(moveX.toShort(), moveY.toShort())
-                }
+    internal fun reportControllerMouseMotion(context: GenericControllerContext) {
+        if (!isContextUsable(context) || isControllerMouseInputCaptured(context)) {
+            clearControllerMouseOutput(context)
+            return
+        }
+
+        val motion = context.mouseMotion
+        val peer = (context as? InputDeviceContext)?.let(joyConSupport::peer)
+        // Each half integrates its own stick. The paired right half also uses the left half's ZL.
+        val precisionTrigger = if (peer?.joyCon?.side == JoyConSide.LEFT &&
+            peer.mouseEmulationActive && !peer.retired) peer.leftTrigger else context.leftTrigger
+        motion.updatePrecisionTrigger(precisionTrigger)
+        val now = SystemClock.uptimeMillis()
+        val speed = prefConfig.controllerMouseSpeedPercent
+        val leftX = context.leftStickX
+        val leftY = context.leftStickY
+        val rightX = context.physRightStickX
+        val rightY = context.physRightStickY
+        when (prefConfig.analogStickForScrolling) {
+            PreferenceConfiguration.AnalogStickForScrolling.LEFT -> {
+                motion.move(now, rightX, rightY, 0, 0, speed, conn::sendMouseMove)
+                motion.scrollWithStick(now, leftX, leftY, ::sendControllerMouseStickScroll)
             }
+            PreferenceConfiguration.AnalogStickForScrolling.RIGHT -> {
+                motion.move(now, leftX, leftY, 0, 0, speed, conn::sendMouseMove)
+                motion.scrollWithStick(now, rightX, rightY, ::sendControllerMouseStickScroll)
+            }
+            PreferenceConfiguration.AnalogStickForScrolling.NONE ->
+                motion.move(now, leftX, leftY, rightX, rightY, speed, conn::sendMouseMove)
         }
+        if (!prefConfig.controllerMouseDpadArrows) sendControllerMouseDpadScroll(motion.repeatDpad(now))
     }
 
-    internal fun sendEmulatedMouseScroll(x: Short, y: Short) {
-        val vector = convertRawStickAxisToPixelMovement(x, y)
-        if (vector.magnitude >= 1) {
-            conn.sendMouseHighResScroll(vector.y.toInt().toShort())
-            conn.sendMouseHighResHScroll(vector.x.toInt().toShort())
-        }
+    private fun sendControllerMouseStickScroll(horizontal: Short, vertical: Short) {
+        if (vertical != 0.toShort()) conn.sendMouseHighResScroll(vertical)
+        if (horizontal != 0.toShort()) conn.sendMouseHighResHScroll(horizontal)
     }
 
     // ========== Button Handling ==========

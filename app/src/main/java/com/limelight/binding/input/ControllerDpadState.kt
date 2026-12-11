@@ -19,11 +19,21 @@ internal class ControllerDpadState {
         if (y > 0.5f) hat = hat or ControllerPacket.DOWN_FLAG
     }
 
+    fun clear() {
+        keys.clear()
+        hat = 0
+    }
+
     fun applyTo(buttons: Int): Int =
         (buttons and MASK.inv()) or keys.values.fold(hat) { state, flags -> state or flags }
 
     companion object {
         const val MASK = ControllerPacket.UP_FLAG or ControllerPacket.DOWN_FLAG or
             ControllerPacket.LEFT_FLAG or ControllerPacket.RIGHT_FLAG
+
+        val DIRECTION_FLAGS = intArrayOf(
+            ControllerPacket.UP_FLAG, ControllerPacket.DOWN_FLAG,
+            ControllerPacket.LEFT_FLAG, ControllerPacket.RIGHT_FLAG,
+        )
     }
 }

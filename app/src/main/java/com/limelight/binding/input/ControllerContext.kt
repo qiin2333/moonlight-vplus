@@ -22,7 +22,6 @@ import com.limelight.binding.input.driver.AbstractController
 import com.limelight.binding.input.driver.wireless.dualsense.DirectDualSenseBluetoothOutput
 import com.limelight.nvstream.input.ControllerPacket
 import com.limelight.nvstream.jni.MoonBridge
-import com.limelight.preferences.PreferenceConfiguration
 import java.util.concurrent.ConcurrentHashMap
 
 // =================================================================================
@@ -69,33 +68,15 @@ open class GenericControllerContext(
     var startDownTime: Long = 0
 
     @Volatile override var mouseEmulationActive: Boolean = false
-    var mouseEmulationLastInputMap: Int = 0
-    var mouseEmulationRemainderX: Double = 0.0
-    var mouseEmulationRemainderY: Double = 0.0
-    val mouseEmulationReportPeriod: Int = 50
+    internal val mouseMotion = ControllerMouseMotion()
 
-    val mouseEmulationRunnable: Runnable = object : Runnable {
+    private val mouseEmulationRunnable: Runnable = object : Runnable {
         override fun run() {
-            if (retired || !mouseEmulationActive) {
-                return
+            handler.withControllerInputLock {
+                if (retired || !mouseEmulationActive) return@withControllerInputLock
+                handler.reportControllerMouseMotion(this@GenericControllerContext)
+                handler.mainThreadHandler.postDelayed(this, ControllerMouseMotion.REPORT_INTERVAL_MS)
             }
-
-            if (!isLocalInputCaptureActive()) {
-                // Send mouse events from analog sticks
-                if (handler.prefConfig.analogStickForScrolling == PreferenceConfiguration.AnalogStickForScrolling.RIGHT) {
-                    handler.sendEmulatedMouseMove(this@GenericControllerContext, leftStickX, leftStickY)
-                    handler.sendEmulatedMouseScroll(rightStickX, rightStickY)
-                } else if (handler.prefConfig.analogStickForScrolling == PreferenceConfiguration.AnalogStickForScrolling.LEFT) {
-                    handler.sendEmulatedMouseMove(this@GenericControllerContext, rightStickX, rightStickY)
-                    handler.sendEmulatedMouseScroll(leftStickX, leftStickY)
-                } else {
-                    handler.sendEmulatedMouseMove(this@GenericControllerContext, leftStickX, leftStickY)
-                    handler.sendEmulatedMouseMove(this@GenericControllerContext, rightStickX, rightStickY)
-                }
-            }
-
-            // Requeue the callback
-            handler.mainThreadHandler.postDelayed(this, mouseEmulationReportPeriod.toLong())
         }
     }
 
@@ -110,38 +91,40 @@ open class GenericControllerContext(
                 isKeepDialog = true,
                 inlineControl = GameMenu.InlineControl.Toggle(
                     checked = mouseEmulationActive,
-                    toggleAction = Runnable(::toggleMouseEmulation)
+                    toggleAction = Runnable { toggleMouseEmulation() }
                 )
             )
         )
     }
 
-    fun toggleMouseEmulation() {
+    fun toggleMouseEmulation(fromWheel: Boolean = false) {
+        if (!handler.isContextUsable(this)) return
         setMouseEmulation(!mouseEmulationActive)
         onMouseEmulationChanged()
-
-        val messageResId = if (mouseEmulationActive)
-            R.string.game_menu_toggle_mouse_on else R.string.game_menu_toggle_mouse_off
-        Toast.makeText(handler.activityContext, messageResId, Toast.LENGTH_SHORT).show()
+        handler.notifyControllerMouseMode(this, fromWheel)
     }
 
     internal fun setMouseEmulation(enabled: Boolean) {
         handler.withControllerInputLock {
             handler.mainThreadHandler.removeCallbacks(mouseEmulationRunnable)
-            if (!enabled) {
-                handler.releaseEmulatedMouseButtons(this)
-                handler.releaseEmulatedDpadKeys(this)
-            }
             if (mouseEmulationActive != enabled) {
-                mouseEmulationLastInputMap = 0
-                mouseEmulationRemainderX = 0.0
-                mouseEmulationRemainderY = 0.0
+                handler.clearControllerMouseOutput(this)
+                if (enabled && handler.isControllerMouseInputCaptured(this)) {
+                    clearMouseStickAxes()
+                }
             }
             mouseEmulationActive = enabled
             if (enabled) {
-                handler.mainThreadHandler.postDelayed(mouseEmulationRunnable, mouseEmulationReportPeriod.toLong())
+                handler.mainThreadHandler.postDelayed(mouseEmulationRunnable, ControllerMouseMotion.REPORT_INTERVAL_MS)
             }
         }
+    }
+
+    internal fun clearMouseStickAxes() {
+        leftStickX = 0
+        leftStickY = 0
+        physRightStickX = 0
+        physRightStickY = 0
     }
 
     protected open fun onMouseEmulationChanged() = Unit
