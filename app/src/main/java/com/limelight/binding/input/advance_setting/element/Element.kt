@@ -271,10 +271,11 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         val refW = crownExtraInt(CROWN_EXTRA_REF_WIDTH)
         val refH = crownExtraInt(CROWN_EXTRA_REF_HEIGHT)
         if (refW <= 0 || refH <= 0 || (refW == canvasW && refH == canvasH)) return
-        // Skip while the canvas orientation still differs from the stored basis (e.g. a
-        // transient portrait window during connect); transforming now would corrupt the
-        // layout and persist the wrong basis.
-        if ((refW >= refH) != (canvasW >= canvasH)) return
+        // A landscape profile restored while the window is still portrait (e.g. right
+        // after connecting, before the stream rotates) must not be rewritten; skip until
+        // the orientation settles. The reverse direction stays allowed so portrait
+        // profiles still adapt when opened in the landscape-only editor.
+        if (refW >= refH && canvasW < canvasH) return
 
         val relW = crownExtraFloat(CROWN_EXTRA_REL_WIDTH)
         val relH = crownExtraFloat(CROWN_EXTRA_REL_HEIGHT)
