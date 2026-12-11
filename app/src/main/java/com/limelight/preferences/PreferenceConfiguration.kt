@@ -120,7 +120,10 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         get() = isNativeResolution || isCustomResolution ||
             PreferenceConfiguration.isNativeResolution(width, height)
     var fps = 0
-    var resolutionScale = 0
+    var resolutionScale = 100
+        set(value) {
+            field = ResolutionValidator.normalizeScale(value)
+        }
     var bitrate = 0
     var enableMeteredBitrate = false
     var meteredBitrate = 0
@@ -591,6 +594,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         copy.isNativeResolution = this.isNativeResolution
         copy.isCustomResolution = this.isCustomResolution
         copy.fps = this.fps
+        copy.resolutionScale = this.resolutionScale
         copy.bitrate = this.bitrate
         copy.enableMeteredBitrate = this.enableMeteredBitrate
         copy.meteredBitrate = this.meteredBitrate
