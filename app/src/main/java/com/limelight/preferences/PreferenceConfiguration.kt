@@ -50,6 +50,12 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         gamepadMotionSensorsFallbackToDevice = latest.gamepadMotionSensorsFallbackToDevice
     }
 
+    internal fun refreshHardwareTouchpadPreferencesFrom(latest: PreferenceConfiguration) {
+        optimizeHardwareTouchpad = latest.optimizeHardwareTouchpad
+        hardwareTouchpadAxisCorrection = latest.hardwareTouchpadAxisCorrection
+        hardwareTouchpadPointerSpeedPercent = latest.hardwareTouchpadPointerSpeedPercent
+    }
+
     enum class FormatOption {
         AUTO,
         FORCE_PYROWAVE,
@@ -99,6 +105,8 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
     var doubleTapTimeThreshold = 0
     var enableLocalCursorRendering = false
     var optimizeHardwareTouchpad = false
+    /** Re-maps tablet touchpad axes when the hardware reports a quarter-turn rotated pad. */
+    var hardwareTouchpadAxisCorrection = false
     /** Percent. 100 keeps the physical touchpad size reported to the host. */
     var hardwareTouchpadPointerSpeedPercent = DEFAULT_HARDWARE_TOUCHPAD_POINTER_SPEED
     //自定义按键映射
@@ -448,8 +456,20 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
                 )
                 .putBoolean(ENABLE_DOUBLE_CLICK_DRAG_PREF_STRING, enableDoubleClickDrag)
                 .putBoolean(ENABLE_LOCAL_CURSOR_RENDERING_PREF_STRING, enableLocalCursorRendering)
-                .putBoolean(OPTIMIZE_HARDWARE_TOUCHPAD_PREF_STRING, optimizeHardwareTouchpad)
-                .putInt(HARDWARE_TOUCHPAD_POINTER_SPEED_PREF_STRING, hardwareTouchpadPointerSpeedPercent)
+                // No in-game editor changes these touchpad fields, so unrelated saves must
+                // preserve stored values that config sync may have updated mid-stream.
+                .putBoolean(
+                    OPTIMIZE_HARDWARE_TOUCHPAD_PREF_STRING,
+                    prefs.getBoolean(OPTIMIZE_HARDWARE_TOUCHPAD_PREF_STRING, optimizeHardwareTouchpad)
+                )
+                .putBoolean(
+                    HARDWARE_TOUCHPAD_AXIS_CORRECTION_PREF_STRING,
+                    prefs.getBoolean(HARDWARE_TOUCHPAD_AXIS_CORRECTION_PREF_STRING, hardwareTouchpadAxisCorrection)
+                )
+                .putInt(
+                    HARDWARE_TOUCHPAD_POINTER_SPEED_PREF_STRING,
+                    prefs.getInt(HARDWARE_TOUCHPAD_POINTER_SPEED_PREF_STRING, hardwareTouchpadPointerSpeedPercent)
+                )
                 .putFloat(GYRO_SENSITIVITY_MULTIPLIER_PREF_STRING, gyroSensitivityMultiplier)
                 .putBoolean(GYRO_INVERT_X_AXIS_PREF_STRING, gyroInvertXAxis)
                 .putBoolean(GYRO_INVERT_Y_AXIS_PREF_STRING, gyroInvertYAxis)
@@ -655,6 +675,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         copy.enableDoubleClickDrag = this.enableDoubleClickDrag
         copy.enableLocalCursorRendering = this.enableLocalCursorRendering
         copy.optimizeHardwareTouchpad = this.optimizeHardwareTouchpad
+        copy.hardwareTouchpadAxisCorrection = this.hardwareTouchpadAxisCorrection
         copy.hardwareTouchpadPointerSpeedPercent = this.hardwareTouchpadPointerSpeedPercent
         copy.gyroToRightStick = this.gyroToRightStick
         copy.gyroToMouse = this.gyroToMouse
@@ -685,6 +706,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         private const val DOUBLE_TAP_TIME_THRESHOLD_PREF_STRING = "seekbar_double_tap_time_threshold"
         private const val ENABLE_LOCAL_CURSOR_RENDERING_PREF_STRING = "pref_enable_local_cursor_rendering"
         private const val OPTIMIZE_HARDWARE_TOUCHPAD_PREF_STRING = "checkbox_optimize_hardware_touchpad"
+        internal const val HARDWARE_TOUCHPAD_AXIS_CORRECTION_PREF_STRING = "checkbox_hardware_touchpad_axis_correction"
         private const val HARDWARE_TOUCHPAD_POINTER_SPEED_PREF_STRING = "seekbar_hardware_touchpad_pointer_speed"
 
         private const val LEGACY_RES_FPS_PREF_STRING = "list_resolution_fps"
@@ -1055,6 +1077,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         private const val DEFAULT_DOUBLE_TAP_TIME_THRESHOLD = 125 // 默认125ms
         private const val DEFAULT_ENABLE_LOCAL_CURSOR_RENDERING = false
         private const val DEFAULT_OPTIMIZE_HARDWARE_TOUCHPAD = false
+        private const val DEFAULT_HARDWARE_TOUCHPAD_AXIS_CORRECTION = false
         const val DEFAULT_HARDWARE_TOUCHPAD_POINTER_SPEED = 100
         const val MIN_HARDWARE_TOUCHPAD_POINTER_SPEED = 50
         const val MAX_HARDWARE_TOUCHPAD_POINTER_SPEED = 300
@@ -1661,6 +1684,10 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
             config.doubleTapTimeThreshold = prefs.getInt(DOUBLE_TAP_TIME_THRESHOLD_PREF_STRING, DEFAULT_DOUBLE_TAP_TIME_THRESHOLD)
             config.enableLocalCursorRendering = prefs.getBoolean(ENABLE_LOCAL_CURSOR_RENDERING_PREF_STRING, DEFAULT_ENABLE_LOCAL_CURSOR_RENDERING)
             config.optimizeHardwareTouchpad = prefs.getBoolean(OPTIMIZE_HARDWARE_TOUCHPAD_PREF_STRING, DEFAULT_OPTIMIZE_HARDWARE_TOUCHPAD)
+            config.hardwareTouchpadAxisCorrection = prefs.getBoolean(
+                HARDWARE_TOUCHPAD_AXIS_CORRECTION_PREF_STRING,
+                DEFAULT_HARDWARE_TOUCHPAD_AXIS_CORRECTION
+            )
             config.hardwareTouchpadPointerSpeedPercent = prefs.getInt(
                 HARDWARE_TOUCHPAD_POINTER_SPEED_PREF_STRING,
                 DEFAULT_HARDWARE_TOUCHPAD_POINTER_SPEED

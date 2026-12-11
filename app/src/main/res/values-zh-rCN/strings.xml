@@ -746,6 +746,9 @@
     <string name="mouse_axis_correction_270">旋转 270 度</string>
     <string name="title_optimize_hardware_touchpad">适配平板触摸板</string>
     <string name="summary_optimize_hardware_touchpad">为受支持的平板键盘触摸板使用专用事件处理，Root 与非 Root 版本均可用。</string>
+    <string name="summary_optimize_hardware_touchpad_system_pointer">当前使用系统鼠标指针。要使用原生多指手势，请关闭「适合远程桌面的鼠标模式」。</string>
+    <string name="title_hardware_touchpad_axis_correction">修正触摸板滑动方向</string>
+    <string name="summary_hardware_touchpad_axis_correction">向右滑时光标向下、向上滑时光标向右时开启。</string>
     <string name="title_hardware_touchpad_pointer_speed">触摸板指针速度</string>
     <string name="summary_hardware_touchpad_pointer_speed">调整平板触摸板移动指针的快慢。</string>
     <string name="dialog_title_hardware_touchpad_pointer_speed">调高加快指针，调低减慢指针。</string>
