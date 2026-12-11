@@ -371,15 +371,6 @@ class InputDeviceContext internal constructor(
                 capabilities = (capabilities.toInt() or MoonBridge.LI_CCAP_RUMBLE.toInt()).toShort()
             }
 
-            // Calling InputDevice.getBatteryState() to see if a battery is present
-            // performs a Binder transaction that can cause ANRs on some devices.
-            // To avoid this, we will just claim we can report battery state for all
-            // external gamepad devices on Android S. If it turns out that no battery
-            // is actually present, we'll just report unknown battery state to the host.
-            if (external) {
-                capabilities = (capabilities.toInt() or MoonBridge.LI_CCAP_BATTERY_STATE.toInt()).toShort()
-            }
-
             // Light.hasRgbControl() was totally broken prior to Android 14.
             // It always returned true because LIGHT_CAPABILITY_RGB was defined as 0,
             // so we will just guess RGB is supported if it's a PlayStation controller.
@@ -419,8 +410,10 @@ class InputDeviceContext internal constructor(
             capabilities = (capabilities.toInt() or MoonBridge.LI_CCAP_RUMBLE.toInt()).toShort()
         }
 
-        // Shield controllers use special APIs for rumble and battery state
-        if (handler.sceManager.isRecognizedDevice(inputDev)) {
+        // Only SHIELD's dedicated API is polled. The generic Android battery
+        // query can stall system-wide input even when called off the main thread.
+        val isShieldController = handler.sceManager.isRecognizedDevice(inputDev)
+        if (isShieldController) {
             capabilities = (capabilities.toInt() or MoonBridge.LI_CCAP_RUMBLE.toInt() or MoonBridge.LI_CCAP_BATTERY_STATE.toInt()).toShort()
         }
 
@@ -455,8 +448,9 @@ class InputDeviceContext internal constructor(
             ).show()
         }
 
-        // After reporting arrival to the host, send initial battery state and begin monitoring
-        handler.backgroundThreadHandler.post(batteryStateUpdateRunnable)
+        if (isShieldController) {
+            handler.backgroundThreadHandler.post(batteryStateUpdateRunnable)
+        }
         return result
     }
 
@@ -511,9 +505,8 @@ class InputDeviceContext internal constructor(
         // Re-enable sensors on the new context
         enableSensors()
 
-        // Resume battery polling only if the host already knows this controller.
-        // A pending arrival starts polling after its first successful retry.
-        if (controllerArrival.isReported) {
+        // Resume SHIELD battery polling only after a successful arrival.
+        if (controllerArrival.isReported && handler.sceManager.isRecognizedDevice(inputDevice)) {
             handler.backgroundThreadHandler.post(batteryStateUpdateRunnable)
         }
     }

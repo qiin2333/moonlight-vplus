@@ -674,55 +674,46 @@ class ControllerRumbleManager(private val handler: ControllerHandler) {
     @TargetApi(31)
     fun sendControllerBatteryPacket(context: InputDeviceContext) {
         if (!handler.isContextUsable(context)) return
-        val currentBatteryStatus: Int
-        val currentBatteryCapacity: Float
+        val inputDevice = context.inputDevice ?: return
+        if (!handler.sceManager.isRecognizedDevice(inputDevice)) return
 
-        // Use the BatteryState object introduced in Android S, if it's available and present.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && context.inputDevice!!.batteryState.isPresent) {
-            currentBatteryStatus = context.inputDevice!!.batteryState.status
-            currentBatteryCapacity = context.inputDevice!!.batteryState.capacity
-        } else if (handler.sceManager.isRecognizedDevice(context.inputDevice)) {
-            // On the SHIELD Android TV, we can use a proprietary API to access battery/charge state.
-            // We will convert it to the same form used by BatteryState to share code.
-            val batteryPercentage = handler.sceManager.getBatteryPercentage(context.inputDevice)
-            currentBatteryCapacity = if (batteryPercentage < 0) {
-                Float.NaN
+        // SHIELD's proprietary API is independent of InputDevice.getBatteryState().
+        val batteryPercentage = handler.sceManager.getBatteryPercentage(inputDevice)
+        val currentBatteryCapacity = if (batteryPercentage < 0) {
+            Float.NaN
+        } else {
+            batteryPercentage / 100f
+        }
+
+        val connectionType = handler.sceManager.getConnectionType(inputDevice)
+        val chargingState = handler.sceManager.getChargingState(inputDevice)
+
+        // We can make some assumptions about charge state based on the connection type
+        val currentBatteryStatus = if (connectionType == SceConnectionType.WIRED || connectionType == SceConnectionType.BOTH) {
+            if (batteryPercentage == 100) {
+                BatteryState.STATUS_FULL
+            } else if (chargingState == SceChargingState.NOT_CHARGING) {
+                BatteryState.STATUS_NOT_CHARGING
             } else {
-                batteryPercentage / 100f
+                BatteryState.STATUS_CHARGING
             }
-
-            val connectionType = handler.sceManager.getConnectionType(context.inputDevice)
-            val chargingState = handler.sceManager.getChargingState(context.inputDevice)
-
-            // We can make some assumptions about charge state based on the connection type
-            currentBatteryStatus = if (connectionType == SceConnectionType.WIRED || connectionType == SceConnectionType.BOTH) {
-                if (batteryPercentage == 100) {
-                    BatteryState.STATUS_FULL
-                } else if (chargingState == SceChargingState.NOT_CHARGING) {
-                    BatteryState.STATUS_NOT_CHARGING
-                } else {
-                    BatteryState.STATUS_CHARGING
-                }
-            } else if (connectionType == SceConnectionType.WIRELESS) {
-                if (chargingState == SceChargingState.CHARGING) {
-                    BatteryState.STATUS_CHARGING
-                } else {
-                    BatteryState.STATUS_DISCHARGING
-                }
+        } else if (connectionType == SceConnectionType.WIRELESS) {
+            if (chargingState == SceChargingState.CHARGING) {
+                BatteryState.STATUS_CHARGING
             } else {
-                // If connection type is unknown, just use the charge state
-                if (batteryPercentage == 100) {
-                    BatteryState.STATUS_FULL
-                } else if (chargingState == SceChargingState.NOT_CHARGING) {
-                    BatteryState.STATUS_DISCHARGING
-                } else if (chargingState == SceChargingState.CHARGING) {
-                    BatteryState.STATUS_CHARGING
-                } else {
-                    BatteryState.STATUS_UNKNOWN
-                }
+                BatteryState.STATUS_DISCHARGING
             }
         } else {
-            return
+            // If connection type is unknown, just use the charge state
+            if (batteryPercentage == 100) {
+                BatteryState.STATUS_FULL
+            } else if (chargingState == SceChargingState.NOT_CHARGING) {
+                BatteryState.STATUS_DISCHARGING
+            } else if (chargingState == SceChargingState.CHARGING) {
+                BatteryState.STATUS_CHARGING
+            } else {
+                BatteryState.STATUS_UNKNOWN
+            }
         }
 
         if (currentBatteryStatus != context.lastReportedBatteryStatus ||
