@@ -2113,6 +2113,8 @@
     <string name="easytier_config_saved">配置已保存。</string>
     <string name="easytier_auto_start">打开 Moonlight 时自动启动 ET</string>
     <string name="easytier_quick_tile">启用 ET 系统磁贴</string>
+    <string name="easytier_no_vpn">不占用系统 VPN（仅供 Moonlight 使用）</string>
+    <string name="easytier_no_vpn_no_hosts">还没有地址在这个网络里的主机。用虚拟 IP 添加主机后，重新启动 ET</string>
     <string name="easytier_tile_name">EasyTier</string>
     <string name="easytier_tile_needs_consent">请先在 Moonlight 中手动启动一次 ET，并允许 VPN 连接。</string>
     <string name="easytier_tile_hint">请在系统快捷设置的编辑页添加 EasyTier 磁贴。</string>

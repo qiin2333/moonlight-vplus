@@ -16,6 +16,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.limelight.R
 import com.limelight.utils.easytier.EasyTierController
+import com.limelight.utils.easytier.EasyTierLocalForward
 
 class EasyTierVpnService : VpnService() {
     private var tunnel: ParcelFileDescriptor? = null
@@ -170,6 +171,7 @@ class EasyTierVpnService : VpnService() {
     companion object {
         private const val SESSION = "et_session"
         private const val CHANNEL = "easytier_vpn"
+        private const val ROUTE_WAIT_MS = 15_000L
         private val sessions = EasyTierSessions()
         internal val requested get() = sessions.requested
         internal val isRequested get() = requested.value != null
@@ -178,6 +180,8 @@ class EasyTierVpnService : VpnService() {
 
         internal fun requestStart(context: Context): Long? {
             val token = sessions.request() ?: return null
+            val config = EasyTierController.readConfig(context)
+            if (EasyTierLocalForward.isNoTun(config)) return startWithoutVpn(context, token, config)
             return try {
                 if (prepare(context) != null) {
                     sessions.finish(token)
@@ -192,6 +196,44 @@ class EasyTierVpnService : VpnService() {
                 Toast.makeText(context, R.string.easytier_start_failed, Toast.LENGTH_LONG).show()
                 null
             }
+        }
+
+        /**
+         * The network without the system VPN: no consent, no TUN. The instance runs in the app
+         * process, which the stream's foreground service keeps alive while streaming.
+         */
+        private fun startWithoutVpn(context: Context, token: Long, config: String): Long? {
+            val plan = try {
+                EasyTierLocalForward.plan(context, config)
+            } catch (failure: RuntimeException) {
+                Log.w(CHANNEL, "Unable to read the hosts to forward", failure)
+                EasyTierLocalForward.plan(config, emptySet())
+            }
+            val network = EasyTierManager("Default", plan.config) { _, _ -> true }
+            try {
+                network.start()
+            } catch (failure: LinkageError) {
+                Log.w(CHANNEL, "EasyTier unavailable", failure)
+            }
+            if (!network.isRunning) {
+                sessions.finish(token)
+                Toast.makeText(context, R.string.easytier_start_failed, Toast.LENGTH_LONG).show()
+                return null
+            }
+            EasyTierLocalForward.activate(plan) { next ->
+                // The restart drops the peers: the forwards work once the route is learned again.
+                network.restart(next.config).also { if (it) network.awaitRoutes(next.forwarded.keys, ROUTE_WAIT_MS) }
+            }
+            manager = network
+            sessions.attach(token) {
+                EasyTierLocalForward.deactivate()
+                if (manager === network) manager = null
+                network.stop()
+            }
+            if (plan.forwarded.isEmpty()) {
+                Toast.makeText(context, R.string.easytier_no_vpn_no_hosts, Toast.LENGTH_LONG).show()
+            }
+            return token
         }
 
         internal fun stopIfOwner(token: Long) = sessions.stop(token)
