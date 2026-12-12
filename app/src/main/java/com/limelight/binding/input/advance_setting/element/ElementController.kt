@@ -828,7 +828,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
             return
         }
         val expectedLandscape = expectedCanvasLandscape()
-        if (expectedLandscape != null && expectedLandscape != (canvasW >= canvasH)) {
+        if (!isMultiWindowCanvas() && expectedLandscape != null && expectedLandscape != (canvasW >= canvasH)) {
             // The requested window rotation has not been applied yet. Restoring against
             // this transient canvas would corrupt the layout and persist a wrong basis,
             // so retry after the next size change instead.
@@ -860,6 +860,12 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 }
             }
         })
+    }
+
+    /** Multi-window ignores orientation locks, so a "wrong-shaped" canvas can be final. */
+    private fun isMultiWindowCanvas(): Boolean {
+        val activity = context as? Activity ?: return false
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && activity.isInMultiWindowMode
     }
 
     /** Orientation the window is expected to settle at, or null when it may rotate freely. */
