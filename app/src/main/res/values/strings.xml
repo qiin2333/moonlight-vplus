@@ -1308,6 +1308,9 @@
     <string name="game_menu_local_cursor_rendering">Low-latency local cursor</string>
     <string name="game_menu_touch_mode_native_mouse">External mouse</string>
     <string name="game_menu_touch_mode_enhanced_summary">Touch the host screen directly; supports multi-touch</string>
+    <string name="game_menu_mouse_camera_drag">Drag to rotate camera</string>
+    <string name="game_menu_mouse_camera_drag_summary">Drag with one finger to rotate the camera with the right mouse button. Taps still left-click, but left-button dragging is unavailable.</string>
+    <string name="game_menu_mouse_camera_speed">Camera turn speed</string>
     <string name="game_menu_touch_mode_classic_summary">The touched position directly controls the mouse</string>
     <string name="game_menu_touch_mode_trackpad_summary">Swipe like a laptop touchpad; uses the compatible host cursor by default</string>
     <string name="game_menu_touch_mode_native_mouse_summary">For Bluetooth, USB mice, and keyboard touchpads</string>

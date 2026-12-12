@@ -1075,6 +1075,9 @@
     <string name="game_menu_local_cursor_rendering">低延迟本地光标</string>
     <string name="game_menu_touch_mode_native_mouse">外接鼠标</string>
     <string name="game_menu_touch_mode_enhanced_summary">直接触摸主机画面，支持多点触控</string>
+    <string name="game_menu_mouse_camera_drag">拖动转视角</string>
+    <string name="game_menu_mouse_camera_drag_summary">单指拖动时按住鼠标右键转动视角。轻点仍为左键单击，开启后无法使用左键拖动。</string>
+    <string name="game_menu_mouse_camera_speed">视角转动速度</string>
     <string name="game_menu_touch_mode_classic_summary">触摸位置直接控制鼠标</string>
     <string name="game_menu_touch_mode_trackpad_summary">像笔记本触控板一样滑动，默认使用兼容的主机光标</string>
     <string name="game_menu_touch_mode_native_mouse_summary">适合蓝牙、USB 鼠标和键盘触摸板</string>
