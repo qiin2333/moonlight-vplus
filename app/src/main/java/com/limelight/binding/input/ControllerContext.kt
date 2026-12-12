@@ -110,7 +110,7 @@ open class GenericControllerContext(
             if (mouseEmulationActive != enabled) {
                 handler.clearControllerMouseOutput(this)
                 if (enabled && handler.isControllerMouseInputCaptured(this)) {
-                    clearMouseStickAxes()
+                    clearStickAxes()
                 }
             }
             mouseEmulationActive = enabled
@@ -120,11 +120,16 @@ open class GenericControllerContext(
         }
     }
 
-    internal fun clearMouseStickAxes() {
+    internal fun clearStickAxes() {
         leftStickX = 0
         leftStickY = 0
         physRightStickX = 0
         physRightStickY = 0
+        gyroRightStickX = 0
+        gyroRightStickY = 0
+        // Button-only reports reuse the merged axes when returning to gamepad mode.
+        rightStickX = 0
+        rightStickY = 0
     }
 
     protected open fun onMouseEmulationChanged() = Unit
@@ -151,7 +156,9 @@ class InputDeviceContext internal constructor(
         handler.joyConSupport.peer(this)?.setMouseEmulation(mouseEmulationActive)
     }
 
-    internal val startGesture = StartGestureReducer(isItemAvailable = { handler.isStartWheelItemAvailable(it) })
+    internal val startGesture = StartGestureReducer(
+        isItemAvailable = { handler.isStartWheelItemAvailable(it) }
+    )
     internal val startLongPressRunnable = Runnable {
         handler.onSystemStartLongPress(this)
     }
@@ -476,6 +483,10 @@ class InputDeviceContext internal constructor(
             // destroy() clears the old mode; preserve it and schedule this Joy-Con's mouse loop first.
             if (joyCon != null) {
                 setMouseEmulation(oldContext.mouseEmulationActive)
+            }
+
+            if (inputDevice?.descriptor == oldContext.inputDevice?.descriptor) {
+                oldContext.startGesture.copyMenuSticksTo(startGesture)
             }
 
             // Don't release the controller number, because we will carry it over if it is present.
