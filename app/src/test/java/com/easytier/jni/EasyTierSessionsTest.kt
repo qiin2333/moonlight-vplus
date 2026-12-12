@@ -43,12 +43,29 @@ class EasyTierSessionsTest {
         val token = checkNotNull(sessions.request())
         var attempts = 0
         sessions.attach(token) { ++attempts == 2 }
+        assertNull(sessions.failedStop.value)
         assertFalse(sessions.stop())
         assertEquals(token, sessions.requested.value)
+        assertEquals(token, sessions.failedStop.value)
         assertNull(sessions.request())
         assertTrue(sessions.stop(token))
         assertNull(sessions.requested.value)
+        assertNull(sessions.failedStop.value)
         assertTrue(sessions.stop(token))
         assertEquals(2, attempts)
+    }
+
+    @Test
+    fun failedLifecycleCleanupCanBeRetriedWithoutAffectingTheNextStart() {
+        val sessions = EasyTierSessions()
+        val owner = checkNotNull(sessions.request())
+        assertFalse(sessions.completeStop(owner, stopped = false))
+        assertTrue(sessions.attach(owner) { true })
+        assertEquals(owner, sessions.failedStop.value)
+        assertTrue(sessions.stop(owner))
+        val next = checkNotNull(sessions.request())
+        sessions.completeStop(owner, stopped = false)
+        assertEquals(next, sessions.requested.value)
+        assertNull(sessions.failedStop.value)
     }
 }

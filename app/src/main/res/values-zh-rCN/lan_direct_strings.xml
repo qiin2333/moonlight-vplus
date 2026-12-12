@@ -13,11 +13,10 @@
     <string name="lan_direct_active_route">异地直连</string>
     <string name="lan_direct_status_ready">异地直连已开通</string>
     <string name="lan_direct_status_unavailable">异地直连尚未开通。请回到同一局域网，在 V+ 打开这台主机完成开通。</string>
-    <string name="lan_pair_direct_ready">异地直连已开通，可以离开此网络。</string>
+    <string name="lan_pair_direct_ready">异地直连已开通。以后在异地直接点主机即可尝试直连。</string>
     <string name="lan_pair_direct_pending">已配对，异地直连等待 Sunshine 确认。</string>
     <string name="lan_pair_local_available">已配对，可继续同网串流。异地直连尚未开通。</string>
-    <string name="easytier_remote_streaming_tip_label">异地串流说明</string>
-    <string name="easytier_remote_streaming_tip">支持异地直连的主机，同网配对一次后，异地可直接点主机卡片串流，无需在这里启动 EasyTier。</string>
+    <string name="easytier_remote_streaming_tip">主机支持异地直连时，同网配对并按提示授权一次。以后在异地直接点主机即可尝试直连，无需手动组网或开启 VPN。</string>
     <string name="lan_enrollment_approval_title">允许此设备异地直连</string>
     <string name="lan_enrollment_approval">请在 Sunshine 确认一次，核对码 %1$s。开通前请保持同一局域网。</string>
     <string name="lan_enrollment_expired">等待确认超时。请回到同一局域网，重新打开这台主机发起确认。</string>

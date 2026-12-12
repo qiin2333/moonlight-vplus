@@ -125,8 +125,7 @@ class EasyTierVpnService : VpnService() {
         closeDescriptor(tunnel)
         tunnel = null
         if (manager === localManager) manager = null
-        if (localManager?.stop() == false) return false
-        sessions.finish(session)
+        if (!sessions.completeStop(session, localManager?.stop() != false)) return false
         localManager = null
         session = null
         return true
@@ -172,6 +171,7 @@ class EasyTierVpnService : VpnService() {
         private const val CHANNEL = "easytier_vpn"
         private val sessions = EasyTierSessions()
         internal val requested get() = sessions.requested
+        internal val failedStop get() = sessions.failedStop
         internal val isRequested get() = requested.value != null
         internal var manager by mutableStateOf<EasyTierManager?>(null)
             private set
