@@ -454,7 +454,7 @@ class StartGestureReducerTest {
     }
 
     @Test
-    fun losingMenuFocusInvalidatesStaleAxesWithoutEndingCapture() {
+    fun losingMenuFocusGuardsOnlyTheHeldStickAndKeepsButtonsUsable() {
         val reducer = StartGestureReducer(750)
         reducer.onGameMenuOpenedExternally()
         reducer.recordPhysicalSticks(0f, 0f, 0f, 0.8f)
@@ -462,12 +462,68 @@ class StartGestureReducerTest {
         assertEquals(StartGestureReducer.State.MENU_ACTIVE, reducer.state())
         assertFalse(reducer.onGameMenuUnavailable().consumeAllInput)
         assertFalse(reducer.onButtonSnapshot(ControllerPacket.LB_FLAG).consumeAllInput)
+        assertFalse(reducer.onButtonSnapshot(0).consumeAllInput)
 
-        reducer.onButtonSnapshot(0)
+        // Trigger changes can repeat the held Y, and changing direction is not a release.
+        val right = StartGestureReducer.StickGuard(right = true)
+        assertEquals(right, reducer.recordPhysicalSticks(0.9f, 0f, 0f, 0.8f))
+        assertEquals(right, reducer.recordPhysicalSticks(0f, 0f, -0.4f, 0f))
+        assertEquals(right, reducer.recordPhysicalSticks(0f, 0f, 0f, 0.25f))
+        assertEquals(StartGestureReducer.StickGuard(), reducer.recordPhysicalSticks(0f, 0f, 0f, 0.9f))
+    }
+
+    @Test
+    fun twoSticksHeldAtFocusLossCanReleaseIndependently() {
+        val reducer = StartGestureReducer(750)
+        reducer.onGameMenuOpenedExternally()
+        reducer.recordPhysicalSticks(-0.8f, 0f, 0f, 0.7f)
+        reducer.onMenuFocusLost()
+        reducer.onMenuFocusLost()
+        assertFalse(reducer.onGameMenuUnavailable().consumeAllInput)
+        assertEquals(StartGestureReducer.StickGuard(true, true), reducer.recordPhysicalSticks(-0.8f, 0f, 0f, 0f))
+        assertEquals(StartGestureReducer.StickGuard(left = true), reducer.recordPhysicalSticks(0f, 0.9f, 0.9f, 0f))
+        assertEquals(StartGestureReducer.StickGuard(left = true), reducer.recordPhysicalSticks(0f, 0f, 0.9f, 0f))
+        assertEquals(StartGestureReducer.StickGuard(), reducer.recordPhysicalSticks(0.9f, 0f, 0.9f, 0f))
+    }
+
+    @Test
+    fun aRealCenterInTheMenuRemovesTheGuardBeforeReturningToTheGame() {
+        val reducer = StartGestureReducer(750)
+        reducer.onGameMenuOpenedExternally()
+        reducer.recordPhysicalSticks(0f, 0.9f, 0f, 0f)
+        reducer.onMenuFocusLost()
+        reducer.recordPhysicalSticks(0f, 0f, 0f, 0f)
+        assertFalse(reducer.onGameMenuUnavailable().consumeAllInput)
+        assertEquals(StartGestureReducer.StickGuard(), reducer.recordPhysicalSticks(0f, 0.9f, 0f, 0f))
+    }
+
+    @Test
+    fun aStickFirstMovedAfterFocusReturnsStillUsesNormalMenuCapture() {
+        val reducer = StartGestureReducer(750)
         reducer.onGameMenuOpenedExternally()
         reducer.onMenuFocusLost()
         reducer.recordPhysicalSticks(0.8f, 0f, 0f, 0f)
         assertTrue(reducer.onGameMenuUnavailable().consumeAllInput)
+    }
+
+    @Test
+    fun focusGuardSurvivesSameDeviceReplacementAndStartCancellation() {
+        val original = StartGestureReducer(750)
+        original.onGameMenuOpenedExternally()
+        original.recordPhysicalSticks(0f, 0f, 0f, 0.8f)
+        original.onMenuFocusLost()
+        val replacement = StartGestureReducer(750)
+        original.copyMenuSticksTo(replacement)
+        original.reset()
+        replacement.onGameMenuOpenedExternally()
+        assertFalse(replacement.onGameMenuUnavailable().consumeAllInput)
+        replacement.onStartDown(100, true)
+        replacement.reset()
+        val afterDismiss = StartGestureReducer(750)
+        replacement.copyMenuSticksTo(afterDismiss)
+        assertTrue(afterDismiss.recordPhysicalSticks(0f, 0f, 0f, 0.8f).right)
+        assertFalse(afterDismiss.onButtonSnapshot(ControllerPacket.LB_FLAG).consumeAllInput)
+        assertFalse(StartGestureReducer(750).recordPhysicalSticks(0f, 0f, 0f, 0.8f).right)
     }
 
     @Test

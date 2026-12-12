@@ -184,6 +184,9 @@ internal class StartGestureReducer(
         DPAD
     }
 
+    /** A stick held when Android lost focus must center independently of the other controls. */
+    internal data class StickGuard(val left: Boolean = false, val right: Boolean = false)
+
     internal enum class EventAction {
         SCHEDULE_LONG_PRESS,
         CANCEL_LONG_PRESS,
@@ -225,6 +228,7 @@ internal class StartGestureReducer(
     private var lastLeftStickY = 0f
     private var lastRightStickX = 0f
     private var lastRightStickY = 0f
+    private var awaitingCenter = StickGuard()
     private var wheelInputCaptured = false
     private var neutralStateSent = false
 
@@ -445,27 +449,36 @@ internal class StartGestureReducer(
 
     /**
      * Only physical reports change the release condition. Wheel steering may include gyro
-     * corrections and host output may already have been neutralized.
+     * corrections and host output may already have been neutralized. Return the guard for
+     * this report, including the centering frame (it may still exceed the game deadzone).
      */
     @Synchronized
-    fun recordPhysicalSticks(leftX: Float, leftY: Float, rightX: Float, rightY: Float) {
+    fun recordPhysicalSticks(leftX: Float, leftY: Float, rightX: Float, rightY: Float): StickGuard {
+        val guard = awaitingCenter
         lastLeftStickX = leftX
         lastLeftStickY = leftY
         lastRightStickX = rightX
         lastRightStickY = rightY
+        val left = guard.left && leftStickActive()
+        val right = guard.right && rightStickActive()
+        if (left != guard.left || right != guard.right) awaitingCenter = StickGuard(left, right)
+        return guard
     }
 
-    /** A different window may receive the centering report. Keep the menu captured. */
+    /** Another window may receive the release. Never wait for it by blocking the entire pad. */
     @Synchronized
     fun onMenuFocusLost() {
-        if (state == State.MENU_ACTIVE) recordPhysicalSticks(0f, 0f, 0f, 0f)
+        if (state == State.MENU_ACTIVE) {
+            awaitingCenter = StickGuard(leftStickActive(), rightStickActive())
+        }
     }
 
     /** Android can replace an InputDevice when window focus changes. */
     @Synchronized
     fun copyMenuSticksTo(replacement: StartGestureReducer) {
-        if (state == State.MENU_ACTIVE) {
+        if (state == State.MENU_ACTIVE || awaitingCenter.left || awaitingCenter.right) {
             replacement.recordPhysicalSticks(lastLeftStickX, lastLeftStickY, lastRightStickX, lastRightStickY)
+            replacement.awaitingCenter = awaitingCenter
         }
     }
 
@@ -488,7 +501,15 @@ internal class StartGestureReducer(
         state = State.IDLE
         pendingMenuOpenRequestId = null
         lastButtonFlags = 0
-        recordPhysicalSticks(0f, 0f, 0f, 0f)
+        // Cancelling Start is not a physical center report.
+        if (!awaitingCenter.left) {
+            lastLeftStickX = 0f
+            lastLeftStickY = 0f
+        }
+        if (!awaitingCenter.right) {
+            lastRightStickX = 0f
+            lastRightStickY = 0f
+        }
         wheelInputCaptured = false
         neutralStateSent = false
         return snapshot(
@@ -517,10 +538,13 @@ internal class StartGestureReducer(
     private fun releaseState(): State =
         if (hasPressedInput()) State.WAIT_FOR_RELEASE else State.IDLE
 
+    private fun leftStickActive() = axisActive(lastLeftStickX, lastLeftStickY, exitThreshold)
+    private fun rightStickActive() = axisActive(lastRightStickX, lastRightStickY, exitThreshold)
+
     private fun hasPressedInput(): Boolean =
         lastButtonFlags != 0 ||
-            axisActive(lastLeftStickX, lastLeftStickY, exitThreshold) ||
-            axisActive(lastRightStickX, lastRightStickY, exitThreshold)
+            (!awaitingCenter.left && leftStickActive()) ||
+            (!awaitingCenter.right && rightStickActive())
 
     /**
      * A wheel button counts as using the wheel. The host has been getting Start and the stick so far,

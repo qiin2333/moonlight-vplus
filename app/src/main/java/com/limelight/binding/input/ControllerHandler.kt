@@ -2888,8 +2888,13 @@ class ControllerHandler(
             rsX = calibratedStickAxis(event, context.rightStickXAxis)
             rsY = calibratedStickAxis(event, context.rightStickYAxis)
         }
-        context.startGesture.recordPhysicalSticks(lsX, lsY, rsX, rsY)
-        consume(lsX, lsY, rsX, rsY)
+        // A trigger or hat change also reports both sticks. Filter before caching the
+        // physical axes for the host, gyro fusion and mouse emulation.
+        val guard = context.startGesture.recordPhysicalSticks(lsX, lsY, rsX, rsY)
+        consume(
+            if (guard.left) 0f else lsX, if (guard.left) 0f else lsY,
+            if (guard.right) 0f else rsX, if (guard.right) 0f else rsY
+        )
     }
 
     fun handleMotionEvent(event: MotionEvent): Boolean {
