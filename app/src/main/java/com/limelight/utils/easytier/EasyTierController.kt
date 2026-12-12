@@ -260,6 +260,7 @@ class EasyTierController(
     ) {
         val network = runningManager
         val requested by EasyTierVpnService.requested.collectAsState()
+        val failedStop by EasyTierVpnService.failedStop.collectAsState()
         val accent = appAccentColor()
         val panel = colorResource(R.color.easytier_panel_background)
         val card = colorResource(R.color.easytier_section_background)
@@ -352,6 +353,7 @@ class EasyTierController(
                                 EasyTierTab.STATUS -> EasyTierStatusTab(
                                         network,
                                         requested = requested != null,
+                                        stopFailed = requested != null && requested == failedStop,
                                         onRefresh = { onAction(EasyTierDialogAction.RefreshStatus) }
                                 )
                                 EasyTierTab.CONFIG -> EasyTierConfigTab(
@@ -419,7 +421,12 @@ class EasyTierController(
     }
 
     @Composable
-    private fun EasyTierStatusTab(network: com.easytier.jni.EasyTierManager?, requested: Boolean, onRefresh: () -> Unit) {
+    private fun EasyTierStatusTab(
+            network: com.easytier.jni.EasyTierManager?,
+            requested: Boolean,
+            stopFailed: Boolean,
+            onRefresh: () -> Unit
+    ) {
         val statusJson = network?.latestNetworkInfoJson
         Column(
                 modifier = Modifier
@@ -439,7 +446,11 @@ class EasyTierController(
             }
 
             Text(
-                    text = stringResource(if (network == null) R.string.easytier_starting else R.string.easytier_status_running),
+                    text = stringResource(when {
+                        stopFailed -> R.string.easytier_stop_failed
+                        network == null -> R.string.easytier_starting
+                        else -> R.string.easytier_status_running
+                    }),
                     color = colorResource(R.color.easytier_text_secondary),
                     fontSize = 13.sp
             )

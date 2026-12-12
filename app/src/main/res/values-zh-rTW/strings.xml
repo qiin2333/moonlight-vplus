@@ -380,7 +380,10 @@
     <string name="pcview_menu_header_offline">目前未連通</string>
     <string name="easytier_panel_title">手動組網</string>
     <string name="easytier_start_manual">啟動組網</string>
+    <string name="dialog_button_stop">停止</string>
     <string name="easytier_status_running">手動組網服務執行中</string>
+    <string name="easytier_starting">EasyTier 服務正在啟動…</string>
+    <string name="easytier_stop_failed">無法停止 EasyTier，請再點一次「停止」重試。</string>
     <string name="easytier_vpn_permission_required">僅手動組網需要 VPN 權限。</string>
     <string name="easytier_auto_start">開啟 Moonlight 時啟動手動組網</string>
     <string name="easytier_tile_name">手動組網 (EasyTier)</string>

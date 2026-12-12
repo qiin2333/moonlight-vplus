@@ -1734,6 +1734,8 @@
     <string name="wheel_new_group_created">Группа создана и привязана. Настройте её.</string>
     <string name="wheel_section_title">Сектор %1$d</string>
     <string name="easytier_panel_title">Ручная настройка сети</string>
+    <string name="easytier_remote_streaming_tip">Если хост поддерживает прямое подключение через интернет, выполните сопряжение в одной локальной сети и при запросе подтвердите доступ. Затем в другой сети просто нажмите на хост, чтобы попробовать подключиться напрямую. Вручную настраивать сеть или включать VPN не нужно.</string>
+    <string name="easytier_stop_failed">Не удалось остановить EasyTier. Нажмите «Стоп» ещё раз.</string>
     <string name="easytier_start_manual">Запуск сети</string>
     <string name="easytier_status_running">Служба ручной сети работает</string>
     <string name="easytier_tab_status">Состояние</string>
@@ -1755,7 +1757,7 @@
     <string name="easytier_relayed">ретрансляция</string>
     <string name="easytier_manager_uninitialized">Менеджер EasyTier не готов</string>
     <string name="easytier_starting">Запуск EasyTier…</string>
-    <string name="easytier_vpn_permission_required">Для запуска службы нужен доступ к VPN.</string>
+    <string name="easytier_vpn_permission_required">Разрешение на использование VPN нужно только при ручной настройке сети.</string>
     <string name="easytier_status_refreshed">Состояние обновлено</string>
     <string name="easytier_stopped">Служба EasyTier остановлена</string>
     <string name="easytier_config_saved">Настройки сохранены. Служба перезапущена.</string>
