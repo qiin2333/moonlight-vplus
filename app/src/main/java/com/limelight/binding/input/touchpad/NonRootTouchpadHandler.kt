@@ -10,7 +10,9 @@ import kotlin.math.roundToInt
 class NonRootTouchpadHandler(
     private val pointerSpeedPercent: () -> Int = {
         PreferenceConfiguration.DEFAULT_HARDWARE_TOUCHPAD_POINTER_SPEED
-    }
+    },
+    /** Fixed for the lifetime of a stream so a gesture never changes mapping midway. */
+    private val swapAxes: Boolean = false
 ) {
     private var touchpadFrameUnsupported = false
     private var deviceWidthMm: Short = DEFAULT_TOUCHPAD_WIDTH_MM.toShort()
@@ -23,8 +25,13 @@ class NonRootTouchpadHandler(
 
         val deviceInfo = DeviceInfo.from(event) ?: return false
         val speedPercent = pointerSpeedPercent()
-        deviceWidthMm = TouchpadPointerSpeed.scaledSizeMm(deviceInfo.widthMm.toInt(), speedPercent).toShort()
-        deviceHeightMm = TouchpadPointerSpeed.scaledSizeMm(deviceInfo.heightMm.toInt(), speedPercent).toShort()
+        val (widthMm, heightMm) = TouchpadAxisCorrection.deviceSizeMm(
+            TouchpadPointerSpeed.scaledSizeMm(deviceInfo.widthMm.toInt(), speedPercent),
+            TouchpadPointerSpeed.scaledSizeMm(deviceInfo.heightMm.toInt(), speedPercent),
+            swapAxes
+        )
+        deviceWidthMm = widthMm.toShort()
+        deviceHeightMm = heightMm.toShort()
 
         val buttonState = touchpadButtonState(event)
         return when (event.actionMasked) {
@@ -168,12 +175,17 @@ class NonRootTouchpadHandler(
             event.getHistoricalPressure(pointerIndex, historyIndex)
         }
 
+        val (contactX, contactY) = TouchpadAxisCorrection.apply(
+            normalize(x, deviceInfo.xRange),
+            normalize(y, deviceInfo.yRange),
+            swapAxes
+        )
         contacts.add(
             Contact(
                 eventType,
                 event.getPointerId(pointerIndex),
-                normalize(x, deviceInfo.xRange),
-                normalize(y, deviceInfo.yRange),
+                contactX,
+                contactY,
                 normalizePressure(pressure, deviceInfo.pressureRange)
             )
         )
