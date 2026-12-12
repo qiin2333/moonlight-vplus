@@ -1,6 +1,5 @@
 package com.limelight.nvstream.wol
 
-import com.limelight.LimeLog
 import com.limelight.nvstream.http.ComputerDetails
 
 import java.io.IOException
@@ -8,7 +7,6 @@ import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.Inet6Address
 import java.net.InetAddress
-import java.util.Scanner
 
 object WakeOnLanSender {
     internal fun wakeDestinations(resolved: Array<InetAddress>, ipv6Disabled: Boolean): List<InetAddress> =
@@ -64,8 +62,8 @@ object WakeOnLanSender {
     }
 
     @Throws(IOException::class)
-    fun sendWolPacket(computer: ComputerDetails) {
-        val payload = createWolPayload(computer)
+    fun sendWolPacket(computer: ComputerDetails, macAddress: String) {
+        val payload = WolMac.payload(macAddress)
         var lastException: IOException? = null
         var sentWolPacket = false
 
@@ -105,41 +103,5 @@ object WakeOnLanSender {
         if (!sentWolPacket && lastException != null) {
             throw lastException!!
         }
-    }
-
-    private fun macStringToBytes(macAddress: String): ByteArray {
-        val macBytes = ByteArray(6)
-        Scanner(macAddress).useDelimiter(":").use { scan ->
-            for (i in macBytes.indices) {
-                if (!scan.hasNext()) break
-                try {
-                    macBytes[i] = scan.next().toInt(16).toByte()
-                } catch (e: NumberFormatException) {
-                    LimeLog.warning("Malformed MAC address: $macAddress (index: $i)")
-                    break
-                }
-            }
-        }
-        return macBytes
-    }
-
-    private fun createWolPayload(computer: ComputerDetails): ByteArray {
-        val payload = ByteArray(102)
-        val macAddress = macStringToBytes(computer.macAddress!!)
-        var i = 0
-
-        // 6 bytes of FF
-        while (i < 6) {
-            payload[i] = 0xFF.toByte()
-            i++
-        }
-
-        // 16 repetitions of the MAC address
-        for (j in 0 until 16) {
-            System.arraycopy(macAddress, 0, payload, i, macAddress.size)
-            i += macAddress.size
-        }
-
-        return payload
     }
 }

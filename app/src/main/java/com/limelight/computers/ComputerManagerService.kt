@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicLong
 import com.limelight.LimeLog
 import com.limelight.binding.PlatformBinding
 import com.limelight.discovery.DiscoveryService
+import com.limelight.nvstream.wol.WolMacStore
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.HostRoute
 import com.limelight.nvstream.http.RouteEndpoint
@@ -752,6 +753,7 @@ class ComputerManagerService : Service() {
             synchronized(hostWrites) {
                 lastRemoval[uuid] = ++removalSerial
                 dbManager.deleteComputer(computer)
+                WolMacStore.set(this, uuid, null)
                 synchronized(pollingTuples) {
                     val tuple = pollingTuples.firstOrNull { it.computer.uuid == uuid }
                     LanDirectRuntime.retire(uuid, tuple?.computer?.serverCert ?: computer.serverCert, serviceScope)

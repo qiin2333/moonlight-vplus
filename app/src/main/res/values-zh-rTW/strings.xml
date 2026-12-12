@@ -42,6 +42,10 @@
     <string name="pair_already_in_progress">正在配對，請稍候</string>
     <!-- WOL messages -->
     <string name="wol_pc_online">電腦已上線</string>
+    <string name="wol_edit_mac">編輯喚醒 MAC 位址</string>
+    <string name="wol_mac_reported">自動取得：%1$s。網路喚醒時優先使用手動儲存的位址。</string>
+    <string name="wol_mac_auto">恢復自動</string>
+    <string name="wol_mac_invalid">請輸入有效的單播 MAC 位址，例如 02:11:22:33:44:55</string>
     <string name="wol_no_mac">無法喚醒電腦，因為沒有已儲存的 MAC 位址</string>
     <string name="wol_waking_pc">正在喚醒電腦…</string>
     <string name="wol_waking_msg">喚醒電腦需要一些時間。如果電腦沒有喚醒，請確保 Wake-On-LAN 設定無誤。</string>
