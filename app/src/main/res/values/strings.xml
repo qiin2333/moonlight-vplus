@@ -75,6 +75,10 @@
 
     <!-- WOL messages -->
     <string name="wol_pc_online">Computer is online</string>
+    <string name="wol_edit_mac">Edit Wake-on-LAN MAC address</string>
+    <string name="wol_mac_reported">Automatic: %1$s. A saved address takes priority for Wake-on-LAN.</string>
+    <string name="wol_mac_auto">Use automatic</string>
+    <string name="wol_mac_invalid">Enter a valid unicast MAC address, e.g. 02:11:22:33:44:55</string>
     <string name="wol_no_mac">Unable to wake PC because there is no stored MAC address</string>
     <string name="wol_waking_pc">Waking PC…</string>
     <string name="wol_waking_msg">It may take a few seconds for your PC to wake up.

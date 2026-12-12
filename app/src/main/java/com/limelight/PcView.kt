@@ -50,6 +50,7 @@ import com.limelight.nvstream.http.PairingManager
 import com.limelight.nvstream.http.PairingManager.PairState
 import com.limelight.nvstream.http.RouteEndpoint
 import com.limelight.nvstream.wol.WakeOnLanSender
+import com.limelight.nvstream.wol.WolMacStore
 import com.limelight.perfhud.PerfHudDensity
 import com.limelight.preferences.AddComputerManually
 import com.limelight.preferences.BackgroundSource
@@ -257,6 +258,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         private const val AUTO_UNLOCK_ID = 21
         private const val CONNECTION_ROUTES_ID = 22
         private const val RETRY_DIRECT_PROBE_ID = 23
+        private const val EDIT_WOL_MAC_ID = 24
 
     }
 
@@ -2425,15 +2427,17 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             showToast(getString(R.string.wol_pc_online))
             return
         }
-        if (computer.macAddress == null) {
+        val mac = WolMacStore.resolve(this, computer)
+        if (mac == null) {
             showToast(getString(R.string.wol_no_mac))
+            showWolMacEditor(computer)
             return
         }
 
         uiScope.launch {
             val message = withContext(Dispatchers.IO) {
                 try {
-                    WakeOnLanSender.sendWolPacket(computer)
+                    WakeOnLanSender.sendWolPacket(computer, mac)
                     getString(R.string.wol_waking_msg)
                 } catch (e: IOException) {
                     getString(R.string.wol_fail)
@@ -2976,6 +2980,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             add(OPEN_WEBUI_ID, R.string.pcview_menu_open_webui)
         }
         add(VIEW_DETAILS_ID, R.string.pcview_menu_details, sectionStart = true)
+        if (details.uuid != null) add(EDIT_WOL_MAC_ID, R.string.wol_edit_mac)
         if (details.pairState == PairState.PAIRED && details.state == ComputerDetails.State.ONLINE) {
             add(SLEEP_ID, R.string.send_sleep_command)
         }
@@ -3026,6 +3031,10 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             }
             SLEEP_ID -> {
                 withHostRoute(details, onReady = ::handleSleep)
+                true
+            }
+            EDIT_WOL_MAC_ID -> {
+                showWolMacEditor(details)
                 true
             }
             VIEW_DETAILS_ID -> {

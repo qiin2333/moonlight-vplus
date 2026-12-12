@@ -48,6 +48,10 @@
     <string name="pair_already_in_progress"> 配对中，请稍候 </string>
     <!-- WOL messages -->
     <string name="wol_pc_online"> 电脑在线中 </string>
+    <string name="wol_edit_mac">编辑唤醒 MAC 地址</string>
+    <string name="wol_mac_reported">自动获取：%1$s。网络唤醒时优先使用手动保存的地址。</string>
+    <string name="wol_mac_auto">恢复自动</string>
+    <string name="wol_mac_invalid">请输入有效的单播 MAC 地址，例如 02:11:22:33:44:55</string>
     <string name="wol_no_mac">无法唤醒电脑，因为没有存储的 MAC 地址</string>
     <string name="wol_waking_pc"> 唤醒电脑中…… </string>
     <string name="wol_waking_msg">唤醒电脑需要一些时间。如果电脑没有唤醒，请确保 Wake-On-LAN 设置无误。</string>
