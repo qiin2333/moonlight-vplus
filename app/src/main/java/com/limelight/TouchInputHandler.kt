@@ -407,7 +407,7 @@ class TouchInputHandler(private val game: Game) {
                         correctedDeltaY
                     )
                     if (deltaX.toInt() != 0 || deltaY.toInt() != 0) {
-                        if (game.prefConfig.absoluteMouseMode) {
+                        if (game.prefConfig.effectiveAbsoluteMouseMode) {
                             val activeStreamView = game.activeStreamView!!
                             game.conn?.sendMouseMoveAsMousePosition(
                                 deltaX, deltaY,

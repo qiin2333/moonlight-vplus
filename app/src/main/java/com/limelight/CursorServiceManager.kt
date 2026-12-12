@@ -8,6 +8,7 @@ import android.util.LruCache
 import android.view.Gravity
 import android.view.PointerIcon
 import android.widget.FrameLayout
+import com.limelight.binding.input.touch.LocalCursorRenderer
 import com.limelight.binding.input.touch.RelativeTouchContext
 import com.limelight.binding.input.touch.TouchContext
 import com.limelight.nvstream.jni.MoonBridge
@@ -64,6 +65,7 @@ class CursorServiceManager(
     private val renderedCursorCache = object : LruCache<RenderKey, CursorShape>(RENDERED_CURSOR_CACHE_KB) {
         override fun sizeOf(key: RenderKey, value: CursorShape): Int = bitmapSizeKb(value.bitmap)
     }
+    private var localCursorRenderer: LocalCursorRenderer? = null
 
     @Volatile
     private var connected = false
@@ -92,19 +94,39 @@ class CursorServiceManager(
     fun initializeLocalCursorRenderers(width: Int, height: Int) {
         if (cursorOverlay == null) return
 
+        val renderer = localCursorRenderer
+        val shared = if (renderer == null) {
+            LocalCursorRenderer(cursorOverlay, width, height).also { localCursorRenderer = it }
+        } else {
+            renderer.setViewDimensions(width, height)
+            renderer
+        }
+
         for (context in relativeTouchContextMap) {
             if (context is RelativeTouchContext) {
-                context.initializeLocalCursorRenderer(cursorOverlay, width, height)
+                context.setLocalCursorRenderer(shared)
                 context.setEnableLocalCursorRendering(shouldRenderOverlay())
+            }
+        }
+        applyLocalCursorVisibility(shouldRenderOverlay())
+    }
+
+    fun destroyLocalCursorRenderers() {
+        localCursorRenderer?.let {
+            it.hide()
+            it.destroy()
+        }
+        localCursorRenderer = null
+        for (context in relativeTouchContextMap) {
+            if (context is RelativeTouchContext) {
+                context.setLocalCursorRenderer(null)
             }
         }
     }
 
-    fun destroyLocalCursorRenderers() {
-        for (context in relativeTouchContextMap) {
-            if (context is RelativeTouchContext) {
-                context.destroyLocalCursorRenderer()
-            }
+    private fun applyLocalCursorVisibility(visible: Boolean) {
+        localCursorRenderer?.let {
+            if (visible) it.show() else it.hide()
         }
     }
 
@@ -272,7 +294,7 @@ class CursorServiceManager(
     }
 
     private fun shouldRenderOverlay(): Boolean {
-        return CursorModePolicy.shouldRenderTouchpadOverlay(
+        return prefConfig.activeMouseHint != false && CursorModePolicy.shouldRenderTouchpadOverlay(
             localModeActive = localModeActive,
             nativePointerSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N,
             touchpadEnabled = prefConfig.touchscreenTrackpad,
@@ -365,6 +387,7 @@ class CursorServiceManager(
                 context.setEnableLocalCursorRendering(enabled)
             }
         }
+        applyLocalCursorVisibility(enabled)
     }
 
     private fun decodeShape(

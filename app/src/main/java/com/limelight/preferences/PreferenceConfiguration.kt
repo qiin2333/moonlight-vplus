@@ -42,6 +42,10 @@ internal enum class ExternalMouseMode {
     }
 }
 
+internal fun activeMouseModeHint(hint: Boolean?, enabled: Boolean, supported: Boolean,
+                                 mouseOrTrackpad: Boolean, ds5Touchpad: Boolean): Boolean? =
+    if (enabled && supported && mouseOrTrackpad && !ds5Touchpad) hint else null
+
 class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode: Boolean) {
     constructor() : this(false)
 
@@ -230,8 +234,14 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
     var framePacing = 0
     var enableHostCadencePreciseSync = false // 精确同步·两步 host-cadence 呈现（仅精确同步模式生效）
     var absoluteMouseMode = false
+    internal var hostMouseAbsoluteHint: Boolean? = null
+    internal val activeMouseHint: Boolean?
+        get() = activeMouseModeHint(hostMouseAbsoluteHint, enableLocalCursorRendering, supportsDesktopMouseMode,
+            enableNativeMousePointer || touchscreenTrackpad, screenDs5Touchpad)
+    internal val effectiveAbsoluteMouseMode: Boolean
+        get() = activeMouseHint ?: absoluteMouseMode
     internal val externalMouseMode: ExternalMouseMode
-        get() = ExternalMouseMode.resolve(enableNativeMousePointer, supportsDesktopMouseMode, absoluteMouseMode)
+        get() = ExternalMouseMode.resolve(enableNativeMousePointer, supportsDesktopMouseMode, effectiveAbsoluteMouseMode)
     internal val usesSystemMousePointer: Boolean
         get() = externalMouseMode == ExternalMouseMode.SYSTEM_POINTER
     var mouseAxisCorrection = MouseAxisCorrection.OFF

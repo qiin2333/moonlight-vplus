@@ -61,6 +61,7 @@ static jmethodID BridgeClClipboardDataMethod;
 static jmethodID BridgeClCursorUpdateMethod;
 static jmethodID BridgeClRemoteTextContextMethod;
 static jmethodID BridgeClHostSessionStateMethod;
+static jmethodID BridgeClMouseModeHintMethod;
 static jbyteArray DecodedFrameBuffer;
 static jshortArray DecodedAudioBuffer;
 // Pre-allocated byte buffer for AC3/E-AC3 raw frame passthrough.
@@ -73,6 +74,7 @@ static jbyteArray EncodedAudioBuffer;
 
 void BridgeClRemoteTextContext(const LI_REMOTE_TEXT_CONTEXT* context);
 void BridgeClHostSessionState(uint8_t state);
+static void BridgeClMouseModeHint(uint8_t mode, uint8_t reason);
 
 void DetachThread(void* context) {
     (*JVM)->DetachCurrentThread(JVM);
@@ -149,6 +151,8 @@ Java_com_limelight_nvstream_jni_MoonBridge_init(JNIEnv *env, jclass clazz) {
     LiSetRemoteTextContextCallback(BridgeClRemoteTextContext);
     BridgeClHostSessionStateMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClHostSessionState", "(Z)V");
     LiSetHostSessionStateCallback(BridgeClHostSessionState);
+    BridgeClMouseModeHintMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClMouseModeHint", "(ZI)V");
+    LiSetMouseModeHintCallback(BridgeClMouseModeHint);
 }
 
 int BridgeDrSetup(int videoFormat, int width, int height, int redrawRate, void* context, int drFlags) {
@@ -819,6 +823,16 @@ void BridgeClRemoteTextContext(const LI_REMOTE_TEXT_CONTEXT* context) {
     (*env)->CallStaticVoidMethod(env, GlobalBridgeClass, BridgeClRemoteTextContextMethod,
                                  array, (jlong)context->activationId, (jlong)context->inputToken);
     (*env)->DeleteLocalRef(env, array);
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionDescribe(env);
+        (*env)->ExceptionClear(env);
+    }
+}
+
+static void BridgeClMouseModeHint(uint8_t mode, uint8_t reason) {
+    JNIEnv* env = GetThreadEnv();
+    (*env)->CallStaticVoidMethod(env, GlobalBridgeClass, BridgeClMouseModeHintMethod,
+                                 mode == 0 ? JNI_TRUE : JNI_FALSE, (jint)reason);
     if ((*env)->ExceptionCheck(env)) {
         (*env)->ExceptionDescribe(env);
         (*env)->ExceptionClear(env);

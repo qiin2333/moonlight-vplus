@@ -489,6 +489,8 @@
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Минимум одновременных касаний в прямом режиме. В режиме тачпада — всегда три и более.</string>
     <string name="suffix_seekbar_keyboard_toggle_fingers_native_touch"> </string>
     <string name="title_checkbox_absolute_mouse_mode">Мышь рабочего стола</string>
+    <string name="title_checkbox_auto_mouse_mode">Автоматический режим мыши</string>
+    <string name="summary_checkbox_auto_mouse_mode">Следовать подсказкам хоста: на рабочем столе использовать абсолютные координаты, а при захвате указателя игрой — относительное перемещение. Для внешней мыши и сенсорной панели.</string>
     <string name="summary_checkbox_absolute_mouse_mode">Более естественное ускорение мыши для удалённого рабочего стола, но несовместимо со многими играми.</string>
     <string name="title_optimize_hardware_touchpad">Тачпад планшета</string>
     <string name="summary_optimize_hardware_touchpad">Особая обработка поддерживаемых тачпадов клавиатур планшета. Доступно в сборках с root и без него.</string>
@@ -1349,7 +1351,7 @@
     <string name="summary_seekbar_double_tap_time_threshold">Время распознавания двойного касания</string>
     <string name="dialog_seekbar_double_tap_time_threshold">Чем больше интервал, тем проще выполнить двойное касание.</string>
     <string name="title_local_cursor_rendering">Локальный курсор без задержки</string>
-    <string name="summary_local_cursor_rendering">Следует только за этим тачпадом. Отключите для мыши ПК, Steam Input и FPS-игр.</string>
+    <string name="summary_local_cursor_rendering">Низколатентный локальный курсор и автоматическое переключение абсолютного/относительного режима включаются вместе. Для внешней мыши и тачпада.</string>
     <string name="toast_local_cursor_fallback">Используется совместимый курсор ПК</string>
     <string name="title_special_key_map">Сочетания клавиш Moonlight</string>
     <string name="summary_special_key_map">Home → Esc, Esc+цифра/символ → F1–F12, Esc+Q → меню, снимок Android → снимок Windows, назад/пауза/вперёд Android → F5/F10/F11.</string>

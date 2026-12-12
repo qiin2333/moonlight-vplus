@@ -39,4 +39,7 @@ internal class StreamConnectionListenerAdapter(
 
     override fun connectionStatusUpdate(connectionStatus: Int) =
         dispatchLifecycle { delegate.connectionStatusUpdate(connectionStatus) }
+
+    override fun onMouseModeHint(absolute: Boolean, reason: Int) =
+        dispatchLifecycle { delegate.onMouseModeHint(absolute, reason) }
 }

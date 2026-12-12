@@ -728,6 +728,8 @@
     <string name="pacing_experimental_low_latency">实验性超低延迟</string>
 
     <string name="title_checkbox_absolute_mouse_mode">适合远程桌面的鼠标模式</string>
+    <string name="title_checkbox_auto_mouse_mode">自动切换鼠标模式</string>
+    <string name="summary_checkbox_auto_mouse_mode">跟随支持此功能的主机：桌面用绝对坐标，游戏捕获指针时用相对移动。适用于外接鼠标和触控板。</string>
     <string name="game_menu_external_mouse_desktop_summary">开启时按桌面位置定位，关闭时捕获外接鼠标，向游戏发送相对移动。</string>
     <string name="summary_checkbox_absolute_mouse_mode">这可以使得鼠标加速在远程桌面使用中表现得更自然，但它与许多游戏不兼容。</string>
     <string name="title_list_mouse_axis_correction">鼠标方向修正</string>
@@ -1351,7 +1353,7 @@
 
     <!-- 本地光标 -->
     <string name="title_local_cursor_rendering">低延迟本地光标</string>
-    <string name="summary_local_cursor_rendering">仅跟随本机触控板；使用主机鼠标、Steam Input 或 FPS 游戏时请关闭。</string>
+    <string name="summary_local_cursor_rendering">低延迟本地光标与主机绝对/相对模式自动切换共用此开关。对外接鼠标和触控板生效。</string>
     <string name="toast_local_cursor_fallback">已自动使用兼容指针模式</string>
 
     <!-- 特殊按键映射 -->

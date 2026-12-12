@@ -552,6 +552,8 @@
     <string name="suffix_seekbar_keyboard_toggle_fingers_native_touch"> </string>
 
     <string name="title_checkbox_absolute_mouse_mode">Remote desktop mouse mode</string>
+    <string name="title_checkbox_auto_mouse_mode">Automatic mouse mode</string>
+    <string name="summary_checkbox_auto_mouse_mode">Follow a compatible host: use absolute positions on the desktop and relative movement when a game captures the pointer. Applies to external mouse and trackpad modes.</string>
     <string name="game_menu_external_mouse_desktop_summary">On: point to a desktop position. Off: capture the mouse for relative movement in games.</string>
     <string name="summary_checkbox_absolute_mouse_mode">This can make mouse acceleration behave more naturally for remote desktop usage, but it is incompatible with many games.</string>
     <string name="title_list_mouse_axis_correction">Mouse direction correction</string>
@@ -1699,7 +1701,7 @@ Tap again to replace it.</string>
 
     <!-- Local cursor rendering -->
     <string name="title_local_cursor_rendering">Low-latency local cursor</string>
-    <string name="summary_local_cursor_rendering">Tracks this touchpad only; keep off with a host mouse, Steam Input, or FPS games.</string>
+    <string name="summary_local_cursor_rendering">Low-latency local cursor and automatic absolute/relative switching share this switch. Applies to external mouse and touchpad.</string>
     <string name="toast_local_cursor_fallback">Using compatible cursor mode for this host</string>
 
     <!-- Special key mapping -->

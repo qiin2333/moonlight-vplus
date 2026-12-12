@@ -1621,27 +1621,35 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     internal fun refreshInputPreferencesForReconnect() {
         val latest = PreferenceConfiguration.readPreferences(this, currentTargetDisplay)
-        refreshDesktopMouseMode(
-            latest.absoluteMouseMode,
-            connectionRetained = false,
-            externalMouseSelected = latest.enableNativeMousePointer
-        )
+        prefConfig.hostMouseAbsoluteHint = null
+        refreshDesktopMouseMode(latest, connectionRetained = false)
         prefConfig.refreshControllerMotionPreferencesFrom(latest)
     }
 
-    private fun refreshDesktopMouseMode(
-        enabled: Boolean,
-        connectionRetained: Boolean,
-        externalMouseSelected: Boolean = prefConfig.enableNativeMousePointer
-    ) {
-        val previousMode = prefConfig.externalMouseMode
-        prefConfig.enableNativeMousePointer = externalMouseSelected
-        prefConfig.absoluteMouseMode = enabled
-        if (prefConfig.externalMouseMode == previousMode) return
+    private fun refreshDesktopMouseMode(latest: PreferenceConfiguration, connectionRetained: Boolean) {
+        updateMouseInputMode(connectionRetained) {
+            prefConfig.enableNativeMousePointer = latest.enableNativeMousePointer
+            prefConfig.absoluteMouseMode = latest.absoluteMouseMode
+        }
+    }
 
-        cursorVisible = prefConfig.usesSystemMousePointer
-        if (connectionRetained) {
-            setInputGrabState(grabbedInput)
+    private inline fun updateMouseInputMode(connectionRetained: Boolean, update: () -> Unit) {
+        val previousMode = prefConfig.externalMouseMode
+        val previousHint = prefConfig.activeMouseHint
+        update()
+        val modeChanged = prefConfig.externalMouseMode != previousMode
+        if (modeChanged) {
+            cursorVisible = prefConfig.usesSystemMousePointer
+            if (connectionRetained) {
+                if (prefConfig.enableNativeMousePointer) {
+                    // 与手动切换“适合远程桌面的鼠标模式”走同一条生效路径（不落盘）。
+                    enableNativeMousePointer(true)
+                    return
+                }
+                setInputGrabState(grabbedInput)
+            }
+        }
+        if (connectionRetained && (modeChanged || previousHint != prefConfig.activeMouseHint)) {
             cursorServiceManager.refreshCursorMode()
         }
     }
@@ -1715,11 +1723,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         // Extreme Resume can keep the connection alive and skip prepareConnection().
         if (connected) {
             val latest = PreferenceConfiguration.readPreferences(this, currentTargetDisplay)
-            refreshDesktopMouseMode(
-                latest.absoluteMouseMode,
-                connectionRetained = true,
-                externalMouseSelected = latest.enableNativeMousePointer
-            )
+            refreshDesktopMouseMode(latest, connectionRetained = true)
         }
         usbForeground = true
         withUsbForwarding { it.startForeground() }
@@ -2766,6 +2770,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         LegacySettingsModeStore(preferences).ensureTouchDefaults(
             packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
         )
+        prefConfig.hostMouseAbsoluteHint = null
         prefConfig.absoluteMouseMode = enabled
         preferences.edit()
             .putBoolean(PreferenceConfiguration.ABSOLUTE_MOUSE_MODE_PREF_STRING, enabled)
@@ -2778,7 +2783,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         // The shortcut can arrive on the evdev reader thread, which has no Looper.
         runOnUiThread {
             if (!prefConfig.supportsDesktopMouseMode) return@runOnUiThread
-            val enabled = !prefConfig.absoluteMouseMode
+            val enabled = !prefConfig.effectiveAbsoluteMouseMode
             setExternalMouseDesktopMode(enabled)
             Toast.makeText(
                 this,
@@ -2789,6 +2794,16 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                 Toast.LENGTH_SHORT
             ).show()
         }
+    }
+
+    fun setLocalCursorRenderingEnabled(enabled: Boolean) {
+        updateMouseInputMode(connected) { prefConfig.enableLocalCursorRendering = enabled }
+        prefConfig.writePreferences(this)
+    }
+
+    override fun onMouseModeHint(absolute: Boolean, reason: Int) {
+        updateMouseInputMode(connected) { prefConfig.hostMouseAbsoluteHint = absolute }
+        LimeLog.info("Host mouse mode hint: absolute=$absolute, reason=$reason, active=${prefConfig.activeMouseHint != null}")
     }
 
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
@@ -2857,7 +2872,11 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private fun onConnectionEstablished(): Boolean {
         if (!streamSession.markConnectionEstablished()) return false
         conn?.let(::adoptResumedApp)
-        setMetaKeyCaptureState(grabbedInput)
+        if (prefConfig.activeMouseHint != null && prefConfig.enableNativeMousePointer) {
+            setInputGrabState(grabbedInput)
+        } else {
+            setMetaKeyCaptureState(grabbedInput)
+        }
         orientationManager.connected = true
         updatePipAutoEnter()
         return true
@@ -2884,6 +2903,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
      * 后台恢复保留保活服务，Surface 销毁和 onStop 的先后顺序不影响该决定。
      */
     private fun stopConnection(reason: StreamStopReason) {
+        if (::prefConfig.isInitialized) prefConfig.hostMouseAbsoluteHint = null
         if (::notificationOverlayManager.isInitialized) notificationOverlayManager.reset()
         if (::touchInputHandler.isInitialized) {
             touchInputHandler.cancelNonRootTouchpad()

@@ -9,7 +9,6 @@ import com.limelight.Game
 import com.limelight.nvstream.NvConnection
 import com.limelight.nvstream.input.MouseButtonPacket
 import com.limelight.preferences.PreferenceConfiguration
-import com.limelight.ui.CursorView
 
 class RelativeTouchContext(
     private val conn: NvConnection,
@@ -145,36 +144,20 @@ class RelativeTouchContext(
     }
 
     /**
-     * 初始化本地光标渲染器
+     * 挂接共享的本地光标渲染器。
+     * 所有相对触控上下文共用同一个渲染器：主机只有一个光标，
+     * 各上下文各持一份位置时，重新显示会先跳到某个上下文的初始位置
+     *（屏幕中心），下一次移动又跳回活动上下文的旧位置。
      */
-    fun initializeLocalCursorRenderer(cursorOverlay: CursorView, width: Int, height: Int) {
-        val renderer = localCursorRenderer
-        if (renderer == null) {
-            localCursorRenderer = LocalCursorRenderer(cursorOverlay, width, height)
-        } else {
-            renderer.setViewDimensions(width, height)
-        }
+    fun setLocalCursorRenderer(renderer: LocalCursorRenderer?) {
+        localCursorRenderer = renderer
     }
 
     /**
-     * 销毁本地光标渲染器
-     */
-    fun destroyLocalCursorRenderer() {
-        localCursorRenderer?.let {
-            it.hide()
-            it.destroy()
-        }
-        localCursorRenderer = null
-    }
-
-    /**
-     * 设置是否启用本地光标渲染
+     * 设置是否启用本地光标渲染（覆盖层可见性由渲染器持有者统一控制）
      */
     fun setEnableLocalCursorRendering(enable: Boolean) {
         this.enableLocalCursorRendering = enable
-        localCursorRenderer?.let {
-            if (enable) it.show() else it.hide()
-        }
     }
 
     override fun getActionIndex(): Int = actionIndex
@@ -586,9 +569,11 @@ class RelativeTouchContext(
 
     /** Sends a drag movement using the same cursor mode as ordinary touch movement. */
     private fun sendDragMove(deltaX: Int, deltaY: Int) {
-        val renderer = localCursorRenderer
-        if (renderer != null && this.enableLocalCursorRendering) {
-            renderer.updateCursorPosition(deltaX.toFloat(), deltaY.toFloat())
+        val renderer = localCursorRenderer?.takeIf { enableLocalCursorRendering }
+        renderer?.updateCursorPosition(deltaX.toFloat(), deltaY.toFloat())
+        if (!prefConfig.effectiveAbsoluteMouseMode) {
+            conn.sendMouseMove(deltaX.toShort(), deltaY.toShort())
+        } else if (renderer != null) {
             val absPos = renderer.getCursorAbsolutePosition()
             conn.sendMousePosition(
                 absPos[0].toInt().toShort(),
@@ -596,15 +581,13 @@ class RelativeTouchContext(
                 targetView.width.toShort(),
                 targetView.height.toShort()
             )
-        } else if (prefConfig.absoluteMouseMode) {
+        } else {
             conn.sendMouseMoveAsMousePosition(
                 deltaX.toShort(),
                 deltaY.toShort(),
                 targetView.width.toShort(),
                 targetView.height.toShort()
             )
-        } else {
-            conn.sendMouseMove(deltaX.toShort(), deltaY.toShort())
         }
     }
 

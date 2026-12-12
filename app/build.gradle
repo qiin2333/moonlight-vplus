@@ -345,6 +345,9 @@ class ClipboardManagerNode extends ClassNode {
 }
 
 androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    if (variant.name == 'nonRootDebug') {
+        variant.applicationId.set('com.limelight.fs_mousemode_test')
+    }
     variant.instrumentation.transformClassesWith(ComposeClipboardBackport, InstrumentationScope.ALL,
             { params -> kotlin.Unit.INSTANCE } as kotlin.jvm.functions.Function1)
 }

@@ -745,7 +745,7 @@ class GameMenu(
         if (game.prefConfig.enableNativeMousePointer && game.prefConfig.supportsDesktopMouseMode &&
             !game.prefConfig.screenDs5Touchpad) {
             val toggleDesktopMode = Runnable {
-                game.setExternalMouseDesktopMode(!game.prefConfig.absoluteMouseMode)
+                game.setExternalMouseDesktopMode(!game.prefConfig.effectiveAbsoluteMouseMode)
             }
             touchModeOptionsList.add(
                 MenuOption(
@@ -756,7 +756,7 @@ class GameMenu(
                     isShowIcon = false,
                     isKeepDialog = true,
                     subtitle = getString(R.string.game_menu_external_mouse_desktop_summary),
-                    inlineControl = InlineControl.Toggle(game.prefConfig.absoluteMouseMode, toggleAction = toggleDesktopMode),
+                    inlineControl = InlineControl.Toggle(game.prefConfig.effectiveAbsoluteMouseMode, toggleAction = toggleDesktopMode),
                     presentation = GameMenuOptionPresentation.COMPATIBLE_ACTION
                 )
             )
@@ -814,7 +814,8 @@ class GameMenu(
             )
         }
 
-        if (isTouchscreenTrackpad) {
+        if (isTouchscreenTrackpad ||
+            (game.prefConfig.enableNativeMousePointer && game.prefConfig.supportsDesktopMouseMode && !game.prefConfig.screenDs5Touchpad)) {
             val localCursorToggleAction = Runnable { toggleLocalCursorRendering() }
             touchModeOptionsList.add(
                 MenuOption(
@@ -889,14 +890,12 @@ class GameMenu(
     }
 
     private fun toggleLocalCursorRendering() {
-        game.prefConfig.enableLocalCursorRendering =
-            !game.prefConfig.enableLocalCursorRendering
-        game.cursorServiceManager.refreshCursorMode()
-        game.prefConfig.writePreferences(game)
+        val enabled = !game.prefConfig.enableLocalCursorRendering
+        game.setLocalCursorRenderingEnabled(enabled)
         Toast.makeText(
             game,
             getString(
-                if (game.prefConfig.enableLocalCursorRendering) {
+                if (enabled) {
                     R.string.toast_local_cursor_enabled
                 } else {
                     R.string.toast_local_cursor_disabled

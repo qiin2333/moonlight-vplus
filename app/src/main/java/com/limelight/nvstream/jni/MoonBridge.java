@@ -589,6 +589,11 @@ public class MoonBridge {
                 values[14], values[15]));
     }
 
+    public static void bridgeClMouseModeHint(boolean absolute, int reason) {
+        NvConnectionListener listener = connectionListener;
+        if (listener != null) listener.onMouseModeHint(absolute, reason);
+    }
+
     /** Invoked on the control receive thread when the host reports its session lock state. */
     public static void bridgeClHostSessionState(boolean locked) {
         NvConnectionListener listener = connectionListener;
