@@ -776,14 +776,7 @@ class ControllerHandler(
             defaultContext.inputMap = 0
             defaultContext.leftTrigger = 0
             defaultContext.rightTrigger = 0
-            defaultContext.leftStickX = 0
-            defaultContext.leftStickY = 0
-            defaultContext.rightStickX = 0
-            defaultContext.rightStickY = 0
-            defaultContext.physRightStickX = 0
-            defaultContext.physRightStickY = 0
-            defaultContext.gyroRightStickX = 0
-            defaultContext.gyroRightStickY = 0
+            defaultContext.clearStickAxes()
             defaultContext.controllerArrival.reset()
         }
         if (wasReported) {
@@ -1210,21 +1203,11 @@ class ControllerHandler(
         }
     }
 
-    /**
-     * A local dialog has taken window focus, so no key-up can reach us before it closes. Forget
-     * every button that is down now instead of waiting for releases that will never arrive, or the
-     * controller would stay captured after the dialog is gone. Sticks are kept: their motion
-     * resumes as soon as the game has focus again.
-     */
-    private fun forgetHeldSystemButtons() {
-        // Device 0 (and -1 before Android 12) has a context of its own, outside the map.
-        forgetHeldSystemButtons(defaultContext)
-        for (i in 0 until inputDeviceContexts.size()) {
-            forgetHeldSystemButtons(inputDeviceContexts.valueAt(i))
-        }
-    }
-
-    private fun forgetHeldSystemButtons(context: InputDeviceContext) {
+    private fun captureSystemInputForMenu(context: InputDeviceContext) {
+        handleSystemStartGestureUpdate(context, context.startGesture.onGameMenuOpenedExternally())
+        // The dialog can consume releases and centering events. Clear every Android source:
+        // one stale axis would win the magnitude merge even after another source recenters.
+        context.clearStickAxes()
         context.joyCon?.dpad?.clear()
         context.inputMap = 0
         context.leftTrigger = 0
@@ -1232,14 +1215,8 @@ class ControllerHandler(
         context.emulatingButtonFlags = 0
         context.pendingExit = false
         context.performanceOverlayShortcutState.reset()
-        val axes = wheelStickAxes(context)
-        context.startGesture.onInputSnapshot(
-            0,
-            leftStickX = axes.leftX,
-            leftStickY = axes.leftY,
-            rightStickX = axes.rightX,
-            rightStickY = axes.rightY
-        )
+        // The dialog takes key-up events. Keep the independent physical stick snapshot.
+        context.startGesture.onInputSnapshot(0)
     }
 
     private fun updateSystemStartReleaseState(context: InputDeviceContext) {
@@ -1249,17 +1226,7 @@ class ControllerHandler(
             } else {
                 0
             }
-            val axes = wheelStickAxes(context)
-            handleSystemStartGestureUpdate(
-                context,
-                context.startGesture.onInputSnapshot(
-                    buttonFlags,
-                    leftStickX = axes.leftX,
-                    leftStickY = axes.leftY,
-                    rightStickX = axes.rightX,
-                    rightStickY = axes.rightY
-                )
-            )
+            handleSystemStartGestureUpdate(context, context.startGesture.onInputSnapshot(buttonFlags))
         }
     }
 
@@ -2004,6 +1971,10 @@ class ControllerHandler(
 
     fun getGameMenuNavigationAxisPairs(event: MotionEvent, includeRightStick: Boolean = true): List<Pair<Float, Float>>? {
         val context = getContextForEvent(event) ?: return null
+        // Navigation may omit the right stick (e.g. microphone control). Release gating needs both.
+        if (context.startGesture.state() == StartGestureReducer.State.MENU_ACTIVE) {
+            readSystemSticks(context, event)
+        }
         return readMenuNavigationAxisPairs(
             mapping = MenuNavigationAxisMapping(
                 hatAxes = axisPairOrNull(context.hatXAxis, context.hatYAxis),
@@ -2700,6 +2671,11 @@ class ControllerHandler(
             gyroManager.onGyroHoldDeactivated(context, restorePhysicalStick = false)
         }
         if (context.isLocalInputCaptureActive()) {
+            // A release report may still be outside the game deadzone. Keep it local even
+            // if a different input source publishes this slot before the next motion event.
+            if (context.startGesture.state() == StartGestureReducer.State.WAIT_FOR_RELEASE) {
+                context.clearStickAxes()
+            }
             updateSystemStartReleaseState(context)
             return
         }
@@ -2903,11 +2879,11 @@ class ControllerHandler(
 
     private val stickCenterStore = StickCenterStore(activityContext)
 
-    fun handleMotionEvent(event: MotionEvent): Boolean {
-        val context = getContextForEvent(event) ?: return true
-
+    private inline fun readSystemSticks(
+        context: InputDeviceContext, event: MotionEvent,
+        consume: (Float, Float, Float, Float) -> Unit = { _, _, _, _ -> }
+    ) {
         var lsX = 0f; var lsY = 0f; var rsX = 0f; var rsY = 0f
-        var rt = 0f; var lt = 0f; var hatX = 0f; var hatY = 0f
 
         // We purposefully ignore the historical values in the motion event as it makes
         // the controller feel sluggish for some users.
@@ -2921,7 +2897,13 @@ class ControllerHandler(
             rsX = calibratedStickAxis(event, context.rightStickXAxis)
             rsY = calibratedStickAxis(event, context.rightStickYAxis)
         }
+        context.startGesture.recordSystemSticks(lsX, lsY, rsX, rsY)
+        consume(lsX, lsY, rsX, rsY)
+    }
 
+    fun handleMotionEvent(event: MotionEvent): Boolean {
+        val context = getContextForEvent(event) ?: return true
+        var rt = 0f; var lt = 0f; var hatX = 0f; var hatY = 0f
         if (context.leftTriggerAxis != -1 && context.rightTriggerAxis != -1) {
             lt = event.getAxisValue(context.leftTriggerAxis)
             rt = event.getAxisValue(context.rightTriggerAxis)
@@ -2932,7 +2914,12 @@ class ControllerHandler(
             hatY = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
         }
 
-        handleAxisSet(context, lsX, lsY, rsX, rsY, lt, rt, hatX, hatY)
+        readSystemSticks(context, event) { lsX, lsY, rsX, rsY ->
+            // Queued reports during the window handoff belong to the dialog too.
+            if (context.startGesture.state() != StartGestureReducer.State.MENU_ACTIVE) {
+                handleAxisSet(context, lsX, lsY, rsX, rsY, lt, rt, hatX, hatY)
+            }
+        }
 
         return true
     }
@@ -3002,7 +2989,7 @@ class ControllerHandler(
                     context.inputMap = context.inputMap and (MOUSE_BUTTON_MASK or ControllerDpadState.MASK).inv()
                     context.leftTrigger = 0
                     context.rightTrigger = 0
-                    context.clearMouseStickAxes()
+                    context.clearStickAxes()
                 }
             }
         }
@@ -3252,7 +3239,9 @@ class ControllerHandler(
             handleSystemStartWheelAxes(context)
         }
 
-        if (isStartKey && !cancelled) {
+        if (isStartKey && !cancelled && context.startGesture.state() == StartGestureReducer.State.WAIT_FOR_RELEASE) {
+            context.startGesture.onInputSnapshot(context.inputMap)
+        } else if (isStartKey && !cancelled) {
             val axes = wheelStickAxes(context)
             handleSystemStartGestureUpdate(
                 context,
@@ -3534,6 +3523,8 @@ class ControllerHandler(
         rightStickX: Short, rightStickY: Short,
         leftTrigger: Byte, rightTrigger: Byte
     ) {
+        // Delayed on-screen controller retransmissions must not repopulate a captured slot.
+        if (defaultContext.startGesture.state() == StartGestureReducer.State.MENU_ACTIVE) return
         defaultContext.leftStickX = leftStickX
         defaultContext.leftStickY = leftStickY
 
@@ -3641,6 +3632,7 @@ class ControllerHandler(
                         if (menuOpened) {
                             context.menuAxisSnapshotState.reset()
                             activateDriverMenuCapture(excludedContext = context)
+                            captureSystemInputsForMenu()
                         }
                         val resultUpdate = context.shortcutState.onGameMenuOpenResult(requestId, menuOpened)
                         handleDriverShortcutUpdate(context, resultUpdate)
@@ -3710,21 +3702,15 @@ class ControllerHandler(
 
     fun onExternalGameMenuOpened() {
         activateDriverMenuCapture()
+        captureSystemInputsForMenu()
+    }
+
+    private fun captureSystemInputsForMenu() {
         // Device 0 (and -1 before Android 12) has a context of its own, outside the map.
-        handleSystemStartGestureUpdate(
-            defaultContext,
-            defaultContext.startGesture.onGameMenuOpenedExternally()
-        )
+        captureSystemInputForMenu(defaultContext)
         for (i in 0 until inputDeviceContexts.size()) {
-            val context = inputDeviceContexts.valueAt(i)
-            handleSystemStartGestureUpdate(
-                context,
-                context.startGesture.onGameMenuOpenedExternally()
-            )
+            captureSystemInputForMenu(inputDeviceContexts.valueAt(i))
         }
-        // A local dialog owns the window from here, so no key-up will reach us; every caller needs
-        // this, and forgetting it inside the one call they all make is how it cannot be missed.
-        forgetHeldSystemButtons()
     }
 
     fun onExternalGameMenuDismissed() {
@@ -3772,6 +3758,8 @@ class ControllerHandler(
             )
         }
         synchronized(arrivalMetadataLock) {
+            // Driver shortcuts retain their own physical snapshot during capture.
+            if (context is DriverControllerContext) context.clearStickAxes()
             sendControllerInputPacketLocked(context, forceNeutral = true)
         }
     }

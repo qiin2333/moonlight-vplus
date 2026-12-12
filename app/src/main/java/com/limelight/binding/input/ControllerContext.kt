@@ -110,7 +110,7 @@ open class GenericControllerContext(
             if (mouseEmulationActive != enabled) {
                 handler.clearControllerMouseOutput(this)
                 if (enabled && handler.isControllerMouseInputCaptured(this)) {
-                    clearMouseStickAxes()
+                    clearStickAxes()
                 }
             }
             mouseEmulationActive = enabled
@@ -120,11 +120,16 @@ open class GenericControllerContext(
         }
     }
 
-    internal fun clearMouseStickAxes() {
+    internal fun clearStickAxes() {
         leftStickX = 0
         leftStickY = 0
         physRightStickX = 0
         physRightStickY = 0
+        gyroRightStickX = 0
+        gyroRightStickY = 0
+        // Button-only reports reuse the merged axes when returning to gamepad mode.
+        rightStickX = 0
+        rightStickY = 0
     }
 
     protected open fun onMouseEmulationChanged() = Unit

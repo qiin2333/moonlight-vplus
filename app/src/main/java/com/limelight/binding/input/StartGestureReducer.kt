@@ -503,6 +503,16 @@ internal class StartGestureReducer(
         return snapshot(consumeAllInput = state == State.WAIT_FOR_RELEASE)
     }
 
+    /**
+     * Android delivers joystick motion separately from keys, sometimes to the dialog itself.
+     * Remember the physical axes even when host output has been neutralized. A key-only
+     * snapshot then keeps these values until the next actual motion report.
+     */
+    @Synchronized
+    fun recordSystemSticks(leftX: Float, leftY: Float, rightX: Float, rightY: Float) {
+        updatePhysicalInput(lastButtonFlags, leftX, leftY, rightX, rightY)
+    }
+
     @Synchronized
     fun onInputSnapshot(
         buttonFlags: Int,

@@ -424,6 +424,45 @@ class StartGestureReducerTest {
     }
 
     @Test
+    fun aStickHeldAcrossMenuDismissalSurvivesKeyOnlyReportsUntilItCenters() {
+        val reducer = StartGestureReducer(750)
+        reducer.recordSystemSticks(0f, 0f, 0f, 0.9f)
+        assertTrue(reducer.onGameMenuOpenedExternally().sendNeutralState)
+        reducer.onInputSnapshot(0)
+        assertTrue(reducer.onGameMenuUnavailable().consumeAllInput)
+
+        assertTrue(reducer.onInputSnapshot(ControllerPacket.LB_FLAG).consumeAllInput)
+        assertTrue(reducer.onInputSnapshot(0).consumeAllInput)
+        reducer.recordSystemSticks(0f, 0f, 0f, 0.52f)
+        assertTrue(reducer.onInputSnapshot(0).consumeAllInput)
+        reducer.recordSystemSticks(0f, 0f, 0f, 0f)
+        assertFalse(reducer.onInputSnapshot(0).consumeAllInput)
+        assertFalse(reducer.onInputSnapshot(ControllerPacket.LB_FLAG).consumeAllInput)
+    }
+
+    @Test
+    fun aCenterEventDeliveredOnlyToTheMenuReleasesTheFirstGameInput() {
+        val reducer = StartGestureReducer(750)
+        reducer.recordSystemSticks(0f, 0f, 0f, 0.9f)
+        reducer.onGameMenuOpenedExternally()
+        reducer.onInputSnapshot(0)
+        reducer.recordSystemSticks(0f, 0f, 0f, 0f)
+        assertFalse(reducer.onGameMenuUnavailable().consumeAllInput)
+        assertFalse(reducer.onInputSnapshot(ControllerPacket.LB_FLAG).consumeAllInput)
+    }
+
+    @Test
+    fun menuNavigationWaitsForBothSticksAndUsesTheExistingReleaseThreshold() {
+        val reducer = StartGestureReducer(750)
+        reducer.onGameMenuOpenedExternally()
+        reducer.recordSystemSticks(-0.7f, 0f, 0.8f, 0f)
+        reducer.recordSystemSticks(-0.4f, 0f, 0f, 0f)
+        assertTrue(reducer.onGameMenuUnavailable().consumeAllInput)
+        reducer.recordSystemSticks(-0.25f, 0f, 0f, 0f)
+        assertFalse(reducer.onInputSnapshot(0).consumeAllInput)
+    }
+
+    @Test
     fun anExternalMenuHidesTheWheelAndEachSessionSendsItsOwnNeutralState() {
         val idle = StartGestureReducer(750)
         assertTrue(idle.onGameMenuOpenedExternally().sendNeutralState)
