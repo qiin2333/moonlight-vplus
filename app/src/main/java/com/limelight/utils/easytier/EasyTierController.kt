@@ -24,28 +24,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button as ComposeButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
 import com.limelight.utils.AppSwitch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,7 +45,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -69,7 +60,6 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -83,7 +73,6 @@ import com.limelight.R
 import com.limelight.ui.theme.AppShapes
 import com.limelight.utils.AppDialogStyler
 import dalvik.system.BaseDexClassLoader
-import kotlinx.coroutines.launch
 
 import org.json.JSONArray
 import org.json.JSONObject
@@ -316,29 +305,12 @@ class EasyTierController(
                     Column(
                             modifier = Modifier.padding(18.dp)
                     ) {
-                        Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                        text = stringResource(R.string.easytier_panel_title),
-                                        color = textPrimary,
-                                        fontSize = 20.sp,
-                                        fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                        text = stringResource(
-                                                if (network != null) R.string.easytier_status_running
-                                                else R.string.easytier_status_stopped
-                                        ),
-                                        color = textSecondary,
-                                        fontSize = 12.5.sp
-                                )
-                            }
-                            RemoteStreamingTip()
-                            EasyTierStatusPill(network != null)
-                        }
+                        Text(
+                                text = stringResource(R.string.easytier_panel_title),
+                                color = textPrimary,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold
+                        )
 
                         Spacer(modifier = Modifier.height(14.dp))
 
@@ -379,6 +351,7 @@ class EasyTierController(
                             when (state.selectedTab) {
                                 EasyTierTab.STATUS -> EasyTierStatusTab(
                                         network,
+                                        requested = requested != null,
                                         onRefresh = { onAction(EasyTierDialogAction.RefreshStatus) }
                                 )
                                 EasyTierTab.CONFIG -> EasyTierConfigTab(
@@ -433,7 +406,7 @@ class EasyTierController(
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
                             ) {
                                 Text(
-                                        stringResource(if (requested != null) R.string.dialog_button_stop else R.string.dialog_button_start),
+                                        stringResource(if (requested != null) R.string.dialog_button_stop else R.string.easytier_start_manual),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                 )
@@ -445,51 +418,8 @@ class EasyTierController(
         }
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun RemoteStreamingTip() {
-        val tooltipState = rememberTooltipState(isPersistent = true)
-        val scope = rememberCoroutineScope()
-        val showTip: () -> Unit = { scope.launch { tooltipState.show() } }
-        TooltipBox(
-                positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-                tooltip = {
-                    PlainTooltip {
-                        Text(stringResource(R.string.easytier_remote_streaming_tip))
-                    }
-                },
-                state = tooltipState
-        ) {
-            IconButton(onClick = showTip, modifier = Modifier.handleGamepadConfirm(showTip)) {
-                Icon(
-                        painter = painterResource(R.drawable.ic_info),
-                        contentDescription = stringResource(R.string.easytier_remote_streaming_tip_label),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-
-    @Composable
-    private fun EasyTierStatusPill(isRunning: Boolean) {
-        val accent = if (isRunning) appAccentColor() else colorResource(R.color.easytier_text_secondary)
-        val textColor = colorResource(R.color.easytier_text_primary)
-        Box(
-                modifier = Modifier
-                        .background(accent.copy(alpha = if (isRunning) 0.28f else 0.16f), RoundedCornerShape(999.dp))
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
-        ) {
-            Text(
-                    text = stringResource(if (isRunning) R.string.easytier_pill_running else R.string.easytier_pill_idle),
-                    color = textColor,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
-            )
-        }
-    }
-
-    @Composable
-    private fun EasyTierStatusTab(network: com.easytier.jni.EasyTierManager?, onRefresh: () -> Unit) {
+    private fun EasyTierStatusTab(network: com.easytier.jni.EasyTierManager?, requested: Boolean, onRefresh: () -> Unit) {
         val statusJson = network?.latestNetworkInfoJson
         Column(
                 modifier = Modifier
@@ -497,6 +427,24 @@ class EasyTierController(
                         .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            if (network == null && !requested) {
+                EasyTierInfoCard {
+                    Text(
+                            text = stringResource(R.string.easytier_remote_streaming_tip),
+                            color = colorResource(R.color.easytier_text_primary),
+                            fontSize = 14.sp
+                    )
+                }
+                return@Column
+            }
+
+            Text(
+                    text = stringResource(if (network == null) R.string.easytier_starting else R.string.easytier_status_running),
+                    color = colorResource(R.color.easytier_text_secondary),
+                    fontSize = 13.sp
+            )
+            if (network == null) return@Column
+
             ComposeButton(
                     onClick = onRefresh,
                     modifier = Modifier
@@ -515,7 +463,7 @@ class EasyTierController(
             if (statusJson.isNullOrEmpty()) {
                 EasyTierInfoCard {
                     Text(
-                            text = stringResource(if (network == null) R.string.easytier_service_not_running else R.string.easytier_status_waiting),
+                            text = stringResource(R.string.easytier_status_waiting),
                             color = colorResource(R.color.easytier_text_primary),
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp
