@@ -900,6 +900,8 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
                                 elementController.saveMultiSelection()
                             } else {
                                 save()
+                                // Keep the anchor baseline in sync with the edited geometry.
+                                persistCrownLayoutExtras()
                                 elementController.commitElementChange(this, editSnapshotBeforeGesture)
                             }
                             elementController.notifyElementTransformFinished(this)
