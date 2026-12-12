@@ -1,10 +1,8 @@
 package com.limelight.binding.input.advance_setting.element
 
-import android.app.Activity
 import android.content.ContentValues
 import android.content.Context
 import android.content.SharedPreferences
-import android.content.pm.ActivityInfo
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.content.res.Resources
@@ -120,6 +118,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
     private var lastTapTimeMs = 0L
     private var hazardHapticElement: Element? = null
     private var gridSnapVisible = true
+    private var anchorSizeListenerAttached = false
 
     private val idleFadeRunnable = Runnable {
         if (mode === Mode.Normal && idleFadeEnabled) {
@@ -814,73 +813,39 @@ class ElementController(private val controllerManager: ControllerManager, layout
         if (mode === Mode.Normal && idleFadeEnabled) {
             scheduleIdleFade()
         }
+        if (!anchorSizeListenerAttached) {
+            anchorSizeListenerAttached = true
+            elementsLayout.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+                override fun onLayoutChange(
+                    view: View,
+                    left: Int, top: Int, right: Int, bottom: Int,
+                    oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int
+                ) {
+                    if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) {
+                        applyStoredAnchors()
+                    }
+                }
+            })
+        }
         elementsLayout.post { applyStoredAnchors() }
         if (mode === Mode.Edit) floatingToolbarController.onElementDragFinished()
     }
 
+    /**
+     * Re-derives runtime geometry from the stored basis. This never writes back to the
+     * database: a transient canvas (e.g. before the window rotates) can only misplace
+     * elements for that frame, and the next size change restores them.
+     */
     private fun applyStoredAnchors() {
         val canvasW = elementsLayout.width
         val canvasH = elementsLayout.height
-        if (canvasW <= 0 || canvasH <= 0) {
-            // The window may still be settling right after connecting; wait for the real
-            // canvas instead of trusting a possibly stale orientation from display metrics.
-            waitForCanvasLayout()
-            return
-        }
-        val expectedLandscape = expectedCanvasLandscape()
-        if (!isMultiWindowCanvas() && expectedLandscape != null && expectedLandscape != (canvasW >= canvasH)) {
-            // The requested window rotation has not been applied yet. Restoring against
-            // this transient canvas would corrupt the layout and persist a wrong basis,
-            // so retry after the next size change instead.
-            waitForCanvasLayout()
-            return
-        }
+        if (canvasW <= 0 || canvasH <= 0) return
         for (element in elementList) {
             if (element.crownExtraInt(Element.CROWN_EXTRA_REF_WIDTH) <= 0) {
                 element.persistCrownLayoutExtras()
             } else {
                 element.applyStoredCrownAnchor(canvasW, canvasH)
             }
-        }
-    }
-
-    private fun waitForCanvasLayout() {
-        elementsLayout.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
-            override fun onLayoutChange(
-                view: View,
-                left: Int, top: Int, right: Int, bottom: Int,
-                oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int
-            ) {
-                val width = right - left
-                val height = bottom - top
-                val sizeChanged = width != oldRight - oldLeft || height != oldBottom - oldTop
-                if (width > 0 && height > 0 && sizeChanged) {
-                    view.removeOnLayoutChangeListener(this)
-                    applyStoredAnchors()
-                }
-            }
-        })
-    }
-
-    /** Multi-window ignores orientation locks, so a "wrong-shaped" canvas can be final. */
-    private fun isMultiWindowCanvas(): Boolean {
-        val activity = context as? Activity ?: return false
-        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && activity.isInMultiWindowMode
-    }
-
-    /** Orientation the window is expected to settle at, or null when it may rotate freely. */
-    private fun expectedCanvasLandscape(): Boolean? {
-        val requested = (context as? Activity)?.requestedOrientation ?: return null
-        return when (requested) {
-            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
-            ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE,
-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
-            ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE -> true
-            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
-            ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT,
-            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT,
-            ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT -> false
-            else -> null
         }
     }
 

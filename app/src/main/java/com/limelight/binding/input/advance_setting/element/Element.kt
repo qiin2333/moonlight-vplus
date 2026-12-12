@@ -302,20 +302,9 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
             }
             applySnappedCentralPosition(resolve(anchorX, refW, canvasW), resolve(anchorY, refH, canvasH))
         }
+        // Restoring is runtime-only: never persist the derived geometry, otherwise a
+        // transient canvas could overwrite the stored basis. User edits persist later.
         updatePage()
-        recordCrownLayout(canvasW, canvasH, getElementCentralX(), getElementCentralY(), getElementWidth(), getElementHeight())
-        if (this is GroupButton) {
-            val values = ContentValues().apply {
-                put(COLUMN_INT_ELEMENT_CENTRAL_X, getElementCentralX())
-                put(COLUMN_INT_ELEMENT_CENTRAL_Y, getElementCentralY())
-                put(COLUMN_INT_ELEMENT_WIDTH, getElementWidth())
-                put(COLUMN_INT_ELEMENT_HEIGHT, getElementHeight())
-                put(COLUMN_STRING_EXTRA_ATTRIBUTES, crownExtrasJson())
-            }
-            elementId?.let { elementController.updateElement(it, values) }
-        } else {
-            save()
-        }
     }
 
     protected fun drawCrownButtonContent(
