@@ -156,7 +156,10 @@ class InputDeviceContext internal constructor(
         handler.joyConSupport.peer(this)?.setMouseEmulation(mouseEmulationActive)
     }
 
-    internal val startGesture = StartGestureReducer(isItemAvailable = { handler.isStartWheelItemAvailable(it) })
+    internal val startGesture = StartGestureReducer(
+        separateStickReports = true,
+        isItemAvailable = { handler.isStartWheelItemAvailable(it) }
+    )
     internal val startLongPressRunnable = Runnable {
         handler.onSystemStartLongPress(this)
     }
@@ -481,6 +484,10 @@ class InputDeviceContext internal constructor(
             // destroy() clears the old mode; preserve it and schedule this Joy-Con's mouse loop first.
             if (joyCon != null) {
                 setMouseEmulation(oldContext.mouseEmulationActive)
+            }
+
+            if (inputDevice?.descriptor == oldContext.inputDevice?.descriptor) {
+                oldContext.startGesture.copyMenuSticksTo(startGesture)
             }
 
             // Don't release the controller number, because we will carry it over if it is present.

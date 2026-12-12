@@ -163,6 +163,7 @@ internal class StartGestureReducer(
     private val enterThreshold: Float = 0.60f,
     private val exitThreshold: Float = 0.40f,
     private val returnDurationMs: Long = StartWheelLayout.RETURN_MS,
+    private val separateStickReports: Boolean = false,
     /**
      * Items whose feature is not set up on this device (no controller for the gyro) are left out of
      * the wheel and behave like empty sectors.
@@ -510,7 +511,24 @@ internal class StartGestureReducer(
      */
     @Synchronized
     fun recordSystemSticks(leftX: Float, leftY: Float, rightX: Float, rightY: Float) {
-        updatePhysicalInput(lastButtonFlags, leftX, leftY, rightX, rightY)
+        lastLeftStickX = leftX
+        lastLeftStickY = leftY
+        lastRightStickX = rightX
+        lastRightStickY = rightY
+    }
+
+    /** A different window may receive the centering report. Keep the menu captured. */
+    @Synchronized
+    fun onMenuFocusLost() {
+        if (state == State.MENU_ACTIVE) recordSystemSticks(0f, 0f, 0f, 0f)
+    }
+
+    /** Android can replace an InputDevice when window focus changes. */
+    @Synchronized
+    fun copyMenuSticksTo(replacement: StartGestureReducer) {
+        if (state == State.MENU_ACTIVE) {
+            replacement.recordSystemSticks(lastLeftStickX, lastLeftStickY, lastRightStickX, lastRightStickY)
+        }
     }
 
     @Synchronized
@@ -772,10 +790,9 @@ internal class StartGestureReducer(
         rightStickY: Float
     ) {
         lastButtonFlags = buttonFlags
-        lastLeftStickX = leftStickX
-        lastLeftStickY = leftStickY
-        lastRightStickX = rightStickX
-        lastRightStickY = rightStickY
+        // Android's wheel axes can include gyro steering. Only a real joystick report
+        // can change its release condition. Drivers supply complete physical snapshots.
+        if (!separateStickReports) recordSystemSticks(leftStickX, leftStickY, rightStickX, rightStickY)
     }
 
     private fun resolveInputSource(

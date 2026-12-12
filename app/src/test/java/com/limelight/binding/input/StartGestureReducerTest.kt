@@ -423,9 +423,69 @@ class StartGestureReducerTest {
         assertEquals(StartGestureReducer.State.IDLE, resetting.state())
     }
 
+    private fun systemController() = StartGestureReducer(750, separateStickReports = true)
+
+    @Test
+    fun gyroCanSteerTheWheelButCannotHoldCaptureAfterCancel() {
+        val reducer = systemController()
+        reducer.recordSystemSticks(0f, 0f, 0f, 0f)
+        reducer.onStartDown(100, true)
+        reducer.onLongPressTimeout(850, true)
+        assertEquals(StartWheelAction.MOUSE, reducer.pull(0f, 0f, rightX = 0.9f).wheel.highlighted)
+        val cancel = reducer.onInputSnapshot(ControllerPacket.PLAY_FLAG or ControllerPacket.B_FLAG)
+        assertFalse(cancel.wheel.visible)
+        assertTrue(reducer.onInputSnapshot(ControllerPacket.PLAY_FLAG).consumeAllInput)
+        assertFalse(reducer.onStartUp(1100).consumeAllInput)
+        assertEquals(StartGestureReducer.State.IDLE, reducer.state())
+    }
+
+    @Test
+    fun aCenteredWheelAxisCannotReleaseAPhysicallyHeldStick() {
+        val reducer = systemController()
+        reducer.recordSystemSticks(0f, 0f, 0.9f, 0f)
+        reducer.onStartDown(100, true)
+        reducer.onLongPressTimeout(850, true)
+        reducer.pull(0f, 0f)
+        reducer.onInputSnapshot(ControllerPacket.PLAY_FLAG or ControllerPacket.B_FLAG)
+        assertTrue(reducer.onStartUp(1100).consumeAllInput)
+        reducer.recordSystemSticks(0f, 0f, 0f, 0f)
+        assertFalse(reducer.onInputSnapshot(0).consumeAllInput)
+    }
+
+    @Test
+    fun losingMenuFocusInvalidatesStaleAxesWithoutEndingCapture() {
+        val reducer = systemController()
+        reducer.onGameMenuOpenedExternally()
+        reducer.recordSystemSticks(0f, 0f, 0f, 0.8f)
+        reducer.onMenuFocusLost()
+        assertEquals(StartGestureReducer.State.MENU_ACTIVE, reducer.state())
+        assertFalse(reducer.onGameMenuUnavailable().consumeAllInput)
+        assertFalse(reducer.onInputSnapshot(ControllerPacket.LB_FLAG).consumeAllInput)
+
+        reducer.onInputSnapshot(0)
+        reducer.onGameMenuOpenedExternally()
+        reducer.onMenuFocusLost()
+        reducer.recordSystemSticks(0.8f, 0f, 0f, 0f)
+        assertTrue(reducer.onGameMenuUnavailable().consumeAllInput)
+    }
+
+    @Test
+    fun replacingTheSameDeviceInAnOpenMenuKeepsItsReleaseGuard() {
+        val original = systemController()
+        original.onGameMenuOpenedExternally()
+        original.recordSystemSticks(0f, 0f, 0f, 0.8f)
+        val replacement = systemController()
+        original.copyMenuSticksTo(replacement)
+        original.reset()
+        replacement.onGameMenuOpenedExternally()
+        assertTrue(replacement.onGameMenuUnavailable().consumeAllInput)
+        replacement.recordSystemSticks(0f, 0f, 0f, 0f)
+        assertFalse(replacement.onInputSnapshot(0).consumeAllInput)
+    }
+
     @Test
     fun aStickHeldAcrossMenuDismissalSurvivesKeyOnlyReportsUntilItCenters() {
-        val reducer = StartGestureReducer(750)
+        val reducer = systemController()
         reducer.recordSystemSticks(0f, 0f, 0f, 0.9f)
         assertTrue(reducer.onGameMenuOpenedExternally().sendNeutralState)
         reducer.onInputSnapshot(0)
@@ -442,7 +502,7 @@ class StartGestureReducerTest {
 
     @Test
     fun aCenterEventDeliveredOnlyToTheMenuReleasesTheFirstGameInput() {
-        val reducer = StartGestureReducer(750)
+        val reducer = systemController()
         reducer.recordSystemSticks(0f, 0f, 0f, 0.9f)
         reducer.onGameMenuOpenedExternally()
         reducer.onInputSnapshot(0)
@@ -453,7 +513,7 @@ class StartGestureReducerTest {
 
     @Test
     fun menuNavigationWaitsForBothSticksAndUsesTheExistingReleaseThreshold() {
-        val reducer = StartGestureReducer(750)
+        val reducer = systemController()
         reducer.onGameMenuOpenedExternally()
         reducer.recordSystemSticks(-0.7f, 0f, 0.8f, 0f)
         reducer.recordSystemSticks(-0.4f, 0f, 0f, 0f)
