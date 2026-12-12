@@ -157,7 +157,6 @@ class InputDeviceContext internal constructor(
     }
 
     internal val startGesture = StartGestureReducer(
-        separateStickReports = true,
         isItemAvailable = { handler.isStartWheelItemAvailable(it) }
     )
     internal val startLongPressRunnable = Runnable {

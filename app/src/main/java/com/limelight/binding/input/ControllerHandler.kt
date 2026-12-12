@@ -1170,7 +1170,7 @@ class ControllerHandler(
 
     private fun updateSystemStartButtons(context: InputDeviceContext) {
         val start = if (context.startGesture.isStartPressed()) ControllerPacket.PLAY_FLAG else 0
-        handleSystemStartGestureUpdate(context, context.startGesture.onInputSnapshot(context.inputMap or start))
+        handleSystemStartGestureUpdate(context, context.startGesture.onButtonSnapshot(context.inputMap or start))
     }
 
     /** The wheel reads sticks in its own axes; one place keeps the sign and the scale. */
@@ -1207,7 +1207,7 @@ class ControllerHandler(
         context.pendingExit = false
         context.performanceOverlayShortcutState.reset()
         // The dialog takes key-up events. Keep the independent physical stick snapshot.
-        context.startGesture.onInputSnapshot(0)
+        context.startGesture.onButtonSnapshot(0)
     }
 
     private fun updateSystemStartReleaseState(context: InputDeviceContext) {
@@ -1978,6 +1978,9 @@ class ControllerHandler(
         val axis = getContextForEvent(event)?.rightStickYAxis ?: return 0f
         return if (axis != -1) event.getAxisValue(axis) else 0f
     }
+
+    fun getScrollableMenuAxes(event: MotionEvent): Pair<List<Pair<Float, Float>>, Float> =
+        getGameMenuNavigationAxisPairs(event, includeRightStick = false).orEmpty() to getMenuRightStickY(event)
 
     private fun getContextForEvent(event: InputEvent): InputDeviceContext? {
         // Don't return a context if we're stopped
@@ -2885,7 +2888,7 @@ class ControllerHandler(
             rsX = calibratedStickAxis(event, context.rightStickXAxis)
             rsY = calibratedStickAxis(event, context.rightStickYAxis)
         }
-        context.startGesture.recordSystemSticks(lsX, lsY, rsX, rsY)
+        context.startGesture.recordPhysicalSticks(lsX, lsY, rsX, rsY)
         consume(lsX, lsY, rsX, rsY)
     }
 
@@ -3608,9 +3611,7 @@ class ControllerHandler(
                         }
                         val menuOpened = gestures.showGameMenuFromUsb(context)
                         if (menuOpened) {
-                            context.menuAxisSnapshotState.reset()
-                            activateDriverMenuCapture(excludedContext = context)
-                            captureSystemInputsForMenu()
+                            captureMenuInput(usbOpener = context)
                         }
                         val resultUpdate = context.shortcutState.onGameMenuOpenResult(requestId, menuOpened)
                         handleDriverShortcutUpdate(context, resultUpdate)
@@ -3662,14 +3663,16 @@ class ControllerHandler(
         context.device?.resetTouchState()
     }
 
-    private fun activateDriverMenuCapture(excludedContext: DriverControllerContext? = null) {
+    fun onExternalGameMenuOpened() = captureMenuInput(usbOpener = null)
+
+    private fun captureMenuInput(usbOpener: DriverControllerContext?) {
         synchronized(driverControllerContextsLifecycleLock) {
             if (stopped) return
             gameMenuActive = true
             for (context in driverControllerContexts.values) {
-                if (context === excludedContext) continue
-
                 context.menuAxisSnapshotState.reset()
+                // The opener commits its pending request through onGameMenuOpenResult.
+                if (context === usbOpener) continue
                 val update = context.shortcutState.onGameMenuOpenedExternally()
                 handleDriverShortcutUpdate(context, update)
                 if (update.sendNeutralState) {
@@ -3677,25 +3680,19 @@ class ControllerHandler(
                 }
             }
         }
+        forEachSystemContext(::captureSystemInputForMenu)
     }
 
-    fun onExternalGameMenuOpened() {
-        activateDriverMenuCapture()
-        captureSystemInputsForMenu()
-    }
-
-    private fun captureSystemInputsForMenu() {
-        // Device 0 (and -1 before Android 12) has a context of its own, outside the map.
-        captureSystemInputForMenu(defaultContext)
-        for (i in 0 until inputDeviceContexts.size()) {
-            captureSystemInputForMenu(inputDeviceContexts.valueAt(i))
-        }
+    private inline fun forEachSystemContext(action: (InputDeviceContext) -> Unit) {
+        // Device 0 lives outside the map. Assigning slots can discover associated devices.
+        val devices = inputDeviceContextSnapshot
+        action(defaultContext)
+        devices.forEach(action)
     }
 
     fun onGameMenuFocusLost() {
         // USB drivers keep reporting while a system window owns the Android input stream.
-        defaultContext.startGesture.onMenuFocusLost()
-        inputDeviceContextSnapshot.forEach { it.startGesture.onMenuFocusLost() }
+        forEachSystemContext { it.startGesture.onMenuFocusLost() }
     }
 
     fun onExternalGameMenuDismissed() {
@@ -3704,11 +3701,7 @@ class ControllerHandler(
             gameMenuActive = false
             driverControllerContexts.values.forEach(DriverControllerContext::onGameMenuDismissed)
         }
-        // Device 0 (and -1 before Android 12) has a context of its own, outside the map.
-        defaultContext.startGesture.onGameMenuUnavailable()
-        for (i in 0 until inputDeviceContexts.size()) {
-            inputDeviceContexts.valueAt(i).startGesture.onGameMenuUnavailable()
-        }
+        forEachSystemContext { it.startGesture.onGameMenuUnavailable() }
     }
 
     private fun usbMenuKeyCode(buttonFlag: Int): Int? {

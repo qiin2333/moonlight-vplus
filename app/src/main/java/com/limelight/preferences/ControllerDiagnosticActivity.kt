@@ -938,26 +938,14 @@ class ControllerDiagnosticActivity : ThemedComponentActivity(), UsbDriverListene
         } else {
             val startPressed = simulatorPressedFlags and ControllerPacket.PLAY_FLAG != 0
             val startWasPressed = previousFlags and ControllerPacket.PLAY_FLAG != 0
+            systemSimulatorGesture.recordPhysicalSticks(leftStickX, leftStickY, rightStickX, rightStickY)
             // B dismisses the wheel inside the shared state machine, in either branch below.
             val update = when {
                 startPressed && !startWasPressed ->
                     systemSimulatorGesture.onStartDown(eventTimeMs, startKeyActionEnabled)
                 !startPressed && startWasPressed ->
-                    systemSimulatorGesture.onStartUp(
-                        eventTimeMs,
-                        buttonFlags = simulatorPressedFlags,
-                        leftStickX = leftStickX,
-                        leftStickY = leftStickY,
-                        rightStickX = rightStickX,
-                        rightStickY = rightStickY
-                    )
-                else -> systemSimulatorGesture.onInputSnapshot(
-                    simulatorPressedFlags,
-                    leftStickX,
-                    leftStickY,
-                    rightStickX,
-                    rightStickY
-                )
+                    systemSimulatorGesture.onStartUp(eventTimeMs, simulatorPressedFlags)
+                else -> systemSimulatorGesture.onButtonSnapshot(simulatorPressedFlags)
             }
             applySystemReducerUpdate(update)
             val selectionUpdate = systemSimulatorGesture.onSelection(

@@ -4065,10 +4065,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         if (isFinishing || isDestroyed || choices.isEmpty() || crownConfigPicker != null) return
         val picker = CrownConfigPickerDialog(
             this, choices,
-            readAxes = { event ->
-                (controllerHandler.getGameMenuNavigationAxisPairs(event, includeRightStick = false)
-                    ?: emptyList()) to controllerHandler.getMenuRightStickY(event)
-            },
+            readAxes = { controllerHandler.getScrollableMenuAxes(it) },
+            onInputFocusLost = { controllerHandler.onGameMenuFocusLost() },
             onSelected = onSelected
         )
         crownConfigPicker = picker

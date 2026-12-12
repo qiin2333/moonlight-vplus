@@ -30,7 +30,7 @@ class CrownConfigPickerDialogTest {
     private val selections = mutableListOf<Long>()
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
 
-    private fun show() {
+    private fun show(onInputFocusLost: () -> Unit = {}) {
         // ListView selection navigation requires the display to be out of touch
         // mode; a real (UiAutomation-injected) key event flips it regardless of
         // whatever taps happened on the device before the run.
@@ -53,6 +53,7 @@ class CrownConfigPickerDialogTest {
                 )
             },
                 readAxes = { emptyList<Pair<Float, Float>>() to 0f },
+                onInputFocusLost = onInputFocusLost,
                 onSelected = { selections += it.configId })
             dialog.show()
         }
@@ -204,10 +205,12 @@ class CrownConfigPickerDialogTest {
     }
 
     @Test fun heldStickMustReturnToNeutralAfterFocusReturn() {
-        show()
+        var focusLosses = 0
+        show { focusLosses++ }
         activityRule.scenario.onActivity { dialog.dispatchAxes(42, listOf(0f to 1f), 0f) }
         coverAndReturn()
         activityRule.scenario.onActivity {
+            assertEquals(1, focusLosses)
             dialog.dispatchAxes(42, listOf(0f to 1f), 0f)
             assertEquals(1, (dialog.currentFocus as ListView).selectedItemPosition)
             dialog.dispatchAxes(42, listOf(0f to 0f), 0f)

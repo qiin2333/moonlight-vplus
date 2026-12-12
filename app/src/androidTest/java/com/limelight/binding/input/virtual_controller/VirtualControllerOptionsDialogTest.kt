@@ -12,6 +12,7 @@ import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.isRoot
 import com.limelight.utils.AppActionSheet
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,11 +27,13 @@ class VirtualControllerOptionsDialogTest {
     }
 
     @Test fun usbNeutralDuringFocusLossReleasesTheAxisGate() {
+        var focusLosses = 0
         compose.runOnUiThread {
             val activity = compose.activity
             dialog = VirtualControllerOptionsDialog(activity,
                 listOf(AppActionSheet.Action(0, "First"), AppActionSheet.Action(1, "Second")),
                 readAxes = { emptyList<Pair<Float, Float>>() to 0f },
+                onInputFocusLost = { focusLosses++ },
                 initialOpacity = 90,
                 initialSizeScale = 1f,
                 onToggleChanged = { _, _ -> },
@@ -45,6 +48,7 @@ class VirtualControllerOptionsDialogTest {
         compose.runOnUiThread {
             val menu = requireNotNull(dialog)
             menu.onWindowFocusChanged(false)
+            assertEquals(1, focusLosses)
             menu.dispatchAxes(-7, listOf(0f to 0f), 0f)
             menu.onWindowFocusChanged(true)
             menu.dispatchAxes(-7, listOf(0f to -1f), 0f)
