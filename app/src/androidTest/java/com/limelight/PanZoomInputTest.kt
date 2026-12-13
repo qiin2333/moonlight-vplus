@@ -1117,9 +1117,8 @@ class PanZoomInputTest {
                     "cancel" -> input.send(input.stream, MotionEvent.ACTION_CANCEL, 100f, 50f, 2, secondX = 200f)
                     "third" -> {
                         input.send(input.stream, MotionEvent.ACTION_POINTER_DOWN or (2 shl 8), 100f, 50f, 3)
-                        // Mouse contexts only cover two contacts; native touch owns all three.
-                        input.send(input.stream, MotionEvent.ACTION_POINTER_UP or (2 shl 8), 100f, 50f, 3,
-                            expectedHandled = native)
+                        // Extra contacts still update the remaining mouse contexts' pointer counts.
+                        input.send(input.stream, MotionEvent.ACTION_POINTER_UP or (2 shl 8), 100f, 50f, 3)
                     }
                 }
                 input.send(input.stream, MotionEvent.ACTION_POINTER_UP or (1 shl 8), 100f, 50f, 2, secondX = 200f,
