@@ -38,5 +38,9 @@ open class InputCaptureProvider {
 
     open fun getRelativeAxisY(event: MotionEvent): Float = 0f
 
+    /** Relative movement samples in chronological order, ending with the current sample. */
+    open fun getRelativeAxisSamples(event: MotionEvent): List<Pair<Float, Float>> =
+        listOf(getRelativeAxisX(event) to getRelativeAxisY(event))
+
     open fun onWindowFocusChanged(focusActive: Boolean) {}
 }

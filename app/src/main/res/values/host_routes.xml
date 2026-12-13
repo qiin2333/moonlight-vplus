@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pc_multiple_addresses_description">Multiple connection addresses</string>
+    <string name="host_route_title">Connection routes</string>
+    <string name="host_route_auto">Automatic</string>
+    <string name="host_route_available_via">Available via %1$s</string>
+    <string name="host_route_waiting">Waiting for a reachable route</string>
+    <string name="host_route_unknown">Unchecked</string>
+    <string name="host_route_offline">Unreachable</string>
+    <string name="host_route_reachable">Reachable</string>
+    <string name="host_route_refresh">Check routes again</string>
+    <string name="host_route_testing">Checking…</string>
+    <string name="host_route_add">Add backup address</string>
+    <string name="host_route_address">Host address</string>
+    <string name="host_route_label">Note (optional)</string>
+    <string name="host_route_invalid">Enter a valid host address and port (1–65535).</string>
+    <string name="host_route_ipv6_zone">This IPv6 address has a zone identifier. Use a hostname or another IP address.</string>
+    <string name="host_route_default_port">The default HTTP port is 47989.</string>
+    <string name="host_route_save_error">Could not save this route. Reopen the host and try again.</string>
+    <string name="host_route_probe_error">Could not check the routes.</string>
+    <string name="host_route_ipv6_disabled">IPv6 disabled</string>
+    <string name="host_route_last_used">Last used address</string>
+    <string name="host_route_submit">Save address</string>
+    <string name="host_route_duplicate">This address and port are already saved.</string>
+    <string name="route_launch_checking">Checking connection routes…</string>
+    <string name="route_launch_once">Use %1$s this time</string>
+    <string name="route_launch_other">Choose another route</string>
+    <string name="route_launch_try_direct">Try remote direct connection this time</string>
+    <string name="route_launch_unavailable">%1$s is unavailable</string>
+    <string name="route_launch_keep">Using a route this time keeps your preferred route for future connections.</string>
+    <string name="route_launch_none">No other route is reachable.</string>
+    <string name="route_launch_select_once">Use a route this time</string>
+    <string name="host_route_auto_description">Let V+ choose a reachable route</string>
+    <string name="host_route_discovered">Discovered routes</string>
+    <string name="host_route_manual">Manual addresses</string>
+    <string name="host_route_port">Port (optional)</string>
+    <string name="host_route_manage">Manage %1$s</string>
+    <string name="host_route_set_preferred">Set as preferred</string>
+    <string name="host_route_restore_auto">Restore automatic selection</string>
+    <string name="host_route_edit">Edit address</string>
+    <string name="host_route_remove">Remove address</string>
+    <string name="host_route_remove_title">Remove this address?</string>
+    <string name="host_route_remove_message">Remove %1$s? The computer and its pairing will be kept.</string>
+    <string name="host_route_remove_preferred">Remove %1$s and restore automatic selection? The computer and its pairing will be kept.</string>
+</resources>

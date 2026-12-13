@@ -14,7 +14,7 @@
 
     <!-- PC view menu entries -->
     <string name="pcview_menu_header_online">Online</string>
-    <string name="pcview_menu_header_offline">Offline</string>
+    <string name="pcview_menu_header_offline">Not currently reachable</string>
     <string name="pcview_menu_header_unknown">Refreshing</string>
     <string name="pcview_menu_app_list">View All Apps</string>
 
@@ -142,6 +142,7 @@
     <string name="help">Help</string>
     <string name="delete_pc_msg">Are you sure you want to delete this PC?</string>
     <string name="slow_connection_msg">Slow connection to PC\nReduce your bitrate</string>
+    <string name="stream_network_unstable">Unstable network</string>
     <string name="poor_connection_msg">Poor connection to PC</string>
     <string name="perf_overlay_streamdetails">Video stream: %1$s %2$.2f FPS</string>
     <string name="perf_overlay_decoder">Decoder: %1$s</string>
@@ -171,7 +172,7 @@
     <string name="quick_start_load_app_list_first">No cached apps yet. Opening the app list to load them first.</string>
     <string name="error_desktop_special_app_unsupported">This host does not support Desktop quick start. Open the app list once to load cached apps, or update Foundation Sunshine.</string>
     <string name="error_vdd_unsupported">This host does not support virtual display streaming.</string>
-    <string name="error_vdd_unavailable">The host virtual display driver is unavailable. Install or repair ZakoVDD, then try again.</string>
+    <string name="error_vdd_unavailable">The host virtual display driver is unavailable. Install or repair Foundation Sunshine\'s ZakoVDD on the host, then try again.</string>
     <string name="applist_quit_app">Quitting</string>
     <string name="applist_quit_success">Successfully quit</string>
     <string name="applist_quit_fail">Failed to quit</string>
@@ -189,9 +190,29 @@
     <string name="game_menu_toggle_virtual_controller">Virtual Controller</string>
     <string name="game_menu_toggle_host_keyboard">Toggle Host On-Screen Keyboard</string>
     <string name="game_menu_toggle_all_keyboard">Toggle PC Keyboard</string>
-    <string name="game_menu_toggle_mouse_on">Enable Controller Mouse Emulation</string>
-    <string name="game_menu_toggle_mouse_off">Disable Controller Mouse Emulation</string>
+    <string name="game_menu_toggle_mouse_on">Controller mouse on</string>
+    <string name="game_menu_toggle_mouse_off">Gamepad controls restored</string>
     <string name="game_menu_controller_mouse">Controller Mouse</string>
+    <string name="controller_mouse_hud_move">Move pointer</string>
+    <string name="controller_mouse_hud_scroll">Scroll</string>
+    <string name="controller_mouse_hud_left">Left click</string>
+    <string name="controller_mouse_hud_right">Right click</string>
+    <string name="controller_mouse_hud_drag">Hold to drag</string>
+    <string name="controller_mouse_hud_precision">Hold for precision</string>
+    <string name="controller_mouse_hud_exit_wheel">Hold Start · Choose Mouse on the wheel to exit</string>
+    <string name="controller_mouse_hud_exit_menu">Stream menu · Turn off Controller Mouse</string>
+    <string name="title_controller_mouse_settings">Controller mouse mode</string>
+    <string name="summary_controller_mouse_settings">Pointer speed, scroll stick, and D-pad behavior</string>
+    <string name="controller_mouse_pointer_speed">Pointer speed</string>
+    <string name="controller_mouse_pointer_speed_summary">Adjust how fast the stick moves the pointer</string>
+    <string name="controller_mouse_scroll_stick">Scroll stick</string>
+    <string name="controller_mouse_scroll_stick_summary">Choose which stick scrolls in mouse mode</string>
+    <string name="controller_mouse_scroll_none">No scrolling (both sticks move the pointer)</string>
+    <string name="controller_mouse_dpad_behavior">D-pad behavior</string>
+    <string name="controller_mouse_dpad_behavior_summary">Applies only in controller mouse mode</string>
+    <string name="controller_mouse_dpad_scroll">Scroll</string>
+    <string name="controller_mouse_dpad_arrows">Arrow keys</string>
+    <string name="controller_mouse_speed_percent">%1$d%%</string>
     <string name="game_menu_disconnect">Disconnect</string>
     <string name="game_menu_disconnect_and_quit">Quit Game and Disconnect</string>
     <string name="game_menu_cancel">Cancel</string>
@@ -206,20 +227,20 @@
     <string name="game_menu_send_keys_alt_home">Alt+Home (Toggle RTSS)</string>
     <string name="game_menu_adjust_bitrate">Adjust Bitrate</string>
     <string name="game_menu_bitrate_custom">Custom Bitrate</string>
-    <string name="game_menu_bitrate_current">Current: %d Mbps</string>
     <string name="game_menu_bitrate_adjustment_success">Bitrate set to %d Mbps</string>
     <string name="game_menu_bitrate_adjustment_failed">Couldn\'t adjust bitrate</string>
     <string name="game_menu_ok">OK</string>
+    <string name="custom_list_save">Save</string>
     <string name="game_menu_bitrate_range">Bitrate Range:</string>
     <string name="game_menu_bitrate_range_value">0.5 - 200 Mbps</string>
-    <string name="game_menu_bitrate_tip">Drag the slider to adjust bitrate in real time. Higher values improve image quality but require a faster, more stable connection.</string>
 
     <!-- Add computer manually activity -->
     <string name="title_add_pc">Add PC Manually</string>
     <string name="title_add_pc_choose">Add Computer</string>
     <string name="addpc_manual">Enter IP Address</string>
+    <string name="addpc_manual_description">Use the IP address of your host computer</string>
     <string name="addpc_qr_scan">Scan QR Code</string>
-    <string name="qr_scan_prompt">Scan the QR code from Sunshine Web UI</string>
+    <string name="qr_scan_prompt">Scan the QR code from Foundation Sunshine Web UI</string>
     <string name="qr_invalid_code">Unrecognized QR code</string>
     <string name="qr_pairing">QR pairing…</string>
     <string name="qr_pair_success">Paired successfully!</string>
@@ -246,7 +267,7 @@
 
     <!-- Preferences -->
     <string name="category_basic_settings">Stream quality</string>
-    <string name="category_advanced_features">Performance</string>
+    <string name="category_advanced_features">Streaming performance</string>
     <string name="title_resolution_list">Stream resolution</string>
     <string name="summary_resolution_list">Increase to improve image clarity. Decrease for better performance on lower end devices and slower networks.</string>
     <string name="title_native_res_dialog">Native Resolution Warning</string>
@@ -254,11 +275,19 @@
     <string name="title_fps_list">Stream frame rate</string>
     <string name="summary_fps_list">Increase for a smoother video stream. Decrease for better performance on lower end devices.</string>
     <string name="title_seekbar_bitrate">Stream bitrate</string>
-    <string name="summary_seekbar_bitrate">Increase for better image quality. Decrease to improve performance on slower connections.</string>
+    <string name="summary_seekbar_bitrate">Higher bitrate improves image quality but uses more bandwidth; lower bitrate is better for slower or unstable networks. Lower it first if streaming stutters, and raise it when the image is too soft and the network is stable; for 1080p60, start around 10–20 Mbps.</string>
+    <string name="title_dual_bitrate">Dual bitrate</string>
+    <string name="title_normal_bitrate">Unmetered network bitrate</string>
+    <string name="title_metered_bitrate">Metered network bitrate</string>
+    <string name="summary_dual_bitrate_values">Unmetered %1$s · Metered %2$s</string>
+    <string name="bitrate_profile_normal">Unmetered network</string>
+    <string name="bitrate_profile_metered">Metered network</string>
+    <string name="game_menu_bitrate_profile">Profile: %1$s</string>
     <string name="suffix_seekbar_bitrate_mbps">Mbps</string>
     <string name="title_adaptive_bitrate">Adaptive bitrate</string>
     <string name="summary_adaptive_bitrate">Auto-adjust bitrate based on packet loss and latency. Falls back to a local controller when the host doesn\'t support server-side ABR.</string>
-    <string name="title_abr_mode">ABR mode</string>
+    <string name="game_menu_adaptive_bitrate_tip">Auto-adjust bitrate based on packet loss and latency, preferring Sunshine server-side control. Adaptive bitrate starts from the baseline bitrate and adjusts around it. The selected ABR mode controls the minimum and maximum range.</string>
+    <string name="title_abr_mode">Adaptive bitrate mode</string>
     <string name="summary_abr_mode">Quality prefers higher bitrate; Low-latency drops faster on packet loss.</string>
     <string name="abr_mode_quality">Quality</string>
     <string name="abr_mode_balanced">Balanced</string>
@@ -268,22 +297,37 @@
     <string name="title_checkbox_stretch_video">Stretch video to full-screen</string>
     <string name="summary_checkbox_stretch_video">Fill the display by changing the stream image\'s aspect ratio. This can distort the picture.</string>
     <string name="resolution_prefix_native">Native</string>
-    <string name="resolution_prefix_native_fullscreen">Native Full-Screen</string>
-    <string name="resolution_prefix_native_landscape">(Landscape)</string>
-    <string name="resolution_prefix_native_portrait">(Portrait)</string>
     <string name="fps_suffix_fps">FPS</string>
-    <string name="title_native_fps_dialog">Native FPS Warning</string>
-    <string name="title_custom_resolutions">Custom resolutions</string>
-    <string name="summary_custom_resolutions">Add or remove resolutions offered by the stream resolution list</string>
-    <string name="custom_resolution_input_title">Enter Custom Resolution</string>
-    <string name="width_label">Width:</string>
-    <string name="height_label">Height:</string>
+    <string name="title_custom_resolutions">Resolution list</string>
     <string name="width_hint">e.g. 1920</string>
     <string name="height_hint">e.g. 1080</string>
-    <string name="add_resolution">Add Resolution</string>
-    <string name="invalid_resolution_format">Invalid resolution format, please use width x height format</string>
     <string name="resolution_already_exists">This resolution already exists</string>
-    <string name="resolution_added_successfully">Resolution added successfully</string>
+    <string name="custom_resolution_add_short">Add</string>
+    <string name="custom_resolution_info_contentdesc">Usage note</string>
+    <string name="custom_resolution_info_tooltip">Add presets or custom sizes. Removing the resolution in use from this list keeps the current settings unchanged.</string>
+    <string name="custom_resolution_field_width">Width</string>
+    <string name="custom_resolution_field_height">Height</string>
+    <string name="custom_resolution_readout_hint">Aspect ratio appears as you type</string>
+    <!-- Arg is locale-scaled (see resolutionPixelsText): zh receives 万 (px/10000), others receive MP (px/1000000). Keep the unit consistent with the scale. -->
+    <string name="custom_resolution_pixels_format">%1$.1f MP</string>
+    <string name="custom_resolution_error_empty_width">Enter a width</string>
+    <string name="custom_resolution_error_empty_height">Enter a height</string>
+    <string name="custom_resolution_error_range_width">Width must be between 320 and 7680</string>
+    <string name="custom_resolution_error_range_height">Height must be between 240 and 4320</string>
+    <string name="custom_resolution_error_even_width">Width must be an even number</string>
+    <string name="custom_resolution_error_even_height">Height must be an even number</string>
+    <string name="custom_resolution_empty_title">The resolution list is empty</string>
+    <string name="custom_resolution_empty_hint">Enter width and height above, or tap a preset</string>
+    <string name="custom_resolution_tag_8k">8K</string>
+    <string name="custom_resolution_tag_4k">4K</string>
+    <string name="custom_resolution_tag_2k">2K</string>
+    <string name="custom_resolution_tag_1080p">1080p</string>
+    <string name="custom_resolution_tag_720p">720p</string>
+    <string name="custom_resolution_tag_480p">480p</string>
+    <string name="custom_resolution_tag_360p">360p</string>
+    <string name="custom_resolution_tag_ultrawide">Ultrawide</string>
+    <string name="custom_resolution_tag_portrait">Portrait</string>
+    <string name="custom_resolution_delete_contentdesc">Delete %1$d×%2$d</string>
 
     <string name="category_audio_settings">Audio</string>
     <string name="category_microphone_settings">Microphone</string>
@@ -295,8 +339,13 @@
     <string name="summary_checkbox_enable_spatializer">Use Android Spatializer for audio decoded by Moonlight. Requires Android 13 and compatible output; passthrough audio bypasses it.</string>
     <string name="title_checkbox_control_only">Control-only mode</string>
     <string name="summary_checkbox_control_only">Only establish control stream connection without video and audio streams. Useful for remote input control only. Requires Sunshine server with control-only mode support.</string>
-    <string name="title_checkbox_enable_mic">Send this device’s microphone to the host</string>
-    <string name="summary_checkbox_enable_mic">Send this device\'s microphone audio to the host. Requires Sunshine Foundation build 20250720 or later.</string>
+    <string name="title_checkbox_enable_mic">Enable microphone</string>
+    <string name="summary_checkbox_enable_mic">Send this device\'s microphone audio to the host. Requires Foundation Sunshine 2025.0720 or later.</string>
+    <string name="title_list_mic_initial_state">Initial microphone state</string>
+    <string name="summary_list_mic_initial_state">Choose the microphone state when each stream starts.</string>
+    <string name="mic_initial_state_off">Off</string>
+    <string name="mic_initial_state_on">On</string>
+    <string name="mic_initial_state_follow_last">Follow last state</string>
     <string name="title_list_mic_menu_action_mode">Microphone action in the stream menu</string>
     <string name="summary_list_mic_menu_action_mode">Choose what the microphone button in the stream menu does</string>
     <string name="mic_menu_action_show_button">Show or hide floating microphone button</string>
@@ -308,7 +357,7 @@
     <string name="summary_list_mic_icon_color">Choose the color scheme for the microphone button icon</string>
     <string name="title_checkbox_show_mic_button">Show floating microphone button when streaming starts</string>
     <string name="summary_checkbox_show_mic_button">Show the microphone button when streaming. You can drag it and its position will be remembered.</string>
-    <string name="title_list_mic_button_position">Quick button position</string>
+    <string name="title_list_mic_button_position">Microphone button position</string>
     <string name="summary_list_mic_button_position">Place the microphone button at a screen edge. A dragged position overrides this preset until you choose a preset again.</string>
     <string name="mic_button_position_top_left">Top left</string>
     <string name="mic_button_position_top_center">Top center</string>
@@ -336,7 +385,13 @@
     <string name="summary_checkbox_reduce_refresh_rate">Only applies to Balanced frame pacing. A lower matching refresh rate can save power but may add video latency.</string>
 
     <string name="category_gamepad_settings">Gamepad</string>
-    <string name="title_checkbox_multi_controller">Separate controllers and players</string>
+    <string name="title_combine_joycons">Combine Joy-Con controllers</string>
+    <string name="joycon_system_capabilities">System rumble: %1$s · Gyroscope: %2$s</string>
+    <string name="joycon_capability_available">Available</string>
+    <string name="joycon_capability_missing">Not exposed by Android</string>
+    <string name="joycon_capability_unchecked">Not checked</string>
+    <string name="summary_combine_joycons">Use a first-generation left and right Joy-Con as one player, held vertically. Automatically pairs only when one unpaired controller of each side is connected. Applies to the next stream.</string>
+    <string name="title_checkbox_multi_controller">Assign controllers to separate players</string>
     <string name="summary_checkbox_multi_controller">Expose each connected controller as a separate controller on the host. Turn off to combine them as one.</string>
     <string name="title_list_game_rumble_mode">Host game rumble output</string>
     <string name="summary_list_game_rumble_mode">Choose where rumble events sent by the game are delivered. This is separate from audio-simulated vibration.</string>
@@ -352,18 +407,18 @@
     <string name="toast_zero_deadzone_warning" formatted="false">0% deadzone sends every non-zero stick movement. Controller drift may cause unintended movement.</string>
     <string name="title_checkbox_xb1_driver">Xbox 360/One USB gamepad driver</string>
     <string name="summary_checkbox_xb1_driver">Enables a built-in USB driver for devices without native Xbox controller support</string>
-    <string name="title_dualsense_direct_bluetooth">DualSense system Bluetooth output (experimental)</string>
+    <string name="title_dualsense_direct_bluetooth">DualSense system Bluetooth output</string>
     <string name="summary_dualsense_direct_bluetooth">Use an Android 12+ paired DualSense directly for rumble, adaptive triggers, and lightbar output. Input continues through Android; availability depends on the device ROM.</string>
     <string name="toast_dualsense_bluetooth_permission_denied">Nearby devices permission is required for direct DualSense Bluetooth output.</string>
-    <string name="title_dualsense_wireless_bridge">DualSense Wireless Bridge (experimental)</string>
+    <string name="title_dualsense_wireless_bridge">DualSense Wireless Bridge</string>
     <string name="summary_dualsense_wireless_bridge">Use a dedicated external USB Bluetooth adapter to find and connect one DualSense while streaming. The adapter cannot be shared with Android Bluetooth.</string>
     <string name="title_checkbox_usb_bind_all">Override native Xbox gamepad support</string>
     <string name="summary_checkbox_usb_bind_all">Use Moonlight\'s USB driver for all supported gamepads, even if native Xbox controller support is present</string>
     <!-- Legacy translations retained for backup-era resource compatibility; no preference uses them. -->
     <string name="title_checkbox_mouse_emulation">Gamepad mouse mode (legacy)</string>
     <string name="summary_checkbox_mouse_emulation">This retired setting is preserved only for older translations and backups.</string>
-    <string name="title_checkbox_enable_start_key_menu">Start hold action wheel</string>
-    <string name="summary_checkbox_enable_start_key_menu">Hold Start, then choose the stream menu, gamepad mouse mode, keyboard, or performance stats. Turn off to disable this shortcut.</string>
+    <string name="title_checkbox_enable_start_key_menu">Hold Start for the action wheel</string>
+    <string name="summary_checkbox_enable_start_key_menu">Hold Start to open the wheel: point the stick or the D-pad at one of eight items and release Start to run it. To call a choice off, point away from the item and keep Start held until its highlight has faded. Turn off to disable this shortcut.</string>
     <string name="title_controller_diagnostic">Controller shortcut test</string>
     <string name="summary_controller_diagnostic">Learn and test controller shortcuts</string>
     <string name="controller_diag_title">Controller shortcut test</string>
@@ -383,12 +438,26 @@
     <string name="controller_diag_path_system">Android system input</string>
     <string name="controller_diag_path_usb_takeover">V+ USB takeover</string>
     <string name="controller_diag_path_unavailable">Unavailable</string>
-    <string name="usb_shortcut_hold_hint">Release a D-pad direction to run it now, or move a stick and release Start</string>
-    <string name="start_hold_wheel_menu">Stream menu</string>
-    <string name="start_hold_wheel_mouse">Mouse mode</string>
-    <string name="start_hold_wheel_keyboard">Keyboard</string>
-    <string name="start_hold_wheel_performance">Performance</string>
-    <string name="start_hold_wheel_continue">Resume</string>
+    <string name="usb_shortcut_hold_hint">Point the stick or D-pad at one of eight items, then release Start to run it. To cancel, let go and release Start once it has faded</string>
+    <!-- Start hold wheel: only item names live on the wheel; the hint below it is its whole legend -->
+    <string name="start_wheel_item_menu">Stream menu</string>
+    <string name="start_wheel_item_mouse">Mouse</string>
+    <string name="start_wheel_item_keyboard">Local keyboard</string>
+    <string name="start_wheel_item_perf_show">Show stats</string>
+    <string name="start_wheel_item_perf_hide">Hide stats</string>
+    <string name="start_wheel_item_disconnect">Disconnect</string>
+    <string name="start_wheel_disconnecting">Disconnecting from the stream</string>
+    <string name="start_wheel_control_run">Run</string>
+    <string name="start_wheel_hint_cancel">To cancel, release Start once the highlight has faded</string>
+    <string name="start_wheel_control_cancel">Cancel</string>
+    <string name="start_wheel_item_gyro">Gyro</string>
+    <string name="start_wheel_item_game_bar">Game Bar</string>
+    <string name="start_wheel_item_win">Win</string>
+    <string name="start_wheel_toast_perf_floating">Stats overlay: floating</string>
+    <string name="start_wheel_toast_perf_locked">Stats overlay: pinned</string>
+    <string name="start_wheel_toast_perf_hidden">Stats overlay: hidden</string>
+    <string name="start_wheel_toast_gyro_on">Gyro on</string>
+    <string name="start_wheel_toast_gyro_off">Gyro off</string>
     <string name="controller_diag_simulator_title">Shortcut test</string>
     <string name="controller_diag_simulator_summary">Hold Start, or press Start + Select + LB + RB.</string>
     <string name="controller_diag_test_label">Test</string>
@@ -409,11 +478,11 @@
     <string name="controller_diag_no_buttons_pressed">No buttons pressed</string>
     <string name="controller_diag_available_shortcuts">Available shortcuts</string>
     <string name="controller_diag_shortcut_menu_title">Game menu</string>
-    <string name="controller_diag_shortcut_menu_system">Hold Start. When the wheel appears, tap D-pad Up.</string>
-    <string name="controller_diag_shortcut_menu_usb">Hold Start. When the wheel appears, tap D-pad Up.</string>
+    <string name="controller_diag_shortcut_menu_system">Hold Start. When the wheel appears, hold D-pad Up, then release Start to open the menu.</string>
+    <string name="controller_diag_shortcut_menu_usb">Hold Start. When the wheel appears, hold D-pad Up, then release Start to open the menu.</string>
     <string name="controller_diag_shortcut_menu_pending">Start the test to identify the input path and test this shortcut.</string>
     <string name="controller_diag_shortcut_mouse_title">Mouse mode</string>
-    <string name="controller_diag_shortcut_mouse_usb">Hold Start. When the wheel appears, tap D-pad Right.</string>
+    <string name="controller_diag_shortcut_mouse_usb">Hold Start. When the wheel appears, hold D-pad Right, then release Start to switch mouse emulation.</string>
     <string name="controller_diag_shortcut_exit_title">Exit stream</string>
     <string name="controller_diag_shortcut_exit_summary">Press Start, Select, LB, and RB together.</string>
     <string name="controller_diag_shortcut_performance_title">Toggle performance display</string>
@@ -463,6 +532,9 @@
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">Forces gamepad touchpad input to control the host mouse, even when emulating a gamepad with a touchpad.</string>
     <string name="title_checkbox_gamepad_motion_sensors">Allow use of gamepad motion sensors</string>
     <string name="summary_checkbox_gamepad_motion_sensors">Enables supported hosts to request motion sensor data when emulating a gamepad with motion sensors. Disabling may slightly reduce power and network usage if motion sensors are not being used in game.</string>
+    <string name="summary_checkbox_gamepad_motion_sensors_android12">Off by default on Android 12/12L because disconnecting a controller may crash Android.</string>
+    <string name="title_gamepad_motion_sensors_android12_experimental">Enable gamepad motion sensors on Android 12/12L?</string>
+    <string name="message_gamepad_motion_sensors_android12_experimental">Android 12/12L may crash while handling a controller disconnect when this is enabled. The stream may stop. Do you want to continue?</string>
     <string name="title_checkbox_gamepad_motion_fallback">Use device sensors for controller motion</string>
     <string name="summary_checkbox_gamepad_motion_fallback">Emulate controller motion with this Android device’s sensors when the controller cannot provide it. The host may identify the controller as a PlayStation controller.</string>
 
@@ -471,6 +543,8 @@
     <string name="summary_checkbox_touchscreen_trackpad">If enabled, the touchscreen acts like a trackpad. If disabled, multi-point touch will be enabled.</string>
     <string name="title_checkbox_touch_keyboard_auto_invoke">Auto-invoke the PC touch keyboard</string>
     <string name="summary_checkbox_touch_keyboard_auto_invoke">When enabled, the streamed PC shows its touch keyboard when a text field gains focus (Sunshine hosts with the virtual touchscreen).</string>
+    <string name="title_checkbox_remote_ime_auto_show">Auto-open the local keyboard for remote text fields</string>
+    <string name="summary_checkbox_remote_ime_auto_show">When the streamed PC focuses a text field, open the local keyboard automatically (Android 11 and later). Touch gestures on the video continue to control the remote PC.</string>
 
     <string name="title_checkbox_sync_touch_event_with_display">Align touch delivery with display refresh</string>
     <string name="summary_checkbox_sync_touch_event_with_display">Batch touch updates to the local display refresh cadence. This may improve consistency but can add input delay.</string>
@@ -480,15 +554,26 @@
     <string name="suffix_seekbar_flat_region_pixels">pixels</string>
 
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Multi-finger keyboard shortcut</string>
-    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">In direct-touch modes, tap with several fingers at once to show or hide the Android on-screen keyboard.</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Tap with several fingers at once on the stream to show or hide the Android on-screen keyboard. Works in direct touch and touchscreen trackpad modes.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Keyboard shortcut finger count</string>
-    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimum simultaneous fingers required in direct-touch modes. Trackpad mode always uses three or more fingers.</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimum simultaneous fingers required in enhanced touch mode. Compatibility touch and touchscreen trackpad modes always use three or more.</string>
     <string name="suffix_seekbar_keyboard_toggle_fingers_native_touch"> </string>
 
     <string name="title_checkbox_absolute_mouse_mode">Remote desktop mouse mode</string>
-    <string name="summary_checkbox_absolute_mouse_mode">This can make mouse acceleration behave more naturally for remote desktop usage, but it is incompatible with many games.</string>
+    <string name="game_menu_external_mouse_desktop_summary">When on, the mouse feels more direct. Turn it off for games that steer the camera. Shortcut: Ctrl+Alt+Shift+M</string>
+    <string name="summary_checkbox_absolute_mouse_mode">When on, the mouse feels more direct. Turn it off for games that steer the camera. Shortcut: Ctrl+Alt+Shift+M</string>
+    <string name="title_list_mouse_axis_correction">Mouse direction correction</string>
+    <string name="summary_list_mouse_axis_correction">Rotate captured mouse movement before sending it to the host. Change this only if an Android device reports rotated mouse axes.</string>
+    <string name="mouse_axis_correction_off">Off</string>
+    <string name="mouse_axis_correction_90">Rotate 90 degrees</string>
+    <string name="mouse_axis_correction_180">Rotate 180 degrees</string>
+    <string name="mouse_axis_correction_270">Rotate 270 degrees</string>
     <string name="title_optimize_hardware_touchpad">Tablet touchpad support</string>
     <string name="summary_optimize_hardware_touchpad">Use dedicated event handling for supported tablet keyboard touchpads. Available in both root and non-root builds.</string>
+    <string name="title_hardware_touchpad_pointer_speed">Touchpad pointer speed</string>
+    <string name="summary_hardware_touchpad_pointer_speed">Adjust how quickly the tablet touchpad moves the pointer.</string>
+    <string name="dialog_title_hardware_touchpad_pointer_speed">Increase to move the pointer faster, or decrease to move it slower.</string>
+    <string name="suffix_hardware_touchpad_pointer_speed">%</string>
     <string name="title_checkbox_enable_esc_menu">Double-press key for stream menu</string>
     <string name="summary_checkbox_enable_esc_menu">Double-press the selected key to open the stream return menu; a single press is still sent to the host.</string>
     <string name="title_list_esc_menu_key">Stream menu shortcut key</string>
@@ -514,41 +599,38 @@
     <string name="dialog_title_fixed_x_velocity">Set fixed X (horizontal) velocity in pixels. Set 0 to disable fixed x velocity.</string>
     <string name="suffix_fixed_x_velocity">pixels</string>
 
-    <string name="category_on_screen_controls_settings">On-screen controls</string>
+    <string name="category_on_screen_controls_settings">On-screen gamepad</string>
     <string name="title_checkbox_show_onscreen_controls">Show on-screen controls</string>
     <string name="summary_checkbox_show_onscreen_controls">Show virtual controller overlay on touchscreen</string>
     <string name="title_checkbox_vibrate_osc">Enable vibration</string>
     <string name="summary_checkbox_vibrate_osc">Vibrates your device to emulate rumble for the on-screen controls</string>
     <string name="title_only_l3r3">Only show L3 and R3</string>
     <string name="summary_only_l3r3">Hide all virtual buttons except L3 and R3</string>
-    <string name="title_show_guide_button">Show Guide Button</string>
-    <string name="summary_show_guide_button">Show the guide button on screen</string>
+    <string name="title_show_guide_button">Show controller Guide/Home button</string>
+    <string name="summary_show_guide_button">Show the native controller Guide/Home button on the virtual gamepad. This is not the Win+G keyboard shortcut.</string>
     <string name="title_reset_osc">Clear saved on-screen controls layout</string>
     <string name="summary_reset_osc">Resets all on-screen controls to their default size and position</string>
     <string name="dialog_title_reset_osc">Reset Layout</string>
     <string name="dialog_text_reset_osc">Are you sure you want to delete your saved on-screen controls layout?</string>
     <string name="toast_reset_osc_success">On-screen controls reset to default</string>
-    <string name="title_osc_opacity">Change opacity of on-screen controls</string>
     <string name="summary_osc_opacity">Make the on-screen controls more/less transparent</string>
     <string name="dialog_title_osc_opacity">On-screen control opacity</string>
     <string name="suffix_osc_opacity">%</string>
-
-    <string name="category_float_ball_settings">Float Ball Settings</string>
-    <string name="title_checkbox_enable_float_ball">Enable Float Ball</string>
-    <string name="summary_checkbox_enable_float_ball">Show an interactive floating ball for quick actions</string>
-    <string name="title_list_float_ball_position">Quick float ball position</string>
-    <string name="summary_list_float_ball_position">Place the float ball at a screen edge. Dragging overrides this preset until you choose a preset again.</string>
-    <string name="title_seekbar_float_ball_auto_hide_delay">Auto-hide Delay</string>
+    <string name="title_checkbox_enable_float_ball">Enable floating ball</string>
+    <string name="summary_checkbox_enable_float_ball">Show a floating ball for quick actions.</string>
+    <string name="title_list_float_ball_position">Floating ball position</string>
+    <string name="summary_list_float_ball_position">Place the floating ball at a screen edge. Dragging overrides this preset until you choose a preset again.</string>
+    <string name="title_seekbar_float_ball_auto_hide_delay">Auto-hide delay</string>
     <string name="summary_seekbar_float_ball_auto_hide_delay">Time before the float ball automatically hides to the screen edge</string>
     <string name="suffix_seekbar_float_ball_auto_hide_delay_ms">ms</string>
 
     <!-- Float Ball Gesture Actions -->
-    <string name="title_float_ball_single_click_action">Single Click Action</string>
-    <string name="summary_float_ball_single_click_action">Action performed when float ball is tapped once</string>
-    <string name="title_float_ball_double_click_action">Double Click Action</string>
-    <string name="summary_float_ball_double_click_action">Action performed when float ball is double-tapped</string>
-    <string name="title_float_ball_long_click_action">Long Press Action</string>
-    <string name="summary_float_ball_long_click_action">Action performed when float ball is long-pressed</string>
+    <string name="title_float_ball_single_click_action">Tap action</string>
+    <string name="summary_float_ball_single_click_action">Action performed when the floating ball is tapped once.</string>
+    <string name="title_float_ball_double_click_action">Double-tap action</string>
+    <string name="summary_float_ball_double_click_action">Action performed when the floating ball is tapped twice.</string>
+    <string name="title_float_ball_long_click_action">Long-press action</string>
+    <string name="summary_float_ball_long_click_action">Action performed when the floating ball is held down.</string>
     <string name="title_float_ball_swipe_up_action">Swipe Up Action</string>
     <string name="summary_float_ball_swipe_up_action">Action performed when swiping float ball upward</string>
     <string name="title_float_ball_swipe_down_action">Swipe Down Action</string>
@@ -563,12 +645,13 @@
     <string name="float_ball_action_open_keyboard">Show Virtual Keyboard</string>
     <string name="float_ball_action_open_menu">Show Game Menu</string>
     <string name="float_ball_action_toggle_visibility">Toggle Float Ball Visibility</string>
+    <string name="float_ball_action_show_perf_overlay">Show Performance Overlay</string>
     <string name="float_ball_action_screenshot">Take Screenshot</string>
     <string name="float_ball_action_lock_screen">Lock Screen</string>
 
     <string name="category_ui_settings">Interface</string>
-    <string name="category_backup_restore">Backup &amp; sync</string>
-    <string name="category_display_behavior">Display &amp; layout</string>
+    <string name="category_backup_restore">Settings backup</string>
+    <string name="category_display_behavior">Display</string>
     <string name="title_checkbox_enable_pip">Picture-in-Picture (view only)</string>
     <string name="summary_checkbox_enable_pip">Allows the stream to be viewed (but not controlled) while multitasking</string>
     <string name="title_checkbox_enable_background_audio">Background Audio Mode</string>
@@ -633,23 +716,23 @@
     <string name="summary_checkbox_resume_stream">Automatically resume the stream when returning to Moonlight from the background</string>
 
     <string name="category_host_settings">Host</string>
-    <string name="title_checkbox_enable_sops">Optimize game settings</string>
-    <string name="summary_checkbox_enable_sops">Allow compatible host software to adjust supported games for the requested stream resolution and quality. Changes are made on the host.</string>
+    <string name="title_checkbox_enable_sops">Automatically optimize game settings</string>
+    <string name="summary_checkbox_enable_sops">Let Foundation Sunshine adjust supported games on the host to match the requested stream resolution and quality. Can also improve capture with DLSS Frame Generation enabled.</string>
     <string name="title_checkbox_host_audio">Play audio on PC</string>
     <string name="summary_checkbox_host_audio">Play audio from the computer and this device</string>
     <string name="title_checkbox_clipboard_sync_text">Sync clipboard text with PC</string>
     <string name="summary_checkbox_clipboard_sync_text">Forward text copied on this device to the PC and vice versa. Warning: anything you copy (including passwords and 2FA codes) will leave this device.</string>
     <string name="title_checkbox_clipboard_sync_image">Sync clipboard images with PC</string>
     <string name="summary_checkbox_clipboard_sync_image">Forward images copied on this device to the PC. Large screenshots may use significant bandwidth.</string>
-    <string name="title_screen_combination_mode">Host display arrangement</string>
-    <string name="summary_screen_combination_mode">Choose how Sunshine Base arranges or combines host displays. Requires a compatible Sunshine Base host.</string>
-    <string name="screen_combination_mode_dialog_subtitle">Applies to Sunshine Foundation display control</string>
-    <string name="screen_mode_host_default">Follow host</string>
-    <string name="screen_mode_no_operation">No operation mode</string>
-    <string name="screen_mode_auto_activate">Activate mode</string>
-    <string name="screen_mode_primary_streaming">Primary streaming mode</string>
-    <string name="screen_mode_secondary_streaming">Secondary streaming mode</string>
-    <string name="screen_mode_exclusive_streaming">Exclusive display streaming mode</string>
+    <string name="title_screen_combination_mode">Screen Layout</string>
+    <string name="summary_screen_combination_mode">Choose how Foundation Sunshine arranges or combines host displays. Requires a compatible Foundation Sunshine host.</string>
+    <string name="screen_combination_mode_dialog_subtitle">Applies to Foundation Sunshine display control</string>
+    <string name="screen_mode_host_default">Follow Host</string>
+    <string name="screen_mode_no_operation">No Action</string>
+    <string name="screen_mode_auto_activate">Activate</string>
+    <string name="screen_mode_primary_streaming">Primary</string>
+    <string name="screen_mode_secondary_streaming">Secondary</string>
+    <string name="screen_mode_exclusive_streaming">Exclusive</string>
     <string name="screen_mode_host_default_desc">Use the Sunshine host setting without overriding it.</string>
     <string name="screen_mode_no_operation_desc">Send no-operation mode and keep the current display layout.</string>
     <string name="screen_mode_auto_activate_desc">Activate the selected display for streaming.</string>
@@ -660,16 +743,14 @@
     <string name="screen_combination_mode_selected">Selected</string>
 
     <string name="category_advanced_settings">Advanced Settings</string>
-    <string name="title_unlock_fps">Show high frame-rate options</string>
-    <string name="summary_unlock_fps">Streaming at 90 or 120 FPS may reduce latency on high-end devices but can cause lag or instability on devices that can\'t support it</string>
-    <string name="title_checkbox_disable_warnings">Hide stream connection warnings</string>
+    <string name="title_checkbox_disable_warnings">Hide stream warning notifications</string>
     <string name="summary_checkbox_disable_warnings">Hide connection-quality warning overlays during a stream</string>
     <string name="title_disable_frame_drop">Never drop frames</string>
     <string name="summary_disable_frame_drop">May reduce micro-stuttering on some devices, but can increase latency</string>
     <string name="title_video_format">Video codec</string>
-    <string name="summary_video_format">Newer codecs can lower video bandwidth requirements if your device supports them. Codec selections may be ignored if not supported by the host software or GPU.</string>
-    <string name="title_enable_hdr">Enable HDR (Experimental)</string>
-    <string name="summary_enable_hdr">Stream HDR when the game and PC GPU support it. HDR requires a GPU with HEVC Main 10 encoding support.</string>
+    <string name="summary_video_format">Not sure what to choose? Use Auto. HEVC is recommended for most modern devices and usually balances image quality, bandwidth, and HDR; AV1 can save bandwidth when both ends support it, but may have higher decoding latency on some devices; H.264 has the best compatibility, but needs more bandwidth and does not support HDR.</string>
+    <string name="title_enable_hdr">Enable HDR</string>
+    <string name="summary_enable_hdr">Enable HDR streaming when supported by the game, host encoder, and this device. The HDR switch in the stream menu controls Windows HDR.</string>
     <string name="title_enable_hdr_high_brightness">Maximum display brightness for HDR</string>
     <string name="summary_enable_hdr_high_brightness">Set this device\'s display to maximum brightness during HDR streams. This can increase power use and heat.</string>
     <string name="title_hdr_brightness_override">Manual HDR brightness calibration</string>
@@ -684,7 +765,12 @@
     <string name="hdr_mode_hlg">HLG (Hybrid Log-Gamma)</string>
     <string name="hdr_mode_dolby_vision">Dolby Vision 8.1 (use this first)</string>
     <string name="hdr_mode_dolby_vision_84">Dolby Vision 8.4 HLG (use if 8.1 shows no picture)</string>
-    <string name="title_full_range">Force full color range (Experimental)</string>
+    <string name="hdr_mode_pyrowave_hdr10_plus" translatable="false">HDR10+ → PQ</string>
+    <string name="hdr_mode_pyrowave_vivid_pq" translatable="false">HDR Vivid → PQ</string>
+    <string name="hdr_mode_pyrowave_vivid_hlg" translatable="false">HDR Vivid → HLG</string>
+    <string name="hdr_mode_pyrowave_dv81" translatable="false">Dolby Vision 8.1 → PQ</string>
+    <string name="hdr_mode_pyrowave_dv84" translatable="false">Dolby Vision 8.4 → HLG</string>
+    <string name="title_full_range">Force full color range</string>
     <string name="summary_full_range">Requests full-range video from the host and decodes it as full range. Leave this off unless limited/full range mismatch makes the picture look washed out or crushes shadow and highlight detail. This is separate from HDR.</string>
     <string name="title_enable_perf_overlay">Show performance stats while streaming</string>
     <string name="summary_enable_perf_overlay">Display real-time stream performance information while streaming</string>
@@ -695,11 +781,17 @@
     <string name="title_enable_host_cadence_precise_sync">Extra smoothness for Precise Sync</string>
     <string name="summary_enable_host_cadence_precise_sync">Helps reduce tiny repeated stutters on stable networks, especially at 90/120 FPS. May add about 1-3 ms of latency.</string>
     <string name="title_perf_overlay_orientation">Performance stats layout</string>
-    <string name="summary_perf_overlay_orientation">Choose a horizontal row or vertical column.</string>
+    <string name="summary_perf_overlay_orientation">Classic: horizontal row or vertical column. HUD: applies to the Standard style while floating.</string>
+    <string name="title_perf_overlay_clock_format">Clock format</string>
+    <string name="summary_perf_overlay_clock_format">Choose the clock format. Enable Clock in Performance stats metrics first.</string>
+    <string name="perf_overlay_clock_format_system_minutes">System format, hours and minutes</string>
+    <string name="perf_overlay_clock_format_system_seconds">System format, including seconds</string>
+    <string name="perf_overlay_clock_format_24_minutes">24-hour format, hours and minutes</string>
+    <string name="perf_overlay_clock_format_24_seconds">24-hour format, including seconds</string>
+    <string name="perf_overlay_clock_format_12_minutes">12-hour format, hours and minutes</string>
+    <string name="perf_overlay_clock_format_12_seconds">12-hour format, including seconds</string>
     <string name="title_perf_overlay_position">Performance stats position</string>
-    <string name="summary_perf_overlay_position">Place a horizontal layout at the top or bottom, or a vertical layout in a corner.</string>
-    <string name="title_reset_perf_overlay_position">Reset Performance Overlay Position</string>
-    <string name="summary_reset_perf_overlay_position">Reset performance overlay to preset position</string>
+    <string name="summary_perf_overlay_position">Initial position before you drag it. Classic: top/bottom or a corner. In portrait the HUD docks below the video when there is room.</string>
     <string name="title_perf_overlay_display_items">Performance stats metrics</string>
     <string name="summary_perf_overlay_display_items">Choose which stream, decoder, network, host, and device metrics to show.</string>
     <string name="title_perf_overlay_bg_opacity">Performance stats background opacity</string>
@@ -746,6 +838,15 @@
     <string name="about_dialog_bilibili_summary">Follow for release news and feature demos</string>
     <string name="about_dialog_handbook_action">Documentation</string>
     <string name="about_dialog_ecosystem_action">Ecosystem</string>
+    <string name="about_dialog_open_source_action">Licenses</string>
+    <string name="open_source_title">Open source licenses</string>
+    <string name="open_source_intro">Open source components included with this app and their licenses</string>
+    <string name="open_source_back">Back</string>
+    <string name="open_source_component_details">Component details</string>
+    <string name="open_source_version">Version: %1$s</string>
+    <string name="open_source_license">License: %1$s</string>
+    <string name="open_source_project">Project: %1$s</string>
+    <string name="open_source_license_text">Full license text</string>
     <string name="about_dialog_ecosystem_title">AlkaidLab Ecosystem</string>
     <string name="about_dialog_ecosystem_lead">From the host to phones, tablets, TVs, and desktops, choose the client that fits your platform.</string>
     <string name="about_dialog_ecosystem_footer">Projects open in a secure external browser.</string>
@@ -791,15 +892,7 @@
     <string name="resolution_1080p">1080p</string>
     <string name="resolution_1440p">1440p</string>
     <string name="resolution_4k">4K</string>
-    <string name="title_show_low_resolution_presets">Show low-bandwidth resolutions</string>
-    <string name="summary_show_low_resolution_presets">Add 360p and 480p compatibility options for very slow networks and lower-end devices.</string>
 
-    <string name="fps_30">30 FPS</string>
-    <string name="fps_60">60 FPS</string>
-    <string name="fps_90">90 FPS</string>
-    <string name="fps_120">120 FPS</string>
-    <string name="fps_144">144 FPS</string>
-    <string name="fps_165">165 FPS</string>
 
     <string name="audioconf_stereo">Stereo</string>
     <string name="audioconf_51surround">5.1 Surround Sound</string>
@@ -807,7 +900,8 @@
     <string name="audioconf_714surround">7.1.4 Surround Sound (Atmos)</string>
 
     <string name="videoformat_auto">Automatic (Recommended)</string>
-    <string name="videoformat_av1always">Prefer AV1 (Experimental)</string>
+    <string name="videoformat_pyrowave">PyroWave (Experimental, no frame generation)</string>
+    <string name="videoformat_av1always">Prefer AV1</string>
     <string name="videoformat_hevcalways">Prefer HEVC</string>
     <string name="videoformat_h264always">Prefer H.264</string>
 
@@ -832,7 +926,7 @@
     <string name="mic_permission_required">Microphone permission required</string>
     
     <!-- Screen position settings -->
-    <string name="category_screen_position_settings">Encoding &amp; HDR</string>
+    <string name="category_screen_position_settings">Video</string>
     <string name="title_screen_position">Stream image position</string>
     <string name="summary_screen_position">Anchor an unscaled stream image when it does not fill the display.</string>
     <string name="title_screen_offset_x">Horizontal image offset</string>
@@ -842,23 +936,27 @@
     
     <!-- Crown feature area -->
     <string name="category_crown_features">Crown</string>
-    <string name="title_crown_super_features">Enable Crown profiles</string>
-    <string name="summary_crown_super_features">Switch on-screen buttons, quick actions, touch mode, and feedback settings together as named profiles.</string>
-    <string name="title_export_super_config">Export Configuration</string>
+    <string name="title_crown_super_features">Crown profiles enabled</string>
+    <string name="summary_crown_super_features">A virtual on-screen button solution. Switch on-screen buttons, quick actions, touch mode, and vibration feedback settings together as named profiles.</string>
     <string name="summary_export_super_config">Export custom button and streaming settings configuration file</string>
     <string name="title_import_super_config">Import Configuration</string>
     <string name="summary_import_super_config">Import custom button and streaming settings configuration file</string>
-    <string name="title_merge_super_config">Merge Configuration</string>
     <string name="summary_merge_super_config">Merge new configuration buttons into existing configuration</string>
     <string name="title_crown_config_management">Manage Crown profiles</string>
-    <string name="summary_crown_config_management">Create, select, import, export, or merge on-screen control and touch profiles.</string>
+    <string name="summary_crown_config_management">Select, import, export, or merge profiles here. Create a profile during a stream under Crown → Switch Config → Layout.</string>
+    <string name="crown_profile_created">Created %1$s. Select it to switch profiles.</string>
+    <string name="summary_crown_config_management_with_count">%1$d profiles ready to switch</string>
+    <string name="summary_crown_enabled_state">%1$s · %2$d controls · ready for the current stream</string>
+    <string name="summary_crown_current_profile">The profile used when Crown input is enabled.</string>
+    <string name="summary_crown_current_profile_empty">No Crown profile selected yet.</string>
+    <string name="summary_crown_store_view">Browse layouts, previews, and community profiles.</string>
+    <string name="title_crown_import_package">Import a Crown package</string>
+    <string name="summary_crown_import_package">Restore a shared Crown package from this device.</string>
     <string name="crown_config_action_import">Import Configuration</string>
     <string name="crown_config_action_export">Export Configuration</string>
     <string name="crown_config_action_import_legacy">Import Legacy .mdat</string>
-    <string name="crown_config_action_export_legacy">Export Legacy .mdat</string>
-    <string name="crown_config_action_merge">Merge Configuration</string>
     <string name="crown_config_no_profiles">No Crown profiles available</string>
-    <string name="title_crown_store_view">Crown</string>
+    <string name="title_crown_store_view">Crown Market</string>
     <string name="crown_store_tab_store">Crown Market</string>
     <string name="crown_store_tab_mine">My Crowns</string>
     <string name="crown_store_store_summary">Browse Crown layouts shared on GitHub. Pick one you like and bring it home.</string>
@@ -870,9 +968,23 @@
     <string name="crown_store_profile_active">Active</string>
     <string name="crown_store_legacy_tool_summary">Restore a Crown profile from a legacy .mdat file.</string>
     <string name="crown_store_action_open">Open</string>
+    <string name="crown_store_action_edit">Edit</string>
     <string name="crown_store_action_import_package">Import package</string>
     <string name="crown_store_action_refresh">Refresh</string>
-    <string name="crown_store_action_import_profile">Bring Home</string>
+    <string name="crown_store_search_hint">Search crowns</string>
+    <string name="crown_store_clear_search">Clear search</string>
+    <string name="crown_store_sort_by">Sort: %1$s</string>
+    <string name="crown_store_sort_store_order">Store order</string>
+    <string name="crown_store_sort_newest">Recently updated</string>
+    <string name="crown_store_sort_oldest">Oldest updated</string>
+    <string name="crown_store_sort_name_asc">Name A–Z</string>
+    <string name="crown_store_sort_name_desc">Name Z–A</string>
+    <string name="crown_store_results_count">%1$d crowns</string>
+    <string name="crown_store_card_game">Game: %1$s</string>
+    <string name="crown_store_card_author">By %1$s</string>
+    <string name="crown_store_no_search_results">No matching crowns</string>
+    <string name="crown_store_try_another_search">Try another name, game, author, or tag.</string>
+    <string name="crown_store_action_import_profile">Import profile</string>
     <string name="crown_store_action_report_profile">Report</string>
     <string name="crown_store_action_edit_publish">Add Details and Submit</string>
     <string name="crown_store_action_publish_profile">Submit</string>
@@ -883,9 +995,9 @@
     <string name="crown_store_action_back">Back</string>
     <string name="crown_store_empty_state_title">No crowns here yet</string>
     <string name="crown_store_empty_state_message">Once a profile is merged into the GitHub Store repo, it will pop up here.</string>
-    <string name="crown_store_my_empty_message">No local profiles yet. Import or create a Crown profile and it will appear here.</string>
+    <string name="crown_store_my_empty_message">Import a profile here, or start a stream and open Crown → Switch Config → Layout to create one.</string>
     <string name="crown_store_local_tools">Local toolkit</string>
-    <string name="crown_store_local_profile_id">Local ID: %1$s</string>
+    <string name="crown_store_action_use_profile">Use this profile</string>
     <string name="crown_store_layout_basis">Fit: %1$s</string>
     <string name="crown_store_layout_orientation_landscape">landscape</string>
     <string name="crown_store_layout_orientation_portrait">portrait</string>
@@ -896,9 +1008,23 @@
     <string name="message_crown_store_layout_mismatch">Fit: this Crown was tuned for %1$s. Your screen is %2$s, so buttons may need a tiny nudge after import.</string>
     <string name="action_crown_store_continue_import">Import Anyway</string>
     <string name="crown_store_updated_at">Last updated: %1$s</string>
-    <string name="crown_store_action_browse">Visit Crown Store</string>
-    <string name="crown_store_action_publish">Submit to Crown Store</string>
+    <string name="crown_store_detail_ready">Ready to import</string>
+    <string name="crown_store_detail_elements">Layout contents</string>
+    <string name="crown_store_detail_element_count">%1$d controls</string>
+    <string name="crown_store_detail_loading">Reading layout preview…</string>
+    <string name="crown_store_preview_loading">Loading preview…</string>
+    <string name="crown_store_preview_failed">Preview unavailable</string>
+    <string name="crown_store_preview_retry">Retry preview</string>
+    <string name="crown_store_preview_empty">No controls</string>
+    <string name="crown_store_detail_compatibility">Compatibility</string>
+    <string name="crown_store_detail_compatibility_match">Fits this screen</string>
+    <string name="crown_store_detail_compatibility_mismatch">Needs a small adjustment</string>
+    <string name="crown_store_detail_compatibility_unknown">Screen fit is unknown</string>
+    <string name="crown_store_detail_share_package">Share package</string>
+    <string name="crown_store_detail_share_package_value">Crown package (.crown)</string>
+    <string name="crown_store_action_publish">Submit for review</string>
     <string name="crown_store_source_label">Crown Store: %1$s</string>
+    <string name="label_crown_share_source">Source</string>
     <string name="title_crown_store_publish_metadata">Introduce this profile</string>
     <string name="title_crown_store_github_authorization">Connect GitHub first</string>
     <string name="title_crown_store_publish_success">Store PR sent</string>
@@ -926,10 +1052,10 @@
     <string name="action_open_pull_request">Open pull request</string>
     <string name="crown_share_action_import">Import Share Package</string>
     <string name="crown_share_action_import_url">Import from Link</string>
-    <string name="crown_share_action_export">Export Share Package</string>
     <string name="crown_share_install_as_new">Install as New</string>
     <string name="crown_share_merge_into_existing">Merge into Existing</string>
     <string name="crown_share_unknown_value">Unknown</string>
+    <string name="message_crown_share_import_preview_only">Only Crown profile data will be changed.</string>
     <string name="crown_share_source_link">Link</string>
     <string name="crown_share_source_link_host">Link: %1$s</string>
     <string name="hint_crown_share_import_url">GitHub raw, Gist, or Pages URL</string>
@@ -937,7 +1063,7 @@
     <string name="message_crown_share_import_preview">Ready to import this Crown:\nName: %1$s\nCreator: %2$s\nGame: %3$s\nSource: %4$s\nPayload version: %5$d\nButtons/elements: %6$d\nSettings: %7$d\n\nOnly Crown profile data will be changed.</string>
     <string name="toast_crown_share_export_success">Crown share package packed</string>
     <string name="toast_crown_share_export_failed">Could not export Crown share package</string>
-    <string name="toast_crown_share_import_success">Crown profile installed</string>
+    <string name="toast_crown_share_import_success">Profile imported. Open its menu in My Crowns to use it.</string>
     <string name="toast_crown_share_merge_success">Crown profile merged in</string>
     <string name="toast_crown_share_import_failed">Could not import Crown share package</string>
     <string name="toast_crown_share_url_invalid">Enter a valid HTTP or HTTPS link</string>
@@ -946,6 +1072,7 @@
     <string name="toast_crown_store_loading">Checking Crown Store</string>
     <string name="toast_crown_store_empty">Crown Store is still empty</string>
     <string name="toast_crown_store_failed">Could not open Crown Store</string>
+    <string name="crown_store_load_error">Could not load profiles. Check your connection and try again.</string>
     <string name="toast_crown_store_profile_failed">This Crown profile did not import</string>
     <string name="toast_crown_store_publish_started">Sending Crown profile to GitHub</string>
     <string name="toast_crown_store_github_connected">GitHub is connected for Crown Store submissions</string>
@@ -984,15 +1111,31 @@
     <string name="game_menu_configure_crown_function">Open Crown with Back</string>
     <string name="crown_control_visibility_subtitle">Keep the on-screen buttons out of the way</string>
     <string name="crown_control_touch_subtitle">Pause or resume touch input</string>
-    <string name="crown_control_profiles_subtitle">Switch saved button and touch profiles</string>
+    <string name="crown_control_profiles_subtitle">Switch the current button, touch, and vibration feedback profile</string>
     <string name="crown_control_layout_subtitle">Move and resize the on-screen buttons</string>
     <string name="crown_control_back_key_subtitle">Use Back to reopen this Crown panel</string>
     <string name="toast_elements_visible">Buttons shown</string>
     <string name="toast_elements_hidden">Buttons hidden</string>
     <string name="toast_back_key_menu_switch_1">Exited Crown configuration</string>
     <string name="toast_back_key_menu_switch_2">Entered Crown configuration</string>
-    <string name="game_menu_edit_mode">Button Layout</string>
-    <string name="game_menu_configure_settings">Crown Profiles</string>
+    <string name="game_menu_edit_mode">Edit Button Layout</string>
+    <string name="game_menu_configure_settings">Switch Config</string>
+    <string name="crown_menu_current_profile">Current profile</string>
+    <string name="crown_menu_profile_summary">%1$s · %2$d controls</string>
+    <string name="crown_menu_profile_hint">Landscape 16:9 · ready for this stream</string>
+    <string name="crown_menu_change_profile">Switch</string>
+    <string name="crown_menu_quick_controls">Quick controls</string>
+    <string name="crown_menu_touch_input">Touch input</string>
+    <string name="crown_menu_touch_input_summary">Touchpad and mouse pointer</string>
+    <string name="crown_menu_vibration">Vibration feedback</string>
+    <string name="crown_menu_vibration_summary">Device and button vibration</string>
+    <string name="crown_menu_current_plan">Current setup</string>
+    <string name="crown_config_segment_layout">Layout</string>
+    <string name="crown_config_segment_touch">Touch</string>
+    <string name="crown_config_segment_feedback">Vibration</string>
+    <string name="crown_menu_settings_summary">Touch sensitivity, wheel speed, and feedback</string>
+    <string name="crown_menu_exit_crown">Disable Crown</string>
+    <string name="crown_menu_edit_layout">Edit layout</string>
     
     <!-- External display -->
     <string name="title_use_external_display">Send stream to external display</string>
@@ -1071,7 +1214,81 @@
     <string name="tip_hdr_colors">💡 Tip: Adjusting resolution can balance quality and performance, find the perfect settings~</string>
     <string name="tip_touch_modes">💡 Tip: You can switch touch modes in the game menu. Enhanced multi-touch is suitable for mobile games, trackpad mode is great for office work. Find the operation method that suits you best~</string>
     <string name="tip_custom_keys">💡 Tip: You can add custom key combinations, like Ctrl+Shift+Esc to quickly open Task Manager, making operations more convenient~</string>
-    <string name="tip_performance_overlay">💡 Tip: The performance overlay can be dragged to any position, double-tap to switch between horizontal and vertical layouts, and click on various metrics to view detailed explanations~</string>
+    <string name="tip_performance_overlay">💡 Tip: customize the performance overlay and its gestures in the game menu.</string>
+    <string name="title_perf_overlay_style">Overlay style</string>
+    <string name="perf_overlay_style_mini">Mini</string>
+    <string name="perf_overlay_style_standard">Standard</string>
+    <string name="perf_overlay_style_detailed">Detailed</string>
+    <string name="perf_overlay_style_classic">Classic</string>
+    <string name="game_menu_perf_overlay_style">Overlay style</string>
+    <string name="game_menu_perf_metrics">Display metrics</string>
+    <string name="game_menu_perf_gestures">Gestures</string>
+    <string name="game_menu_perf_gestures_full">Full</string>
+    <string name="game_menu_perf_gestures_long_only">Long press</string>
+    <string name="game_menu_perf_gestures_custom">Current gesture settings are custom</string>
+    <string name="game_menu_perf_moon">Moon phase</string>
+    <string name="game_menu_perf_position_reset">Reset position</string>
+    <string name="game_menu_perf_orientation_fixed">This style has a fixed layout. The selected direction applies in Standard style.</string>
+    <string name="game_menu_perf_orientation_docked">The selected direction applies when the overlay is no longer docked.</string>
+    <string name="game_menu_perf_orientation_portrait">The layout is always vertical in portrait.</string>
+    <string name="perf_hud_style_changed">Switched to %1$s.</string>
+    <string name="perf_hud_long_press_hint">Long-press a metric to see what it means.</string>
+    <string name="perf_hud_hint">💡 Tip: customize the performance overlay and its gestures in the game menu.</string>
+    <string name="perf_hud_dock_orientation_hint">The selected layout will apply when the overlay is no longer docked.</string>
+    <string name="tip_performance_overlay_classic">💡 Tip: customize the performance overlay and its gestures in the game menu.</string>
+    <string name="perf_hud_label_one_percent_low" formatted="false">1%L</string>
+    <string name="perf_hud_label_latency">Latency</string>
+    <string name="perf_hud_label_latency_chain">Latency chain (est.)</string>
+    <string name="perf_hud_label_network">Net</string>
+    <string name="perf_hud_label_host">Host</string>
+    <string name="perf_hud_label_decode">Decode</string>
+    <string name="perf_hud_label_render">Render</string>
+    <string name="perf_hud_label_loss">Loss</string>
+    <string name="perf_hud_label_bandwidth">Bandwidth</string>
+    <string name="perf_hud_label_battery">Battery</string>
+    <string name="perf_hud_label_decoder">Decoder</string>
+    <string name="perf_hud_label_resolution">Stream</string>
+    <string name="perf_hud_label_clock">Time</string>
+    <string name="perf_hud_label_fps_history">FPS history</string>
+    <string name="perf_hud_drain_per_hour">%.0f%%/h</string>
+    <string name="perf_hud_mood_warming_up">🌙 Warming up, please wait.</string>
+    <string name="perf_hud_mood_smooth">Full frames and smooth playback.</string>
+    <string name="perf_hud_mood_full_moon">Full moon blessing, full frames ♡</string>
+    <string name="perf_hud_mood_hot_decode">🥵 Decoder load is high.</string>
+    <string name="perf_hud_mood_lossy">📶 The network is dropping packets.</string>
+    <string name="perf_hud_mood_fps_drop">Frame rate is dropping.</string>
+    <string name="perf_hud_mood_laggy">🐢 Network latency is high.</string>
+    <string name="perf_hud_mood_low_battery">🔋 Battery is low. Please charge soon.</string>
+    <string name="perf_latency_chain_title">⛓️ Latency chain (estimate)</string>
+    <string name="perf_latency_chain_content">Network (RTT / 2): %1$s\nHost processing: %2$s\nDecode: %3$s\nRender: %4$s\n────────\nTotal ≈ %5$s\n\nThis adds up each stage and is an estimate, not a measured button-to-photon latency. The network stage uses half the round-trip time as a one-way approximation.\n\n🥵 shows up when decoding takes 15 ms or more: lower the resolution or switch codecs.\n🧋 means the host did not report its processing time; a host with Ver.V+ support fills it in.</string>
+    <string name="perf_latency_chain_no_host">🧋 not reported</string>
+    <string name="perf_diag_title">🍥 Stream check-up</string>
+    <string name="perf_diag_line_fps">Frame rate: %1$s / %2$d FPS</string>
+    <string name="perf_diag_line_loss">Packet loss: %1$s</string>
+    <string name="perf_diag_line_rtt">Network RTT: %1$d ms (±%2$d)</string>
+    <string name="perf_diag_line_decode">Decode: %1$s</string>
+    <string name="perf_diag_line_battery">Battery: %1$d%%</string>
+    <string name="perf_diag_tip_fps">Target frame rate is not reached. Lower the resolution or frame rate, and check whether the game itself is dropping frames on the host.</string>
+    <string name="perf_diag_tip_loss">Packet loss is high. Use 5 GHz Wi‑Fi or Ethernet, get closer to the router, or lower the bitrate.</string>
+    <string name="perf_diag_tip_rtt">🐢 Latency is high. Avoid 2.4 GHz and Wi‑Fi repeaters; for remote play, pick a closer network route.</string>
+    <string name="perf_diag_tip_decode">🥵 Decoder load is high. Switch to HEVC/AV1 or lower the resolution, and close background apps.</string>
+    <string name="perf_diag_tip_battery">🔋 Battery is nearly empty. Please charge soon.</string>
+    <string name="perf_diag_all_good">Everything looks normal. Enjoy your game.</string>
+    <string name="perf_diag_footer">💡 Adjust the performance overlay and gestures in the return menu.</string>
+    <string name="perf_diag_moon_button">%1$s Tonight\'s moon</string>
+    <string name="perf_hud_fps_row_rx">Rx Received</string>
+    <string name="perf_hud_fps_row_rd">Rd Rendered</string>
+    <string name="perf_hud_fps_row_fg">FG Frame gen</string>
+    <string name="perf_hud_fps_verdict_ok">Rx and Rd are both maxed out. This run is stable.</string>
+    <string name="perf_hud_fps_verdict_remote">Rx isn\'t full, so the host or network isn\'t sending enough frames. Not your device\'s fault~</string>
+    <string name="perf_hud_fps_verdict_local">Frames arrive fine but Rd drops, so this device cannot keep up decoding and rendering.</string>
+    <string name="perf_hud_fps_verdict_surplus">The host sends more frames than get shown. Extras are skipped and the picture is unaffected.</string>
+    <string name="perf_hud_fps_info" formatted="false">The frame-rate group on the HUD shows Rd, Rx and FG. The mini capsule and the big number show Rd, the frames actually drawn on screen.\n\nReading the rows above:\n• Rx Received: frames sent by the host. Grey when fine, yellow or red when the host falls short\n• Rd Rendered: frames shown after decoding\n• FG Frame gen: only appears with frame generation on\n\nRd colors vs target:\n• Green: 95% and up\n• Yellow: 80–95%\n• Red: below 80%\n\n💡 Streaming 101: low Rx means check the host and network; full Rx but low Rd means local decoding~</string>
+    <string name="perf_hud_network_latency_info">RTT on the HUD is the round trip between host and device. The ± part is jitter, smaller is steadier.\n\nColors:\n• Green: under 40 ms\n• Yellow: 40–80 ms\n• Red: 80 ms and up, the mood turns into 🐢\n\nBandwidth:\n• Only shown in Detailed and the docked card\n• The current real transfer rate of the video stream\n\n💡 Streaming 101: the latency chain uses half the RTT as the one-way network stage~</string>
+    <string name="perf_hud_decode_latency_info">Decode on the HUD is how long this device\'s hardware decoder takes per frame.\n\nColors:\n• Green: shorter than one frame (about 8.3 ms at 120 FPS)\n• Yellow: longer than one frame but under 15 ms, frames start to lag\n• Red: 15 ms and up, with a 🥵 attached\n\nFactors:\n• Resolution and codec, HEVC and AV1 are usually lighter\n• Device heat and background load\n\n💡 Streaming 101: under 10 ms, leave decoding alone and look at frame rate and quality instead~</string>
+    <string name="perf_hud_host_latency_info">Host on the HUD is the time the host spends on one frame (capture plus encode), reported by the host.\n\nReference:\n• Under 5 ms: the host is relaxed\n• 5–10 ms: normal\n• Over 10 ms: the host is busy, check the game or background apps\n\nWhat\'s 🧋:\n• Shown when the host doesn\'t report this, so grab a milk tea\n• A host with Ver.V+ support fills it in ♡</string>
+    <string name="perf_hud_packet_loss_info" formatted="false">Loss on the HUD is the share of video packets the network dropped recently.\n\nColors:\n• Green: under 1%\n• Yellow: 1–5%, occasional artifacts or hitches\n• Red: 5% and up, the mood turns into 📶\n\nFactors:\n• Wi‑Fi signal and band, 2.4GHz drops the most\n• Router performance\n• Bitrate above what the network can carry\n\n💡 Long-press the moon for a stream check-up and suggested fixes.</string>
+    <string name="perf_hud_one_percent_low_info" formatted="false">1%L on the HUD is the frame rate of the slowest 1% of frames. It catches micro-stutter the average hides.\n\nHow it\'s computed:\n• Record each frame\'s render interval\n• Take the 99th percentile, the slowest 1%\n• Convert to FPS: 1000 ÷ that interval\n\nColors vs target:\n• Green: 85% and up\n• Yellow: 65–85%, occasional hitches\n• Red: below 65%, clear stutter\n\n💡 Streaming 101: full average FPS but low 1%L usually means network jitter or a host hiccup~</string>
     <string name="tip_audio_config">💡 Tip: Enabling Dolby Atmos or DTS:X provides a more immersive audio experience, and you need to enable the system equalizer for the best effect~</string>
     <string name="tip_external_display">💡 Tip: When connecting an external display, you can choose to display the stream on the external display in settings, making big screen gaming even more enjoyable~</string>
     <string name="tip_virtual_display">💡 Tip: Virtual display function can create independent display spaces, especially suitable for multi-tasking scenarios, making streaming more flexible~</string>
@@ -1096,7 +1313,7 @@
     <string name="game_menu_touch_mode_native_mouse_summary">For Bluetooth, USB mice, and keyboard touchpads</string>
     <string name="game_menu_touch_mode_ds5">DS5 touchpad</string>
     <string name="game_menu_touch_mode_ds5_short">DS5</string>
-    <string name="game_menu_touch_mode_ds5_summary">Screen becomes a DualSense touchpad; tap or firm press to click</string>
+    <string name="game_menu_touch_mode_ds5_summary">A zone acts as the DualSense pad while the rest stays multi-touch. Double-tap to click; hold the second tap to hold the button. Firm press also clicks; drag edges to resize.</string>
     <string name="game_menu_touch_mode_primary_group">Primary input mode (choose one)</string>
     <string name="game_menu_touch_mode_compatible_group">Compatible options</string>
     <string name="game_menu_touch_pointer_speed">Pointer-zone speed</string>
@@ -1135,7 +1352,7 @@
     <string name="toast_touch_mode_native_mouse_on">Native mouse pointer enabled</string>
 
     <!-- 本地鼠标模式预设 -->
-    <string name="title_list_native_mouse_mode_preset">Control method preset</string>
+    <string name="title_list_native_mouse_mode_preset">Pointer control mode</string>
     <string name="summary_list_native_mouse_mode_preset">Choose between a split touch/pointer layout, direct pointer positioning, relative touchpad movement, or captured external-mouse input.</string>
     <string name="native_mouse_mode_preset_enhanced">Split direct touch (touch + pointer zones)</string>
     <string name="native_mouse_mode_preset_classic">Direct pointer positioning</string>
@@ -1164,6 +1381,21 @@
     <string name="keyboard_picker_num_description">Numeric keypad</string>
     <string name="keyboard_key_right_win" translatable="false">R-Win</string>
     <string name="keyboard_key_menu" translatable="false">Menu</string>
+    <string name="crown_key_mouse_left_short">L</string>
+    <string name="crown_key_mouse_middle_short">M</string>
+    <string name="crown_key_mouse_right_short">R</string>
+    <string name="crown_key_scroll_up_short">WU</string>
+    <string name="crown_key_scroll_down_short">WD</string>
+    <string name="crown_key_dpad_up_short">Up</string>
+    <string name="crown_key_dpad_down_short">Down</string>
+    <string name="crown_key_dpad_left_short">Left</string>
+    <string name="crown_key_dpad_right_short">Right</string>
+    <string name="crown_key_start_short">Start</string>
+    <string name="crown_key_guide_short">Guide</string>
+    <string name="crown_key_back_short">Back</string>
+    <string name="crown_key_guide_description">Native controller Guide/Home button</string>
+    <string name="crown_key_left_stick_description">Left stick axis</string>
+    <string name="crown_key_right_stick_description">Right stick axis</string>
 
     <!-- 删除自定义按键对话框 -->
     <string name="dialog_title_select_keys_to_delete">Select Custom Keys to Delete</string>
@@ -1248,25 +1480,33 @@
 
     <!-- App Last Settings strings -->
     <string name="app_last_settings_title">Last Settings</string>
-    <string name="app_last_settings_none">No last settings</string>
-    <string name="app_last_settings_use_checkbox">Use last settings</string>
-    <string name="app_last_settings_apply_success">Applied last settings</string>
     <string name="app_last_settings_start_with_last">Started with last settings</string>
+    <string name="app_last_settings_reuse">Reuse</string>
+    <string name="app_last_settings_reuse_description">Reuse last settings when launching</string>
+    <string name="app_last_settings_pill_description">Last settings, %1$s, %2$s</string>
+    <string name="app_last_settings_expand">Show details</string>
+    <string name="app_last_settings_collapse">Hide details</string>
+    <string name="app_last_settings_row_video">Video</string>
+    <string name="app_last_settings_row_encoding">Encoding</string>
+    <string name="app_last_settings_row_audio">Audio</string>
+    <string name="app_last_settings_row_input">Input</string>
+    <string name="app_last_settings_row_cards">Menu cards</string>
+    <string name="app_last_settings_hdr_on">HDR on</string>
+    <string name="app_last_settings_hdr_off">HDR off</string>
+    <string name="app_last_settings_mic_on">Mic on, %1$d kbps</string>
+    <string name="app_last_settings_mic_off">Mic off</string>
+    <string name="app_last_settings_native_mouse_on">Native mouse</string>
+    <string name="app_last_settings_cards_none">No cards enabled</string>
+    <string name="app_last_settings_scale">Scale %1$d%%</string>
+    <string name="app_last_settings_card_bitrate">Bitrate</string>
+    <string name="app_last_settings_card_display">Display</string>
+    <string name="app_last_settings_card_audio_haptics">Audio haptics</string>
+    <string name="app_last_settings_card_gyro">Gyro</string>
+    <string name="app_last_settings_card_quick_key">Quick keys</string>
+    <string name="app_last_settings_card_waveform">Waveform</string>
 
     <!-- Setting detail strings -->
-    <string name="setting_resolution">Resolution: %1$dx%2$d</string>
-    <string name="setting_fps">Frame Rate: %1$dfps</string>
-    <string name="setting_bitrate">Bitrate: %1$dkbps</string>
-    <string name="setting_scale">Scale: %1$d%%</string>
-    <string name="setting_format">Video Codec: %1$s</string>
-    <string name="setting_hdr_enabled">HDR: Enabled</string>
-    <string name="setting_mic_enabled">Microphone: %1$dkbps</string>
-    <string name="setting_native_mouse_enabled">Native Mouse: Enabled</string>
     <string name="setting_gyro_sensitivity">Gyroscope: %1$.1fx</string>
-    <string name="setting_bitrate_card_enabled">Bitrate Card: Enabled</string>
-    <string name="setting_audio_haptics_card_enabled">Audio Haptics Card: Enabled</string>
-    <string name="setting_gyro_card_enabled">Gyro Card: Enabled</string>
-    <string name="setting_QuickKey_card_enabled">Special key card: Activate</string>
 
     <!-- Time format strings -->
     <string name="time_just_now">Just now</string>
@@ -1282,7 +1522,7 @@
     <string name="image_download_failed_with_error">Image download failed: %1$s</string>
     <string name="image_not_loaded_please_retry">Image not loaded, please try again later</string>
     <string name="image_invalid">Invalid image</string>
-    <string name="image_saved_successfully">Image successfully saved to system directory (Picture/setu)</string>
+    <string name="image_saved_successfully">Image successfully saved to system directory (Pictures/vplus)</string>
     <string name="image_save_failed_with_error">Image save failed: %1$s</string>
     <string name="config_save_failed">Configuration save failed</string>
     <string name="scene_config_applied">Applied scene %1$d configuration: %2$dx%3$d@%4$dFPS %5$.2fMbps %6$s HDR %7$s</string>
@@ -1302,6 +1542,7 @@
     <string name="pcview_theme_light">Light</string>
     <string name="pcview_theme_dark">Dark</string>
     <string name="pcview_theme_applied">Theme set to %1$s</string>
+
     <string name="pcview_press_back_again_to_exit">Press Back again to exit</string>
     <string name="save_to_scene">Save to Scene %1$d</string>
     <string name="overwrite_current_config">Overwrite current configuration?</string>
@@ -1323,15 +1564,22 @@
 
     <string name="game_menu_toggle_remote_mouse">Show/Hide Remote Mouse</string>
     <string name="toast_remote_mouse_toast">Remote mouse displayed/hidden</string>
+    <string name="toast_absolute_mouse_mode_enabled">Absolute mouse mode enabled</string>
+    <string name="toast_relative_mouse_mode_enabled">Relative mouse mode enabled</string>
     <string name="notification_channel_name">Streaming backend service</string>
     <string name="notification_channel_desc">Keep the connection active when Moonlight is running in the background</string>
 
     <!-- Output Buffer Queue Limit -->
     <string name="title_seekbar_output_buffer_queue_limit">Decoded frame queue</string>
-    <string name="summary_seekbar_output_buffer_queue_limit">Controls the maximum number of decoded frames that can be queued before rendering. Lower values reduce latency but may cause frame drops. Higher values improve smoothness but increase latency. ⚠️ Setting to 1 may cause crashes on some devices. Default: 2</string>
+    <string name="summary_seekbar_output_buffer_queue_limit">Automatic senses subtle shifts in the rhythm of your stream and adapts for smooth motion and responsive controls.\nA fixed limit of 1 frame may cause unstable playback on some devices.</string>
     <string name="suffix_seekbar_output_buffer_queue_limit">frames</string>
     <string name="title_force_mtk_max_operating_rate">Force MediaTek decoder maximum rate (Experimental)</string>
     <string name="summary_force_mtk_max_operating_rate">Compatibility override for MediaTek decoders only. It may reduce latency on some devices, but can cause severe delay on others. Leave off unless testing a known MediaTek decoder issue.</string>
+    <string name="title_hevc_low_latency_mode">HEVC low-latency decoding</string>
+    <string name="summary_hevc_low_latency_mode">Auto uses compatibility settings for Amlogic HEVC decoders. On restores low-latency options; Off uses compatibility settings for all HEVC and Dolby Vision streams. Compatibility settings may increase decoding latency.</string>
+    <string name="hevc_low_latency_auto">Auto</string>
+    <string name="hevc_low_latency_on">On</string>
+    <string name="hevc_low_latency_off">Off</string>
 
     <!-- Frame Generation -->
     <string name="title_developer_unlock">Unlock developer features</string>
@@ -1360,7 +1608,7 @@
     <string name="summary_framegen_enabled">Generate extra frames on the phone for smoother streaming. For 120 Hz output, set stream FPS to 60; values above half of the target refresh rate will not improve frame generation.</string>
     <string name="summary_framegen_enabled_locked">Unlock developer features first to enable frame generation.</string>
     <string name="summary_framegen_enabled_needs_dll">Import the frame generation engine file first, then enable this for your next stream.</string>
-    <string name="title_framegen_adaptive_enabled">Weak-network frame fill</string>
+    <string name="title_framegen_adaptive_enabled">Compensate for dropped frames</string>
     <string name="summary_framegen_adaptive_enabled">During packet loss or unstable frame delivery, use frame generation to stay near the current target FPS. This does not require setting stream FPS to 60.</string>
     <string name="title_framegen_quality_preset">Frame generation quality</string>
     <string name="summary_framegen_quality_preset">Scale frame generation resolution from the stream size.</string>
@@ -1387,10 +1635,10 @@ Tap again to replace it.</string>
     <string name="title_framegen_internal_width">Custom render scale</string>
     <string name="summary_framegen_internal_width">Advanced tuning for the internal frame generation scale. Lower values improve stability; higher values improve detail.</string>
     <string name="suffix_framegen_scale">x</string>
-    <string name="title_framegen_slow_threshold_ms">Smoothness protection</string>
-    <string name="summary_framegen_slow_threshold_ms">Custom mode only. Moonlight V+ falls back to direct rendering when frame generation gets too slow. Default: 18 ms.</string>
-    <string name="title_framegen_present_real_first">Motion cadence fallback</string>
-    <string name="summary_framegen_present_real_first">Custom troubleshooting option. Leave off unless motion looks uneven.</string>
+    <string name="title_framegen_slow_threshold_ms">Fallback threshold</string>
+    <string name="summary_framegen_slow_threshold_ms">Fall back to direct rendering when frame generation remains slower than this threshold. Lower values trigger fallback sooner. Custom mode only; default: 18 ms.</string>
+    <string name="title_framegen_present_real_first">Present real frames first</string>
+    <string name="summary_framegen_present_real_first">Present the real frame before the generated frame. Try this only if motion looks uneven; off by default.</string>
     <string name="unpaired_devices_shown">Unpaired devices shown</string>
     <string name="unpaired_devices_hidden">Unpaired devices hidden</string>
     <string name="new_unpaired_device_shown">New unpaired device detected, showing unpaired devices</string>
@@ -1400,12 +1648,37 @@ Tap again to replace it.</string>
     <string name="menu">Menu</string>
     <string name="settings_search_hint">Search settings…</string>
     <string name="settings_search_close">Close search</string>
+    <string name="settings_search_clear">Clear search</string>
     <string name="settings_search_no_results">No matching settings</string>
-    <string name="game_menu_change_resolution">Resolution</string>
-    <string name="game_menu_resolution_current">%1$s (Current)</string>
-    <string name="game_menu_resolution_custom">%1$s (Custom)</string>
-    <string name="game_menu_resolution_custom_current">%1$s (Custom, Current)</string>
-    <string name="game_menu_resolution_restarting">Resolution set to %1$s. Restarting the stream...</string>
+    <string name="settings_search_open_category">View in category</string>
+    <string name="settings_search_contains">Includes: %1$s</string>
+    <string name="settings_search_match_separator">", "</string>
+    <string name="game_menu_display_settings">Display settings</string>
+    <string name="display_settings_info">About display settings</string>
+    <string name="display_settings_help">Changing only the resolution first tries to keep the connection, with automatic reconnection if needed. Changing the frame rate or screen mode briefly reconnects the stream. Selecting the current value does not reconnect.\n\n⚠ marks frame rates above this device’s screen refresh rate.\n\nDisplay scaling changes the size of text and controls on the host. Release the slider to apply it without reconnecting. If the host needs more time or a display restart, a separate message will appear.</string>
+    <string name="display_settings_reconnecting">Reconnecting to apply display settings…</string>
+    <string name="display_settings_switch_hint">Resolution changes try to apply without disconnecting. If needed, the stream reconnects automatically. Frame rate and screen mode changes require a brief reconnect.</string>
+    <string name="resolution_switch_adjusting">Adjusting resolution…</string>
+    <string name="resolution_switch_target" translatable="false">%1$d × %2$d</string>
+    <string name="resolution_switch_reconnecting">Restoring stream…</string>
+    <string name="display_spec_resolution">Resolution</string>
+    <string name="display_spec_fps">Frame rate</string>
+    <string name="display_spec_screen">Screen</string>
+    <string name="display_scale_title">Display scaling</string>
+    <string name="display_scale_recommended">Recommended</string>
+    <string name="display_scale_applying">Applying %1$d%%…</string>
+    <string name="display_scale_load_failed">Unable to read display scaling</string>
+    <string name="display_scale_refresh">Reload</string>
+    <string name="display_scale_loading">Loading…</string>
+    <string name="display_scale_unknown">Unknown</string>
+    <string name="display_scale_unavailable">Unavailable</string>
+    <string name="display_scale_value">%1$d%%</string>
+    <string name="display_scale_value_recommended">%1$d%% · Recommended</string>
+    <string name="display_scale_content_description">Display scaling, %1$d%%</string>
+    <string name="display_scale_applied">Display scaling set to %1$d%%</string>
+    <string name="display_scale_applied_later">Display scaling accepted; the host will apply it shortly</string>
+    <string name="display_scale_restart_required">Display scaling changed; restart the host display to apply it</string>
+    <string name="display_scale_apply_failed">Couldn’t change display scaling</string>
     <string name="notification_content_streaming">Streaming in progress: %1$s (%2$s)</string>
 
     <!-- Audio Vibration Settings -->
@@ -1438,6 +1711,13 @@ Tap again to replace it.</string>
     <string name="toast_local_cursor_fallback">Using compatible cursor mode for this host</string>
 
     <!-- Special key mapping -->
+    <string name="title_shizuku_keyboard_accessibility">Enable keyboard accessibility with Shizuku</string>
+    <string name="summary_shizuku_keyboard_accessibility">When a stream starts, use an authorized Shizuku service to enable this app\'s keyboard accessibility service.</string>
+    <string name="title_shizuku_keyboard_authorization">Shizuku authorization</string>
+    <string name="summary_shizuku_not_installed">Install and start Shizuku first.</string>
+    <string name="summary_shizuku_not_running">Shizuku is not running.</string>
+    <string name="summary_shizuku_authorization_required">Tap to authorize.</string>
+    <string name="summary_shizuku_authorized">Authorized.</string>
     <string name="title_special_key_map">Moonlight keyboard shortcuts</string>
     <string name="summary_special_key_map">Maps Home to Esc, Esc+number/symbol to F1-F12, Esc+Q to stream menu, Android screenshot to Windows screenshot, Android prev/play-pause/next to F5/F10/F11.</string>
 
@@ -1469,19 +1749,12 @@ Tap again to replace it.</string>
     <string name="appview_background_mode_title">Background</string>
     <string name="appview_quick_settings_title">Quick Settings</string>
     <string name="appview_full_settings">Full Settings</string>
-    <string name="appview_screen_combination_title">Screen Combination</string>
     <string name="appview_open_screen_combination_picker">Open screen combination picker</string>
-    <string name="appview_screen_mode_host_short">Follow Host</string>
-    <string name="appview_screen_mode_noop_short">No Action</string>
-    <string name="appview_screen_mode_activate_short">Activate</string>
-    <string name="appview_screen_mode_primary_short">Primary</string>
-    <string name="appview_screen_mode_secondary_short">Secondary</string>
-    <string name="appview_screen_mode_exclusive_short">Exclusive</string>
     <string name="appview_display_selection_virtual">Virtual</string>
     <string name="appview_background_mode_artwork">App artwork</string>
     <string name="appview_background_mode_acrylic">Acrylic</string>
     <string name="appview_background_mode_soft_color">Soft color</string>
-    <string name="appview_display_selection_title">Display Selection</string>
+    <string name="appview_display_selection_title">Displays</string>
     <string name="appview_display_selection_default">Default</string>
 
 
@@ -1494,8 +1767,6 @@ Tap again to replace it.</string>
     <string name="layout_pc_view_cd_0a468">Scene 3</string>
     <string name="layout_pc_view_cd_94f3b">Scene 4</string>
     <string name="layout_pc_view_cd_4b18b">Scene 5</string>
-    <string name="layout_address_list_item_text_12b27">Local Network</string>
-    <string name="layout_address_list_item_cd_30f7d">Connect</string>
     <string name="layout_config_item_text_c8ce4">Rename</string>
     <string name="layout_config_item_text_2f4aa">Delete</string>
     <string name="layout_custom_dialog_text_c9831">Enable Crown</string>
@@ -1552,15 +1823,15 @@ Tap again to replace it.</string>
     <string name="layout_dlg_peer_info_item_text_9d9a3">Latency:</string>
     <string name="layout_dlg_peer_info_item_text_681b4">Traffic (Rx/Tx):</string>
     <string name="layout_game_menu_super_empty_text_a7970">No super commands yet</string>
-    <string name="layout_game_menu_super_empty_text_fac9d">Create super commands in Sunshine Foundation Edition.</string>
+    <string name="layout_game_menu_super_empty_text_fac9d">Create super commands in Foundation Sunshine.</string>
     <string name="game_menu_super_commands">Super Commands</string>
     <string name="layout_item_key_value_text_0952a">Section 1</string>
     <string name="layout_item_key_value_hint_dd44f">Section name, defaults to key name if empty</string>
     <string name="layout_item_page_super_menu_text_ce0e8">Edit Mode</string>
     <string name="layout_page_device_text_mmo">Move Only</string>
+    <string name="layout_page_device_text_dsc">DS5 Touchpad</string>
     <string name="layout_page_device_text_mmo_true_text">Mouse movement only</string>
     <string name="layout_page_device_text_mmo_false_text">Mouse movement + click</string>
-    <string name="layout_keyboard_mini_text_3ae7b">Back to Keyboard</string>
     <string name="layout_number_seekbar_text_e12e7">Mouse Passthrough Sensitivity</string>
     <string name="layout_page_analog_stick_text_dedb8">Type: Analog Stick</string>
     <string name="layout_page_analog_stick_text_34170">Stick</string>
@@ -1575,15 +1846,16 @@ Tap again to replace it.</string>
     <string name="layout_page_analog_stick_text_4b292">Font Pressed Color</string>
     <string name="page_config_section_profile">Profile</string>
     <string name="page_config_section_touch">Touch</string>
-    <string name="page_config_section_feedback">Feedback</string>
+    <string name="page_config_section_feedback">Vibration feedback</string>
+    <string name="page_config_profile_hint">Choose a profile for this stream</string>
     <string name="crown_profile_name_title">Profile Name</string>
     <string name="crown_profile_name_error">Profile name must be 1-10 characters</string>
     <string name="layout_page_config_text_9eba2">Current Profile</string>
     <string name="layout_page_config_text_83a23">Touch Input</string>
     <string name="layout_page_config_text_f4b7c">Touchpad</string>
     <string name="layout_page_config_text_8ea81">Multi-Touch</string>
-    <string name="layout_page_config_text_cd2c1">Game Rumble</string>
-    <string name="layout_page_config_text_f4651">Button Feedback</string>
+    <string name="layout_page_config_text_cd2c1">Device-synced vibration</string>
+    <string name="layout_page_config_text_f4651">Virtual button vibration</string>
     <string name="layout_page_config_text_66ab5">New</string>
     <string name="layout_page_config_text_df603">Done</string>
     <string name="layout_page_device_text_5f411">Back</string>
@@ -1628,6 +1900,15 @@ Tap again to replace it.</string>
     <string name="layout_page_edit_text_ed364">Add Combo Key</string>
     <string name="layout_page_edit_text_1483c">Add Wheel Button</string>
     <string name="layout_page_edit_text_bd823">Add Group Button</string>
+    <string name="crown_edit_section_canvas">Canvas</string>
+    <string name="crown_edit_section_buttons">Buttons and pads</string>
+    <string name="crown_edit_section_sticks">Sticks and helpers</string>
+    <string name="crown_edit_section_containers">Groups and wheels</string>
+    <string name="crown_edit_done">Done</string>
+    <string name="crown_edit_drag_summary">Drag controls directly on the stream canvas</string>
+    <string name="crown_edit_snap_summary">Align controls to nearby edges and centers</string>
+    <string name="crown_edit_canvas_hint">Tip: select a control on the canvas to open its inspector.</string>
+    <string name="crown_edit_toolbar_hint">Drag to move · pinch to resize · snapping follows the grid</string>
     <string name="layout_page_group_button_text_6db87">Type: Group Button</string>
     <string name="layout_page_group_button_text_b19b4">Hide Button (for wheel use)</string>
     <string name="layout_page_group_button_text_f57fc">Hold to move button</string>
@@ -1672,32 +1953,33 @@ Tap again to replace it.</string>
 
 
     <!-- Clean page section headers (auto-extracted from _clean layouts) -->
-    <string name="page_section_basic_info">🕹️ Basic Info</string>
-    <string name="page_section_basic_settings">⚙️ Basic Settings</string>
-    <string name="page_section_position_size">📐 Position &amp; Size</string>
-    <string name="page_section_outer_ring_style">🎨 Outer Ring Style</string>
-    <string name="page_section_appearance">🎨 Appearance</string>
-    <string name="page_section_color_config">🎨 Color Config</string>
-    <string name="page_section_style_settings">🎨 Style Settings</string>
-    <string name="page_section_border_color">🎨 Border Color</string>
-    <string name="page_section_appearance_settings">🎨 Appearance Settings</string>
-    <string name="page_section_stick_style">🕹️ Stick Style</string>
-    <string name="page_section_operations">🔧 Operations</string>
-    <string name="page_section_child_management">🔧 Child Management</string>
-    <string name="page_section_dpad_config">🎮 D-Pad Config</string>
-    <string name="page_section_dpad_settings">🎮 D-Pad Settings</string>
-    <string name="page_section_stick_config">🕹️ Stick Config</string>
-    <string name="page_section_group_settings">📦 Group Settings</string>
-    <string name="page_section_child_settings">👥 Child Settings</string>
-    <string name="page_section_delete_operation">⚠️ Delete Operation</string>
-    <string name="page_section_text_settings">✏️ Text Settings</string>
-    <string name="page_section_text_config">✏️ Text Config</string>
-    <string name="page_section_wheel_basic">🎡 Basic Settings</string>
-    <string name="page_section_wheel_config">🎯 Wheel Config</string>
+    <string name="page_section_basic_info">Basic Info</string>
+    <string name="page_section_basic_settings">Basic Settings</string>
+    <string name="page_section_position_size">Position &amp; Size</string>
+    <string name="page_section_outer_ring_style">Outer Ring Style</string>
+    <string name="page_section_appearance">Appearance</string>
+    <string name="page_section_color_config">Color Config</string>
+    <string name="page_section_style_settings">Style Settings</string>
+    <string name="page_section_border_color">Border Color</string>
+    <string name="page_section_appearance_settings">Appearance Settings</string>
+    <string name="page_section_stick_style">Stick Style</string>
+    <string name="page_section_operations">Operations</string>
+    <string name="page_section_child_management">Child Management</string>
+    <string name="page_section_dpad_config">D-Pad Config</string>
+    <string name="page_section_dpad_settings">D-Pad Settings</string>
+    <string name="page_section_stick_config">Stick Config</string>
+    <string name="page_section_group_settings">Group Settings</string>
+    <string name="page_section_child_settings">Child Settings</string>
+    <string name="page_section_delete_operation">Delete Operation</string>
+    <string name="page_section_text_settings">Text Settings</string>
+    <string name="page_section_text_config">Text Config</string>
+    <string name="page_section_wheel_basic">Basic Settings</string>
+    <string name="page_section_wheel_config">Wheel Config</string>
     <string name="wheel_alignment_title">Alignment</string>
     <string name="wheel_alignment_center">Segment center faces up</string>
     <string name="wheel_alignment_edge">Segment edge faces up</string>
-    <string name="page_section_key_values">🔑 Key Values</string>
+    <string name="wheel_trigger_size">Trigger Button Size</string>
+    <string name="page_section_key_values">Key Values</string>
     <string name="page_label_combo_keys">Combo Keys</string>
     <string name="page_label_coord_x">X Coord</string>
     <string name="page_label_coord_y">Y Coord</string>
@@ -1758,12 +2040,15 @@ Tap again to replace it.</string>
     <string name="toast_crown_not_enabled">Crown is off</string>
     <string name="game_menu_toggle_touch">Touch Input</string>
     <string name="ds5_touchpad_active_title">DS5 touchpad active</string>
-    <string name="ds5_touchpad_active_subtitle">Touch to move · Tap to click</string>
+    <string name="ds5_touchpad_active_subtitle_zone">Double-tap to click · Hold the second tap to hold</string>
+    <string name="ds5_touchpad_active_subtitle_single_tap">Tap to click · Drag the zone edge to resize</string>
+    <string name="title_ds5_single_tap_to_click">DS5 single-tap click (legacy)</string>
+    <string name="summary_ds5_single_tap_to_click">Off: double-tap to click, holding the second tap holds the button. On: a single tap clicks. Firm press works in either mode.</string>
+    <string name="toast_ds5_touchpad_on">DS5 touchpad on</string>
+    <string name="toast_ds5_touchpad_off">DS5 touchpad off</string>
     <string name="toast_touch_enabled">Touch enabled</string>
     <string name="toast_touch_disabled">Touch disabled</string>
     <string name="toast_cannot_access_controller">Cannot access controller</string>
-    <string name="toast_vibration_test_sent">Local vibration test sent</string>
-    <string name="toast_vibration_test_failed">Vibration test failed: %s</string>
     <string name="toast_adjusting_bitrate">Adjusting bitrate…</string>
     <string name="dialog_button_ok">OK</string>
     <string name="dialog_button_close">Close</string>
@@ -1789,6 +2074,9 @@ Tap again to replace it.</string>
     <string name="game_menu_opacity_button">Adjust game menu opacity, currently %1$d%%</string>
     <string name="game_menu_card_list_separator">, </string>
     <string name="toast_enable_mic_redirect">Enable microphone redirection in Settings first</string>
+    <string name="game_menu_enable_pan_zoom">Pan and Zoom</string>
+    <string name="toast_pan_zoom_disabled">Pan/Zoom disabled</string>
+    <string name="toast_pan_zoom_enabled">Pan/Zoom enabled</string>
     <string name="game_menu_enable_three_finger_pan_zoom">Three-Finger Pan and Zoom</string>
     <string name="toast_three_finger_pan_zoom_disabled">Three-finger Pan/Zoom disabled</string>
     <string name="toast_three_finger_pan_zoom_enabled">Three-finger Pan/Zoom enabled</string>
@@ -1834,16 +2122,9 @@ Tap again to replace it.</string>
     <string name="toast_image_save_failed">Could not save image. Try again.</string>
     <string name="toast_image_pick_cancelled">Image selection cancelled</string>
     <string name="toast_background_image_reset">Default background restored</string>
-    <string name="toast_perf_overlay_position_reset">Performance stats position reset</string>
     <string name="bitrate_haptic_mode_all">Haptics: every step</string>
     <string name="bitrate_haptic_mode_key_nodes">Haptics: milestones</string>
     <string name="bitrate_haptic_mode_none">Haptics: off</string>
-    <string name="toast_legacy_config_export_success">Configuration exported</string>
-    <string name="toast_legacy_config_export_failed">Configuration export failed</string>
-    <string name="toast_legacy_config_import_success">Configuration imported</string>
-    <string name="toast_legacy_config_merge_success">Configuration merged</string>
-    <string name="toast_legacy_config_read_failed">Could not read configuration file</string>
-    <string name="toast_legacy_config_version_mismatch">Configuration version mismatch</string>
     <string name="empty_value">None</string>
     <string name="touch_mode_classic_mouse">Classic Mouse</string>
     <string name="touch_mode_trackpad">Trackpad</string>
@@ -1875,16 +2156,15 @@ Tap again to replace it.</string>
     <string name="wheel_select_group_title">Select Group Button</string>
     <string name="wheel_new_group_created">New group button created and linked. Configure it next.</string>
     <string name="wheel_section_title">Section %1$d</string>
-    <string name="easytier_panel_title">EasyTier</string>
-    <string name="easytier_status_running">Running</string>
-    <string name="easytier_status_stopped">Stopped or connecting</string>
-    <string name="easytier_pill_running">Running</string>
-    <string name="easytier_pill_idle">Idle</string>
+    <string name="easytier_panel_title">Manual networking</string>
+    <string name="easytier_start_manual">Start mesh</string>
+    <string name="easytier_status_running">Manual network service is running</string>
     <string name="easytier_tab_status">Status</string>
     <string name="easytier_tab_config">Config</string>
     <string name="easytier_refresh_status">Refresh</string>
-    <string name="easytier_service_not_running">Service is stopped or connecting…</string>
     <string name="easytier_refresh_hint">Tap Refresh to get the latest status.</string>
+    <string name="easytier_status_waiting">Waiting for EasyTier network information.</string>
+    <string name="easytier_stop_failed">EasyTier could not stop. Tap Stop to retry.</string>
     <string name="easytier_local_info">Local Info</string>
     <string name="easytier_hostname">Hostname:</string>
     <string name="easytier_virtual_ip">Virtual IP:</string>
@@ -1899,11 +2179,19 @@ Tap again to replace it.</string>
     <string name="easytier_subnet_mismatch">subnet mismatch</string>
     <string name="easytier_relayed">relayed</string>
     <string name="easytier_manager_uninitialized">EasyTier manager is not ready</string>
+    <string name="easytier_native_libraries_unavailable">EasyTier is unavailable because this installation does not include its native libraries for the current app architecture.</string>
     <string name="easytier_starting">EasyTier service is starting…</string>
-    <string name="easytier_vpn_permission_required">VPN permission is required to start the service.</string>
+    <string name="easytier_vpn_permission_required">VPN permission is only needed for manual networking.</string>
     <string name="easytier_status_refreshed">Status refreshed</string>
     <string name="easytier_stopped">EasyTier service stopped</string>
-    <string name="easytier_config_saved">Configuration saved. Service reinitialized.</string>
+    <string name="easytier_config_saved">Configuration saved.</string>
+    <string name="easytier_auto_start">Start manual networking when Moonlight opens</string>
+    <string name="easytier_quick_tile">Enable ET Quick Settings tile</string>
+    <string name="easytier_tile_name">Manual network (EasyTier)</string>
+    <string name="easytier_tile_needs_consent">Start ET once in Moonlight and approve the VPN connection first.</string>
+    <string name="easytier_tile_hint">Edit Quick Settings to add the EasyTier tile.</string>
+    <string name="easytier_tile_unavailable">Quick Settings is unavailable. You can control EasyTier in Moonlight.</string>
+    <string name="easytier_start_failed">Could not start EasyTier. Check your ET configuration.</string>
     <string name="easytier_show_advanced_flags">Show Advanced Feature Flags</string>
     <string name="easytier_hide_advanced_flags">Hide Advanced Feature Flags</string>
     <string name="easytier_loading">Loading…</string>
@@ -1989,6 +2277,10 @@ Tap again to replace it.</string>
     <string name="diag_min_brightness">Minimum Brightness</string>
     <string name="diag_avg_brightness">Average Brightness</string>
     <string name="diag_edid_brightness_missing">Driver did not report EDID brightness</string>
+    <string name="diag_edid_brightness_incomplete">Incomplete EDID brightness: peak reported, black level/full-frame missing</string>
+    <string name="diag_hdr_brightness_host_fallback">Brightness not reported; the host selects its fallback</string>
+    <string name="diag_hdr_brightness_estimated">Includes rough estimates: HDR/SDR ratio × 300 nits; unknown full-frame brightness uses 20% of peak and unknown black level uses 0.001 nits</string>
+    <string name="diag_edid_ratio_conflict">EDID peak %1$s with HDR/SDR ratio %2$s× implies an SDR white of only %3$s; the driver likely underreports — set the peak manually if the panel is brighter</string>
     <string name="diag_hdr_panel_high">High-end HDR panel ≥1000 nits</string>
     <string name="diag_hdr_panel_mid">Midrange HDR panel</string>
     <string name="diag_peak_low">Peak brightness is low &lt;400 nits</string>
@@ -2029,6 +2321,7 @@ Tap again to replace it.</string>
     <string name="quick_btn_controller">Gamepad</string>
     <string name="quick_btn_perf">Stats</string>
     <string name="quick_btn_remote_mouse">Remote mouse</string>
+    <string name="quick_btn_ds5_touchpad">DS5 touchpad</string>
 
     <!-- Quick action editor -->
     <string name="quick_button_editor_title">Quick Actions</string>
@@ -2081,7 +2374,7 @@ Tap again to replace it.</string>
     <string name="feature_guide_quick_actions_title">Need help with shortcuts too?</string>
     <string name="feature_guide_quick_actions_body">Press and hold a shortcut to add, remove, or rearrange it. Put your favorites in order so you don’t fumble next time.</string>
     <string name="feature_guide_crown_title">Give your setup a tiny Crown</string>
-    <string name="feature_guide_crown_body">Save controls, shortcuts, touch mode, and feedback as one Crown profile. Switch everything at once—even a little rookie can’t mess it up.</string>
+    <string name="feature_guide_crown_body">Save controls, shortcuts, touch mode, and vibration feedback as one Crown profile. Switch everything at once—even a little rookie can’t mess it up.</string>
     <string name="feature_guide_next">Teach me more</string>
     <string name="feature_guide_done">Got it this time!</string>
     <string name="feature_guide_skip">Nope, later</string>
@@ -2097,7 +2390,7 @@ Tap again to replace it.</string>
     <string name="appview_guide_resume_body">While a session is running, tap the PC and app name to jump straight back in. No more taking the long way around.</string>
     <!-- Foundation Sunshine startup network probe -->
     <string name="network_quality_test_title">Streaming Quality Test</string>
-    <string name="network_quality_card_summary">%1$.0f ms · %2$.0f Mbps</string>
+    <string name="network_quality_card_summary">%1$.0f ms %2$.0f Mbps</string>
     <string name="network_quality_menu_summary">%1$s · %2$s</string>
     <string name="network_quality_measuring_response">Measuring response time</string>
     <string name="network_quality_measuring_bandwidth">Measuring stable bandwidth</string>
@@ -2160,6 +2453,7 @@ Tap again to replace it.</string>
     <string name="perf_stats_item_host_latency">🖥 Host processing latency</string>
     <string name="perf_stats_item_battery">🔋 Battery level</string>
     <string name="perf_stats_item_one_percent_low">📉 1% low FPS (smoothness)</string>
+    <string name="perf_stats_item_clock">Clock</string>
     <string name="mic_icon_color_gradient_blue">Blue gradient</string>
     <string name="mic_icon_color_gradient_purple">Purple gradient</string>
     <string name="mic_icon_color_gradient_green">Green gradient</string>
@@ -2193,4 +2487,237 @@ Tap again to replace it.</string>
     <string name="summary_seekbar_bitrate_baseline">Adaptive bitrate starts here and adjusts around this value. The selected ABR mode controls the minimum and maximum range.</string>
     <string name="summary_checkbox_enable_audiofx_passthrough">Unavailable while audio passthrough is enabled because passthrough bypasses system audio effects.</string>
     <string name="summary_checkbox_enable_spatializer_passthrough">Unavailable while audio passthrough is enabled because passthrough bypasses Android spatial audio.</string>
+    <string name="title_decoder_input_buffer_mode">Decoder input buffer</string>
+    <string name="summary_decoder_input_buffer_mode">Automatically supplements missing or undersized decoder buffers. Use forced modes only for compatibility testing.</string>
+    <string name="decoder_input_buffer_mode_auto">Automatic (recommended)</string>
+    <string name="decoder_input_buffer_mode_force_enabled">Force enabled</string>
+    <string name="decoder_input_buffer_mode_force_disabled">Force disabled</string>
+    <string name="title_ac3_iec61937">AC3 IEC61937 compatibility output</string>
+    <string name="summary_ac3_iec61937">Wrap 48 kHz AC3 for receivers that get PCM from raw passthrough. Requires Android 7+. Enable audio passthrough and select AC3; other codecs are unchanged. Restart the client after changing. Disable to restore raw AC3.</string>
+    <string name="stick_calibration_title">Stick center calibration</string>
+    <string name="stick_calibration_summary">Use the current stick position as neutral for this controller</string>
+
+    <string name="osc_layout_title">Virtual controller layout</string>
+    <string name="theme_appearance">Appearance</string>
+    <string name="theme_accent_source">Accent color</string>
+    <string name="theme_accent_pink">Brand pink</string>
+    <string name="theme_accent_background">Follow home background</string>
+    <string name="theme_summary">%1$s · %2$s</string>
+    <string name="title_experimental_haptic_protocols">Allow experimental haptic protocols</string>
+    <string name="summary_experimental_haptic_protocols">Controllers are detected automatically. Allow attempts to use recognized but unverified waveform protocols. Unknown protocols keep ordinary vibration. Reconnect the stream after changing.</string>
+    <string name="waveform_status_ready">Waveform channel ready; playback requires haptic content.</string>
+    <string name="waveform_status_validation">Candidate waveform protocol needs validation. Using ordinary vibration.</string>
+    <string name="waveform_status_permission">Waveform output needs USB permission. Ordinary vibration remains available.</string>
+    <string name="waveform_status_association">Waiting for a unique player association. Press a controller button; indistinguishable devices keep ordinary vibration.</string>
+    <string name="waveform_status_initializing">Opening waveform channel…</string>
+    <string name="waveform_status_busy">Waveform channel is in use. Using ordinary vibration.</string>
+    <string name="waveform_status_failed">Waveform output failed. Using ordinary vibration; reconnect to retry.</string>
+    <string name="waveform_status_disconnected">Controller disconnected. Ordinary vibration remains available.</string>
+    <string name="waveform_status_reconnect">Reconnect the stream to request native haptics</string>
+    <string name="waveform_experimental">Experimental</string>
+    <string name="waveform_player">Player %1$d</string>
+    <string name="waveform_test_channels">Test left / right haptics</string>
+    <string name="waveform_card_title">Waveform haptics</string>
+    <string name="waveform_test_cancel">Stop haptic test</string>
+    <string name="title_host_gamepad_selection">Host virtual controller</string>
+    <string name="summary_host_gamepad_selection">Choose the controller type requested from Sunshine for all players. Automatic requests DS5 for recognized waveform controllers or the screen touchpad. Reconnect after changing.</string>
+    <string name="title_pyrowave_capability_diagnostic">PyroWave capability detection</string>
+    <string name="summary_pyrowave_capability_diagnostic">Inspect Vulkan capabilities and prerequisites for the current PyroWave decoder.</string>
+    <string name="pyrowave_diag_subtitle" translatable="false">Vulkan · GPU · PyroWave</string>
+    <string name="pyrowave_diag_loading">Checking PyroWave capabilities…</string>
+    <string name="pyrowave_diag_runtime">Packaged PyroWave runtime API</string>
+    <string name="pyrowave_diag_gpu_frontend">GPU presentation module</string>
+    <string name="pyrowave_diag_gpu_gate">GPU presentation requires Android 10+, arm64-v8a and Vulkan 1.3. SDR staging requires Vulkan 1.2 and the decoder features below; it is not CPU-only decoding.</string>
+    <string name="pyrowave_diag_ready">The checked prerequisites are present</string>
+    <string name="pyrowave_diag_missing">Prerequisites for the current implementation are missing</string>
+    <string name="pyrowave_diag_scope">This report checks driver declarations only. Window presentation, image formats, target resolution, HDR output and decoding performance still require stream validation.</string>
+    <string name="pyrowave_diag_loader_missing">No accessible Vulkan loader</string>
+    <string name="pyrowave_diag_no_devices">No Vulkan physical device found</string>
+    <string name="pyrowave_diag_query_failed">Unable to read Vulkan capabilities. This is not a confirmed unsupported result.</string>
+    <string name="pyrowave_diag_storage_path">8-bit storage or large texel buffers</string>
+    <string name="pyrowave_diag_gpu_backend">GPU presentation prerequisites</string>
+    <string name="pyrowave_diag_staging_backend">SDR staging prerequisites</string>
+    <string name="pyrowave_diag_subgroup_range">Full compute subgroups within wave4–wave128</string>
+    <string name="pyrowave_diag_max_workgroup">Threads per workgroup</string>
+    <string name="pyrowave_diag_shared_memory">Workgroup shared memory</string>
+    <string name="pyrowave_diag_queue">Combined graphics and compute queue</string>
+    <string name="pyrowave_diag_android_surface">Android Vulkan Surface extensions</string>
+    <string name="pyrowave_diag_copy_failed">Unable to copy the report</string>
+    <string name="pyrowave_diag_gpu_title" translatable="false">GPU %1$d</string>
+    <string name="pyrowave_diag_present">Present</string>
+    <string name="pyrowave_diag_absent">Not present</string>
+    <string name="pyrowave_diag_vulkan_loader">Vulkan loader</string>
+    <string name="pyrowave_diag_subgroup_ops">Subgroup operations</string>
+    <string name="pyrowave_diag_subgroup_size">Subgroup size</string>
+    <string name="pyrowave_diag_subgroup_limits">Subgroup min / max</string>
+    <string name="pyrowave_diag_required_subgroup">Required subgroup operations</string>
+    <string name="pyrowave_diag_texel_limit">Maximum texel buffer elements</string>
+    <string name="pyrowave_diag_back">Back</string>
+    <string name="pyrowave_diag_copy">Copy</string>
+    <string name="pyrowave_diag_copy_success">Report copied to clipboard</string>
+    <string name="pyrowave_diag_unavailable">Unavailable</string>
+    <string name="title_fec_mode">Packet loss protection (FEC)</string>
+    <string name="summary_fec_mode">Host default, automatic protection, or a fixed percentage. Applied on the next connection to a supported Sunshine host.</string>
+    <string name="title_fec_percentage">Fixed FEC percentage</string>
+    <string name="summary_fec_percentage" formatted="false">Redundancy relative to video data. 0% disables FEC. Compatible hosts share the target bitrate between picture quality and protection. Higher protection leaves less bitrate for picture quality; actual traffic may vary.</string>
+    <string name="fec_mode_host">Host default</string>
+    <string name="fec_mode_automatic">Automatic</string>
+    <string name="fec_mode_fixed">Fixed</string>
+    <string name="title_restore_recommended_bitrate">Restore recommended</string>
+    <string name="summary_recommended_bitrate">Recommended: %1$s Mbps. Follows resolution and frame rate.</string>
+    <string name="summary_bitrate_recommended">Recommended bitrate follows resolution and frame rate.</string>
+    <string name="summary_bitrate_manual">Your chosen bitrate is kept when resolution or frame rate changes.</string>
+    <string name="summary_abr_bitrate_range">Adjustment range: %1$s–%2$s Mbps. Compatible hosts share the target bitrate between picture quality and FEC; actual traffic may vary.</string>
+    <string name="summary_fec_host">Use the host’s configured FEC mode and percentage on the next connection.</string>
+    <string name="summary_fec_automatic">On the next connection, a compatible host selects FEC from network feedback and balances protection with picture quality within the target bitrate. Unsupported hosts use their default settings.</string>
+    <string name="summary_fec_fixed">Your fixed percentage takes priority on a compatible host. Applied on the next connection.</string>
+    <string name="numeric_parameter_range">Enter a valid value from %1$s to %2$s %3$s.</string>
+    <string name="pyrowave_negotiation_fallback">PyroWave negotiation failed. Falling back to %1$s.</string>
+    <string-array name="host_gamepad_selection_names"><item>Automatic</item><item>Follow host settings</item><item>Xbox 360</item><item>DualShock 4</item><item>DualSense</item></string-array>
+    <string-array name="host_gamepad_selection_values"><item>automatic</item><item>host</item><item>x360</item><item>ds4</item><item>ds5</item></string-array>
+    <string name="display_native_resolution_description">Follow the target display · %1$s</string>
+    <string name="display_choice_unavailable">Unavailable on this device</string>
+    <string name="display_custom_resolution_action">Manage resolutions…</string>
+    <string name="display_custom_frame_rate_action">Edit favorite frame rates…</string>
+    <string name="title_custom_frame_rates">Favorite frame rates</string>
+    <string name="custom_frame_rate_hint">Favorites only change what the in-game menu shows. They never change the current stream frame rate, and Settings always keeps the full list.</string>
+    <string name="custom_frame_rate_add_favorite">Add to favorites</string>
+    <string name="frame_rate_show_all">All frame rates…</string>
+    <string name="title_float_ball_settings">Floating ball</string>
+    <string name="float_ball_appearance">Display</string>
+    <string name="float_ball_gestures">Gestures</string>
+    <string name="float_ball_settings_disabled_summary">Enable the floating ball to adjust its position and actions.</string>
+    <string name="float_ball_summary_enabled">Enabled · %1$s · %2$s</string>
+    <string name="float_ball_summary_delay">Hide after %1$s s</string>
+    <string name="float_ball_summary_no_hide">Always visible</string>
+    <string name="float_ball_summary_custom_position">Dragged position</string>
+    <string name="display_resolution_current_not_saved">Currently in use · Not saved in list</string>
+    <!-- Previously hard-coded strings -->
+    <string name="pacing_label_precise_sync_enhanced">Precise sync (enhanced)</string>
+    <string name="pacing_label_precise_sync">Precise sync</string>
+    <string name="pacing_label_low_latency">Low latency</string>
+    <string name="pacing_label_balanced">Balanced</string>
+    <string name="pacing_label_smooth">Smooth</string>
+    <string name="stats_precise_sync">[Precise sync: %1$d rendered/%2$d received, skip rate: %3$.1f%%]</string>
+    <string name="mic_status_debug">Permission: %1$b, stream exists: %2$b, available: %3$b, active: %4$b</string>
+    <string name="title_native_device_haptics">Native device haptics (experimental)</string>
+    <string name="summary_native_device_haptics">Mix sustained vibration with graded short impacts using supported native effects. Falls back to the existing output when unavailable. May add latency or brief seams in sustained effects. Reconnect to apply.</string>
+    <string name="summary_native_device_haptics_requires_output">Requires DualSense emulation on the host, Enhanced IR, Device or Coordinated output, and device vibration strength above zero. Reconnect to apply.</string>
+    <string name="title_ds5_simulation_mode">DualSense vibration simulation</string>
+    <string name="summary_ds5_simulation_mode">Legacy keeps the existing rumble feel. Enhanced IR separates continuous vibration and short impacts. Requires compatible Sunshine with DualSense emulation on the host. Native controller passthrough takes priority. Reconnect to apply.</string>
+    <string-array name="ds5_simulation_mode_names"><item>Legacy simulation</item><item>Enhanced IR</item></string-array>
+    <string-array name="ds5_simulation_mode_values" translatable="false"><item>legacy</item><item>ir_v3</item></string-array>
+    <!-- Host fingerprint unlock -->
+    <string name="quick_btn_unlock_host">Fingerprint unlock</string>
+    <string name="host_unlock_not_connected">Not connected to a host</string>
+    <string name="host_unlock_unsupported">This device does not support strong biometric authentication (Android 9 or later required)</string>
+    <string name="host_unlock_not_enrolled">Enroll a fingerprint in system settings first</string>
+    <string name="host_unlock_key_invalidated">Your fingerprints changed. Set up the unlock PIN again</string>
+    <string name="host_unlock_error">Fingerprint unlock failed</string>
+    <string name="host_unlock_setup_title">Set up fingerprint unlock</string>
+    <string name="host_unlock_setup_message">Enter the Windows PIN of %1$s. It is encrypted on this device and can only be used after fingerprint verification.\n\nWhile streaming, if the host is locked you will be asked for your fingerprint and the PIN is typed automatically. Hosts with an older Sunshine can use the \"Fingerprint unlock\" quick button instead.</string>
+    <string name="host_unlock_setup_hint">Windows PIN (digits only)</string>
+    <string name="host_unlock_setup_save">Save</string>
+    <string name="host_unlock_setup_invalid">The PIN must be %1$d to %2$d digits</string>
+    <string name="host_unlock_prompt_title">Unlock host</string>
+    <string name="host_unlock_prompt_description">After verification, the PIN is typed on the host followed by Enter. Make sure the host shows the lock screen.</string>
+    <string name="host_unlock_prompt_setup_description">Verify your fingerprint to save the PIN</string>
+    <string name="host_unlock_saved_title">PIN saved</string>
+    <string name="host_unlock_saved_message">Unlock the host now? Only do this while the host shows the lock screen.</string>
+    <string name="host_unlock_now">Unlock now</string>
+    <string name="host_unlock_later">Later</string>
+    <string name="host_unlock_sent">Unlock PIN sent to the host</string>
+    <string name="host_unlock_send_failed">Could not send the PIN because the stream disconnected</string>
+    <string name="pcview_menu_auto_unlock">Auto unlock host</string>
+    <string name="pcview_menu_auto_unlock_summary">Ask for your fingerprint and type the PIN when the streamed host is locked</string>
+    <string name="host_unlock_enabled">Auto unlock enabled</string>
+    <string name="host_unlock_disable_title">Turn off auto unlock?</string>
+    <string name="host_unlock_disable_message">The PIN saved for %1$s on this device will be deleted.</string>
+    <string name="host_unlock_disable_confirm">Turn off</string>
+    <string name="host_unlock_disabled">Auto unlock turned off</string>
+    <string name="host_unlock_prompt_auto_description">The host is locked. After verification, the PIN is typed to unlock it.</string>
+    <string name="host_unlock_host_unlocked">Host unlocked</string>
+    <string name="host_unlock_not_locked">The host is not locked</string>
+    <string name="host_unlock_still_locked_title">Host is still locked</string>
+    <string name="host_unlock_still_locked_message">The PIN may be wrong, or the lock screen is not asking for a PIN. Set up the PIN again?</string>
+    <string name="host_unlock_reset_pin">Set up again</string>
+    <string name="host_unlock_close">Close</string>
+    <string name="perf_sheet_previous_page">Previous page</string>
+    <string name="perf_sheet_next_page">Next page</string>
+    <string name="perf_sheet_settings">Settings</string>
+    <!-- Special key panel: matrix view, reorder, import/share -->
+    <string name="special_key_action_grid">Matrix View</string>
+    <string name="special_key_action_list">List View</string>
+    <string name="special_key_action_add">Add</string>
+    <string name="special_key_action_delete">Delete</string>
+    <string name="special_key_action_reorder">Reorder</string>
+    <string name="special_key_action_done">Done</string>
+    <string name="special_key_action_import">Import</string>
+    <string name="special_key_action_share">Share</string>
+    <string name="special_key_reorder_hint">Long-press and drag to reorder. Gamepad: A to pick, D-pad to move, A to place, B to cancel</string>
+    <string name="special_key_reorder_picked_hint">Picked: press A to place, B to cancel</string>
+    <string name="special_key_empty_hint">No special keys yet. Tap Add to create one.</string>
+    <string name="dialog_title_edit_custom_key">Edit Special Key</string>
+    <string name="dialog_hint_short_label">Short label (optional)</string>
+    <string name="special_key_import_title">Import Special Keys</string>
+    <string name="special_key_import_scan">Scan QR Code</string>
+    <string name="special_key_import_gallery">Pick QR Image</string>
+    <string name="special_key_import_paste">Paste Import Text</string>
+    <string name="special_key_import_paste_hint">Paste the import text here</string>
+    <string name="special_key_import_preview_title">Import Preview</string>
+    <string name="special_key_import_preview_count">%1$d keys</string>
+    <string name="special_key_import_choose_strategy">Choose Import Mode…</string>
+    <string name="special_key_import_strategy_title">Import Mode</string>
+    <string name="special_key_import_merge">Merge</string>
+    <string name="special_key_import_merge_description">Keep existing keys and only append new ones</string>
+    <string name="special_key_import_update">Update Matching</string>
+    <string name="special_key_import_update_description">Update entries with the same name and key codes</string>
+    <string name="special_key_import_duplicate">Duplicate</string>
+    <string name="special_key_import_duplicate_description">Import as new copies; same names allowed</string>
+    <string name="special_key_import_replace">Replace All</string>
+    <string name="special_key_import_replace_description">Clear existing keys and import this pack (irreversible)</string>
+    <string name="special_key_import_replace_confirm_title">Replace All Keys?</string>
+    <string name="special_key_import_replace_confirm">Replace all existing special keys</string>
+    <string name="special_key_import_success">Imported %1$d keys</string>
+    <string name="special_key_import_invalid">Invalid import content</string>
+    <string name="special_key_import_invalid_empty">Import content is empty</string>
+    <string name="special_key_import_invalid_json">Malformed import content</string>
+    <string name="special_key_import_invalid_type">Unsupported import type</string>
+    <string name="special_key_import_invalid_version">Unsupported share pack version</string>
+    <string name="special_key_import_invalid_count">Key count in the pack is out of range</string>
+    <string name="special_key_import_invalid_name">Key name is empty or too long</string>
+    <string name="special_key_import_invalid_short_label">Short label is too long</string>
+    <string name="special_key_import_invalid_keys">Each key needs 1-8 key codes</string>
+    <string name="special_key_import_invalid_keycode">Invalid key code</string>
+    <string name="special_key_import_invalid_qr">Invalid or corrupted QR code</string>
+    <string name="special_key_share_title">Share Special Keys</string>
+    <string name="special_key_share_all">Share All</string>
+    <string name="special_key_share_selected">Share Selected</string>
+    <string name="special_key_share_qr_title">Special Keys QR Code</string>
+    <string name="special_key_share_qr_too_large">Content too large for a QR code; import text copied instead</string>
+    <string name="special_key_share_image">Share Image</string>
+    <string name="special_key_save_image">Save to Gallery</string>
+    <string name="special_key_copy_text">Copy Import Text</string>
+    <string name="special_key_text_copied">Import text copied</string>
+    <string name="special_key_qr_saved">QR code saved to gallery</string>
+    <string name="special_key_qr_save_failed">Failed to save QR code</string>
+    <string name="special_key_qr_permission_retry">Grant storage permission and try again</string>
+    <string name="special_key_pack_default_name">Special Keys</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">%1$d selected</string>
+    <string name="special_key_select_all">Select All</string>
+    <string name="special_key_delete_success">Deleted %1$d keys</string>
+    <string name="special_key_edit_hint">Key combo stays unchanged unless you edit it</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">Edit</string>
+    <string name="special_key_edit_mode_hint">Drag to reorder · Tap to edit · − to remove</string>
+    <string name="special_key_key_removed">Removed %1$s</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">Remove</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">Added %1$d, updated %2$d</string>
+    <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Improved local mouse capture</string>
+    <string name="absolute_mouse_lock_summary">The mouse cannot trigger Android gestures or the notification shade. Ctrl+Alt+Shift+L toggles it.</string>
+    <string name="absolute_mouse_lock_failed">Mouse capture unavailable. Using the system pointer.</string>
 </resources>

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pc_multiple_addresses_description">Несколько адресов подключения</string>
+    <string name="host_route_title">Маршруты подключения</string>
+    <string name="host_route_auto">Автоматически</string>
+    <string name="host_route_available_via">Доступно через %1$s</string>
+    <string name="host_route_waiting">Ожидание доступного маршрута</string>
+    <string name="host_route_unknown">Не проверен</string>
+    <string name="host_route_offline">Недоступен</string>
+    <string name="host_route_reachable">Доступен</string>
+    <string name="host_route_refresh">Проверить маршруты ещё раз</string>
+    <string name="host_route_testing">Проверка…</string>
+    <string name="host_route_add">Добавить резервный адрес</string>
+    <string name="host_route_address">Адрес компьютера</string>
+    <string name="host_route_label">Примечание (необязательно)</string>
+    <string name="host_route_invalid">Введите допустимый адрес и порт (1–65535).</string>
+    <string name="host_route_ipv6_zone">Этот IPv6-адрес содержит идентификатор зоны. Используйте имя хоста или другой IP-адрес.</string>
+    <string name="host_route_default_port">Порт HTTP по умолчанию — 47989.</string>
+    <string name="host_route_save_error">Не удалось сохранить маршрут. Откройте компьютер заново и повторите попытку.</string>
+    <string name="host_route_probe_error">Не удалось проверить маршруты.</string>
+    <string name="host_route_ipv6_disabled">IPv6 отключён</string>
+    <string name="host_route_last_used">Последний использованный адрес</string>
+    <string name="host_route_submit">Сохранить адрес</string>
+    <string name="host_route_duplicate">Этот адрес с таким портом уже сохранён.</string>
+    <string name="route_launch_checking">Проверка маршрутов подключения…</string>
+    <string name="route_launch_once">Использовать %1$s один раз</string>
+    <string name="route_launch_other">Выбрать другой маршрут</string>
+    <string name="route_launch_try_direct">Попробовать удалённое прямое подключение один раз</string>
+    <string name="route_launch_unavailable">Маршрут %1$s недоступен</string>
+    <string name="route_launch_keep">При разовом использовании другого маршрута предпочтительный маршрут сохранится.</string>
+    <string name="route_launch_none">Других доступных маршрутов нет.</string>
+    <string name="route_launch_select_once">Выберите маршрут для этого подключения</string>
+    <string name="host_route_auto_description">V+ выберет доступный маршрут</string>
+    <string name="host_route_discovered">Обнаруженные маршруты</string>
+    <string name="host_route_manual">Ручные адреса</string>
+    <string name="host_route_port">Порт (необязательно)</string>
+    <string name="host_route_manage">Управление: %1$s</string>
+    <string name="host_route_set_preferred">Предпочитать этот маршрут</string>
+    <string name="host_route_restore_auto">Восстановить автоматический выбор</string>
+    <string name="host_route_edit">Изменить адрес</string>
+    <string name="host_route_remove">Удалить адрес</string>
+    <string name="host_route_remove_title">Удалить этот адрес?</string>
+    <string name="host_route_remove_message">Удалить %1$s? Компьютер и сопряжение сохранятся.</string>
+    <string name="host_route_remove_preferred">Удалить %1$s и восстановить автоматический выбор? Компьютер и сопряжение сохранятся.</string>
+</resources>

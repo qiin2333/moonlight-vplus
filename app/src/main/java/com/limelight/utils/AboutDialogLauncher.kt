@@ -22,6 +22,7 @@ import com.limelight.handbook.HandbookLauncher
 import com.limelight.ui.AboutDialogContent
 import com.limelight.ui.EcosystemDialogContent
 import com.limelight.ui.EcosystemProject
+import com.limelight.preferences.OpenSourceNoticesActivity
 import java.lang.ref.WeakReference
 import java.util.Locale
 
@@ -44,7 +45,7 @@ object AboutDialogLauncher {
     private const val OFFICIAL_SITE_CN_URL = "https://www.alkaidlab.cn/"
     private const val OFFICIAL_SITE_GLOBAL_URL = "https://www.alkaidlab.com/"
     private const val GITHUB_URL = "https://github.com/qiin2333/moonlight-vplus"
-    private const val BILIBILI_URL = "https://space.bilibili.com/3690974838524514"
+    private const val BILIBILI_URL = "https://space.bilibili.com/3747591091129910"
     private const val FOUNDATION_SUNSHINE_URL =
         "https://github.com/AlkaidLab/foundation-sunshine"
     private const val MOONLIGHT_PC_URL = "https://github.com/qiin2333/moonlight-qt"
@@ -95,6 +96,10 @@ object AboutDialogLauncher {
                     HandbookLauncher.openIndex(context)
                 },
                 onEcosystem = { showEcosystemDialog(context) },
+                onOpenSource = {
+                    d.dismiss()
+                    OpenSourceNoticesActivity.open(context)
+                },
                 onBilibili = { if (BrowserOnlyLauncher.open(context, BILIBILI_URL)) d.dismiss() },
                 onGithub = { if (BrowserOnlyLauncher.open(context, GITHUB_URL)) d.dismiss() },
                 onQq = { if (openQqGroup(context)) d.dismiss() },

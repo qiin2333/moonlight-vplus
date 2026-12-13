@@ -5,6 +5,7 @@ import com.limelight.LimeLog
 import org.jcodec.codecs.h264.H264Utils
 import org.jcodec.codecs.h264.io.model.SeqParameterSet
 import org.jcodec.codecs.h264.io.model.VUIParameters
+import org.jcodec.common.model.Size
 import java.nio.ByteBuffer
 
 /**
@@ -23,48 +24,69 @@ internal class SpsPatcher(
     private val isExynos4: Boolean,
     private val hasHevcDecoder: Boolean,
     private val hasAv1Decoder: Boolean,
+    private val baselineSpsRequired: Boolean,
 ) {
-    /**
-     * Result of patching an H.264 SPS NALU.
-     * @param patchedNalu The complete patched NALU including start sequence header byte
-     * @param savedSps Non-null if baseline hack was applied and a replay is needed
-     */
-    class PatchResult(
-        val patchedNalu: ByteArray,
-        val savedSps: SeqParameterSet?,
-    )
+    companion object {
+        private fun startCodeLength(nalu: ByteArray) = if (nalu[2] == 1.toByte()) 3 else 4
+
+        fun parseSps(nalu: ByteArray, length: Int): SeqParameterSet {
+            val headerLength = startCodeLength(nalu) + 1
+            return H264Utils.readSPS(ByteBuffer.wrap(nalu, headerLength, length - headerLength))
+        }
+
+        fun pictureSize(sps: SeqParameterSet): Size {
+            val codedWidth = (sps.picWidthInMbsMinus1 + 1) * 16
+            val codedHeight = SeqParameterSet.getPicHeightInMbs(sps) * 16
+            if (!sps.frameCroppingFlag) return Size(codedWidth, codedHeight)
+
+            // Crop offsets are in chroma samples (luma samples for monochrome),
+            // and vertical offsets are in field units for interlaced pictures.
+            val cropUnitX = 1 shl sps.chromaFormatIdc.compWidth.getOrElse(1) { 0 }
+            val fieldHeight = if (sps.frameMbsOnlyFlag) 1 else 2
+            val cropUnitY = fieldHeight shl sps.chromaFormatIdc.compHeight.getOrElse(1) { 0 }
+            return Size(
+                codedWidth - (sps.frameCropLeftOffset + sps.frameCropRightOffset) * cropUnitX,
+                codedHeight - (sps.frameCropTopOffset + sps.frameCropBottomOffset) * cropUnitY,
+            )
+        }
+    }
+
+    var needsBaselineSpsReplay = baselineSpsRequired
+        private set
+    private var savedSps: SeqParameterSet? = null
 
     /**
-     * Parses, patches, and reconstructs an H.264 SPS NALU.
+     * Each new codec configuration must receive its own Baseline-then-High SPS sequence.
+     * Discard an unfinished replay as well as re-arming a previously consumed workaround.
+     */
+    fun onCodecConfigured() {
+        needsBaselineSpsReplay = baselineSpsRequired
+        savedSps = null
+    }
+
+    /**
+     * Patches and reconstructs a parsed H.264 SPS NALU.
      *
      * @param decodeUnitData Raw NALU data including Annex B start code
      * @param decodeUnitLength Length of valid data in the array
      * @param refFrameInvalidationActive Whether RFI is enabled (skips some patches)
-     * @param initialWidth Stream width in pixels
-     * @param initialHeight Stream height in pixels
+     * @param pictureSize Visible stream dimensions from this SPS
      * @param refreshRate Stream frame rate
-     * @param needsBaselineSpsHack Whether the decoder needs the baseline profile hack
-     * @return Patch result containing the reconstructed NALU and optional saved SPS
+     * @return The reconstructed NALU; a needed High-profile replay is retained until submitted.
      */
     fun patchSps(
+        sps: SeqParameterSet,
         decodeUnitData: ByteArray,
         decodeUnitLength: Int,
         refFrameInvalidationActive: Boolean,
-        initialWidth: Int,
-        initialHeight: Int,
+        pictureSize: Size,
         refreshRate: Int,
-        needsBaselineSpsHack: Boolean,
-    ): PatchResult {
-        val startSeqLen = if (decodeUnitData[2] == 0x01.toByte()) 3 else 4
-
-        // Parse the SPS (H264Utils safely handles Annex B NALUs with escape sequences)
-        val spsBuf = ByteBuffer.wrap(decodeUnitData)
-        spsBuf.position(startSeqLen + 1) // Skip start code + NAL header
-        val sps = H264Utils.readSPS(spsBuf)
+    ): ByteArray {
+        val startSeqLen = startCodeLength(decodeUnitData)
 
         // Patch level IDC based on resolution (reduces decoder buffering)
         if (!refFrameInvalidationActive) {
-            patchLevelIdc(sps, initialWidth, initialHeight, refreshRate)
+            patchLevelIdc(sps, pictureSize.width, pictureSize.height, refreshRate)
         }
 
         // Fix reference frame count (helps OMAP4, Exynos 4, and most other decoders)
@@ -86,8 +108,7 @@ internal class SpsPatcher(
         patchBitstreamRestrictions(sps)
 
         // Apply baseline hack if needed
-        var savedSps: SeqParameterSet? = null
-        if (needsBaselineSpsHack) {
+        if (needsBaselineSpsReplay) {
             LimeLog.info("Hacking SPS to baseline")
             sps.profileIdc = 66
             savedSps = sps
@@ -102,13 +123,14 @@ internal class SpsPatcher(
         System.arraycopy(decodeUnitData, 0, naluBuffer, 0, startSeqLen + 1)
         escapedNalu.get(naluBuffer, startSeqLen + 1, escapedNalu.limit())
 
-        return PatchResult(naluBuffer, savedSps)
+        return naluBuffer
     }
 
     /**
      * Builds a replay SPS NALU for the baseline hack (switches back to High profile).
      */
-    fun buildReplaySps(savedSps: SeqParameterSet): ByteArray {
+    fun buildReplaySps(): ByteArray {
+        val savedSps = checkNotNull(savedSps) { "No Baseline SPS submitted for this codec configuration" }
         // Switch back to High profile
         savedSps.profileIdc = 100
         patchConstraintFlags(savedSps)
@@ -120,6 +142,12 @@ internal class SpsPatcher(
         System.arraycopy(header, 0, result, 0, header.size)
         escapedNalu.get(result, header.size, escapedNalu.limit())
         return result
+    }
+
+    /** Consume the workaround only after the High-profile SPS has actually been queued. */
+    fun onReplaySubmitted() {
+        needsBaselineSpsReplay = false
+        savedSps = null
     }
 
     private fun patchLevelIdc(

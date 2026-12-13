@@ -1,0 +1,104 @@
+name: Prepare Android checks
+description: Set up the shared SDK, JDK and Gradle task cache for unsigned CI builds.
+inputs:
+  audio-sdk-ref:
+    description: Pinned audio haptics SDK revision
+    required: true
+  cache-scope:
+    description: Gradle task cache prefix for this workload
+    required: true
+  google-services-json:
+    description: Optional Android client configuration
+    required: false
+runs:
+  using: composite
+  steps:
+    - name: Checkout audio haptics SDK
+      uses: actions/checkout@v5
+      with:
+        repository: AlkaidLab/moonlight-audio-haptics
+        ref: ${{ inputs.audio-sdk-ref }}
+        path: .deps/moonlight-audio-haptics
+
+    - name: Set up JDK 17
+      uses: actions/setup-java@v4
+      with:
+        distribution: 'temurin'
+        java-version: '17'
+
+    - uses: ./.github/actions/cache-android-dependencies
+      with:
+        workload: ${{ inputs.cache-scope }}
+
+    # Publish rolling task outputs only on master. PRs and tags can reuse them.
+    - name: Restore Gradle task cache
+      if: github.ref != 'refs/heads/master'
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/.gradle/caches/build-cache-1
+        key: buildcache-${{ inputs.cache-scope }}-${{ github.run_id }}
+        restore-keys: |
+          buildcache-${{ inputs.cache-scope }}-
+          buildcache-
+
+    - name: Cache Gradle build cache (rolling)
+      if: github.ref == 'refs/heads/master'
+      uses: actions/cache@v4
+      with:
+        path: ~/.gradle/caches/build-cache-1
+        key: buildcache-${{ inputs.cache-scope }}-${{ github.run_id }}
+        restore-keys: |
+          buildcache-${{ inputs.cache-scope }}-
+          buildcache-
+
+    - name: Set up Android SDK/NDK
+      uses: android-actions/setup-android@v3
+      with:
+        packages: platform-tools platforms;android-36 platforms;android-36.1 build-tools;36.0.0 ndk;28.2.13676358 cmake;3.22.1
+
+    - name: Identify native source revision
+      id: native
+      shell: bash
+      run: |
+        revision=$(git ls-tree HEAD -- app/src/main/jni framegen/src/main/cpp pyrowave-runtime/src/main/cpp \
+          third-party/pyrowave usbip-backend/src/main/cpp | sha256sum)
+        echo "revision=${revision%% *}" >> "$GITHUB_OUTPUT"
+
+    - name: Cache native compiler outputs
+      id: ccache
+      continue-on-error: true
+      uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
+      with:
+        key: android-${{ inputs.cache-scope }}-${{ inputs.audio-sdk-ref }}-${{ steps.native.outputs.revision }}
+        restore-keys: android-${{ inputs.cache-scope }}-
+        append-timestamp: false
+        max-size: 200M
+        save: ${{ github.ref_type != 'tag' }}
+
+    - name: Enable native compiler cache
+      if: steps.ccache.outcome == 'success'
+      shell: bash
+      run: |
+        launcher=$(command -v ccache)
+        echo "CMAKE_C_COMPILER_LAUNCHER=$launcher" >> "$GITHUB_ENV"
+        echo "CMAKE_CXX_COMPILER_LAUNCHER=$launcher" >> "$GITHUB_ENV"
+        echo "NDK_CCACHE=$launcher" >> "$GITHUB_ENV"
+        echo "CCACHE_COMPILERCHECK=content" >> "$GITHUB_ENV"
+
+    - name: Remove local.properties (if present)
+      shell: bash
+      run: rm -f local.properties
+
+    - name: Create google-services.json from secrets
+      shell: bash
+      env:
+        GOOGLE_SERVICES_JSON: ${{ inputs.google-services-json }}
+      run: |
+        if [[ -n "$GOOGLE_SERVICES_JSON" ]]; then
+          printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          python3 -m json.tool app/google-services.json > /dev/null
+        fi
+
+    - name: Grant execute permission for Gradle
+      shell: bash
+      run: chmod +x gradlew

@@ -27,6 +27,7 @@ import kotlin.math.abs
 
 import org.json.JSONObject
 
+import javax.net.SocketFactory
 import javax.net.ssl.HostnameVerifier
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.KeyManager
@@ -54,7 +55,22 @@ import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import okhttp3.ResponseBody
+
+private fun JSONObject.optNullablePositiveInt(name: String): Int? {
+    if (isNull(name)) return null
+    return optInt(name).takeIf { it > 0 }
+}
+
+private fun JSONObject.optIntArray(name: String): List<Int> {
+    val array = optJSONArray(name) ?: return emptyList()
+    return buildList(array.length()) {
+        for (index in 0 until array.length()) {
+            array.optInt(index).takeIf { it > 0 }?.let(::add)
+        }
+    }.distinct().sorted()
+}
 
 class NvHTTP(
     address: ComputerDetails.AddressTuple,
@@ -63,7 +79,8 @@ class NvHTTP(
     clientName: String,
     serverCert: X509Certificate?,
     private val cryptoProvider: LimelightCryptoProvider,
-    private val timeoutConfig: TimeoutConfig = TimeoutConfig.DEFAULT
+    private val timeoutConfig: TimeoutConfig = TimeoutConfig.DEFAULT,
+    private val socketFactory: SocketFactory? = null
 ) {
     private var uniqueId: String = "0123456789ABCDEF"
     val pairingManager: PairingManager
@@ -71,7 +88,8 @@ class NvHTTP(
 
     private val baseUrlHttp: HttpUrl
 
-    private var httpsPort: Int
+    internal var httpsPort: Int
+        private set
 
     private lateinit var httpClientLongConnectTimeout: OkHttpClient
     private lateinit var httpClientLongConnectNoReadTimeout: OkHttpClient
@@ -83,16 +101,20 @@ class NvHTTP(
     private lateinit var keyManager: X509KeyManager
     internal var serverCert: X509Certificate? = null
     private var lastServerInfoTrustedByCert = false
+    internal var lastPairStateTrusted = false
+        private set
 
     data class TimeoutConfig(
         val connectTimeoutMs: Int,
         val readTimeoutMs: Int,
-        val shortConnectTimeoutMs: Int
+        val shortConnectTimeoutMs: Int,
+        val bitrateCallTimeoutMs: Int = 15_000
     ) {
         init {
             require(connectTimeoutMs > 0) { "connectTimeoutMs must be positive" }
             require(readTimeoutMs >= 0) { "readTimeoutMs must be non-negative" }
             require(shortConnectTimeoutMs > 0) { "shortConnectTimeoutMs must be positive" }
+            require(bitrateCallTimeoutMs > 0) { "bitrateCallTimeoutMs must be positive" }
         }
 
         companion object {
@@ -126,8 +148,47 @@ class NvHTTP(
     class DisplayInfo(
         val index: Int,
         val name: String,
-        val guid: String
+        val guid: String,
+        /** Sunshine's native display name (the Windows GDI name). */
+        val displayName: String = name,
+        val friendlyName: String = name,
+        val isPrimary: Boolean = false,
+        val currentScalePercent: Int? = null,
+        val recommendedScalePercent: Int? = null,
+        val supportedScalePercents: List<Int> = emptyList(),
+        val scaleSetSupported: Boolean = false
     )
+
+    data class DisplayScaleInfo(
+        val displayName: String,
+        val deviceId: String,
+        val friendlyName: String,
+        val isPrimary: Boolean,
+        val currentScalePercent: Int?,
+        val recommendedScalePercent: Int?,
+        val supportedScalePercents: List<Int>,
+        val scaleSetSupported: Boolean
+    ) {
+        val isAvailable: Boolean
+            get() = scaleSetSupported && supportedScalePercents.isNotEmpty()
+    }
+
+    data class DisplayScaleResult(
+        val displayName: String,
+        val deviceId: String,
+        val previousScalePercent: Int?,
+        val currentScalePercent: Int?,
+        val supportedScalePercents: List<Int>,
+        val restartRequired: Boolean,
+        val effectiveImmediately: Boolean,
+        val statusMessage: String
+    )
+
+    class DisplayScaleException(
+        val statusCode: Int,
+        val errorCode: String?,
+        message: String
+    ) : IOException(message)
 
     enum class VddState {
         READY,
@@ -212,28 +273,27 @@ class NvHTTP(
                 throw IllegalStateException("Should never be called")
             }
             override fun checkServerTrusted(certs: Array<X509Certificate>, authType: String) {
-                try {
-                    defaultTrustManager.checkServerTrusted(certs, authType)
-                } catch (e: CertificateException) {
-                    if (certs.size == 1 && this@NvHTTP.serverCert != null) {
-                        if (certs[0] != this@NvHTTP.serverCert) {
-                            throw CertificateException("Certificate mismatch")
-                        }
-                    } else {
-                        throw e
+                val pinnedCert = this@NvHTTP.serverCert
+                if (pinnedCert != null) {
+                    if (certs.firstOrNull() != pinnedCert) {
+                        throw CertificateException("Certificate mismatch")
                     }
+                    return
                 }
+
+                defaultTrustManager.checkServerTrusted(certs, authType)
             }
         }
 
         val hv = HostnameVerifier { hostname, session ->
+            val pinnedCert = this@NvHTTP.serverCert
             try {
                 val certificates = session.peerCertificates
-                if (certificates.size == 1 && certificates[0] == this@NvHTTP.serverCert) {
-                    return@HostnameVerifier true
+                if (pinnedCert != null) {
+                    return@HostnameVerifier certificates.firstOrNull() == pinnedCert
                 }
             } catch (e: SSLPeerUnverifiedException) {
-                e.printStackTrace()
+                return@HostnameVerifier false
             }
             HttpsURLConnection.getDefaultHostnameVerifier().verify(hostname, session)
         }
@@ -241,6 +301,7 @@ class NvHTTP(
         val sc = createSslContext()
 
         httpClientLongConnectTimeout = OkHttpClient.Builder()
+            .apply { this@NvHTTP.socketFactory?.let { socketFactory(it) } }
             .connectionPool(ConnectionPool(0, 1, TimeUnit.MILLISECONDS))
             .hostnameVerifier(hv)
             .sslSocketFactory(sc.socketFactory, trustManager)
@@ -280,16 +341,66 @@ class NvHTTP(
     }
 
     private fun shouldRetryTlsHandshake(e: SSLHandshakeException): Boolean {
-        return e.cause !is CertificateException
+        val pending = ArrayDeque<Throwable>()
+        val visited = HashSet<Throwable>()
+        pending.add(e)
+        while (pending.isNotEmpty()) {
+            val current = pending.removeFirst()
+            if (!visited.add(current)) continue
+            if (current is CertificateException) return false
+            current.cause?.let(pending::addLast)
+            current.suppressed.forEach(pending::addLast)
+        }
+        return true
+    }
+
+    private fun executeRequest(
+        client: OkHttpClient,
+        request: Request,
+        deadline: HttpRequestDeadline? = null,
+        followRedirects: Boolean = true
+    ): Response {
+        fun executeWith(current: OkHttpClient): Response {
+            val requestClient = if (followRedirects) current else current.newBuilder().followRedirects(false).build()
+            val call = requestClient.newCall(request)
+            return deadline?.execute(call) ?: call.execute()
+        }
+
+        return try {
+            executeWith(client)
+        } catch (e: SSLHandshakeException) {
+            if (!shouldRetryTlsHandshake(e)) throw e
+            LimeLog.warning("${request.url} -> TLS handshake failed; rebuilding HTTP client and retrying once")
+            executeWith(rebuildHttpClientsAfterTlsFailure(client))
+        }
     }
 
     @Throws(IOException::class, InterruptedException::class)
-    fun getHttpsUrl(likelyOnline: Boolean): HttpUrl {
+    fun getHttpsUrl(likelyOnline: Boolean): HttpUrl = getHttpsUrl(likelyOnline, null)
+
+    /** Uses the HTTPS port already negotiated by this stream's authenticated serverinfo request. */
+    internal suspend fun requestCrownAi(request: JSONObject): String {
+        val pin = serverCert ?: throw IOException("Crown AI requires a paired host")
+        if (httpsPort !in 1..65535) throw IOException("No negotiated HTTPS port")
+        val url = HttpUrl.Builder().scheme("https").host(baseUrlHttp.host).port(httpsPort)
+            .addPathSegments("ai/completions").build()
+        val client = httpClientLongConnectTimeout.newBuilder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .retryOnConnectionFailure(false)
+            .hostnameVerifier { _, session -> session.peerCertificates.firstOrNull() == pin }
+            .readTimeout(90, TimeUnit.SECONDS)
+            .callTimeout(95, TimeUnit.SECONDS)
+            .build()
+        return postCrownAiCompletion(client, url, request)
+    }
+
+    private fun getHttpsUrl(likelyOnline: Boolean, deadline: HttpRequestDeadline?): HttpUrl {
         if (httpsPort == 0) {
             httpsPort = getHttpsPort(
                 openHttpConnectionToString(
                     if (likelyOnline) httpClientLongConnectTimeout else httpClientShortConnectTimeout,
-                    baseUrlHttp, "serverinfo"
+                    baseUrlHttp, "serverinfo", deadline = deadline
                 )
             )
         }
@@ -297,33 +408,74 @@ class NvHTTP(
     }
 
     @Throws(IOException::class, XmlPullParserException::class, InterruptedException::class)
+    fun getUsbForwardingCapability(): UsbForwardingCapability {
+        val deadline = HttpRequestDeadline(5, TimeUnit.SECONDS)
+        val pinned = checkNotNull(serverCert) { "USB forwarding requires a paired host" }
+        // This credential request must not inherit legacy route encoding,
+        // redirects, CA-only trust, response logging, or an unbounded retry.
+        val client = httpClientShortConnectTimeout.newBuilder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .callTimeout(5, TimeUnit.SECONDS)
+            .hostnameVerifier { _, session -> session.peerCertificates.firstOrNull() == pinned }
+            .build()
+        if (httpsPort == 0) {
+            val discoveryUrl = getCompleteUrl(baseUrlHttp, "serverinfo", null)
+            httpsPort = deadline.execute(client.newCall(Request.Builder().url(discoveryUrl).get().build())).use { response ->
+                if (!response.isSuccessful) throw HostHttpResponseException(response.code, "HTTPS port discovery failed")
+                val discoveryBody = response.peekBody(65537)
+                require(discoveryBody.contentLength() <= 65536) { "HTTPS port discovery response too large" }
+                getHttpsPort(discoveryBody.string())
+            }
+        }
+        val url = HttpUrl.Builder().scheme("https").host(baseUrlHttp.host).port(httpsPort)
+            .addPathSegments("api/v1/usb-forwarding").build()
+        return deadline.execute(client.newCall(Request.Builder().url(url).get().build())).use { response ->
+            if (response.code == 404) throw FileNotFoundException("USB capability endpoint unavailable")
+            if (response.code != 200) throw HostHttpResponseException(response.code, "USB capability request failed")
+            val buffer = ByteArray(4097)
+            val input = response.body.byteStream()
+            var size = 0
+            while (size < buffer.size) {
+                val count = input.read(buffer, size, buffer.size - size)
+                if (count < 0) break
+                size += count
+            }
+            require(size <= 4096) { "USB capability response too large" }
+            UsbForwardingCapability.parse(String(buffer, 0, size, Charsets.UTF_8))
+        }
+    }
+
+    @Throws(IOException::class, XmlPullParserException::class, InterruptedException::class)
     fun getServerInfo(likelyOnline: Boolean): String {
+        return getServerInfo(likelyOnline, null)
+    }
+
+    @Throws(IOException::class, XmlPullParserException::class, InterruptedException::class)
+    internal fun getServerInfo(likelyOnline: Boolean, deadline: HttpRequestDeadline?): String {
         val client = if (likelyOnline) httpClientLongConnectTimeout else httpClientShortConnectTimeout
         lastServerInfoTrustedByCert = false
+        lastPairStateTrusted = false
 
         if (serverCert != null) {
+            val httpsUrl = getHttpsUrl(likelyOnline, deadline)
             try {
-                val resp: String
-                try {
-                    resp = openHttpConnectionToString(client, getHttpsUrl(likelyOnline), "serverinfo")
-                } catch (e: SSLHandshakeException) {
-                    if (e.cause is CertificateException) {
-                        throw HostHttpResponseException(401, "Server certificate mismatch")
-                    } else {
-                        throw e
-                    }
-                }
+                val resp = openHttpConnectionToString(client, httpsUrl, "serverinfo", deadline = deadline)
                 getServerVersion(resp)
                 lastServerInfoTrustedByCert = true
+                lastPairStateTrusted = true
                 return resp
             } catch (e: HostHttpResponseException) {
                 if (e.getErrorCode() == 401) {
-                    return openHttpConnectionToString(client, baseUrlHttp, "serverinfo")
+                    // The pinned HTTPS response authenticates NOT_PAIRED; HTTP only supplies details.
+                    val resp = openHttpConnectionToString(client, baseUrlHttp, "serverinfo", deadline = deadline)
+                    lastPairStateTrusted = true
+                    return resp
                 }
                 throw e
             }
         } else {
-            return openHttpConnectionToString(client, baseUrlHttp, "serverinfo")
+            return openHttpConnectionToString(client, baseUrlHttp, "serverinfo", deadline = deadline)
         }
     }
 
@@ -338,7 +490,8 @@ class NvHTTP(
 
         details.uuid = getXmlString(serverInfo, "uniqueid", true)
 
-        details.httpsPort = getHttpsPort(serverInfo)
+        // A forwarded HTTPS port can differ from the port the host advertises on its LAN.
+        details.httpsPort = if (lastPairStateTrusted) httpsPort else getHttpsPort(serverInfo)
 
         details.macAddress = getXmlString(serverInfo, "mac", false)
 
@@ -347,8 +500,13 @@ class NvHTTP(
         details.externalPort = getExternalPort(serverInfo)
         details.remoteAddress = makeTuple(getXmlString(serverInfo, "ExternalIP", false), details.externalPort)
 
-        details.pairState = getPairState(serverInfo)
+        details.pairState = PairStateTrust.resolvePairState(
+            getPairState(serverInfo),
+            lastServerInfoTrustedByCert,
+            lastPairStateTrusted
+        )
         details.serverInfoTrustedByCert = lastServerInfoTrustedByCert
+        details.pairStateTrusted = lastPairStateTrusted
         details.runningGameId = getCurrentGame(serverInfo)
 
         details.nvidiaServer = getXmlString(serverInfo, "state", true)!!.contains("MJOLNIR")
@@ -401,25 +559,18 @@ class NvHTTP(
     }
 
     @Throws(IOException::class, InterruptedException::class)
-    private fun openHttpConnection(client: OkHttpClient, baseUrl: HttpUrl, path: String): ResponseBody {
-        return openHttpConnection(client, baseUrl, path, null)
-    }
-
-    @Throws(IOException::class, InterruptedException::class)
-    private fun openHttpConnection(client: OkHttpClient, baseUrl: HttpUrl, path: String, query: String?, displayName: String? = null): ResponseBody {
+    private fun openHttpConnection(
+        client: OkHttpClient,
+        baseUrl: HttpUrl,
+        path: String,
+        query: String? = null,
+        displayName: String? = null,
+        deadline: HttpRequestDeadline? = null
+    ): ResponseBody {
         val completeUrl = getCompleteUrl(baseUrl, path, query, displayName)
         val request = Request.Builder().url(completeUrl).get().build()
-        val response = try {
-            client.newCall(request).execute()
-        } catch (e: SSLHandshakeException) {
-            if (!shouldRetryTlsHandshake(e)) {
-                throw e
-            }
-
-            LimeLog.warning("$completeUrl -> TLS handshake failed; rebuilding HTTP client and retrying once")
-            rebuildHttpClientsAfterTlsFailure(client).newCall(request).execute()
-        }
-
+        val pinnedRoute = serverCert != null && baseUrl.isHttps && (path == "serverinfo" || path == "applist")
+        val response = executeRequest(client, request, deadline, followRedirects = !pinnedRoute)
         val body = response.body
 
         if (response.isSuccessful) {
@@ -436,16 +587,16 @@ class NvHTTP(
     }
 
     @Throws(IOException::class, InterruptedException::class)
-    private fun openHttpConnectionToString(client: OkHttpClient, baseUrl: HttpUrl, path: String): String {
-        return openHttpConnectionToString(client, baseUrl, path, null)
-    }
-
-    @Throws(IOException::class, InterruptedException::class)
-    private fun openHttpConnectionToString(client: OkHttpClient, baseUrl: HttpUrl, path: String, query: String?, displayName: String? = null): String {
+    private fun openHttpConnectionToString(
+        client: OkHttpClient,
+        baseUrl: HttpUrl,
+        path: String,
+        query: String? = null,
+        displayName: String? = null,
+        deadline: HttpRequestDeadline? = null
+    ): String {
         try {
-            val resp = openHttpConnection(client, baseUrl, path, query, displayName)
-            val respString = resp.string()
-            resp.close()
+            val respString = openHttpConnection(client, baseUrl, path, query, displayName, deadline).use { it.string() }
 
             if (verbose && path != "serverinfo") {
                 LimeLog.info("${getCompleteUrl(baseUrl, path, query, displayName)} -> $respString")
@@ -461,43 +612,6 @@ class NvHTTP(
         }
     }
 
-    @Throws(IOException::class, InterruptedException::class)
-    private fun openHttpConnectionPost(client: OkHttpClient, baseUrl: HttpUrl, path: String, jsonData: String): String {
-        val completeUrl = getCompleteUrl(baseUrl, path, null)
-
-        val body = jsonData.toRequestBody(
-            "application/json; charset=utf-8".toMediaTypeOrNull()
-        )
-
-        val request = Request.Builder()
-            .url(completeUrl)
-            .post(body)
-            .addHeader("Content-Type", "application/json")
-            .build()
-
-        val response = client.newCall(request).execute()
-        val responseBody = response.body
-
-        if (response.isSuccessful) {
-            val respString = responseBody.string()
-            responseBody.close()
-
-            if (verbose) {
-                LimeLog.info("$completeUrl -> $respString")
-            }
-
-            return respString
-        }
-
-        responseBody.close()
-
-        if (response.code == 404) {
-            throw FileNotFoundException(completeUrl.toString())
-        } else {
-            throw HostHttpResponseException(response.code, response.message)
-        }
-    }
-
     @Throws(XmlPullParserException::class, IOException::class)
     fun getServerVersion(serverInfo: String): String {
         return getXmlString(serverInfo, "appversion", true)!!
@@ -505,7 +619,12 @@ class NvHTTP(
 
     @Throws(IOException::class, XmlPullParserException::class, InterruptedException::class)
     fun getPairState(): PairState {
-        return getPairState(getServerInfo(true))
+        val serverInfo = getServerInfo(true)
+        return PairStateTrust.resolvePairState(
+            getPairState(serverInfo),
+            lastServerInfoTrustedByCert,
+            lastPairStateTrusted
+        )
     }
 
     @Throws(IOException::class, XmlPullParserException::class)
@@ -608,7 +727,13 @@ class NvHTTP(
 
     @Throws(IOException::class, InterruptedException::class)
     fun getAppListRaw(): String {
-        return openHttpConnectionToString(httpClientLongConnectTimeout, getHttpsUrl(true), "applist")
+        val url = try {
+            getHttpsUrl(true)
+        } catch (e: HostHttpResponseException) {
+            // A plain HTTP port-discovery error cannot establish the client's pairing state.
+            throw IOException("Failed to discover HTTPS port for app list", e)
+        }
+        return openHttpConnectionToString(httpClientLongConnectTimeout, url, "applist")
     }
 
     @Throws(HostHttpResponseException::class, IOException::class, XmlPullParserException::class, InterruptedException::class)
@@ -657,6 +782,103 @@ class NvHTTP(
         } catch (e: org.json.JSONException) {
             throw IOException("Failed to parse displays response: ${e.message}", e)
         }
+    }
+
+    @Throws(IOException::class, InterruptedException::class)
+    fun getDisplayScaleOptions(displayName: String?, deviceId: String?): DisplayScaleInfo {
+        return try {
+            val url = getCompleteUrl(getHttpsUrl(true), "display-scale-options", null)
+                .newBuilder()
+                .apply {
+                    displayName?.takeIf { it.isNotBlank() }?.let { addQueryParameter("display_name", it) }
+                    deviceId?.takeIf { it.isNotBlank() }?.let { addQueryParameter("device_id", it) }
+                }
+                .build()
+            val json = executeDisplayScaleJson(Request.Builder().url(url).get().build(), url)
+            parseDisplayScaleInfo(json)
+        } catch (e: org.json.JSONException) {
+            throw IOException("Failed to parse display scale response: ${e.message}", e)
+        }
+    }
+
+    @Throws(IOException::class, InterruptedException::class)
+    fun setDisplayScale(displayName: String?, deviceId: String?, scalePercent: Int): DisplayScaleResult {
+        require(scalePercent > 0) { "scalePercent must be positive" }
+        return try {
+            val url = getCompleteUrl(getHttpsUrl(true), "display-scale", null)
+            val payload = JSONObject().apply {
+                displayName?.takeIf { it.isNotBlank() }?.let { put("display_name", it) }
+                deviceId?.takeIf { it.isNotBlank() }?.let { put("device_id", it) }
+                put("scale_percent", scalePercent)
+            }
+            val json = executeDisplayScaleJson(
+                Request.Builder()
+                    .url(url)
+                    .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaTypeOrNull()))
+                    .addHeader("Content-Type", "application/json")
+                    .build(),
+                url
+            )
+            if (!json.optBoolean("success", false)) {
+                throw DisplayScaleException(
+                    json.optInt("status_code", 500),
+                    json.optString("error_code").takeIf { it.isNotBlank() },
+                    json.optString("status_message", "Failed to set display scale")
+                )
+            }
+            DisplayScaleResult(
+                displayName = json.optString("display_name", displayName.orEmpty()),
+                deviceId = json.optString("device_id", deviceId.orEmpty()),
+                previousScalePercent = json.optNullablePositiveInt("previous_scale_percent"),
+                currentScalePercent = json.optNullablePositiveInt("current_scale_percent"),
+                supportedScalePercents = json.optIntArray("supported_scale_percents"),
+                restartRequired = json.optBoolean("restart_required", false),
+                effectiveImmediately = json.optBoolean("effective_immediately", true),
+                statusMessage = json.optString("status_message", "OK")
+            )
+        } catch (e: org.json.JSONException) {
+            throw IOException("Failed to parse display scale response: ${e.message}", e)
+        }
+    }
+
+    private fun executeDisplayScaleJson(request: Request, url: HttpUrl): JSONObject {
+        val response = executeRequest(httpClientLongConnectTimeout, request)
+        response.use {
+            val body = it.body?.string().orEmpty()
+            val json = try {
+                JSONObject(body)
+            } catch (e: org.json.JSONException) {
+                if (!it.isSuccessful) {
+                    throw DisplayScaleException(it.code, null, it.message.ifEmpty { "HTTP ${it.code}" })
+                }
+                throw e
+            }
+            if (!it.isSuccessful) {
+                throw DisplayScaleException(
+                    it.code,
+                    json.optString("error_code").takeIf { it.isNotBlank() },
+                    json.optString("status_message", it.message.ifEmpty { "HTTP ${it.code}" })
+                )
+            }
+            if (verbose) LimeLog.info("$url -> $body")
+            return json
+        }
+    }
+
+    private fun parseDisplayScaleInfo(json: JSONObject): DisplayScaleInfo {
+        return DisplayScaleInfo(
+            displayName = json.optString("display_name", ""),
+            deviceId = json.optString("device_id", ""),
+            friendlyName = json.optString(
+                "friendly_name",
+                json.optString("display_name", "Display")
+            ),
+            isPrimary = json.optBoolean("is_primary", false),
+            currentScalePercent = json.optNullablePositiveInt("current_scale_percent"),
+            recommendedScalePercent = json.optNullablePositiveInt("recommended_scale_percent"),
+            supportedScalePercents = json.optIntArray("supported_scale_percents"),
+            scaleSetSupported = json.optBoolean("scale_set_supported", false)
+        )
     }
 
     @Throws(IOException::class, InterruptedException::class)
@@ -736,9 +958,7 @@ class NvHTTP(
             "&remoteControllersBitmap=${streamConfig.attachedGamepadMask}" +
             "&gcmap=${streamConfig.attachedGamepadMask}" +
             "&gcpersist=${if (streamConfig.getPersistGamepadsAfterDisconnect()) 1 else 0}" +
-            "&minBrightness=${context.minBrightness}" +
-            "&maxBrightness=${context.maxBrightness}" +
-            "&maxAverageBrightness=${context.maxAverageBrightness}"
+            context.hdrBrightness?.toQueryParameters().orEmpty()
 
         streamConfig.getUseVdd()?.let { useVdd ->
             queryParams += "&useVdd=${if (useVdd) 1 else 0}"
@@ -754,6 +974,9 @@ class NvHTTP(
             queryParams += "&customScreenMode=$customScreenMode"
         }
 
+        if (!context.isNvidiaServerSoftware) {
+            streamConfig.hostGamepad?.let { queryParams += "&gamepad=$it" }
+        }
         queryParams += MoonBridge.getLaunchUrlQueryParameters()
 
         val xmlStr = openHttpConnectionToString(
@@ -775,12 +998,21 @@ class NvHTTP(
 
     @Throws(IOException::class, XmlPullParserException::class, InterruptedException::class)
     fun quitApp(): Boolean {
-        val xmlStr = openHttpConnectionToString(httpClientLongConnectNoReadTimeout, getHttpsUrl(true), "cancel")
+        return quitApp(null)
+    }
+
+    /** Shares one monotonic deadline with cancel, discovery, and the first idle check. */
+    @Throws(IOException::class, XmlPullParserException::class, InterruptedException::class)
+    internal fun quitApp(deadline: HttpRequestDeadline?): Boolean {
+        val xmlStr = openHttpConnectionToString(
+            httpClientLongConnectNoReadTimeout, getHttpsUrl(true, deadline), "cancel",
+            deadline = deadline
+        )
         if (getXmlString(xmlStr, "cancel", true) == "0") {
             return false
         }
 
-        if (getCurrentGame(getServerInfo(true)) != 0) {
+        if (getCurrentGame(getServerInfo(true, deadline)) != 0) {
             throw HostHttpResponseException(599, "")
         }
 
@@ -802,10 +1034,13 @@ class NvHTTP(
     @SuppressLint("DefaultLocale")
     @Throws(IOException::class, XmlPullParserException::class, InterruptedException::class)
     fun setBitrate(bitrateKbps: Int): Boolean {
+        val deadline = HttpRequestDeadline(timeoutConfig.bitrateCallTimeoutMs.toLong(), TimeUnit.MILLISECONDS)
         val query = String.format("bitrate=%d", bitrateKbps)
         val xmlStr = openHttpConnectionToString(
-            httpClientLongConnectNoReadTimeout,
-            getHttpsUrl(true), "bitrate", query
+            // A stalled host must release the serial manual-adjustment queue.
+            httpClientLongConnectTimeout,
+            getHttpsUrl(true, deadline), "bitrate", query,
+            deadline = deadline
         )
         return getXmlString(xmlStr, "bitrate", true) != "0"
     }
@@ -1219,11 +1454,21 @@ class NvHTTP(
                             displayObj.optString("display_name", "Display ${i + 1}")
                     }
 
+                    val displayName = displayObj.optString("display_name", "")
+                    val deviceId = displayObj.optString("device_id", "")
+
                     displays.add(
                         DisplayInfo(
                             i,
                             friendlyName,
-                            displayObj.optString("device_id", "")
+                            deviceId,
+                            displayName = displayName,
+                            friendlyName = friendlyName,
+                            isPrimary = displayObj.optBoolean("is_primary", false),
+                            currentScalePercent = displayObj.optNullablePositiveInt("current_scale_percent"),
+                            recommendedScalePercent = displayObj.optNullablePositiveInt("recommended_scale_percent"),
+                            supportedScalePercents = displayObj.optIntArray("supported_scale_percents"),
+                            scaleSetSupported = displayObj.optBoolean("scale_set_supported", false)
                         )
                     )
                 }
@@ -1262,9 +1507,15 @@ class NvHTTP(
         }
 
         private fun verifyResponseStatus(xpp: XmlPullParser) {
-            val statusCode = xpp.getAttributeValue(XmlPullParser.NO_NAMESPACE, "status_code").toLong().toInt()
+            // Nonconforming hosts (or proxies) can answer with a bare <root>. Both the
+            // missing-attribute and non-numeric cases must surface as a typed host error
+            // rather than an NPE/NumberFormatException on the calling thread.
+            val statusCode = xpp.getAttributeValue(XmlPullParser.NO_NAMESPACE, "status_code")
+                ?.toIntOrNull()
+                ?: throw HostHttpResponseException(400, "Missing or invalid status_code in host response")
             if (statusCode != 200) {
                 var statusMsg = xpp.getAttributeValue(XmlPullParser.NO_NAMESPACE, "status_message")
+                    ?: "Unknown error"
                 var code = statusCode
                 if (code == -1 && "Invalid" == statusMsg) {
                     code = 418

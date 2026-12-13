@@ -45,12 +45,24 @@ object MediaCodecHelper {
     internal fun isMediaTekCodecName(name: String): Boolean =
         mtkDecoderPrefixes.any { name.startsWith(it, ignoreCase = true) }
 
+    // Enumerating MediaCodecList is a blocking binder call to mediaserver that can
+    // stall for seconds on some devices; the codec list never changes within a
+    // process, so probe once and cache. A failed enumeration is not cached: the
+    // next call retries instead of hiding the toggle for the process lifetime.
+    @Volatile
+    private var cachedHasMediaTekDecoder: Boolean? = null
+
     @JvmStatic
-    fun hasMediaTekDecoder(): Boolean = runCatching {
-        MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos.any { codecInfo ->
-            !codecInfo.isEncoder && isMediaTekCodecName(codecInfo.name)
-        }
-    }.getOrDefault(false)
+    fun hasMediaTekDecoder(): Boolean {
+        cachedHasMediaTekDecoder?.let { return it }
+        val probed = runCatching {
+            MediaCodecList(MediaCodecList.ALL_CODECS).codecInfos.any { codecInfo ->
+                !codecInfo.isEncoder && isMediaTekCodecName(codecInfo.name)
+            }
+        }.getOrNull() ?: return false
+        cachedHasMediaTekDecoder = probed
+        return probed
+    }
 
     // ==================== Known Vendor Low Latency Options ====================
     // Representative vendor low-latency keys for each SoC vendor.
@@ -514,11 +526,15 @@ object MediaCodecHelper {
         decoderInfo: MediaCodecInfo,
         tryNumber: Int,
         allowMtkMaxOperatingRate: Boolean,
+        mimeType: String?,
+        hevcLowLatencyMode: Int,
     ): Boolean = setDecoderLowLatencyOptions(
         videoFormat,
         decoderInfo,
         tryNumber,
         allowMtkMaxOperatingRate,
+        mimeType,
+        hevcLowLatencyMode,
         hdr10PlusModeSelected = false,
     )
 
@@ -528,8 +544,25 @@ object MediaCodecHelper {
         decoderInfo: MediaCodecInfo,
         tryNumber: Int,
         allowMtkMaxOperatingRate: Boolean,
+        mimeType: String?,
+        hevcLowLatencyMode: Int,
         hdr10PlusModeSelected: Boolean,
     ): Boolean {
+        if (HevcLowLatencyPolicy.shouldSkipLowLatencyOptions(mimeType, decoderInfo.name, hevcLowLatencyMode)) {
+            // Realtime scheduling is separate from low-latency buffering. If the
+            // priority hint is rejected, the caller retries with a fresh bare format.
+            var priorityRequested = false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && tryNumber == 0) {
+                videoFormat.setInteger(MediaFormat.KEY_PRIORITY, 0)
+                priorityRequested = true
+            }
+            LimeLog.info(
+                "Skipping low-latency decoder options for $mimeType on ${decoderInfo.name} " +
+                    "(mode=$hevcLowLatencyMode, realtimePriority=$priorityRequested)"
+            )
+            return priorityRequested
+        }
+
         // Options are tried in order of most to least risky. The decoder will use
         // the first MediaFormat that doesn't fail in configure().
         var setNewOption = false

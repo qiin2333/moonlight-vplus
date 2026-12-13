@@ -62,14 +62,6 @@
         <item>3840x2160</item>
     </string-array>
 
-    <string-array name="fps_names">
-        <item>@string/fps_30</item>
-        <item>@string/fps_60</item>
-        <item>@string/fps_90</item>
-        <item>@string/fps_120</item>
-        <item>@string/fps_144</item>
-        <item>@string/fps_165</item>
-    </string-array>
     <string-array name="fps_values" translatable="false">
         <item>30</item>
         <item>60</item>
@@ -177,12 +169,25 @@
         <item>@string/videoformat_av1always</item>
         <item>@string/videoformat_hevcalways</item>
         <item>@string/videoformat_h264always</item>
+        <item>@string/videoformat_pyrowave</item>
     </string-array>
     <string-array name="video_format_values" translatable="false">
         <item>auto</item>
         <item>forceav1</item>
         <item>forceh265</item>
         <item>neverh265</item>
+        <item>pyrowave</item>
+    </string-array>
+
+    <string-array name="decoder_input_buffer_mode_names">
+        <item>@string/decoder_input_buffer_mode_auto</item>
+        <item>@string/decoder_input_buffer_mode_force_enabled</item>
+        <item>@string/decoder_input_buffer_mode_force_disabled</item>
+    </string-array>
+    <string-array name="decoder_input_buffer_mode_values" translatable="false">
+        <item>auto</item>
+        <item>force_enabled</item>
+        <item>force_disabled</item>
     </string-array>
 
     <!-- Adaptive Bitrate (ABR) modes -->
@@ -212,20 +217,31 @@
     </string-array>
 
     <string-array name="video_frame_pacing_names">
-        <item>@string/pacing_latency</item>
-        <item>@string/pacing_balanced</item>
-        <item>@string/pacing_balanced_alt</item>
-        <item>@string/pacing_smoothness</item>
-        <item>@string/pacing_experimental_low_latency</item>
         <item>@string/pacing_precise_sync</item>
+        <item>@string/pacing_balanced</item>
+        <item>@string/pacing_latency</item>
+        <item>@string/pacing_smoothness</item>
+        <item>@string/pacing_balanced_alt</item>
+        <item>@string/pacing_experimental_low_latency</item>
     </string-array>
     <string-array name="video_frame_pacing_values" translatable="false">
-        <item>latency</item>
-        <item>balanced</item>
-        <item>cap-fps</item>
-        <item>smoothness</item>
-        <item>experimental-low-latency</item>
         <item>precise-sync</item>
+        <item>balanced</item>
+        <item>latency</item>
+        <item>smoothness</item>
+        <item>cap-fps</item>
+        <item>experimental-low-latency</item>
+    </string-array>
+
+    <string-array name="hevc_low_latency_mode_names">
+        <item>@string/hevc_low_latency_auto</item>
+        <item>@string/hevc_low_latency_on</item>
+        <item>@string/hevc_low_latency_off</item>
+    </string-array>
+    <string-array name="hevc_low_latency_mode_values" translatable="false">
+        <item>auto</item>
+        <item>on</item>
+        <item>off</item>
     </string-array>
 
     <string-array name="analog_scrolling_names">
@@ -347,6 +363,19 @@
         <item>horizontal</item>
         <item>vertical</item>
     </string-array>
+
+    <string-array name="perf_overlay_style_names">
+        <item>@string/perf_overlay_style_mini</item>
+        <item>@string/perf_overlay_style_standard</item>
+        <item>@string/perf_overlay_style_detailed</item>
+        <item>@string/perf_overlay_style_classic</item>
+    </string-array>
+    <string-array name="perf_overlay_style_values" translatable="false">
+        <item>mini</item>
+        <item>standard</item>
+        <item>detailed</item>
+        <item>classic</item>
+    </string-array>
     
     <!-- Performance overlay position options - horizontal -->
     <string-array name="perf_overlay_position_horizontal_names">
@@ -371,6 +400,23 @@
         <item>bottom_left</item>
         <item>bottom_right</item>
     </string-array>
+
+    <string-array name="perf_overlay_clock_format_names">
+        <item>@string/perf_overlay_clock_format_system_minutes</item>
+        <item>@string/perf_overlay_clock_format_system_seconds</item>
+        <item>@string/perf_overlay_clock_format_24_minutes</item>
+        <item>@string/perf_overlay_clock_format_24_seconds</item>
+        <item>@string/perf_overlay_clock_format_12_minutes</item>
+        <item>@string/perf_overlay_clock_format_12_seconds</item>
+    </string-array>
+    <string-array name="perf_overlay_clock_format_values" translatable="false">
+        <item>system_minutes</item>
+        <item>system_seconds</item>
+        <item>24_minutes</item>
+        <item>24_seconds</item>
+        <item>12_minutes</item>
+        <item>12_seconds</item>
+    </string-array>
     
     <!-- Performance overlay display items -->
     <string-array name="perf_overlay_display_items_names">
@@ -383,6 +429,8 @@
         <item>@string/perf_stats_item_host_latency</item>
         <item>@string/perf_stats_item_battery</item>
         <item>@string/perf_stats_item_one_percent_low</item>
+        <item>@string/perf_stats_item_clock</item>
+        <item>@string/game_menu_perf_moon</item>
     </string-array>
     <string-array name="perf_overlay_display_items_values" translatable="false">
         <item>resolution</item>
@@ -394,6 +442,8 @@
         <item>host_latency</item>
         <item>battery</item>
         <item>one_percent_low</item>
+        <item>clock</item>
+        <item>health</item>
     </string-array>
     <string-array name="mic_menu_action_mode_entries">
         <item>@string/mic_menu_action_show_button</item>
@@ -402,6 +452,16 @@
     <string-array name="mic_menu_action_mode_values" translatable="false">
         <item>show_button</item>
         <item>toggle_microphone</item>
+    </string-array>
+    <string-array name="mic_initial_state_entries">
+        <item>@string/mic_initial_state_off</item>
+        <item>@string/mic_initial_state_on</item>
+        <item>@string/mic_initial_state_follow_last</item>
+    </string-array>
+    <string-array name="mic_initial_state_values" translatable="false">
+        <item>off</item>
+        <item>on</item>
+        <item>follow_last</item>
     </string-array>
     <string-array name="mic_button_position_entries">
         <item>@string/mic_button_position_top_left</item>
@@ -452,6 +512,19 @@
         <item>classic</item>
         <item>trackpad</item>
         <item>native</item>
+    </string-array>
+
+    <string-array name="mouse_axis_correction_names">
+        <item>@string/mouse_axis_correction_off</item>
+        <item>@string/mouse_axis_correction_90</item>
+        <item>@string/mouse_axis_correction_180</item>
+        <item>@string/mouse_axis_correction_270</item>
+    </string-array>
+    <string-array name="mouse_axis_correction_values" translatable="false">
+        <item>off</item>
+        <item>90</item>
+        <item>180</item>
+        <item>270</item>
     </string-array>
 
     <string-array name="mic_volume_processing_mode_names">
@@ -552,12 +625,16 @@
         <item>@string/float_ball_action_open_keyboard</item>
         <item>@string/float_ball_action_open_menu</item>
         <item>@string/float_ball_action_toggle_visibility</item>
+        <item>@string/float_ball_action_show_perf_overlay</item>
+        <item>@string/quick_btn_unlock_host</item>
     </string-array>
     <string-array name="float_ball_action_values" translatable="false">
         <item>none</item>
         <item>open_keyboard</item>
         <item>open_menu</item>
         <item>toggle_visibility</item>
+        <item>show_perf_overlay</item>
+        <item>unlock_host</item>
     </string-array>
     <string-array name="float_ball_position_entries">
         <item>@string/mic_button_position_top_left</item>
@@ -578,5 +655,13 @@
         <item>bottom_left</item>
         <item>bottom_center</item>
         <item>bottom_right</item>
+    </string-array>
+    <string-array name="fec_mode_names">
+        <item>@string/fec_mode_host</item>
+        <item>@string/fec_mode_automatic</item>
+        <item>@string/fec_mode_fixed</item>
+    </string-array>
+    <string-array name="fec_mode_values">
+        <item>host</item><item>automatic</item><item>fixed</item>
     </string-array>
 </resources>

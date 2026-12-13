@@ -100,11 +100,36 @@ class AdaptiveBitrateService(
     /** 用户手动调了码率（如游戏菜单滑块），ABR 同步基准并重置探测状态。*/
     fun notifyManualOverride(kbps: Int) {
         if (!enabled) return
-        currentBitrate = kbps
-        stableSeconds = 0
-        lossStreak = 0
-        lastAdjustWallClock = System.currentTimeMillis()
-        LimeLog.info("[ABR] 手动覆盖码率 -> ${kbps}kbps")
+        val bitrate = kbps.coerceIn(500, 800_000)
+        executor.execute {
+            // 手动写入在独立线程完成，无法和已在执行的 ABR 写入排序。
+            // 重用 ABR 单线程队列补写一次；失败时保留最近已确认的服务端码率。
+            val serverConfirmed = applyBitrateInternal(bitrate, "manual override")
+            initialBitrate = bitrate
+            applyModePreset(mode)
+            if (!serverConfirmed) {
+                LimeLog.warning("[ABR] 手动覆盖确认失败，保持 ${currentBitrate}kbps")
+                return@execute
+            }
+
+            stableSeconds = 0
+            lossStreak = 0
+            lastAdjustWallClock = System.currentTimeMillis()
+            lastDirection = DIR_NONE
+
+            if (serverSupported && serverEnableRetries == 0) {
+                val refreshed = try {
+                    nvHttp?.setAbrMode(AbrConfig(true, minBitrate, maxBitrate, mode)) == true
+                } catch (_: Exception) {
+                    false
+                }
+                if (!refreshed) {
+                    serverEnableRetries = 1
+                }
+            }
+
+            LimeLog.info("[ABR] 手动覆盖码率 -> ${bitrate}kbps，更新恢复基准和调整范围")
+        }
     }
 
     fun stop() {
@@ -146,20 +171,9 @@ class AdaptiveBitrateService(
     // -----------------------------------------------------------------------
 
     private fun applyModePreset(mode: String) {
-        when (mode) {
-            MODE_QUALITY -> {
-                minBitrate = maxOf(5000, (initialBitrate * 0.5).toInt())
-                maxBitrate = minOf(150_000, (initialBitrate * 1.5).toInt())
-            }
-            MODE_LOW_LATENCY -> {
-                minBitrate = 2000
-                maxBitrate = (initialBitrate * 1.2).toInt()
-            }
-            else -> {
-                minBitrate = maxOf(3000, (initialBitrate * 0.3).toInt())
-                maxBitrate = minOf(150_000, initialBitrate * 2)
-            }
-        }
+        val range = bitrateRange(initialBitrate, mode)
+        minBitrate = range.first
+        maxBitrate = range.last
     }
 
     private fun resetState() {
@@ -288,6 +302,18 @@ class AdaptiveBitrateService(
         const val MODE_QUALITY = "quality"
         const val MODE_BALANCED = "balanced"
         const val MODE_LOW_LATENCY = "lowLatency"
+
+        /** Preset bounds must remain valid and contain the selected starting bitrate. */
+        fun bitrateRange(initialBitrate: Int, mode: String): IntRange {
+            val baseline = initialBitrate.coerceIn(500, 800_000)
+            val preset = when (mode) {
+                MODE_QUALITY -> maxOf(5000, baseline / 2) to minOf(150_000, (baseline * 1.5).toInt())
+                MODE_LOW_LATENCY -> 2000 to (baseline * 1.2).toInt()
+                else -> maxOf(3000, (baseline * 0.3).toInt()) to minOf(150_000, baseline * 2)
+            }
+            return minOf(baseline, preset.first).coerceAtLeast(500)..
+                maxOf(baseline, preset.second).coerceAtMost(800_000)
+        }
 
         private const val START_DELAY_SECONDS = 3L
         private const val SERVER_RETRY_INTERVAL_TICKS = 5

@@ -18,7 +18,9 @@ internal data class EasyTierConfigUiState(
         val proxyForwardBySystem: Boolean = false,
         val disableEncryption: Boolean = false,
         val disableUdpHolePunching: Boolean = false,
-        val disableSymHolePunching: Boolean = false
+        val disableSymHolePunching: Boolean = false,
+        val autoStart: Boolean = false,
+        val quickTile: Boolean = false
 )
 
 internal object EasyTierTomlCodec {
@@ -170,7 +172,7 @@ internal object EasyTierTomlCodec {
                 .filter { it.isNotEmpty() }
     }
 
-    private fun tomlQuoted(value: String): String {
+    fun tomlQuoted(value: String): String {
         val escaped = StringBuilder()
         for (char in value) {
             when (char) {

@@ -95,6 +95,51 @@ class KeyboardKeyPickerControllerTest {
     }
 
     @Test
+    fun gamepadPickerExposesNativeGuideButton() {
+        activityRule.scenario.onActivity { activity ->
+            val page = LayoutInflater.from(activity).inflate(
+                R.layout.page_device,
+                null,
+                false
+            ) as ViewGroup
+            activity.setContentView(page)
+
+            val guide = page.findViewWithTag<TextView>("g1024")
+            assertNotNull(guide)
+            assertEquals(activity.getString(R.string.crown_key_guide_short), guide.text.toString())
+        }
+    }
+
+    @Test
+    fun buttonBDismissesPickerOnceWithoutSelectingAKey() {
+        val dismissCount = AtomicInteger()
+        val selectionCount = AtomicInteger()
+
+        activityRule.scenario.onActivity { activity ->
+            val page = LayoutInflater.from(activity).inflate(
+                R.layout.page_device,
+                null,
+                false
+            ) as ViewGroup
+            val picker = page.findViewById<ViewGroup>(R.id.keyboard_drawing)
+            activity.setContentView(page)
+            KeyboardKeyPickerController(
+                root = picker,
+                onKeySelected = { selectionCount.incrementAndGet() },
+                onDismiss = { dismissCount.incrementAndGet() }
+            ).requestInitialFocus()
+        }
+
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        instrumentation.waitForIdleSync()
+        instrumentation.sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_B)
+        instrumentation.waitForIdleSync()
+
+        assertEquals(1, dismissCount.get())
+        assertEquals(0, selectionCount.get())
+    }
+
+    @Test
     fun tabDownMovesFocusIntoVisibleKeyboardPage() {
         activityRule.scenario.onActivity { activity ->
             val page = LayoutInflater.from(activity).inflate(
@@ -194,28 +239,12 @@ class KeyboardKeyPickerControllerTest {
 
     @Test
     fun numpadFitsNarrowAndShortPickerBounds() {
-        for ((width, height) in listOf(370 to 220, 280 to 220, 600 to 180)) {
-            val controller = installPicker(width, height) {}
-            activityRule.scenario.onActivity {
-                controller.showPage(KeyboardKeyPickerController.Page.NUM, requestContentFocus = false)
-            }
-            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
-            activityRule.scenario.onActivity { activity ->
-                val picker = activity.findViewById<ViewGroup>(R.id.keyboard_drawing)
-                val numpad = picker.findViewById<ViewGroup>(R.id.keyboard_picker_num)
-                val codes = mutableSetOf<Int>()
-                collectKeyCodes(numpad, codes)
-                assertEquals(17, codes.size)
-                codes.forEach { code ->
-                    val key = numpad.findViewWithTag<TextView>("k$code")
-                    val visible = Rect()
-                    assertTrue("k$code visible in $width x $height", key.getLocalVisibleRect(visible))
-                    assertEquals("k$code width in $width x $height", key.width, visible.width())
-                    assertEquals("k$code height in $width x $height", key.height, visible.height())
-                    assertTrue(key.width > 0 && key.height > 0)
-                }
-            }
-        }
+        assertPageFitsBounds(KeyboardKeyPickerController.Page.NUM, R.id.keyboard_picker_num, 17)
+    }
+
+    @Test
+    fun navigationPageFitsNarrowAndShortPickerBounds() {
+        assertPageFitsBounds(KeyboardKeyPickerController.Page.NAV, R.id.keyboard_picker_nav, 28)
     }
 
     @Test
@@ -259,6 +288,36 @@ class KeyboardKeyPickerControllerTest {
         }
     }
 
+    private fun assertPageFitsBounds(
+        page: KeyboardKeyPickerController.Page,
+        pageId: Int,
+        expectedKeyCount: Int
+    ) {
+        for ((width, height) in listOf(370 to 220, 280 to 220, 600 to 180)) {
+            val controller = installPicker(width, height) {}
+            activityRule.scenario.onActivity {
+                controller.showPage(page, requestContentFocus = false)
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            activityRule.scenario.onActivity { activity ->
+                val picker = activity.findViewById<ViewGroup>(R.id.keyboard_drawing)
+                val keyboardPage = picker.findViewById<ViewGroup>(pageId)
+                val codes = mutableSetOf<Int>()
+                collectKeyCodes(keyboardPage, codes)
+                assertEquals("$page key count", expectedKeyCount, codes.size)
+                codes.forEach { code ->
+                    val key = keyboardPage.findViewWithTag<TextView>("k$code")
+                    val visible = Rect()
+                    val description = "$page k$code in $width x $height"
+                    assertTrue("$description visible", key.getLocalVisibleRect(visible))
+                    assertEquals("$description width", key.width, visible.width())
+                    assertEquals("$description height", key.height, visible.height())
+                    assertTrue("$description has positive size", key.width > 0 && key.height > 0)
+                }
+            }
+        }
+    }
+
     private fun installPicker(
         widthDp: Int,
         heightDp: Int,
@@ -267,10 +326,10 @@ class KeyboardKeyPickerControllerTest {
         val controller = AtomicReference<KeyboardKeyPickerController>()
         activityRule.scenario.onActivity { activity ->
             val container = FrameLayout(activity)
-            val page = LayoutInflater.from(activity)
-                .inflate(R.layout.page_device, container, false) as ViewGroup
-            val picker = page.findViewById<ViewGroup>(R.id.keyboard_drawing)
-            (picker.parent as ViewGroup).removeView(picker)
+            // These bounds cover the compact picker used in custom-key dialogs.
+            // Crown's picker now relies on DevicePickerLayout for its scrollable canvas.
+            val picker = LayoutInflater.from(activity)
+                .inflate(R.layout.keyboard_key_picker, container, false) as ViewGroup
             val density = activity.resources.displayMetrics.density
             container.addView(picker, FrameLayout.LayoutParams(
                 (widthDp * density).toInt(), (heightDp * density).toInt()

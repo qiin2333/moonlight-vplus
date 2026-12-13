@@ -10,7 +10,8 @@ import com.limelight.nvstream.input.ControllerPacket
  * all menu navigation input away from the streamed host until every local button is released.
  */
 internal class DriverControllerShortcutStateMachine(
-    private val longPressDurationMs: Long = ControllerHandler.START_DOWN_TIME_MOUSE_MODE_MS.toLong()
+    private val longPressDurationMs: Long = ControllerHandler.START_DOWN_TIME_MOUSE_MODE_MS.toLong(),
+    isItemAvailable: (StartWheelAction) -> Boolean = { true }
 ) {
     enum class Action {
         SCHEDULE_LONG_PRESS,
@@ -18,9 +19,9 @@ internal class DriverControllerShortcutStateMachine(
         SHOW_WHEEL,
         HIDE_WHEEL,
         UPDATE_SELECTION,
-        TOGGLE_MOUSE_EMULATION,
-        TOGGLE_KEYBOARD,
-        TOGGLE_PERFORMANCE,
+        /** The stick left the highlighted item: the caller runs [onSelectionExpired] once the fade is due. */
+        RETURN_STARTED,
+        COMMIT_ACTION,
         OPEN_GAME_MENU,
         EXIT_STREAM
     }
@@ -33,19 +34,15 @@ internal class DriverControllerShortcutStateMachine(
         val consumeAllInput: Boolean = false,
         val sendNeutralState: Boolean = false,
         val menuOpenRequestId: Long? = null,
-        val selectedAction: StartWheelAction = StartWheelAction.CONTINUE,
-        val wheelVisible: Boolean = false
+        val committedAction: StartWheelAction? = null,
+        val wheel: StartWheelSnapshot = StartWheelSnapshot()
     )
 
-    private val reducer = StartGestureReducer(longPressDurationMs)
+    private val reducer = StartGestureReducer(longPressDurationMs, isItemAvailable = isItemAvailable)
     private var lastButtonFlags = 0
     private var exitPending = false
     private var hostNeutralStateSent = false
     private var pendingMenuPressedFlags = 0
-    private var lastLeftStickX = 0f
-    private var lastLeftStickY = 0f
-    private var lastRightStickX = 0f
-    private var lastRightStickY = 0f
 
     @Synchronized
     fun onButtonSnapshot(buttonFlags: Int, eventTimeMs: Long, startActionEnabled: Boolean): Update {
@@ -61,7 +58,12 @@ internal class DriverControllerShortcutStateMachine(
             return Update(consumeAllInput = true)
         }
 
-        if (!reducer.isLocalInputCaptureActive() && buttonFlags == EXIT_COMBO_FLAGS) {
+        // The quit combo still quits while the wheel is up or winding down, but not once a dialog has
+        // the input.
+        val state = reducer.state()
+        val menuOwnsInput = state == StartGestureReducer.State.MENU_PENDING ||
+            state == StartGestureReducer.State.MENU_ACTIVE
+        if (!menuOwnsInput && buttonFlags == EXIT_COMBO_FLAGS) {
             val resetUpdate = reducer.reset().toDriverUpdate()
             exitPending = true
             pendingMenuPressedFlags = 0
@@ -72,60 +74,27 @@ internal class DriverControllerShortcutStateMachine(
             )
         }
 
-        val reducerState = reducer.state()
+        if (state == StartGestureReducer.State.MENU_PENDING) {
+            // Only replay buttons reported after the request, not the direction that opened it.
+            pendingMenuPressedFlags = buttonFlags and MENU_BUTTON_MASK
+        }
         val startPressed = buttonFlags and ControllerPacket.PLAY_FLAG != 0
         val startWasPressed = previousButtonFlags and ControllerPacket.PLAY_FLAG != 0
-        if (reducerState == StartGestureReducer.State.WHEEL_VISIBLE) {
-            val reducerUpdate = if (!startPressed && startWasPressed) {
-                reducer.onStartUp(
-                    eventTimeMs,
-                    buttonFlags,
-                    lastLeftStickX,
-                    lastLeftStickY,
-                    lastRightStickX,
-                    lastRightStickY
-                )
-            } else {
-                reducer.onInputSnapshot(
-                    buttonFlags,
-                    lastLeftStickX,
-                    lastLeftStickY,
-                    lastRightStickX,
-                    lastRightStickY
-                )
-            }
-            return reducerUpdate.toDriverUpdate()
-        }
-        if (reducerState == StartGestureReducer.State.MENU_PENDING ||
-            reducerState == StartGestureReducer.State.MENU_ACTIVE ||
-            reducerState == StartGestureReducer.State.WAIT_FOR_RELEASE
-        ) {
-            if (reducerState == StartGestureReducer.State.MENU_PENDING) {
-                pendingMenuPressedFlags = buttonFlags and MENU_BUTTON_MASK
-            }
-            val reducerUpdate = reducer.onInputSnapshot(
-                buttonFlags,
-                lastLeftStickX,
-                lastLeftStickY,
-                lastRightStickX,
-                lastRightStickY
-            )
-            val menuChanges = if (reducerState == StartGestureReducer.State.MENU_ACTIVE) {
-                buildMenuButtonChanges(changedButtonFlags, buttonFlags)
-            } else {
-                emptyList()
-            }
-            return reducerUpdate.toDriverUpdate(menuChanges)
-        }
-
         val reducerUpdate = when {
-            startPressed && !startWasPressed ->
+            menuOwnsInput || state == StartGestureReducer.State.WAIT_FOR_RELEASE ->
+                reducer.onButtonSnapshot(buttonFlags)
+            state == StartGestureReducer.State.IDLE && startPressed && !startWasPressed ->
                 reducer.onStartDown(eventTimeMs, startActionEnabled)
             !startPressed && startWasPressed ->
                 reducer.onStartUp(eventTimeMs, buttonFlags = buttonFlags)
-            else -> reducer.onInputSnapshot(buttonFlags)
+            else -> reducer.onButtonSnapshot(buttonFlags)
         }
-        return reducerUpdate.toDriverUpdate()
+        val menuChanges = if (state == StartGestureReducer.State.MENU_ACTIVE) {
+            buildMenuButtonChanges(changedButtonFlags, buttonFlags)
+        } else {
+            emptyList()
+        }
+        return reducerUpdate.toDriverUpdate(menuChanges)
     }
 
     @Synchronized
@@ -133,57 +102,34 @@ internal class DriverControllerShortcutStateMachine(
         leftStickX: Float,
         leftStickY: Float,
         rightStickX: Float,
-        rightStickY: Float
+        rightStickY: Float,
+        eventTimeMs: Long
     ): Update {
-        lastLeftStickX = leftStickX
-        lastLeftStickY = leftStickY
-        lastRightStickX = rightStickX
-        lastRightStickY = rightStickY
+        reducer.recordPhysicalSticks(leftStickX, leftStickY, rightStickX, rightStickY)
         val update = if (reducer.state() == StartGestureReducer.State.WHEEL_VISIBLE) {
             reducer.onSelection(
                 leftStickX,
                 leftStickY,
                 rightStickX,
                 rightStickY,
-                lastButtonFlags
+                lastButtonFlags,
+                eventTimeMs
             )
         } else {
-            reducer.onInputSnapshot(
-                lastButtonFlags,
-                leftStickX,
-                leftStickY,
-                rightStickX,
-                rightStickY
-            )
+            reducer.onButtonSnapshot(lastButtonFlags)
         }
         return update.toDriverUpdate()
     }
 
+    /** Runs once the time an item was given to fade has passed: from then on releasing Start runs nothing. */
     @Synchronized
-    fun recordPendingSnapshot(
-        buttonFlags: Int,
-        leftStickX: Float,
-        leftStickY: Float,
-        rightStickX: Float,
-        rightStickY: Float
-    ) {
-        lastButtonFlags = buttonFlags
-        pendingMenuPressedFlags = buttonFlags and MENU_BUTTON_MASK
-        reducer.recordPendingSnapshot(
-            buttonFlags,
-            leftStickX,
-            leftStickY,
-            rightStickX,
-            rightStickY
-        )
-    }
+    fun onSelectionExpired(eventTimeMs: Long): Update =
+        reducer.onSelectionExpired(eventTimeMs).toDriverUpdate()
 
     @Synchronized
     fun onLongPressTimeout(eventTimeMs: Long, startActionEnabled: Boolean): Update {
-        return reducer.onLongPressTimeout(
-            eventTimeMs,
-            startActionEnabled
-        ).toDriverUpdate()
+        return reducer.onLongPressTimeout(eventTimeMs, startActionEnabled, dpadFlags = lastButtonFlags)
+            .toDriverUpdate()
     }
 
     @Synchronized
@@ -228,7 +174,8 @@ internal class DriverControllerShortcutStateMachine(
 
     @Synchronized
     fun needsAxisUpdates(): Boolean =
-        reducer.state() == StartGestureReducer.State.WHEEL_VISIBLE || isLocalInputCaptureActive()
+        reducer.state() == StartGestureReducer.State.START_HELD ||
+            reducer.state() == StartGestureReducer.State.WHEEL_VISIBLE || isLocalInputCaptureActive()
 
     @Synchronized
     fun isStartPressed(): Boolean = lastButtonFlags and ControllerPacket.PLAY_FLAG != 0
@@ -240,10 +187,6 @@ internal class DriverControllerShortcutStateMachine(
         exitPending = false
         pendingMenuPressedFlags = 0
         hostNeutralStateSent = false
-        lastLeftStickX = 0f
-        lastLeftStickY = 0f
-        lastRightStickX = 0f
-        lastRightStickY = 0f
         return update.toDriverUpdate()
     }
 
@@ -292,14 +235,10 @@ internal class DriverControllerShortcutStateMachine(
                 StartGestureReducer.EventAction.SHOW_WHEEL -> Action.SHOW_WHEEL
                 StartGestureReducer.EventAction.HIDE_WHEEL -> Action.HIDE_WHEEL
                 StartGestureReducer.EventAction.OPEN_GAME_MENU -> Action.OPEN_GAME_MENU
-                StartGestureReducer.EventAction.COMMIT_ACTION -> when (committedAction) {
-                    StartWheelAction.MOUSE -> Action.TOGGLE_MOUSE_EMULATION
-                    StartWheelAction.KEYBOARD -> Action.TOGGLE_KEYBOARD
-                    StartWheelAction.PERFORMANCE -> Action.TOGGLE_PERFORMANCE
-                    else -> null
-                }
+                StartGestureReducer.EventAction.COMMIT_ACTION ->
+                    if (committedAction != null) Action.COMMIT_ACTION else null
                 StartGestureReducer.EventAction.SELECTION_CHANGED -> Action.UPDATE_SELECTION
-                StartGestureReducer.EventAction.EXIT_STREAM -> Action.EXIT_STREAM
+                StartGestureReducer.EventAction.RETURN_STARTED -> Action.RETURN_STARTED
             }
         }
         return Update(
@@ -308,8 +247,8 @@ internal class DriverControllerShortcutStateMachine(
             consumeAllInput = consumeAllInput,
             sendNeutralState = sendNeutralState,
             menuOpenRequestId = menuOpenRequestId,
-            selectedAction = selectedAction,
-            wheelVisible = wheelVisible
+            committedAction = committedAction,
+            wheel = wheel
         )
     }
 

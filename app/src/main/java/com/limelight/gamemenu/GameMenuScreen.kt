@@ -28,6 +28,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -52,6 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -62,6 +64,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
@@ -70,10 +73,10 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.InputMode
@@ -88,7 +91,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
@@ -101,7 +103,7 @@ import androidx.compose.ui.semantics.testTag as semanticsTestTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.ViewCompat
@@ -109,7 +111,9 @@ import androidx.core.view.WindowInsetsCompat
 import com.limelight.R
 import com.limelight.ui.FeatureGuideRegistry
 import com.limelight.ui.FeatureGuideStore
+import com.limelight.ui.gamepadFocusOutline
 import com.limelight.ui.theme.AppCornerRadii
+import com.limelight.ui.theme.AppOverlayWidths
 import com.limelight.ui.theme.AppShapes
 import com.joco.showcase.sequence.SequenceShowcase
 import com.joco.showcase.sequence.rememberSequenceShowcaseState
@@ -119,6 +123,8 @@ import com.joco.showcaseview.ShowcasePosition
 import com.joco.showcaseview.highlight.ShowcaseHighlight
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.limelight.utils.appAccentSoftColor
+import com.limelight.utils.appAccentColor
 
 private val GameMenuDialogShape = RoundedCornerShape(
     topStart = AppCornerRadii.overlay,
@@ -157,10 +163,6 @@ private object GameMenuFabricSpec {
 
 internal object GameMenuSliderSpec {
     val height = 36.dp
-    val thumbSize = DpSize(width = 3.dp, height = 34.dp)
-    val trackHeight = 12.dp
-    val thumbTrackGap = 4.dp
-    val trackInsideCorner = 1.5.dp
 }
 
 private data class GameMenuPalette(
@@ -177,6 +179,7 @@ private data class GameMenuPalette(
 internal fun GameMenuScreen(
     state: GameMenuComposeUiState,
     callbacks: GameMenuCallbacks,
+    specialKeyCallbacks: SpecialKeyPanelCallbacks = SpecialKeyPanelCallbacks(),
     hardwareFocusRequestToken: Int,
     guideDismissController: GameMenuGuideDismissController,
     useFabricTexture: Boolean = true,
@@ -187,19 +190,27 @@ internal fun GameMenuScreen(
     val showcaseState = rememberSequenceShowcaseState()
     val initialFocusRequester = remember { FocusRequester() }
     val menuGroupFocusRequester = remember { FocusRequester() }
+    var handledHardwareFocusRequestToken by remember { mutableIntStateOf(0) }
+    val initialFocusModifier = Modifier
+        .onFocusChanged {
+            if (it.isFocused) {
+                handledHardwareFocusRequestToken = hardwareFocusRequestToken
+            }
+        }
     val inputModeManager = LocalInputModeManager.current
     var guideStore by remember(appContext) { mutableStateOf<FeatureGuideStore?>(null) }
     var guidePending by remember(appContext) { mutableStateOf(false) }
     var guideActive by remember(appContext) { mutableStateOf(false) }
-    var menuContentLaidOut by remember(state.title, state.isSubmenu) { mutableStateOf(false) }
+    var menuHasFocus by remember { mutableStateOf(false) }
+    var menuContentLaidOut by remember(state.pageGeneration) { mutableStateOf(false) }
     var quickActionGuideTargetLaidOut by remember(state.title, state.isSubmenu) {
         mutableStateOf(false)
     }
     var crownGuideTargetLaidOut by remember(state.title, state.isSubmenu) {
         mutableStateOf(false)
     }
-    var menuHasFocus by remember { mutableStateOf(false) }
     var handledRestoreFocusRequestToken by remember { mutableIntStateOf(0) }
+    var handledPageFocusRequest by remember { mutableIntStateOf(0) }
     LaunchedEffect(appContext) {
         val (store, shouldShow) = withContext(Dispatchers.IO) {
             val loadedStore = FeatureGuideStore(appContext)
@@ -208,21 +219,15 @@ internal fun GameMenuScreen(
         guideStore = store
         guidePending = shouldShow
     }
-    val configuration = LocalConfiguration.current
-    val windowWidth = with(LocalDensity.current) {
-        LocalWindowInfo.current.containerSize.width.toDp()
-    }
     val maxMenuHeight = rememberGameMenuMaxHeight()
-    val wideLayout = windowWidth >= GAME_MENU_WIDE_LAYOUT_MIN_WIDTH_DP.dp
-    val horizontalInset = if (wideLayout) {
-        GameMenuDimens.wideScreenInset
+    val maxMenuWidth = if (
+        state.isSubmenu &&
+        state.pageLayout != GameMenuPageLayout.TOUCH_MODE &&
+        state.pageLayout != GameMenuPageLayout.SPECIAL_KEYS
+    ) {
+        AppOverlayWidths.compact
     } else {
-        GameMenuDimens.compactScreenInset
-    }
-    val menuWidthFraction = if (configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
-        GAME_MENU_LANDSCAPE_WIDTH_FRACTION
-    } else {
-        GAME_MENU_PORTRAIT_WIDTH_FRACTION
+        AppOverlayWidths.expanded
     }
     val finishGuide = {
         guideDismissController.clear()
@@ -236,7 +241,7 @@ internal fun GameMenuScreen(
         onDispose { guideDismissController.clear() }
     }
 
-    GameMenuTheme(palette) {
+    GameMenuTheme {
         SequenceShowcase(state = showcaseState) {
             val quickActionGuideModifier = Modifier.sequenceShowcaseTarget(
                 index = 0,
@@ -278,10 +283,10 @@ internal fun GameMenuScreen(
             }
 
             GameMenuDialogShell(
-                widthFraction = menuWidthFraction,
-                horizontalInset = horizontalInset,
-                onDismissRequest = callbacks.onDismiss
-            ) {
+                maxMenuWidth = maxMenuWidth,
+                onDismissRequest = callbacks.onDismiss,
+                onTouchInteraction = callbacks.onTouchInteraction
+            ) { wideLayout ->
                 Surface(
                     color = Color.Transparent,
                     shape = GameMenuDialogShape,
@@ -307,11 +312,13 @@ internal fun GameMenuScreen(
                         GameMenuContent(
                             state = state,
                             callbacks = callbacks,
+                            specialKeyCallbacks = specialKeyCallbacks,
                             wideLayout = wideLayout &&
                                 (!state.isSubmenu ||
                                     state.pageLayout == GameMenuPageLayout.TOUCH_MODE),
                             maxMenuHeight = maxMenuHeight,
                             initialFocusRequester = initialFocusRequester,
+                            initialFocusModifier = initialFocusModifier,
                             quickActionGuideModifier = quickActionGuideModifier,
                             crownGuideModifier = crownGuideModifier
                         )
@@ -350,15 +357,19 @@ internal fun GameMenuScreen(
 
     LaunchedEffect(
         hardwareFocusRequestToken,
-        state.title,
-        state.isSubmenu,
+        handledHardwareFocusRequestToken,
+        menuHasFocus,
+        state.pageGeneration,
         guideActive,
         menuContentLaidOut
     ) {
-        if (shouldRequestGameMenuFocus(
+        if (state.controllerNavigationActive && shouldRequestGameMenuFocus(
                 hardwareFocusRequestToken = hardwareFocusRequestToken,
+                handledHardwareFocusRequestToken = handledHardwareFocusRequestToken,
                 guideActive = guideActive,
-                hasOptions = state.options.isNotEmpty(),
+                hasFocusTarget = state.options.isNotEmpty() ||
+                    state.pageLayout == GameMenuPageLayout.SPECIAL_KEYS ||
+                    state.pageLayout == GameMenuPageLayout.TOUCH_MODE,
                 menuContentLaidOut = menuContentLaidOut,
                 menuHasFocus = menuHasFocus
             )
@@ -385,6 +396,23 @@ internal fun GameMenuScreen(
             menuGroupFocusRequester.requestFocus()
         }
     }
+
+    LaunchedEffect(state.restoreMicrophoneEntry, menuContentLaidOut) {
+        if (state.restoreMicrophoneEntry && menuContentLaidOut) {
+            inputModeManager.requestInputMode(InputMode.Keyboard)
+            initialFocusRequester.requestFocus()
+        }
+    }
+
+    LaunchedEffect(state.pageFocusRequest, menuContentLaidOut, guideActive) {
+        if (state.pageFocusRequest > handledPageFocusRequest && menuContentLaidOut && !guideActive &&
+            state.controllerNavigationActive
+        ) {
+            handledPageFocusRequest = state.pageFocusRequest
+            inputModeManager.requestInputMode(InputMode.Keyboard)
+            initialFocusRequester.requestFocus()
+        }
+    }
 }
 
 internal fun shouldStartGameMenuGuide(
@@ -401,14 +429,15 @@ internal fun shouldStartGameMenuGuide(
 
 internal fun shouldRequestGameMenuFocus(
     hardwareFocusRequestToken: Int,
+    handledHardwareFocusRequestToken: Int,
     guideActive: Boolean,
-    hasOptions: Boolean,
+    hasFocusTarget: Boolean,
     menuContentLaidOut: Boolean,
     menuHasFocus: Boolean
 ): Boolean {
-    return hardwareFocusRequestToken > 0 &&
+    return hardwareFocusRequestToken > handledHardwareFocusRequestToken &&
         !guideActive &&
-        hasOptions &&
+        hasFocusTarget &&
         menuContentLaidOut &&
         !menuHasFocus
 }
@@ -424,11 +453,16 @@ internal fun shouldRestoreGameMenuFocus(
 
 @Composable
 internal fun GameMenuDialogShell(
-    widthFraction: Float,
-    horizontalInset: Dp,
     onDismissRequest: () -> Unit,
-    content: @Composable () -> Unit
+    onTouchInteraction: () -> Unit = {},
+    maxMenuWidth: Dp = AppOverlayWidths.expanded,
+    content: @Composable (wideLayout: Boolean) -> Unit
 ) {
+    val widthFraction = if (LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+        GAME_MENU_LANDSCAPE_WIDTH_FRACTION
+    } else {
+        GAME_MENU_PORTRAIT_WIDTH_FRACTION
+    }
     val backdropInteraction = remember { MutableInteractionSource() }
     val safeDrawingPadding = WindowInsets.safeDrawing.asPaddingValues()
     val layoutDirection = LocalLayoutDirection.current
@@ -436,10 +470,20 @@ internal fun GameMenuDialogShell(
         safeDrawingPadding.calculateLeftPadding(layoutDirection),
         safeDrawingPadding.calculateRightPadding(layoutDirection)
     )
-    Box(
+    BoxWithConstraints(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.BottomCenter
     ) {
+        val horizontalInset = if (maxWidth >= GAME_MENU_WIDE_LAYOUT_MIN_WIDTH_DP.dp) {
+            GameMenuDimens.wideScreenInset
+        } else {
+            GameMenuDimens.compactScreenInset
+        }
+        // Keep the existing small-screen margins, then cap the visible panel itself.
+        val panelWidth = (maxWidth * widthFraction - (safeHorizontalPadding + horizontalInset) * 2)
+            .coerceIn(0.dp, maxMenuWidth)
+        val contentWidth = (panelWidth - GameMenuDimens.outer * 2).coerceAtLeast(0.dp)
+        val wideLayout = contentWidth >= GAME_MENU_WIDE_LAYOUT_MIN_WIDTH_DP.dp
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -455,23 +499,21 @@ internal fun GameMenuDialogShell(
         )
         Box(
             modifier = Modifier
-                .fillMaxWidth(widthFraction)
+                .width(panelWidth)
                 .padding(
-                    start = safeHorizontalPadding,
                     top = safeDrawingPadding.calculateTopPadding(),
-                    end = safeHorizontalPadding,
                     bottom = safeDrawingPadding.calculateBottomPadding()
                 )
-                .padding(horizontal = horizontalInset)
                 .testTag(GAME_MENU_PANEL_TAG)
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false)
+                        onTouchInteraction()
                         waitForUpOrCancellation()
                     }
                 }
         ) {
-            content()
+            content(wideLayout)
         }
     }
 }
@@ -503,7 +545,7 @@ internal fun GameMenuGuideInputBlocker() {
 
 @Composable
 private fun gameMenuPalette() = GameMenuPalette(
-    accent = colorResource(R.color.game_menu_accent),
+    accent = appAccentColor(),
     card = colorResource(R.color.game_menu_card_background),
     textPrimary = colorResource(R.color.game_menu_text_primary),
     textSecondary = colorResource(R.color.game_menu_text_secondary),
@@ -513,10 +555,8 @@ private fun gameMenuPalette() = GameMenuPalette(
 )
 
 @Composable
-private fun GameMenuTheme(
-    palette: GameMenuPalette,
-    content: @Composable () -> Unit
-) {
+internal fun GameMenuTheme(content: @Composable () -> Unit) {
+    val palette = gameMenuPalette()
     val baseColorScheme = if (palette.darkTheme) darkColorScheme() else lightColorScheme()
     MaterialTheme(
         colorScheme = baseColorScheme.copy(
@@ -547,22 +587,43 @@ private fun GameMenuTheme(
 private fun GameMenuContent(
     state: GameMenuComposeUiState,
     callbacks: GameMenuCallbacks,
+    specialKeyCallbacks: SpecialKeyPanelCallbacks,
     wideLayout: Boolean,
     maxMenuHeight: Dp,
     initialFocusRequester: FocusRequester,
+    initialFocusModifier: Modifier,
     quickActionGuideModifier: Modifier = Modifier,
     crownGuideModifier: Modifier = Modifier
 ) {
     var sliderGestureActive by remember { mutableStateOf(false) }
     val menuScrollState = rememberScrollState()
     val wideTouchMode = wideLayout && state.pageLayout == GameMenuPageLayout.TOUCH_MODE
+    val microphonePage = state.pageLayout == GameMenuPageLayout.MICROPHONE
+    val performancePage = state.pageLayout.isPerformancePage()
+    val specialKeysPage = state.pageLayout == GameMenuPageLayout.SPECIAL_KEYS
     val touchModeBackFocusRequester = remember { FocusRequester() }
+
+        DisposableEffect(microphonePage, performancePage, menuScrollState) {
+            if (microphonePage || performancePage) {
+            callbacks.onMicrophoneScrollReady { menuScrollState.dispatchRawDelta(it) }
+        }
+            onDispose {
+                if (microphonePage || performancePage) {
+                    callbacks.onMicrophoneScrollReady(null)
+                }
+            }
+    }
 
     LaunchedEffect(state.title, state.isSubmenu) {
         menuScrollState.scrollTo(0)
     }
 
     val contentModifier = if (wideTouchMode) {
+        Modifier
+            .fillMaxWidth()
+            .height(maxMenuHeight)
+    } else if (specialKeysPage) {
+        // 特殊按键页固定为菜单满高，避免面板高度随按键数量跳动。
         Modifier
             .fillMaxWidth()
             .height(maxMenuHeight)
@@ -580,8 +641,12 @@ private fun GameMenuContent(
             state = state,
             callbacks = callbacks,
             crownGuideModifier = crownGuideModifier,
-            backFocusRequester = touchModeBackFocusRequester.takeIf { wideTouchMode },
-            backDownFocusRequester = initialFocusRequester.takeIf { wideTouchMode }
+            backFocusRequester = touchModeBackFocusRequester.takeIf {
+                wideTouchMode || microphonePage || performancePage
+            },
+            backDownFocusRequester = initialFocusRequester.takeIf {
+                wideTouchMode || microphonePage || performancePage
+            }
         )
 
         if (!state.isSubmenu) {
@@ -600,11 +665,25 @@ private fun GameMenuContent(
             )
         }
 
-        if (wideTouchMode) {
+        if (specialKeysPage) {
+            SpecialKeyPanel(
+                state = state,
+                specialKeys = specialKeyCallbacks,
+                initialFocusRequester = initialFocusRequester,
+                initialFocusModifier = initialFocusModifier,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            )
+        } else if (microphonePage) {
+            MicrophoneDeviceList(state.microphone, callbacks.onMicrophoneInput,
+                initialFocusRequester, touchModeBackFocusRequester)
+        } else if (wideTouchMode) {
             TouchModeTable(
                 state = state,
                 callbacks = callbacks,
                 initialFocusRequester = initialFocusRequester,
+                initialFocusModifier = initialFocusModifier,
                 topFocusRequester = touchModeBackFocusRequester,
                 sliderGestureActive = sliderGestureActive,
                 onSliderGesture = { sliderGestureActive = it },
@@ -625,7 +704,10 @@ private fun GameMenuContent(
                     onInlineToggle = callbacks.onInlineToggle,
                     onSegmentClick = callbacks.onSegmentClick,
                     modifier = Modifier.weight(1f),
-                    initialFocusRequester = initialFocusRequester
+                    initialFocusRequester = initialFocusRequester,
+                    initialFocusIconKey = "microphone_input".takeIf { state.restoreMicrophoneEntry },
+                    initialFocusOptionKey = state.initialFocusOptionKey,
+                    optionFocusModifier = initialFocusModifier
                 )
                 GameMenuCards(
                     state = state,
@@ -642,16 +724,17 @@ private fun GameMenuContent(
                     callbacks.onOptionClick,
                     callbacks.onInlineToggle,
                     callbacks.onSegmentClick,
-                    initialFocusRequester = initialFocusRequester
+                    initialFocusRequester = initialFocusRequester,
+                    initialFocusIconKey = "microphone_input".takeIf { state.restoreMicrophoneEntry },
+                    initialFocusOptionKey = state.initialFocusOptionKey,
+                    inlineControlsFocusable = !performancePage,
+                    stableFocusKeys = state.pageLayout == GameMenuPageLayout.SPECIAL_KEYS,
+                    optionFocusModifier = initialFocusModifier
                 )
                 if (state.pageLayout == GameMenuPageLayout.TOUCH_MODE) {
-                    TouchPointerSensitivityControl(
-                        state = state.touchPointerSensitivity,
-                        onValueChange = callbacks.onTouchPointerSensitivity,
-                        onValueChangeFinished = callbacks.onTouchPointerSensitivityFinished,
-                        onSavePreset = callbacks.onSaveTouchPointerSensitivityPreset,
-                        onApplyPreset = callbacks.onApplyTouchPointerSensitivityPreset,
-                        onManagePresets = callbacks.onManageTouchPointerSensitivityPresets,
+                    TouchModeSensitivityControl(
+                        state = state,
+                        callbacks = callbacks,
                         modifier = Modifier.testTag("touchPointerSensitivity"),
                         onSliderGesture = { sliderGestureActive = it }
                     )
@@ -724,6 +807,7 @@ private fun TouchModeTable(
     state: GameMenuComposeUiState,
     callbacks: GameMenuCallbacks,
     initialFocusRequester: FocusRequester,
+    initialFocusModifier: Modifier,
     topFocusRequester: FocusRequester,
     sliderGestureActive: Boolean,
     onSliderGesture: (Boolean) -> Unit,
@@ -736,7 +820,7 @@ private fun TouchModeTable(
     val compatibleActions = options.filter {
         it.presentation == GameMenuOptionPresentation.COMPATIBLE_ACTION
     }
-    val showSensitivity = state.touchPointerSensitivity.applicable
+    val showSensitivity = state.touchPointerSensitivity.applicable || state.touchpadSensitivity.pointer.applicable
     val secondaryCount = compatibleActions.size + if (showSensitivity) 1 else 0
     val primaryFocusRequesters = remember(primaryModes.size, initialFocusRequester) {
         List(primaryModes.size) { index ->
@@ -785,6 +869,7 @@ private fun TouchModeTable(
                                 topFocusRequester
                             )
                             .focusRequester(focusRequesters[globalIndex])
+                            .then(if (globalIndex == 0) initialFocusModifier else Modifier)
                     )
                 }
             }
@@ -804,13 +889,9 @@ private fun TouchModeTable(
                     secondaryCount,
                     globalIndex
                 )
-                TouchPointerSensitivityControl(
-                    state = state.touchPointerSensitivity,
-                    onValueChange = callbacks.onTouchPointerSensitivity,
-                    onValueChangeFinished = callbacks.onTouchPointerSensitivityFinished,
-                    onSavePreset = callbacks.onSaveTouchPointerSensitivityPreset,
-                    onApplyPreset = callbacks.onApplyTouchPointerSensitivityPreset,
-                    onManagePresets = callbacks.onManageTouchPointerSensitivityPresets,
+                TouchModeSensitivityControl(
+                    state = state,
+                    callbacks = callbacks,
                     initialFocusRequester = focusRequesters[globalIndex],
                     leftExitRequester = targets.left?.let(focusRequesters::get)
                         ?: FocusRequester.Cancel,
@@ -864,6 +945,46 @@ private fun TouchModeTable(
 }
 
 @Composable
+private fun TouchModeSensitivityControl(
+    state: GameMenuComposeUiState,
+    callbacks: GameMenuCallbacks,
+    initialFocusRequester: FocusRequester? = null,
+    leftExitRequester: FocusRequester = FocusRequester.Default,
+    rightExitRequester: FocusRequester = FocusRequester.Default,
+    upExitRequester: FocusRequester = FocusRequester.Default,
+    downExitRequester: FocusRequester = FocusRequester.Default,
+    modifier: Modifier = Modifier,
+    onSliderGesture: (Boolean) -> Unit
+) {
+    val touchpad = state.touchpadSensitivity.pointer.applicable
+    val parameters = if (touchpad) TouchpadPresetField.entries.map { field ->
+        SensitivityParameter(
+            field.label,
+            if (field == TouchpadPresetField.SENSITIVITY) state.touchpadSensitivity.pointer.percent
+                else state.touchpadSensitivity.scrollPercent,
+            1, field.max, { callbacks.onTouchpadSensitivity(field, it) },
+            callbacks.onTouchpadSensitivityFinished, "touchpad:${field.key}"
+        )
+    } else null
+    TouchPointerSensitivityControl(
+        state = if (touchpad) state.touchpadSensitivity.pointer else state.touchPointerSensitivity,
+        onValueChange = callbacks.onTouchPointerSensitivity,
+        onValueChangeFinished = callbacks.onTouchPointerSensitivityFinished,
+        onSavePreset = if (touchpad) callbacks.onSaveTouchpadPreset else callbacks.onSaveTouchPointerSensitivityPreset,
+        onApplyPreset = if (touchpad) callbacks.onApplyTouchpadPreset else callbacks.onApplyTouchPointerSensitivityPreset,
+        onManagePresets = if (touchpad) callbacks.onManageTouchpadPresets else callbacks.onManageTouchPointerSensitivityPresets,
+        initialFocusRequester = initialFocusRequester,
+        leftExitRequester = leftExitRequester,
+        rightExitRequester = rightExitRequester,
+        upExitRequester = upExitRequester,
+        downExitRequester = downExitRequester,
+        parameters = parameters,
+        modifier = modifier,
+        onSliderGesture = onSliderGesture
+    )
+}
+
+@Composable
 private fun GameMenuScrollablePane(
     modifier: Modifier = Modifier,
     scrollEnabled: Boolean = true,
@@ -895,13 +1016,13 @@ private fun GameMenuScrollablePane(
 }
 
 @Composable
-private fun GameMenuVerticalScrollbar(
+internal fun GameMenuVerticalScrollbar(
     scrollState: ScrollState,
     viewportHeightPx: Int,
     modifier: Modifier = Modifier
 ) {
     val trackColor = colorResource(R.color.game_menu_list_item_border)
-    val thumbColor = colorResource(R.color.game_menu_accent)
+    val thumbColor = appAccentColor()
     Canvas(modifier) {
         if (viewportHeightPx <= 0 || scrollState.maxValue <= 0) return@Canvas
         val contentHeightPx = viewportHeightPx + scrollState.maxValue
@@ -931,7 +1052,7 @@ private fun TouchModeChoice(
     modifier: Modifier = Modifier
 ) {
     val hapticFeedback = LocalGameMenuHapticFeedback.current
-    val accent = colorResource(R.color.game_menu_accent)
+    val accent = appAccentColor()
     val shape = GameMenuCardShape
     Column(
         modifier = modifier
@@ -1170,7 +1291,7 @@ private fun GameMenuHeader(
                     .background(colorResource(R.color.game_menu_card_background))
                     .border(
                         GameMenuDimens.surfaceStroke,
-                        colorResource(R.color.game_menu_button_border),
+                        appAccentSoftColor(),
                         settingsShape
                     )
                     .gamepadFocusOutline(settingsShape)
@@ -1209,7 +1330,7 @@ private fun GameMenuHeader(
                     .background(colorResource(R.color.game_menu_card_background))
                     .border(
                         GameMenuDimens.surfaceStroke,
-                        colorResource(R.color.game_menu_button_border),
+                        appAccentSoftColor(),
                         opacityShape
                     )
                     .gamepadFocusOutline(opacityShape)
@@ -1217,6 +1338,24 @@ private fun GameMenuHeader(
                     .padding(8.dp)
             )
             Spacer(Modifier.width(GameMenuDimens.tight))
+            if (state.usbForwardingEnabled) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_usb_type_generic),
+                    contentDescription = stringResource(R.string.usb_forward_title),
+                    tint = colorResource(R.color.game_menu_text_primary),
+                    modifier = Modifier
+                        .testTag("gameMenuUsbDevices")
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(colorResource(R.color.game_menu_card_background))
+                        .border(GameMenuDimens.surfaceStroke,
+                            appAccentSoftColor(), CircleShape)
+                        .gamepadFocusOutline(CircleShape)
+                        .clickable(onClick = callbacks.onUsbDevices)
+                        .padding(8.dp)
+                )
+                Spacer(Modifier.width(GameMenuDimens.tight))
+            }
             val crownShape = CircleShape
             Icon(
                 painter = painterResource(R.drawable.ic_super_crown),
@@ -1226,10 +1365,10 @@ private fun GameMenuHeader(
                     .then(crownGuideModifier)
                     .size(36.dp)
                     .clip(crownShape)
-                    .background(colorResource(R.color.game_menu_accent).copy(alpha = 0.10f))
+                    .background(appAccentColor().copy(alpha = 0.10f))
                     .border(
                         GameMenuDimens.surfaceStroke,
-                        colorResource(R.color.game_menu_accent).copy(alpha = 0.20f),
+                        appAccentColor().copy(alpha = 0.20f),
                         crownShape
                     )
                     .gamepadFocusOutline(crownShape)
@@ -1249,7 +1388,7 @@ private fun HeaderDeviceQuickAction(
     val toggle = option.inlineControl as? GameMenu.InlineControl.Toggle ?: return
     val hapticFeedback = LocalGameMenuHapticFeedback.current
     val shape = CircleShape
-    val accent = colorResource(R.color.game_menu_accent)
+    val accent = appAccentColor()
     val stateDescription = stringResource(
         if (toggle.checked) R.string.game_menu_on else R.string.game_menu_off
     )

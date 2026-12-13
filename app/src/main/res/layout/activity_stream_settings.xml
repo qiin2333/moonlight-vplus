@@ -6,6 +6,20 @@
     android:layout_height="match_parent"
     tools:context=".preferences.StreamSettings">
 
+    <!-- Shared by the main settings page and detail pages. -->
+    <ImageView
+        android:id="@+id/settingsBackgroundImage"
+        android:background="@color/settings_page_background"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"/>
+
+    <View
+        android:id="@+id/settingsBackgroundOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/settings_background_overlay" />
+
     <androidx.drawerlayout.widget.DrawerLayout
         android:id="@+id/drawer_layout"
         android:layout_width="match_parent"
@@ -16,18 +30,6 @@
             android:id="@+id/stream_settings"
             android:layout_width="match_parent"
             android:layout_height="match_parent">
-
-            <ImageView
-                android:id="@+id/settingsBackgroundImage"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:scaleType="centerCrop"/>
-
-            <View
-                android:id="@+id/settingsBackgroundOverlay"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:background="@color/settings_background_overlay" />
 
             <!-- 设置内容区域（顶部留出菜单按钮空间） -->
             <FrameLayout
@@ -64,11 +66,12 @@
                 android:layout_marginTop="@dimen/activity_safearea_top"
                 android:layout_marginEnd="8dp"
                 android:layout_marginBottom="8dp"
-                android:src="@drawable/ic_search_stylish"
+                app:srcCompat="@drawable/ic_search_stylish"
                 android:background="@drawable/menu_button_background_stylish"
                 android:scaleType="center"
                 android:padding="10dp"
                 android:elevation="6dp"
+                android:focusable="true"
                 android:contentDescription="@string/settings_search_hint" />
 
             <!-- 顶部搜索栏（默认隐藏，点击搜索按钮后展开） -->
@@ -85,13 +88,17 @@
                 android:background="@drawable/settings_search_bar_background"
                 android:elevation="6dp"
                 android:visibility="gone"
+                android:focusable="true"
+                android:focusableInTouchMode="false"
+                android:nextFocusRight="@id/settings_search_close"
                 android:paddingStart="14dp"
                 android:paddingEnd="6dp">
 
                 <ImageView
+                    android:id="@+id/settings_search_icon"
                     android:layout_width="20dp"
                     android:layout_height="20dp"
-                    android:src="@drawable/ic_search_stylish"
+                    app:srcCompat="@drawable/ic_search_stylish"
                     android:layout_marginEnd="10dp"
                     android:contentDescription="@string/settings_search_hint" />
 
@@ -109,6 +116,8 @@
                     android:inputType="text"
                     android:singleLine="true"
                     android:maxLines="1"
+                    android:focusable="false"
+                    android:focusableInTouchMode="false"
                     android:importantForAutofill="no" />
 
                 <ImageView
@@ -118,7 +127,10 @@
                     android:src="@drawable/ic_close_stylish"
                     android:scaleType="center"
                     android:padding="6dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:background="@drawable/settings_search_close_background"
+                    android:focusable="true"
+                    android:focusableInTouchMode="false"
+                    android:nextFocusLeft="@id/settings_search_bar"
                     android:contentDescription="@string/settings_search_close" />
 
             </LinearLayout>
@@ -185,22 +197,12 @@
                 android:paddingBottom="12dp"
                 android:paddingTop="8dp"
                 android:textSize="10sp"
-                android:textColor="#44FF6B9D"
+                android:textColor="?attr/appAccent27"
                 android:letterSpacing="0.05"
                 android:fontFamily="monospace" />
 
         </LinearLayout>
 
     </androidx.drawerlayout.widget.DrawerLayout>
-
-    <FrameLayout
-        android:id="@+id/screen_combination_mode_overlay"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="@color/screen_combination_mode_picker_background"
-        android:clickable="true"
-        android:elevation="24dp"
-        android:focusable="true"
-        android:visibility="gone" />
 
 </FrameLayout>

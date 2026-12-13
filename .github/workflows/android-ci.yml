@@ -16,30 +16,237 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 permissions:
-  contents: write
+  contents: read
   packages: read
 
+env:
+  GITHUB_OAUTH_CLIENT_ID: ${{ vars.OAUTH_CLIENT_ID || secrets.OAUTH_CLIENT_ID }}
+  AUDIO_HAPTICS_SDK_REF: b3f97c3bb7500ea7b1985aea568e5c7b40308d3b # post-v0.5.14 capability-aware Android renderer
+  AUDIO_HAPTICS_SDK_DIR: ${{ github.workspace }}/.deps/moonlight-audio-haptics
+  # configuration cache 先在 CI 灰度（AGP9 legacy DSL 兼容性待验证）；本地构建不受影响，回退删掉这一行即可
+  GRADLE_OPTS: "-Dorg.gradle.configuration-cache=true"
+
 jobs:
-  build:
+  tag_ci:
+    name: Find verified master build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      reused: ${{ steps.copy.outcome == 'success' }}
+    steps:
+      - name: Find and download the verified Debug APK
+        id: prior
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          runs="repos/$GITHUB_REPOSITORY/actions/workflows/android-ci.yml/runs"
+          id=$(gh api "$runs?branch=master&event=push&head_sha=$GITHUB_SHA&per_page=1" \
+            --jq '.workflow_runs[0] | select(.conclusion == "success") | .id')
+          if [[ -z "$id" ]]; then
+            echo 'No successful master run for this commit. Running full checks.'
+            exit 0
+          fi
+          verified=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" \
+            --jq '[.jobs[] | select(.conclusion == "success").name] |
+                  (index("lint-and-tests") != null and index("build-apks") != null)')
+          [[ "$verified" == true ]] || exit 0
+          gh run download "$id" --repo "$GITHUB_REPOSITORY" --name app-nonroot-debug-apk --dir "$RUNNER_TEMP/verified-debug"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+      - name: Attach the verified Debug APK to this tag run
+        if: steps.prior.outputs.id != ''
+        id: copy
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-nonroot-debug-apk
+          path: ${{ runner.temp }}/verified-debug/*.apk
+          if-no-files-found: error
+          overwrite: true
+
+      - name: Link the reused checks
+        if: steps.copy.outcome == 'success'
+        env:
+          RUN_ID: ${{ steps.prior.outputs.id }}
+        run: echo "Reused [master checks]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID) for \`$GITHUB_SHA\`." >> "$GITHUB_STEP_SUMMARY"
+
+  lint:
+    name: Android Lint
+    needs: tag_ci
+    if: ${{ !cancelled() && needs.tag_ci.outputs.reused != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      GITHUB_OAUTH_CLIENT_ID: ${{ vars.OAUTH_CLIENT_ID || secrets.OAUTH_CLIENT_ID }}
-      AUDIO_HAPTICS_SDK_REF: b3f97c3bb7500ea7b1985aea568e5c7b40308d3b # post-v0.5.14 capability-aware Android renderer
-      AUDIO_HAPTICS_SDK_DIR: ${{ github.workspace }}/.deps/moonlight-audio-haptics
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           submodules: recursive
+
+      - uses: ./.github/actions/setup-android-check
+        with:
+          audio-sdk-ref: ${{ env.AUDIO_HAPTICS_SDK_REF }}
+          google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          cache-scope: test
+
+      - name: Verify generated accent palettes
+        run: |
+          python3 scripts/test_accent_palette.py
+          python3 scripts/generate_accent_variants.py --check
+
+      - name: Run lint
+        run: ./gradlew :app:lintNonRootDebug --stacktrace
+
+  debug:
+    name: Debug APK and unit tests
+    needs: tag_ci
+    if: ${{ !cancelled() && needs.tag_ci.outputs.reused != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - uses: ./.github/actions/setup-android-check
+        with:
+          audio-sdk-ref: ${{ env.AUDIO_HAPTICS_SDK_REF }}
+          google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          cache-scope: build
+
+      - name: Run unit tests, compile instrumentation tests and build the Debug APK
+        run: >-
+          ./gradlew :app:testNonRootDebugUnitTest :app:compileNonRootDebugAndroidTestKotlin
+          :app:assembleNonRootDebug --continue --stacktrace
+
+      - name: Verify native libraries in the Debug APK
+        shell: bash
+        run: |
+          apk=$(find app/build/outputs/apk/nonRoot/debug -maxdepth 1 -type f -name '*.apk' -print -quit)
+          test -n "$apk"
+          entries=$(unzip -Z1 "$apk")
+          for abi in arm64-v8a armeabi-v7a; do
+            for library in libpyrowave-shared.so libmoonlight_usbip.so libc++_shared.so; do
+              if ! grep -Fxq "lib/$abi/$library" <<< "$entries"; then
+                echo "::error::Missing lib/$abi/$library in $apk"
+                exit 1
+              fi
+            done
+          done
+
+      - name: Upload APK artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-nonroot-debug-apk
+          overwrite: true
+          path: |
+            app/build/outputs/apk/nonRoot/debug/*.apk
+
+      - name: Test release versioning
+        run: bash .github/release/test.sh
+
+  release_validation:
+    name: Build Release APK
+    if: github.ref_type != 'tag' && (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - uses: ./.github/actions/setup-android-check
+        with:
+          audio-sdk-ref: ${{ env.AUDIO_HAPTICS_SDK_REF }}
+          google-services-json: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          cache-scope: release-validation
+
+      - name: Stage pinned strict EasyTier JNI
+        run: python3 .github/release/strict_easytier.py stage "$RUNNER_TEMP/strict-easytier" "$GITHUB_ENV"
+
+      - name: Build NonRoot Release validation APK
+        run: ./gradlew :app:assembleNonRootRelease --stacktrace
+
+      - name: Check packaged strict EasyTier JNI
+        run: python3 .github/release/strict_easytier.py verify app/build/outputs/apk/nonRoot/release/*.apk
+
+      - name: Upload Release validation APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-nonroot-release-validation-apk
+          path: app/build/outputs/apk/nonRoot/release/*.apk
+
+  test:
+    name: lint-and-tests
+    needs: [tag_ci, lint, debug]
+    if: ${{ !cancelled() && needs.tag_ci.outputs.reused != 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require lint and unit tests
+        env:
+          LINT: ${{ needs.lint.result }}
+          DEBUG: ${{ needs.debug.result }}
+        run: '[[ "$LINT" == success && "$DEBUG" == success ]]'
+
+  build:
+    name: build-apks
+    needs: [tag_ci, debug, release_validation]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the APK variants for this event
+        env:
+          REUSED: ${{ needs.tag_ci.outputs.reused }}
+          DEBUG: ${{ needs.debug.result }}
+          RELEASE: ${{ needs.release_validation.result }}
+          EXPECTED_RELEASE: ${{ github.ref_type != 'tag' && (github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') && 'success' || 'skipped' }}
+        run: |
+          [[ "$RELEASE" == "$EXPECTED_RELEASE" ]]
+          [[ "$DEBUG" == success || ( "$REUSED" == true && "$DEBUG" == skipped ) ]]
+
+  # ===== 发版（仅 tag）：test + build 都通过后，打签名包并发布 Release =====
+  release:
+    name: release
+    needs: [tag_ci, test, build]
+    if: >-
+      ${{ !cancelled() && github.ref_type == 'tag' && needs.build.result == 'success' &&
+          (needs.test.result == 'success' || (needs.tag_ci.outputs.reused == 'true' && needs.test.result == 'skipped')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      packages: read
+    concurrency:
+      group: moonlight-release-publication
+      queue: max
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          # 发版需要全量历史与 tags：version floor 推导和 release notes diff 都按 tag 检索
           fetch-depth: 0
           fetch-tags: true
 
+      - name: Validate release tag
+        id: release_kind
+        shell: bash
+        run: |
+          prerelease=$(python3 .github/release/prepare-release.py check "$GITHUB_REF_NAME")
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+
+      - name: Verify release tag
+        run: bash .github/release/verify-release-tag.sh "$GITHUB_REF_NAME"
+
       - name: Checkout audio haptics SDK
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: AlkaidLab/moonlight-audio-haptics
           ref: ${{ env.AUDIO_HAPTICS_SDK_REF }}
@@ -50,27 +257,54 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-          cache: 'gradle'
+
+      - uses: ./.github/actions/cache-android-dependencies
+        with:
+          workload: release-validation
 
       - name: Set up Android SDK/NDK
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools platforms;android-36 build-tools;36.0.0 ndk;28.2.13676358
+          packages: platform-tools platforms;android-36 platforms;android-36.1 build-tools;36.0.0 ndk;28.2.13676358 cmake;3.22.1
 
       - name: Accept Android licenses
         run: yes | sdkmanager --licenses > /dev/null
+
+      - name: Recover published release
+        id: existing_release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          state=$(python3 .github/release/publish-release.py recover "$GITHUB_REF_NAME" "$RUNNER_TEMP/recovered.apk")
+          published=$(python3 -c 'import json,sys; print(str(json.load(sys.stdin)["published"]).lower())' <<< "$state")
+          echo "published=$published" >> "$GITHUB_OUTPUT"
+          if [ "$published" = true ]; then
+            code=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$RUNNER_TEMP/recovered.apk" | \
+              python3 -c 'import re,sys; m=re.search(r"^package: .*\bversionCode=\x27([0-9]+)\x27",sys.stdin.read(),re.M); print(m.group(1) if m else ""); sys.exit(0 if m else 1)')
+            echo "REL_APK=$RUNNER_TEMP/recovered.apk" >> "$GITHUB_ENV"
+            echo "VERSION_CODE=$code" >> "$GITHUB_ENV"
+          fi
+
+      - name: Check release version and changelog baseline
+        if: steps.existing_release.outputs.published != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        # Check after empty-release recovery, before reserving a versionCode or
+        # loading signing secrets. Notes generation rechecks the live state.
+        run: python3 .github/release/prepare-release.py preflight "$GITHUB_REF_NAME"
 
       - name: Remove local.properties (if present)
         run: rm -f local.properties
 
       - name: Create google-services.json from secrets
+        if: steps.existing_release.outputs.published != 'true'
         shell: bash
         run: |
           if [ -n "${{ secrets.GOOGLE_SERVICES_JSON }}" ]; then
             mkdir -p app
-            # 清理并验证 JSON 格式
             echo '${{ secrets.GOOGLE_SERVICES_JSON }}' | tr -d '\r' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' > app/google-services.json
-            # 验证 JSON 格式
             if python3 -m json.tool app/google-services.json > /dev/null 2>&1; then
               echo "Created valid google-services.json from secrets"
             else
@@ -84,18 +318,7 @@ jobs:
       - name: Grant execute permission for Gradle
         run: chmod +x gradlew
 
-      - name: Run lint and unit tests
-        run: ./gradlew :app:lintNonRootDebug :app:testNonRootDebugUnitTest --no-daemon --stacktrace
-
-      - name: Test release versioning
-        shell: bash
-        run: bash .github/release/test.sh
-
-      - name: Compile instrumentation tests
-        run: ./gradlew :app:compileNonRootDebugAndroidTestKotlin --no-daemon --stacktrace
-
       - name: Get version from tag
-        if: startsWith(github.ref, 'refs/tags/')
         run: |
           VERSION=${GITHUB_REF#refs/tags/}
           VERSION=${VERSION#v}
@@ -103,7 +326,7 @@ jobs:
           echo "Using version from tag: $VERSION"
 
       - name: Update version in build.gradle
-        if: startsWith(github.ref, 'refs/tags/')
+        if: steps.existing_release.outputs.published != 'true'
         shell: bash
         run: |
           set -e
@@ -112,10 +335,8 @@ jobs:
           VERSION=${TAG#v}
           echo "Updating version to: $VERSION"
 
-          # 每个 MAJOR.MINOR.PATCH 基础版本有 999 个发布槽位，按 tag 创建时间分配。
-          # 这样同一基础版本下的稳定版、hotfix 和不同功能预览 tag 也不会撞号。
-          # PATCH 可省略；历史 tag、前导零、Android 上限和回退基准都由脚本统一校验。
-          VERSION_INFO=$(bash .github/release/version-code.sh "$TAG" app/build.gradle)
+          # Reserve a stable versionCode once for this tag and commit.
+          VERSION_INFO=$(bash .github/release/version-code.sh "$TAG")
           IFS=$'\t' read -r NEW_VERSION_CODE FLOOR FLOOR_SRC <<< "$VERSION_INFO"
           echo "Version floor: $FLOOR (from $FLOOR_SRC)"
 
@@ -133,20 +354,12 @@ jobs:
           echo "VERSION_CODE=$NEW_VERSION_CODE" >> "$GITHUB_ENV"
           echo "Updated release version (floor was $FLOOR from $FLOOR_SRC)"
 
-      - name: Build NonRoot Debug APK
-        run: ./gradlew :app:assembleNonRootDebug --no-daemon --stacktrace
+      - name: Stage pinned strict EasyTier JNI
+        if: steps.existing_release.outputs.published != 'true'
+        run: python3 .github/release/strict_easytier.py stage "$RUNNER_TEMP/strict-easytier" "$GITHUB_ENV"
 
-      - name: Upload APK artifact
-        if: ${{ always() }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: app-nonroot-debug-apk
-          path: |
-            app/build/outputs/apk/nonRoot/debug/*.apk
-
-      # ===== Release (Signed) Build (tags only) =====
       - name: Decode keystore for Release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: steps.existing_release.outputs.published != 'true'
         shell: bash
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -155,156 +368,100 @@ jobs:
           ls -l my-release.keystore
 
       - name: Build signed NonRoot Release APK
-        if: startsWith(github.ref, 'refs/tags/')
+        if: steps.existing_release.outputs.published != 'true'
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/my-release.keystore
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew :app:assembleNonRootRelease --no-daemon --stacktrace
+        run: ./gradlew :app:assembleNonRootRelease --stacktrace
 
       - name: Rename Release APK to Moonlight.V+.<version>.apk
-        if: startsWith(github.ref, 'refs/tags/')
+        if: steps.existing_release.outputs.published != 'true'
         shell: bash
         run: |
           set -e
           REL_DIR=app/build/outputs/apk/nonRoot/release
-          # 优先使用 tag 版本号，否则从 metadata 读取
-          if [ -n "$VERSION_NAME" ]; then
-            VERSION="$VERSION_NAME"
-            echo "Using tag version: $VERSION"
-          else
-            VERSION=$(python3 -c "import json; data=json.load(open('$REL_DIR/output-metadata.json')); print(data['elements'][0]['versionName'])")
-            echo "Using metadata version: $VERSION"
-          fi
           SRC_APK=$(ls "$REL_DIR"/*.apk | head -n 1)
-          DEST="$REL_DIR/Moonlight.V+.${VERSION}.apk"
+          DEST="$REL_DIR/Moonlight.V+.${VERSION_NAME}.apk"
           mv "$SRC_APK" "$DEST"
           echo "Renamed APK to: $DEST"
           echo "REL_APK=$DEST" >> $GITHUB_ENV
 
+      - name: Verify release APK
+        run: python3 .github/release/verify-release-apk.py "$REL_APK" "$VERSION_NAME" "$VERSION_CODE"
+
       - name: Generate release notes
-        if: startsWith(github.ref, 'refs/tags/')
+        if: steps.existing_release.outputs.published != 'true'
         shell: bash
-        run: |
-          set -e
-          DATE=$(date +'%Y-%m-%d')
-          V="${VERSION_NAME:-${GITHUB_REF#refs/tags/}}"; V="${V#v}"
-          CUR_TAG="${GITHUB_REF#refs/tags/}"
-          # 只在发版 tag（v*）里找上一个版本，并显式排除当前 tag。
-          # 直接取 `git tag | sed -n 2p` 会选中 issue-*-test-* 这类临时 tag，changelog 区间就错了。
-          PREV_TAG=$(git tag --list 'v*' --sort=-creatordate | grep -Fxv "$CUR_TAG" | head -n 1 || true)
-          echo "Previous release tag: ${PREV_TAG:-<none>}"
-          APK_SHA256=$(sha256sum "$REL_APK" | awk '{print $1}')
-
-          # 定制发布说明一律在 GitHub Release 页面发布后直接编辑，
-          # 不再从仓库根目录读取 RELEASE_NOTES_V*.md 文件。
-          if [ -n "$PREV_TAG" ]; then
-            LOG=$(git log --pretty=format:'%s' "${PREV_TAG}..${CUR_TAG}" --no-merges || true)
-          else
-            LOG=$(git log --pretty=format:'%s' -n 100 --no-merges || true)
-          fi
-
-          # 按 conventional commit 前缀分类
-          FEAT="" FIX="" PERF="" OTHER=""
-          # 正则存入变量，避免 bash [[ =~ ]] 的括号解析问题
-          RE='^(feat|fix|perf|refactor|remove|chore|ci|docs|style|test|build)(\([^)]*\))?:[[:space:]](.+)$'
-          while IFS= read -r line; do
-            [ -z "$line" ] && continue
-            # 提取前缀和描述（支持 type(scope): desc 和 type: desc）
-            if [[ "$line" =~ $RE ]]; then
-              prefix="${BASH_REMATCH[1]}"
-              desc="${BASH_REMATCH[3]}"
-              case "$prefix" in
-                feat)           FEAT+="- ✨ ${desc}"$'\n' ;;
-                fix)            FIX+="- 🐛 ${desc}"$'\n' ;;
-                perf|refactor)  PERF+="- ⚡ ${desc}"$'\n' ;;
-                remove)         OTHER+="- 🗑️ ${desc}"$'\n' ;;
-                # chore/ci/docs/style/test/build → 跳过
-              esac
-            fi
-          done <<< "$LOG"
-
-          # 拼装 release notes
-          {
-            echo "## 🌙 Moonlight V+ ${V}"
-            echo ""
-            echo "感谢你使用 Moonlight V+！如果喜欢，记得点亮一颗 ⭐～"
-            echo ""
-
-            if [ -n "$FEAT" ]; then
-              echo "### 新增"
-              printf '%s' "$FEAT"
-              echo ""
-            fi
-            if [ -n "$PERF" ]; then
-              echo "### 优化"
-              printf '%s' "$PERF"
-              echo ""
-            fi
-            if [ -n "$FIX" ]; then
-              echo "### 修复"
-              printf '%s' "$FIX"
-              echo ""
-            fi
-            if [ -n "$OTHER" ]; then
-              echo "### 其他"
-              printf '%s' "$OTHER"
-              echo ""
-            fi
-
-            # 如果所有分类都为空，列出原始提交
-            if [ -z "$FEAT" ] && [ -z "$FIX" ] && [ -z "$PERF" ] && [ -z "$OTHER" ]; then
-              echo "### 更新内容"
-              if [ -n "$PREV_TAG" ]; then
-                git log --pretty=format:'- %s' "${PREV_TAG}..${CUR_TAG}" --no-merges || true
-              else
-                echo "- 初始发布"
-              fi
-              echo ""
-            fi
-
-            echo "### 📦 下载"
-            echo "- APK 文件：\`Moonlight.V+.${V}.apk\`"
-            echo ""
-            echo "### SHA256"
-            echo ""
-            echo '```text'
-            echo "${APK_SHA256}  Moonlight.V+.${V}.apk"
-            echo '```'
-            echo ""
-            echo "---"
-            echo "如遇到问题，请在 [Issues](../../issues) 反馈。祝你游戏顺利、低延迟满帧！🎮"
-            echo ""
-            echo "*发布于 ${DATE}*"
-          } > release_notes.md
-
-      - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.ref_name }}
-          name: Moonlight V+ ${{ env.VERSION_NAME }}
-          draft: false
-          prerelease: ${{ contains(github.ref_name, '-rc') || contains(github.ref_name, '-beta') }}
-          body_path: release_notes.md
-          files: |
-            ${{ env.REL_APK }}
-            app/build/outputs/mapping/nonRootRelease/mapping.txt
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 .github/release/prepare-release.py notes \
+            "$GITHUB_REF_NAME" "$REL_APK" > release_notes.md
+
+      - name: Archive release mapping
+        if: steps.existing_release.outputs.published != 'true'
+        shell: bash
+        run: >-
+          bash .github/release/archive-mapping.sh
+          app/build/outputs/mapping/nonRootRelease/mapping.txt "$REL_APK"
+          "$GITHUB_REF_NAME" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
 
       - name: Upload Release APK and mapping
-        if: startsWith(github.ref, 'refs/tags/')
+        if: steps.existing_release.outputs.published != 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: app-nonroot-release-signed
+          name: app-nonroot-release-signed-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: error
           path: |
             app/build/outputs/apk/nonRoot/release/Moonlight.V+.*.apk
             app/build/outputs/mapping/nonRootRelease/mapping.txt
 
+      - name: Check release draft
+        if: steps.existing_release.outputs.published != 'true'
+        id: draft_check
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_CHANNEL: ${{ steps.release_kind.outputs.prerelease == 'true' && 'prerelease' || 'stable' }}
+        run: |
+          state=$(python3 .github/release/publish-release.py preflight "$GITHUB_REF_NAME" "$REL_APK" release_notes.md "$RELEASE_CHANNEL")
+          needs_upload=$(python3 -c 'import json,sys; print(str(json.load(sys.stdin)["needs_upload"]).lower())' <<< "$state")
+          echo "needs_upload=$needs_upload" >> "$GITHUB_OUTPUT"
+
+      - name: Upload APK to release draft
+        if: steps.existing_release.outputs.published != 'true'
+        uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1.21.0
+        with:
+          tag: ${{ github.ref_name }}
+          name: Moonlight V+ ${{ env.VERSION_NAME }}
+          draft: true
+          prerelease: ${{ steps.release_kind.outputs.prerelease == 'true' }}
+          bodyFile: release_notes.md
+          artifacts: ${{ steps.draft_check.outputs.needs_upload == 'true' && env.REL_APK || '' }}
+          allowUpdates: true
+          skipIfReleaseExists: true
+          replacesArtifacts: false
+          artifactErrorsFailBuild: true
+          artifactContentType: application/vnd.android.package-archive
+          omitBodyDuringUpdate: true
+          omitNameDuringUpdate: true
+          omitPrereleaseDuringUpdate: true
+          omitDraftDuringUpdate: true
+
+      - name: Verify and publish release draft
+        if: steps.existing_release.outputs.published != 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_CHANNEL: ${{ steps.release_kind.outputs.prerelease == 'true' && 'prerelease' || 'stable' }}
+        run: |
+          python3 .github/release/publish-release.py verify-draft "$GITHUB_REF_NAME" "$REL_APK" release_notes.md "$RELEASE_CHANNEL"
+          bash .github/release/verify-release-tag.sh "$GITHUB_REF_NAME"
+          gh release edit "$GITHUB_REF_NAME" --tag "$GITHUB_REF_NAME" --draft=false -R "$GITHUB_REPOSITORY"
+
       - name: Sync released version to master
-        if: startsWith(github.ref, 'refs/tags/')
         shell: bash
         run: |
           bash .github/release/sync-released-version.sh \
@@ -313,4 +470,3 @@ jobs:
             origin \
             master \
             app/build.gradle
-

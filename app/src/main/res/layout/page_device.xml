@@ -1,140 +1,197 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.limelight.binding.input.advance_setting.superpage.SuperPageLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="500dp"
+<com.limelight.binding.input.advance_setting.DevicePickerLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="664dp"
     android:layout_height="match_parent"
-    android:tag="500">
-    <HorizontalScrollView
+    android:tag="664">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="38dp"
+        android:orientation="horizontal"
+        android:padding="3dp"
+        android:background="@drawable/crown_config_panel_bg">
+        <TextView
+            android:id="@+id/device_nav_actions"
+            style="@style/KeyboardKeyRefined.Modifier"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/keyboard_picker_tab_selector"
+            android:text="@string/crown_device_actions" />
+        <TextView
+            android:id="@+id/device_nav_keyboard"
+            style="@style/KeyboardKeyRefined.Modifier"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/keyboard_picker_tab_selector"
+            android:text="@string/crown_device_keyboard" />
+        <TextView
+            android:id="@+id/device_nav_mouse"
+            style="@style/KeyboardKeyRefined.Modifier"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/keyboard_picker_tab_selector"
+            android:text="@string/crown_device_mouse" />
+        <TextView
+            android:id="@+id/device_nav_gamepad"
+            style="@style/KeyboardKeyRefined.Modifier"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/keyboard_picker_tab_selector"
+            android:text="@string/crown_device_gamepad" />
+    </LinearLayout>
+
+    <ScrollView
+        android:id="@+id/device_vertical_scroll"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:padding="5dp"
-        android:background="@drawable/super_content_box_background">
-        <LinearLayout
-            android:id="@+id/device_inner_box"
-            android:orientation="horizontal"
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent">
-            <ScrollView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content">
-                <LinearLayout
-                    android:orientation="vertical"
-                    android:layout_width="100dp"
+        android:layout_marginTop="38dp"
+        android:fillViewport="true"
+        android:padding="12dp"
+        android:background="@drawable/crown_config_panel_bg">
+        <FrameLayout
+            android:id="@+id/device_content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content">
+            <LinearLayout
+                android:id="@+id/device_actions"
+                android:orientation="vertical"
+                android:layout_width="360dp"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:visibility="gone">
+                <Button
+                    android:id="@+id/device_cancel"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginVertical="3dp"
+                    android:textColor="#B3FFFFFF"
+                    style="@style/KeyboardKeyStyle"
+                    android:text="@string/layout_page_device_text_5f411"/>
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginVertical="3dp"
+                    android:tag="null"
+                    style="@style/KeyboardKeyStyle"
+                    android:text="@string/layout_page_device_text_d81bb"/>
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginVertical="3dp"
+                    android:tag="MMS"
+                    style="@style/KeyboardKeyStyle"
+                    android:text="@string/layout_page_device_text_01e77"/>
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginVertical="3dp"
+                    android:tag="CMS"
+                    style="@style/KeyboardKeyStyle"
+                    android:text="@string/layout_page_device_text_03cbf"/>
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginVertical="3dp"
+                    android:tag="TPM"
+                    style="@style/KeyboardKeyStyle"
+                    android:text="@string/layout_page_device_text_dd502"/>
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginVertical="3dp"
+                    android:tag="MTM"
+                    style="@style/KeyboardKeyStyle"
+                    android:text="@string/layout_page_device_text_d4ab3"/>
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginVertical="3dp"
+                    android:tag="MES"
+                    style="@style/KeyboardKeyStyle"
+                    android:text="@string/layout_page_device_text_1a70f"/>
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginVertical="3dp"
+                    android:tag="PKS"
+                    style="@style/KeyboardKeyStyle"
+                    android:text="@string/layout_page_device_text_1e243"/>
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginVertical="3dp"
+                    android:tag="AKS"
+                    style="@style/KeyboardKeyStyle"
+                    android:text="@string/layout_page_device_text_42968"/>
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginVertical="3dp"
+                    android:tag="CSW"
+                    style="@style/KeyboardKeyStyle"
+                    android:text="@string/layout_page_device_text_34842"/>
+                <TextView
+                    android:id="@+id/direct_config_action"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="10dp">
-                    <Button
-                        android:id="@+id/device_cancel"
-                        android:layout_width="match_parent"
-                        android:layout_height="50dp"
-                        android:layout_marginVertical="5dp"
-                        android:textColor="#B3FFFFFF"
-                        style="@style/KeyboardKeyStyle"
-                        android:text="@string/layout_page_device_text_5f411"/>
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="50dp"
-                        android:layout_marginVertical="5dp"
-                        android:tag="null"
-                        style="@style/KeyboardKeyStyle"
-                        android:text="@string/layout_page_device_text_d81bb"/>
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="50dp"
-                        android:layout_marginVertical="5dp"
-                        android:tag="MMS"
-                        style="@style/KeyboardKeyStyle"
-                        android:text="@string/layout_page_device_text_01e77"/>
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="50dp"
-                        android:layout_marginVertical="5dp"
-                        android:tag="CMS"
-                        style="@style/KeyboardKeyStyle"
-                        android:text="@string/layout_page_device_text_03cbf"/>
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="50dp"
-                        android:layout_marginVertical="5dp"
-                        android:tag="TPM"
-                        style="@style/KeyboardKeyStyle"
-                        android:text="@string/layout_page_device_text_dd502"/>
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="50dp"
-                        android:layout_marginVertical="5dp"
-                        android:tag="MTM"
-                        style="@style/KeyboardKeyStyle"
-                        android:text="@string/layout_page_device_text_d4ab3"/>
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="50dp"
-                        android:layout_marginVertical="5dp"
-                        android:tag="MES"
-                        style="@style/KeyboardKeyStyle"
-                        android:text="@string/layout_page_device_text_1a70f"/>
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="50dp"
-                        android:layout_marginVertical="5dp"
-                        android:tag="PKS"
-                        style="@style/KeyboardKeyStyle"
-                        android:text="@string/layout_page_device_text_1e243"/>
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="50dp"
-                        android:layout_marginVertical="5dp"
-                        android:tag="AKS"
-                        style="@style/KeyboardKeyStyle"
-                        android:text="@string/layout_page_device_text_42968"/>
-					<TextView
-						android:layout_width="match_parent"
-						android:layout_height="50dp"
-						android:layout_marginVertical="5dp"
-						android:tag="CSW"
-						style="@style/KeyboardKeyStyle"
-						android:text="@string/layout_page_device_text_34842"/>
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="50dp"
-                        android:layout_marginVertical="5dp"
-                        android:tag="PZM"
-                        style="@style/KeyboardKeyStyle"
-                        android:text="@string/layout_page_device_text_6c15c"/>
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="50dp"
-                        android:layout_marginVertical="5dp"
-                        android:tag="OGM"
-                        style="@style/KeyboardKeyStyle"
-                        android:text="@string/layout_page_device_text_104a1"/>
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="50dp"
-                        android:layout_marginVertical="5dp"
-                        android:tag="EMS"
-                        style="@style/KeyboardKeyStyle"
-                        android:text="@string/layout_item_page_super_menu_text_ce0e8"/>
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="50dp"
-                        android:layout_marginVertical="5dp"
-                        android:tag="MMO"
-                        style="@style/KeyboardKeyStyle"
-                        android:text="@string/layout_page_device_text_mmo"/>
-                </LinearLayout>
-            </ScrollView>
+                    android:minHeight="50dp"
+                    android:layout_marginVertical="3dp"
+                    android:tag="DCS"
+                    style="@style/KeyboardKeyStyle"
+                    android:text="@string/crown_direct_config_action" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginVertical="3dp"
+                    android:tag="PZM"
+                    style="@style/KeyboardKeyStyle"
+                    android:text="@string/layout_page_device_text_6c15c"/>
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginVertical="3dp"
+                    android:tag="OGM"
+                    style="@style/KeyboardKeyStyle"
+                    android:text="@string/layout_page_device_text_104a1"/>
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginVertical="3dp"
+                    android:tag="EMS"
+                    style="@style/KeyboardKeyStyle"
+                    android:text="@string/layout_item_page_super_menu_text_ce0e8"/>
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginVertical="3dp"
+                    android:tag="MMO"
+                    style="@style/KeyboardKeyStyle"
+                    android:text="@string/layout_page_device_text_mmo"/>
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_marginVertical="3dp"
+                    android:tag="DSC"
+                    style="@style/KeyboardKeyStyle"
+                    android:text="@string/layout_page_device_text_dsc"/>
+            </LinearLayout>
 
             <include
                 android:id="@+id/keyboard_drawing"
-                layout="@layout/keyboard_key_picker"
-                android:layout_width="370dp"
-                android:layout_height="match_parent" />
+                layout="@layout/crown_keyboard_key_picker"
+                android:layout_width="640dp"
+                android:layout_height="276dp"
+                android:layout_gravity="center" />
             <FrameLayout
                 android:orientation="vertical"
                 android:layout_width="wrap_content"
-                android:layout_height="match_parent"
+                android:layout_height="wrap_content"
                 android:layout_gravity="center"
                 android:id="@+id/mouse_drawing"
-                android:layout_marginStart="20dp">
+                android:visibility="gone">
                 <LinearLayout
                     android:orientation="horizontal"
                     android:layout_width="wrap_content"
@@ -172,7 +229,7 @@
                                 android:layout_height="150dp"
                                 android:gravity="center"
                                 android:tag="m1"
-                                android:text="ML"
+                                android:text="@string/crown_key_mouse_left_short"
                                 android:background="@drawable/mouse_left"/>
                             <LinearLayout
                                 android:orientation="vertical"
@@ -182,19 +239,19 @@
                                     android:layout_width="40dp"
                                     android:layout_height="50dp"
                                     android:tag="SU"
-                                    android:text="SU"
+                                    android:text="@string/crown_key_scroll_up_short"
                                     style="@style/KeyboardKeyStyle"/>
                                 <TextView
                                     android:layout_width="40dp"
                                     android:layout_height="50dp"
                                     android:tag="m2"
-                                    android:text="MM"
+                                    android:text="@string/crown_key_mouse_middle_short"
                                     style="@style/KeyboardKeyStyle"/>
                                 <TextView
                                     android:layout_width="40dp"
                                     android:layout_height="50dp"
                                     android:tag="SD"
-                                    android:text="SD"
+                                    android:text="@string/crown_key_scroll_down_short"
                                     style="@style/KeyboardKeyStyle"/>
                             </LinearLayout>
                             <TextView
@@ -202,7 +259,7 @@
                                 android:layout_height="150dp"
                                 android:gravity="center"
                                 android:tag="m3"
-                                android:text="MR"
+                                android:text="@string/crown_key_mouse_right_short"
                                 android:background="@drawable/mouse_right"/>
                         </LinearLayout>
                         <View
@@ -217,8 +274,11 @@
                 android:id="@+id/gamepad_drawing"
                 android:orientation="vertical"
                 android:layout_width="wrap_content"
-                android:layout_height="match_parent"
-                android:layout_marginHorizontal="20dp">
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:background="@drawable/crown_gamepad_body_bg"
+                android:padding="16dp"
+                android:visibility="gone">
                 <LinearLayout
                     android:orientation="vertical"
                     android:layout_width="wrap_content"
@@ -234,33 +294,59 @@
                             android:gravity="center"
                             android:tag="lt"
                             android:text="LT"
-                            android:background="@drawable/circle_border"/>
+                            android:background="@drawable/crown_gamepad_key_selector"/>
                         <TextView
                             android:layout_width="60dp"
                             android:layout_height="40dp"
                             android:gravity="center"
                             android:tag="g256"
                             android:text="LB"
-                            android:background="@drawable/circle_border"/>
+                            android:background="@drawable/crown_gamepad_key_selector"/>
                         <TextView
                             android:layout_width="60dp"
                             android:layout_height="40dp"
                             android:gravity="center"
                             android:tag="g512"
                             android:text="RB"
-                            android:background="@drawable/circle_border"/>
+                            android:background="@drawable/crown_gamepad_key_selector"/>
                         <TextView
                             android:layout_width="60dp"
                             android:layout_height="40dp"
                             android:gravity="center"
                             android:tag="rt"
                             android:text="RT"
-                            android:background="@drawable/circle_border"/>
+                            android:background="@drawable/crown_gamepad_key_selector"/>
                     </LinearLayout>
                     <LinearLayout
                         android:orientation="horizontal"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content">
+                        <LinearLayout
+                            android:orientation="vertical"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginEnd="12dp"
+                            android:gravity="center">
+                            <TextView
+                                android:layout_width="56dp"
+                                android:layout_height="56dp"
+                                android:gravity="center"
+                                android:tag="LS"
+                                android:text="LS"
+                                android:textSize="11sp"
+                                android:contentDescription="@string/crown_key_left_stick_description"
+                                android:background="@drawable/crown_gamepad_stick_selector" />
+                            <TextView
+                                android:layout_width="56dp"
+                                android:layout_height="56dp"
+                                android:layout_marginTop="12dp"
+                                android:gravity="center"
+                                android:tag="RS"
+                                android:text="RS"
+                                android:textSize="11sp"
+                                android:contentDescription="@string/crown_key_right_stick_description"
+                                android:background="@drawable/crown_gamepad_stick_selector" />
+                        </LinearLayout>
                         <LinearLayout
                             android:orientation="horizontal"
                             android:layout_width="wrap_content"
@@ -280,7 +366,7 @@
                                         android:layout_width="40dp"
                                         android:layout_height="40dp"
                                         android:tag="g1"
-                                        android:text="up"
+                                        android:text="@string/crown_key_dpad_up_short"
                                         style="@style/KeyboardKeyStyle"/>
                                     <View
                                         android:layout_width="40dp"
@@ -294,7 +380,7 @@
                                         android:layout_width="40dp"
                                         android:layout_height="40dp"
                                         android:tag="g4"
-                                        android:text="left"
+                                        android:text="@string/crown_key_dpad_left_short"
                                         style="@style/KeyboardKeyStyle"/>
                                     <View
                                         android:layout_width="40dp"
@@ -303,7 +389,7 @@
                                         android:layout_width="40dp"
                                         android:layout_height="40dp"
                                         android:tag="g8"
-                                        android:text="right"
+                                        android:text="@string/crown_key_dpad_right_short"
                                         style="@style/KeyboardKeyStyle"/>
                                 </LinearLayout>
                                 <LinearLayout
@@ -317,7 +403,7 @@
                                         android:layout_width="40dp"
                                         android:layout_height="40dp"
                                         android:tag="g2"
-                                        android:text="down"
+                                        android:text="@string/crown_key_dpad_down_short"
                                         style="@style/KeyboardKeyStyle"/>
                                     <View
                                         android:layout_width="40dp"
@@ -342,8 +428,8 @@
                                     android:layout_height="40dp"
                                     android:gravity="center"
                                     android:tag="g32768"
-                                    android:text="GY"
-                                    android:background="@drawable/circle_border"/>
+                                    android:text="Y"
+                                    android:background="@drawable/crown_gamepad_face_selector"/>
                                 <View
                                     android:layout_width="40dp"
                                     android:layout_height="40dp" />
@@ -357,8 +443,8 @@
                                     android:layout_height="40dp"
                                     android:gravity="center"
                                     android:tag="g16384"
-                                    android:text="GX"
-                                    android:background="@drawable/circle_border"/>
+                                    android:text="X"
+                                    android:background="@drawable/crown_gamepad_face_selector"/>
                                 <View
                                     android:layout_width="40dp"
                                     android:layout_height="40dp" />
@@ -367,8 +453,8 @@
                                     android:layout_height="40dp"
                                     android:gravity="center"
                                     android:tag="g8192"
-                                    android:text="GB"
-                                    android:background="@drawable/circle_border"/>
+                                    android:text="B"
+                                    android:background="@drawable/crown_gamepad_face_selector"/>
                             </LinearLayout>
                             <LinearLayout
                                 android:orientation="horizontal"
@@ -382,8 +468,8 @@
                                     android:layout_height="40dp"
                                     android:gravity="center"
                                     android:tag="g4096"
-                                    android:text="GA"
-                                    android:background="@drawable/circle_border"/>
+                                    android:text="A"
+                                    android:background="@drawable/crown_gamepad_face_selector"/>
                                 <View
                                     android:layout_width="40dp"
                                     android:layout_height="40dp" />
@@ -397,39 +483,46 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content">
                         <TextView
-                            android:layout_width="60dp"
+                            android:layout_width="42dp"
                             android:layout_height="40dp"
                             android:gravity="center"
                             android:tag="g64"
-                            android:text="LSB"
-                            android:background="@drawable/circle_border"/>
+                            android:text="L3"
+                            android:background="@drawable/crown_gamepad_key_selector"/>
                         <TextView
-                            android:layout_width="60dp"
-                            android:layout_height="40dp"
-                            android:gravity="center"
-                            android:tag="g16"
-                            android:text="start"
-                            android:background="@drawable/circle_border"/>
-                        <TextView
-                            android:layout_width="60dp"
+                            android:layout_width="48dp"
                             android:layout_height="40dp"
                             android:gravity="center"
                             android:tag="g32"
-                            android:text="back"
-                            android:background="@drawable/circle_border"/>
+                            android:text="@string/crown_key_back_short"
+                            android:background="@drawable/crown_gamepad_key_selector"/>
                         <TextView
                             android:layout_width="60dp"
                             android:layout_height="40dp"
                             android:gravity="center"
+                            android:tag="g1024"
+                            android:text="@string/crown_key_guide_short"
+                            android:contentDescription="@string/crown_key_guide_description"
+                            android:background="@drawable/crown_gamepad_key_selector"/>
+                        <TextView
+                            android:layout_width="48dp"
+                            android:layout_height="40dp"
+                            android:gravity="center"
+                            android:tag="g16"
+                            android:text="@string/crown_key_start_short"
+                            android:background="@drawable/crown_gamepad_key_selector"/>
+                        <TextView
+                            android:layout_width="42dp"
+                            android:layout_height="40dp"
+                            android:gravity="center"
                             android:tag="g128"
-                            android:text="RSB"
-                            android:background="@drawable/circle_border"/>
+                            android:text="R3"
+                            android:background="@drawable/crown_gamepad_key_selector"/>
                     </LinearLayout>
                 </LinearLayout>
 
 
             </FrameLayout>
-        </LinearLayout>
-
-    </HorizontalScrollView>
-</com.limelight.binding.input.advance_setting.superpage.SuperPageLayout>
+        </FrameLayout>
+    </ScrollView>
+</com.limelight.binding.input.advance_setting.DevicePickerLayout>

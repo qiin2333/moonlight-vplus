@@ -17,7 +17,9 @@ abstract class MdnsDiscoveryAgent(protected var listener: MdnsDiscoveryListener)
         LimeLog.info("mDNS: $name has ${v4Addrs.size} IPv4 addresses")
         LimeLog.info("mDNS: $name has ${v6Addrs.size} IPv6 addresses")
 
-        val v6GlobalAddr = getBestIpv6Address(v6Addrs)
+        // A scoped address cannot be used in the HTTP client URL. Keep looking for another address.
+        val usableV6 = v6Addrs.filterNot { '%' in it.hostAddress.orEmpty() }.toTypedArray()
+        val v6GlobalAddr = getBestIpv6Address(usableV6)
 
         // Add a computer object for each IPv4 address reported by the PC
         for (v4Addr in v4Addrs) {
@@ -31,7 +33,7 @@ abstract class MdnsDiscoveryAgent(protected var listener: MdnsDiscoveryListener)
 
         // If there were no IPv4 addresses, use IPv6 for registration
         if (v4Addrs.isEmpty()) {
-            val v6LocalAddr = getLocalAddress(v6Addrs)
+            val v6LocalAddr = getLocalAddress(usableV6)
             if (v6LocalAddr != null || v6GlobalAddr != null) {
                 val computer = MdnsComputer(name, v6LocalAddr, v6GlobalAddr, port)
                 if (computers.add(computer)) {

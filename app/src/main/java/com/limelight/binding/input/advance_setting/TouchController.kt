@@ -6,10 +6,9 @@ import android.view.MotionEvent
 import android.view.View
 
 import com.limelight.Game
-import com.limelight.binding.input.touch.RelativeTouchContext
 
 class TouchController(
-    private val game: Game,
+    private val game: Game?,
     private val controllerManager: ControllerManager,
     private val touchView: View
 ) {
@@ -38,20 +37,19 @@ class TouchController(
     }
 
     fun adjustTouchSense(sense: Int) {
-        for (touchContext in game.relativeTouchContextMap) {
-            (touchContext as RelativeTouchContext).adjustMsense(sense * 0.01)
-        }
+        game?.updateTouchpadSensitivity(sense)
     }
 
     fun setTouchMode(enableRelativeTouch: Boolean) {
-        game.setTouchMode(enableRelativeTouch)
+        game?.setTouchMode(enableRelativeTouch)
     }
 
     fun setEnhancedTouch(enableRelativeTouch: Boolean) {
-        game.setEnhancedTouch(enableRelativeTouch)
+        game?.setEnhancedTouch(enableRelativeTouch)
     }
 
     fun mouseMove(deltaX: Float, deltaY: Float, sense: Double) {
+        val activeGame = game ?: return
         val preDeltaX = deltaX
         val preDeltaY = deltaY
         xFactor = Game.REFERENCE_HORIZ_RES / touchView.width.toDouble() * sense
@@ -64,7 +62,7 @@ class TouchController(
         if (preDeltaY < 0) {
             adjustedDeltaY = -adjustedDeltaY
         }
-        game.mouseMove(adjustedDeltaX, adjustedDeltaY)
+        activeGame.mouseMove(adjustedDeltaX, adjustedDeltaY)
     }
 
     /**

@@ -5,6 +5,7 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.google.gson.JsonPrimitive
+import com.limelight.binding.input.MouseAxisCorrection
 import com.limelight.preferences.TouchPointerPresetPreferences
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -13,6 +14,66 @@ import org.junit.Assert.fail
 import org.junit.Test
 
 class ConfigurationSyncMergeTest {
+    @Test
+    fun touchpadSectionsSurviveOlderBackupAndDoNotMixWithDirectTouch() {
+        val id = "00000000-0000-0000-0000-000000000025"
+        val configured = JsonParser.parseString(syncPackage("device-a")).asJsonObject.apply {
+            val sections = getAsJsonObject("sections")
+            sections.add("touchpadInput", preferenceSection(values(
+                "touch_sense" to typedValue("int", JsonPrimitive(250), 1000L, "device-a"))))
+            sections.add("touchpadPresets", preferenceSection(values(
+                TouchPointerPresetPreferences.JSON_KEY to typedValue("string",
+                    JsonPrimitive(touchPresetJson(id, "Touchpad", 1000L)), 1000L, "device-a"))))
+        }.toString()
+        val merged = ConfigurationSyncManager.mergeSyncPackagesForTest(listOf(configured, syncPackage("device-b")))
+        assertEquals(250, preferenceValues(merged, "touchpadInput")["touch_sense"].asJsonObject["value"].asInt)
+        assertEquals(setOf(id), presetIds(preferenceValues(merged, "touchpadPresets")))
+        assertFalse(preferenceValues(merged, "touchPointerPresets").has(TouchPointerPresetPreferences.JSON_KEY))
+    }
+
+    @Test
+    fun touchpadDeletionSurvivesMergeAndActiveSelectionStaysLocal() {
+        val id = "00000000-0000-0000-0000-000000000026"
+        fun packageWithPresetValues(presetValues: JsonObject) =
+            JsonParser.parseString(syncPackage("device-a")).asJsonObject.apply {
+                getAsJsonObject("sections").add("touchpadPresets", preferenceSection(presetValues))
+            }.toString()
+        val saved = packageWithPresetValues(values(
+            TouchPointerPresetPreferences.JSON_KEY to typedValue("string",
+                JsonPrimitive(touchPresetJson(id, "Deleted", 1000L)), 1000L, "device-a"),
+            TouchPointerPresetPreferences.ACTIVE_PRESET_ID_KEY to typedValue("string", JsonPrimitive(id), 1000L, "device-a")))
+        val deleted = packageWithPresetValues(values(TouchPointerPresetPreferences.DELETED_IDS_KEY to
+            typedValue("stringSet", stringArray(id), 2000L, "device-a")))
+        val merged = preferenceValues(ConfigurationSyncManager.mergeSyncPackagesForTest(listOf(saved, deleted)), "touchpadPresets")
+        assertTrue(presetArray(merged).isEmpty)
+        assertFalse(merged.has(TouchPointerPresetPreferences.ACTIVE_PRESET_ID_KEY))
+    }
+
+    @Test
+    fun mergePreservesMouseAxisCorrectionWhenAnotherPackageHasNoSetting() {
+        for (correction in MouseAxisCorrection.entries) {
+            val configured = syncPackage(
+                deviceId = "device-a",
+                defaultValues = values(
+                    "list_mouse_axis_correction" to typedValue(
+                        "string", JsonPrimitive(correction.preferenceValue), 1000L, "device-a"
+                    )
+                )
+            )
+            val unconfigured = syncPackage(deviceId = "device-b")
+
+            val merged = preferenceValues(
+                ConfigurationSyncManager.mergeSyncPackagesForTest(listOf(configured, unconfigured)),
+                "defaultPreferences"
+            )
+
+            assertTrue(merged.has("list_mouse_axis_correction"))
+            val encoded = merged["list_mouse_axis_correction"].asJsonObject
+            assertEquals("string", encoded["type"].asString)
+            assertEquals(correction.preferenceValue, encoded["value"].asString)
+        }
+    }
+
     @Test
     fun mergeUnionsDedicatedTouchPointerPresetsById() {
         val presetA = "00000000-0000-0000-0000-000000000001"
@@ -391,6 +452,35 @@ class ConfigurationSyncMergeTest {
         assertEquals("1920x1080", resolution["value"].asString)
         assertEquals(2000L, resolution["updatedAt"].asLong)
         assertEquals("device-b", resolution["updatedBy"].asString)
+    }
+
+    @Test
+    fun legacyPairingBackupPreservesRoutesButNewerAutomaticChoiceClearsPin() {
+        fun backup(timestamp: Long, pinned: Boolean? = null): String {
+            val pairing = pairingState(updatedAt = timestamp, computerUuid = "gaming-pc")
+            val host = pairing.getAsJsonArray("computers")[0].asJsonObject
+            if (pinned != null) {
+                val endpoint = pairingAddress("Office.Example", 41234)
+                host.add("routes", JsonArray().apply { add(endpoint.deepCopy().apply {
+                    addProperty("httpsPort", 42000)
+                }) })
+                host.add("preferredRoute", if (pinned) endpoint else null)
+            }
+            return syncPackage("local", pairingState = pairing)
+        }
+        fun merged(vararg backups: String): JsonObject {
+            val output = ConfigurationSyncManager.mergeSyncPackagesForTest(backups.toList())
+            return sections(output).getAsJsonObject("pairing").getAsJsonArray("computers")[0].asJsonObject
+        }
+        val pinned = backup(1, pinned = true)
+        val inherited = merged(pinned, backup(2))
+        assertEquals("office.example", inherited["preferredRoute"].asJsonObject["address"].asString)
+        assertEquals(42000, inherited["routes"].asJsonArray[0].asJsonObject["httpsPort"].asInt)
+
+        val auto = backup(3, pinned = false)
+        val newestLegacy = backup(4)
+        assertTrue(merged(newestLegacy, pinned, auto)["preferredRoute"].isJsonNull)
+        assertTrue(merged(auto, pinned, newestLegacy)["preferredRoute"].isJsonNull)
     }
 
     @Test

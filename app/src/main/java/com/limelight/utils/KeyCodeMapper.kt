@@ -13,6 +13,14 @@ object KeyCodeMapper {
     // Map: Android KeyCode -> Display Name
     private val displayNameMap = HashMap<Int, String>()
 
+    // 通用 Windows 虚拟键码（VK_SHIFT/VK_CONTROL/VK_MENU）仅用于显示与反查提示；
+    // 正向映射仍使用 L/R 变体，避免发送端语义改变。
+    private val genericWindowsCodeDisplay = mapOf(
+        "0x10" to "Shift",
+        "0x11" to "Ctrl",
+        "0x12" to "Alt"
+    )
+
     init {
         // --- 字母 (A-Z) ---
         for (i in 0 until 26) {
@@ -122,5 +130,26 @@ object KeyCodeMapper {
      */
     fun getDisplayName(androidKeyCode: Int): String? {
         return displayNameMap[androidKeyCode]
+    }
+
+    /**
+     * 根据已存储的 Windows 虚拟键码（如 "0xA2"）获取显示名称。
+     * 用于特殊按键图块的组合摘要和编辑回填。
+     */
+    fun displayNameForWindowsCode(windowsCode: String): String? {
+        genericWindowsCodeDisplay.entries
+            .firstOrNull { it.key.equals(windowsCode, ignoreCase = true) }
+            ?.let { return it.value }
+        val androidKeyCode = androidKeyCodeForWindowsCode(windowsCode) ?: return null
+        return displayNameMap[androidKeyCode]
+    }
+
+    /**
+     * 根据已存储的 Windows 虚拟键码反查 Android KeyCode，找不到时返回 null。
+     */
+    fun androidKeyCodeForWindowsCode(windowsCode: String): Int? {
+        return windowsKeyMap.entries
+            .firstOrNull { it.value.equals(windowsCode, ignoreCase = true) }
+            ?.key
     }
 }

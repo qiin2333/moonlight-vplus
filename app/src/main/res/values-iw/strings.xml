@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="title_language_list">שפה</string>
     <string name="scut_deleted_pc">מחשב נמחק</string>
     <string name="scut_not_paired">מחשב לא מצורף</string>
     <string name="help_loading_msg">טוען עמוד עזרה…</string>
@@ -14,7 +15,7 @@
     <string name="help_loading_title">עזרה</string>
     <string name="scut_invalid_uuid">המחשב אינו תואם</string>
     <string name="scut_invalid_app_id">האפליקציה אינה מתאימה</string>
-    <string name="pcview_menu_header_offline">כבוי</string>
+    <string name="pcview_menu_header_offline">לא ניתן להתחבר כרגע</string>
     <string name="pcview_menu_header_unknown">מרענן</string>
     <string name="pcview_menu_app_list">הראה את כל האפליקציות</string>
     <string name="pcview_menu_pair_pc">אמת מחשב</string>
@@ -137,7 +138,7 @@
 \nמונלייט אינו אחראי לבעיות או נזקים שנגרמים כתוצאה משימוש ברזולוציה מותאמת אישית.
 \n
 \nהמכשיר שלך כנראה ואינו תומך ברזולוציה טבעית.</string>
-    <string name="summary_seekbar_bitrate">הגבר לשיפור איכות התמונה. הנמך בכדי לשפר ביצועים על גבי חיבור רשת איטי.</string>
+    <string name="summary_seekbar_bitrate">קצב סיביות גבוה יותר משפר את איכות התמונה אך משתמש ברוחב פס רב יותר; קצב נמוך יותר מתאים לרשתות איטיות או לא יציבות. אם הזרמת הווידאו מקרטעת, הנמיכו תחילה את קצב הסיביות; אם הרשת יציבה אך התמונה אינה חדה, העלו אותו; עבור 1080p60 התחילו בערך ב־10–20 Mbps.</string>
     <string name="summary_audio_config_list">הפעל קול היקפי בהגדרת 5.1 או 7.1 עבור מערכות קולנוע ביתי</string>
     <string name="summary_checkbox_enable_audiofx">אפשר לאפקטי סאונד לפעול בזמן הזרמה, יגרום להשהיית אודיו</string>
     <string name="conn_hardware_latency">זמן פענוח ממוצע:</string>
@@ -146,7 +147,6 @@
     <string name="suffix_seekbar_bitrate_mbps">מגהביט</string>
     <string name="title_checkbox_stretch_video">מתחית וידיאו למסך מלא</string>
     <string name="resolution_prefix_native">טבעי</string>
-    <string name="resolution_prefix_native_fullscreen">טבעי במסך מלא</string>
     <string name="category_audio_settings">הגדרות אודיו</string>
     <string name="title_audio_config_list">הגדרת קול היקפי (Surround sound)</string>
     <string name="title_checkbox_enable_audiofx">הפעל תמיכה באקולייזר</string>
@@ -171,4 +171,152 @@
     <string name="suffix_seekbar_mic_balance_target" formatted="false">%</string>
     <string name="title_checkbox_mic_voice_enhancement">שיפור קול</string>
     <string name="summary_checkbox_mic_voice_enhancement">הפחתת רעש בתדר נמוך ושיפור בהירות הדיבור. זמין במצבי הגבר קבוע ואיזון עוצמה.</string>
+    <string name="summary_video_format">לא בטוחים במה לבחור? השתמשו באפשרות «אוטומטי». HEVC מומלץ לרוב המכשירים המודרניים ובדרך כלל מאזן בין איכות התמונה, רוחב הפס ו־HDR; AV1 יכול לחסוך רוחב פס אם שני הצדדים תומכים בו, אך בחלק מהמכשירים זמן הפענוח וההשהיה עשויים להיות גבוהים יותר; H.264 מציע את התאימות הטובה ביותר, אך דורש יותר רוחב פס ואינו תומך ב־HDR.</string>
+    <string name="title_pyrowave_capability_diagnostic">בדיקת יכולות PyroWave</string>
+    <string name="summary_pyrowave_capability_diagnostic">בדיקת יכולות Vulkan והדרישות של מפענח PyroWave הנוכחי.</string>
+    <string name="pyrowave_diag_loading">בודק יכולות PyroWave…</string>
+    <string name="pyrowave_diag_runtime">API של ספריית PyroWave המצורפת</string>
+    <string name="pyrowave_diag_gpu_frontend">מודול הצגה באמצעות GPU</string>
+    <string name="pyrowave_diag_gpu_gate">הצגה באמצעות GPU דורשת Android 10+, arm64-v8a ו-Vulkan 1.3. המסלול החלופי ל-SDR דורש Vulkan 1.2 ואת יכולות המפענח שלהלן; הוא אינו מפענח באמצעות CPU בלבד.</string>
+    <string name="pyrowave_diag_ready">הדרישות שנבדקו מתקיימות</string>
+    <string name="pyrowave_diag_missing">דרישות המימוש הנוכחי אינן מתקיימות</string>
+    <string name="pyrowave_diag_scope">דוח זה בודק רק יכולות שמנהל ההתקן מצהיר עליהן. הצגה בחלון, פורמטי תמונה, רזולוציית היעד, פלט HDR וביצועי הפענוח עדיין דורשים בדיקה בהזרמה.</string>
+    <string name="pyrowave_diag_loader_missing">אין טוען Vulkan נגיש</string>
+    <string name="pyrowave_diag_no_devices">לא נמצא התקן Vulkan פיזי</string>
+    <string name="pyrowave_diag_query_failed">לא ניתן לקרוא את יכולות Vulkan. אין בכך אישור שההתקן אינו נתמך.</string>
+    <string name="pyrowave_diag_storage_path">אחסון 8 סיביות או מאגרי טקסלים גדולים</string>
+    <string name="pyrowave_diag_gpu_backend">דרישות הצגה באמצעות GPU</string>
+    <string name="pyrowave_diag_staging_backend">דרישות המסלול החלופי ל-SDR</string>
+    <string name="pyrowave_diag_subgroup_range">תתי-קבוצות חישוב מלאות בטווח wave4–wave128</string>
+    <string name="pyrowave_diag_max_workgroup">מספר תהליכונים בקבוצת עבודה</string>
+    <string name="pyrowave_diag_shared_memory">זיכרון משותף של קבוצת העבודה</string>
+    <string name="pyrowave_diag_queue">תור משולב לגרפיקה ולחישוב</string>
+    <string name="pyrowave_diag_android_surface">הרחבות Vulkan Surface של Android</string>
+    <string name="pyrowave_diag_copy_failed">לא ניתן להעתיק את הדוח</string>
+    <string name="pyrowave_diag_present">קיים</string>
+    <string name="pyrowave_diag_absent">לא קיים</string>
+    <string name="pyrowave_diag_vulkan_loader">טוען Vulkan</string>
+    <string name="pyrowave_diag_subgroup_ops">פעולות של תתי-קבוצות</string>
+    <string name="pyrowave_diag_subgroup_size">גודל תת-קבוצה</string>
+    <string name="pyrowave_diag_subgroup_limits">גודל תת-קבוצה מינימלי / מרבי</string>
+    <string name="pyrowave_diag_required_subgroup">פעולות נדרשות של תתי-קבוצות</string>
+    <string name="pyrowave_diag_texel_limit">מספר מרבי של איברים במאגר טקסלים</string>
+    <string name="pyrowave_diag_back">חזרה</string>
+    <string name="pyrowave_diag_copy">העתקה</string>
+    <string name="pyrowave_diag_copy_success">הדוח הועתק ללוח</string>
+    <string name="pyrowave_diag_unavailable">לא זמין</string>
+    <string name="image_saved_successfully">התמונה נשמרה בהצלחה בנתיב: Pictures/vplus</string>
+    <string name="image_save_failed_with_error">שמירת התמונה נכשלה: %1$s</string>
+    <string name="tip_double_tap_mouse">טיפ: כדי לשמור את תמונת הרקע הנוכחית, לחצו לחיצה ארוכה על האזור הריק בראש רשימת המחשבים.</string>
+    <string name="pyrowave_negotiation_fallback">משא ומתן עם PyroWave נכשל. מעבר ל־%1$s.</string>
+    <string name="title_list_mouse_axis_correction">תיקון כיוון העכבר</string>
+    <string name="summary_list_mouse_axis_correction">סיבוב תנועת העכבר שנלכדה לפני שליחתה למארח. יש לשנות זאת רק אם מכשיר Android מדווח על צירי עכבר מסובבים.</string>
+    <string name="mouse_axis_correction_off">כבוי</string>
+    <string name="mouse_axis_correction_90">סיבוב של 90 מעלות</string>
+    <string name="mouse_axis_correction_180">סיבוב של 180 מעלות</string>
+    <string name="mouse_axis_correction_270">סיבוב של 270 מעלות</string>
+    <string name="summary_checkbox_reverse_resolution">הפעל רק כאשר כיוון התמונה או המידות שלה שגויים; עלול להתנגש עם סיבוב בהתאם למכשיר.</string>
+    <string name="summary_checkbox_rotable_screen">מסנכרן אוטומטית את פריסת הסטרימינג כאשר המכשיר עובר בין מצב לאורך למצב לרוחב.</string>
+    <string name="layout_page_device_text_1a70f">מתג מגע</string>
+    <string name="game_menu_perf_metrics">מדדים להצגה</string>
+    <string name="game_menu_perf_orientation_fixed">סגנון זה משתמש בפריסה קבועה. הכיוון שנבחר יחול לאחר מעבר לסגנון הרגיל.</string>
+    <string name="game_menu_perf_orientation_docked">הכיוון שנבחר יחול לאחר יציאה מהפריסה המעוגנת.</string>
+    <string name="game_menu_perf_orientation_portrait">במצב לאורך, הפריסה תמיד אנכית.</string>
+    <string name="perf_sheet_previous_page">הדף הקודם</string>
+    <string name="perf_sheet_next_page">הדף הבא</string>
+    <string name="perf_sheet_settings">הגדרות</string>
+    <string name="game_menu_perf_position_reset">איפוס מיקום</string>
+    <string name="game_menu_perf_gestures">מחוות</string>
+    <string name="game_menu_perf_gestures_full">מלא</string>
+    <string name="game_menu_perf_gestures_long_only">לחיצה ארוכה</string>
+    <string name="game_menu_perf_gestures_custom">המחוות הנוכחיות מותאמות אישית</string>
+    <string name="game_menu_perf_moon">מופע הירח</string>
+    <string name="crown_config_segment_layout">פריסה</string>
+    <string name="crown_config_segment_touch">מגע</string>
+    <string name="crown_config_segment_feedback">רטט</string>
+    <string name="toast_absolute_mouse_mode_enabled">מצב עכבר מוחלט הופעל</string>
+    <string name="toast_relative_mouse_mode_enabled">מצב עכבר יחסי הופעל</string>
+    <string name="error_vdd_unsupported">מחשב המארח הזה אינו תומך בסטרימינג לצג וירטואלי.</string>
+    <string name="error_vdd_unavailable">מנהל ההתקן של הצג הווירטואלי במחשב המארח אינו זמין. התקין או תקן את Foundation Sunshine\'s ZakoVDD במחשב המארח ונסה שוב.</string>
+    <!-- Special key panel: matrix view, reorder, import/share -->
+    <string name="special_key_action_grid">תצוגת רשת</string>
+    <string name="special_key_action_list">תצוגת רשימה</string>
+    <string name="special_key_action_add">הוספה</string>
+    <string name="special_key_action_delete">מחיקה</string>
+    <string name="special_key_action_reorder">סידור</string>
+    <string name="special_key_action_done">סיום</string>
+    <string name="special_key_action_import">ייבוא</string>
+    <string name="special_key_action_share">שיתוף</string>
+    <string name="special_key_reorder_hint">לחיצה ארוכה וגרירה לסידור. גיימפד: A לתפיסה, החצים להזזה, A להנחה, B לביטול</string>
+    <string name="special_key_reorder_picked_hint">נתפס: A להנחה, B לביטול</string>
+    <string name="special_key_empty_hint">אין עדיין מקשים מיוחדים. הקש על הוספה ליצירה.</string>
+    <string name="dialog_title_edit_custom_key">עריכת מקש מיוחד</string>
+    <string name="dialog_hint_short_label">תווית קצרה (אופציונלי)</string>
+    <string name="special_key_import_title">ייבוא מקשים מיוחדים</string>
+    <string name="special_key_import_scan">סריקת QR</string>
+    <string name="special_key_import_gallery">בחירת תמונת QR</string>
+    <string name="special_key_import_paste">הדבקת טקסט</string>
+    <string name="special_key_import_paste_hint">הדבק כאן את טקסט הייבוא</string>
+    <string name="special_key_import_preview_title">תצוגה מקדימה</string>
+    <string name="special_key_import_preview_count">%1$d מקשים</string>
+    <string name="special_key_import_choose_strategy">בחר אופן ייבוא…</string>
+    <string name="special_key_import_strategy_title">אופן ייבוא</string>
+    <string name="special_key_import_merge">מיזוג</string>
+    <string name="special_key_import_merge_description">שמירת המקשים הקיימים והוספת חדשים בלבד</string>
+    <string name="special_key_import_update">עדכון זהים</string>
+    <string name="special_key_import_update_description">עדכון רשומות עם אותו שם וקודים</string>
+    <string name="special_key_import_duplicate">שכפול</string>
+    <string name="special_key_import_duplicate_description">ייבוא כעותקים; שמות זהים מותרים</string>
+    <string name="special_key_import_replace">החלפת הכל</string>
+    <string name="special_key_import_replace_description">מחיקת המקשים הקיימים וייבוא החבילה (בלתי הפיך)</string>
+    <string name="special_key_import_replace_confirm_title">להחליף את כל המקשים?</string>
+    <string name="special_key_import_replace_confirm">החלפת כל המקשים המיוחדים הקיימים</string>
+    <string name="special_key_import_success">יובאו %1$d מקשים</string>
+    <string name="special_key_import_invalid">תוכן ייבוא לא תקין</string>
+    <string name="special_key_import_invalid_empty">תוכן הייבוא ריק</string>
+    <string name="special_key_import_invalid_json">תוכן הייבוא פגום</string>
+    <string name="special_key_import_invalid_type">סוג ייבוא לא נתמך</string>
+    <string name="special_key_import_invalid_version">גרסת חבילה לא נתמכת</string>
+    <string name="special_key_import_invalid_count">מספר המקשים בחבילה מחוץ לטווח</string>
+    <string name="special_key_import_invalid_name">השם ריק או ארוך מדי</string>
+    <string name="special_key_import_invalid_short_label">התווית הקצרה ארוכה מדי</string>
+    <string name="special_key_import_invalid_keys">לכל מקש נדרשים 1-8 קודים</string>
+    <string name="special_key_import_invalid_keycode">קוד מקש לא תקין</string>
+    <string name="special_key_import_invalid_qr">קוד QR לא תקין או פגום</string>
+    <string name="special_key_share_title">שיתוף מקשים מיוחדים</string>
+    <string name="special_key_share_all">שיתוף הכל</string>
+    <string name="special_key_share_selected">שיתוף הנבחרים</string>
+    <string name="special_key_share_qr_title">QR של המקשים המיוחדים</string>
+    <string name="special_key_share_qr_too_large">התוכן גדול מדי ל-QR; טקסט הייבוא הועתק</string>
+    <string name="special_key_share_image">שיתוף תמונה</string>
+    <string name="special_key_save_image">שמירה לגלריה</string>
+    <string name="special_key_copy_text">העתקת טקסט</string>
+    <string name="special_key_text_copied">הטקסט הועתק</string>
+    <string name="special_key_qr_saved">קוד ה-QR נשמר לגלריה</string>
+    <string name="special_key_qr_save_failed">שמירת ה-QR נכשלה</string>
+    <string name="special_key_qr_permission_retry">הענק הרשאת אחסון ונסה שוב</string>
+    <string name="special_key_pack_default_name">מקשים מיוחדים</string>
+    <!-- Special key panel: selection mode & edit hint -->
+    <string name="special_key_selected_count">%1$d נבחרו</string>
+    <string name="special_key_select_all">בחר הכל</string>
+    <string name="special_key_delete_success">%1$d מקשים נמחקו</string>
+    <string name="special_key_edit_hint">צירוף המקשים נשמר אם לא תערוך אותו</string>
+    <!-- Special key panel: edit mode -->
+    <string name="special_key_action_edit">עריכה</string>
+    <string name="special_key_edit_mode_hint">גרירה לסידור · הקשה לעריכה · − הסרה</string>
+    <string name="special_key_key_removed">%1$s הוסר</string>
+    <!-- Special key panel: remove badge a11y -->
+    <string name="special_key_remove_badge">הסרה</string>
+    <!-- Special key panel: import result stats -->
+    <string name="special_key_import_result">%1$d נוספו, %2$d עודכנו</string>
+    <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">לכידת עכבר מקומית משופרת</string>
+    <string name="absolute_mouse_lock_summary">העכבר לא מפעיל את מחוות החזרה או את סרגל ההתראות. Ctrl+Alt+Shift+L מפעיל או משביט את הנעילה.</string>
+    <string name="absolute_mouse_lock_failed">לא ניתן לנעול את העכבר. ייעשה שימוש במצביע המערכת.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">קיצור מקלדת רב-אצבעי</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">הקש במספר אצבעות בו-זמנית על השידור כדי להציג או להסתיר את מקלדת המסך של Android. פועל במצבי מגע ישיר ומשטח מגע.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">מספר אצבעות למחוות מקלדת</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">מספר האצבעות המינימלי בו-זמנית במצב מגע משופר. מצבי מגע תואם ומשטח מגע משתמשים תמיד בשלוש אצבעות או יותר.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">כשמופעל: העכבר ישיר יותר. כבו במשחקים ששולטים במצלמה. קיצור דרך: Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_external_mouse_desktop_summary">כשמופעל: העכבר ישיר יותר. כבו במשחקים ששולטים במצלמה. קיצור דרך: Ctrl+Alt+Shift+M</string>
 </resources>

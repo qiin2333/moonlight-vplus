@@ -14,14 +14,15 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.view.InputDevice
 import android.widget.Toast
-import java.util.concurrent.locks.ReentrantLock
+import com.limelight.utils.CompletionSignal
 import kotlin.concurrent.withLock
 
 import com.limelight.LimeLog
 import com.limelight.R
-import com.limelight.binding.input.haptics.DualSenseNativeHapticsSink
+import com.limelight.binding.input.haptics.*
 import com.limelight.binding.input.driver.wireless.dualsense.DualSenseWirelessBridgeFailure
 import com.limelight.binding.input.driver.wireless.dualsense.HciDualSenseWirelessBridgeHost
 import com.limelight.binding.input.driver.wireless.dualsense.DualSenseWirelessBridgeListener
@@ -56,14 +57,49 @@ class UsbDriverService : Service(), UsbDriverListener {
 
     private val controllers = ArrayList<AbstractController>()
     private val controllersLock = Any()
-    private val sessionLock = ReentrantLock()
+    private val sessionLock = forwardingLock
+    private val controllerDevices = mutableMapOf<AbstractController, String>()
     private val sessionOwner = UsbDriverSessionOwner()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val sessionHandoff = UsbDriverSessionHandoff<StartRequest>()
     private val stopCallbacks = mutableListOf<() -> Unit>()
+    private var stopResult = UsbDriverStopResult().apply { finish() }
 
     @Volatile private var listener: ControllerDriverListener? = null
     @Volatile private var stateListener: UsbDriverStateListener? = null
+
+    private val waveformRegistry = HapticBackendRegistry()
+    private val waveformRoutes = HapticRouteCatalog(ControllerDriverIdAllocator::allocate)
+    private val waveformPermissionRequests = mutableSetOf<Int>()
+
+    /** Rates waveform-channel rebuilds per device so failures cannot loop the USB lifecycle. */
+    private class WaveformPacing(val attempts: Int, val blockedUntilMs: Long)
+    private val waveformPacing = java.util.concurrent.ConcurrentHashMap<String, WaveformPacing>()
+    private val waveformRetryRunnables = java.util.concurrent.ConcurrentHashMap<String, Runnable>()
+
+    override fun onSystemWaveformSinkAvailable(route: HapticRouteSnapshot, sink: WaveformHapticsSink,
+                                              onAssociationLost: () -> Unit) {
+        listener?.onSystemWaveformSinkAvailable(route, sink, onAssociationLost)
+    }
+
+    override fun onSystemWaveformSinkGone(routeId: Int) {
+        waveformRoutes.snapshots().firstOrNull { it.id == routeId }?.let { route ->
+            val state = when {
+                forwardingReservations.contains(route.device.instance) -> HapticAvailability.BUSY
+                route.capability.availability == HapticAvailability.FAILED -> HapticAvailability.FAILED
+                route.capability.availability == HapticAvailability.NEEDS_ASSOCIATION -> HapticAvailability.NEEDS_ASSOCIATION
+                else -> HapticAvailability.DISCONNECTED
+            }
+            publishWaveform(route, state)
+        }
+        listener?.onSystemWaveformSinkGone(routeId)
+    }
+
+    private fun publishWaveform(route: HapticRouteSnapshot, state: HapticAvailability) {
+        waveformRoutes.update(route.id, route.capability.copy(availability = state))?.let {
+            listener?.onWaveformRouteChanged(it)
+        }
+    }
 
     override fun reportControllerState(
         controllerId: Int, buttonFlags: Int,
@@ -80,6 +116,12 @@ class UsbDriverService : Service(), UsbDriverListener {
 
     override fun reportControllerMotion(controllerId: Int, motionType: Byte, x: Float, y: Float, z: Float) {
         listener?.reportControllerMotion(controllerId, motionType, x, y, z)
+    }
+
+    override fun reportControllerMotionFrame(
+        controllerId: Int, gx: Float, gy: Float, gz: Float, ax: Float, ay: Float, az: Float
+    ) {
+        listener?.reportControllerMotionFrame(controllerId, gx, gy, gz, ax, ay, az)
     }
 
     override fun reportControllerBattery(
@@ -107,10 +149,26 @@ class UsbDriverService : Service(), UsbDriverListener {
         controllerId: Int,
         sink: DualSenseNativeHapticsSink
     ) {
+        val route = waveformRoutes.snapshots().firstOrNull { it.id == controllerId }
+        if (route == null) { sink.stop(); return }
+        val candidate = waveformRegistry.discover(route.device)
+            .singleOrNull { it.capability.backendId == route.capability.backendId }
+        if (candidate == null) { sink.stop(); return }
+        val availability = HapticActivationPolicy.evaluate(candidate, Build.VERSION.SDK_INT,
+            prefConfig?.allowExperimentalHaptics == true, hasPermission = true, uniqueDevice = true,
+            reserved = forwardingReservations.contains(route.device.instance))
+        if (availability != HapticAvailability.INITIALIZING) {
+            publishWaveform(route, availability)
+            sink.stop()
+            return
+        }
         listener?.onDualSenseNativeHapticsSinkAvailable(controllerId, sink)
     }
 
     override fun onDualSenseNativeHapticsSinkGone(controllerId: Int) {
+        waveformRoutes.snapshots().firstOrNull { it.id == controllerId }?.let {
+            publishWaveform(it, HapticAvailability.DISCONNECTED)
+        }
         listener?.onDualSenseNativeHapticsSinkGone(controllerId)
     }
 
@@ -121,7 +179,20 @@ class UsbDriverService : Service(), UsbDriverListener {
             }
             sessionHandoff.isStoppingController(controller.getControllerId())
         }
-        if (!suppressCallback) listener?.deviceRemoved(controller)
+        try {
+            // Removal can precede deviceAdded(). Keep the path available so the
+            // listener can retire an initial slot even without a controller context.
+            if (!suppressCallback) listener?.deviceRemoved(controller)
+        } finally {
+            synchronized(controllersLock) { controllerDevices.remove(controller) }
+        }
+        if (controller is UsbWaveformController && started) mainHandler.post {
+            sessionLock.withLock {
+                if (started) usbManager?.let { manager ->
+                    manager.deviceList[controller.route.device.instance]?.let { discoverWaveformRoutes(manager, it) }
+                }
+            }
+        }
     }
 
     override fun deviceAdded(controller: AbstractController) {
@@ -143,16 +214,47 @@ class UsbDriverService : Service(), UsbDriverListener {
                 } else if (action == UsbManager.ACTION_USB_DEVICE_DETACHED) {
                     @Suppress("DEPRECATION")
                     val device: UsbDevice? = intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
-                    sessionLock.withLock {
+                    device?.let(::forwardingDeviceDetached)
+                    val removedRouteIds = ArrayList<Int>()
+                    val companions = sessionLock.withLock {
+                        val companions = synchronized(controllersLock) {
+                            controllers.filter { it is UsbWaveformController && controllerDevices[it] == device?.deviceName }
+                        }
+                        device?.let { detached ->
+                            waveformRoutes.remove(detached.deviceName).forEach { route ->
+                                waveformPermissionRequests.remove(route.id)
+                                removedRouteIds.add(route.id)
+                            }
+                            // A replug is a fresh attempt; forget any failure backoff.
+                            waveformPacing.remove(detached.deviceName)
+                        }
+                        // Removing one of two identical devices can make the remaining route unambiguous.
+                        mainHandler.post {
+                            usbManager?.deviceList?.values?.forEach { remaining ->
+                                sessionLock.withLock { if (started) discoverWaveformRoutes(usbManager!!, remaining) }
+                            }
+                        }
                         if (device?.deviceId == wirelessBridgeDeviceId) {
                             stopWirelessBridgeLocked(adapterPresent = false)
                         }
+                        companions
                     }
+                    // Both notifications and stop may synchronously re-enter the service.
+                    // Release sessionLock before invoking any waveform teardown callbacks.
+                    removedRouteIds.forEach { listener?.onWaveformRouteGone(it) }
+                    companions.forEach { it.stop() }
                 } else if (action == ACTION_USB_PERMISSION) {
                     try {
                         @Suppress("DEPRECATION")
                         val device: UsbDevice? =
                             intent.getParcelableExtra(UsbManager.EXTRA_DEVICE)
+                        // The prompt has settled; forget the in-flight request so a later
+                        // discovery may prompt again instead of being wedged by the dedupe set.
+                        device?.deviceName?.let { instance ->
+                            waveformRoutes.snapshots()
+                                .filter { it.device.instance == instance }
+                                .forEach { waveformPermissionRequests.remove(it.id) }
+                        }
                         if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) {
                             device?.let { handleUsbDeviceStateSafely(it) }
                         }
@@ -293,11 +395,13 @@ class UsbDriverService : Service(), UsbDriverListener {
         this.listener = listener
 
         if (listener != null) {
+            waveformRoutes.snapshots().forEach(listener::onWaveformRouteChanged)
             val controllerSnapshot = synchronized(controllersLock) {
                 controllers.toList()
             }
             for (controller in controllerSnapshot) {
-                listener.deviceAdded(controller)
+                if (controller is UsbWaveformController) controller.announce()
+                else listener.deviceAdded(controller)
             }
         }
     }
@@ -305,6 +409,9 @@ class UsbDriverService : Service(), UsbDriverListener {
     private fun handleUsbDeviceState(device: UsbDevice) {
         val mgr = usbManager ?: return
         val config = prefConfig ?: return
+        val companionOwnsDevice = discoverWaveformRoutes(mgr, device)
+        if (forwardingReservations.contains(device.deviceName) || companionOwnsDevice) return
+        if (synchronized(controllersLock) { controllerDevices.values.contains(device.deviceName) }) return
 
         if (config.dualSenseWirelessBridge && handleWirelessBridgeAdapter(mgr, device)) {
             return
@@ -364,7 +471,10 @@ class UsbDriverService : Service(), UsbDriverListener {
                     SwitchProController.canClaimDevice(device) ->
                         SwitchProController(device, connection, ControllerDriverIdAllocator.allocate(), this)
                     DualSenseUsbController.canClaimDevice(device) ->
-                        DualSenseUsbController(device, connection, ControllerDriverIdAllocator.allocate(), this)
+                        DualSenseUsbController(device, connection,
+                            waveformRoutes.snapshots().firstOrNull { it.device.instance == device.deviceName }
+                                ?.let(::renewWaveformRoute)?.id
+                                ?: ControllerDriverIdAllocator.allocate(), this)
                     Dualshock4Controller.canClaimDevice(device) ->
                         Dualshock4Controller(device, connection, ControllerDriverIdAllocator.allocate(), this)
                     else -> null
@@ -373,7 +483,15 @@ class UsbDriverService : Service(), UsbDriverListener {
                 LimeLog.warning("Unable to initialize USB controller: ${it.message}")
             }.getOrNull()
 
-            if (controller == null || !runCatching { controller.start() }.getOrDefault(false)) {
+            if (controller == null) {
+                runCatching { connection.close() }
+                return
+            }
+            // start() can announce the controller before returning. Publish its path first
+            // so the listener can reject a source already leased to USB/IP.
+            synchronized(controllersLock) { controllerDevices[controller] = device.deviceName }
+            if (!runCatching { controller.start() }.getOrDefault(false)) {
+                synchronized(controllersLock) { controllerDevices.remove(controller) }
                 runCatching { connection.close() }
                 return
             }
@@ -381,6 +499,7 @@ class UsbDriverService : Service(), UsbDriverListener {
             val retained = synchronized(controllersLock) {
                 if (started) {
                     controllers.add(controller)
+                    controllerDevices[controller] = device.deviceName
                     true
                 } else {
                     false
@@ -390,6 +509,7 @@ class UsbDriverService : Service(), UsbDriverListener {
                 runCatching { controller.stop() }.onFailure {
                     LimeLog.warning("Unable to stop stale USB controller: ${it.message}")
                 }
+                synchronized(controllersLock) { controllerDevices.remove(controller) }
             }
         }
     }
@@ -562,6 +682,182 @@ class UsbDriverService : Service(), UsbDriverListener {
         }
     }
 
+    /** Runs for every attached USB device, independently of input-driver preferences. */
+    private fun discoverWaveformRoutes(mgr: UsbManager, device: UsbDevice): Boolean {
+        val identity = UsbWaveformBackends.identity(device)
+        if (waveformRoutes.snapshots().any { it.device.instance == identity.instance && it.device != identity }) {
+            waveformRoutes.remove(identity.instance).forEach {
+                waveformPermissionRequests.remove(it.id)
+                listener?.onWaveformRouteGone(it.id)
+            }
+            waveformPacing.remove(identity.instance)
+            val oldOwners = synchronized(controllersLock) {
+                controllers.filter { controllerDevices[it] == identity.instance }
+            }
+            if (oldOwners.isNotEmpty()) {
+                oldOwners.forEach { owner ->
+                    owner.stopWithResult { result ->
+                        if (result.isSuccess) mainHandler.post { handleUsbDeviceStateSafely(device) }
+                    }
+                }
+                return true
+            }
+        }
+        val candidates = waveformRegistry.discover(identity)
+        // One output companion per device: an ambiguous claim opens nothing rather than
+        // guessing between competing protocols.
+        val selected = candidates.singleOrNull {
+            it.ownership == HapticBackendOwnership.OUTPUT_COMPANION &&
+                it.capability.output == HapticOutput.WAVEFORM_STREAM && it.layoutMatches
+        }
+        val unique = mgr.deviceList.values.count {
+            it.vendorId == device.vendorId && it.productId == device.productId
+        } == 1
+        var companionOwnsDevice = false
+        for (candidate in candidates) {
+            val route = waveformRoutes.discover(identity, candidate.capability)
+            val state = if (candidate.layoutMatches && selected == null) HapticAvailability.NEEDS_ASSOCIATION
+                else HapticActivationPolicy.evaluate(candidate, Build.VERSION.SDK_INT,
+                prefConfig?.allowExperimentalHaptics == true, mgr.hasPermission(device), unique,
+                forwardingReservations.contains(device.deviceName))
+            if (!unique) {
+                val ambiguous = synchronized(controllersLock) {
+                    controllers.filter { it is UsbWaveformController &&
+                        it.getVendorId() == device.vendorId && it.getProductId() == device.productId }
+                }
+                ambiguous.forEach { controller ->
+                    val existing = (controller as UsbWaveformController).route
+                    publishWaveform(existing, HapticAvailability.NEEDS_ASSOCIATION)
+                    controller.stop()
+                }
+            }
+            val alreadyOwned = synchronized(controllersLock) { controllers.any { it.getControllerId() == route.id } }
+            if (alreadyOwned) {
+                companionOwnsDevice = companionOwnsDevice || candidate.ownership == HapticBackendOwnership.OUTPUT_COMPANION
+                continue
+            }
+            val reportedState = if (candidate.ownership == HapticBackendOwnership.INPUT_DRIVER &&
+                state == HapticAvailability.INITIALIZING) HapticAvailability.UNSUPPORTED_PATH else state
+            publishWaveform(route, reportedState)
+            // The existing driver owns combined input/UAC devices. Discovery never steals its interfaces.
+            if (candidate.ownership != HapticBackendOwnership.OUTPUT_COMPANION) continue
+            if (candidate != selected) continue
+            if (state == HapticAvailability.NEEDS_PERMISSION) {
+                if (waveformPermissionRequests.add(route.id)) requestUsbPermission(mgr, device, "Controller waveform haptics")
+            }
+            if (state != HapticAvailability.INITIALIZING) continue
+            val pacing = waveformPacing[identity.instance]
+            if (pacing != null) {
+                if (pacing.attempts >= MAX_WAVEFORM_BUILDS_PER_DEVICE) {
+                    // Failure budget exhausted for this session. Stick at FAILED until the
+                    // device is re-enumerated (replug/identity change) or the USB session
+                    // restarts — both clear pacing — instead of cycling the channel forever.
+                    publishWaveform(route, HapticAvailability.FAILED)
+                    continue
+                }
+                val nowMs = SystemClock.elapsedRealtime()
+                if (nowMs < pacing.blockedUntilMs) {
+                    scheduleWaveformRetry(identity.instance, pacing.blockedUntilMs - nowMs)
+                    publishWaveform(route, HapticAvailability.FAILED)
+                    continue
+                }
+            }
+            val activeRoute = renewWaveformRoute(route) ?: continue
+            val sink = UsbWaveformBackends.create(mgr, device, candidate) { capability ->
+                // Worker callbacks are connection-scoped. Ignore completions after detach/replacement.
+                mainHandler.post {
+                    var failedCompanion: UsbWaveformController? = null
+                    sessionLock.withLock {
+                        if (!started) return@post
+                        val companion = synchronized(controllersLock) {
+                            controllers.firstOrNull {
+                                it.getControllerId() == activeRoute.id && it is UsbWaveformController && !it.isStopping
+                            } as? UsbWaveformController
+                        } ?: return@post
+                        if (capability.availability == HapticAvailability.READY) waveformPacing.remove(device.deviceName)
+                        waveformRoutes.update(activeRoute.id, capability)?.let { listener?.onWaveformRouteChanged(it) }
+                        // A finished sink cannot recover in place. Release its companion so the
+                        // removal path re-runs discovery; creation pacing bounds repeat attempts.
+                        if (capability.availability == HapticAvailability.FAILED) failedCompanion = companion
+                    }
+                    // Stop outside sessionLock: teardown callbacks re-enter the service.
+                    failedCompanion?.stop()
+                }
+            }
+            if (sink == null) { publishWaveform(activeRoute, HapticAvailability.UNSUPPORTED_PATH); continue }
+            val companion = UsbWaveformController(activeRoute, sink, this) { reopenWaveformRoute(activeRoute.id) }
+            synchronized(controllersLock) {
+                controllers.add(companion)
+                controllerDevices[companion] = device.deviceName
+            }
+            publishWaveform(activeRoute, HapticAvailability.NEEDS_ASSOCIATION)
+            armWaveformPacing(device.deviceName)
+            companion.start()
+            companionOwnsDevice = true
+        }
+        return companionOwnsDevice
+    }
+
+    private fun renewWaveformRoute(route: HapticRouteSnapshot): HapticRouteSnapshot? =
+        waveformRoutes.renew(route.id)?.also {
+            waveformPermissionRequests.remove(route.id)
+            listener?.onWaveformRouteGone(route.id)
+            listener?.onWaveformRouteChanged(it)
+        }
+
+    private fun reopenWaveformRoute(routeId: Int) {
+        mainHandler.post {
+            sessionLock.withLock {
+                if (!started) return@withLock
+                val route = waveformRoutes.snapshots().firstOrNull { it.id == routeId } ?: return@withLock
+                val owner = synchronized(controllersLock) { controllers.firstOrNull { it.getControllerId() == routeId } }
+                    ?: return@withLock
+                waveformRoutes.remove(route.device.instance).forEach {
+                    waveformPermissionRequests.remove(it.id)
+                    listener?.onWaveformRouteGone(it.id)
+                }
+                owner.stopWithResult { result ->
+                    if (result.isSuccess) mainHandler.post {
+                        usbManager?.deviceList?.get(route.device.instance)?.let(::handleUsbDeviceStateSafely)
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Backoff between waveform-channel rebuilds of one device, counted per creation since the
+     * last READY report or physical re-enumeration: the first build is immediate, and each
+     * consecutive build without a working channel waits longer (5s, 10s, 20s, 40s, then 60s).
+     * A single transient failure still retries on the next discovery; a persistently broken
+     * device converges to one attempt per minute and, once [MAX_WAVEFORM_BUILDS_PER_DEVICE]
+     * builds have failed, the route parks at FAILED until re-enumeration or a USB session
+     * restart clears the budget.
+     */
+    private fun armWaveformPacing(instance: String) {
+        val delays = longArrayOf(0L, 5_000L, 10_000L, 20_000L, 40_000L, 60_000L)
+        val attempts = waveformPacing[instance]?.attempts ?: 0
+        val delay = delays[attempts.coerceAtMost(delays.lastIndex)]
+        waveformPacing[instance] = WaveformPacing(attempts + 1, SystemClock.elapsedRealtime() + delay)
+    }
+
+    private fun scheduleWaveformRetry(instance: String, delayMs: Long) {
+        waveformRetryRunnables.remove(instance)?.let(mainHandler::removeCallbacks)
+        val runnable = Runnable { retryWaveformDiscovery(instance) }
+        waveformRetryRunnables[instance] = runnable
+        mainHandler.postDelayed(runnable, delayMs.coerceIn(1L, 60_000L))
+    }
+
+    private fun retryWaveformDiscovery(instance: String) {
+        waveformRetryRunnables.remove(instance)
+        sessionLock.withLock {
+            if (!started) return
+            usbManager?.let { manager ->
+                manager.deviceList[instance]?.let { discoverWaveformRoutes(manager, it) }
+            }
+        }
+    }
+
     private fun notifyPermissionPromptStarting() {
         runCatching { stateListener?.onUsbPermissionPromptStarting() }.onFailure {
             LimeLog.warning("Unable to notify USB permission start: ${it.message}")
@@ -607,6 +903,7 @@ class UsbDriverService : Service(), UsbDriverListener {
     @SuppressLint("UnspecifiedRegisterReceiverFlag")
     private fun startNow(request: StartRequest) {
         this.claimAllAvailableOverride = request.claimAllAvailableOverride
+        prefConfig = PreferenceConfiguration.readPreferences(this)
         started = true
 
         val filter = IntentFilter()
@@ -650,8 +947,14 @@ class UsbDriverService : Service(), UsbDriverListener {
         }
 
         stopCallbacks += onStopped
+        stopResult = UsbDriverStopResult()
 
         started = false
+        waveformRoutes.clear().forEach { listener?.onWaveformRouteGone(it.id) }
+        waveformPermissionRequests.clear()
+        waveformPacing.clear()
+        waveformRetryRunnables.values.forEach(mainHandler::removeCallbacks)
+        waveformRetryRunnables.clear()
 
         if (receiverRegistered) {
             runCatching { unregisterReceiver(receiver) }.onFailure {
@@ -678,24 +981,26 @@ class UsbDriverService : Service(), UsbDriverListener {
         for (controller in controllersToStop) {
             val controllerId = controller.getControllerId()
             runCatching {
-                controller.stopAndThen {
-                    onControllerStopCompleted(generation, controllerId)
+                controller.stopWithResult { result ->
+                    onControllerStopCompleted(generation, controllerId, result.exceptionOrNull())
                 }
             }.onFailure {
                 LimeLog.warning("Unable to stop USB controller: ${it.message}")
-                onControllerStopCompleted(generation, controllerId)
+                onControllerStopCompleted(generation, controllerId, it)
             }
         }
     }
 
-    private fun onControllerStopCompleted(generation: Long, controllerId: Int) {
+    private fun onControllerStopCompleted(generation: Long, controllerId: Int, error: Throwable? = null) {
         sessionLock.withLock {
+            if (error != null) stopResult.failed(error)
             val completion = sessionHandoff.completeController(generation, controllerId)
             if (completion.finished) finishStopLocked(completion.pendingStart)
         }
     }
 
     private fun finishStopLocked(restart: StartRequest?) {
+        stopResult.finish()
         if (restart != null) startNow(restart)
 
         val callbacks = stopCallbacks.toList()
@@ -710,6 +1015,7 @@ class UsbDriverService : Service(), UsbDriverListener {
     }
 
     override fun onCreate() {
+        sessionLock.withLock { forwardingServices.add(this) }
         this.usbManager = getSystemService(Context.USB_SERVICE) as UsbManager
         this.prefConfig = PreferenceConfiguration.readPreferences(this)
     }
@@ -720,7 +1026,9 @@ class UsbDriverService : Service(), UsbDriverListener {
             sessionHandoff.cancelPendingStart()
             listener = null
             stateListener = null
-            stop()
+            // Remain discoverable until old connections are closed, even if a new
+            // service instance has already been created for the next Activity.
+            stop { forwardingLock.withLock { forwardingServices.remove(this) } }
         }
     }
 
@@ -736,7 +1044,95 @@ class UsbDriverService : Service(), UsbDriverListener {
     }
 
     companion object {
+        // Shared with session startup so a late permission callback or a replacement
+        // service cannot reclaim a device while its exporter owns it.
+        private val forwardingReservations = UsbForwardingReservations()
+        private val forwardingLock = forwardingReservations.lock
+        private val forwardingServices = mutableSetOf<UsbDriverService>()
+
+        fun forwardingDeviceDetached(device: UsbDevice) {
+            forwardingReservations.deviceDetached(device.deviceName)
+        }
+
+        class ForwardingReservation internal constructor(
+            private val lease: UsbForwardingReservations.Lease
+        ) {
+            val ready get() = lease.ready
+
+            fun restoreWhenReady(onFailure: (Throwable) -> Unit) {
+                lease.restoreWhenReady(::restoreDrivers, onFailure)
+            }
+
+            fun restore() = lease.restore(::restoreDrivers)
+
+            private fun restoreDrivers(path: String) {
+                forwardingServices.forEach { service ->
+                    service.mainHandler.post {
+                        service.usbManager?.deviceList?.get(path)?.let {
+                            service.handleUsbDeviceStateSafely(it)
+                        }
+                    }
+                }
+            }
+        }
+
+        /** Snapshot paths before retiring contexts and stopping physical drivers. */
+        fun controllerIdsForDevice(path: String): Set<Int> = forwardingLock.withLock {
+            forwardingServices.flatMap { service ->
+                synchronized(service.controllersLock) {
+                    service.controllerDevices.filterValues { it == path }.keys.map { it.getControllerId() }
+                }
+            }.toSet()
+        }
+
+        fun devicePathForController(controller: AbstractController): String? = forwardingLock.withLock {
+            forwardingServices.firstNotNullOfOrNull { service ->
+                synchronized(service.controllersLock) { service.controllerDevices[controller] }
+            }
+        }
+
+        /** Called on the export worker; ready completes only after local USB release. */
+        fun reserveForForwarding(device: UsbDevice): ForwardingReservation {
+            val lease: UsbForwardingReservations.Lease
+            val stops = mutableListOf<CompletionSignal>()
+            val controllersToStop = mutableListOf<AbstractController>()
+            forwardingLock.withLock {
+                lease = forwardingReservations.reserve(device.deviceName)
+                forwardingServices.forEach { service ->
+                    if (service.sessionHandoff.isStopping) {
+                        stops.add(service.stopResult.completion)
+                    } else {
+                        synchronized(service.controllersLock) {
+                            val matches = service.controllers.filter {
+                                service.controllerDevices[it] == device.deviceName
+                            }
+                            controllersToStop.addAll(matches)
+                            service.controllers.removeAll(matches.toSet())
+                        }
+                    }
+                }
+            }
+            // Drivers may join threads which call back into the service. Never stop
+            // them under the session lock.
+            controllersToStop.forEach { controller ->
+                val stopped = CompletionSignal()
+                stops.add(stopped)
+                try {
+                    controller.stopWithResult { result ->
+                        result.fold({ stopped.complete() }, { stopped.completeExceptionally(it) })
+                    }
+                } catch (error: Exception) {
+                    stopped.completeExceptionally(error)
+                }
+            }
+            lease.awaitStops(stops)
+            return ForwardingReservation(lease)
+        }
+
         private const val ACTION_USB_PERMISSION = "com.limelight.USB_PERMISSION"
+
+        /** Channel builds allowed per device between successes; the route parks at FAILED beyond this. */
+        private const val MAX_WAVEFORM_BUILDS_PER_DEVICE = 5
         private const val USB_SESSION_RETRY_DELAY_MS = 50L
 
         @JvmStatic

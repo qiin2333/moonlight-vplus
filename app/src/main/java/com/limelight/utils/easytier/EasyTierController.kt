@@ -3,6 +3,9 @@ package com.limelight.utils.easytier
 import android.app.Activity
 import android.app.Dialog
 import android.content.Context
+import android.content.ComponentName
+import android.content.pm.PackageManager
+import android.os.Build
 import android.view.KeyEvent
 import android.view.WindowManager
 import android.widget.Toast
@@ -18,11 +21,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button as ComposeButton
 import androidx.compose.material3.ButtonDefaults
@@ -31,7 +32,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import com.limelight.utils.AppSwitch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -42,6 +43,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,6 +51,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -62,14 +66,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.doOnLayout
-import com.easytier.jni.EasyTierManager
+import com.easytier.jni.EasyTierJNI
+import com.easytier.jni.EasyTierVpnService
 import com.limelight.LimeLog
 import com.limelight.R
 import com.limelight.ui.theme.AppShapes
 import com.limelight.utils.AppDialogStyler
+import dalvik.system.BaseDexClassLoader
 
 import org.json.JSONArray
 import org.json.JSONObject
+import com.limelight.utils.appAccentColor
 
 private fun Modifier.handleGamepadConfirm(onClick: () -> Unit): Modifier =
         onPreviewKeyEvent { event ->
@@ -88,9 +95,11 @@ private fun Modifier.handleGamepadConfirm(onClick: () -> Unit): Modifier =
  */
 class EasyTierController(
         private val activity: Activity,
-        private val vpnCallback: VpnPermissionCallback
+        private val vpnCallback: VpnPermissionCallback,
+        retainedSession: Long?
 ) {
-    private var easyTierManager: EasyTierManager? = null
+    internal var ownedSession: Long? = retainedSession
+        private set
     private var currentDialog: Dialog? = null
     private val instanceName = "Default"
 
@@ -102,12 +111,8 @@ class EasyTierController(
     private data class EasyTierDialogUiState(
             val selectedTab: EasyTierTab = EasyTierTab.STATUS,
             val config: EasyTierConfigUiState = EasyTierConfigUiState(),
-            val statusJson: String? = null,
             val advancedExpanded: Boolean = false
-    ) {
-        val isRunning: Boolean
-            get() = !statusJson.isNullOrEmpty()
-    }
+    )
 
     private sealed class EasyTierDialogAction {
         data class SelectTab(val tab: EasyTierTab) : EasyTierDialogAction()
@@ -123,25 +128,14 @@ class EasyTierController(
         fun requestVpnPermission()
     }
 
-    init {
-        initEasyTierManager()
-    }
-
-    // ==================== 初始化和生命周期 ====================
-
-    private fun initEasyTierManager() {
-        val config = getEasyTierConfig()
-
-        if (easyTierManager != null && easyTierManager?.latestNetworkInfoJson != null) {
-            easyTierManager?.stop()
+    fun startOnEntry() {
+        if (prefs.getBoolean(KEY_AUTO_START, false) && !EasyTierVpnService.isRequested && checkNativeLibrariesAvailable()) {
+            vpnCallback.requestVpnPermission()
         }
-        LimeLog.info("使用的easytier配置为：\n$config")
-        easyTierManager = EasyTierManager(activity, instanceName, config)
-        LimeLog.info("$TAG: EasyTierManager initialized with instance: $instanceName")
     }
 
     fun onDestroy() {
-        easyTierManager?.stop()
+        if (!activity.isChangingConfigurations) ownedSession?.let(EasyTierVpnService::stopIfOwner)
         if (currentDialog != null && currentDialog?.isShowing == true) {
             currentDialog?.dismiss()
         }
@@ -150,32 +144,43 @@ class EasyTierController(
     // ==================== 主要公共方法 ====================
 
     fun showControlDialog() {
-        if (easyTierManager == null) {
-            Toast.makeText(activity, R.string.easytier_manager_uninitialized, Toast.LENGTH_SHORT).show()
-            return
-        }
+        if (!checkNativeLibrariesAvailable()) return
 
         createAndShowDialog()
     }
 
     fun handleVpnPermissionResult(resultCode: Int) {
         if (resultCode == Activity.RESULT_OK) {
+            if (!checkNativeLibrariesAvailable()) return
+
             LimeLog.info("$TAG: VPN权限已获取，启动EasyTier Manager。")
-            easyTierManager?.start()
-            Toast.makeText(activity, R.string.easytier_starting, Toast.LENGTH_SHORT).show()
+            EasyTierVpnService.requestStart(activity)?.let {
+                ownedSession = it
+                Toast.makeText(activity, R.string.easytier_starting, Toast.LENGTH_SHORT).show()
+            }
         } else {
             LimeLog.warning("$TAG: VPN权限被拒绝。")
             Toast.makeText(activity, R.string.easytier_vpn_permission_required, Toast.LENGTH_LONG).show()
         }
     }
 
+    private fun checkNativeLibrariesAvailable(): Boolean {
+        // Use the JNI class's loader: device ABIs may also include 64-bit ABIs when
+        // this process is 32-bit. findLibrary also handles libraries loaded from APKs.
+        val loader = EasyTierJNI::class.java.classLoader as? BaseDexClassLoader
+        if (loader?.findLibrary("easytier_android_jni") != null &&
+                loader.findLibrary("easytier_ffi") != null) {
+            return true
+        }
+
+        Toast.makeText(activity, R.string.easytier_native_libraries_unavailable, Toast.LENGTH_LONG).show()
+        return false
+    }
+
     // ==================== 对话框管理 ====================
 
     private fun createAndShowDialog() {
-        val initialState = EasyTierDialogUiState(
-                config = loadConfigurationState(),
-                statusJson = easyTierManager?.latestNetworkInfoJson
-        )
+        val initialState = EasyTierDialogUiState(config = loadConfigurationState())
 
         var focusRequestGeneration by mutableIntStateOf(0)
         val composeView = ComposeView(activity).apply {
@@ -224,15 +229,15 @@ class EasyTierController(
             is EasyTierDialogAction.UpdateConfig -> updateState(state.copy(config = action.config))
             is EasyTierDialogAction.SetAdvancedExpanded -> updateState(state.copy(advancedExpanded = action.expanded))
             EasyTierDialogAction.RefreshStatus -> {
-                updateState(state.copy(statusJson = easyTierManager?.latestNetworkInfoJson))
+                runningManager?.refreshStatus()
                 Toast.makeText(activity, R.string.easytier_status_refreshed, Toast.LENGTH_SHORT).show()
             }
             EasyTierDialogAction.ToggleService -> {
-                if (state.isRunning) {
-                    Toast.makeText(activity, R.string.easytier_stopped, Toast.LENGTH_SHORT).show()
-                    easyTierManager?.stop()
-                    updateState(state.copy(statusJson = null))
-                    currentDialog?.dismiss()
+                if (EasyTierVpnService.isRequested) {
+                    if (EasyTierVpnService.stop()) {
+                        Toast.makeText(activity, R.string.easytier_stopped, Toast.LENGTH_SHORT).show()
+                        currentDialog?.dismiss()
+                    }
                 } else {
                     saveConfiguration(state.config, showToast = false)
                     vpnCallback.requestVpnPermission()
@@ -241,7 +246,7 @@ class EasyTierController(
             }
             EasyTierDialogAction.SaveConfig -> {
                 saveConfiguration(state.config, showToast = true)
-                updateState(state.copy(statusJson = easyTierManager?.latestNetworkInfoJson))
+                updateState(state.copy(config = state.config.copy(quickTile = tileEnabled(activity))))
             }
             EasyTierDialogAction.Close -> currentDialog?.dismiss()
         }
@@ -253,12 +258,15 @@ class EasyTierController(
             focusRequestGeneration: Int,
             onAction: (EasyTierDialogAction) -> Unit
     ) {
-        val accent = colorResource(R.color.crown_accent)
-        val panel = colorResource(R.color.crown_panel_background)
-        val card = colorResource(R.color.crown_section_background)
-        val input = colorResource(R.color.crown_input_background)
-        val textPrimary = colorResource(R.color.crown_text_primary)
-        val textSecondary = colorResource(R.color.crown_text_secondary)
+        val network = runningManager
+        val requested by EasyTierVpnService.requested.collectAsState()
+        val failedStop by EasyTierVpnService.failedStop.collectAsState()
+        val accent = appAccentColor()
+        val panel = colorResource(R.color.easytier_panel_background)
+        val card = colorResource(R.color.easytier_section_background)
+        val input = colorResource(R.color.easytier_input_background)
+        val textPrimary = colorResource(R.color.easytier_text_primary)
+        val textSecondary = colorResource(R.color.easytier_text_secondary)
         val initialFocusRequester = remember { FocusRequester() }
         val inputModeManager = LocalInputModeManager.current
         var initialFocusTargetLaidOut by remember { mutableStateOf(false) }
@@ -273,9 +281,12 @@ class EasyTierController(
             }
         }
 
+        // Pink accents that read fine on the dark panel lose contrast on the light one.
+        val primary = if (panel.luminance() > 0.5f) lerp(accent, Color.Black, 0.3f) else accent
+
         MaterialTheme(
                 colorScheme = darkColorScheme(
-                        primary = accent,
+                        primary = primary,
                         surface = panel,
                         onSurface = textPrimary,
                         surfaceVariant = input,
@@ -295,35 +306,19 @@ class EasyTierController(
                     Column(
                             modifier = Modifier.padding(18.dp)
                     ) {
-                        Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                        text = stringResource(R.string.easytier_panel_title),
-                                        color = textPrimary,
-                                        fontSize = 20.sp,
-                                        fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                        text = stringResource(
-                                                if (state.isRunning) R.string.easytier_status_running
-                                                else R.string.easytier_status_stopped
-                                        ),
-                                        color = textSecondary,
-                                        fontSize = 12.5.sp
-                                )
-                            }
-                            EasyTierStatusPill(state.isRunning)
-                        }
+                        Text(
+                                text = stringResource(R.string.easytier_panel_title),
+                                color = textPrimary,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold
+                        )
 
                         Spacer(modifier = Modifier.height(14.dp))
 
                         TabRow(
                                 selectedTabIndex = if (state.selectedTab == EasyTierTab.STATUS) 0 else 1,
                                 containerColor = Color.Transparent,
-                                contentColor = accent
+                                contentColor = primary
                         ) {
                             Tab(
                                     selected = state.selectedTab == EasyTierTab.STATUS,
@@ -356,7 +351,9 @@ class EasyTierController(
                         ) {
                             when (state.selectedTab) {
                                 EasyTierTab.STATUS -> EasyTierStatusTab(
-                                        state.statusJson,
+                                        network,
+                                        requested = requested != null,
+                                        stopFailed = requested != null && requested == failedStop,
                                         onRefresh = { onAction(EasyTierDialogAction.RefreshStatus) }
                                 )
                                 EasyTierTab.CONFIG -> EasyTierConfigTab(
@@ -411,7 +408,7 @@ class EasyTierController(
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
                             ) {
                                 Text(
-                                        stringResource(if (state.isRunning) R.string.dialog_button_stop else R.string.dialog_button_start),
+                                        stringResource(if (requested != null) R.string.dialog_button_stop else R.string.easytier_start_manual),
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                 )
@@ -424,31 +421,41 @@ class EasyTierController(
     }
 
     @Composable
-    private fun EasyTierStatusPill(isRunning: Boolean) {
-        val accent = colorResource(if (isRunning) R.color.crown_accent else R.color.crown_text_secondary)
-        val textColor = colorResource(R.color.crown_text_primary)
-        Box(
-                modifier = Modifier
-                        .background(accent.copy(alpha = if (isRunning) 0.28f else 0.16f), RoundedCornerShape(999.dp))
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
-        ) {
-            Text(
-                    text = stringResource(if (isRunning) R.string.easytier_pill_running else R.string.easytier_pill_idle),
-                    color = textColor,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
-            )
-        }
-    }
-
-    @Composable
-    private fun EasyTierStatusTab(statusJson: String?, onRefresh: () -> Unit) {
+    private fun EasyTierStatusTab(
+            network: com.easytier.jni.EasyTierManager?,
+            requested: Boolean,
+            stopFailed: Boolean,
+            onRefresh: () -> Unit
+    ) {
+        val statusJson = network?.latestNetworkInfoJson
         Column(
                 modifier = Modifier
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            if (network == null && !requested) {
+                EasyTierInfoCard {
+                    Text(
+                            text = stringResource(R.string.easytier_remote_streaming_tip),
+                            color = colorResource(R.color.easytier_text_primary),
+                            fontSize = 14.sp
+                    )
+                }
+                return@Column
+            }
+
+            Text(
+                    text = stringResource(when {
+                        stopFailed -> R.string.easytier_stop_failed
+                        network == null -> R.string.easytier_starting
+                        else -> R.string.easytier_status_running
+                    }),
+                    color = colorResource(R.color.easytier_text_secondary),
+                    fontSize = 13.sp
+            )
+            if (network == null) return@Column
+
             ComposeButton(
                     onClick = onRefresh,
                     modifier = Modifier
@@ -456,8 +463,8 @@ class EasyTierController(
                         .handleGamepadConfirm(onRefresh),
                     shape = AppShapes.medium,
                     colors = ButtonDefaults.buttonColors(
-                            containerColor = colorResource(R.color.crown_input_background),
-                            contentColor = colorResource(R.color.crown_text_primary)
+                            containerColor = colorResource(R.color.easytier_input_background),
+                            contentColor = colorResource(R.color.easytier_text_primary)
                     ),
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
             ) {
@@ -467,15 +474,15 @@ class EasyTierController(
             if (statusJson.isNullOrEmpty()) {
                 EasyTierInfoCard {
                     Text(
-                            text = stringResource(R.string.easytier_service_not_running),
-                            color = colorResource(R.color.crown_text_primary),
+                            text = stringResource(R.string.easytier_status_waiting),
+                            color = colorResource(R.color.easytier_text_primary),
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                             text = stringResource(R.string.easytier_refresh_hint),
-                            color = colorResource(R.color.crown_text_secondary),
+                            color = colorResource(R.color.easytier_text_secondary),
                             fontSize = 13.sp
                     )
                 }
@@ -499,7 +506,7 @@ class EasyTierController(
                 EasyTierInfoCard {
                     Text(
                             text = stringResource(R.string.easytier_no_peers),
-                            color = colorResource(R.color.crown_text_secondary),
+                            color = colorResource(R.color.easytier_text_secondary),
                             fontSize = 13.sp
                     )
                 }
@@ -587,6 +594,10 @@ class EasyTierController(
                 EasyTierSwitchRow(stringResource(R.string.layout_dlg_easytier_panel_text_4b503), config.proxyForwardBySystem) { onConfigChange(config.copy(proxyForwardBySystem = it)) }
 
                 EasyTierSwitchSection(stringResource(R.string.layout_dlg_easytier_panel_text_9c403))
+                EasyTierSwitchRow(stringResource(R.string.easytier_auto_start), config.autoStart) { onConfigChange(config.copy(autoStart = it)) }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    EasyTierSwitchRow(stringResource(R.string.easytier_quick_tile), config.quickTile) { onConfigChange(config.copy(quickTile = it)) }
+                }
                 EasyTierSwitchRow(stringResource(R.string.layout_dlg_easytier_panel_text_e7fa3), config.disableEncryption) { onConfigChange(config.copy(disableEncryption = it)) }
                 EasyTierSwitchRow(stringResource(R.string.layout_dlg_easytier_panel_text_c5d9c), config.disableUdpHolePunching) { onConfigChange(config.copy(disableUdpHolePunching = it)) }
                 EasyTierSwitchRow(stringResource(R.string.layout_dlg_easytier_panel_text_8ccac), config.disableSymHolePunching) { onConfigChange(config.copy(disableSymHolePunching = it)) }
@@ -597,7 +608,7 @@ class EasyTierController(
     @Composable
     private fun EasyTierInfoCard(content: @Composable () -> Unit) {
         Card(
-                colors = CardDefaults.cardColors(containerColor = colorResource(R.color.crown_section_background)),
+                colors = CardDefaults.cardColors(containerColor = colorResource(R.color.easytier_section_background)),
                 shape = AppShapes.small,
                 modifier = Modifier.fillMaxWidth()
         ) {
@@ -611,9 +622,9 @@ class EasyTierController(
     @Composable
     private fun EasyTierPeerCard(peer: FinalPeerInfo) {
         val titleColor = if (!peer.isInSameSubnet) {
-            Color(0xFFFF7777)
+            colorResource(R.color.easytier_warning)
         } else {
-            colorResource(R.color.crown_text_primary)
+            colorResource(R.color.easytier_text_primary)
         }
         EasyTierInfoCard {
             Text(
@@ -653,14 +664,14 @@ class EasyTierController(
         ) {
             Text(
                     text = label,
-                    color = colorResource(R.color.crown_text_primary),
+                    color = colorResource(R.color.easytier_text_primary),
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.width(104.dp)
             )
             Text(
                     text = value ?: stringResource(R.string.easytier_unknown),
-                    color = colorResource(R.color.crown_text_secondary),
+                    color = colorResource(R.color.easytier_text_secondary),
                     fontSize = 12.5.sp,
                     modifier = Modifier.weight(1f)
             )
@@ -671,7 +682,7 @@ class EasyTierController(
     private fun EasyTierSectionTitle(title: String) {
         Text(
                 text = title,
-                color = colorResource(R.color.crown_text_primary),
+                color = colorResource(R.color.easytier_text_primary),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(top = 6.dp)
@@ -705,7 +716,7 @@ class EasyTierController(
     private fun EasyTierSwitchSection(title: String) {
         Text(
                 text = title,
-                color = colorResource(R.color.crown_text_secondary),
+                color = colorResource(R.color.easytier_text_secondary),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
@@ -717,31 +728,35 @@ class EasyTierController(
         Row(
                 modifier = Modifier
                         .fillMaxWidth()
-                        .background(colorResource(R.color.crown_section_background), AppShapes.small)
+                        .background(colorResource(R.color.easytier_section_background), AppShapes.small)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                     text = label,
-                    color = colorResource(R.color.crown_text_primary),
+                    color = colorResource(R.color.easytier_text_primary),
                     fontSize = 13.sp,
                     modifier = Modifier.weight(1f)
             )
             Spacer(modifier = Modifier.width(10.dp))
-            Switch(
+            AppSwitch(
                     checked = checked,
                     onCheckedChange = onCheckedChange,
-                    modifier = Modifier
-                        .size(width = 48.dp, height = 32.dp)
-                        .handleGamepadConfirm { onCheckedChange(!checked) }
+                    modifier = Modifier.handleGamepadConfirm { onCheckedChange(!checked) }
             )
         }
     }
 
     // ==================== 配置管理 ====================
 
-    private fun getEasyTierConfig(): String {
-        val prefs = activity.getSharedPreferences(EASYTIER_PREFS, Context.MODE_PRIVATE)
+    private fun getEasyTierConfig() = readConfig(activity)
+
+    private fun loadConfigurationState(): EasyTierConfigUiState {
+        return EasyTierTomlCodec.parseConfig(getEasyTierConfig()).copy(
+                autoStart = prefs.getBoolean(KEY_AUTO_START, false), quickTile = tileEnabled(activity))
+    }
+
+    private object Defaults {
         val defaultConfig = "instance_name = \"Default\"\n" +
                 "hostname = \"moonlight-V+\"\n" +
                 "ipv4 = \"10.0.0.1/24\"\n" +
@@ -757,22 +772,35 @@ class EasyTierController(
                 "uri = \"tcp://public.easytier.top:11010\"\n" +
                 "\n" +
                 "[flags]\n"
-        return prefs.getString(KEY_TOML_CONFIG, defaultConfig)!!
-    }
-
-    private fun loadConfigurationState(): EasyTierConfigUiState {
-        return EasyTierTomlCodec.parseConfig(getEasyTierConfig())
     }
 
     private fun saveConfiguration(config: EasyTierConfigUiState, showToast: Boolean) {
-        // 保存配置
-        activity.getSharedPreferences(EASYTIER_PREFS, Context.MODE_PRIVATE)
-                .edit()
-                .putString(KEY_TOML_CONFIG, EasyTierTomlCodec.build(config))
+        val editor = prefs.edit()
+        val networkConfig = config.copy(autoStart = false, quickTile = false)
+        if (networkConfig != EasyTierTomlCodec.parseConfig(getEasyTierConfig())) {
+            editor.putString(KEY_TOML_CONFIG, EasyTierTomlCodec.build(networkConfig))
+            EasyTierVpnService.stop()
+        }
+        editor
+                .putBoolean(KEY_AUTO_START, config.autoStart)
                 .apply()
-
-        // 重新初始化
-        initEasyTierManager()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && config.quickTile != tileEnabled(activity)) {
+            try {
+                activity.packageManager.setComponentEnabledSetting(tileComponent(activity),
+                        if (config.quickTile) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                        PackageManager.DONT_KILL_APP)
+            } catch (failure: RuntimeException) {
+                LimeLog.warning("Unable to change the EasyTier tile setting: " + failure.javaClass.simpleName)
+                Toast.makeText(activity, R.string.easytier_tile_unavailable, Toast.LENGTH_LONG).show()
+                return
+            }
+            prefs.edit().putBoolean(KEY_TILE_OFFER_PENDING, config.quickTile).apply()
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && config.quickTile && showToast &&
+                prefs.getBoolean(KEY_TILE_OFFER_PENDING, false)) {
+            prefs.edit().remove(KEY_TILE_OFFER_PENDING).apply()
+            EasyTierTileService.offerTile(activity)
+        }
 
         if (showToast) {
             Toast.makeText(activity, R.string.easytier_config_saved, Toast.LENGTH_LONG).show()
@@ -924,7 +952,7 @@ class EasyTierController(
             7 -> activity.getString(R.string.easytier_nat_symmetric_udp_firewall)
             8 -> activity.getString(R.string.easytier_nat_symmetric_easy_inc)
             9 -> activity.getString(R.string.easytier_nat_symmetric_easy_dec)
-            else -> "Other Type ($typeCode)"
+            else -> activity.getString(R.string.easytier_nat_other, typeCode)
         }
     }
 
@@ -1040,7 +1068,27 @@ class EasyTierController(
             val txBytes: Long
     )
 
+    private val prefs get() = activity.getSharedPreferences(EASYTIER_PREFS, Context.MODE_PRIVATE)
+
     companion object {
+        private const val KEY_AUTO_START = "auto_start_on_app_launch"
+        private const val KEY_TILE_OFFER_PENDING = "pending_tile_offer"
+        internal fun readConfig(context: Context): String = context.getSharedPreferences(EASYTIER_PREFS, Context.MODE_PRIVATE)
+                .getString(KEY_TOML_CONFIG, Defaults.defaultConfig) ?: Defaults.defaultConfig
+        private val runningManager get() = EasyTierVpnService.manager
+
+        internal fun tileComponent(context: Context) = ComponentName(context, "com.limelight.utils.easytier.EasyTierTileService")
+
+        internal fun tileEnabled(context: Context): Boolean {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
+            return try {
+                context.packageManager.getComponentEnabledSetting(tileComponent(context)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            } catch (failure: RuntimeException) {
+                LimeLog.warning("Unable to read the EasyTier tile setting: " + failure.javaClass.simpleName)
+                false
+            }
+        }
+
         private const val TAG = "EasyTierController"
         private const val EASYTIER_PREFS = "easytier_preferences"
         private const val KEY_TOML_CONFIG = "toml_config_string"

@@ -5,11 +5,15 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Context
+import android.content.BroadcastReceiver
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
 import android.content.res.Configuration
-import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
@@ -17,43 +21,49 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.Parcelable
+import android.os.SystemClock
 import android.os.Vibrator
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.InputType
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
-import android.util.DisplayMetrics
 import android.util.Log
-import android.util.TypedValue
 import android.view.Display
-import android.view.DisplayCutout
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
-import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
+import android.view.animation.AnimationUtils
 
-import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.drawerlayout.widget.DrawerLayout
+import androidx.fragment.app.DialogFragment
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentManager
+import androidx.lifecycle.lifecycleScope
 import androidx.preference.CheckBoxPreference
 import androidx.preference.EditTextPreference
 import androidx.preference.ListPreference
 import androidx.preference.MultiSelectListPreference
 import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
+import androidx.preference.PreferenceScreen
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.PreferenceGroup
 import androidx.preference.PreferenceGroupAdapter
@@ -63,95 +73,136 @@ import androidx.recyclerview.widget.RecyclerView
 
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.DecodeFormat
-import com.bumptech.glide.load.MultiTransformation
 import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
 import com.bumptech.glide.request.RequestOptions
 import com.bumptech.glide.request.target.CustomTarget
+import com.bumptech.glide.request.FutureTarget
 import com.bumptech.glide.request.transition.Transition
 import com.bumptech.glide.signature.ObjectKey
+import com.limelight.services.KeyboardAccessibilityEnabler
+import com.limelight.ui.ThemedAppCompatActivity
+import com.limelight.ui.UiDismissKeyHandler
+import com.limelight.ui.showAppInfoSheet
+import rikka.shizuku.Shizuku
+import com.limelight.utils.AppTheme
 import com.limelight.LimeLog
 import com.limelight.PcView
 import com.limelight.R
+import com.limelight.nvstream.http.AdaptiveBitrateService
 import com.limelight.ExternalDisplayManager
 import com.limelight.TargetDisplayResolver
 import com.limelight.binding.input.InputDeviceSensorPolicy
 import com.limelight.binding.input.advance_setting.config.PageConfigController
+import com.limelight.binding.input.advance_setting.sqlite.SuperConfigDatabaseHelper
 import com.limelight.binding.audio.MicrophoneButtonPreferences
 import com.limelight.binding.audio.MicrophoneButtonPositionStore
 import com.limelight.ui.FloatBallPositionStore
 import com.limelight.ui.FloatBallPreferences
-import com.limelight.binding.input.advance_setting.share.CrownProfileShareManager
-import com.limelight.binding.input.advance_setting.share.GitHubCrownProfileStorePublisher
-import com.limelight.binding.input.advance_setting.sqlite.SuperConfigDatabaseHelper
 import com.limelight.binding.input.haptics.GameRumbleMode
+import com.limelight.binding.input.haptics.Ds5SimulationMode
+import com.limelight.binding.input.haptics.NativeAuthoredHaptics
+import com.limelight.nvstream.HostGamepadSelection
 import com.limelight.binding.video.MediaCodecHelper
 import com.limelight.handbook.HandbookLauncher
 import com.limelight.utils.AboutDialogLauncher
-import com.limelight.utils.AspectRatioConverter
+import com.limelight.utils.BrowserOnlyLauncher
 import com.limelight.utils.ConfigurationSyncManager
 import com.limelight.utils.ConfigurationSyncScheduler
 import com.limelight.utils.Dialog
 import com.limelight.utils.AppDialogStyler
+import com.limelight.utils.AppActionSheet
 import com.limelight.utils.HdrCapabilityHelper
-import com.limelight.ui.ScreenCombinationModePickerView
+import com.limelight.utils.RemoteImeAutoShowPolicy
+import com.limelight.ui.screenCombinationModeIconRes
 import com.limelight.utils.UiHelper
 import com.limelight.utils.UpdateManager
+import com.limelight.utils.background.PipwImages
+import com.limelight.utils.background.PipwImageStore
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 import jp.wasabeef.glide.transformations.BlurTransformation
-import jp.wasabeef.glide.transformations.ColorFilterTransformation
 
-import java.io.BufferedReader
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
-import java.io.InputStream
-import java.io.InputStreamReader
-import java.net.HttpURLConnection
-import java.net.URL
 import java.text.DateFormat
 import java.util.*
 
 import kotlin.concurrent.thread
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-class StreamSettings : AppCompatActivity() {
+class StreamSettings : ThemedAppCompatActivity() {
 
     private lateinit var previousPrefs: PreferenceConfiguration
     private var previousDisplayPixelCount = 0
+    private val detailPresentation by lazy { SettingsDetailPresentation(this) }
+    private var detailOwner: SettingsFragment? = null
+
+    private fun showDetailSettings(owner: SettingsFragment, title: CharSequence) {
+        if (detailOwner !== owner) detailPresentation.hide()
+        detailOwner = owner
+        detailPresentation.show(title) { owner.closeSettingsScreen() }
+    }
+
+    private fun hideDetailSettings(owner: SettingsFragment) {
+        if (detailOwner !== owner) return
+        detailPresentation.hide()
+        detailOwner = null
+    }
+
+    private val backgroundFutureLock = Any()
+    @Volatile private var backgroundGeneration = 0
+    private var backgroundJob: Job? = null
+    private var backgroundTarget: CustomTarget<Drawable>? = null
+    private var backgroundFuture: FutureTarget<Drawable>? = null
+    private var pipwBackgroundLease: PipwImageStore.Lease? = null
+    private var backgroundReceiverRegistered = false
+    private val backgroundReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (!isDestroyed && !isFinishing) loadBackgroundImage()
+        }
+    }
+    private val backgroundPrefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == BackgroundSource.KEY_SOURCE || key == BackgroundSource.KEY_API_URL || key == BackgroundSource.KEY_LOCAL_PATH) {
+            if (!isDestroyed && !isFinishing) loadBackgroundImage()
+        }
+    }
     private var externalDisplayManager: ExternalDisplayManager? = null
 
     // 抽屉菜单相关
     private var drawerLayout: DrawerLayout? = null // 竖屏时使用，横屏时为 null
     private var categoryList: RecyclerView? = null
     private var categoryAdapter: CategoryAdapter? = null
+    private var crownInfoDialog: android.app.Dialog? = null
     private val categories: MutableList<CategoryItem> = ArrayList()
     private var selectedCategoryIndex = 0
 
-    // 搜索栏相关（仅竖屏 layout 提供，横屏 layout 不渲染搜索控件）
+    // 搜索栏：竖屏是可展开按钮，横屏常驻在分类栏 Logo 下方
     private var searchBar: View? = null
     private var searchInput: EditText? = null
     private var searchToggle: ImageView? = null
     private var menuToggleView: ImageView? = null
-    private var screenCombinationModeReturnFocus: View? = null
+    // 进入搜索前记住的选中分类；退出搜索（含空结果）后按它恢复
+    private var preSearchCategoryKey: String? = null
+    private var pendingRestoreCategoryKey: String? = null
+    private var lastQueryBlank = true
     private var lastNightMode = false
 
     // 状态保存键
     companion object {
         private const val KEY_SELECTED_CATEGORY = "selected_category_index"
+        private const val KEY_SEARCH_QUERY = "settings.search.query"
+        private const val KEY_SEARCH_VISIBLE = "settings.search.visible"
         private const val REQUEST_CODE_PICK_FRAMEGEN_DLL = 4
         private const val REQUEST_CODE_CREATE_CONFIG_SYNC = 5
         private const val REQUEST_CODE_OPEN_CONFIG_SYNC = 6
         private const val REQUEST_CODE_OPEN_CONFIG_SYNC_DIRECTORY = 7
-        private const val REQUEST_CODE_CREATE_CROWN_SHARE = 8
-        private const val REQUEST_CODE_OPEN_CROWN_SHARE = 9
-        private const val CROWN_STORE_INDEX_URL = "https://raw.githubusercontent.com/qiin2333/crown-profiles/main/index/v1.json"
-        private const val CROWN_STORE_MAX_INDEX_BYTES = 256 * 1024
-        private const val CROWN_SHARE_MAX_DOWNLOAD_BYTES = 512 * 1024
-
-        // HACK for Android 9
-        var displayCutoutP: DisplayCutout? = null
 
         /**
          * 获取分类对应的 Phosphor 矢量图标资源 ID（与鸿蒙项目一致）。
@@ -169,7 +220,6 @@ class StreamSettings : AppCompatActivity() {
                 "category_crown_features" -> R.drawable.phc_crown
                 "category_host_settings" -> R.drawable.phc_host
                 "category_ui_settings" -> R.drawable.phc_lightbulb
-                "category_advanced_settings" -> R.drawable.phc_settings    // legacy
                 "category_advanced_features" -> R.drawable.phc_lightning   // 性能与流畅度
                 "category_framegen_settings" -> R.drawable.phc_video_camera
                 "category_help" -> R.drawable.phc_info
@@ -184,16 +234,45 @@ class StreamSettings : AppCompatActivity() {
             val mode = windowManager.defaultDisplay.mode
             previousDisplayPixelCount = mode.physicalWidth * mode.physicalHeight
         }
+        val previousFragment = supportFragmentManager.findFragmentById(R.id.preference_container) as? SettingsFragment
+        val navigation = previousFragment?.saveNavigationState()
+        previousFragment?.let(::hideDetailSettings)
         supportFragmentManager.beginTransaction().replace(
-                R.id.preference_container, SettingsFragment()
+                R.id.preference_container, SettingsFragment().apply { arguments = navigation }
         ).commitAllowingStateLoss()
+    }
+
+    /** Reapplies presentation after reset and rebuilds the home screen for legacy locale changes. */
+    internal fun onSettingsReset() {
+        val languageChanged = UiHelper.resetLocale(this)
+        BackgroundSource.invalidateResolvedTarget()
+        sendBroadcast(Intent(BackgroundSource.ACTION_REFRESH).setPackage(packageName))
+        AppTheme.applyStoredAppTheme(this)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU && languageChanged) {
+            // Rebuild the home screen too, matching the existing legacy language-change flow.
+            startActivities(arrayOf(
+                Intent(this, PcView::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+                Intent(this, StreamSettings::class.java)
+            ))
+            finish()
+        } else {
+            recreate()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // 应用带阴影的主题
-        theme.applyStyle(R.style.PreferenceThemeWithShadow, true)
+        AppTheme.applyStyle(this, R.style.PreferenceThemeWithShadow)
 
         super.onCreate(savedInstanceState)
+        // Android 13+ system Back reaches this dispatcher directly when predictive Back
+        // is enabled, without calling the deprecated Activity.onBackPressed override.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                handleSettingsBack()
+            }
+        })
+        AppTheme.observeAccent(this, this) { refreshAccentColors() }
         ConfigurationSyncScheduler.runNow(this)
 
         previousPrefs = PreferenceConfiguration.readPreferences(this)
@@ -230,9 +309,29 @@ class StreamSettings : AppCompatActivity() {
 
         // 初始化抽屉菜单
         initDrawerMenu()
+        savedInstanceState?.let { state ->
+            val restoredQuery = state.getString(KEY_SEARCH_QUERY).orEmpty()
+            searchInput?.setText(restoredQuery)
+            // 横屏的搜索栏常驻，不参与展开状态；竖屏重建时连查询一起还原成展开态，
+            // 否则用户会看到被过滤的列表却找不到搜索框。
+            val restoreExpanded = searchToggle != null &&
+                (state.getBoolean(KEY_SEARCH_VISIBLE) || restoredQuery.isNotBlank())
+            if (restoreExpanded) {
+                searchBar?.visibility = View.VISIBLE
+                searchToggle?.visibility = View.GONE
+                menuToggleView?.visibility = View.GONE
+                // 焦点目标和可见性必须同源，否则重建后列表“向上”会指向隐藏的控件
+                searchBarExpanded = true
+                updateSearchListInset()
+            }
+        }
 
         // 加载背景图片
         loadBackgroundImage()
+        PreferenceManager.getDefaultSharedPreferences(this).registerOnSharedPreferenceChangeListener(backgroundPrefsListener)
+        ContextCompat.registerReceiver(this, backgroundReceiver,
+            IntentFilter(BackgroundSource.ACTION_REFRESH), ContextCompat.RECEIVER_NOT_EXPORTED)
+        backgroundReceiverRegistered = true
 
         // 设置版本号
         setupVersionInfo()
@@ -253,6 +352,7 @@ class StreamSettings : AppCompatActivity() {
         val initialPaddingBottom = preferenceContainer.paddingBottom
 
         ViewCompat.setOnApplyWindowInsetsListener(insetSource) { _, windowInsets ->
+            if (detailPresentation.isShowing) return@setOnApplyWindowInsetsListener windowInsets
             val systemBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
             val displayCutout = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
             val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -271,7 +371,7 @@ class StreamSettings : AppCompatActivity() {
 
             preferenceContainer.setPadding(
                 initialPaddingLeft,
-                initialPaddingTop,
+                initialPaddingTop + searchListInset(),
                 initialPaddingRight + if (isLandscape) safeRight else 0,
                 initialPaddingBottom + if (isLandscape) safeBottom else 0
             )
@@ -285,14 +385,69 @@ class StreamSettings : AppCompatActivity() {
                 Configuration.UI_MODE_NIGHT_YES
     }
 
+    private fun refreshAccentColors() {
+        categoryAdapter?.notifyDataSetChanged()
+        val fragment = supportFragmentManager.findFragmentById(R.id.preference_container) as? SettingsFragment
+        fragment?.view?.findViewById<RecyclerView>(androidx.preference.R.id.recycler_view)
+            ?.adapter?.notifyDataSetChanged()
+        applySearchBarTheme()
+        detailPresentation.refreshTheme()
+        val accent = ColorStateList.valueOf(UiHelper.accentColor(this))
+        findViewById<ImageView>(R.id.settings_search_toggle)?.imageTintList = accent
+        findViewById<TextView>(R.id.drawer_version)?.setTextColor(
+            androidx.core.graphics.ColorUtils.setAlphaComponent(UiHelper.accentColor(this), 69))
+    }
+
+    /** Refreshes settings surfaces and system icon contrast for in-place theme changes. */
     private fun applySettingsThemeSurfaces() {
+        findViewById<View>(R.id.settingsBackgroundImage)?.setBackgroundColor(
+                ContextCompat.getColor(this, R.color.settings_page_background)
+        )
         findViewById<View>(R.id.settingsBackgroundOverlay)?.setBackgroundColor(
                 ContextCompat.getColor(this, R.color.settings_background_overlay)
         )
+        // 竖屏抽屉覆盖内容，需要比并排显示的横屏侧栏更实的底色。
+        findViewById<View>(R.id.drawer_menu)?.setBackgroundColor(
+                ContextCompat.getColor(this,
+                    if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
+                        R.color.settings_group_surface else R.color.settings_drawer_background)
+        )
+        findViewById<ImageView>(R.id.settings_back)?.setColorFilter(
+                ContextCompat.getColor(this, R.color.ui_shell_text_primary)
+        )
+        applySearchBarTheme()
         val useDarkSystemIcons = !isNightMode()
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
             isAppearanceLightStatusBars = useDarkSystemIcons
             isAppearanceLightNavigationBars = useDarkSystemIcons
+        }
+    }
+
+    /** 搜索框的底色、描边、图标和文字都在创建时解析，深浅切换时按当前主题重设。 */
+    private fun applySearchBarTheme() {
+        val searchBar = findViewById<View>(R.id.settings_search_bar) ?: return
+
+        // 焦点态写在背景 selector 里：未聚焦 1dp、聚焦 2dp，和返回/菜单按钮共用一套“描边=焦点”的语汇
+        fun barBackground(focused: Boolean) = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = resources.getDimension(R.dimen.corner_radius_extra_large)
+            setColor(ContextCompat.getColor(this@StreamSettings, R.color.ui_shell_surface_elevated))
+            val widthDp = if (focused) 2f else 1f
+            setStroke(
+                (widthDp * resources.displayMetrics.density).toInt().coerceAtLeast(1),
+                UiHelper.accentFocusColor(this@StreamSettings)
+            )
+        }
+        searchBar.background = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), barBackground(focused = true))
+            addState(intArrayOf(), barBackground(focused = false))
+        }
+        val accent = ColorStateList.valueOf(UiHelper.accentColor(this))
+        searchBar.findViewById<ImageView>(R.id.settings_search_icon)?.imageTintList = accent
+        searchBar.findViewById<ImageView>(R.id.settings_search_close)?.imageTintList = accent
+        searchBar.findViewById<TextView>(R.id.settings_search_input)?.apply {
+            setTextColor(ContextCompat.getColor(this@StreamSettings, R.color.ui_shell_text_primary))
+            setHintTextColor(ContextCompat.getColor(this@StreamSettings, R.color.ui_shell_text_secondary))
         }
     }
 
@@ -321,9 +476,20 @@ class StreamSettings : AppCompatActivity() {
         categoryList = findViewById(R.id.category_list)
 
         setupMenuToggle()
+        setupBackButton()
         setupCategoryList()
         setupDrawerListener()
         setupSearchBar()
+    }
+
+    /**
+     * 横屏分类栏顶部的返回。竖屏用系统返回和抽屉，没有这个按钮。
+     */
+    private fun setupBackButton() {
+        val backButton = findViewById<ImageView>(R.id.settings_back) ?: return
+        backButton.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
+        backButton.isFocusable = true
+        backButton.isFocusableInTouchMode = false
     }
 
     /**
@@ -337,8 +503,8 @@ class StreamSettings : AppCompatActivity() {
     }
 
     /**
-     * 设置浮动搜索按钮 + 顶部搜索栏（仅竖屏 layout 提供这些 view，
-     * 横屏 layout 不包含搜索控件，findViewById 返回 null，自动跳过）。
+     * 竖屏：浮动搜索按钮展开顶部搜索栏。
+     * 横屏：搜索框常驻在分类栏 Logo 下方，没有展开按钮，清空按钮只清内容。
      */
     private fun setupSearchBar() {
         searchBar = findViewById(R.id.settings_search_bar)
@@ -347,12 +513,39 @@ class StreamSettings : AppCompatActivity() {
         menuToggleView = findViewById(R.id.settings_menu_toggle)
         val closeBtn = findViewById<ImageView?>(R.id.settings_search_close)
 
-        // 横屏布局没有这些控件
-        if (searchBar == null || searchInput == null || searchToggle == null) return
+        if (searchBar == null || searchInput == null) return
 
-        searchToggle?.setOnClickListener { showSearchBar() }
-        closeBtn?.setOnClickListener { hideSearchBar() }
+        // 触摸点搜索按钮：展开后直接进输入；手柄确认键走 key 监听，先落到整条搜索栏上
+        searchToggle?.setOnClickListener { showSearchBar(enterInput = true) }
+        searchToggle?.setOnKeyListener { _, keyCode, event ->
+            if (event.action != KeyEvent.ACTION_UP || !isSearchConfirmKey(keyCode)) {
+                return@setOnKeyListener false
+            }
+            showSearchBar(enterInput = false)
+            true
+        }
+        closeBtn?.setOnClickListener {
+            if (searchToggle == null) {
+                clearSearchQuery()
+            } else {
+                hideSearchBar()
+            }
+        }
 
+        // 整条搜索栏就是手柄焦点：确认键进输入，左右键到关闭按钮，其余方向回列表
+        searchBar?.setOnClickListener { enterSearchInput() }
+        searchBar?.setOnKeyListener { _, keyCode, event ->
+            if (event.action != KeyEvent.ACTION_UP || !isSearchConfirmKey(keyCode)) {
+                return@setOnKeyListener false
+            }
+            enterSearchInput()
+            true
+        }
+        searchInput?.setOnClickListener { enterSearchInput() }
+        searchInput?.showSoftInputOnFocus = false
+        searchInput?.setOnFocusChangeListener { _, hasFocus ->
+            if (!hasFocus) leaveSearchInput()
+        }
         searchInput?.doAfterTextChanged { applyFilterToFragment(it?.toString().orEmpty()) }
 
         // IME 回车：仅收起键盘，保留过滤结果
@@ -364,8 +557,7 @@ class StreamSettings : AppCompatActivity() {
         }
     }
 
-    private val isSearchBarVisible: Boolean
-        get() = searchBar?.visibility == View.VISIBLE
+    private var searchBarExpanded = false
 
     private fun fadeIn(v: View?) {
         v ?: return
@@ -379,26 +571,114 @@ class StreamSettings : AppCompatActivity() {
         v.animate().alpha(0f).setDuration(140L).withEndAction { v.visibility = View.GONE }.start()
     }
 
-    private fun showSearchBar() {
+    private fun showSearchBar(enterInput: Boolean = false) {
+        searchBarExpanded = true
+        updateSearchListInset()
         fadeOut(searchToggle)
         fadeOut(menuToggleView)
         fadeIn(searchBar)
-        searchInput?.requestFocus()
+        updateSearchFocusRoutes()
+        if (enterInput) {
+            searchBar?.post { enterSearchInput() }
+        } else {
+            // 手柄展开时不弹键盘：焦点落在整条搜索栏上，再按一次确认键才进输入
+            searchBar?.requestFocus()
+        }
+    }
+
+    private fun isSearchConfirmKey(keyCode: Int): Boolean {
+        return keyCode == KeyEvent.KEYCODE_DPAD_CENTER ||
+            keyCode == KeyEvent.KEYCODE_ENTER ||
+            keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER ||
+            keyCode == KeyEvent.KEYCODE_BUTTON_A
+    }
+
+    private fun enterSearchInput() {
+        val input = searchInput ?: return
+        // 只有真正要打字时才让输入框可聚焦，这样手柄在搜索栏上时不会被输入框抢走焦点
+        input.isFocusable = true
+        input.isFocusableInTouchMode = true
+        input.showSoftInputOnFocus = true
+        input.requestFocus()
         val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-        imm?.showSoftInput(searchInput, InputMethodManager.SHOW_IMPLICIT)
+        input.post { imm?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT) }
+    }
+
+    private fun leaveSearchInput() {
+        val input = searchInput ?: return
+        input.showSoftInputOnFocus = false
+        input.isFocusable = false
+        input.isFocusableInTouchMode = false
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.hideSoftInputFromWindow(input.windowToken, 0)
     }
 
     private fun hideSearchBar() {
-        searchInput?.setText("")
-        applyFilterToFragment("")
+        val focusInsideBar = searchBar?.hasFocus() == true
+        searchBarExpanded = false
+        updateSearchListInset()
+        // 收起时无条件复位输入态，不依赖输入框的 onFocusChange 回调
+        searchInput?.clearFocus()
+        searchBar?.clearFocus()
+        clearSearchQuery()
         fadeOut(searchBar)
         fadeIn(searchToggle)
         fadeIn(menuToggleView)
+        updateSearchFocusRoutes()
+        if (focusInsideBar) searchToggle?.requestFocus()
+    }
+
+    /** The portrait search bar overlays the list; reserve its height only while expanded. */
+    private fun searchListInset(): Int = if (searchToggle != null && searchBarExpanded) {
+        (searchBar?.layoutParams?.height ?: 0).coerceAtLeast(0) + dpToPx(8)
+    } else 0
+
+    private fun updateSearchListInset() {
+        val insetSource = findViewById<View>(R.id.drawer_layout)
+            ?: findViewById(R.id.settings_layout_root)
+        insetSource?.let(ViewCompat::requestApplyInsets)
+    }
+
+    /** 收起时焦点目标是搜索按钮，展开（或横屏常驻）时是搜索栏本身。 */
+    private fun searchFocusTargetId(): Int {
+        return if (searchBarExpanded || searchToggle == null) {
+            R.id.settings_search_bar
+        } else {
+            R.id.settings_search_toggle
+        }
+    }
+
+    /**
+     * 只维护“分类第一项向上回到搜索”这一条边界路径。
+     * 设置列表里的上下/左右都交给默认的几何寻焦，避免抢掉行内控件的方向键语义。
+     */
+    private fun updateSearchFocusRoutes() {
+        val targetId = searchFocusTargetId()
+        val firstCategory = categoryList
+            ?.findViewHolderForAdapterPosition(0)
+            ?.itemView
+            ?.findViewById<View>(R.id.category_item_root)
+        firstCategory?.nextFocusUpId = targetId
+    }
+
+    private fun clearSearchQuery() {
+        searchInput?.setText("")
+        applyFilterToFragment("")
         val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
         imm?.hideSoftInputFromWindow(searchInput?.windowToken, 0)
     }
 
     private fun applyFilterToFragment(query: String) {
+        val searching = query.isNotBlank()
+        if (searching && lastQueryBlank) {
+            // 空结果会清掉分类列表，进入搜索前记住当前分类
+            preSearchCategoryKey = categories.getOrNull(selectedCategoryIndex)?.key
+        }
+        if (!searching && !lastQueryBlank && preSearchCategoryKey != null) {
+            pendingRestoreCategoryKey = preSearchCategoryKey
+            preSearchCategoryKey = null
+        }
+        lastQueryBlank = !searching
         val fragment = supportFragmentManager
                 .findFragmentById(R.id.preference_container) as? SettingsFragment
         fragment?.applySearchFilter(query)
@@ -467,60 +747,6 @@ class StreamSettings : AppCompatActivity() {
         preferenceContainer?.requestFocus()
     }
 
-    fun showScreenCombinationModePicker(preference: ListPreference) {
-        val entries = preference.entries ?: return
-        val values = preference.entryValues ?: return
-        val overlay = findViewById<FrameLayout>(R.id.screen_combination_mode_overlay) ?: return
-        val currentValue = preference.value ?: values.firstOrNull()?.toString().orEmpty()
-        val checkedIndex = values.indexOfFirst { it.toString() == currentValue }.let { index ->
-            if (index >= 0) index else 0
-        }
-
-        screenCombinationModeReturnFocus = currentFocus
-        overlay.removeAllViews()
-        overlay.addView(
-            ScreenCombinationModePickerView(
-                context = this,
-                names = Array(entries.size) { index -> entries[index].toString() },
-                descriptions = resources.getStringArray(R.array.screen_combination_mode_descriptions),
-                values = Array(values.size) { index -> values[index].toString() },
-                checkedIndex = checkedIndex,
-                onClose = { hideScreenCombinationModePicker() },
-                onModeSelected = { modeValue ->
-                    val newValue = modeValue.toString()
-                    if (preference.callChangeListener(newValue)) {
-                        preference.value = newValue
-                    }
-                    hideScreenCombinationModePicker()
-                }
-            ),
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        )
-        overlay.visibility = View.VISIBLE
-        overlay.requestFocus()
-    }
-
-    private fun hideScreenCombinationModePicker(): Boolean {
-        val overlay = findViewById<FrameLayout>(R.id.screen_combination_mode_overlay) ?: return false
-        if (overlay.visibility != View.VISIBLE) {
-            return false
-        }
-
-        overlay.visibility = View.GONE
-        overlay.removeAllViews()
-        val returnFocus = screenCombinationModeReturnFocus
-        screenCombinationModeReturnFocus = null
-        if (returnFocus?.isAttachedToWindow == true && returnFocus.isShown && returnFocus.isFocusable) {
-            returnFocus.post { returnFocus.requestFocus() }
-        } else {
-            focusPreferenceList()
-        }
-        return true
-    }
-
     /**
      * dp 转 px
      */
@@ -532,6 +758,19 @@ class StreamSettings : AppCompatActivity() {
      * 分类数据项
      */
     class CategoryItem(var key: String, var title: String, var iconRes: Int)
+
+    private fun showCrownInfo() {
+        crownInfoDialog?.dismiss()
+        crownInfoDialog = showAppInfoSheet(
+            context = this,
+            title = getString(R.string.settings_crown_info_content_description),
+            text = getString(R.string.settings_crown_info_tooltip),
+            actionLabel = getString(R.string.settings_crown_author_github),
+            onAction = { BrowserOnlyLauncher.open(this, "https://github.com/WACrown") }
+        ).apply {
+            setOnDismissListener { crownInfoDialog = null }
+        }
+    }
 
     /**
      * 分类菜单适配器
@@ -553,16 +792,18 @@ class StreamSettings : AppCompatActivity() {
 
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
             val item = categories[position]
+            holder.root.background = ContextCompat.getDrawable(this@StreamSettings, R.drawable.category_item_background)
+            holder.indicator.background = ContextCompat.getDrawable(this@StreamSettings, R.drawable.category_indicator_shape)
             // Phosphor 矢量图标 + 文本（图标颜色随选中态在 updateItemAppearance 中切换）
             holder.icon.setImageResource(item.iconRes)
             holder.title.text = item.title
-
             // 高亮选中项
             val isSelected = position == selectedCategoryIndex
             updateItemAppearance(holder, isSelected, false)
 
             // 点击事件
             holder.root.setOnClickListener { selectCategory(holder.bindingAdapterPosition, item) }
+            holder.root.nextFocusUpId = if (position == 0) searchFocusTargetId() else View.NO_ID
 
             // 焦点变化事件（控制器支持）
             holder.root.setOnFocusChangeListener { _, hasFocus ->
@@ -576,7 +817,7 @@ class StreamSettings : AppCompatActivity() {
          */
         private fun updateItemAppearance(holder: ViewHolder, isSelected: Boolean, hasFocus: Boolean) {
             // 使用项目公共粉色主题
-            val accentColor = androidx.core.content.ContextCompat.getColor(this@StreamSettings, R.color.ui_shell_accent)
+            val accentColor = UiHelper.accentColor(this@StreamSettings)
             val primaryText = ContextCompat.getColor(this@StreamSettings, R.color.ui_shell_text_primary)
             val secondaryText = ContextCompat.getColor(this@StreamSettings, R.color.ui_shell_text_secondary)
             val subtleText = ContextCompat.getColor(this@StreamSettings, R.color.ui_shell_outline_strong)
@@ -659,16 +900,40 @@ class StreamSettings : AppCompatActivity() {
      * 通知 Activity 分类已加载
      */
     fun onCategoriesLoaded(loadedCategories: List<CategoryItem>) {
+        val hadCategories = categories.isNotEmpty()
+        val restoredIndex = selectedCategoryIndex
         val selectedKey = categories.getOrNull(selectedCategoryIndex)?.key
         categories.clear()
         categories.addAll(loadedCategories)
 
-        selectedCategoryIndex = selectedKey
+        // 退出搜索时优先回到进入前的分类；空结果时上面的 selectedKey 已丢，
+        // 没有这个快照会强制跳回第 0 项
+        val restoreIndex = pendingRestoreCategoryKey
             ?.let { key -> categories.indexOfFirst { it.key == key } }
             ?.takeIf { it >= 0 }
-            ?: selectedCategoryIndex.coerceIn(0, (categories.size - 1).coerceAtLeast(0))
+        pendingRestoreCategoryKey = null
+
+        val keptIndex = selectedKey
+            ?.let { key -> categories.indexOfFirst { it.key == key } }
+            ?.takeIf { it >= 0 }
+        selectedCategoryIndex = when {
+            restoreIndex != null -> restoreIndex
+            keptIndex != null -> keptIndex
+            !hadCategories && categories.isNotEmpty() ->
+                restoredIndex.coerceIn(categories.indices)
+            hadCategories && categories.isNotEmpty() -> 0
+            else -> restoredIndex
+        }
 
         categoryAdapter?.notifyDataSetChanged()
+        if (categories.isNotEmpty() &&
+            (restoreIndex != null || (hadCategories && keptIndex == null))
+        ) {
+            // 侧栏高亮回到恢复/兜底分类的同时右窗格也滚过去，
+            // 否则同一 adapter 位置在全量列表里已经是别的内容
+            categoryList?.scrollToPosition(selectedCategoryIndex)
+            categories.getOrNull(selectedCategoryIndex)?.let { scrollToCategory(it.key) }
+        }
     }
 
     /**
@@ -708,31 +973,29 @@ class StreamSettings : AppCompatActivity() {
             drawerLayout?.closeDrawer(drawerMenu, false)
         }
 
-        menuToggle?.visibility = View.VISIBLE
+        // 搜索栏展开时菜单按钮必须保持隐藏：它会被搜索栏盖住，但仍留在焦点链和无障碍树里
+        menuToggle?.visibility = if (searchBarExpanded) View.GONE else View.VISIBLE
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
 
-        // We have to use this hack on Android 9 because we don't have Display.getCutout()
-        // which was added in Android 10.
-        if (Build.VERSION.SDK_INT == Build.VERSION_CODES.P) {
-            // Insets can be null when the activity is recreated on screen rotation
-            // https://stackoverflow.com/questions/61241255/windowinsets-getdisplaycutout-is-null-everywhere-except-within-onattachedtowindo
-            val insets = window.decorView.rootWindowInsets
-            if (insets != null) {
-                displayCutoutP = insets.displayCutout
-            }
-        }
-
         // 设置抽屉模式
         updateDrawerMode()
 
-        reloadSettings()
+        // FragmentManager restores the preference view and an unconfirmed multi-choice
+        // draft before this callback. Replacing it here would discard both on rotation.
+        if (supportFragmentManager.findFragmentById(R.id.preference_container) !is SettingsFragment) {
+            reloadSettings()
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val mode = windowManager.defaultDisplay.mode
+            previousDisplayPixelCount = mode.physicalWidth * mode.physicalHeight
+        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        crownInfoDialog?.dismiss()
 
         val isUsingPortraitDrawerLayout = findViewById<View>(R.id.drawer_layout) is DrawerLayout
         val shouldUsePortraitDrawerLayout = newConfig.orientation != Configuration.ORIENTATION_LANDSCAPE
@@ -749,7 +1012,7 @@ class StreamSettings : AppCompatActivity() {
         loadBackgroundImage()
         var shouldReloadSettings = nightModeChanged
         if (nightModeChanged) {
-            theme.applyStyle(R.style.PreferenceThemeWithShadow, true)
+            AppTheme.applyStyle(this, R.style.PreferenceThemeWithShadow)
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -776,24 +1039,22 @@ class StreamSettings : AppCompatActivity() {
         return super.onKeyDown(keyCode, event)
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        val settingsFragment = supportFragmentManager
-                .findFragmentById(R.id.preference_container) as? SettingsFragment
-        val shouldRestoreExpandedPreferenceFocus =
-            event.action == KeyEvent.ACTION_UP &&
-                event.keyCode in arrayOf(
-                    KeyEvent.KEYCODE_DPAD_CENTER,
-                    KeyEvent.KEYCODE_ENTER,
-                    KeyEvent.KEYCODE_NUMPAD_ENTER,
-                    KeyEvent.KEYCODE_BUTTON_A
-                ) &&
-                settingsFragment?.prepareExpandButtonFocusRestore(currentFocus) == true
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (activeCustomDialogController?.dispatchAxes(event) == true) return true
+        return super.dispatchGenericMotionEvent(event)
+    }
 
-        val handled = super.dispatchKeyEvent(event)
-        if (shouldRestoreExpandedPreferenceFocus) {
-            settingsFragment?.restoreFocusAfterExpandButton()
-        }
-        return handled
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val fragment = supportFragmentManager.findFragmentById(R.id.preference_container) as? SettingsFragment
+        if (event.action == KeyEvent.ACTION_DOWN) fragment?.recordSettingsHardwareInput()
+        if (fragment?.activeSettingsScreenKey != null &&
+            UiDismissKeyHandler.handle(event.action, event.keyCode) { fragment.closeSettingsScreen() }) return true
+        // Android 5 Views do not consistently map a controller's A button to activation.
+        val navigationEvent = if (event.keyCode == KeyEvent.KEYCODE_BUTTON_A) {
+            KeyEvent(event.downTime, event.eventTime, event.action, KeyEvent.KEYCODE_DPAD_CENTER,
+                event.repeatCount, event.metaState, event.deviceId, event.scanCode, event.flags, event.source)
+        } else event
+        return super.dispatchKeyEvent(navigationEvent)
     }
 
     /**
@@ -807,6 +1068,8 @@ class StreamSettings : AppCompatActivity() {
      * - B 键：关闭抽屉
      */
     private fun handleDrawerKeyEvent(keyCode: Int): Boolean {
+        if ((supportFragmentManager.findFragmentById(R.id.preference_container) as? SettingsFragment)
+                ?.activeSettingsScreenKey != null) return false
         // 横屏时 drawerLayout 为 null（使用并排布局），直接返回
         if (drawerLayout == null) return false
 
@@ -880,28 +1143,42 @@ class StreamSettings : AppCompatActivity() {
         super.onSaveInstanceState(outState)
         // 保存选中的分类索引，用于屏幕旋转后恢复
         outState.putInt(KEY_SELECTED_CATEGORY, selectedCategoryIndex)
+        outState.putString(KEY_SEARCH_QUERY, searchInput?.text?.toString())
+        outState.putBoolean(KEY_SEARCH_VISIBLE, searchBarExpanded)
     }
 
     override fun onDestroy() {
+        crownInfoDialog?.dismiss()
+        PreferenceManager.getDefaultSharedPreferences(this).unregisterOnSharedPreferenceChangeListener(backgroundPrefsListener)
+        if (backgroundReceiverRegistered) {
+            unregisterReceiver(backgroundReceiver)
+            backgroundReceiverRegistered = false
+        }
+        cancelBackgroundLoad()
+        pipwBackgroundLease?.close()
+        pipwBackgroundLease = null
         AboutDialogLauncher.release(this)
+        UpdateManager.cleanup()
         super.onDestroy()
         externalDisplayManager?.cleanup()
         externalDisplayManager = null
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        if (hideScreenCombinationModePicker()) {
-            return
-        }
-
-        // 搜索栏可见时，优先关闭搜索而不是退出
-        if (isSearchBarVisible) {
+    private fun handleSettingsBack() {
+        if ((supportFragmentManager.findFragmentById(R.id.preference_container) as? SettingsFragment)
+                ?.closeSettingsScreen() == true) return
+        // 搜索栏展开时，优先关闭搜索而不是退出
+        if (searchBarExpanded) {
             hideSearchBar()
             return
         }
+        // 横屏常驻搜索框没有展开态，searchBarExpanded 恒 false；
+        // 有查询内容时返回先清搜索再退出，与竖屏行为一致
+        if (!searchInput?.text?.toString().isNullOrBlank()) {
+            clearSearchQuery()
+            return
+        }
 
-        super.onBackPressed()
         if (handleBackForDrawer()) {
             return
         }
@@ -946,16 +1223,27 @@ class StreamSettings : AppCompatActivity() {
             private const val QUIT_BEHAVIOR_PREF_KEY = "list_quit_behavior"
             private const val DUALSENSE_OUTPUT_MODE_PREF_KEY = "list_dualsense_output_mode"
             private const val BLUETOOTH_CONNECT_PERMISSION_REQUEST = 4721
-            private const val ANDROIDX_EXPAND_BUTTON_CLASS = "androidx.preference.ExpandButton"
-            private const val EXPAND_FOCUS_RESTORE_ATTEMPTS = 3
+            private const val MANAGE_DISPLAY_RESOLUTIONS_ACTION = -1
+            private const val MULTI_CHOICE_KEY = "settings.multiChoice.key"
+            private const val MULTI_CHOICE_VALUES = "settings.multiChoice.values"
+            private const val MULTI_CHOICE_CHANGED = "settings.multiChoice.changed"
+            private const val FLOAT_BALL_SCREEN_KEY = "settings_float_ball"
+            private const val DETAIL_SCREEN = "settings.detail.screen"
+            private const val DETAIL_FOCUS = "settings.detail.focus"
+            private const val SEARCH_RETURN_FOCUS = "settings.search.return.focus"
+            private const val DETAIL_HARDWARE = "settings.detail.hardware"
+            private const val MAIN_LIST_STATE = "settings.main.listState"
+            private const val DIALOG_RETURN_KEY = "settings.dialog.returnKey"
+            private val PREFERENCE_DIALOG_TAGS = setOf(
+                "SeekBarPreference", "StyledEditTextPreference", "ConfirmDeleteOscPreference"
+            )
+            private val FEATURE_MASTER_KEYS = mapOf(
+                "settings_audio_passthrough" to "checkbox_enable_audio_passthrough",
+                "settings_audio_vibration" to "checkbox_audio_vibration",
+                "settings_performance_overlay" to "checkbox_enable_perf_overlay",
+            )
         }
 
-        private var nativeResolutionStartIndex = Int.MAX_VALUE
-        private var nativeFramerateShown = false
-
-        private var exportConfigString: String = ""
-        private var pendingCrownShareExportString: String = ""
-        private var pendingCrownShareImport: CrownProfileShareManager.ImportedProfile? = null
         private var pendingSyncExportString: String = ""
         private var pendingSyncImportString: String = ""
         private val configSyncSnapshotHandler = Handler(Looper.getMainLooper())
@@ -964,6 +1252,7 @@ class StreamSettings : AppCompatActivity() {
         }
         private val configSyncPreferenceChangeListener =
             SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                if (SettingsResetManager.isResetting) return@OnSharedPreferenceChangeListener
                 refreshSettingsPresentation(key)
                 if (!suppressConfigSyncPreferenceChanges) {
                     handleConfigSyncPreferenceChanged(key)
@@ -974,6 +1263,58 @@ class StreamSettings : AppCompatActivity() {
         private var configSyncPreferenceListenerRegistered = false
         private var suppressConfigSyncPreferenceChanges = false
         private var pendingDualSenseOutputMode: DualSenseOutputMode? = null
+        var activeSettingsScreenKey: String? = null
+            private set
+        private var mainListState: Parcelable? = null
+        private var mainListPadding: IntArray? = null
+        private var detailHardwareInput = false
+        private var pendingNavigationFocusKey: String? = null
+        private var searchReturnPreferenceKey: String? = null
+        private var navigationGeneration = 0
+        private val navigationWindowFocusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
+            if (hasFocus) restoreNavigationFocus()
+        }
+
+        private var dialogReturnPreferenceKey: String? = null
+        private var dialogHardwareInput = false
+        private val preferenceDialogCallbacks = object : FragmentManager.FragmentLifecycleCallbacks() {
+            override fun onFragmentStarted(fm: FragmentManager, fragment: Fragment) {
+                if (fragment.tag !in PREFERENCE_DIALOG_TAGS) return
+                val dialog = (fragment as? DialogFragment)?.dialog ?: return
+                dialog.setOnKeyListener { _, keyCode, event ->
+                    if (event.action == KeyEvent.ACTION_DOWN) {
+                        dialogHardwareInput = true
+                        recordSettingsHardwareInput()
+                    }
+                    if (UiDismissKeyHandler.handle(event.action, keyCode, dialog::cancel)) true
+                    else if (keyCode == KeyEvent.KEYCODE_BUTTON_A) {
+                        dialog.dispatchKeyEvent(KeyEvent(event.downTime, event.eventTime, event.action,
+                            KeyEvent.KEYCODE_DPAD_CENTER, event.repeatCount, event.metaState,
+                            event.deviceId, event.scanCode, event.flags, event.source))
+                    } else false
+                }
+            }
+
+            override fun onFragmentViewDestroyed(fm: FragmentManager, fragment: Fragment) {
+                if (fragment.tag in PREFERENCE_DIALOG_TAGS &&
+                    !settingsChoiceViewDestroyed && (dialogHardwareInput || listView?.isInTouchMode == false)) {
+                    dialogReturnPreferenceKey?.let { key ->
+                        findPreference<Preference>(key)?.let { restoreSettingsChoiceFocus(it, settingsChoiceGeneration) }
+                    }
+                }
+            }
+        }
+
+        override fun onCreate(savedInstanceState: Bundle?) {
+            super.onCreate(savedInstanceState)
+            dialogReturnPreferenceKey = savedInstanceState?.getString(DIALOG_RETURN_KEY)
+            parentFragmentManager.registerFragmentLifecycleCallbacks(preferenceDialogCallbacks, false)
+        }
+
+        override fun onDestroy() {
+            parentFragmentManager.unregisterFragmentLifecycleCallbacks(preferenceDialogCallbacks)
+            super.onDestroy()
+        }
 
         // 分类列表（用于抽屉菜单同步）
         private val categoryList: MutableList<PreferenceCategory> = ArrayList()
@@ -986,19 +1327,6 @@ class StreamSettings : AppCompatActivity() {
         private var categoryPositions: IntArray = IntArray(0)
         private var categoryPositionsValid = false
         private var adapterDataObserver: RecyclerView.AdapterDataObserver? = null
-        private data class ExpandFocusRequest(
-            val generation: Long,
-            val position: Int,
-            val recyclerView: RecyclerView,
-            val adapter: RecyclerView.Adapter<*>
-        )
-        private data class ExpandFocusCallback(
-            val recyclerView: RecyclerView,
-            val runnable: Runnable
-        )
-        private var expandFocusGeneration = 0L
-        private var pendingExpandFocusRequest: ExpandFocusRequest? = null
-        private val expandFocusCallbacks = ArrayList<ExpandFocusCallback>()
         @Volatile
         private var developerUnlockVerificationRunning = false
         @Volatile
@@ -1008,6 +1336,14 @@ class StreamSettings : AppCompatActivity() {
         @Volatile
         private var developerForegroundPollRunning = false
         private var developerDeviceCodeDialog: AlertDialog? = null
+        private var customResolutionsDialog: android.app.Dialog? = null
+        private var customFrameRatesDialog: android.app.Dialog? = null
+        private var settingsChoiceDialog: android.app.Dialog? = null
+        private var settingsChoiceGeneration = 0
+        private var settingsChoiceViewDestroyed = false
+        private data class MultiChoiceDraft(val key: String, val values: Set<String>, val changed: Boolean = false)
+        private var multiChoiceDraft: MultiChoiceDraft? = null
+        private var multiChoiceSession: Any? = null
 
         /**
          * 获取目标显示器（优先使用外接显示器）
@@ -1026,18 +1362,10 @@ class StreamSettings : AppCompatActivity() {
             return showStyledDialog(create())
         }
 
-        private fun AlertDialog.Builder.showStyledChoiceList(): AlertDialog {
-            return showStyledDialog(create(), styleSystemChoiceList = true)
-        }
-
-        private fun showStyledDialog(dialog: AlertDialog, styleSystemChoiceList: Boolean = false): AlertDialog {
+        private fun showStyledDialog(dialog: AlertDialog): AlertDialog {
             hideKeyboardBeforeDialog()
             dialog.show()
-            if (styleSystemChoiceList) {
-                AppDialogStyler.applySystemChoiceList(dialog, requireContext())
-            } else {
-                AppDialogStyler.apply(dialog, requireContext())
-            }
+            AppDialogStyler.apply(dialog, requireContext())
             return dialog
         }
 
@@ -1049,238 +1377,313 @@ class StreamSettings : AppCompatActivity() {
             focusedView.clearFocus()
         }
 
-        private fun setValue(preferenceKey: String, value: String) {
-            val pref = findPreference<ListPreference>(preferenceKey)!!
-            pref.value = value
-        }
-
-        private fun appendPreferenceEntry(pref: ListPreference, newEntryName: String, newEntryValue: String) {
-            val newEntries = pref.entries.copyOf(pref.entries.size + 1)
-            val newValues = pref.entryValues.copyOf(pref.entryValues.size + 1)
-
-            // Add the new option
-            newEntries[newEntries.size - 1] = newEntryName
-            newValues[newValues.size - 1] = newEntryValue
-
-            pref.entries = newEntries
-            pref.entryValues = newValues
-        }
-
-        private fun addNativeResolutionEntry(nativeWidth: Int, nativeHeight: Int, insetsRemoved: Boolean, portrait: Boolean) {
-            val pref = findPreference<ListPreference>(PreferenceConfiguration.RESOLUTION_PREF_STRING)!!
-
-            var newName: String = if (insetsRemoved) {
-                resources.getString(R.string.resolution_prefix_native_fullscreen)
-            } else {
-                resources.getString(R.string.resolution_prefix_native)
+        private fun replaceSavedResolutionEntries() {
+            val pref = findPreference<DisplayChoicePreference>(PreferenceConfiguration.RESOLUTION_PREF_STRING)!!
+            val labels = DisplayChoiceLists.labelLookup(
+                resources, R.array.resolution_names, R.array.resolution_values
+            )
+            val saved = savedSelection(pref, PreferenceConfiguration.DEFAULT_RESOLUTION)
+            val displayNative = DisplayChoiceLists.nativeSize(requireActivity(), getTargetDisplay())
+            val storedValues = DisplayChoiceLists.resolutionStoreValues(requireActivity())
+            val choiceValues = DisplayChoiceLists.resolutionValues(
+                storedValues,
+                saved
+            )
+            val choiceLabels = choiceValues.map { value ->
+                when {
+                    value == PreferenceConfiguration.RES_NATIVE -> getString(R.string.resolution_prefix_native)
+                    else -> labels[value] ?: value.replace("x", "×")
+                }
             }
-
-            if (PreferenceConfiguration.isSquarishScreen(nativeWidth, nativeHeight)) {
-                newName += if (portrait) {
-                    " " + resources.getString(R.string.resolution_prefix_native_portrait)
+            val subs = choiceValues.map { value ->
+                if (value == PreferenceConfiguration.RES_NATIVE) {
+                    val size = displayNative?.let { "${it.first}×${it.second}" } ?: "—"
+                    getString(R.string.display_native_resolution_description, size)
+                } else if (value == saved && value !in storedValues) {
+                    getString(R.string.display_resolution_current_not_saved)
+                } else if (value in labels) {
+                    value.replace("x", "×")
                 } else {
-                    " " + resources.getString(R.string.resolution_prefix_native_landscape)
+                    null
                 }
             }
-
-            newName += " (${nativeWidth}x${nativeHeight})"
-
-            val newValue = "${nativeWidth}x${nativeHeight}"
-
-            // Check if the native resolution is already present
-            if (pref.entryValues.any { it.toString() == newValue }) {
-                return
-            }
-
-            if (pref.entryValues.size < nativeResolutionStartIndex) {
-                nativeResolutionStartIndex = pref.entryValues.size
-            }
-            appendPreferenceEntry(pref, newName, newValue)
-        }
-
-        private fun addNativeResolutionEntries(nativeWidth: Int, nativeHeight: Int, insetsRemoved: Boolean) {
-            if (PreferenceConfiguration.isSquarishScreen(nativeWidth, nativeHeight)) {
-                addNativeResolutionEntry(nativeHeight, nativeWidth, insetsRemoved, true)
-            }
-            addNativeResolutionEntry(nativeWidth, nativeHeight, insetsRemoved, false)
-        }
-
-        private fun addCustomResolutionsEntries() {
-            val storage = requireActivity().getSharedPreferences(CustomResolutionsConsts.CUSTOM_RESOLUTIONS_FILE,
-                MODE_PRIVATE
+            pref.replaceChoices(
+                choiceLabels,
+                choiceValues,
+                saved,
+                choiceValues.filter { value ->
+                    value == PreferenceConfiguration.RES_NATIVE || displayLimits().supportsResolution(value)
+                }.toSet(),
+                subs
             )
-            val stored = storage.getStringSet(CustomResolutionsConsts.CUSTOM_RESOLUTIONS_KEY, null)
-            val pref = findPreference<ListPreference>(PreferenceConfiguration.RESOLUTION_PREF_STRING)!!
+            pref.setAction(getString(R.string.display_custom_resolution_action))
+        }
 
-            val preferencesList = listOf(*pref.entryValues)
+        private fun openCustomResolutionsEditor(pref: DisplayChoicePreference, restoreHardwareFocus: Boolean) {
+            customResolutionsDialog = CustomResolutionsDialog.show(
+                requireContext(),
+                targetDisplay = getTargetDisplay(),
+                requestInitialFocus = restoreHardwareFocus,
+                onClosed = {
+                    customResolutionsDialog = null
+                    if (isAdded && !settingsChoiceViewDestroyed) {
+                        replaceSavedResolutionEntries()
+                        visibilityController.refreshSearch()
+                        refreshSearchPresentation()
+                        listView?.post {
+                            if (isAdded && !settingsChoiceViewDestroyed && findAdapterPositionForPreference(pref) >= 0) {
+                                showListChoiceSheet(pref, MANAGE_DISPLAY_RESOLUTIONS_ACTION, restoreHardwareFocus)
+                            }
+                        }
+                    }
+                }
+            )
+        }
 
-            if (stored.isNullOrEmpty()) {
-                return
+        private fun replaceSavedFrameRateEntries() {
+            val pref = findPreference<DisplayChoicePreference>(PreferenceConfiguration.FPS_PREF_STRING)!!
+            val limits = displayLimits()
+            val saved = savedSelection(pref, PreferenceConfiguration.DEFAULT_FPS)
+            val choiceValues = DisplayChoiceLists.frameRateValues(
+                resources.getStringArray(R.array.fps_values).toList(),
+                limits.maxRefreshRate,
+                listOf(saved)
+            )
+            pref.replaceChoices(
+                choiceValues.map { value ->
+                    val label = "$value ${getString(R.string.fps_suffix_fps)}"
+                    if (limits.exceedsRefreshRate(value)) {
+                        "$label ${getString(R.string.display_frame_rate_above_refresh_rate_marker)}"
+                    } else label
+                },
+                choiceValues,
+                saved
+            )
+            pref.setAction(getString(R.string.display_custom_frame_rate_action))
+        }
+
+        private fun openCustomFrameRatesEditor(pref: DisplayChoicePreference, restoreHardwareFocus: Boolean) {
+            val context = requireContext()
+            val saved = savedSelection(pref, PreferenceConfiguration.DEFAULT_FPS)
+            val favorites = CustomFrameRatesStore.loadFavorites(context)
+            val allFrameRates = DisplayChoiceLists.frameRateValues(
+                resources.getStringArray(R.array.fps_values).toList(),
+                displayLimits().maxRefreshRate,
+                listOf(saved)
+            )
+            customFrameRatesDialog = CustomFrameRatesDialog.show(
+                context,
+                frameRates = allFrameRates,
+                initialSelected = favorites?.takeIf { it.isNotEmpty() } ?: allFrameRates.toSet(),
+                onCommit = { selected ->
+                    // 全选或全不选都等同于未配置(清除),游戏菜单展示全部
+                    val toSave = if (selected.isEmpty() || allFrameRates.all { it in selected }) null else selected
+                    CustomFrameRatesStore.saveFavorites(context, toSave)
+                },
+                requestInitialFocus = restoreHardwareFocus,
+                onClosed = {
+                    customFrameRatesDialog = null
+                    if (isAdded && !settingsChoiceViewDestroyed) {
+                        replaceSavedFrameRateEntries()
+                        visibilityController.refreshSearch()
+                        refreshSearchPresentation()
+                        listView?.post {
+                            if (isAdded && !settingsChoiceViewDestroyed && findAdapterPositionForPreference(pref) >= 0) {
+                                showListChoiceSheet(pref, MANAGE_DISPLAY_RESOLUTIONS_ACTION, restoreHardwareFocus)
+                            }
+                        }
+                    }
+                }
+            )
+        }
+
+        private fun showListChoiceSheet(
+            pref: ListPreference,
+            initialActionId: Int? = null,
+            openedWithHardwareFocus: Boolean = listView?.isInTouchMode == false
+        ) {
+            val entries = pref.entries ?: return
+            val values = pref.entryValues?.map(CharSequence::toString) ?: return
+            if (entries.size != values.size) return
+            val displayPref = pref as? DisplayChoicePreference
+            val screenDescriptions = if (pref.key == SCREEN_COMBINATION_MODE_PREF_KEY) {
+                resources.getStringArray(R.array.screen_combination_mode_descriptions)
+            } else null
+            val actions = values.mapIndexed { index, value ->
+                val enabled = displayPref == null || value in displayPref.enabledValues
+                val description = listOfNotNull(
+                    displayPref?.descriptionFor(value) ?: screenDescriptions?.getOrNull(index),
+                    if (enabled) null else getString(R.string.display_choice_unavailable)
+                ).joinToString(" · ").ifBlank { null }
+                AppActionSheet.Action(
+                    id = index,
+                    title = entries[index],
+                    description = description,
+                    enabled = enabled,
+                    checked = value == pref.value,
+                    emphasized = pref.key == PreferenceConfiguration.FPS_PREF_STRING &&
+                        displayLimits().exceedsRefreshRate(value),
+                    iconRes = (pref as? IconListPreference)?.entryIcons?.getOrNull(index)?.takeIf { it != 0 }
+                        ?: if (screenDescriptions != null) value.toIntOrNull()?.let(::screenCombinationModeIconRes) else null
+                )
+            } + listOfNotNull(displayPref?.actionLabel?.let { label ->
+                AppActionSheet.Action(
+                    id = MANAGE_DISPLAY_RESOLUTIONS_ACTION,
+                    title = label,
+                    sectionStart = true,
+                    opensSubmenu = true
+                )
+            })
+            var selectedAction: AppActionSheet.Action? = null
+            showSettingsChoiceDialog(pref, openedWithHardwareFocus,
+                restoreOnDismiss = { selectedAction?.id != MANAGE_DISPLAY_RESOLUTIONS_ACTION }
+            ) { hasHardwareInput, dismissed ->
+                AppActionSheet.show(
+                    requireContext(),
+                    title = pref.title ?: "",
+                    actions = actions,
+                    initialActionId = initialActionId ?: values.indexOf(pref.value).takeIf { it >= 0 },
+                    singleChoice = true,
+                    onAction = { action ->
+                        if (!settingsChoiceViewDestroyed) {
+                            if (action.id == MANAGE_DISPLAY_RESOLUTIONS_ACTION && displayPref != null) {
+                                if (pref.key == PreferenceConfiguration.FPS_PREF_STRING) {
+                                    openCustomFrameRatesEditor(displayPref, hasHardwareInput())
+                                } else {
+                                    openCustomResolutionsEditor(displayPref, hasHardwareInput())
+                                }
+                            } else {
+                                values.getOrNull(action.id)?.let { value ->
+                                    if (displayPref != null) {
+                                        if (displayPref.selectValue(value) &&
+                                            pref.key == PreferenceConfiguration.RESOLUTION_PREF_STRING) {
+                                            // Retire an unsaved current value as soon as another size is selected.
+                                            replaceSavedResolutionEntries()
+                                            visibilityController.refreshSearch()
+                                            refreshSearchPresentation()
+                                        }
+                                    }
+                                    // Some position preferences reset a dragged position even when the value is unchanged.
+                                    else if (pref.callChangeListener(value)) pref.value = value
+                                }
+                            }
+                        }
+                    },
+                    onDismiss = { action -> selectedAction = action; dismissed() }
+                )
             }
+        }
 
-            val lengthComparator = Comparator<String> { s1, s2 ->
-                val s1Size = s1.split("x")
-                val s2Size = s2.split("x")
+        private fun showMultiChoiceSheet(pref: MultiSelectListPreference, restored: MultiChoiceDraft? = null) {
+            val entries = pref.entries ?: return
+            val values = pref.entryValues?.map(CharSequence::toString) ?: return
+            if (entries.size != values.size) return
+            val draft = restored ?: MultiChoiceDraft(pref.key, pref.values.toSet())
+            val session = Any()
+            multiChoiceSession = session
+            multiChoiceDraft = draft
+            val retainedValues = draft.values - values.toSet()
+            showSettingsChoiceDialog(pref) { hasHardwareInput, dismissed ->
+                AppActionSheet.showMultiSelect(
+                    requireContext(),
+                    title = pref.title ?: "",
+                    actions = values.mapIndexed { index, value ->
+                        AppActionSheet.Action(index, entries[index], checked = value in draft.values)
+                    },
+                    confirmLabel = getString(android.R.string.ok),
+                    cancelLabel = getString(android.R.string.cancel),
+                    forceInitialFocus = hasHardwareInput(),
+                    onSelectionChanged = { ids ->
+                        if (multiChoiceSession === session) {
+                            multiChoiceDraft = MultiChoiceDraft(pref.key,
+                                ids.mapNotNull(values::getOrNull).toSet() + retainedValues, changed = true)
+                        }
+                    },
+                    onConfirm = { ids ->
+                        val selected = ids.mapNotNull(values::getOrNull).toSet() + retainedValues
+                        if (!settingsChoiceViewDestroyed && multiChoiceSession === session && multiChoiceDraft?.changed == true &&
+                            pref.callChangeListener(selected)) pref.values = selected
+                        if (multiChoiceSession === session) multiChoiceDraft = null
+                    },
+                    onDismiss = {
+                        if (!settingsChoiceViewDestroyed && multiChoiceSession === session) multiChoiceDraft = null
+                        dismissed()
+                    }
+                )
+            }
+        }
 
-                val w1 = s1Size[0].toInt()
-                val w2 = s2Size[0].toInt()
+        /** Keeps one settings sheet alive and restores the originating row for hardware input. */
+        private fun showSettingsChoiceDialog(
+            preference: Preference,
+            openedWithHardwareFocus: Boolean = listView?.isInTouchMode == false,
+            restoreOnDismiss: () -> Boolean = { true },
+            build: (hasHardwareInput: () -> Boolean, dismissed: () -> Unit) -> android.app.Dialog
+        ) {
+            if (preference !is MultiSelectListPreference) {
+                multiChoiceSession = null
+                multiChoiceDraft = null
+            }
+            var hardwareInput = openedWithHardwareFocus
+            val generation = ++settingsChoiceGeneration
+            settingsChoiceDialog?.dismiss()
+            hideKeyboardBeforeDialog()
+            val hasHardwareInput = { hardwareInput || listView?.isInTouchMode == false }
+            settingsChoiceDialog = build(hasHardwareInput) {
+                if (generation == settingsChoiceGeneration) {
+                    settingsChoiceDialog = null
+                    if (restoreOnDismiss() && hasHardwareInput()) {
+                        restoreSettingsChoiceFocus(preference, generation)
+                    }
+                }
+            }.apply {
+                setOnKeyListener { _, keyCode, event ->
+                    // B/Back can dismiss a touch-opened sheet without leaving Android touch mode.
+                    // Remember that input explicitly so the original settings row can regain focus.
+                    if (event.action == KeyEvent.ACTION_DOWN) hardwareInput = true
+                    UiDismissKeyHandler.handle(event.action, keyCode, ::cancel)
+                }
+            }
+        }
 
-                val h1 = s1Size[1].toInt()
-                val h2 = s2Size[1].toInt()
-
-                if (w1 == w2) {
-                    h1.compareTo(h2)
+        private fun restoreSettingsChoiceFocus(pref: Preference, generation: Int) {
+            val recycler = listView ?: return
+            recycler.post {
+                if (!isAdded || settingsChoiceViewDestroyed || generation != settingsChoiceGeneration ||
+                    settingsChoiceDialog != null || customResolutionsDialog != null ||
+                    customFrameRatesDialog != null) return@post
+                val position = findAdapterPositionForPreference(pref)
+                if (position < 0) return@post
+                // The row normally remains visible under the sheet; keep its scroll offset.
+                val row = recycler.findViewHolderForAdapterPosition(position)?.itemView
+                if (row != null) {
+                    row.requestFocusFromTouch()
                 } else {
-                    w1.compareTo(w2)
+                    recycler.scrollToPosition(position)
+                    recycler.post {
+                        if (!settingsChoiceViewDestroyed && generation == settingsChoiceGeneration) {
+                            recycler.findViewHolderForAdapterPosition(position)?.itemView?.requestFocusFromTouch()
+                        }
+                    }
                 }
-            }
-
-            val list = ArrayList(stored)
-            Collections.sort(list, lengthComparator)
-
-            for (storedResolution in list) {
-                if (preferencesList.contains(storedResolution)) {
-                    continue
-                }
-                val resolution = storedResolution.split("x")
-                val width = resolution[0].toInt()
-                val height = resolution[1].toInt()
-                val aspectRatio = AspectRatioConverter.getAspectRatio(width, height)
-                var displayText = "Custom "
-
-                if (aspectRatio != null) {
-                    displayText += "$aspectRatio "
-                }
-
-                displayText += "($storedResolution)"
-
-                appendPreferenceEntry(pref, displayText, storedResolution)
             }
         }
 
-        private fun addNativeFrameRateEntry(framerate: Float) {
-            val frameRateRounded = framerate.roundToInt()
-            if (frameRateRounded == 0) {
-                return
-            }
+        /** 设备能力一次计算整个视图生命周期内复用,避免每次建表都枚举解码器。 */
+        private var cachedDisplayLimits: DisplayChoiceLimits? = null
 
-            val pref = findPreference<ListPreference>(PreferenceConfiguration.FPS_PREF_STRING)!!
-            val fpsValue = frameRateRounded.toString()
-            val fpsName = resources.getString(R.string.resolution_prefix_native) +
-                    " (" + fpsValue + " " + resources.getString(R.string.fps_suffix_fps) + ")"
-
-            // Check if the native frame rate is already present
-            if (pref.entryValues.any { it.toString() == fpsValue }) {
-                nativeFramerateShown = false
-                return
-            }
-
-            appendPreferenceEntry(pref, fpsName, fpsValue)
-            nativeFramerateShown = true
+        private fun displayLimits(): DisplayChoiceLimits {
+            return cachedDisplayLimits
+                ?: DisplayChoiceLimits.from(requireActivity(), getTargetDisplay())
+                    .also { cachedDisplayLimits = it }
         }
 
-        private fun removeValue(preferenceKey: String, value: String, onMatched: Runnable) {
-            var matchingCount = 0
-
-            val pref = findPreference<ListPreference>(preferenceKey)!!
-
-            // Count the number of matching entries we'll be removing
-            for (seq in pref.entryValues) {
-                if (seq.toString().equals(value, ignoreCase = true)) {
-                    matchingCount++
-                }
-            }
-
-            // Create the new arrays
-            val entries = arrayOfNulls<CharSequence>(pref.entries.size - matchingCount)
-            val entryValues = arrayOfNulls<CharSequence>(pref.entryValues.size - matchingCount)
-            var outIndex = 0
-            for (i in pref.entryValues.indices) {
-                if (pref.entryValues[i].toString().equals(value, ignoreCase = true)) {
-                    // Skip matching values
-                    continue
-                }
-
-                entries[outIndex] = pref.entries[i]
-                entryValues[outIndex] = pref.entryValues[i]
-                outIndex++
-            }
-
-            if (pref.value.equals(value, ignoreCase = true)) {
-                onMatched.run()
-            }
-
-            // Update the preference with the new list
-            pref.entries = entries
-            pref.entryValues = entryValues
-        }
-
-        private fun setupLowResolutionPresetVisibility() {
-            val context = requireActivity()
-            val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-            val selectedResolution = prefs.getString(
-                PreferenceConfiguration.RESOLUTION_PREF_STRING,
-                PreferenceConfiguration.DEFAULT_RESOLUTION
-            )
-
-            // Preserve existing low-resolution selections after upgrading. The user can
-            // explicitly turn the compatibility presets off to move back to 720p.
-            if (PreferenceConfiguration.isLowResolutionPreset(selectedResolution) &&
-                !prefs.getBoolean(
-                    PreferenceConfiguration.SHOW_LOW_RESOLUTION_PRESETS_PREF_STRING,
-                    false
-                )
-            ) {
-                prefs.edit {
-                    putBoolean(
-                        PreferenceConfiguration.SHOW_LOW_RESOLUTION_PRESETS_PREF_STRING,
-                        true
-                    )
-                }
-            }
-
-            val showLowResolutionPresets = prefs.getBoolean(
-                PreferenceConfiguration.SHOW_LOW_RESOLUTION_PRESETS_PREF_STRING,
-                false
-            )
-            if (!showLowResolutionPresets) {
-                removeValue(
-                    PreferenceConfiguration.RESOLUTION_PREF_STRING,
-                    PreferenceConfiguration.RES_360P,
-                    Runnable {}
-                )
-                removeValue(
-                    PreferenceConfiguration.RESOLUTION_PREF_STRING,
-                    PreferenceConfiguration.RES_480P,
-                    Runnable {}
-                )
-            }
-
-            findPreference<CheckBoxPreference>(
-                PreferenceConfiguration.SHOW_LOW_RESOLUTION_PRESETS_PREF_STRING
-            )?.onPreferenceChangeListener = Preference.OnPreferenceChangeListener { _, newValue ->
-                val enabled = newValue as Boolean
-                val currentResolution = prefs.getString(
-                    PreferenceConfiguration.RESOLUTION_PREF_STRING,
-                    PreferenceConfiguration.DEFAULT_RESOLUTION
-                )
-                if (!enabled && PreferenceConfiguration.isLowResolutionPreset(currentResolution)) {
-                    setValue(
-                        PreferenceConfiguration.RESOLUTION_PREF_STRING,
-                        PreferenceConfiguration.RES_720P
-                    )
-                    resetBitrateToDefault(prefs, PreferenceConfiguration.RES_720P, null)
-                }
-
-                // Rebuild dynamic native/custom entries from a clean resource list.
-                Handler(Looper.getMainLooper()).post {
-                    (activity as? StreamSettings)?.reloadSettings()
-                }
-                true
-            }
+        private fun savedSelection(preference: DisplayChoicePreference, fallback: String): String {
+            return preference.sharedPreferences?.getString(preference.key, null) ?: fallback
         }
 
         private fun resetBitrateToDefault(prefs: SharedPreferences, res: String?, fps: String?) {
+            if (!prefs.getBoolean(PreferenceConfiguration.AUTO_ADJUST_BITRATE_PREF_STRING, true)) return
             var resValue = res
             var fpsValue = fps
             if (resValue == null) {
@@ -1290,7 +1693,9 @@ class StreamSettings : AppCompatActivity() {
                 fpsValue = prefs.getString(PreferenceConfiguration.FPS_PREF_STRING, PreferenceConfiguration.DEFAULT_FPS)
             }
 
-            val defaultBitrate = PreferenceConfiguration.getDefaultBitrate(resValue!!, fpsValue!!)
+            val defaultBitrate = DisplayChoiceLists.recommendedBitrate(
+                resValue!!, fpsValue!!, DisplayChoiceLists.nativeSize(requireActivity(), getTargetDisplay())
+            )
             val bitratePreference = findPreference<SeekBarPreference>(PreferenceConfiguration.BITRATE_PREF_STRING)
             if (bitratePreference != null) {
                 bitratePreference.setProgress(defaultBitrate)
@@ -1320,7 +1725,10 @@ class StreamSettings : AppCompatActivity() {
         }
 
         override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+            settingsChoiceViewDestroyed = false
             val view = super.onCreateView(inflater, container, savedInstanceState)
+            // Keep visibility changes stable while dependent settings are inserted or removed.
+            listView?.itemAnimator = null
             // 确保列表背景透明
             view.setBackgroundColor(Color.TRANSPARENT)
 
@@ -1334,6 +1742,16 @@ class StreamSettings : AppCompatActivity() {
             return view
         }
 
+        override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+            super.onViewCreated(view, savedInstanceState)
+            // MediaCodecList 枚举走 mediaserver binder IPC,放到 IO 线程探测;
+            // 绑定视图生命周期,设置页视图销毁时协程自动取消。
+            viewLifecycleOwner.lifecycleScope.launch {
+                val hasMtk = withContext(Dispatchers.IO) { MediaCodecHelper.hasMediaTekDecoder() }
+                updateRuntimeVisibility(findPreference("checkbox_force_mtk_max_operating_rate"), hasMtk)
+            }
+        }
+
         @Deprecated("Deprecated in Java")
         override fun onActivityCreated(savedInstanceState: Bundle?) {
             @Suppress("DEPRECATION")
@@ -1343,7 +1761,16 @@ class StreamSettings : AppCompatActivity() {
             if (activity == null || activity !is StreamSettings) return
 
             val settingsActivity = activity
-            rebuildCategoryList()
+            // Ignore finite expansion counts restored from an older version's saved hierarchy.
+            removeExpansionLimits(preferenceScreen)
+            applySearchFilter(settingsActivity.searchInput?.text?.toString().orEmpty())
+            listView.viewTreeObserver.addOnWindowFocusChangeListener(navigationWindowFocusListener)
+            activeSettingsScreenKey?.let { key ->
+                findPreference<PreferenceScreen>(key)?.let { screen ->
+                    settingsActivity.showDetailSettings(this, screen.title ?: "")
+                }
+            }
+            restoreNavigationFocus()
 
             // 添加滚动监听
             Handler(Looper.getMainLooper()).post {
@@ -1351,6 +1778,28 @@ class StreamSettings : AppCompatActivity() {
                 if (recyclerView != null) {
                     setupScrollListener(recyclerView, settingsActivity)
                 }
+            }
+            val pendingKey = savedInstanceState?.getString(MULTI_CHOICE_KEY)
+            if (pendingKey != null) {
+                val draft = MultiChoiceDraft(pendingKey,
+                    savedInstanceState.getStringArrayList(MULTI_CHOICE_VALUES).orEmpty().toSet(),
+                    savedInstanceState.getBoolean(MULTI_CHOICE_CHANGED))
+                listView?.post {
+                    if (isAdded && !settingsChoiceViewDestroyed) {
+                        findPreference<MultiSelectListPreference>(pendingKey)?.let { showMultiChoiceSheet(it, draft) }
+                    }
+                }
+            }
+        }
+
+        override fun onSaveInstanceState(outState: Bundle) {
+            super.onSaveInstanceState(outState)
+            outState.putAll(saveNavigationState())
+            outState.putString(DIALOG_RETURN_KEY, dialogReturnPreferenceKey)
+            multiChoiceDraft?.let { draft ->
+                outState.putString(MULTI_CHOICE_KEY, draft.key)
+                outState.putStringArrayList(MULTI_CHOICE_VALUES, ArrayList(draft.values))
+                outState.putBoolean(MULTI_CHOICE_CHANGED, draft.changed)
             }
         }
 
@@ -1372,8 +1821,14 @@ class StreamSettings : AppCompatActivity() {
             SettingsVisibilityController(
                 screenProvider = { preferenceScreen },
                 onCategoryEligibilityChanged = { rebuildCategoryList() },
+                onSearchResultClick = { screen, target, resultKey ->
+                    searchReturnPreferenceKey = resultKey
+                    openSettingsScreen(screen.key, target.key)
+                },
             )
         }
+        private var pendingCategoryRevealKey: String? = null
+        private var revealAfterListRebuild = false
 
         private val modeStore by lazy {
             LegacySettingsModeStore(
@@ -1381,14 +1836,67 @@ class StreamSettings : AppCompatActivity() {
             )
         }
 
+        /**
+         * XML 里的普通分类换成会在绑定后自己挂点击的分类。
+         * 外部补挂会被 Preference 的重绑清掉，标题命中时整组重绑，点击就丢了。
+         */
+        private fun replaceSearchableCategories(group: PreferenceGroup) {
+            val pending = ArrayList<PreferenceCategory>()
+            for (index in 0 until group.preferenceCount) {
+                val category = group.getPreference(index) as? PreferenceCategory ?: continue
+                if (category !is SearchablePreferenceCategory) pending.add(category)
+            }
+            for (category in pending) {
+                val order = category.order
+                val children = ArrayList<androidx.preference.Preference>()
+                for (index in 0 until category.preferenceCount) children.add(category.getPreference(index))
+                category.removeAll()
+                group.removePreference(category)
+
+                val replacement = SearchablePreferenceCategory(requireContext())
+                replacement.key = category.key
+                if (category.key == "category_crown_features") {
+                    replacement.infoClickHandler = { (activity as? StreamSettings)?.showCrownInfo() }
+                }
+                replacement.title = category.title
+                replacement.summary = category.summary
+                replacement.layoutResource = category.layoutResource
+                replacement.isVisible = category.isVisible
+                replacement.isIconSpaceReserved = category.isIconSpaceReserved
+                replacement.order = order
+                group.addPreference(replacement)
+                children.forEach { child ->
+                    replacement.addPreference(child)
+                    if (child is PreferenceGroup) replaceSearchableCategories(child)
+                }
+            }
+        }
+
+        private fun updateSearchCategoryActions(group: PreferenceGroup) {
+            for (index in 0 until group.preferenceCount) {
+                val child = group.getPreference(index)
+                if (child is SearchablePreferenceCategory) {
+                    val wasOpenable = child.searchOpenHandler != null
+                    child.searchOpenHandler = if (activeSettingsScreenKey == null && group === preferenceScreen && visibilityController.isSearching()) {
+                        { openCategoryFromSearch(it) }
+                    } else {
+                        null
+                    }
+                    if (wasOpenable != (child.searchOpenHandler != null)) child.refreshSearchAction()
+                }
+                if (child is PreferenceGroup) updateSearchCategoryActions(child)
+            }
+        }
+
         private fun rebuildCategoryList() {
             val settingsActivity = activity as? StreamSettings ?: return
             val screen = preferenceScreen ?: return
             categoryList.clear()
             val items = ArrayList<CategoryItem>()
-            for (i in 0 until screen.preferenceCount) {
+            // PreferenceGroupAdapter sorts on its next UI pass; keep the sidebar in the same order now.
+            for (i in (0 until screen.preferenceCount).sortedBy { screen.getPreference(it).order }) {
                 val category = screen.getPreference(i) as? PreferenceCategory ?: continue
-                val eligible = visibilityController.isRuntimeVisible(category)
+                val eligible = visibilityController.isListed(category)
                 val title = category.title?.toString() ?: continue
                 if (!eligible) continue
                 val key = category.key ?: "category_$i"
@@ -1397,6 +1905,10 @@ class StreamSettings : AppCompatActivity() {
             }
             categoryPositionsValid = false
             settingsActivity.onCategoriesLoaded(items)
+            if (revealAfterListRebuild) {
+                revealAfterListRebuild = false
+                listView?.post { revealPendingCategory() }
+            }
         }
 
         private fun updateRuntimeVisibility(preference: Preference?, visible: Boolean) {
@@ -1404,11 +1916,68 @@ class StreamSettings : AppCompatActivity() {
         }
 
         /**
-         * 应用搜索过滤。空查询恢复全部可见性 + 原始折叠状态；
-         * 非空查询仅显示匹配的项，匹配类的整组也展开。
+         * 应用搜索过滤。空查询恢复全部运行时可见性；
+         * 非空查询匹配标题、说明和下拉选项文案。分类名命中时显示整组。
          */
         fun applySearchFilter(query: String) {
-            visibilityController.applySearch(query)
+            val revealLanguage = visibilityController.applySearch(query)
+            if (query.isBlank()) refreshSettingsPresentation("list_fec_mode")
+            preferenceScreen?.let { updateSearchCategoryActions(it) }
+            refreshSearchPresentation()
+            if (revealLanguage && activeSettingsScreenKey == null) {
+                // Keep input focus while showing the first result even from a scrolled list.
+                (listView?.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(0, 0)
+                (activity as? StreamSettings)?.updateSelectedCategory(0)
+            }
+        }
+
+        /**
+         * 退出搜索并回到这个分类的完整内容。分类标题上的「在分类中查看」走这里，
+         * 设置项本身的点击仍然直接修改。
+         */
+        fun openCategoryFromSearch(categoryKey: String) {
+            pendingCategoryRevealKey = categoryKey
+            revealAfterListRebuild = true
+            (activity as? StreamSettings)?.clearSearchQuery()
+        }
+
+        /** 上一轮各 List/MultiSelect 行的「包含：…」备注，用于跳过没变化的行。 */
+        private val lastSearchNotes = IdentityHashMap<Preference, String?>()
+
+        @SuppressLint("RestrictedApi")
+        private fun refreshSearchPresentation() {
+            val adapter = listView?.adapter as? PreferenceGroupAdapter ?: return
+            for (index in 0 until adapter.itemCount) {
+                val preference = adapter.getItem(index)
+                when {
+                    // setSummary 内部会 notifyChanged，只重建即可，避免双重刷新
+                    preference is IconListPreference -> preference.refreshSearchMatchNote()
+                    preference is ListPreference || preference is MultiSelectListPreference -> {
+                        // 备注有变化才重绑；其余行不因每次按键全量刷新
+                        val note = searchMatchNote(preference)
+                        if (lastSearchNotes[preference] != note) {
+                            lastSearchNotes[preference] = note
+                            adapter.notifyItemChanged(index)
+                        }
+                    }
+                }
+            }
+        }
+
+        private fun revealPendingCategory() {
+            val categoryKey = pendingCategoryRevealKey ?: return
+            if (visibilityController.isSearching()) return
+            pendingCategoryRevealKey = null
+            val index = categoryList.indexOfFirst { it.key == categoryKey }
+            if (index < 0) return
+            scrollToCategoryAtIndex(index)
+            (activity as? StreamSettings)?.updateSelectedCategory(index)
+            listView?.post {
+                if (!isAdded) return@post
+                val position = findAdapterPositionForPreference(categoryList.getOrNull(index))
+                val holder = if (position >= 0) listView?.findViewHolderForAdapterPosition(position) else null
+                holder?.itemView?.startAnimation(AnimationUtils.loadAnimation(requireContext(), R.anim.settings_category_reveal))
+            }
         }
 
         /**
@@ -1418,33 +1987,38 @@ class StreamSettings : AppCompatActivity() {
          * SummaryProvider 是按需调用的，所以即便后续动态 setEntries() 也能拿到最新值。
          */
         private fun applyListPreferenceCurrentValueSummary(group: PreferenceGroup) {
-            val accent = ContextCompat.getColor(group.context, R.color.ui_shell_accent)
             val valueText = ContextCompat.getColor(group.context, R.color.ui_shell_text_primary)
             val disabledAccent = ContextCompat.getColor(group.context, R.color.ui_shell_text_disabled_primary)
-            applyHighlightedSummariesRecursively(group, accent, valueText, disabledAccent)
+            applyHighlightedSummariesRecursively(group, valueText, disabledAccent)
         }
 
         private fun applyHighlightedSummariesRecursively(
                 group: PreferenceGroup,
-                accent: Int,
                 valueText: Int,
                 disabledAccent: Int
         ) {
             for (i in 0 until group.preferenceCount) {
                 val child = group.getPreference(i)
                 when {
-                    child is PreferenceGroup -> applyHighlightedSummariesRecursively(child, accent, valueText, disabledAccent)
+                    child is PreferenceGroup -> applyHighlightedSummariesRecursively(child, valueText, disabledAccent)
                     // IconListPreference 自己重写 setSummary 维护 "(当前：xxx)"，
-                    // 装 SummaryProvider 会与其 super.setSummary 调用互斥，跳过。
-                    child is IconListPreference -> Unit
-                    child is ListPreference -> applyHighlightedSummary(child, accent, valueText, disabledAccent) {
+                    // 装 SummaryProvider 会与其 super.setSummary 调用互斥。
+                    // 命中说明改由它在拼接时询问，避免被当成新的原始说明保存。
+                    child is IconListPreference -> child.searchMatchNoteProvider = { searchMatchNote(child) }
+                    child is DisplayChoicePreference -> applyHighlightedSummary(child, valueText, disabledAccent) {
+                        it.currentLabel
+                    }
+                    child is ListPreference -> applyHighlightedSummary(child, valueText, disabledAccent) {
                         val entry = it.entry?.toString()
                         if (entry.isNullOrBlank()) "—" else entry
                     }
-                    child is SeekBarPreference -> applyHighlightedSummary(child, accent, valueText, disabledAccent) {
+                    child is SeekBarPreference -> applyHighlightedSummary(child, valueText, disabledAccent) {
                         val display = it.formatDisplayValue(it.currentValue)
                         val suffix = it.suffix?.takeIf { s -> s.isNotBlank() }
                         if (suffix != null) "$display $suffix" else display
+                    }
+                    child is MultiSelectListPreference -> applyHighlightedSummary(child, valueText, disabledAccent) {
+                        selectedMultiSelectLabels(it)
                     }
                 }
             }
@@ -1457,7 +2031,6 @@ class StreamSettings : AppCompatActivity() {
          */
         private inline fun <reified T : Preference> applyHighlightedSummary(
                 pref: T,
-                accent: Int,
                 valueText: Int,
                 disabledAccent: Int,
                 crossinline currentValueProvider: (T) -> String
@@ -1465,7 +2038,6 @@ class StreamSettings : AppCompatActivity() {
             val originalSummary = pref.summary?.toString()?.takeIf { it.isNotBlank() }
             applyHighlightedSummary(
                 pref,
-                accent,
                 valueText,
                 disabledAccent,
                 currentValueProvider,
@@ -1474,7 +2046,6 @@ class StreamSettings : AppCompatActivity() {
 
         private inline fun <reified T : Preference> applyHighlightedSummary(
                 pref: T,
-                accent: Int,
                 valueText: Int,
                 disabledAccent: Int,
                 crossinline currentValueProvider: (T) -> String,
@@ -1486,7 +2057,7 @@ class StreamSettings : AppCompatActivity() {
                 val markerStart = builder.length
                 builder.append('●')
                 builder.setSpan(
-                        ForegroundColorSpan(if (p.isEnabled) accent else disabledAccent),
+                        ForegroundColorSpan(if (p.isEnabled) UiHelper.accentColor(requireActivity()) else disabledAccent),
                         markerStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                 builder.append(' ')
                 val valueStart = builder.length
@@ -1501,60 +2072,41 @@ class StreamSettings : AppCompatActivity() {
                 if (description != null) {
                     builder.append('\n').append(description)
                 }
+                searchMatchNote(p)?.let { note ->
+                    val noteStart = builder.length
+                    builder.append('\n').append(note)
+                    builder.setSpan(
+                        ForegroundColorSpan(UiHelper.accentColor(requireActivity())),
+                        noteStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    builder.setSpan(
+                        StyleSpan(Typeface.BOLD),
+                        noteStart, builder.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
                 builder
             }
         }
 
-        /**
-         * 查询全部高级配置档案，返回 id->name 映射。
-         * 供 export / merge / import-refresh 三处复用。
-         */
-        private fun loadConfigMap(helper: SuperConfigDatabaseHelper): MutableMap<String, String> {
-            val map = LinkedHashMap<String, String>()
-            for (id in helper.queryAllConfigIds()) {
-                val name = helper.queryConfigAttribute(
-                        id, PageConfigController.COLUMN_STRING_CONFIG_NAME, "default") as String
-                map[id.toString()] = name
-            }
-            return map
-        }
-
-        private fun openConfigDocument(requestCode: Int) {
-            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
-            intent.addCategory(Intent.CATEGORY_OPENABLE)
-            intent.type = "*/*"
-            @Suppress("DEPRECATION")
-            startActivityForResult(intent, requestCode)
-        }
-
-        private fun createConfigDocument(fileName: String) {
-            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
-            intent.addCategory(Intent.CATEGORY_OPENABLE)
-            intent.type = "*/*"
-            intent.putExtra(Intent.EXTRA_TITLE, "$fileName.mdat")
-            @Suppress("DEPRECATION")
-            startActivityForResult(intent, 1)
-        }
-
-        private fun createCrownShareDocument(fileName: String) {
-            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
-            intent.addCategory(Intent.CATEGORY_OPENABLE)
-            intent.type = "application/json"
-            intent.putExtra(Intent.EXTRA_TITLE, CrownProfileShareManager.suggestedFileName(fileName))
-            @Suppress("DEPRECATION")
-            startActivityForResult(intent, REQUEST_CODE_CREATE_CROWN_SHARE)
-        }
-
-        private fun openCrownShareDocument() {
-            val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
-            intent.addCategory(Intent.CATEGORY_OPENABLE)
-            intent.type = "*/*"
-            intent.putExtra(
-                Intent.EXTRA_MIME_TYPES,
-                arrayOf("application/json", "text/json", "text/plain", "application/octet-stream")
+        /** 多选没有「当前值」行，搜索时用已选项顶上，避免说明只剩命中备注。 */
+        private fun selectedMultiSelectLabels(preference: MultiSelectListPreference): String {
+            val selected = preference.values ?: emptySet()
+            val labels = preference.entryValues
+                ?.mapIndexedNotNull { index, value ->
+                    preference.entries?.getOrNull(index)?.takeIf { selected.contains(value.toString()) }
+                }
+                .orEmpty()
+            return if (labels.isEmpty()) "—" else labels.joinToString(
+                getString(R.string.settings_search_match_separator)
             )
-            @Suppress("DEPRECATION")
-            startActivityForResult(intent, REQUEST_CODE_OPEN_CROWN_SHARE)
+        }
+
+        private fun searchMatchNote(preference: Preference): String? {
+            if (activeSettingsScreenKey != null || !visibilityController.isSearching()) return null
+            val matches = visibilityController.matchedDropdownLabels(preference)
+            if (matches.isEmpty()) return null
+            return getString(
+                R.string.settings_search_contains,
+                matches.joinToString(getString(R.string.settings_search_match_separator))
+            )
         }
 
         private fun createSyncDocument() {
@@ -1602,7 +2154,14 @@ class StreamSettings : AppCompatActivity() {
                 ?: throw IOException("Unable to open output stream")
         }
 
+        /** Binds backup, sync and reset actions, then refreshes their directory and status summaries. */
         private fun setupConfigSyncPreferences() {
+            findPreference<Preference>(ResetSettingsDialogFragment.TAG)?.setOnPreferenceClickListener {
+                if (parentFragmentManager.findFragmentByTag(ResetSettingsDialogFragment.TAG) == null) {
+                    ResetSettingsDialogFragment().showNow(parentFragmentManager, ResetSettingsDialogFragment.TAG)
+                }
+                true
+            }
             findPreference<Preference>("config_sync_export")?.setOnPreferenceClickListener {
                 exportConfigSyncPackage()
                 true
@@ -2221,659 +2780,6 @@ class StreamSettings : AppCompatActivity() {
                 .showStyled()
         }
 
-        private fun showCrownConfigManagementDialog() {
-            val options = arrayOf(
-                    getString(R.string.crown_store_action_browse),
-                    getString(R.string.crown_store_action_publish),
-                    getString(R.string.crown_share_action_import),
-                    getString(R.string.crown_share_action_import_url),
-                    getString(R.string.crown_share_action_export),
-                    getString(R.string.crown_config_action_import_legacy),
-                    getString(R.string.crown_config_action_export_legacy),
-                    getString(R.string.crown_config_action_merge)
-            )
-
-            AlertDialog.Builder(requireActivity(), R.style.AppDialogStyle)
-                    .setTitle(R.string.title_crown_config_management)
-                    .setItems(options) { _, which ->
-                        when (which) {
-                            0 -> openCrownStore()
-                            1 -> showCrownStorePublishProfileDialog()
-                            2 -> openCrownShareDocument()
-                            3 -> showCrownShareUrlImportDialog()
-                            4 -> showCrownShareExportConfigDialog()
-                            5 -> openConfigDocument(2)
-                            6 -> showCrownExportConfigDialog()
-                            7 -> showCrownMergeConfigDialog()
-                        }
-                    }
-                    .showStyledChoiceList()
-        }
-
-        private fun showCrownShareExportConfigDialog() {
-            val helper = SuperConfigDatabaseHelper(context)
-            val configMap = loadConfigMap(helper)
-            if (configMap.isEmpty()) {
-                Toast.makeText(context, R.string.crown_config_no_profiles, Toast.LENGTH_SHORT).show()
-                return
-            }
-
-            val ids = configMap.keys.toTypedArray()
-            val names = configMap.values.toTypedArray<CharSequence>()
-            AlertDialog.Builder(requireActivity(), R.style.AppDialogStyle)
-                    .setTitle(R.string.crown_share_action_export)
-                    .setItems(names) { _, which ->
-                        val id = ids[which]
-                        val profileName = configMap[id] ?: "Crown Profile"
-                        val payload = helper.exportConfig(id.toLong())
-                        try {
-                            pendingCrownShareExportString = CrownProfileShareManager.createBundle(
-                                profileName = profileName,
-                                payload = payload,
-                                metadata = currentCrownShareExportMetadata()
-                            )
-                            createCrownShareDocument(profileName)
-                        } catch (e: Exception) {
-                            Log.e("CrownShare", "Failed to export Crown share package", e)
-                            Toast.makeText(context, R.string.toast_crown_share_export_failed, Toast.LENGTH_LONG).show()
-                        }
-                    }
-                    .showStyledChoiceList()
-        }
-
-        private fun currentCrownShareExportMetadata(): CrownProfileShareManager.ExportMetadata {
-            val ctx = requireContext()
-            val packageInfo = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
-            val versionCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                packageInfo.longVersionCode
-            } else {
-                @Suppress("DEPRECATION")
-                packageInfo.versionCode.toLong()
-            }
-            return CrownProfileShareManager.ExportMetadata(
-                packageName = ctx.packageName,
-                appVersionCode = versionCode,
-                appVersionName = packageInfo.versionName ?: "",
-                layoutBasis = currentLayoutBasis()
-            )
-        }
-
-        private fun currentLayoutBasis(): CrownProfileShareManager.LayoutBasis {
-            val metrics = resources.displayMetrics
-            val orientation = when (resources.configuration.orientation) {
-                Configuration.ORIENTATION_LANDSCAPE -> "landscape"
-                Configuration.ORIENTATION_PORTRAIT -> "portrait"
-                else -> "unknown"
-            }
-            return CrownProfileShareManager.LayoutBasis(
-                widthPx = metrics.widthPixels,
-                heightPx = metrics.heightPixels,
-                densityDpi = metrics.densityDpi,
-                density = metrics.density,
-                orientation = orientation
-            )
-        }
-
-        private fun handleCrownShareExportResult(data: Intent?) {
-            val uri = data?.data ?: return
-            try {
-                writeDocumentText(uri, pendingCrownShareExportString)
-                Toast.makeText(context, R.string.toast_crown_share_export_success, Toast.LENGTH_SHORT).show()
-            } catch (e: IOException) {
-                Log.e("CrownShare", "Failed to write Crown share package", e)
-                Toast.makeText(context, R.string.toast_crown_share_export_failed, Toast.LENGTH_LONG).show()
-            }
-        }
-
-        private fun handleCrownShareImportResult(data: Intent?) {
-            val uri = data?.data ?: return
-            try {
-                val importText = readDocumentText(uri)
-                val importedProfile = CrownProfileShareManager.parseImportText(importText)
-                pendingCrownShareImport = importedProfile
-                showCrownShareImportPreview(importedProfile)
-            } catch (e: Exception) {
-                Log.e("CrownShare", "Failed to read Crown share package", e)
-                Toast.makeText(context, R.string.toast_crown_share_import_failed, Toast.LENGTH_LONG).show()
-            }
-        }
-
-        private fun openCrownStore() {
-            val appContext = requireContext().applicationContext
-            Toast.makeText(context, R.string.toast_crown_store_loading, Toast.LENGTH_SHORT).show()
-            thread(name = "CrownStoreIndex") {
-                val result = runCatching {
-                    val indexText = downloadRemoteText(CROWN_STORE_INDEX_URL, CROWN_STORE_MAX_INDEX_BYTES)
-                    CrownProfileShareManager.parseStoreIndex(indexText)
-                }
-
-                Handler(Looper.getMainLooper()).post {
-                    if (!isAdded) return@post
-                    result
-                            .onSuccess { profiles ->
-                                if (profiles.isEmpty()) {
-                                    Toast.makeText(
-                                            appContext,
-                                            R.string.toast_crown_store_empty,
-                                            Toast.LENGTH_LONG
-                                    ).show()
-                                } else {
-                                    showCrownStoreDialog(profiles)
-                                }
-                            }
-                            .onFailure {
-                                Log.e("CrownStore", "Failed to load Crown profile store", it)
-                                Toast.makeText(
-                                        appContext,
-                                        R.string.toast_crown_store_failed,
-                                        Toast.LENGTH_LONG
-                                ).show()
-                            }
-                }
-            }
-        }
-
-        private fun showCrownStoreDialog(profiles: List<CrownProfileShareManager.StoreProfile>) {
-            val labels = profiles.map { crownStoreProfileLabel(it) }.toTypedArray<CharSequence>()
-            AlertDialog.Builder(requireActivity(), R.style.AppDialogStyle)
-                    .setTitle(R.string.crown_store_action_browse)
-                    .setItems(labels) { _, which ->
-                        val profile = profiles[which]
-                        val profileUrl = try {
-                            CrownProfileShareManager.resolveStoreProfileUrl(CROWN_STORE_INDEX_URL, profile.url)
-                        } catch (e: Exception) {
-                            Log.e("CrownStore", "Invalid Crown store profile URL", e)
-                            Toast.makeText(context, R.string.toast_crown_store_profile_failed, Toast.LENGTH_LONG).show()
-                            return@setItems
-                        }
-                        importCrownShareFromUrl(
-                                profileUrl,
-                                sourceLabelOverride = getString(R.string.crown_store_source_label, profile.name),
-                                failureToastRes = R.string.toast_crown_store_profile_failed
-                        )
-                    }
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .showStyledChoiceList()
-        }
-
-        private fun crownStoreProfileLabel(profile: CrownProfileShareManager.StoreProfile): String {
-            val details = arrayOf(profile.game, profile.author)
-                    .filter { it.isNotBlank() }
-                    .joinToString(" - ")
-            return buildString {
-                append(profile.name)
-                if (details.isNotBlank()) {
-                    append('\n')
-                    append(details)
-                }
-                if (profile.summary.isNotBlank()) {
-                    append('\n')
-                    append(profile.summary)
-                }
-            }
-        }
-
-        private fun showCrownStorePublishProfileDialog() {
-            val ctx = requireContext()
-            if (!GitHubStarVerifier.isConfigured()) {
-                Toast.makeText(ctx, R.string.toast_developer_oauth_unconfigured, Toast.LENGTH_LONG).show()
-                return
-            }
-
-            val accessToken = PreferenceManager.getDefaultSharedPreferences(ctx)
-                    .getString(DeveloperUnlockSettings.PREF_ACCESS_TOKEN, null)
-            val prefs = PreferenceManager.getDefaultSharedPreferences(ctx)
-            if (accessToken.isNullOrBlank() ||
-                    !DeveloperUnlockSettings.hasAccessTokenScope(
-                            prefs,
-                            GitHubStarVerifier.OAuthScope.CROWN_STORE_PUBLISH
-                    )) {
-                showCrownStoreGitHubAuthorizationRequiredDialog(clearSavedToken = false)
-                return
-            }
-
-            val helper = SuperConfigDatabaseHelper(context)
-            val configMap = loadConfigMap(helper)
-            if (configMap.isEmpty()) {
-                Toast.makeText(context, R.string.crown_config_no_profiles, Toast.LENGTH_SHORT).show()
-                return
-            }
-
-            val ids = configMap.keys.toTypedArray()
-            val names = configMap.values.toTypedArray<CharSequence>()
-            AlertDialog.Builder(requireActivity(), R.style.AppDialogStyle)
-                    .setTitle(R.string.crown_store_action_publish)
-                    .setItems(names) { _, which ->
-                        showCrownStorePublishMetadataDialog(ids[which], configMap[ids[which]] ?: "Crown Profile")
-                    }
-                    .showStyledChoiceList()
-        }
-
-        private fun showCrownStorePublishMetadataDialog(configId: String, defaultName: String) {
-            val prefs = PreferenceManager.getDefaultSharedPreferences(requireContext())
-            val defaultAuthor = prefs.getString(DeveloperUnlockSettings.PREF_USER_LOGIN, null).orEmpty()
-            val nameInput = crownStorePublishInput(defaultName, R.string.hint_crown_store_profile_name)
-            val gameInput = crownStorePublishInput("", R.string.hint_crown_store_game)
-            val authorInput = crownStorePublishInput(defaultAuthor, R.string.hint_crown_store_author)
-            val tagsInput = crownStorePublishInput("", R.string.hint_crown_store_tags)
-            val summaryInput = crownStorePublishInput("", R.string.hint_crown_store_summary).apply {
-                setSingleLine(false)
-                minLines = 2
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            }
-
-            val container = LinearLayout(requireContext()).apply {
-                orientation = LinearLayout.VERTICAL
-                val inset = (24 * resources.displayMetrics.density).toInt()
-                setPadding(inset, 0, inset, 0)
-                addCrownStorePublishField(R.string.label_crown_store_profile_name, nameInput)
-                addCrownStorePublishField(R.string.label_crown_store_game, gameInput)
-                addCrownStorePublishField(R.string.label_crown_store_author, authorInput)
-                addCrownStorePublishField(R.string.label_crown_store_tags, tagsInput)
-                addCrownStorePublishField(R.string.label_crown_store_summary, summaryInput)
-            }
-
-            val dialog = AlertDialog.Builder(requireActivity(), R.style.AppDialogStyle)
-                    .setTitle(R.string.title_crown_store_publish_metadata)
-                    .setMessage(R.string.message_crown_store_publish_metadata)
-                    .setView(container)
-                    .setPositiveButton(R.string.crown_store_action_publish, null)
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .create()
-            dialog.setOnShowListener {
-                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                    val profileName = nameInput.text?.toString().orEmpty().trim()
-                    if (profileName.isBlank()) {
-                        nameInput.error = getString(R.string.hint_crown_store_profile_name)
-                        return@setOnClickListener
-                    }
-
-                    val game = gameInput.text?.toString().orEmpty().trim()
-                    val author = authorInput.text?.toString().orEmpty().trim()
-                    val summary = summaryInput.text?.toString().orEmpty().trim()
-                    val tags = tagsInput.text?.toString().orEmpty()
-                            .split(Regex("[,\\s\\uFF0C]+"))
-                            .map { it.trim() }
-                            .filter { it.isNotBlank() }
-                            .distinct()
-
-                    try {
-                        val payload = SuperConfigDatabaseHelper(context).exportConfig(configId.toLong())
-                        val bundle = CrownProfileShareManager.createBundle(
-                                profileName = profileName,
-                                payload = payload,
-                                metadata = currentCrownShareExportMetadata(),
-                                displayMetadata = CrownProfileShareManager.BundleDisplayMetadata(
-                                        summary = summary,
-                                        authorName = author,
-                                        gameName = game,
-                                        tags = tags
-                                )
-                        )
-                        dialog.dismiss()
-                        publishCrownStoreProfile(
-                                GitHubCrownProfileStorePublisher.PublishRequest(
-                                        profileName = profileName,
-                                        summary = summary,
-                                        author = author,
-                                        game = game,
-                                        tags = tags,
-                                        bundleJson = bundle
-                                )
-                        )
-                    } catch (e: Exception) {
-                        Log.e("CrownStore", "Failed to prepare Crown Store profile", e)
-                        Toast.makeText(context, R.string.toast_crown_store_publish_failed, Toast.LENGTH_LONG).show()
-                    }
-                }
-            }
-            showStyledDialog(dialog)
-        }
-
-        private fun crownStorePublishInput(value: String, hintRes: Int): EditText {
-            return EditText(requireContext()).apply {
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-                setSingleLine(true)
-                setText(value)
-                hint = getString(hintRes)
-            }
-        }
-
-        private fun LinearLayout.addCrownStorePublishField(labelRes: Int, input: EditText) {
-            addView(TextView(context).apply {
-                text = getString(labelRes)
-            })
-            addView(input)
-        }
-
-        private fun publishCrownStoreProfile(request: GitHubCrownProfileStorePublisher.PublishRequest) {
-            val appContext = requireContext().applicationContext
-            val accessToken = PreferenceManager.getDefaultSharedPreferences(appContext)
-                    .getString(DeveloperUnlockSettings.PREF_ACCESS_TOKEN, null)
-            val prefs = PreferenceManager.getDefaultSharedPreferences(appContext)
-            if (accessToken.isNullOrBlank() ||
-                    !DeveloperUnlockSettings.hasAccessTokenScope(
-                            prefs,
-                            GitHubStarVerifier.OAuthScope.CROWN_STORE_PUBLISH
-                    )) {
-                showCrownStoreGitHubAuthorizationRequiredDialog(clearSavedToken = false)
-                return
-            }
-
-            Toast.makeText(context, R.string.toast_crown_store_publish_started, Toast.LENGTH_LONG).show()
-            thread(name = "CrownStorePublish") {
-                val result = runCatching {
-                    GitHubCrownProfileStorePublisher.publish(accessToken, request)
-                }
-
-                Handler(Looper.getMainLooper()).post {
-                    if (!isAdded) return@post
-                    result
-                            .onSuccess { publishResult ->
-                                showCrownStorePublishSuccessDialog(publishResult)
-                            }
-                            .onFailure { error ->
-                                Log.e("CrownStore", "Failed to publish Crown Store profile", error)
-                                if (error is GitHubCrownProfileStorePublisher.GitHubCrownStoreException &&
-                                        error.authorizationFailure) {
-                                    showCrownStoreGitHubAuthorizationRequiredDialog(clearSavedToken = true)
-                                } else {
-                                    Toast.makeText(
-                                            appContext,
-                                            getString(
-                                                    R.string.toast_crown_store_publish_failed_with_error,
-                                                    error.message ?: error.javaClass.simpleName
-                                            ),
-                                            Toast.LENGTH_LONG
-                                    ).show()
-                                }
-                            }
-                }
-            }
-        }
-
-        private fun showCrownStoreGitHubAuthorizationRequiredDialog(clearSavedToken: Boolean) {
-            val ctx = requireContext()
-            if (clearSavedToken) {
-                PreferenceManager.getDefaultSharedPreferences(ctx).edit {
-                    remove(DeveloperUnlockSettings.PREF_ACCESS_TOKEN)
-                    remove(DeveloperUnlockSettings.PREF_ACCESS_TOKEN_SCOPE)
-                    remove(DeveloperUnlockSettings.PREF_UNLOCKED)
-                    remove(DeveloperUnlockSettings.PREF_VERIFIED_AT_MS)
-                }
-                refreshDeveloperFeatureGateState()
-            }
-
-            AlertDialog.Builder(requireActivity(), R.style.AppDialogStyle)
-                    .setTitle(R.string.title_crown_store_github_authorization)
-                    .setMessage(
-                            if (clearSavedToken) {
-                                R.string.message_crown_store_github_reauthorization_required
-                            } else {
-                                R.string.message_crown_store_github_authorization_required
-                            }
-                    )
-                    .setPositiveButton(R.string.action_crown_store_authorize_github) { _, _ ->
-                        startDeveloperUnlockVerification(GitHubStarVerifier.OAuthScope.CROWN_STORE_PUBLISH)
-                    }
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .showStyled()
-        }
-
-        private fun showCrownStorePublishSuccessDialog(result: GitHubCrownProfileStorePublisher.PublishResult) {
-            AlertDialog.Builder(requireActivity(), R.style.AppDialogStyle)
-                    .setTitle(R.string.title_crown_store_publish_success)
-                    .setMessage(
-                            getString(
-                                    R.string.message_crown_store_publish_success,
-                                    result.profilePath,
-                                    result.pullRequestUrl
-                            )
-                    )
-                    .setPositiveButton(R.string.action_open_pull_request) { _, _ ->
-                        openDeveloperUrl(result.pullRequestUrl)
-                    }
-                    .setNegativeButton(android.R.string.ok, null)
-                    .showStyled()
-        }
-
-        private fun showCrownShareUrlImportDialog() {
-            val input = EditText(requireContext()).apply {
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-                setSingleLine(true)
-                hint = getString(R.string.hint_crown_share_import_url)
-            }
-            val container = LinearLayout(requireContext()).apply {
-                orientation = LinearLayout.VERTICAL
-                val inset = (24 * resources.displayMetrics.density).toInt()
-                setPadding(inset, 0, inset, 0)
-                addView(input)
-            }
-
-            val dialog = AlertDialog.Builder(requireActivity(), R.style.AppDialogStyle)
-                    .setTitle(R.string.crown_share_action_import_url)
-                    .setMessage(R.string.message_crown_share_import_url)
-                    .setView(container)
-                    .setPositiveButton(R.string.crown_share_action_import, null)
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .create()
-            dialog.setOnShowListener {
-                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                    val url = input.text?.toString().orEmpty().trim()
-                    if (url.isBlank()) {
-                        input.error = getString(R.string.hint_crown_share_import_url)
-                        return@setOnClickListener
-                    }
-                    dialog.dismiss()
-                    importCrownShareFromUrl(url)
-                }
-                input.requestFocus()
-                dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
-            }
-            showStyledDialog(dialog)
-        }
-
-        private fun importCrownShareFromUrl(
-            url: String,
-            sourceLabelOverride: String? = null,
-            failureToastRes: Int = R.string.toast_crown_share_url_failed
-        ) {
-            val normalizedUrl = url.trim()
-            if (!normalizedUrl.startsWith("https://", ignoreCase = true) &&
-                    !normalizedUrl.startsWith("http://", ignoreCase = true)) {
-                Toast.makeText(context, R.string.toast_crown_share_url_invalid, Toast.LENGTH_LONG).show()
-                return
-            }
-
-            val appContext = requireContext().applicationContext
-            Toast.makeText(context, R.string.toast_crown_share_url_loading, Toast.LENGTH_SHORT).show()
-            thread(name = "CrownShareUrlImport") {
-                val result = runCatching {
-                    val importText = downloadRemoteText(normalizedUrl, CROWN_SHARE_MAX_DOWNLOAD_BYTES)
-                    CrownProfileShareManager.parseImportText(importText)
-                        .copy(sourceLabel = sourceLabelOverride ?: crownShareSourceLabel(normalizedUrl))
-                }
-
-                Handler(Looper.getMainLooper()).post {
-                    if (!isAdded) return@post
-                    result
-                            .onSuccess { importedProfile ->
-                                pendingCrownShareImport = importedProfile
-                                showCrownShareImportPreview(importedProfile)
-                            }
-                            .onFailure {
-                                Log.e("CrownShare", "Failed to import Crown share package from URL", it)
-                                Toast.makeText(
-                                        appContext,
-                                        failureToastRes,
-                                        Toast.LENGTH_LONG
-                                ).show()
-                            }
-                }
-            }
-        }
-
-        private fun crownShareSourceLabel(url: String): String {
-            return runCatching {
-                URL(url).host
-                    .takeIf { it.isNotBlank() }
-                    ?.let { getString(R.string.crown_share_source_link_host, it) }
-            }.getOrNull() ?: getString(R.string.crown_share_source_link)
-        }
-
-        private fun downloadRemoteText(url: String, maxBytes: Int): String {
-            val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 10000
-                readTimeout = 15000
-                instanceFollowRedirects = true
-                requestMethod = "GET"
-                setRequestProperty("Accept", "application/json,text/plain,*/*")
-            }
-
-            try {
-                val responseCode = connection.responseCode
-                if (responseCode !in 200..299) {
-                    throw IOException("HTTP $responseCode")
-                }
-                val contentLength = connection.contentLengthLong
-                if (contentLength > maxBytes) {
-                    throw IOException("Remote Crown profile response is too large")
-                }
-                return connection.inputStream.use { input ->
-                    readLimitedText(input, maxBytes)
-                }
-            } finally {
-                connection.disconnect()
-            }
-        }
-
-        private fun readLimitedText(input: InputStream, maxBytes: Int): String {
-            val output = ByteArrayOutputStream()
-            val buffer = ByteArray(8192)
-            var total = 0
-            while (true) {
-                val read = input.read(buffer)
-                if (read == -1) break
-                total += read
-                if (total > maxBytes) {
-                    throw IOException("Remote Crown profile response is too large")
-                }
-                output.write(buffer, 0, read)
-            }
-            return output.toString(Charsets.UTF_8.name())
-        }
-
-        private fun showCrownShareImportPreview(profile: CrownProfileShareManager.ImportedProfile) {
-            val details = getString(
-                R.string.message_crown_share_import_preview,
-                profile.name,
-                profile.author.ifBlank { getString(R.string.crown_share_unknown_value) },
-                profile.game.ifBlank { getString(R.string.crown_share_unknown_value) },
-                profile.sourceLabel,
-                profile.payloadInfo.version,
-                profile.payloadInfo.elementCount,
-                profile.payloadInfo.settingsCount
-            )
-
-            AlertDialog.Builder(requireActivity(), R.style.AppDialogStyle)
-                    .setTitle(R.string.crown_share_action_import)
-                    .setMessage(details)
-                    .setPositiveButton(R.string.crown_share_install_as_new) { _, _ ->
-                        importPendingCrownShareAsNew()
-                    }
-                    .setNeutralButton(R.string.crown_share_merge_into_existing) { _, _ ->
-                        showCrownShareMergeTargetDialog()
-                    }
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .showStyled()
-        }
-
-        private fun importPendingCrownShareAsNew() {
-            val profile = pendingCrownShareImport ?: return
-            val helper = SuperConfigDatabaseHelper(context)
-            val errorCode = helper.importConfig(CrownProfileShareManager.payloadForInstallAsNew(profile))
-            if (errorCode == 0) {
-                pendingCrownShareImport = null
-                requestConfigSyncAutoSnapshot(delayMs = 0L)
-                Toast.makeText(context, R.string.toast_crown_share_import_success, Toast.LENGTH_SHORT).show()
-                Handler(Looper.getMainLooper()).post {
-                    (activity as? StreamSettings)?.reloadSettings()
-                }
-            } else {
-                Toast.makeText(context, R.string.toast_crown_share_import_failed, Toast.LENGTH_LONG).show()
-            }
-        }
-
-        private fun showCrownShareMergeTargetDialog() {
-            val profile = pendingCrownShareImport ?: return
-            val configMap = loadConfigMap(SuperConfigDatabaseHelper(context))
-            if (configMap.isEmpty()) {
-                Toast.makeText(context, R.string.crown_config_no_profiles, Toast.LENGTH_SHORT).show()
-                return
-            }
-
-            val ids = configMap.keys.toTypedArray()
-            val names = configMap.values.toTypedArray<CharSequence>()
-            AlertDialog.Builder(requireActivity(), R.style.AppDialogStyle)
-                    .setTitle(R.string.crown_share_merge_into_existing)
-                    .setItems(names) { _, which ->
-                        val helper = SuperConfigDatabaseHelper(context)
-                        val errorCode = helper.mergeConfig(profile.payload, ids[which].toLong())
-                        if (errorCode == 0) {
-                            pendingCrownShareImport = null
-                            requestConfigSyncAutoSnapshot(delayMs = 0L)
-                            Toast.makeText(context, R.string.toast_crown_share_merge_success, Toast.LENGTH_SHORT).show()
-                            Handler(Looper.getMainLooper()).post {
-                                (activity as? StreamSettings)?.reloadSettings()
-                            }
-                        } else {
-                            Toast.makeText(context, R.string.toast_crown_share_import_failed, Toast.LENGTH_LONG).show()
-                        }
-                    }
-                    .showStyledChoiceList()
-        }
-
-        private fun showCrownExportConfigDialog() {
-            val helper = SuperConfigDatabaseHelper(context)
-            val configMap = loadConfigMap(helper)
-            if (configMap.isEmpty()) {
-                Toast.makeText(context, R.string.crown_config_no_profiles, Toast.LENGTH_SHORT).show()
-                return
-            }
-
-            val ids = configMap.keys.toTypedArray()
-            val names = configMap.values.toTypedArray<CharSequence>()
-            AlertDialog.Builder(requireActivity(), R.style.AppDialogStyle)
-                    .setTitle(R.string.title_export_super_config)
-                    .setItems(names) { _, which ->
-                        val id = ids[which]
-                        exportConfigString = helper.exportConfig(id.toLong())
-                        createConfigDocument(configMap[id] ?: "crown_config")
-                    }
-                    .showStyledChoiceList()
-        }
-
-        private fun showCrownMergeConfigDialog() {
-            val configMap = loadConfigMap(SuperConfigDatabaseHelper(context))
-            if (configMap.isEmpty()) {
-                Toast.makeText(context, R.string.crown_config_no_profiles, Toast.LENGTH_SHORT).show()
-                return
-            }
-
-            val ids = configMap.keys.toTypedArray()
-            val names = configMap.values.toTypedArray<CharSequence>()
-            AlertDialog.Builder(requireActivity(), R.style.AppDialogStyle)
-                    .setTitle(R.string.title_merge_super_config)
-                    .setItems(names) { _, which ->
-                        exportConfigString = ids[which]
-                        openConfigDocument(3)
-                    }
-                    .showStyledChoiceList()
-        }
-
-        /**
-         * 滚动到指定索引的分类
-         */
         private fun scrollToCategoryAtIndex(index: Int) {
             if (index < 0 || index >= categoryList.size) return
 
@@ -2897,19 +2803,7 @@ class StreamSettings : AppCompatActivity() {
          * 设置滚动监听
          */
         private fun setupScrollListener(recyclerView: RecyclerView, settingsActivity: StreamSettings) {
-            // 注册数据集变化监听，仅在数据集变化时失效缓存的 category positions
-            val adapter = recyclerView.adapter
-            if (adapter != null && adapterDataObserver == null) {
-                val observer = object : RecyclerView.AdapterDataObserver() {
-                    override fun onChanged() { categoryPositionsValid = false }
-                    override fun onItemRangeChanged(positionStart: Int, itemCount: Int) { categoryPositionsValid = false }
-                    override fun onItemRangeInserted(positionStart: Int, itemCount: Int) { categoryPositionsValid = false }
-                    override fun onItemRangeRemoved(positionStart: Int, itemCount: Int) { categoryPositionsValid = false }
-                    override fun onItemRangeMoved(fromPosition: Int, toPosition: Int, itemCount: Int) { categoryPositionsValid = false }
-                }
-                adapter.registerAdapterDataObserver(observer)
-                adapterDataObserver = observer
-            }
+            observeCategoryPositions(recyclerView)
 
             recyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
                 override fun onScrollStateChanged(rv: RecyclerView, newState: Int) {
@@ -2928,10 +2822,41 @@ class StreamSettings : AppCompatActivity() {
             updateVisibleCategory(recyclerView, settingsActivity)
         }
 
+        private fun observeCategoryPositions(recyclerView: RecyclerView) {
+            // 注册数据集变化监听，仅在数据集变化时失效缓存的 category positions
+            val adapter = recyclerView.adapter
+            if (adapter != null && adapterDataObserver == null) {
+                val observer = object : RecyclerView.AdapterDataObserver() {
+                    override fun onChanged() { categoryPositionsValid = false }
+                    override fun onItemRangeChanged(positionStart: Int, itemCount: Int) { categoryPositionsValid = false }
+                    override fun onItemRangeInserted(positionStart: Int, itemCount: Int) { categoryPositionsValid = false }
+                    override fun onItemRangeRemoved(positionStart: Int, itemCount: Int) { categoryPositionsValid = false }
+                    override fun onItemRangeMoved(fromPosition: Int, toPosition: Int, itemCount: Int) { categoryPositionsValid = false }
+                }
+                adapter.registerAdapterDataObserver(observer)
+                adapterDataObserver = observer
+            }
+
+        }
+
         override fun onDestroyView() {
-            cancelExpandFocusRestore()
+            settingsChoiceViewDestroyed = true
+            settingsChoiceGeneration++
+            settingsChoiceDialog?.dismiss()
+            settingsChoiceDialog = null
+            navigationGeneration++
+            listView.viewTreeObserver.takeIf { it.isAlive }
+                ?.removeOnWindowFocusChangeListener(navigationWindowFocusListener)
+            (activity as? StreamSettings)?.hideDetailSettings(this)
+            (listView.adapter as? SettingsPreferenceAdapter)?.stopObservingChanges()
+            (listView.adapter as? SettingsDetailPreferenceAdapter)?.restoreOriginalLayouts()
             unregisterConfigSyncPreferenceListener()
             configSyncSnapshotHandler.removeCallbacks(configSyncSnapshotRunnable)
+            customResolutionsDialog?.dismiss()
+            customResolutionsDialog = null
+            customFrameRatesDialog?.dismiss()
+            customFrameRatesDialog = null
+            cachedDisplayLimits = null
             // 注销 adapter observer，避免泄漏
             val obs = adapterDataObserver
             if (obs != null) {
@@ -2945,8 +2870,69 @@ class StreamSettings : AppCompatActivity() {
             super.onDestroyView()
         }
 
+        private val shizukuAuthorizationListener =
+            Shizuku.OnRequestPermissionResultListener { _, _ -> refreshShizukuAuthorization() }
+
+        private fun setupShizukuKeyboardAuthorization() {
+            findPreference<Preference>("shizuku_keyboard_authorization")?.setOnPreferenceClickListener {
+                KeyboardAccessibilityEnabler.requestAuthorization()
+                refreshShizukuAuthorization()
+                true
+            }
+            refreshShizukuAuthorization()
+        }
+
+        private fun refreshShizukuAuthorization() {
+            val preference = findPreference<Preference>("shizuku_keyboard_authorization") ?: return
+            val summary = when (KeyboardAccessibilityEnabler.authorizationState()) {
+                KeyboardAccessibilityEnabler.AuthorizationState.NOT_INSTALLED,
+                KeyboardAccessibilityEnabler.AuthorizationState.NOT_RUNNING -> R.string.summary_shizuku_not_running
+                KeyboardAccessibilityEnabler.AuthorizationState.AUTHORIZATION_REQUIRED -> R.string.summary_shizuku_authorization_required
+                KeyboardAccessibilityEnabler.AuthorizationState.AUTHORIZED -> R.string.summary_shizuku_authorized
+            }
+            preference.setSummary(summary)
+        }
+
+        private fun refreshCrownPreferenceSummary() {
+            val enabledPreference = findPreference<Preference>("checkbox_show_onscreen_keyboard")
+                ?: return
+            val prefs = PreferenceManager.getDefaultSharedPreferences(requireContext())
+            val currentId = prefs.getLong("current_config_id", 0L)
+            val profile = runCatching {
+                SuperConfigDatabaseHelper(requireContext()).use { helper ->
+                    val name = helper.queryConfigAttribute(
+                        currentId,
+                        PageConfigController.COLUMN_STRING_CONFIG_NAME,
+                        null
+                    ) as? String
+                    val count = helper.queryAllElementIds(currentId).size
+                    val profileCount = helper.queryAllConfigIds().size
+                    Triple(name.orEmpty(), count, profileCount)
+                }
+            }.getOrNull()
+            val name = profile?.first.orEmpty()
+            val count = profile?.second ?: 0
+            val profileCount = profile?.third ?: 0
+            enabledPreference.summary = if (name.isBlank()) {
+                getString(R.string.summary_crown_current_profile_empty)
+            } else {
+                getString(R.string.summary_crown_enabled_state, name, count)
+            }
+
+            // Design P1: the profiles row shows how many setups exist.
+            findPreference<Preference>("crown_config_management")?.apply {
+                summary = if (profileCount > 0) {
+                    getString(R.string.summary_crown_config_management_with_count, profileCount)
+                } else {
+                    getString(R.string.summary_crown_config_management)
+                }
+            }
+        }
+
         override fun onResume() {
             super.onResume()
+            KeyboardAccessibilityEnabler.addAuthorizationListener(shizukuAuthorizationListener)
+            refreshShizukuAuthorization()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 ContextCompat.checkSelfPermission(
                     requireContext(),
@@ -2969,10 +2955,18 @@ class StreamSettings : AppCompatActivity() {
             updateLocalSnapshotPreferenceSummary()
             updateExternalSyncDirectorySummary()
             updateConfigSyncStatusSummary()
+            refreshCrownPreferenceSummary()
+            // These summaries may change while another activity is open, without a
+            // preference change notification to refresh an active search.
+            if (visibilityController.isSearching()) {
+                visibilityController.refreshSearch()
+                refreshSearchPresentation()
+            }
             resumeDeveloperUnlockVerificationIfPending()
         }
 
         override fun onPause() {
+            KeyboardAccessibilityEnabler.removeAuthorizationListener(shizukuAuthorizationListener)
             flushConfigSyncAutoSnapshot()
             unregisterConfigSyncPreferenceListener()
             super.onPause()
@@ -3018,7 +3012,7 @@ class StreamSettings : AppCompatActivity() {
          * 替代原先每帧 O(categories * adapter.itemCount) 的全表扫。
          */
         private fun updateVisibleCategory(recyclerView: RecyclerView?, settingsActivity: StreamSettings) {
-            if (recyclerView == null || categoryList.isEmpty()) return
+            if (activeSettingsScreenKey != null || recyclerView == null || categoryList.isEmpty()) return
 
             val lm = recyclerView.layoutManager
             if (lm !is LinearLayoutManager) return
@@ -3062,147 +3056,182 @@ class StreamSettings : AppCompatActivity() {
             return (dp * density).roundToInt()
         }
 
-        /**
-         * AndroidX removes its synthetic "Advanced" row as soon as it is activated. In a
-         * two-pane layout, RecyclerView's fallback focus search can then pick the category list
-         * on the left. Remember the row's adapter position so the first newly revealed setting
-         * at that same position can receive focus after the adapter has settled.
-         */
-        @SuppressLint("RestrictedApi")
-        fun prepareExpandButtonFocusRestore(focusedView: View?): Boolean {
-            val recyclerView = listView ?: return false
-            val itemView = focusedView?.let(recyclerView::findContainingItemView) ?: return false
-            val position = recyclerView.getChildAdapterPosition(itemView)
-            if (position == RecyclerView.NO_POSITION) return false
+        /** Navigate only the displayed subtree; the full preference manager stays attached. */
+        override fun onNavigateToScreen(preferenceScreen: PreferenceScreen) {
+            openSettingsScreen(preferenceScreen.key,
+                visibilityController.matchingDescendant(preferenceScreen)?.key)
+        }
 
-            val adapter = recyclerView.adapter as? PreferenceGroupAdapter ?: return false
-            val preference = adapter.getItem(position) ?: return false
-            if (preference.javaClass.name != ANDROIDX_EXPAND_BUTTON_CLASS) return false
+        fun recordSettingsHardwareInput() {
+            if (activeSettingsScreenKey != null) detailHardwareInput = true
+        }
 
-            cancelExpandFocusRestore()
-            pendingExpandFocusRequest = ExpandFocusRequest(
-                generation = expandFocusGeneration,
-                position = position,
-                recyclerView = recyclerView,
-                adapter = adapter
-            )
+        fun openSettingsScreen(key: String, targetKey: String? = null) {
+            val screen = findPreference<PreferenceScreen>(key) ?: return
+            if (screen === preferenceScreen || !visibilityController.isRuntimeVisible(screen)) return
+            val recycler = listView ?: return
+            if (activeSettingsScreenKey == null) {
+                mainListState = recycler.layoutManager?.onSaveInstanceState()
+                mainListPadding = intArrayOf(recycler.paddingLeft, recycler.paddingTop,
+                    recycler.paddingRight, recycler.paddingBottom)
+                detailHardwareInput = !recycler.isInTouchMode
+            }
+            navigationGeneration++
+            activeSettingsScreenKey = key
+            pendingNavigationFocusKey = targetKey
+            replaceVisibleAdapter()
+            (activity as? StreamSettings)?.showDetailSettings(this, screen.title ?: "")
+            if (pendingNavigationFocusKey == null && detailHardwareInput) {
+                pendingNavigationFocusKey = firstSelectablePreferenceKey()
+            }
+            preferenceScreen?.let(::updateSearchCategoryActions)
+            refreshSearchPresentation()
+            restoreNavigationFocus()
+        }
+
+        fun closeSettingsScreen(): Boolean {
+            val entryKey = activeSettingsScreenKey ?: return false
+            navigationGeneration++
+            val restoreFocus = detailHardwareInput || listView?.isInTouchMode == false
+            activeSettingsScreenKey = null
+            pendingNavigationFocusKey = if (restoreFocus) searchReturnPreferenceKey ?: entryKey else null
+            searchReturnPreferenceKey = null
+            replaceVisibleAdapter(mainListState)
+            (activity as? StreamSettings)?.hideDetailSettings(this)
+            mainListPadding?.let { listView.setPadding(it[0], it[1], it[2], it[3]) }
+            mainListState = null
+            mainListPadding = null
+            updateFloatBallSettingsSummary()
+            updateFeaturePageSummaries()
+            preferenceScreen?.let(::updateSearchCategoryActions)
+            refreshSearchPresentation()
+            restoreNavigationFocus()
             return true
         }
 
-        fun restoreFocusAfterExpandButton() {
-            val request = pendingExpandFocusRequest ?: return
-
-            // PreferenceGroupAdapter posts its hierarchy sync from the click handler. Posting
-            // here puts focus restoration after that sync; the animation callback then waits for
-            // RecyclerView to lay out the newly inserted preference rows.
-            postExpandFocusCallback(request, onAnimation = false) {
-                restoreExpandedPreferenceFocus(request, EXPAND_FOCUS_RESTORE_ATTEMPTS)
+        private fun replaceVisibleAdapter(layoutState: Parcelable? = null) {
+            val recycler = listView ?: return
+            val generation = navigationGeneration
+            adapterDataObserver?.let { recycler.adapter?.unregisterAdapterDataObserver(it) }
+            adapterDataObserver = null
+            (recycler.adapter as? SettingsPreferenceAdapter)?.stopObservingChanges()
+            recycler.adapter = null
+            recycler.recycledViewPool.clear()
+            categoryPositionsValid = false
+            // AndroidX's outgoing adapter may have a hierarchy sync already queued. Let it
+            // finish before a new adapter takes ownership of the preferences' internal listeners.
+            recycler.post {
+                if (!isAdded || settingsChoiceViewDestroyed || generation != navigationGeneration) return@post
+                // A new manager cannot carry an unconsumed scroll request from the other page.
+                recycler.layoutManager = onCreateLayoutManager()
+                recycler.adapter = onCreateAdapter(preferenceScreen)
+                if (layoutState != null) recycler.layoutManager?.onRestoreInstanceState(layoutState)
+                else recycler.layoutManager?.scrollToPosition(0)
+                if (activeSettingsScreenKey != null && pendingNavigationFocusKey == null && detailHardwareInput) {
+                    pendingNavigationFocusKey = firstSelectablePreferenceKey()
+                }
+                observeCategoryPositions(recycler)
+                refreshSearchPresentation()
+                restoreNavigationFocus()
             }
+        }
+
+        fun saveNavigationState(): Bundle = Bundle().apply {
+            putString(DETAIL_SCREEN, activeSettingsScreenKey)
+            putParcelable(MAIN_LIST_STATE, mainListState)
+            putBoolean(DETAIL_HARDWARE, detailHardwareInput)
+            putString(DETAIL_FOCUS, pendingNavigationFocusKey ?: focusedPreferenceKey())
+            putString(SEARCH_RETURN_FOCUS, searchReturnPreferenceKey)
         }
 
         @SuppressLint("RestrictedApi")
-        private fun restoreExpandedPreferenceFocus(
-            request: ExpandFocusRequest,
-            attemptsLeft: Int
-        ) {
-            if (!isExpandFocusRequestActive(request)) return
-            val recyclerView = request.recyclerView
-            val adapter = request.adapter as? PreferenceGroupAdapter ?: return
-            val itemCount = adapter.itemCount
-            if (itemCount == 0) {
-                completeExpandFocusRestore(request)
-                return
-            }
+        private fun focusedPreferenceKey(): String? {
+            val recycler = listView ?: return null
+            val row = recycler.findFocus()?.let(recycler::findContainingItemView) ?: return null
+            val position = recycler.getChildAdapterPosition(row)
+            val adapter = recycler.adapter as? PreferenceGroupAdapter ?: return null
+            return if (position >= 0) adapter.getItem(position)?.key else null
+        }
 
-            val oldPosition = request.position.coerceAtMost(itemCount - 1)
-            if (adapter.getItem(oldPosition)?.javaClass?.name == ANDROIDX_EXPAND_BUTTON_CLASS) {
-                if (attemptsLeft > 0) {
-                    postExpandFocusCallback(request, onAnimation = true) {
-                        restoreExpandedPreferenceFocus(request, attemptsLeft - 1)
+        @SuppressLint("RestrictedApi")
+        private fun firstSelectablePreferenceKey(): String? {
+            val adapter = listView?.adapter as? PreferenceGroupAdapter ?: return null
+            return (0 until adapter.itemCount).firstNotNullOfOrNull { position ->
+                adapter.getItem(position)?.takeIf { it.isEnabled && it.isSelectable }?.key
+            }
+        }
+
+        /** Reveal the requested row for touch as well as hardware navigation. */
+        @SuppressLint("RestrictedApi")
+        private fun restoreNavigationFocus(attempts: Int = 5) {
+            val key = pendingNavigationFocusKey ?: return
+            val recycler = listView ?: return
+            if (settingsChoiceViewDestroyed) return
+            val generation = navigationGeneration
+            recycler.post {
+                if (!isAdded || settingsChoiceViewDestroyed || generation != navigationGeneration ||
+                    settingsChoiceDialog != null) return@post
+                if (!recycler.isLaidOut || recycler.isLayoutRequested || recycler.isComputingLayout ||
+                    recycler.hasPendingAdapterUpdates()) {
+                    recycler.postOnAnimation {
+                        if (generation == navigationGeneration) restoreNavigationFocus(attempts)
                     }
-                } else {
-                    completeExpandFocusRestore(request)
+                    return@post
                 }
-                return
-            }
-
-            // The first revealed row can itself be disabled by a dependency. In that case,
-            // continue within the right-hand preference list to the nearest selectable row.
-            val targetPosition = (oldPosition until itemCount).firstOrNull { position ->
-                adapter.getItem(position)?.let { it.isEnabled && it.isSelectable } == true
-            } ?: (oldPosition - 1 downTo 0).firstOrNull { position ->
-                adapter.getItem(position)?.let { it.isEnabled && it.isSelectable } == true
-            } ?: RecyclerView.NO_POSITION
-
-            if (targetPosition == RecyclerView.NO_POSITION) {
-                recyclerView.requestFocus()
-                completeExpandFocusRestore(request)
-                return
-            }
-
-            recyclerView.scrollToPosition(targetPosition)
-            postExpandFocusCallback(request, onAnimation = true) {
-                val target = recyclerView.findViewHolderForAdapterPosition(targetPosition)?.itemView
-                if (target != null && target.isShown && target.isFocusable && target.requestFocus()) {
-                    completeExpandFocusRestore(request)
-                } else if (attemptsLeft > 0) {
-                    restoreExpandedPreferenceFocus(request, attemptsLeft - 1)
-                } else {
-                    // Keep the fallback inside the right pane even if the first revealed
-                    // preference is temporarily disabled or not laid out yet.
-                    recyclerView.requestFocus()
-                    completeExpandFocusRestore(request)
+                val adapter = recycler.adapter as? PreferenceGroupAdapter ?: return@post
+                val focusRequested = activeSettingsScreenKey == null || detailHardwareInput
+                val requestedPosition = adapter.getPreferenceAdapterPosition(key).takeIf { it >= 0 }
+                val position = requestedPosition ?: if (focusRequested) {
+                    (0 until adapter.itemCount).firstOrNull {
+                        adapter.getItem(it)?.let { item -> item.isEnabled && item.isSelectable } == true
+                    }
+                } else null
+                if (position == null) {
+                    pendingNavigationFocusKey = null
+                    return@post
                 }
+                val layout = recycler.layoutManager as? LinearLayoutManager
+                val row = recycler.findViewHolderForAdapterPosition(position)?.itemView
+                val viewportHeight = recycler.height - recycler.paddingTop - recycler.paddingBottom
+                val isFullyVisible = row != null && row.isShown && row.top >= recycler.paddingTop &&
+                    (row.bottom <= recycler.height - recycler.paddingBottom ||
+                        // A row taller than the viewport cannot fit; reveal its beginning.
+                        (row.height > viewportHeight && row.top == recycler.paddingTop))
+                if (!isFullyVisible) {
+                    if (attempts > 0) {
+                        if (layout != null) layout.scrollToPositionWithOffset(position, 0)
+                        else recycler.scrollToPosition(position)
+                        recycler.postOnAnimation {
+                            if (generation == navigationGeneration) restoreNavigationFocus(attempts - 1)
+                        }
+                    } else {
+                        pendingNavigationFocusKey = null
+                    }
+                    return@post
+                }
+                val item = adapter.getItem(position)
+                if (!focusRequested || item?.isEnabled != true || !item.isSelectable) {
+                    pendingNavigationFocusKey = null
+                } else if (recycler.hasWindowFocus()) {
+                    if (row?.requestFocusFromTouch() == true) {
+                        pendingNavigationFocusKey = null
+                    } else if (attempts > 0) {
+                        recycler.postOnAnimation {
+                            if (generation == navigationGeneration) restoreNavigationFocus(attempts - 1)
+                        }
+                    } else {
+                        pendingNavigationFocusKey = null
+                    }
+                }
+                // If the window is not focused, the window-focus listener retries the focus.
             }
         }
 
-        private fun postExpandFocusCallback(
-            request: ExpandFocusRequest,
-            onAnimation: Boolean,
-            action: () -> Unit
-        ) {
-            if (!isExpandFocusRequestActive(request)) return
-            lateinit var callback: ExpandFocusCallback
-            val runnable = Runnable {
-                expandFocusCallbacks.remove(callback)
-                if (isExpandFocusRequestActive(request)) action()
+        private fun removeExpansionLimits(group: PreferenceGroup) {
+            group.initialExpandedChildrenCount = Int.MAX_VALUE
+            for (index in 0 until group.preferenceCount) {
+                (group.getPreference(index) as? PreferenceGroup)?.let(::removeExpansionLimits)
             }
-            callback = ExpandFocusCallback(request.recyclerView, runnable)
-            expandFocusCallbacks.add(callback)
-            val posted = if (onAnimation) {
-                request.recyclerView.postOnAnimation(runnable)
-                true
-            } else {
-                request.recyclerView.post(runnable)
-            }
-            if (!posted) {
-                expandFocusCallbacks.remove(callback)
-                completeExpandFocusRestore(request)
-            }
-        }
-
-        private fun isExpandFocusRequestActive(request: ExpandFocusRequest): Boolean {
-            return pendingExpandFocusRequest === request &&
-                request.generation == expandFocusGeneration &&
-                view != null &&
-                listView === request.recyclerView &&
-                request.recyclerView.isAttachedToWindow &&
-                request.recyclerView.adapter === request.adapter
-        }
-
-        private fun completeExpandFocusRestore(request: ExpandFocusRequest) {
-            if (pendingExpandFocusRequest === request) {
-                pendingExpandFocusRequest = null
-            }
-        }
-
-        private fun cancelExpandFocusRestore() {
-            expandFocusGeneration++
-            pendingExpandFocusRequest = null
-            expandFocusCallbacks.forEach { callback ->
-                callback.recyclerView.removeCallbacks(callback.runnable)
-            }
-            expandFocusCallbacks.clear()
         }
 
         @SuppressLint("RestrictedApi")
@@ -3210,41 +3239,70 @@ class StreamSettings : AppCompatActivity() {
             val recyclerView = listView ?: return -1
             if (target == null) return -1
             // 优先走缓存
-            if (categoryPositionsValid && categoryPositions.size == categoryList.size) {
+            if (activeSettingsScreenKey == null && categoryPositionsValid && categoryPositions.size == categoryList.size) {
                 val idx = categoryList.indexOfFirst { it === target }
                 if (idx >= 0) return categoryPositions[idx]
             }
-            val adapter = recyclerView.adapter
-            if (adapter is PreferenceGroupAdapter) {
-                for (i in 0 until adapter.itemCount) {
-                    if (adapter.getItem(i) === target) return i
-                }
-            }
-            return -1
+            return (recyclerView.adapter as? PreferenceGroupAdapter)
+                ?.getPreferenceAdapterPosition(target) ?: -1
         }
 
+        @SuppressLint("RestrictedApi")
+        override fun onCreateAdapter(preferenceScreen: PreferenceScreen): RecyclerView.Adapter<*> {
+            val detail = activeSettingsScreenKey?.let { preferenceScreen.findPreference<PreferenceScreen>(it) }
+                ?.takeIf { visibilityController.isRuntimeVisible(it) }
+            if (detail == null) activeSettingsScreenKey = null
+            return if (detail != null) SettingsDetailPreferenceAdapter(detail)
+                else SettingsPreferenceAdapter(preferenceScreen)
+        }
+
+        /** Initializes device defaults and binds the preference schema while restoring navigation. */
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+            val navigation = savedInstanceState ?: arguments
+            activeSettingsScreenKey = navigation?.getString(DETAIL_SCREEN)
+            mainListState = navigation?.getParcelable(MAIN_LIST_STATE)
+            detailHardwareInput = navigation?.getBoolean(DETAIL_HARDWARE) ?: false
+            pendingNavigationFocusKey = navigation?.getString(DETAIL_FOCUS)
+            searchReturnPreferenceKey = navigation?.getString(SEARCH_RETURN_FOCUS)
+            // Keep search updates local instead of rebinding the entire list.
+            preferenceManager.preferenceComparisonCallback = PreferenceManager.SimplePreferenceComparisonCallback()
             // 添加阴影主题
-            requireActivity().theme.applyStyle(R.style.PreferenceThemeWithShadow, true)
+            AppTheme.applyStyle(requireActivity(), R.style.PreferenceThemeWithShadow)
 
-            MicrophoneButtonPreferences(requireContext()).migrateLegacyVisibilityIfNeeded()
-            initializeTouchModeDefaultsIfNeeded()
-            setPreferencesFromResource(R.xml.preferences, rootKey)
+            PreferenceConfiguration.initializeDeviceDefaults(requireContext())
+            setPreferencesFromResource(R.xml.preferences, null)
             val screen = preferenceScreen
-
-            setupLowResolutionPresetVisibility()
+            replaceSearchableCategories(screen)
 
             setupFramegenPreferences()
             setupConfigSyncPreferences()
             setupMicVolumeProcessingPreferences()
+            findPreference<Preference>("preference_mic_test")?.let { preference ->
+                preference.isVisible = resources.getBoolean(R.bool.enable_mic_test)
+                if (preference.isVisible) {
+                    preference.setOnPreferenceClickListener {
+                        MicrophoneTestLauncher.launch(requireContext())
+                    }
+                }
+            }
             setupInputModePresetPreference()
+            setupRemoteDesktopMouseModePreference()
+            setupPerfOverlayPreferences()
             setupMicrophoneButtonPositionPreference()
-            setupFloatBallPositionPreference()
+            setupFloatBallSettings()
             setupLegacyBackedModeSelectors()
+            setupShizukuKeyboardAuthorization()
 
             // 让所有 ListPreference 在 summary 顶部显示当前选中值，
             // 避免用户必须点开才知道现值。原 summary 作为说明保留在第二行。
             applyListPreferenceCurrentValueSummary(screen)
+            findPreference<SeekBarPreference>("seekbar_float_ball_auto_hide_delay")?.summaryProvider =
+                Preference.SummaryProvider<SeekBarPreference> { item ->
+                    val delay = item.currentValue.coerceIn(0, 5000)
+                    if (delay == 0) getString(R.string.float_ball_summary_no_hide)
+                    else getString(R.string.float_ball_summary_delay,
+                        java.text.NumberFormat.getNumberInstance().format(delay / 1000.0))
+                }
             setupAdaptiveBitratePresentation()
 
             // 为 LocalImagePickerPreference 设置 Fragment 实例，确保 onActivityResult 回调正确
@@ -3278,8 +3336,10 @@ class StreamSettings : AppCompatActivity() {
                     updateBackgroundPreferenceVisibility(newValue as? String)
                     true
                 }
-            findPreference<Preference>("checkbox_force_mtk_max_operating_rate")?.isVisible =
-                MediaCodecHelper.hasMediaTekDecoder()
+            // MediaCodecList 枚举走 mediaserver binder IPC,主线程等待可能触发 ANR
+            // (Crashlytics 596baf51):先隐藏,探测放到 onViewCreated 里做,结果经
+            // updateRuntimeVisibility 显示,避免与搜索过滤的可见性状态相互覆盖。
+            updateRuntimeVisibility(findPreference("checkbox_force_mtk_max_operating_rate"), false)
 
             // hide on-screen controls category on non touch screen devices
             if (!requireActivity().packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)) {
@@ -3289,31 +3349,64 @@ class StreamSettings : AppCompatActivity() {
 
             // Hide remote desktop mouse mode on pre-Oreo (which doesn't have pointer capture)
             // and NVIDIA SHIELD devices (which support raw mouse input in pointer capture mode)
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
-                    requireActivity().packageManager.hasSystemFeature("com.nvidia.feature.shield")) {
-                val category = findPreference<PreferenceCategory>("category_input_settings")!!
-                category.removePreference(findPreference("checkbox_absolute_mouse_mode")!!)
+            if (!PreferenceConfiguration.supportsDesktopMouseMode(requireContext()) || com.limelight.BuildConfig.ROOT_BUILD) {
+                findPreference<Preference>(PreferenceConfiguration.ABSOLUTE_MOUSE_LOCK_PREF_STRING)?.let { it.parent?.removePreference(it) }
+            }
+            if (!PreferenceConfiguration.supportsDesktopMouseMode(requireContext())) {
+                findPreference<Preference>(PreferenceConfiguration.ABSOLUTE_MOUSE_MODE_PREF_STRING)?.let { it.parent?.removePreference(it) }
             }
 
-            // InputDeviceSensorManager is unsafe on Android 12 and 12L. Keep the device-sensor
-            // fallback visible because it uses the regular SensorManager instead.
+            // Keep the controller-sensor option visible on Android 12/12L as an explicit
+            // compatibility opt-in. The preference migration defaults it off there.
             if (!InputDeviceSensorPolicy.isSupported(Build.VERSION.SDK_INT)) {
-                val category = findPreference<PreferenceCategory>("category_gamepad_settings")!!
-                category.removePreference(findPreference("checkbox_gamepad_motion_sensors")!!)
+                findPreference<Preference>("checkbox_gamepad_motion_sensors")?.let { it.parent?.removePreference(it) }
+            } else if (!InputDeviceSensorPolicy.isStable(Build.VERSION.SDK_INT)) {
+                findPreference<CheckBoxPreference>("checkbox_gamepad_motion_sensors")?.let { motionPref ->
+                    motionPref.summary = getString(R.string.summary_checkbox_gamepad_motion_sensors_android12)
+                    motionPref.onPreferenceChangeListener = Preference.OnPreferenceChangeListener { _, newValue ->
+                        if (newValue != true) {
+                            true
+                        } else {
+                            appDialogBuilder()
+                                .setTitle(R.string.title_gamepad_motion_sensors_android12_experimental)
+                                .setMessage(R.string.message_gamepad_motion_sensors_android12_experimental)
+                                .setNegativeButton(android.R.string.cancel, null)
+                                .setPositiveButton(android.R.string.ok) { _, _ ->
+                                    PreferenceManager.getDefaultSharedPreferences(requireContext())
+                                        .edit()
+                                        .putBoolean(
+                                            PreferenceConfiguration.GAMEPAD_MOTION_SENSORS_ANDROID12_CONFIRMED_PREF_STRING,
+                                            true
+                                        )
+                                        .apply()
+                                    motionPref.isChecked = true
+                                }
+                                .showStyled()
+                            false
+                        }
+                    }
+                }
             }
 
             // Hide gamepad motion sensor fallback option if the device has no gyro or accelerometer
             if (!requireActivity().packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_ACCELEROMETER) &&
                     !requireActivity().packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_GYROSCOPE)) {
-                val category = findPreference<PreferenceCategory>("category_gamepad_settings")!!
-                category.removePreference(findPreference("checkbox_gamepad_motion_fallback")!!)
+                findPreference<Preference>("checkbox_gamepad_motion_fallback")?.let { it.parent?.removePreference(it) }
+            }
+
+            // Remote text field auto-show uses the temporary input connection on API 30+.
+            // API 33+ additionally enables StreamView's auto-handwriting shield.
+            if (!RemoteImeAutoShowPolicy.isSupported(Build.VERSION.SDK_INT)) {
+                findPreference<Preference>("checkbox_remote_ime_auto_show")?.isVisible = false
             }
 
             // Hide USB driver options on devices without USB host support
             if (!requireActivity().packageManager.hasSystemFeature(PackageManager.FEATURE_USB_HOST)) {
-                val category = findPreference<PreferenceCategory>("category_gamepad_settings")!!
-                category.removePreference(findPreference("checkbox_usb_bind_all")!!)
-                category.removePreference(findPreference("checkbox_usb_driver")!!)
+                findPreference<Preference>("checkbox_experimental_haptic_protocols")?.isVisible = false
+            }
+            if (!requireActivity().packageManager.hasSystemFeature(PackageManager.FEATURE_USB_HOST)) {
+                findPreference<Preference>("checkbox_usb_bind_all")?.let { it.parent?.removePreference(it) }
+                findPreference<Preference>("checkbox_usb_driver")?.let { it.parent?.removePreference(it) }
             }
 
             // Remove PiP mode on devices pre-Oreo, where the feature is not available (some low RAM devices),
@@ -3321,254 +3414,54 @@ class StreamSettings : AppCompatActivity() {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
                     !requireActivity().packageManager.hasSystemFeature("android.software.picture_in_picture") ||
                     requireActivity().packageManager.hasSystemFeature("com.amazon.software.fireos")) {
-                val category = findPreference<PreferenceCategory>("category_display_behavior")!!
-                category.removePreference(findPreference("checkbox_enable_pip")!!)
+                findPreference<Preference>("checkbox_enable_pip")?.let { it.parent?.removePreference(it) }
             }
 
-            // Fire TV apps are not allowed to use WebViews or browsers, so hide the Help category
-            // (currently disabled — keep Help category visible on all builds)
-            val categoryGamepadSettings = findPreference<PreferenceCategory>("category_gamepad_settings")!!
             val deviceVibrator = requireActivity().getSystemService(VIBRATOR_SERVICE) as Vibrator
             val deviceRumbleStrength = findPreference<Preference>("seekbar_vibrate_fallback_strength")!!
+            val nativeHapticsSupported = Build.VERSION.SDK_INT >= 29 && NativeAuthoredHaptics.supported()
+            if (!deviceVibrator.hasVibrator() || !nativeHapticsSupported) {
+                findPreference<Preference>("checkbox_native_device_haptics")?.let {
+                    it.parent?.removePreference(it)
+                }
+            }
             // Routing remains useful without a phone motor because controller-only and Smart
             // still work. Only the device-specific strength control should disappear.
             if (!deviceVibrator.hasVibrator()) {
-                categoryGamepadSettings.removePreference(deviceRumbleStrength)
+                deviceRumbleStrength.parent?.removePreference(deviceRumbleStrength)
             } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
-                    !deviceVibrator.hasAmplitudeControl()) {
+                    !deviceVibrator.hasAmplitudeControl() && !nativeHapticsSupported) {
                 // Remove the vibration strength selector of the device doesn't have amplitude control
-                categoryGamepadSettings.removePreference(deviceRumbleStrength)
+                deviceRumbleStrength.parent?.removePreference(deviceRumbleStrength)
             }
 
             // 获取目标显示器（优先使用外接显示器）
-            val display = getTargetDisplay()
-            var maxSupportedFps = display.refreshRate
-
-            // Hide non-supported resolution/FPS combinations
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                var maxSupportedResW = 0
-
-                // Add a native resolution with any insets included for users that don't want content
-                // behind the notch of their display
-                var hasInsets = false
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    val cutout: DisplayCutout? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        // Use the much nicer Display.getCutout() API on Android 10+
-                        display.cutout
-                    } else {
-                        // Android 9 only
-                        displayCutoutP
-                    }
-
-                    if (cutout != null) {
-                        val widthInsets = cutout.safeInsetLeft + cutout.safeInsetRight
-                        val heightInsets = cutout.safeInsetBottom + cutout.safeInsetTop
-
-                        if (widthInsets != 0 || heightInsets != 0) {
-                            val metrics = DisplayMetrics()
-                            display.getRealMetrics(metrics)
-
-                            val width =
-                                (metrics.widthPixels - widthInsets).coerceAtLeast(metrics.heightPixels - heightInsets)
-                            val height =
-                                (metrics.widthPixels - widthInsets).coerceAtMost(metrics.heightPixels - heightInsets)
-
-                            addNativeResolutionEntries(width, height, false)
-                            hasInsets = true
-                        }
-                    }
-                }
-
-                // Always allow resolutions that are smaller or equal to the active
-                // display resolution because decoders can report total non-sense to us.
-                for (candidate in display.supportedModes) {
-                    // Some devices report their dimensions in the portrait orientation
-                    // where height > width. Normalize these to the conventional width > height
-                    // arrangement before we process them.
-
-                    val width = candidate.physicalWidth.coerceAtLeast(candidate.physicalHeight)
-                    val height = candidate.physicalWidth.coerceAtMost(candidate.physicalHeight)
-
-                    // Some TVs report strange values here, so let's avoid native resolutions on a TV
-                    // unless they report greater than 4K resolutions.
-                    if (!requireActivity().packageManager.hasSystemFeature(PackageManager.FEATURE_TELEVISION) ||
-                            (width > 3840 || height > 2160)) {
-                        addNativeResolutionEntries(width, height, hasInsets)
-                    }
-
-                    if ((width >= 3840 || height >= 2160) && maxSupportedResW < 3840) {
-                        maxSupportedResW = 3840
-                    } else if ((width >= 2560 || height >= 1440) && maxSupportedResW < 2560) {
-                        maxSupportedResW = 2560
-                    } else if ((width >= 1920 || height >= 1080) && maxSupportedResW < 1920) {
-                        maxSupportedResW = 1920
-                    }
-
-                    if (candidate.refreshRate > maxSupportedFps) {
-                        maxSupportedFps = candidate.refreshRate
-                    }
-                }
-
-                // This must be called to do runtime initialization before calling functions that evaluate
-                // decoder lists.
-                MediaCodecHelper.initialize(requireContext(), GlPreferences.readPreferences(requireContext()).glRenderer)
-
-                val avcDecoder = MediaCodecHelper.findProbableSafeDecoder("video/avc", -1)
-                val hevcDecoder = MediaCodecHelper.findProbableSafeDecoder("video/hevc", -1)
-
-                if (avcDecoder != null) {
-                    val avcWidthRange = avcDecoder.getCapabilitiesForType("video/avc").videoCapabilities?.supportedWidths
-
-                    if (avcWidthRange != null) {
-                        LimeLog.info("AVC supported width range: ${avcWidthRange.lower} - ${avcWidthRange.upper}")
-
-                        // If 720p is not reported as supported, ignore all results from this API
-                        if (avcWidthRange.contains(1280)) {
-                            if (avcWidthRange.contains(3840) && maxSupportedResW < 3840) {
-                                maxSupportedResW = 3840
-                            } else if (avcWidthRange.contains(1920) && maxSupportedResW < 1920) {
-                                maxSupportedResW = 1920
-                            } else if (maxSupportedResW < 1280) {
-                                maxSupportedResW = 1280
-                            }
-                        }
-                    }
-                }
-
-                if (hevcDecoder != null) {
-                    val hevcWidthRange = hevcDecoder.getCapabilitiesForType("video/hevc").videoCapabilities?.supportedWidths
-
-                    if (hevcWidthRange != null) {
-                        LimeLog.info("HEVC supported width range: ${hevcWidthRange.lower} - ${hevcWidthRange.upper}")
-
-                        // If 720p is not reported as supported, ignore all results from this API
-                        if (hevcWidthRange.contains(1280)) {
-                            if (hevcWidthRange.contains(3840) && maxSupportedResW < 3840) {
-                                maxSupportedResW = 3840
-                            } else if (hevcWidthRange.contains(1920) && maxSupportedResW < 1920) {
-                                maxSupportedResW = 1920
-                            } else if (maxSupportedResW < 1280) {
-                                maxSupportedResW = 1280
-                            }
-                        }
-                    }
-                }
-
-                LimeLog.info("Maximum resolution slot: $maxSupportedResW")
-
-                if (maxSupportedResW != 0) {
-                    if (maxSupportedResW < 3840) {
-                        // 4K is unsupported
-                        removeValue(PreferenceConfiguration.RESOLUTION_PREF_STRING, PreferenceConfiguration.RES_4K) {
-                            val prefs = PreferenceManager.getDefaultSharedPreferences(this@SettingsFragment.requireActivity())
-                            setValue(PreferenceConfiguration.RESOLUTION_PREF_STRING, PreferenceConfiguration.RES_1440P)
-                            resetBitrateToDefault(prefs, null, null)
-                        }
-                    }
-                    if (maxSupportedResW < 2560) {
-                        // 1440p is unsupported
-                        removeValue(PreferenceConfiguration.RESOLUTION_PREF_STRING, PreferenceConfiguration.RES_1440P) {
-                            val prefs = PreferenceManager.getDefaultSharedPreferences(this@SettingsFragment.requireActivity())
-                            setValue(PreferenceConfiguration.RESOLUTION_PREF_STRING, PreferenceConfiguration.RES_1080P)
-                            resetBitrateToDefault(prefs, null, null)
-                        }
-                    }
-                    if (maxSupportedResW < 1920) {
-                        // 1080p is unsupported
-                        removeValue(PreferenceConfiguration.RESOLUTION_PREF_STRING, PreferenceConfiguration.RES_1080P) {
-                            val prefs = PreferenceManager.getDefaultSharedPreferences(this@SettingsFragment.requireActivity())
-                            setValue(PreferenceConfiguration.RESOLUTION_PREF_STRING, PreferenceConfiguration.RES_720P)
-                            resetBitrateToDefault(prefs, null, null)
-                        }
-                    }
-                    // Never remove 720p
-                }
-            } else {
-                // We can get the true metrics via the getRealMetrics() function (unlike the lies
-                // that getWidth() and getHeight() tell to us).
-                val metrics = DisplayMetrics()
-                display.getRealMetrics(metrics)
-                val width = metrics.widthPixels.coerceAtLeast(metrics.heightPixels)
-                val height = metrics.widthPixels.coerceAtMost(metrics.heightPixels)
-                addNativeResolutionEntries(width, height, false)
-            }
-
-            if (!PreferenceConfiguration.readPreferences(requireActivity()).unlockFps) {
-                // We give some extra room in case the FPS is rounded down
-                if (maxSupportedFps < 162) {
-                    removeValue(PreferenceConfiguration.FPS_PREF_STRING, "165") {
-                        val prefs = PreferenceManager.getDefaultSharedPreferences(this@SettingsFragment.requireActivity())
-                        setValue(PreferenceConfiguration.FPS_PREF_STRING, "144")
-                        resetBitrateToDefault(prefs, null, null)
-                    }
-                }
-                if (maxSupportedFps < 141) {
-                    removeValue(PreferenceConfiguration.FPS_PREF_STRING, "144") {
-                        val prefs = PreferenceManager.getDefaultSharedPreferences(this@SettingsFragment.requireActivity())
-                        setValue(PreferenceConfiguration.FPS_PREF_STRING, "120")
-                        resetBitrateToDefault(prefs, null, null)
-                    }
-                }
-                if (maxSupportedFps < 118) {
-                    removeValue(PreferenceConfiguration.FPS_PREF_STRING, "120") {
-                        val prefs = PreferenceManager.getDefaultSharedPreferences(this@SettingsFragment.requireActivity())
-                        setValue(PreferenceConfiguration.FPS_PREF_STRING, "90")
-                        resetBitrateToDefault(prefs, null, null)
-                    }
-                }
-                if (maxSupportedFps < 88) {
-                    // 1080p is unsupported
-                    removeValue(PreferenceConfiguration.FPS_PREF_STRING, "90") {
-                        val prefs = PreferenceManager.getDefaultSharedPreferences(this@SettingsFragment.requireActivity())
-                        setValue(PreferenceConfiguration.FPS_PREF_STRING, "60")
-                        resetBitrateToDefault(prefs, null, null)
-                    }
-                }
-                // Never remove 30 FPS or 60 FPS
-            }
-            addNativeFrameRateEntry(maxSupportedFps)
-
-            // Android L introduces the drop duplicate behavior of releaseOutputBuffer()
-            // that the unlock FPS option relies on to not massively increase latency.
-            findPreference<Preference>(PreferenceConfiguration.UNLOCK_FPS_STRING)!!.onPreferenceChangeListener =
-                    Preference.OnPreferenceChangeListener { _, _ ->
-                        // HACK: We need to let the preference change succeed before reinitializing to ensure
-                        // it's reflected in the new layout.
-                        val h = Handler(Looper.getMainLooper())
-                        h.postDelayed({
-                            // Ensure the activity is still open when this timeout expires
-                            val settingsActivity = this@SettingsFragment.activity as? StreamSettings
-                            settingsActivity?.reloadSettings()
-                        }, 500)
-
-                        // Allow the original preference change to take place
-                        true
-                    }
+            replaceSavedResolutionEntries()
+            replaceSavedFrameRateEntries()
 
             // Remove HDR preference for devices below Nougat
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) {
                 LimeLog.info("Excluding HDR toggle based on OS")
-                val category = findPreference<PreferenceCategory>("category_screen_position")!!
                 // 必须先移除依赖项，再移除被依赖的项，否则会崩溃
                 val hdrModePref = findPreference<Preference>("list_hdr_mode")
                 if (hdrModePref != null) {
-                    category.removePreference(hdrModePref)
+                    hdrModePref.parent?.removePreference(hdrModePref)
                 }
                 val hdrPeakBrightnessPref = findPreference<Preference>("seekbar_hdr_peak_brightness_nits")
                 if (hdrPeakBrightnessPref != null) {
-                    category.removePreference(hdrPeakBrightnessPref)
+                    hdrPeakBrightnessPref.parent?.removePreference(hdrPeakBrightnessPref)
                 }
                 val hdrBrightnessOverridePref = findPreference<Preference>("checkbox_hdr_brightness_override")
                 if (hdrBrightnessOverridePref != null) {
-                    category.removePreference(hdrBrightnessOverridePref)
+                    hdrBrightnessOverridePref.parent?.removePreference(hdrBrightnessOverridePref)
                 }
                 val hdrHighBrightnessPref = findPreference<Preference>("checkbox_enable_hdr_high_brightness")
                 if (hdrHighBrightnessPref != null) {
-                    category.removePreference(hdrHighBrightnessPref)
+                    hdrHighBrightnessPref.parent?.removePreference(hdrHighBrightnessPref)
                 }
                 val hdrPref = findPreference<Preference>("checkbox_enable_hdr")
                 if (hdrPref != null) {
-                    category.removePreference(hdrPref)
+                    hdrPref.parent?.removePreference(hdrPref)
                 }
             } else {
                 // 获取目标显示器的 HDR 能力（优先使用外接显示器）
@@ -3582,7 +3475,6 @@ class StreamSettings : AppCompatActivity() {
                 val foundHlg = hdrTypeSupport.hasHlg
                 val foundDolbyVision = hdrTypeSupport.hasDolbyVision
 
-                val category = findPreference<PreferenceCategory>("category_screen_position")!!
                 val hdrPref = findPreference<CheckBoxPreference>("checkbox_enable_hdr")
                 val hdrHighBrightnessPref = findPreference<CheckBoxPreference>("checkbox_enable_hdr_high_brightness")
                 val hdrBrightnessOverridePref = findPreference<CheckBoxPreference>("checkbox_hdr_brightness_override")
@@ -3593,26 +3485,26 @@ class StreamSettings : AppCompatActivity() {
                     LimeLog.info("Excluding HDR toggle based on display capabilities")
                     // 必须先移除依赖项，再移除被依赖的项，否则会崩溃
                     if (hdrModePref != null) {
-                        category.removePreference(hdrModePref)
+                        hdrModePref.parent?.removePreference(hdrModePref)
                     }
                     if (hdrPeakBrightnessPref != null) {
-                        category.removePreference(hdrPeakBrightnessPref)
+                        hdrPeakBrightnessPref.parent?.removePreference(hdrPeakBrightnessPref)
                     }
                     if (hdrBrightnessOverridePref != null) {
-                        category.removePreference(hdrBrightnessOverridePref)
+                        hdrBrightnessOverridePref.parent?.removePreference(hdrBrightnessOverridePref)
                     }
                     if (hdrHighBrightnessPref != null) {
-                        category.removePreference(hdrHighBrightnessPref)
+                        hdrHighBrightnessPref.parent?.removePreference(hdrHighBrightnessPref)
                     }
                     if (hdrPref != null) {
-                        category.removePreference(hdrPref)
+                        hdrPref.parent?.removePreference(hdrPref)
                     }
                 } else if (PreferenceConfiguration.isShieldAtvFirmwareWithBrokenHdr()) {
                     LimeLog.info("Disabling HDR toggle on old broken SHIELD TV firmware")
                     if (hdrPref != null) {
                         hdrPref.isEnabled = false
                         hdrPref.isChecked = false
-                        hdrPref.summary = "Update the firmware on your NVIDIA SHIELD Android TV to enable HDR"
+                        hdrPref.summary = requireContext().getString(R.string.hdr_shield_update)
                     }
                     // 同时禁用 HDR 高亮度选项
                     if (hdrHighBrightnessPref != null) {
@@ -3633,45 +3525,85 @@ class StreamSettings : AppCompatActivity() {
                 } else {
                     // HDR is supported, configure the HDR mode preference
                     if (hdrModePref != null) {
-                        val entries = mutableListOf<CharSequence>()
-                        val entryValues = mutableListOf<CharSequence>()
+                        var pyrowaveNativeVivid = false
+                        var pyrowaveVividProbed = false
+                        val updateHdrEntries: (Boolean) -> Unit = { pyrowaveSelected ->
+                            val entries = mutableListOf<CharSequence>()
+                            val entryValues = mutableListOf<CharSequence>()
 
-                        if (foundHdr10 || foundHdr10Plus) {
-                            entries += getString(R.string.hdr_mode_hdr10)
-                            entryValues += "1"
-                        }
-                        if (foundHdr10Plus) {
-                            entries += getString(R.string.hdr_mode_hdr10_plus)
-                            entryValues += "3"
-                        }
-                        if (foundHlg) {
-                            entries += getString(R.string.hdr_mode_hlg)
-                            entryValues += "2"
-                        }
-                        if (foundDolbyVision) {
-                            entries += getString(R.string.hdr_mode_dolby_vision)
-                            entryValues += "4"
-                            // 8.4 rides the HLG base layer into the same DV
-                            // display pipeline; availability is decoder- and
-                            // display-gated identically to 8.1.
-                            entries += getString(R.string.hdr_mode_dolby_vision_84)
-                            entryValues += "5"
-                        }
+                            if (foundHdr10 || foundHdr10Plus) {
+                                entries += getString(R.string.hdr_mode_hdr10)
+                                entryValues += "1"
+                            }
+                            if (foundHdr10Plus || (pyrowaveSelected && foundHdr10)) {
+                                entries += getString(R.string.hdr_mode_hdr10_plus)
+                                entryValues += "3"
+                            }
+                            if (foundHlg) {
+                                entries += getString(R.string.hdr_mode_hlg)
+                                entryValues += "2"
+                            }
+                            if (pyrowaveSelected) {
+                                if (pyrowaveNativeVivid && (foundHdr10 || foundHdr10Plus)) {
+                                    entries += getString(R.string.hdr_mode_pyrowave_vivid_pq)
+                                    entryValues += "6"
+                                }
+                                if (pyrowaveNativeVivid && foundHlg) {
+                                    entries += getString(R.string.hdr_mode_pyrowave_vivid_hlg)
+                                    entryValues += "7"
+                                }
+                                // HDR10+ and Dolby Vision use PyroWave's bounded
+                                // application mapping path. The base transfer still
+                                // follows the display's HDR10/HLG capability.
+                                if (foundHdr10 || foundHdr10Plus) {
+                                    entries += getString(R.string.hdr_mode_dolby_vision)
+                                    entryValues += "4"
+                                }
+                                if (foundHlg) {
+                                    entries += getString(R.string.hdr_mode_dolby_vision_84)
+                                    entryValues += "5"
+                                }
+                            } else if (foundDolbyVision) {
+                                entries += getString(R.string.hdr_mode_dolby_vision)
+                                entryValues += "4"
+                                // 8.4 rides the HLG base layer into the same DV
+                                // display pipeline; availability is decoder- and
+                                // display-gated identically to 8.1.
+                                entries += getString(R.string.hdr_mode_dolby_vision_84)
+                                entryValues += "5"
+                            }
 
-                        hdrModePref.entries = entries.toTypedArray()
-                        hdrModePref.entryValues = entryValues.toTypedArray()
+                            hdrModePref.entries = entries.toTypedArray()
+                            hdrModePref.entryValues = entryValues.toTypedArray()
 
-                        // An HDR10+ selection may have been restored from another display/profile.
-                        // Prefer static HDR10 when this display cannot present HDR10+.
-                        if (hdrModePref.value == "3" && !foundHdr10Plus && foundHdr10) {
-                            hdrModePref.value = "1"
-                        }
-                        if (hdrModePref.value !in entryValues) {
-                            hdrModePref.value = entryValues.first().toString()
-                        }
+                            // An HDR10+ selection may have been restored from another display/profile.
+                            // Prefer static HDR10 when this display cannot present HDR10+.
+                            if (!pyrowaveSelected && hdrModePref.value == "3" && !foundHdr10Plus && foundHdr10) {
+                                hdrModePref.value = "1"
+                            }
+                            val pendingVividSelection = pyrowaveSelected && !pyrowaveVividProbed &&
+                                    (hdrModePref.value == "6" || hdrModePref.value == "7")
+                            if (!pendingVividSelection && hdrModePref.value !in entryValues) {
+                                hdrModePref.value = entryValues.first().toString()
+                            }
 
-                        // 当前选中值由通用的 SummaryProvider 自动显示（applyListPreferenceCurrentValueSummary），
-                        // 这里不再单独设置 summary，避免与 SummaryProvider 互斥而抛 IllegalStateException
+                            // 当前选中值由通用的 SummaryProvider 自动显示（applyListPreferenceCurrentValueSummary），
+                            // 这里不再单独设置 summary，避免与 SummaryProvider 互斥而抛 IllegalStateException
+                        }
+                        val formatPref = findPreference<ListPreference>("video_format")
+                        updateHdrEntries(formatPref?.value == "pyrowave")
+                        formatPref?.onPreferenceChangeListener = Preference.OnPreferenceChangeListener { _, newValue ->
+                            // Keep the current preference/dialog focus; only update HDR choices.
+                            updateHdrEntries(newValue == "pyrowave")
+                            true
+                        }
+                        lifecycleScope.launch {
+                            pyrowaveNativeVivid = PyrowaveCapabilityProbe.collect().hasNativeVivid
+                            pyrowaveVividProbed = true
+                            if (isAdded) {
+                                updateHdrEntries(formatPref?.value == "pyrowave")
+                            }
+                        }
                     }
                 }
             }
@@ -3679,23 +3611,12 @@ class StreamSettings : AppCompatActivity() {
             // Add a listener to the FPS and resolution preference
             // so the bitrate can be auto-adjusted
             findPreference<Preference>(PreferenceConfiguration.RESOLUTION_PREF_STRING)!!.onPreferenceChangeListener =
-                    Preference.OnPreferenceChangeListener { preference, newValue ->
+                    Preference.OnPreferenceChangeListener { _, newValue ->
                         val prefs = PreferenceManager.getDefaultSharedPreferences(this@SettingsFragment.requireActivity())
                         val valueStr = newValue as String
 
-                        // Detect if this value is the native resolution option
-                        val values = (preference as ListPreference).entryValues
-                        var isNativeRes = true
-                        for (i in values.indices) {
-                            // Look for a match prior to the start of the native resolution entries
-                            if (valueStr == values[i].toString() && i < nativeResolutionStartIndex) {
-                                isNativeRes = false
-                                break
-                            }
-                        }
-
-                        // If this is native resolution, show the warning dialog
-                        if (isNativeRes) {
+                        // 只有显式选择 Native(跟随面板)时才提示;普通预设置即使与面板同尺寸也不再警告
+                        if (valueStr == PreferenceConfiguration.RES_NATIVE) {
                             Dialog.displayDialog(requireActivity(),
                                     resources.getString(R.string.title_native_res_dialog),
                                     resources.getString(R.string.text_native_res_dialog),
@@ -3709,32 +3630,46 @@ class StreamSettings : AppCompatActivity() {
                         true
                     }
             findPreference<Preference>(PreferenceConfiguration.FPS_PREF_STRING)!!.onPreferenceChangeListener =
-                    Preference.OnPreferenceChangeListener { preference, newValue ->
+                    Preference.OnPreferenceChangeListener { _, newValue ->
                         val prefs = PreferenceManager.getDefaultSharedPreferences(this@SettingsFragment.requireActivity())
                         val valueStr = newValue as String
 
-                        // If this is native frame rate, show the warning dialog
-                        val values = (preference as ListPreference).entryValues
-                        if (nativeFramerateShown && values[values.size - 1].toString() == newValue) {
-                            Dialog.displayDialog(requireActivity(),
-                                    resources.getString(R.string.title_native_fps_dialog),
-                                    resources.getString(R.string.text_native_res_dialog),
-                                    false)
-                        }
-
                         // Write the new bitrate value
                         resetBitrateToDefault(prefs, null, valueStr)
+
+                        if (displayLimits().exceedsRefreshRate(valueStr)) {
+                            Toast.makeText(requireContext(), R.string.display_frame_rate_above_refresh_rate,
+                                Toast.LENGTH_LONG).show()
+                        }
 
                         // Allow the original preference change to take place
                         true
                     }
             findPreference<Preference>(PreferenceConfiguration.CROWN_CONFIG_MANAGEMENT_STRING)!!.onPreferenceClickListener =
                     Preference.OnPreferenceClickListener {
+                        startActivity(
+                            Intent(requireActivity(), CrownStoreActivity::class.java)
+                                .putExtra(CrownStoreActivity.EXTRA_OPEN_MY_CROWNS, true)
+                        )
+                        true
+                    }
+            listOf("crown_config_management", "crown_store_view", "crown_import_package").forEach { key ->
+                findPreference<Preference>(key)?.widgetLayoutResource = R.layout.preference_widget_navigation
+            }
+            findPreference<Preference>("crown_store_view")?.onPreferenceClickListener =
+                    Preference.OnPreferenceClickListener {
                         startActivity(Intent(requireActivity(), CrownStoreActivity::class.java))
                         true
                     }
-
-            addCustomResolutionsEntries()
+            findPreference<Preference>("crown_import_package")?.onPreferenceClickListener =
+                    Preference.OnPreferenceClickListener {
+                        startActivity(
+                            Intent(requireActivity(), CrownStoreActivity::class.java)
+                                .putExtra(CrownStoreActivity.EXTRA_OPEN_IMPORT_PACKAGE, true)
+                        )
+                        true
+                    }
+            refreshCrownPreferenceSummary()
 
             findPreference<Preference>("documentation_handbook")!!.onPreferenceClickListener =
                     Preference.OnPreferenceClickListener {
@@ -3745,6 +3680,12 @@ class StreamSettings : AppCompatActivity() {
             findPreference<Preference>("about_us")!!.onPreferenceClickListener =
                     Preference.OnPreferenceClickListener {
                         AboutDialogLauncher.show(requireActivity())
+                        true
+                    }
+
+            findPreference<Preference>("open_source_notices")!!.onPreferenceClickListener =
+                    Preference.OnPreferenceClickListener {
+                        OpenSourceNoticesActivity.open(requireActivity())
                         true
                     }
 
@@ -3763,9 +3704,28 @@ class StreamSettings : AppCompatActivity() {
                         true
                     }
 
+            findPreference<Preference>("pyrowave_capability_diagnostic")!!.onPreferenceClickListener =
+                    Preference.OnPreferenceClickListener {
+                        startActivity(Intent(requireActivity(), CapabilityDiagnosticActivity::class.java)
+                            .putExtra(CapabilityDiagnosticActivity.EXTRA_PYROWAVE_REPORT, true))
+                        true
+                    }
+
             findPreference<Preference>("controller_diagnostic")!!.onPreferenceClickListener =
                     Preference.OnPreferenceClickListener {
                         startActivity(Intent(requireActivity(), ControllerDiagnosticActivity::class.java))
+                        true
+                    }
+
+            findPreference<Preference>("controller_mouse_settings")!!.onPreferenceClickListener =
+                    Preference.OnPreferenceClickListener {
+                        startActivity(Intent(requireActivity(), ControllerMouseSettingsActivity::class.java))
+                        true
+                    }
+
+            findPreference<Preference>("stick_calibration")!!.onPreferenceClickListener =
+                    Preference.OnPreferenceClickListener {
+                        startActivity(Intent(requireActivity(), StickCalibrationActivity::class.java))
                         true
                     }
 
@@ -3791,13 +3751,6 @@ class StreamSettings : AppCompatActivity() {
                 }
                 .setNegativeButton(android.R.string.cancel, null)
                 .showStyled()
-        }
-
-        private fun initializeTouchModeDefaultsIfNeeded() {
-            val context = requireContext()
-            modeStore.ensureTouchDefaults(
-                context.packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
-            )
         }
 
         override fun onRequestPermissionsResult(
@@ -3830,6 +3783,8 @@ class StreamSettings : AppCompatActivity() {
         }
 
         override fun onDisplayPreferenceDialog(preference: Preference) {
+            dialogReturnPreferenceKey = preference.key
+            dialogHardwareInput = listView?.isInTouchMode == false
             when (preference) {
                 is SeekBarPreference -> {
                     val f = SeekBarPreferenceDialogFragment.newInstance(preference.key)
@@ -3837,23 +3792,11 @@ class StreamSettings : AppCompatActivity() {
                     f.setTargetFragment(this, 0)
                     f.show(parentFragmentManager, "SeekBarPreference")
                 }
-                is CustomResolutionsPreference -> {
-                    val f = CustomResolutionsPreferenceDialogFragment.newInstance(preference.key)
-                    @Suppress("DEPRECATION")
-                    f.setTargetFragment(this, 0)
-                    f.show(parentFragmentManager, "CustomResolutionsPreference")
-                }
                 is ConfirmDeleteOscPreference -> {
                     val f = ConfirmDeleteOscDialogFragment.newInstance(preference.key)
                     @Suppress("DEPRECATION")
                     f.setTargetFragment(this, 0)
                     f.show(parentFragmentManager, "ConfirmDeleteOscPreference")
-                }
-                is IconListPreference -> {
-                    val f = IconListPreferenceDialogFragment.newInstance(preference.key)
-                    @Suppress("DEPRECATION")
-                    f.setTargetFragment(this, 0)
-                    f.show(parentFragmentManager, "IconListPreference")
                 }
                 is EditTextPreference -> {
                     val f = StyledEditTextPreferenceDialogFragment.newInstance(preference.key)
@@ -3861,22 +3804,8 @@ class StreamSettings : AppCompatActivity() {
                     f.setTargetFragment(this, 0)
                     f.show(parentFragmentManager, "StyledEditTextPreference")
                 }
-                is MultiSelectListPreference -> {
-                    val f = StyledMultiSelectListPreferenceDialogFragment.newInstance(preference.key)
-                    @Suppress("DEPRECATION")
-                    f.setTargetFragment(this, 0)
-                    f.show(parentFragmentManager, "StyledMultiSelectListPreference")
-                }
-                is ListPreference -> {
-                    if (preference.key == SCREEN_COMBINATION_MODE_PREF_KEY) {
-                        (requireActivity() as? StreamSettings)?.showScreenCombinationModePicker(preference)
-                    } else {
-                        val f = StyledListPreferenceDialogFragment.newInstance(preference.key)
-                        @Suppress("DEPRECATION")
-                        f.setTargetFragment(this, 0)
-                        f.show(parentFragmentManager, "StyledListPreference")
-                    }
-                }
+                is MultiSelectListPreference -> showMultiChoiceSheet(preference)
+                is ListPreference -> showListChoiceSheet(preference)
                 else -> super.onDisplayPreferenceDialog(preference)
             }
         }
@@ -3897,98 +3826,6 @@ class StreamSettings : AppCompatActivity() {
                 handleSyncImportResult(data)
                 return
             }
-            if (requestCode == REQUEST_CODE_CREATE_CROWN_SHARE && resultCode == RESULT_OK) {
-                handleCrownShareExportResult(data)
-                return
-            }
-            if (requestCode == REQUEST_CODE_OPEN_CROWN_SHARE && resultCode == RESULT_OK) {
-                handleCrownShareImportResult(data)
-                return
-            }
-            //导出配置文件
-            if (requestCode == 1 && resultCode == RESULT_OK) {
-                val uri = data?.data
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    try {
-                        // 将字符串写入文件
-                        val outputStream = requireContext().contentResolver.openOutputStream(uri!!)
-                        if (outputStream != null) {
-                            outputStream.write(exportConfigString.toByteArray())
-                            outputStream.close()
-                            Toast.makeText(context, R.string.toast_legacy_config_export_success, Toast.LENGTH_SHORT).show()
-                        }
-                    } catch (e: IOException) {
-                        Toast.makeText(context, R.string.toast_legacy_config_export_failed, Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }
-            //导入配置文件
-            if (requestCode == 2 && resultCode == RESULT_OK) {
-                val importUri = data?.data
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    try {
-                        requireContext().contentResolver.openInputStream(importUri!!).use { inputStream ->
-                            BufferedReader(InputStreamReader(inputStream)).use { reader ->
-                                val stringBuilder = StringBuilder()
-                                var line: String?
-                                while (reader.readLine().also { line = it } != null) {
-                                    stringBuilder.append(line).append("\n")
-                                }
-                                val fileContent = stringBuilder.toString()
-                                val superConfigDatabaseHelper = SuperConfigDatabaseHelper(context)
-                                val errorCode = superConfigDatabaseHelper.importConfig(fileContent)
-                                if (errorCode == 0) {
-                                    requestConfigSyncAutoSnapshot(delayMs = 0L)
-                                }
-                                when (errorCode) {
-                                    0 -> {
-                                        Toast.makeText(context, R.string.toast_legacy_config_import_success, Toast.LENGTH_SHORT).show()
-                                        //更新导出配置文件列表
-                                    }
-                                    -1, -2 -> Toast.makeText(context, R.string.toast_legacy_config_read_failed, Toast.LENGTH_SHORT).show()
-                                    -3 -> Toast.makeText(context, R.string.toast_legacy_config_version_mismatch, Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        }
-                    } catch (e: IOException) {
-                        Toast.makeText(context, R.string.toast_legacy_config_read_failed, Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }
-
-            if (requestCode == 3 && resultCode == RESULT_OK) {
-                val importUri = data?.data
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    try {
-                        requireContext().contentResolver.openInputStream(importUri!!).use { inputStream ->
-                            BufferedReader(InputStreamReader(inputStream)).use { reader ->
-                                val stringBuilder = StringBuilder()
-                                var line: String?
-                                while (reader.readLine().also { line = it } != null) {
-                                    stringBuilder.append(line).append("\n")
-                                }
-                                val fileContent = stringBuilder.toString()
-                                val superConfigDatabaseHelper = SuperConfigDatabaseHelper(context)
-                                val errorCode = superConfigDatabaseHelper.mergeConfig(fileContent, exportConfigString.toLong())
-                                if (errorCode == 0) {
-                                    requestConfigSyncAutoSnapshot(delayMs = 0L)
-                                }
-                                when (errorCode) {
-                                    0 -> Toast.makeText(context, R.string.toast_legacy_config_merge_success, Toast.LENGTH_SHORT).show()
-                                    -1, -2 -> Toast.makeText(context, R.string.toast_legacy_config_read_failed, Toast.LENGTH_SHORT).show()
-                                    -3 -> Toast.makeText(context, R.string.toast_legacy_config_version_mismatch, Toast.LENGTH_SHORT).show()
-                                }
-                            }
-                        }
-                    } catch (e: IOException) {
-                        Toast.makeText(context, R.string.toast_legacy_config_read_failed, Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }
-
             if (requestCode == REQUEST_CODE_PICK_FRAMEGEN_DLL && resultCode == RESULT_OK) {
                 val dllUri = data?.data
                 if (dllUri != null) {
@@ -4022,10 +3859,12 @@ class StreamSettings : AppCompatActivity() {
                                 putString(FramegenSettings.PREF_LOSSLESS_DLL_STAGED_PATH, stagedFile.absolutePath)
                             }
 
-                            com.limelight.framegen.FramegenInterceptor().probeLosslessDll(stagedFile.absolutePath)
+                            val probeResult = com.limelight.framegen.FramegenInterceptor()
+                                .probeLosslessDll(stagedFile.absolutePath)
+                            ctx.getString(R.string.toast_framegen_lossless_dll_probe_result, probeResult)
                         } catch (e: Exception) {
                             Log.e("Framegen", "pick/probe Lossless.dll failed", e)
-                            getString(
+                            ctx.getString(
                                 R.string.toast_framegen_lossless_dll_pick_failed,
                                 e.message ?: e.javaClass.simpleName
                             )
@@ -4038,11 +3877,7 @@ class StreamSettings : AppCompatActivity() {
                             }
                             Toast.makeText(
                                 ctx,
-                                if (resultText.startsWith("Lossless.dll 自检结果:")) {
-                                    resultText
-                                } else {
-                                    getString(R.string.toast_framegen_lossless_dll_probe_result, resultText)
-                                },
+                                resultText,
                                 Toast.LENGTH_LONG
                             ).show()
                         }
@@ -4317,11 +4152,33 @@ class StreamSettings : AppCompatActivity() {
 
         /** Reapplies preference presentation derived from the changed stored value. */
         private fun refreshSettingsPresentation(changedKey: String? = null) {
+            if (changedKey == null || changedKey in setOf(
+                    "list_ds5_simulation_mode", "list_host_gamepad_selection",
+                    PreferenceConfiguration.GAME_RUMBLE_MODE_PREF_STRING,
+                    "seekbar_vibrate_fallback_strength")) {
+                updateHapticsPreferences()
+            }
+            if (changedKey == null || changedKey.contains("float_ball")) {
+                updateFloatBallSettingsSummary()
+            }
             if (changedKey == null || changedKey in LegacySettingsModeStore.modeKeys) {
                 refreshModeSelectors()
             }
-            if (changedKey == null || changedKey == "checkbox_adaptive_bitrate") {
+            if (changedKey == null || changedKey in setOf(
+                    "checkbox_adaptive_bitrate", "list_abr_mode",
+                    PreferenceConfiguration.BITRATE_PREF_STRING,
+                    PreferenceConfiguration.ENABLE_METERED_BITRATE_PREF_STRING,
+                    PreferenceConfiguration.METERED_BITRATE_PREF_STRING,
+                    PreferenceConfiguration.AUTO_ADJUST_BITRATE_PREF_STRING,
+                    PreferenceConfiguration.RESOLUTION_PREF_STRING,
+                    PreferenceConfiguration.FPS_PREF_STRING,
+                )) {
+                setupAdaptiveBitratePresentation()
                 updateAdaptiveBitratePresentation()
+            }
+            if (changedKey == null || changedKey == "list_fec_mode") {
+                val fixed = findPreference<ListPreference>("list_fec_mode")?.value == "fixed"
+                updateRuntimeVisibility(findPreference("seekbar_fec_percentage"), fixed)
             }
             if (changedKey == null || changedKey == "checkbox_enable_audio_passthrough") {
                 updateAudioPipelineVisibility()
@@ -4348,6 +4205,61 @@ class StreamSettings : AppCompatActivity() {
                 updateBackgroundPreferenceVisibility(
                     BackgroundSource.current(requireContext()).prefValue
                 )
+            }
+            refreshFeaturePageVisibility(preferenceScreen)
+            updateFeaturePageSummaries()
+            // Searchable summaries can include current values or other derived state.
+            // Re-evaluate them after presentation updates, including while a detail page is open.
+            if (visibilityController.isSearching()) {
+                visibilityController.refreshSearch()
+                refreshSearchPresentation()
+            }
+        }
+
+        private fun updateHapticsPreferences() {
+            val prefs = preferenceManager.sharedPreferences ?: return
+            val host = HostGamepadSelection.fromPreference(
+                prefs.getString("list_host_gamepad_selection", "automatic"))
+            findPreference<Preference>("list_ds5_simulation_mode")?.isEnabled =
+                Ds5SimulationMode.IR_ENHANCED.requestsIr(nativePcm = false, controlOnly = false, host = host)
+            val preference = findPreference<Preference>("checkbox_native_device_haptics") ?: return
+            val enabled = Ds5SimulationMode.fromPreference(
+                prefs.getString("list_ds5_simulation_mode", "legacy")).allowsNativeDeviceHaptics(
+                GameRumbleMode.fromPreferenceValue(prefs.getString(
+                    PreferenceConfiguration.GAME_RUMBLE_MODE_PREF_STRING, "controller")),
+                prefs.getInt("seekbar_vibrate_fallback_strength", 100), host)
+            preference.isEnabled = enabled
+            preference.setSummary(if (enabled) R.string.summary_native_device_haptics
+                else R.string.summary_native_device_haptics_requires_output)
+        }
+
+        /** Capability filtering can empty a feature or an internal group on older devices. */
+        private fun refreshFeaturePageVisibility(group: PreferenceGroup): Boolean {
+            var hasVisibleSetting = false
+            for (index in 0 until group.preferenceCount) {
+                val child = group.getPreference(index)
+                val visible = if (child is PreferenceGroup) {
+                    val hasChildren = refreshFeaturePageVisibility(child)
+                    if (visibilityController.isRuntimeVisible(child) != hasChildren) {
+                        updateRuntimeVisibility(child, hasChildren)
+                    }
+                    hasChildren
+                } else visibilityController.isRuntimeVisible(child)
+                hasVisibleSetting = hasVisibleSetting || visible
+            }
+            return hasVisibleSetting
+        }
+
+        private val featurePageDescriptions = mutableMapOf<String, CharSequence?>()
+
+        private fun updateFeaturePageSummaries() {
+            for ((screenKey, masterKey) in FEATURE_MASTER_KEYS) {
+                val screen = findPreference<PreferenceScreen>(screenKey) ?: continue
+                val master = findPreference<CheckBoxPreference>(masterKey) ?: continue
+                if (!featurePageDescriptions.containsKey(screenKey)) featurePageDescriptions[screenKey] = screen.summary
+                val status = getString(if (master.isChecked) R.string.game_menu_option_enabled
+                    else R.string.game_menu_option_disabled)
+                screen.summary = listOfNotNull(status, featurePageDescriptions[screenKey]).joinToString(" · ")
             }
         }
 
@@ -4410,42 +4322,74 @@ class StreamSettings : AppCompatActivity() {
         }
 
         private fun setupAdaptiveBitratePresentation() {
-            val adaptiveBitrate = findPreference<CheckBoxPreference>("checkbox_adaptive_bitrate")
-                ?: return
-            val bitrate = findPreference<SeekBarPreference>(PreferenceConfiguration.BITRATE_PREF_STRING)
-                ?: return
-            val accent = ContextCompat.getColor(bitrate.context, R.color.ui_shell_accent)
+            val adaptiveBitrate = findPreference<CheckBoxPreference>("checkbox_adaptive_bitrate") ?: return
+            val bitrate = findPreference<SeekBarPreference>(PreferenceConfiguration.BITRATE_PREF_STRING) ?: return
+            val prefs = PreferenceManager.getDefaultSharedPreferences(requireContext())
             val valueText = ContextCompat.getColor(bitrate.context, R.color.ui_shell_text_primary)
-            val disabledAccent =
-                ContextCompat.getColor(bitrate.context, R.color.ui_shell_text_disabled_primary)
-
-            applyHighlightedSummary(
-                bitrate,
-                accent,
-                valueText,
-                disabledAccent,
-                currentValueProvider = {
-                    val display = it.formatDisplayValue(it.currentValue)
-                    val suffix = it.suffix?.takeIf { suffix -> suffix.isNotBlank() }
-                    if (suffix != null) "$display $suffix" else display
-                },
-                descriptionProvider = {
-                    getString(
-                        if (adaptiveBitrate.isChecked) R.string.summary_seekbar_bitrate_baseline
-                        else R.string.summary_seekbar_bitrate
-                    )
-                },
+            val disabledAccent = ContextCompat.getColor(bitrate.context, R.color.ui_shell_text_disabled_primary)
+            val recommended = prefs.getBoolean(PreferenceConfiguration.AUTO_ADJUST_BITRATE_PREF_STRING, true)
+            val dualBitrate = prefs.getBoolean(
+                PreferenceConfiguration.ENABLE_METERED_BITRATE_PREF_STRING,
+                false
             )
+            val meteredBitrate = prefs.getInt(
+                PreferenceConfiguration.METERED_BITRATE_PREF_STRING,
+                PreferenceConfiguration.getDefaultMeteredBitrate(bitrate.currentValue)
+            ).coerceIn(500, 800_000)
+            val description = buildString {
+                append(getString(if (adaptiveBitrate.isChecked) R.string.summary_seekbar_bitrate_baseline
+                                 else R.string.summary_seekbar_bitrate))
+                if (dualBitrate) {
+                    append("\n").append(getString(
+                        R.string.summary_dual_bitrate_values,
+                        bitrate.formatDisplayValue(bitrate.currentValue) + " " + bitrate.suffix.orEmpty(),
+                        bitrate.formatDisplayValue(meteredBitrate) + " " + bitrate.suffix.orEmpty()
+                    ))
+                }
+                if (adaptiveBitrate.isChecked) {
+                    val range = AdaptiveBitrateService.bitrateRange(bitrate.currentValue,
+                        prefs.getString("list_abr_mode", "balanced") ?: "balanced")
+                    append("\n").append(getString(R.string.summary_abr_bitrate_range,
+                        bitrate.formatDisplayValue(range.first), bitrate.formatDisplayValue(range.last)))
+                }
+                append("\n").append(getString(if (recommended) R.string.summary_bitrate_recommended
+                                              else R.string.summary_bitrate_manual))
+            }
+            bitrate.dialogMessageText = getString(if (adaptiveBitrate.isChecked)
+                R.string.summary_seekbar_bitrate_baseline else R.string.summary_seekbar_bitrate)
+            applyHighlightedSummary(bitrate, valueText, disabledAccent,
+                currentValueProvider = {
+                    if (dualBitrate) {
+                        getString(
+                            R.string.summary_dual_bitrate_values,
+                            "${it.formatDisplayValue(it.currentValue)} ${it.suffix.orEmpty()}",
+                            "${it.formatDisplayValue(meteredBitrate)} ${it.suffix.orEmpty()}"
+                        )
+                    } else {
+                        "${it.formatDisplayValue(it.currentValue)} ${it.suffix.orEmpty()}"
+                    }
+                },
+                descriptionProvider = { description })
+
+            findPreference<ListPreference>("list_fec_mode")?.let { fec ->
+                applyHighlightedSummary(fec, valueText, disabledAccent,
+                    currentValueProvider = { it.entry?.toString().orEmpty() },
+                    descriptionProvider = { getString(when (it.value) {
+                        "automatic" -> R.string.summary_fec_automatic
+                        "fixed" -> R.string.summary_fec_fixed
+                        else -> R.string.summary_fec_host
+                    }) })
+            }
         }
 
         private fun updateAdaptiveBitratePresentation() {
-            val adaptiveBitrate = findPreference<CheckBoxPreference>("checkbox_adaptive_bitrate")
-                ?: return
-            findPreference<SeekBarPreference>(PreferenceConfiguration.BITRATE_PREF_STRING)
-                ?.setTitle(
-                    if (adaptiveBitrate.isChecked) R.string.title_seekbar_bitrate_baseline
-                    else R.string.title_seekbar_bitrate
-                )
+            val adaptiveBitrate = findPreference<CheckBoxPreference>("checkbox_adaptive_bitrate") ?: return
+            findPreference<SeekBarPreference>(PreferenceConfiguration.BITRATE_PREF_STRING)?.let { bitrate ->
+                bitrate.setTitle(if (adaptiveBitrate.isChecked) R.string.title_seekbar_bitrate_baseline
+                                 else R.string.title_seekbar_bitrate)
+                bitrate.dialogTitle = bitrate.title
+            }
+            updateRuntimeVisibility(findPreference("list_abr_mode"), adaptiveBitrate.isChecked)
         }
 
         private fun updateAudioPipelineVisibility() {
@@ -4563,6 +4507,24 @@ class StreamSettings : AppCompatActivity() {
             }
         }
 
+        private fun setupRemoteDesktopMouseModePreference() {
+            val preference = findPreference<CheckBoxPreference>(
+                PreferenceConfiguration.ABSOLUTE_MOUSE_MODE_PREF_STRING
+            ) ?: return
+
+            preference.setOnPreferenceChangeListener { _, newValue ->
+                if (newValue == true &&
+                    PreferenceConfiguration.supportsDesktopMouseMode(requireContext())
+                ) {
+                    // Absolute mode is a modifier of the external-mouse pointer path.
+                    PreferenceManager.getDefaultSharedPreferences(requireContext()).edit()
+                        .putBoolean(PreferenceConfiguration.ENABLE_NATIVE_MOUSE_POINTER_PREF_STRING, true)
+                        .apply()
+                }
+                true
+            }
+        }
+
         private fun setupMicrophoneButtonPositionPreference() {
             val positionPreference = findPreference<ListPreference>(
                 MicrophoneButtonPreferences.KEY_PRESET_POSITION
@@ -4575,14 +4537,59 @@ class StreamSettings : AppCompatActivity() {
                 }
         }
 
-        private fun setupFloatBallPositionPreference() {
-            val positionPreference = findPreference<ListPreference>(
-                FloatBallPreferences.KEY_PRESET_POSITION
+        private fun setupFloatBallSettings() {
+            findPreference<ListPreference>(FloatBallPreferences.KEY_PRESET_POSITION)
+                ?.setOnPreferenceChangeListener { _, _ ->
+                    FloatBallPositionStore(requireContext()).clearCustomPosition()
+                    updateFloatBallSettingsSummary()
+                    true
+                }
+            findPreference<CheckBoxPreference>("checkbox_enable_float_ball")?.summaryOff =
+                getString(R.string.float_ball_settings_disabled_summary)
+            updateFloatBallSettingsSummary()
+        }
+
+        private fun updateFloatBallSettingsSummary() {
+            val screen = findPreference<PreferenceScreen>(FLOAT_BALL_SCREEN_KEY) ?: return
+            val prefs = PreferenceManager.getDefaultSharedPreferences(requireContext())
+            val status = if (!prefs.getBoolean("checkbox_enable_float_ball", true)) {
+                getString(R.string.game_menu_option_disabled)
+            } else {
+                val positionStore = FloatBallPositionStore(requireContext())
+                val position = if (positionStore.customPosition() != null || positionStore.legacyPosition() != null) {
+                    getString(R.string.float_ball_summary_custom_position)
+                } else {
+                    val value = FloatBallPreferences(requireContext()).presetPosition()
+                    val values = resources.getStringArray(R.array.float_ball_position_values)
+                    val labels = resources.getStringArray(R.array.float_ball_position_entries)
+                    labels.getOrNull(values.indexOf(value)).orEmpty()
+                }
+                val delayMs = prefs.getInt("seekbar_float_ball_auto_hide_delay", 2000).coerceIn(0, 5000)
+                val delay = if (delayMs == 0) getString(R.string.float_ball_summary_no_hide) else {
+                    val seconds = java.text.NumberFormat.getNumberInstance().format(delayMs / 1000.0)
+                    getString(R.string.float_ball_summary_delay, seconds)
+                }
+                getString(R.string.float_ball_summary_enabled, position, delay)
+            }
+            screen.summary = status
+        }
+
+        private fun setupPerfOverlayPreferences() {
+            val metricsPreference = findPreference<PerfOverlayDisplayItemsPreference>(
+                "perf_overlay_display_items"
             ) ?: return
-            val positionStore = FloatBallPositionStore(requireContext())
-            positionPreference.onPreferenceChangeListener =
-                Preference.OnPreferenceChangeListener { _, _ ->
-                    positionStore.clearCustomPosition()
+            val clockFormatPreference = findPreference<Preference>(
+                "list_perf_overlay_clock_format"
+            ) ?: return
+
+            fun updateClockFormatEnabled(selectedItems: Set<*>?) {
+                clockFormatPreference.isEnabled = selectedItems?.contains("clock") == true
+            }
+
+            updateClockFormatEnabled(metricsPreference.values)
+            metricsPreference.onPreferenceChangeListener =
+                Preference.OnPreferenceChangeListener { _, newValue ->
+                    updateClockFormatEnabled(newValue as? Set<*>)
                     true
                 }
         }
@@ -4659,7 +4666,7 @@ class StreamSettings : AppCompatActivity() {
                 if (pendingDeviceCode?.scope == GitHubStarVerifier.OAuthScope.STAR_VERIFICATION) {
                     developerPendingDeviceCode = pendingDeviceCode
                     showDeveloperDeviceCodeDialog(pendingDeviceCode)
-                    pollDeveloperPendingDeviceCode(showPendingToast = false, enforceThrottle = true)
+                    pollDeveloperPendingDeviceCode(showPendingToast = false)
                     return
                 }
             }
@@ -4687,7 +4694,6 @@ class StreamSettings : AppCompatActivity() {
             scope: GitHubStarVerifier.OAuthScope = GitHubStarVerifier.OAuthScope.STAR_VERIFICATION
         ) {
             val ctx = requireContext().applicationContext
-            val prefs = PreferenceManager.getDefaultSharedPreferences(ctx)
             if (developerUnlockVerificationRunning) {
                 Toast.makeText(ctx, R.string.toast_developer_verification_running, Toast.LENGTH_LONG).show()
                 return
@@ -4697,15 +4703,11 @@ class StreamSettings : AppCompatActivity() {
                 return
             }
 
-            val savedToken = prefs.getString(DeveloperUnlockSettings.PREF_ACCESS_TOKEN, null)
-            val savedTokenCanBeUsed = !savedToken.isNullOrBlank() &&
-                    DeveloperUnlockSettings.hasAccessTokenScope(prefs, scope)
-            if (!savedTokenCanBeUsed) {
-                val pendingDeviceCode = GitHubDeviceAuthorization.loadPendingDeviceCode(ctx)
-                if (pendingDeviceCode?.scope == scope) {
+            GitHubDeviceAuthorization.pendingDeviceCode(ctx, scope)?.let { pendingDeviceCode ->
+                if (GitHubDeviceAuthorization.accessToken(ctx, scope) == null) {
                     developerPendingDeviceCode = pendingDeviceCode
                     showDeveloperDeviceCodeDialog(pendingDeviceCode)
-                    pollDeveloperPendingDeviceCode(showPendingToast = false, enforceThrottle = true)
+                    pollDeveloperPendingDeviceCode(showPendingToast = false)
                     return
                 }
             }
@@ -4714,30 +4716,28 @@ class StreamSettings : AppCompatActivity() {
             Toast.makeText(ctx, R.string.toast_developer_verification_started, Toast.LENGTH_LONG).show()
             thread(name = "DeveloperGitHubStarVerify") {
                 try {
-                    if (savedTokenCanBeUsed) {
+                    val savedToken = GitHubDeviceAuthorization.accessToken(ctx, scope)
+                    val starCheck = try {
+                        savedToken?.let(GitHubStarVerifier::checkStar)
+                    } catch (_: GitHubStarVerifier.AuthorizationExpiredException) {
+                        GitHubDeviceAuthorization.clearCredentials(ctx, savedToken)
+                        null
+                    }
+                    if (savedToken != null && starCheck != null) {
                         completeDeveloperUnlockVerification(
-                            ctx = ctx,
-                            accessToken = savedToken,
-                            starCheck = GitHubStarVerifier.checkStar(savedToken),
-                            scope = scope
+                            ctx, savedToken, starCheck, scope
                         )
-                        return@thread
-                    }
-
-                    val deviceCode = GitHubStarVerifier.requestDeviceCode(scope)
-                    developerPendingDeviceCode = deviceCode
-                    GitHubDeviceAuthorization.savePendingDeviceCode(ctx, deviceCode)
-                    Log.i(
-                        "DeveloperUnlock",
-                        "GitHub star device code requested: userCode=${deviceCode.userCode}, " +
-                            "interval=${deviceCode.intervalSeconds}s, expires=${deviceCode.expiresInSeconds}s"
-                    )
-                    activity?.runOnUiThread {
-                        if (isAdded) {
-                            showDeveloperDeviceCodeDialog(deviceCode)
+                    } else {
+                        val deviceCode = GitHubDeviceAuthorization.pendingDeviceCode(ctx, scope)
+                            ?: GitHubStarVerifier.requestDeviceCode(scope).also {
+                                GitHubDeviceAuthorization.savePendingDeviceCode(ctx, it)
+                            }
+                        developerPendingDeviceCode = deviceCode
+                        activity?.runOnUiThread {
+                            if (isAdded) showDeveloperDeviceCodeDialog(deviceCode)
                         }
+                        developerUnlockVerificationRunning = false
                     }
-                    developerUnlockVerificationRunning = false
                 } catch (e: Exception) {
                     Log.e("DeveloperUnlock", "GitHub star verification failed", e)
                     failDeveloperUnlockVerification(ctx, e.message ?: e.javaClass.simpleName)
@@ -4746,12 +4746,13 @@ class StreamSettings : AppCompatActivity() {
         }
 
         private fun resumeDeveloperUnlockVerificationIfPending() {
-            pollDeveloperPendingDeviceCode(showPendingToast = false, enforceThrottle = true)
+            pollDeveloperPendingDeviceCode(showPendingToast = false)
         }
 
-        private fun pollDeveloperPendingDeviceCode(showPendingToast: Boolean, enforceThrottle: Boolean) {
+        private fun pollDeveloperPendingDeviceCode(showPendingToast: Boolean) {
             val ctx = requireContext().applicationContext
-            val deviceCode = developerPendingDeviceCode ?: GitHubDeviceAuthorization.loadPendingDeviceCode(ctx)
+            val deviceCode = developerPendingDeviceCode
+                ?: GitHubDeviceAuthorization.loadPendingDeviceCode(ctx)
             if (deviceCode == null) {
                 if (showPendingToast) {
                     Toast.makeText(ctx, R.string.toast_developer_verification_expired, Toast.LENGTH_LONG).show()
@@ -4759,7 +4760,6 @@ class StreamSettings : AppCompatActivity() {
                 return
             }
             developerPendingDeviceCode = deviceCode
-            developerUnlockVerificationRunning = true
             if (developerForegroundPollRunning) {
                 if (showPendingToast) {
                     Toast.makeText(ctx, R.string.toast_developer_verification_running, Toast.LENGTH_LONG).show()
@@ -4767,12 +4767,16 @@ class StreamSettings : AppCompatActivity() {
                 return
             }
 
-            val nowMs = System.currentTimeMillis()
-            if (enforceThrottle && nowMs - developerLastForegroundPollMs < 1500L) {
+            val nowMs = SystemClock.elapsedRealtime()
+            if (nowMs - developerLastForegroundPollMs < deviceCode.intervalSeconds * 1000L) {
+                if (showPendingToast) {
+                    Toast.makeText(ctx, R.string.toast_developer_authorization_pending, Toast.LENGTH_LONG).show()
+                }
                 return
             }
             developerLastForegroundPollMs = nowMs
             developerForegroundPollRunning = true
+            developerUnlockVerificationRunning = true
 
             thread(name = "DeveloperGitHubStarVerifyResume") {
                 try {
@@ -4797,10 +4801,11 @@ class StreamSettings : AppCompatActivity() {
                             }
                         }
                         is GitHubStarVerifier.TokenPollResult.SlowDown -> {
-                            Log.i("DeveloperUnlock", "GitHub star foreground poll slowed down to ${poll.intervalSeconds}s")
-                            if (showPendingToast) {
-                                showDeveloperUnlockToastIfActive(deviceCode)
+                            GitHubDeviceAuthorization.updatePendingPollInterval(ctx, deviceCode, poll.intervalSeconds)
+                            runIfDeveloperAttemptActive(deviceCode) {
+                                developerPendingDeviceCode = deviceCode.copy(intervalSeconds = poll.intervalSeconds)
                             }
+                            if (showPendingToast) showDeveloperUnlockToastIfActive(deviceCode)
                         }
                         is GitHubStarVerifier.TokenPollResult.Failed -> {
                             runIfDeveloperAttemptActive(deviceCode) {
@@ -4816,7 +4821,7 @@ class StreamSettings : AppCompatActivity() {
                 } finally {
                     activity?.runOnUiThread {
                         developerForegroundPollRunning = false
-                        if (developerPendingDeviceCode == deviceCode) {
+                        if (developerPendingDeviceCode?.deviceCode == deviceCode.deviceCode) {
                             developerUnlockVerificationRunning = false
                         }
                     }
@@ -4829,7 +4834,7 @@ class StreamSettings : AppCompatActivity() {
             action: () -> Unit
         ) {
             activity?.runOnUiThread {
-                if (isAdded && developerPendingDeviceCode == deviceCode) {
+                if (isAdded && developerPendingDeviceCode?.deviceCode == deviceCode.deviceCode) {
                     action()
                 }
             }
@@ -4893,7 +4898,7 @@ class StreamSettings : AppCompatActivity() {
                     openDeveloperUrl(GitHubDeviceAuthorization.authorizationUrl(deviceCode))
                 }
                 dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                    pollDeveloperPendingDeviceCode(showPendingToast = true, enforceThrottle = false)
+                    pollDeveloperPendingDeviceCode(showPendingToast = true)
                 }
             }
             dialog.setOnDismissListener {
@@ -4992,7 +4997,7 @@ class StreamSettings : AppCompatActivity() {
             val ctx = requireContext()
             val targetDir = File(ctx.filesDir, "framegen").apply { mkdirs() }
             if (!targetDir.exists()) {
-                throw IOException("unable to create framegen dir")
+                throw IOException(ctx.getString(R.string.error_framegen_directory_create_failed))
             }
 
             val targetFile = File(targetDir, "Lossless.dll")
@@ -5004,7 +5009,7 @@ class StreamSettings : AppCompatActivity() {
                         targetFile.outputStream().use { output ->
                             input.copyTo(output)
                         }
-                    } ?: throw IOException("unable to open selected dll")
+                    } ?: throw IOException(ctx.getString(R.string.error_framegen_dll_open_failed))
 
                     if (targetFile.exists() && targetFile.length() > 0L) {
                         copied = true
@@ -5021,11 +5026,11 @@ class StreamSettings : AppCompatActivity() {
             }
 
             if (!copied) {
-                throw IOException(lastError?.message ?: "unable to open selected dll")
+                throw IOException(lastError?.message ?: ctx.getString(R.string.error_framegen_dll_open_failed))
             }
 
             if (!targetFile.exists() || targetFile.length() <= 0L) {
-                throw IOException("staged dll is empty")
+                throw IOException(ctx.getString(R.string.error_framegen_dll_empty))
             }
 
             return targetFile
@@ -5057,13 +5062,43 @@ class StreamSettings : AppCompatActivity() {
         return w to h
     }
 
+    private fun cancelBackgroundLoad(): Int {
+        val previous = synchronized(backgroundFutureLock) {
+            backgroundGeneration++
+            backgroundFuture.also { backgroundFuture = null }
+        }
+        backgroundJob?.cancel()
+        // Cache hits use a CustomTarget, so clearing the ImageView's Glide request alone does not detach them.
+        findViewById<ImageView>(R.id.settingsBackgroundImage)?.setImageDrawable(null)
+        backgroundTarget?.let { Glide.with(applicationContext).clear(it) }
+        backgroundTarget = null
+        previous?.let {
+            it.cancel(true)
+            Glide.with(applicationContext).clear(it)
+        }
+        findViewById<ImageView>(R.id.settingsBackgroundImage)?.let { Glide.with(applicationContext).clear(it) }
+        return backgroundGeneration
+    }
+
+    private fun backgroundIsCurrent(generation: Int): Boolean =
+        generation == backgroundGeneration && !isDestroyed && !isFinishing
+
     private fun loadBackgroundImage() {
+        val generation = cancelBackgroundLoad()
         val imageView = findViewById<ImageView>(R.id.settingsBackgroundImage)
+        val orientation = resources.configuration.orientation
         val resolved = BackgroundSource.resolveCurrentTarget(
                 this,
-                resources.configuration.orientation
+                orientation
         )
+        if (!backgroundIsCurrent(generation)) return
         val target = resolved.target
+        val guarded = PipwImages.handles(resolved)
+        if (!guarded || pipwBackgroundLease?.key != resolved.cacheKey) {
+            pipwBackgroundLease?.close()
+            pipwBackgroundLease = null
+        }
+        if (guarded) imageView.setImageDrawable(null)
 
         if (target == null) {
             Glide.with(this).clear(imageView)
@@ -5076,26 +5111,43 @@ class StreamSettings : AppCompatActivity() {
         // - 低堆设备（典型场景：xiaomi MiTV4 SDK 23 maxMemory ≈ 100 MB）
         //   自动缩到安全尺寸
         // - 极端低剩余堆直接放弃背景图（保守不渲染，避免 OOM）
-        val size = computeBackgroundDecodeSize() ?: return
+        val size = computeBackgroundDecodeSize() ?: run {
+            imageView.setImageDrawable(null)
+            pipwBackgroundLease?.close()
+            pipwBackgroundLease = null
+            return
+        }
         val (width, height) = size
 
-        // 模糊 + theme-aware 蒙版，单次解码完成（合并到一个 Glide pipeline）
+        // Theme tint comes from the shared full-page overlay, including detail pages.
         // 强制 RGB_565：每像素 2 字节，整张图内存减半，模糊背景视觉无损
-        val filterColor = if (isNightMode()) {
-            Color.argb(120, 0, 0, 0)
-        } else {
-            Color.argb(96, 255, 255, 255)
-        }
-        val transformations = MultiTransformation<Bitmap>(
-                BlurTransformation(2, 3),
-                ColorFilterTransformation(filterColor)
-        )
         val options = RequestOptions()
                 .override(width, height)
                 .format(DecodeFormat.PREFER_RGB_565)
-                .transform(transformations)
+                .transform(BlurTransformation(2, 3))
                 .signature(ObjectKey(resolved.cacheKey))
                 .diskCacheStrategy(DiskCacheStrategy.ALL)
+
+        if (guarded) {
+            backgroundJob = lifecycleScope.launch {
+                try {
+                    val lease = pipwBackgroundLease ?: PipwImages.get(this@StreamSettings).acquire(resolved, orientation)
+                        .also { pipwBackgroundLease = it }
+                    val file = lease.await()
+                    if (!backgroundIsCurrent(generation)) return@launch
+                    Glide.with(this@StreamSettings).load(file)
+                        .apply(options.clone().diskCacheStrategy(DiskCacheStrategy.NONE).skipMemoryCache(true))
+                        .transition(DrawableTransitionOptions.withCrossFade(400))
+                        .into(imageView)
+                } catch (_: CancellationException) {
+                    // A new source or Activity now owns the background.
+                } catch (_: Exception) {
+                    if (backgroundIsCurrent(generation)) imageView.setImageDrawable(null)
+                    LimeLog.warning("Pipw settings background unavailable")
+                }
+            }
+            return
+        }
 
         // 候选 URL（含原始与所有代理变体）。Glide 缓存键以 URL 为基础，
         // 因此可能上次走代理 A 命中、原始 URL 在缓存中并不存在；这里逐个尝试，
@@ -5121,7 +5173,7 @@ class StreamSettings : AppCompatActivity() {
             try { addAll(UpdateManager.buildProxiedUrls(target)) } catch (_: Exception) {}
         }.distinct()
 
-        tryCachedThenNetwork(imageView, options, candidates, 0)
+        tryCachedThenNetwork(imageView, options, candidates, 0, generation)
     }
 
     /**
@@ -5133,50 +5185,64 @@ class StreamSettings : AppCompatActivity() {
             imageView: ImageView,
             options: RequestOptions,
             candidates: List<String>,
-            index: Int
+            index: Int,
+            generation: Int
     ) {
-        if (isDestroyed || isFinishing) return
+        if (!backgroundIsCurrent(generation)) return
         if (index >= candidates.size) {
-            loadBackgroundImageFromNetwork(imageView, options, candidates)
+            loadBackgroundImageFromNetwork(imageView, options, candidates, generation)
             return
         }
-        Glide.with(this)
-                .load(candidates[index])
-                .apply(options.clone().onlyRetrieveFromCache(true))
-                .into(object : CustomTarget<Drawable>() {
-                    override fun onResourceReady(resource: Drawable, transition: Transition<in Drawable>?) {
-                        imageView.setImageDrawable(resource)
-                    }
-                    override fun onLoadCleared(placeholder: Drawable?) {}
-                    override fun onLoadFailed(errorDrawable: Drawable?) {
-                        tryCachedThenNetwork(imageView, options, candidates, index + 1)
-                    }
-                })
+        val requestTarget = object : CustomTarget<Drawable>() {
+            override fun onResourceReady(resource: Drawable, transition: Transition<in Drawable>?) {
+                if (backgroundIsCurrent(generation)) imageView.setImageDrawable(resource)
+            }
+            override fun onLoadCleared(placeholder: Drawable?) {}
+            override fun onLoadFailed(errorDrawable: Drawable?) {
+                tryCachedThenNetwork(imageView, options, candidates, index + 1, generation)
+            }
+        }
+        backgroundTarget = requestTarget
+        Glide.with(this).load(candidates[index])
+            .apply(options.clone().onlyRetrieveFromCache(true)).into(requestTarget)
     }
 
     private fun loadBackgroundImageFromNetwork(
             imageView: ImageView,
             options: RequestOptions,
-            preBuiltCandidates: List<String>?
+            preBuiltCandidates: List<String>?,
+            generation: Int
     ) {
         Thread {
+            if (!backgroundIsCurrent(generation)) return@Thread
             // 代理列表可能在调用前还未就绪，需要刷新一次
             UpdateManager.ensureProxyListUpdated(this)
             val candidates = preBuiltCandidates.orEmpty()
             for (url in candidates) {
                 try {
-                    if (isDestroyed || isFinishing) return@Thread
+                    if (!backgroundIsCurrent(generation)) return@Thread
                     // 后台同步预热：把图解码到 Glide 缓存中（包含 blur+mask 变换）；
                     // 失败则尝试下一条代理，不会污染 UI
-                    val ready = Glide.with(applicationContext)
+                    val future = Glide.with(applicationContext)
                             .asDrawable()
                             .load(url)
                             .apply(options)
                             .submit()
-                            .get()
-                    if (ready != null) {
+                    val retained = synchronized(backgroundFutureLock) {
+                        if (generation == backgroundGeneration) {
+                            backgroundFuture = future
+                            true
+                        } else false
+                    }
+                    if (!retained) {
+                        future.cancel(true)
+                        Glide.with(applicationContext).clear(future)
+                        return@Thread
+                    }
+                    try {
+                        future.get()
                         runOnUiThread {
-                            if (isDestroyed || isFinishing) return@runOnUiThread
+                            if (!backgroundIsCurrent(generation)) return@runOnUiThread
                             // 用同一份缓存渲染，加 400ms 渐入避免突兀 pop-in
                             Glide.with(this@StreamSettings)
                                     .load(url)
@@ -5185,6 +5251,11 @@ class StreamSettings : AppCompatActivity() {
                                     .into(imageView)
                         }
                         return@Thread
+                    } finally {
+                        synchronized(backgroundFutureLock) {
+                            if (backgroundFuture === future) backgroundFuture = null
+                        }
+                        Glide.with(applicationContext).clear(future)
                     }
                 } catch (e: Exception) {
                     // Try next proxy

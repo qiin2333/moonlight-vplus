@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- 特殊按键二维码分享图片写入 app cache 后通过 FileProvider 只读共享。 -->
+    <cache-path name="special_keys" path="special_keys/" />
+</paths>

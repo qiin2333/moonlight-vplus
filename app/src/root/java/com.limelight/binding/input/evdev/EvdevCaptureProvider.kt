@@ -159,7 +159,8 @@ class EvdevCaptureProvider(
                             else -> {
                                 val keyCode = EvdevTranslator.translateEvdevKeyCode(event.code)
                                 if (keyCode.toInt() != 0) {
-                                    listener.keyboardEvent(event.value != 0, keyCode)
+                                    // Linux keyboard devices report autorepeat as EV_KEY value 2.
+                                    listener.keyboardEvent(event.value != 0, keyCode, event.value == 2)
                                 }
                             }
                         }
@@ -795,7 +796,7 @@ class EvdevCaptureProvider(
 
     private fun reportDeviceNotRooted() {
         activity.runOnUiThread {
-            Toast.makeText(activity, "This device is not rooted - Mouse capture is unavailable", Toast.LENGTH_LONG).show()
+            Toast.makeText(activity, activity.getString(com.limelight.R.string.root_mouse_unavailable), Toast.LENGTH_LONG).show()
         }
     }
 

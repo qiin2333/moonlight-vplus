@@ -3,11 +3,13 @@ package com.limelight.binding.input
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
+import android.os.Looper
 import android.view.KeyEvent
 import android.view.Surface
 
 import com.limelight.LimeLog
 import com.limelight.nvstream.jni.MoonBridge
+import com.limelight.preferences.PreferenceConfiguration
 
 /** Outcome of applying a device-gyro listener request. */
 internal enum class DeviceGyroRegistrationResult {
@@ -16,15 +18,43 @@ internal enum class DeviceGyroRegistrationResult {
     RETRYABLE_FAILURE,
 }
 
+/** Which local assistant, if any, consumes controller 0's gyroscope. */
+enum class GyroAssistantMode {
+    OFF,
+    RIGHT_STICK,
+    MOUSE;
+
+    companion object {
+        /** The only place that interprets the two mutually exclusive persisted flags. */
+        fun from(prefConfig: PreferenceConfiguration): GyroAssistantMode = when {
+            prefConfig.gyroToMouse -> MOUSE
+            prefConfig.gyroToRightStick -> RIGHT_STICK
+            else -> OFF
+        }
+    }
+}
+
 /**
  * 陀螺仪相关功能管理器
  * 处理陀螺仪到鼠标映射、陀螺仪到右摇杆映射、传感器注册与保持激活逻辑
+ *
+ * 源与监听器变更由主线程处理；最终体感效果通过控制器输入锁与切源串行化。
  */
 class ControllerGyroManager(private val handler: ControllerHandler) {
 
-    // Gyro-to-right-stick mapping sensitivity (deg/s for full deflection)
+    /** Where controller 0's gyro samples currently come from. */
+    private enum class GyroSource {
+        /** Nothing registered for an assistant; host demand owns the sensor. */
+        NONE,
+        /** Controller 0's own Android InputDevice sensor. */
+        INPUT_DEVICE,
+        /** A USB driver controller that pushes samples through its own callback. */
+        DRIVER,
+        /** The built-in device gyroscope, registered on defaultContext. */
+        DEVICE,
+    }
+
     companion object {
-        private const val GYRO_DEFAULT_FULL_DEFLECTION_DPS = 180.0f
         const val TRIGGER_ACTIVATE_THRESHOLD = 0.2f
         const val GYRO_ACTIVATION_ALWAYS = -1000
     }
@@ -34,20 +64,34 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
     @Volatile var gyroMouseRemainY = 0f
     @Volatile var gyroMouseLastTimestamp = 0L
 
-    // Callback to notify VirtualController to pause/resume its own gyro listener
-    // to avoid double-registration on the same sensor when mouse mode is active.
-    private var virtualControllerGyroSuspendCallback: Runnable? = null
-    private var virtualControllerGyroResumeCallback: Runnable? = null
     private val controllerGyroLivenessTracker = ControllerGyroLivenessTracker()
     private val controllerGyroDemand = ControllerGyroDemandState()
-    @Volatile private var controllerGyroUsesDeviceFallback = false
-    @Volatile private var controllerGyroSourceGeneration = 0L
-    @Volatile private var controllerGyroRegistrationRetryAvailable = true
 
-    fun setVirtualControllerGyroCallbacks(suspend: Runnable?, resume: Runnable?) {
-        virtualControllerGyroSuspendCallback = suspend
-        virtualControllerGyroResumeCallback = resume
-    }
+    @Volatile private var activeSource = GyroSource.NONE
+        set(value) = handler.withControllerInputLock {
+            if (field != value && (field == GyroSource.DEVICE || value == GyroSource.DEVICE)) {
+                // Invalidate the old gyro tail before the new source can submit. Accel is independent.
+                handler.motionSender.pauseGyro(0)
+                gyroMouseLastTimestamp = 0
+                gyroMouseRemainX = 0f
+                gyroMouseRemainY = 0f
+                for (context in allGyroContexts()) {
+                    if (context.controllerNumber.toInt() == 0 &&
+                        (context.gyroRightStickX.toInt() != 0 || context.gyroRightStickY.toInt() != 0)) {
+                        onGyroHoldDeactivated(context)
+                    }
+                }
+            }
+            field = value
+        }
+    /** Android input device IDs whose gyro proved unusable, kept until the device disappears. */
+    private val rejectedInputDeviceIds = mutableSetOf<Int>()
+    /** Set when controller 0's USB driver gyro proved unusable. */
+    private var driverGyroRejected = false
+    /** Bumped when the controller-0 source changes, to drop stale async fallback work. */
+    @Volatile private var sourceGeneration = 0L
+    private var deviceGyroRetryAvailable = true
+
 
     fun applyGyroToMouse(wx: Float, wy: Float, timestamp: Long) {
         if (gyroMouseLastTimestamp == 0L) {
@@ -83,29 +127,35 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
     }
 
     fun applyGyroToRightStick(controllerNumber: Short, gyroXDegPerSec: Float, gyroYDegPerSec: Float) {
-        // 计算陀螺仪映射到摇杆的值
+        val targetContext = findControllerContext(controllerNumber) ?: return
+        applyGyroToRightStick(targetContext, gyroXDegPerSec, gyroYDegPerSec)
+    }
+
+    /**
+     * Driver callbacks already own their context. Taking it directly keeps this off
+     * inputDeviceContexts, which is a SparseArray owned by the main thread.
+     */
+    fun applyGyroToRightStick(
+        context: GenericControllerContext,
+        gyroXDegPerSec: Float,
+        gyroYDegPerSec: Float
+    ) {
         val effectiveSensitivity = 180.0f / handler.prefConfig.gyroSensitivityMultiplier
         var scaledX = -ControllerHandler.clampFloat(gyroXDegPerSec / effectiveSensitivity, -1.0f, 1.0f)
         var scaledY = ControllerHandler.clampFloat(gyroYDegPerSec / effectiveSensitivity, -1.0f, 1.0f)
 
-        // 应用X轴反转设置
         if (handler.prefConfig.gyroInvertXAxis) {
             scaledX = -scaledX
         }
-
-        // 应用Y轴反转设置
         if (handler.prefConfig.gyroInvertYAxis) {
             scaledY = -scaledY
         }
 
-        val mappedX = (scaledX * 0x7FFE).toInt().toShort()
-        val mappedY = (scaledY * 0x7FFE).toInt().toShort()
-
-        // 更新对应控制器上下文的陀螺仪摇杆值
-        val targetContext = findControllerContext(controllerNumber)
-        if (targetContext != null) {
-            updateContextWithGyroData(targetContext, mappedX, mappedY)
-        }
+        updateContextWithGyroData(
+            context,
+            (scaledX * 0x7FFE).toInt().toShort(),
+            (scaledY * 0x7FFE).toInt().toShort()
+        )
     }
 
     private fun findControllerContext(controllerNumber: Short): GenericControllerContext? {
@@ -137,7 +187,10 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
         context.gyroRightStickY = mappedY
 
         // 如果陀螺仪到右摇杆映射启用且hold状态激活，则应用融合
-        if (handler.prefConfig.gyroToRightStick && context.gyroHoldActive) {
+        // The own-flag check short-circuits the cross-context scan on the common path.
+        if (isRightStickMode &&
+            (context.gyroHoldActive || isGyroHoldActiveFor(context.controllerNumber))
+        ) {
             // 按轴叠加并限幅（物理值应用EPS去噪）
             val px = ControllerHandler.denoisePhys(context.physRightStickX)
             val py = ControllerHandler.denoisePhys(context.physRightStickY)
@@ -147,108 +200,179 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
         }
     }
 
-    fun setGyroToRightStickEnabled(enabled: Boolean) {
-        invalidatePendingControllerGyroFallback()
-        handler.prefConfig.gyroToRightStick = enabled
-        if (enabled) {
-            // 互斥：关闭鼠标模式
-            handler.prefConfig.gyroToMouse = false
+    val assistantMode: GyroAssistantMode
+        get() = GyroAssistantMode.from(handler.prefConfig)
+
+    val isRightStickMode: Boolean
+        get() = assistantMode == GyroAssistantMode.RIGHT_STICK
+
+    val isMouseMode: Boolean
+        get() = assistantMode == GyroAssistantMode.MOUSE
+
+    fun setAssistantMode(mode: GyroAssistantMode) {
+        handler.withControllerInputLock {
+            val previousMode = assistantMode
+            if (previousMode == GyroAssistantMode.RIGHT_STICK && mode != previousMode) {
+                // Otherwise the host keeps the last fused deflection until some other axis event.
+                flushRightStickFusion()
+            }
+
+            beginNewSourceLifecycle()
+            // Storing the mode as two flags keeps the persisted format, but only here.
+            handler.prefConfig.gyroToMouse = mode == GyroAssistantMode.MOUSE
+            handler.prefConfig.gyroToRightStick = mode == GyroAssistantMode.RIGHT_STICK
             updateAssistantDemand()
             gyroMouseRemainX = 0f
             gyroMouseRemainY = 0f
             gyroMouseLastTimestamp = 0
-            registerRightStickGyro(true)
 
-            recomputeGyroHoldForAllContexts()
-        } else {
-            updateAssistantDemand()
-            registerRightStickGyro(false)
-            clearAllGyroStates()
+            if (mode == GyroAssistantMode.OFF) {
+                clearAllGyroStates()
+            } else {
+                recomputeGyroHoldForAllContexts()
+            }
+        }
+        applySource(resolveSource())
+    }
+
+    /** Publish physical-only right-stick state for every context that was fusing gyro. */
+    private fun flushRightStickFusion() {
+        for (c in allGyroContexts()) {
+            val wasFusing = c.gyroHoldActive
+            c.gyroRightStickX = 0
+            c.gyroRightStickY = 0
+            c.gyroHoldActive = false
+            if (wasFusing) {
+                c.rightStickX = c.physRightStickX
+                c.rightStickY = c.physRightStickY
+                handler.sendControllerInputPacket(c)
+            }
         }
     }
 
     /**
-     * Register the sensor source used by gyro-to-right-stick mode.
-     *
-     * inputDeviceContexts is keyed by Android input device ID, not controller number,
-     * so looking up key 0 does not find controller 0 on most devices. When there is no
-     * Android InputDevice for controller 0, use the regular device SensorManager on
-     * defaultContext (the same reliable path used by gyro-to-mouse mode).
+     * Controller 0's Android InputDevice contexts. Enumerated-but-unassigned devices also
+     * report controller number 0, so they must not be mistaken for the real slot owner.
      */
-    private fun registerRightStickGyro(enable: Boolean) {
-        val controllerContext = (0 until handler.inputDeviceContexts.size())
-            .asSequence()
+    private fun controller0InputContexts(): List<InputDeviceContext> =
+        (0 until handler.inputDeviceContexts.size())
             .map { handler.inputDeviceContexts.valueAt(it) }
-            .firstOrNull { it.controllerNumber.toInt() == 0 }
-        val driverContext = handler.driverControllerContexts.values
-            .firstOrNull { it.controllerNumber.toInt() == 0 }
+            .filter {
+                it.controllerNumber.toInt() == 0 &&
+                    (it.assignedControllerNumber || it.controllerGyroRoutingParticipated)
+            }
 
-        if (!enable) {
-            restoreHostGyroAfterAssistantDisabled()
-            return
+    /**
+     * A gamepad often enumerates as several InputDevices sharing controller 0, and device IDs
+     * are reassigned on every reconnect, so pick by capability rather than by ordering.
+     */
+    private fun controller0InputContextWithGyro(): InputDeviceContext? =
+        controller0InputContexts().sortedBy { if (handler.joyConSupport.preferMotionSource(it)) 0 else 1 }.firstOrNull {
+            val deviceId = it.inputDevice?.id
+            (deviceId == null || deviceId !in rejectedInputDeviceIds) &&
+                it.sensorManager?.getDefaultSensor(Sensor.TYPE_GYROSCOPE) != null
         }
 
-        if (controllerGyroUsesDeviceFallback) {
+    private fun controller0DriverContext(): DriverControllerContext? =
+        handler.driverControllerContexts.values.firstOrNull { it.controllerNumber.toInt() == 0 }
+
+    /** Decide which source should feed the assistant. Pure: performs no registration. */
+    private fun resolveSource(): GyroSource {
+        if (assistantMode == GyroAssistantMode.OFF) return GyroSource.NONE
+
+        if (controller0InputContexts().isNotEmpty()) {
+            return if (controller0InputContextWithGyro() != null) {
+                GyroSource.INPUT_DEVICE
+            } else {
+                GyroSource.DEVICE
+            }
+        }
+
+        val driverContext = controller0DriverContext()
+        if (driverContext != null) {
+            val hasDriverGyro = !driverGyroRejected && driverContext.device?.let {
+                (it.capabilities.toInt() and MoonBridge.LI_CCAP_GYRO.toInt()) != 0
+            } == true
+            return if (hasDriverGyro) GyroSource.DRIVER else GyroSource.DEVICE
+        }
+
+        // Nothing owns slot 0. The on-screen controller writes into defaultContext too,
+        // so the device gyroscope is always the right target here.
+        return GyroSource.DEVICE
+    }
+
+    /** Make [source] the only registered gyro source for controller 0. */
+    private fun applySource(source: GyroSource) {
+        when (source) {
+            GyroSource.NONE -> releaseAssistantSource()
+
+            GyroSource.INPUT_DEVICE -> {
+                registerDeviceGyroForDefaultContext(false)
+                activeSource = GyroSource.INPUT_DEVICE
+                controller0InputContextWithGyro()?.let {
+                    handler.backgroundThreadHandler.removeCallbacks(it.enableSensorRunnable)
+                }
+                handler.handleSetMotionEventState(
+                    0.toShort(),
+                    MoonBridge.LI_MOTION_TYPE_GYRO,
+                    controllerGyroDemand.effectiveReportRateHz,
+                    isHostRequest = false
+                )
+            }
+
+            GyroSource.DRIVER -> {
+                registerDeviceGyroForDefaultContext(false)
+                activeSource = GyroSource.DRIVER
+            }
+
+            GyroSource.DEVICE -> {
+                val result = registerDeviceGyroForDefaultContext(
+                    enable = true,
+                    allowWhenControllerPresent = true,
+                    reportRateHz = controllerGyroDemand.effectiveReportRateHz
+                )
+                if (result == DeviceGyroRegistrationResult.APPLIED) {
+                    activeSource = GyroSource.DEVICE
+                    unregisterController0InputListeners()
+                } else {
+                    LimeLog.warning("Device gyroscope unavailable for controller 0 ($result)")
+                }
+            }
+        }
+    }
+
+    /** Assistant is off: hand controller 0's sensor back to whatever the host asked for. */
+    private fun releaseAssistantSource() {
+        val servedByDeviceGyro = activeSource == GyroSource.DEVICE
+        val hostReportRateHz = controllerGyroDemand.hostReportRateHz
+        if (servedByDeviceGyro) {
+            if (hostReportRateHz.toInt() == 0) {
+                activeSource = GyroSource.NONE
+                registerDeviceGyroForDefaultContext(false)
+                return
+            }
             registerDeviceGyroForDefaultContext(
                 enable = true,
                 allowWhenControllerPresent = true,
-                reportRateHz = effectiveDeviceFallbackReportRateHz()
+                reportRateHz = controllerGyroDemand.effectiveReportRateHz
             )
             return
         }
 
-        if (controllerContext != null) {
-            // Switching from gyro-mouse can leave defaultContext registered. Clear it
-            // before selecting either the controller gyro or the device fallback.
-            registerDeviceGyroForDefaultContext(false)
-            val controllerGyro = controllerContext.sensorManager
-                ?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)
-            if (controllerGyro == null) {
-                LimeLog.info("Controller 0 has no gyroscope; using device gyroscope")
-                registerDeviceGyroForDefaultContext(
-                    enable = true,
-                    allowWhenControllerPresent = true,
-                    reportRateHz = effectiveDeviceFallbackReportRateHz()
-                )
-                return
-            }
-            handler.backgroundThreadHandler.removeCallbacks(controllerContext.enableSensorRunnable)
-            handler.handleSetMotionEventState(
-                0.toShort(),
-                MoonBridge.LI_MOTION_TYPE_GYRO,
-                controllerGyroDemand.effectiveReportRateHz,
-                isHostRequest = false
-            )
-            return
-        }
+        activeSource = GyroSource.NONE
+        registerDeviceGyroForDefaultContext(false)
+        handler.handleSetMotionEventState(
+            0.toShort(),
+            MoonBridge.LI_MOTION_TYPE_GYRO,
+            hostReportRateHz,
+            isHostRequest = false
+        )
+    }
 
-        if (driverContext != null) {
-            registerDeviceGyroForDefaultContext(false)
-            val hasDriverGyro = driverContext.device?.let {
-                (it.capabilities.toInt() and MoonBridge.LI_CCAP_GYRO.toInt()) != 0
-            } == true
-            if (!hasDriverGyro) {
-                LimeLog.info("Controller 0 driver has no gyroscope; using device gyroscope")
-                registerDeviceGyroForDefaultContext(
-                    enable = true,
-                    allowWhenControllerPresent = true,
-                    reportRateHz = effectiveDeviceFallbackReportRateHz()
-                )
-            }
-            return
-        }
-
-        // VirtualController owns its own listener when the on-screen controller is enabled.
-        // Otherwise defaultContext is the only controller-0 target available to this mode.
-        if (handler.prefConfig.onscreenController) {
-            registerDeviceGyroForDefaultContext(false)
-            virtualControllerGyroResumeCallback?.run()
-            LimeLog.info("Using VirtualController gyroscope for right-stick mode")
-        } else {
-            registerDeviceGyroForDefaultContext(
-                enable = true,
-                reportRateHz = effectiveDeviceFallbackReportRateHz()
-            )
+    /** Drop Android InputDevice gyro listeners for controller 0, keeping their stored rate. */
+    private fun unregisterController0InputListeners() {
+        for (context in controller0InputContexts()) {
+            handler.unregisterMotionListener(context, MoonBridge.LI_MOTION_TYPE_GYRO)
         }
     }
 
@@ -263,127 +387,162 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
         controllerNumber: Short,
         timestampNanos: Long
     ) {
-        if (controllerNumber.toInt() != 0 || controllerGyroUsesDeviceFallback) return
-        if (!isControllerGyroFallbackAllowed()) return
+        if (controllerNumber.toInt() != 0) return
+        if (activeSource == GyroSource.DEVICE) return
+        if (!isDeviceGyroFallbackAllowed()) return
 
-        val sourceGeneration = controllerGyroSourceGeneration
+        val generation = sourceGeneration
         if (!controllerGyroLivenessTracker.onSample(x, y, z, timestampNanos)) {
             return
         }
 
         handler.mainThreadHandler.post {
-            if (handler.stopped ||
-                sourceGeneration != controllerGyroSourceGeneration ||
-                controllerGyroUsesDeviceFallback ||
-                !isControllerGyroFallbackAllowed()
-            ) {
-                return@post
-            }
+            if (handler.stopped || generation != sourceGeneration) return@post
+            if (activeSource == GyroSource.DEVICE) return@post
+            if (!isDeviceGyroFallbackAllowed()) return@post
 
-            val fallbackRegistration = registerDeviceGyroForDefaultContext(
-                enable = true,
-                allowWhenControllerPresent = true,
-                reportRateHz = effectiveDeviceFallbackReportRateHz()
-            )
-            when (fallbackRegistration) {
-                DeviceGyroRegistrationResult.APPLIED -> Unit
-                DeviceGyroRegistrationResult.RETRYABLE_FAILURE -> {
-                    if (controllerGyroRegistrationRetryAvailable) {
-                        controllerGyroRegistrationRetryAvailable = false
-                        resetPendingControllerGyroFallback()
-                        LimeLog.warning(
-                            "Controller 0 gyroscope fallback registration failed; retrying once"
-                        )
-                    } else {
-                        LimeLog.warning(
-                            "Controller 0 gyroscope fallback retry failed; keeping controller gyroscope"
-                        )
-                    }
-                    return@post
-                }
-                DeviceGyroRegistrationResult.UNAVAILABLE -> {
-                    LimeLog.warning(
-                        "Controller 0 gyroscope fallback is unavailable; keeping controller gyroscope"
-                    )
-                    return@post
-                }
-            }
-
-            LimeLog.warning(
-                "Controller 0 gyroscope is reporting only zero samples; using device gyroscope"
-            )
-            controllerGyroUsesDeviceFallback = true
-
-            // Stop every Android InputDevice listener for controller 0 without
-            // clearing the host-requested rate stored on its context.
-            for (i in 0 until handler.inputDeviceContexts.size()) {
-                val context = handler.inputDeviceContexts.valueAt(i)
-                if (context.controllerNumber.toInt() != 0) continue
-                context.gyroListener?.let { listener ->
-                    context.sensorManager?.unregisterListener(listener)
-                    context.gyroListener = null
-                }
-            }
+            rejectControllerSensor("is reporting only zero samples")
         }
     }
 
-    private fun isControllerGyroFallbackAllowed(): Boolean =
+    /**
+     * Controller 0's own sensor is unusable. Pin the demand to the device gyroscope, allowing
+     * a single retry when the device sensor merely refused this registration attempt.
+     */
+    private fun rejectControllerSensor(reason: String) {
+        val rejectedInputContext = controller0InputContextWithGyro()
+        val rejectedDriver = activeSource == GyroSource.DRIVER
+
+        when (
+            registerDeviceGyroForDefaultContext(
+                enable = true,
+                allowWhenControllerPresent = true,
+                reportRateHz = controllerGyroDemand.effectiveReportRateHz
+            )
+        ) {
+            DeviceGyroRegistrationResult.APPLIED -> {
+                rejectedInputContext?.inputDevice?.id?.let { rejectedInputDeviceIds.add(it) }
+                if (rejectedDriver) {
+                    driverGyroRejected = true
+                }
+                activeSource = GyroSource.DEVICE
+                unregisterController0InputListeners()
+                LimeLog.warning("Controller 0 gyroscope $reason; using device gyroscope")
+            }
+            DeviceGyroRegistrationResult.RETRYABLE_FAILURE -> {
+                if (deviceGyroRetryAvailable) {
+                    deviceGyroRetryAvailable = false
+                    reopenLivenessDetection()
+                    LimeLog.warning("Device gyroscope registration failed; retrying once")
+                } else {
+                    LimeLog.warning("Device gyroscope retry failed; keeping controller gyroscope")
+                }
+            }
+            DeviceGyroRegistrationResult.UNAVAILABLE ->
+                LimeLog.warning("Device gyroscope is unavailable; keeping controller gyroscope")
+        }
+    }
+
+    private fun isDeviceGyroFallbackAllowed(): Boolean =
         controllerGyroDemand.assistantEnabled ||
             (handler.prefConfig.gamepadMotionSensorsFallbackToDevice &&
                 controllerGyroDemand.hostReportRateHz.toInt() != 0)
 
-    private fun effectiveDeviceFallbackReportRateHz(): Short =
-        controllerGyroDemand.effectiveReportRateHz
-
-    private fun updateAssistantDemand() {
-        controllerGyroDemand.updateAssistantEnabled(
-            handler.prefConfig.gyroToRightStick || handler.prefConfig.gyroToMouse
-        )
+    /** Controller 0's own sensor refused registration, so move the demand to the device gyro. */
+    internal fun onControllerGyroRegistrationFailed(controllerNumber: Short) {
+        if (controllerNumber.toInt() != 0 || activeSource == GyroSource.DEVICE) return
+        if (!isDeviceGyroFallbackAllowed()) return
+        rejectControllerSensor("could not be registered")
     }
 
-    private fun restoreHostGyroAfterAssistantDisabled() {
-        val hostReportRateHz = controllerGyroDemand.hostReportRateHz
-        if (controllerGyroUsesDeviceFallback) {
-            registerDeviceGyroForDefaultContext(
-                enable = hostReportRateHz.toInt() != 0,
-                allowWhenControllerPresent = true,
-                reportRateHz = controllerGyroDemand.effectiveReportRateHz
-            )
-            return
-        }
-
-        registerDeviceGyroForDefaultContext(false)
-        handler.handleSetMotionEventState(
-            0.toShort(),
-            MoonBridge.LI_MOTION_TYPE_GYRO,
-            hostReportRateHz,
-            isHostRequest = false
-        )
+    private fun updateAssistantDemand() {
+        controllerGyroDemand.updateAssistantEnabled(isAssistantEnabled)
     }
 
     /** Starts a new source lifecycle with a fresh bounded registration retry. */
-    private fun invalidatePendingControllerGyroFallback() {
-        controllerGyroRegistrationRetryAvailable = true
-        resetPendingControllerGyroFallback()
+    private fun beginNewSourceLifecycle() {
+        deviceGyroRetryAvailable = true
+        reopenLivenessDetection()
     }
 
     /** Reopens liveness detection without replenishing the current source's retry budget. */
-    private fun resetPendingControllerGyroFallback() {
-        controllerGyroSourceGeneration++
+    private fun reopenLivenessDetection() {
+        sourceGeneration++
         controllerGyroLivenessTracker.reset()
     }
 
     fun isUsingDeviceGyroFallback(controllerNumber: Short): Boolean =
-        controllerNumber.toInt() == 0 && controllerGyroUsesDeviceFallback
+        controllerNumber.toInt() == 0 && activeSource == GyroSource.DEVICE
+
+    /** Controller 0 has exactly one resolved source; other controllers own their own gyro. */
+    fun isAssistantSourceFor(controllerNumber: Short): Boolean =
+        controllerNumber.toInt() != 0 || activeSource == GyroSource.DRIVER
+
+    /** Gyro state is main-thread owned, but USB driver threads reach these entry points. */
+    private fun runOnMainThread(block: () -> Unit) {
+        if (Looper.myLooper() === handler.mainThreadHandler.looper) {
+            block()
+        } else {
+            handler.mainThreadHandler.post(block)
+        }
+    }
+
+    /**
+     * Controller 0's owner changed, so the source must be re-resolved. Reachable from a USB
+     * driver thread via reportControllerState -> assignControllerNumberIfNeeded.
+     */
+    fun onController0OwnerChanged(releaseDeviceGyro: Boolean) {
+        runOnMainThread {
+            if (handler.stopped) return@runOnMainThread
+            if (releaseDeviceGyro && isAssistantEnabled &&
+                handler.defaultContext.gyroListener != null
+            ) {
+                registerDeviceGyroForDefaultContext(false)
+                LimeLog.info("Physical controller connected, released defaultContext gyro")
+            }
+            onControllerSourceChanged(0.toShort())
+            onSensorsReenabled()
+        }
+    }
 
     fun onControllerSourceChanged(controllerNumber: Short) {
         if (controllerNumber.toInt() != 0) return
+        runOnMainThread {
+            // Each sibling InputDevice of one gamepad reaches this, so rejections may only be
+            // dropped when the rejected device itself is gone - not on any source notification.
+            pruneRejectedSources()
 
-        if (controllerGyroUsesDeviceFallback) {
-            registerDeviceGyroForDefaultContext(false)
+            if (activeSource == GyroSource.DEVICE) {
+                registerDeviceGyroForDefaultContext(false)
+            }
+            activeSource = GyroSource.NONE
+            beginNewSourceLifecycle()
         }
-        invalidatePendingControllerGyroFallback()
-        controllerGyroUsesDeviceFallback = false
+    }
+
+    fun retireController(controllerNumber: Short) {
+        if (controllerNumber.toInt() != 0) return
+        runOnMainThread {
+            controllerGyroDemand.updateHostReportRate(0)
+            handler.defaultContext.gyroReportRateHz = 0
+            handler.defaultContext.accelReportRateHz = 0
+            registerDeviceGyroForDefaultContext(false)
+            activeSource = GyroSource.NONE
+            beginNewSourceLifecycle()
+        }
+    }
+
+    /** A reconnected device deserves a fresh evaluation, a still-present one does not. */
+    private fun pruneRejectedSources() {
+        if (rejectedInputDeviceIds.isNotEmpty()) {
+            val presentIds = (0 until handler.inputDeviceContexts.size())
+                .mapNotNull { handler.inputDeviceContexts.valueAt(it).inputDevice?.id }
+                .toSet()
+            rejectedInputDeviceIds.retainAll(presentIds)
+        }
+        if (driverGyroRejected && controller0DriverContext() == null) {
+            driverGyroRejected = false
+        }
     }
 
     /** Route later host enable/disable requests away from a known phantom sensor. */
@@ -398,11 +557,10 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
         }
         if (!isUsingDeviceGyroFallback(controllerNumber)) return false
 
-        val effectiveReportRateHz = effectiveDeviceFallbackReportRateHz()
         registerDeviceGyroForDefaultContext(
             enable = controllerGyroDemand.shouldSample,
             allowWhenControllerPresent = true,
-            reportRateHz = effectiveReportRateHz
+            reportRateHz = controllerGyroDemand.effectiveReportRateHz
         )
         return true
     }
@@ -426,23 +584,34 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
 
     // 在系统重新启用传感器时，检查并恢复陀螺仪功能
     fun onSensorsReenabled() {
-        if (handler.prefConfig.gyroToMouse) {
-            LimeLog.info("Sensors re-enabled, restoring gyro-to-mouse")
-            registerDeviceGyroForDefaultContext(
-                enable = true,
-                reportRateHz = controllerGyroDemand.effectiveReportRateHz
-            )
-        } else if (handler.prefConfig.gyroToRightStick) {
-            LimeLog.info("Sensors re-enabled, restoring gyro-to-right-stick")
-            registerRightStickGyro(true)
-        } else if (controllerGyroDemand.hostReportRateHz.toInt() != 0) {
-            LimeLog.info("Sensors re-enabled, restoring host gyroscope request")
-            handler.handleSetMotionEventState(
-                0.toShort(),
-                MoonBridge.LI_MOTION_TYPE_GYRO,
-                controllerGyroDemand.hostReportRateHz,
-                isHostRequest = false
-            )
+        runOnMainThread {
+            if (handler.stopped) return@runOnMainThread
+            if (!handler.isControllerSlotEnabled(0)) {
+                registerDeviceGyroForDefaultContext(false)
+                activeSource = GyroSource.NONE
+                return@runOnMainThread
+            }
+            // Contexts created or migrated after the assistant was turned on start with a
+            // cleared hold flag, so demand and hold must be rebuilt on every restore.
+            updateAssistantDemand()
+
+            val mode = assistantMode
+            if (mode != GyroAssistantMode.OFF) {
+                LimeLog.info("Sensors re-enabled, restoring gyro assistant: $mode")
+                recomputeGyroHoldForAllContexts()
+                applySource(resolveSource())
+                return@runOnMainThread
+            }
+
+            if (controllerGyroDemand.hostReportRateHz.toInt() != 0) {
+                LimeLog.info("Sensors re-enabled, restoring host gyroscope request")
+                handler.handleSetMotionEventState(
+                    0.toShort(),
+                    MoonBridge.LI_MOTION_TYPE_GYRO,
+                    controllerGyroDemand.hostReportRateHz,
+                    isHostRequest = false
+                )
+            }
         }
     }
 
@@ -497,7 +666,8 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
             val newListener = createSensorListener(
                 handler.defaultContext.controllerNumber,
                 MoonBridge.LI_MOTION_TYPE_GYRO,
-                true /* needsDeviceOrientationCorrection */
+                true /* needsDeviceOrientationCorrection */,
+                { current -> handler.defaultContext.gyroListener === current }
             )
             val registered = sensorManager.registerListener(
                 newListener, gyroSensor, 1000000 / reportRateHz
@@ -507,15 +677,16 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
                 return DeviceGyroRegistrationResult.RETRYABLE_FAILURE
             }
 
+            handler.withControllerInputLock {
+                handler.defaultContext.gyroListener = newListener
+            }
             oldListener?.let { sensorManager.unregisterListener(it) }
-            handler.defaultContext.gyroListener = newListener
             handler.defaultContext.gyroReportRateHz = reportRateHz
             LimeLog.info("Gyro registered on defaultContext")
             return DeviceGyroRegistrationResult.APPLIED
         } else {
             if (handler.defaultContext.gyroListener != null && handler.defaultContext.sensorManager != null) {
-                handler.defaultContext.sensorManager!!.unregisterListener(handler.defaultContext.gyroListener)
-                handler.defaultContext.gyroListener = null
+                handler.unregisterMotionListener(handler.defaultContext, MoonBridge.LI_MOTION_TYPE_GYRO)
                 handler.defaultContext.gyroReportRateHz = 0
                 // 清除我们设置的 sensorManager，避免泄漏给右摇杆模式
                 handler.defaultContext.sensorManager = null
@@ -525,54 +696,23 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
         }
     }
 
-    fun setGyroToMouseEnabled(enabled: Boolean) {
-        invalidatePendingControllerGyroFallback()
-        handler.prefConfig.gyroToMouse = enabled
-        if (enabled) {
-            // 互斥：关闭右摇杆模式
-            handler.prefConfig.gyroToRightStick = false
-            updateAssistantDemand()
-            // 重置累加器
-            gyroMouseRemainX = 0f
-            gyroMouseRemainY = 0f
-            gyroMouseLastTimestamp = 0
-            // 暂停 VirtualController 自己的传感器监听，避免与 defaultContext 双重注册
-            virtualControllerGyroSuspendCallback?.run()
-            // Keep the existing gyro-to-mouse source selection behavior.
-            registerDeviceGyroForDefaultContext(
-                enable = true,
-                reportRateHz = controllerGyroDemand.effectiveReportRateHz
-            )
-            // 重新计算所有 context 的 hold 状态（含 ALWAYS 情况）
-            recomputeGyroHoldForAllContexts()
-        } else {
-            updateAssistantDemand()
-            gyroMouseRemainX = 0f
-            gyroMouseRemainY = 0f
-            gyroMouseLastTimestamp = 0
-            restoreHostGyroAfterAssistantDisabled()
-            clearAllGyroStates()
-            // 恢复 VirtualController 自己的传感器监听
-            virtualControllerGyroResumeCallback?.run()
+    /** Every context that can carry gyro state, including the default/on-screen one. */
+    private fun allGyroContexts(): List<GenericControllerContext> {
+        val contexts = mutableListOf<GenericControllerContext>()
+        contexts.addAll(handler.driverControllerContexts.values)
+        for (i in 0 until handler.inputDeviceContexts.size()) {
+            contexts.add(handler.inputDeviceContexts.valueAt(i))
         }
+        contexts.add(handler.defaultContext)
+        return contexts
     }
 
     fun clearAllGyroStates() {
-        // 清除所有控制器的陀螺仪摇杆数据和保持状态
-        for (c in handler.driverControllerContexts.values) {
+        for (c in allGyroContexts()) {
             c.gyroRightStickX = 0
             c.gyroRightStickY = 0
             c.gyroHoldActive = false
         }
-        for (i in 0 until handler.inputDeviceContexts.size()) {
-            val c = handler.inputDeviceContexts.valueAt(i)
-            c.gyroRightStickX = 0
-            c.gyroRightStickY = 0
-            c.gyroHoldActive = false
-        }
-        handler.defaultContext.gyroRightStickX = 0
-        handler.defaultContext.gyroRightStickY = 0
-        handler.defaultContext.gyroHoldActive = false
     }
 
     /**
@@ -598,39 +738,15 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
     }
 
     fun recomputeGyroHoldForAllContexts() {
-        val alwaysOn = handler.prefConfig.gyroActivationKeyCode == GYRO_ACTIVATION_ALWAYS
-        val useL2 = handler.prefConfig.gyroActivationKeyCode == KeyEvent.KEYCODE_BUTTON_L2
-        val useR2 = handler.prefConfig.gyroActivationKeyCode == KeyEvent.KEYCODE_BUTTON_R2
-
-        for (c in handler.driverControllerContexts.values) {
-            c.gyroHoldActive = when {
-                alwaysOn -> true
-                useL2 -> (c.leftTrigger.toInt() and 0xFF) / 255.0f >= TRIGGER_ACTIVATE_THRESHOLD
-                useR2 -> (c.rightTrigger.toInt() and 0xFF) / 255.0f >= TRIGGER_ACTIVATE_THRESHOLD
-                else -> false
-            }
-        }
-
-        for (i in 0 until handler.inputDeviceContexts.size()) {
-            val c = handler.inputDeviceContexts.valueAt(i)
-            c.gyroHoldActive = when {
-                alwaysOn -> true
-                useL2 -> (c.leftTrigger.toInt() and 0xFF) / 255.0f >= TRIGGER_ACTIVATE_THRESHOLD
-                useR2 -> (c.rightTrigger.toInt() and 0xFF) / 255.0f >= TRIGGER_ACTIVATE_THRESHOLD
-                else -> false
-            }
-        }
-
-        handler.defaultContext.gyroHoldActive = when {
-            alwaysOn -> true
-            useL2 -> (handler.defaultContext.leftTrigger.toInt() and 0xFF) / 255.0f >= TRIGGER_ACTIVATE_THRESHOLD
-            useR2 -> (handler.defaultContext.rightTrigger.toInt() and 0xFF) / 255.0f >= TRIGGER_ACTIVATE_THRESHOLD
-            else -> false
+        for (c in allGyroContexts()) {
+            c.gyroHoldActive = computeHoldFromAnalog(
+                (c.leftTrigger.toInt() and 0xFF) / 255.0f,
+                (c.rightTrigger.toInt() and 0xFF) / 255.0f
+            )
         }
     }
 
-    // Future-proof activation handling helpers
-    fun computeAnalogActivation(leftTrigger: Float, rightTrigger: Float): Boolean {
+    private fun computeAnalogActivation(leftTrigger: Float, rightTrigger: Float): Boolean {
         return when (handler.prefConfig.gyroActivationKeyCode) {
             GYRO_ACTIVATION_ALWAYS -> true
             KeyEvent.KEYCODE_BUTTON_L2 -> leftTrigger >= TRIGGER_ACTIVATE_THRESHOLD
@@ -639,64 +755,15 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
         }
     }
 
-    /**
-     * 处理来自虚拟控制器的陀螺仪数据
-     * 这个方法允许虚拟控制器报告陀螺仪数据到ControllerHandler
-     */
-    fun reportVirtualControllerGyro(gx: Float, gy: Float, gz: Float) {
-        if (handler.prefConfig.gyroToMouse) {
-            if (handler.defaultContext.gyroHoldActive) {
-                // 虚拟控制器陀螺仪→鼠标：gx=pitch(X轴), gz=yaw(Z轴)，横屏下 gz→mouseX, gx→mouseY
-                // 这里传入的已经是 deg/s，转回 rad/s 再交给 applyGyroToMouse
-                applyGyroToMouse(gz / 57.2957795f, gx / 57.2957795f, System.nanoTime())
-            }
-            return
-        }
+    val isAssistantEnabled: Boolean
+        get() = assistantMode != GyroAssistantMode.OFF
 
-        if (!handler.prefConfig.gyroToRightStick) {
-            return
-        }
+    /** Hold state implied by analog trigger positions; false whenever no assistant is active. */
+    fun computeHoldFromAnalog(leftTrigger: Float, rightTrigger: Float): Boolean =
+        isAssistantEnabled && computeAnalogActivation(leftTrigger, rightTrigger)
 
-        if (!handler.defaultContext.gyroHoldActive) {
-            return
-        }
-
-        // 使用控制器0（虚拟控制器的默认控制器编号）
-        applyGyroToRightStick(0.toShort(), gx, gy)
-
-        // 对于虚拟控制器，如果陀螺仪激活，直接发送数据包
-        if (handler.defaultContext.gyroHoldActive) {
-            // 应用陀螺仪融合到右摇杆
-            val px = ControllerHandler.denoisePhys(handler.defaultContext.physRightStickX)
-            val py = ControllerHandler.denoisePhys(handler.defaultContext.physRightStickY)
-            handler.defaultContext.rightStickX = ControllerHandler.clampShortToStickRange(px + handler.defaultContext.gyroRightStickX)
-            handler.defaultContext.rightStickY = ControllerHandler.clampShortToStickRange(py + handler.defaultContext.gyroRightStickY)
-
-            // 直接发送数据包，不依赖reportOscState
-            handler.sendControllerInputPacket(handler.defaultContext)
-        }
-    }
-
-    fun updateGyroHoldFromDigital(context: InputDeviceContext, keyCode: Int, isDown: Boolean) {
-        if (!handler.prefConfig.gyroToRightStick && !handler.prefConfig.gyroToMouse) {
-            context.gyroHoldActive = false
-            return
-        }
-        if (handler.prefConfig.gyroActivationKeyCode == GYRO_ACTIVATION_ALWAYS) {
-            context.gyroHoldActive = true
-            return
-        }
-        if (keyCode == handler.prefConfig.gyroActivationKeyCode) {
-            val was = context.gyroHoldActive
-            context.gyroHoldActive = isDown
-            if (was && !isDown) {
-                onGyroHoldDeactivated(context as GenericControllerContext)
-            }
-        }
-    }
-
-    fun updateGyroHoldFromDigitalGeneric(context: GenericControllerContext, keyCode: Int, isDown: Boolean) {
-        if (!handler.prefConfig.gyroToRightStick && !handler.prefConfig.gyroToMouse) {
+    fun updateGyroHoldFromDigital(context: GenericControllerContext, keyCode: Int, isDown: Boolean) {
+        if (!isAssistantEnabled) {
             context.gyroHoldActive = false
             return
         }
@@ -713,70 +780,42 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
         }
     }
 
-    fun onGyroHoldDeactivated(context: GenericControllerContext) {
+    /**
+     * Flush residual gyro influence. Pass [restorePhysicalStick] = false when the caller has
+     * already written the physical stick values into [context].
+     */
+    fun onGyroHoldDeactivated(
+        context: GenericControllerContext,
+        restorePhysicalStick: Boolean = true
+    ) {
         context.gyroRightStickX = 0
         context.gyroRightStickY = 0
         // In mouse mode there's no right-stick data to flush; skip the controller packet
-        if (handler.prefConfig.gyroToMouse) return
-        // 恢复为纯物理值并立即发送
-        context.rightStickX = context.physRightStickX
-        context.rightStickY = context.physRightStickY
+        if (isMouseMode) return
+        if (restorePhysicalStick) {
+            context.rightStickX = context.physRightStickX
+            context.rightStickY = context.physRightStickY
+        }
         handler.sendControllerInputPacket(context)
     }
 
-    fun onGyroHoldDeactivatedInput(context: InputDeviceContext) {
-        context.gyroRightStickX = 0
-        context.gyroRightStickY = 0
-        // In mouse mode there's no right-stick data to flush; skip the controller packet
-        if (handler.prefConfig.gyroToMouse) return
-        // 立即发送仅物理摇杆的状态，确保停止模拟
-        handler.sendControllerInputPacket(context)
-    }
-
+    /** Hand-rolled rather than using [allGyroContexts]: this runs once per gyro sample. */
     fun isGyroHoldActiveFor(controllerNumber: Short): Boolean {
         for (c in handler.driverControllerContexts.values) {
             if (c.controllerNumber == controllerNumber && c.gyroHoldActive) return true
         }
-        for (i in 0 until handler.inputDeviceContexts.size()) {
-            val c = handler.inputDeviceContexts.valueAt(i)
+        for (c in handler.inputDeviceContextSnapshot) {
             if (c.controllerNumber == controllerNumber && c.gyroHoldActive) return true
         }
-        if (handler.defaultContext.controllerNumber == controllerNumber && handler.defaultContext.gyroHoldActive) return true
-        return false
+        return handler.defaultContext.controllerNumber == controllerNumber &&
+            handler.defaultContext.gyroHoldActive
     }
 
-    fun createSensorListener(controllerNumber: Short, motionType: Byte, needsDeviceOrientationCorrection: Boolean): SensorEventListener {
+    fun createSensorListener(controllerNumber: Short, motionType: Byte, needsDeviceOrientationCorrection: Boolean,
+                             sourceActive: (SensorEventListener) -> Boolean): SensorEventListener {
         return object : SensorEventListener {
-            private val lastValues = FloatArray(3)
-
             override fun onSensorChanged(sensorEvent: SensorEvent) {
-                if (handler.isControllerLocallyCaptured(controllerNumber)) return
-
-                if (motionType == MoonBridge.LI_MOTION_TYPE_GYRO &&
-                    !needsDeviceOrientationCorrection
-                ) {
-                    onControllerGyroSample(
-                        sensorEvent.values[0],
-                        sensorEvent.values[1],
-                        sensorEvent.values[2],
-                        controllerNumber,
-                        sensorEvent.timestamp
-                    )
-                }
-
-                // Android will invoke our callback any time we get a new reading,
-                // even if the values are the same as last time. Don't report a
-                // duplicate set of values to save bandwidth.
-                if (sensorEvent.values[0] == lastValues[0] &&
-                    sensorEvent.values[1] == lastValues[1] &&
-                    sensorEvent.values[2] == lastValues[2]
-                ) {
-                    return
-                } else {
-                    lastValues[0] = sensorEvent.values[0]
-                    lastValues[1] = sensorEvent.values[1]
-                    lastValues[2] = sensorEvent.values[2]
-                }
+                if (handler.stopped) return
 
                 var x = 0
                 var y = 1
@@ -805,42 +844,38 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
                     }
                 }
 
-                if (motionType == MoonBridge.LI_MOTION_TYPE_GYRO) {
-                    // Convert from rad/s to deg/s
-                    val gx = sensorEvent.values[x] * xFactor * 57.2957795f
-                    val gy = sensorEvent.values[y] * yFactor * 57.2957795f
-                    val gz = sensorEvent.values[z] * zFactor * 57.2957795f
+                val vx = sensorEvent.values[x] * xFactor
+                val vy = sensorEvent.values[y] * yFactor
+                val vz = sensorEvent.values[z] * zFactor
+                // Conversion/display lookup stays outside the commit lock. A queued or
+                // already-running callback must still own its listener when it takes effect.
+                handler.withControllerInputLock {
+                    if (handler.stopped || !sourceActive(this) ||
+                        !handler.isControllerSlotEnabled(controllerNumber) ||
+                        handler.isControllerLocallyCaptured(controllerNumber)) return@withControllerInputLock
 
-                    if (handler.prefConfig.gyroToMouse && isGyroHoldActiveFor(controllerNumber)) {
-                        // 使用已经过屏幕旋转修正的轴值（rad/s）
-                        // 横屏下：gz(yaw) → mouseX，gx(pitch) → mouseY
-                        val mouseX = sensorEvent.values[z] * zFactor
-                        val mouseY = sensorEvent.values[x] * xFactor
-                        applyGyroToMouse(mouseX, mouseY, sensorEvent.timestamp)
-                        return
+                    if (motionType == MoonBridge.LI_MOTION_TYPE_GYRO) {
+                        if (!needsDeviceOrientationCorrection) {
+                            if (isUsingDeviceGyroFallback(controllerNumber)) return@withControllerInputLock
+                            onControllerGyroSample(vx, vy, vz, controllerNumber, sensorEvent.timestamp)
+                        }
+                        // Convert rad/s to deg/s; mouse mapping continues to use rad/s.
+                        val gx = vx * 57.2957795f
+                        val gy = vy * 57.2957795f
+                        val gz = vz * 57.2957795f
+                        if (isMouseMode && isGyroHoldActiveFor(controllerNumber)) {
+                            handler.motionSender.pauseGyro(controllerNumber)
+                            applyGyroToMouse(vz, vx, sensorEvent.timestamp)
+                        } else if (isRightStickMode && isGyroHoldActiveFor(controllerNumber)) {
+                            handler.motionSender.pauseGyro(controllerNumber)
+                            applyGyroToRightStick(controllerNumber, gz, gx)
+                        } else {
+                            handler.motionSender.submit(controllerNumber, motionType, gx, gy, gz)
+                        }
+                    } else {
+                        // Acceleration remains in m/s^2.
+                        handler.motionSender.submit(controllerNumber, motionType, vx, vy, vz)
                     }
-
-                    if (handler.prefConfig.gyroToRightStick && isGyroHoldActiveFor(controllerNumber)) {
-                        // Map device/controller gyro to right stick
-                        applyGyroToRightStick(controllerNumber, gz, gx)
-                        return
-                    }
-
-                    if (controllerNumber.toInt() != 0 ||
-                        controllerGyroDemand.hostReportRateHz.toInt() != 0
-                    ) {
-                        handler.conn.sendControllerMotionEvent(
-                            controllerNumber.toByte(), motionType, gx, gy, gz
-                        )
-                    }
-                } else {
-                    // Pass m/s^2 directly without conversion
-                    handler.conn.sendControllerMotionEvent(
-                        controllerNumber.toByte(), motionType,
-                        sensorEvent.values[x] * xFactor.toFloat(),
-                        sensorEvent.values[y] * yFactor.toFloat(),
-                        sensorEvent.values[z] * zFactor.toFloat()
-                    )
                 }
             }
 
@@ -849,8 +884,10 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
     }
 
     fun onStreamStopped() {
-        invalidatePendingControllerGyroFallback()
-        controllerGyroUsesDeviceFallback = false
+        beginNewSourceLifecycle()
+        activeSource = GyroSource.NONE
+        rejectedInputDeviceIds.clear()
+        driverGyroRejected = false
         controllerGyroDemand.clear()
     }
 }

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lan_direct_connect_title">正在连接</string>
+    <string name="lan_direct_connect_message">正在建立直连…</string>
+    <string name="lan_direct_connect_failed">暂时连不上这台主机</string>
+    <string name="lan_direct_busy">已有直连正在使用，请退出当前串流或应用列表后重试。</string>
+    <string name="lan_direct_retry_probe">重新探测</string>
+    <string name="lan_direct_retry_action">重试</string>
+    <string name="lan_direct_retry_open_list">重试打开应用列表</string>
+    <string name="lan_direct_retry_message">请检查两端网络和主机电源，也可以换个网络再试。</string>
+    <string name="lan_direct_probe_running">正在探测直连…</string>
+    <string name="lan_direct_probe_ready">直连已就绪</string>
+    <string name="lan_direct_active_route">异地直连</string>
+    <string name="lan_direct_status_ready">异地直连已开通</string>
+    <string name="lan_direct_status_unavailable">异地直连尚未开通。请回到同一局域网，在 V+ 打开这台主机完成开通。</string>
+    <string name="lan_pair_direct_ready">异地直连已开通。以后在异地直接点主机即可尝试直连。</string>
+    <string name="lan_pair_direct_pending">已配对，异地直连等待 Sunshine 确认。</string>
+    <string name="lan_pair_local_available">已配对，可继续同网串流。异地直连尚未开通。</string>
+    <string name="easytier_remote_streaming_tip">主机支持异地直连时，同网配对并按提示授权一次。以后在异地直接点主机即可尝试直连，无需手动组网或开启 VPN。</string>
+    <string name="lan_enrollment_approval_title">允许此设备异地直连</string>
+    <string name="lan_enrollment_approval">请在 Sunshine 确认一次，核对码 %1$s。开通前请保持同一局域网。</string>
+    <string name="lan_enrollment_expired">等待确认超时。请回到同一局域网，重新打开这台主机发起确认。</string>
+    <string name="lan_enrollment_later">稍后</string>
+</resources>

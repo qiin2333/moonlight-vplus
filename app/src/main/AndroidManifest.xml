@@ -7,7 +7,7 @@
       强制覆盖：framegen 功能本身在 SDK<29 上会通过 FramegenInterceptor.isAvailable()
       返回 false 自动禁用，因此低版本设备不会触达 framegen 代码。
     -->
-    <uses-sdk tools:overrideLibrary="com.limelight.framegen" />
+    <uses-sdk tools:overrideLibrary="com.limelight.framegen,rikka.shizuku.api,rikka.shizuku.provider,rikka.shizuku.shared,rikka.shizuku.aidl" />
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -15,13 +15,18 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"
         tools:ignore="ForegroundServicesPolicy" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <uses-permission android:name="android.permission.READ_PRIVATE_SETTINGS"/>
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CAPTURE_KEYBOARD" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
@@ -112,10 +117,18 @@
         tools:targetApi="vanillaIceCream">
 
         <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:multiprocess="false"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+
+        <provider
             android:name=".PosterContentProvider"
             android:authorities="poster.${applicationId}"
             android:enabled="true"
-            android:exported="false">
+            android:exported="true">
         </provider>
 
         <!--
@@ -155,6 +168,17 @@
                 android:resource="@xml/clipboard_file_paths" />
         </provider>
 
+        <!-- FileProvider for special key QR sharing -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.special_key_fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/special_key_share_paths" />
+        </provider>
+
         <!-- Samsung multi-window support -->
         <uses-library
             android:name="com.sec.android.app.multiwindow"
@@ -179,6 +203,7 @@
 
         <activity
             android:name=".PcView"
+            android:enabled="true"
             android:exported="true"
             android:resizeableActivity="true"
             android:banner="@drawable/atv_banner"
@@ -191,7 +216,7 @@
 
             <meta-data android:name="WindowManagerPreference:FreeformWindowSize" android:value="system-default" />
             <meta-data android:name="WindowManagerPreference:FreeformWindowOrientation" android:value="landscape" />
-
+            <!-- Keep one stable launcher component for phones, TVs, and shortcuts. -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
 
@@ -201,6 +226,31 @@
                 <category android:name="tv.ouya.intent.category.APP" />
             </intent-filter>
         </activity>
+
+        <!--
+            Compatibility targets for explicit desktop intents saved by older versions.
+            These aliases have no launcher filters, so they never add another app icon.
+            PcView remains available regardless of the aliases' saved enabled states.
+        -->
+        <activity-alias
+            android:name=".LauncherSaba"
+            android:enabled="true"
+            android:exported="true"
+            android:targetActivity=".PcView"
+            android:banner="@drawable/atv_banner"
+            android:icon="@mipmap/ic_launcher_saba"
+            android:roundIcon="@mipmap/ic_launcher_saba"
+            android:label="@string/app_label" />
+
+        <activity-alias
+            android:name=".LauncherSabaDark"
+            android:enabled="true"
+            android:exported="true"
+            android:targetActivity=".PcView"
+            android:banner="@drawable/atv_banner"
+            android:icon="@mipmap/ic_launcher_saba"
+            android:roundIcon="@mipmap/ic_launcher_saba"
+            android:label="@string/app_label" />
         <!-- Small hack to support launcher shortcuts without relaunching over and over again when the back button is pressed -->
         <activity
             android:name=".ShortcutTrampoline"
@@ -251,6 +301,12 @@
             <meta-data android:name="WindowManagerPreference:FreeformWindowOrientation" android:value="landscape" />
         </activity>
         <activity
+            android:name=".preferences.OpenSourceNoticesActivity"
+            android:exported="false"
+            android:theme="@style/SettingsThemeCompat"
+            android:resizeableActivity="true"
+            android:label="@string/open_source_title" />
+        <activity
             android:name=".preferences.CrownStoreActivity"
             android:theme="@style/SettingsThemeCompat"
             android:resizeableActivity="true"
@@ -269,6 +325,16 @@
             <meta-data android:name="WindowManagerPreference:FreeformWindowSize" android:value="system-default" />
             <meta-data android:name="WindowManagerPreference:FreeformWindowOrientation" android:value="landscape" />
         </activity>
+        <activity
+            android:name=".preferences.StickCalibrationActivity"
+            android:exported="false"
+            android:theme="@style/SettingsThemeCompat"
+            android:label="@string/stick_calibration_title" />
+        <activity
+            android:name=".preferences.ControllerMouseSettingsActivity"
+            android:exported="false"
+            android:theme="@style/SettingsThemeCompat"
+            android:label="@string/title_controller_mouse_settings" />
         <activity
             android:name=".preferences.ControllerDiagnosticActivity"
             android:resizeableActivity="true"
@@ -296,6 +362,7 @@
             android:resizeableActivity="true"
             android:enableOnBackInvokedCallback="false"
             android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustNothing|stateHidden"
 
             android:theme="@style/StreamTheme"
             android:preferMinimalPostProcessing="true"
@@ -313,6 +380,13 @@
                 android:name="com.nvidia.rawCursorInput"
                 android:value="true" />
         </activity>
+
+        <activity
+            android:name=".preferences.CrownEditorActivity"
+            android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection|density"
+            android:screenOrientation="sensorLandscape"
+            android:exported="false"
+            android:theme="@style/StreamTheme" />
 
         <service
             android:name=".discovery.DiscoveryService"
@@ -339,12 +413,28 @@
         </service>
 
         <service
+            android:name=".utils.easytier.EasyTierTileService"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_easytier_tile"
+            android:label="@string/easytier_tile_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- User-authorized VPNs qualify for systemExempted via the ACTIVATE_VPN app op. -->
+        <service
             android:name="com.easytier.jni.EasyTierVpnService"
+            tools:ignore="ForegroundServicePermission"
+            android:foregroundServiceType="systemExempted"
             android:permission="android.permission.BIND_VPN_SERVICE"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.net.VpnService"/>
             </intent-filter>
+            <meta-data android:name="android.net.VpnService.SUPPORTS_ALWAYS_ON" android:value="false" />
         </service>
 
         <!-- stopWithTask="false" 表示当用户从最近任务划掉 App 时，服务尝试不立即停止 -->

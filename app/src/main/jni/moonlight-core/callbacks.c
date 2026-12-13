@@ -10,6 +10,11 @@
 
 #include <cpu-features.h>
 
+#if defined(__aarch64__)
+#include <sys/auxv.h>
+#include <asm/hwcap.h>
+#endif
+
 #include "audio_haptics_android_adapter_bridge.h"
 
 #define AUDIO_BACKLOG_DROP_THRESHOLD_MS 40
@@ -26,6 +31,8 @@ static jmethodID BridgeDrStartMethod;
 static jmethodID BridgeDrStopMethod;
 static jmethodID BridgeDrCleanupMethod;
 static jmethodID BridgeDrSubmitDecodeUnitMethod;
+static jmethodID BridgeDrSubmitPyrowaveDecodeUnitMethod;
+static int BridgeVideoFormat;
 static jmethodID BridgeArInitMethod;
 static jmethodID BridgeArStartMethod;
 static jmethodID BridgeArStopMethod;
@@ -45,9 +52,15 @@ static jmethodID BridgeClSetAdaptiveTriggersMethod;
 static jmethodID BridgeClSetMotionEventStateMethod;
 static jmethodID BridgeClSetControllerLEDMethod;
 static jmethodID BridgeClDs5HapticsPcmMethod;
+static jmethodID BridgeClDs5HapticsIrMethod;
+static jmethodID BridgeClDs5HapticsIrExtendedMethod;
+static bool s_authoredHapticsEnabled;
+static jmethodID BridgeClDs5HapticsStateMethod;
 static jmethodID BridgeClResolutionChangedMethod;
 static jmethodID BridgeClClipboardDataMethod;
 static jmethodID BridgeClCursorUpdateMethod;
+static jmethodID BridgeClRemoteTextContextMethod;
+static jmethodID BridgeClHostSessionStateMethod;
 static jbyteArray DecodedFrameBuffer;
 static jshortArray DecodedAudioBuffer;
 // Pre-allocated byte buffer for AC3/E-AC3 raw frame passthrough.
@@ -57,6 +70,9 @@ static jshortArray DecodedAudioBuffer;
 // 2.5 KB at 640 kbps so this is generous either way.
 #define ENCODED_AUDIO_BUFFER_SIZE 16384
 static jbyteArray EncodedAudioBuffer;
+
+void BridgeClRemoteTextContext(const LI_REMOTE_TEXT_CONTEXT* context);
+void BridgeClHostSessionState(uint8_t state);
 
 void DetachThread(void* context) {
     (*JVM)->DetachCurrentThread(JVM);
@@ -102,7 +118,8 @@ Java_com_limelight_nvstream_jni_MoonBridge_init(JNIEnv *env, jclass clazz) {
     BridgeDrStartMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeDrStart", "()V");
     BridgeDrStopMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeDrStop", "()V");
     BridgeDrCleanupMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeDrCleanup", "()V");
-    BridgeDrSubmitDecodeUnitMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeDrSubmitDecodeUnit", "([BIIIICJJJ)I");
+    BridgeDrSubmitDecodeUnitMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeDrSubmitDecodeUnit", "([BIIIICJJJZ)I");
+    BridgeDrSubmitPyrowaveDecodeUnitMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeDrSubmitPyrowaveDecodeUnit", "([BIIIICJJJ[BI)I");
     BridgeArInitMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeArInit", "(IIIII)I");
     BridgeArStartMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeArStart", "()V");
     BridgeArStopMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeArStop", "()V");
@@ -122,9 +139,16 @@ Java_com_limelight_nvstream_jni_MoonBridge_init(JNIEnv *env, jclass clazz) {
     BridgeClSetMotionEventStateMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClSetMotionEventState", "(SBS)V");
     BridgeClSetControllerLEDMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClSetControllerLED", "(SBBB)V");
     BridgeClDs5HapticsPcmMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClDs5HapticsPcm", "(SBIJIIBB[B)V");
+    BridgeClDs5HapticsStateMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClDs5HapticsState", "(S[B)V");
+    BridgeClDs5HapticsIrMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClDs5HapticsIr", "(SBIJI[F)V");
+    BridgeClDs5HapticsIrExtendedMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClDs5HapticsIrExtended", "(SBIJI[FIJ[F[I[J[F)V");
     BridgeClResolutionChangedMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClResolutionChanged", "(II)V");
     BridgeClClipboardDataMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClClipboardData", "([B)V");
     BridgeClCursorUpdateMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClCursorUpdate", "(IIIIII[B)V");
+    BridgeClRemoteTextContextMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClRemoteTextContext", "([IJJ)V");
+    LiSetRemoteTextContextCallback(BridgeClRemoteTextContext);
+    BridgeClHostSessionStateMethod = (*env)->GetStaticMethodID(env, clazz, "bridgeClHostSessionState", "(Z)V");
+    LiSetHostSessionStateCallback(BridgeClHostSessionState);
 }
 
 int BridgeDrSetup(int videoFormat, int width, int height, int redrawRate, void* context, int drFlags) {
@@ -141,6 +165,7 @@ int BridgeDrSetup(int videoFormat, int width, int height, int redrawRate, void* 
     }
 
     // Use a 32K frame buffer that will increase if needed
+    BridgeVideoFormat = videoFormat;
     DecodedFrameBuffer = (*env)->NewGlobalRef(env, (*env)->NewByteArray(env, 32768));
 
     return 0;
@@ -192,7 +217,7 @@ int BridgeDrSubmitDecodeUnit(PDECODE_UNIT decodeUnit) {
                                               DecodedFrameBuffer, currentEntry->length, currentEntry->bufferType,
                                               decodeUnit->frameNumber, decodeUnit->frameType, (jchar)decodeUnit->frameHostProcessingLatency,
                                               (jlong)decodeUnit->receiveTimeUs, (jlong)decodeUnit->enqueueTimeUs,
-                                              (jlong)decodeUnit->presentationTimeUs);
+                                              (jlong)decodeUnit->presentationTimeUs, (jboolean)(decodeUnit->rtpTimestamp != 0));
             if ((*env)->ExceptionCheck(env)) {
                 // We will crash here
                 (*JVM)->DetachCurrentThread(JVM);
@@ -210,11 +235,39 @@ int BridgeDrSubmitDecodeUnit(PDECODE_UNIT decodeUnit) {
         currentEntry = currentEntry->next;
     }
 
-    ret = (*env)->CallStaticIntMethod(env, GlobalBridgeClass, BridgeDrSubmitDecodeUnitMethod,
+    if (BridgeVideoFormat == VIDEO_FORMAT_PYROWAVE) {
+        jbyteArray metadata = NULL;
+        if (decodeUnit->pyrowaveMetadataLength != 0) {
+            if (decodeUnit->pyrowaveMetadata == NULL) return DR_NEED_IDR;
+            metadata = (*env)->NewByteArray(env, decodeUnit->pyrowaveMetadataLength);
+            if (metadata == NULL) {
+                // This callback runs on an attached native decoder thread.
+                // Do not leave an allocation exception pending across frames.
+                if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+                return DR_NEED_IDR;
+            }
+            (*env)->SetByteArrayRegion(env, metadata, 0, decodeUnit->pyrowaveMetadataLength,
+                                      (const jbyte*)decodeUnit->pyrowaveMetadata);
+            if ((*env)->ExceptionCheck(env)) {
+                (*env)->DeleteLocalRef(env, metadata);
+                (*env)->ExceptionClear(env);
+                return DR_NEED_IDR;
+            }
+        }
+        ret = (*env)->CallStaticIntMethod(env, GlobalBridgeClass, BridgeDrSubmitPyrowaveDecodeUnitMethod,
+                                         DecodedFrameBuffer, offset, BUFFER_TYPE_PICDATA,
+                                         decodeUnit->frameNumber, decodeUnit->frameType, (jchar)decodeUnit->frameHostProcessingLatency,
+                                         (jlong)decodeUnit->receiveTimeUs, (jlong)decodeUnit->enqueueTimeUs,
+                                         (jlong)decodeUnit->presentationTimeUs, metadata,
+                                         (jint)decodeUnit->pyrowaveFramesDiscarded);
+        if (metadata != NULL) (*env)->DeleteLocalRef(env, metadata);
+    } else {
+        ret = (*env)->CallStaticIntMethod(env, GlobalBridgeClass, BridgeDrSubmitDecodeUnitMethod,
                                        DecodedFrameBuffer, offset, BUFFER_TYPE_PICDATA,
                                        decodeUnit->frameNumber, decodeUnit->frameType, (jchar)decodeUnit->frameHostProcessingLatency,
                                        (jlong)decodeUnit->receiveTimeUs, (jlong)decodeUnit->enqueueTimeUs,
-                                       (jlong)decodeUnit->presentationTimeUs);
+                                       (jlong)decodeUnit->presentationTimeUs, (jboolean)(decodeUnit->rtpTimestamp != 0));
+    }
     if ((*env)->ExceptionCheck(env)) {
         // We will crash here
         (*JVM)->DetachCurrentThread(JVM);
@@ -521,6 +574,19 @@ void BridgeClSetControllerLED(uint16_t controllerNumber, uint8_t r, uint8_t g, u
     }
 }
 
+static void BridgeClDs5HapticsState(uint16_t controllerNumber, const uint8_t* state) {
+    JNIEnv* env = GetThreadEnv();
+    jbyteArray bytes = (*env)->NewByteArray(env, 8);
+    if (bytes == NULL) { (*env)->ExceptionClear(env); return; }
+    (*env)->SetByteArrayRegion(env, bytes, 0, 8, (const jbyte*)state);
+    if (!(*env)->ExceptionCheck(env)) {
+        (*env)->CallStaticVoidMethod(env, GlobalBridgeClass, BridgeClDs5HapticsStateMethod,
+                                   (jshort)controllerNumber, bytes);
+    }
+    (*env)->DeleteLocalRef(env, bytes);
+    if ((*env)->ExceptionCheck(env)) (*JVM)->DetachCurrentThread(JVM);
+}
+
 void BridgeClDs5HapticsPcm(const LI_DS5_HAPTICS_PCM_FRAME* frame) {
     JNIEnv* env = GetThreadEnv();
 
@@ -556,6 +622,89 @@ void BridgeClDs5HapticsPcm(const LI_DS5_HAPTICS_PCM_FRAME* frame) {
         // We will crash here
         (*JVM)->DetachCurrentThread(JVM);
     }
+}
+
+static void authoredIrBaseValues(const LI_DS5_HAPTICS_IR_FRAME_V2* frame, jfloat values[10]) {
+    for (int i = 0; i < 2; i++) {
+        values[i * 5] = frame->lanes[i].rmsAmplitude;
+        values[i * 5 + 1] = frame->lanes[i].peakAmplitude;
+        values[i * 5 + 2] = frame->lanes[i].transientStrength;
+        values[i * 5 + 3] = frame->lanes[i].lowBandRatio;
+        values[i * 5 + 4] = frame->lanes[i].zeroCrossingRateHz;
+    }
+}
+
+void BridgeClDs5HapticsIr(const LI_DS5_HAPTICS_IR_FRAME_V2* frame) {
+    if (frame == NULL) return;
+    JNIEnv* env = GetThreadEnv();
+    jfloat values[10];
+    authoredIrBaseValues(frame, values);
+    jfloatArray lanes = (*env)->NewFloatArray(env, 10);
+    if (lanes == NULL) { (*env)->ExceptionClear(env); return; }
+    (*env)->SetFloatArrayRegion(env, lanes, 0, 10, values);
+    if (!(*env)->ExceptionCheck(env)) {
+        (*env)->CallStaticVoidMethod(env, GlobalBridgeClass, BridgeClDs5HapticsIrMethod,
+            (jshort)frame->controllerNumber, (jbyte)frame->flags, (jint)frame->sourceSequenceNumber,
+            (jlong)frame->timestampUs, (jint)frame->sourceFrameCount, lanes);
+    }
+    (*env)->DeleteLocalRef(env, lanes);
+    if ((*env)->ExceptionCheck(env)) (*JVM)->DetachCurrentThread(JVM);
+}
+
+void BridgeClDs5HapticsIrExtended(const LI_DS5_HAPTICS_IR_EXTENDED_FRAME* frame) {
+    if (frame == NULL || frame->eventCount > LI_DS5_HAPTICS_IR_EXTENDED_MAX_EVENTS) return;
+    JNIEnv* env = GetThreadEnv();
+    jfloat baseValues[10], values[4], features[16];
+    jint ids[8];
+    jlong times[8];
+    authoredIrBaseValues(&frame->base, baseValues);
+    for (int i = 0; i < 2; i++) {
+        values[i*2] = frame->lanes[i].continuousLow;
+        values[i*2+1] = frame->lanes[i].continuousHigh;
+    }
+    for (int i = 0; i < frame->eventCount; i++) {
+        ids[i] = (jint)frame->events[i].eventId;
+        times[i] = (jlong)frame->events[i].sourceTimeUs;
+        features[i*2] = frame->events[i].leftStrength;
+        features[i*2+1] = frame->events[i].rightStrength;
+    }
+    jfloatArray baseLanes = NULL, lanes = NULL, eventFeatures = NULL;
+    jintArray eventIds = NULL;
+    jlongArray eventTimes = NULL;
+    baseLanes = (*env)->NewFloatArray(env, 10);
+    if (!baseLanes) goto allocation_failed;
+    lanes = (*env)->NewFloatArray(env, 4);
+    if (!lanes) goto allocation_failed;
+    eventIds = (*env)->NewIntArray(env, frame->eventCount);
+    if (!eventIds) goto allocation_failed;
+    eventTimes = (*env)->NewLongArray(env, frame->eventCount);
+    if (!eventTimes) goto allocation_failed;
+    eventFeatures = (*env)->NewFloatArray(env, frame->eventCount * 2);
+    if (!eventFeatures) goto allocation_failed;
+
+    (*env)->SetFloatArrayRegion(env, baseLanes, 0, 10, baseValues);
+    (*env)->SetFloatArrayRegion(env, lanes, 0, 4, values);
+    if (frame->eventCount) {
+        (*env)->SetIntArrayRegion(env, eventIds, 0, frame->eventCount, ids);
+        (*env)->SetLongArrayRegion(env, eventTimes, 0, frame->eventCount, times);
+        (*env)->SetFloatArrayRegion(env, eventFeatures, 0, frame->eventCount * 2, features);
+    }
+    if (!(*env)->ExceptionCheck(env)) (*env)->CallStaticVoidMethod(env, GlobalBridgeClass,
+        BridgeClDs5HapticsIrExtendedMethod, (jshort)frame->base.controllerNumber, (jbyte)frame->base.flags,
+        (jint)frame->base.sourceSequenceNumber, (jlong)frame->base.timestampUs,
+        (jint)frame->base.sourceFrameCount, baseLanes, (jint)frame->epoch,
+        (jlong)frame->windowEndUs, lanes, eventIds, eventTimes, eventFeatures);
+    goto cleanup;
+
+allocation_failed:
+    (*env)->ExceptionClear(env);
+cleanup:
+    if (baseLanes) (*env)->DeleteLocalRef(env, baseLanes);
+    if (lanes) (*env)->DeleteLocalRef(env, lanes);
+    if (eventIds) (*env)->DeleteLocalRef(env, eventIds);
+    if (eventTimes) (*env)->DeleteLocalRef(env, eventTimes);
+    if (eventFeatures) (*env)->DeleteLocalRef(env, eventFeatures);
+    if ((*env)->ExceptionCheck(env)) (*JVM)->DetachCurrentThread(JVM);
 }
 
 void BridgeClResolutionChanged(uint32_t width, uint32_t height) {
@@ -638,6 +787,54 @@ void BridgeClLogMessage(const char* format, ...) {
     va_end(va);
 }
 
+void BridgeClRemoteTextContext(const LI_REMOTE_TEXT_CONTEXT* context) {
+    JNIEnv* env = GetThreadEnv();
+    jint values[] = {
+        context->flags,
+        context->revision,
+        context->source,
+        context->cause,
+        context->anchorX,
+        context->anchorY,
+        context->elementLeft,
+        context->elementTop,
+        context->elementRight,
+        context->elementBottom,
+        context->caretLeft,
+        context->caretTop,
+        context->caretRight,
+        context->caretBottom,
+        context->captureWidth,
+        context->captureHeight,
+    };
+    jintArray array = (*env)->NewIntArray(env, sizeof(values) / sizeof(values[0]));
+    if (array == NULL) {
+        if ((*env)->ExceptionCheck(env)) {
+            (*env)->ExceptionClear(env);
+        }
+        return;
+    }
+
+    (*env)->SetIntArrayRegion(env, array, 0, sizeof(values) / sizeof(values[0]), values);
+    (*env)->CallStaticVoidMethod(env, GlobalBridgeClass, BridgeClRemoteTextContextMethod,
+                                 array, (jlong)context->activationId, (jlong)context->inputToken);
+    (*env)->DeleteLocalRef(env, array);
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionDescribe(env);
+        (*env)->ExceptionClear(env);
+    }
+}
+
+void BridgeClHostSessionState(uint8_t state) {
+    JNIEnv* env = GetThreadEnv();
+    (*env)->CallStaticVoidMethod(env, GlobalBridgeClass, BridgeClHostSessionStateMethod,
+                                 state == LI_HOST_SESSION_LOCKED ? JNI_TRUE : JNI_FALSE);
+    if ((*env)->ExceptionCheck(env)) {
+        (*env)->ExceptionDescribe(env);
+        (*env)->ExceptionClear(env);
+    }
+}
+
 static DECODER_RENDERER_CALLBACKS BridgeVideoRendererCallbacks = {
         .setup = BridgeDrSetup,
         .start = BridgeDrStart,
@@ -669,11 +866,7 @@ static CONNECTION_LISTENER_CALLBACKS BridgeConnListenerCallbacks = {
         .setMotionEventState = BridgeClSetMotionEventState,
         .setControllerLED = BridgeClSetControllerLED,
         .setAdaptiveTriggers = BridgeClSetAdaptiveTriggers,
-        // Moonlight-common uses the presence of this callback to advertise raw DualSense
-        // PCM support in the SDP. Android can only consume that stream while a compatible
-        // USB DualSense audio endpoint is open. Advertising it unconditionally suppresses
-        // the host-side rumble fallback and silently drops haptics on all other devices.
-        // Keep this disabled until endpoint availability can be negotiated for the session.
+        // Set per connection below, only with a client-side rumble fallback.
         .ds5HapticsPcm = NULL,
         .resolutionChanged = BridgeClResolutionChanged,
         .clipboardData = BridgeClClipboardData,
@@ -682,25 +875,55 @@ static CONNECTION_LISTENER_CALLBACKS BridgeConnListenerCallbacks = {
 
 static bool
 hasFastAes() {
-    if (android_getCpuCount() <= 2) {
+    int cpuCount = android_getCpuCount();
+    if (cpuCount <= 2) {
+        __android_log_print(ANDROID_LOG_DEBUG, "moonlight-jni",
+                            "AES capability source=core-limit cores=%d enabled=false",
+                            cpuCount);
         return false;
     }
 
+    // Prefer the kernel-provided ELF hardware capability on ARM64. The NDK
+    // cpufeatures fallback is retained for older toolchains and other ABIs.
+#if defined(__aarch64__) && defined(AT_HWCAP) && defined(HWCAP_AES)
+    unsigned long hwcaps = getauxval(AT_HWCAP);
+    if (hwcaps != 0) {
+        bool enabled = (hwcaps & HWCAP_AES) != 0;
+        __android_log_print(ANDROID_LOG_DEBUG, "moonlight-jni",
+                            "AES capability source=hwcap cores=%d enabled=%s",
+                            cpuCount, enabled ? "true" : "false");
+        return enabled;
+    }
+#endif
+
+    bool enabled;
+    const char* source = "cpufeatures";
     switch (android_getCpuFamily()) {
         case ANDROID_CPU_FAMILY_ARM:
-            return !!(android_getCpuFeatures() & ANDROID_CPU_ARM_FEATURE_AES);
+            enabled = !!(android_getCpuFeatures() & ANDROID_CPU_ARM_FEATURE_AES);
+            break;
         case ANDROID_CPU_FAMILY_ARM64:
-            return !!(android_getCpuFeatures() & ANDROID_CPU_ARM64_FEATURE_AES);
+            enabled = !!(android_getCpuFeatures() & ANDROID_CPU_ARM64_FEATURE_AES);
+            break;
         case ANDROID_CPU_FAMILY_X86:
         case ANDROID_CPU_FAMILY_X86_64:
-            return !!(android_getCpuFeatures() & ANDROID_CPU_X86_FEATURE_AES_NI);
+            enabled = !!(android_getCpuFeatures() & ANDROID_CPU_X86_FEATURE_AES_NI);
+            break;
         case ANDROID_CPU_FAMILY_MIPS:
         case ANDROID_CPU_FAMILY_MIPS64:
-            return false;
+            enabled = false;
+            break;
         default:
             // Assume new architectures will all have crypto acceleration (RISC-V will)
-            return true;
+            source = "architecture-default";
+            enabled = true;
+            break;
     }
+
+    __android_log_print(ANDROID_LOG_DEBUG, "moonlight-jni",
+                        "AES capability source=%s cores=%d enabled=%s",
+                        source, cpuCount, enabled ? "true" : "false");
+    return enabled;
 }
 
 JNIEXPORT jint JNICALL
@@ -724,6 +947,13 @@ Java_com_limelight_nvstream_jni_MoonBridge_setDynamicHdrNegotiation(JNIEnv *env,
     s_dynamicHdrPreference = dynamicHdrPreference;
 }
 
+JNIEXPORT void JNICALL
+Java_com_limelight_nvstream_jni_MoonBridge_setAuthoredHapticsEnabled(JNIEnv *env, jclass clazz, jboolean enabled) {
+    (void)env;
+    (void)clazz;
+    s_authoredHapticsEnabled = enabled;
+}
+
 JNIEXPORT jint JNICALL
 Java_com_limelight_nvstream_jni_MoonBridge_startConnection(JNIEnv *env, jclass clazz,
                                                            jstring address, jstring appVersion, jstring gfeVersion,
@@ -736,7 +966,7 @@ Java_com_limelight_nvstream_jni_MoonBridge_startConnection(JNIEnv *env, jclass c
                                                            jint videoCapabilities,
                                                            jint colorSpace, jint colorRange, jint hdrMode,
                                                            jboolean enableMic, jboolean controlOnly,
-                                                           jint audioCodec, jint audioBitrate) {
+                                                           jint audioCodec, jint audioBitrate, jboolean authoredPcmHaptics, jint fecPercentage) {
     SERVER_INFORMATION serverInfo = {
             .address = (*env)->GetStringUTFChars(env, address, 0),
             .serverInfoAppVersion = (*env)->GetStringUTFChars(env, appVersion, 0),
@@ -749,6 +979,7 @@ Java_com_limelight_nvstream_jni_MoonBridge_startConnection(JNIEnv *env, jclass c
             .height = height,
             .fps = fps,
             .bitrate = bitrate,
+            .videoFecPercentage = fecPercentage,
             .packetSize = packetSize,
             .streamingRemotely = streamingRemotely,
             .audioConfiguration = audioConfiguration,
@@ -789,9 +1020,16 @@ Java_com_limelight_nvstream_jni_MoonBridge_startConnection(JNIEnv *env, jclass c
         streamConfig.encryptionFlags = ENCFLG_ALL;
     }
 
+    CONNECTION_LISTENER_CALLBACKS connectionCallbacks = BridgeConnListenerCallbacks;
+    connectionCallbacks.ds5HapticsPcm = authoredPcmHaptics ? BridgeClDs5HapticsPcm : NULL;
+    connectionCallbacks.ds5HapticsIrV2 = !authoredPcmHaptics && s_authoredHapticsEnabled ? BridgeClDs5HapticsIr : NULL;
+    connectionCallbacks.ds5HapticsIrExtended = !authoredPcmHaptics && s_authoredHapticsEnabled ? BridgeClDs5HapticsIrExtended : NULL;
+    s_authoredHapticsEnabled = false;
+    LiSetDs5HapticsStateCallback(authoredPcmHaptics ? BridgeClDs5HapticsState : NULL);
+
     int ret = LiStartConnection(&serverInfo,
                                 &streamConfig,
-                                &BridgeConnListenerCallbacks,
+                                &connectionCallbacks,
                                 &BridgeVideoRendererCallbacks,
                                 &BridgeAudioRendererCallbacks,
                                 NULL, 0,

@@ -9,6 +9,7 @@ import androidx.core.content.edit
 import com.limelight.binding.input.KeyboardTranslator
 import com.limelight.nvstream.NvConnection
 import com.limelight.nvstream.input.KeyboardPacket
+import org.json.JSONArray
 import org.json.JSONObject
 
 private fun Int.toShortKey(): Short = toShort()
@@ -24,7 +25,11 @@ data class StreamAction(
     val isWithGameFocus: Boolean = false
 )
 
-data class CustomKeyData(val name: String, val keys: ShortArray)
+data class CustomKeyData(
+    val name: String,
+    val keys: ShortArray,
+    val shortLabel: String? = null
+)
 
 object CustomKeyRepository {
     const val PREF_NAME = "custom_special_keys"
@@ -54,7 +59,8 @@ object CustomKeyRepository {
                 val keys = ShortArray(codesArray.length()) { j ->
                     codesArray.getString(j).substring(2).toInt(16).toShort()
                 }
-                result.add(CustomKeyData(name, keys))
+                val shortLabel = keyObject.optString("shortLabel").takeIf { it.isNotBlank() }
+                result.add(CustomKeyData(name, keys, shortLabel))
             }
         } catch (e: Exception) {
             LimeLog.warning("Exception while loading custom keys: ${e.message}")
@@ -76,6 +82,34 @@ object CustomKeyRepository {
             ""
         }
     }
+
+    /**
+     * Persists the full list in array order. Order in this array is the shared
+     * order of the shortcut card, the special key menu and the matrix view.
+     */
+    fun save(context: Context, keys: List<CustomKeyData>): Boolean {
+        return try {
+            val dataArray = JSONArray()
+            for (key in keys) {
+                val entry = JSONObject()
+                entry.put("name", key.name)
+                val codes = JSONArray()
+                for (code in key.keys) {
+                    codes.put(String.format("0x%02X", code.toInt() and 0xFF))
+                }
+                entry.put("data", codes)
+                key.shortLabel?.takeIf { it.isNotBlank() }?.let { entry.put("shortLabel", it) }
+                dataArray.put(entry)
+            }
+            val root = JSONObject().put("data", dataArray)
+            context.getSharedPreferences(PREF_NAME, Activity.MODE_PRIVATE)
+                .edit { putString(KEY_NAME, root.toString()) }
+            true
+        } catch (e: Exception) {
+            LimeLog.warning("Exception while saving custom keys: ${e.message}")
+            false
+        }
+    }
 }
 
 object StreamActionRegistry {
@@ -93,13 +127,15 @@ object StreamActionRegistry {
         "toggle_keyboard",
         "toggle_controller",
         "toggle_perf",
-        "toggle_remote_mouse"
+        "toggle_remote_mouse",
+        "ds5_touchpad",
+        "unlock_host"
     )
 
     val BUILTIN = linkedMapOf(
         "open_keyboard" to StreamAction("open_keyboard", "PC Keys", R.drawable.ic_send_keys_cute, 0, R.string.quick_btn_pc_keys),
-        "open_menu" to StreamAction("open_menu", "Menu", R.drawable.ic_menu_item_default),
-        "toggle_visibility" to StreamAction("toggle_visibility", "Hide", R.drawable.ic_btn_quit, tintableIcon = true),
+        "open_menu" to StreamAction("open_menu", "Menu", R.drawable.ic_menu_item_default, labelRes = R.string.menu),
+        "toggle_visibility" to StreamAction("toggle_visibility", "Hide", R.drawable.ic_btn_quit, labelRes = R.string.float_ball_action_toggle_visibility, tintableIcon = true),
         "send_win" to StreamAction("send_win", "Win", R.drawable.ic_btn_win, labelRes = R.string.quick_btn_win, tintableIcon = true),
         "send_esc" to StreamAction("send_esc", "Esc", R.drawable.ic_btn_esc, labelRes = R.string.quick_btn_esc, tintableIcon = true),
         "toggle_hdr" to StreamAction("toggle_hdr", "HDR", R.drawable.ic_btn_hdr, labelRes = R.string.quick_btn_hdr, tintableIcon = true),
@@ -128,6 +164,14 @@ object StreamActionRegistry {
         "toggle_perf" to StreamAction("toggle_perf", "Perf", R.drawable.ic_performance_cute, 0, R.string.quick_btn_perf),
         "toggle_remote_mouse" to StreamAction(
             "toggle_remote_mouse", "Mouse", R.drawable.ic_mouse_cute, 0, R.string.quick_btn_remote_mouse
+        ),
+        "ds5_touchpad" to StreamAction(
+            "ds5_touchpad", "DS5", 0, labelRes = R.string.quick_btn_ds5_touchpad, iconText = "DS5"
+        ),
+        "unlock_host" to StreamAction(
+            "unlock_host", "Unlock", R.drawable.ic_btn_unlock,
+            labelRes = R.string.quick_btn_unlock_host,
+            tintableIcon = true
         ),
     )
 
@@ -178,8 +222,16 @@ class StreamActionExecutor(
                 game.floatBallHandler.toggleVisibility()
                 true
             }
+            "show_perf_overlay" -> {
+                game.showPerformanceOverlayDelayed()
+                true
+            }
             "send_win" -> sendKeys(shortArrayOf(KeyboardTranslator.VK_LWIN.toShortKey()))
             "send_esc" -> sendKeys(shortArrayOf(KeyboardTranslator.VK_ESCAPE.toShortKey()))
+            "open_game_bar" -> sendKeys(shortArrayOf(
+                KeyboardTranslator.VK_LWIN.toShortKey(),
+                KeyboardTranslator.VK_G.toShortKey()
+            ))
             "toggle_hdr" -> sendKeys(shortArrayOf(
                 KeyboardTranslator.VK_LWIN.toShortKey(),
                 KeyboardTranslator.VK_MENU.toShortKey(),
@@ -231,6 +283,17 @@ class StreamActionExecutor(
                 }
                 sent
             }
+            "unlock_host" -> {
+                game.startHostUnlock()
+                true
+            }
+            "ds5_touchpad" -> {
+                val enabled = game.screenDs5Touchpad.toggle()
+                val toastRes = if (enabled) R.string.toast_ds5_touchpad_on
+                else R.string.toast_ds5_touchpad_off
+                Toast.makeText(game, toastRes, Toast.LENGTH_SHORT).show()
+                true
+            }
             else -> executeCustomAction(actionId)
         }
     }
@@ -279,8 +342,7 @@ class StreamActionExecutor(
 
     private fun finishDisconnectAndQuit() {
         try {
-            game.disconnect()
-            connProvider()?.doStopAndQuit()
+            game.disconnectAndQuitHost()
         } catch (e: Exception) {
             Toast.makeText(game, game.getString(R.string.toast_disconnect_error, e.message), Toast.LENGTH_SHORT).show()
         }

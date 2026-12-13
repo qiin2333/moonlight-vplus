@@ -13,6 +13,10 @@
             backward-compatibility can go here.
 
         -->
+        <!-- 强调色槽位默认值：品牌粉；首页背景 overlay 启用后跟随背景取色 -->
+        <item name="appAccent">@color/ui_shell_accent</item>
+        <item name="appAccentSoft">@color/ui_shell_accent_soft</item>
+        <item name="appAccentFocus">@color/ui_shell_accent_focus</item>
     </style>
 
     <!-- Application theme. -->
@@ -67,7 +71,46 @@
         <item name="android:stateListAnimator">@null</item>
         <item name="android:elevation">0dp</item>
     </style>
-    
+
+    <style name="CrownEditActionRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">46dp</item>
+        <item name="android:layout_marginBottom">6dp</item>
+        <item name="android:background">@drawable/crown_config_action_button_bg</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:paddingLeft">10dp</item>
+        <item name="android:paddingRight">10dp</item>
+    </style>
+
+    <style name="CrownEditActionLabel">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/crown_text_primary</item>
+        <item name="android:textSize">13sp</item>
+    </style>
+
+    <style name="CrownEditActionArrow">
+        <item name="android:layout_width">14dp</item>
+        <item name="android:layout_height">14dp</item>
+        <item name="android:src">@drawable/ic_arrow_right</item>
+        <item name="android:tint">@color/crown_text_secondary</item>
+    </style>
+
+    <!-- Design L1-L4: 9.5sp uppercase accent section label above every crown group card. -->
+    <style name="CrownSectionLabel">
+        <item name="android:textSize">9.5sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">true</item>
+        <item name="android:letterSpacing">0.13</item>
+        <item name="android:textColor">@color/crown_section_label</item>
+    </style>
+
     <!-- 虚拟键盘基础样式 -->
     <style name="VirtualKeyboardStyle">
         <item name="android:background">@drawable/keyboard_refined_bg</item>
@@ -75,11 +118,34 @@
         <item name="android:elevation">8dp</item>
     </style>
 
+    <style name="KeyboardRailTab">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_marginLeft">2dp</item>
+        <item name="android:layout_marginRight">2dp</item>
+        <item name="android:layout_marginTop">4dp</item>
+        <item name="android:layout_marginBottom">4dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingLeft">8dp</item>
+        <item name="android:paddingRight">8dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:drawablePadding">4dp</item>
+        <item name="android:background">@drawable/keyboard_picker_tab_selector</item>
+        <item name="android:textColor">@color/crown_text_secondary</item>
+        <item name="android:textSize">10sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
     <!-- 精细化按键样式 -->
     <style name="KeyboardKeyRefined">
         <item name="android:background">@drawable/keyboard_key_refined_selector</item>
-        <item name="android:textSize">15sp</item>
-        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:textColor">@color/crown_text_primary</item>
         <item name="android:gravity">center</item>
         <item name="android:layout_margin">2dp</item>
         <item name="android:padding">0dp</item>
@@ -98,7 +164,7 @@
 
     <style name="KeyboardKeyRefined.Modifier">
         <item name="android:background">@drawable/keyboard_modifier_refined_selector</item>
-        <item name="android:textSize">13sp</item>
+        <item name="android:textSize">11sp</item>
     </style>
 
     <!-- 精准权重支持 -->
@@ -147,11 +213,15 @@
         <item name="android:windowTranslucentStatus">false</item>
         <item name="android:windowTranslucentNavigation">false</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
-        <item name="android:textColorPrimary">@color/theme_pink_primary</item>
+        <item name="android:textColorPrimary">?attr/appAccent</item>
         <item name="android:textColorSecondary">@color/game_menu_text_secondary</item>
-        <item name="android:colorAccent">@color/theme_pink_primary</item>
+        <item name="android:colorAccent">?attr/appAccent</item>
         <item name="android:windowCloseOnTouchOutside">true</item>
         <item name="android:fitsSystemWindows">false</item>
+        <!-- 独立主题链（parent 是 AppCompat），需要自己声明强调色槽位默认值 -->
+        <item name="appAccent">@color/ui_shell_accent</item>
+        <item name="appAccentSoft">@color/ui_shell_accent_soft</item>
+        <item name="appAccentFocus">@color/ui_shell_accent_focus</item>
     </style>
 
     <style name="VirtualKeyboardDialogStyle" parent="VirtualKeyboardDialogStyleBase" />
@@ -164,7 +234,7 @@
 
     <!-- StreamSettings Activity 的 AppCompat 主题（AndroidX PreferenceFragmentCompat 需要） -->
     <style name="SettingsThemeCompat" parent="Theme.AppCompat.NoActionBar">
-        <item name="android:windowBackground">@color/advance_setting_background</item>
+        <item name="android:windowBackground">@color/settings_page_background</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <!-- 沉浸式顶栏：内容延伸到状态栏后方，由 Activity 通过 WindowCompat.setDecorFitsSystemWindows(false) 控制；
@@ -172,19 +242,23 @@
         <item name="android:windowTranslucentStatus">false</item>
         <item name="android:windowTranslucentNavigation">false</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
-        <item name="android:colorAccent">@color/ui_shell_accent</item>
-        <item name="colorAccent">@color/ui_shell_accent</item>
-        <item name="android:colorControlActivated">@color/ui_shell_accent</item>
-        <item name="colorControlActivated">@color/ui_shell_accent</item>
+        <item name="android:colorAccent">?attr/appAccent</item>
+        <item name="colorAccent">?attr/appAccent</item>
+        <item name="android:colorControlActivated">?attr/appAccent</item>
+        <item name="colorControlActivated">?attr/appAccent</item>
         <item name="android:colorControlNormal">@color/ui_shell_text_secondary</item>
         <item name="colorControlNormal">@color/ui_shell_text_secondary</item>
-        <item name="android:colorControlHighlight">@color/ui_shell_accent_soft</item>
-        <item name="colorControlHighlight">@color/ui_shell_accent_soft</item>
+        <item name="android:colorControlHighlight">?attr/appAccentSoft</item>
+        <item name="colorControlHighlight">?attr/appAccentSoft</item>
         <item name="android:textColorPrimary">@color/settings_preference_title_text</item>
         <item name="android:textColorSecondary">@color/settings_preference_summary_text</item>
         <item name="preferenceTheme">@style/MyPreferenceThemeOverlay</item>
         <item name="android:buttonStyle">@style/AppButtonStyle</item>
         <item name="buttonStyle">@style/AppButtonStyle</item>
+        <!-- 独立主题链（parent 是 AppCompat），需要自己声明强调色槽位默认值 -->
+        <item name="appAccent">@color/ui_shell_accent</item>
+        <item name="appAccentSoft">@color/ui_shell_accent_soft</item>
+        <item name="appAccentFocus">@color/ui_shell_accent_focus</item>
     </style>
 
     <!-- 自定义 Preference 主题：紧凑左缩进 (无 icon 不预留空间) -->
@@ -200,27 +274,68 @@
 
     <style name="MyPreferenceCompact" parent="@style/Preference.Material">
         <item name="android:layout">@layout/preference_material_compact</item>
+        <item name="singleLineTitle">false</item>
         <item name="iconSpaceReserved">false</item>
+    </style>
+    <!-- Shared rows keep Crown labels and controls aligned as text wraps. -->
+    <style name="CrownSwitchRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:baselineAligned">false</item>
+    </style>
+    <style name="CrownSwitchRow.Descriptive">
+        <item name="android:minHeight">56dp</item>
+        <item name="android:paddingTop">4dp</item>
+        <item name="android:paddingBottom">4dp</item>
+    </style>
+    <style name="AppSwitchWidget">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:gravity">center_vertical</item>
+        <!-- StreamTheme has no AppCompat switchStyle to supply input defaults. -->
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:singleLine">false</item>
+        <item name="android:background">@null</item>
+    </style>
+    <style name="CrownSwitchRowControl" parent="AppSwitchWidget">
+        <item name="android:layout_marginStart">12dp</item>
+    </style>
+    <!-- Keep row navigation while allowing accessibility activation of the switch node. -->
+    <style name="SettingsSwitchWidget" parent="AppSwitchWidget">
+        <item name="android:minHeight">0dp</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">false</item>
     </style>
     <style name="MyCheckBoxPreferenceCompact" parent="@style/Preference.CheckBoxPreference.Material">
         <item name="android:layout">@layout/preference_material_compact</item>
+        <item name="singleLineTitle">false</item>
         <item name="iconSpaceReserved">false</item>
-        <item name="widgetLayout">@layout/preference_widget_app_checkbox</item>
+        <item name="widgetLayout">@layout/preference_widget_app_switch</item>
     </style>
     <style name="MySwitchPreferenceCompact" parent="@style/Preference.SwitchPreferenceCompat.Material">
+        <item name="widgetLayout">@layout/preference_widget_app_switch_compat</item>
         <item name="android:layout">@layout/preference_material_compact</item>
+        <item name="singleLineTitle">false</item>
         <item name="iconSpaceReserved">false</item>
     </style>
     <style name="MyDialogPreferenceCompact" parent="@style/Preference.DialogPreference.Material">
         <item name="android:layout">@layout/preference_material_compact</item>
+        <item name="singleLineTitle">false</item>
         <item name="iconSpaceReserved">false</item>
     </style>
     <style name="MyEditTextPreferenceCompact" parent="@style/Preference.DialogPreference.EditTextPreference.Material">
         <item name="android:layout">@layout/preference_material_compact</item>
+        <item name="singleLineTitle">false</item>
         <item name="iconSpaceReserved">false</item>
     </style>
     <style name="MyDropDownPreferenceCompact" parent="@style/Preference.DropDown.Material">
         <item name="android:layout">@layout/preference_material_compact</item>
+        <item name="singleLineTitle">false</item>
         <item name="iconSpaceReserved">false</item>
     </style>
 
@@ -235,7 +350,7 @@
         <!-- 某些系统的 Preference 列表项 summary 会走 list item 的 secondary textAppearance -->
         <item name="android:textAppearanceListItemSecondary">@style/PreferenceSummaryWithShadow</item>
         <item name="android:textAppearanceListItemSmall">@style/PreferenceSummaryWithShadow</item>
-        <item name="android:colorAccent">@color/ui_shell_accent</item>
+        <item name="android:colorAccent">?attr/appAccent</item>
         <item name="android:textColorPrimary">@color/settings_preference_title_text</item>
         <item name="android:textColorSecondary">@color/settings_preference_summary_text</item>
         <item name="android:listDivider">@color/ui_shell_outline</item>
@@ -252,6 +367,7 @@
 
     <style name="PreferenceTitleWithShadow" parent="PreferenceTextWithShadow">
         <item name="android:textSize">15sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
         <item name="android:textStyle">normal</item>
         <item name="android:textColor">@color/settings_preference_title_text</item>
     </style>
@@ -264,7 +380,7 @@
     <style name="PreferenceCategoryWithShadow" parent="PreferenceTextWithShadow">
         <item name="android:textSize">20sp</item>
         <item name="android:textStyle">bold</item>
-        <item name="android:textColor">@color/ui_shell_accent</item>
+        <item name="android:textColor">?attr/appAccent</item>
         <item name="android:shadowColor">@color/ui_shell_text_shadow_strong</item>
         <item name="android:shadowRadius">5</item>
     </style>
@@ -333,14 +449,14 @@
         <!-- 专业标题颜色设置 -->
         <item name="android:textColorPrimary">@color/app_dialog_title_color</item>
         <item name="android:textColorSecondary">@color/app_dialog_subtitle_color</item>
-        <item name="android:colorAccent">@color/app_dialog_accent_color</item>
-        <item name="colorAccent">@color/app_dialog_accent_color</item>
-        <item name="android:colorControlActivated">@color/app_dialog_accent_color</item>
-        <item name="colorControlActivated">@color/app_dialog_accent_color</item>
+        <item name="android:colorAccent">?attr/appAccent</item>
+        <item name="colorAccent">?attr/appAccent</item>
+        <item name="android:colorControlActivated">?attr/appAccent</item>
+        <item name="colorControlActivated">?attr/appAccent</item>
         <item name="android:colorControlNormal">@color/app_dialog_text_secondary</item>
         <item name="colorControlNormal">@color/app_dialog_text_secondary</item>
-        <item name="android:colorControlHighlight">@color/app_dialog_accent_soft</item>
-        <item name="colorControlHighlight">@color/app_dialog_accent_soft</item>
+        <item name="android:colorControlHighlight">?attr/appAccentSoft</item>
+        <item name="colorControlHighlight">?attr/appAccentSoft</item>
         <item name="android:listDivider">@color/app_dialog_outline</item>
         <!-- 标题样式 -->
         <item name="android:windowTitleStyle">@style/AppDialogTitleStyle</item>
@@ -349,6 +465,10 @@
         <item name="buttonBarPositiveButtonStyle">@style/AppDialogButtonStyle</item>
         <item name="buttonBarNegativeButtonStyle">@style/AppDialogButtonStyle</item>
         <item name="buttonBarNeutralButtonStyle">@style/AppDialogButtonStyle</item>
+        <!-- 独立主题链（parent 是 AppCompat），需要自己声明强调色槽位默认值 -->
+        <item name="appAccent">@color/ui_shell_accent</item>
+        <item name="appAccentSoft">@color/ui_shell_accent_soft</item>
+        <item name="appAccentFocus">@color/ui_shell_accent_focus</item>
     </style>
 
     <style name="AppActionSheetAnimation">
@@ -378,8 +498,8 @@
 
     <!-- 通用弹窗动画 -->
     <style name="AppDialogAnimation">
-        <item name="android:windowEnterAnimation">@anim/game_menu_dialog_enter</item>
-        <item name="android:windowExitAnimation">@anim/game_menu_dialog_exit</item>
+        <item name="android:windowEnterAnimation">@anim/app_dialog_enter</item>
+        <item name="android:windowExitAnimation">@anim/app_dialog_exit</item>
     </style>
 
     <!-- 通用对话框标题样式 -->
@@ -404,7 +524,7 @@
         <item name="android:paddingBottom">8dp</item>
         <item name="android:minHeight">40dp</item>
         <item name="android:gravity">center</item>
-        <item name="android:stateListAnimator">@null</item>
+        <item name="android:stateListAnimator">@animator/expressive_item_state</item>
         <item name="android:elevation">0dp</item>
         <item name="android:clickable">true</item>
         <item name="android:focusable">true</item>
@@ -418,10 +538,15 @@
         <item name="android:windowIsFloating">true</item>
         <item name="android:windowAnimationStyle">@style/AppDialogAnimation</item>
         <item name="android:textColorPrimary">@color/app_dialog_text_primary</item>
-        <item name="android:colorAccent">@color/app_dialog_accent_color</item>
-        <item name="android:progressTint">@color/app_dialog_accent_color</item>
-        <item name="android:indeterminateTint">@color/app_dialog_accent_color</item>
+        <item name="android:textColorSecondary">@color/app_dialog_text_secondary</item>
+        <item name="android:colorAccent">?attr/appAccent</item>
+        <item name="android:progressTint">?attr/appAccent</item>
+        <item name="android:indeterminateTint">?attr/appAccent</item>
         <item name="android:indeterminateDrawable">@drawable/app_progress_indeterminate</item>
+        <!-- 独立主题链（parent 是 AppCompat），需要自己声明强调色槽位默认值 -->
+        <item name="appAccent">@color/ui_shell_accent</item>
+        <item name="appAccentSoft">@color/ui_shell_accent_soft</item>
+        <item name="appAccentFocus">@color/ui_shell_accent_focus</item>
     </style>
 
     <!-- 专门用于 iPerf3 对话框的样式 -->
@@ -442,10 +567,14 @@
         <item name="buttonBarNegativeButtonStyle">@style/Iperf3DialogButton</item>
         <item name="buttonBarNeutralButtonStyle">@style/Iperf3DialogButton</item>
         <!-- 按钮颜色 (这是控制按钮文字颜色的关键属性) -->
-        <item name="android:colorAccent">@color/app_dialog_accent_color</item>
-        <item name="colorAccent">@color/app_dialog_accent_color</item>
-        <item name="android:colorControlActivated">@color/app_dialog_accent_color</item>
-        <item name="colorControlActivated">@color/app_dialog_accent_color</item>
+        <item name="android:colorAccent">?attr/appAccent</item>
+        <item name="colorAccent">?attr/appAccent</item>
+        <item name="android:colorControlActivated">?attr/appAccent</item>
+        <item name="colorControlActivated">?attr/appAccent</item>
+        <!-- 独立主题链（parent 是 AppCompat），需要自己声明强调色槽位默认值 -->
+        <item name="appAccent">@color/ui_shell_accent</item>
+        <item name="appAccentSoft">@color/ui_shell_accent_soft</item>
+        <item name="appAccentFocus">@color/ui_shell_accent_focus</item>
     </style>
     <!-- 自定义标题文字样式 -->
     <style name="Iperf3DialogTitleText" parent="@style/RtlOverlay.DialogWindowTitle.AppCompat">
@@ -455,9 +584,29 @@
     <!-- 自定义按钮样式 (可以进一步定制，比如背景等) -->
     <style name="Iperf3DialogButton" parent="Widget.AppCompat.Button.ButtonBar.AlertDialog">
         <!-- 按钮文字颜色会继承自上面定义的 colorAccent -->
-        <item name="android:textColor">@color/app_dialog_accent_color</item>
+        <item name="android:textColor">?attr/appAccent</item>
         <item name="android:textAllCaps">true</item>
         <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="PcHostNameText">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:letterSpacing">0.01</item>
+        <item name="android:lineSpacingExtra">2dp</item>
+        <item name="android:shadowRadius">0</item>
+    </style>
+
+    <style name="AppListTitle">
+        <item name="android:fontFamily">sans-serif-light</item>
+        <item name="android:textSize">@dimen/appview_title_text_size</item>
+        <item name="android:minHeight">@dimen/appview_title_min_height</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:textColor">@color/appview_text_primary</item>
+        <item name="android:maxLines">@integer/appview_title_max_lines</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:lineSpacingExtra">4dp</item>
     </style>
 
 </resources>

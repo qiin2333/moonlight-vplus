@@ -2,14 +2,13 @@
 <com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="280dp"
+    android:layout_width="380dp"
     android:layout_height="match_parent"
-    android:tag="280">
+    android:tag="380">
     
     <ScrollView
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginEnd="8dp"
+        android:layout_height="match_parent"
         android:paddingVertical="12dp"
         android:layout_gravity="center_vertical"
         android:background="@drawable/crown_config_panel_bg"
@@ -22,20 +21,11 @@
             android:layout_height="wrap_content"
             android:paddingHorizontal="12dp">
             
-            <!-- 页面标题 -->
-            <LinearLayout
-                android:orientation="vertical"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingBottom="12dp">
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="@string/layout_page_digital_stick_text_23611"
-                    android:textSize="18sp"
-                    android:textStyle="bold"
-                    android:textColor="#FFFFFF"/>
-            </LinearLayout>
+                        <!-- 页面标题 -->
+            <include layout="@layout/crown_inspector_header" />
+
+            <include layout="@layout/crown_inspector_preview" />
+
             
             <!-- 摇杆配置卡片 -->
             <LinearLayout
@@ -46,21 +36,43 @@
                 android:padding="12dp"
                 android:layout_marginBottom="10dp">
                 
-                <TextView
+                <com.limelight.binding.input.advance_setting.superpage.CrownSectionTextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/page_section_stick_config"
-                    android:textSize="14sp"
-                    android:textStyle="bold"
-                    android:textColor="#E0E0E0"
+                    app:crownSectionIcon="@drawable/phc_gamepad"
+                    style="@style/CrownSectionLabel"
                     android:layout_marginBottom="10dp"/>
+
+                <!-- 摇杆帽显示文本 -->
+                <LinearLayout
+                    android:orientation="vertical"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="10dp">
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/layout_page_digital_combine_button_text_bab9f"
+                        android:textSize="12sp"
+                        android:textColor="@color/crown_text_secondary"
+                        android:layout_marginBottom="6dp"/>
+                    <com.limelight.binding.input.advance_setting.superpage.ElementEditText
+                        android:id="@+id/page_digital_stick_text"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:gravity="center"
+                        android:background="@drawable/crown_config_input_bg"
+                        android:textSize="15sp"
+                        android:paddingHorizontal="12dp"/>
+                </LinearLayout>
                 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/layout_page_digital_stick_text_6c35d"
                     android:textSize="12sp"
-                    android:textColor="#B3FFFFFF"
+                    android:textColor="@color/crown_text_secondary"
                     android:layout_marginBottom="8dp"/>
                 
                 <!-- 十字形按键布局 -->
@@ -77,7 +89,7 @@
                         android:layout_width="70dp"
                         android:layout_height="44dp"
                         android:gravity="center"
-                        android:text="↑ UP"
+                        android:text="@string/direction_up_label"
                         android:textSize="13sp"
                         android:textStyle="bold"
                         android:background="@drawable/crown_config_input_bg"/>
@@ -93,7 +105,7 @@
                             android:layout_width="70dp"
                             android:layout_height="44dp"
                             android:gravity="center"
-                            android:text="← LEFT"
+                            android:text="@string/direction_left_label"
                             android:textSize="12sp"
                             android:background="@drawable/crown_config_input_bg"/>
                         <View
@@ -105,7 +117,7 @@
                             android:layout_width="70dp"
                             android:layout_height="44dp"
                             android:gravity="center"
-                            android:text="RIGHT →"
+                            android:text="@string/direction_right_label"
                             android:textSize="12sp"
                             android:background="@drawable/crown_config_input_bg"/>
                     </LinearLayout>
@@ -116,7 +128,7 @@
                         android:layout_width="70dp"
                         android:layout_height="44dp"
                         android:gravity="center"
-                        android:text="↓ DOWN"
+                        android:text="@string/direction_down_label"
                         android:textSize="13sp"
                         android:textStyle="bold"
                         android:background="@drawable/crown_config_input_bg"/>
@@ -132,7 +144,7 @@
                         android:layout_height="wrap_content"
                         android:text="@string/layout_page_analog_stick_text_fb050"
                         android:textSize="12sp"
-                        android:textColor="#B3FFFFFF"
+                        android:textColor="@color/crown_text_secondary"
                         android:layout_marginBottom="6dp"/>
                     <TextView
                         android:id="@+id/page_digital_stick_middle_value"
@@ -155,19 +167,18 @@
                 android:padding="12dp"
                 android:layout_marginBottom="10dp">
                 
-                <TextView
+                <com.limelight.binding.input.advance_setting.superpage.CrownSectionTextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/page_section_position_size"
-                    android:textSize="14sp"
-                    android:textStyle="bold"
-                    android:textColor="#E0E0E0"
+                    app:crownSectionIcon="@drawable/phc_bounding_box"
+                    style="@style/CrownSectionLabel"
                     android:layout_marginBottom="8dp"/>
                 
                 <com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
                     android:id="@+id/page_digital_stick_central_x"
                     android:layout_width="match_parent"
-                    android:layout_height="58dp"
+                    android:layout_height="40dp"
                     android:layout_marginBottom="6dp"
                     app:text="@string/page_label_coord_x"
                     app:max="100"
@@ -177,7 +188,7 @@
                 <com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
                     android:id="@+id/page_digital_stick_central_y"
                     android:layout_width="match_parent"
-                    android:layout_height="58dp"
+                    android:layout_height="40dp"
                     app:text="@string/page_label_coord_y"
                     app:max="100"
                     app:min="0"
@@ -193,19 +204,18 @@
                 android:padding="12dp"
                 android:layout_marginBottom="10dp">
                 
-                <TextView
+                <com.limelight.binding.input.advance_setting.superpage.CrownSectionTextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/page_section_appearance"
-                    android:textSize="14sp"
-                    android:textStyle="bold"
-                    android:textColor="#E0E0E0"
+                    app:crownSectionIcon="@drawable/phc_stack"
+                    style="@style/CrownSectionLabel"
                     android:layout_marginBottom="8dp"/>
                 
                 <com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
                     android:id="@+id/page_digital_stick_sense"
                     android:layout_width="match_parent"
-                    android:layout_height="58dp"
+                    android:layout_height="40dp"
                     android:layout_marginBottom="6dp"
                     app:text="@string/apptext_pg_analog_stick_4b26d"
                     app:max="100"
@@ -215,7 +225,7 @@
                 <com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
                     android:id="@+id/page_digital_stick_radius"
                     android:layout_width="match_parent"
-                    android:layout_height="58dp"
+                    android:layout_height="40dp"
                     android:layout_marginBottom="6dp"
                     app:text="@string/apptext_pg_analog_stick_b7e19"
                     app:max="100"
@@ -225,7 +235,7 @@
                 <com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
                     android:id="@+id/page_digital_stick_thick"
                     android:layout_width="match_parent"
-                    android:layout_height="58dp"
+                    android:layout_height="40dp"
                     android:layout_marginBottom="6dp"
                     app:text="@string/apptext_pg_analog_stick_ae177"
                     app:max="10"
@@ -235,7 +245,7 @@
                 <com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
                     android:id="@+id/page_digital_stick_layer"
                     android:layout_width="match_parent"
-                    android:layout_height="58dp"
+                    android:layout_height="40dp"
                     app:text="@string/apptext_pg_analog_stick_6896d"
                     app:max="140"
                     app:min="40" />
@@ -250,13 +260,12 @@
                 android:padding="12dp"
                 android:layout_marginBottom="10dp">
                 
-                <TextView
+                <com.limelight.binding.input.advance_setting.superpage.CrownSectionTextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/page_section_color_config"
-                    android:textSize="14sp"
-                    android:textStyle="bold"
-                    android:textColor="#E0E0E0"
+                    app:crownSectionIcon="@drawable/phc_palette"
+                    style="@style/CrownSectionLabel"
                     android:layout_marginBottom="10dp"/>
                 
                 <!-- 边框颜色行 -->
@@ -276,12 +285,12 @@
                             android:layout_height="wrap_content"
                             android:text="@string/layout_page_analog_stick_text_9b4ba"
                             android:textSize="11sp"
-                            android:textColor="#B3FFFFFF"
+                            android:textColor="@color/crown_text_secondary"
                             android:layout_marginBottom="4dp"/>
                         <com.limelight.binding.input.advance_setting.superpage.ElementEditText
                             android:id="@+id/page_digital_stick_normal_color"
                             android:layout_width="match_parent"
-                            android:layout_height="38dp"
+                            android:layout_height="44dp"
                             android:gravity="center"
                             android:text="#FFFFFF"
                             android:textSize="11sp"
@@ -299,12 +308,12 @@
                             android:layout_height="wrap_content"
                             android:text="@string/layout_page_analog_stick_text_3142e"
                             android:textSize="11sp"
-                            android:textColor="#B3FFFFFF"
+                            android:textColor="@color/crown_text_secondary"
                             android:layout_marginBottom="4dp"/>
                         <com.limelight.binding.input.advance_setting.superpage.ElementEditText
                             android:id="@+id/page_digital_stick_pressed_color"
                             android:layout_width="match_parent"
-                            android:layout_height="38dp"
+                            android:layout_height="44dp"
                             android:gravity="center"
                             android:text="#00FF00"
                             android:textSize="11sp"
@@ -323,12 +332,12 @@
                         android:layout_height="wrap_content"
                         android:text="@string/layout_page_analog_stick_text_4573a"
                         android:textSize="11sp"
-                        android:textColor="#B3FFFFFF"
+                        android:textColor="@color/crown_text_secondary"
                         android:layout_marginBottom="4dp"/>
                     <com.limelight.binding.input.advance_setting.superpage.ElementEditText
                         android:id="@+id/page_digital_stick_background_color"
                         android:layout_width="match_parent"
-                        android:layout_height="38dp"
+                        android:layout_height="44dp"
                         android:gravity="center"
                         android:text="#80000000"
                         android:textSize="11sp"

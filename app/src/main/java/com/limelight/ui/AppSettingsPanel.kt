@@ -3,14 +3,19 @@ package com.limelight.ui
 import android.content.res.Configuration
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,7 +33,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -55,8 +59,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -67,6 +73,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -74,11 +81,13 @@ import androidx.compose.ui.semantics.contentDescription
 import kotlinx.coroutines.delay
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.core.os.ConfigurationCompat
 import com.limelight.R
 import com.limelight.ui.theme.AppCornerRadii
 import com.limelight.ui.theme.AppShapes
 import com.limelight.utils.AppBackgroundMode
 import kotlin.math.min
+import com.limelight.utils.appAccentColor
 
 data class AppDisplayOption(
     val id: Int,
@@ -97,16 +106,10 @@ private data class DisplaySegmentOption(
     val enabled: Boolean = true
 )
 
-private enum class SegmentIcon {
+private enum class BackgroundModeIcon {
     Artwork,
     Acrylic,
-    SoftColor,
-    FollowHost,
-    NoOperation,
-    Activate,
-    Primary,
-    Secondary,
-    Exclusive
+    SoftColor
 }
 
 internal const val VIRTUAL_DISPLAY_ID = 212333
@@ -227,10 +230,10 @@ fun AppSettingsPanel(
     var hasRequestedInitialFocus by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val isDarkTheme = isSystemInDarkTheme()
-    val panelSurface = colorResource(R.color.appview_quick_menu_background)
+    val panelSurface = colorResource(R.color.appview_panel_surface)
     val colorScheme = if (isDarkTheme) {
         darkColorScheme(
-            primary = colorResource(R.color.ui_shell_accent),
+            primary = appAccentColor(),
             onPrimary = colorResource(R.color.ui_shell_text_primary),
             surface = panelSurface,
             surfaceVariant = colorResource(R.color.ui_shell_surface_pressed),
@@ -240,7 +243,7 @@ fun AppSettingsPanel(
         )
     } else {
         lightColorScheme(
-            primary = colorResource(R.color.ui_shell_accent),
+            primary = appAccentColor(),
             onPrimary = colorResource(R.color.ui_shell_text_primary),
             surface = panelSurface,
             surfaceVariant = colorResource(R.color.ui_shell_surface_pressed),
@@ -280,8 +283,7 @@ fun AppSettingsPanel(
                 .width(panelWidth.dp)
                 .heightIn(max = panelMaxHeight.dp),
             shape = TopTabPanelShape,
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 8.dp,
+            color = panelSurface,
             shadowElevation = 12.dp,
             border = BorderStroke(
                 1.dp,
@@ -337,7 +339,7 @@ fun AppSettingsPanel(
                 item(key = "screen-divider") { PanelDivider() }
                 item(key = "screen-header") {
                     SectionNavigationTitle(
-                        title = stringResource(R.string.appview_screen_combination_title),
+                        title = stringResource(R.string.title_screen_combination_mode),
                         value = selectedScreenCombinationLabel,
                         onClick = onScreenCombinationClick
                     )
@@ -383,7 +385,9 @@ private fun DisplaySelectionRows(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         rows.forEach { row ->
-            Row(
+            ExpressiveSegmentRow(
+                columns = columns,
+                selectedIndex = row.indexOfFirst { it.id == selectedDisplayId },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(IntrinsicSize.Min)
@@ -394,8 +398,7 @@ private fun DisplaySelectionRows(
                         )
                     )
                     .padding(2.dp)
-                    .selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(1.dp)
+                    .selectableGroup()
             ) {
                 row.forEach { option ->
                     SegmentButton(
@@ -449,9 +452,8 @@ private fun SettingsShortcut(
             .padding(horizontal = 6.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            painter = painterResource(R.drawable.phc_settings),
-            contentDescription = null,
+        AppViewPanelIcon(
+            iconRes = R.drawable.phc_settings,
             modifier = Modifier.size(16.dp),
             tint = MaterialTheme.colorScheme.primary
         )
@@ -462,6 +464,21 @@ private fun SettingsShortcut(
             fontSize = 12.sp,
             fontWeight = FontWeight.Medium
         )
+    }
+}
+
+@Composable
+internal fun AppViewPanelIcon(@DrawableRes iconRes: Int, tint: Color, modifier: Modifier) {
+    val context = LocalContext.current
+    // Some devices render Compose's vector color filter black. Tint the platform drawable directly.
+    val drawable = remember(context, iconRes, tint) {
+        requireNotNull(context.getDrawable(iconRes)).mutate().apply {
+            setTint(tint.toArgb())
+        }
+    }
+    Canvas(modifier) {
+        drawable.setBounds(0, 0, size.width.toInt(), size.height.toInt())
+        drawIntoCanvas { drawable.draw(it.nativeCanvas) }
     }
 }
 
@@ -481,28 +498,34 @@ private fun BackgroundModeSegmentedControl(
     selectedMode: AppBackgroundMode,
     onModeSelected: (AppBackgroundMode) -> Unit
 ) {
+    val compactLabel = ConfigurationCompat.getLocales(LocalConfiguration.current)[0]?.language != "zh"
     val options = listOf(
         Triple(
             AppBackgroundMode.Artwork,
             stringResource(R.string.appview_background_mode_artwork),
-            SegmentIcon.Artwork
+            BackgroundModeIcon.Artwork
         ),
         Triple(
             AppBackgroundMode.Acrylic,
             stringResource(R.string.appview_background_mode_acrylic),
-            SegmentIcon.Acrylic
+            BackgroundModeIcon.Acrylic
         ),
         Triple(
             AppBackgroundMode.SoftColor,
             stringResource(R.string.appview_background_mode_soft_color),
-            SegmentIcon.SoftColor
+            BackgroundModeIcon.SoftColor
         )
     )
 
-    Row(
+    ExpressiveSegmentRow(
+        columns = options.size,
+        selectedIndex = options.indexOfFirst { it.first == selectedMode },
         modifier = Modifier
             .fillMaxWidth()
-            .height(36.dp)
+            .then(
+                if (compactLabel) Modifier.heightIn(min = 36.dp).height(IntrinsicSize.Min)
+                else Modifier.height(36.dp)
+            )
             .clip(AppShapes.medium)
             .background(
                 MaterialTheme.colorScheme.onSurface.copy(
@@ -510,16 +533,16 @@ private fun BackgroundModeSegmentedControl(
                 )
             )
             .padding(2.dp)
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(1.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .selectableGroup()
     ) {
         options.forEach { (mode, label, icon) ->
             SegmentButton(
                 label = label,
                 selected = mode == selectedMode,
-                icon = icon,
+                icon = { tint, modifier -> BackgroundModeIconView(icon, tint, modifier) },
                 modifier = Modifier.weight(1f),
+                compactLabel = compactLabel,
+                maxLines = if (compactLabel) 2 else 1,
                 onClick = { onModeSelected(mode) }
             )
         }
@@ -531,33 +554,46 @@ private fun SegmentButton(
     label: String,
     selected: Boolean,
     enabled: Boolean = true,
-    icon: SegmentIcon? = null,
+    icon: @Composable ((Color, Modifier) -> Unit)? = null,
     verticalIcon: Boolean = false,
     modifier: Modifier = Modifier,
     maxLines: Int = 1,
+    compactLabel: Boolean = false,
     onClick: () -> Unit
 ) {
     val view = LocalView.current
     val shape = AppShapes.small
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
     Box(
         modifier = modifier
             .fillMaxHeight()
-            .heightIn(min = if (verticalIcon) 50.dp else if (maxLines > 1) 42.dp else 36.dp)
+            .heightIn(
+                min = when {
+                    verticalIcon -> 50.dp
+                    compactLabel -> 32.dp
+                    maxLines > 1 -> 42.dp
+                    else -> 36.dp
+                }
+            )
             .clip(shape)
-            .background(
-                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
-                else Color.Transparent
+            .then(
+                if (focused && enabled) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape)
+                else Modifier
             )
             .selectable(
                 selected = selected,
                 enabled = enabled,
                 role = Role.RadioButton,
+                interactionSource = interactionSource,
+                indication = null,
                 onClick = {
                     view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                     onClick()
                 }
             )
-            .padding(horizontal = 5.dp, vertical = 2.dp),
+            .padding(horizontal = 5.dp, vertical = 2.dp)
+            .expressivePressFeedback(interactionSource, enabled),
         contentAlignment = Alignment.Center
     ) {
         val contentColor = if (!enabled) {
@@ -571,8 +607,8 @@ private fun SegmentButton(
             Text(
                 text = label,
                 color = contentColor,
-                fontSize = if (verticalIcon) 11.sp else if (maxLines > 1) 12.sp else 13.sp,
-                lineHeight = if (verticalIcon) 13.sp else if (maxLines > 1) 16.sp else 17.sp,
+                fontSize = if (verticalIcon || compactLabel) 11.sp else if (maxLines > 1) 12.sp else 13.sp,
+                lineHeight = if (verticalIcon || compactLabel) 13.sp else if (maxLines > 1) 16.sp else 17.sp,
                 fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
                 textAlign = TextAlign.Center,
                 maxLines = maxLines,
@@ -584,9 +620,7 @@ private fun SegmentButton(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                icon?.let {
-                    SegmentIconView(icon = it, tint = contentColor, modifier = Modifier.size(17.dp))
-                }
+                icon?.invoke(contentColor, Modifier.size(20.dp))
                 labelText()
             }
         } else {
@@ -594,9 +628,7 @@ private fun SegmentButton(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                icon?.let {
-                    SegmentIconView(icon = it, tint = contentColor, modifier = Modifier.size(16.dp))
-                }
+                icon?.invoke(contentColor, Modifier.size(16.dp))
                 labelText()
             }
         }
@@ -604,8 +636,8 @@ private fun SegmentButton(
 }
 
 @Composable
-private fun SegmentIconView(
-    icon: SegmentIcon,
+private fun BackgroundModeIconView(
+    icon: BackgroundModeIcon,
     tint: Color,
     modifier: Modifier = Modifier
 ) {
@@ -624,32 +656,8 @@ private fun SegmentIconView(
             )
         }
 
-        fun arrow(startX: Float, endX: Float, y: Float) {
-            drawLine(
-                tint,
-                Offset(size.width * startX, size.height * y),
-                Offset(size.width * endX, size.height * y),
-                strokeWidth,
-                StrokeCap.Round
-            )
-            drawLine(
-                tint,
-                Offset(size.width * endX, size.height * y),
-                Offset(size.width * (endX - 0.09f), size.height * (y - 0.09f)),
-                strokeWidth,
-                StrokeCap.Round
-            )
-            drawLine(
-                tint,
-                Offset(size.width * endX, size.height * y),
-                Offset(size.width * (endX - 0.09f), size.height * (y + 0.09f)),
-                strokeWidth,
-                StrokeCap.Round
-            )
-        }
-
         when (icon) {
-            SegmentIcon.Artwork -> {
+            BackgroundModeIcon.Artwork -> {
                 display(0.08f, 0.12f, 0.84f, 0.76f)
                 drawCircle(tint, size.minDimension * 0.08f, Offset(size.width * 0.7f, size.height * 0.34f))
                 val landscape = Path().apply {
@@ -661,7 +669,7 @@ private fun SegmentIconView(
                 }
                 drawPath(landscape, tint, style = stroke)
             }
-            SegmentIcon.Acrylic -> {
+            BackgroundModeIcon.Acrylic -> {
                 repeat(3) { index ->
                     drawRoundRect(
                         tint.copy(alpha = 1f - index * 0.22f),
@@ -672,7 +680,7 @@ private fun SegmentIconView(
                     )
                 }
             }
-            SegmentIcon.SoftColor -> {
+            BackgroundModeIcon.SoftColor -> {
                 val drop = Path().apply {
                     moveTo(size.width * 0.5f, size.height * 0.08f)
                     cubicTo(
@@ -694,67 +702,23 @@ private fun SegmentIconView(
                 }
                 drawPath(drop, tint, style = stroke)
             }
-            SegmentIcon.FollowHost -> {
-                display(0.05f, 0.14f, 0.48f, 0.58f)
-                drawLine(tint, Offset(size.width * 0.22f, size.height * 0.82f), Offset(size.width * 0.38f, size.height * 0.82f), strokeWidth, StrokeCap.Round)
-                drawCircle(tint, size.minDimension * 0.11f, Offset(size.width * 0.48f, size.height * 0.7f), style = stroke)
-                arrow(0.62f, 0.92f, 0.42f)
-            }
-            SegmentIcon.NoOperation -> {
-                display(0.04f, 0.22f, 0.27f, 0.42f)
-                display(0.69f, 0.22f, 0.27f, 0.42f)
-                drawLine(tint, Offset(size.width * 0.4f, size.height * 0.38f), Offset(size.width * 0.6f, size.height * 0.38f), strokeWidth, StrokeCap.Round)
-                drawLine(tint, Offset(size.width * 0.4f, size.height * 0.5f), Offset(size.width * 0.6f, size.height * 0.5f), strokeWidth, StrokeCap.Round)
-                drawRoundRect(tint, Offset(size.width * 0.44f, size.height * 0.64f), Size(size.width * 0.12f, size.height * 0.16f), radius, style = stroke)
-            }
-            SegmentIcon.Activate -> {
-                display(0.03f, 0.22f, 0.28f, 0.48f, tint.copy(alpha = 0.55f))
-                arrow(0.39f, 0.62f, 0.46f)
-                display(0.69f, 0.16f, 0.28f, 0.6f)
-            }
-            SegmentIcon.Primary -> {
-                display(0.05f, 0.2f, 0.38f, 0.5f)
-                display(0.54f, 0.14f, 0.4f, 0.58f)
-                drawCircle(tint, size.minDimension * 0.09f, Offset(size.width * 0.78f, size.height * 0.62f))
-            }
-            SegmentIcon.Secondary -> {
-                display(0.05f, 0.14f, 0.4f, 0.58f)
-                drawLine(tint, Offset(size.width * 0.48f, size.height * 0.43f), Offset(size.width * 0.57f, size.height * 0.43f), strokeWidth, StrokeCap.Round)
-                display(0.6f, 0.22f, 0.35f, 0.48f)
-                drawCircle(tint, size.minDimension * 0.055f, Offset(size.width * 0.78f, size.height * 0.62f))
-            }
-            SegmentIcon.Exclusive -> {
-                display(0.03f, 0.3f, 0.22f, 0.34f, tint.copy(alpha = 0.35f))
-                display(0.34f, 0.12f, 0.32f, 0.62f)
-                display(0.75f, 0.3f, 0.22f, 0.34f, tint.copy(alpha = 0.35f))
-            }
         }
     }
 }
 
-@Composable
-private fun screenModeCompactLabel(option: AppScreenCombinationOption): String = when (option.value) {
-    -1 -> stringResource(R.string.appview_screen_mode_host_short)
-    0 -> stringResource(R.string.appview_screen_mode_noop_short)
-    1 -> stringResource(R.string.appview_screen_mode_activate_short)
-    2 -> stringResource(R.string.appview_screen_mode_primary_short)
-    4 -> stringResource(R.string.appview_screen_mode_secondary_short)
-    3 -> stringResource(R.string.appview_screen_mode_exclusive_short)
-    else -> option.label
-}
-
-private fun screenModeIcon(mode: Int): SegmentIcon = when (mode) {
-    -1 -> SegmentIcon.FollowHost
-    0 -> SegmentIcon.NoOperation
-    1 -> SegmentIcon.Activate
-    2 -> SegmentIcon.Primary
-    4 -> SegmentIcon.Secondary
-    3 -> SegmentIcon.Exclusive
-    else -> SegmentIcon.Activate
+@DrawableRes
+internal fun screenCombinationModeIconRes(mode: Int): Int? = when (mode) {
+    -1 -> R.drawable.ic_screen_mode_host
+    0 -> R.drawable.ic_screen_mode_noop
+    1 -> R.drawable.ic_screen_mode_activate
+    2 -> R.drawable.ic_screen_mode_primary
+    4 -> R.drawable.ic_screen_mode_secondary
+    3 -> R.drawable.ic_screen_mode_exclusive
+    else -> null
 }
 
 @Composable
-private fun ScreenCombinationSegmentedControl(
+internal fun ScreenCombinationSegmentedControl(
     options: List<AppScreenCombinationOption>,
     selectedMode: Int,
     isDarkTheme: Boolean,
@@ -774,22 +738,27 @@ private fun ScreenCombinationSegmentedControl(
         verticalArrangement = Arrangement.spacedBy(1.dp)
     ) {
         rows.forEach { row ->
-            Row(
+            ExpressiveSegmentRow(
+                columns = 3,
+                selectedIndex = row.indexOfFirst { it.value == selectedMode },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
-                    .selectableGroup(),
-                horizontalArrangement = Arrangement.spacedBy(1.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .heightIn(min = 52.dp)
+                    .height(IntrinsicSize.Min)
+                    .selectableGroup()
             ) {
                 row.forEach { option ->
                     SegmentButton(
-                        label = screenModeCompactLabel(option),
+                        label = option.label,
                         selected = selectedMode == option.value,
-                        icon = screenModeIcon(option.value),
+                        icon = { tint, modifier ->
+                            screenCombinationModeIconRes(option.value)?.let { iconRes ->
+                                AppViewPanelIcon(iconRes, tint, modifier)
+                            }
+                        },
                         verticalIcon = true,
                         modifier = Modifier.weight(1f),
-                        maxLines = 1,
+                        maxLines = 2,
                         onClick = { onModeSelected(option.value) }
                     )
                 }
@@ -801,64 +770,62 @@ private fun ScreenCombinationSegmentedControl(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SectionNavigationTitle(title: String, value: String, onClick: () -> Unit) {
-    val pickerContentDescription = stringResource(
-        R.string.appview_open_screen_combination_picker
-    )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
+    val pickerContentDescription = stringResource(R.string.appview_open_screen_combination_picker)
+    val textColor = MaterialTheme.colorScheme.onSurfaceVariant
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(start = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
             text = title,
-            modifier = Modifier.weight(1f),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.align(Alignment.CenterVertically).padding(end = 8.dp),
+            color = textColor,
             fontSize = 13.sp,
             lineHeight = 17.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            fontWeight = FontWeight.Medium
         )
-        Text(
-            text = value,
-            modifier = Modifier.padding(start = 8.dp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(AppShapes.small)
-                .semantics {
-                    contentDescription = pickerContentDescription
-                    role = Role.Button
-                }
-                .clickable(onClick = onClick),
-            contentAlignment = Alignment.Center
+        Row(
+            modifier = Modifier.align(Alignment.CenterVertically),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            val arrowColor = MaterialTheme.colorScheme.onSurfaceVariant
-            Canvas(modifier = Modifier.size(18.dp)) {
-                val strokeWidth = 1.6.dp.toPx()
-                drawLine(
-                    color = arrowColor,
-                    start = Offset(size.width * 0.36f, size.height * 0.22f),
-                    end = Offset(size.width * 0.62f, size.height * 0.5f),
-                    strokeWidth = strokeWidth,
-                    cap = StrokeCap.Round
-                )
-                drawLine(
-                    color = arrowColor,
-                    start = Offset(size.width * 0.62f, size.height * 0.5f),
-                    end = Offset(size.width * 0.36f, size.height * 0.78f),
-                    strokeWidth = strokeWidth,
-                    cap = StrokeCap.Round
-                )
+            Text(
+                text = value,
+                modifier = Modifier.weight(1f, fill = false),
+                color = textColor,
+                fontSize = 12.sp,
+                lineHeight = 16.sp
+            )
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(AppShapes.small)
+                    .semantics {
+                        contentDescription = pickerContentDescription
+                        role = Role.Button
+                    }
+                    .clickable(onClick = onClick),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.size(18.dp)) {
+                    val strokeWidth = 1.6.dp.toPx()
+                    drawLine(
+                        color = textColor,
+                        start = Offset(size.width * 0.36f, size.height * 0.22f),
+                        end = Offset(size.width * 0.62f, size.height * 0.5f),
+                        strokeWidth = strokeWidth,
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = textColor,
+                        start = Offset(size.width * 0.62f, size.height * 0.5f),
+                        end = Offset(size.width * 0.36f, size.height * 0.78f),
+                        strokeWidth = strokeWidth,
+                        cap = StrokeCap.Round
+                    )
+                }
             }
         }
     }

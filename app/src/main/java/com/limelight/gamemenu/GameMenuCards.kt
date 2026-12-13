@@ -12,27 +12,31 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.FocusRequester
@@ -50,12 +55,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.platform.testTag
@@ -67,18 +66,25 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
+import com.limelight.utils.AppSlider
+import com.limelight.utils.handleSliderDpad
 import com.limelight.CustomKeyData
 import com.limelight.R
 import com.limelight.binding.audio.AudioVibrationService
+import com.limelight.ui.gamepadFocusOutline
 import com.limelight.ui.theme.AppShapes
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.roundToInt
+import com.limelight.preferences.compactResolutionLabel
+import com.limelight.utils.appAccentSoftColor
+import com.limelight.utils.appAccentColor
 
 
 @Composable
@@ -95,6 +101,14 @@ internal fun GameMenuCards(
         if (state.visibleCards.bitrate) {
             BitrateCard(state.bitrate, callbacks, onSliderGesture, callbacks.onEditCards)
         }
+        if (state.visibleCards.display) {
+            DisplayStatusCard(
+                state = state.bitrate,
+                callbacks = callbacks,
+                onConfigure = callbacks.onEditCards,
+                onSliderGesture = onSliderGesture
+            )
+        }
         if (state.visibleCards.audioHaptics) {
             AudioHapticsCard(
                 state.audioHaptics,
@@ -108,6 +122,9 @@ internal fun GameMenuCards(
         }
         if (state.visibleCards.shortcuts && state.customKeys.isNotEmpty()) {
             ShortcutCard(state.customKeys, callbacks.onCustomKey, callbacks.onEditCards)
+        }
+        if (state.visibleCards.waveformHaptics && state.waveformHaptics.routes.isNotEmpty()) {
+            WaveformHapticsCard(state.waveformHaptics, callbacks)
         }
     }
 }
@@ -144,7 +161,7 @@ internal fun GameMenuCard(
     Surface(
         color = colorResource(R.color.game_menu_card_background),
         shape = GameMenuCardShape,
-        border = BorderStroke(GameMenuDimens.surfaceStroke, colorResource(R.color.game_menu_button_border)),
+        border = BorderStroke(GameMenuDimens.surfaceStroke, appAccentSoftColor()),
         modifier = modifier
             .fillMaxWidth()
             // Keep long-press configuration on the card without making the whole
@@ -157,27 +174,30 @@ internal fun GameMenuCard(
             verticalArrangement = Arrangement.spacedBy(GameMenuDimens.tight)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
                         text = title,
                         color = colorResource(R.color.game_menu_text_primary),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     titleAccessory?.let {
                         Spacer(Modifier.width(GameMenuDimens.tight))
                         it()
                     }
                 }
-                Spacer(Modifier.weight(1f))
                 if (trailing != null) {
                     trailing()
                 } else status?.let {
                     Text(
                         text = it,
-                        color = colorResource(R.color.game_menu_accent),
+                        color = appAccentColor(),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
@@ -188,43 +208,15 @@ internal fun GameMenuCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CompactGameMenuSlider(
-    value: Float,
-    onValueChange: (Float) -> Unit,
-    onValueChangeFinished: () -> Unit,
-    valueRange: ClosedFloatingPointRange<Float>,
-    modifier: Modifier = Modifier
-) {
-    val colors = SliderDefaults.colors()
-    val interactionSource = remember { MutableInteractionSource() }
-    Slider(
-        value = value,
-        onValueChange = onValueChange,
-        onValueChangeFinished = onValueChangeFinished,
-        valueRange = valueRange,
-        colors = colors,
-        interactionSource = interactionSource,
-        thumb = {
-            SliderDefaults.Thumb(
-                interactionSource = interactionSource,
-                colors = colors,
-                thumbSize = GameMenuSliderSpec.thumbSize
-            )
-        },
-        track = { sliderState ->
-            SliderDefaults.Track(
-                sliderState = sliderState,
-                modifier = Modifier.height(GameMenuSliderSpec.trackHeight),
-                colors = colors,
-                thumbTrackGapSize = GameMenuSliderSpec.thumbTrackGap,
-                trackInsideCornerSize = GameMenuSliderSpec.trackInsideCorner
-            )
-        },
-        modifier = modifier
-    )
-}
+internal data class SensitivityParameter(
+    val label: Int,
+    val percent: Int,
+    val min: Int,
+    val max: Int,
+    val onChange: (Float) -> Boolean,
+    val onFinished: () -> Unit,
+    val tag: String
+)
 
 @Composable
 internal fun TouchPointerSensitivityControl(
@@ -239,15 +231,21 @@ internal fun TouchPointerSensitivityControl(
     rightExitRequester: FocusRequester = FocusRequester.Default,
     upExitRequester: FocusRequester = FocusRequester.Default,
     downExitRequester: FocusRequester = FocusRequester.Default,
+    parameters: List<SensitivityParameter>? = null,
     modifier: Modifier = Modifier,
     onSliderGesture: (Boolean) -> Unit
 ) {
     if (!state.applicable) return
 
-    val hapticFeedback = LocalGameMenuHapticFeedback.current
     val ownedInitialFocusRequester = remember { FocusRequester() }
     val saveRequester = initialFocusRequester ?: ownedInitialFocusRequester
-    val sliderRequester = remember { FocusRequester() }
+    val sliders = parameters ?: listOf(SensitivityParameter(
+        R.string.game_menu_touch_pointer_speed, state.percent,
+        TouchPointerSensitivityPolicy.MIN_PERCENT, TouchPointerSensitivityPolicy.MAX_PERCENT,
+        onValueChange, onValueChangeFinished, "touchPointerSensitivity"
+    ))
+    val sliderRequesters = remember(sliders.size) { List(sliders.size) { FocusRequester() } }
+    val sliderRequester = sliderRequesters.first()
     val manageRequester = remember { FocusRequester() }
     val presetIds = state.presets.map(TouchPointerSensitivityPreset::id)
     val presetRequesters = remember(presetIds) {
@@ -282,88 +280,107 @@ internal fun TouchPointerSensitivityControl(
             rightExitRequester = rightExitRequester,
             onApplyPreset = onApplyPreset
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.game_menu_touch_pointer_speed),
-                color = colorResource(R.color.game_menu_text_primary),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = stringResource(
-                    R.string.game_menu_touch_pointer_speed_value,
-                    state.percent
-                ),
-                color = colorResource(R.color.game_menu_accent),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold
+        sliders.forEachIndexed { index, parameter ->
+            SensitivityParameterControl(
+                parameter = parameter,
+                showSummary = parameters == null,
+                modifier = modifier
+                    .focusRequester(sliderRequesters[index])
+                    .focusProperties {
+                        canFocus = true
+                        up = sliderRequesters.getOrNull(index - 1)
+                            ?: presetRequesters.lastOrNull() ?: saveRequester
+                        down = sliderRequesters.getOrNull(index + 1) ?: downExitRequester
+                    },
+                onSliderGesture = onSliderGesture
             )
         }
+    }
+}
+
+@Composable
+private fun SensitivityParameterControl(
+    parameter: SensitivityParameter,
+    showSummary: Boolean,
+    modifier: Modifier,
+    onSliderGesture: (Boolean) -> Unit
+) {
+    val hapticFeedback = LocalGameMenuHapticFeedback.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(
-            text = stringResource(R.string.game_menu_touch_pointer_speed_summary),
-            color = colorResource(R.color.game_menu_text_secondary),
-            fontSize = 10.sp,
-            lineHeight = 14.sp
+            text = stringResource(parameter.label),
+            color = colorResource(R.color.game_menu_text_primary),
+            modifier = Modifier.weight(1f),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold
         )
-        Box(
-            modifier = modifier
-                .focusRequester(sliderRequester)
-                .focusProperties {
-                    canFocus = true
-                    up = presetRequesters.lastOrNull() ?: saveRequester
-                    down = downExitRequester
-                }
-                .fillMaxWidth()
-                .height(GameMenuSliderSpec.height)
-                .gamepadFocusOutline(GameMenuControlShape)
-                .handleSliderDpad(
-                    value = state.percent.toFloat(),
-                    step = TouchPointerSensitivityPolicy.DPAD_STEP_PERCENT.toFloat(),
-                    valueRange = TouchPointerSensitivityPolicy.MIN_PERCENT.toFloat()..
-                            TouchPointerSensitivityPolicy.MAX_PERCENT.toFloat(),
-                    onValueChange = { value ->
-                        if (onValueChange(value)) {
-                            hapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                        }
-                    },
-                    onValueChangeFinished = onValueChangeFinished
-                )
-                .focusable()
-                .lockParentScrollDuringGesture(onSliderGesture)
-        ) {
-            CompactGameMenuSlider(
-                value = state.percent.toFloat(),
+        Spacer(Modifier.width(GameMenuDimens.compact))
+        Text(
+            text = stringResource(
+                R.string.game_menu_touch_pointer_speed_value,
+                parameter.percent
+            ),
+            color = appAccentColor(),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold
+        )
+    }
+    if (showSummary) Text(
+        text = stringResource(R.string.game_menu_touch_pointer_speed_summary),
+        color = colorResource(R.color.game_menu_text_secondary),
+        fontSize = 10.sp,
+        lineHeight = 14.sp
+    )
+    Box(
+        modifier = modifier.testTag(parameter.tag)
+            .fillMaxWidth()
+            .height(GameMenuSliderSpec.height)
+            .gamepadFocusOutline(GameMenuControlShape)
+            .handleSliderDpad(
+                value = parameter.percent.toFloat(),
+                step = TouchPointerSensitivityPolicy.DPAD_STEP_PERCENT.toFloat(),
+                valueRange = parameter.min.toFloat()..parameter.max.toFloat(),
                 onValueChange = { value ->
-                    if (onValueChange(value)) {
+                    if (parameter.onChange(value)) {
                         hapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     }
                 },
-                onValueChangeFinished = onValueChangeFinished,
-                valueRange = TouchPointerSensitivityPolicy.MIN_PERCENT.toFloat()..
-                        TouchPointerSensitivityPolicy.MAX_PERCENT.toFloat(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(GameMenuSliderSpec.height)
-                    .focusProperties { canFocus = false }
+                onValueChangeFinished = parameter.onFinished
             )
-        }
-        Row {
-            Text(
-                text = "${TouchPointerSensitivityPolicy.MIN_PERCENT}%",
-                color = colorResource(R.color.game_menu_text_secondary),
-                fontSize = 9.sp
-            )
-            Spacer(Modifier.weight(1f))
-            Text(
-                text = "${TouchPointerSensitivityPolicy.MAX_PERCENT}%",
-                color = colorResource(R.color.game_menu_text_secondary),
-                fontSize = 9.sp
-            )
-        }
+            .focusable()
+            .lockParentScrollDuringGesture(onSliderGesture)
+    ) {
+        AppSlider(
+            value = parameter.percent.toFloat(),
+            keyStep = null,
+            onValueChange = { value ->
+                if (parameter.onChange(value)) {
+                    hapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                }
+            },
+            onValueChangeFinished = parameter.onFinished,
+            valueRange = parameter.min.toFloat()..parameter.max.toFloat(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(GameMenuSliderSpec.height)
+                .focusProperties { canFocus = false }
+        )
+    }
+    Row {
+        Text(
+            text = "${parameter.min}%",
+            color = colorResource(R.color.game_menu_text_secondary),
+            fontSize = 9.sp
+        )
+        Spacer(Modifier.weight(1f))
+        Text(
+            text = "${parameter.max}%",
+            color = colorResource(R.color.game_menu_text_secondary),
+            fontSize = 9.sp
+        )
     }
 }
 
@@ -501,11 +518,13 @@ private fun SensitivityPresetButton(
     name: String,
     selected: Boolean,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     val hapticFeedback = LocalGameMenuHapticFeedback.current
     val shape = GameMenuControlShape
-    val accent = colorResource(R.color.game_menu_accent)
+    val accent = appAccentColor()
+    var focused by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val inactiveBorder = colorResource(R.color.game_menu_text_secondary).copy(alpha = 0.28f)
     Box(
         modifier = modifier
@@ -520,8 +539,9 @@ private fun SensitivityPresetButton(
                 if (selected) accent else inactiveBorder,
                 shape
             )
-            .gamepadFocusOutline(shape)
-            .clickable(role = Role.Button) {
+            .onFocusChanged { focused = it.isFocused }
+            .border(if (focused) 2.dp else 0.dp, if (focused) accent else androidx.compose.ui.graphics.Color.Transparent, shape)
+            .clickable(enabled = enabled, role = Role.Button) {
                 hapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                 onClick()
             }
@@ -533,7 +553,11 @@ private fun SensitivityPresetButton(
     ) {
         Text(
             text = name,
-            color = if (selected) accent else colorResource(R.color.game_menu_text_primary),
+            color = when {
+                !enabled -> colorResource(R.color.game_menu_text_secondary).copy(alpha = 0.45f)
+                selected -> accent
+                else -> colorResource(R.color.game_menu_text_primary)
+            },
             fontSize = 11.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             maxLines = 1,
@@ -552,7 +576,7 @@ private fun SensitivityPresetActionButton(
 ) {
     val hapticFeedback = LocalGameMenuHapticFeedback.current
     val shape = CircleShape
-    val accent = colorResource(R.color.game_menu_accent)
+    val accent = appAccentColor()
     Box(
         modifier = modifier
             .size(32.dp)
@@ -581,136 +605,493 @@ private fun SensitivityPresetActionButton(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+/**
+ * 显示设置状态卡:紧凑分组入口(分辨率/帧率/屏幕组合),下方按需提供主机显示缩放快捷入口。
+ * 三项分别打开公共选择面板，主机支持时在卡片内调整显示缩放。
+ */
 @Composable
-private fun BitrateCard(
+internal fun DisplayStatusCard(
+    state: BitrateCardState,
+    callbacks: GameMenuCallbacks,
+    onConfigure: () -> Unit,
+    onSliderGesture: (Boolean) -> Unit
+) {
+    val screenLabel = state.screenModeLabel
+    val resolutionValue = compactResolutionLabel(state.resolutionLabel)
+    val specValues = listOf(resolutionValue, state.fpsLabel, screenLabel)
+    // 三列字号取一致,由最长值决定,避免某列挤缩其余列宽松
+    val specFontSize = when ((specValues.maxOfOrNull { it.length } ?: 0)) {
+        in 0..6 -> 13.sp
+        in 7..9 -> 11.sp
+        else -> 10.sp
+    }
+    val accent = appAccentColor()
+    GameMenuCard(
+        title = stringResource(R.string.game_menu_display_settings),
+        titleAccessory = {
+            GameMenuInfoButton(
+                contentDescription = stringResource(R.string.display_settings_info),
+                symbol = "?",
+                onClick = callbacks.onDisplaySettingsInfo
+            )
+        },
+        onLongClick = onConfigure
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            DisplaySpecCell(
+                label = stringResource(R.string.display_spec_resolution),
+                value = resolutionValue,
+                fontSize = specFontSize,
+                accent = accent,
+                onClick = callbacks.onOpenResolutionSheet,
+                modifier = Modifier.weight(1f)
+            )
+            DisplaySpecCell(
+                label = stringResource(R.string.display_spec_fps),
+                value = state.fpsLabel,
+                fontSize = specFontSize,
+                accent = accent,
+                onClick = callbacks.onOpenFrameRateSheet,
+                modifier = Modifier.weight(1f)
+            )
+            DisplaySpecCell(
+                label = stringResource(R.string.display_spec_screen),
+                value = screenLabel,
+                fontSize = specFontSize,
+                accent = accent,
+                onClick = callbacks.onOpenScreenModeSheet,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        if (state.displayScale.loading || state.displayScale.available || state.displayScale.errorCode != null) {
+            val scale = state.displayScale
+            val supported = scale.supportedPercents
+            val statePercent = scale.pendingPercent ?: scale.currentPercent
+            val stateIndex = supported.indices.minByOrNull { index ->
+                abs(supported[index] - (statePercent ?: supported.first()))
+            } ?: 0
+            var sliderIndex by remember(supported, statePercent, scale.loading) {
+                mutableStateOf(stateIndex.toFloat())
+            }
+            var editing by remember(supported, statePercent, scale.loading) { mutableStateOf(false) }
+            val previewScale = { value: Float ->
+                if (!scale.loading) {
+                    sliderIndex = value
+                    editing = true
+                }
+            }
+            val applyScale = {
+                if (!scale.loading && editing) {
+                    supported.getOrNull(sliderIndex.roundToInt())?.let(callbacks.onSetDisplayScale)
+                }
+                editing = false
+            }
+            val selectedPercent = if (editing) supported.getOrNull(sliderIndex.roundToInt()) else statePercent
+            val scaleSummary = when {
+                scale.loading && scale.pendingPercent != null ->
+                    stringResource(R.string.display_scale_applying, scale.pendingPercent)
+                scale.loading -> stringResource(R.string.display_scale_loading)
+                selectedPercent != null && selectedPercent == scale.recommendedPercent ->
+                    stringResource(R.string.display_scale_value_recommended, selectedPercent)
+                selectedPercent != null -> stringResource(R.string.display_scale_value, selectedPercent)
+                scale.available -> stringResource(R.string.display_scale_unknown)
+                else -> stringResource(R.string.display_scale_unavailable)
+            }
+            val currentScalePercent = scale.currentPercent
+            val scaleDescription = if (currentScalePercent != null) {
+                stringResource(R.string.display_scale_content_description, currentScalePercent)
+            } else {
+                stringResource(R.string.display_scale_title)
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(AppShapes.small)
+                    .gamepadFocusOutline(AppShapes.small)
+                    .padding(horizontal = GameMenuDimens.section, vertical = 3.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
+                    horizontalArrangement = Arrangement.spacedBy(GameMenuDimens.compact),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(R.string.display_scale_title),
+                        color = colorResource(R.color.game_menu_text_primary),
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.widthIn(max = 80.dp)
+                    )
+                    AppSlider(
+                        value = sliderIndex,
+                        keyStep = 1f,
+                        onValueChange = previewScale,
+                        onValueChangeFinished = applyScale,
+                        valueRange = 0f..((supported.size - 1).coerceAtLeast(0).toFloat()),
+                        steps = (supported.size - 2).coerceAtLeast(0),
+                        // Keep hardware focus while applying; ignore edits until the reply arrives.
+                        enabled = scale.available && supported.size > 1,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(GameMenuSliderSpec.height)
+                            .testTag("displayScaleSlider")
+                            .gamepadFocusOutline(GameMenuControlShape)
+                            .semantics {
+                                contentDescription = scaleDescription
+                                stateDescription = scaleSummary
+                            }
+                            .lockParentScrollDuringGesture(onSliderGesture)
+                    )
+                    Column(
+                        modifier = Modifier.width(54.dp),
+                        horizontalAlignment = Alignment.End
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (scale.loading) {
+                                CircularProgressIndicator(
+                                    color = accent,
+                                    strokeWidth = 1.5.dp,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                            }
+                            Text(
+                                text = selectedPercent?.let { stringResource(R.string.display_scale_value, it) } ?: "—",
+                                color = accent,
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp,
+                                maxLines = 1
+                            )
+                        }
+                        Text(
+                            text = if (!scale.loading && selectedPercent != null && selectedPercent == scale.recommendedPercent) {
+                                stringResource(R.string.display_scale_recommended)
+                            } else "",
+                            color = colorResource(R.color.game_menu_text_secondary),
+                            fontSize = 9.sp,
+                            lineHeight = 11.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                if (scale.errorCode != null && !scale.loading) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(
+                                if (scale.available) R.string.display_scale_apply_failed
+                                else R.string.display_scale_load_failed
+                            ),
+                            color = colorResource(R.color.game_menu_text_secondary),
+                            fontSize = 11.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = callbacks.onRefreshDisplayScale) {
+                            Text(stringResource(R.string.display_scale_refresh), color = accent)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DisplaySpecCell(
+    label: String,
+    value: String,
+    fontSize: androidx.compose.ui.unit.TextUnit,
+    accent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .clip(AppShapes.small)
+            .background(appAccentSoftColor().copy(alpha = 0.12f))
+            .gamepadFocusOutline(AppShapes.small)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = "$label, $value" }
+            .heightIn(min = 44.dp)
+            .padding(horizontal = 3.dp, vertical = 3.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
+    ) {
+        Text(
+            text = label,
+            color = colorResource(R.color.game_menu_text_secondary),
+            fontSize = 8.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = value,
+            color = accent,
+            fontSize = if (fontSize.value > 12f) 12.sp else fontSize,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@Composable
+internal fun BitrateCard(
     state: BitrateCardState,
     callbacks: GameMenuCallbacks,
     onSliderGesture: (Boolean) -> Unit,
     onConfigure: () -> Unit
 ) {
-    val hapticFeedback = LocalGameMenuHapticFeedback.current
-    var tipVisible by remember { mutableStateOf(false) }
-    val currentLabel = stringResource(
-        R.string.game_menu_bitrate_current,
-        state.currentBitrateKbps / 1000
-    )
+    val accent = appAccentColor()
+    val secondary = colorResource(R.color.game_menu_text_secondary)
     GameMenuCard(
         title = stringResource(R.string.game_menu_tab_bitrate),
-        status = state.abrStatus,
-        titleAccessory = {
-            BitrateHelpButton(
-                tipVisible = tipVisible,
-                onToggleTip = { tipVisible = !tipVisible },
-                onDismissTip = { tipVisible = false },
-                onLongClick = callbacks.onBitrateHapticMode
-            )
+        trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                // Reserve status space so starting/completing a request does not move the value.
+                Box(Modifier.size(12.dp), contentAlignment = Alignment.Center) {
+                    if (state.bitrateUpdating) {
+                        val description = stringResource(R.string.toast_adjusting_bitrate)
+                        CircularProgressIndicator(
+                            color = accent,
+                            strokeWidth = 1.5.dp,
+                            modifier = Modifier
+                                .size(12.dp)
+                                .testTag("bitrateUpdating")
+                                .semantics { contentDescription = description }
+                        )
+                    }
+                }
+                Spacer(Modifier.width(GameMenuDimens.tight))
+                Text(
+                    text = BitrateCardController.formatBitrateMbps(state.selectedBitrateKbps),
+                    color = accent,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 160.dp).testTag("bitrateReadout")
+                )
+            }
         },
         onLongClick = onConfigure
     ) {
-        Text(
-            text = currentLabel,
-            color = colorResource(R.color.game_menu_text_secondary),
-            fontSize = 10.sp
-        )
-        Text(
-            text = BitrateCardController.formatBitrateMbps(state.selectedBitrateKbps),
-            color = colorResource(R.color.game_menu_accent),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-        )
-        CompactGameMenuSlider(
-            value = state.progress,
-            onValueChange = { value ->
-                if (callbacks.onBitrateProgress(value)) {
-                    hapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                }
-            },
-            onValueChangeFinished = callbacks.onBitrateApply,
-            valueRange = 0f..BitrateCardController.MAX_PROGRESS.toFloat(),
+        state.profileLabel?.let { label ->
+            Text(
+                text = stringResource(R.string.game_menu_bitrate_profile, label),
+                color = secondary,
+                fontSize = 10.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .padding(start = GameMenuDimens.compact, bottom = GameMenuDimens.tight)
+                    .testTag("bitrateProfile")
+            )
+        }
+        FlowRow(
             modifier = Modifier
-                .focusProperties { canFocus = true }
                 .fillMaxWidth()
-                .height(GameMenuSliderSpec.height)
-                .gamepadFocusOutline(GameMenuControlShape)
-                .handleSliderDpad(
-                    value = state.progress,
-                    step = 1f,
-                    valueRange = 0f..BitrateCardController.MAX_PROGRESS.toFloat(),
-                    onValueChange = { value ->
-                        if (callbacks.onBitrateProgress(value)) {
-                            hapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                        }
-                    },
-                    onValueChangeFinished = callbacks.onBitrateApply
+                .padding(start = GameMenuDimens.compact, bottom = GameMenuDimens.section),
+            horizontalArrangement = Arrangement.spacedBy(GameMenuDimens.tight),
+            verticalArrangement = Arrangement.spacedBy(GameMenuDimens.tight)
+        ) {
+            Row(
+                modifier = Modifier.align(Alignment.CenterVertically),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.title_adaptive_bitrate),
+                    color = secondary,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
-                .lockParentScrollDuringGesture(onSliderGesture)
+                Spacer(Modifier.width(GameMenuDimens.tight))
+                GameMenuInfoButton(
+                    contentDescription = stringResource(R.string.game_menu_adaptive_bitrate_tip),
+                    symbol = "?",
+                    targetSize = 16.dp,
+                    onClick = callbacks.onAdaptiveBitrateInfo,
+                    onLongClick = callbacks.onBitrateHapticMode
+                )
+                Spacer(Modifier.width(GameMenuDimens.compact))
+                InlineToggle(
+                    checked = state.adaptiveBitrate,
+                    contentDescription = stringResource(R.string.title_adaptive_bitrate),
+                    onToggle = { callbacks.onBitrateAdaptive(!state.adaptiveBitrate) }
+                )
+            }
+            if (state.adaptiveBitrate) {
+                Box(Modifier.width(IntrinsicSize.Max).align(Alignment.CenterVertically)) {
+                    AbrModeMenu(state.abrMode, callbacks.onAbrMode)
+                }
+            }
+        }
+        BitrateSlider(
+            state = state,
+            callbacks = callbacks,
+            onSliderGesture = onSliderGesture,
+            modifier = Modifier.testTag("bitrateSlider")
         )
         Row {
-            Text("0.5 Mbps", color = colorResource(R.color.game_menu_text_secondary), fontSize = 9.sp)
+            Text(
+                text = BitrateCardController.formatBitrateMbps(
+                    BitrateCardController.progressToBitrateKbps(0, state.maxProgress)
+                ),
+                color = secondary,
+                fontSize = 9.sp
+            )
             Spacer(Modifier.weight(1f))
-            Text("200 Mbps", color = colorResource(R.color.game_menu_text_secondary), fontSize = 9.sp)
+            Text(
+                text = BitrateCardController.formatBitrateMbps(state.maxBitrateKbps),
+                color = secondary,
+                fontSize = 9.sp
+            )
         }
     }
 }
 
+@Composable
+private fun BitrateSlider(
+    state: BitrateCardState,
+    callbacks: GameMenuCallbacks,
+    onSliderGesture: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val hapticFeedback = LocalGameMenuHapticFeedback.current
+    AppSlider(
+        value = state.progress,
+        keyStep = 1f,
+        onValueChange = { value ->
+            if (callbacks.onBitrateProgress(value)) {
+                hapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            }
+        },
+        onValueChangeFinished = callbacks.onBitrateApply,
+        valueRange = 0f..state.maxProgress.toFloat(),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(GameMenuSliderSpec.height)
+            .gamepadFocusOutline(GameMenuControlShape)
+            .lockParentScrollDuringGesture(onSliderGesture)
+    )
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun BitrateHelpButton(
-    tipVisible: Boolean,
-    onToggleTip: () -> Unit,
-    onDismissTip: () -> Unit,
-    onLongClick: () -> Unit
+private fun GameMenuInfoButton(
+    contentDescription: String,
+    symbol: String = "i",
+    targetSize: Dp = 28.dp,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null
 ) {
-    val accent = colorResource(R.color.game_menu_accent)
-    val helpDescription = stringResource(R.string.game_menu_bitrate_tip)
+    val accent = appAccentColor()
     Box(
         modifier = Modifier
-            .size(24.dp)
+            .size(targetSize)
             .clip(CircleShape)
             .focusProperties { canFocus = true }
             .gamepadFocusOutline(CircleShape)
-            .semantics { contentDescription = helpDescription }
+            .semantics { this.contentDescription = contentDescription }
             .combinedClickable(
-                onClick = onToggleTip,
+                role = Role.Button,
+                onClick = onClick,
                 onLongClick = onLongClick
             ),
         contentAlignment = Alignment.Center
     ) {
         Box(
             modifier = Modifier
-                .size(18.dp)
+                .size(14.dp)
                 .border(1.dp, accent, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             VisuallyCenteredBadgeText(
-                text = "?",
+                text = symbol,
                 color = accent,
-                fontSize = 12.sp,
+                fontSize = 9.sp,
                 fontWeight = FontWeight.Bold
             )
         }
-        if (tipVisible) {
-            Popup(
-                alignment = Alignment.TopEnd,
-                onDismissRequest = onDismissTip,
-                properties = PopupProperties(focusable = true)
-            ) {
-                Surface(
-                    color = colorResource(R.color.game_menu_card_background),
-                    shape = AppShapes.overlay,
-                    border = BorderStroke(GameMenuDimens.surfaceStroke, accent.copy(alpha = 0.22f)),
-                    modifier = Modifier.widthIn(max = 260.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.game_menu_bitrate_tip),
-                        color = colorResource(R.color.game_menu_text_primary),
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
-                        modifier = Modifier.padding(GameMenuDimens.outer)
-                    )
-                }
+    }
+}
+
+@Composable
+private fun AbrModeMenu(
+    selectedMode: String,
+    onSelect: (String) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val accent = appAccentColor()
+    val names = stringArrayResource(R.array.abr_mode_names)
+    val values = stringArrayResource(R.array.abr_mode_values)
+    val selectedLabel = names.getOrElse(values.indexOf(selectedMode)) { names.firstOrNull().orEmpty() }
+    Box {
+        Row(
+            modifier = Modifier
+                .height(28.dp)
+                .clip(AppShapes.small)
+                .focusProperties { canFocus = true }
+                .gamepadFocusOutline(AppShapes.small)
+                .clickable { expanded = true }
+                .padding(horizontal = GameMenuDimens.compact),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = selectedLabel,
+                color = accent,
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.width(GameMenuDimens.tight))
+            Icon(
+                painter = painterResource(R.drawable.ic_arrow_right),
+                contentDescription = null,
+                tint = colorResource(R.color.game_menu_text_secondary),
+                modifier = Modifier.size(10.dp)
+            )
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            values.forEachIndexed { index, value ->
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = names.getOrElse(index) { value },
+                            color = if (value == selectedMode) accent else colorResource(R.color.game_menu_text_primary),
+                            fontSize = 12.sp
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onSelect(value)
+                    }
+                )
             }
         }
     }
@@ -786,13 +1167,14 @@ private fun AudioHapticsCard(
                         R.string.game_menu_audio_haptics_strength_value,
                         state.strength
                     ),
-                    color = colorResource(R.color.game_menu_accent),
+                    color = appAccentColor(),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
-            CompactGameMenuSlider(
+            AppSlider(
                 value = state.strength.toFloat(),
+                keyStep = AudioHapticsCardController.HAPTIC_STEP.toFloat(),
                 onValueChange = { value ->
                     if (callbacks.onAudioHapticsStrength(value)) {
                         hapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -805,17 +1187,6 @@ private fun AudioHapticsCard(
                     .fillMaxWidth()
                     .height(GameMenuSliderSpec.height)
                     .gamepadFocusOutline(GameMenuControlShape)
-                    .handleSliderDpad(
-                        value = state.strength.toFloat(),
-                        step = AudioHapticsCardController.HAPTIC_STEP.toFloat(),
-                        valueRange = 0f..AudioVibrationService.MAX_STRENGTH.toFloat(),
-                        onValueChange = { value ->
-                            if (callbacks.onAudioHapticsStrength(value)) {
-                                hapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                            }
-                        },
-                        onValueChangeFinished = callbacks.onAudioHapticsStrengthFinished
-                    )
                     .lockParentScrollDuringGesture(onSliderGesture)
             )
             AudioHapticsChoiceRow(
@@ -834,7 +1205,7 @@ private fun AudioHapticsCard(
         if (state.pendingRestart) {
             Text(
                 text = stringResource(R.string.game_menu_audio_haptics_pending_restart),
-                color = colorResource(R.color.game_menu_accent),
+                color = appAccentColor(),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Medium
             )
@@ -876,7 +1247,7 @@ private fun AudioHapticsChoiceRow(
     onChoice: (String) -> Unit
 ) {
     val hapticFeedback = LocalGameMenuHapticFeedback.current
-    val accent = colorResource(R.color.game_menu_accent)
+    val accent = appAccentColor()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -953,7 +1324,7 @@ private fun GyroCard(
         trailing = {
             Text(
                 text = if (state.enabled) "ON" else "OFF",
-                color = colorResource(R.color.game_menu_accent),
+                color = appAccentColor(),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -988,13 +1359,14 @@ private fun GyroCard(
                 )
                 Text(
                     text = String.format(Locale.US, "%.1fx", state.sensitivity),
-                    color = colorResource(R.color.game_menu_accent),
+                    color = appAccentColor(),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold
                 )
             }
-            Slider(
+            AppSlider(
                 value = state.sensitivity,
+                keyStep = 0.1f,
                 onValueChange = callbacks.onGyroSensitivity,
                 onValueChangeFinished = callbacks.onGyroSensitivityFinished,
                 valueRange = 0.5f..10.0f,
@@ -1002,13 +1374,6 @@ private fun GyroCard(
                     .focusProperties { canFocus = true }
                     .fillMaxWidth()
                     .gamepadFocusOutline(GameMenuControlShape)
-                    .handleSliderDpad(
-                        value = state.sensitivity,
-                        step = 0.1f,
-                        valueRange = 0.5f..10.0f,
-                        onValueChange = callbacks.onGyroSensitivity,
-                        onValueChangeFinished = callbacks.onGyroSensitivityFinished
-                    )
                     .lockParentScrollDuringGesture(onSliderGesture)
             )
             Row(horizontalArrangement = Arrangement.spacedBy(GameMenuDimens.outer)) {
@@ -1082,40 +1447,6 @@ internal fun Modifier.lockParentScrollDuringGesture(
 }
 
 @Composable
-internal fun Modifier.gamepadFocusOutline(shape: Shape): Modifier {
-    var focused by remember { mutableStateOf(false) }
-    val focusColor = colorResource(R.color.game_menu_accent)
-    return onFocusChanged { focused = it.isFocused }
-        .then(if (focused) Modifier.border(2.dp, focusColor, shape) else Modifier)
-}
-
-private fun Modifier.handleSliderDpad(
-    value: Float,
-    step: Float,
-    valueRange: ClosedFloatingPointRange<Float>,
-    onValueChange: (Float) -> Unit,
-    onValueChangeFinished: () -> Unit
-): Modifier = onPreviewKeyEvent { event ->
-    val direction = when (event.key) {
-        Key.DirectionLeft -> -1f
-        Key.DirectionRight -> 1f
-        else -> return@onPreviewKeyEvent false
-    }
-    when (event.type) {
-        KeyEventType.KeyDown -> {
-            val adjusted = (value + direction * step).coerceIn(valueRange.start, valueRange.endInclusive)
-            if (adjusted != value) onValueChange(adjusted)
-            true
-        }
-        KeyEventType.KeyUp -> {
-            onValueChangeFinished()
-            true
-        }
-        else -> false
-    }
-}
-
-@Composable
 private fun SettingSwitchRow(
     label: String,
     checked: Boolean,
@@ -1153,7 +1484,7 @@ private fun SettingValueRow(label: String, value: String, onClick: () -> Unit) {
     ) {
         Text(label, color = colorResource(R.color.game_menu_text_secondary), fontSize = 10.sp)
         Spacer(Modifier.weight(1f))
-        Text(value, color = colorResource(R.color.game_menu_accent), fontSize = 10.sp)
+        Text(value, color = appAccentColor(), fontSize = 10.sp)
         Spacer(Modifier.width(GameMenuDimens.tight))
         Text("›", color = colorResource(R.color.game_menu_text_secondary), fontSize = 14.sp)
     }
@@ -1194,8 +1525,39 @@ private fun ShortcutCard(
                     Modifier
                         .fillMaxWidth()
                         .height(1.dp)
-                        .background(colorResource(R.color.game_menu_button_border))
+                        .background(appAccentSoftColor())
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WaveformHapticsCard(
+    state: WaveformHapticsCardState,
+    callbacks: GameMenuCallbacks
+) {
+    GameMenuCard(
+        title = stringResource(R.string.waveform_card_title),
+        onLongClick = callbacks.onEditCards
+    ) {
+        state.routes.forEach { route ->
+            Text(
+                text = route.label + "\n" + route.status,
+                color = colorResource(R.color.game_menu_text_secondary),
+                fontSize = 10.sp
+            )
+            if (route.canTest || route.testing) {
+                androidx.compose.material3.TextButton(
+                    onClick = { callbacks.onWaveformTest(route.id, route.testing) }
+                ) {
+                    Text(
+                        stringResource(
+                            if (route.testing) R.string.waveform_test_cancel
+                            else R.string.waveform_test_channels
+                        )
+                    )
+                }
             }
         }
     }

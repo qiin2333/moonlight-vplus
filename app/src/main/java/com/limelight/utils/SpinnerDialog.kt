@@ -4,6 +4,9 @@ package com.limelight.utils
 import android.app.Activity
 import android.app.ProgressDialog
 import android.content.DialogInterface
+import android.view.View
+import android.widget.TextView
+import androidx.core.content.ContextCompat
 
 import com.limelight.R
 
@@ -11,7 +14,9 @@ class SpinnerDialog private constructor(
     private val activity: Activity,
     private val title: String,
     private val message: String,
-    private val finish: Boolean
+    private val finish: Boolean,
+    private val cancelled: (() -> Unit)? = null,
+    private val showCancelButton: Boolean = false
 ) : Runnable, DialogInterface.OnCancelListener {
 
     private var progress: ProgressDialog? = null
@@ -29,9 +34,13 @@ class SpinnerDialog private constructor(
                 setMessage(this@SpinnerDialog.message)
                 setProgressStyle(ProgressDialog.STYLE_SPINNER)
                 setOnCancelListener(this@SpinnerDialog)
+                if (showCancelButton) {
+                    setButton(DialogInterface.BUTTON_NEGATIVE, activity.getText(android.R.string.cancel)) { dialog, _ ->
+                        dialog.cancel()
+                    }
+                }
 
-                // If we want to finish the activity when this is killed, make it cancellable
-                if (this@SpinnerDialog.finish) {
+                if (this@SpinnerDialog.finish || cancelled != null) {
                     setCancelable(true)
                     setCanceledOnTouchOutside(false)
                 } else {
@@ -45,12 +54,16 @@ class SpinnerDialog private constructor(
                 rundownDialogs.add(this)
                 newProgress.show()
             }
+            // AlertDialog also inflates a hidden message outside the spinner's custom panel.
+            val content = newProgress.findViewById<View>(android.R.id.custom)
+            val messageView = content?.findViewById<TextView>(android.R.id.message)
+                ?: newProgress.findViewById<TextView>(android.R.id.message)
+            messageView?.setTextColor(ContextCompat.getColor(activity, R.color.app_dialog_text_secondary))
 
             // 设置对话框透明度
             newProgress.window?.let { window ->
                 val layoutParams = window.attributes
                 layoutParams.alpha = 0.8f
-                // layoutParams.dimAmount = 0.3f
                 window.attributes = layoutParams
             }
         } else {
@@ -64,10 +77,8 @@ class SpinnerDialog private constructor(
         }
     }
 
-    fun setMessage(message: String) {
-        activity.runOnUiThread {
-            progress?.setMessage(message)
-        }
+    fun updateMessage(message: String) {
+        activity.runOnUiThread { progress?.setMessage(message) }
     }
 
     override fun onCancel(dialog: DialogInterface) {
@@ -75,8 +86,7 @@ class SpinnerDialog private constructor(
             rundownDialogs.remove(this)
         }
 
-        // This will only be called if finish was true, so we don't need to check again
-        activity.finish()
+        if (finish) activity.finish() else cancelled?.invoke()
     }
 
     private fun dismissFromRundown() {
@@ -118,6 +128,14 @@ class SpinnerDialog private constructor(
             val spinner = SpinnerDialog(activity, title, message, finish)
             activity.runOnUiThread(spinner)
             return spinner
+        }
+
+        fun displayDialog(activity: Activity, title: String, message: String, onCancel: () -> Unit): SpinnerDialog =
+            displayDialog(activity, title, message, showCancelButton = false, onCancel = onCancel)
+
+        fun displayDialog(activity: Activity, title: String, message: String, showCancelButton: Boolean,
+                          onCancel: () -> Unit): SpinnerDialog {
+            return SpinnerDialog(activity, title, message, false, onCancel, showCancelButton).also { activity.runOnUiThread(it) }
         }
 
         fun closeDialogs(activity: Activity) {

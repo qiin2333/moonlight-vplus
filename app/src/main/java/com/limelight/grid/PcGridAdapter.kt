@@ -3,25 +3,30 @@ package com.limelight.grid
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.AnimatedVectorDrawable
 import android.os.Handler
 import android.os.Looper
-import android.view.GestureDetector
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import android.view.LayoutInflater
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.content.ContextCompat
+import androidx.appcompat.content.res.AppCompatResources
+import androidx.core.graphics.ColorUtils
 import androidx.preference.PreferenceManager
 
+import com.limelight.utils.AppTheme
+import com.limelight.utils.UiHelper
 import com.limelight.LimeLog
 import com.limelight.PcView
 import com.limelight.R
+import com.limelight.ui.CenterAlignedImageSpan
 import com.limelight.networkquality.StreamNetworkQualityStore
 import com.limelight.networkquality.supportsNetworkQualityProbe
 import com.limelight.nvstream.http.ComputerDetails
@@ -30,6 +35,9 @@ import com.limelight.nvstream.http.NvHTTP
 import com.limelight.nvstream.http.PairingManager
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.utils.CacheHelper
+import com.limelight.utils.HostCacheKey
+import com.limelight.utils.easytier.LanDirectRuntime
+import com.limelight.utils.easytier.LanEnrolledHostRoute
 
 import java.io.StringReader
 import java.lang.ref.WeakReference
@@ -46,17 +54,24 @@ class PcGridAdapter(
     private val sharedPreferences: SharedPreferences = PreferenceManager.getDefaultSharedPreferences(context)
     private val boxArtCache: MutableMap<String, Bitmap> = ConcurrentHashMap()
     private val loadingUuids: MutableSet<String> = Collections.synchronizedSet(HashSet())
+    private var verifiedDirectHost: ComputerDetails? = null
 
     private var showUnpairedDevices: Boolean = sharedPreferences.getBoolean(PREF_SHOW_UNPAIRED_DEVICES, true)
+    private val hostRowIds = mutableMapOf<String?, Long>()
 
-    fun interface AvatarClickListener {
-        fun onAvatarClick(computer: ComputerDetails, itemView: View)
+    var onAvatarClick: ((ComputerDetails) -> Unit)? = null
+
+    internal fun setVerifiedDirectHost(host: ComputerDetails?) {
+        if (verifiedDirectHost === host) return
+        verifiedDirectHost = host
+        resort()
+        notifyDataSetChanged()
     }
 
-    private var avatarClickListener: AvatarClickListener? = null
-
-    fun setAvatarClickListener(listener: AvatarClickListener?) {
-        this.avatarClickListener = listener
+    internal fun hasVerifiedDirectHost(details: ComputerDetails): Boolean {
+        val verified = verifiedDirectHost ?: return false
+        val certificate = LanEnrolledHostRoute.probeCertificate(details) ?: return false
+        return details.uuid == verified.uuid && certificate == verified.serverCert
     }
 
     fun updateLayoutWithPreferences(context: Context, prefs: PreferenceConfiguration) {
@@ -166,8 +181,8 @@ class PcGridAdapter(
             if (!lhsIsAdd && rhsIsAdd) return@sortWith -1
             if (lhsIsAdd) return@sortWith 0
 
-            val lhsOnline = lhs.details.state == ComputerDetails.State.ONLINE
-            val rhsOnline = rhs.details.state == ComputerDetails.State.ONLINE
+            val lhsOnline = lhs.details.state == ComputerDetails.State.ONLINE || hasVerifiedDirectHost(lhs.details)
+            val rhsOnline = rhs.details.state == ComputerDetails.State.ONLINE || hasVerifiedDirectHost(rhs.details)
             if (lhsOnline && !rhsOnline) return@sortWith -1
             if (!lhsOnline && rhsOnline) return@sortWith 1
 
@@ -211,6 +226,16 @@ class PcGridAdapter(
 
     override fun getCount(): Int = getFilteredItems().size
 
+    override fun hasStableIds(): Boolean = true
+
+    override fun getItemId(i: Int): Long {
+        val computer = getItem(i) as? PcView.ComputerObject ?: return -1L
+        return rowId(computer)
+    }
+
+    private fun rowId(computer: PcView.ComputerObject): Long =
+        hostRowIds.getOrPut(computer.details.uuid) { hostRowIds.size.toLong() }
+
     override fun getItem(i: Int): Any? {
         val filtered = getFilteredItems()
         if (i < 0 || i >= filtered.size) return null
@@ -229,21 +254,53 @@ class PcGridAdapter(
         val overlayView = view.findViewById<ImageView>(R.id.grid_overlay)
         val txtView = view.findViewById<TextView>(R.id.grid_text)
         val spinnerView = view.findViewById<View>(R.id.grid_spinner)
-        val networkQualityView = view.findViewById<LinearLayout>(R.id.grid_network_quality)
-        val networkQualityText = view.findViewById<TextView>(R.id.grid_network_quality_text)
 
         val computer = filtered[i]
         // 把 UUID 挂到 view tag 上，PcView FLIP 重排动画需要从可见 view 反查"当前显示的 PC"
         // —— 不能依赖 adapter.getItem(pos) 因为 itemList 在 sortList() 后已同步重排
         view.setTag(R.id.grid_text, computer.details?.uuid)
+        view.setTag(R.id.grid_avatar_highlight, rowId(computer))
         populateView(view, imgView, spinnerView, txtView, overlayView, computer)
-        updateNetworkQuality(networkQualityView, networkQualityText, computer)
+        updateCardFooter(view, computer)
 
         if (imgView != null) {
-            setupImageTouchListener(imgView, view, computer)
+            bindAvatarActions(imgView, view, computer)
         }
 
         return view
+    }
+
+    private fun updateCardFooter(view: View, computer: PcView.ComputerObject) {
+        val routeIcon = view.findViewById<ImageView>(R.id.grid_route_icon)
+        val p2pBadge = view.findViewById<TextView>(R.id.grid_p2p_badge)
+        val networkQualityView = view.findViewById<LinearLayout>(R.id.grid_network_quality)
+        val networkQualityText = view.findViewById<TextView>(R.id.grid_network_quality_text)
+        updateNetworkQuality(networkQualityView, networkQualityText, computer)
+
+        val isAddCard = isAddComputerCard(computer)
+        val details = computer.details
+        val hasP2pRoute = !isAddCard && (hasVerifiedDirectHost(details) ||
+            (details.state == ComputerDetails.State.ONLINE &&
+                details.pairState != PairingManager.PairState.NOT_PAIRED &&
+                details.activeAddress?.let { it == LanDirectRuntime.activeAddress(details) } == true))
+        p2pBadge.visibility = if (hasP2pRoute) View.VISIBLE else View.GONE
+        val hasMultipleRoutes = !isAddCard && details.state == ComputerDetails.State.ONLINE &&
+                details.availableAddresses.size > 1
+        routeIcon.visibility = if (hasMultipleRoutes) View.VISIBLE else View.GONE
+        val hasNetworkQuality = networkQualityView.visibility == View.VISIBLE
+        view.findViewById<View>(R.id.grid_card_footer).visibility =
+            if (hasP2pRoute || hasMultipleRoutes || hasNetworkQuality) View.VISIBLE else View.GONE
+
+        // Announce the marker with the card instead of adding a separate accessibility target.
+        view.contentDescription = if (isAddCard) null else {
+            val title = view.findViewById<TextView>(R.id.grid_text)
+            buildList {
+                add(title.contentDescription ?: title.text)
+                if (hasP2pRoute) add(context.getString(R.string.lan_direct_active_route))
+                if (hasMultipleRoutes) add(context.getString(R.string.pc_multiple_addresses_description))
+                if (hasNetworkQuality) add(networkQualityText.text)
+            }.joinToString(", ")
+        }
     }
 
     private fun updateNetworkQuality(
@@ -280,90 +337,101 @@ class PcGridAdapter(
         container.visibility = View.VISIBLE
     }
 
-    @SuppressLint("ClickableViewAccessibility")
-    private fun setupImageTouchListener(imageView: ImageView, itemView: View, computer: PcView.ComputerObject) {
-        if (isAddComputerCard(computer) || avatarClickListener == null) {
-            imageView.setOnTouchListener(null)
+    private fun bindAvatarActions(imageView: ImageView, itemView: View, computer: PcView.ComputerObject) {
+        if (isAddComputerCard(computer) || onAvatarClick == null) {
+            imageView.setOnClickListener(null)
+            imageView.setOnLongClickListener(null)
             imageView.isClickable = false
+            imageView.isLongClickable = false
+            imageView.contentDescription = null
             return
         }
 
-        val computerDetails = computer.details
-
-        val gestureDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
-            override fun onSingleTapUp(e: MotionEvent): Boolean {
-                avatarClickListener?.onAvatarClick(computerDetails, itemView)
-                return true
-            }
-
-            override fun onLongPress(e: MotionEvent) {
-                itemView.performLongClick()
-            }
-        })
-
-        imageView.setOnTouchListener { _, event -> gestureDetector.onTouchEvent(event) }
-        imageView.isClickable = true
+        imageView.setOnClickListener { onAvatarClick?.invoke(computer.details) }
+        imageView.setOnLongClickListener {
+            itemView.performLongClick()
+            true
+        }
+        imageView.contentDescription = context.getString(R.string.pc_avatar_quick_start, computer.details.name)
         imageView.isFocusable = false
     }
 
     @SuppressLint("SetTextI18n")
     override fun populateView(parentView: View, imgView: ImageView?, spinnerView: View?, txtView: TextView?, overlayView: ImageView?, obj: PcView.ComputerObject) {
+        val accentBucket = AppTheme.activeBucket(context)
+        val accentColor = UiHelper.accentColor(context)
+        parentView.findViewById<ImageView>(R.id.grid_network_quality_icon)?.imageTintList =
+            ColorStateList.valueOf(accentColor)
+        parentView.findViewById<ImageView>(R.id.grid_route_icon)?.imageTintList =
+            ColorStateList.valueOf(ColorUtils.blendARGB(PcCardDecor.textColor(context), accentColor, 0.22f))
+        parentView.findViewById<TextView>(R.id.grid_p2p_badge)?.apply {
+            backgroundTintList = ColorStateList.valueOf(ColorUtils.setAlphaComponent(accentColor, 56))
+            setTextColor(PcCardDecor.textColor(context))
+        }
+        // 装饰层按色相桶换装（光晕/图标底；表面渐变在 populate* 里设置）
+        parentView.findViewById<View>(R.id.pcIconGlow)?.background = PcCardDecor.glow(context, accentBucket)
+        parentView.findViewById<View>(R.id.pcIconBg)?.background = PcCardDecor.iconBg(context, accentBucket)
+
         if (isAddComputerCard(obj)) {
-            populateAddComputerCard(parentView, imgView!!, spinnerView!!, txtView!!, overlayView!!)
+            populateAddComputerCard(parentView, imgView!!, spinnerView!!, txtView!!, overlayView!!, accentBucket)
             return
         }
 
-        populateComputerCard(parentView, imgView!!, spinnerView!!, txtView!!, overlayView!!, obj.details)
+        populateComputerCard(parentView, imgView!!, spinnerView!!, txtView!!, overlayView!!, obj.details, accentBucket)
     }
 
-    private fun populateAddComputerCard(parentView: View, imgView: ImageView, spinnerView: View, txtView: TextView, overlayView: ImageView) {
+    private fun populateAddComputerCard(parentView: View, imgView: ImageView, spinnerView: View, txtView: TextView, overlayView: ImageView, accentBucket: Int) {
         imgView.setImageResource(R.drawable.ic_add)
         imgView.scaleType = ImageView.ScaleType.FIT_CENTER
         imgView.alpha = 0.7f
 
-        parentView.setBackgroundResource(R.drawable.pc_item_selector)
+        parentView.background = PcCardDecor.selector(context, accentBucket)
         spinnerView.visibility = View.INVISIBLE
         overlayView.visibility = View.GONE
 
         txtView.text = context.getString(R.string.title_add_pc)
+        txtView.contentDescription = null
         txtView.alpha = 0.7f
-        txtView.setTextColor(ContextCompat.getColor(context, R.color.pc_item_text_primary))
+        txtView.setTextColor(PcCardDecor.textColor(context))
     }
 
-    private fun populateComputerCard(parentView: View, imgView: ImageView, spinnerView: View, txtView: TextView, overlayView: ImageView, details: ComputerDetails) {
-        val isOnline = details.state == ComputerDetails.State.ONLINE
-        val isUnknown = details.state == ComputerDetails.State.UNKNOWN
-        val isOffline = details.state == ComputerDetails.State.OFFLINE
+    private fun populateComputerCard(parentView: View, imgView: ImageView, spinnerView: View, txtView: TextView, overlayView: ImageView, details: ComputerDetails, accentBucket: Int) {
+        val isOnline = details.state == ComputerDetails.State.ONLINE || hasVerifiedDirectHost(details)
+        val isUnknown = !isOnline && details.state == ComputerDetails.State.UNKNOWN
+        val isOffline = !isOnline && details.state == ComputerDetails.State.OFFLINE
 
-        val hasBoxArt = details.uuid != null && loadFirstAppBoxArt(imgView, details, isOnline)
+        val hasBoxArt = details.uuid != null &&
+            loadFirstAppBoxArt(imgView, details, details.state == ComputerDetails.State.ONLINE)
         if (!hasBoxArt) {
             imgView.setImageResource(R.drawable.ic_computer)
             imgView.scaleType = ImageView.ScaleType.FIT_CENTER
         }
         imgView.alpha = if (isOnline) ONLINE_ALPHA else OFFLINE_ALPHA
 
-        parentView.setBackgroundResource(
-            if (isOnline && details.hasMultipleAddresses())
-                R.drawable.pc_item_multiple_addresses_selector
-            else
-                R.drawable.pc_item_selector
-        )
+        parentView.background = PcCardDecor.selector(context, accentBucket)
 
         val isLoadingBoxArt = details.uuid != null && details.uuid in loadingUuids
         updateSpinner(spinnerView as ImageView, isUnknown || isLoadingBoxArt)
 
-        var displayName = details.name
-        if (isOnline && details.sunshineVersion != null && details.sunshineVersion?.endsWith("杂鱼") == true) {
-            displayName += "⚡"
+        val displayName = SpannableStringBuilder(details.name)
+        val hasFoundationBadge = isOnline && details.sunshineVersion?.endsWith("杂鱼") == true
+        if (hasFoundationBadge) {
+            val badge = AppCompatResources.getDrawable(context, R.drawable.ic_foundation_verified)!!.mutate()
+            badge.setTint(UiHelper.accentColor(context))
+            val size = txtView.textSize.toInt().coerceAtLeast(1)
+            badge.setBounds(0, 0, size, size)
+            displayName.append('\u00a0').append('\uFFFC')
+            displayName.setSpan(
+                CenterAlignedImageSpan(badge),
+                displayName.length - 1, displayName.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
         }
         txtView.text = displayName
+        txtView.contentDescription = if (hasFoundationBadge) {
+            context.getString(R.string.pc_name_foundation_sunshine_description, details.name)
+        } else null
         txtView.alpha = if (isOffline) 0.5f else 1.0f
-        txtView.setTextColor(
-            ContextCompat.getColor(
-                context,
-                if (isOffline) R.color.pc_item_text_disabled else R.color.pc_item_text_primary
-            )
-        )
+        txtView.setTextColor(PcCardDecor.textColor(context, disabled = isOffline))
 
         updateOverlay(overlayView, details, isOnline, isOffline)
     }
@@ -428,10 +496,11 @@ class PcGridAdapter(
 
         private fun loadBoxArtFromDisk(ctx: Context?, uuid: String?, useAdaptiveSampleSize: Boolean): Bitmap? {
             if (ctx == null || uuid == null) return null
+            val cacheKey = HostCacheKey.fromUuid(uuid) ?: return null
 
             try {
                 val rawAppList = CacheHelper.readInputStreamToString(
-                    CacheHelper.openCacheFileForInput(ctx.cacheDir, "applist", uuid)
+                    CacheHelper.openCacheFileForInput(ctx.cacheDir, "applist", cacheKey)
                 )
 
                 if (rawAppList.isEmpty()) return null
@@ -441,7 +510,7 @@ class PcGridAdapter(
 
                 val cacheDir = ctx.cacheDir
                 for (app in appList) {
-                    val boxArtFile = CacheHelper.openPath(false, cacheDir, "boxart", uuid, "${app.appId}.png")
+                    val boxArtFile = CacheHelper.openPath(false, cacheDir, "boxart", cacheKey, "${app.appId}.png")
                     if (!boxArtFile.exists() || boxArtFile.length() == 0L) continue
 
                     val options = BitmapFactory.Options()

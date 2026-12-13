@@ -3,6 +3,7 @@ package com.limelight.computers
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.PairingManager
 import com.limelight.nvstream.http.PairStateTrust
+import okhttp3.tls.HeldCertificate
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
@@ -22,7 +23,7 @@ class PairStateTrustTest {
     @Test
     fun localServerCertificateIsEnoughToProtectColdStartState() {
         val current = ComputerDetails().apply {
-            serverCert = TestCertificates.serverCert
+            serverCert = serverCertificate
             pairState = null
         }
         val polled = notPairedPoll(trustedByCert = false)
@@ -30,19 +31,19 @@ class PairStateTrustTest {
         val sanitized = PairStateTrust.sanitizePollResult(current, polled)
 
         assertEquals(PairingManager.PairState.PAIRED, sanitized.pairState)
-        assertSame(TestCertificates.serverCert, sanitized.serverCert)
+        assertSame(serverCertificate, sanitized.serverCert)
     }
 
     @Test
     fun localServerCertificateProtectsAlreadyMutatedUpdate() {
         val details = notPairedPoll(trustedByCert = false).apply {
-            serverCert = TestCertificates.serverCert
+            serverCert = serverCertificate
         }
 
         val sanitized = PairStateTrust.sanitizePollResult(details, details)
 
         assertEquals(PairingManager.PairState.PAIRED, sanitized.pairState)
-        assertSame(TestCertificates.serverCert, sanitized.serverCert)
+        assertSame(serverCertificate, sanitized.serverCert)
     }
 
     @Test
@@ -60,17 +61,44 @@ class PairStateTrustTest {
     fun trustedPairStateRequiresTrustedServerInfo() {
         val trusted = pairedComputer(hasServerCert = true).apply {
             serverInfoTrustedByCert = true
+            pairStateTrusted = true
         }
         val untrusted = pairedComputer(hasServerCert = true).apply {
             serverInfoTrustedByCert = false
+            pairStateTrusted = false
         }
         val missingCert = pairedComputer(hasServerCert = false).apply {
             serverInfoTrustedByCert = true
+            pairStateTrusted = true
         }
 
         assertEquals(true, PairStateTrust.isTrustedPaired(trusted))
         assertEquals(false, PairStateTrust.isTrustedPaired(untrusted))
         assertEquals(false, PairStateTrust.isTrustedPaired(missingCert))
+    }
+
+    @Test
+    fun onlyAuthenticatedNotPairedStateCanClearLocalPairing() {
+        val trusted = notPairedPoll(trustedByCert = true)
+        val untrusted = notPairedPoll(trustedByCert = false)
+        val authenticated401 = notPairedPoll(trustedByCert = false).apply {
+            pairStateTrusted = true
+        }
+
+        assertEquals(true, PairStateTrust.isTrustedNotPaired(trusted))
+        assertEquals(false, PairStateTrust.isTrustedNotPaired(untrusted))
+        assertEquals(true, PairStateTrust.isTrustedNotPaired(authenticated401))
+    }
+
+    @Test
+    fun authenticated401CannotBeOverriddenByUntrustedHttpBody() {
+        val resolved = PairStateTrust.resolvePairState(
+            PairingManager.PairState.PAIRED,
+            serverInfoTrustedByCert = false,
+            pairStateTrusted = true
+        )
+
+        assertEquals(PairingManager.PairState.NOT_PAIRED, resolved)
     }
 
     @Test
@@ -88,7 +116,7 @@ class PairStateTrustTest {
         return ComputerDetails().apply {
             pairState = PairingManager.PairState.PAIRED
             if (hasServerCert) {
-                serverCert = TestCertificates.serverCert
+                serverCert = serverCertificate
             }
         }
     }
@@ -98,6 +126,11 @@ class PairStateTrustTest {
             state = ComputerDetails.State.ONLINE
             pairState = PairingManager.PairState.NOT_PAIRED
             serverInfoTrustedByCert = trustedByCert
+            pairStateTrusted = trustedByCert
         }
+    }
+
+    private companion object {
+        val serverCertificate = HeldCertificate.Builder().commonName("test-server").build().certificate
     }
 }

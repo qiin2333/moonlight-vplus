@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pc_multiple_addresses_description">多個連線位址</string>
+    <string name="host_route_title">連線路徑</string>
+    <string name="host_route_auto">自動選擇</string>
+    <string name="host_route_available_via">目前可用 · %1$s</string>
+    <string name="host_route_waiting">等待可用路徑</string>
+    <string name="host_route_unknown">待驗證</string>
+    <string name="host_route_offline">無法連線</string>
+    <string name="host_route_reachable">可用</string>
+    <string name="host_route_refresh">重新檢測</string>
+    <string name="host_route_testing">檢測中…</string>
+    <string name="host_route_add">新增備用位址</string>
+    <string name="host_route_address">主機位址</string>
+    <string name="host_route_label">備註（選填）</string>
+    <string name="host_route_invalid">請輸入有效的主機位址及連接埠（1–65535）。</string>
+    <string name="host_route_ipv6_zone">此 IPv6 位址包含介面識別碼。請改用主機名稱或其他 IP 位址。</string>
+    <string name="host_route_default_port">預設 HTTP 連接埠為 47989。</string>
+    <string name="host_route_save_error">無法儲存路徑，請重新開啟主機後再試。</string>
+    <string name="host_route_probe_error">無法檢測路徑。</string>
+    <string name="host_route_ipv6_disabled">IPv6 已停用</string>
+    <string name="host_route_last_used">上次使用的位址</string>
+    <string name="host_route_submit">儲存位址</string>
+    <string name="host_route_duplicate">此位址及連接埠已儲存。</string>
+    <string name="route_launch_checking">正在檢查連線路線…</string>
+    <string name="route_launch_once">僅本次使用 %1$s</string>
+    <string name="route_launch_other">選擇其他路線</string>
+    <string name="route_launch_try_direct">僅本次嘗試遠端直連</string>
+    <string name="route_launch_unavailable">%1$s 無法使用</string>
+    <string name="route_launch_keep">僅本次使用其他路徑時，會保留優先設定。</string>
+    <string name="route_launch_none">目前沒有可用的備用路線。</string>
+    <string name="route_launch_select_once">僅本次使用</string>
+    <string name="host_route_auto_description">由 V+ 選擇可用的路徑</string>
+    <string name="host_route_discovered">自動探索</string>
+    <string name="host_route_manual">手動位址</string>
+    <string name="host_route_port">連接埠（選填）</string>
+    <string name="host_route_manage">管理 %1$s</string>
+    <string name="host_route_set_preferred">設為優先路徑</string>
+    <string name="host_route_restore_auto">恢復自動選擇</string>
+    <string name="host_route_edit">編輯位址</string>
+    <string name="host_route_remove">移除位址</string>
+    <string name="host_route_remove_title">移除這個位址？</string>
+    <string name="host_route_remove_message">移除「%1$s」後，電腦和原有配對會保留。</string>
+    <string name="host_route_remove_preferred">移除「%1$s」後會恢復自動選擇。電腦和原有配對會保留。</string>
+</resources>

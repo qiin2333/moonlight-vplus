@@ -3,6 +3,8 @@ set -euo pipefail
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 
+python3 -B "$SCRIPT_DIR/strict_easytier_test.py"
+
 for test_script in "$SCRIPT_DIR"/*_test.sh; do
   echo "==> $(basename "$test_script")"
   bash "$test_script"

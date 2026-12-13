@@ -71,13 +71,50 @@ class CursorServiceManager(
     private var localModeActive = false
     @Volatile
     private var destroyed = false
+    @Volatile
+    private var touchCursorVisible = false
+
+    private var desktopMouseCaptured = false
+    private var lockedCursorVisible = true
+    private val usesAndroidCursor: Boolean
+        get() = prefConfig.usesSystemMousePointer && !desktopMouseCaptured
+
+    internal fun setDesktopMouseCaptured(captured: Boolean) {
+        if (desktopMouseCaptured == captured) return
+        desktopMouseCaptured = captured
+        touchCursorVisible = false
+        lockedCursorVisible = true
+        cursorOverlay?.hide()
+        if (captured && localModeActive) cursorOverlay?.show()
+        applyCurrentCursorOnUiThread()
+    }
+
+    internal fun positionDesktopCursor(x: Int, y: Int) {
+        if (desktopMouseCaptured && localModeActive) {
+            cursorOverlay?.updateCursorPosition(x.toFloat(), y.toFloat())
+            cursorOverlay?.show()
+        }
+    }
+
+    internal fun setLockedCursorVisible(visible: Boolean) {
+        lockedCursorVisible = visible
+        applyCurrentCursorOnUiThread()
+    }
 
     private var hostCursorVisible = false
+    private var cursorStateKnown = false
     private var currentShapeId: Int? = null
     private var streamWidth = prefConfig.width.coerceAtLeast(1)
     private var streamHeight = prefConfig.height.coerceAtLeast(1)
     private var loggedUnsupportedHost = false
     private var cursorUpdateTimeout: Runnable? = null
+    private var externalDisplayActive = false
+
+    fun setExternalDisplayActive(active: Boolean) {
+        if (externalDisplayActive == active) return
+        externalDisplayActive = active
+        refreshCursorMode()
+    }
 
     fun initializeLocalCursorRenderers(width: Int, height: Int) {
         if (cursorOverlay == null) return
@@ -99,6 +136,9 @@ class CursorServiceManager(
     }
 
     fun refreshCursorMode() {
+        if (!prefConfig.usesSystemMousePointer) {
+            touchCursorVisible = false
+        }
         reconcileCursorMode()
         updateRelativeCursorRenderers()
         if (localModeActive) {
@@ -164,6 +204,7 @@ class CursorServiceManager(
                     cancelCursorUpdateTimeout()
                     currentShapeId = shapeId
                     hostCursorVisible = visible
+                    cursorStateKnown = true
                     applyCurrentCursorOnUiThread()
                 }
             }
@@ -198,8 +239,25 @@ class CursorServiceManager(
         cursorOverlay.x = streamView.x
         cursorOverlay.y = streamView.y
 
-        initializeLocalCursorRenderers(width, height)
+        if (!desktopMouseCaptured) initializeLocalCursorRenderers(width, height)
         postApplyCurrentCursor()
+    }
+
+    /** Shows the host cursor for touch because Android only draws PointerIcon for real pointers. */
+    fun showTouchCursorAt(x: Float, y: Float) {
+        if (!localModeActive || !usesAndroidCursor || cursorOverlay == null) return
+
+        touchCursorVisible = true
+        cursorOverlay?.show()
+        cursorOverlay?.updateCursorPosition(x, y)
+        postApplyCurrentCursor()
+    }
+
+    fun hideTouchCursor() {
+        if (desktopMouseCaptured || !touchCursorVisible) return
+
+        touchCursorVisible = false
+        cursorOverlay?.hide()
     }
 
     /** Kept for existing lifecycle call sites while the old socket service is removed. */
@@ -211,6 +269,7 @@ class CursorServiceManager(
 
         connected = false
         localModeActive = false
+        touchCursorVisible = false
         sessionGeneration.incrementAndGet()
         cancelCursorUpdateTimeout()
         clearCursorState()
@@ -231,10 +290,11 @@ class CursorServiceManager(
     private fun shouldUseLocalMode(): Boolean {
         return CursorModePolicy.shouldUseLocalMode(
             nativePointerSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N,
-            nativePointerEnabled = prefConfig.enableNativeMousePointer,
+            nativePointerEnabled = prefConfig.usesSystemMousePointer,
             touchpadEnabled = prefConfig.touchscreenTrackpad,
             localCursorEnabled = prefConfig.enableLocalCursorRendering,
-            hasCursorOverlay = cursorOverlay != null
+            hasCursorOverlay = cursorOverlay != null,
+            externalDisplayActive = externalDisplayActive
         )
     }
 
@@ -244,7 +304,7 @@ class CursorServiceManager(
             nativePointerSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N,
             touchpadEnabled = prefConfig.touchscreenTrackpad,
             localCursorEnabled = prefConfig.enableLocalCursorRendering,
-            nativePointerEnabled = prefConfig.enableNativeMousePointer
+            nativePointerEnabled = prefConfig.usesSystemMousePointer
         )
     }
 
@@ -260,6 +320,7 @@ class CursorServiceManager(
                 MoonBridge.setCursorMode(MoonBridge.LI_CURSOR_MODE_VIDEO)
             }
             localModeActive = false
+            touchCursorVisible = false
             hostCursorVisible = false
             updateRelativeCursorRenderers()
             restoreDefaultCursor()
@@ -279,8 +340,9 @@ class CursorServiceManager(
         if (result == MoonBridge.LI_CURSOR_MODE_OK) {
             localModeActive = true
             hostCursorVisible = false
+            cursorStateKnown = false
             currentShapeId = null
-            hideLocalPresentation()
+            showPlaceholderSystemCursor()
             updateRelativeCursorRenderers()
             scheduleCursorUpdateTimeout()
             LimeLog.info("Cursor: local rendering mode enabled")
@@ -324,6 +386,7 @@ class CursorServiceManager(
     }
 
     private fun updateRelativeCursorRenderers() {
+        if (desktopMouseCaptured) return
         val enabled = shouldRenderOverlay()
         for (context in relativeTouchContextMap) {
             if (context is RelativeTouchContext) {
@@ -359,22 +422,30 @@ class CursorServiceManager(
     }
 
     private fun applyCurrentCursorOnUiThread() {
-        if (!localModeActive || !hostCursorVisible) {
+        if (!localModeActive) {
+            restoreDefaultCursor()
+            return
+        }
+        val sourceShape = currentShapeId?.let(cursorCache::get)
+        if (CursorModePolicy.shouldShowPlaceholderSystemCursor(
+                cursorStateKnown = cursorStateKnown,
+                hostCursorVisible = hostCursorVisible,
+                hasCursorShape = sourceShape != null,
+                usesSystemMousePointer = usesAndroidCursor
+            )) {
+            showPlaceholderSystemCursor()
+            return
+        }
+        if (!hostCursorVisible) {
             hideLocalPresentation()
             return
         }
 
-        val shapeId = currentShapeId ?: run {
-            hideLocalPresentation()
-            return
-        }
-        val source = cursorCache.get(shapeId) ?: run {
-            hideLocalPresentation()
-            return
-        }
+        val shapeId = currentShapeId ?: return
+        val source = sourceShape ?: return
         val shape = scaleShapeForView(shapeId, source)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && prefConfig.enableNativeMousePointer) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && usesAndroidCursor) {
             try {
                 streamView.pointerIcon = PointerIcon.create(
                     shape.bitmap,
@@ -384,9 +455,11 @@ class CursorServiceManager(
             } catch (e: Exception) {
                 LimeLog.warning("Cursor: failed to apply native pointer: ${e.message}")
             }
-        } else if (shouldRenderOverlay()) {
             cursorOverlay?.setCursorBitmap(shape.bitmap, shape.hotspotX, shape.hotspotY)
-            cursorOverlay?.setHostCursorVisible(true)
+            cursorOverlay?.setHostCursorVisible(touchCursorVisible)
+        } else if (desktopMouseCaptured || shouldRenderOverlay()) {
+            cursorOverlay?.setCursorBitmap(shape.bitmap, shape.hotspotX, shape.hotspotY)
+            cursorOverlay?.setHostCursorVisible(!desktopMouseCaptured || lockedCursorVisible)
         }
     }
 
@@ -420,7 +493,7 @@ class CursorServiceManager(
     }
 
     private fun hideLocalPresentation() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && prefConfig.enableNativeMousePointer) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && usesAndroidCursor) {
             try {
                 streamView.pointerIcon = PointerIcon.getSystemIcon(
                     streamView.context,
@@ -432,10 +505,28 @@ class CursorServiceManager(
         cursorOverlay?.setHostCursorVisible(false)
     }
 
+    private fun showPlaceholderSystemCursor() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && usesAndroidCursor) {
+            try {
+                streamView.pointerIcon = PointerIcon.getSystemIcon(
+                    streamView.context,
+                    PointerIcon.TYPE_ARROW
+                )
+            } catch (_: Exception) {
+            }
+        }
+        if (touchCursorVisible) {
+            cursorOverlay?.resetToDefault()
+            cursorOverlay?.setHostCursorVisible(true)
+        } else {
+            cursorOverlay?.setHostCursorVisible(false)
+        }
+    }
+
     private fun restoreDefaultCursor() {
         uiCallback.runOnUi {
             if (!uiCallback.isActivityAlive()) return@runOnUi
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && prefConfig.enableNativeMousePointer) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && usesAndroidCursor) {
                 try {
                     streamView.pointerIcon = PointerIcon.getSystemIcon(
                         streamView.context,
@@ -451,6 +542,7 @@ class CursorServiceManager(
 
     private fun clearCursorState() {
         hostCursorVisible = false
+        cursorStateKnown = false
         currentShapeId = null
         cursorCache.evictAll()
         renderedCursorCache.evictAll()
@@ -465,13 +557,30 @@ class CursorServiceManager(
 }
 
 internal object CursorModePolicy {
+    fun shouldShowPlaceholderSystemCursor(
+        cursorStateKnown: Boolean,
+        hostCursorVisible: Boolean,
+        hasCursorShape: Boolean,
+        usesSystemMousePointer: Boolean
+    ): Boolean {
+        return usesSystemMousePointer &&
+                (!cursorStateKnown || (hostCursorVisible && !hasCursorShape))
+    }
+
     fun shouldUseLocalMode(
         nativePointerSupported: Boolean,
         nativePointerEnabled: Boolean,
         touchpadEnabled: Boolean,
         localCursorEnabled: Boolean,
-        hasCursorOverlay: Boolean
+        hasCursorOverlay: Boolean,
+        externalDisplayActive: Boolean = false
     ): Boolean {
+        // Android may keep the system pointer on the tablet's input display. A
+        // PointerIcon on the Presentation cannot move it to the video display.
+        // Keep the host cursor in the video for external output, including when
+        // the saved touchpad preference requests a local overlay on the tablet.
+        if (externalDisplayActive) return false
+
         val nativePointer = nativePointerSupported && nativePointerEnabled
         val touchpadOverlay = touchpadEnabled && localCursorEnabled && hasCursorOverlay
         return nativePointer || touchpadOverlay

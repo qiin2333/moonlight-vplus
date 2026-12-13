@@ -3,18 +3,18 @@
     <!-- 背景轨道 -->
     <item android:id="@android:id/background">
         <shape android:shape="rectangle">
-            <solid android:color="#E8E0E0" />
+            <solid android:color="@color/ui_shell_outline" />
             <corners android:radius="@dimen/corner_radius_extra_small" />
-            <size android:height="6dp" />
+            <size android:height="4dp" />
         </shape>
     </item>
     <!-- 次级进度（缓冲） -->
     <item android:id="@android:id/secondaryProgress">
         <clip>
             <shape android:shape="rectangle">
-                <solid android:color="#40FF6B9D" />
+                <solid android:color="?attr/appAccent27" />
                 <corners android:radius="@dimen/corner_radius_extra_small" />
-                <size android:height="6dp" />
+                <size android:height="4dp" />
             </shape>
         </clip>
     </item>
@@ -22,9 +22,9 @@
     <item android:id="@android:id/progress">
         <clip>
             <shape android:shape="rectangle">
-                <solid android:color="@color/theme_pink_primary" />
+                <solid android:color="?attr/appAccent" />
                 <corners android:radius="@dimen/corner_radius_extra_small" />
-                <size android:height="6dp" />
+                <size android:height="4dp" />
             </shape>
         </clip>
     </item>

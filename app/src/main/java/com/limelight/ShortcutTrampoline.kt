@@ -1,6 +1,5 @@
 package com.limelight
 
-import android.app.Activity
 import android.app.Service
 import android.content.ComponentName
 import android.content.Intent
@@ -8,8 +7,10 @@ import android.content.ServiceConnection
 import android.os.Bundle
 import android.os.IBinder
 
+import com.limelight.ui.ThemedActivity
 import com.limelight.computers.ComputerDatabaseManager
 import com.limelight.computers.ComputerManagerService
+import com.limelight.computers.HostRouteLauncher
 import com.limelight.computers.PairStatePreflight
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.NvApp
@@ -17,6 +18,7 @@ import com.limelight.nvstream.http.NvHTTP
 import com.limelight.nvstream.http.PairingManager
 import com.limelight.nvstream.wol.WakeOnLanSender
 import com.limelight.utils.CacheHelper
+import com.limelight.utils.HostCacheKey
 import com.limelight.utils.Dialog
 import com.limelight.utils.ServerHelper
 import com.limelight.utils.SpinnerDialog
@@ -38,7 +40,7 @@ import java.io.IOException
 import java.io.StringReader
 import java.util.UUID
 
-class ShortcutTrampoline : Activity() {
+class ShortcutTrampoline : ThemedActivity() {
     private var uuidString: String? = null
     private var app: NvApp? = null
     private val intentStack = ArrayList<Intent>()
@@ -51,6 +53,7 @@ class ShortcutTrampoline : Activity() {
 
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var pollingCollectJob: Job? = null
+    private var handlingLaunch = false
 
     private val serviceConnection: ServiceConnection = object : ServiceConnection {
         override fun onServiceConnected(className: ComponentName, binder: IBinder) {
@@ -98,6 +101,7 @@ class ShortcutTrampoline : Activity() {
     }
 
     private fun handleDetails(details: ComputerDetails) {
+        if (handlingLaunch) return
         if (details.state == ComputerDetails.State.OFFLINE && details.macAddress != null && --wakeHostTries >= 0) {
             val comp = computer ?: return
             // WoL 必须在 IO 线程发送 UDP，handleDetails 由 uiScope (Main) collect 调用，
@@ -125,24 +129,27 @@ class ShortcutTrampoline : Activity() {
             return
         }
 
-        if (details.state == ComputerDetails.State.ONLINE && details.pairState == PairingManager.PairState.PAIRED) {
+        handlingLaunch = true
+        if (details.pairState == PairingManager.PairState.PAIRED ||
+            (details.state == ComputerDetails.State.OFFLINE && details.serverCert != null)) {
             val binder = managerBinder!!
-            if (PairStatePreflight.hasTrustedPairState(details)) {
-                launchShortcutForDetails(details, binder)
-            } else {
+            HostRouteLauncher.run(this, uiScope, binder, details, onCancel = {
+                cleanupServiceBinding()
+                finish()
+            }) { session ->
                 uiScope.launch {
-                    if (PairStatePreflight.isConfirmedNotPaired(details, binder, "Shortcut start")) {
+                    if (PairStatePreflight.isConfirmedNotPaired(session, binder, "Shortcut start")) {
                         Dialog.displayDialog(this@ShortcutTrampoline,
                                 resources.getString(R.string.conn_error_title),
                                 resources.getString(R.string.scut_not_paired),
                                 true)
                     } else {
-                        launchShortcutForDetails(details, binder)
+                        launchShortcutForDetails(session, binder)
                     }
                     cleanupServiceBinding()
                 }
-                return
             }
+            return
         } else if (details.state == ComputerDetails.State.OFFLINE) {
             Dialog.displayDialog(this@ShortcutTrampoline,
                     resources.getString(R.string.conn_error_title),
@@ -179,8 +186,6 @@ class ShortcutTrampoline : Activity() {
                 })
             }
         } else {
-            finish()
-
             var i = Intent(this@ShortcutTrampoline, PcView::class.java)
             i.action = Intent.ACTION_MAIN
             i.flags = Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK
@@ -188,6 +193,9 @@ class ShortcutTrampoline : Activity() {
 
             i = Intent(intent)
             i.setClass(this@ShortcutTrampoline, AppView::class.java)
+            i.putExtra(AppView.SELECTED_ADDRESS_EXTRA, details.activeAddress?.address)
+            i.putExtra(AppView.SELECTED_PORT_EXTRA, details.activeAddress?.port ?: 0)
+            i.putExtra(AppView.SELECTED_HTTPS_PORT_EXTRA, details.httpsPort)
             intentStack.add(i)
 
             if (details.runningGameId != 0) {
@@ -200,6 +208,9 @@ class ShortcutTrampoline : Activity() {
                 }
             }
 
+            // ShortcutTrampoline is noHistory, so let CLEAR_TASK replace its task as
+            // part of this launch. Finishing first can leave the system without a
+            // task while it processes this multi-activity start request.
             startActivities(intentStack.toTypedArray())
         }
     }
@@ -260,7 +271,9 @@ class ShortcutTrampoline : Activity() {
 
     private fun getNvAppById(appId: Int, uuidString: String): NvApp? {
         try {
-            val rawAppList = CacheHelper.readInputStreamToString(CacheHelper.openCacheFileForInput(cacheDir, "applist", uuidString))
+            val cacheKey = HostCacheKey.fromUuid(uuidString)
+                ?: return getLastNvAppFromPreferences(appId, uuidString)
+            val rawAppList = CacheHelper.readInputStreamToString(CacheHelper.openCacheFileForInput(cacheDir, "applist", cacheKey))
             if (rawAppList.isEmpty()) {
                 return getLastNvAppFromPreferences(appId, uuidString)
             }
@@ -337,7 +350,9 @@ class ShortcutTrampoline : Activity() {
         } else if (appNameString != null && appNameString.isNotEmpty()) {
             try {
                 var appId = -1
-                val rawAppList = CacheHelper.readInputStreamToString(CacheHelper.openCacheFileForInput(cacheDir, "applist", uuidString!!))
+                val cacheKey = HostCacheKey.fromUuid(uuidString)
+                    ?: throw IOException("Host cache identifier is unavailable")
+                val rawAppList = CacheHelper.readInputStreamToString(CacheHelper.openCacheFileForInput(cacheDir, "applist", cacheKey))
 
                 if (rawAppList.isEmpty()) {
                     Dialog.displayDialog(this@ShortcutTrampoline,
