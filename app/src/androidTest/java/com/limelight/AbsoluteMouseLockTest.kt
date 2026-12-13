@@ -7,10 +7,13 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
 import com.limelight.binding.PlatformBinding
+import com.limelight.binding.input.MouseAxisCorrection
 import com.limelight.nvstream.NvConnection
 import com.limelight.nvstream.StreamConfiguration
 import com.limelight.nvstream.http.ComputerDetails
+import com.limelight.preferences.PreferenceConfiguration
 import org.junit.Assume.assumeTrue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -22,6 +25,25 @@ import org.junit.runner.RunWith
 @SdkSuppress(minSdkVersion = 26)
 class AbsoluteMouseLockTest {
     @Test fun capturedMovementStaysAbsoluteAndUnlockReleasesDrag() {
+        val lockPrefs = PreferenceManager.getDefaultSharedPreferences(
+            InstrumentationRegistry.getInstrumentation().targetContext
+        )
+        val lockKeyExisted = lockPrefs.contains(PreferenceConfiguration.ABSOLUTE_MOUSE_LOCK_PREF_STRING)
+        val lockEnabledBefore = lockPrefs.getBoolean(PreferenceConfiguration.ABSOLUTE_MOUSE_LOCK_PREF_STRING, false)
+        try {
+            verifyCapturedMovement()
+        } finally {
+            lockPrefs.edit().apply {
+                if (lockKeyExisted) {
+                    putBoolean(PreferenceConfiguration.ABSOLUTE_MOUSE_LOCK_PREF_STRING, lockEnabledBefore)
+                } else {
+                    remove(PreferenceConfiguration.ABSOLUTE_MOUSE_LOCK_PREF_STRING)
+                }
+            }.commit()
+        }
+    }
+
+    private fun verifyCapturedMovement() {
         KeyboardTestScenario.launch().use { scenario ->
             lateinit var recorder: RecordingConnection
             val focusDeadline = SystemClock.uptimeMillis() + 4000
@@ -41,6 +63,7 @@ class AbsoluteMouseLockTest {
                 recorder = RecordingConnection(game)
                 Game::class.java.getDeclaredField("conn").apply { isAccessible = true }.set(game, recorder)
                 game.prefConfig.absoluteMouseMode = true
+                game.prefConfig.mouseAxisCorrection = MouseAxisCorrection.OFF
                 game.enableNativeMousePointer(true)
                 game.setInputGrabState(true)
                 game.setAbsoluteMouseLock(false)

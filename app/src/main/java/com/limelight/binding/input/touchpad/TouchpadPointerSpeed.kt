@@ -8,11 +8,13 @@ import com.limelight.preferences.PreferenceConfiguration
  * travel farther. 100% leaves the size unchanged.
  */
 object TouchpadPointerSpeed {
+    private fun boundedPercent(speedPercent: Int) = speedPercent.coerceIn(
+        PreferenceConfiguration.MIN_HARDWARE_TOUCHPAD_POINTER_SPEED,
+        PreferenceConfiguration.MAX_HARDWARE_TOUCHPAD_POINTER_SPEED
+    )
+
     fun scaledSizeMm(sizeMm: Int, speedPercent: Int): Int {
-        val bounded = speedPercent.coerceIn(
-            PreferenceConfiguration.MIN_HARDWARE_TOUCHPAD_POINTER_SPEED,
-            PreferenceConfiguration.MAX_HARDWARE_TOUCHPAD_POINTER_SPEED
-        )
+        val bounded = boundedPercent(speedPercent)
         if (bounded == PreferenceConfiguration.DEFAULT_HARDWARE_TOUCHPAD_POINTER_SPEED || sizeMm <= 0) {
             return sizeMm
         }
@@ -27,12 +29,13 @@ object TouchpadPointerSpeed {
      * until they add up to a whole count.
      */
     fun scaleRelativeDelta(delta: Float, remainder: Float, speedPercent: Int): Pair<Int, Float> {
-        val bounded = speedPercent.coerceIn(
-            PreferenceConfiguration.MIN_HARDWARE_TOUCHPAD_POINTER_SPEED,
-            PreferenceConfiguration.MAX_HARDWARE_TOUCHPAD_POINTER_SPEED
-        )
+        val bounded = boundedPercent(speedPercent)
         val scaled = delta * (bounded / 100f) + remainder
         val whole = scaled.toInt()
         return whole to (scaled - whole)
     }
+
+    /** The caller tracks a fractional position, so the scaled delta keeps its fraction. */
+    fun scaleFractionalDelta(delta: Float, speedPercent: Int): Float =
+        delta * (boundedPercent(speedPercent) / 100f)
 }
