@@ -11,6 +11,7 @@ import com.limelight.binding.PlatformBinding
 import com.limelight.nvstream.NvConnection
 import com.limelight.nvstream.StreamConfiguration
 import com.limelight.nvstream.http.ComputerDetails
+import org.junit.Assume.assumeTrue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -31,6 +32,7 @@ class AbsoluteMouseLockTest {
             } while (!focused && SystemClock.uptimeMillis() < focusDeadline)
             assertTrue("Stream window did not receive focus", focused)
             scenario.onActivity { game ->
+                assumeTrue("Absolute mouse lock is unsupported on this device", game.supportsAbsoluteMouseLock)
                 val session = Game::class.java.getDeclaredField("streamSession").apply {
                     isAccessible = true
                 }.get(game) as StreamSessionCoordinator
@@ -67,10 +69,23 @@ class AbsoluteMouseLockTest {
                         arrayOf(coords), 0, button, 1f, 1f, 1, 0, InputDevice.SOURCE_MOUSE_RELATIVE, 0)
                     try { assertTrue(view.dispatchCapturedPointerEvent(event)) } finally { event.recycle() }
                 }
+                fun moveBatched(firstDx: Float, latestDx: Float, button: Int) {
+                    val now = SystemClock.uptimeMillis()
+                    val props = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_MOUSE }
+                    val coords = MotionEvent.PointerCoords().apply { x = firstDx; y = 0f }
+                    val event = MotionEvent.obtain(now, now, MotionEvent.ACTION_MOVE, 1, arrayOf(props),
+                        arrayOf(coords), 0, button, 1f, 1f, 1, 0, InputDevice.SOURCE_MOUSE_RELATIVE, 0)
+                    val latest = MotionEvent.PointerCoords().apply { x = latestDx; y = 0f }
+                    event.addBatch(now + 1, arrayOf(latest), 0)
+                    try { assertTrue(view.dispatchCapturedPointerEvent(event)) } finally { event.recycle() }
+                }
                 move(view.width * 2f, MotionEvent.BUTTON_PRIMARY)
                 assertEquals(view.width - 1, recorder.lastX)
                 assertEquals(1, recorder.downs)
                 move(-3f, MotionEvent.BUTTON_PRIMARY)
+                assertEquals(view.width - 4, recorder.lastX)
+                // A batched +5 then -3 must clamp at the edge between samples: width-1, then width-4.
+                moveBatched(5f, -3f, MotionEvent.BUTTON_PRIMARY)
                 assertEquals(view.width - 4, recorder.lastX)
                 game.setInputGrabState(false)
                 assertFalse(game.absoluteMouseLocked)

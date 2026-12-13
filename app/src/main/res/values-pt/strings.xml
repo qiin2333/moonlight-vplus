@@ -830,6 +830,6 @@
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">Início rápido: %1$s</string>
     <string name="absolute_mouse_lock">Prender o rato à imagem da transmissão</string>
-    <string name="absolute_mouse_lock_summary">O rato permanece dentro da imagem. Abrir o menu da transmissão liberta-o temporariamente. (Ctrl+Alt+Shift+L)</string>
+    <string name="absolute_mouse_lock_summary">O rato permanece dentro da imagem. Abrir o menu da transmissão liberta-o temporariamente. Ctrl+Alt+Shift+L ativa ou desativa este bloqueio.</string>
     <string name="absolute_mouse_lock_failed">Não foi possível capturar o rato. Será usado o ponteiro do sistema.</string>
 </resources>

@@ -315,7 +315,7 @@
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">Бързо стартиране: %1$s</string>
     <string name="absolute_mouse_lock">Заключване на мишката в картината</string>
-    <string name="absolute_mouse_lock_summary">Мишката остава в картината на потока. Отварянето на менюто временно я освобождава. (Ctrl+Alt+Shift+L)</string>
+    <string name="absolute_mouse_lock_summary">Мишката остава в картината на потока. Отварянето на менюто временно я освобождава. Ctrl+Alt+Shift+L включва и изключва заключването.</string>
     <string name="absolute_mouse_lock_failed">Мишката не можа да бъде заключена. Използва се системният показалец.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Мултитъч пряк път за клавиатура</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Докоснете едновременно с няколко пръста върху потока, за да покажете или скриете екранната клавиатура на Android. Работи в режимите за директно докосване и тъчпад.</string>

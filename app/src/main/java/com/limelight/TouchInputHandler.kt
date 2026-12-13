@@ -201,6 +201,9 @@ class TouchInputHandler(private val game: Game) {
         if (!BuildConfig.ROOT_BUILD && game.prefConfig.optimizeHardwareTouchpad &&
             !hasStylusTool &&
             NonRootTouchpadHandler.isHardwareTouchpadEvent(event)) {
+            if (game.absoluteMouseLocked && game.inputCaptureProvider.eventHasRelativeMouseAxes(event)) {
+                updateLockedMousePosition(event)
+            }
             hardwareTouchpadGesture.dispatch(
                 event.deviceId, event.actionMasked, game.prefConfig.usesSystemMousePointer && !game.absoluteMouseLocked,
                 game.inputCaptureProvider.isCapturingActive(),
@@ -1643,7 +1646,10 @@ class TouchInputHandler(private val game: Game) {
         if (event.getToolType(actionIndex) != MotionEvent.TOOL_TYPE_FINGER) return
         if (game.absoluteMouseLocked) {
             val target = game.activeStreamView ?: return
-            desktopMousePosition.remember(coords[0], coords[1], target.width, target.height)
+            // Trackpad contacts are relative: their screen coordinates are not the desktop position.
+            if (!game.prefConfig.touchscreenTrackpad) {
+                desktopMousePosition.remember(coords[0], coords[1], target.width, target.height)
+            }
             showLockedMousePosition()
             return
         }
@@ -1761,11 +1767,12 @@ class TouchInputHandler(private val game: Game) {
     private fun updateLockedMousePosition(event: MotionEvent) {
         val target = game.activeStreamView ?: return
         if (target.width <= 1 || target.height <= 1) return
-        val provider = game.inputCaptureProvider
-        val (dx, dy) = game.prefConfig.mouseAxisCorrection.apply(
-            provider.getRelativeAxisX(event), provider.getRelativeAxisY(event)
-        )
-        desktopMousePosition.move(dx, dy, target.width, target.height)
+        val correction = game.prefConfig.mouseAxisCorrection
+        // Clamp every sample in order. Summing first would drop a reversal after an edge hit.
+        game.inputCaptureProvider.getRelativeAxisSamples(event).forEach { (rawDx, rawDy) ->
+            val (dx, dy) = correction.apply(rawDx, rawDy)
+            desktopMousePosition.move(dx, dy, target.width, target.height)
+        }
         val x = desktopMousePosition.pixelX(target.width)
         val y = desktopMousePosition.pixelY(target.height)
         game.cursorServiceManager.positionDesktopCursor(x, y)

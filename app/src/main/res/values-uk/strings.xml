@@ -442,7 +442,7 @@
     <string name="special_key_import_result">Додано: %1$d, оновлено: %2$d</string>
     <!-- Special key panel: list edit hint -->
     <string name="absolute_mouse_lock">Утримувати мишу в межах трансляції</string>
-    <string name="absolute_mouse_lock_summary">Вказівник залишається в межах зображення. Відкриття меню трансляції тимчасово звільняє мишу. (Ctrl+Alt+Shift+L)</string>
+    <string name="absolute_mouse_lock_summary">Вказівник залишається в межах зображення. Відкриття меню трансляції тимчасово звільняє мишу. Ctrl+Alt+Shift+L вмикає або вимикає це блокування.</string>
     <string name="absolute_mouse_lock_failed">Не вдалося захопити мишу. Використовується системний вказівник.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Багатопальцевий жест клавіатури</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Торкніться потоку кількома пальцями одночасно, щоб показати або приховати екранну клавіатуру Android. Працює в режимах прямого дотику та сенсорної панелі.</string>
