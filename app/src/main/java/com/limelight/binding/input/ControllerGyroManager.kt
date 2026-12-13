@@ -75,12 +75,7 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
                 gyroMouseLastTimestamp = 0
                 gyroMouseRemainX = 0f
                 gyroMouseRemainY = 0f
-                for (context in allGyroContexts()) {
-                    if (context.controllerNumber.toInt() == 0 &&
-                        (context.gyroRightStickX.toInt() != 0 || context.gyroRightStickY.toInt() != 0)) {
-                        onGyroHoldDeactivated(context)
-                    }
-                }
+                flushRightStickFusion(0)
             }
             field = value
         }
@@ -159,19 +154,12 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
     }
 
     private fun findControllerContext(controllerNumber: Short): GenericControllerContext? {
-        // 首先查找USB设备上下文
+        // Unassigned pads use 0 as a placeholder. A sensor event must not assign them.
         for (context in handler.driverControllerContexts.values) {
-            if (context.controllerNumber == controllerNumber) {
-                return context
-            }
+            if (context.assignedControllerNumber && context.controllerNumber == controllerNumber) return context
         }
-
-        // 查找输入设备上下文
-        for (i in 0 until handler.inputDeviceContexts.size()) {
-            val context = handler.inputDeviceContexts.valueAt(i)
-            if (context.controllerNumber == controllerNumber) {
-                return context
-            }
+        for (context in handler.inputDeviceContextSnapshot) {
+            if (context.assignedControllerNumber && context.controllerNumber == controllerNumber) return context
         }
 
         // 控制器0的默认上下文回退
@@ -183,21 +171,9 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
     }
 
     private fun updateContextWithGyroData(context: GenericControllerContext, mappedX: Short, mappedY: Short) {
-        context.gyroRightStickX = mappedX
-        context.gyroRightStickY = mappedY
-
-        // 如果陀螺仪到右摇杆映射启用且hold状态激活，则应用融合
-        // The own-flag check short-circuits the cross-context scan on the common path.
-        if (isRightStickMode &&
-            (context.gyroHoldActive || isGyroHoldActiveFor(context.controllerNumber))
-        ) {
-            // 按轴叠加并限幅（物理值应用EPS去噪）
-            val px = ControllerHandler.denoisePhys(context.physRightStickX)
-            val py = ControllerHandler.denoisePhys(context.physRightStickY)
-            context.rightStickX = ControllerHandler.clampShortToStickRange(px + context.gyroRightStickX)
-            context.rightStickY = ControllerHandler.clampShortToStickRange(py + context.gyroRightStickY)
-            handler.sendControllerInputPacket(context)
-        }
+        if (!isRightStickMode || !isGyroHoldActiveFor(context.controllerNumber)) return
+        context.rightStick.setGyro(mappedX, mappedY)
+        handler.sendControllerInputPacket(context)
     }
 
     val assistantMode: GyroAssistantMode
@@ -226,28 +202,23 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
             gyroMouseRemainY = 0f
             gyroMouseLastTimestamp = 0
 
-            if (mode == GyroAssistantMode.OFF) {
-                clearAllGyroStates()
-            } else {
-                recomputeGyroHoldForAllContexts()
-            }
+            recomputeGyroHoldForAllContexts()
         }
         applySource(resolveSource())
     }
 
-    /** Publish physical-only right-stick state for every context that was fusing gyro. */
-    private fun flushRightStickFusion() {
-        for (c in allGyroContexts()) {
-            val wasFusing = c.gyroHoldActive
-            c.gyroRightStickX = 0
-            c.gyroRightStickY = 0
-            c.gyroHoldActive = false
-            if (wasFusing) {
-                c.rightStickX = c.physRightStickX
-                c.rightStickY = c.physRightStickY
-                handler.sendControllerInputPacket(c)
-            }
+    /**
+     * The trigger and gyro can belong to different devices sharing a slot. Clear every
+     * contribution before publishing, since each packet merges the entire slot.
+     * Called under the controller input lock.
+     */
+    private fun flushRightStickFusion(slot: Short? = null) {
+        val changed = allGyroContexts().filter {
+            (slot == null || it.controllerNumber == slot) && it.rightStick.clearGyro()
         }
+        changed.filter { it.assignedControllerNumber }
+            .distinctBy { it.controllerNumber to it.mouseEmulationActive }
+            .forEach(handler::sendControllerInputPacket)
     }
 
     /**
@@ -700,19 +671,9 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
     private fun allGyroContexts(): List<GenericControllerContext> {
         val contexts = mutableListOf<GenericControllerContext>()
         contexts.addAll(handler.driverControllerContexts.values)
-        for (i in 0 until handler.inputDeviceContexts.size()) {
-            contexts.add(handler.inputDeviceContexts.valueAt(i))
-        }
+        contexts.addAll(handler.inputDeviceContextSnapshot)
         contexts.add(handler.defaultContext)
         return contexts
-    }
-
-    fun clearAllGyroStates() {
-        for (c in allGyroContexts()) {
-            c.gyroRightStickX = 0
-            c.gyroRightStickY = 0
-            c.gyroHoldActive = false
-        }
     }
 
     /**
@@ -737,9 +698,10 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
         return false
     }
 
-    fun recomputeGyroHoldForAllContexts() {
+    private fun recomputeGyroHoldForAllContexts() {
         for (c in allGyroContexts()) {
-            c.gyroHoldActive = computeHoldFromAnalog(
+            updateAnalogHold(
+                c,
                 (c.leftTrigger.toInt() and 0xFF) / 255.0f,
                 (c.rightTrigger.toInt() and 0xFF) / 255.0f
             )
@@ -758,45 +720,31 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
     val isAssistantEnabled: Boolean
         get() = assistantMode != GyroAssistantMode.OFF
 
-    /** Hold state implied by analog trigger positions; false whenever no assistant is active. */
-    fun computeHoldFromAnalog(leftTrigger: Float, rightTrigger: Float): Boolean =
-        isAssistantEnabled && computeAnalogActivation(leftTrigger, rightTrigger)
-
-    fun updateGyroHoldFromDigital(context: GenericControllerContext, keyCode: Int, isDown: Boolean) {
-        if (!isAssistantEnabled) {
-            context.gyroHoldActive = false
-            return
-        }
-        if (handler.prefConfig.gyroActivationKeyCode == GYRO_ACTIVATION_ALWAYS) {
+    fun updateAnalogHold(context: GenericControllerContext, leftTrigger: Float, rightTrigger: Float) {
+        if (isAssistantEnabled && computeAnalogActivation(leftTrigger, rightTrigger)) {
             context.gyroHoldActive = true
-            return
-        }
-        if (keyCode == handler.prefConfig.gyroActivationKeyCode) {
-            val was = context.gyroHoldActive
-            context.gyroHoldActive = isDown
-            if (was && !isDown) {
-                onGyroHoldDeactivated(context)
-            }
+        } else {
+            releaseHold(context)
         }
     }
 
-    /**
-     * Flush residual gyro influence. Pass [restorePhysicalStick] = false when the caller has
-     * already written the physical stick values into [context].
-     */
-    fun onGyroHoldDeactivated(
-        context: GenericControllerContext,
-        restorePhysicalStick: Boolean = true
-    ) {
-        context.gyroRightStickX = 0
-        context.gyroRightStickY = 0
-        // In mouse mode there's no right-stick data to flush; skip the controller packet
-        if (isMouseMode) return
-        if (restorePhysicalStick) {
-            context.rightStickX = context.physRightStickX
-            context.rightStickY = context.physRightStickY
+    fun updateGyroHoldFromDigital(context: GenericControllerContext, keyCode: Int, isDown: Boolean) {
+        val activation = handler.prefConfig.gyroActivationKeyCode
+        when {
+            !isAssistantEnabled -> releaseHold(context)
+            activation == GYRO_ACTIVATION_ALWAYS -> context.gyroHoldActive = true
+            activation == keyCode -> if (isDown) context.gyroHoldActive = true else releaseHold(context)
         }
-        handler.sendControllerInputPacket(context)
+    }
+
+    fun releaseHold(context: GenericControllerContext) {
+        if (!context.gyroHoldActive) return
+        handler.withControllerInputLock {
+            context.gyroHoldActive = false
+            if (isRightStickMode && !isGyroHoldActiveFor(context.controllerNumber)) {
+                flushRightStickFusion(context.controllerNumber)
+            }
+        }
     }
 
     /** Hand-rolled rather than using [allGyroContexts]: this runs once per gyro sample. */

@@ -157,21 +157,6 @@ class ControllerHandler(
         }
 
         @JvmStatic
-        fun clampShortToStickRange(v: Int): Short {
-            if (v > 0x7FFE) return 0x7FFE.toShort()
-            if (v < -0x7FFE) return (-0x7FFE).toShort()
-            return v.toShort()
-        }
-
-        // Treat very small physical stick values as 0 to avoid jitter when summing
-        private const val PHYS_EPSILON: Short = 512 // ~1.6% of full scale
-
-        @JvmStatic
-        fun denoisePhys(v: Short): Short {
-            return if (Math.abs(v.toInt()) <= PHYS_EPSILON) 0 else v
-        }
-
-        @JvmStatic
         fun getMotionRangeForJoystickAxis(dev: InputDevice, axis: Int): InputDevice.MotionRange? {
             // First get the axis for SOURCE_JOYSTICK
             var range = dev.getMotionRange(axis, InputDevice.SOURCE_JOYSTICK)
@@ -1179,8 +1164,8 @@ class ControllerHandler(
     private fun wheelStickAxes(context: GenericControllerContext): WheelStickAxes = WheelStickAxes(
         leftX = context.leftStickX.toFloat() / 32766f,
         leftY = hostStickYToWheelAxis(context.leftStickY),
-        rightX = context.rightStickX.toFloat() / 32766f,
-        rightY = hostStickYToWheelAxis(context.rightStickY)
+        rightX = context.rightStick.x.toFloat() / 32766f,
+        rightY = hostStickYToWheelAxis(context.rightStick.y)
     )
 
     /**
@@ -2273,8 +2258,8 @@ class ControllerHandler(
                     rightTrigger = maxByMagnitude(rightTrigger, context.rightTrigger)
                     leftStickX = maxByMagnitude(leftStickX, context.leftStickX)
                     leftStickY = maxByMagnitude(leftStickY, context.leftStickY)
-                    rightStickX = maxByMagnitude(rightStickX, context.rightStickX)
-                    rightStickY = maxByMagnitude(rightStickY, context.rightStickY)
+                    rightStickX = maxByMagnitude(rightStickX, context.rightStick.x)
+                    rightStickY = maxByMagnitude(rightStickY, context.rightStick.y)
                 }
             }
             for (context: GenericControllerContext in driverControllerContexts.values) {
@@ -2287,8 +2272,8 @@ class ControllerHandler(
                     rightTrigger = maxByMagnitude(rightTrigger, context.rightTrigger)
                     leftStickX = maxByMagnitude(leftStickX, context.leftStickX)
                     leftStickY = maxByMagnitude(leftStickY, context.leftStickY)
-                    rightStickX = maxByMagnitude(rightStickX, context.rightStickX)
-                    rightStickY = maxByMagnitude(rightStickY, context.rightStickY)
+                    rightStickX = maxByMagnitude(rightStickX, context.rightStick.x)
+                    rightStickY = maxByMagnitude(rightStickY, context.rightStick.y)
                 }
             }
             if (defaultContext.controllerNumber == controllerNumber) {
@@ -2297,8 +2282,8 @@ class ControllerHandler(
                 rightTrigger = maxByMagnitude(rightTrigger, defaultContext.rightTrigger)
                 leftStickX = maxByMagnitude(leftStickX, defaultContext.leftStickX)
                 leftStickY = maxByMagnitude(leftStickY, defaultContext.leftStickY)
-                rightStickX = maxByMagnitude(rightStickX, defaultContext.rightStickX)
-                rightStickY = maxByMagnitude(rightStickY, defaultContext.rightStickY)
+                rightStickX = maxByMagnitude(rightStickX, defaultContext.rightStick.x)
+                rightStickY = maxByMagnitude(rightStickY, defaultContext.rightStick.y)
             }
             if (controllerNumber.toInt() == 0 && prefConfig.screenDs5Touchpad && screenDs5TouchpadPressed) {
                 inputMap = inputMap or ControllerPacket.TOUCHPAD_FLAG
@@ -2548,6 +2533,13 @@ class ControllerHandler(
         // evaluates the deadzone.
     }
 
+    private fun updatePhysicalRightStick(context: GenericControllerContext, x: Float, y: Float) {
+        val vector = populateCachedVector(x, y)
+        handleDeadZone(vector, context.rightStickDeadzoneRadius)
+        context.rightStick.physicalX = (vector.x * 0x7FFE).toInt().toShort()
+        context.rightStick.physicalY = (-vector.y * 0x7FFE).toInt().toShort()
+    }
+
     private fun handleAxisSet(
         context: InputDeviceContext, lsX: Float, lsY: Float, rsX: Float,
         rsY: Float, lt: Float, rt: Float, hatX: Float, hatY: Float
@@ -2566,19 +2558,8 @@ class ControllerHandler(
             context.leftStickY = (-leftStickVector.y * 0x7FFE).toInt().toShort()
         }
 
-        // Handle physical right stick separately and then apply gyro fusion if needed
-        var physX: Short = 0
-        var physY: Short = 0
         if (context.rightStickXAxis != -1 && context.rightStickYAxis != -1) {
-            val rightStickVector = populateCachedVector(rsX, rsY)
-
-            handleDeadZone(rightStickVector, context.rightStickDeadzoneRadius)
-
-            physX = (rightStickVector.x * 0x7FFE).toInt().toShort()
-            physY = (-rightStickVector.y * 0x7FFE).toInt().toShort()
-            // cache physical right stick and apply EPS denoising
-            context.physRightStickX = denoisePhys(physX)
-            context.physRightStickY = denoisePhys(physY)
+            updatePhysicalRightStick(context, rsX, rsY)
         }
 
         if (context.leftTriggerAxis != -1 && context.rightTriggerAxis != -1) {
@@ -2612,21 +2593,7 @@ class ControllerHandler(
             context.rightTrigger = (rt * 0xFF).toInt().toByte()
         }
 
-        // Handle gyro hold activation edge detection for analog triggers
-        val wasHold = context.gyroHoldActive
-        context.gyroHoldActive = gyroManager.computeHoldFromAnalog(lt, rt)
-
-        // Apply gyro fusion to right stick if needed
-        if (gyroManager.isRightStickMode && context.gyroHoldActive) {
-            // 融合策略：按轴叠加并限幅
-            val gx = context.gyroRightStickX
-            val gy = context.gyroRightStickY
-            context.rightStickX = clampShortToStickRange(physX + gx)
-            context.rightStickY = clampShortToStickRange(physY + gy)
-        } else {
-            context.rightStickX = physX
-            context.rightStickY = physY
-        }
+        gyroManager.updateAnalogHold(context, lt, rt)
 
         val joyConDpad = context.joyCon?.dpad
         if (joyConDpad != null) {
@@ -2657,9 +2624,6 @@ class ControllerHandler(
 
         if (context.startGesture.state() == StartGestureReducer.State.WHEEL_VISIBLE) {
             handleSystemStartWheelAxes(context)
-        }
-        if (wasHold && !context.gyroHoldActive) {
-            gyroManager.onGyroHoldDeactivated(context, restorePhysicalStick = false)
         }
         if (context.isLocalInputCaptureActive()) {
             // A release report may still be outside the game deadzone. Keep it local even
@@ -3051,8 +3015,8 @@ class ControllerHandler(
         val speed = prefConfig.controllerMouseSpeedPercent
         val leftX = context.leftStickX
         val leftY = context.leftStickY
-        val rightX = context.physRightStickX
-        val rightY = context.physRightStickY
+        val rightX = ControllerRightStick.denoise(context.rightStick.physicalX)
+        val rightY = ControllerRightStick.denoise(context.rightStick.physicalY)
         when (prefConfig.analogStickForScrolling) {
             PreferenceConfiguration.AnalogStickForScrolling.LEFT -> {
                 motion.move(now, rightX, rightY, 0, 0, speed, conn::sendMouseMove)
@@ -3514,30 +3478,16 @@ class ControllerHandler(
         defaultContext.leftStickX = leftStickX
         defaultContext.leftStickY = leftStickY
 
-        // 更新物理右摇杆值（用于陀螺仪融合）
-        defaultContext.physRightStickX = rightStickX
-        defaultContext.physRightStickY = rightStickY
-
+        defaultContext.rightStick.physicalX = rightStickX
+        defaultContext.rightStick.physicalY = rightStickY
         defaultContext.leftTrigger = leftTrigger
         defaultContext.rightTrigger = rightTrigger
-
-        // 更新陀螺仪激活状态
-        val wasHold = defaultContext.gyroHoldActive
-        val leftTriggerFloat = (leftTrigger.toInt() and 0xFF) / 255.0f
-        val rightTriggerFloat = (rightTrigger.toInt() and 0xFF) / 255.0f
-        defaultContext.gyroHoldActive =
-            gyroManager.computeHoldFromAnalog(leftTriggerFloat, rightTriggerFloat)
-
-        if (wasHold && !defaultContext.gyroHoldActive) {
-            gyroManager.onGyroHoldDeactivated(defaultContext, restorePhysicalStick = false)
-        }
-
-        if (!gyroManager.isRightStickMode || !defaultContext.gyroHoldActive) {
-            defaultContext.rightStickX = rightStickX
-            defaultContext.rightStickY = rightStickY
-        }
-
         defaultContext.inputMap = buttonFlags
+        gyroManager.updateAnalogHold(
+            defaultContext,
+            (leftTrigger.toInt() and 0xFF) / 255f,
+            (rightTrigger.toInt() and 0xFF) / 255f
+        )
 
         sendControllerInputPacket(defaultContext)
     }
@@ -3727,10 +3677,7 @@ class ControllerHandler(
     private fun sendNeutralControllerState(context: GenericControllerContext) {
         motionSender.stopGyro(context.controllerNumber)
         context.performanceOverlayShortcutState.reset()
-        if (context.gyroHoldActive) {
-            context.gyroHoldActive = false
-            gyroManager.onGyroHoldDeactivated(context)
-        }
+        gyroManager.releaseHold(context)
         if (context is InputDeviceContext) {
             conn.sendControllerTouchEvent(
                 context.controllerNumber.toByte(),
@@ -3815,14 +3762,6 @@ class ControllerHandler(
 
         updatePerformanceShortcut(context, buttonFlags)
 
-        // Gyro hold activation via analog LT/RT thresholds when mapped to L2/R2
-        val wasHold = context.gyroHoldActive
-        context.gyroHoldActive = gyroManager.computeHoldFromAnalog(leftTrigger, rightTrigger)
-        if (wasHold && !context.gyroHoldActive) {
-            // Ensure we immediately stop any residual gyro influence
-            gyroManager.onGyroHoldDeactivated(context)
-        }
-
         val leftStickVector = populateCachedVector(leftStickX, leftStickY)
 
         handleDeadZone(leftStickVector, context.leftStickDeadzoneRadius)
@@ -3830,31 +3769,8 @@ class ControllerHandler(
         context.leftStickX = (leftStickVector.x * 0x7FFE).toInt().toShort()
         context.leftStickY = (-leftStickVector.y * 0x7FFE).toInt().toShort()
 
-        // Fuse physical right stick with gyro input to avoid jitter.
-        // Strategy: if gyro-hold is active, take the component with larger magnitude per-axis.
-        // Otherwise, use physical stick only.
-        val physX: Short
-        val physY: Short
-        run {
-            val rsv = populateCachedVector(rightStickX, rightStickY)
-            handleDeadZone(rsv, context.rightStickDeadzoneRadius)
-            physX = (rsv.x * 0x7FFE).toInt().toShort()
-            physY = (-rsv.y * 0x7FFE).toInt().toShort()
-            // cache physical right stick and apply EPS denoising
-            context.physRightStickX = denoisePhys(physX)
-            context.physRightStickY = denoisePhys(physY)
-        }
-
-        if (gyroManager.isRightStickMode && context.gyroHoldActive) {
-            // 融合策略：按轴叠加并限幅
-            val gx = context.gyroRightStickX
-            val gy = context.gyroRightStickY
-            context.rightStickX = clampShortToStickRange(physX + gx)
-            context.rightStickY = clampShortToStickRange(physY + gy)
-        } else {
-            context.rightStickX = physX
-            context.rightStickY = physY
-        }
+        updatePhysicalRightStick(context, rightStickX, rightStickY)
+        gyroManager.updateAnalogHold(context, leftTrigger, rightTrigger)
 
         if (leftTrigger <= context.triggerDeadzone) {
             leftTrigger = 0f
