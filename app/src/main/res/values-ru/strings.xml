@@ -489,7 +489,7 @@
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Минимальное число одновременных касаний в расширенном режиме. В режиме совместимости и в режиме тачпада нужно не менее трёх пальцев.</string>
     <string name="suffix_seekbar_keyboard_toggle_fingers_native_touch"> </string>
     <string name="title_checkbox_absolute_mouse_mode">Мышь рабочего стола</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Более естественное ускорение мыши для удалённого рабочего стола, но несовместимо со многими играми.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Вкл.: управление мышью более прямое. Отключите в играх с управлением камерой. Сочетание клавиш: Ctrl+Alt+Shift+M</string>
     <string name="title_optimize_hardware_touchpad">Тачпад планшета</string>
     <string name="summary_optimize_hardware_touchpad">Особая обработка поддерживаемых тачпадов клавиатур планшета. Доступно в сборках с root и без него.</string>
     <string name="title_hardware_touchpad_pointer_speed">Скорость указателя тачпада</string>
@@ -2352,4 +2352,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Добавлено: %1$d, обновлено: %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Улучшенный локальный захват мыши</string>
+    <string name="absolute_mouse_lock_summary">Мышь не вызывает жест «назад» и панель уведомлений. Ctrl+Alt+Shift+L переключает блокировку.</string>
+    <string name="absolute_mouse_lock_failed">Не удалось захватить мышь. Используется системный указатель.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Вкл.: управление мышью более прямое. Отключите в играх с управлением камерой. Сочетание клавиш: Ctrl+Alt+Shift+M</string>
 </resources>

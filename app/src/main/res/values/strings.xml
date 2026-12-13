@@ -560,8 +560,8 @@
     <string name="suffix_seekbar_keyboard_toggle_fingers_native_touch"> </string>
 
     <string name="title_checkbox_absolute_mouse_mode">Remote desktop mouse mode</string>
-    <string name="game_menu_external_mouse_desktop_summary">On: point to a desktop position. Off: capture the mouse for relative movement in games.</string>
-    <string name="summary_checkbox_absolute_mouse_mode">This can make mouse acceleration behave more naturally for remote desktop usage, but it is incompatible with many games.</string>
+    <string name="game_menu_external_mouse_desktop_summary">When on, the mouse feels more direct. Turn it off for games that steer the camera. Shortcut: Ctrl+Alt+Shift+M</string>
+    <string name="summary_checkbox_absolute_mouse_mode">When on, the mouse feels more direct. Turn it off for games that steer the camera. Shortcut: Ctrl+Alt+Shift+M</string>
     <string name="title_list_mouse_axis_correction">Mouse direction correction</string>
     <string name="summary_list_mouse_axis_correction">Rotate captured mouse movement before sending it to the host. Change this only if an Android device reports rotated mouse axes.</string>
     <string name="mouse_axis_correction_off">Off</string>
@@ -2714,4 +2714,7 @@ Tap again to replace it.</string>
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Added %1$d, updated %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Improved local mouse capture</string>
+    <string name="absolute_mouse_lock_summary">The mouse cannot trigger Android gestures or the notification shade. Ctrl+Alt+Shift+L toggles it.</string>
+    <string name="absolute_mouse_lock_failed">Mouse capture unavailable. Using the system pointer.</string>
 </resources>

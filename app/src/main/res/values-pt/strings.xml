@@ -88,7 +88,7 @@
     <string name="summary_checkbox_mouse_emulation">Segure o botão Start para mudar o gamepad ao modo de rato</string>
     <string name="summary_checkbox_flip_face_buttons">Inverte os botões A/B e X/Y dos gamepads e controles de ecrã</string>
     <string name="title_checkbox_absolute_mouse_mode">Modo de rato para área de trabalho remota</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Isso pode alterar a aceleração do rato para se comportar mais naturalmente para uso em desktop remoto, mas é incompatível com muitos jogos.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Ligado: o rato é mais direto. Desative em jogos que controlam a câmara. Atalho: Ctrl+Alt+Shift+M</string>
     <string name="category_on_screen_controls_settings">Configurações de Controles de Ecrã</string>
     <string name="title_checkbox_show_onscreen_controls">Mostrar controles no ecrã</string>
     <string name="summary_checkbox_show_onscreen_controls">Ativa o controle virtual no ecrã de toque</string>
@@ -829,4 +829,8 @@
     <string name="special_key_import_result">%1$d adicionadas, %2$d atualizadas</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">Início rápido: %1$s</string>
+    <string name="absolute_mouse_lock">Captura local do rato melhorada</string>
+    <string name="absolute_mouse_lock_summary">O rato não aciona o gesto de voltar nem a barra de notificações. Ctrl+Alt+Shift+L alterna o bloqueio.</string>
+    <string name="absolute_mouse_lock_failed">Não foi possível capturar o rato. Será usado o ponteiro do sistema.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Ligado: o rato é mais direto. Desative em jogos que controlam a câmara. Atalho: Ctrl+Alt+Shift+M</string>
 </resources>

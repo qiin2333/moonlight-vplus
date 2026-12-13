@@ -54,6 +54,15 @@ class TouchpadPointerSpeedTest {
         assertFloat(0.2f, nextRemainder)
     }
 
+    @Test
+    fun `fractional delta keeps its fraction and clamps the speed`() {
+        assertFloat(1.5f, TouchpadPointerSpeed.scaleFractionalDelta(3f, 50))
+        assertFloat(9f, TouchpadPointerSpeed.scaleFractionalDelta(3f, 300))
+        assertFloat(1.5f, TouchpadPointerSpeed.scaleFractionalDelta(3f, 1))
+        assertFloat(9f, TouchpadPointerSpeed.scaleFractionalDelta(3f, 900))
+        assertFloat(3f, TouchpadPointerSpeed.scaleFractionalDelta(3f, 100))
+    }
+
     private fun assertFloat(expected: Float, actual: Float) {
         assertEquals(expected.toDouble(), actual.toDouble(), 0.000001)
     }

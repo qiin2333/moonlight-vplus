@@ -151,12 +151,15 @@ class KeyboardInputHandler(private val game: Game) {
                 (down && nonModifierKeyCode != KeyEvent.KEYCODE_UNKNOWN)
             ) {
                 when (androidKeyCode) {
-                    KeyEvent.KEYCODE_Z, KeyEvent.KEYCODE_Q, KeyEvent.KEYCODE_C, KeyEvent.KEYCODE_M -> {
+                    KeyEvent.KEYCODE_Z, KeyEvent.KEYCODE_Q, KeyEvent.KEYCODE_C, KeyEvent.KEYCODE_M, KeyEvent.KEYCODE_L -> {
                         // A repeat may belong to a key that was already forwarded to the
                         // host; activating the shortcut here would swallow its release.
                         if (isRepeat) return@synchronized false
                         // Let the host keep Ctrl+Alt+Shift+M when the local shortcut is unavailable.
                         if (androidKeyCode == KeyEvent.KEYCODE_M && !game.prefConfig.supportsDesktopMouseMode) return@synchronized false
+                        if (androidKeyCode == KeyEvent.KEYCODE_L &&
+                            (!game.connected || !game.prefConfig.usesSystemMousePointer || !game.supportsAbsoluteMouseLock)
+                        ) return@synchronized false
                         specialKeyCode = androidKeyCode
                         specialKeyUsesAccessibility = origin == KeyOrigin.ACCESSIBILITY || accessibilityModifierFlags != 0
                         return@synchronized true
@@ -180,6 +183,11 @@ class KeyboardInputHandler(private val game: Game) {
                     }
                     KeyEvent.KEYCODE_Q -> game.finish()
                     KeyEvent.KEYCODE_C -> {
+                        if (game.absoluteMouseLocked) {
+                            game.cursorVisible = !game.cursorVisible
+                            game.cursorServiceManager.setLockedCursorVisible(game.cursorVisible)
+                            return@Runnable
+                        }
                         if (!game.grabbedInput) {
                             game.inputCaptureProvider.enableCapture()
                             game.grabbedInput = true
@@ -193,6 +201,7 @@ class KeyboardInputHandler(private val game: Game) {
                         }
                     }
                     KeyEvent.KEYCODE_M -> game.toggleExternalMouseDesktopMode()
+                    KeyEvent.KEYCODE_L -> game.setAbsoluteMouseLock(!game.absoluteMouseLockEnabled)
                 }
             }
             if (Looper.myLooper() == Looper.getMainLooper()) action.run() else handler.post(action)

@@ -81,25 +81,28 @@ open class AndroidNativePointerCaptureProvider(
             (eventSource == InputDevice.SOURCE_TOUCHPAD && targetView.hasPointerCapture())
     }
 
-    override fun getRelativeAxisX(event: MotionEvent): Float {
-        val axis = if (event.source == InputDevice.SOURCE_MOUSE_RELATIVE)
-            MotionEvent.AXIS_X else MotionEvent.AXIS_RELATIVE_X
-        var x = event.getAxisValue(axis)
+    private fun relativeAxisX(event: MotionEvent) =
+        if (event.source == InputDevice.SOURCE_MOUSE_RELATIVE) MotionEvent.AXIS_X else MotionEvent.AXIS_RELATIVE_X
+
+    private fun relativeAxisY(event: MotionEvent) =
+        if (event.source == InputDevice.SOURCE_MOUSE_RELATIVE) MotionEvent.AXIS_Y else MotionEvent.AXIS_RELATIVE_Y
+
+    override fun getRelativeAxisSamples(event: MotionEvent): List<Pair<Float, Float>> {
+        val axisX = relativeAxisX(event)
+        val axisY = relativeAxisY(event)
+        val samples = ArrayList<Pair<Float, Float>>(event.historySize + 1)
         for (i in 0 until event.historySize) {
-            x += event.getHistoricalAxisValue(axis, i)
+            samples.add(event.getHistoricalAxisValue(axisX, i) to event.getHistoricalAxisValue(axisY, i))
         }
-        return x
+        samples.add(event.getAxisValue(axisX) to event.getAxisValue(axisY))
+        return samples
     }
 
-    override fun getRelativeAxisY(event: MotionEvent): Float {
-        val axis = if (event.source == InputDevice.SOURCE_MOUSE_RELATIVE)
-            MotionEvent.AXIS_Y else MotionEvent.AXIS_RELATIVE_Y
-        var y = event.getAxisValue(axis)
-        for (i in 0 until event.historySize) {
-            y += event.getHistoricalAxisValue(axis, i)
-        }
-        return y
-    }
+    override fun getRelativeAxisX(event: MotionEvent): Float =
+        getRelativeAxisSamples(event).fold(0f) { sum, sample -> sum + sample.first }
+
+    override fun getRelativeAxisY(event: MotionEvent): Float =
+        getRelativeAxisSamples(event).fold(0f) { sum, sample -> sum + sample.second }
 
     override fun onInputDeviceAdded(deviceId: Int) {
         if (!targetView.hasPointerCapture() && hasCaptureCompatibleInputDevice()) {

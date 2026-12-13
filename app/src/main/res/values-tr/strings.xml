@@ -169,7 +169,7 @@
     <string name="title_checkbox_stretch_video">Videoyu tam ekrana genişlet</string>
     <string name="summary_checkbox_usb_bind_all">Yerel Xbox oyun kumandası desteği mevcut olsa bile desteklenen tüm oyun kumandaları için Moonlight\'ın USB sürücüsünü kullan</string>
     <string name="summary_checkbox_flip_face_buttons">Oyun kumandaları ve ekran kontrolleri için A/B ve X/Y yüz düğmelerini değiştirir</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Bu fare hızlandırmanın uzak masaüstü kullanımı için daha doğal davranmasını sağlayabilir, ancak birçok oyunla uyumsuzdur.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Açık: fare daha doğrudan. Kamerayı yönlendiren oyunlarda kapatın. Kısayol: Ctrl+Alt+Shift+M</string>
     <string name="title_screen_combination_mode">Ekran birleşimi</string>
     <string name="summary_screen_combination_mode">Foundation Sunshine ekran denetimi</string>
     <string name="screen_combination_mode_dialog_subtitle">Foundation Sunshine ekran denetimi için geçerlidir</string>
@@ -344,8 +344,12 @@
     <string name="special_key_import_result">%1$d eklendi, %2$d güncellendi</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">Hızlı başlat: %1$s</string>
+    <string name="absolute_mouse_lock">Gelişmiş yerel fare yakalama</string>
+    <string name="absolute_mouse_lock_summary">Fare geri hareketini veya bildirim çubuğunu tetiklemez. Ctrl+Alt+Shift+L kilidi açıp kapatır.</string>
+    <string name="absolute_mouse_lock_failed">Fare kilitlenemedi. Sistem işaretçisi kullanılıyor.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Çoklu parmak klavye kısayolu</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Android ekran klavyesini göstermek veya gizlemek için akışa aynı anda birkaç parmakla dokunun. Doğrudan dokunma ve dokunmatik yüzey modlarında çalışır.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Klavye hareketi parmak sayısı</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Gelişmiş dokunma modunda gereken en az eşzamanlı parmak sayısı. Uyumluluk dokunma ve dokunmatik yüzey modları her zaman üç veya daha fazla parmak kullanır.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Açık: fare daha doğrudan. Kamerayı yönlendiren oyunlarda kapatın. Kısayol: Ctrl+Alt+Shift+M</string>
 </resources>

@@ -328,8 +328,13 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Adăugate: %1$d, actualizate: %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Capturare locală a mouse-ului îmbunătățită</string>
+    <string name="absolute_mouse_lock_summary">Mouse-ul nu declanșează gestul înapoi sau bara de notificări. Ctrl+Alt+Shift+L comută blocarea.</string>
+    <string name="absolute_mouse_lock_failed">Mouse-ul nu a putut fi capturat. Se folosește indicatorul sistemului.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Scurtătură tastatură multi-deget</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Atingeți cu mai multe degete simultan pe flux pentru a afișa sau ascunde tastatura pe ecran Android. Funcționează în modurile atingere directă și touchpad.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Număr de degete pentru gestul tastaturii</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Numărul minim de degete simultane în modul de atingere îmbunătățit. Modurile atingere compatibilă și touchpad folosesc întotdeauna trei sau mai multe degete.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Activat: mouse-ul este mai direct. Dezactivează în jocurile care controlează camera. Comandă rapidă: Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_external_mouse_desktop_summary">Activat: mouse-ul este mai direct. Dezactivează în jocurile care controlează camera. Comandă rapidă: Ctrl+Alt+Shift+M</string>
 </resources>

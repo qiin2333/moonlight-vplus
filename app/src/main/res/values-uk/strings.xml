@@ -237,7 +237,7 @@
     <string name="summary_setup_guide">Переглянути інструкцію, як налаштувати ігровий ПК для стрімінгу</string>
     <string name="pacing_balanced_alt">Обмежити вихідний FPS (до частоти оновлення екрана)</string>
     <string name="title_checkbox_enable_audiofx">Увімкнення підтримки системного еквалайзера</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Це може зробити прискорення миші більш природним під час використання віддаленого робочого столу, але воно несумісне з багатьма іграми.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Увімк.: керування мишею більш безпосереднє. Вимкніть в іграх з керуванням камерою. Сполучення клавіш: Ctrl+Alt+Shift+M</string>
     <string name="title_checkbox_reduce_refresh_rate">Дозволити зниження частоти оновлення</string>
     <string name="category_help">Допомога</string>
     <string name="summary_privacy_policy">Переглянути політику конфіденційності Moonlight</string>
@@ -441,8 +441,12 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Додано: %1$d, оновлено: %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Покращене локальне захоплення миші</string>
+    <string name="absolute_mouse_lock_summary">Миша не викликає жест «назад» і панель сповіщень. Ctrl+Alt+Shift+L перемикає блокування.</string>
+    <string name="absolute_mouse_lock_failed">Не вдалося захопити мишу. Використовується системний вказівник.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Багатопальцевий жест клавіатури</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Торкніться потоку кількома пальцями одночасно, щоб показати або приховати екранну клавіатуру Android. Працює в режимах прямого дотику та сенсорної панелі.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Кількість пальців для жесту клавіатури</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Мінімальна кількість одночасних пальців у режимі розширеного дотику. Режими сумісного дотику та сенсорної панелі завжди використовують три або більше пальців.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Увімк.: керування мишею більш безпосереднє. Вимкніть в іграх з керуванням камерою. Сполучення клавіш: Ctrl+Alt+Shift+M</string>
 </resources>

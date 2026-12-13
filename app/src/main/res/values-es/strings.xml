@@ -217,7 +217,7 @@
     <string name="summary_checkbox_touchscreen_trackpad">Si está activo, la pantalla táctil funcionará como panel táctil. Si está desactivado, la pantalla táctil directamente controlará el cursor del ratón.</string>
     <string name="summary_seekbar_deadzone">Nota: Algunos juegos pueden forzar una zona muerta mayor a la que Moonlight esta configurada a usar.</string>
     <string name="title_checkbox_flip_face_buttons">Invertir botones frontales</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Esto puede hacer que la aceleración de mouse se comporte mas natural para uso de escritorio remoto, pero es incompatible con muchos juegos.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Activado: el ratón es más directo. Desactívalo en juegos que controlan la cámara. Atajo: Ctrl+Alt+Shift+M</string>
     <string name="title_checkbox_enable_audiofx">Activar el soporte para ecualizador de sistema</string>
     <string name="title_checkbox_usb_bind_all">Sobrescribir el soporte nativo del control de Xbox</string>
     <string name="summary_checkbox_flip_face_buttons">Invertir botones frontales A/B y X/Y para los mandos y los botones sobre la pantalla</string>
@@ -684,4 +684,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d añadidas, %2$d actualizadas</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Captura local del ratón mejorada</string>
+    <string name="absolute_mouse_lock_summary">El ratón no activa el gesto atrás ni la barra de notificaciones. Ctrl+Alt+Shift+L alterna el bloqueo.</string>
+    <string name="absolute_mouse_lock_failed">No se pudo capturar el ratón. Se usará el puntero del sistema.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Activado: el ratón es más directo. Desactívalo en juegos que controlan la cámara. Atajo: Ctrl+Alt+Shift+M</string>
 </resources>
