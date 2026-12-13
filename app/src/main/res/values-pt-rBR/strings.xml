@@ -413,4 +413,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d adicionadas, %2$d atualizadas</string>
     <!-- Special key panel: list edit hint -->
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Atalho de teclado multitoque</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Toque com vários dedos ao mesmo tempo na transmissão para mostrar ou ocultar o teclado na tela do Android. Funciona nos modos toque direto e touchpad.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Número de dedos para o gesto do teclado</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Número mínimo de dedos simultâneos no modo de toque aprimorado. Os modos de toque de compatibilidade e touchpad sempre usam três ou mais dedos.</string>
 </resources>

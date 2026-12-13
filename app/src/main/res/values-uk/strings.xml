@@ -441,4 +441,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Додано: %1$d, оновлено: %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Багатопальцевий жест клавіатури</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Торкніться потоку кількома пальцями одночасно, щоб показати або приховати екранну клавіатуру Android. Працює в режимах прямого дотику та сенсорної панелі.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Кількість пальців для жесту клавіатури</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Мінімальна кількість одночасних пальців у режимі розширеного дотику. Режими сумісного дотику та сенсорної панелі завжди використовують три або більше пальців.</string>
 </resources>

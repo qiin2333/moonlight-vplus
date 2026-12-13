@@ -314,4 +314,8 @@
     <string name="special_key_import_result">Добавени: %1$d, обновени: %2$d</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">Бързо стартиране: %1$s</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Мултитъч пряк път за клавиатура</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Докоснете едновременно с няколко пръста върху потока, за да покажете или скриете екранната клавиатура на Android. Работи в режимите за директно докосване и тъчпад.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Брой пръсти за жест на клавиатурата</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Минимален брой едновременни пръсти в режим на подобрено докосване. Режимите за съвместимо докосване и тъчпад винаги използват три или повече пръста.</string>
 </resources>

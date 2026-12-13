@@ -361,4 +361,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d ditambahkan, %2$d diperbarui</string>
     <!-- Special key panel: list edit hint -->
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Pintasan papan ketik multi-jari</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Ketuk dengan beberapa jari sekaligus pada streaming untuk menampilkan atau menyembunyikan papan ketik layar Android. Berfungsi di mode sentuh langsung dan touchpad.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Jumlah jari untuk gestur papan ketik</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Jumlah minimum jari secara bersamaan dalam mode sentuh yang ditingkatkan. Mode sentuh kompatibilitas dan touchpad selalu menggunakan tiga jari atau lebih.</string>
 </resources>

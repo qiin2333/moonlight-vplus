@@ -430,4 +430,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Lade till %1$d, uppdaterade %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Flerfingersgenväg för tangentbord</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Tryck med flera fingrar samtidigt på strömmen för att visa eller dölja Android-skärmtangentbordet. Fungerar i lägena direktpekning och pekplatta.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Antal fingrar för tangentbordsgester</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minsta antal samtidiga fingrar i förbättrat pekläge. Kompatibel pekning och pekplatteläge använder alltid tre eller fler fingrar.</string>
 </resources>

@@ -344,4 +344,8 @@
     <string name="special_key_import_result">%1$d eklendi, %2$d güncellendi</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">Hızlı başlat: %1$s</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Çoklu parmak klavye kısayolu</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Android ekran klavyesini göstermek veya gizlemek için akışa aynı anda birkaç parmakla dokunun. Doğrudan dokunma ve dokunmatik yüzey modlarında çalışır.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Klavye hareketi parmak sayısı</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Gelişmiş dokunma modunda gereken en az eşzamanlı parmak sayısı. Uyumluluk dokunma ve dokunmatik yüzey modları her zaman üç veya daha fazla parmak kullanır.</string>
 </resources>

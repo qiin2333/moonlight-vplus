@@ -310,4 +310,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d נוספו, %2$d עודכנו</string>
     <!-- Special key panel: list edit hint -->
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">קיצור מקלדת רב-אצבעי</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">הקש במספר אצבעות בו-זמנית על השידור כדי להציג או להסתיר את מקלדת המסך של Android. פועל במצבי מגע ישיר ומשטח מגע.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">מספר אצבעות למחוות מקלדת</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">מספר האצבעות המינימלי בו-זמנית במצב מגע משופר. מצבי מגע תואם ומשטח מגע משתמשים תמיד בשלוש אצבעות או יותר.</string>
 </resources>
