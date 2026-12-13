@@ -764,11 +764,12 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
 
     /** Hand-rolled rather than using [allGyroContexts]: this runs once per gyro sample. */
     fun isGyroHoldActiveFor(controllerNumber: Short): Boolean {
+        // A new device's placeholder number must not activate player one's gyro.
         for (c in handler.driverControllerContexts.values) {
-            if (c.controllerNumber == controllerNumber && c.gyroHoldActive) return true
+            if (c.assignedControllerNumber && c.controllerNumber == controllerNumber && c.gyroHoldActive) return true
         }
         for (c in handler.inputDeviceContextSnapshot) {
-            if (c.controllerNumber == controllerNumber && c.gyroHoldActive) return true
+            if (c.assignedControllerNumber && c.controllerNumber == controllerNumber && c.gyroHoldActive) return true
         }
         return handler.defaultContext.controllerNumber == controllerNumber &&
             handler.defaultContext.gyroHoldActive

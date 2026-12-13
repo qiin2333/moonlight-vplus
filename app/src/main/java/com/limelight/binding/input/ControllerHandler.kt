@@ -3701,11 +3701,6 @@ class ControllerHandler(
         rightStickX: Float, rightStickY: Float,
         leftTrigger: Float, rightTrigger: Float
     ) {
-        @Suppress("NAME_SHADOWING")
-        var leftTrigger = leftTrigger
-        @Suppress("NAME_SHADOWING")
-        var rightTrigger = rightTrigger
-
         val context = driverControllerContexts[controllerId] ?: return
         if (!isContextUsable(context)) return
         val shortcutUpdate = context.shortcutState.onButtonSnapshot(
@@ -3762,30 +3757,27 @@ class ControllerHandler(
 
         updatePerformanceShortcut(context, buttonFlags)
 
-        val leftStickVector = populateCachedVector(leftStickX, leftStickY)
+        // A key change reads the stored triggers to rebuild holds. Publish one complete
+        // report under the same lock, including any packet sent by the last release.
+        synchronized(arrivalMetadataLock) {
+            if (!isContextUsable(context)) return
+            val leftStickVector = populateCachedVector(leftStickX, leftStickY)
+            handleDeadZone(leftStickVector, context.leftStickDeadzoneRadius)
+            context.leftStickX = (leftStickVector.x * 0x7FFE).toInt().toShort()
+            context.leftStickY = (-leftStickVector.y * 0x7FFE).toInt().toShort()
+            updatePhysicalRightStick(context, rightStickX, rightStickY)
 
-        handleDeadZone(leftStickVector, context.leftStickDeadzoneRadius)
+            val lt = if (leftTrigger <= context.triggerDeadzone) 0f else leftTrigger
+            val rt = if (rightTrigger <= context.triggerDeadzone) 0f else rightTrigger
+            context.leftTrigger = (lt * 0xFF).toInt().toByte()
+            context.rightTrigger = (rt * 0xFF).toInt().toByte()
+            context.inputMap = buttonFlags
+            gyroManager.updateAnalogHold(context, lt, rt)
 
-        context.leftStickX = (leftStickVector.x * 0x7FFE).toInt().toShort()
-        context.leftStickY = (-leftStickVector.y * 0x7FFE).toInt().toShort()
-
-        updatePhysicalRightStick(context, rightStickX, rightStickY)
-        gyroManager.updateAnalogHold(context, leftTrigger, rightTrigger)
-
-        if (leftTrigger <= context.triggerDeadzone) {
-            leftTrigger = 0f
+            if (!isControllerLocallyCaptured(context.controllerNumber)) {
+                sendControllerInputPacketLocked(context)
+            }
         }
-        if (rightTrigger <= context.triggerDeadzone) {
-            rightTrigger = 0f
-        }
-
-        context.leftTrigger = (leftTrigger * 0xFF).toInt().toByte()
-        context.rightTrigger = (rightTrigger * 0xFF).toInt().toByte()
-
-        context.inputMap = buttonFlags
-
-        sendControllerInputPacket(context)
-
     }
 
     private fun updatePerformanceShortcut(
@@ -3924,7 +3916,11 @@ class ControllerHandler(
                     gyroManager.applyGyroToMouse(z / 57.2957795f, x / 57.2957795f, System.nanoTime())
                     return false
                 }
-                if (gyroManager.isRightStickMode && context.gyroHoldActive) {
+                // Another device can keep the slot active after this pad releases its
+                // trigger. Its next sample, including zero, must replace the previous one.
+                if (gyroManager.isRightStickMode && context.assignedControllerNumber &&
+                    gyroManager.isGyroHoldActiveFor(context.controllerNumber)
+                ) {
                     motionSender.pauseGyro(context.controllerNumber)
                     // x=pitch, y=roll, z=yaw — pass yaw as X and pitch as Y to match
                     // the same axis convention used in the device sensor listener (gz, gx)
