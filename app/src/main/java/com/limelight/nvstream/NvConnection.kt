@@ -674,13 +674,13 @@ open class NvConnection(
         }
     }
 
-    fun sendMouseButtonDown(mouseButton: Byte) {
+    open fun sendMouseButtonDown(mouseButton: Byte) {
         if (!isMonkey) {
             MoonBridge.sendMouseButton(MouseButtonPacket.PRESS_EVENT, mouseButton)
         }
     }
 
-    fun sendMouseButtonUp(mouseButton: Byte) {
+    open fun sendMouseButtonUp(mouseButton: Byte) {
         if (!isMonkey) {
             MoonBridge.sendMouseButton(MouseButtonPacket.RELEASE_EVENT, mouseButton)
         }
@@ -741,7 +741,7 @@ open class NvConnection(
         }
     }
 
-    fun sendTouchEvent(
+    open fun sendTouchEvent(
         eventType: Byte, pointerId: Int, x: Float, y: Float, pressureOrDistance: Float,
         contactAreaMajor: Float, contactAreaMinor: Float, rotation: Short
     ): Int {

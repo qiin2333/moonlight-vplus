@@ -3341,6 +3341,15 @@ class GameMenu(
             inlineControl = InlineControl.Toggle(game.getisTouchOverrideEnabled())
         ))
 
+        normalOptions.add(MenuOption(
+            label = getString(R.string.game_menu_reset_pan_zoom),
+            isWithGameFocus = false,
+            runnable = Runnable { game.resetPanZoom() },
+            iconKey = "game_menu_pan_zoom",
+            isShowIcon = true,
+            isKeepDialog = true
+        ))
+
         // 王冠功能
         val crownEnabled = game.isCrownFeatureEnabled
         normalOptions.add(MenuOption(

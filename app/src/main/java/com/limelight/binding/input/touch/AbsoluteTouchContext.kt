@@ -176,6 +176,8 @@ class AbsoluteTouchContext(
             }
         } else if (actionIndex == 1) {
             conn.sendMouseHighResScroll(((eventY - lastTouchLocationY) * SCROLL_SPEED_FACTOR).toShort())
+            // Horizontal wheel polarity is opposite to vertical wheel polarity.
+            conn.sendMouseHighResHScroll(((lastTouchLocationX - eventX) * SCROLL_SPEED_FACTOR).toShort())
         }
 
         lastTouchLocationX = eventX
@@ -185,16 +187,20 @@ class AbsoluteTouchContext(
     }
 
     override fun cancelTouch() {
+        if (cancelled) return
         cancelled = true
 
         cancelLongPressTimer()
         cancelTapDownTimer()
+        handler.removeCallbacks(leftButtonUpRunnable)
 
         if (confirmedLongPress) {
             conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT)
         } else if (confirmedTap) {
             conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT)
         }
+        confirmedLongPress = false
+        confirmedTap = false
     }
 
     override fun isCancelled(): Boolean = cancelled

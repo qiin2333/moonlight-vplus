@@ -9,12 +9,13 @@ object TouchpadInputPreferences {
     const val SENSITIVITY = "touch_sense"
     const val SCROLL_SPEED = "touchpad_scroll_speed_percent"
     const val WHEEL_SPEED = "mouse_wheel_speed"
+    const val DEFAULT_SENSITIVITY = 200
     val PORTABLE_KEYS = setOf(SENSITIVITY, SCROLL_SPEED, WHEEL_SPEED)
 
     fun read(context: Context): TouchpadInputValues {
         val prefs = context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
         return TouchpadInputValues(
-            prefs.getInt(SENSITIVITY, 100).coerceIn(1, 1000),
+            prefs.getInt(SENSITIVITY, DEFAULT_SENSITIVITY).coerceIn(1, 1000),
             prefs.getInt(SCROLL_SPEED, 100).coerceIn(1, 500),
             prefs.getInt(WHEEL_SPEED, 20).coerceIn(1, 100)
         )
@@ -30,7 +31,7 @@ object TouchpadInputPreferences {
 }
 
 data class TouchpadInputValues(
-    val sensitivity: Int = 100,
+    val sensitivity: Int = TouchpadInputPreferences.DEFAULT_SENSITIVITY,
     val scrollSpeed: Int = 100,
     val wheelSpeed: Int = 20
 )

@@ -21,6 +21,7 @@ import com.limelight.binding.input.advance_setting.config.PageConfigController
 import com.limelight.binding.input.advance_setting.element.Element
 import com.limelight.utils.ConfigurationSyncScheduler
 import com.limelight.utils.MathUtils
+import com.limelight.preferences.TouchpadInputPreferences
 import java.lang.reflect.Type
 import java.util.regex.Pattern
 
@@ -301,7 +302,7 @@ class SuperConfigDatabaseHelper(context: Context?) :
             put(PageConfigController.COLUMN_STRING_CONFIG_NAME, name.trim())
             put(PageConfigController.COLUMN_BOOLEAN_TOUCH_ENABLE, true.toString())
             put(PageConfigController.COLUMN_BOOLEAN_TOUCH_MODE, true.toString())
-            put(PageConfigController.COLUMN_INT_TOUCH_SENSE, 100)
+            put(PageConfigController.COLUMN_INT_TOUCH_SENSE, TouchpadInputPreferences.DEFAULT_SENSITIVITY)
         }
         var id: Long? = null
         val committed = writeConfigTransaction {
