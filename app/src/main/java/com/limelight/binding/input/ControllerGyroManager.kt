@@ -75,7 +75,7 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
                 gyroMouseLastTimestamp = 0
                 gyroMouseRemainX = 0f
                 gyroMouseRemainY = 0f
-                flushRightStickFusion(0)
+                flushRightStickFusion { it.toInt() == 0 }
             }
             field = value
         }
@@ -185,12 +185,19 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
     val isMouseMode: Boolean
         get() = assistantMode == GyroAssistantMode.MOUSE
 
+    fun setActivationKey(keyCode: Int) {
+        handler.withControllerInputLock {
+            handler.prefConfig.gyroActivationKeyCode = keyCode
+            recomputeGyroHoldForAllContexts()
+        }
+    }
+
     fun setAssistantMode(mode: GyroAssistantMode) {
         handler.withControllerInputLock {
             val previousMode = assistantMode
             if (previousMode == GyroAssistantMode.RIGHT_STICK && mode != previousMode) {
                 // Otherwise the host keeps the last fused deflection until some other axis event.
-                flushRightStickFusion()
+                flushRightStickFusion { true }
             }
 
             beginNewSourceLifecycle()
@@ -212,12 +219,15 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
      * contribution before publishing, since each packet merges the entire slot.
      * Called under the controller input lock.
      */
-    private fun flushRightStickFusion(slot: Short? = null) {
-        val changed = allGyroContexts().filter {
-            (slot == null || it.controllerNumber == slot) && it.rightStick.clearGyro()
+    private inline fun flushRightStickFusion(shouldClear: (Short) -> Boolean) {
+        val changed = mutableListOf<GenericControllerContext>()
+        for (context in allGyroContexts()) {
+            if (!shouldClear(context.controllerNumber)) continue
+            if (context.rightStick.clearGyro() && context.assignedControllerNumber) {
+                changed.add(context)
+            }
         }
-        changed.filter { it.assignedControllerNumber }
-            .distinctBy { it.controllerNumber to it.mouseEmulationActive }
+        changed.distinctBy { it.controllerNumber to it.mouseEmulationActive }
             .forEach(handler::sendControllerInputPacket)
     }
 
@@ -569,7 +579,7 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
             val mode = assistantMode
             if (mode != GyroAssistantMode.OFF) {
                 LimeLog.info("Sensors re-enabled, restoring gyro assistant: $mode")
-                recomputeGyroHoldForAllContexts()
+                handler.withControllerInputLock { recomputeGyroHoldForAllContexts() }
                 applySource(resolveSource())
                 return@runOnMainThread
             }
@@ -699,16 +709,21 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
     }
 
     private fun recomputeGyroHoldForAllContexts() {
+        // A key change can move the hold between devices in the same slot. Decide
+        // which slots lost their last hold only after updating every device.
         for (c in allGyroContexts()) {
-            updateAnalogHold(
-                c,
+            c.gyroHoldActive = computeAnalogHold(
                 (c.leftTrigger.toInt() and 0xFF) / 255.0f,
                 (c.rightTrigger.toInt() and 0xFF) / 255.0f
             )
         }
+        if (isRightStickMode) {
+            flushRightStickFusion { !isGyroHoldActiveFor(it) }
+        }
     }
 
-    private fun computeAnalogActivation(leftTrigger: Float, rightTrigger: Float): Boolean {
+    private fun computeAnalogHold(leftTrigger: Float, rightTrigger: Float): Boolean {
+        if (!isAssistantEnabled) return false
         return when (handler.prefConfig.gyroActivationKeyCode) {
             GYRO_ACTIVATION_ALWAYS -> true
             KeyEvent.KEYCODE_BUTTON_L2 -> leftTrigger >= TRIGGER_ACTIVATE_THRESHOLD
@@ -721,7 +736,7 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
         get() = assistantMode != GyroAssistantMode.OFF
 
     fun updateAnalogHold(context: GenericControllerContext, leftTrigger: Float, rightTrigger: Float) {
-        if (isAssistantEnabled && computeAnalogActivation(leftTrigger, rightTrigger)) {
+        if (computeAnalogHold(leftTrigger, rightTrigger)) {
             context.gyroHoldActive = true
         } else {
             releaseHold(context)
@@ -742,7 +757,7 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
         handler.withControllerInputLock {
             context.gyroHoldActive = false
             if (isRightStickMode && !isGyroHoldActiveFor(context.controllerNumber)) {
-                flushRightStickFusion(context.controllerNumber)
+                flushRightStickFusion { it == context.controllerNumber }
             }
         }
     }

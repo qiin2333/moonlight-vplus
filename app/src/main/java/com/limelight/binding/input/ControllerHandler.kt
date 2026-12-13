@@ -4365,6 +4365,9 @@ class ControllerHandler(
     fun setGyroAssistantMode(mode: GyroAssistantMode) =
         gyroManager.setAssistantMode(mode)
 
+    fun setGyroActivationKey(keyCode: Int) =
+        gyroManager.setActivationKey(keyCode)
+
     fun getGyroAssistantMode(): GyroAssistantMode = gyroManager.assistantMode
 
     fun onSensorsReenabled() =
