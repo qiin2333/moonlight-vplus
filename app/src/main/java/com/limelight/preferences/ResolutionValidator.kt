@@ -20,6 +20,9 @@ object ResolutionValidator {
 
     fun isEven(value: Int): Boolean = value % 2 == 0
 
+    /** Invalid legacy scales mean no scaling; preserve every positive scale. */
+    internal fun normalizeScale(scale: Int): Int = if (scale > 0) scale else 100
+
     fun parseResolution(resolution: String): Resolution? {
         return try {
             val parts = resolution.split("x")

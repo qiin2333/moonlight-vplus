@@ -6,6 +6,8 @@ import kotlinx.coroutines.flow.asStateFlow
 internal class EasyTierSessions {
     private val current = MutableStateFlow<Long?>(null)
     val requested = current.asStateFlow()
+    private val failedOwner = MutableStateFlow<Long?>(null)
+    val failedStop = failedOwner.asStateFlow()
     private var sequence = 0L
     private var closeSession: (() -> Boolean)? = null
 
@@ -24,13 +26,19 @@ internal class EasyTierSessions {
         if (token != null && current.value == token) {
             closeSession = null
             current.value = null
+            failedOwner.value = null
         }
+    }
+
+    // Cleanup may also run directly from the VPN lifecycle, without a user stop request.
+    fun completeStop(token: Long?, stopped: Boolean): Boolean {
+        if (stopped) finish(token)
+        else if (token != null && current.value == token) failedOwner.value = token
+        return stopped
     }
 
     fun stop(token: Long? = current.value): Boolean {
         if (token == null || token != current.value) return true
-        if (closeSession?.invoke() == false) return false
-        finish(token)
-        return true
+        return completeStop(token, closeSession?.invoke() != false)
     }
 }
