@@ -158,4 +158,8 @@
     <string name="special_key_import_result">%1$d زیادکران، %2$d نوێکرانهوە</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">دەستپێکردنی خێرا: %1$s</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">قەدبڕی تەختەکلیل بە چەند پەنجە</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">بە چەند پەنجەیەک پێکەوە لەسەر پەخشەکە دەست لێبدە بۆ پیشاندان یان شاردنەوەی تەختەکلیلی سەر شاشەی Android. لە دۆخەکانی دەستلێدانی ڕاستەوخۆ و تەچپاددا کاردەکات.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">ژمارەی پەنجەکان بۆ ئاماژەی تەختەکلیل</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">کەمترین ژمارەی پەنجەی هاوکات لە دۆخی دەستلێدانی پێشکەوتوودا. دۆخەکانی دەستلێدانی گونجاو و تەچپاد هەمیشە سێ پەنجە یان زیاتر بەکاردەهێنن.</string>
 </resources>

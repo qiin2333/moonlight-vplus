@@ -379,4 +379,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Đã thêm %1$d, cập nhật %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Phím tắt bàn phím đa ngón</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Chạm đồng thời bằng nhiều ngón tay lên luồng phát để hiện hoặc ẩn bàn phím trên màn hình Android. Hoạt động ở chế độ chạm trực tiếp và bàn di chuột.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Số ngón tay cho cử chỉ bàn phím</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Số ngón tay đồng thời tối thiểu trong chế độ chạm nâng cao. Chế độ chạm tương thích và bàn di chuột luôn sử dụng ba ngón tay trở lên.</string>
 </resources>

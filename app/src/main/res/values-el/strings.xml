@@ -361,4 +361,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Προστέθηκαν %1$d, ενημερώθηκαν %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Συντόμευση πληκτρολογίου πολλαπλής αφής</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Αγγίξτε ταυτόχρονα με πολλά δάχτυλα τη ροή για να εμφανίσετε ή να αποκρύψετε το πληκτρολόγιο οθόνης Android. Λειτουργεί στις λειτουργίες άμεσης αφής και επιφάνειας αφής.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Αριθμός δαχτύλων για χειρονομία πληκτρολογίου</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Ελάχιστος αριθμός ταυτόχρονων δαχτύλων στη λειτουργία βελτιωμένης αφής. Οι λειτουργίες συμβατής αφής και επιφάνειας αφής χρησιμοποιούν πάντα τρία ή περισσότερα δάχτυλα.</string>
 </resources>

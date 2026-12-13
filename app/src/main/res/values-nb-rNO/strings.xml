@@ -356,4 +356,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">La til %1$d, oppdaterte %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Flerfingers tastatursnarvei</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Trykk med flere fingre samtidig på strømmen for å vise eller skjule Android-skjermtastaturet. Fungerer i modusene direkte berøring og styreflate.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Antall fingre for tastaturbevegelse</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimum antall samtidige fingre i forbedret berøringsmodus. Kompatibel berøring og styreflate bruker alltid tre eller flere fingre.</string>
 </resources>

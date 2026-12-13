@@ -447,4 +447,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d개 추가, %2$d개 업데이트</string>
     <!-- Special key panel: list edit hint -->
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">멀티핑거 키보드 단축키</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">스트림 화면을 여러 손가락으로 동시에 탭하여 Android 화상 키보드를 표시하거나 숨깁니다. 직접 터치 및 터치패드 모드에서 모두 작동합니다.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">키보드 제스처 손가락 수</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">향상된 터치 모드에서 동시에 필요한 최소 손가락 수입니다. 호환 터치 및 터치패드 모드는 항상 세 손가락 이상을 사용합니다.</string>
 </resources>

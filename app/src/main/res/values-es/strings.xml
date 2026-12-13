@@ -418,7 +418,7 @@
     <string name="summary_check_for_updates">Verificar si hay una nueva versión disponible</string>
     <string name="summary_checkbox_enable_enhanced_touch">	</string>
     <string name="summary_checkbox_enable_esc_menu">Cuando está habilitado, presionar doble ESC abre el menú de retorno de transmisión, una sola presión de ESC se pasa al host</string>
-    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">	</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Toca la pantalla de la transmisión con varios dedos a la vez para mostrar u ocultar el teclado en pantalla de Android. Funciona en los modos de toque directo y panel táctil.</string>
     <string name="summary_checkbox_enable_mic">Enviar el audio del micrófono de este dispositivo al host. Requiere Foundation Sunshine 2025.0720 o posterior.</string>
     <string name="summary_list_mic_initial_state">Elegir el estado del micrófono al iniciar cada transmisión.</string>
     <string name="mic_initial_state_off">Desactivado</string>
@@ -444,7 +444,7 @@
     <string name="summary_screen_offset_y">Desplazamiento vertical de la pantalla</string>
     <string name="summary_screen_position">Elegir la posición de la pantalla cuando se usa resolución no pantalla completa</string>
     <string name="summary_seekbar_long_press_flat_region">Funciona para toda la pantalla. Incrementar para región plana de presión larga más grande, dentro de la cual la aplicación envía coordenadas de contacto inicial al servidor.</string>
-    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Número mínimo de dedos para tocar para alternar teclado local en pantalla en modo de toque multi-punto. \nEn modo panel táctil, siempre solo necesitas tocar 3 o más dedos para alternar teclado local.</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Número mínimo de dedos que deben tocar la pantalla a la vez en el modo de toque mejorado. En los modos de compatibilidad y panel táctil se usan tres o más dedos.</string>
     <string name="summary_seekbar_mic_bitrate">Ajustar la calidad de audio de redirección del micrófono. Tasas de bits más altas proporcionan mejor calidad de audio pero usan más ancho de banda.</string>
     <string name="summary_seekbar_scale">La resolución solicitada al host es equivalente a la resolución base del cliente * factor de escala. Esto cambiará la precisión del material de renderizado del juego en el lado del host (transmisión de super-resolución). Reducir esta proporción también puede usarse para reducir la presión de GPU en el lado del host. ⚠Nota: Verificar si el host soporta la resolución escalada antes de aplicar esta opción.</string>
     <string name="summary_show_guide_button">Mostrar el botón de guía en pantalla</string>
