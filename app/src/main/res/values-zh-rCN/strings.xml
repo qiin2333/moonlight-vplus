@@ -736,8 +736,8 @@
     <string name="pacing_experimental_low_latency">实验性超低延迟</string>
 
     <string name="title_checkbox_absolute_mouse_mode">适合远程桌面的鼠标模式</string>
-    <string name="game_menu_external_mouse_desktop_summary">桌面操作更跟手，玩游戏转视角时请关闭。Ctrl+Alt+Shift+M</string>
-    <string name="summary_checkbox_absolute_mouse_mode">绝对鼠标更跟手，适合操作桌面；玩游戏转视角时请关闭。Ctrl+Alt+Shift+M 切换</string>
+    <string name="game_menu_external_mouse_desktop_summary">开启时鼠标操作更跟手，玩游戏转视角时请关闭。快捷键切换：Ctrl+Alt+Shift+M</string>
+    <string name="summary_checkbox_absolute_mouse_mode">开启时鼠标操作更跟手，玩游戏转视角时请关闭。快捷键切换：Ctrl+Alt+Shift+M</string>
     <string name="title_list_mouse_axis_correction">鼠标方向修正</string>
     <string name="summary_list_mouse_axis_correction">发送到主机前旋转被捕获的鼠标移动。仅在某些安卓设备错误旋转鼠标轴时修改。</string>
     <string name="mouse_axis_correction_off">关闭</string>
@@ -2634,7 +2634,7 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">新增 %1$d 个，更新 %2$d 个</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">防止鼠标滑出画面</string>
+    <string name="absolute_mouse_lock">本地鼠标捕获优化</string>
     <string name="absolute_mouse_lock_summary">鼠标不会误触返回手势和通知栏。Ctrl+Alt+Shift+L 切换</string>
-    <string name="absolute_mouse_lock_failed">未能锁定鼠标，已恢复系统指针。</string>
+    <string name="absolute_mouse_lock_failed">鼠标捕获失败，已恢复系统指针。</string>
 </resources>
