@@ -23,6 +23,7 @@ import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
@@ -625,6 +626,13 @@ class GameMenu(
     private fun currentInputDialog(): Dialog? {
         return activeChildDialog?.takeIf(Dialog::isShowing)
             ?: activeDialog?.takeIf(ComponentDialog::isShowing)
+    }
+
+    private fun onMenuWindowFocusLost(dialog: Dialog) {
+        // Switching between the menu and its sheets keeps the same controller capture.
+        if (currentInputDialog() !== dialog) return
+        prepareForInputOwnerChange()
+        game.controllerHandler.onGameMenuFocusLost()
     }
 
     /**
@@ -1530,7 +1538,7 @@ class GameMenu(
         dialog = object : ComponentDialog(game, R.style.GameMenuDialogStyle) {
             override fun onWindowFocusChanged(hasFocus: Boolean) {
                 super.onWindowFocusChanged(hasFocus)
-                if (!hasFocus && usesMicrophoneInput()) prepareForInputOwnerChange()
+                if (!hasFocus) onMenuWindowFocusLost(this)
             }
             override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
                 if (event.source and InputDevice.SOURCE_CLASS_JOYSTICK != 0) {
@@ -2001,6 +2009,10 @@ class GameMenu(
         activeChildDismissKeyHandler = onDismissKey
 
         val decorView = dialog.window?.decorView
+        val focusListener = ViewTreeObserver.OnWindowFocusChangeListener { hasFocus ->
+            if (!hasFocus) onMenuWindowFocusLost(dialog)
+        }
+        decorView?.viewTreeObserver?.addOnWindowFocusChangeListener(focusListener)
         decorView?.setOnKeyListener { _, keyCode, event ->
             if (event.action == KeyEvent.ACTION_DOWN) {
                 rememberControllerNavigation(event)
@@ -2025,7 +2037,10 @@ class GameMenu(
             }
         }
 
-        dialog.setOnDismissListener { finishChildDialog(dialog, onDismiss) }
+        dialog.setOnDismissListener {
+            decorView?.viewTreeObserver?.takeIf { it.isAlive }?.removeOnWindowFocusChangeListener(focusListener)
+            finishChildDialog(dialog, onDismiss)
+        }
     }
 
     private fun finishChildDialog(dialog: Dialog, onDismiss: () -> Unit) {

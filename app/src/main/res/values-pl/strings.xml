@@ -431,4 +431,8 @@
     <string name="special_key_import_result">Dodano: %1$d, zaktualizowano: %2$d</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">Szybkie uruchamianie: %1$s</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Wielopalcowy skrót klawiatury</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Stuknij strumień kilkoma palcami naraz, aby pokazać lub ukryć klawiaturę ekranową Androida. Działa w trybach dotyku bezpośredniego i panelu dotykowego.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Liczba palców dla gestu klawiatury</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimalna liczba jednoczesnych palców w ulepszonym trybie dotyku. Tryb zgodnego dotyku i panel dotykowy zawsze używają trzech lub więcej palców.</string>
 </resources>

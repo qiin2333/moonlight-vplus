@@ -162,10 +162,8 @@ class VirtualController(
         )
         val dialog = VirtualControllerOptionsDialog(
             context, actions,
-            readAxes = { event ->
-                (controllerHandler?.getGameMenuNavigationAxisPairs(event, includeRightStick = false)
-                    ?: emptyList()) to (controllerHandler?.getMenuRightStickY(event) ?: 0f)
-            },
+            readAxes = { controllerHandler?.getScrollableMenuAxes(it) ?: (emptyList<Pair<Float, Float>>() to 0f) },
+            onInputFocusLost = { controllerHandler?.onGameMenuFocusLost() },
             initialOpacity = defaultPreferences.getInt("seekbar_osc_opacity", 90),
             initialSizeScale = settingsButtonStore.sizeScale,
             onToggleChanged = { id, enabled ->

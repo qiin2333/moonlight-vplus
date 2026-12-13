@@ -402,4 +402,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d hozzáadva, %2$d frissítve</string>
     <!-- Special key panel: list edit hint -->
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Többujjas billentyűzet-parancs</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Érintse meg egyszerre több ujjal a streamet az Android képernyő-billentyűzet megjelenítéséhez vagy elrejtéséhez. Közvetlen érintés és érintőpad módban is működik.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Ujjak száma a billentyűzet-gesztushoz</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimális egyidejű ujjak száma továbbfejlesztett érintés módban. A kompatibilis érintés és az érintőpad mód mindig három vagy több ujjat használ.</string>
 </resources>

@@ -64,6 +64,7 @@ internal class VirtualControllerOptionsDialog(
     context: Context,
     private val actions: List<AppActionSheet.Action>,
     private val readAxes: (MotionEvent) -> Pair<List<Pair<Float, Float>>, Float>,
+    private val onInputFocusLost: () -> Unit,
     private val initialOpacity: Int,
     private val initialSizeScale: Float,
     private val onToggleChanged: (Int, Boolean) -> Unit,
@@ -508,6 +509,7 @@ internal class VirtualControllerOptionsDialog(
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        if (ownsFocus && !hasFocus && isShowing) onInputFocusLost()
         ownsFocus = hasFocus
         if (hasFocus) {
             window?.let { AppActionSheet.applyFullScreenWindow(it, hostWindow) }

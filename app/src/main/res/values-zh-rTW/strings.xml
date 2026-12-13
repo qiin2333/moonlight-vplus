@@ -379,6 +379,14 @@
     <string name="pcview_menu_header_unknown">正在重新整理</string>
     <string name="pcview_menu_header_offline">目前未連通</string>
     <string name="easytier_panel_title">手動組網</string>
+    <string name="easytier_start_manual">啟動組網</string>
+    <string name="dialog_button_stop">停止</string>
+    <string name="easytier_status_running">手動組網服務執行中</string>
+    <string name="easytier_starting">EasyTier 服務正在啟動…</string>
+    <string name="easytier_stop_failed">無法停止 EasyTier，請再點一次「停止」重試。</string>
+    <string name="easytier_vpn_permission_required">僅手動組網需要 VPN 權限。</string>
+    <string name="easytier_auto_start">開啟 Moonlight 時啟動手動組網</string>
+    <string name="easytier_tile_name">手動組網 (EasyTier)</string>
     <string name="pcview_menu_header_online">線上</string>
     <string name="perf_overlay_netlatency">平均網路延時：%1$d ms (抖動：%2$d ms)</string>
     <string name="perf_overlay_streamdetails">視訊串流：%1$s %2$.2f FPS</string>
@@ -731,9 +739,9 @@
     <string name="title_seekbar_long_press_flat_region">長按防抖半徑</string>
     <string name="summary_seekbar_long_press_flat_region">手指停留在此半徑內時持續傳送初始位置，以減少全螢幕長按抖動；設為 0 則關閉。</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">多指鍵盤快捷手勢</string>
-    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">在直接觸控模式下，同時用多根手指輕觸以顯示或隱藏 Android 螢幕鍵盤。</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">同時用多根手指輕觸串流畫面，顯示或隱藏 Android 螢幕鍵盤。直接觸控和觸控板模式皆可使用。</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">鍵盤手勢手指數</string>
-    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">直接觸控模式下同時輕觸的最少手指數；觸控板模式固定為三指或更多。</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">分區直接觸控模式下同時輕觸的最少手指數；相容觸控和觸控板模式固定為三指或更多。</string>
     <string name="title_checkbox_enable_esc_menu">雙擊按鍵開啟串流選單</string>
     <string name="summary_checkbox_enable_esc_menu">雙擊所選按鍵開啟串流返回選單；單擊仍會傳送到主機。</string>
     <string name="title_list_esc_menu_key">串流選單快捷鍵</string>

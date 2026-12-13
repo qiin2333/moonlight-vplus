@@ -433,4 +433,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d hinzugefügt, %2$d aktualisiert</string>
     <!-- Special key panel: list edit hint -->
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Mehrfinger-Tastaturkurzbefehl</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Tippen Sie mit mehreren Fingern gleichzeitig auf den Stream, um die Android-Bildschirmtastatur ein- oder auszublenden. Funktioniert im Direktberührungs- und Touchpad-Modus.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Fingeranzahl für Tastaturgeste</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Mindestanzahl gleichzeitiger Finger im erweiterten Touch-Modus. Kompatibler Touch- und Touchpad-Modus verwenden immer drei oder mehr Finger.</string>
 </resources>

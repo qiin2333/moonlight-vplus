@@ -670,83 +670,93 @@ class ControllerRumbleManager(private val handler: ControllerHandler) {
         }
     }
 
-    // This must not be called on the main thread due to risk of ANRs!
+    // Only called on the controller background thread, not from a Binder callback.
     @TargetApi(31)
     fun sendControllerBatteryPacket(context: InputDeviceContext) {
-        if (!handler.isContextUsable(context)) return
-        val currentBatteryStatus: Int
-        val currentBatteryCapacity: Float
+        if (!handler.isContextUsable(context) || !context.controllerArrival.isReported) return
+        val inputDevice = context.inputDevice ?: return
+        if (!handler.sceManager.isRecognizedDevice(inputDevice)) return
 
-        // Use the BatteryState object introduced in Android S, if it's available and present.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && context.inputDevice!!.batteryState.isPresent) {
-            currentBatteryStatus = context.inputDevice!!.batteryState.status
-            currentBatteryCapacity = context.inputDevice!!.batteryState.capacity
-        } else if (handler.sceManager.isRecognizedDevice(context.inputDevice)) {
-            // On the SHIELD Android TV, we can use a proprietary API to access battery/charge state.
-            // We will convert it to the same form used by BatteryState to share code.
-            val batteryPercentage = handler.sceManager.getBatteryPercentage(context.inputDevice)
-            currentBatteryCapacity = if (batteryPercentage < 0) {
-                Float.NaN
-            } else {
-                batteryPercentage / 100f
-            }
-
-            val connectionType = handler.sceManager.getConnectionType(context.inputDevice)
-            val chargingState = handler.sceManager.getChargingState(context.inputDevice)
-
-            // We can make some assumptions about charge state based on the connection type
-            currentBatteryStatus = if (connectionType == SceConnectionType.WIRED || connectionType == SceConnectionType.BOTH) {
-                if (batteryPercentage == 100) {
-                    BatteryState.STATUS_FULL
-                } else if (chargingState == SceChargingState.NOT_CHARGING) {
-                    BatteryState.STATUS_NOT_CHARGING
-                } else {
-                    BatteryState.STATUS_CHARGING
-                }
-            } else if (connectionType == SceConnectionType.WIRELESS) {
-                if (chargingState == SceChargingState.CHARGING) {
-                    BatteryState.STATUS_CHARGING
-                } else {
-                    BatteryState.STATUS_DISCHARGING
-                }
-            } else {
-                // If connection type is unknown, just use the charge state
-                if (batteryPercentage == 100) {
-                    BatteryState.STATUS_FULL
-                } else if (chargingState == SceChargingState.NOT_CHARGING) {
-                    BatteryState.STATUS_DISCHARGING
-                } else if (chargingState == SceChargingState.CHARGING) {
-                    BatteryState.STATUS_CHARGING
-                } else {
-                    BatteryState.STATUS_UNKNOWN
-                }
-            }
-        } else {
+        // SCE may disconnect while reading the snapshot. A failed optional
+        // telemetry read must not crash the session or invent a battery level.
+        val batteryPercentage: Int
+        val connectionType: SceConnectionType
+        val chargingState: SceChargingState
+        try {
+            batteryPercentage = handler.sceManager.getBatteryPercentage(inputDevice)
+            connectionType = handler.sceManager.getConnectionType(inputDevice)
+            chargingState = handler.sceManager.getChargingState(inputDevice)
+        } catch (e: RuntimeException) {
+            LimeLog.warning("Failed to read SHIELD battery state: $e")
             return
         }
+        if (batteryPercentage !in 0..100 && connectionType == SceConnectionType.UNKNOWN &&
+            chargingState == SceChargingState.UNKNOWN) return
+        val currentBatteryCapacity = if (batteryPercentage !in 0..100) {
+            Float.NaN
+        } else {
+            batteryPercentage / 100f
+        }
 
-        if (currentBatteryStatus != context.lastReportedBatteryStatus ||
-            !areBatteryCapacitiesEqual(currentBatteryCapacity, context.lastReportedBatteryCapacity)
-        ) {
-            val state: Byte = when (currentBatteryStatus) {
-                BatteryState.STATUS_UNKNOWN -> MoonBridge.LI_BATTERY_STATE_UNKNOWN
-                BatteryState.STATUS_CHARGING -> MoonBridge.LI_BATTERY_STATE_CHARGING
-                BatteryState.STATUS_DISCHARGING -> MoonBridge.LI_BATTERY_STATE_DISCHARGING
-                BatteryState.STATUS_NOT_CHARGING -> MoonBridge.LI_BATTERY_STATE_NOT_CHARGING
-                BatteryState.STATUS_FULL -> MoonBridge.LI_BATTERY_STATE_FULL
-                else -> return
-            }
-
-            val percentage: Byte = if (currentBatteryCapacity.isNaN()) {
-                MoonBridge.LI_BATTERY_PERCENTAGE_UNKNOWN
+        // We can make some assumptions about charge state based on the connection type
+        val currentBatteryStatus = if (connectionType == SceConnectionType.WIRED || connectionType == SceConnectionType.BOTH) {
+            if (batteryPercentage == 100) {
+                BatteryState.STATUS_FULL
+            } else if (chargingState == SceChargingState.NOT_CHARGING) {
+                BatteryState.STATUS_NOT_CHARGING
             } else {
-                (currentBatteryCapacity * 100).toInt().toByte()
+                BatteryState.STATUS_CHARGING
             }
+        } else if (connectionType == SceConnectionType.WIRELESS) {
+            if (chargingState == SceChargingState.CHARGING) {
+                BatteryState.STATUS_CHARGING
+            } else {
+                BatteryState.STATUS_DISCHARGING
+            }
+        } else {
+            // If connection type is unknown, just use the charge state
+            if (batteryPercentage == 100) {
+                BatteryState.STATUS_FULL
+            } else if (chargingState == SceChargingState.NOT_CHARGING) {
+                BatteryState.STATUS_DISCHARGING
+            } else if (chargingState == SceChargingState.CHARGING) {
+                BatteryState.STATUS_CHARGING
+            } else {
+                BatteryState.STATUS_UNKNOWN
+            }
+        }
 
-            handler.conn.sendControllerBatteryEvent(context.controllerNumber.toByte(), state, percentage)
+        // Revalidate the live slot after Binder calls, without holding an input
+        // lock during those calls. Serialize the send with arrival/removal.
+        handler.withControllerInputLock {
+            if (!handler.isContextUsable(context) || !context.assignedControllerNumber ||
+                !context.controllerArrival.isReported || !handler.isControllerSlotEnabled(context.controllerNumber) ||
+                handler.inputDeviceContextSnapshot.none { it === context } ||
+                !handler.sceManager.isRecognizedDevice(inputDevice)) return@withControllerInputLock
 
-            context.lastReportedBatteryStatus = currentBatteryStatus
-            context.lastReportedBatteryCapacity = currentBatteryCapacity
+            if (currentBatteryStatus != context.lastReportedBatteryStatus ||
+                !areBatteryCapacitiesEqual(currentBatteryCapacity, context.lastReportedBatteryCapacity)
+            ) {
+                val state: Byte = when (currentBatteryStatus) {
+                    BatteryState.STATUS_UNKNOWN -> MoonBridge.LI_BATTERY_STATE_UNKNOWN
+                    BatteryState.STATUS_CHARGING -> MoonBridge.LI_BATTERY_STATE_CHARGING
+                    BatteryState.STATUS_DISCHARGING -> MoonBridge.LI_BATTERY_STATE_DISCHARGING
+                    BatteryState.STATUS_NOT_CHARGING -> MoonBridge.LI_BATTERY_STATE_NOT_CHARGING
+                    BatteryState.STATUS_FULL -> MoonBridge.LI_BATTERY_STATE_FULL
+                    else -> return@withControllerInputLock
+                }
+
+                val percentage: Byte = if (currentBatteryCapacity.isNaN()) {
+                    MoonBridge.LI_BATTERY_PERCENTAGE_UNKNOWN
+                } else {
+                    (currentBatteryCapacity * 100).toInt().toByte()
+                }
+
+                if (handler.conn.sendControllerBatteryEvent(context.controllerNumber.toByte(), state, percentage) == 0) {
+                    context.lastReportedBatteryStatus = currentBatteryStatus
+                    context.lastReportedBatteryCapacity = currentBatteryCapacity
+                }
+            }
         }
     }
 

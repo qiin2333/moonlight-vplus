@@ -332,9 +332,9 @@
     <string name="summary_seekbar_long_press_flat_region">Funciona para toda a tela. Aumente para maior região plana de pressão longa.</string>
     <string name="suffix_seekbar_flat_region_pixels">pixels</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Ativar alternância de teclado no modo de toque multiponto</string>
-    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">\t</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Toque na tela da transmissão com vários dedos ao mesmo tempo para mostrar ou ocultar o teclado na tela do Android. Funciona nos modos de toque direto e touchpad.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Dedos para tocar</string>
-    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Número mínimo de dedos para tocar para alternar o teclado na tela local no modo de toque multiponto.</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Número mínimo de dedos que devem tocar a tela ao mesmo tempo no modo de toque aprimorado. Nos modos de compatibilidade e touchpad, use três dedos ou mais.</string>
     <string name="suffix_seekbar_keyboard_toggle_fingers_native_touch"> </string>
     <string name="title_checkbox_enable_esc_menu">Permitir tecla personalizada para abrir menu de retorno</string>
     <string name="summary_checkbox_enable_esc_menu">Quando ativado, pressionar duas vezes a tecla selecionada abre o menu de retorno do stream</string>

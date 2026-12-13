@@ -443,4 +443,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d ajoutées, %2$d mises à jour</string>
     <!-- Special key panel: list edit hint -->
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Raccourci clavier multi-doigts</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Appuyez simultanément avec plusieurs doigts sur le flux pour afficher ou masquer le clavier virtuel Android. Fonctionne en mode tactile direct et pavé tactile.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Nombre de doigts pour le geste clavier</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Nombre minimal de doigts simultanés en mode tactile amélioré. Les modes tactile compatible et pavé tactile utilisent toujours trois doigts ou plus.</string>
 </resources>

@@ -133,7 +133,7 @@ class TouchInputHandler(private val game: Game) {
     private val navigationButtons = MouseNavigationButtons { button, down ->
         if (down) game.conn?.sendMouseButtonDown(button) else game.conn?.sendMouseButtonUp(button)
     }
-    private var multiFingerDownTime = 0L
+    private var keyboardGestureDownTime: Long? = null
 
     // 双指右键检测
     private var twoFingerDownTime = 0L
@@ -534,6 +534,9 @@ class TouchInputHandler(private val game: Game) {
                 lastButtonState = buttonState
             } else {
                 // This case is for fingers
+                if (event.actionMasked == MotionEvent.ACTION_DOWN || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+                    keyboardGestureDownTime = null
+                }
                 updateScreenDs5TouchpadGestureRoute(view, event)
                 if (event.actionMasked == MotionEvent.ACTION_DOWN) {
                     enhancedTouchRouteOwner.finish()
@@ -597,18 +600,32 @@ class TouchInputHandler(private val game: Game) {
 
                 val actionIndex = event.actionIndex
 
-                // 三指手势特殊处理
                 if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN && event.pointerCount == 3) {
-                    multiFingerDownTime = event.eventTime
-                    for (ctx in touchContextMap) ctx?.cancelTouch()
+                    // Three contacts should not turn into a two-finger right click as they lift.
+                    twoFingerTapPending = false
+                    twoFingerMoved = true
+                    if (game.prefConfig.nativeTouchFingersToToggleKeyboard > 0) {
+                        keyboardGestureDownTime = event.eventTime
+                        for (ctx in touchContextMap) ctx?.cancelTouch()
+                        return true
+                    }
+                }
+
+                val context = getTouchContext(actionIndex)
+                if (context == null) {
+                    // Keep the tracked fingers' counts accurate even when the extra
+                    // contact has no context of its own. This prevents a spurious tap.
+                    val remaining = when (event.actionMasked) {
+                        MotionEvent.ACTION_POINTER_DOWN -> event.pointerCount
+                        MotionEvent.ACTION_POINTER_UP -> event.pointerCount - 1
+                        else -> return false
+                    }
+                    for (tc in touchContextMap) tc?.setPointerCount(remaining)
                     return true
                 }
 
-                val context = getTouchContext(actionIndex) ?: return false
-
                 when (event.actionMasked) {
                     MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_DOWN -> {
-                        if (event.actionMasked == MotionEvent.ACTION_DOWN) multiFingerDownTime = 0
                         val coords = getNormalizedCoordinates(game.streamView, event.getX(actionIndex), event.getY(actionIndex))
                         for (tc in touchContextMap) tc?.setPointerCount(event.pointerCount)
 
@@ -627,7 +644,7 @@ class TouchInputHandler(private val game: Game) {
                     MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP -> {
                         val coords = getNormalizedCoordinates(game.streamView, event.getX(actionIndex), event.getY(actionIndex))
 
-                        if (multiFingerDownTime == 0L && event.pointerCount == 2 && !twoFingerMoved && game.prefConfig.touchscreenTrackpad) {
+                        if (event.pointerCount == 2 && !twoFingerMoved && game.prefConfig.touchscreenTrackpad) {
                             if (event.eventTime - twoFingerDownTime < TWO_FINGER_TAP_THRESHOLD) {
                                 if (!game.isMouseMoveOnlyEnabled) {
                                     game.conn?.sendMouseButtonDown(MouseButtonPacket.BUTTON_RIGHT)
@@ -664,7 +681,7 @@ class TouchInputHandler(private val game: Game) {
                             }
                             twoFingerTapPending = false
 
-                            if (event.eventTime - multiFingerDownTime < MULTI_FINGER_TAP_THRESHOLD) {
+                            if (takeKeyboardGesture(event)) {
                                 game.toggleKeyboard()
                                 return true
                             }
@@ -1153,7 +1170,9 @@ class TouchInputHandler(private val game: Game) {
                 val actionIndex = event.actionIndex
                 when (event.actionMasked) {
                     MotionEvent.ACTION_POINTER_DOWN -> {
-                        multiFingerTapChecker(event)
+                        if (event.pointerCount == game.prefConfig.nativeTouchFingersToToggleKeyboard) {
+                            keyboardGestureDownTime = event.eventTime
+                        }
                         enhancedTouchRouteOwner.currentPointerConfig()?.let { config ->
                             val pointer = NativeTouchContext.Pointer(event, config)
                             nativeTouchPointerMap[pointer.pointerId] = pointer
@@ -1169,7 +1188,7 @@ class TouchInputHandler(private val game: Game) {
                     }
 
                     MotionEvent.ACTION_UP -> {
-                        if (event.eventTime - multiFingerDownTime < MULTI_FINGER_TAP_THRESHOLD) {
+                        if (takeKeyboardGesture(event)) {
                             game.toggleKeyboard()
                         }
                     }
@@ -1559,10 +1578,13 @@ class TouchInputHandler(private val game: Game) {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
             classification == MotionEvent.CLASSIFICATION_DEEP_PRESS
 
-    private fun multiFingerTapChecker(event: MotionEvent) {
-        if (event.pointerCount == game.prefConfig.nativeTouchFingersToToggleKeyboard) {
-            multiFingerDownTime = event.eventTime
-        }
+    private fun takeKeyboardGesture(event: MotionEvent): Boolean {
+        val downTime = keyboardGestureDownTime ?: return false
+        keyboardGestureDownTime = null
+        return game.prefConfig.nativeTouchFingersToToggleKeyboard > 0 &&
+            event.eventTime - downTime in 0 until MULTI_FINGER_TAP_THRESHOLD &&
+            (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                (event.flags and MotionEvent.FLAG_CANCELED) == 0)
     }
 
     // ---- 坐标归一化 ----
@@ -1722,6 +1744,7 @@ class TouchInputHandler(private val game: Game) {
      * 初始化触控上下文（由 Game 在 onCreate / prepareConnection 中调用）
      */
     fun initTouchContexts(conn: NvConnection, streamView: StreamView, prefConfig: PreferenceConfiguration) {
+        keyboardGestureDownTime = null
         // Contact ownership and the negotiated touchpad protocol belong to this connection.
         hardwareTouchpadGesture = HardwareTouchpadGesture()
         nonRootTouchpadHandler = NonRootTouchpadHandler { game.prefConfig.hardwareTouchpadPointerSpeedPercent }
