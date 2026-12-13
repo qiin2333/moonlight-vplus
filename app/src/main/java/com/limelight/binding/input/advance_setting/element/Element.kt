@@ -138,6 +138,22 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     @JvmField
     var layer: Int = (attributesMap.get(COLUMN_INT_ELEMENT_LAYER) as Long).toInt()
 
+    private var baselineCentralX: Int =
+        (attributesMap[COLUMN_INT_ELEMENT_CENTRAL_X] as? Number)?.toInt() ?: 0
+    private var baselineCentralY: Int =
+        (attributesMap[COLUMN_INT_ELEMENT_CENTRAL_Y] as? Number)?.toInt() ?: 0
+    private var baselineWidth: Int =
+        (attributesMap[COLUMN_INT_ELEMENT_WIDTH] as? Number)?.toInt() ?: 0
+    private var baselineHeight: Int =
+        (attributesMap[COLUMN_INT_ELEMENT_HEIGHT] as? Number)?.toInt() ?: 0
+
+    private fun updateCrownBaseline() {
+        baselineCentralX = getElementCentralX()
+        baselineCentralY = getElementCentralY()
+        baselineWidth = getElementWidth()
+        baselineHeight = getElementHeight()
+    }
+
     @JvmField
     protected val elementController: ElementController = elementController
 
@@ -236,6 +252,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         val canvasW = parentView.width
         val canvasH = parentView.height
         if (canvasW <= 0 || canvasH <= 0) return
+        updateCrownBaseline()
         recordCrownLayout(canvasW, canvasH, getElementCentralX(), getElementCentralY(), getElementWidth(), getElementHeight())
         persistCrownExtras()
     }
@@ -270,7 +287,13 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         if (canvasW <= 0 || canvasH <= 0 || getElementWidth() <= 0 || getElementHeight() <= 0) return
         val refW = crownExtraInt(CROWN_EXTRA_REF_WIDTH)
         val refH = crownExtraInt(CROWN_EXTRA_REF_HEIGHT)
-        if (refW <= 0 || refH <= 0 || (refW == canvasW && refH == canvasH)) return
+        if (refW <= 0 || refH <= 0) return
+        if (refW == canvasW && refH == canvasH) {
+            // Same canvas as the baseline (including a resize back to it): restore the
+            // stored geometry instead of skipping, since runtime may have been scaled.
+            restoreCrownBaselineGeometry(canvasW, canvasH)
+            return
+        }
 
         val relW = crownExtraFloat(CROWN_EXTRA_REL_WIDTH)
         val relH = crownExtraFloat(CROWN_EXTRA_REL_HEIGHT)
@@ -302,20 +325,26 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
             }
             applySnappedCentralPosition(resolve(anchorX, refW, canvasW), resolve(anchorY, refH, canvasH))
         }
+        // Restoring is runtime-only: never persist the derived geometry, otherwise a
+        // transient canvas could overwrite the stored basis. User edits persist later.
         updatePage()
-        recordCrownLayout(canvasW, canvasH, getElementCentralX(), getElementCentralY(), getElementWidth(), getElementHeight())
+    }
+
+    private fun restoreCrownBaselineGeometry(canvasW: Int, canvasH: Int) {
+        if (baselineWidth <= 0 || baselineHeight <= 0) return
         if (this is GroupButton) {
-            val values = ContentValues().apply {
-                put(COLUMN_INT_ELEMENT_CENTRAL_X, getElementCentralX())
-                put(COLUMN_INT_ELEMENT_CENTRAL_Y, getElementCentralY())
-                put(COLUMN_INT_ELEMENT_WIDTH, getElementWidth())
-                put(COLUMN_INT_ELEMENT_HEIGHT, getElementHeight())
-                put(COLUMN_STRING_EXTRA_ATTRIBUTES, crownExtrasJson())
-            }
-            elementId?.let { elementController.updateElement(it, values) }
+            setLayoutWidth(baselineWidth)
+            setLayoutHeight(baselineHeight)
         } else {
-            save()
+            resizeTo(baselineWidth, baselineHeight)
         }
+        applySnappedCentralPosition(baselineCentralX, baselineCentralY)
+        // Keep in-memory anchors aligned with the restored geometry for later rescales.
+        recordCrownLayout(
+            canvasW, canvasH, baselineCentralX, baselineCentralY,
+            baselineWidth, baselineHeight
+        )
+        updatePage()
     }
 
     protected fun drawCrownButtonContent(
@@ -871,6 +900,8 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
                                 elementController.saveMultiSelection()
                             } else {
                                 save()
+                                // Keep the anchor baseline in sync with the edited geometry.
+                                persistCrownLayoutExtras()
                                 elementController.commitElementChange(this, editSnapshotBeforeGesture)
                             }
                             elementController.notifyElementTransformFinished(this)

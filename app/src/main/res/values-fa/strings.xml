@@ -161,4 +161,8 @@
     <string name="absolute_mouse_lock">محدود کردن ماوس به تصویر پخش</string>
     <string name="absolute_mouse_lock_summary">ماوس در محدودهٔ تصویر می‌ماند. با باز کردن منوی پخش، ماوس موقتاً آزاد می‌شود. (Ctrl+Alt+Shift+L)</string>
     <string name="absolute_mouse_lock_failed">محدود کردن ماوس ممکن نشد. نشانگر سیستم استفاده می‌شود.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">میانبر چندلمسی صفحه‌کلید</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">برای نمایش یا پنهان کردن صفحه‌کلید روی صفحه Android، هم‌زمان با چند انگشت روی استریم ضربه بزنید. در حالت‌های لمس مستقیم و تاچ‌پد کار می‌کند.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">تعداد انگشتان برای ژست صفحه‌کلید</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">حداقل تعداد انگشتان هم‌زمان در حالت لمس پیشرفته. حالت‌های لمس سازگار و تاچ‌پد همیشه از سه انگشت یا بیشتر استفاده می‌کنند.</string>
 </resources>

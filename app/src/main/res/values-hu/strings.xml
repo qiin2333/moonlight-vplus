@@ -405,4 +405,8 @@
     <string name="absolute_mouse_lock">Egér rögzítése a közvetítés képéhez</string>
     <string name="absolute_mouse_lock_summary">Az egér a közvetítés képén belül marad. A menü megnyitása átmenetileg feloldja a rögzítést. (Ctrl+Alt+Shift+L)</string>
     <string name="absolute_mouse_lock_failed">Az egér rögzítése sikertelen. A rendszermutató lesz használatban.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Többujjas billentyűzet-parancs</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Érintse meg egyszerre több ujjal a streamet az Android képernyő-billentyűzet megjelenítéséhez vagy elrejtéséhez. Közvetlen érintés és érintőpad módban is működik.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Ujjak száma a billentyűzet-gesztushoz</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimális egyidejű ujjak száma továbbfejlesztett érintés módban. A kompatibilis érintés és az érintőpad mód mindig három vagy több ujjat használ.</string>
 </resources>

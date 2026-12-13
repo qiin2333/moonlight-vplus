@@ -375,4 +375,8 @@
     <string name="absolute_mouse_lock">Muis binnen het streambeeld houden</string>
     <string name="absolute_mouse_lock_summary">De muis blijft binnen het streambeeld. Het openen van het streammenu geeft de muis tijdelijk vrij. (Ctrl+Alt+Shift+L)</string>
     <string name="absolute_mouse_lock_failed">De muis kon niet worden vastgezet. De systeemaanwijzer wordt gebruikt.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Meervoudige vinger-toetsenbordsnelkoppeling</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Tik met meerdere vingers tegelijk op de stream om het Android-schermtoetsenbord weer te geven of te verbergen. Werkt in directe aanraak- en touchpadmodus.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Aantal vingers voor toetsenbordgebaar</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimum aantal gelijktijdige vingers in verbeterde aanraakmodus. Compatibele aanraak- en touchpadmodus gebruiken altijd drie of meer vingers.</string>
 </resources>

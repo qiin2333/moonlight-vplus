@@ -440,4 +440,8 @@
     <string name="absolute_mouse_lock">Blocca il mouse nell’immagine dello streaming</string>
     <string name="absolute_mouse_lock_summary">Il mouse rimane entro i bordi dell’immagine. Aprendo il menu dello streaming viene rilasciato temporaneamente. (Ctrl+Alt+Shift+L)</string>
     <string name="absolute_mouse_lock_failed">Impossibile catturare il mouse. Verrà usato il puntatore di sistema.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Scorciatoia tastiera multi-dito</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Tocca contemporaneamente con più dita sullo streaming per mostrare o nascondere la tastiera su schermo Android. Funziona in modalità tocco diretto e touchpad.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Numero di dita per il gesto tastiera</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Numero minimo di dita simultanee in modalità tocco avanzato. Le modalità tocco compatibile e touchpad usano sempre tre o più dita.</string>
 </resources>

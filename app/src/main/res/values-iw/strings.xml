@@ -313,4 +313,8 @@
     <string name="absolute_mouse_lock">נעילת העכבר בתוך תמונת השידור</string>
     <string name="absolute_mouse_lock_summary">העכבר נשאר בגבולות תמונת השידור. פתיחת תפריט השידור משחררת אותו זמנית. (Ctrl+Alt+Shift+L)</string>
     <string name="absolute_mouse_lock_failed">לא ניתן לנעול את העכבר. ייעשה שימוש במצביע המערכת.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">קיצור מקלדת רב-אצבעי</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">הקש במספר אצבעות בו-זמנית על השידור כדי להציג או להסתיר את מקלדת המסך של Android. פועל במצבי מגע ישיר ומשטח מגע.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">מספר אצבעות למחוות מקלדת</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">מספר האצבעות המינימלי בו-זמנית במצב מגע משופר. מצבי מגע תואם ומשטח מגע משתמשים תמיד בשלוש אצבעות או יותר.</string>
 </resources>

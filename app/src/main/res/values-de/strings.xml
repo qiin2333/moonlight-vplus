@@ -436,4 +436,8 @@
     <string name="absolute_mouse_lock">Maus im Streamfenster sperren</string>
     <string name="absolute_mouse_lock_summary">Die Maus bleibt im Streambild. Beim Öffnen des Streammenüs wird sie vorübergehend freigegeben. (Ctrl+Alt+Shift+L)</string>
     <string name="absolute_mouse_lock_failed">Die Maus konnte nicht erfasst werden. Der Systemzeiger wird verwendet.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Mehrfinger-Tastaturkurzbefehl</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Tippen Sie mit mehreren Fingern gleichzeitig auf den Stream, um die Android-Bildschirmtastatur ein- oder auszublenden. Funktioniert im Direktberührungs- und Touchpad-Modus.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Fingeranzahl für Tastaturgeste</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Mindestanzahl gleichzeitiger Finger im erweiterten Touch-Modus. Kompatibler Touch- und Touchpad-Modus verwenden immer drei oder mehr Finger.</string>
 </resources>

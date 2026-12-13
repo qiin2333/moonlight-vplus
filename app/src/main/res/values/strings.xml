@@ -142,6 +142,7 @@
     <string name="help">Help</string>
     <string name="delete_pc_msg">Are you sure you want to delete this PC?</string>
     <string name="slow_connection_msg">Slow connection to PC\nReduce your bitrate</string>
+    <string name="stream_network_unstable">Unstable network</string>
     <string name="poor_connection_msg">Poor connection to PC</string>
     <string name="perf_overlay_streamdetails">Video stream: %1$s %2$.2f FPS</string>
     <string name="perf_overlay_decoder">Decoder: %1$s</string>
@@ -189,9 +190,17 @@
     <string name="game_menu_toggle_virtual_controller">Virtual Controller</string>
     <string name="game_menu_toggle_host_keyboard">Toggle Host On-Screen Keyboard</string>
     <string name="game_menu_toggle_all_keyboard">Toggle PC Keyboard</string>
-    <string name="game_menu_toggle_mouse_on">Enable Controller Mouse Emulation</string>
-    <string name="game_menu_toggle_mouse_off">Disable Controller Mouse Emulation</string>
+    <string name="game_menu_toggle_mouse_on">Controller mouse on</string>
+    <string name="game_menu_toggle_mouse_off">Gamepad controls restored</string>
     <string name="game_menu_controller_mouse">Controller Mouse</string>
+    <string name="controller_mouse_hud_move">Move pointer</string>
+    <string name="controller_mouse_hud_scroll">Scroll</string>
+    <string name="controller_mouse_hud_left">Left click</string>
+    <string name="controller_mouse_hud_right">Right click</string>
+    <string name="controller_mouse_hud_drag">Hold to drag</string>
+    <string name="controller_mouse_hud_precision">Hold for precision</string>
+    <string name="controller_mouse_hud_exit_wheel">Hold Start · Choose Mouse on the wheel to exit</string>
+    <string name="controller_mouse_hud_exit_menu">Stream menu · Turn off Controller Mouse</string>
     <string name="title_controller_mouse_settings">Controller mouse mode</string>
     <string name="summary_controller_mouse_settings">Pointer speed, scroll stick, and D-pad behavior</string>
     <string name="controller_mouse_pointer_speed">Pointer speed</string>
@@ -545,9 +554,9 @@
     <string name="suffix_seekbar_flat_region_pixels">pixels</string>
 
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Multi-finger keyboard shortcut</string>
-    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">In direct-touch modes, tap with several fingers at once to show or hide the Android on-screen keyboard.</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Tap with several fingers at once on the stream to show or hide the Android on-screen keyboard. Works in direct touch and touchscreen trackpad modes.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Keyboard shortcut finger count</string>
-    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimum simultaneous fingers required in direct-touch modes. Trackpad mode always uses three or more fingers.</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimum simultaneous fingers required in enhanced touch mode. Compatibility touch and touchscreen trackpad modes always use three or more.</string>
     <string name="suffix_seekbar_keyboard_toggle_fingers_native_touch"> </string>
 
     <string name="title_checkbox_absolute_mouse_mode">Remote desktop mouse mode</string>
@@ -2145,14 +2154,11 @@ Tap again to replace it.</string>
     <string name="wheel_new_group_created">New group button created and linked. Configure it next.</string>
     <string name="wheel_section_title">Section %1$d</string>
     <string name="easytier_panel_title">Manual networking</string>
-    <string name="easytier_status_running">Running</string>
-    <string name="easytier_status_stopped">Stopped or connecting</string>
-    <string name="easytier_pill_running">Running</string>
-    <string name="easytier_pill_idle">Idle</string>
+    <string name="easytier_start_manual">Start mesh</string>
+    <string name="easytier_status_running">Manual network service is running</string>
     <string name="easytier_tab_status">Status</string>
     <string name="easytier_tab_config">Config</string>
     <string name="easytier_refresh_status">Refresh</string>
-    <string name="easytier_service_not_running">Service is stopped or connecting…</string>
     <string name="easytier_refresh_hint">Tap Refresh to get the latest status.</string>
     <string name="easytier_status_waiting">Waiting for EasyTier network information.</string>
     <string name="easytier_stop_failed">EasyTier could not stop. Tap Stop to retry.</string>
@@ -2172,13 +2178,13 @@ Tap again to replace it.</string>
     <string name="easytier_manager_uninitialized">EasyTier manager is not ready</string>
     <string name="easytier_native_libraries_unavailable">EasyTier is unavailable because this installation does not include its native libraries for the current app architecture.</string>
     <string name="easytier_starting">EasyTier service is starting…</string>
-    <string name="easytier_vpn_permission_required">VPN permission is required to start the service.</string>
+    <string name="easytier_vpn_permission_required">VPN permission is only needed for manual networking.</string>
     <string name="easytier_status_refreshed">Status refreshed</string>
     <string name="easytier_stopped">EasyTier service stopped</string>
     <string name="easytier_config_saved">Configuration saved.</string>
-    <string name="easytier_auto_start">Start ET when Moonlight opens</string>
+    <string name="easytier_auto_start">Start manual networking when Moonlight opens</string>
     <string name="easytier_quick_tile">Enable ET Quick Settings tile</string>
-    <string name="easytier_tile_name">EasyTier</string>
+    <string name="easytier_tile_name">Manual network (EasyTier)</string>
     <string name="easytier_tile_needs_consent">Start ET once in Moonlight and approve the VPN connection first.</string>
     <string name="easytier_tile_hint">Edit Quick Settings to add the EasyTier tile.</string>
     <string name="easytier_tile_unavailable">Quick Settings is unavailable. You can control EasyTier in Moonlight.</string>

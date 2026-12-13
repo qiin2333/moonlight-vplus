@@ -22,7 +22,6 @@ import com.limelight.binding.input.driver.AbstractController
 import com.limelight.binding.input.driver.wireless.dualsense.DirectDualSenseBluetoothOutput
 import com.limelight.nvstream.input.ControllerPacket
 import com.limelight.nvstream.jni.MoonBridge
-import com.limelight.preferences.PreferenceConfiguration
 import java.util.concurrent.ConcurrentHashMap
 
 // =================================================================================
@@ -69,33 +68,15 @@ open class GenericControllerContext(
     var startDownTime: Long = 0
 
     @Volatile override var mouseEmulationActive: Boolean = false
-    var mouseEmulationLastInputMap: Int = 0
-    var mouseEmulationRemainderX: Double = 0.0
-    var mouseEmulationRemainderY: Double = 0.0
-    val mouseEmulationReportPeriod: Int = 50
+    internal val mouseMotion = ControllerMouseMotion()
 
-    val mouseEmulationRunnable: Runnable = object : Runnable {
+    private val mouseEmulationRunnable: Runnable = object : Runnable {
         override fun run() {
-            if (retired || !mouseEmulationActive) {
-                return
+            handler.withControllerInputLock {
+                if (retired || !mouseEmulationActive) return@withControllerInputLock
+                handler.reportControllerMouseMotion(this@GenericControllerContext)
+                handler.mainThreadHandler.postDelayed(this, ControllerMouseMotion.REPORT_INTERVAL_MS)
             }
-
-            if (!isLocalInputCaptureActive()) {
-                // Send mouse events from analog sticks
-                if (handler.prefConfig.analogStickForScrolling == PreferenceConfiguration.AnalogStickForScrolling.RIGHT) {
-                    handler.sendEmulatedMouseMove(this@GenericControllerContext, leftStickX, leftStickY)
-                    handler.sendEmulatedMouseScroll(rightStickX, rightStickY)
-                } else if (handler.prefConfig.analogStickForScrolling == PreferenceConfiguration.AnalogStickForScrolling.LEFT) {
-                    handler.sendEmulatedMouseMove(this@GenericControllerContext, rightStickX, rightStickY)
-                    handler.sendEmulatedMouseScroll(leftStickX, leftStickY)
-                } else {
-                    handler.sendEmulatedMouseMove(this@GenericControllerContext, leftStickX, leftStickY)
-                    handler.sendEmulatedMouseMove(this@GenericControllerContext, rightStickX, rightStickY)
-                }
-            }
-
-            // Requeue the callback
-            handler.mainThreadHandler.postDelayed(this, mouseEmulationReportPeriod.toLong())
         }
     }
 
@@ -110,38 +91,45 @@ open class GenericControllerContext(
                 isKeepDialog = true,
                 inlineControl = GameMenu.InlineControl.Toggle(
                     checked = mouseEmulationActive,
-                    toggleAction = Runnable(::toggleMouseEmulation)
+                    toggleAction = Runnable { toggleMouseEmulation() }
                 )
             )
         )
     }
 
-    fun toggleMouseEmulation() {
+    fun toggleMouseEmulation(fromWheel: Boolean = false) {
+        if (!handler.isContextUsable(this)) return
         setMouseEmulation(!mouseEmulationActive)
         onMouseEmulationChanged()
-
-        val messageResId = if (mouseEmulationActive)
-            R.string.game_menu_toggle_mouse_on else R.string.game_menu_toggle_mouse_off
-        Toast.makeText(handler.activityContext, messageResId, Toast.LENGTH_SHORT).show()
+        handler.notifyControllerMouseMode(this, fromWheel)
     }
 
     internal fun setMouseEmulation(enabled: Boolean) {
         handler.withControllerInputLock {
             handler.mainThreadHandler.removeCallbacks(mouseEmulationRunnable)
-            if (!enabled) {
-                handler.releaseEmulatedMouseButtons(this)
-                handler.releaseEmulatedDpadKeys(this)
-            }
             if (mouseEmulationActive != enabled) {
-                mouseEmulationLastInputMap = 0
-                mouseEmulationRemainderX = 0.0
-                mouseEmulationRemainderY = 0.0
+                handler.clearControllerMouseOutput(this)
+                if (enabled && handler.isControllerMouseInputCaptured(this)) {
+                    clearStickAxes()
+                }
             }
             mouseEmulationActive = enabled
             if (enabled) {
-                handler.mainThreadHandler.postDelayed(mouseEmulationRunnable, mouseEmulationReportPeriod.toLong())
+                handler.mainThreadHandler.postDelayed(mouseEmulationRunnable, ControllerMouseMotion.REPORT_INTERVAL_MS)
             }
         }
+    }
+
+    internal fun clearStickAxes() {
+        leftStickX = 0
+        leftStickY = 0
+        physRightStickX = 0
+        physRightStickY = 0
+        gyroRightStickX = 0
+        gyroRightStickY = 0
+        // Button-only reports reuse the merged axes when returning to gamepad mode.
+        rightStickX = 0
+        rightStickY = 0
     }
 
     protected open fun onMouseEmulationChanged() = Unit
@@ -168,7 +156,9 @@ class InputDeviceContext internal constructor(
         handler.joyConSupport.peer(this)?.setMouseEmulation(mouseEmulationActive)
     }
 
-    internal val startGesture = StartGestureReducer(isItemAvailable = { handler.isStartWheelItemAvailable(it) })
+    internal val startGesture = StartGestureReducer(
+        isItemAvailable = { handler.isStartWheelItemAvailable(it) }
+    )
     internal val startLongPressRunnable = Runnable {
         handler.onSystemStartLongPress(this)
     }
@@ -254,14 +244,18 @@ class InputDeviceContext internal constructor(
 
     // Note: startDownTime is inherited from GenericControllerContext
 
-    val batteryStateUpdateRunnable: Runnable = object : Runnable {
-        override fun run() {
-            if (retired) return
-            handler.rumbleManager.sendControllerBatteryPacket(this@InputDeviceContext)
+    private val batteryStateUpdateRunnable = Runnable {
+        handler.rumbleManager.sendControllerBatteryPacket(this)
+    }
 
-            // Requeue the callback
-            if (!retired) handler.backgroundThreadHandler.postDelayed(this, ControllerHandler.BATTERY_RECHECK_INTERVAL_MS.toLong())
-        }
+    internal fun requestShieldBatteryUpdate() {
+        val device = inputDevice ?: return
+        if (!handler.isContextUsable(this) || !controllerArrival.isReported ||
+            !handler.sceManager.isRecognizedDevice(device)) return
+
+        // Coalesce successive SCE notifications; never schedule a periodic query.
+        handler.backgroundThreadHandler.removeCallbacks(batteryStateUpdateRunnable)
+        handler.backgroundThreadHandler.post(batteryStateUpdateRunnable)
     }
 
     val enableSensorRunnable: Runnable = Runnable {
@@ -388,15 +382,6 @@ class InputDeviceContext internal constructor(
                 capabilities = (capabilities.toInt() or MoonBridge.LI_CCAP_RUMBLE.toInt()).toShort()
             }
 
-            // Calling InputDevice.getBatteryState() to see if a battery is present
-            // performs a Binder transaction that can cause ANRs on some devices.
-            // To avoid this, we will just claim we can report battery state for all
-            // external gamepad devices on Android S. If it turns out that no battery
-            // is actually present, we'll just report unknown battery state to the host.
-            if (external) {
-                capabilities = (capabilities.toInt() or MoonBridge.LI_CCAP_BATTERY_STATE.toInt()).toShort()
-            }
-
             // Light.hasRgbControl() was totally broken prior to Android 14.
             // It always returned true because LIGHT_CAPABILITY_RGB was defined as 0,
             // so we will just guess RGB is supported if it's a PlayStation controller.
@@ -436,7 +421,8 @@ class InputDeviceContext internal constructor(
             capabilities = (capabilities.toInt() or MoonBridge.LI_CCAP_RUMBLE.toInt()).toShort()
         }
 
-        // Shield controllers use special APIs for rumble and battery state
+        // SHIELD battery telemetry comes only from its dedicated service.
+        // Do not query or advertise the generic Android battery API.
         if (handler.sceManager.isRecognizedDevice(inputDev)) {
             capabilities = (capabilities.toInt() or MoonBridge.LI_CCAP_RUMBLE.toInt() or MoonBridge.LI_CCAP_BATTERY_STATE.toInt()).toShort()
         }
@@ -459,7 +445,7 @@ class InputDeviceContext internal constructor(
             return result
         }
 
-        // Metadata refreshes must not repeat first-arrival side effects or start another poller.
+        // Metadata refreshes must not repeat first-arrival side effects.
         if (controllerArrival.isReported) {
             return result
         }
@@ -472,8 +458,6 @@ class InputDeviceContext internal constructor(
             ).show()
         }
 
-        // After reporting arrival to the host, send initial battery state and begin monitoring
-        handler.backgroundThreadHandler.post(batteryStateUpdateRunnable)
         return result
     }
 
@@ -499,6 +483,10 @@ class InputDeviceContext internal constructor(
             // destroy() clears the old mode; preserve it and schedule this Joy-Con's mouse loop first.
             if (joyCon != null) {
                 setMouseEmulation(oldContext.mouseEmulationActive)
+            }
+
+            if (inputDevice?.descriptor == oldContext.inputDevice?.descriptor) {
+                oldContext.startGesture.copyMenuSticksTo(startGesture)
             }
 
             // Don't release the controller number, because we will carry it over if it is present.
@@ -528,11 +516,6 @@ class InputDeviceContext internal constructor(
         // Re-enable sensors on the new context
         enableSensors()
 
-        // Resume battery polling only if the host already knows this controller.
-        // A pending arrival starts polling after its first successful retry.
-        if (controllerArrival.isReported) {
-            handler.backgroundThreadHandler.post(batteryStateUpdateRunnable)
-        }
     }
 
     fun disableSensors() {

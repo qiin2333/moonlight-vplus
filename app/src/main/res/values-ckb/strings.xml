@@ -161,4 +161,8 @@
     <string name="absolute_mouse_lock">بەستنەوەی ماوس بە وێنەی ستریم</string>
     <string name="absolute_mouse_lock_summary">ماوس لە ناو وێنەی ستریم دەمێنێتەوە. کردنەوەی مێنیو بۆ ماوەیەک ئازادی دەکات. (Ctrl+Alt+Shift+L)</string>
     <string name="absolute_mouse_lock_failed">بەستنەوەی ماوس سەرکەوتوو نەبوو. نیشاندەری سیستەم بەکاردێت.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">قەدبڕی تەختەکلیل بە چەند پەنجە</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">بە چەند پەنجەیەک پێکەوە لەسەر پەخشەکە دەست لێبدە بۆ پیشاندان یان شاردنەوەی تەختەکلیلی سەر شاشەی Android. لە دۆخەکانی دەستلێدانی ڕاستەوخۆ و تەچپاددا کاردەکات.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">ژمارەی پەنجەکان بۆ ئاماژەی تەختەکلیل</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">کەمترین ژمارەی پەنجەی هاوکات لە دۆخی دەستلێدانی پێشکەوتوودا. دۆخەکانی دەستلێدانی گونجاو و تەچپاد هەمیشە سێ پەنجە یان زیاتر بەکاردەهێنن.</string>
 </resources>

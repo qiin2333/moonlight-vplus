@@ -7,6 +7,16 @@ import org.junit.Test
 class ResolutionFormatTest {
 
     @Test
+    fun invalidResolutionScaleFallsBackWithoutChangingPositiveScales() {
+        for (scale in listOf(Int.MIN_VALUE, -1, 0)) {
+            assertEquals(100, ResolutionValidator.normalizeScale(scale))
+        }
+        for (scale in listOf(50, 100, 125, 150, 400)) {
+            assertEquals(scale, ResolutionValidator.normalizeScale(scale))
+        }
+    }
+
+    @Test
     fun ratioTextSimplifiesCommonRatios() {
         assertEquals("16:9", ratioText(3840, 2160))
         assertEquals("16:10", ratioText(1920, 1200))

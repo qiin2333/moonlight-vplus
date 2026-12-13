@@ -359,4 +359,8 @@
     <string name="absolute_mouse_lock">Lås musen til strømmebildet</string>
     <string name="absolute_mouse_lock_summary">Musen holdes innenfor strømmebildet. Den frigjøres midlertidig når du åpner menyen. (Ctrl+Alt+Shift+L)</string>
     <string name="absolute_mouse_lock_failed">Kunne ikke låse musen. Systempekeren brukes.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Flerfingers tastatursnarvei</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Trykk med flere fingre samtidig på strømmen for å vise eller skjule Android-skjermtastaturet. Fungerer i modusene direkte berøring og styreflate.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Antall fingre for tastaturbevegelse</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimum antall samtidige fingre i forbedret berøringsmodus. Kompatibel berøring og styreflate bruker alltid tre eller flere fingre.</string>
 </resources>

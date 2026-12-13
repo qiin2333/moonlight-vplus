@@ -409,4 +409,8 @@
     <string name="absolute_mouse_lock">Uzamknout myš v obrazu streamu</string>
     <string name="absolute_mouse_lock_summary">Myš zůstane v obrazu streamu. Otevřením nabídky se dočasně uvolní. (Ctrl+Alt+Shift+L)</string>
     <string name="absolute_mouse_lock_failed">Myš se nepodařilo zachytit. Použije se systémový ukazatel.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Vícedotyková zkratka klávesnice</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Klepnutím několika prsty najednou na stream zobrazíte nebo skryjete klávesnici Android na obrazovce. Funguje v režimech přímého dotyku a touchpadu.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Počet prstů pro gesto klávesnice</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimální počet současných prstů v režimu vylepšeného dotyku. Režimy kompatibilního dotyku a touchpadu vždy používají tři nebo více prstů.</string>
 </resources>

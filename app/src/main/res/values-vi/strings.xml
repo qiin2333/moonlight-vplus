@@ -382,4 +382,8 @@
     <string name="absolute_mouse_lock">Khóa chuột trong khung hình</string>
     <string name="absolute_mouse_lock_summary">Chuột chỉ di chuyển trong khung hình. Mở trình đơn phát trực tuyến để tạm thời thả chuột. (Ctrl+Alt+Shift+L)</string>
     <string name="absolute_mouse_lock_failed">Không thể khóa chuột. Đang dùng con trỏ hệ thống.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Phím tắt bàn phím đa ngón</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Chạm đồng thời bằng nhiều ngón tay lên luồng phát để hiện hoặc ẩn bàn phím trên màn hình Android. Hoạt động ở chế độ chạm trực tiếp và bàn di chuột.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Số ngón tay cho cử chỉ bàn phím</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Số ngón tay đồng thời tối thiểu trong chế độ chạm nâng cao. Chế độ chạm tương thích và bàn di chuột luôn sử dụng ba ngón tay trở lên.</string>
 </resources>
