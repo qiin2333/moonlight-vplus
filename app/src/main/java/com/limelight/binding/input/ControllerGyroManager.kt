@@ -219,11 +219,11 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
      * contribution before publishing, since each packet merges the entire slot.
      * Called under the controller input lock.
      */
-    private inline fun flushRightStickFusion(shouldClear: (Short) -> Boolean) {
+    private inline fun flushRightStickFusion(publish: Boolean = true, shouldClear: (Short) -> Boolean) {
         val changed = mutableListOf<GenericControllerContext>()
         for (context in allGyroContexts()) {
             if (!shouldClear(context.controllerNumber)) continue
-            if (context.rightStick.clearGyro() && context.assignedControllerNumber) {
+            if (context.rightStick.clearGyro() && publish && context.assignedControllerNumber) {
                 changed.add(context)
             }
         }
@@ -757,7 +757,10 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
         handler.withControllerInputLock {
             context.gyroHoldActive = false
             if (isRightStickMode && !isGyroHoldActiveFor(context.controllerNumber)) {
-                flushRightStickFusion { it == context.controllerNumber }
+                // Unassignment publishes its own survivor or removal packet.
+                flushRightStickFusion(publish = context.assignedControllerNumber) {
+                    it == context.controllerNumber
+                }
             }
         }
     }

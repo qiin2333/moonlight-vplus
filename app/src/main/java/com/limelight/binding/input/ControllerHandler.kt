@@ -1257,12 +1257,19 @@ class ControllerHandler(
         // A split controller owns one reservation. Keep the surviving half and its held
         // inputs alive, while excluding all state belonging to the disconnected half.
         val peer = (context as? InputDeviceContext)?.let { joyConSupport.peer(it) }
-        if (peer != null && peer.assignedControllerNumber && context.assignedControllerNumber &&
+        val wasAssigned = synchronized(arrivalMetadataLock) {
+            val assigned = context.assignedControllerNumber
+            context.assignedControllerNumber = false
+            // A disconnect may arrive without a trigger-up event. Drop the hold before
+            // any surviving device publishes this slot, even outside player one.
+            if (assigned) gyroManager.releaseHold(context)
+            assigned
+        }
+        if (peer != null && peer.assignedControllerNumber && wasAssigned &&
             peer.controllerNumber == context.controllerNumber
         ) {
             peer.reservedControllerNumber = peer.reservedControllerNumber || context.reservedControllerNumber
             context.reservedControllerNumber = false
-            context.assignedControllerNumber = false
             synchronized(arrivalMetadataLock) {
                 sendControllerInputPacketLocked(peer,
                     forceNeutral = isControllerLocallyCaptured(peer.controllerNumber))
@@ -1275,8 +1282,6 @@ class ControllerHandler(
             updateControllerSlot(context.controllerNumber.toInt(), reserve = false)
         }
 
-        val wasAssigned = context.assignedControllerNumber
-        context.assignedControllerNumber = false
         context.reservedControllerNumber = false
 
         // If this device was reported to the host, zero the values before removing.
