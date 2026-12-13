@@ -237,7 +237,7 @@
     <string name="title_checkbox_enable_audiofx">시스템 이퀄라이저 지원 활성화</string>
     <string name="summary_checkbox_enable_audiofx">스트리밍중 오디오 효과가 작동하도록 하지만 오디오 지연시간이 증가할 수 있습니다.</string>
     <string name="title_checkbox_absolute_mouse_mode">원격 데스크톱 마우스 모드</string>
-    <string name="summary_checkbox_absolute_mouse_mode">절대 마우스: 커서가 손 움직임을 그대로 따라갑니다. 데스크톱에서 더 자연스럽지만 많은 게임과 호환되지 않습니다. 게임에서 시점을 돌릴 때는 끄고 상대 마우스를 사용하세요. 스트리밍 중 Ctrl+Alt+Shift+M으로 전환할 수 있습니다.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">절대 마우스는 데스크톱 조작이 더 부드럽습니다. 게임에서 시점을 돌릴 때는 끄세요. Ctrl+Alt+Shift+M 전환</string>
     <string name="audioconf_51surround">5.1 서라운드 사운드</string>
     <string name="audioconf_71surround">7.1 서라운드 사운드</string>
     <string name="title_frame_pacing">비디오 프레임 처리방식</string>
@@ -447,13 +447,12 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d개 추가, %2$d개 업데이트</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">마우스가 스트리밍 화면 밖으로 나가지 않게 하기</string>
-    <string name="absolute_mouse_lock_summary">마우스가 스트리밍 화면 가장자리에서 멈춥니다. 창을 화면 가장자리로 드래그하거나 마우스를 모서리로 옮겨도 Android의 뒤로 제스처, 알림창, 플로팅 창이 더 이상 실행되지 않습니다. 스트리밍 메뉴를 열면 일시적으로 해제됩니다. 스트리밍 중 Ctrl+Alt+Shift+L으로 전환할 수 있습니다.</string>
+    <string name="absolute_mouse_lock">마우스가 화면 밖으로 나가지 않게 하기</string>
+    <string name="absolute_mouse_lock_summary">마우스로 뒤로 가기 제스처나 알림을 실수로 실행하지 않습니다. Ctrl+Alt+Shift+L 전환</string>
     <string name="absolute_mouse_lock_failed">마우스를 고정할 수 없어 시스템 포인터를 사용합니다.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">멀티핑거 키보드 단축키</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">스트림 화면을 여러 손가락으로 동시에 탭하여 Android 화상 키보드를 표시하거나 숨깁니다. 직접 터치 및 터치패드 모드에서 모두 작동합니다.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">키보드 제스처 손가락 수</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">향상된 터치 모드에서 동시에 필요한 최소 손가락 수입니다. 호환 터치 및 터치패드 모드는 항상 세 손가락 이상을 사용합니다.</string>
-    <string name="game_menu_external_mouse_desktop_summary">켜면 절대 마우스로 데스크톱 조작에 적합합니다. 끄면 상대 마우스로 게임 시점 조작에 적합합니다. Ctrl+Alt+Shift+M 전환</string>
-    <string name="game_menu_absolute_mouse_lock_summary">마우스가 화면 가장자리에서 멈추고 Android의 뒤로 제스처 등을 실행하지 않습니다. Ctrl+Alt+Shift+L 전환</string>
+    <string name="game_menu_external_mouse_desktop_summary">데스크톱 조작이 더 부드럽습니다. 게임 시점 조작 시 끄세요. Ctrl+Alt+Shift+M</string>
 </resources>

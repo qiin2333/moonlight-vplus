@@ -236,7 +236,7 @@
     <string name="pacing_balanced_alt">Limita gli FPS in uscita (fino alla frequenza di aggiornamento)</string>
     <string name="summary_seekbar_deadzone">Nota: Alcuni giochi possono imporre una deadzone più grande di quella che Moonlight è configurato per utilizzare.</string>
     <string name="title_checkbox_absolute_mouse_mode">Modalità mouse desktop remoto</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Mouse assoluto: il cursore segue direttamente la mano. È più naturale sul desktop, ma è incompatibile con molti giochi. Disattivalo per usare il mouse relativo, adatto a controllare la visuale nei giochi. Durante lo streaming, Ctrl+Alt+Shift+M alterna la modalità.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Il mouse assoluto è più diretto sul desktop. Disattivalo nei giochi che controllano la visuale. Ctrl+Alt+Shift+M alterna la modalità.</string>
     <string name="summary_setup_guide">Visualizza le istruzioni su come configurare il tuo PC da gaming per lo streaming</string>
     <string name="title_troubleshooting">Guida alla risoluzione dei problemi</string>
     <string name="title_privacy_policy">Informativa sulla privacy</string>
@@ -438,12 +438,11 @@
     <string name="special_key_import_result">%1$d aggiunti, %2$d aggiornati</string>
     <!-- Special key panel: list edit hint -->
     <string name="absolute_mouse_lock">Mantieni il mouse dentro l’immagine</string>
-    <string name="absolute_mouse_lock_summary">Il mouse si ferma ai bordi dell’immagine. Trascinare una finestra verso il bordo dello schermo o puntare un angolo non attiva più il gesto indietro, la barra delle notifiche né le finestre flottanti di Android. Aprendo il menu dello streaming viene rilasciato temporaneamente. Durante lo streaming, Ctrl+Alt+Shift+L alterna il blocco.</string>
+    <string name="absolute_mouse_lock_summary">Il mouse non attiva il gesto indietro né la barra delle notifiche. Ctrl+Alt+Shift+L alterna il blocco.</string>
     <string name="absolute_mouse_lock_failed">Impossibile catturare il mouse. Verrà usato il puntatore di sistema.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Scorciatoia tastiera multi-dito</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Tocca contemporaneamente con più dita sullo streaming per mostrare o nascondere la tastiera su schermo Android. Funziona in modalità tocco diretto e touchpad.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Numero di dita per il gesto tastiera</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Numero minimo di dita simultanee in modalità tocco avanzato. Le modalità tocco compatibile e touchpad usano sempre tre o più dita.</string>
-    <string name="game_menu_external_mouse_desktop_summary">Attivo: mouse assoluto, segue la mano per il desktop. Disattivo: mouse relativo per la visuale nei giochi. Ctrl+Alt+Shift+M</string>
-    <string name="game_menu_absolute_mouse_lock_summary">Il mouse si ferma ai bordi dell’immagine senza attivare i gesti di Android. Ctrl+Alt+Shift+L alterna il blocco.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Più diretto sul desktop. Disattivalo nei giochi che controllano la visuale. Ctrl+Alt+Shift+M</string>
 </resources>

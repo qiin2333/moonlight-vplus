@@ -77,7 +77,7 @@
     <string name="title_checkbox_mouse_emulation">Emulace myši pomocí herního ovladače</string>
     <string name="title_checkbox_flip_face_buttons">Přehodit tlačítka A/B, X/Y</string>
     <string name="title_checkbox_absolute_mouse_mode">Režim myši pro vzdálenou plochu</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Absolutní myš: kurzor přímo sleduje ruku. Na ploše to působí přirozeněji, ale je to nekompatibilní s mnoha hrami. Vypněte ji a použijte relativní myš, která se hodí k otáčení kamery ve hrách. Při streamování přepíná Ctrl+Alt+Shift+M.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Absolutní myš je na ploše přímější. Vypněte ji ve hrách, které řídí kameru. Ctrl+Alt+Shift+M přepíná.</string>
     <string name="summary_osc_opacity">Zmenšete či zvětšete průhlednost ovladače na obrazovce</string>
     <string name="summary_only_l3r3">Skryje veškerá virtuální tlačítka kromě L3 a R3</string>
     <string name="category_ui_settings">Nastavení zobrazení</string>
@@ -407,12 +407,11 @@
     <string name="special_key_import_result">Přidáno: %1$d, aktualizováno: %2$d</string>
     <!-- Special key panel: list edit hint -->
     <string name="absolute_mouse_lock">Udržet myš v obrazu streamu</string>
-    <string name="absolute_mouse_lock_summary">Myš se zastaví na okrajích obrazu streamu. Přetažení okna k okraji obrazovky nebo ukázání do rohu už nespustí gesto zpět, panel oznámení ani plovoucí okna Androidu. Otevření nabídky streamu myš dočasně uvolní. Při streamování přepíná Ctrl+Alt+Shift+L.</string>
+    <string name="absolute_mouse_lock_summary">Myš nespustí gesto zpět ani panel oznámení. Ctrl+Alt+Shift+L přepíná.</string>
     <string name="absolute_mouse_lock_failed">Myš se nepodařilo zachytit. Použije se systémový ukazatel.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Vícedotyková zkratka klávesnice</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Klepnutím několika prsty najednou na stream zobrazíte nebo skryjete klávesnici Android na obrazovce. Funguje v režimech přímého dotyku a touchpadu.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Počet prstů pro gesto klávesnice</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimální počet současných prstů v režimu vylepšeného dotyku. Režimy kompatibilního dotyku a touchpadu vždy používají tři nebo více prstů.</string>
-    <string name="game_menu_external_mouse_desktop_summary">Zapnuto: absolutní myš, sleduje ruku na ploše. Vypnuto: relativní myš pro kameru ve hrách. Ctrl+Alt+Shift+M</string>
-    <string name="game_menu_absolute_mouse_lock_summary">Myš se zastaví na okrajích obrazu streamu a nespustí gesta Androidu. Ctrl+Alt+Shift+L přepíná.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Přímější na ploše. Vypněte ve hrách, které řídí kameru. Ctrl+Alt+Shift+M</string>
 </resources>

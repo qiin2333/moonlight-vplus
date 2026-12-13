@@ -329,13 +329,12 @@
     <string name="special_key_import_result">Adăugate: %1$d, actualizate: %2$d</string>
     <!-- Special key panel: list edit hint -->
     <string name="absolute_mouse_lock">Păstrează mouse-ul în imaginea transmisiei</string>
-    <string name="absolute_mouse_lock_summary">Mouse-ul se oprește la marginile imaginii. Tragerea unei ferestre spre marginea ecranului sau indicarea unui colț nu mai declanșează gestul înapoi, bara de notificări sau ferestrele plutitoare Android. Deschiderea meniului transmisiei îl eliberează temporar. În timpul transmisiei, Ctrl+Alt+Shift+L comută blocarea.</string>
+    <string name="absolute_mouse_lock_summary">Mouse-ul nu declanșează gestul înapoi sau bara de notificări. Ctrl+Alt+Shift+L comută blocarea.</string>
     <string name="absolute_mouse_lock_failed">Mouse-ul nu a putut fi capturat. Se folosește indicatorul sistemului.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Scurtătură tastatură multi-deget</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Atingeți cu mai multe degete simultan pe flux pentru a afișa sau ascunde tastatura pe ecran Android. Funcționează în modurile atingere directă și touchpad.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Număr de degete pentru gestul tastaturii</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Numărul minim de degete simultane în modul de atingere îmbunătățit. Modurile atingere compatibilă și touchpad folosesc întotdeauna trei sau mai multe degete.</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Mouse absolut: cursorul urmărește direct mâna. Este mai natural pe desktop, dar este incompatibil cu multe jocuri. Dezactivează-l pentru mouse relativ, potrivit pentru controlul camerei în jocuri. În timpul transmisiei, Ctrl+Alt+Shift+M comută modul.</string>
-    <string name="game_menu_external_mouse_desktop_summary">Activat: mouse absolut, urmărește mâna pentru desktop. Dezactivat: mouse relativ pentru cameră în jocuri. Ctrl+Alt+Shift+M</string>
-    <string name="game_menu_absolute_mouse_lock_summary">Mouse-ul se oprește la marginile imaginii fără a declanșa gesturile Android. Ctrl+Alt+Shift+L comută blocarea.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Mouse-ul absolut este mai direct pe desktop. Dezactivează-l în jocurile care controlează camera. Ctrl+Alt+Shift+M comută modul.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Mai direct pe desktop. Dezactivează în jocurile care controlează camera. Ctrl+Alt+Shift+M</string>
 </resources>

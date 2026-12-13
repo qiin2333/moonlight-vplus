@@ -315,13 +315,12 @@
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">Бързо стартиране: %1$s</string>
     <string name="absolute_mouse_lock">Дръжте мишката в изображението на потока</string>
-    <string name="absolute_mouse_lock_summary">Мишката спира на ръбовете на изображението. Плъзгането на прозорец до ръба на екрана или посочването на ъгъл вече не задейства жеста за връщане, лентата с известия или плаващите прозорци на Android. При отваряне на менюто на потока мишката се освобождава временно. По време на потока Ctrl+Alt+Shift+L превключва заключването.</string>
+    <string name="absolute_mouse_lock_summary">Мишката не задейства жеста за връщане и лентата с известия. Ctrl+Alt+Shift+L превключва заключването.</string>
     <string name="absolute_mouse_lock_failed">Мишката не можа да бъде заключена. Използва се системният показалец.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Мултитъч пряк път за клавиатура</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Докоснете едновременно с няколко пръста върху потока, за да покажете или скриете екранната клавиатура на Android. Работи в режимите за директно докосване и тъчпад.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Брой пръсти за жест на клавиатурата</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Минимален брой едновременни пръсти в режим на подобрено докосване. Режимите за съвместимо докосване и тъчпад винаги използват три или повече пръста.</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Абсолютна мишка: показалецът следи пряко движението на ръката. На работния плот това е по-естествено, но режимът е несъвместим с много игри. Изключете го, за да използвате относителна мишка, подходяща за въртене на камерата в игрите. По време на потока Ctrl+Alt+Shift+M превключва режима.</string>
-    <string name="game_menu_external_mouse_desktop_summary">Вкл.: абсолютна мишка, следи ръката за работния плот. Изкл.: относителна мишка за камерата в игрите. Ctrl+Alt+Shift+M</string>
-    <string name="game_menu_absolute_mouse_lock_summary">Мишката спира на ръбовете на изображението, без да задейства жестовете на Android. Ctrl+Alt+Shift+L превключва заключването.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Абсолютната мишка е по-пряка на работния плот. Изключете я в игри, които управляват камерата. Ctrl+Alt+Shift+M превключва режима.</string>
+    <string name="game_menu_external_mouse_desktop_summary">По-пряка на работния плот. Изключете в игри, които управляват камерата. Ctrl+Alt+Shift+M</string>
 </resources>

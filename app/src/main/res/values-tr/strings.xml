@@ -169,7 +169,7 @@
     <string name="title_checkbox_stretch_video">Videoyu tam ekrana genişlet</string>
     <string name="summary_checkbox_usb_bind_all">Yerel Xbox oyun kumandası desteği mevcut olsa bile desteklenen tüm oyun kumandaları için Moonlight\'ın USB sürücüsünü kullan</string>
     <string name="summary_checkbox_flip_face_buttons">Oyun kumandaları ve ekran kontrolleri için A/B ve X/Y yüz düğmelerini değiştirir</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Mutlak fare: imleç doğrudan elinizi takip eder. Masaüstünde daha doğal hissettirir ancak birçok oyunla uyumsuzdur. Oyunlarda kamera kontrolü için kapatıp göreli fareyi kullanın. Akış sırasında Ctrl+Alt+Shift+M modu değiştirir.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Mutlak fare masaüstünde daha doğrudan hissettirir. Kamerayı yönlendiren oyunlarda kapatın. Ctrl+Alt+Shift+M modu değiştirir.</string>
     <string name="title_screen_combination_mode">Ekran birleşimi</string>
     <string name="summary_screen_combination_mode">Foundation Sunshine ekran denetimi</string>
     <string name="screen_combination_mode_dialog_subtitle">Foundation Sunshine ekran denetimi için geçerlidir</string>
@@ -345,12 +345,11 @@
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">Hızlı başlat: %1$s</string>
     <string name="absolute_mouse_lock">Fareyi yayın görüntüsünün içinde tut</string>
-    <string name="absolute_mouse_lock_summary">Fare yayın görüntüsünün kenarlarında durur. Bir pencereyi ekran kenarına sürüklemek veya bir köşeye işaret etmek artık Android’in geri hareketini, bildirim çubuğunu veya yüzen pencereleri tetiklemez. Yayın menüsü açıldığında fare geçici olarak serbest bırakılır. Akış sırasında Ctrl+Alt+Shift+L kilidi açıp kapatır.</string>
+    <string name="absolute_mouse_lock_summary">Fare geri hareketini veya bildirim çubuğunu tetiklemez. Ctrl+Alt+Shift+L kilidi açıp kapatır.</string>
     <string name="absolute_mouse_lock_failed">Fare kilitlenemedi. Sistem işaretçisi kullanılıyor.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Çoklu parmak klavye kısayolu</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Android ekran klavyesini göstermek veya gizlemek için akışa aynı anda birkaç parmakla dokunun. Doğrudan dokunma ve dokunmatik yüzey modlarında çalışır.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Klavye hareketi parmak sayısı</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Gelişmiş dokunma modunda gereken en az eşzamanlı parmak sayısı. Uyumluluk dokunma ve dokunmatik yüzey modları her zaman üç veya daha fazla parmak kullanır.</string>
-    <string name="game_menu_external_mouse_desktop_summary">Açık: mutlak fare, masaüstü için eli takip eder. Kapalı: oyunlarda kamera için göreli fare. Ctrl+Alt+Shift+M</string>
-    <string name="game_menu_absolute_mouse_lock_summary">Fare yayın görüntüsünün kenarlarında durur ve Android’in hareketlerini tetiklemez. Ctrl+Alt+Shift+L kilidi açıp kapatır.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Masaüstünde daha doğrudan. Kamerayı yönlendiren oyunlarda kapatın. Ctrl+Alt+Shift+M</string>
 </resources>

@@ -357,13 +357,12 @@
     <string name="special_key_import_result">La til %1$d, oppdaterte %2$d</string>
     <!-- Special key panel: list edit hint -->
     <string name="absolute_mouse_lock">Hold musen innenfor strømbildet</string>
-    <string name="absolute_mouse_lock_summary">Musen stopper ved kantene av strømbildet. Å dra et vindu til skjermkanten eller peke mot et hjørne utløser ikke lenger Androids tilbake-bevegelse, varselpanelet eller flytende vinduer. Når strøm-menyen åpnes, slippes musen midlertidig. Under streaming slår Ctrl+Alt+Shift+L om.</string>
+    <string name="absolute_mouse_lock_summary">Musen utløser ikke tilbake-bevegelsen eller varselpanelet. Ctrl+Alt+Shift+L slår om.</string>
     <string name="absolute_mouse_lock_failed">Kunne ikke låse musen. Systempekeren brukes.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Flerfingers tastatursnarvei</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Trykk med flere fingre samtidig på strømmen for å vise eller skjule Android-skjermtastaturet. Fungerer i modusene direkte berøring og styreflate.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Antall fingre for tastaturbevegelse</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimum antall samtidige fingre i forbedret berøringsmodus. Kompatibel berøring og styreflate bruker alltid tre eller flere fingre.</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Absolutt mus: pekeren følger hånden direkte. Det føles mer naturlig på skrivebordet, men er ikke kompatibelt med mange spill. Slå av for relativ mus, som egner seg til å styre kameraet i spill. Under streaming slår Ctrl+Alt+Shift+M om.</string>
-    <string name="game_menu_external_mouse_desktop_summary">På: absolutt mus, følger hånden for skrivebordet. Av: relativ mus for kameraet i spill. Ctrl+Alt+Shift+M</string>
-    <string name="game_menu_absolute_mouse_lock_summary">Musen stopper ved kantene av strømbildet uten å utløse Android-bevegelser. Ctrl+Alt+Shift+L slår om.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Absolutt mus føles direkte på skrivebordet. Slå av for spill som styrer kameraet. Ctrl+Alt+Shift+M slår om.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Direkte på skrivebordet. Av for spill som styrer kameraet. Ctrl+Alt+Shift+M</string>
 </resources>

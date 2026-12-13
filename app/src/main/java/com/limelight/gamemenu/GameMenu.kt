@@ -772,7 +772,7 @@ class GameMenu(
                 val toggleLock = Runnable { game.setAbsoluteMouseLock(!game.absoluteMouseLockEnabled) }
                 touchModeOptionsList.add(MenuOption(
                     label = getString(R.string.absolute_mouse_lock),
-                    subtitle = getString(R.string.game_menu_absolute_mouse_lock_summary),
+                    subtitle = getString(R.string.absolute_mouse_lock_summary),
                     isWithGameFocus = false, runnable = toggleLock, isKeepDialog = true,
                     iconKey = null, isShowIcon = false,
                     inlineControl = InlineControl.Toggle(game.absoluteMouseLockEnabled, toggleAction = toggleLock),

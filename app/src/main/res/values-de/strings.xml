@@ -233,7 +233,7 @@
     <string name="resolution_720p">720p</string>
     <string name="summary_troubleshooting">Tipps zur Diagnose und Behebung häufiger Streaming-Probleme anzeigen</string>
     <string name="pacing_balanced_alt">Ausgabe-FPS begrenzen (bis zur Bildwiederholrate)</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Absolute Maus: Der Zeiger folgt der Hand direkt. Das fühlt sich am Desktop natürlicher an, ist aber mit vielen Spielen inkompatibel. Für Spiele mit Kamerasteuerung ausschalten und die relative Maus verwenden. Während des Streamings schaltet Ctrl+Alt+Shift+M um.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Absolute Maus fühlt sich am Desktop direkter an. Für Spiele mit Kamerasteuerung ausschalten. Ctrl+Alt+Shift+M schaltet um.</string>
     <string name="title_troubleshooting">Anleitung zur Fehlersuche</string>
     <string name="title_privacy_policy">Datenschutzbestimmungen</string>
     <string name="title_checkbox_enable_audiofx">Unterstützung des System-Equalizer aktivieren</string>
@@ -434,12 +434,11 @@
     <string name="special_key_import_result">%1$d hinzugefügt, %2$d aktualisiert</string>
     <!-- Special key panel: list edit hint -->
     <string name="absolute_mouse_lock">Maus im Streambild halten</string>
-    <string name="absolute_mouse_lock_summary">Die Maus stoppt am Rand des Streambilds. Beim Ziehen eines Fensters an den Bildschirmrand oder beim Zeigen auf eine Ecke werden Androids Zurück-Geste, Benachrichtigungsleiste und schwebende Fenster nicht mehr ausgelöst. Beim Öffnen des Streammenüs wird sie vorübergehend freigegeben. Während des Streamings schaltet Ctrl+Alt+Shift+L um.</string>
+    <string name="absolute_mouse_lock_summary">Die Maus löst keine Zurück-Geste und kein Benachrichtigungsfeld aus. Ctrl+Alt+Shift+L schaltet um.</string>
     <string name="absolute_mouse_lock_failed">Die Maus konnte nicht erfasst werden. Der Systemzeiger wird verwendet.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Mehrfinger-Tastaturkurzbefehl</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Tippen Sie mit mehreren Fingern gleichzeitig auf den Stream, um die Android-Bildschirmtastatur ein- oder auszublenden. Funktioniert im Direktberührungs- und Touchpad-Modus.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Fingeranzahl für Tastaturgeste</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Mindestanzahl gleichzeitiger Finger im erweiterten Touch-Modus. Kompatibler Touch- und Touchpad-Modus verwenden immer drei oder mehr Finger.</string>
-    <string name="game_menu_external_mouse_desktop_summary">Ein: absolute Maus, folgt der Hand für den Desktop. Aus: relative Maus für die Kamerasteuerung im Spiel. Ctrl+Alt+Shift+M</string>
-    <string name="game_menu_absolute_mouse_lock_summary">Die Maus stoppt am Rand des Streambilds und löst keine Android-Gesten aus. Ctrl+Alt+Shift+L schaltet um.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Direkter am Desktop. Für Spiele mit Kamerasteuerung ausschalten. Ctrl+Alt+Shift+M</string>
 </resources>

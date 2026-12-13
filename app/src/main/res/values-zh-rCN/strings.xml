@@ -736,8 +736,8 @@
     <string name="pacing_experimental_low_latency">实验性超低延迟</string>
 
     <string name="title_checkbox_absolute_mouse_mode">适合远程桌面的鼠标模式</string>
-    <string name="game_menu_external_mouse_desktop_summary">开启为绝对鼠标，操作桌面更跟手；关闭为相对鼠标，适合在游戏中转动视角。Ctrl+Alt+Shift+M 切换</string>
-    <string name="summary_checkbox_absolute_mouse_mode">绝对鼠标：光标直接跟随手上的移动，操作桌面更跟手、更自然，但与许多游戏不兼容。玩游戏需要转动视角时请关闭，改用相对鼠标。串流中按 Ctrl+Alt+Shift+M 可随时切换。</string>
+    <string name="game_menu_external_mouse_desktop_summary">桌面操作更跟手，玩游戏转视角时请关闭。Ctrl+Alt+Shift+M</string>
+    <string name="summary_checkbox_absolute_mouse_mode">绝对鼠标更跟手，适合操作桌面；玩游戏转视角时请关闭。Ctrl+Alt+Shift+M 切换</string>
     <string name="title_list_mouse_axis_correction">鼠标方向修正</string>
     <string name="summary_list_mouse_axis_correction">发送到主机前旋转被捕获的鼠标移动。仅在某些安卓设备错误旋转鼠标轴时修改。</string>
     <string name="mouse_axis_correction_off">关闭</string>
@@ -2634,8 +2634,7 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">新增 %1$d 个，更新 %2$d 个</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">防止鼠标滑出串流画面</string>
-    <string name="absolute_mouse_lock_summary">鼠标碰到串流画面边缘就会停住。把窗口拖到屏幕边缘、把鼠标移到画面边角时，不会滑出画面去误触安卓的返回手势、通知栏或悬浮窗。打开串流菜单时暂时解除。串流中按 Ctrl+Alt+Shift+L 可随时切换。</string>
+    <string name="absolute_mouse_lock">防止鼠标滑出画面</string>
+    <string name="absolute_mouse_lock_summary">鼠标不会误触返回手势和通知栏。Ctrl+Alt+Shift+L 切换</string>
     <string name="absolute_mouse_lock_failed">未能锁定鼠标，已恢复系统指针。</string>
-    <string name="game_menu_absolute_mouse_lock_summary">鼠标碰到画面边缘即停，不会误触返回手势和通知栏。Ctrl+Alt+Shift+L 切换</string>
 </resources>

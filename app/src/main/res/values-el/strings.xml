@@ -362,13 +362,12 @@
     <string name="special_key_import_result">Προστέθηκαν %1$d, ενημερώθηκαν %2$d</string>
     <!-- Special key panel: list edit hint -->
     <string name="absolute_mouse_lock">Κρατήστε το ποντίκι μέσα στην εικόνα</string>
-    <string name="absolute_mouse_lock_summary">Το ποντίκι σταματά στα άκρα της εικόνας. Το σύρσιμο παραθύρου προς την άκρη της οθόνης ή το δείξιμο σε μια γωνία δεν ενεργοποιεί πλέον τη χειρονομία επιστροφής, τη γραμμή ειδοποιήσεων ή τα αιωρούμενα παράθυρα του Android. Το άνοιγμα του μενού ροής το απελευθερώνει προσωρινά. Κατά τη ροή, το Ctrl+Alt+Shift+L εναλλάσσει το κλείδωμα.</string>
+    <string name="absolute_mouse_lock_summary">Το ποντίκι δεν ενεργοποιεί τη χειρονομία επιστροφής ούτε τη γραμμή ειδοποιήσεων. Το Ctrl+Alt+Shift+L εναλλάσσει το κλείδωμα.</string>
     <string name="absolute_mouse_lock_failed">Η δέσμευση του ποντικιού απέτυχε. Χρησιμοποιείται ο δείκτης του συστήματος.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Συντόμευση πληκτρολογίου πολλαπλής αφής</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Αγγίξτε ταυτόχρονα με πολλά δάχτυλα τη ροή για να εμφανίσετε ή να αποκρύψετε το πληκτρολόγιο οθόνης Android. Λειτουργεί στις λειτουργίες άμεσης αφής και επιφάνειας αφής.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Αριθμός δαχτύλων για χειρονομία πληκτρολογίου</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Ελάχιστος αριθμός ταυτόχρονων δαχτύλων στη λειτουργία βελτιωμένης αφής. Οι λειτουργίες συμβατής αφής και επιφάνειας αφής χρησιμοποιούν πάντα τρία ή περισσότερα δάχτυλα.</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Απόλυτο ποντίκι: ο δείκτης ακολουθεί απευθείας το χέρι. Στην επιφάνεια εργασίας είναι πιο φυσικό, αλλά δεν είναι συμβατό με πολλά παιχνίδια. Απενεργοποιήστε το για σχετικό ποντίκι, που ταιριάζει για τον έλεγχο της κάμερας στα παιχνίδια. Κατά τη ροή, το Ctrl+Alt+Shift+M εναλλάσσει τη λειτουργία.</string>
-    <string name="game_menu_external_mouse_desktop_summary">Ενεργό: απόλυτο ποντίκι, ακολουθεί το χέρι για την επιφάνεια εργασίας. Ανενεργό: σχετικό ποντίκι για την κάμερα στα παιχνίδια. Ctrl+Alt+Shift+M</string>
-    <string name="game_menu_absolute_mouse_lock_summary">Το ποντίκι σταματά στα άκρα της εικόνας χωρίς να ενεργοποιεί χειρονομίες του Android. Το Ctrl+Alt+Shift+L εναλλάσσει το κλείδωμα.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Το απόλυτο ποντίκι είναι πιο άμεσο στην επιφάνεια εργασίας. Απενεργοποιήστε το σε παιχνίδια που ελέγχουν την κάμερα. Το Ctrl+Alt+Shift+M εναλλάσσει τη λειτουργία.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Πιο άμεσο στην επιφάνεια εργασίας. Απενεργοποιήστε το σε παιχνίδια που ελέγχουν την κάμερα. Ctrl+Alt+Shift+M</string>
 </resources>

@@ -560,8 +560,8 @@
     <string name="suffix_seekbar_keyboard_toggle_fingers_native_touch"> </string>
 
     <string name="title_checkbox_absolute_mouse_mode">Remote desktop mouse mode</string>
-    <string name="game_menu_external_mouse_desktop_summary">On: absolute mouse, tracks your hand for the desktop. Off: relative mouse for game camera control. Ctrl+Alt+Shift+M</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Absolute mouse: the cursor tracks your hand directly. It feels more natural on a desktop but is incompatible with many games. Turn it off for relative mouse, which suits game camera control. During streaming, Ctrl+Alt+Shift+M toggles it.</string>
+    <string name="game_menu_external_mouse_desktop_summary">More direct on a desktop. Off for games that steer the camera. Ctrl+Alt+Shift+M</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Absolute mouse feels more direct on a desktop. Turn it off for games that steer the camera. Ctrl+Alt+Shift+M toggles it.</string>
     <string name="title_list_mouse_axis_correction">Mouse direction correction</string>
     <string name="summary_list_mouse_axis_correction">Rotate captured mouse movement before sending it to the host. Change this only if an Android device reports rotated mouse axes.</string>
     <string name="mouse_axis_correction_off">Off</string>
@@ -2715,7 +2715,6 @@ Tap again to replace it.</string>
     <string name="special_key_import_result">Added %1$d, updated %2$d</string>
     <!-- Special key panel: list edit hint -->
     <string name="absolute_mouse_lock">Keep the mouse inside the stream</string>
-    <string name="absolute_mouse_lock_summary">The mouse stops at the stream edges. Dragging a window to a screen edge or pointing at a corner no longer triggers Android’s back gesture, notification shade or floating windows. Opening the stream menu releases it temporarily. During streaming, Ctrl+Alt+Shift+L toggles it.</string>
+    <string name="absolute_mouse_lock_summary">The mouse cannot trigger Android gestures or the notification shade. Ctrl+Alt+Shift+L toggles it.</string>
     <string name="absolute_mouse_lock_failed">Mouse capture unavailable. Using the system pointer.</string>
-    <string name="game_menu_absolute_mouse_lock_summary">The mouse stops at the stream edges, away from Android gestures. Ctrl+Alt+Shift+L toggles it.</string>
 </resources>
