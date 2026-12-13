@@ -237,7 +237,7 @@
     <string name="summary_setup_guide">Переглянути інструкцію, як налаштувати ігровий ПК для стрімінгу</string>
     <string name="pacing_balanced_alt">Обмежити вихідний FPS (до частоти оновлення екрана)</string>
     <string name="title_checkbox_enable_audiofx">Увімкнення підтримки системного еквалайзера</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Це може зробити прискорення миші більш природним під час використання віддаленого робочого столу, але воно несумісне з багатьма іграми.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Абсолютна миша: вказівник безпосередньо слідує за рукою. На стільниці це зручніше й природніше, але режим несумісний із багатьма іграми. Вимкніть його, щоб використовувати відносну мишу — вона підходить для повороту камери в іграх. Під час трансляції Ctrl+Alt+Shift+M перемикає режим.</string>
     <string name="title_checkbox_reduce_refresh_rate">Дозволити зниження частоти оновлення</string>
     <string name="category_help">Допомога</string>
     <string name="summary_privacy_policy">Переглянути політику конфіденційності Moonlight</string>
@@ -441,11 +441,13 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Додано: %1$d, оновлено: %2$d</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">Утримувати мишу в межах трансляції</string>
-    <string name="absolute_mouse_lock_summary">Вказівник залишається в межах зображення. Відкриття меню трансляції тимчасово звільняє мишу. Ctrl+Alt+Shift+L вмикає або вимикає це блокування.</string>
+    <string name="absolute_mouse_lock">Не випускати мишу за межі трансляції</string>
+    <string name="absolute_mouse_lock_summary">Миша зупиняється на краях зображення. Перетягування вікна до краю екрана або наведення на кут більше не викликає жест «назад», панель сповіщень і плаваючі вікна Android. Під час відкриття меню трансляції миша тимчасово звільняється. Під час трансляції Ctrl+Alt+Shift+L перемикає блокування.</string>
     <string name="absolute_mouse_lock_failed">Не вдалося захопити мишу. Використовується системний вказівник.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Багатопальцевий жест клавіатури</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Торкніться потоку кількома пальцями одночасно, щоб показати або приховати екранну клавіатуру Android. Працює в режимах прямого дотику та сенсорної панелі.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Кількість пальців для жесту клавіатури</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Мінімальна кількість одночасних пальців у режимі розширеного дотику. Режими сумісного дотику та сенсорної панелі завжди використовують три або більше пальців.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Увімк.: абсолютна миша, слідує за рукою на стільниці. Вимк.: відносна миша для камери в іграх. Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_absolute_mouse_lock_summary">Миша зупиняється на краях зображення і не викликає жестів Android. Ctrl+Alt+Shift+L перемикає блокування.</string>
 </resources>

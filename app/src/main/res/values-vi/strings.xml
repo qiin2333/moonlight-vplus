@@ -379,11 +379,14 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Đã thêm %1$d, cập nhật %2$d</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">Khóa chuột trong khung hình</string>
-    <string name="absolute_mouse_lock_summary">Chuột chỉ di chuyển trong khung hình. Mở trình đơn phát trực tuyến để tạm thời thả chuột. Ctrl+Alt+Shift+L bật hoặc tắt khóa này.</string>
+    <string name="absolute_mouse_lock">Giữ chuột trong khung hình</string>
+    <string name="absolute_mouse_lock_summary">Chuột dừng lại tại mép khung hình. Kéo cửa sổ tới mép màn hình hoặc đưa chuột vào góc sẽ không còn kích hoạt cử chỉ quay lại, thanh thông báo hay cửa sổ nổi của Android. Mở trình đơn phát trực tuyến sẽ tạm thả chuột. Khi đang phát trực tuyến, Ctrl+Alt+Shift+L để chuyển đổi.</string>
     <string name="absolute_mouse_lock_failed">Không thể khóa chuột. Đang dùng con trỏ hệ thống.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Phím tắt bàn phím đa ngón</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Chạm đồng thời bằng nhiều ngón tay lên luồng phát để hiện hoặc ẩn bàn phím trên màn hình Android. Hoạt động ở chế độ chạm trực tiếp và bàn di chuột.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Số ngón tay cho cử chỉ bàn phím</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Số ngón tay đồng thời tối thiểu trong chế độ chạm nâng cao. Chế độ chạm tương thích và bàn di chuột luôn sử dụng ba ngón tay trở lên.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Chuột tuyệt đối: con trỏ bám trực tiếp theo chuyển động của tay, tự nhiên hơn khi làm việc trên màn hình nền nhưng không tương thích với nhiều trò chơi. Tắt để dùng chuột tương đối, phù hợp khi xoay góc nhìn trong trò chơi. Khi đang phát trực tuyến, Ctrl+Alt+Shift+M để chuyển đổi.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Bật: chuột tuyệt đối, bám theo tay cho màn hình nền. Tắt: chuột tương đối cho góc nhìn trong trò chơi. Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_absolute_mouse_lock_summary">Chuột dừng lại tại mép khung hình, không kích hoạt cử chỉ của Android. Ctrl+Alt+Shift+L để chuyển đổi.</string>
 </resources>

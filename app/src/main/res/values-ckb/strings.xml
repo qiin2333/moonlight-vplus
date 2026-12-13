@@ -158,11 +158,14 @@
     <string name="special_key_import_result">%1$d زیادکران، %2$d نوێکرانهوە</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">دەستپێکردنی خێرا: %1$s</string>
-    <string name="absolute_mouse_lock">بەستنەوەی ماوس بە وێنەی ستریم</string>
-    <string name="absolute_mouse_lock_summary">ماوس لە ناو وێنەی ستریم دەمێنێتەوە. کردنەوەی مێنیو بۆ ماوەیەک ئازادی دەکات. Ctrl+Alt+Shift+L بەستنەوەکە چالاک یان ناچالاک دەکات.</string>
+    <string name="absolute_mouse_lock">ماوس لە ناو وێنەی ستریم بمێنێتەوە</string>
+    <string name="absolute_mouse_lock_summary">ماوس لە لایەنەکانی وێنەی ستریم دەوەستێت. ڕاکێشانی پەنجەرە بۆ لایەنی شاشە یان بردنی ماوس بۆ قۆچی وێنە ئیتر جوڵەی گەڕانەوە، تەختەی ئاگانامەکان یان پەنجەرە شناوەرەکانی Android چالاک ناکات. بە کردەوەی مێنیوی ستریم بۆ ماوەیەک ئازاد دەبێت. لە کاتی پەخشدا Ctrl+Alt+Shift+L دەیکاتە نێوان کارا و ناکارا.</string>
     <string name="absolute_mouse_lock_failed">بەستنەوەی ماوس سەرکەوتوو نەبوو. نیشاندەری سیستەم بەکاردێت.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">قەدبڕی تەختەکلیل بە چەند پەنجە</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">بە چەند پەنجەیەک پێکەوە لەسەر پەخشەکە دەست لێبدە بۆ پیشاندان یان شاردنەوەی تەختەکلیلی سەر شاشەی Android. لە دۆخەکانی دەستلێدانی ڕاستەوخۆ و تەچپاددا کاردەکات.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">ژمارەی پەنجەکان بۆ ئاماژەی تەختەکلیل</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">کەمترین ژمارەی پەنجەی هاوکات لە دۆخی دەستلێدانی پێشکەوتوودا. دۆخەکانی دەستلێدانی گونجاو و تەچپاد هەمیشە سێ پەنجە یان زیاتر بەکاردەهێنن.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">ماوسی ڕەها: پاسکێک ڕاستەوخۆ بەدوای دەست دەکەوێت. بۆ ڕوومیزی کار ئاسوترە، بەڵام لەگەڵ زۆر یاری گونجاو نییە. بۆ یارییەکانی سوڕانەوەی کامێرا لەکاربخە و ماوسی ڕێژەیی بەکاربهێنە. لە کاتی پەخشدا Ctrl+Alt+Shift+M دەیکاتە نێوان کارا و ناکارا.</string>
+    <string name="game_menu_external_mouse_desktop_summary">کارا: ماوسی ڕەها، بۆ ڕوومیزی کار بەدوای دەست دەکەوێت. ناکارا: ماوسی ڕێژەیی بۆ کامێرا لە یاریدا. Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_absolute_mouse_lock_summary">ماوس لە لایەنەکانی وێنەی ستریم دەوەستێت و جوڵەکانی Android چالاک ناکات. Ctrl+Alt+Shift+L دەیکاتە نێوان کارا و ناکارا.</string>
 </resources>

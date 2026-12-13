@@ -322,11 +322,14 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d 件追加、%2$d 件更新しました</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">マウスを配信画面内に固定</string>
-    <string name="absolute_mouse_lock_summary">マウスの移動を配信画面内に制限します。配信メニューを開くと一時的に解除されます。Ctrl+Alt+Shift+L でこのロックを切り替えられます。</string>
+    <string name="absolute_mouse_lock">マウスが配信画面の外に出ないようにする</string>
+    <string name="absolute_mouse_lock_summary">マウスは配信画面の端で止まります。ウィンドウを画面の端までドラッグしたり、マウスを画面の隅に移動したりしても、Android の「戻る」操作、通知パネル、フローティング ウィンドウを誤って呼び出すことがなくなります。配信メニューを開いている間は一時的に解除されます。配信中は Ctrl+Alt+Shift+L で切り替えられます。</string>
     <string name="absolute_mouse_lock_failed">マウスを固定できませんでした。システムのポインターを使用します。</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">マルチフィンガーキーボードショートカット</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">ストリーム画面を複数の指で同時にタップして、Android のオンスクリーンキーボードを表示または非表示にします。ダイレクトタッチとタッチパッドの両モードで動作します。</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">キーボードジェスチャーの指の本数</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">拡張タッチモードで同時に必要な最小指本数。互換タッチモードとタッチパッドモードでは常に3本以上を使用します。</string>
+    <string name="summary_checkbox_absolute_mouse_mode">絶対マウス：カーソルが手の動きにそのまま追従します。デスクトップ操作ではより自然ですが、多くのゲームとは互換性がありません。ゲームで視点を動かす場合はオフにして、相対マウスを使ってください。配信中は Ctrl+Alt+Shift+M で切り替えられます。</string>
+    <string name="game_menu_external_mouse_desktop_summary">オンは絶対マウスで、デスクトップ操作に向いています。オフは相対マウスで、ゲームの視点操作に向いています。Ctrl+Alt+Shift+M で切り替え</string>
+    <string name="game_menu_absolute_mouse_lock_summary">マウスは画面の端で止まり、Android の「戻る」操作などを誤って呼び出しません。Ctrl+Alt+Shift+L で切り替え</string>
 </resources>

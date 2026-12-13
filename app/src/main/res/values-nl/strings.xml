@@ -372,11 +372,14 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d toegevoegd, %2$d bijgewerkt</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">Muis binnen het streambeeld houden</string>
-    <string name="absolute_mouse_lock_summary">De muis blijft binnen het streambeeld. Het openen van het streammenu geeft de muis tijdelijk vrij. Ctrl+Alt+Shift+L zet deze vergrendeling aan of uit.</string>
+    <string name="absolute_mouse_lock">Houd de muis binnen het streambeeld</string>
+    <string name="absolute_mouse_lock_summary">De muis stopt aan de randen van het streambeeld. Een venster naar de rand van het scherm slepen of naar een hoek wijzen activeert niet langer de terugbeweging, het meldingspaneel of zwevende vensters van Android. Het openen van het streammenu geeft de muis tijdelijk vrij. Tijdens het streamen schakelt Ctrl+Alt+Shift+L om.</string>
     <string name="absolute_mouse_lock_failed">De muis kon niet worden vastgezet. De systeemaanwijzer wordt gebruikt.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Meervoudige vinger-toetsenbordsnelkoppeling</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Tik met meerdere vingers tegelijk op de stream om het Android-schermtoetsenbord weer te geven of te verbergen. Werkt in directe aanraak- en touchpadmodus.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Aantal vingers voor toetsenbordgebaar</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimum aantal gelijktijdige vingers in verbeterde aanraakmodus. Compatibele aanraak- en touchpadmodus gebruiken altijd drie of meer vingers.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Absolute muis: de aanwijzer volgt je hand direct. Dat voelt natuurlijker op een bureaublad, maar is onverenigbaar met veel games. Zet het uit voor de relatieve muis, die geschikt is om de camera in games te besturen. Tijdens het streamen schakelt Ctrl+Alt+Shift+M om.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Aan: absolute muis, volgt je hand voor het bureaublad. Uit: relatieve muis voor de camera in games. Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_absolute_mouse_lock_summary">De muis stopt aan de randen van het streambeeld zonder gebaren van Android te activeren. Ctrl+Alt+Shift+L schakelt om.</string>
 </resources>

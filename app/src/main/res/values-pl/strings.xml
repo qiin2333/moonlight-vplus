@@ -252,7 +252,7 @@
     <string name="fps_suffix_fps">FPS</string>
     <string name="summary_checkbox_gamepad_motion_fallback">Używa wbudowanych czujników ruchu urządzenia, jeśli czujniki gamepada nie są obsługiwane przez podłączony gamepad lub wersję systemu Android.
 \nUwaga: Włączenie tej opcji może spowodować, że gamepad będzie wyświetlany na hoście jako kontroler PlayStation.</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Może to sprawić, że akceleracja myszy będzie zachowywać się bardziej naturalnie podczas korzystania ze zdalnego pulpitu, ale jest niekompatybilna z wieloma grami.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Mysz bezwzględna: kursor śledzi dłoń bezpośrednio. Jest to naturalniejsze na pulpicie, ale nie działa z wieloma grami. Wyłącz, aby użyć myszy względnej, odpowiedniej do sterowania kamerą w grach. Podczas transmisji Ctrl+Alt+Shift+M przełącza tryb.</string>
     <string name="title_troubleshooting">Przewodnik rozwiązywania problemów</string>
     <string name="resolution_1440p">1440p</string>
     <string name="audioconf_stereo">Stereo</string>
@@ -431,11 +431,13 @@
     <string name="special_key_import_result">Dodano: %1$d, zaktualizowano: %2$d</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">Szybkie uruchamianie: %1$s</string>
-    <string name="absolute_mouse_lock">Zablokuj mysz w obrazie transmisji</string>
-    <string name="absolute_mouse_lock_summary">Mysz pozostaje w granicach obrazu. Otwarcie menu transmisji tymczasowo ją zwalnia. Ctrl+Alt+Shift+L włącza lub wyłącza tę blokadę.</string>
+    <string name="absolute_mouse_lock">Trzymaj mysz w obrazie transmisji</string>
+    <string name="absolute_mouse_lock_summary">Mysz zatrzymuje się na krawędziach obrazu. Przeciąganie okna do krawędzi ekranu lub wskazanie rogu nie wywołuje już gestu wstecz, paska powiadomień ani pływających okien Androida. Otwarcie menu transmisji tymczasowo zwalnia mysz. Podczas transmisji Ctrl+Alt+Shift+L przełącza blokadę.</string>
     <string name="absolute_mouse_lock_failed">Nie udało się przechwycić myszy. Zostanie użyty wskaźnik systemowy.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Wielopalcowy skrót klawiatury</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Stuknij strumień kilkoma palcami naraz, aby pokazać lub ukryć klawiaturę ekranową Androida. Działa w trybach dotyku bezpośredniego i panelu dotykowego.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Liczba palców dla gestu klawiatury</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimalna liczba jednoczesnych palców w ulepszonym trybie dotyku. Tryb zgodnego dotyku i panel dotykowy zawsze używają trzech lub więcej palców.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Wł.: mysz bezwzględna, śledzi dłoń na pulpicie. Wył.: mysz względna do kamery w grach. Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_absolute_mouse_lock_summary">Mysz zatrzymuje się na krawędziach obrazu i nie wywołuje gestów Androida. Ctrl+Alt+Shift+L przełącza blokadę.</string>
 </resources>

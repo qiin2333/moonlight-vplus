@@ -88,7 +88,7 @@
     <string name="summary_checkbox_mouse_emulation">Segure o botão Start para mudar o gamepad ao modo de rato</string>
     <string name="summary_checkbox_flip_face_buttons">Inverte os botões A/B e X/Y dos gamepads e controles de ecrã</string>
     <string name="title_checkbox_absolute_mouse_mode">Modo de rato para área de trabalho remota</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Isso pode alterar a aceleração do rato para se comportar mais naturalmente para uso em desktop remoto, mas é incompatível com muitos jogos.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Rato absoluto: o ponteiro segue a mão diretamente. É mais natural no ambiente de trabalho, mas é incompatível com muitos jogos. Desative-o para usar o rato relativo, indicado para controlar a câmara nos jogos. Durante a transmissão, Ctrl+Alt+Shift+M alterna o modo.</string>
     <string name="category_on_screen_controls_settings">Configurações de Controles de Ecrã</string>
     <string name="title_checkbox_show_onscreen_controls">Mostrar controles no ecrã</string>
     <string name="summary_checkbox_show_onscreen_controls">Ativa o controle virtual no ecrã de toque</string>
@@ -829,7 +829,9 @@
     <string name="special_key_import_result">%1$d adicionadas, %2$d atualizadas</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">Início rápido: %1$s</string>
-    <string name="absolute_mouse_lock">Prender o rato à imagem da transmissão</string>
-    <string name="absolute_mouse_lock_summary">O rato permanece dentro da imagem. Abrir o menu da transmissão liberta-o temporariamente. Ctrl+Alt+Shift+L ativa ou desativa este bloqueio.</string>
+    <string name="absolute_mouse_lock">Manter o rato dentro da imagem</string>
+    <string name="absolute_mouse_lock_summary">O rato para nos limites da imagem. Arrastar uma janela para a borda do ecrã ou apontar a um canto deixa de acionar o gesto de voltar, a barra de notificações ou as janelas flutuantes do Android. Abrir o menu da transmissão liberta-o temporariamente. Durante a transmissão, Ctrl+Alt+Shift+L alterna o bloqueio.</string>
     <string name="absolute_mouse_lock_failed">Não foi possível capturar o rato. Será usado o ponteiro do sistema.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Ligado: rato absoluto, segue a mão para o ambiente de trabalho. Desligado: rato relativo para a câmara nos jogos. Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_absolute_mouse_lock_summary">O rato para nos limites da imagem sem acionar gestos do Android. Ctrl+Alt+Shift+L alterna o bloqueio.</string>
 </resources>
