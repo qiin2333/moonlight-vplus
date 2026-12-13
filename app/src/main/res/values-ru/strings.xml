@@ -2356,4 +2356,7 @@
     <string name="absolute_mouse_lock_summary">Мышь не вызывает жест «назад» и панель уведомлений. Ctrl+Alt+Shift+L переключает блокировку.</string>
     <string name="absolute_mouse_lock_failed">Не удалось захватить мышь. Используется системный указатель.</string>
     <string name="game_menu_external_mouse_desktop_summary">Вкл.: управление мышью более прямое. Отключите в играх с управлением камерой. Сочетание клавиш: Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Перемещение и масштабирование тремя пальцами</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Перемещение/масштабирование тремя пальцами отключено</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Перемещение/масштабирование тремя пальцами включено</string>
 </resources>

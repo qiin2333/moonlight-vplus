@@ -414,4 +414,7 @@
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Počet prstů pro gesto klávesnice</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimální počet současných prstů v režimu vylepšeného dotyku. Režimy kompatibilního dotyku a touchpadu vždy používají tři nebo více prstů.</string>
     <string name="game_menu_external_mouse_desktop_summary">Zapnuto: myš je přímější. Vypněte ve hrách, které řídí kameru. Zkratka: Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Posouvání a přiblížení třemi prsty</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Posouvání/přiblížení třemi prsty vypnuto</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Posouvání/přiblížení třemi prsty zapnuto</string>
 </resources>

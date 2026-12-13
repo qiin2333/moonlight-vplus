@@ -1415,7 +1415,8 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
             ENABLE_METERED_BITRATE_PREF_STRING,
             METERED_BITRATE_PREF_STRING,
             UNLOCK_FPS_STRING,
-            SHOW_LOW_RESOLUTION_PRESETS_PREF_STRING
+            SHOW_LOW_RESOLUTION_PRESETS_PREF_STRING,
+            THREE_FINGER_PAN_ZOOM_PREF_STRING
         )
 
         fun resetStreamingSettings(context: Context) {

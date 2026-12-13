@@ -421,4 +421,7 @@
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Número de dedos para o gesto do teclado</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Número mínimo de dedos simultâneos no modo de toque aprimorado. Os modos de toque de compatibilidade e touchpad sempre usam três ou mais dedos.</string>
     <string name="game_menu_external_mouse_desktop_summary">Ligado: o mouse é mais direto. Desative em jogos que controlam a câmera. Atalho: Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Mover e ampliar com três dedos</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Mover/ampliar com três dedos desativado</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Mover/ampliar com três dedos ativado</string>
 </resources>

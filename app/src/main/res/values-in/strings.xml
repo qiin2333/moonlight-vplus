@@ -369,4 +369,7 @@
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Jumlah jari untuk gestur papan ketik</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Jumlah minimum jari secara bersamaan dalam mode sentuh yang ditingkatkan. Mode sentuh kompatibilitas dan touchpad selalu menggunakan tiga jari atau lebih.</string>
     <string name="game_menu_external_mouse_desktop_summary">Saat aktif, mouse terasa lebih langsung. Nonaktifkan untuk game yang mengendalikan kamera. Pintasan: Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Geser dan zoom dengan tiga jari</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Geser/zoom tiga jari dinonaktifkan</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Geser/zoom tiga jari diaktifkan</string>
 </resources>

@@ -455,4 +455,7 @@
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">키보드 제스처 손가락 수</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">향상된 터치 모드에서 동시에 필요한 최소 손가락 수입니다. 호환 터치 및 터치패드 모드는 항상 세 손가락 이상을 사용합니다.</string>
     <string name="game_menu_external_mouse_desktop_summary">켜면 마우스 조작이 더 부드럽습니다. 게임에서 시점을 돌릴 때는 끄세요. 단축키: Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">세 손가락 이동 및 확대/축소</string>
+    <string name="toast_three_finger_pan_zoom_disabled">세 손가락 이동/확대 축소 꺼짐</string>
+    <string name="toast_three_finger_pan_zoom_enabled">세 손가락 이동/확대 축소 켜짐</string>
 </resources>

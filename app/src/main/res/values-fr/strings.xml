@@ -451,4 +451,7 @@
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Nombre de doigts pour le geste clavier</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Nombre minimal de doigts simultanés en mode tactile amélioré. Les modes tactile compatible et pavé tactile utilisent toujours trois doigts ou plus.</string>
     <string name="game_menu_external_mouse_desktop_summary">Activé : la souris est plus directe. Désactivez pour les jeux qui dirigent la caméra. Raccourci : Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Déplacer et zoomer à trois doigts</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Déplacement/zoom à trois doigts désactivé</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Déplacement/zoom à trois doigts activé</string>
 </resources>

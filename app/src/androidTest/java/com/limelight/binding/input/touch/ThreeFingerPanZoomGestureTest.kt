@@ -82,16 +82,62 @@ class ThreeFingerPanZoomGestureTest {
     }
 
     @Test
-    fun quickTapTogglesOnceOnlyWhenKeyboardGestureIsEnabled() {
-        for (fingers in listOf(3, -1, 4)) {
+    fun quickTapTogglesOnceOnlyForTheConfiguredTap() {
+        for (tap in listOf<IntRange?>(3..3, null, 4..4)) {
             val h = Harness()
-            start(h, fingers = fingers)
+            start(h, tap = tap)
             send(h, MotionEvent.ACTION_POINTER_UP, 150, contacts)
             send(h, MotionEvent.ACTION_POINTER_UP, 170, contacts.drop(1))
             send(h, MotionEvent.ACTION_UP, 180, contacts.takeLast(1))
-            assertEquals(if (fingers == 3) 1 else 0, h.keyboardCount)
+            assertEquals(if (tap == 3..3) 1 else 0, h.keyboardCount)
             assertReleased(h)
         }
+    }
+
+    @Test
+    fun largerConfiguredTapTogglesOnlyAfterItsLastContactLands() {
+        val four = contacts + Contact(10, 450f)
+        val h = Harness()
+        start(h, tap = 4..4)
+        send(h, MotionEvent.ACTION_POINTER_DOWN, 120, four, actionIndex = 3)
+        send(h, MotionEvent.ACTION_POINTER_UP, 150, four, actionIndex = 3)
+        send(h, MotionEvent.ACTION_POINTER_UP, 160, four.take(3), actionIndex = 2)
+        send(h, MotionEvent.ACTION_POINTER_UP, 170, four.take(2), actionIndex = 1)
+        send(h, MotionEvent.ACTION_UP, 180, four.take(1))
+        assertEquals(1, h.keyboardCount)
+
+        val tooFew = Harness()
+        start(tooFew, tap = 4..4)
+        send(tooFew, MotionEvent.ACTION_POINTER_UP, 150, contacts)
+        send(tooFew, MotionEvent.ACTION_POINTER_UP, 170, contacts.drop(1))
+        send(tooFew, MotionEvent.ACTION_UP, 180, contacts.takeLast(1))
+        assertEquals(0, tooFew.keyboardCount)
+    }
+
+    @Test
+    fun openEndedTapKeepsThreeOrMoreContactsWorking() {
+        val five = contacts + listOf(Contact(10, 450f), Contact(11, 470f))
+        val h = Harness()
+        start(h, tap = 3..Int.MAX_VALUE)
+        send(h, MotionEvent.ACTION_POINTER_DOWN, 120, contacts + Contact(10, 450f), actionIndex = 3)
+        send(h, MotionEvent.ACTION_POINTER_DOWN, 130, five, actionIndex = 4)
+        send(h, MotionEvent.ACTION_POINTER_UP, 150, five, actionIndex = 4)
+        send(h, MotionEvent.ACTION_POINTER_UP, 160, contacts + Contact(10, 450f), actionIndex = 3)
+        send(h, MotionEvent.ACTION_POINTER_UP, 170, contacts.drop(1), actionIndex = 1)
+        send(h, MotionEvent.ACTION_UP, 180, contacts.take(1))
+        assertEquals(1, h.keyboardCount)
+    }
+
+    @Test
+    fun contactReplacingALiftedOneCancelsLargerTaps() {
+        val h = Harness()
+        start(h, tap = 4..4)
+        send(h, MotionEvent.ACTION_POINTER_UP, 120, contacts, actionIndex = 2)
+        send(h, MotionEvent.ACTION_POINTER_DOWN, 130, contacts.take(2) + Contact(10, 400f), actionIndex = 2)
+        send(h, MotionEvent.ACTION_POINTER_DOWN, 140,
+            contacts.take(2) + listOf(Contact(10, 400f), Contact(11, 420f)), actionIndex = 3)
+        send(h, MotionEvent.ACTION_UP, 180, contacts.take(1))
+        assertEquals(0, h.keyboardCount)
     }
 
     @Test
@@ -111,7 +157,7 @@ class ThreeFingerPanZoomGestureTest {
         val move = event(MotionEvent.ACTION_MOVE, 150, contacts.map { it.copy(x = it.x + 50) })
         try {
             move.addBatch(1_180, coordinates(contacts), 0)
-            h.gesture.handle(move, enabled = true, keyboardFingers = 3)
+            h.gesture.handle(move, enabled = true, keyboardTapFingers = 3..3)
         } finally {
             move.recycle()
         }
@@ -208,9 +254,9 @@ class ThreeFingerPanZoomGestureTest {
         assertFalse(send(h, MotionEvent.ACTION_MOVE, 500, contacts, enabled = false))
     }
 
-    private fun start(h: Harness, enabled: Boolean = true, fingers: Int = 3, baseTime: Long = 1_000L) =
+    private fun start(h: Harness, enabled: Boolean = true, tap: IntRange? = 3..3, baseTime: Long = 1_000L) =
         send(h, MotionEvent.ACTION_POINTER_DOWN, 100, contacts, actionIndex = 2,
-            enabled = enabled, fingers = fingers, baseTime = baseTime)
+            enabled = enabled, tap = tap, baseTime = baseTime)
 
     private fun send(
         h: Harness,
@@ -219,13 +265,13 @@ class ThreeFingerPanZoomGestureTest {
         points: List<Contact>,
         actionIndex: Int = 0,
         enabled: Boolean = true,
-        fingers: Int = 3,
+        tap: IntRange? = 3..3,
         flags: Int = 0,
         baseTime: Long = 1_000L
     ): Boolean {
         val event = event(action, time, points, actionIndex, flags, baseTime)
         return try {
-            h.gesture.handle(event, enabled, fingers)
+            h.gesture.handle(event, enabled, tap)
         } finally {
             event.recycle()
         }

@@ -3360,7 +3360,9 @@ class GameMenu(
         val threeFingerPanZoomToggle = Runnable {
             val enabled = !game.prefConfig.enableThreeFingerPanZoom
             game.prefConfig.enableThreeFingerPanZoom = enabled
-            android.preference.PreferenceManager.getDefaultSharedPreferences(game).edit {
+            // Manual pan/zoom owns every contact, so leave it for the gesture that was just enabled.
+            if (enabled) game.setisTouchOverrideEnabled(false)
+            PreferenceManager.getDefaultSharedPreferences(game).edit {
                 putBoolean(PreferenceConfiguration.THREE_FINGER_PAN_ZOOM_PREF_STRING, enabled)
             }
             Toast.makeText(game,

@@ -15,40 +15,32 @@ internal class ThreeFingerPanZoomGesture(
     private var active = false
     private var startTime = 0L
     private var keyboardTap = false
-    private val pointerIds = IntArray(3)
-    private val startX = FloatArray(3)
-    private val startY = FloatArray(3)
+    private var tapFingersReached = false
+    private var keyboardTapFingers = 3..3
+    private var trackedCount = 0
+    private var pointerIds = IntArray(0)
+    private var startX = FloatArray(0)
+    private var startY = FloatArray(0)
 
-    fun handle(event: MotionEvent, enabled: Boolean, keyboardFingers: Int): Boolean {
+    /**
+     * [keyboardTapFingers] is the contact count of a quick tap that toggles the keyboard, or null
+     * when that shortcut is off. An open upper end accepts any larger tap.
+     */
+    fun handle(event: MotionEvent, enabled: Boolean, keyboardTapFingers: IntRange?): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) cancel()
         if (!active) {
             if (!enabled || event.actionMasked != MotionEvent.ACTION_POINTER_DOWN || event.pointerCount != 3) {
                 return false
             }
-            active = true
-            startTime = event.eventTime
-            keyboardTap = keyboardFingers == 3
-            repeat(3) { index ->
-                pointerIds[index] = event.getPointerId(index)
-                startX[index] = event.getX(index)
-                startY[index] = event.getY(index)
-            }
-            cancelHostTouches()
-            beginPanZoom(event)
+            claim(event, keyboardTapFingers)
+        } else if (keyboardTap) {
+            trackTap(event)
         }
-
-        if (event.pointerCount > 3 ||
-            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                event.flags and MotionEvent.FLAG_CANCELED != 0)
-        ) {
-            keyboardTap = false
-        }
-        if (keyboardTap) checkMovement(event)
 
         val finished = event.actionMasked == MotionEvent.ACTION_UP ||
             event.actionMasked == MotionEvent.ACTION_CANCEL
         val shouldToggle = finished && event.actionMasked == MotionEvent.ACTION_UP && keyboardTap &&
-            event.eventTime - startTime in 0 until KEYBOARD_TAP_TIMEOUT_MS
+            tapFingersReached && event.eventTime - startTime in 0 until KEYBOARD_TAP_TIMEOUT_MS
         if (finished) {
             active = false
             keyboardTap = false
@@ -56,6 +48,51 @@ internal class ThreeFingerPanZoomGesture(
         panZoom(event)
         if (shouldToggle) toggleKeyboard()
         return true
+    }
+
+    private fun claim(event: MotionEvent, keyboardTapFingers: IntRange?) {
+        active = true
+        startTime = event.eventTime
+        keyboardTap = keyboardTapFingers != null
+        tapFingersReached = keyboardTapFingers?.contains(3) == true
+        this.keyboardTapFingers = keyboardTapFingers ?: 3..3
+        val capacity = this.keyboardTapFingers.last().coerceIn(3, MAX_TRACKED_CONTACTS)
+        pointerIds = IntArray(capacity) { -1 }
+        startX = FloatArray(capacity)
+        startY = FloatArray(capacity)
+        trackedCount = 0
+        repeat(3) { index -> track(event, index) }
+        cancelHostTouches()
+        beginPanZoom(event)
+    }
+
+    private fun trackTap(event: MotionEvent) {
+        if (event.pointerCount > keyboardTapFingers.last ||
+            (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                event.flags and MotionEvent.FLAG_CANCELED != 0)
+        ) {
+            keyboardTap = false
+            return
+        }
+        if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
+            // One more contact can complete the configured count. A contact that replaces a
+            // lifted one, or exceeds what can be tracked, belongs to another gesture.
+            if (event.pointerCount == trackedCount + 1 && trackedCount < pointerIds.size) {
+                track(event, event.actionIndex)
+            } else {
+                keyboardTap = false
+                return
+            }
+        }
+        tapFingersReached = tapFingersReached || keyboardTapFingers.contains(event.pointerCount)
+        checkMovement(event)
+    }
+
+    private fun track(event: MotionEvent, index: Int) {
+        pointerIds[trackedCount] = event.getPointerId(index)
+        startX[trackedCount] = event.getX(index)
+        startY[trackedCount] = event.getY(index)
+        trackedCount++
     }
 
     fun cancel() {
@@ -101,7 +138,7 @@ internal class ThreeFingerPanZoomGesture(
     private fun checkMovement(event: MotionEvent) {
         for (index in 0 until event.pointerCount) {
             val original = pointerIds.indexOf(event.getPointerId(index))
-            if (original < 0) {
+            if (original < 0 || original >= trackedCount) {
                 keyboardTap = false
                 return
             }
@@ -121,5 +158,6 @@ internal class ThreeFingerPanZoomGesture(
 
     companion object {
         private const val KEYBOARD_TAP_TIMEOUT_MS = 300L
+        private const val MAX_TRACKED_CONTACTS = 16
     }
 }

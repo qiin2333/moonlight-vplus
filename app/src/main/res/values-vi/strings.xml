@@ -388,4 +388,7 @@
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Số ngón tay đồng thời tối thiểu trong chế độ chạm nâng cao. Chế độ chạm tương thích và bàn di chuột luôn sử dụng ba ngón tay trở lên.</string>
     <string name="summary_checkbox_absolute_mouse_mode">Khi bật, thao tác chuột trực tiếp hơn. Tắt trong trò chơi điều khiển góc nhìn. Phím tắt: Ctrl+Alt+Shift+M</string>
     <string name="game_menu_external_mouse_desktop_summary">Khi bật, thao tác chuột trực tiếp hơn. Tắt trong trò chơi điều khiển góc nhìn. Phím tắt: Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Di chuyển và thu phóng bằng ba ngón tay</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Đã tắt di chuyển/thu phóng ba ngón tay</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Đã bật di chuyển/thu phóng ba ngón tay</string>
 </resources>

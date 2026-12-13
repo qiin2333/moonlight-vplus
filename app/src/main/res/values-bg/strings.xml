@@ -323,4 +323,7 @@
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Минимален брой едновременни пръсти в режим на подобрено докосване. Режимите за съвместимо докосване и тъчпад винаги използват три или повече пръста.</string>
     <string name="summary_checkbox_absolute_mouse_mode">Вкл.: мишката е по-пряка. Изключете в игри, които управляват камерата. Клавишна комбинация: Ctrl+Alt+Shift+M</string>
     <string name="game_menu_external_mouse_desktop_summary">Вкл.: мишката е по-пряка. Изключете в игри, които управляват камерата. Клавишна комбинация: Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Плъзгане и мащабиране с три пръста</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Плъзгането/мащабирането с три пръста е изключено</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Плъзгането/мащабирането с три пръста е включено</string>
 </resources>

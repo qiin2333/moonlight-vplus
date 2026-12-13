@@ -167,4 +167,7 @@
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">کەمترین ژمارەی پەنجەی هاوکات لە دۆخی دەستلێدانی پێشکەوتوودا. دۆخەکانی دەستلێدانی گونجاو و تەچپاد هەمیشە سێ پەنجە یان زیاتر بەکاردەهێنن.</string>
     <string name="summary_checkbox_absolute_mouse_mode">کارا: کار بە ماوس ڕاستەوخۆترە. لە یارییەکانی کۆنترۆڵکردنی کامێرا لەکاربخە. کورتەڕێگا: Ctrl+Alt+Shift+M</string>
     <string name="game_menu_external_mouse_desktop_summary">کارا: کار بە ماوس ڕاستەوخۆترە. لە یارییەکانی کۆنترۆڵکردنی کامێرا لەکاربخە. کورتەڕێگا: Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">شێوەگۆڕین و گەورەکردن بە سێ پەنجە</string>
+    <string name="toast_three_finger_pan_zoom_disabled">شێوەگۆڕین/گەورەکردن بە سێ پەنجە ناکارا کرا</string>
+    <string name="toast_three_finger_pan_zoom_enabled">شێوەگۆڕین/گەورەکردن بە سێ پەنجە کارا کرا</string>
 </resources>

@@ -331,4 +331,7 @@
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">拡張タッチモードで同時に必要な最小指本数。互換タッチモードとタッチパッドモードでは常に3本以上を使用します。</string>
     <string name="summary_checkbox_absolute_mouse_mode">オンにするとマウス操作がより快適になります。ゲームで視点を動かすときはオフにしてください。ショートカット：Ctrl+Alt+Shift+M</string>
     <string name="game_menu_external_mouse_desktop_summary">オンにするとマウス操作がより快適になります。ゲームで視点を動かすときはオフにしてください。ショートカット：Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">3 本指での移動とズーム</string>
+    <string name="toast_three_finger_pan_zoom_disabled">3 本指の移動/ズームをオフにしました</string>
+    <string name="toast_three_finger_pan_zoom_enabled">3 本指の移動/ズームをオンにしました</string>
 </resources>
