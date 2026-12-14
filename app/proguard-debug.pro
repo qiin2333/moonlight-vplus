@@ -28,6 +28,9 @@
     public int sendTouchEvent(byte,int,float,float,float,float,float,short);
 }
 -keepclassmembers class com.limelight.Game {
+    *** setAbsoluteMouseLock*(boolean);
+    *** getAbsoluteMouseLocked*();
+    com.limelight.StreamSessionCoordinator streamSession;
     public void setControllerManager(com.limelight.binding.input.advance_setting.ControllerManager);
     public void setTouchMode(boolean);
     public void setEnhancedTouch(boolean);

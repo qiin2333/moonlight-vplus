@@ -233,6 +233,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
     var framePacing = 0
     var enableHostCadencePreciseSync = false // 精确同步·两步 host-cadence 呈现（仅精确同步模式生效）
     var absoluteMouseMode = false
+    var absoluteMouseLockEnabled = false
     internal val externalMouseMode: ExternalMouseMode
         get() = ExternalMouseMode.resolve(enableNativeMousePointer, supportsDesktopMouseMode, absoluteMouseMode)
     internal val usesSystemMousePointer: Boolean
@@ -649,6 +650,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         copy.enableStartKeyMenu = this.enableStartKeyMenu
         copy.enableNativeMousePointer = this.enableNativeMousePointer
         copy.absoluteMouseMode = absoluteMouseMode
+        copy.absoluteMouseLockEnabled = absoluteMouseLockEnabled
         copy.mouseAxisCorrection = this.mouseAxisCorrection
         copy.forceMtkMaxOperatingRate = this.forceMtkMaxOperatingRate
         copy.hevcLowLatencyMode = this.hevcLowLatencyMode
@@ -753,6 +755,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         const val SCREEN_COMBINATION_MODE_PREF_STRING = "list_screen_combination_mode"
         const val FRAME_PACING_PREF_STRING = "frame_pacing"
         const val ENABLE_HOST_CADENCE_PRECISE_SYNC_STRING = "checkbox_enable_host_cadence_precise_sync"
+        internal const val ABSOLUTE_MOUSE_LOCK_PREF_STRING = "checkbox_absolute_mouse_lock"
         internal const val ABSOLUTE_MOUSE_MODE_PREF_STRING = "checkbox_absolute_mouse_mode"
         internal fun readAbsoluteMouseMode(prefs: SharedPreferences): Boolean =
             prefs.getBoolean(ABSOLUTE_MOUSE_MODE_PREF_STRING, DEFAULT_ABSOLUTE_MOUSE_MODE)
@@ -1596,7 +1599,8 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
 
             val enableAudioPassthrough = prefs.getBoolean(ENABLE_AUDIO_PASSTHROUGH_PREF_STRING, DEFAULT_ENABLE_AUDIO_PASSTHROUGH)
             config.enableAudioPassthrough = enableAudioPassthrough
-            config.useAc3Iec61937 = prefs.getBoolean(AC3_IEC61937_PREF_STRING, false)
+            config.useAc3Iec61937 = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+                prefs.getBoolean(AC3_IEC61937_PREF_STRING, false)
 
             val audioConfig = prefs.getString(AUDIO_CONFIG_PREF_STRING, DEFAULT_AUDIO_CONFIG) ?: DEFAULT_AUDIO_CONFIG
             config.audioConfiguration = when (audioConfig) {
@@ -1617,19 +1621,24 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
             //   * 7.1+ -> clamp to 5.1 first: AC3/E-AC3 passthrough is capped at 5.1 in
             //             our pipeline and the PCM renderer currently supports up to 5.1.
             val audioCodec = prefs.getString(AUDIO_CODEC_PREF_STRING, DEFAULT_AUDIO_CODEC) ?: DEFAULT_AUDIO_CODEC
-            if (enableAudioPassthrough && audioCodec != "opus" && config.audioConfiguration.channelCount > 6) {
-                config.audioConfiguration = MoonBridge.AUDIO_CONFIGURATION_51_SURROUND
-            }
-            config.audioCodec = when (audioCodec) {
+            val requestedCodec = when (audioCodec) {
                 "ac3" -> MoonBridge.AUDIO_CODEC_AC3
                 "eac3" -> MoonBridge.AUDIO_CODEC_EAC3
                 "pcm" -> MoonBridge.AUDIO_CODEC_PCM_S16
                 "opus" -> MoonBridge.AUDIO_CODEC_OPUS
-                else -> when (config.audioConfiguration.channelCount) {
-                    2 -> MoonBridge.AUDIO_CODEC_PCM_S16
-                    6 -> MoonBridge.AUDIO_CODEC_AC3
-                    else -> MoonBridge.AUDIO_CODEC_AC3
-                }
+                else -> if (config.audioConfiguration.channelCount == 2) MoonBridge.AUDIO_CODEC_PCM_S16
+                        else MoonBridge.AUDIO_CODEC_AC3
+            }
+            // Raw Dolby needs AudioTrack.Builder and blocking byte[] writes (API 23).
+            // Resolve before the passthrough channel cap and native negotiation, without changing prefs.
+            config.audioCodec = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M &&
+                (requestedCodec == MoonBridge.AUDIO_CODEC_AC3 || requestedCodec == MoonBridge.AUDIO_CODEC_EAC3)) {
+                MoonBridge.AUDIO_CODEC_OPUS
+            } else {
+                requestedCodec
+            }
+            if (enableAudioPassthrough && config.audioCodec != MoonBridge.AUDIO_CODEC_OPUS && config.audioConfiguration.channelCount > 6) {
+                config.audioConfiguration = MoonBridge.AUDIO_CONFIGURATION_51_SURROUND
             }
             val audioPassthroughBuffer = prefs.getString(AUDIO_PASSTHROUGH_BUFFER_PREF_STRING, DEFAULT_AUDIO_PASSTHROUGH_BUFFER) ?: DEFAULT_AUDIO_PASSTHROUGH_BUFFER
             config.audioPassthroughBufferBytes = when (audioPassthroughBuffer) {
@@ -1796,6 +1805,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
             config.lockScreenAfterDisconnect = prefs.getBoolean(LOCK_SCREEN_AFTER_DISCONNECT_PREF_STRING, DEFAULT_LATENCY_TOAST)
             config.swapQuitAndDisconnect = prefs.getBoolean(SWAP_QUIT_AND_DISCONNECT_PERF_STRING, DEFAULT_LATENCY_TOAST)
             config.absoluteMouseMode = readAbsoluteMouseMode(prefs)
+            config.absoluteMouseLockEnabled = prefs.getBoolean(ABSOLUTE_MOUSE_LOCK_PREF_STRING, false)
             config.mouseAxisCorrection = MouseAxisCorrection.fromPreferenceValue(
                 prefs.getString(
                     MOUSE_AXIS_CORRECTION_PREF_STRING,

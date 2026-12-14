@@ -54,12 +54,7 @@ open class GenericControllerContext(
     )
     var leftTrigger: Byte = 0x00
     var rightTrigger: Byte = 0x00
-    var rightStickX: Short = 0x0000
-    var rightStickY: Short = 0x0000
-    var physRightStickX: Short = 0x0000
-    var physRightStickY: Short = 0x0000
-    var gyroRightStickX: Short = 0x0000
-    var gyroRightStickY: Short = 0x0000
+    internal val rightStick = ControllerRightStick()
     var leftStickX: Short = 0x0000
     var leftStickY: Short = 0x0000
 
@@ -123,13 +118,7 @@ open class GenericControllerContext(
     internal fun clearStickAxes() {
         leftStickX = 0
         leftStickY = 0
-        physRightStickX = 0
-        physRightStickY = 0
-        gyroRightStickX = 0
-        gyroRightStickY = 0
-        // Button-only reports reuse the merged axes when returning to gamepad mode.
-        rightStickX = 0
-        rightStickY = 0
+        rightStick.clear()
     }
 
     protected open fun onMouseEmulationChanged() = Unit
@@ -142,6 +131,26 @@ open class GenericControllerContext(
     open fun sendControllerArrival(): Int = 0
 
     open fun isLocalInputCaptureActive(): Boolean = false
+}
+
+internal class ScreenInputSnapshot(context: InputDeviceContext) {
+    private val buttons = context.inputMap
+    private val lt = context.leftTrigger
+    private val rt = context.rightTrigger
+    private val lx = context.leftStickX
+    private val ly = context.leftStickY
+    private val rx = context.rightStick.physicalX
+    private val ry = context.rightStick.physicalY
+
+    fun restore(context: InputDeviceContext) {
+        context.inputMap = buttons
+        context.leftTrigger = lt
+        context.rightTrigger = rt
+        context.leftStickX = lx
+        context.leftStickY = ly
+        context.rightStick.physicalX = rx
+        context.rightStick.physicalY = ry
+    }
 }
 
 // =================================================================================
@@ -159,6 +168,7 @@ class InputDeviceContext internal constructor(
     internal val startGesture = StartGestureReducer(
         isItemAvailable = { handler.isStartWheelItemAvailable(it) }
     )
+    internal var resumeGyroAfterWheel = false
     internal val startLongPressRunnable = Runnable {
         handler.onSystemStartLongPress(this)
     }

@@ -425,6 +425,31 @@ class StartGestureReducerTest {
     }
 
     @Test
+    fun buttonOnlyWheelCancelReleasesCaptureOnTheLastKeyUpInEitherOrder() {
+        for (startFirst in listOf(true, false)) {
+            val reducer = wheel()
+            val cancel = reducer.onButtonSnapshot(ControllerPacket.PLAY_FLAG or ControllerPacket.B_FLAG)
+            assertTrue(cancel.sendNeutralState)
+            assertEquals(StartGestureReducer.State.WAIT_FOR_RELEASE, reducer.state())
+
+            // Android need not report any new axis values while a trigger stays held.
+            val first = if (startFirst) {
+                reducer.onStartUp(1100, ControllerPacket.B_FLAG)
+            } else {
+                reducer.onButtonSnapshot(ControllerPacket.PLAY_FLAG)
+            }
+            assertTrue(first.consumeAllInput)
+            assertFalse(first.sendNeutralState)
+            assertEquals(StartGestureReducer.State.WAIT_FOR_RELEASE, reducer.state())
+
+            val last = if (startFirst) reducer.onButtonSnapshot(0) else reducer.onStartUp(1200)
+            assertFalse(last.consumeAllInput)
+            assertFalse(last.sendNeutralState)
+            assertEquals(StartGestureReducer.State.IDLE, reducer.state())
+        }
+    }
+
+    @Test
     fun gyroCanSteerTheWheelButCannotHoldCaptureAfterCancel() {
         val reducer = StartGestureReducer(750)
         reducer.recordPhysicalSticks(0f, 0f, 0f, 0f)

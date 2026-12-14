@@ -238,7 +238,7 @@
     <string name="title_checkbox_absolute_mouse_mode">Távoli asztali egér mód</string>
     <string name="title_full_range">Teljeskörű videó erőltetése</string>
     <string name="summary_checkbox_reduce_refresh_rate">Az alacsonyabb kijelzőfrissítési frekvencia energiát takaríthat meg némi további videokésleltetés árán</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Ezáltal az egérgyorsítás természetesebben viselkedik a távoli asztali használat során, de sok játékkal nem kompatibilis.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Bekapcsolva az egér közvetlenebb. Kapcsold ki a kamerát irányító játékokban. Gyorsbillentyű: Ctrl+Alt+Shift+M</string>
     <string name="pair_pairing_help">Ha a számítógépen Sunshine fut, lépj a Sunshine webes felhasználói felületére a PIN-kód megadásához.</string>
     <string name="title_setup_guide">Telepítési útmutató</string>
     <string name="title_checkbox_gamepad_touchpad_as_mouse">Az egeret mindig az érintőpaddal vezérelje</string>
@@ -402,8 +402,13 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d hozzáadva, %2$d frissítve</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Helyi egérrögzítés fejlesztése</string>
+    <string name="absolute_mouse_lock_summary">Az egér nem indít vissza-gesztust vagy értesítési sávot. Ctrl+Alt+Shift+L kapcsolja.</string>
+    <string name="absolute_mouse_lock_failed">Az egér rögzítése sikertelen. A rendszermutató lesz használatban.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Többujjas billentyűzet-parancs</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Érintse meg egyszerre több ujjal a streamet az Android képernyő-billentyűzet megjelenítéséhez vagy elrejtéséhez. Közvetlen érintés és érintőpad módban is működik.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Ujjak száma a billentyűzet-gesztushoz</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimális egyidejű ujjak száma továbbfejlesztett érintés módban. A kompatibilis érintés és az érintőpad mód mindig három vagy több ujjat használ.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Bekapcsolva az egér közvetlenebb. Kapcsold ki a kamerát irányító játékokban. Gyorsbillentyű: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Szerző: %1$s</string>
 </resources>
