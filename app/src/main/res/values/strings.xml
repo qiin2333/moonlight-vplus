@@ -473,6 +473,15 @@
     <string name="controller_diag_remaining_time">Remaining %1$s</string>
     <string name="controller_diag_tab_buttons">Buttons</string>
     <string name="controller_diag_tab_visual">Visual</string>
+    <string name="controller_diag_visual_idle_hint">Start test for live input</string>
+    <string name="controller_diag_visual_hud_title">INPUT MAP</string>
+    <string name="controller_diag_visual_status_idle">STANDBY</string>
+    <string name="controller_diag_visual_status_linking">LINKING</string>
+    <string name="controller_diag_visual_status_live">LIVE</string>
+    <string name="controller_diag_visual_status_live_path">LIVE · %1$s</string>
+    <string name="controller_diag_visual_status_releasing">RELEASING</string>
+    <string name="controller_diag_visual_path_system">SYSTEM</string>
+    <string name="controller_diag_visual_path_usb">USB</string>
     <string name="controller_diag_tab_shortcuts">Shortcuts</string>
     <string name="controller_diag_current_pressed">Currently pressed</string>
     <string name="controller_diag_no_buttons_pressed">No buttons pressed</string>
