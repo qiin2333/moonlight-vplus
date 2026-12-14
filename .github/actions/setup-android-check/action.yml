@@ -33,7 +33,11 @@ runs:
     # Gradle task outputs are restored here and saved after the build by save-android-build-cache, so that only
     # master writes. Pull-request entries are invisible to other branches yet still consume the shared cache quota
     # (10 GB, LRU); when that quota fills, eviction wipes the lineage and forces a cold build.
+    # The outputs are stored unencrypted and carry what the build embeds (the OAuth client id, the Firebase client
+    # configuration). Same-repository pull requests restore them as before; a fork pull request gets nothing and
+    # builds cold, since its author is not someone the repository has given those values to.
     - name: Restore Gradle task cache
+      if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
       uses: actions/cache/restore@v4
       with:
         path: ~/.gradle/caches/build-cache-1
