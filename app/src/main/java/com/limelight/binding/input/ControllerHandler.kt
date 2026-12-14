@@ -1211,18 +1211,22 @@ class ControllerHandler(
         if (context === defaultContext) screenBeforeFallback = null
         context.resumeGyroAfterWheel = false
         handleSystemStartGestureUpdate(context, context.startGesture.onGameMenuOpenedExternally())
-        clearSystemInput(context)
+        clearSystemShortcuts(context)
+        clearSystemControls(context)
         // Keep the independent physical stick snapshot for the menu release guard.
         context.startGesture.onButtonSnapshot(0)
     }
 
     // Another window can consume both key releases and the final centering report.
-    private fun clearSystemInput(context: InputDeviceContext) {
+    private fun clearSystemControls(context: InputDeviceContext) {
         context.clearStickAxes()
         context.joyCon?.dpad?.clear()
         context.inputMap = 0
         context.leftTrigger = 0
         context.rightTrigger = 0
+    }
+
+    private fun clearSystemShortcuts(context: InputDeviceContext) {
         context.emulatingButtonFlags = 0
         context.lastLbUpTime = 0
         context.lastRbUpTime = 0
@@ -2993,12 +2997,16 @@ class ControllerHandler(
     }
 
     private fun releaseSystemInputOnFocusLoss() {
+        // A screen retransmission can replace device 0's controls without cancelling
+        // its pending Start timer or other Android shortcuts.
+        forEachSystemContext { context ->
+            resetSystemStartGesture(context)
+            clearSystemShortcuts(context)
+        }
+
         val screen = screenBeforeFallback
         val devices = if (screen == null) inputDeviceContextSnapshot else inputDeviceContextSnapshot + defaultContext
-        for (context in devices) {
-            resetSystemStartGesture(context)
-            clearSystemInput(context)
-        }
+        devices.forEach(::clearSystemControls)
         screen?.restore(defaultContext)
         val clearedGyro = gyroManager.onSystemInputFocusLost()
 
