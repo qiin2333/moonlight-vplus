@@ -37,11 +37,21 @@ class PairingManager(
         val pairName: String = if (pairName != null && pairName != "unknown") pairName else ""
     }
 
+    class MailChallenge internal constructor(internal val salt: ByteArray, internal val response: String)
+
+    fun requestMailboxTicket(ticket: String): MailChallenge {
+        require(ticket.matches(Regex("[a-f0-9]{32}")))
+        val salt = generateRandomBytes(16)
+        val response = http.requestMailboxCertificate("salt=${bytesToHex(salt)}&ticket=$ticket&clientcert=${bytesToHex(pemCertBytes)}")
+        if (NvHTTP.getXmlString(response, "paired", true) != "1" || extractPlainCert(response) == null) throw IOException("邮箱请求已过期")
+        return MailChallenge(salt,response)
+    }
+
     /**
      * 配对处理
      */
     @Throws(IOException::class, XmlPullParserException::class, InterruptedException::class)
-    fun pair(serverInfo: String, pin: String): PairResult {
+    fun pair(serverInfo: String, pin: String, mail: MailChallenge? = null): PairResult {
         val hashAlgo: PairingHashAlgorithm
 
         val serverMajorVersion = try {
@@ -57,10 +67,10 @@ class PairingManager(
             Sha1PairingHash()
         }
 
-        val salt = generateRandomBytes(16)
+        val salt = mail?.salt ?: generateRandomBytes(16)
         val aesKey = generateAesKey(hashAlgo, saltPin(salt, pin))
 
-        val getCert = http.executePairingCommand(
+        val getCert = mail?.response ?: http.executePairingCommand(
             "phrase=getservercert&salt=${bytesToHex(salt)}&clientcert=${bytesToHex(pemCertBytes)}",
             false
         )

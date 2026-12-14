@@ -90,6 +90,7 @@ android {
         }
     }
 
+    packaging.resources.merges += ["META-INF/NOTICE.md", "META-INF/LICENSE.md"]
     namespace 'com.limelight'
 
     defaultConfig {
@@ -360,6 +361,8 @@ dependencies {
     implementation project(':framegen')
     implementation project(':moonlight-haptics-android')
 
+    implementation "com.sun.mail:android-mail:1.6.7"
+    implementation "com.sun.mail:android-activation:1.6.7"
     implementation libs.bouncycastle.prov
     implementation libs.bouncycastle.pkix
     implementation libs.jcodec

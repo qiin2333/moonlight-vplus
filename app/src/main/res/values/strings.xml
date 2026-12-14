@@ -2717,4 +2717,7 @@ Tap again to replace it.</string>
     <string name="absolute_mouse_lock">Improved local mouse capture</string>
     <string name="absolute_mouse_lock_summary">The mouse cannot trigger Android gestures or the notification shade. Ctrl+Alt+Shift+L toggles it.</string>
     <string name="absolute_mouse_lock_failed">Mouse capture unavailable. Using the system pointer.</string>
+
+    <string name="mail_pair_pin">Pair with PIN</string>
+    <string name="qq_mail_connect">Connect via QQ Mail</string>
 </resources>

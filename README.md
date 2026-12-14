@@ -90,6 +90,14 @@ Moonlight V+ 在 [moonlight-android](https://github.com/moonlight-stream/moonlig
 
 从头安装请看 [Foundation Sunshine 首次连接教程](docs/GETTING_STARTED.md)；需要确认某项增强功能的主机端条件，请看 [兼容矩阵](docs/COMPATIBILITY.md)。
 
+### QQ 邮箱登录与自动配对
+
+查找电脑时，手机优先检查本次请求后新增的回复。等待期间每隔约 10 秒刷新收信连接，连接中断时也会重连。刷新不会重复发送请求或重置等待时间。
+
+手机和 Sunshine 使用同一 QQ 邮箱时，配对全程无需输入 PIN。已绑定邮箱的电脑点「和电脑配对」会自动使用该邮箱。如果手机连不上邮件里的 IPv6 地址，客户端会尝试同一台电脑已发现的局域网 IPv4 地址。主机身份和配对证书验证通过后才会打开应用列表。手机在外网时仍需要能到达主机的网络路径。
+
+安装「Moonlight V+ 邮箱版」。在电脑列表选「添加电脑 → QQ 邮箱登录」，输入 Sunshine 已绑定的 QQ 邮箱地址或至少 6 位数字的 QQ 号，再填写邮箱授权码。客户端通过邮箱确认主机的公网 IPv6，自动建立设备信任并打开应用列表。再点已保存的主机时，在线主机可直接浏览游戏列表并沿用原配对。离线时可选「通过邮箱连接」，客户端先尝试上次的 IPv6 地址，失败后通过邮箱重新查找并保存验证通过的地址。查找满 30 秒时会使用已验证的主机。若还没有收到有效回复，手机会继续等待同一请求，最长共 60 秒，期间可以取消。Android 6.0 及以上使用 Android Keystore 加密保存授权码。同一邮箱查到多台主机时，点选要连接的电脑。点已绑定电脑的卡片，在主机菜单底部查看邮箱或更换账号。更换账号或重新输入授权码时，即使旧 IPv6 地址可用，也会先通过邮箱验证同一台主机，再保存凭据。
+
 ### 从源码编译
 
 先安装 JDK 17、Android SDK 36、Build Tools 36.0.0、NDK 28.2.13676358 和 CMake 3.22.1。项目还需要两个 Git 子模块及单独的 [audio-haptics SDK](https://github.com/AlkaidLab/moonlight-audio-haptics)；其版本以 [CI 配置](.github/workflows/android-ci.yml) 为准。

@@ -748,6 +748,16 @@ class NvHTTP(
     }
 
     @Throws(HostHttpResponseException::class, IOException::class, InterruptedException::class)
+    internal fun requestMailboxCertificate(arguments: String): String {
+        // Different phones may wait for mail simultaneously. Keep the legacy ID on standard pairing.
+        uniqueId = UUID.randomUUID().toString()
+        val client = httpClientLongConnectTimeout.newBuilder()
+            .readTimeout(22, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(false)
+            .build()
+        return openHttpConnectionToString(client, baseUrlHttp, "pair", "devicename=roth&updateState=1&phrase=mailboxcert&$arguments")
+    }
+
     internal fun executePairingCommand(additionalArguments: String, enableReadTimeout: Boolean): String {
         return openHttpConnectionToString(
             if (enableReadTimeout) httpClientLongConnectTimeout else httpClientLongConnectNoReadTimeout,
