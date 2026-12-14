@@ -45,8 +45,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -66,6 +67,8 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -82,9 +85,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -99,6 +99,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.SolidColor
@@ -110,6 +111,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -119,6 +121,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
@@ -126,6 +129,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import com.limelight.ui.ThemedAppCompatActivity
+import com.limelight.ui.gamepadFocusOutline
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.config.PageConfigController
 import com.limelight.binding.input.advance_setting.share.CrownProfileShareManager
@@ -548,30 +552,26 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
                 modifier = Modifier.fillMaxSize(),
                 color = MaterialTheme.colorScheme.background
             ) {
-                // A side rail frees content height on landscape phones. Narrower landscape
-                // windows, such as split-screen halves, keep the bottom tab bar.
+                // A side pane frees content height on landscape screens. Its width follows the
+                // window so it stays readable on dense displays without crowding narrow ones.
+                // Windows without the room for it keep the bottom tab bar.
                 BoxWithConstraints {
-                    val useNavigationRail = isLandscape &&
-                        maxWidth >= NAVIGATION_RAIL_MIN_WIDTH_DP.dp
-                    if (useNavigationRail) {
-                        // The rail keeps clear of the status bar and cutout by itself. The pane
-                        // next to it must not reserve the same start-side space a second time.
-                        val railInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
-                            .only(WindowInsetsSides.Vertical + WindowInsetsSides.Start)
-                        Row(modifier = Modifier.fillMaxSize()) {
-                            CrownStoreNavRail(state.selectedTab, railInsets)
-                            CrownStoreScaffold(
-                                state = state,
-                                showTabBar = false,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .consumeWindowInsets(railInsets.only(WindowInsetsSides.Start)),
-                                content = scaffoldContent
-                            )
-                        }
-                    } else {
-                        CrownStoreScaffold(state = state, showTabBar = true, content = scaffoldContent)
-                    }
+                    val useLandscapeSidebar = isLandscape &&
+                        maxWidth >= SIDEBAR_MIN_WINDOW_WIDTH_DP.dp
+                    val sidebarWidth = (maxWidth * SIDEBAR_WIDTH_FRACTION)
+                        .coerceIn(SIDEBAR_MIN_WIDTH_DP.dp, SIDEBAR_MAX_WIDTH_DP.dp)
+                    CrownStoreScaffold(
+                        state = state,
+                        showTabBar = !useLandscapeSidebar,
+                        sidebar = if (useLandscapeSidebar) {
+                            { bottomBarHeight ->
+                                CrownStoreSidebar(state.selectedTab, sidebarWidth, bottomBarHeight)
+                            }
+                        } else {
+                            null
+                        },
+                        content = scaffoldContent
+                    )
                 }
             }
         }
@@ -581,12 +581,11 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
     private fun CrownStoreScaffold(
         state: CrownStoreUiState,
         showTabBar: Boolean,
-        modifier: Modifier = Modifier,
+        sidebar: (@Composable (bottomBarHeight: Dp) -> Unit)?,
         content: @Composable (PaddingValues) -> Unit
     ) {
         val selectedProfile = state.selectedStoreProfile
         Scaffold(
-            modifier = modifier,
             containerColor = Color.Transparent,
             topBar = { CrownStoreTopBar(state) },
             bottomBar = {
@@ -597,7 +596,32 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
                 }
             }
         ) { innerPadding ->
-            content(innerPadding)
+            if (sidebar != null) {
+                // The sidebar paints the start and bottom edges itself, so the row only
+                // keeps clear of the top bar and the end edge.
+                val layoutDirection = LocalLayoutDirection.current
+                val bottomBarHeight = innerPadding.calculateBottomPadding()
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(
+                            top = innerPadding.calculateTopPadding(),
+                            end = innerPadding.calculateEndPadding(layoutDirection)
+                        )
+                ) {
+                    sidebar(bottomBarHeight)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .padding(bottom = bottomBarHeight)
+                    ) {
+                        content(PaddingValues(0.dp))
+                    }
+                }
+            } else {
+                content(innerPadding)
+            }
         }
     }
 
@@ -758,28 +782,73 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
     }
 
     @Composable
-    private fun CrownStoreNavRail(selectedTab: CrownTab, windowInsets: WindowInsets) {
-        val selected = MaterialTheme.colorScheme.primary
-        val unselected = MaterialTheme.colorScheme.onSurfaceVariant
-        NavigationRail(
-            containerColor = MaterialTheme.colorScheme.surface,
-            windowInsets = windowInsets
+    private fun CrownStoreSidebar(selectedTab: CrownTab, width: Dp, bottomBarHeight: Dp) {
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .background(MaterialTheme.colorScheme.surface)
+                .windowInsetsPadding(
+                    WindowInsets.systemBars.union(WindowInsets.displayCutout)
+                        .only(WindowInsetsSides.Start)
+                )
+                // The background still reaches the screen edge; only the items stay above
+                // the bottom bar or system navigation area.
+                .padding(bottom = bottomBarHeight)
+                .width(width)
+                .padding(horizontal = 8.dp, vertical = 8.dp)
+                .selectableGroup(),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             crownTabItems.forEach { item ->
-                NavigationRailItem(
+                CrownStoreSidebarItem(
+                    item = item,
                     selected = selectedTab == item.tab,
-                    onClick = { selectTab(item.tab) },
-                    icon = { Icon(painterResource(item.iconRes), contentDescription = null) },
-                    label = { Text(stringResource(item.labelRes)) },
-                    colors = NavigationRailItemDefaults.colors(
-                        selectedIconColor = selected,
-                        selectedTextColor = selected,
-                        unselectedIconColor = unselected,
-                        unselectedTextColor = unselected,
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer
-                    )
+                    onClick = { selectTab(item.tab) }
                 )
             }
+        }
+    }
+
+    @Composable
+    private fun CrownStoreSidebarItem(
+        item: CrownTabItem,
+        selected: Boolean,
+        onClick: () -> Unit
+    ) {
+        val accent = MaterialTheme.colorScheme.primary
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(AppShapes.medium)
+                .background(if (selected) accent.copy(alpha = 0.12f) else Color.Transparent)
+                .then(
+                    if (selected) {
+                        Modifier.border(1.dp, accent.copy(alpha = 0.70f), AppShapes.medium)
+                    } else {
+                        Modifier
+                    }
+                )
+                .gamepadFocusOutline(AppShapes.medium)
+                .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                painter = painterResource(item.iconRes),
+                contentDescription = null,
+                tint = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = stringResource(item.labelRes),
+                color = if (selected) accent else MaterialTheme.colorScheme.onSurface,
+                fontSize = 14.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 
@@ -3431,7 +3500,10 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
         private const val CROWN_STORE_MAX_INDEX_BYTES = 256 * 1024
         private const val CROWN_SHARE_MAX_DOWNLOAD_BYTES = 512 * 1024
         private const val LAYOUT_DPI_TOLERANCE = 8
-        private const val NAVIGATION_RAIL_MIN_WIDTH_DP = 600
+        private const val SIDEBAR_MIN_WINDOW_WIDTH_DP = 600
+        private const val SIDEBAR_WIDTH_FRACTION = 0.28f
+        private const val SIDEBAR_MIN_WIDTH_DP = 160
+        private const val SIDEBAR_MAX_WIDTH_DP = 280
         private const val DEFAULT_CROWN_CONFIG_ID = 0L
         private const val CURRENT_CROWN_CONFIG_ID_KEY = "current_config_id"
         private const val CROWN_STORE_REPORT_URL =
