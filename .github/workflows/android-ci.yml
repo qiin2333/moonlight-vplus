@@ -28,9 +28,6 @@ env:
   AUDIO_HAPTICS_SDK_DIR: ${{ github.workspace }}/.deps/moonlight-audio-haptics
   # configuration cache 先在 CI 灰度（AGP9 legacy DSL 兼容性待验证）；本地构建不受影响，回退删掉这一行即可
   GRADLE_OPTS: "-Dorg.gradle.configuration-cache=true"
-  # Gradle 用本机 keystore 加密配置缓存条目，换一台 runner 就解不开；保存和恢复两端给同一个 base64 密钥才能跨
-  # run 复用。仓库没配这个 secret 时为空，Gradle 视为未设置，退回本机 keystore，只是不复用，不影响构建。
-  GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
 jobs:
   tag_ci:
@@ -104,6 +101,13 @@ jobs:
           python3 scripts/generate_accent_variants.py --check
 
       - name: Run lint
+        # 配置缓存条目里有配置阶段读到的值（GITHUB_OAUTH_CLIENT_ID、google-services 的客户端配置），而 Actions
+        # cache 里保存的条目任何能跑本仓库工作流的分支都能拉到，包括 fork 的 PR。Gradle 默认用 runner 本机的
+        # keystore 加密，换一台机器就解不开，所以跨 run 复用需要同一个 base64 密钥。密钥只给真正跑 Gradle
+        # 且参与复用的步骤，fork 的 PR 拿不到 secret，日志里会被打码；泄露时换一个密钥即可让旧条目作废。
+        # 仓库没配这个 secret 时为空，Gradle 视为未设置，退回本机 keystore，只是不复用。
+        env:
+          GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
         run: ./gradlew :app:lintNonRootDebug --stacktrace
 
       - name: Save Gradle caches
@@ -131,6 +135,8 @@ jobs:
           cache-scope: build
 
       - name: Run unit tests, compile instrumentation tests and build the Debug APK
+        env:
+          GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
         run: >-
           ./gradlew :app:testNonRootDebugUnitTest :app:compileNonRootDebugAndroidTestKotlin
           :app:assembleNonRootDebug --continue --stacktrace
@@ -190,6 +196,8 @@ jobs:
         run: python3 .github/release/strict_easytier.py stage "$RUNNER_TEMP/strict-easytier" "$GITHUB_ENV"
 
       - name: Build NonRoot Release validation APK
+        env:
+          GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
         run: ./gradlew :app:assembleNonRootRelease --stacktrace
 
       - name: Check packaged strict EasyTier JNI

@@ -43,9 +43,9 @@ runs:
           buildcache-
 
     # CI stores a configuration cache entry on every run (GRADLE_OPTS), which is only reused when the project-local
-    # directory survives between runs. Gradle encrypts the entry (GRADLE_ENCRYPTION_KEY in the workflow env, the
-    # same value on the save and the restore side) and discards one whose inputs no longer match, so a stale entry
-    # costs nothing.
+    # directory survives between runs. Gradle encrypts the entry (GRADLE_ENCRYPTION_KEY in the env of the Gradle
+    # steps, the same value on the save and the restore side) and discards one whose inputs no longer match, so a
+    # stale entry costs nothing.
     - name: Restore Gradle configuration cache
       uses: actions/cache/restore@v4
       with:
