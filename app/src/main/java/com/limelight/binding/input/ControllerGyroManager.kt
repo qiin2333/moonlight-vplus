@@ -705,14 +705,24 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
         return false
     }
 
+    private fun holdFromCurrentTriggers(context: GenericControllerContext): Boolean =
+        computeAnalogHold(
+            (context.leftTrigger.toInt() and 0xFF) / 255.0f,
+            (context.rightTrigger.toInt() and 0xFF) / 255.0f
+        )
+
+    internal fun onWheelReleased(context: InputDeviceContext) {
+        handler.withControllerInputLock {
+            // Capture already discarded the old sample. Only a fresh one may move the stick.
+            if (isRightStickMode) context.gyroHoldActive = holdFromCurrentTriggers(context)
+        }
+    }
+
     private fun recomputeGyroHoldForAllContexts() {
         // A key change can move the hold between devices in the same slot. Decide
         // which slots lost their last hold only after updating every device.
         for (c in allGyroContexts()) {
-            c.gyroHoldActive = computeAnalogHold(
-                (c.leftTrigger.toInt() and 0xFF) / 255.0f,
-                (c.rightTrigger.toInt() and 0xFF) / 255.0f
-            )
+            c.gyroHoldActive = holdFromCurrentTriggers(c)
         }
         if (isRightStickMode) {
             flushRightStickFusion {

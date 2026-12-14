@@ -148,6 +148,7 @@ class InputDeviceContext internal constructor(
     internal val startGesture = StartGestureReducer(
         isItemAvailable = { handler.isStartWheelItemAvailable(it) }
     )
+    internal var resumeGyroAfterWheel = false
     internal val startLongPressRunnable = Runnable {
         handler.onSystemStartLongPress(this)
     }

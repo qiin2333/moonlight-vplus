@@ -1068,6 +1068,7 @@ class ControllerHandler(
     }
 
     internal fun resetSystemStartGesture(context: InputDeviceContext) {
+        context.resumeGyroAfterWheel = false
         mainThreadHandler.removeCallbacks(context.startLongPressRunnable)
         mainThreadHandler.removeCallbacks(context.startReturnRunnable)
         handleSystemStartGestureUpdate(context, context.startGesture.reset())
@@ -1120,6 +1121,7 @@ class ControllerHandler(
                     }
                 }
                 StartGestureReducer.EventAction.OPEN_GAME_MENU -> {
+                    context.resumeGyroAfterWheel = false
                     val opened = gestures.showGameMenu(context)
                     update.menuOpenRequestId?.let { requestId ->
                         handleSystemStartGestureUpdate(
@@ -1131,7 +1133,13 @@ class ControllerHandler(
             }
         }
         if (update.sendNeutralState) {
+            // Android can finish a wheel gesture with just key-up events. USB reports
+            // already include both triggers when the shortcut releases input.
+            context.resumeGyroAfterWheel = !gameMenuActive && mouseWindowFocused && gyroManager.isRightStickMode
             sendNeutralControllerState(context)
+        } else if (context.resumeGyroAfterWheel && context.startGesture.state() == StartGestureReducer.State.IDLE) {
+            context.resumeGyroAfterWheel = false
+            if (!context.pendingExit && isContextUsable(context)) gyroManager.onWheelReleased(context)
         }
     }
 
@@ -1180,6 +1188,7 @@ class ControllerHandler(
     }
 
     private fun captureSystemInputForMenu(context: InputDeviceContext) {
+        context.resumeGyroAfterWheel = false
         handleSystemStartGestureUpdate(context, context.startGesture.onGameMenuOpenedExternally())
         // The dialog can consume releases and centering events. Clear every Android source:
         // one stale axis would win the magnitude merge even after another source recenters.
@@ -2945,7 +2954,10 @@ class ControllerHandler(
         mouseWindowFocused = focused
         if (!focused) {
             for (context in localControllerContexts() + defaultContext) {
-                if (context is InputDeviceContext) clearJoyConDpadOnFocusLoss(context)
+                if (context is InputDeviceContext) {
+                    context.resumeGyroAfterWheel = false
+                    clearJoyConDpadOnFocusLoss(context)
+                }
                 if (!context.mouseEmulationActive) continue
                 clearControllerMouseOutput(context)
                 // Android may deliver neither a key-up nor a centering event while a dialog owns
@@ -3388,7 +3400,7 @@ class ControllerHandler(
             }
             // Start+Back+LB+RB still quits: completing it over the wheel must not be swallowed by it.
             if (context.inputMap == DriverControllerShortcutStateMachine.EXIT_COMBO_FLAGS) {
-                handleSystemStartGestureUpdate(context, context.startGesture.reset())
+                resetSystemStartGesture(context)
                 context.pendingExit = true
             }
         }
