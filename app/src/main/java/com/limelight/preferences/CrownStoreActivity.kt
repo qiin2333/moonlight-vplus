@@ -1307,12 +1307,19 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
                 )
             }
             Spacer(modifier = Modifier.height(4.dp))
-            val meta = listOfNotNull(
-                profile.game.takeIf { it.isNotBlank() },
-                profile.author.takeIf { it.isNotBlank() }
-            ).joinToString(" · ")
-            if (meta.isNotBlank()) {
-                CrownMetaText(meta, strong = false, maxLines = if (compact) 1 else 2)
+            // The creator is a key reason to pick a profile, so it keeps its own
+            // labelled line instead of sharing one with the game name where it
+            // could be cut off.
+            if (profile.game.isNotBlank()) {
+                CrownMetaText(profile.game, strong = false, maxLines = 1)
+                Spacer(modifier = Modifier.height(2.dp))
+            }
+            profile.author.takeIf { it.isNotBlank() }?.let { author ->
+                CrownMetaText(
+                    stringResource(R.string.crown_store_card_author, author),
+                    strong = true,
+                    maxLines = 1
+                )
             }
             if (!compact && profile.summary.isNotBlank()) {
                 Spacer(modifier = Modifier.height(6.dp))

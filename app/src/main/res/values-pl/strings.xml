@@ -439,4 +439,5 @@
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Liczba palców dla gestu klawiatury</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimalna liczba jednoczesnych palców w ulepszonym trybie dotyku. Tryb zgodnego dotyku i panel dotykowy zawsze używają trzech lub więcej palców.</string>
     <string name="game_menu_external_mouse_desktop_summary">Wł.: mysz jest bardziej bezpośrednia. Wyłącz w grach sterujących kamerą. Skrót: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Autor: %1$s</string>
 </resources>

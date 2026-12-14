@@ -370,4 +370,5 @@
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Ελάχιστος αριθμός ταυτόχρονων δαχτύλων στη λειτουργία βελτιωμένης αφής. Οι λειτουργίες συμβατής αφής και επιφάνειας αφής χρησιμοποιούν πάντα τρία ή περισσότερα δάχτυλα.</string>
     <string name="summary_checkbox_absolute_mouse_mode">Ενεργό: το ποντίκι είναι πιο άμεσο. Απενεργοποιήστε το σε παιχνίδια που ελέγχουν την κάμερα. Συντόμευση: Ctrl+Alt+Shift+M</string>
     <string name="game_menu_external_mouse_desktop_summary">Ενεργό: το ποντίκι είναι πιο άμεσο. Απενεργοποιήστε το σε παιχνίδια που ελέγχουν την κάμερα. Συντόμευση: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Συντάκτης: %1$s</string>
 </resources>

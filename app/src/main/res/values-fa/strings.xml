@@ -167,4 +167,5 @@
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">حداقل تعداد انگشتان هم‌زمان در حالت لمس پیشرفته. حالت‌های لمس سازگار و تاچ‌پد همیشه از سه انگشت یا بیشتر استفاده می‌کنند.</string>
     <string name="summary_checkbox_absolute_mouse_mode">هنگام روشن بودن، کار با ماوس مستقیم‌تر است. در بازی‌هایی که دوربین را کنترل می‌کنند خاموش کنید. میان‌بر: Ctrl+Alt+Shift+M</string>
     <string name="game_menu_external_mouse_desktop_summary">هنگام روشن بودن، کار با ماوس مستقیم‌تر است. در بازی‌هایی که دوربین را کنترل می‌کنند خاموش کنید. میان‌بر: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">نویسنده: %1$s</string>
 </resources>
