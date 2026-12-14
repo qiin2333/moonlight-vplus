@@ -533,6 +533,7 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
                         onQueryChange = { storeQuery = it },
                         sort = storeSort,
                         onSortChange = { storeSort = it },
+                        compact = isLandscape,
                         modifier = Modifier.padding(innerPadding)
                     )
                     CrownTab.MINE -> Column(
@@ -861,6 +862,7 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
         onQueryChange: (String) -> Unit,
         sort: StoreSort,
         onSortChange: (StoreSort) -> Unit,
+        compact: Boolean,
         modifier: Modifier = Modifier
     ) {
         val profiles = state.storeProfiles
@@ -886,17 +888,21 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
                 StoreSort.NAME_DESC -> matches.sortedByDescending { it.name.lowercase(Locale.ROOT) }
             }
         }
-        val minimumCardWidth = 150.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+        // Landscape windows are short, so cards get narrower there and more columns
+        // fit, like the compact grids on the diagnostic page.
+        val minimumCardWidth = (if (compact) 140.dp else 150.dp) *
+            LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val cardSpacing = if (compact) 8.dp else 10.dp
         BoxWithConstraints(modifier = modifier.fillMaxSize()) {
             // Include content padding and spacing when deciding how many cards fit.
-            val columnCount = ((maxWidth - 32.dp + 10.dp) / (minimumCardWidth + 10.dp))
+            val columnCount = ((maxWidth - 32.dp + cardSpacing) / (minimumCardWidth + cardSpacing))
                 .toInt().coerceIn(1, 4)
             LazyVerticalStaggeredGrid(
                 columns = StaggeredGridCells.Fixed(columnCount),
                 state = gridState,
                 modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalItemSpacing = 10.dp,
+                horizontalArrangement = Arrangement.spacedBy(cardSpacing),
+                verticalItemSpacing = cardSpacing,
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     top = 10.dp,
@@ -1038,7 +1044,8 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
                         ) { profile ->
                             CrownStoreProfileCard(
                                 profile = profile,
-                                modifier = Modifier.clickable { openStoreProfileDetail(profile) }
+                                modifier = Modifier.clickable { openStoreProfileDetail(profile) },
+                                compact = compact
                             )
                         }
                     }
@@ -1268,21 +1275,24 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
     @Composable
     private fun CrownStoreProfileCard(
         profile: CrownProfileShareManager.StoreProfile,
-        modifier: Modifier = Modifier
+        modifier: Modifier = Modifier,
+        compact: Boolean = false
     ) {
         val previewKey = profilePreviewKey(profile)
         val previewState = profilePreviewStates.value[previewKey]
         LaunchedEffect(previewKey, previewState) {
             ensureStoreProfilePreview(profile)
         }
-        CrownProfileCard(modifier, contentPadding = PaddingValues(12.dp)) {
+        CrownProfileCard(modifier, contentPadding = PaddingValues(if (compact) 10.dp else 12.dp)) {
             // Design P2: preview first so a screen of cards reads as layouts,
-            // then scan-level text only - no actions on the card itself.
-            CrownLayoutPreview(previewState, height = 84.dp, onRetry = {
+            // then scan-level text only - no actions on the card itself. Compact
+            // cards drop the summary and shrink the preview so short landscape
+            // windows keep more rows visible.
+            CrownLayoutPreview(previewState, height = if (compact) 60.dp else 84.dp, onRetry = {
                 invalidateProfilePreview(previewKey)
                 ensureStoreProfilePreview(profile)
             })
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(if (compact) 6.dp else 10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -1302,16 +1312,16 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
                 profile.author.takeIf { it.isNotBlank() }
             ).joinToString(" · ")
             if (meta.isNotBlank()) {
-                CrownMetaText(meta, strong = false, maxLines = 2)
+                CrownMetaText(meta, strong = false, maxLines = if (compact) 1 else 2)
             }
-            if (profile.summary.isNotBlank()) {
+            if (!compact && profile.summary.isNotBlank()) {
                 Spacer(modifier = Modifier.height(6.dp))
                 CrownBodyText(profile.summary, maxLines = 2)
             }
             val elementCount = previewState?.preview?.elements?.size?.takeIf { it > 0 }
             val updatedLabel = formatStoreUpdatedAtCompact(profile.updatedAt)
             if (elementCount != null || updatedLabel.isNotBlank()) {
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(if (compact) 4.dp else 6.dp))
                 val footer = listOfNotNull(
                     elementCount?.let {
                         stringResource(R.string.crown_store_detail_element_count, it)
