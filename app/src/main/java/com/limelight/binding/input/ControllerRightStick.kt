@@ -4,23 +4,36 @@ import kotlin.math.abs
 
 /** Keep the two inputs separate so a button-only report cannot replay a cleared gyro sample. */
 internal class ControllerRightStick {
+    // A phone or split controller can share a trigger. USB reports belong to one pad.
+    enum class GyroScope { SLOT, DEVICE }
+
     var physicalX: Short = 0
     var physicalY: Short = 0
+    private var gyroScope: GyroScope? = null
     private var gyroX: Short = 0
     private var gyroY: Short = 0
 
     val x: Short get() = combine(physicalX, gyroX)
     val y: Short get() = combine(physicalY, gyroY)
 
-    fun setGyro(x: Short, y: Short) {
+    fun setGyro(x: Short, y: Short, scope: GyroScope) {
+        gyroScope = scope
         gyroX = x
         gyroY = y
     }
 
+    fun shouldClearGyro(deviceHeld: Boolean, slotHeld: Boolean): Boolean = when (gyroScope) {
+        GyroScope.DEVICE -> !deviceHeld
+        GyroScope.SLOT -> !slotHeld
+        null -> false
+    }
+
     fun clearGyro(): Boolean {
-        val changed = gyroX.toInt() != 0 || gyroY.toInt() != 0
-        setGyro(0, 0)
-        return changed
+        if (gyroScope == null) return false
+        gyroScope = null
+        gyroX = 0
+        gyroY = 0
+        return true
     }
 
     fun clear() {
@@ -30,7 +43,8 @@ internal class ControllerRightStick {
     }
 
     private fun combine(physical: Short, gyro: Short): Short {
-        if (gyro.toInt() == 0) return physical
+        // Zero is a valid sample. Keep the same deadzone through a direction change.
+        if (gyroScope == null) return physical
         return (denoise(physical) + gyro).coerceIn(-0x7FFE, 0x7FFE).toShort()
     }
 

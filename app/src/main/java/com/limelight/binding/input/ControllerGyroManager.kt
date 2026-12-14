@@ -75,7 +75,7 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
                 gyroMouseLastTimestamp = 0
                 gyroMouseRemainX = 0f
                 gyroMouseRemainY = 0f
-                flushRightStickFusion { it.toInt() == 0 }
+                flushRightStickFusion { it.controllerNumber.toInt() == 0 }
             }
             field = value
         }
@@ -122,18 +122,20 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
     }
 
     fun applyGyroToRightStick(controllerNumber: Short, gyroXDegPerSec: Float, gyroYDegPerSec: Float) {
+        if (!isRightStickMode || !isGyroHoldActiveFor(controllerNumber)) return
         val targetContext = findControllerContext(controllerNumber) ?: return
-        applyGyroToRightStick(targetContext, gyroXDegPerSec, gyroYDegPerSec)
+        applyGyroToRightStick(targetContext, gyroXDegPerSec, gyroYDegPerSec, ControllerRightStick.GyroScope.SLOT)
     }
 
     /**
      * Driver callbacks already own their context. Taking it directly keeps this off
      * inputDeviceContexts, which is a SparseArray owned by the main thread.
      */
-    fun applyGyroToRightStick(
+    internal fun applyGyroToRightStick(
         context: GenericControllerContext,
         gyroXDegPerSec: Float,
-        gyroYDegPerSec: Float
+        gyroYDegPerSec: Float,
+        scope: ControllerRightStick.GyroScope
     ) {
         val effectiveSensitivity = 180.0f / handler.prefConfig.gyroSensitivityMultiplier
         var scaledX = -ControllerHandler.clampFloat(gyroXDegPerSec / effectiveSensitivity, -1.0f, 1.0f)
@@ -146,11 +148,12 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
             scaledY = -scaledY
         }
 
-        updateContextWithGyroData(
-            context,
+        context.rightStick.setGyro(
             (scaledX * 0x7FFE).toInt().toShort(),
-            (scaledY * 0x7FFE).toInt().toShort()
+            (scaledY * 0x7FFE).toInt().toShort(),
+            scope
         )
+        handler.sendControllerInputPacket(context)
     }
 
     private fun findControllerContext(controllerNumber: Short): GenericControllerContext? {
@@ -168,12 +171,6 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
         }
 
         return null
-    }
-
-    private fun updateContextWithGyroData(context: GenericControllerContext, mappedX: Short, mappedY: Short) {
-        if (!isRightStickMode || !isGyroHoldActiveFor(context.controllerNumber)) return
-        context.rightStick.setGyro(mappedX, mappedY)
-        handler.sendControllerInputPacket(context)
     }
 
     val assistantMode: GyroAssistantMode
@@ -219,10 +216,10 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
      * contribution before publishing, since each packet merges the entire slot.
      * Called under the controller input lock.
      */
-    private inline fun flushRightStickFusion(publish: Boolean = true, shouldClear: (Short) -> Boolean) {
+    private inline fun flushRightStickFusion(publish: Boolean = true, shouldClear: (GenericControllerContext) -> Boolean) {
         val changed = mutableListOf<GenericControllerContext>()
         for (context in allGyroContexts()) {
-            if (!shouldClear(context.controllerNumber)) continue
+            if (!shouldClear(context)) continue
             if (context.rightStick.clearGyro() && publish && context.assignedControllerNumber) {
                 changed.add(context)
             }
@@ -718,7 +715,9 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
             )
         }
         if (isRightStickMode) {
-            flushRightStickFusion { !isGyroHoldActiveFor(it) }
+            flushRightStickFusion {
+                it.rightStick.shouldClearGyro(it.gyroHoldActive, isGyroHoldActiveFor(it.controllerNumber))
+            }
         }
     }
 
@@ -752,14 +751,27 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
         }
     }
 
+    /** Called under the input lock before the wheel or menu publishes its neutral packet. */
+    internal fun onInputCaptured(context: GenericControllerContext) {
+        context.gyroHoldActive = false
+        if (!isRightStickMode) return
+        if (!context.assignedControllerNumber && handler.prefConfig.multiController) return
+
+        // ALWAYS can keep the slot held. A button-only report after dismissal must
+        // not replay a pre-capture sample, even when it lives on a different device.
+        flushRightStickFusion(publish = false) { it.controllerNumber == context.controllerNumber }
+    }
+
     fun releaseHold(context: GenericControllerContext) {
         if (!context.gyroHoldActive) return
         handler.withControllerInputLock {
             context.gyroHoldActive = false
-            if (isRightStickMode && !isGyroHoldActiveFor(context.controllerNumber)) {
+            if (isRightStickMode) {
+                val slotHeld = isGyroHoldActiveFor(context.controllerNumber)
                 // Unassignment publishes its own survivor or removal packet.
                 flushRightStickFusion(publish = context.assignedControllerNumber) {
-                    it == context.controllerNumber
+                    it.controllerNumber == context.controllerNumber &&
+                        it.rightStick.shouldClearGyro(it.gyroHoldActive, slotHeld)
                 }
             }
         }

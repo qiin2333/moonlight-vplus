@@ -3682,7 +3682,6 @@ class ControllerHandler(
     private fun sendNeutralControllerState(context: GenericControllerContext) {
         motionSender.stopGyro(context.controllerNumber)
         context.performanceOverlayShortcutState.reset()
-        gyroManager.releaseHold(context)
         if (context is InputDeviceContext) {
             conn.sendControllerTouchEvent(
                 context.controllerNumber.toByte(),
@@ -3694,6 +3693,7 @@ class ControllerHandler(
             )
         }
         synchronized(arrivalMetadataLock) {
+            gyroManager.onInputCaptured(context)
             // Driver shortcuts retain their own physical snapshot during capture.
             if (context is DriverControllerContext) context.clearStickAxes()
             sendControllerInputPacketLocked(context, forceNeutral = true)
@@ -3921,15 +3921,13 @@ class ControllerHandler(
                     gyroManager.applyGyroToMouse(z / 57.2957795f, x / 57.2957795f, System.nanoTime())
                     return false
                 }
-                // Another device can keep the slot active after this pad releases its
-                // trigger. Its next sample, including zero, must replace the previous one.
-                if (gyroManager.isRightStickMode && context.assignedControllerNumber &&
-                    gyroManager.isGyroHoldActiveFor(context.controllerNumber)
-                ) {
+                if (gyroManager.isRightStickMode && context.assignedControllerNumber && context.gyroHoldActive) {
+                    // A different device may own the wheel for this slot.
+                    if (isControllerLocallyCaptured(context.controllerNumber)) return false
                     motionSender.pauseGyro(context.controllerNumber)
                     // x=pitch, y=roll, z=yaw — pass yaw as X and pitch as Y to match
                     // the same axis convention used in the device sensor listener (gz, gx)
-                    gyroManager.applyGyroToRightStick(context, z, x)
+                    gyroManager.applyGyroToRightStick(context, z, x, ControllerRightStick.GyroScope.DEVICE)
                     return false
                 }
             }
