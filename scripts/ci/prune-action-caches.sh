@@ -35,6 +35,31 @@ fi
 family_cutoff="$(date -u -d '7 days ago' +%Y-%m-%dT%H:%M:%SZ)"
 pull_request_cutoff="$(date -u -d '14 days ago' +%Y-%m-%dT%H:%M:%SZ)"
 
+# A cache that was just saved takes a moment to show up in the listing. Wait until this run's rolling entries
+# are visible and the listing has stopped growing, so the keep-the-newest fallback below does not mistake a save
+# that has not been listed yet for a failed one and leave the superseded generation in place. A run that saved
+# nothing waits for the full window and then keeps the newest earlier entry, as before.
+wait_limit="${PRUNE_WAIT_SECONDS:-90}"
+seen=-1
+stable=0
+waited=0
+while (( waited < wait_limit )); do
+  listed="$(gh api --paginate --slurp "repos/$repo/actions/caches?per_page=100" \
+    | jq -r --arg run "$run" '[.[].actions_caches[]? | select(.key | endswith("-" + $run))] | length')"
+  if (( listed > 0 )) && (( listed == seen )); then
+    stable=$((stable + 1))
+    if (( stable >= 2 )); then
+      break
+    fi
+  else
+    stable=0
+  fi
+  seen="$listed"
+  sleep 10
+  waited=$((waited + 10))
+done
+echo "rolling cache entries of run $run listed: $seen (waited ${waited}s)"
+
 entries="$(
   gh api --paginate --slurp "repos/$repo/actions/caches?per_page=100" \
     | jq -r --arg run "$run" --arg default "refs/heads/$default_branch" \
