@@ -772,6 +772,27 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
         flushRightStickFusion(publish = false) { it.controllerNumber == context.controllerNumber }
     }
 
+    private fun hasSystemController(number: Short): Boolean =
+        (number.toInt() == 0 && handler.hasFallbackInput) ||
+        handler.inputDeviceContextSnapshot.any { it.assignedControllerNumber && it.controllerNumber == number }
+
+    // Called under the input lock, before the cleared slots are published together.
+    internal fun onSystemInputFocusLost(): List<GenericControllerContext> {
+        if (handler.prefConfig.gyroActivationKeyCode != GYRO_ACTIVATION_ALWAYS) {
+            handler.inputDeviceContextSnapshot.forEach { it.gyroHoldActive = false }
+            if (handler.hasFallbackInput) {
+                handler.defaultContext.gyroHoldActive = holdFromCurrentTriggers(handler.defaultContext)
+            }
+        }
+        if (!isRightStickMode) return emptyList()
+        // A phone gyro sample can live on the USB or screen context. Preserve its
+        // physical axes and any device-local gyro while discarding the shared sample.
+        return allGyroContexts().filter { context ->
+            context.assignedControllerNumber && hasSystemController(context.controllerNumber) &&
+                context.rightStick.clearSlotGyro()
+        }
+    }
+
     fun releaseHold(context: GenericControllerContext) {
         if (!context.gyroHoldActive) return
         handler.withControllerInputLock {
@@ -852,12 +873,13 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
                         val gx = vx * 57.2957795f
                         val gy = vy * 57.2957795f
                         val gz = vz * 57.2957795f
-                        if (isMouseMode && isGyroHoldActiveFor(controllerNumber)) {
+                        if (isAssistantEnabled && isGyroHoldActiveFor(controllerNumber)) {
                             handler.motionSender.pauseGyro(controllerNumber)
-                            applyGyroToMouse(vz, vx, sensorEvent.timestamp)
-                        } else if (isRightStickMode && isGyroHoldActiveFor(controllerNumber)) {
-                            handler.motionSender.pauseGyro(controllerNumber)
-                            applyGyroToRightStick(controllerNumber, gz, gx)
+                            if (!handler.systemInputFocus.focused && hasSystemController(controllerNumber)) {
+                                return@withControllerInputLock
+                            }
+                            if (isMouseMode) applyGyroToMouse(vz, vx, sensorEvent.timestamp)
+                            else applyGyroToRightStick(controllerNumber, gz, gx)
                         } else {
                             handler.motionSender.submit(controllerNumber, motionType, gx, gy, gz)
                         }
