@@ -1293,28 +1293,27 @@ class ControllerHandler(
 
         context.reservedControllerNumber = false
 
-        // If this device was reported to the host, zero the values before removing.
-        // We must do this after clearing the currentControllers entry so this
-        // causes the device to be removed on the server PC.
-        //
-        // An assigned controller whose arrival is still pending has never sent a
-        // normal input packet. Sending a removal packet for it can create a legacy
-        // Xbox controller on hosts that keep controller 0 active.
+        // Publish the slot after releasing its reservation so the mask reflects the removal.
         if (wasAssigned || context.controllerArrival.isReported) {
             synchronized(arrivalMetadataLock) {
                 val activeMask = getActiveControllerMask()
                 motionSender.reset(context.controllerNumber,
                     clearDemand = (activeMask.toInt() and (1 shl context.controllerNumber.toInt())) == 0)
-                // A failed arrival may still have forwarded motion using an existing slot's demand.
-                if (!context.controllerArrival.isReported) {
+                // In single-controller mode a zero packet would also release the other
+                // pads' held inputs. A failed arrival can also share a slot's motion demand.
+                val reported = context.controllerArrival.isReported
+                if (!reported || !prefConfig.multiController) {
                     localControllerContexts().firstOrNull {
                         isContextUsable(it) && it.assignedControllerNumber && it.controllerArrival.isReported &&
-                            it.controllerNumber == context.controllerNumber
+                            it.controllerNumber == context.controllerNumber && (!reported || !it.mouseEmulationActive)
                     }?.let { survivor ->
                         sendControllerInputPacketLocked(survivor,
-                            forceNeutral = isControllerLocallyCaptured(survivor.controllerNumber))
+                            forceNeutral = gameMenuActive ||
+                                isControllerLocallyCaptured(survivor.controllerNumber, excluding = context))
+                        return
                     }
-                    return
+                    // A removal without an arrival can create a legacy Xbox controller on the host.
+                    if (!reported) return
                 }
                 conn.sendControllerInput(
                     context.controllerNumber, activeMask,
@@ -2221,10 +2220,13 @@ class ControllerHandler(
         synchronized(arrivalMetadataLock) { action() }
     }
 
-    internal fun isControllerLocallyCaptured(controllerNumber: Short): Boolean {
+    internal fun isControllerLocallyCaptured(
+        controllerNumber: Short,
+        excluding: GenericControllerContext? = null
+    ): Boolean {
         // Before assignment, a new pad's placeholder number must not block player one.
         fun capturesSlot(context: GenericControllerContext) =
-            context.controllerNumber == controllerNumber &&
+            context !== excluding && context.controllerNumber == controllerNumber &&
                 (context.assignedControllerNumber || !prefConfig.multiController) &&
                 context.isLocalInputCaptureActive()
         return inputDeviceContextSnapshot.any(::capturesSlot) || driverControllerContexts.values.any(::capturesSlot)
