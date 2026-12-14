@@ -878,6 +878,15 @@ class PanZoomInputTest {
                     val view = if (onVideo) input.stream else input.background
                     fun x(value: Float) = if (onVideo) value else beforeX + value * scale
                     fun y(value: Float) = if (onVideo) value else beforeY + value * scale
+                    fun assertPosition(x: Int, y: Int) {
+                        val actual = input.connection.mousePositions.last()
+                        // Inverting a non-integer zoom can lose one pixel when
+                        // the host's integer coordinates truncate the result.
+                        val tolerance = if (zoomed && !onVideo) 1f else 0f
+                        val state = "enabled=$enabled, zoomed=$zoomed, onVideo=$onVideo"
+                        assertEquals("$state x", x.toFloat(), actual.first.toFloat(), tolerance)
+                        assertEquals("$state y", y.toFloat(), actual.second.toFloat(), tolerance)
+                    }
                     rule.scenario.onActivity {
                         input.selectMode(trackpad = false)
                         input.game.resetPanZoom()
@@ -898,9 +907,9 @@ class PanZoomInputTest {
                     SystemClock.sleep(held)
                     rule.scenario.onActivity {
                         assertEquals(listOf(true to MouseButtonPacket.BUTTON_LEFT), input.connection.buttons)
-                        assertEquals(100 to 50, input.connection.mousePositions.last())
+                        assertPosition(100, 50)
                         input.send(view, MotionEvent.ACTION_MOVE, x(140f), y(70f), delay = held)
-                        assertEquals(140 to 70, input.connection.mousePositions.last())
+                        assertPosition(140, 70)
                         // A drag that started inside still releases when the finger leaves the video.
                         input.send(view, MotionEvent.ACTION_MOVE, x(500f), y(300f))
                         assertEquals(400 to 200, input.connection.mousePositions.last())
@@ -925,15 +934,15 @@ class PanZoomInputTest {
             input.game.touchInputHandler.initTouchContexts(input.connection, input.stream, input.game.prefConfig)
             beforeX = input.stream.x
             input.send(input.background, MotionEvent.ACTION_DOWN, 200f, 100f, delay = 800)
-            input.send(input.background, MotionEvent.ACTION_MOVE, 240f, 100f)
-            assertEquals(beforeX + 40f, input.stream.x, 0.01f)
+            input.send(input.background, MotionEvent.ACTION_MOVE, 160f, 100f)
+            assertEquals(beforeX - 40f, input.stream.x, 0.01f)
         }
         SystemClock.sleep(750)
         rule.scenario.onActivity {
             assertTrue(input.connection.buttons.isEmpty())
-            input.send(input.background, MotionEvent.ACTION_MOVE, 280f, 100f, delay = 750)
-            input.send(input.background, MotionEvent.ACTION_UP, 280f, 100f)
-            assertEquals(beforeX + 80f, input.stream.x, 0.01f)
+            input.send(input.background, MotionEvent.ACTION_MOVE, 120f, 100f, delay = 750)
+            input.send(input.background, MotionEvent.ACTION_UP, 120f, 100f)
+            assertEquals(beforeX - 80f, input.stream.x, 0.01f)
             assertTrue(input.connection.buttons.isEmpty())
             assertTrue(input.connection.mousePositions.isEmpty())
         }
@@ -950,13 +959,13 @@ class PanZoomInputTest {
             input.connection.mousePositions.clear()
             val beforeX = input.stream.x
             input.send(input.background, MotionEvent.ACTION_DOWN, 200f, 100f)
-            input.send(input.background, MotionEvent.ACTION_MOVE, 240f, 100f,
+            input.send(input.background, MotionEvent.ACTION_MOVE, 160f, 100f,
                 delay = if (movedEarly) 20 else ViewConfiguration.getLongPressTimeout().toLong() + 50,
-                batchShiftX = if (movedEarly) 40f else null,
+                batchShiftX = if (movedEarly) -40f else null,
                 batchDelay = ViewConfiguration.getLongPressTimeout().toLong() + 100)
-            input.send(input.background, MotionEvent.ACTION_UP, if (movedEarly) 280f else 240f, 100f)
+            input.send(input.background, MotionEvent.ACTION_UP, if (movedEarly) 120f else 160f, 100f)
             if (movedEarly) {
-                assertEquals(beforeX + 80f, input.stream.x, 0.01f)
+                assertEquals(beforeX - 80f, input.stream.x, 0.01f)
                 assertTrue(input.connection.buttons.isEmpty())
                 assertTrue(input.connection.mousePositions.isEmpty())
             } else {
