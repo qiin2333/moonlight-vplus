@@ -7,6 +7,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ControllerRightStickTest {
+    @Test fun systemFocusLossCanDistinguishSharedGyroFromDriverMotion() {
+        val stick = ControllerRightStick()
+        stick.physicalY = 8200
+        stick.setGyro(0, 3400, GyroScope.SLOT)
+        assertTrue(stick.hasSlotGyro)
+        stick.clearGyro()
+        assertFalse(stick.hasSlotGyro)
+        assertEquals(8200, stick.y.toInt())
+        stick.setGyro(0, 3400, GyroScope.DEVICE)
+        assertFalse(stick.hasSlotGyro)
+        assertEquals(11600, stick.y.toInt())
+    }
+
     @Test fun releaseWithoutAnotherStickEventRemovesBothGyroAxes() {
         val stick = ControllerRightStick()
         repeat(3) {

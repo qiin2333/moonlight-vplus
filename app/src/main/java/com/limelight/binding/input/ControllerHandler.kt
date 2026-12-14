@@ -352,7 +352,8 @@ class ControllerHandler(
     private val mouseKeyboardTranslator by lazy { KeyboardTranslator() }
     private val emulatedDpadHolds = EmulatedButtonHolds()
     private val emulatedMouseButtonHolds = EmulatedButtonHolds()
-    private var mouseWindowFocused = activityContext.hasWindowFocus()
+    internal val systemInputFocus = ControllerInputFocus(activityContext.hasWindowFocus())
+    private var mouseWindowFocused = systemInputFocus.focused
 
     internal val inputDeviceContexts = SparseArray<InputDeviceContext>()
     @Volatile internal var inputDeviceContextSnapshot: List<InputDeviceContext> = emptyList()
@@ -815,6 +816,16 @@ class ControllerHandler(
     private fun localControllerContexts(): List<GenericControllerContext> =
         inputDeviceContextSnapshot + driverControllerContexts.values
 
+    // Input is also published by driver threads. Use the published Android snapshot
+    // and avoid constructing a combined list on every report.
+    private inline fun forEachLocalController(action: (GenericControllerContext) -> Unit) {
+        for (context in inputDeviceContextSnapshot) action(context)
+        for (context in driverControllerContexts.values) action(context)
+    }
+
+    private fun canContributeInput(context: GenericControllerContext): Boolean =
+        context.assignedControllerNumber && context.controllerArrival.isReported && isContextUsable(context)
+
     private fun restoreUsbForwarding(lease: UsbForwardingLease, devicePresent: Boolean) {
         check(Looper.myLooper() == mainThreadHandler.looper)
         if (lease.restored) return
@@ -1193,18 +1204,23 @@ class ControllerHandler(
     private fun captureSystemInputForMenu(context: InputDeviceContext) {
         context.resumeGyroAfterWheel = false
         handleSystemStartGestureUpdate(context, context.startGesture.onGameMenuOpenedExternally())
-        // The dialog can consume releases and centering events. Clear every Android source:
-        // one stale axis would win the magnitude merge even after another source recenters.
+        clearSystemInput(context)
+        // Keep the independent physical stick snapshot for the menu release guard.
+        context.startGesture.onButtonSnapshot(0)
+    }
+
+    // Another window can consume both key releases and the final centering report.
+    private fun clearSystemInput(context: InputDeviceContext) {
         context.clearStickAxes()
         context.joyCon?.dpad?.clear()
         context.inputMap = 0
         context.leftTrigger = 0
         context.rightTrigger = 0
         context.emulatingButtonFlags = 0
+        context.lastLbUpTime = 0
+        context.lastRbUpTime = 0
         context.pendingExit = false
         context.performanceOverlayShortcutState.reset()
-        // The dialog takes key-up events. Keep the independent physical stick snapshot.
-        context.startGesture.onButtonSnapshot(0)
     }
 
     private fun updateSystemStartReleaseState(context: InputDeviceContext) {
@@ -1307,8 +1323,8 @@ class ControllerHandler(
                 val reported = context.controllerArrival.isReported
                 if (!reported || !prefConfig.multiController) {
                     localControllerContexts().firstOrNull {
-                        isContextUsable(it) && it.assignedControllerNumber && it.controllerArrival.isReported &&
-                            it.controllerNumber == context.controllerNumber && (!reported || !it.mouseEmulationActive)
+                        it.controllerNumber == context.controllerNumber && canContributeInput(it) &&
+                            (!reported || !it.mouseEmulationActive)
                     }?.let { survivor ->
                         sendControllerInputPacketLocked(survivor,
                             forceNeutral = gameMenuActive ||
@@ -2256,29 +2272,12 @@ class ControllerHandler(
         var rightStickX: Short = 0
         var rightStickY: Short = 0
 
-        // In order to properly handle controllers that are split into multiple devices,
-        // we must aggregate all controllers with the same controller number into a single
-        // device before we send it.
+        // A device can be assigned before its arrival is accepted. Never let an
+        // unrelated report (including a disconnect) publish its pending inputs.
         if (!forceNeutral) {
-            for (i in 0 until inputDeviceContexts.size()) {
-                val context: GenericControllerContext = inputDeviceContexts.valueAt(i)
-                if (context.assignedControllerNumber &&
-                    context.controllerNumber == controllerNumber &&
-                    context.mouseEmulationActive == originalContext.mouseEmulationActive
-                ) {
-                    inputMap = inputMap or context.inputMap
-                    leftTrigger = maxTriggerPressure(leftTrigger, context.leftTrigger)
-                    rightTrigger = maxTriggerPressure(rightTrigger, context.rightTrigger)
-                    leftStickX = maxByMagnitude(leftStickX, context.leftStickX)
-                    leftStickY = maxByMagnitude(leftStickY, context.leftStickY)
-                    rightStickX = maxByMagnitude(rightStickX, context.rightStick.x)
-                    rightStickY = maxByMagnitude(rightStickY, context.rightStick.y)
-                }
-            }
-            for (context: GenericControllerContext in driverControllerContexts.values) {
-                if (context.assignedControllerNumber &&
-                    context.controllerNumber == controllerNumber &&
-                    context.mouseEmulationActive == originalContext.mouseEmulationActive
+            forEachLocalController { context ->
+                if (context.controllerNumber == controllerNumber &&
+                    context.mouseEmulationActive == originalContext.mouseEmulationActive && canContributeInput(context)
                 ) {
                     inputMap = inputMap or context.inputMap
                     leftTrigger = maxTriggerPressure(leftTrigger, context.leftTrigger)
@@ -2875,6 +2874,7 @@ class ControllerHandler(
     }
 
     fun handleMotionEvent(event: MotionEvent): Boolean {
+        if (!gameMenuActive && !systemInputFocus.accepts(event.eventTime)) return true
         val context = getContextForEvent(event) ?: return true
         var rt = 0f; var lt = 0f; var hatX = 0f; var hatY = 0f
         if (context.leftTriggerAxis != -1 && context.rightTriggerAxis != -1) {
@@ -2948,10 +2948,16 @@ class ControllerHandler(
         onControllerMouseMode(context.mouseEmulationActive, fromWheel, flipFaceButtons)
     }
 
-    fun onControllerMouseWindowFocusChanged(focused: Boolean) = withControllerInputLock {
-        if (mouseWindowFocused == focused) return@withControllerInputLock
-        mouseWindowFocused = focused
-        if (!focused) {
+    fun onControllerWindowFocusChanged(focused: Boolean, overlayVisible: Boolean) = withControllerInputLock {
+        val lostWindow = systemInputFocus.focused && !focused
+        val lostMouse = mouseWindowFocused && (!focused || overlayVisible)
+        systemInputFocus.update(focused, SystemClock.uptimeMillis())
+        mouseWindowFocused = focused && !overlayVisible
+        if (stopped) return@withControllerInputLock
+
+        // The game menu already captured its sources and owns the stick release guard.
+        if (lostWindow && !gameMenuActive) releaseSystemInputOnFocusLoss()
+        if (lostMouse) {
             for (context in localControllerContexts() + defaultContext) {
                 if (context is InputDeviceContext) {
                     context.resumeGyroAfterWheel = false
@@ -2969,6 +2975,23 @@ class ControllerHandler(
                 }
             }
         }
+    }
+
+    private fun releaseSystemInputOnFocusLoss() {
+        // USB drivers keep delivering full reports. The screen controller has its own
+        // touch lifecycle. Only Android InputDevices can miss this window's releases.
+        val devices = inputDeviceContextSnapshot
+        for (context in devices) {
+            resetSystemStartGesture(context)
+            clearSystemInput(context)
+        }
+        gyroManager.onSystemInputFocusLost()
+
+        // Clear every source before publishing any slot. A button-only report or
+        // disconnect must never bring back another pad's pre-focus axes.
+        devices.filter { !it.mouseEmulationActive && canContributeInput(it) }
+            .distinctBy { it.controllerNumber }
+            .forEach { sendControllerInputPacket(it) }
     }
 
     private fun clearJoyConDpadOnFocusLoss(context: InputDeviceContext) {
@@ -3065,6 +3088,7 @@ class ControllerHandler(
     }
 
     fun handleButtonUp(event: KeyEvent): Boolean {
+        if (!systemInputFocus.accepts(event.downTime)) return true
         val context = getContextForEvent(event) ?: return true
         return handleButtonUp(context, event, cancelled = false)
     }
@@ -3278,6 +3302,7 @@ class ControllerHandler(
     }
 
     fun handleButtonDown(event: KeyEvent): Boolean {
+        if (!systemInputFocus.accepts(event.downTime)) return true
         val context = getContextForEvent(event) ?: return true
 
         val captureAtEntry = context.isLocalInputCaptureActive()
