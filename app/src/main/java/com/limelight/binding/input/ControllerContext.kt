@@ -54,12 +54,7 @@ open class GenericControllerContext(
     )
     var leftTrigger: Byte = 0x00
     var rightTrigger: Byte = 0x00
-    var rightStickX: Short = 0x0000
-    var rightStickY: Short = 0x0000
-    var physRightStickX: Short = 0x0000
-    var physRightStickY: Short = 0x0000
-    var gyroRightStickX: Short = 0x0000
-    var gyroRightStickY: Short = 0x0000
+    internal val rightStick = ControllerRightStick()
     var leftStickX: Short = 0x0000
     var leftStickY: Short = 0x0000
 
@@ -123,13 +118,7 @@ open class GenericControllerContext(
     internal fun clearStickAxes() {
         leftStickX = 0
         leftStickY = 0
-        physRightStickX = 0
-        physRightStickY = 0
-        gyroRightStickX = 0
-        gyroRightStickY = 0
-        // Button-only reports reuse the merged axes when returning to gamepad mode.
-        rightStickX = 0
-        rightStickY = 0
+        rightStick.clear()
     }
 
     protected open fun onMouseEmulationChanged() = Unit
@@ -159,6 +148,7 @@ class InputDeviceContext internal constructor(
     internal val startGesture = StartGestureReducer(
         isItemAvailable = { handler.isStartWheelItemAvailable(it) }
     )
+    internal var resumeGyroAfterWheel = false
     internal val startLongPressRunnable = Runnable {
         handler.onSystemStartLongPress(this)
     }
