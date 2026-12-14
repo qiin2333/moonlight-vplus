@@ -61,6 +61,9 @@ import java.lang.reflect.InvocationTargetException
 import java.util.concurrent.ConcurrentSkipListMap
 import java.util.concurrent.atomic.AtomicInteger
 
+// The protocol stores trigger pressure as an unsigned byte, unlike signed stick axes.
+internal fun maxTriggerPressure(a: Byte, b: Byte): Byte = maxOf(a.toUByte(), b.toUByte()).toByte()
+
 class ControllerHandler(
     internal val activityContext: Activity,
     internal val conn: NvConnection,
@@ -2024,12 +2027,6 @@ class ControllerHandler(
 
     // ========== Input Helpers ==========
 
-    private fun maxByMagnitude(a: Byte, b: Byte): Byte {
-        val absA = Math.abs(a.toInt())
-        val absB = Math.abs(b.toInt())
-        return if (absA > absB) a else b
-    }
-
     private fun maxByMagnitude(a: Short, b: Short): Short {
         val absA = Math.abs(a.toInt())
         val absB = Math.abs(b.toInt())
@@ -2270,8 +2267,8 @@ class ControllerHandler(
                     context.mouseEmulationActive == originalContext.mouseEmulationActive
                 ) {
                     inputMap = inputMap or context.inputMap
-                    leftTrigger = maxByMagnitude(leftTrigger, context.leftTrigger)
-                    rightTrigger = maxByMagnitude(rightTrigger, context.rightTrigger)
+                    leftTrigger = maxTriggerPressure(leftTrigger, context.leftTrigger)
+                    rightTrigger = maxTriggerPressure(rightTrigger, context.rightTrigger)
                     leftStickX = maxByMagnitude(leftStickX, context.leftStickX)
                     leftStickY = maxByMagnitude(leftStickY, context.leftStickY)
                     rightStickX = maxByMagnitude(rightStickX, context.rightStick.x)
@@ -2284,8 +2281,8 @@ class ControllerHandler(
                     context.mouseEmulationActive == originalContext.mouseEmulationActive
                 ) {
                     inputMap = inputMap or context.inputMap
-                    leftTrigger = maxByMagnitude(leftTrigger, context.leftTrigger)
-                    rightTrigger = maxByMagnitude(rightTrigger, context.rightTrigger)
+                    leftTrigger = maxTriggerPressure(leftTrigger, context.leftTrigger)
+                    rightTrigger = maxTriggerPressure(rightTrigger, context.rightTrigger)
                     leftStickX = maxByMagnitude(leftStickX, context.leftStickX)
                     leftStickY = maxByMagnitude(leftStickY, context.leftStickY)
                     rightStickX = maxByMagnitude(rightStickX, context.rightStick.x)
@@ -2294,8 +2291,8 @@ class ControllerHandler(
             }
             if (defaultContext.controllerNumber == controllerNumber) {
                 inputMap = inputMap or defaultContext.inputMap
-                leftTrigger = maxByMagnitude(leftTrigger, defaultContext.leftTrigger)
-                rightTrigger = maxByMagnitude(rightTrigger, defaultContext.rightTrigger)
+                leftTrigger = maxTriggerPressure(leftTrigger, defaultContext.leftTrigger)
+                rightTrigger = maxTriggerPressure(rightTrigger, defaultContext.rightTrigger)
                 leftStickX = maxByMagnitude(leftStickX, defaultContext.leftStickX)
                 leftStickY = maxByMagnitude(leftStickY, defaultContext.leftStickY)
                 rightStickX = maxByMagnitude(rightStickX, defaultContext.rightStick.x)
