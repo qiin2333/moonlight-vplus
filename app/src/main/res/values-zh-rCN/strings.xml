@@ -372,6 +372,15 @@
     <string name="controller_diag_remaining_time">剩余 %1$s</string>
     <string name="controller_diag_tab_buttons">按键</string>
     <string name="controller_diag_tab_visual">可视化</string>
+    <string name="controller_diag_visual_idle_hint">开始测试后接收实时输入</string>
+    <string name="controller_diag_visual_hud_title">输入映射</string>
+    <string name="controller_diag_visual_status_idle">待机</string>
+    <string name="controller_diag_visual_status_linking">连接中</string>
+    <string name="controller_diag_visual_status_live">实时</string>
+    <string name="controller_diag_visual_status_live_path">实时 · %1$s</string>
+    <string name="controller_diag_visual_status_releasing">释放中</string>
+    <string name="controller_diag_visual_path_system">系统</string>
+    <string name="controller_diag_visual_path_usb">USB</string>
     <string name="controller_diag_tab_shortcuts">快捷键</string>
     <string name="controller_diag_current_pressed">当前按下</string>
     <string name="controller_diag_no_buttons_pressed">未按下按键</string>
