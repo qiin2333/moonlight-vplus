@@ -1308,7 +1308,7 @@
     <string name="game_menu_local_cursor_rendering">Low-latency local cursor</string>
     <string name="game_menu_touch_mode_native_mouse">External mouse</string>
     <string name="game_menu_touch_mode_enhanced_summary">Tap or swipe one finger to control the host; tap two fingers together to right-click. With Pan and Zoom enabled, hold two fingers still then drag to pan</string>
-    <string name="game_menu_touch_mode_classic_summary">Tap to position and click the mouse; swipe two fingers to scroll or tap to right-click. With Pan and Zoom enabled, drag one finger to pan</string>
+    <string name="game_menu_touch_mode_classic_summary">Tap to position and click; hold one finger then drag to move host objects. Swipe two fingers to scroll or tap to right-click. With Pan and Zoom enabled, drag one finger immediately to pan</string>
     <string name="game_menu_touch_mode_trackpad_summary">Move the mouse with one finger; scroll or tap to right-click with two. With Pan and Zoom enabled, hold two fingers then drag to pan</string>
     <string name="game_menu_touch_mode_native_mouse_summary">For Bluetooth, USB mice, and keyboard touchpads</string>
     <string name="game_menu_touch_mode_ds5">DS5 touchpad</string>

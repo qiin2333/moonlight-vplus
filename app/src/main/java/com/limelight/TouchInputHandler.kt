@@ -1695,8 +1695,28 @@ class TouchInputHandler(private val game: Game) {
         // The handler claims only the pan gesture assigned to this mode, or a pinch.
         val route = panZoomTouchRouter.route(event.actionMasked, zoomEnabled, canStartRemote)
         val transformDetected = observeTransform &&
-            game.panZoomHandler.handleTouchEvent(view, event) { panZoomTouchRouter.claimTransform() }
+            game.panZoomHandler.handleTouchEvent(view, event,
+                onPointHold = { startPointDrag() },
+                onTransformClaimed = { panZoomTouchRouter.claimTransform() })
         return if (transformDetected) PanZoomTouchRouter.Route.TRANSFORM else route
+    }
+
+    private fun startPointDrag(): Boolean {
+        val down = pendingPointDown ?: return false
+        val context = touchContextMap[0] ?: return false
+        if (!game.grabbedInput) return false
+        val view = pendingPointView
+        val coords = getNormalizedCoordinates(view, down.x, down.y)
+        context.setPointerCount(1)
+        context.touchDownEvent(coords[0].toInt(), coords[1].toInt(), down.eventTime, true)
+        if (context is AbsoluteTouchContext) context.startDrag()
+        showTouchCursorForFinger(down, 0, coords)
+        clearPendingPointDown()
+        twoFingerTapPending = false
+        twoFingerMoved = true
+        keyboardGestureDownTime = null
+        (view ?: game.streamView).performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+        return true
     }
 
     private fun cancelRemoteTouchGesture() {
@@ -1787,7 +1807,8 @@ class TouchInputHandler(private val game: Game) {
         if (event.actionMasked == MotionEvent.ACTION_MOVE) return true
         if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
             // A tap needs its original DOWN; a second finger needs the usual scroll context.
-            // Dispatch only now so waiting before a pan cannot trigger a host click timer.
+            // A stationary hold is dispatched by startPointDrag(); short taps
+            // and two-finger scrolling still use the original mouse contexts.
             val coords = getNormalizedCoordinates(pendingPointView, down.x, down.y)
             val context = touchContextMap[0]
             context?.setPointerCount(1)

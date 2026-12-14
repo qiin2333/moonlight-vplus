@@ -24,7 +24,7 @@ Crown Market has layouts shared by other users. Check which game and device a la
 
 The stream menu offers **Touch | Point | Pointer**: Touch sends remote touch input, Point operates the mouse at your finger, and Pointer moves the mouse as you swipe. Tap two fingers together once to right-click in any mode.
 
-Enable **Pan and Zoom** to pinch between 1× and 10×. In Point mode, drag one finger to pan. In Touch and Pointer, hold two fingers still for about half a second before dragging; a quick two-finger swipe keeps its remote input behavior. You can also drag the circular arrow to pan, or hold it before dragging to reposition the icon. Its position is saved.
+Enable **Pan and Zoom** to pinch between 1× and 10×. In Point mode, drag one finger immediately to pan, or hold it still for about half a second before dragging to move host windows, files, or selections; lifting releases the left button. In Touch and Pointer, hold two fingers still for about half a second before dragging; a quick two-finger swipe keeps its remote input behavior. You can also drag the circular arrow to pan, or hold it before dragging to reposition the icon. Its position is saved.
 
 Point and Pointer support two-finger scrolling on both axes. The arrow shares **Pointer sensitivity** with the pointer, defaults to 200%, and retains existing custom values. See the [gesture guide](USER_GUIDE_EN.md#zooming-and-operating-the-desktop) for full controls, resetting the view, and host horizontal-scroll compatibility.
 

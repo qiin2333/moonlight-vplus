@@ -29,10 +29,10 @@ With **Pan and Zoom** enabled, gestures depend on the selected mode:
 | Mode | Control the host | Pan the enlarged view |
 | --- | --- | --- |
 | Touch | Tap or swipe with one finger; tap two fingers together to right-click | Hold two fingers still for about half a second, then drag |
-| Point | Tap to position and click the mouse; scroll on either axis or tap to right-click with two fingers | Drag one finger |
+| Point | Tap to position and click; hold one finger still for about half a second, then drag host windows, files, or selections; scroll on either axis or tap to right-click with two fingers | Drag one finger without holding first |
 | Pointer | Move the mouse with one finger; scroll with two fingers; tap two fingers to right-click | Hold two fingers still for about half a second, then drag |
 
-In Point mode, single-finger dragging pans the view while the toggle is enabled; turning it off restores dragging host windows, files, and selections. Taps still click. In every mode, tapping two fingers together once right-clicks even with the toggle off; Touch and Point position that click at the first finger.
+In Point mode with the toggle enabled, drag one finger immediately to pan the view. To drag a host window, file, or selection, hold one finger still on the target for about half a second, then drag after the haptic feedback; lifting releases the left mouse button. Pausing during an established pan never turns it into a host drag. Turning the toggle off restores direct single-finger host dragging; a hold keeps the left button pressed and no longer switches to the right button. Taps still click. In every mode, tapping two fingers together once right-clicks even with the toggle off; Touch and Point position that click at the first finger.
 
 In Touch and Pointer, moving before the hold takes effect keeps the gesture remote even after a pause. Pinching zooms in every mode. A recognized pan or pinch cancels remote contacts or dragging and ignores leftover contacts until all fingers lift. A held two-finger pan in Touch mode can transition to a pinch by changing the finger spacing. Turning the feature off, resetting the view, or switching modes also ignores held contacts until release to prevent accidental clicks.
 

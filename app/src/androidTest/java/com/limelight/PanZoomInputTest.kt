@@ -21,6 +21,7 @@ import com.limelight.binding.PlatformBinding
 import com.limelight.nvstream.NvConnection
 import com.limelight.nvstream.StreamConfiguration
 import com.limelight.nvstream.http.ComputerDetails
+import com.limelight.nvstream.input.MouseButtonPacket
 import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.TouchpadInputPreferences
@@ -867,31 +868,211 @@ class PanZoomInputTest {
         }
     }
 
-    @Test fun pointPanAfterARealHoldNeverClicksOrDragsTheHost() = withInputOnTestThread { input ->
+    @Test fun pointHoldDragsHostAtFitAndZoomWithEitherSwitchStateAndEventView() = withInputOnTestThread { input ->
+        for (enabled in listOf(false, true)) {
+            for (zoomed in listOf(false, true)) {
+                for (onVideo in listOf(false, true)) {
+                    var beforeX = 0f
+                    var beforeY = 0f
+                    var scale = 1f
+                    val view = if (onVideo) input.stream else input.background
+                    fun x(value: Float) = if (onVideo) value else beforeX + value * scale
+                    fun y(value: Float) = if (onVideo) value else beforeY + value * scale
+                    rule.scenario.onActivity {
+                        input.selectMode(trackpad = false)
+                        input.game.resetPanZoom()
+                        input.game.setisTouchOverrideEnabled(true)
+                        if (zoomed) input.pinch()
+                        input.game.setisTouchOverrideEnabled(enabled)
+                        input.game.touchInputHandler.initTouchContexts(input.connection, input.stream, input.game.prefConfig)
+                        input.connection.buttons.clear()
+                        input.connection.mousePositions.clear()
+                        beforeX = input.stream.x
+                        beforeY = input.stream.y
+                        scale = input.stream.scaleX
+                        input.send(view, MotionEvent.ACTION_DOWN, x(100f), y(50f), delay = 800)
+                        if (enabled) assertTrue(input.connection.buttons.isEmpty())
+                    }
+                    // Let the real hold timer run, and outlast the former right-click timer.
+                    val held = maxOf(750L, ViewConfiguration.getLongPressTimeout().toLong() + 150)
+                    SystemClock.sleep(held)
+                    rule.scenario.onActivity {
+                        assertEquals(listOf(true to MouseButtonPacket.BUTTON_LEFT), input.connection.buttons)
+                        assertEquals(100 to 50, input.connection.mousePositions.last())
+                        input.send(view, MotionEvent.ACTION_MOVE, x(140f), y(70f), delay = held)
+                        assertEquals(140 to 70, input.connection.mousePositions.last())
+                        // A drag that started inside still releases when the finger leaves the video.
+                        input.send(view, MotionEvent.ACTION_MOVE, x(500f), y(300f))
+                        assertEquals(400 to 200, input.connection.mousePositions.last())
+                        input.send(view, MotionEvent.ACTION_UP, x(500f), y(300f))
+                        assertEquals(listOf(true to MouseButtonPacket.BUTTON_LEFT,
+                            false to MouseButtonPacket.BUTTON_LEFT), input.connection.buttons)
+                        assertEquals(beforeX, input.stream.x, 0f)
+                        assertEquals(beforeY, input.stream.y, 0f)
+                        assertEquals(scale, input.stream.scaleX, 0f)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun pointPanStartedBeforeTheHoldKeepsPanningAfterPausing() = withInputOnTestThread { input ->
+        var beforeX = 0f
         rule.scenario.onActivity {
             input.selectMode(trackpad = false)
             input.game.setisTouchOverrideEnabled(true)
             input.pinch()
             input.game.touchInputHandler.initTouchContexts(input.connection, input.stream, input.game.prefConfig)
+            beforeX = input.stream.x
             input.send(input.background, MotionEvent.ACTION_DOWN, 200f, 100f, delay = 800)
+            input.send(input.background, MotionEvent.ACTION_MOVE, 240f, 100f)
+            assertEquals(beforeX + 40f, input.stream.x, 0.01f)
         }
-        // Longer than both the absolute-touch click and right-click timers.
         SystemClock.sleep(750)
         rule.scenario.onActivity {
             assertTrue(input.connection.buttons.isEmpty())
-            val beforeX = input.stream.x
-            input.send(input.background, MotionEvent.ACTION_MOVE, 240f, 80f, delay = 750)
-            input.send(input.background, MotionEvent.ACTION_UP, 240f, 80f)
-            assertEquals(beforeX + 40f, input.stream.x, 0.01f)
+            input.send(input.background, MotionEvent.ACTION_MOVE, 280f, 100f, delay = 750)
+            input.send(input.background, MotionEvent.ACTION_UP, 280f, 100f)
+            assertEquals(beforeX + 80f, input.stream.x, 0.01f)
             assertTrue(input.connection.buttons.isEmpty())
             assertTrue(input.connection.mousePositions.isEmpty())
+        }
+    }
+
+    @Test fun pointHoldWithALateFirstMoveDragsButEarlierBatchedMovementPans() = withInput { input ->
+        for (movedEarly in listOf(false, true)) {
+            input.selectMode(trackpad = false)
+            input.game.resetPanZoom()
+            input.game.setisTouchOverrideEnabled(true)
+            input.pinch()
+            input.game.touchInputHandler.initTouchContexts(input.connection, input.stream, input.game.prefConfig)
+            input.connection.buttons.clear()
+            input.connection.mousePositions.clear()
+            val beforeX = input.stream.x
+            input.send(input.background, MotionEvent.ACTION_DOWN, 200f, 100f)
+            input.send(input.background, MotionEvent.ACTION_MOVE, 240f, 100f,
+                delay = if (movedEarly) 20 else ViewConfiguration.getLongPressTimeout().toLong() + 50,
+                batchShiftX = if (movedEarly) 40f else null,
+                batchDelay = ViewConfiguration.getLongPressTimeout().toLong() + 100)
+            input.send(input.background, MotionEvent.ACTION_UP, if (movedEarly) 280f else 240f, 100f)
+            if (movedEarly) {
+                assertEquals(beforeX + 80f, input.stream.x, 0.01f)
+                assertTrue(input.connection.buttons.isEmpty())
+                assertTrue(input.connection.mousePositions.isEmpty())
+            } else {
+                assertEquals(beforeX, input.stream.x, 0f)
+                assertEquals(listOf(true to MouseButtonPacket.BUTTON_LEFT,
+                    false to MouseButtonPacket.BUTTON_LEFT), input.connection.buttons)
+                assertTrue(input.connection.mousePositions.size >= 2)
+            }
+        }
+    }
+
+    @Test fun pointPendingAndActiveHoldsAreCancelledWithoutLateClicksOrStuckButtons() = withInputOnTestThread { input ->
+        for (active in listOf(false, true)) {
+            for (change in listOf("disable", "reset", "mode", "cancel", "cancelled")) {
+                if (change == "cancelled" && android.os.Build.VERSION.SDK_INT < 33) continue
+                rule.scenario.onActivity {
+                    input.selectMode(trackpad = false)
+                    input.game.resetPanZoom()
+                    input.game.setisTouchOverrideEnabled(true)
+                    input.pinch()
+                    input.game.touchInputHandler.initTouchContexts(input.connection, input.stream, input.game.prefConfig)
+                    input.connection.buttons.clear()
+                    input.send(input.stream, MotionEvent.ACTION_DOWN, 100f, 50f)
+                    if (active) {
+                        input.send(input.stream, MotionEvent.ACTION_MOVE, 100f, 50f,
+                            delay = ViewConfiguration.getLongPressTimeout().toLong() + 50)
+                        assertEquals(listOf(true to MouseButtonPacket.BUTTON_LEFT), input.connection.buttons)
+                    }
+                    when (change) {
+                        "disable" -> input.game.setisTouchOverrideEnabled(false)
+                        "reset" -> input.game.resetPanZoom()
+                        "mode" -> input.selectMode(trackpad = true)
+                        "cancel" -> input.send(input.stream, MotionEvent.ACTION_CANCEL, 100f, 50f)
+                        "cancelled" -> input.send(input.stream, MotionEvent.ACTION_UP, 100f, 50f,
+                            flags = MotionEvent.FLAG_CANCELED)
+                    }
+                    if (active) assertEquals(listOf(true to MouseButtonPacket.BUTTON_LEFT,
+                        false to MouseButtonPacket.BUTTON_LEFT), input.connection.buttons)
+                    else assertTrue(input.connection.buttons.isEmpty())
+                    val beforeX = input.stream.x
+                    val beforeY = input.stream.y
+                    val buttons = input.connection.buttons.toList()
+                    input.send(input.stream, MotionEvent.ACTION_MOVE, 140f, 70f)
+                    input.send(input.stream, MotionEvent.ACTION_UP, 140f, 70f)
+                    assertEquals(beforeX, input.stream.x, 0f)
+                    assertEquals(beforeY, input.stream.y, 0f)
+                    assertEquals(buttons, input.connection.buttons)
+                }
+                SystemClock.sleep(maxOf(750L, ViewConfiguration.getLongPressTimeout().toLong() + 150))
+                rule.scenario.onActivity {
+                    assertEquals(if (active) listOf(true to MouseButtonPacket.BUTTON_LEFT,
+                        false to MouseButtonPacket.BUTTON_LEFT) else emptyList<Pair<Boolean, Byte>>(), input.connection.buttons)
+                }
+            }
+        }
+    }
+
+    @Test fun pointHoldOnBlackBorderNeverStartsHostDragging() = withInputOnTestThread { input ->
+        rule.scenario.onActivity {
+            input.selectMode(trackpad = false)
+            input.game.setisTouchOverrideEnabled(true)
+            input.game.touchInputHandler.initTouchContexts(input.connection, input.stream, input.game.prefConfig)
+            input.send(input.background, MotionEvent.ACTION_DOWN, 50f, 25f)
+        }
+        SystemClock.sleep(maxOf(750L, ViewConfiguration.getLongPressTimeout().toLong() + 150))
+        rule.scenario.onActivity {
+            input.send(input.background, MotionEvent.ACTION_MOVE, 200f, 100f)
+            input.send(input.background, MotionEvent.ACTION_UP, 200f, 100f)
+            assertTrue(input.connection.buttons.isEmpty())
+            assertTrue(input.connection.mousePositions.isEmpty())
+        }
+    }
+
+    @Test fun pointHeldDragReleasesBeforePinchingAndNeverTurnsIntoARightClick() = withInput { input ->
+        input.selectMode(trackpad = false)
+        input.game.setisTouchOverrideEnabled(true)
+        input.game.touchInputHandler.initTouchContexts(input.connection, input.stream, input.game.prefConfig)
+        input.send(input.stream, MotionEvent.ACTION_DOWN, 100f, 50f)
+        input.send(input.stream, MotionEvent.ACTION_MOVE, 100f, 50f,
+            delay = ViewConfiguration.getLongPressTimeout().toLong() + 50)
+        assertEquals(listOf(true to MouseButtonPacket.BUTTON_LEFT), input.connection.buttons)
+        input.send(input.stream, MotionEvent.ACTION_POINTER_DOWN or (1 shl 8), 100f, 50f, 2, secondX = 200f)
+        assertEquals(listOf(true to MouseButtonPacket.BUTTON_LEFT,
+            false to MouseButtonPacket.BUTTON_LEFT), input.connection.buttons)
+        for (span in listOf(600f, 1000f, 1600f)) {
+            input.send(input.background, MotionEvent.ACTION_MOVE, 300f - span / 2, 100f, 2, secondX = 300f + span / 2)
+        }
+        assertTrue(input.stream.scaleX > 1f)
+        input.send(input.background, MotionEvent.ACTION_POINTER_UP or (1 shl 8), -500f, 100f, 2, secondX = 1100f)
+        val positions = input.connection.mousePositions.size
+        input.send(input.background, MotionEvent.ACTION_MOVE, 240f, 100f)
+        input.send(input.background, MotionEvent.ACTION_UP, 240f, 100f)
+        assertEquals(positions, input.connection.mousePositions.size)
+        assertEquals(listOf(true to MouseButtonPacket.BUTTON_LEFT,
+            false to MouseButtonPacket.BUTTON_LEFT), input.connection.buttons)
+    }
+
+    @Test fun pointHeldDragTargetsItsOwnPressEvenNearAPreviousTap() = withInputOnTestThread { input ->
+        rule.scenario.onActivity {
+            input.selectMode(trackpad = false)
+            input.game.setisTouchOverrideEnabled(true)
+            input.game.touchInputHandler.initTouchContexts(input.connection, input.stream, input.game.prefConfig)
             input.send(input.stream, MotionEvent.ACTION_DOWN, 100f, 50f)
             input.send(input.stream, MotionEvent.ACTION_UP, 100f, 50f)
         }
         SystemClock.sleep(150)
         rule.scenario.onActivity {
-            assertEquals(listOf(true to com.limelight.nvstream.input.MouseButtonPacket.BUTTON_LEFT,
-                false to com.limelight.nvstream.input.MouseButtonPacket.BUTTON_LEFT), input.connection.buttons)
+            input.connection.buttons.clear()
+            input.connection.mousePositions.clear()
+            input.send(input.stream, MotionEvent.ACTION_DOWN, 120f, 60f)
+            input.send(input.stream, MotionEvent.ACTION_MOVE, 120f, 60f,
+                delay = ViewConfiguration.getLongPressTimeout().toLong() + 50)
+            assertEquals(listOf(120 to 60, 120 to 60), input.connection.mousePositions)
+            input.send(input.stream, MotionEvent.ACTION_UP, 120f, 60f)
+            assertEquals(listOf(true to MouseButtonPacket.BUTTON_LEFT,
+                false to MouseButtonPacket.BUTTON_LEFT), input.connection.buttons)
         }
     }
 

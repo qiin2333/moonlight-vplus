@@ -1075,7 +1075,7 @@
     <string name="game_menu_local_cursor_rendering">低延迟本地光标</string>
     <string name="game_menu_touch_mode_native_mouse">外接鼠标</string>
     <string name="game_menu_touch_mode_enhanced_summary">单指点击、滑动远端，双指同时轻点右键；开启平移与缩放后，双指静止长按再拖动画面</string>
-    <string name="game_menu_touch_mode_classic_summary">轻点定位并点击鼠标，双指滑动滚动、轻点右键；开启平移与缩放后，单指拖动画面</string>
+    <string name="game_menu_touch_mode_classic_summary">轻点定位并点击，单指长按后拖动主机窗口；双指滑动滚动、轻点右键；开启平移与缩放后，单指直接拖动画面</string>
     <string name="game_menu_touch_mode_trackpad_summary">单指移动鼠标，双指滑动滚动、轻点右键；开启平移与缩放后，双指长按再拖动画面</string>
     <string name="game_menu_touch_mode_native_mouse_summary">适合蓝牙、USB 鼠标和键盘触摸板</string>
     <string name="game_menu_touch_mode_ds5">DS5 触控板</string>

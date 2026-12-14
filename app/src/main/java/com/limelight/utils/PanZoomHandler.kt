@@ -22,12 +22,15 @@ class PanZoomHandler(
     private var transformClaimed = false
     private var touchPointerCount = 0
     private var claimRemoteTransform: (() -> Boolean)? = null
+    private var claimRemotePointDrag: (() -> Boolean)? = null
     private enum class PanMode { TOUCH, POINT, POINTER }
     private var panMode = PanMode.POINTER
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop.toFloat()
     private val holdTimeout = ViewConfiguration.getLongPressTimeout().toLong()
     private val gestureHandler = Handler(Looper.getMainLooper())
-    private val claimHeldPan = Runnable { if (panCandidate && panMode != PanMode.POINT) claimPan() }
+    private val claimHeldPan = Runnable {
+        if (panMode == PanMode.POINT) claimPointDrag() else claimPan()
+    }
     private var panCandidate = false
     private var panActive = false
     private var panBlocked = false
@@ -69,11 +72,13 @@ class PanZoomHandler(
     }
 
     fun handleTouchEvent(
-        eventView: View?, motionEvent: MotionEvent, onTransformClaimed: () -> Boolean = { true }
+        eventView: View?, motionEvent: MotionEvent,
+        onPointHold: () -> Boolean = { false }, onTransformClaimed: () -> Boolean = { true }
     ): Boolean {
         touchPointerCount = motionEvent.pointerCount
         if (motionEvent.actionMasked == MotionEvent.ACTION_DOWN) resetGesture()
         claimRemoteTransform = onTransformClaimed
+        claimRemotePointDrag = onPointHold
         val parentEvent = obtainParentEvent(eventView, motionEvent)
         try {
             // A span change gets first choice; parallel movement follows the input mode.
@@ -95,6 +100,7 @@ class PanZoomHandler(
         pinchClaimed = false
         transformClaimed = false
         claimRemoteTransform = null
+        claimRemotePointDrag = null
     }
 
     private fun stopPan() {
@@ -117,7 +123,14 @@ class PanZoomHandler(
         lastPanX = (0 until candidatePointers).sumOf { startX[it].toDouble() }.toFloat() / candidatePointers
         lastPanY = (0 until candidatePointers).sumOf { startY[it].toDouble() }.toFloat() / candidatePointers
         panCandidate = true
-        if (panMode != PanMode.POINT) gestureHandler.postDelayed(claimHeldPan, holdTimeout)
+        gestureHandler.postDelayed(claimHeldPan, holdTimeout)
+    }
+
+    private fun claimPointDrag() {
+        if (!panCandidate || panBlocked || pinchClaimed) return
+        // A stationary Point hold belongs to the host. It must never turn into
+        // a viewport pan on the first move, even when that move is delivered late.
+        if (claimRemotePointDrag?.invoke() == true) stopPan()
     }
 
     private fun claimPan() {
@@ -160,9 +173,9 @@ class PanZoomHandler(
                     for (sample in 0..event.historySize) {
                         val historical = sample < event.historySize
                         val time = if (historical) event.getHistoricalEventTime(sample) else event.eventTime
-                        if (panMode != PanMode.POINT && time - candidateAt >= holdTimeout) {
-                            claimPan()
-                            break
+                        if (time - candidateAt >= holdTimeout) {
+                            if (panMode == PanMode.POINT) claimPointDrag() else claimPan()
+                            if (!panCandidate) break
                         }
                         var moved = false
                         for (i in 0 until candidatePointers) {

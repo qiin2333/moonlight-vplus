@@ -1045,7 +1045,7 @@
     <string name="game_menu_local_cursor_rendering">Локальный курсор без задержки</string>
     <string name="game_menu_touch_mode_native_mouse">Внешняя мышь</string>
     <string name="game_menu_touch_mode_enhanced_summary">Один палец управляет экраном, короткое касание двумя — правая кнопка. Для сдвига вида удерживайте два пальца неподвижно, затем двигайте</string>
-    <string name="game_menu_touch_mode_classic_summary">Касание перемещает мышь и щёлкает, два пальца прокручивают или вызывают правую кнопку; при включённом сдвиге и масштабе один палец двигает вид</string>
+    <string name="game_menu_touch_mode_classic_summary">Касание перемещает мышь и щёлкает; удерживайте один палец, затем тяните для перемещения окон ПК. Два пальца прокручивают или вызывают правую кнопку; при включённом сдвиге и масштабе движение одним пальцем без удержания сдвигает вид</string>
     <string name="game_menu_touch_mode_trackpad_summary">Один палец двигает мышь, два прокручивают или выполняют правый щелчок; при включённом сдвиге и масштабе удерживайте два пальца, затем двигайте вид</string>
     <string name="game_menu_touch_mode_native_mouse_summary">Для Bluetooth/USB-мышей и тачпадов клавиатур</string>
     <string name="game_menu_touch_mode_ds5">Тачпад DS5</string>
