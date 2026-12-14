@@ -133,6 +133,26 @@ open class GenericControllerContext(
     open fun isLocalInputCaptureActive(): Boolean = false
 }
 
+internal class ScreenInputSnapshot(context: InputDeviceContext) {
+    private val buttons = context.inputMap
+    private val lt = context.leftTrigger
+    private val rt = context.rightTrigger
+    private val lx = context.leftStickX
+    private val ly = context.leftStickY
+    private val rx = context.rightStick.physicalX
+    private val ry = context.rightStick.physicalY
+
+    fun restore(context: InputDeviceContext) {
+        context.inputMap = buttons
+        context.leftTrigger = lt
+        context.rightTrigger = rt
+        context.leftStickX = lx
+        context.leftStickY = ly
+        context.rightStick.physicalX = rx
+        context.rightStick.physicalY = ry
+    }
+}
+
 // =================================================================================
 // InputDeviceContext
 // =================================================================================

@@ -773,18 +773,23 @@ class ControllerGyroManager(private val handler: ControllerHandler) {
     }
 
     private fun hasSystemController(number: Short): Boolean =
+        (number.toInt() == 0 && handler.hasFallbackInput) ||
         handler.inputDeviceContextSnapshot.any { it.assignedControllerNumber && it.controllerNumber == number }
 
     // Called under the input lock, before the cleared slots are published together.
-    internal fun onSystemInputFocusLost() {
+    internal fun onSystemInputFocusLost(): List<GenericControllerContext> {
         if (handler.prefConfig.gyroActivationKeyCode != GYRO_ACTIVATION_ALWAYS) {
             handler.inputDeviceContextSnapshot.forEach { it.gyroHoldActive = false }
+            if (handler.hasFallbackInput) {
+                handler.defaultContext.gyroHoldActive = holdFromCurrentTriggers(handler.defaultContext)
+            }
         }
-        if (!isRightStickMode) return
+        if (!isRightStickMode) return emptyList()
         // A phone gyro sample can live on the USB or screen context. Preserve its
         // physical axes and any device-local gyro while discarding the shared sample.
-        flushRightStickFusion(publish = false) { context ->
-            context.rightStick.hasSlotGyro && hasSystemController(context.controllerNumber)
+        return allGyroContexts().filter { context ->
+            context.assignedControllerNumber && hasSystemController(context.controllerNumber) &&
+                context.rightStick.clearSlotGyro()
         }
     }
 

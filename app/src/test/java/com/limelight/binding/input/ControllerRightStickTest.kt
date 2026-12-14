@@ -11,12 +11,11 @@ class ControllerRightStickTest {
         val stick = ControllerRightStick()
         stick.physicalY = 8200
         stick.setGyro(0, 3400, GyroScope.SLOT)
-        assertTrue(stick.hasSlotGyro)
-        stick.clearGyro()
-        assertFalse(stick.hasSlotGyro)
+        assertTrue(stick.clearSlotGyro())
+        assertFalse(stick.clearSlotGyro())
         assertEquals(8200, stick.y.toInt())
         stick.setGyro(0, 3400, GyroScope.DEVICE)
-        assertFalse(stick.hasSlotGyro)
+        assertFalse(stick.clearSlotGyro())
         assertEquals(11600, stick.y.toInt())
     }
 

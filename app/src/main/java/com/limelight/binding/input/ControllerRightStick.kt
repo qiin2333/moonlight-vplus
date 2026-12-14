@@ -15,7 +15,7 @@ internal class ControllerRightStick {
 
     val x: Short get() = combine(physicalX, gyroX)
     val y: Short get() = combine(physicalY, gyroY)
-    val hasSlotGyro: Boolean get() = gyroScope == GyroScope.SLOT
+    fun clearSlotGyro(): Boolean = gyroScope == GyroScope.SLOT && clearGyro()
 
     fun setGyro(x: Short, y: Short, scope: GyroScope) {
         gyroScope = scope

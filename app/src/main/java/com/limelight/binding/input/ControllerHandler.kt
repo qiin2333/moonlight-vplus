@@ -404,6 +404,11 @@ class ControllerHandler(
 
     internal val defaultContext: InputDeviceContext
 
+    // Device 0 (also -1 on Android R) shares the screen pad. Save only its physical
+    // controls, once per fallback sequence, never the fused gyro or a whole context.
+    private var screenBeforeFallback: ScreenInputSnapshot? = null
+    internal val hasFallbackInput: Boolean get() = screenBeforeFallback != null
+
     // --- Managers ---
     internal val gyroManager = ControllerGyroManager(this)
     internal val rumbleManager = ControllerRumbleManager(this)
@@ -762,6 +767,7 @@ class ControllerHandler(
         hapticsCoordinator.retireController(number)
         gyroManager.retireController(number)
         if (number.toInt() == 0) {
+            screenBeforeFallback = null
             defaultContext.setMouseEmulation(false)
             defaultContext.inputMap = 0
             defaultContext.leftTrigger = 0
@@ -1202,6 +1208,7 @@ class ControllerHandler(
     }
 
     private fun captureSystemInputForMenu(context: InputDeviceContext) {
+        if (context === defaultContext) screenBeforeFallback = null
         context.resumeGyroAfterWheel = false
         handleSystemStartGestureUpdate(context, context.startGesture.onGameMenuOpenedExternally())
         clearSystemInput(context)
@@ -1998,6 +2005,14 @@ class ControllerHandler(
 
     fun getScrollableMenuAxes(event: MotionEvent): Pair<List<Pair<Float, Float>>, Float> =
         getGameMenuNavigationAxisPairs(event, includeRightStick = false).orEmpty() to getMenuRightStickY(event)
+
+    private fun getSystemInputContext(event: InputEvent): InputDeviceContext? {
+        val context = getContextForEvent(event)
+        if (context === defaultContext && screenBeforeFallback == null) {
+            screenBeforeFallback = ScreenInputSnapshot(defaultContext)
+        }
+        return context
+    }
 
     private fun getContextForEvent(event: InputEvent): InputDeviceContext? {
         // Don't return a context if we're stopped
@@ -2875,7 +2890,7 @@ class ControllerHandler(
 
     fun handleMotionEvent(event: MotionEvent): Boolean {
         if (!gameMenuActive && !systemInputFocus.accepts(event.eventTime)) return true
-        val context = getContextForEvent(event) ?: return true
+        val context = getSystemInputContext(event) ?: return true
         var rt = 0f; var lt = 0f; var hatX = 0f; var hatY = 0f
         if (context.leftTriggerAxis != -1 && context.rightTriggerAxis != -1) {
             lt = event.getAxisValue(context.leftTriggerAxis)
@@ -2978,18 +2993,18 @@ class ControllerHandler(
     }
 
     private fun releaseSystemInputOnFocusLoss() {
-        // USB drivers keep delivering full reports. The screen controller has its own
-        // touch lifecycle. Only Android InputDevices can miss this window's releases.
-        val devices = inputDeviceContextSnapshot
+        val screen = screenBeforeFallback
+        val devices = if (screen == null) inputDeviceContextSnapshot else inputDeviceContextSnapshot + defaultContext
         for (context in devices) {
             resetSystemStartGesture(context)
             clearSystemInput(context)
         }
-        gyroManager.onSystemInputFocusLost()
+        screen?.restore(defaultContext)
+        val clearedGyro = gyroManager.onSystemInputFocusLost()
 
         // Clear every source before publishing any slot. A button-only report or
         // disconnect must never bring back another pad's pre-focus axes.
-        devices.filter { !it.mouseEmulationActive && canContributeInput(it) }
+        (devices + clearedGyro).filter { !it.mouseEmulationActive && canContributeInput(it) }
             .distinctBy { it.controllerNumber }
             .forEach { sendControllerInputPacket(it) }
     }
@@ -3089,7 +3104,7 @@ class ControllerHandler(
 
     fun handleButtonUp(event: KeyEvent): Boolean {
         if (!systemInputFocus.accepts(event.downTime)) return true
-        val context = getContextForEvent(event) ?: return true
+        val context = getSystemInputContext(event) ?: return true
         return handleButtonUp(context, event, cancelled = false)
     }
 
@@ -3303,7 +3318,7 @@ class ControllerHandler(
 
     fun handleButtonDown(event: KeyEvent): Boolean {
         if (!systemInputFocus.accepts(event.downTime)) return true
-        val context = getContextForEvent(event) ?: return true
+        val context = getSystemInputContext(event) ?: return true
 
         val captureAtEntry = context.isLocalInputCaptureActive()
         if (!captureAtEntry) {
@@ -3516,6 +3531,8 @@ class ControllerHandler(
     ) {
         // Delayed on-screen controller retransmissions must not repopulate a captured slot.
         if (defaultContext.startGesture.state() == StartGestureReducer.State.MENU_ACTIVE) return
+        // A complete screen report replaces all previous fallback controls.
+        screenBeforeFallback = null
         defaultContext.leftStickX = leftStickX
         defaultContext.leftStickY = leftStickY
 
