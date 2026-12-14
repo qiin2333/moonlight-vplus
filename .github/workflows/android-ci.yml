@@ -28,6 +28,9 @@ env:
   AUDIO_HAPTICS_SDK_DIR: ${{ github.workspace }}/.deps/moonlight-audio-haptics
   # configuration cache 先在 CI 灰度（AGP9 legacy DSL 兼容性待验证）；本地构建不受影响，回退删掉这一行即可
   GRADLE_OPTS: "-Dorg.gradle.configuration-cache=true"
+  # Gradle 用本机 keystore 加密配置缓存条目，换一台 runner 就解不开；保存和恢复两端给同一个 base64 密钥才能跨
+  # run 复用。仓库没配这个 secret 时为空，Gradle 视为未设置，退回本机 keystore，只是不复用，不影响构建。
+  GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
 jobs:
   tag_ci:

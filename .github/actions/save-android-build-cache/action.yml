@@ -32,5 +32,5 @@ runs:
       continue-on-error: true
       uses: actions/cache/save@v4
       with:
-        path: ~/.gradle/caches/*/configuration-cache
+        path: .gradle/configuration-cache
         key: gradle-config-cache-v1-${{ inputs.cache-scope }}-${{ github.run_id }}
