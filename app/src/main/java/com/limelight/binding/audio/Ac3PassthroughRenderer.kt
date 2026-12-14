@@ -51,7 +51,8 @@ class Ac3PassthroughRenderer(
         codec: Int,
         bitrate: Int
     ): Int {
-        if (codec == MoonBridge.AUDIO_CODEC_OPUS) {
+        // An unexpected negotiated bitstream cannot be passed to the Opus renderer.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || codec == MoonBridge.AUDIO_CODEC_OPUS) {
             return -1
         }
 
