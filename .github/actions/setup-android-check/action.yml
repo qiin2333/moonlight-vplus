@@ -45,8 +45,11 @@ runs:
     # CI stores a configuration cache entry on every run (GRADLE_OPTS), which is only reused when the project-local
     # directory survives between runs. Gradle encrypts the entry (GRADLE_ENCRYPTION_KEY in the env of the Gradle
     # steps, the same value on the save and the restore side) and discards one whose inputs no longer match, so a
-    # stale entry costs nothing.
+    # stale entry costs nothing. The entry is readable by any run that can restore this repository's caches, fork
+    # pull requests included, so it must stay encrypted: a fork pull request never receives the secret (and must
+    # never be given it through pull_request_target), and it does not even restore the entry here.
     - name: Restore Gradle configuration cache
+      if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
       uses: actions/cache/restore@v4
       with:
         path: .gradle/configuration-cache
