@@ -103,6 +103,13 @@ jobs:
       - name: Run lint
         run: ./gradlew :app:lintNonRootDebug --stacktrace
 
+      - name: Save Gradle caches
+        if: github.ref == 'refs/heads/master'
+        continue-on-error: true
+        uses: ./.github/actions/save-android-build-cache
+        with:
+          cache-scope: test
+
   debug:
     name: Debug APK and unit tests
     needs: tag_ci
@@ -146,11 +153,19 @@ jobs:
         with:
           name: app-nonroot-debug-apk
           overwrite: true
+          compression-level: 0
           path: |
             app/build/outputs/apk/nonRoot/debug/*.apk
 
       - name: Test release versioning
         run: bash .github/release/test.sh
+
+      - name: Save Gradle caches
+        if: github.ref == 'refs/heads/master'
+        continue-on-error: true
+        uses: ./.github/actions/save-android-build-cache
+        with:
+          cache-scope: build
 
   release_validation:
     name: Build Release APK
@@ -181,7 +196,15 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: app-nonroot-release-validation-apk
+          compression-level: 0
           path: app/build/outputs/apk/nonRoot/release/*.apk
+
+      - name: Save Gradle caches
+        if: github.ref == 'refs/heads/master'
+        continue-on-error: true
+        uses: ./.github/actions/save-android-build-cache
+        with:
+          cache-scope: release-validation
 
   test:
     name: lint-and-tests
@@ -210,6 +233,31 @@ jobs:
         run: |
           [[ "$RELEASE" == "$EXPECTED_RELEASE" ]]
           [[ "$DEBUG" == success || ( "$REUSED" == true && "$DEBUG" == skipped ) ]]
+
+  # The Gradle caches that lint and debug saved above are the lineage every later run restores from. The
+  # repository cache quota is 10 GB and one build cache entry is 3.7 GB, so the superseded entries have to go
+  # (scripts/ci/prune-action-caches.sh); the old workflow saved a new generation on every master push and
+  # never deleted one. Runs after this job can still fail without affecting the required checks.
+  prune_caches:
+    name: Prune action caches
+    needs: [lint, debug]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: scripts/ci
+          persist-credentials: false
+
+      - name: Delete superseded cache entries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci/prune-action-caches.sh
 
   # ===== 发版（仅 tag）：test + build 都通过后，打签名包并发布 Release =====
   release:
