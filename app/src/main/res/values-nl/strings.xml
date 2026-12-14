@@ -381,4 +381,5 @@
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimum aantal gelijktijdige vingers in verbeterde aanraakmodus. Compatibele aanraak- en touchpadmodus gebruiken altijd drie of meer vingers.</string>
     <string name="summary_checkbox_absolute_mouse_mode">Aan: de muis voelt directer. Zet het uit voor games die de camera besturen. Sneltoets: Ctrl+Alt+Shift+M</string>
     <string name="game_menu_external_mouse_desktop_summary">Aan: de muis voelt directer. Zet het uit voor games die de camera besturen. Sneltoets: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Auteur: %1$s</string>
 </resources>

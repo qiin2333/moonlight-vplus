@@ -1363,4 +1363,5 @@
     <string name="absolute_mouse_lock_summary">滑鼠不會誤觸返回手勢和通知欄。Ctrl+Alt+Shift+L 切換</string>
     <string name="absolute_mouse_lock_failed">滑鼠擷取失敗，已恢復系統指標。</string>
     <string name="game_menu_external_mouse_desktop_summary">開啟時滑鼠操作更跟手，玩遊戲轉視角時請關閉。快捷鍵切換：Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">作者：%1$s</string>
 </resources>

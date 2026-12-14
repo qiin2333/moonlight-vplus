@@ -833,4 +833,5 @@
     <string name="absolute_mouse_lock_summary">O rato não aciona o gesto de voltar nem a barra de notificações. Ctrl+Alt+Shift+L alterna o bloqueio.</string>
     <string name="absolute_mouse_lock_failed">Não foi possível capturar o rato. Será usado o ponteiro do sistema.</string>
     <string name="game_menu_external_mouse_desktop_summary">Ligado: o rato é mais direto. Desative em jogos que controlam a câmara. Atalho: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Autor: %1$s</string>
 </resources>

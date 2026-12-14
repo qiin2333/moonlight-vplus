@@ -167,4 +167,5 @@
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">کەمترین ژمارەی پەنجەی هاوکات لە دۆخی دەستلێدانی پێشکەوتوودا. دۆخەکانی دەستلێدانی گونجاو و تەچپاد هەمیشە سێ پەنجە یان زیاتر بەکاردەهێنن.</string>
     <string name="summary_checkbox_absolute_mouse_mode">کارا: کار بە ماوس ڕاستەوخۆترە. لە یارییەکانی کۆنترۆڵکردنی کامێرا لەکاربخە. کورتەڕێگا: Ctrl+Alt+Shift+M</string>
     <string name="game_menu_external_mouse_desktop_summary">کارا: کار بە ماوس ڕاستەوخۆترە. لە یارییەکانی کۆنترۆڵکردنی کامێرا لەکاربخە. کورتەڕێگا: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">نووسەر: %1$s</string>
 </resources>

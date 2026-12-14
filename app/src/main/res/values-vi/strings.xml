@@ -388,4 +388,5 @@
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Số ngón tay đồng thời tối thiểu trong chế độ chạm nâng cao. Chế độ chạm tương thích và bàn di chuột luôn sử dụng ba ngón tay trở lên.</string>
     <string name="summary_checkbox_absolute_mouse_mode">Khi bật, thao tác chuột trực tiếp hơn. Tắt trong trò chơi điều khiển góc nhìn. Phím tắt: Ctrl+Alt+Shift+M</string>
     <string name="game_menu_external_mouse_desktop_summary">Khi bật, thao tác chuột trực tiếp hơn. Tắt trong trò chơi điều khiển góc nhìn. Phím tắt: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Tác giả: %1$s</string>
 </resources>

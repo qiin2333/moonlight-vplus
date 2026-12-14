@@ -688,4 +688,5 @@
     <string name="absolute_mouse_lock_summary">El ratón no activa el gesto atrás ni la barra de notificaciones. Ctrl+Alt+Shift+L alterna el bloqueo.</string>
     <string name="absolute_mouse_lock_failed">No se pudo capturar el ratón. Se usará el puntero del sistema.</string>
     <string name="game_menu_external_mouse_desktop_summary">Activado: el ratón es más directo. Desactívalo en juegos que controlan la cámara. Atajo: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Autor: %1$s</string>
 </resources>
