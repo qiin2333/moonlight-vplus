@@ -173,11 +173,13 @@ class LegalDocumentActivity : ThemedComponentActivity() {
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val direction = when (event.keyCode) {
-            KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_NAVIGATE_DOWN,
-            KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> 1
+            KeyEvent.KEYCODE_DPAD_DOWN,
+            KeyEvent.KEYCODE_SYSTEM_NAVIGATION_DOWN,
+            KeyEvent.KEYCODE_PAGE_DOWN -> 1
 
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_NAVIGATE_UP,
-            KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP, KeyEvent.KEYCODE_PAGE_UP -> -1
+            KeyEvent.KEYCODE_DPAD_UP,
+            KeyEvent.KEYCODE_SYSTEM_NAVIGATION_UP,
+            KeyEvent.KEYCODE_PAGE_UP -> -1
 
             else -> return super.dispatchKeyEvent(event)
         }
