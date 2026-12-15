@@ -113,12 +113,14 @@ class ConsentActivity : ThemedActivity() {
             .setNegativeButton(R.string.legal_consent_decline) { _, _ -> decline() }
             .setCancelable(false)
             .create()
-        AppDialogStyler.apply(dialog, this)
-        // 弹窗不能关掉：返回键、手柄 B、Esc 都视为不同意，否则遥控器用户无法离开。
-        dialog.setOnKeyListener { _, keyCode, event ->
-            UiDismissKeyHandler.handle(event.action, keyCode, ::decline)
-        }
         dialog.setOnShowListener {
+            // 显示之后才能套用样式：它要动弹窗的窗口装饰，Android 5 上在显示之前动，弹窗自己装内容时会崩。
+            AppDialogStyler.apply(dialog, this)
+            // 弹窗不能关掉：返回键、手柄 B、Esc 都视为不同意，否则遥控器用户无法离开。
+            // 要接在套样式之后，它会把这几个键改成“取消”，而取消会直接关掉弹窗。
+            dialog.setOnKeyListener { _, keyCode, event ->
+                UiDismissKeyHandler.handle(event.action, keyCode, ::decline)
+            }
             // 遥控器上初始焦点落在查看协议上，而不是“同意”。往下不会离开协议和“同意”这一路，
             // 不会因为方向键落在哪一边而误触“不同意并退出”。
             val agreeButton = dialog.getButton(DialogInterface.BUTTON_POSITIVE)
