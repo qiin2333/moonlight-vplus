@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -78,7 +80,15 @@ class LegalDocumentActivity : ThemedComponentActivity() {
         }
         val blocks = LegalText.parse(text)
         val documentView = DocumentView(this)
-        documentView.setContent { LegalDocumentScreen(document, blocks) }
+        val composeView = ComposeView(this)
+        composeView.setContent { LegalDocumentScreen(document, blocks) }
+        documentView.addView(
+            composeView,
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
         setContentView(documentView)
         UiHelper.notifyNewRootView(this)
     }
@@ -86,10 +96,10 @@ class LegalDocumentActivity : ThemedComponentActivity() {
     /**
      * 遥控器的上下键和翻页键每次滚动约一屏（留两成不换页，读起来接得上）。
      *
-     * 在页面根视图上直接处理，不交给 Compose：滚动容器自带的按键滚动在正文比一屏高时不生效
+     * 在内容根视图上直接处理，不交给 Compose：滚动容器自带的按键滚动在正文比一屏高时不生效
      * （Android 9 上实测），向上键还会先把焦点交给“返回”。滚到头就不拦，向上才会回到“返回”。
      */
-    private inner class DocumentView(context: Context) : ComposeView(context) {
+    private inner class DocumentView(context: Context) : FrameLayout(context) {
         override fun dispatchKeyEvent(event: KeyEvent): Boolean =
             handleScrollKey(event) || super.dispatchKeyEvent(event)
     }
