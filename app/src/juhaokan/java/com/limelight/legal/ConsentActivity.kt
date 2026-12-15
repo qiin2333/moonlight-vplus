@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
@@ -27,7 +28,6 @@ import com.limelight.utils.UiHelper
  */
 class ConsentActivity : ThemedActivity() {
     private var consentDialog: AlertDialog? = null
-    private var firstDocumentLink: TextView? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,7 +64,7 @@ class ConsentActivity : ThemedActivity() {
             documentLink(R.string.legal_user_agreement, LegalDocument.USER_AGREEMENT),
             documentLink(R.string.legal_privacy_policy, LegalDocument.PRIVACY_POLICY)
         )
-        firstDocumentLink = documentLinks.first()
+        val sideBySide = !linksStackVertically
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPaddingRelative(dp(24), dp(4), dp(24), dp(8))
@@ -77,15 +77,20 @@ class ConsentActivity : ThemedActivity() {
             )
             addView(
                 LinearLayout(this@ConsentActivity).apply {
-                    orientation = LinearLayout.HORIZONTAL
+                    orientation = if (sideBySide) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
                     documentLinks.forEach { link ->
-                        addView(
-                            link,
-                            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                                marginStart = dp(6)
-                                marginEnd = dp(6)
-                            }
-                        )
+                        val linkParams = if (sideBySide) {
+                            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                        } else {
+                            LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.MATCH_PARENT,
+                                LinearLayout.LayoutParams.WRAP_CONTENT
+                            )
+                        }.apply {
+                            marginStart = dp(6)
+                            marginEnd = dp(6)
+                        }
+                        addView(link, linkParams)
                     }
                 },
                 LinearLayout.LayoutParams(
@@ -94,10 +99,15 @@ class ConsentActivity : ThemedActivity() {
                 ).apply { topMargin = dp(18) }
             )
         }
+        // 屏幕高度不够时（手机横屏加最大字号）内容在标题和按钮之间滚动，不会被按钮盖住
+        val scrollableContent = ScrollView(this).apply {
+            isFocusable = false
+            addView(content)
+        }
 
         val dialog = AlertDialog.Builder(this, R.style.AppDialogStyle)
             .setTitle(R.string.legal_consent_title)
-            .setView(content)
+            .setView(scrollableContent)
             .setPositiveButton(R.string.legal_consent_agree) { _, _ -> agree() }
             .setNegativeButton(R.string.legal_consent_decline) { _, _ -> decline() }
             .setCancelable(false)
@@ -108,15 +118,30 @@ class ConsentActivity : ThemedActivity() {
             UiDismissKeyHandler.handle(event.action, keyCode, ::decline)
         }
         dialog.setOnShowListener {
-            // 遥控器上初始焦点落在查看协议上，而不是“同意”；从两个协议往下都落到“同意”，
+            // 遥控器上初始焦点落在查看协议上，而不是“同意”。往下不会离开协议和“同意”这一路，
             // 不会因为方向键落在哪一边而误触“不同意并退出”。
             val agreeButton = dialog.getButton(DialogInterface.BUTTON_POSITIVE)
             agreeButton.id = View.generateViewId()
-            documentLinks.forEach { it.nextFocusDownId = agreeButton.id }
-            firstDocumentLink?.requestFocus()
+            val (firstLink, secondLink) = documentLinks
+            secondLink.id = View.generateViewId()
+            firstLink.nextFocusDownId = if (sideBySide) agreeButton.id else secondLink.id
+            secondLink.nextFocusDownId = agreeButton.id
+            firstLink.requestFocus()
         }
         return dialog
     }
+
+    /**
+     * 两个标题并排时各占一半宽度。窄屏或大字号下英文会在单词中间折行，这时改成上下排列。
+     * 按字号折算后屏宽不足 600dp 就上下排：电视（960dp）在 1.3 倍字号以内仍然并排。
+     */
+    private val linksStackVertically: Boolean
+        get() {
+            val configuration = resources.configuration
+            @Suppress("DEPRECATION")
+            val fontScale = configuration.fontScale
+            return configuration.screenWidthDp / fontScale.coerceAtLeast(0.1f) < 600
+        }
 
     /** 查看法律文本的入口：强调色加下划线，整块可点，遥控器下有焦点底色。 */
     private fun documentLink(@StringRes label: Int, document: LegalDocument): TextView =
