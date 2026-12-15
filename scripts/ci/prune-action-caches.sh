@@ -12,9 +12,10 @@
 #       run has accessed them for seven days, so entries that in-flight runs still restore stay.
 #   Pull-request entries (refs/pull/*)
 #       Delete when no run has accessed them for fourteen days.
-#   Entries that share a key
+#   Entries that share a key, a ref and a cache version
 #       Keep the newest, delete the rest: two runs that saved the same key seconds apart (the second restored before
-#       the first entry was listed) hold the same content twice.
+#       the first entry was listed) hold the same content twice. The ref is part of the scope because a cache saved
+#       by one pull request cannot be restored by another, so entries of different refs are never duplicates.
 #
 # Usage: prune-action-caches.sh [--dry-run] [run-id]
 #   --dry-run lists what would be deleted. run-id defaults to GITHUB_RUN_ID.
@@ -94,11 +95,11 @@ entries="$(
         | select(.last_accessed_at < $pull_request_cutoff)
         | {id, key, size: .size_in_bytes, reason: "pull-request entry unused for 14 days"} ]
       + [ $all
-        | group_by(.key)[]
+        | group_by([.key, .ref, .version])[]
         | select(length > 1)
         | sort_by(.created_at) | reverse
         | .[1:][]
-        | {id, key, size: .size_in_bytes, reason: "older entry of a duplicated key"} ]
+        | {id, key, size: .size_in_bytes, reason: "older entry of a duplicated key in the same scope"} ]
       | unique_by(.id)
       | .[] | [.id, .size, .key, .reason] | @tsv
   '
