@@ -1,6 +1,7 @@
 package com.limelight.legal
 
 import android.app.AlertDialog
+import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
 import android.graphics.Paint
@@ -99,8 +100,8 @@ class ConsentActivity : ThemedActivity() {
                 ).apply { topMargin = dp(18) }
             )
         }
-        // 屏幕高度不够时（手机横屏加最大字号）内容在标题和按钮之间滚动，不会被按钮盖住
-        val scrollableContent = ScrollView(this).apply {
+        // 屏幕高度不够时（手机横屏加最大字号）正文在标题和按钮之间滚动，不会被按钮盖住
+        val scrollableContent = BodyView(this).apply {
             isFocusable = false
             addView(content)
         }
@@ -129,6 +130,53 @@ class ConsentActivity : ThemedActivity() {
             firstLink.requestFocus()
         }
         return dialog
+    }
+
+    /**
+     * 同意页的正文区域。屏幕高度不够时正文自己滚动，两个按钮始终完整可见。
+     *
+     * 系统弹窗把两个按钮排成上下两行时（英文按钮文字长、字号又放到最大），正文和按钮都放不下的
+     * 话系统会同时压缩两块，按钮栏里只露出“不同意并退出”的上半截。按钮栏完整要多高，要等整块
+     * 排完才知道，所以排完之后再检查：按钮栏被压缩了，就把它的完整高度设成它的最小高度再排一次，
+     * 正文让出这部分高度。屏幕够高时什么都不会发生。
+     */
+    private inner class BodyView(context: Context) : ScrollView(context) {
+        private var buttonPanel: View? = null
+        private var lookedUpButtonPanel = false
+
+        override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+            super.onLayout(changed, left, top, right, bottom)
+            // 排版是从上往下进行的，按钮栏在正文后面，这时还没排到。等这一轮排完再看整个弹窗。
+            post { keepButtonsFullyVisible() }
+        }
+
+        private fun keepButtonsFullyVisible() {
+            val panel = findButtonPanel()
+            // 按钮栏自己能滚动，才谈得上被压缩
+            if (panel !is ScrollView || panel.childCount != 1) return
+            val wanted = panel.getChildAt(0).height + panel.paddingTop + panel.paddingBottom
+            if (wanted > panel.height && panel.minimumHeight < wanted) {
+                panel.minimumHeight = wanted
+                panel.requestLayout()
+            }
+        }
+
+        /**
+         * 按钮栏是弹窗总面板下、装着“同意”按钮的那一块。系统弹窗内部各块没有公开的资源 id，
+         * 只能按结构找：正文 → 自定义内容的容器 → 正文面板 → 总面板。找不到就不做调整。
+         */
+        private fun findButtonPanel(): View? {
+            if (!lookedUpButtonPanel) {
+                lookedUpButtonPanel = true
+                val panel = parent?.parent?.parent
+                var candidate = rootView.findViewById<View>(android.R.id.button1)
+                while (candidate != null && candidate.parent !== panel) {
+                    candidate = candidate.parent as? View
+                }
+                buttonPanel = candidate
+            }
+            return buttonPanel
+        }
     }
 
     /**
