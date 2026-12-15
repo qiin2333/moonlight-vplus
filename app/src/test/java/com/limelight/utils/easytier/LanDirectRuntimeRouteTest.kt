@@ -1,11 +1,16 @@
 package com.limelight.utils.easytier
 
 import com.limelight.nvstream.http.ComputerDetails
+import com.limelight.nvstream.http.PairingManager.PairState
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import okhttp3.tls.HeldCertificate
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -67,13 +72,13 @@ class LanDirectRuntimeRouteTest {
     }
 
     @Test
-    fun openingAHostPreemptsABackgroundProbeAndBlocksNewProbes() {
+    fun openingAnotherHostPreemptsABackgroundProbeAndBlocksNewProbes() {
         val host = ComputerDetails().apply {
             uuid = "host"
             serverCert = HeldCertificate.Builder().build().certificate
         }
         val probe = requireNotNull(LanDirectRuntime.beginOpen(host, preflight = true))
-        val open = requireNotNull(LanDirectRuntime.beginOpen(host))
+        val open = requireNotNull(LanDirectRuntime.beginOpen(ComputerDetails(host).apply { uuid = "other" }))
         try {
             assertTrue(probe.retired)
             assertNull(LanDirectRuntime.publishIfCurrent(probe) { "probe result" })
@@ -82,6 +87,126 @@ class LanDirectRuntimeRouteTest {
         } finally {
             LanDirectRuntime.endOpen(probe)
             LanDirectRuntime.endOpen(open)
+        }
+    }
+
+    private fun newProbe(): LanDirectRuntime.OpenAttempt {
+        val host = ComputerDetails().apply {
+            uuid = "host"
+            serverCert = HeldCertificate.Builder().build().certificate
+            routeNetworkGeneration = 7
+        }
+        return requireNotNull(LanDirectRuntime.beginOpen(host, preflight = true))
+    }
+
+    @Test
+    fun sameHostWaitsForTheOriginalProbeAndExtendsItsBudget() = runBlocking {
+        val attempt = newProbe()
+        try {
+            val probe = LanDirectPreflight.PendingProbe(attempt, 1L)
+            assertEquals(20_000L, attempt.timeoutMs)
+            val waiter = async(start = CoroutineStart.UNDISPATCHED) {
+                probe.await(ComputerDetails(attempt.host), 1L) {}
+            }
+            assertFalse(waiter.isCompleted)
+            assertEquals(65_000L, attempt.timeoutMs)
+            assertEquals("verified", LanDirectRuntime.publishIfCurrent(attempt) { "verified" })
+            probe.finish(true)
+            assertEquals(true, waiter.await())
+            assertFalse(attempt.retired)
+        } finally {
+            LanDirectRuntime.endOpen(attempt)
+        }
+    }
+
+    @Test
+    fun foregroundOwnsManualProbeFeedbackEvenAfterCollectorRestarts() = runBlocking {
+        for (success in listOf(false, true)) {
+            val attempt = newProbe()
+            try {
+                val retry = LanDirectPreflight.Retry(attempt.uuid)
+                val probe = LanDirectPreflight.PendingProbe(attempt, null)
+                val waiter = async(start = CoroutineStart.UNDISPATCHED) { probe.await(attempt.host, null) {} }
+                val result = if (success) LanDirectPreflight.ManualResult.READY else LanDirectPreflight.ManualResult.FAILED
+                retry.report(result, probe) { _, _ -> error("duplicate manual feedback") }
+                probe.finish(success)
+                assertEquals(success, waiter.await())
+                assertTrue(retry.handled)
+                retry.report(result, null) { _, _ -> error("consumed retry replayed") }
+            } finally {
+                LanDirectRuntime.endOpen(attempt)
+            }
+        }
+    }
+
+    @Test
+    fun cancellingTheOpenerLeavesOneManualResult() = runBlocking {
+        val attempt = newProbe()
+        try {
+            val probe = LanDirectPreflight.PendingProbe(attempt, null)
+            val waiter = async(start = CoroutineStart.UNDISPATCHED) { probe.await(attempt.host, null) {} }
+            waiter.cancelAndJoin()
+            val retry = LanDirectPreflight.Retry(attempt.uuid)
+            val messages = mutableListOf<String>()
+            repeat(2) {
+                retry.report(LanDirectPreflight.ManualResult.FAILED, probe) { id, result -> messages += "$id/$result" }
+            }
+            assertEquals(listOf("host/FAILED"), messages)
+        } finally {
+            LanDirectRuntime.endOpen(attempt)
+        }
+    }
+
+    @Test
+    fun otherIdentityNetworkOrEnrollmentCannotJoin() = runBlocking {
+        val attempt = newProbe()
+        try {
+            val probe = LanDirectPreflight.PendingProbe(attempt, 1L)
+            val host = attempt.host
+            for (changed in listOf(
+                ComputerDetails(host).apply { uuid = "other" },
+                ComputerDetails(host).apply { serverCert = HeldCertificate.Builder().build().certificate },
+                ComputerDetails(host).apply { pairState = PairState.NOT_PAIRED },
+                ComputerDetails(host).apply { routeNetworkGeneration++ }
+            )) {
+                assertNull(probe.await(changed, 1L) { error("unexpected wait") })
+            }
+            assertNull(probe.await(host, 2L) { error("replaced enrollment") })
+            LanDirectRuntime.retire(attempt.uuid, attempt.certificate, this)
+            assertNull(probe.await(host, 1L) { error("retired pairing") })
+        } finally {
+            LanDirectRuntime.endOpen(attempt)
+        }
+    }
+
+    @Test
+    fun interruptedProbeReleasesTheWaiterWithoutAResult() = runBlocking {
+        val attempt = newProbe()
+        try {
+            val probe = LanDirectPreflight.PendingProbe(attempt, null)
+            val waiter = async(start = CoroutineStart.UNDISPATCHED) { probe.await(attempt.host, null) {} }
+            LanDirectRuntime.retire(attempt.uuid, attempt.certificate, this)
+            probe.finish(null)
+            assertNull(waiter.await())
+            assertNull(LanDirectRuntime.publishIfCurrent(attempt) { "stale" })
+        } finally {
+            LanDirectRuntime.endOpen(attempt)
+        }
+    }
+
+    @Test
+    fun cancelledWaiterRestoresBudgetAndFailureDoesNotPublishSuccess() = runBlocking {
+        val attempt = newProbe()
+        try {
+            val probe = LanDirectPreflight.PendingProbe(attempt, null)
+            val first = async(start = CoroutineStart.UNDISPATCHED) { probe.await(attempt.host, null) {} }
+            first.cancelAndJoin()
+            assertEquals(20_000L, attempt.timeoutMs)
+            val second = async(start = CoroutineStart.UNDISPATCHED) { probe.await(attempt.host, null) {} }
+            probe.finish(false)
+            assertEquals(false, second.await())
+        } finally {
+            LanDirectRuntime.endOpen(attempt)
         }
     }
 }

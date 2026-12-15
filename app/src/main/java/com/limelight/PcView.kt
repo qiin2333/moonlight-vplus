@@ -2605,7 +2605,6 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         fun latestHost() = currentHost()?.takeIf { it.routeNetworkGeneration == host.routeNetworkGeneration }
         fun canContinue() = inForeground && !isFinishing && !isDestroyed && managerBinder === binder
 
-        directConnectPending = true
         val job = uiScope.launch(start = CoroutineStart.LAZY) {
             val owner = requireNotNull(coroutineContext[Job])
             val progress = HostConnectionProgress(owner)
@@ -2633,7 +2632,6 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                         LanEnrolledHostRoute.hasEnrollment(applicationContext, current)
                     }
                 } finally {
-                    directConnectPending = false
                     appListRecoveryJob = null
                 }
                 if (!canContinue()) return@launch
@@ -3481,9 +3479,9 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         }
     }
 
-    private var directConnectPending: Boolean
-        get() = foregroundDirectOpen.value
-        set(value) { foregroundDirectOpen.value = value }
+    // Block duplicate taps while selecting a route without cancelling a matching preflight.
+    private val directConnectPending: Boolean
+        get() = remoteConnectJob != null || appListRecoveryJob != null || foregroundDirectOpen.value
     private var remoteConnectJob: Job? = null
     private var openingDirectChild = false
 
@@ -3557,7 +3555,6 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                                  recoverSavedRoutes: (() -> Unit)?) {
         val uuid = snapshot.uuid ?: return
         val certificate = snapshot.serverCert ?: return
-        directConnectPending = true
         val job = uiScope.launch(start = CoroutineStart.LAZY) {
             val owner = requireNotNull(coroutineContext[Job])
             val progress = HostConnectionProgress(owner)
@@ -3574,7 +3571,6 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                     progress.show(R.string.route_launch_checking)
                     decideLan()
                 } finally {
-                    directConnectPending = false
                     if (remoteConnectJob === owner) remoteConnectJob = null
                 }
                 if (!inForeground || isFinishing || isDestroyed || managerBinder !== binder) return@launch
@@ -3721,10 +3717,11 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         val binder = managerBinder ?: return
         val certificate = computer.serverCert ?: return
 
-        fun isCurrent(): Boolean = inForeground && !isFinishing && !isDestroyed && managerBinder === binder &&
-            binder.getComputerSnapshot(uuid)?.serverCert == certificate
+        fun currentHost() = binder.getComputerSnapshot(uuid)?.takeIf {
+            inForeground && !isFinishing && !isDestroyed && managerBinder === binder && it.serverCert == certificate
+        }
+        fun isCurrent() = currentHost() != null
 
-        directConnectPending = true
         directPreflight.releaseOpened(exceptUuid = uuid)
         val attempt = uiScope.launch(start = CoroutineStart.LAZY) {
             val owner = requireNotNull(coroutineContext[Job])
@@ -3738,12 +3735,30 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 feedback.show(R.string.lan_direct_connect_message)
             }
             try {
+                val joined = directPreflight.awaitMatchingProbe(computer) {
+                    feedback.show(R.string.lan_direct_connect_message)
+                }
+                val latest = currentHost() ?: return@launch
+                if (latest.routeNetworkGeneration != computer.routeNetworkGeneration ||
+                    latest.preferredRoute != computer.preferredRoute ||
+                    (onFailure == null && latest.preferredRoute == null &&
+                        latest.state == ComputerDetails.State.ONLINE && computer.state != ComputerDetails.State.ONLINE)) {
+                    remoteConnectJob = null
+                    if (onFailure != null) onFailure() else openHost(latest, action)
+                    return@launch
+                }
+                if (joined == false || latest.pairState == PairState.NOT_PAIRED) {
+                    failed = true
+                    return@launch
+                }
+                // Only now may the foreground open preempt other probes and claim a warm route.
                 val admitted = binder.beginVerifiedDirectOpen(uuid, certificate)
                 if (admitted == null) {
                     failed = true
                     return@launch
                 }
                 opening = admitted
+                foregroundDirectOpen.value = true
                 val result = runInterruptible(Dispatchers.IO) {
                     LanDirectRuntime.connect(applicationContext, admitted) { coldStart.value = true }.also {
                         // Capture ownership even if cancellation prevents delivery to the UI.
@@ -3783,8 +3798,8 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 connecting.cancel()
                 feedback.dismiss(owner)
                 connected?.let(LanDirectRuntime::finishOpen)
-                remoteConnectJob = null
-                directConnectPending = false
+                if (remoteConnectJob === owner) remoteConnectJob = null
+                if (opening != null) foregroundDirectOpen.value = false
                 if (failed && isActive && isCurrent()) {
                     directPreflight.releaseOpened()
                     if (onFailure != null) onFailure()

@@ -50,6 +50,8 @@ internal object LanDirectRuntime {
         val host: ComputerDetails, val uuid: String, val certificate: X509Certificate, internal val preflight: Boolean
     ) {
         @Volatile var retired = false
+        @Volatile var foregroundWaiting = false
+        val timeoutMs: Long get() = if (preflight && !foregroundWaiting) PREFLIGHT_TIMEOUT_MS else CONNECT_TIMEOUT_MS
     }
 
     class Use internal constructor(internal val instance: String) : AutoCloseable {
@@ -421,11 +423,12 @@ internal object LanDirectRuntime {
     private fun awaitPinnedHost(socketFactory: SSLSocketFactory, path: Active,
                                 connectivity: ConnectivityManager, attemptNetwork: Network, attempt: OpenAttempt): Boolean {
         val started = SystemClock.elapsedRealtime()
-        val deadline = started + if (attempt.preflight) PREFLIGHT_TIMEOUT_MS else CONNECT_TIMEOUT_MS
+        // A foreground waiter extends this attempt's original budget, without restarting the core.
+        fun deadline() = started + attempt.timeoutMs
         var sawPeer = false
         var sawHostRoute = false
         var sawDirectRoute = false
-        while (SystemClock.elapsedRealtime() < deadline) {
+        while (SystemClock.elapsedRealtime() < deadline()) {
             if (attempt.shouldStop()) return false
             if (LanEnrollmentNetwork.activeNetwork(connectivity) != attemptNetwork) {
                 LimeLog.warning("EasyTier direct attempt stopped because the active network changed")
@@ -446,16 +449,16 @@ internal object LanDirectRuntime {
                     sawDirectRoute = true
                     LimeLog.info("EasyTier observed a direct Sunshine route after ${elapsed}s")
                 }
-                if (SystemClock.elapsedRealtime() < deadline && acceptsPinnedHost(socketFactory, path.port) &&
-                    LanEnrollmentNetwork.activeNetwork(connectivity) == attemptNetwork && SystemClock.elapsedRealtime() < deadline &&
+                if (SystemClock.elapsedRealtime() < deadline() && acceptsPinnedHost(socketFactory, path.port) &&
+                    LanEnrollmentNetwork.activeNetwork(connectivity) == attemptNetwork && SystemClock.elapsedRealtime() < deadline() &&
                     hasDirectRoute(path) && LanEnrollmentNetwork.activeNetwork(connectivity) == attemptNetwork &&
-                    SystemClock.elapsedRealtime() < deadline) {
+                    SystemClock.elapsedRealtime() < deadline()) {
                     val seconds = (SystemClock.elapsedRealtime() - started) / 1000
                     LimeLog.info("EasyTier verified a direct route and paired Sunshine TLS after ${seconds}s")
                     return true
                 }
             }
-            val remaining = deadline - SystemClock.elapsedRealtime()
+            val remaining = deadline() - SystemClock.elapsedRealtime()
             if (remaining > 0) Thread.sleep(minOf(ROUTE_POLL_INTERVAL_MS, remaining))
         }
         if (sawDirectRoute) {
