@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.view.doOnLayout
 import com.easytier.jni.EasyTierJNI
 import com.easytier.jni.EasyTierVpnService
+import com.limelight.BuildConfig
 import com.limelight.LimeLog
 import com.limelight.R
 import com.limelight.ui.theme.AppShapes
@@ -768,9 +769,9 @@ class EasyTierController(
                 "network_name = \"easytier\"\n" +
                 "network_secret = \"\"\n" +
                 "\n" +
-                "[[peer]]\n" +
-                "uri = \"tcp://public.easytier.top:11010\"\n" +
-                "\n" +
+                // 渠道包不带公共节点：它的部署位置无法核实，默认配置只在局域网内发现伙伴
+                (if (BuildConfig.STORE_CHANNEL) "" else
+                    "[[peer]]\nuri = \"tcp://public.easytier.top:11010\"\n\n") +
                 "[flags]\n"
     }
 

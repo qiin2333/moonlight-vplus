@@ -13,6 +13,7 @@ import android.os.Build
 import android.view.Display
 import android.view.KeyEvent
 import androidx.preference.PreferenceManager
+import com.limelight.BuildConfig
 import com.limelight.binding.audio.MicrophoneButtonPreferences
 import com.limelight.binding.input.MouseAxisCorrection
 import com.limelight.binding.input.InputDeviceSensorPolicy
@@ -1793,7 +1794,8 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
             config.touchKeyboardAutoInvoke = prefs.getBoolean(TOUCH_KEYBOARD_AUTO_INVOKE_PREF_STRING, false)
             config.remoteImeAutoShow = prefs.getBoolean(REMOTE_IME_AUTO_SHOW_PREF_STRING, true)
             config.enableLatencyToast = prefs.getBoolean(LATENCY_TOAST_PREF_STRING, DEFAULT_LATENCY_TOAST)
-            config.enableStun = prefs.getBoolean(ENABLE_STUN_PREF_STRING, DEFAULT_ENABLE_STUN)
+            config.enableStun = !BuildConfig.STORE_CHANNEL &&
+                prefs.getBoolean(ENABLE_STUN_PREF_STRING, DEFAULT_ENABLE_STUN)
 
             val screenModeString = prefs.getString(SCREEN_COMBINATION_MODE_PREF_STRING, DEFAULT_SCREEN_COMBINATION_MODE) ?: DEFAULT_SCREEN_COMBINATION_MODE
             config.screenCombinationMode = try {

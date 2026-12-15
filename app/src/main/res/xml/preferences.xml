@@ -1359,6 +1359,7 @@
             android:title="@string/open_source_title"
             android:summary="@string/open_source_intro" />
         <com.limelight.preferences.WebLauncherPreference
+            android:key="privacy_policy"
             android:title="@string/title_privacy_policy"
             android:summary="@string/summary_privacy_policy"
             url="https://github.com/qiin2333/moonlight-vplus/blob/master/PRIVACY_POLICY.md"/>

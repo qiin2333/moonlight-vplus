@@ -16,6 +16,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.limelight.ui.ThemedActivity
 import com.limelight.R
 import com.limelight.computers.ComputerDatabaseManager
+import com.limelight.distribution.DistributionChannel
 import com.limelight.nvstream.http.ComputerDetails
 
 class WidgetConfigurationActivity : ThemedActivity() {
@@ -24,6 +25,7 @@ class WidgetConfigurationActivity : ThemedActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!DistributionChannel.ensureLegalConsent(this)) return
         setContentView(R.layout.activity_widget_configure)
 
         setResult(RESULT_CANCELED)

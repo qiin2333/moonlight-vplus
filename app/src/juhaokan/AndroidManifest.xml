@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    应用商店合规渠道（juhaokan flavor）的 Manifest 覆盖。
+    这里只做移除和新增渠道页面；与 main 的差异逐条对应协议附件三，见同目录 README.md。
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- 应用内更新：更新统一由应用商店分发 -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
+    <uses-permission android:name="android.permission.INSTALL_PACKAGES" tools:node="remove" />
+
+    <!-- 开机自启、更新后自启：渠道包没有任何开机后的后台行为 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
+
+    <!-- 麦克风是可选功能，没有麦克风的电视也要能从商店安装 -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+
+    <!-- 与 nonRoot 渠道一致的应用名称（src/nonRoot/AndroidManifest.xml） -->
+    <!-- appComponentFactory：同意《隐私政策》之前把其他页面换成空壳（Android 9 及以上），见 StoreComponentFactory -->
+    <application
+        android:label="Moonlight V+"
+        android:appComponentFactory="com.limelight.distribution.StoreComponentFactory"
+        tools:replace="android:appComponentFactory">
+        <receiver
+            android:name=".utils.UpdateDownloadReceiver"
+            tools:node="remove" />
+        <receiver
+            android:name=".utils.ConfigurationSyncReceiver"
+            tools:node="remove" />
+
+        <activity
+            android:name=".legal.ConsentActivity"
+            android:exported="false"
+            android:theme="@style/AppTheme" />
+
+        <activity
+            android:name=".legal.LegalDocumentActivity"
+            android:exported="false"
+            android:theme="@style/SettingsThemeCompat" />
+    </application>
+</manifest>

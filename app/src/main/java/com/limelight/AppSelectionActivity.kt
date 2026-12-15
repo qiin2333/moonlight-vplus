@@ -13,6 +13,7 @@ import com.limelight.ui.ThemedActivity
 import com.limelight.computers.ComputerManagerService
 import com.limelight.computers.HostRouteLauncher
 import com.limelight.computers.PairStatePreflight
+import com.limelight.distribution.DistributionChannel
 import com.limelight.grid.AppGridAdapter
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.NvApp
@@ -88,6 +89,7 @@ class AppSelectionActivity : ThemedActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!DistributionChannel.ensureLegalConsent(this)) return
         setContentView(R.layout.dialog_app_selection)
 
         pcName = intent.getStringExtra(AppView.NAME_EXTRA)

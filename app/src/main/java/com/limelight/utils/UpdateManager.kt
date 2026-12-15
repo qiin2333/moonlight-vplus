@@ -30,6 +30,7 @@ import android.widget.Toast
 import androidx.annotation.RequiresApi
 import androidx.core.os.ConfigurationCompat
 
+import com.limelight.BuildConfig
 import com.limelight.R
 import com.limelight.handbook.HandbookLauncher
 
@@ -100,7 +101,9 @@ object UpdateManager {
     // 公开 API
     // ------------------------------------------------------------------
 
+    /** 检查更新。应用商店渠道包不检查、不下载、不安装，更新统一由商店分发。 */
     fun checkForUpdates(context: Context, showToast: Boolean) {
+        if (BuildConfig.STORE_CHANNEL) return
         enqueueUpdateCheck(context, showToast, enforceStartupInterval = false)
     }
 
@@ -136,6 +139,7 @@ object UpdateManager {
     }
 
     fun checkForUpdatesOnStartup(context: Context) {
+        if (BuildConfig.STORE_CHANNEL) return
         enqueueUpdateCheck(context, showToast = false, enforceStartupInterval = true)
     }
 
@@ -144,6 +148,7 @@ object UpdateManager {
      * 如果之前有暂存的更新信息且权限已授予，则自动开始下载。
      */
     fun onInstallPermissionResult(context: Context) {
+        if (BuildConfig.STORE_CHANNEL) return
         if (pendingUpdateInfo != null && canInstallApk(context)) {
             val info = pendingUpdateInfo
             pendingUpdateInfo = null
@@ -163,6 +168,11 @@ object UpdateManager {
         completedDownloadId: Long,
         onFinished: (() -> Unit)? = null
     ) {
+        if (BuildConfig.STORE_CHANNEL) {
+            // 渠道包不发起下载；残留的下载编号不属于本版本，直接结束等待方。
+            onFinished?.invoke()
+            return
+        }
         val appContext = context.applicationContext
         val completion = synchronized(downloadCompletionLock) {
             val prefs = appContext.getSharedPreferences("update_prefs", Context.MODE_PRIVATE)
@@ -1284,6 +1294,7 @@ object UpdateManager {
     }
 
     fun ensureProxyListUpdated(context: Context) {
+        if (BuildConfig.STORE_CHANNEL) return
         if (shouldUpdateProxyList(context)) {
             updateProxyList(context)
         }

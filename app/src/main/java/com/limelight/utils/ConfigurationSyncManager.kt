@@ -12,6 +12,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import androidx.preference.PreferenceManager
+import com.limelight.BuildConfig
 import com.limelight.LimeLog
 import com.limelight.binding.audio.MicrophoneButtonPreferences
 import com.limelight.binding.input.virtual_controller.OscSettingsButtonStore
@@ -3266,6 +3267,8 @@ class ConfigurationSyncManager(private val context: Context) {
         }
 
         fun isExternalSnapshotEnabled(context: Context): Boolean {
+            // 渠道包不往用户选择的文件夹写备份（可能指向云盘），自动快照只留在本机。
+            if (BuildConfig.STORE_CHANNEL) return false
             val prefs = PreferenceManager.getDefaultSharedPreferences(context)
             return prefs.getBoolean(PREF_EXTERNAL_SNAPSHOT_ENABLED, false) &&
                     !prefs.getString(PREF_EXTERNAL_SYNC_TREE_URI, null).isNullOrBlank() &&
@@ -3273,6 +3276,8 @@ class ConfigurationSyncManager(private val context: Context) {
         }
 
         fun isBackgroundSyncEnabled(context: Context): Boolean {
+            // 渠道包没有后台同步：开机、定时、变更触发的同步都从这里被挡掉，只剩用户手动导出和恢复。
+            if (BuildConfig.STORE_CHANNEL) return false
             val prefs = PreferenceManager.getDefaultSharedPreferences(context)
             return prefs.getBoolean(PREF_BACKGROUND_SYNC_ENABLED, false) &&
                     isExternalSnapshotEnabled(context)

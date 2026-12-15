@@ -14,6 +14,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
+import com.limelight.BuildConfig
 import com.limelight.LimeLog
 import com.limelight.binding.PlatformBinding
 import com.limelight.discovery.DiscoveryService
@@ -547,7 +548,8 @@ class ComputerManagerService : Service() {
     }
 
     private fun stunEnabled(): Boolean =
-        preferences.getBoolean(PreferenceConfiguration.ENABLE_STUN_PREF_STRING, false)
+        !BuildConfig.STORE_CHANNEL &&
+            preferences.getBoolean(PreferenceConfiguration.ENABLE_STUN_PREF_STRING, false)
 
     private fun invalidateStunQuery() {
         stunCache.invalidate()

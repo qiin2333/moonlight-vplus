@@ -88,7 +88,9 @@ import rikka.shizuku.Shizuku
 import com.limelight.utils.AppTheme
 import com.limelight.LimeLog
 import com.limelight.PcView
+import com.limelight.BuildConfig
 import com.limelight.R
+import com.limelight.distribution.DistributionChannel
 import com.limelight.nvstream.http.AdaptiveBitrateService
 import com.limelight.ExternalDisplayManager
 import com.limelight.TargetDisplayResolver
@@ -3730,6 +3732,8 @@ class StreamSettings : ThemedAppCompatActivity() {
                     }
 
             refreshSettingsPresentation()
+            // 渠道包的设置页调整放在最后：上面按 key 取设置项时，它们都还在。
+            if (BuildConfig.STORE_CHANNEL) DistributionChannel.applySettingsPolicy(screen)
         }
 
         private fun showEnableExternalSyncConfirmation() {
@@ -3893,6 +3897,8 @@ class StreamSettings : ThemedAppCompatActivity() {
         }
 
         private fun setupFramegenPreferences() {
+            // 渠道包没有 GitHub 登录，插帧功能依赖它，整个分类都不提供（见 StoreSettingsPolicy）。
+            if (BuildConfig.STORE_CHANNEL) return
             val prefs = PreferenceManager.getDefaultSharedPreferences(requireContext())
             DeveloperUnlockSettings.migrateLegacyPrefs(prefs)
             FramegenSettings.migrateLegacyCustomScale(prefs, getSelectedStreamWidth(prefs))
@@ -4746,6 +4752,8 @@ class StreamSettings : ThemedAppCompatActivity() {
         }
 
         private fun resumeDeveloperUnlockVerificationIfPending() {
+            // 开源版可能留下一个等待确认的 GitHub 登录请求，渠道包不能再去轮询它。
+            if (BuildConfig.STORE_CHANNEL) return
             pollDeveloperPendingDeviceCode(showPendingToast = false)
         }
 
@@ -5093,7 +5101,7 @@ class StreamSettings : ThemedAppCompatActivity() {
         )
         if (!backgroundIsCurrent(generation)) return
         val target = resolved.target
-        val guarded = PipwImages.handles(resolved)
+        val guarded = !BuildConfig.STORE_CHANNEL && PipwImages.handles(resolved)
         if (!guarded || pipwBackgroundLease?.key != resolved.cacheKey) {
             pipwBackgroundLease?.close()
             pipwBackgroundLease = null

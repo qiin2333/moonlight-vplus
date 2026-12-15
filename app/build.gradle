@@ -40,9 +40,16 @@ if (audioHapticsSdkDir.isEmpty()) {
     )
 }
 
-// 仅在存在 google-services.json 且满足条件时应用 Google Services 插件
+// 仅在存在 google-services.json 且满足条件时应用 Google Services 插件。
+// juhaokan 渠道包不集成 Firebase（见 productFlavors.juhaokan），
+// 只构建它的任务时（如 :app:assembleJuhaokanRelease）不应用这两个插件。
 def hasGoogleServicesJson = file('google-services.json').exists()
-if (hasGoogleServicesJson && (project.hasProperty('enableAnalytics') || gradle.startParameter.taskNames.any { it.contains('Release') })) {
+def requestedTaskNames = gradle.startParameter.taskNames
+def releaseTaskNames = requestedTaskNames.findAll { it.contains('Release') }
+def onlyStoreChannelReleaseTasks = !releaseTaskNames.isEmpty() &&
+        releaseTaskNames.every { it.toLowerCase().contains('juhaokan') }
+if (hasGoogleServicesJson && (project.hasProperty('enableAnalytics') ||
+        (!releaseTaskNames.isEmpty() && !onlyStoreChannelReleaseTasks))) {
     apply plugin: 'com.google.gms.google-services'
     // Crashlytics requires google-services to be applied first.
     apply plugin: 'com.google.firebase.crashlytics'
@@ -112,6 +119,9 @@ android {
         // or set GITHUB_OAUTH_CLIENT_ID in the environment.
         buildConfigField "String", "GITHUB_OAUTH_CLIENT_ID", "\"${escapeBuildConfigString(githubOAuthClientId)}\""
         buildConfigField "String", "LAN_STRICT_EASYTIER_SHA256", "\"${strictEasyTierDigest}\""
+        // true 只出现在应用商店合规渠道（juhaokan）；渠道与开源版的全部差异以它为开关，
+        // 说明见 app/src/juhaokan/README.md。
+        buildConfigField "boolean", "STORE_CHANNEL", "false"
 
         externalNativeBuild {
             ndkBuild {
@@ -175,6 +185,36 @@ android {
             dimension "root"
             buildConfigField "boolean", "ROOT_BUILD", "false"
         }
+
+        // 应用商店合规渠道包：面向聚好看等对隐私、自启动、更新方式有准入门禁的商店，
+        // 与开源版同包名、同代码，差异全部挂在 BuildConfig.STORE_CHANNEL 上。
+        // 变体名带 Juhaokan（juhaokanDebug / juhaokanRelease），开源版的变体名不变。
+        juhaokan {
+            externalNativeBuild {
+                ndkBuild {
+                    arguments "PRODUCT_FLAVOR=nonRoot"
+                }
+            }
+
+            applicationId "com.limelight"
+            dimension "root"
+            buildConfigField "boolean", "ROOT_BUILD", "false"
+            buildConfigField "boolean", "STORE_CHANNEL", "true"
+            // 渠道包不提供 GitHub 登录；即使构建环境配置了 OAuth Client ID 也不带进包里。
+            buildConfigField "String", "GITHUB_OAUTH_CLIENT_ID", "\"\""
+        }
+    }
+
+    // 开源渠道（root / nonRoot）共用、渠道包不编译的源码。
+    // juhaokan 渠道在 src/juhaokan/java 下提供同名的类替换其中的实现。
+    sourceSets {
+        root.java.srcDir 'src/openSource/java'
+        nonRoot.java.srcDir 'src/openSource/java'
+        // 渠道包基于 nonRoot：沿用它的资源覆盖（Manifest 里的差异写进了 src/juhaokan/AndroidManifest.xml）。
+        juhaokan.res.srcDir 'src/nonRoot/res'
+        // 只属于开源渠道的单元测试（用到了 Firebase 等渠道包里没有的类）
+        testRoot.java.srcDir 'src/openSource/test/java'
+        testNonRoot.java.srcDir 'src/openSource/test/java'
     }
 
     compileOptions {
@@ -402,9 +442,14 @@ dependencies {
     // BOM 版本说明: https://firebase.google.com/support/release-notes/android
     // 注意: Firebase 33.0.0+ 需要 minSdk 23，我们使用 32.8.1 保持 API 22 兼容
     // 没有 google-services.json 时 Crashlytics 仍能编译进 APK 但不会上报 (init 静默失败)
-    implementation platform(libs.firebase.bom)
-    implementation libs.firebase.analytics
-    implementation libs.firebase.crashlytics
+    // 只给开源渠道（root / nonRoot）：juhaokan 渠道包不含任何 Firebase 依赖，
+    // 对应的源码在 src/openSource/java 下。
+    rootImplementation platform(libs.firebase.bom)
+    rootImplementation libs.firebase.analytics
+    rootImplementation libs.firebase.crashlytics
+    nonRootImplementation platform(libs.firebase.bom)
+    nonRootImplementation libs.firebase.analytics
+    nonRootImplementation libs.firebase.crashlytics
 
     // Kotlin
     implementation libs.kotlin.stdlib

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 渠道包的背景图来源：去掉要访问境外图片接口的 Picsum 和 Pipw 两项 -->
+    <string-array name="background_source_names">
+        <item>@string/background_source_auto</item>
+        <item>@string/background_source_api</item>
+        <item>@string/background_source_local</item>
+        <item>@string/background_source_none</item>
+    </string-array>
+    <string-array name="background_source_values">
+        <item>auto</item>
+        <item>api</item>
+        <item>local</item>
+        <item>none</item>
+    </string-array>
+</resources>

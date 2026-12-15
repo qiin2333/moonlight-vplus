@@ -12,6 +12,7 @@ import com.limelight.computers.ComputerDatabaseManager
 import com.limelight.computers.ComputerManagerService
 import com.limelight.computers.HostRouteLauncher
 import com.limelight.computers.PairStatePreflight
+import com.limelight.distribution.DistributionChannel
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.NvApp
 import com.limelight.nvstream.http.NvHTTP
@@ -309,6 +310,7 @@ class ShortcutTrampoline : ThemedActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (!DistributionChannel.ensureLegalConsent(this)) return
 
         UiHelper.notifyNewRootView(this)
         val dbManager = ComputerDatabaseManager(this)

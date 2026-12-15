@@ -24,6 +24,7 @@ import com.bumptech.glide.request.target.CustomTarget
 import com.bumptech.glide.request.target.Target
 import com.bumptech.glide.request.transition.Transition
 import com.bumptech.glide.signature.ObjectKey
+import com.limelight.BuildConfig
 import com.limelight.ui.ThemedActivity
 import com.limelight.utils.AppTheme
 import com.limelight.unlock.HostUnlockCredentialStore
@@ -41,6 +42,7 @@ import com.limelight.networkquality.StreamNetworkTestResult
 import com.limelight.networkquality.supportsNetworkQualityProbe
 import com.limelight.computers.HostRouteLauncher
 import com.limelight.computers.currentReachableRoutes
+import com.limelight.distribution.DistributionChannel
 import com.limelight.grid.PcGridAdapter
 import com.limelight.grid.assets.DiskAssetLoader
 import com.limelight.nvstream.http.ComputerDetails
@@ -407,6 +409,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             set.start()
         }
         super.onCreate(savedInstanceState)
+        if (!DistributionChannel.ensureLegalConsent(this)) return
         ConfigurationSyncScheduler.runNow(this)
 
         easyTierController = EasyTierController(this, this, lastNonConfigurationInstance as? Long)
@@ -434,6 +437,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
 
     override fun onResume() {
         super.onResume()
+        if (DistributionChannel.isSuspended(this)) return
         UiHelper.showDecoderCrashDialog(this)
         inForeground = true
         startComputerUpdates()
@@ -979,7 +983,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         val source = resolved.source
         val target = resolved.target
         lastBackgroundSource = source
-        val guarded = PipwImages.handles(resolved)
+        val guarded = !BuildConfig.STORE_CHANNEL && PipwImages.handles(resolved)
         val hadPipwBackground = pipwBackgroundLease != null
         if (!guarded || pipwBackgroundLease?.key != resolved.cacheKey) {
             pipwBackgroundLease?.close()
@@ -1246,6 +1250,8 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
      *   is skipped (idempotent).
      */
     private fun maybeShowBackgroundSourceDialog() {
+        // 渠道包只能选不联网的背景图来源（见 BackgroundSource），没有需要用户挑选的选项。
+        if (BuildConfig.STORE_CHANNEL) return
         if (BackgroundSource.isDialogShown(this)) return
 
         // Running current() also runs the legacy migration once, so after this
@@ -1380,8 +1386,9 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
      * random-image endpoints can return a different wallpaper for the same URL.
      */
     private fun saveResolvedBackground(resolved: BackgroundSource.ResolvedTarget) {
-        val snapshot = if (PipwImages.handles(resolved)) pipwBackgroundLease?.retainReady() else null
-        if (PipwImages.handles(resolved) && snapshot == null) {
+        val guarded = !BuildConfig.STORE_CHANNEL && PipwImages.handles(resolved)
+        val snapshot = if (guarded) pipwBackgroundLease?.retainReady() else null
+        if (guarded && snapshot == null) {
             showToast(getString(R.string.image_not_loaded_please_retry))
             return
         }

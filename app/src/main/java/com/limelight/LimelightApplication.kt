@@ -1,9 +1,7 @@
 package com.limelight
 
 import android.app.Application
-import android.util.Log
-
-import com.google.firebase.FirebaseApp
+import com.limelight.distribution.DistributionChannel
 import com.limelight.utils.AppTheme
 import com.limelight.binding.crypto.AndroidCryptoProvider
 import com.limelight.crash.CrashReporter
@@ -13,9 +11,10 @@ import com.limelight.utils.ConfigurationSyncScheduler
  * Custom Application that wires up crash diagnostics as early as possible.
  *
  * Firebase 自动初始化已通过 AndroidManifest.xml 中 `tools:node="remove"` 禁用
- * FirebaseInitProvider（issue #310）。改为在此处用 try-catch 手动初始化，
- * 防止无 GMS 框架的 ROM（峰米投影仪 / 国产盒子 / 车机）在 Application.onCreate
- * 之前因 ContentProvider 自动初始化触发 SecurityException 导致 app 闪退。
+ * FirebaseInitProvider（issue #310）。开源版改为在 [DistributionChannel.onApplicationCreate]
+ * 里用 try-catch 手动初始化，防止无 GMS 框架的 ROM（峰米投影仪 / 国产盒子 / 车机）在
+ * Application.onCreate 之前因 ContentProvider 自动初始化触发 SecurityException 导致
+ * app 闪退。
  *
  * 有 google-services.json 且 GMS 可用的设备：手动 initializeApp 成功，
  * Crashlytics + Analytics 正常工作。
@@ -23,31 +22,23 @@ import com.limelight.utils.ConfigurationSyncScheduler
  * 无 GMS 或缺失配置的设备：initializeApp 抛异常被吞，AnalyticsManager / Crashlytics
  * 调用全部静默失败（这些类内部都已包了 try-catch + 空指针守卫）。本地崩溃文件
  * 上报路径仍然有效。
+ *
+ * 应用商店渠道包（BuildConfig.STORE_CHANNEL）不集成 Firebase，用户同意《隐私政策》
+ * 之前也不做任何初始化；两个版本的差异见 `app/src/juhaokan/README.md`。
  */
 class LimelightApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
         AppTheme.applyStoredAppTheme(this)
-        initializeFirebaseSafely()
+        DistributionChannel.onApplicationCreate(this)
+        if (BuildConfig.STORE_CHANNEL) {
+            // 渠道包到这里为止，其余初始化等用户同意《隐私政策》之后再做。
+            return
+        }
         CrashReporter.install(this)
         ConfigurationSyncScheduler.runNow(this)
         warmUpClientCertificate()
-    }
-
-    /**
-     * 手动初始化 Firebase，捕获无 GMS 设备上的 SecurityException 等异常。
-     *
-     * 必须在 CrashReporter.install 之前调用，让 Crashlytics 的 UncaughtExceptionHandler
-     * 有机会安装；CrashReporter 会链式接在它后面。
-     */
-    private fun initializeFirebaseSafely() {
-        try {
-            FirebaseApp.initializeApp(this)
-        } catch (t: Throwable) {
-            // 无 GMS / 缺 google-services.json / 系统权限异常等：静默降级
-            Log.w(TAG, "Firebase init skipped: ${t.javaClass.simpleName}: ${t.message}")
-        }
     }
 
     /**
@@ -65,7 +56,7 @@ class LimelightApplication : Application() {
      * - 避免拉起 CoroutineScope / Dispatchers 体系，减少冷启动模块加载
      * - 显式 `MIN_PRIORITY` 让出 CPU 给 UI 线程的首帧绘制
      */
-    private fun warmUpClientCertificate() {
+    internal fun warmUpClientCertificate() {
         Thread({
             try {
                 AndroidCryptoProvider(this).getClientCertificate()
@@ -78,9 +69,5 @@ class LimelightApplication : Application() {
             isDaemon = true
             start()
         }
-    }
-
-    companion object {
-        private const val TAG = "LimelightApp"
     }
 }
