@@ -15,4 +15,7 @@
     <!-- 阅读页标题 -->
     <string name="legal_doc_user_agreement">Moonlight V+ User Agreement</string>
     <string name="legal_doc_privacy_policy">Moonlight V+ Privacy Policy</string>
+
+    <!-- 渠道包没有王冠 Store，也就没有投稿：页面说明里不再提投稿 -->
+    <string name="crown_store_my_summary">Manage profiles and import packages.</string>
 </resources>

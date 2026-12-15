@@ -195,12 +195,11 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
     private data class CrownTabItem(val tab: CrownTab, val labelRes: Int, val iconRes: Int)
 
     // 渠道包没有 GitHub 登录，依赖它的王冠 Store（在线配置市场和投稿）不提供，只剩“我的”。
-    private val crownTabItems = buildList {
-        if (!BuildConfig.STORE_CHANNEL) {
-            add(CrownTabItem(CrownTab.STORE, R.string.crown_store_tab_store, R.drawable.phc_crown))
-        }
-        add(CrownTabItem(CrownTab.MINE, R.string.crown_store_tab_mine, R.drawable.phc_list))
-    }
+    private val crownTabItems = listOfNotNull(
+        if (BuildConfig.STORE_CHANNEL) null
+        else CrownTabItem(CrownTab.STORE, R.string.crown_store_tab_store, R.drawable.phc_crown),
+        CrownTabItem(CrownTab.MINE, R.string.crown_store_tab_mine, R.drawable.phc_list)
+    )
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val helper: SuperConfigDatabaseHelper by lazy { SuperConfigDatabaseHelper(this) }
