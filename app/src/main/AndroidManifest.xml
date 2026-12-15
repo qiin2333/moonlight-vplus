@@ -138,11 +138,13 @@
             系统级权限），在无 GMS 框架的 ROM（峰米投影仪 / 国产盒子 / 车机等）上
             抛 SecurityException 导致 app 启动闪退。改为在 LimelightApplication.onCreate
             中用 try-catch 包装手动调用 FirebaseApp.initializeApp()。
+            juhaokan 渠道不依赖 Firebase，这个类在那里不存在，所以对 lint 关掉 MissingClass。
         -->
         <provider
             android:name="com.google.firebase.provider.FirebaseInitProvider"
             android:authorities="${applicationId}.firebaseinitprovider"
-            tools:node="remove" />
+            tools:node="remove"
+            tools:ignore="MissingClass" />
 
         <!-- FileProvider for APK installation -->
         <provider

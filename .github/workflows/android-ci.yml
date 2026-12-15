@@ -110,6 +110,15 @@ jobs:
           GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
         run: ./gradlew :app:lintNonRootDebug :app:lintJuhaokanDebug --stacktrace
 
+      # Gradle 只打印第一个 lint 错误；失败时把完整报告留下来，否则要本地重跑才能看到其余的。
+      - name: Upload lint report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-report-${{ github.run_attempt }}
+          path: app/build/reports/lint-results-*.xml
+          if-no-files-found: ignore
+
       - name: Save Gradle caches
         if: github.ref == 'refs/heads/master'
         continue-on-error: true
