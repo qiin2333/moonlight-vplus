@@ -225,6 +225,8 @@ class StreamSettings : ThemedAppCompatActivity() {
                 "category_advanced_features" -> R.drawable.phc_lightning   // 性能与流畅度
                 "category_framegen_settings" -> R.drawable.phc_video_camera
                 "category_help" -> R.drawable.phc_info
+                // 只在应用商店渠道里存在，见 StoreSettingsPolicy
+                "category_legal" -> R.drawable.ic_lock
                 else -> R.drawable.phc_list
             }
         }
@@ -3733,7 +3735,11 @@ class StreamSettings : ThemedAppCompatActivity() {
 
             refreshSettingsPresentation()
             // 渠道包的设置页调整放在最后：上面按 key 取设置项时，它们都还在。
-            if (BuildConfig.STORE_CHANNEL) DistributionChannel.applySettingsPolicy(screen)
+            // 调整会增删顶层分类，之后要按调整后的设置树重建一次侧栏分类列表。
+            if (BuildConfig.STORE_CHANNEL) {
+                DistributionChannel.applySettingsPolicy(screen)
+                rebuildCategoryList()
+            }
         }
 
         private fun showEnableExternalSyncConfirmation() {

@@ -8,7 +8,10 @@
 
     <!-- 应用内更新：更新统一由应用商店分发 -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />
-    <uses-permission android:name="android.permission.INSTALL_PACKAGES" tools:node="remove" />
+    <uses-permission
+        android:name="android.permission.INSTALL_PACKAGES"
+        tools:node="remove"
+        tools:ignore="ProtectedPermissions" />
 
     <!-- 开机自启、更新后自启：渠道包没有任何开机后的后台行为 -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
@@ -17,11 +20,12 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <!-- 与 nonRoot 渠道一致的应用名称（src/nonRoot/AndroidManifest.xml） -->
-    <!-- appComponentFactory：同意《隐私政策》之前把其他页面换成空壳（Android 9 及以上），见 StoreComponentFactory -->
+    <!-- appComponentFactory：同意《隐私政策》之前把其他页面换成空壳，Android 9 起系统才认这个属性，更早的系统直接忽略 -->
     <application
         android:label="Moonlight V+"
         android:appComponentFactory="com.limelight.distribution.StoreComponentFactory"
-        tools:replace="android:appComponentFactory">
+        tools:replace="android:appComponentFactory"
+        tools:targetApi="28">
         <receiver
             android:name=".utils.UpdateDownloadReceiver"
             tools:node="remove" />

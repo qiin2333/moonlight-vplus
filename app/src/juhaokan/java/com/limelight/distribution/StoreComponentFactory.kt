@@ -17,7 +17,7 @@ import com.limelight.legal.ConsentPlaceholderActivity
  * [DistributionChannel] 里的入口检查和生命周期兜底。
  */
 @SuppressLint("RestrictedApi")
-@RequiresApi(29)
+@RequiresApi(28)
 class StoreComponentFactory : CoreComponentFactory() {
     override fun instantiateActivity(cl: ClassLoader, className: String, intent: Intent?): Activity {
         if (DistributionChannel.allowsActivity(className)) {

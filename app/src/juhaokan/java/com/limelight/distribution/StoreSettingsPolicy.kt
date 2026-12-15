@@ -79,13 +79,14 @@ internal object StoreSettingsPolicy {
             layoutResource = R.layout.preference_category_material
             order = LEGAL_CATEGORY_ORDER
         }
+        // 先挂到设置树再放条目：分类没有挂上去之前没有 PreferenceManager，往里加条目会空指针。
+        screen.addPreference(category)
         category.addPreference(
             legalEntry(context, PRIVACY_POLICY_ENTRY_KEY, R.string.legal_privacy_policy, LegalDocument.PRIVACY_POLICY)
         )
         category.addPreference(
             legalEntry(context, USER_AGREEMENT_ENTRY_KEY, R.string.legal_user_agreement, LegalDocument.USER_AGREEMENT)
         )
-        screen.addPreference(category)
     }
 
     private fun legalEntry(

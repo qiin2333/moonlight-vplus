@@ -130,6 +130,8 @@ class ConsentActivity : ThemedActivity() {
             minHeight = dp(44)
             setPaddingRelative(dp(8), dp(8), dp(8), dp(8))
             isFocusable = true
+            // 触摸模式下普通控件拿不到焦点；电视只靠遥控器操作，没有焦点就没有任何提示，所以电视上例外
+            isFocusableInTouchMode = UiHelper.isTvDevice(context)
             background = ContextCompat.getDrawable(context, R.drawable.legal_document_link_bg)
             setOnClickListener { LegalDocumentActivity.open(context, document) }
         }
