@@ -113,6 +113,9 @@ class ConsentActivity : ThemedActivity() {
             .setNegativeButton(R.string.legal_consent_decline) { _, _ -> decline() }
             .setCancelable(false)
             .create()
+        // 系统到显示时才创建按钮，而下面为了排焦点顺序会换掉“同意”按钮的 id，
+        // 所以按钮栏按这个引用去找，不能按 android.R.id.button1。
+        scrollableContent.agreeButton = { dialog.getButton(DialogInterface.BUTTON_POSITIVE) }
         dialog.setOnShowListener {
             // 显示之后才能套用样式：它要动弹窗的窗口装饰，Android 5 上在显示之前动，弹窗自己装内容时会崩。
             AppDialogStyler.apply(dialog, this)
@@ -144,7 +147,9 @@ class ConsentActivity : ThemedActivity() {
      */
     private inner class BodyView(context: Context) : ScrollView(context) {
         private var buttonPanel: View? = null
-        private var lookedUpButtonPanel = false
+
+        /** 系统的“同意”按钮，弹窗显示之后才有。 */
+        var agreeButton: (() -> View?)? = null
 
         override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
             super.onLayout(changed, left, top, right, bottom)
@@ -165,13 +170,12 @@ class ConsentActivity : ThemedActivity() {
 
         /**
          * 按钮栏是弹窗总面板下、装着“同意”按钮的那一块。系统弹窗内部各块没有公开的资源 id，
-         * 只能按结构找：正文 → 自定义内容的容器 → 正文面板 → 总面板。找不到就不做调整。
+         * 只能按结构找：从“同意”按钮往上，总面板的直接子视图就是它。找不到就不做调整。
          */
         private fun findButtonPanel(): View? {
-            if (!lookedUpButtonPanel) {
-                lookedUpButtonPanel = true
-                val panel = parent?.parent?.parent
-                var candidate = rootView.findViewById<View>(android.R.id.button1)
+            val panel = parent?.parent?.parent ?: return null
+            if (buttonPanel == null) {
+                var candidate = agreeButton?.invoke()
                 while (candidate != null && candidate.parent !== panel) {
                     candidate = candidate.parent as? View
                 }
