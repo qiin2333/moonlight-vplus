@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="settings_search_alias_wallpaper">
+        <item>وێنەی پاشبنەما</item>
+    </string-array>
+    <string-array name="settings_search_alias_motion">
+        <item>جیرۆسکۆپ</item>
+        <item>کۆنترۆڵی جوڵە</item>
+    </string-array>
+    <string-array name="settings_search_alias_on_screen_keyboard">
+        <item>ڕێگەی نووسین</item>
+        <item>تەختەکلیلی مەجازی</item>
+        <item>تەختەکلیلی نەرمەکاڵا</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer">
+        <item>نیشاندەر</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer_speed">
+        <item>خێرایی ماوس</item>
+    </string-array>
+    <string-array name="settings_search_alias_bitrate">
+        <item>ڕێژەی بیت</item>
+    </string-array>
+    <string-array name="settings_search_alias_resolution">
+        <item>نوارە ڕەشەکان</item>
+    </string-array>
+    <string-array name="settings_search_alias_external_display">
+        <item>شاشەی دووەم</item>
+        <item>پیشاندانی دووەم</item>
+    </string-array>
+    <string-array name="settings_search_alias_vibration">
+        <item>لەرزە</item>
+        <item>لەرینەوە</item>
+    </string-array>
+    <string-array name="settings_search_alias_clipboard">
+        <item>لەبەرگرتنەوە و لکاندن</item>
+    </string-array>
+    <string-array name="settings_search_alias_speakers">
+        <item>بڵندگۆکان</item>
+    </string-array>
+</resources>

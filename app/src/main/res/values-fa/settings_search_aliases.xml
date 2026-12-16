@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="settings_search_alias_wallpaper">
+        <item>تصویر پس‌زمینه</item>
+    </string-array>
+    <string-array name="settings_search_alias_motion">
+        <item>ژیروسکوپ</item>
+        <item>کنترل حرکتی</item>
+    </string-array>
+    <string-array name="settings_search_alias_on_screen_keyboard">
+        <item>روش ورودی</item>
+        <item>صفحه‌کلید مجازی</item>
+        <item>صفحه‌کلید نرم‌افزاری</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer">
+        <item>نشانگر</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer_speed">
+        <item>سرعت ماوس</item>
+    </string-array>
+    <string-array name="settings_search_alias_bitrate">
+        <item>نرخ بیت</item>
+    </string-array>
+    <string-array name="settings_search_alias_resolution">
+        <item>نوارهای سیاه</item>
+    </string-array>
+    <string-array name="settings_search_alias_external_display">
+        <item>نمایشگر دوم</item>
+        <item>نمایشگر ثانویه</item>
+    </string-array>
+    <string-array name="settings_search_alias_vibration">
+        <item>لرزش</item>
+        <item>لرزاننده</item>
+    </string-array>
+    <string-array name="settings_search_alias_clipboard">
+        <item>کپی و چسباندن</item>
+    </string-array>
+    <string-array name="settings_search_alias_speakers">
+        <item>بلندگوها</item>
+    </string-array>
+</resources>

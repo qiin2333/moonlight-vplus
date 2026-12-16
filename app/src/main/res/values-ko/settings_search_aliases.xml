@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="settings_search_alias_wallpaper">
+        <item>배경화면</item>
+    </string-array>
+    <string-array name="settings_search_alias_motion">
+        <item>자이로</item>
+        <item>모션 컨트롤</item>
+    </string-array>
+    <string-array name="settings_search_alias_on_screen_keyboard">
+        <item>입력 방법</item>
+        <item>가상 키보드</item>
+        <item>소프트 키보드</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer">
+        <item>커서</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer_speed">
+        <item>마우스 속도</item>
+    </string-array>
+    <string-array name="settings_search_alias_bitrate">
+        <item>비트 전송률</item>
+    </string-array>
+    <string-array name="settings_search_alias_resolution">
+        <item>검은 띠</item>
+    </string-array>
+    <string-array name="settings_search_alias_external_display">
+        <item>두 번째 화면</item>
+        <item>보조 디스플레이</item>
+    </string-array>
+    <string-array name="settings_search_alias_vibration">
+        <item>진동</item>
+        <item>럼블</item>
+    </string-array>
+    <string-array name="settings_search_alias_clipboard">
+        <item>복사 및 붙여넣기</item>
+    </string-array>
+    <string-array name="settings_search_alias_speakers">
+        <item>스피커</item>
+    </string-array>
+</resources>

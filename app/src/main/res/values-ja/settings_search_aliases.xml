@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="settings_search_alias_wallpaper">
+        <item>壁紙</item>
+    </string-array>
+    <string-array name="settings_search_alias_motion">
+        <item>ジャイロ</item>
+        <item>モーションコントロール</item>
+    </string-array>
+    <string-array name="settings_search_alias_on_screen_keyboard">
+        <item>入力方法</item>
+        <item>仮想キーボード</item>
+        <item>ソフトキーボード</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer">
+        <item>カーソル</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer_speed">
+        <item>マウス速度</item>
+    </string-array>
+    <string-array name="settings_search_alias_bitrate">
+        <item>ビットレート</item>
+    </string-array>
+    <string-array name="settings_search_alias_resolution">
+        <item>黒帯</item>
+    </string-array>
+    <string-array name="settings_search_alias_external_display">
+        <item>セカンドスクリーン</item>
+        <item>サブディスプレイ</item>
+    </string-array>
+    <string-array name="settings_search_alias_vibration">
+        <item>振動</item>
+        <item>ランブル</item>
+    </string-array>
+    <string-array name="settings_search_alias_clipboard">
+        <item>コピーと貼り付け</item>
+    </string-array>
+    <string-array name="settings_search_alias_speakers">
+        <item>スピーカー</item>
+    </string-array>
+</resources>

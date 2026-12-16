@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="settings_search_alias_wallpaper">
+        <item>ταπετσαρία</item>
+    </string-array>
+    <string-array name="settings_search_alias_motion">
+        <item>γυροσκόπιο</item>
+        <item>έλεγχος κίνησης</item>
+    </string-array>
+    <string-array name="settings_search_alias_on_screen_keyboard">
+        <item>μέθοδος εισαγωγής</item>
+        <item>εικονικό πληκτρολόγιο</item>
+        <item>πληκτρολόγιο οθόνης</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer">
+        <item>δρομέας</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer_speed">
+        <item>ταχύτητα ποντικιού</item>
+    </string-array>
+    <string-array name="settings_search_alias_bitrate">
+        <item>ρυθμός bit</item>
+    </string-array>
+    <string-array name="settings_search_alias_resolution">
+        <item>μαύρες μπάρες</item>
+    </string-array>
+    <string-array name="settings_search_alias_external_display">
+        <item>δεύτερη οθόνη</item>
+        <item>δευτερεύουσα οθόνη</item>
+    </string-array>
+    <string-array name="settings_search_alias_vibration">
+        <item>δόνηση</item>
+        <item>αντίδραση δόνησης</item>
+    </string-array>
+    <string-array name="settings_search_alias_clipboard">
+        <item>αντιγραφή και επικόλληση</item>
+    </string-array>
+    <string-array name="settings_search_alias_speakers">
+        <item>ηχεία</item>
+    </string-array>
+</resources>

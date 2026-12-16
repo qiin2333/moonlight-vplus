@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="settings_search_alias_wallpaper">
+        <item>hình nền</item>
+    </string-array>
+    <string-array name="settings_search_alias_motion">
+        <item>con quay hồi chuyển</item>
+        <item>điều khiển chuyển động</item>
+    </string-array>
+    <string-array name="settings_search_alias_on_screen_keyboard">
+        <item>phương thức nhập</item>
+        <item>bàn phím ảo</item>
+        <item>bàn phím màn hình</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer">
+        <item>con trỏ</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer_speed">
+        <item>tốc độ chuột</item>
+    </string-array>
+    <string-array name="settings_search_alias_bitrate">
+        <item>tốc độ bit</item>
+    </string-array>
+    <string-array name="settings_search_alias_resolution">
+        <item>dải đen</item>
+    </string-array>
+    <string-array name="settings_search_alias_external_display">
+        <item>màn hình thứ hai</item>
+        <item>màn hình phụ</item>
+    </string-array>
+    <string-array name="settings_search_alias_vibration">
+        <item>rung</item>
+        <item>phản hồi rung</item>
+    </string-array>
+    <string-array name="settings_search_alias_clipboard">
+        <item>sao chép và dán</item>
+    </string-array>
+    <string-array name="settings_search_alias_speakers">
+        <item>loa</item>
+    </string-array>
+</resources>

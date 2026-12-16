@@ -23,6 +23,9 @@ class SettingsSearchAliasesTest {
             Locale.SIMPLIFIED_CHINESE to "壁纸",
             Locale.TRADITIONAL_CHINESE to "桌布",
             Locale.ENGLISH to "Wallpaper",
+            Locale.GERMAN to "Hintergrundbild",
+            Locale.JAPANESE to "壁紙",
+            Locale.RUSSIAN to "обои",
         )) {
             withSearch(locale) { search ->
                 assertEquals(setOf("background_source"), search(query))
