@@ -567,11 +567,11 @@ class TouchInputHandler(private val game: Game) {
                 }
                 // Existing owners (DS5/manual pan/zoom/controller editor) keep their input.
                 // Once claimed, a three-finger gesture consumes its entire tail even if settings change.
-                // The keyboard shortcut keeps the finger-count setting: enhanced touch taps the
-                // configured count, the other touch modes keep three fingers or more.
+                // Enhanced touch keeps the configured minimum for the keyboard shortcut.
+                // Compatibility touch and the touchscreen trackpad use a minimum of three.
                 val keyboardTapFingers = game.prefConfig.nativeTouchFingersToToggleKeyboard
                     .takeIf { it > 0 }
-                    ?.let { if (enhancedTouchRouteOwner.ownsContinuation()) it..it else 3..Int.MAX_VALUE }
+                    ?.let { (if (enhancedTouchRouteOwner.ownsContinuation()) it else 3)..Int.MAX_VALUE }
                 if (threeFingerPanZoom.handle(
                         event,
                         enabled = game.prefConfig.enableThreeFingerPanZoom &&
