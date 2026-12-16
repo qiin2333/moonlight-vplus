@@ -438,6 +438,7 @@
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Antal fingrar för tangentbordsgester</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minsta antal samtidiga fingrar i förbättrat pekläge. Kompatibel pekning och pekplatteläge använder alltid tre eller fler fingrar.</string>
     <string name="game_menu_external_mouse_desktop_summary">På: musen känns direktare. Stäng av för spel som styr kameran. Genväg: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Skapare: %1$s</string>
     <string name="game_menu_enable_three_finger_pan_zoom">Panorera och zooma med tre fingrar</string>
     <string name="toast_three_finger_pan_zoom_disabled">Panorering/zoom med tre fingrar avstängd</string>
     <string name="toast_three_finger_pan_zoom_enabled">Panorering/zoom med tre fingrar påslagen</string>

@@ -410,6 +410,7 @@
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Ujjak száma a billentyűzet-gesztushoz</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimális egyidejű ujjak száma továbbfejlesztett érintés módban. A kompatibilis érintés és az érintőpad mód mindig három vagy több ujjat használ.</string>
     <string name="game_menu_external_mouse_desktop_summary">Bekapcsolva az egér közvetlenebb. Kapcsold ki a kamerát irányító játékokban. Gyorsbillentyű: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Szerző: %1$s</string>
     <string name="game_menu_enable_three_finger_pan_zoom">Panorámázás és nagyítás három ujjal</string>
     <string name="toast_three_finger_pan_zoom_disabled">A háromujjas panorámázás/nagyítás kikapcsolva</string>
     <string name="toast_three_finger_pan_zoom_enabled">A háromujjas panorámázás/nagyítás bekapcsolva</string>

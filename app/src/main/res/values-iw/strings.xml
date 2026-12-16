@@ -319,6 +319,7 @@
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">מספר האצבעות המינימלי בו-זמנית במצב מגע משופר. מצבי מגע תואם ומשטח מגע משתמשים תמיד בשלוש אצבעות או יותר.</string>
     <string name="summary_checkbox_absolute_mouse_mode">כשמופעל: העכבר ישיר יותר. כבו במשחקים ששולטים במצלמה. קיצור דרך: Ctrl+Alt+Shift+M</string>
     <string name="game_menu_external_mouse_desktop_summary">כשמופעל: העכבר ישיר יותר. כבו במשחקים ששולטים במצלמה. קיצור דרך: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">יוצר: %1$s</string>
     <string name="game_menu_enable_three_finger_pan_zoom">הזזה והגדלה בשלוש אצבעות</string>
     <string name="toast_three_finger_pan_zoom_disabled">הזזה/הגדלה בשלוש אצבעות כבויה</string>
     <string name="toast_three_finger_pan_zoom_enabled">הזזה/הגדלה בשלוש אצבעות פעילה</string>

@@ -101,7 +101,21 @@ jobs:
           python3 scripts/generate_accent_variants.py --check
 
       - name: Run lint
+        # 配置缓存条目里有配置阶段读到的值（GITHUB_OAUTH_CLIENT_ID、google-services 的客户端配置），而 Actions
+        # cache 里保存的条目任何能跑本仓库工作流的分支都能拉到，包括 fork 的 PR。Gradle 默认用 runner 本机的
+        # keystore 加密，换一台机器就解不开，所以跨 run 复用需要同一个 base64 密钥。密钥只给真正跑 Gradle
+        # 且参与复用的步骤，fork 的 PR 拿不到 secret，日志里会被打码；泄露时换一个密钥即可让旧条目作废。
+        # 仓库没配这个 secret 时为空，Gradle 视为未设置，退回本机 keystore，只是不复用。
+        env:
+          GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
         run: ./gradlew :app:lintNonRootDebug --stacktrace
+
+      - name: Save Gradle caches
+        if: github.ref == 'refs/heads/master'
+        continue-on-error: true
+        uses: ./.github/actions/save-android-build-cache
+        with:
+          cache-scope: test
 
   debug:
     name: Debug APK and unit tests
@@ -121,6 +135,8 @@ jobs:
           cache-scope: build
 
       - name: Run unit tests, compile instrumentation tests and build the Debug APK
+        env:
+          GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
         run: >-
           ./gradlew :app:testNonRootDebugUnitTest :app:compileNonRootDebugAndroidTestKotlin
           :app:assembleNonRootDebug --continue --stacktrace
@@ -146,11 +162,19 @@ jobs:
         with:
           name: app-nonroot-debug-apk
           overwrite: true
+          compression-level: 0
           path: |
             app/build/outputs/apk/nonRoot/debug/*.apk
 
       - name: Test release versioning
         run: bash .github/release/test.sh
+
+      - name: Save Gradle caches
+        if: github.ref == 'refs/heads/master'
+        continue-on-error: true
+        uses: ./.github/actions/save-android-build-cache
+        with:
+          cache-scope: build
 
   release_validation:
     name: Build Release APK
@@ -172,6 +196,8 @@ jobs:
         run: python3 .github/release/strict_easytier.py stage "$RUNNER_TEMP/strict-easytier" "$GITHUB_ENV"
 
       - name: Build NonRoot Release validation APK
+        env:
+          GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
         run: ./gradlew :app:assembleNonRootRelease --stacktrace
 
       - name: Check packaged strict EasyTier JNI
@@ -181,7 +207,12 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: app-nonroot-release-validation-apk
+          compression-level: 0
           path: app/build/outputs/apk/nonRoot/release/*.apk
+
+      # This scope only restores: a manual run on master would otherwise save a 4 GB build cache entry that
+      # evicts the build and test lineages from the 10 GB quota (observed on the first manual run), and the
+      # pull requests that run this job never had a lineage of their own.
 
   test:
     name: lint-and-tests
@@ -210,6 +241,33 @@ jobs:
         run: |
           [[ "$RELEASE" == "$EXPECTED_RELEASE" ]]
           [[ "$DEBUG" == success || ( "$REUSED" == true && "$DEBUG" == skipped ) ]]
+
+  # The Gradle caches that lint and debug saved above are the lineage every later run restores from. The
+  # repository cache quota is 10 GB and one build cache entry is 3.7 GB, so the superseded entries have to go
+  # (scripts/ci/prune-action-caches.sh); the old workflow saved a new generation on every master push and
+  # never deleted one. The job waits for every job that saves a cache, release validation included (a manual
+  # run on master), so that it prunes after the last save instead of before it. Runs after this job can still
+  # fail without affecting the required checks.
+  prune_caches:
+    name: Prune action caches
+    needs: [lint, debug, release_validation]
+    if: ${{ !cancelled() && github.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: scripts/ci
+          persist-credentials: false
+
+      - name: Delete superseded cache entries
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci/prune-action-caches.sh
 
   # ===== 发版（仅 tag）：test + build 都通过后，打签名包并发布 Release =====
   release:

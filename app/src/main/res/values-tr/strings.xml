@@ -352,6 +352,7 @@
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Klavye hareketi parmak sayısı</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Gelişmiş dokunma modunda gereken en az eşzamanlı parmak sayısı. Uyumluluk dokunma ve dokunmatik yüzey modları her zaman üç veya daha fazla parmak kullanır.</string>
     <string name="game_menu_external_mouse_desktop_summary">Açık: fare daha doğrudan. Kamerayı yönlendiren oyunlarda kapatın. Kısayol: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Oluşturan: %1$s</string>
     <string name="game_menu_enable_three_finger_pan_zoom">Üç parmakla kaydırma ve yakınlaştırma</string>
     <string name="toast_three_finger_pan_zoom_disabled">Üç parmak kaydırma/yakınlaştırma kapalı</string>
     <string name="toast_three_finger_pan_zoom_enabled">Üç parmak kaydırma/yakınlaştırma açık</string>

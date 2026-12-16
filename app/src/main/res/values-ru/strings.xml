@@ -409,6 +409,15 @@
     <string name="controller_diag_remaining_time">Осталось %1$s</string>
     <string name="controller_diag_tab_buttons">Кнопки</string>
     <string name="controller_diag_tab_visual">Схема</string>
+    <string name="controller_diag_visual_idle_hint">Начните тест для ввода</string>
+    <string name="controller_diag_visual_hud_title">СХЕМА</string>
+    <string name="controller_diag_visual_status_idle">ОЖИДАНИЕ</string>
+    <string name="controller_diag_visual_status_linking">ПОДКЛЮЧЕНИЕ</string>
+    <string name="controller_diag_visual_status_live">ПРИЁМ</string>
+    <string name="controller_diag_visual_status_live_path">ПРИЁМ · %1$s</string>
+    <string name="controller_diag_visual_status_releasing">ОСВОБОЖДЕНИЕ</string>
+    <string name="controller_diag_visual_path_system">СИСТЕМА</string>
+    <string name="controller_diag_visual_path_usb">USB</string>
     <string name="controller_diag_tab_shortcuts">Сочетания</string>
     <string name="controller_diag_current_pressed">Сейчас нажаты</string>
     <string name="controller_diag_no_buttons_pressed">Нет нажатых кнопок</string>

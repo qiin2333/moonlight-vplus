@@ -439,6 +439,7 @@
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Liczba palców dla gestu klawiatury</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimalna liczba jednoczesnych palców w ulepszonym trybie dotyku. Tryb zgodnego dotyku i panel dotykowy zawsze używają trzech lub więcej palców.</string>
     <string name="game_menu_external_mouse_desktop_summary">Wł.: mysz jest bardziej bezpośrednia. Wyłącz w grach sterujących kamerą. Skrót: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Autor: %1$s</string>
     <string name="game_menu_enable_three_finger_pan_zoom">Przesuwanie i powiększanie trzema palcami</string>
     <string name="toast_three_finger_pan_zoom_disabled">Przesuwanie/powiększanie trzema palcami wyłączone</string>
     <string name="toast_three_finger_pan_zoom_enabled">Przesuwanie/powiększanie trzema palcami włączone</string>

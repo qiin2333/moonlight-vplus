@@ -922,7 +922,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
             override fun onExternalDisplayDisconnected() {
                 externalStreamView = null
-                updateControllerMouseWindowFocus()
+                updateControllerWindowFocus()
                 externalCaptureProviderReady = false
                 LimeLog.info("External display disconnected, cleared externalStreamView")
                 retargetTouchContexts(this@Game.streamView)
@@ -936,7 +936,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
             override fun onStreamViewReady(streamView: StreamView) {
                 externalStreamView = streamView
-                updateControllerMouseWindowFocus()
+                updateControllerWindowFocus()
                 retargetTouchContexts(streamView)
                 setupStreamViewListeners(streamView)
                 inputCaptureProvider.disableCapture()
@@ -957,7 +957,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
             override fun onExternalDisplayWindowFocusChanged(hasFocus: Boolean) {
                 if (externalStreamView != null) {
-                    updateControllerMouseWindowFocus()
+                    updateControllerWindowFocus()
                     inputCaptureProvider.onWindowFocusChanged(hasFocus)
                 }
             }
@@ -1176,7 +1176,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             onStartWheelAction = ::runStartWheelAction,
             onControllerMouseMode = ::showControllerMouseModeFeedback
         )
-        updateControllerMouseWindowFocus()
+        updateControllerWindowFocus()
         virtualController?.rebindControllerHandler(controllerHandler)
         if (crownInputDialog?.isShowing == true) controllerHandler.onExternalGameMenuOpened()
         // Re-arm the persisted gyro assistant; a physical gamepad that shows up later
@@ -1832,7 +1832,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             if (connected) audioVibrationService?.resumeAfterForeground()
         }
         streamInForeground = true
-        updateControllerMouseWindowFocus()
+        updateControllerWindowFocus()
         hostUnlockController?.onStreamForegroundChanged(true)
         Dialog.setVisibilityListener { updateKeyboardInterception() }
         KeyboardAccessibilityService.connectionListener = keyboardAccessibilityConnectionListener
@@ -2136,7 +2136,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        updateControllerMouseWindowFocus()
+        updateControllerWindowFocus()
         if (::controllerMouseHud.isInitialized) controllerMouseHud.onWindowFocusChanged(hasFocus)
         resetVirtualKeyboardInput()
         reconcileAbsoluteMouseLock()
@@ -2348,23 +2348,21 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         activeGameMenu?.isShowing() == true || Dialog.hasVisibleDialog() ||
             crownConfigHasFocus || crownInputDialog?.isShowing == true || hostUnlockController?.isOverlayVisible == true
 
-    private fun updateControllerMouseWindowFocus(overlayVisible: Boolean = hasLocalInputOverlay()) {
+    private fun updateControllerWindowFocus(overlayVisible: Boolean = hasLocalInputOverlay()) {
         if (!::controllerHandler.isInitialized) return
         val focusedExternalView = externalStreamView?.takeIf { it.hasWindowFocus() }
-        val acceptsInput = streamInForeground && !overlayVisible
-        controllerHandler.onControllerMouseWindowFocusChanged(
-            acceptsInput && (hasWindowFocus() || focusedExternalView != null),
-        )
+        val focused = streamInForeground && (hasWindowFocus() || focusedExternalView != null)
+        controllerHandler.onControllerWindowFocusChanged(focused, overlayVisible)
         // A menu may have owned focus when the guide was requested. If input returns to the
         // presentation, deliver the confirmation there instead of waiting for the phone window.
-        if (acceptsInput && focusedExternalView != null && controllerMouseHud.takePendingGuide()) {
+        if (focused && !overlayVisible && focusedExternalView != null && controllerMouseHud.takePendingGuide()) {
             showControllerMouseToast(true, focusedExternalView.context)
         }
     }
 
     private fun updateKeyboardInterception() {
         val overlayVisible = hasLocalInputOverlay()
-        updateControllerMouseWindowFocus(overlayVisible)
+        updateControllerWindowFocus(overlayVisible)
         val intercepting = streamInForeground && !overlayVisible
         streamAcceptsPointer = intercepting
         reconcileAbsoluteMouseLock()

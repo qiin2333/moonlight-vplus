@@ -30,9 +30,14 @@ runs:
       with:
         workload: ${{ inputs.cache-scope }}
 
-    # Publish rolling task outputs only on master. PRs and tags can reuse them.
+    # Gradle task outputs are restored here and saved after the build by save-android-build-cache, so that only
+    # master writes. Pull-request entries are invisible to other branches yet still consume the shared cache quota
+    # (10 GB, LRU); when that quota fills, eviction wipes the lineage and forces a cold build.
+    # The outputs are stored unencrypted and carry what the build embeds (the OAuth client id, the Firebase client
+    # configuration). Same-repository pull requests restore them as before; a fork pull request gets nothing and
+    # builds cold, since its author is not someone the repository has given those values to.
     - name: Restore Gradle task cache
-      if: github.ref != 'refs/heads/master'
+      if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
       uses: actions/cache/restore@v4
       with:
         path: ~/.gradle/caches/build-cache-1
@@ -41,15 +46,20 @@ runs:
           buildcache-${{ inputs.cache-scope }}-
           buildcache-
 
-    - name: Cache Gradle build cache (rolling)
-      if: github.ref == 'refs/heads/master'
-      uses: actions/cache@v4
+    # CI stores a configuration cache entry on every run (GRADLE_OPTS), which is only reused when the project-local
+    # directory survives between runs. Gradle encrypts the entry (GRADLE_ENCRYPTION_KEY in the env of the Gradle
+    # steps, the same value on the save and the restore side) and discards one whose inputs no longer match, so a
+    # stale entry costs nothing. The entry is readable by any run that can restore this repository's caches, fork
+    # pull requests included, so it must stay encrypted: a fork pull request never receives the secret (and must
+    # never be given it through pull_request_target), and it does not even restore the entry here.
+    - name: Restore Gradle configuration cache
+      if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
+      uses: actions/cache/restore@v4
       with:
-        path: ~/.gradle/caches/build-cache-1
-        key: buildcache-${{ inputs.cache-scope }}-${{ github.run_id }}
+        path: .gradle/configuration-cache
+        key: gradle-config-cache-v1-${{ inputs.cache-scope }}-${{ github.run_id }}
         restore-keys: |
-          buildcache-${{ inputs.cache-scope }}-
-          buildcache-
+          gradle-config-cache-v1-${{ inputs.cache-scope }}-
 
     - name: Set up Android SDK/NDK
       uses: android-actions/setup-android@v3
@@ -73,7 +83,9 @@ runs:
         restore-keys: android-${{ inputs.cache-scope }}-
         append-timestamp: false
         max-size: 200M
-        save: ${{ github.ref_type != 'tag' }}
+        # Only master keeps the build and test lineages, which pull requests restore; the release validation
+        # scope has no master run, so its own runs keep their entries.
+        save: ${{ github.ref == 'refs/heads/master' || inputs.cache-scope == 'release-validation' }}
 
     - name: Enable native compiler cache
       if: steps.ccache.outcome == 'success'

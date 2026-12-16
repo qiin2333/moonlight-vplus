@@ -365,6 +365,7 @@
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimum antall samtidige fingre i forbedret berøringsmodus. Kompatibel berøring og styreflate bruker alltid tre eller flere fingre.</string>
     <string name="summary_checkbox_absolute_mouse_mode">På: musen føles direkte. Slå av for spill som styrer kameraet. Snarvei: Ctrl+Alt+Shift+M</string>
     <string name="game_menu_external_mouse_desktop_summary">På: musen føles direkte. Slå av for spill som styrer kameraet. Snarvei: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Skaper: %1$s</string>
     <string name="game_menu_enable_three_finger_pan_zoom">Flytt og zoom med tre fingre</string>
     <string name="toast_three_finger_pan_zoom_disabled">Flytting/zoom med tre fingre er slått av</string>
     <string name="toast_three_finger_pan_zoom_enabled">Flytting/zoom med tre fingre er slått på</string>
