@@ -36,16 +36,16 @@ class SettingsSearchAliasesTest {
     fun commonTermsFindTheIntendedSettingsInSimplifiedChinese() {
         withSearch(Locale.SIMPLIFIED_CHINESE) { search ->
             assertTrue("background_source" in search("背景"))
-            // Russian "обои" is also a substring of unrelated localized text,
-            // so only assert that the wallpaper setting is among the results.
-            withSearch(Locale("ru")) { ruSearch ->
-                assertTrue("background_source" in ruSearch("обои"))
-            }
             assertEquals(setOf("list_resolution"), search("黑边"))
             assertTrue("use_external_display" in search("外接屏"))
             assertTrue("use_external_display" in search("副屏"))
             assertTrue("settings.search.result.settings_input.seekbar_hardware_touchpad_pointer_speed"
                 in search("鼠标速度"))
+        }
+        // Russian "обои" is also a substring of unrelated localized text,
+        // so only assert that the wallpaper setting is among the results.
+        withSearch(Locale("ru")) { ruSearch ->
+            assertTrue("background_source" in ruSearch("обои"))
         }
     }
 
