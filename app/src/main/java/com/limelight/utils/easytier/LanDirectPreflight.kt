@@ -49,8 +49,7 @@ internal class LanDirectPreflight(
         fun report(result: ManualResult, probe: PendingProbe?, notify: (String, ManualResult) -> Unit) {
             if (handled) return
             handled = true
-            // A card tap takes over both the probe and its completion UI.
-            if (probe?.hasForegroundWaiter(uuid) != true) notify(uuid, result)
+            if (probe?.deferFeedback(uuid) { notify(uuid, result) } != true) notify(uuid, result)
         }
     }
 
@@ -58,7 +57,20 @@ internal class LanDirectPreflight(
     internal class PendingProbe(private val attempt: LanDirectRuntime.OpenAttempt, private val revision: Long?) {
         private val ready = CompletableDeferred<Boolean?>()
 
-        fun hasForegroundWaiter(uuid: String) = attempt.uuid == uuid && attempt.foregroundWaiting
+        // The open may still be cancelled after await() returns, before route adoption.
+        private var deferredFeedback: (() -> Unit)? = null
+
+        fun deferFeedback(uuid: String, notify: () -> Unit): Boolean {
+            if (attempt.uuid != uuid || !attempt.foregroundWaiting) return false
+            deferredFeedback = notify
+            return true
+        }
+
+        fun finishFeedback(consumed: Boolean) {
+            val notify = deferredFeedback ?: return
+            deferredFeedback = null
+            if (!consumed) notify()
+        }
 
         // null means that no matching probe completed. Re-check the latest routes in that case.
         suspend fun await(host: ComputerDetails, currentRevision: Long?, onWaiting: () -> Unit): Boolean? {
@@ -79,8 +91,10 @@ internal class LanDirectPreflight(
         }
     }
 
-    suspend fun awaitMatchingProbe(host: ComputerDetails, onWaiting: () -> Unit): Boolean? =
-        pending?.await(host, LanEnrollmentStore.activeRevisions.value[host.uuid], onWaiting)
+    suspend fun awaitMatchingProbe(host: ComputerDetails, onWaiting: (PendingProbe) -> Unit): Boolean? {
+        val probe = pending ?: return null
+        return probe.await(host, LanEnrollmentStore.activeRevisions.value[host.uuid]) { onWaiting(probe) }
+    }
 
     private data class OpenedRoute(val uuid: String, val certificate: X509Certificate,
                                    val revision: Long?, val use: LanDirectRuntime.Use)

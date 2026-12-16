@@ -3734,8 +3734,11 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 coldStart.first { it }
                 feedback.show(R.string.lan_direct_connect_message)
             }
+            var joinedProbe: LanDirectPreflight.PendingProbe? = null
+            var feedbackConsumed = false
             try {
-                val joined = directPreflight.awaitMatchingProbe(computer) {
+                val joined = directPreflight.awaitMatchingProbe(computer) { probe ->
+                    joinedProbe = probe
                     feedback.show(R.string.lan_direct_connect_message)
                 }
                 val latest = currentHost() ?: return@launch
@@ -3769,7 +3772,10 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 when (result) {
                     LanDirectRuntime.Result.Failed -> failed = true
                     LanDirectRuntime.Result.Busy -> {
-                        if (onFailure != null) failed = true else showToast(getString(R.string.lan_direct_busy))
+                        if (onFailure != null) failed = true else {
+                            showToast(getString(R.string.lan_direct_busy))
+                            feedbackConsumed = true
+                        }
                     }
                     is LanDirectRuntime.Result.Connected -> {
                         val adopted = runInterruptible(Dispatchers.IO) { binder.adoptVerifiedDirect(result, admitted) }
@@ -3778,6 +3784,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                             failed = true
                             return@launch
                         }
+                        feedbackConsumed = true
                         binder.getComputerSnapshot(uuid)?.let(::updateComputer)
                         when (action) {
                             DirectHostAction.APP_LIST, DirectHostAction.FULL_APP_LIST -> {
@@ -3800,7 +3807,9 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 connected?.let(LanDirectRuntime::finishOpen)
                 if (remoteConnectJob === owner) remoteConnectJob = null
                 if (opening != null) foregroundDirectOpen.value = false
-                if (failed && isActive && isCurrent()) {
+                val reportFailure = failed && isActive && isCurrent()
+                joinedProbe?.finishFeedback(consumed = feedbackConsumed || reportFailure)
+                if (reportFailure) {
                     directPreflight.releaseOpened()
                     if (onFailure != null) onFailure()
                     else showDirectRetry(if (action.opensAppList) R.string.lan_direct_retry_open_list

@@ -131,11 +131,33 @@ class LanDirectRuntimeRouteTest {
                 retry.report(result, probe) { _, _ -> error("duplicate manual feedback") }
                 probe.finish(success)
                 assertEquals(success, waiter.await())
+                probe.finishFeedback(consumed = true)
+                probe.finishFeedback(consumed = false)
                 assertTrue(retry.handled)
                 retry.report(result, null) { _, _ -> error("consumed retry replayed") }
             } finally {
                 LanDirectRuntime.endOpen(attempt)
             }
+        }
+    }
+
+    @Test
+    fun abandoningAfterCompletionReturnsFeedbackExactlyOnce() = runBlocking {
+        val attempt = newProbe()
+        try {
+            val retry = LanDirectPreflight.Retry(attempt.uuid)
+            val probe = LanDirectPreflight.PendingProbe(attempt, null)
+            val messages = mutableListOf<String>()
+            val waiter = async(start = CoroutineStart.UNDISPATCHED) { probe.await(attempt.host, null) {} }
+            retry.report(LanDirectPreflight.ManualResult.READY, probe) { id, result -> messages += "$id/$result" }
+            probe.finish(true)
+            assertEquals(true, waiter.await())
+            assertTrue(messages.isEmpty())
+            repeat(2) { probe.finishFeedback(consumed = false) }
+            retry.report(LanDirectPreflight.ManualResult.READY, null) { _, _ -> error("retry replayed") }
+            assertEquals(listOf("host/READY"), messages)
+        } finally {
+            LanDirectRuntime.endOpen(attempt)
         }
     }
 
