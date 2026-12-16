@@ -19,13 +19,13 @@ import org.junit.runner.RunWith
 class SettingsSearchAliasesTest {
     @Test
     fun wallpaperFindsTheSameSettingInEachLanguage() {
-        for ((locale, query) in listOf(
+        for ((locale, query) in listOf<Pair<Locale, String>>(
             Locale.SIMPLIFIED_CHINESE to "壁纸",
             Locale.TRADITIONAL_CHINESE to "桌布",
             Locale.ENGLISH to "Wallpaper",
             Locale.GERMAN to "Hintergrundbild",
             Locale.JAPANESE to "壁紙",
-            Locale.RUSSIAN to "обои",
+            Locale("ru") to "обои",
         )) {
             withSearch(locale) { search ->
                 assertEquals(setOf("background_source"), search(query))
