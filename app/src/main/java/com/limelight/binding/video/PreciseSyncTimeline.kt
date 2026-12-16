@@ -1,0 +1,146 @@
+package com.limelight.binding.video
+
+import kotlin.math.abs
+
+/** One pacing thread owns the plan. All times except sender PTS are monotonic nanoseconds. */
+internal class PreciseSyncTimeline(private val fps: Int) {
+    companion object {
+        const val DROP = -1L
+        const val FALLBACK = 0L
+        const val SUBMIT_MARGIN_NS = 2_000_000L
+        // The experimental max(40 ms, 3 refreshes) is always 40 ms at 120 Hz.
+        private const val WINDOW_NS = 40_000_000L
+
+        fun supported(period: Long) = period in 7_500_000L..9_000_000L
+
+        // Snapshots contain alternating deadline / expected presentation pairs.
+        fun periodNs(times: LongArray, now: Long): Long {
+            if (times.size < 4 || times.size % 2 != 0) return 0
+            val period = times[3] - times[1]
+            // Only use the validated 120 Hz range. Reject stale UI callbacks and mode switches.
+            if (!supported(period) || abs(now - times[1]) >= period * 10) return 0
+            return period
+        }
+    }
+
+    private val sampler = SourceSampler()
+    private var reserved = 0L
+    private var capped = false
+    private var lastPeriod = 0L
+
+    // A positive result is the intended display slot, before the codec submission margin.
+    fun choose(
+        times: LongArray, period: Long, host: Long, ptsUs: Long, alone: Boolean,
+        now: Long, waitUntil: (Long) -> Long,
+    ): Long {
+        lastPeriod = period
+        val dual = fps == 60
+        capped = dual && sampler.observe(now, ptsUs)
+        if (!sampler.accepts(ptsUs, capped)) return DROP
+        prepare(times[1], period, host, ptsUs, dual)
+        // A lone 60 fps frame may spend part of the same 8 ms budget entering the window.
+        val enter = goal - WINDOW_NS
+        val checkAt = if (paired && alone && enter - now in 1L..5_000_000L &&
+            times.indices.step(2).any { abs(times[it + 1] - goal) < period / 3 }
+        ) waitUntil(enter) else now
+
+        val index = select(times, period, checkAt)
+        if (index < 0) return FALLBACK
+        val slot = times[index + 1]
+        val sendAt = minOf(times[index] - 3_000_000L, slot - 18_000_000L, now + 8_000_000L)
+        if (sendAt > checkAt) waitUntil(sendAt)
+        return slot
+    }
+
+    // Keep the reservation across a missing snapshot until it is safe to resume legacy pacing.
+    fun conflictsWithFallback(now: Long, target: Long): Boolean =
+        reserved > 0L && (now < reserved + (if (capped) lastPeriod * 3 / 2 else 0L) ||
+            (target > 0L && target <= reserved + lastPeriod / 2))
+
+    fun submitted(slot: Long, ptsUs: Long) {
+        reserved = slot
+        if (capped) sampler.submitted(ptsUs)
+    }
+
+    private var previousHost = 0L
+    private var previousPts = -1L
+    private var plan = 0L
+    private var goal = 0L
+    private var paired = false
+    private var minimum = 0L
+
+    private fun prepare(anchor: Long, period: Long, host: Long, pts: Long, dual: Boolean) {
+        fun snap(t: Long) = anchor + Math.floorDiv(t - anchor + period / 2, period) * period
+        val stride = if (dual) 2L else 1L
+        // Re-anchor to mapped host time if the regular grid drifts by nearly one refresh.
+        val ideal = host + 23_000_000L
+        val regular = snap(plan) + stride * period
+        plan = if (plan > 0 && host - previousHost in 1L..100_000_000L &&
+            abs(regular - ideal) < period * 85 / 100) regular else snap(ideal)
+        previousHost = host
+
+        val delta = pts - previousPts
+        previousPts = pts
+        val keep = snap(reserved) + stride * period
+        val phase = keep - host
+        val strict = capped && reserved > 0L
+        val continuous = reserved > 0L && delta in 1L..99_999L
+        paired = strict || (dual && continuous &&
+            delta in 12_000L..21_000L && phase in 14_000_000L..38_000_000L)
+        minimum = if (strict) snap(reserved) + 2 * period else reserved + period
+        goal = when {
+            strict -> minimum
+            paired || (continuous && phase in 16_000_000L..36_000_000L) -> keep
+            else -> plan
+        }
+    }
+
+    // Scan once. A fallback must pass every feasibility check of a preferred slot.
+    private fun select(ts: LongArray, period: Long, now: Long): Int {
+        var fallback = -1
+        for (i in ts.indices step 2) {
+            val slot = ts[i + 1]
+            val lead = if (paired && abs(slot - goal) < period / 3)
+                10_000_000L else 14_000_000L
+            if (slot <= minimum - period / 2 || slot < now + lead ||
+                slot > now + WINDOW_NS || ts[i] < now + 2_000_000L) continue
+            if (slot >= goal - period / 3) return i
+            if (fallback < 0) fallback = i
+        }
+        return fallback
+    }
+
+    // Source time in microseconds. Only advance after successful submission.
+    private class SourceSampler {
+        private var lastUs = -1L
+        private var score = 0
+        private var untilNs = 0L
+        private var dueUs = -1L
+
+        fun observe(now: Long, pts: Long): Boolean {
+            if (pts >= 0L) {
+                val delta = pts - lastUs
+                if (lastUs < 0L || delta !in 1L..250_000L) {
+                    score = 0
+                    untilNs = 0L
+                    dueUs = -1L
+                } else {
+                    score = (score + if (delta < 12_000L) 1 else -1).coerceIn(0, 4)
+                    if (score >= 3) untilNs = now + 250_000_000L
+                }
+                lastUs = pts
+            }
+            return now < untilNs
+        }
+
+        fun accepts(pts: Long, capped: Boolean): Boolean {
+            if (!capped) dueUs = -1L
+            return dueUs < 0L || pts >= dueUs - 4_167L
+        }
+
+        fun submitted(pts: Long) {
+            val base = if (dueUs < 0L || pts > dueUs + 4_167L) pts else dueUs
+            dueUs = base + 16_667L
+        }
+    }
+}

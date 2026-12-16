@@ -30,6 +30,7 @@ internal class FramePacingController(
 ) : Choreographer.FrameCallback {
 
     companion object {
+        private val EMPTY_TIMES = LongArray(0)
         private const val HOST_CADENCE_MAX_FUTURE_FRAMES = 3L
         private const val HOST_CADENCE_INVALID_LOG_INTERVAL_NS = 1_000_000_000L
     }
@@ -70,6 +71,11 @@ internal class FramePacingController(
     // loop 出队时只做 step2 的 vsync snap。时钟因此仅被到达线程单线程访问，无需线程安全。
     private val hostTargetByIndex = SparseLongArray(baseQueueLimit + 1)
     private val hostTargetLock = Any()
+    // Guard sender metadata with the queue. Only the pacing thread mutates the slot plan.
+    private val senderPtsByIndex = SparseLongArray(baseQueueLimit + 1)
+    private var observingTimelines = false
+    @Volatile private var frameTimes = EMPTY_TIMES
+    @Volatile private var timeline: PreciseSyncTimeline? = null
     private var lastHostCadenceInvalidLogNs = 0L
 
     // present-interval 对照埋点：两步开/关都记录同一指标(相邻呈现间隔，以 vsync 为单位)，
@@ -142,6 +148,8 @@ internal class FramePacingController(
         synchronized(outputBufferQueue) {
             outputBufferQueue.clear()
             burstQueue?.reset()
+            senderPtsByIndex.clear()
+            timeline = null
         }
         clearHostTargets()
     }
@@ -176,7 +184,20 @@ internal class FramePacingController(
                 val count = outputBufferQueue.size + 1 - limit
                 val dropped = if (count > 0) IntArray(count) { outputBufferQueue.removeFirst() } else null
                 if (dropped != null) queueDrops += dropped.size
+                if (Build.VERSION.SDK_INT >= 33 && isHostCadencePreciseSyncActive() &&
+                    (refreshRate == 60 || refreshRate == 120)
+                ) {
+                    dropped?.forEach { senderPtsByIndex.delete(it) }
+                    if (senderPtsUs >= 0 && pacingPtsUs >= 0) {
+                        senderPtsByIndex.put(bufferIndex, senderPtsUs)
+                        if (!observingTimelines) {
+                            observingTimelines = true
+                            observeTimelines()
+                        }
+                    }
+                }
                 outputBufferQueue.addLast(bufferIndex)
+                if (frameTimes.isNotEmpty()) LockSupport.unpark(surfaceFlingerThread)
                 dropped
             }
         } ?: return
@@ -279,6 +300,31 @@ internal class FramePacingController(
 
     // ==================== PreciseSync mode ====================
 
+    @androidx.annotation.RequiresApi(33)
+    private fun observeTimelines() {
+        activity.runOnUiThread {
+            val choreographer = Choreographer.getInstance()
+            choreographer.postVsyncCallback(object : Choreographer.VsyncCallback {
+                override fun onVsync(data: Choreographer.FrameData) {
+                    if (stopping) return
+                    // FrameData is only valid during this callback. Publish a complete snapshot.
+                    val frames = data.frameTimelines
+                    val period = if (frames.size < 2) 0L else
+                        frames[1].expectedPresentationTimeNanos - frames[0].expectedPresentationTimeNanos
+                    frameTimes = if (PreciseSyncTimeline.supported(period)) {
+                        LongArray(frames.size * 2).also { times ->
+                            for (i in frames.indices) {
+                                times[2 * i] = frames[i].deadlineNanos
+                                times[2 * i + 1] = frames[i].expectedPresentationTimeNanos
+                            }
+                        }
+                    } else EMPTY_TIMES
+                    choreographer.postVsyncCallback(this)
+                }
+            })
+        }
+    }
+
     private fun startSurfaceFlingerThread() {
         if (prefs.framePacing != PreferenceConfiguration.FRAME_PACING_PRECISE_SYNC) return
 
@@ -340,7 +386,18 @@ internal class FramePacingController(
         while (surfaceFlingerActive && !stopping) {
             try {
                 val currentTime = System.nanoTime()
-                if (currentTime >= surfaceFlingerTargetTime) {
+                val times = frameTimes
+                val period = PreciseSyncTimeline.periodNs(times, currentTime)
+                val useTimeline = period > 0 && synchronized(outputBufferQueue) {
+                    outputBufferQueue.isEmpty() || senderPtsByIndex.get(outputBufferQueue.first, -1L) >= 0
+                }
+                if (useTimeline) {
+                    if (synchronized(outputBufferQueue) { outputBufferQueue.isNotEmpty() }) {
+                        renderNextFrame(currentTime, vsyncOffsetNs, presentationDeadlineNs, times, period)
+                    }
+                    // Keep the legacy clock ready for missing PTS or a display mode switch.
+                    surfaceFlingerTargetTime = currentTime
+                } else if (currentTime >= surfaceFlingerTargetTime) {
                     renderNextFrame(currentTime, vsyncOffsetNs, presentationDeadlineNs)
                     updateTargetTime(currentTime)
                 }
@@ -348,7 +405,11 @@ internal class FramePacingController(
                 // Participate in codec recovery quiescence (same as Choreographer path)
                 callbacks.onCodecRecoveryCheck(MediaCodecDecoderRenderer.CR_FLAG_CHOREOGRAPHER)
 
-                waitForNextFrame()
+                if (!useTimeline) {
+                    waitForNextFrame()
+                } else if (synchronized(outputBufferQueue) { outputBufferQueue.isEmpty() }) {
+                    LockSupport.parkNanos(surfaceFlingerFrameInterval)
+                }
             } catch (e: Exception) {
                 LimeLog.warning("Surface Flinger线程异常: ${e.message}")
                 e.printStackTrace()
@@ -356,12 +417,31 @@ internal class FramePacingController(
         }
     }
 
+    private fun waitUntil(deadline: Long): Long {
+        var now = System.nanoTime()
+        while (!stopping && !Thread.currentThread().isInterrupted && now < deadline) {
+            LockSupport.parkNanos(deadline - now)
+            now = System.nanoTime()
+        }
+        return now
+    }
+
     @SuppressLint("DefaultLocale")
     private fun renderNextFrame(
-        currentTime: Long, vsyncOffsetNs: Long, presentationDeadlineNs: Long
+        currentTime: Long, vsyncOffsetNs: Long, presentationDeadlineNs: Long,
+        times: LongArray = EMPTY_TIMES, period: Long = 0L,
     ) {
+        var ptsUs = -1L
+        val alone: Boolean
         val nextOutputBuffer = synchronized(outputBufferQueue) {
-            outputBufferQueue.pollFirst().also { if (it == null) burstQueue?.onEmptyPoll(currentTime) }
+            alone = outputBufferQueue.size == 1
+            outputBufferQueue.pollFirst().also {
+                if (it == null) burstQueue?.onEmptyPoll(currentTime)
+                else if (observingTimelines) {
+                    ptsUs = senderPtsByIndex.get(it, -1L)
+                    senderPtsByIndex.delete(it)
+                }
+            }
         }
         if (nextOutputBuffer == null) {
             surfaceFlingerSkippedFrames++
@@ -370,19 +450,43 @@ internal class FramePacingController(
         if (nextOutputBuffer < 0) return // shutdown sentinel
         val hostTargetNs = takeHostTarget(nextOutputBuffer)
         try {
+            val planner = if (period > 0L && ptsUs >= 0 && hostTargetNs > 0L) {
+                timeline ?: PreciseSyncTimeline(refreshRate).also { timeline = it }
+            } else null
+            val slot = planner?.choose(times, period, hostTargetNs, ptsUs, alone,
+                System.nanoTime(), ::waitUntil) ?: PreciseSyncTimeline.FALLBACK
+            val decoder = videoDecoder ?: return
+            if (slot == PreciseSyncTimeline.DROP) {
+                decoder.releaseOutputBuffer(nextOutputBuffer, false)
+                return
+            }
             val presentationTimeNs =
-                if (useHostCadencePreciseSync && hostTargetNs != Long.MIN_VALUE && vsyncOffsetNs != 0L) {
+                if (slot > 0L) slot - PreciseSyncTimeline.SUBMIT_MARGIN_NS
+                else if (useHostCadencePreciseSync && hostTargetNs != Long.MIN_VALUE && vsyncOffsetNs != 0L) {
                     computeHostCadenceSnapTime(
                         hostTargetNs, currentTime, vsyncOffsetNs, presentationDeadlineNs
                     )
                 } else {
                     calculatePresentationTime(currentTime, vsyncOffsetNs, presentationDeadlineNs)
                 }
-            videoDecoder?.releaseOutputBuffer(nextOutputBuffer, presentationTimeNs)
+            val submitTime = if (slot == 0L && timeline != null) System.nanoTime() else currentTime
+            if (slot == 0L && timeline?.conflictsWithFallback(submitTime, presentationTimeNs) == true) {
+                decoder.releaseOutputBuffer(nextOutputBuffer, false)
+                return
+            }
+            decoder.releaseOutputBuffer(nextOutputBuffer, presentationTimeNs)
+            if (planner != null) {
+                planner.submitted(if (slot > 0L) slot else maxOf(submitTime, presentationTimeNs), ptsUs)
+            } else if (timeline != null) {
+                timeline = null
+            }
             if (presentStats != null || JitterMonitor.enabled) {
                 // presentationTimeNs==0 表示立即呈现 → 用 currentTime snap 近似 SurfaceFlinger 落点
-                val effectivePresentNs = if (presentationTimeNs > 0) presentationTimeNs
-                else snapUpToVsync(currentTime, vsyncOffsetNs)
+                val effectivePresentNs = when {
+                    slot > 0L -> slot
+                    presentationTimeNs > 0L -> presentationTimeNs
+                    else -> snapUpToVsync(currentTime, vsyncOffsetNs)
+                }
                 presentStats?.record(effectivePresentNs)
                 JitterMonitor.recordPresent(effectivePresentNs)
             }
