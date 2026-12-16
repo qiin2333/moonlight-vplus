@@ -7,6 +7,7 @@ import com.limelight.binding.PlatformBinding
 import com.limelight.computers.ComputerManagerService
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.PairingManager.PairState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -37,10 +38,68 @@ internal class LanDirectPreflight(
     private var eligible = emptyMap<String, X509Certificate>()
     private var job: Job? = null
     private var opened: OpenedRoute? = null
+    private var pending: PendingProbe? = null
 
     enum class ManualResult { READY, FAILED, BUSY }
 
-    private class Retry(val uuid: String)
+    internal class Retry(val uuid: String) {
+        var handled = false
+            private set
+
+        fun report(result: ManualResult, probe: PendingProbe?, notify: (String, ManualResult) -> Unit) {
+            if (handled) return
+            handled = true
+            if (probe?.deferFeedback(uuid) { notify(uuid, result) } != true) notify(uuid, result)
+        }
+    }
+
+    /** The foreground action waits for publication, never owns an unverified endpoint. */
+    internal class PendingProbe(private val attempt: LanDirectRuntime.OpenAttempt, private val revision: Long?) {
+        private val ready = CompletableDeferred<Boolean?>()
+
+        // The open may still be cancelled after await() returns, before route adoption.
+        private var deferredFeedback: (() -> Unit)? = null
+
+        fun deferFeedback(uuid: String, notify: () -> Unit): Boolean {
+            if (attempt.uuid != uuid || attempt.foregroundWaiter == null) return false
+            deferredFeedback = notify
+            return true
+        }
+
+        fun finishFeedback(consumed: Boolean) {
+            val notify = deferredFeedback ?: return
+            deferredFeedback = null
+            if (!consumed) notify()
+        }
+
+        fun matches(host: ComputerDetails?, currentRevision: Long? = LanEnrollmentStore.activeRevisions.value[attempt.uuid]) =
+            host != null && !attempt.retired && attempt.uuid == host.uuid && attempt.certificate == host.serverCert &&
+                host.pairState != PairState.NOT_PAIRED && revision == currentRevision &&
+                attempt.host.routeNetworkGeneration == host.routeNetworkGeneration
+
+        // null means that no matching probe completed. Re-check the latest routes in that case.
+        suspend fun await(host: ComputerDetails, currentRevision: Long?, onWaiting: () -> Unit): Boolean? {
+            if (!matches(host, currentRevision)) return null
+            val waiter = Any()
+            attempt.foregroundWaiter = waiter
+            return try {
+                onWaiting()
+                ready.await()
+            } finally {
+                if (attempt.foregroundWaiter === waiter) attempt.foregroundWaiter = null
+            }
+        }
+
+        fun finish(success: Boolean?) {
+            // A late join still waits for cleanup, but gets its own foreground attempt.
+            ready.complete(if (attempt.failedForOtherWaiter) null else success)
+        }
+    }
+
+    suspend fun awaitMatchingProbe(host: ComputerDetails, onWaiting: (PendingProbe) -> Unit): Boolean? {
+        val probe = pending ?: return null
+        return probe.await(host, LanEnrollmentStore.activeRevisions.value[host.uuid]) { onWaiting(probe) }
+    }
 
     private data class OpenedRoute(val uuid: String, val certificate: X509Certificate,
                                    val revision: Long?, val use: LanDirectRuntime.Use)
@@ -115,7 +174,6 @@ internal class LanDirectPreflight(
         val connectivity = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val attempted = mutableMapOf<String, X509Certificate>()
         var network: Network? = null
-        var handledRetry: Retry? = null
         var enrollmentRevisions = emptyMap<String, Long>()
         var warm: LanDirectRuntime.Result.Connected? = null
         var warmVisible = false
@@ -133,14 +191,16 @@ internal class LanDirectPreflight(
             release(connection)
         }
 
-        suspend fun monitorWarm(currentNetwork: Network) {
+        suspend fun monitorWarm(currentNetwork: Network, justVerified: Boolean = false) {
             val connection = warm ?: return
             suspend fun isReady() = withContext(Dispatchers.IO) {
                 LanDirectRuntime.isPreflightReady(connection, currentNetwork)
             }
 
+            // The fresh probe already checked TLS. Let an opener claim it before the next check.
+            var verified = justVerified
             while (true) {
-                if (!isReady()) {
+                if (!verified && !isReady()) {
                     showWarm(false)
                     val recovered = listOf(1_000L, 3_000L, 8_000L).any { backoff ->
                         delay(backoff)
@@ -152,6 +212,7 @@ internal class LanDirectPreflight(
                     }
                 }
                 showWarm(true)
+                verified = false
                 delay(5_000)
             }
         }
@@ -178,12 +239,10 @@ internal class LanDirectPreflight(
                 val ready = warm?.details
                 if (ready != null && (ready.uuid in changedEnrollments ||
                     inputs.candidates[ready.uuid] != ready.serverCert)) clearWarm()
-                val retry = inputs.retry?.takeUnless { it === handledRetry }
+                val retry = inputs.retry?.takeUnless { it.handled }
                 val currentNetwork = inputs.network
                 fun reportManualResult(result: ManualResult) {
-                    if (retry == null) return
-                    handledRetry = retry
-                    onManualResult(retry.uuid, result)
+                    retry?.report(result, pending, onManualResult)
                 }
                 if (inputs.occupancy.openingHost) {
                     reportManualResult(ManualResult.BUSY)
@@ -205,7 +264,7 @@ internal class LanDirectPreflight(
                                     reportManualResult(ManualResult.FAILED)
                                     break
                                 }
-                                if (retry !== handledRetry) reportManualResult(ManualResult.READY)
+                                reportManualResult(ManualResult.READY)
                                 delay(5_000)
                             }
                             return@collectLatest
@@ -250,9 +309,13 @@ internal class LanDirectPreflight(
                         continue
                     }
                     var connected: LanDirectRuntime.Result.Connected? = null
+                    var success: Boolean? = null
+                    val probe = PendingProbe(attempt, enrollmentRevisions[uuid])
+                    pending = probe
                     try {
                         val result = runInterruptible(Dispatchers.IO) {
                             LanDirectRuntime.connect(app, attempt).also {
+                                if (it == LanDirectRuntime.Result.Failed) attempt.recordFailure()
                                 connected = it as? LanDirectRuntime.Result.Connected
                             }
                         }
@@ -263,15 +326,16 @@ internal class LanDirectPreflight(
                         }
                         // Cancellation or a network change never counts as a completed attempt.
                         attempted[uuid] = certificate
-                        reportManualResult(if (connected != null) ManualResult.READY else ManualResult.FAILED)
-                        val verified = connected ?: continue
-                        warm = verified
-                        showWarm(true)
-                        monitorWarm(currentNetwork)
+                        success = connected != null
+                        reportManualResult(if (success) ManualResult.READY else ManualResult.FAILED)
+                        warm = connected
                     } finally {
+                        pending = null
                         LanDirectRuntime.endOpen(attempt)
+                        probe.finish(success)
                         if (warm !== connected) connected?.let { release(it) }
                     }
+                    monitorWarm(currentNetwork, justVerified = true)
                 }
             }
         } finally {
