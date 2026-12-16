@@ -29,6 +29,15 @@ class WolMacTest {
         assertNull(WolMac.resolve(null, "00:00:00:00:00:00"))
     }
 
+    @Test fun savingTheReportedMacKeepsAutomaticUpdates() {
+        val entered = requireNotNull(WolMac.normalize("00-11-22-33-44-55"))
+        val override = WolMac.overrideFor(entered, reported)
+        assertNull(override)
+        assertEquals(manual, WolMac.resolve(override, manual))
+        assertEquals(manual, WolMac.overrideFor(manual, reported))
+        assertEquals(manual, WolMac.overrideFor(manual, null))
+    }
+
     @Test fun packetContainsSyncBytesAndSixteenCopiesOfSelectedAddress() {
         val packet = WolMac.payload(requireNotNull(WolMac.resolve(manual, reported)))
         assertEquals(102, packet.size)

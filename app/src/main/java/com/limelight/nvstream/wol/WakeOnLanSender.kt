@@ -1,6 +1,7 @@
 package com.limelight.nvstream.wol
 
 import com.limelight.nvstream.http.ComputerDetails
+import com.limelight.nvstream.http.RouteSource
 
 import java.io.IOException
 import java.net.DatagramPacket
@@ -23,41 +24,39 @@ object WakeOnLanSender {
         47998, 47999, 48000, 48002, 48010, // Ports opened by GFE
     )
 
+    internal fun wakePorts(httpPort: Int): List<Int> =
+        STATIC_PORTS_TO_TRY.toList() + DYNAMIC_PORTS_TO_TRY.asList().mapNotNull { port ->
+            (httpPort + (port - 47989)).takeIf { it in 1..65535 }
+        }
+
+    internal fun wakeAddresses(computer: ComputerDetails): Set<ComputerDetails.AddressTuple> =
+        buildSet {
+            computer.localAddress?.let(::add)
+            computer.remoteAddress?.let(::add)
+            computer.manualAddress?.let(::add)
+            computer.ipv6Address?.let(::add)
+            // Editing a manual route may leave its replacement only in savedRoutes.
+            for (route in computer.savedRoutes) {
+                if (RouteSource.MANUAL in route.sources) add(route.endpoint.asTuple())
+            }
+        }
+
     @Throws(IOException::class)
     private fun sendPacketsForAddress(address: InetAddress, httpPort: Int, sock: DatagramSocket, payload: ByteArray) {
         var lastException: IOException? = null
         var sentWolPacket = false
 
-        // Try the static ports
-        for (port in STATIC_PORTS_TO_TRY) {
+        for (port in wakePorts(httpPort)) {
             try {
-                val dp = DatagramPacket(payload, payload.size)
-                dp.address = address
-                dp.port = port
-                sock.send(dp)
+                sock.send(DatagramPacket(payload, payload.size, address, port))
                 sentWolPacket = true
             } catch (e: IOException) {
-                e.printStackTrace()
-                lastException = e
-            }
-        }
-
-        // Try the dynamic ports
-        for (port in DYNAMIC_PORTS_TO_TRY) {
-            try {
-                val dp = DatagramPacket(payload, payload.size)
-                dp.address = address
-                dp.port = (port - 47989) + httpPort
-                sock.send(dp)
-                sentWolPacket = true
-            } catch (e: IOException) {
-                e.printStackTrace()
                 lastException = e
             }
         }
 
         if (!sentWolPacket) {
-            throw lastException!!
+            throw lastException ?: IOException("No valid Wake-on-LAN port")
         }
     }
 
@@ -67,14 +66,11 @@ object WakeOnLanSender {
         var lastException: IOException? = null
         var sentWolPacket = false
 
-        DatagramSocket(0).use { sock ->
-            // Try all resolved remote and local addresses and broadcast addresses.
-            for (address in arrayOf(
-                computer.localAddress, computer.remoteAddress,
-                computer.manualAddress, computer.ipv6Address,
-            )) {
-                if (address == null) continue
+        val addresses = wakeAddresses(computer)
+        if (addresses.isEmpty()) throw IOException("No Wake-on-LAN destination is available")
 
+        DatagramSocket(0).use { sock ->
+            for (address in addresses) {
                 try {
                     sendPacketsForAddress(InetAddress.getByName("255.255.255.255"), address.port, sock, payload)
                     sentWolPacket = true
@@ -100,8 +96,8 @@ object WakeOnLanSender {
             }
         }
 
-        if (!sentWolPacket && lastException != null) {
-            throw lastException!!
+        if (!sentWolPacket) {
+            throw lastException ?: IOException("No Wake-on-LAN packet sent")
         }
     }
 }

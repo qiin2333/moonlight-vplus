@@ -12,6 +12,10 @@ internal object WolMac {
         return hex.chunked(2).joinToString(":")
     }
 
+    // Saving the prefilled server value must keep following future server updates.
+    fun overrideFor(normalized: String, reported: String?): String? =
+        normalized.takeUnless { it == reported }
+
     fun resolve(manual: String?, reported: String?): String? =
         normalize(manual) ?: normalize(reported)
 

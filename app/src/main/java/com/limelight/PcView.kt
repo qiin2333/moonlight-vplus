@@ -2429,8 +2429,11 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         }
         val mac = WolMacStore.resolve(this, computer)
         if (mac == null) {
-            showToast(getString(R.string.wol_no_mac))
-            showWolMacEditor(computer)
+            if (computer.uuid == null) {
+                showToast(getString(R.string.wol_no_mac))
+            } else {
+                showWolMacEditor(computer) { doWakeOnLan(computer) }
+            }
             return
         }
 
