@@ -139,7 +139,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
     var enhanceTouchZoneDivider = 0 //Assigned to NativeTouchContext.ENHANCED_TOUCH_ZONE_DIVIDER
     var pointerVelocityFactor = 0f //Assigned to NativeTouchContext.POINTER_VELOCITY_FACTOR
     var nativeTouchFingersToToggleKeyboard = 0 // Number of fingers to tap to toggle local on-screen keyboard in native touch mode.
-    var enableThreeFingerPanZoom = true // 三指平移/缩放（游戏菜单开关持久化，默认开）
+    var enableThreeFingerPanZoom = false // 三指平移/缩放（游戏菜单开关持久化，默认关）
 
     var videoFormat: FormatOption = FormatOption.AUTO
     internal var decoderInputBufferMode: DecoderInputBufferMode = DecoderInputBufferMode.AUTO
@@ -1596,7 +1596,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
             }
 
             // 三指平移/缩放（游戏菜单"三指平移/缩放"开关，持久化）
-            config.enableThreeFingerPanZoom = prefs.getBoolean(THREE_FINGER_PAN_ZOOM_PREF_STRING, true)
+            config.enableThreeFingerPanZoom = prefs.getBoolean(THREE_FINGER_PAN_ZOOM_PREF_STRING, false)
 
             // Enhance touch settings
             config.enhancedTouchOnWhichSide = prefs.getBoolean(ENHANCED_TOUCH_ON_RIGHT_PREF_STRING, true) // by default, enhanced touch zone is on the right side.
