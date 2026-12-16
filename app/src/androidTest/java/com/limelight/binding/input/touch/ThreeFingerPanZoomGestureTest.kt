@@ -86,15 +86,33 @@ class ThreeFingerPanZoomGestureTest {
     }
 
     @Test
-    fun stylusJoiningAnOwnedGestureStopsPanZoomAndConsumesItsTail() {
+    fun stylusJoiningAnOwnedGestureReturnsToPenRoutingAndDrainsFingerEvents() {
         val h = Harness()
         assertTrue(start(h))
         val mixed = contacts + Contact(10, 450f, toolType = MotionEvent.TOOL_TYPE_STYLUS)
-        assertTrue(send(h, MotionEvent.ACTION_POINTER_DOWN, 120, mixed, actionIndex = 3))
+        val penDown = event(MotionEvent.ACTION_POINTER_DOWN, 120, mixed, actionIndex = 3)
+        assertOwnedRouting(h, penDown, consumed = false, draining = true)
         assertEquals("pan-${MotionEvent.ACTION_CANCEL}", h.events.last())
         val delivered = h.events.toList()
-        assertTrue(send(h, MotionEvent.ACTION_POINTER_UP, 140, mixed, actionIndex = 3))
-        assertTrue(send(h, MotionEvent.ACTION_CANCEL, 150, contacts))
+
+        val penMove = event(MotionEvent.ACTION_MOVE, 130, mixed)
+        assertOwnedRouting(h, penMove, consumed = false, draining = true)
+
+        val fingerDownWhilePenIsContacting = event(
+            MotionEvent.ACTION_POINTER_DOWN, 140, mixed + Contact(11, 470f), actionIndex = 4
+        )
+        assertOwnedRouting(h, fingerDownWhilePenIsContacting, consumed = false, draining = true)
+
+        val fingerUpWhilePenIsContacting = event(
+            MotionEvent.ACTION_POINTER_UP, 150, mixed + Contact(11, 470f), actionIndex = 4
+        )
+        assertOwnedRouting(h, fingerUpWhilePenIsContacting, consumed = false, draining = true)
+
+        val penUp = event(MotionEvent.ACTION_POINTER_UP, 160, mixed, actionIndex = 3)
+        assertOwnedRouting(h, penUp, consumed = false, draining = true)
+        assertTrue(send(h, MotionEvent.ACTION_POINTER_UP, 170, contacts, actionIndex = 2))
+        assertTrue(send(h, MotionEvent.ACTION_POINTER_UP, 180, contacts.take(2), actionIndex = 1))
+        assertTrue(send(h, MotionEvent.ACTION_UP, 190, contacts.take(1)))
         assertEquals(delivered, h.events)
         assertEquals(0, h.keyboardCount)
         assertReleased(h)
@@ -143,6 +161,36 @@ class ThreeFingerPanZoomGestureTest {
         send(tooFew, MotionEvent.ACTION_POINTER_UP, 170, contacts.drop(1))
         send(tooFew, MotionEvent.ACTION_UP, 180, contacts.takeLast(1))
         assertEquals(0, tooFew.keyboardCount)
+    }
+
+    @Test
+    fun keyboardTapTimeoutStartsWhenConfiguredMinimumArrives() {
+        val fourContacts = contacts + Contact(10, 450f)
+        val h = Harness()
+        start(h, tap = 4..Int.MAX_VALUE)
+        send(h, MotionEvent.ACTION_POINTER_DOWN, 350, fourContacts, actionIndex = 3, tap = 4..Int.MAX_VALUE)
+        send(h, MotionEvent.ACTION_POINTER_UP, 370, fourContacts, actionIndex = 3, tap = 4..Int.MAX_VALUE)
+        send(h, MotionEvent.ACTION_POINTER_UP, 390, contacts, actionIndex = 2, tap = 4..Int.MAX_VALUE)
+        send(h, MotionEvent.ACTION_POINTER_UP, 410, contacts.take(2), actionIndex = 1, tap = 4..Int.MAX_VALUE)
+        send(h, MotionEvent.ACTION_UP, 430, contacts.take(1), tap = 4..Int.MAX_VALUE)
+        assertEquals(1, h.keyboardCount)
+
+        val expired = Harness()
+        start(expired, tap = 4..Int.MAX_VALUE)
+        send(expired, MotionEvent.ACTION_POINTER_DOWN, 350, fourContacts, actionIndex = 3, tap = 4..Int.MAX_VALUE)
+        send(expired, MotionEvent.ACTION_POINTER_UP, 500, fourContacts, actionIndex = 3, tap = 4..Int.MAX_VALUE)
+        send(expired, MotionEvent.ACTION_POINTER_UP, 520, contacts, actionIndex = 2, tap = 4..Int.MAX_VALUE)
+        send(expired, MotionEvent.ACTION_POINTER_UP, 540, contacts.take(2), actionIndex = 1, tap = 4..Int.MAX_VALUE)
+        send(expired, MotionEvent.ACTION_UP, 651, contacts.take(1), tap = 4..Int.MAX_VALUE)
+        assertEquals(0, expired.keyboardCount)
+    }
+
+    @Test
+    fun canceledDs5RouteDoesNotAllowThreeFingerClaim() {
+        val h = Harness()
+        assertFalse(start(h, ds5RouteCanceled = true))
+        assertTrue(h.events.isEmpty())
+        assertTrue(start(h, baseTime = 1_300L))
     }
 
     @Test
@@ -306,9 +354,31 @@ class ThreeFingerPanZoomGestureTest {
         assertFalse(send(h, MotionEvent.ACTION_MOVE, 500, contacts, enabled = false))
     }
 
-    private fun start(h: Harness, enabled: Boolean = true, tap: IntRange? = 3..3, baseTime: Long = 1_000L) =
-        send(h, MotionEvent.ACTION_POINTER_DOWN, 100, contacts, actionIndex = 2,
-            enabled = enabled, tap = tap, baseTime = baseTime)
+    private fun assertOwnedRouting(
+        h: Harness,
+        event: MotionEvent,
+        consumed: Boolean,
+        draining: Boolean
+    ) {
+        try {
+            assertEquals(consumed, h.gesture.handleOwnedEvent(event))
+            assertEquals(draining, h.gesture.isDrainingSequence(event))
+        } finally {
+            event.recycle()
+        }
+    }
+
+    private fun start(
+        h: Harness,
+        enabled: Boolean = true,
+        tap: IntRange? = 3..3,
+        baseTime: Long = 1_000L,
+        ds5RouteCanceled: Boolean = false
+    ) = send(
+        h, MotionEvent.ACTION_POINTER_DOWN, 100, contacts, actionIndex = 2,
+        enabled = enabled, tap = tap, baseTime = baseTime,
+        ds5RouteCanceled = ds5RouteCanceled
+    )
 
     private fun send(
         h: Harness,
@@ -320,11 +390,13 @@ class ThreeFingerPanZoomGestureTest {
         tap: IntRange? = 3..3,
         flags: Int = 0,
         baseTime: Long = 1_000L,
-        deviceId: Int = 0
+        deviceId: Int = 0,
+        ds5RouteCanceled: Boolean = false
     ): Boolean {
         val event = event(action, time, points, actionIndex, flags, baseTime, deviceId)
         return try {
-            h.gesture.handleOwnedEvent(event) || (enabled && h.gesture.tryStart(event, tap))
+            h.gesture.handleOwnedEvent(event) ||
+                (enabled && h.gesture.tryStart(event, tap, ds5RouteCanceled))
         } finally {
             event.recycle()
         }

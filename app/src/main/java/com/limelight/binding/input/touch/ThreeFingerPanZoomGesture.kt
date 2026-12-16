@@ -27,7 +27,7 @@ internal class ThreeFingerPanZoomGesture(
     private var startX = FloatArray(0)
     private var startY = FloatArray(0)
 
-    /** Receives the captured sequence before it can reach other input routes. */
+    /** Handles an owned sequence before other routes. A pen event uses host pen routing. */
     fun handleOwnedEvent(event: MotionEvent): Boolean {
         if (state == State.IDLE || event.deviceId != deviceId) return false
         val finished = when (event.actionMasked) {
@@ -48,6 +48,11 @@ internal class ThreeFingerPanZoomGesture(
             cancel()
         }
         if (state == State.DRAINING) {
+            // Forward pen events through the regular host-pen route. Drain only the remaining
+            // finger events from the gesture that was canceled locally.
+            if (containsStylusTool(event.pointerCount, event::getToolType)) {
+                return false
+            }
             if (finished) state = State.IDLE
             return true
         }
@@ -65,9 +70,14 @@ internal class ThreeFingerPanZoomGesture(
     }
 
     /** [keyboardTapFingers] is the allowed contact count, or null when the shortcut is off. */
-    fun tryStart(event: MotionEvent, keyboardTapFingers: IntRange?): Boolean {
+    fun tryStart(
+        event: MotionEvent,
+        keyboardTapFingers: IntRange?,
+        ds5RouteCanceled: Boolean = false
+    ): Boolean {
         if (state != State.IDLE || !event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN) ||
             event.actionMasked != MotionEvent.ACTION_POINTER_DOWN || event.pointerCount != 3 ||
+            ds5RouteCanceled ||
             containsStylusTool(event.pointerCount, event::getToolType)
         ) {
             return false
@@ -110,9 +120,15 @@ internal class ThreeFingerPanZoomGesture(
                 return
             }
         }
-        tapFingersReached = tapFingersReached || keyboardTapFingers.contains(event.pointerCount)
+        if (!tapFingersReached && keyboardTapFingers.contains(event.pointerCount)) {
+            tapFingersReached = true
+            startTime = event.eventTime
+        }
         checkMovement(event)
     }
+
+    fun isDrainingSequence(event: MotionEvent): Boolean =
+        state == State.DRAINING && event.deviceId == deviceId && event.downTime == downTime
 
     private fun track(event: MotionEvent, index: Int) {
         pointerIds[trackedCount] = event.getPointerId(index)

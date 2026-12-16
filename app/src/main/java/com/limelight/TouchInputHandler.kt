@@ -191,7 +191,7 @@ class TouchInputHandler(private val game: Game) {
     @RequiresApi(Build.VERSION_CODES.O)
     fun handleMotionEvent(view: View?, event: MotionEvent): Boolean {
         if (threeFingerPanZoom.handleOwnedEvent(event)) return true
-        if (!game.grabbedInput) return false
+        if (!game.grabbedInput) return threeFingerPanZoom.isDrainingSequence(event)
 
         val eventSource = event.source
         val hasStylusTool = eventHasStylusTool(event)
@@ -199,6 +199,7 @@ class TouchInputHandler(private val game: Game) {
         if (view != null && hasStylusTool && trySendPenEvent(view, event)) {
             return true
         }
+        if (threeFingerPanZoom.isDrainingSequence(event)) return true
 
         if (Build.VERSION.SDK_INT >= 34 && game.prefConfig.usesSystemMousePointer &&
             event.isFromSource(InputDevice.SOURCE_MOUSE) &&
@@ -574,8 +575,12 @@ class TouchInputHandler(private val game: Game) {
                     .takeIf { it > 0 }
                     ?.let { (if (enhancedTouchRouteOwner.ownsContinuation()) it else 3)..Int.MAX_VALUE }
                 if (game.prefConfig.enableThreeFingerPanZoom && !game.prefConfig.screenDs5Touchpad &&
-                    !game.getisTouchOverrideEnabled() && !editingController &&
-                    threeFingerPanZoom.tryStart(event, keyboardTapFingers)
+                    !game.getisTouchOverrideEnabled() &&
+                    !editingController && threeFingerPanZoom.tryStart(
+                        event,
+                        keyboardTapFingers,
+                        ds5RouteCanceled = ds5Route == Ds5Route.CANCELED
+                    )
                 ) {
                     return true
                 }
