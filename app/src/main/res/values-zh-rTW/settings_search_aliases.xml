@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="settings_search_alias_wallpaper">
+        <item>桌布</item>
+        <item>壁紙</item>
+    </string-array>
+    <string-array name="settings_search_alias_motion">
+        <item>陀螺儀</item>
+        <item>體感</item>
+    </string-array>
+    <string-array name="settings_search_alias_on_screen_keyboard">
+        <item>輸入法</item>
+        <item>虛擬鍵盤</item>
+        <item>軟鍵盤</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer">
+        <item>光標</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer_speed">
+        <item>滑鼠速度</item>
+    </string-array>
+    <string-array name="settings_search_alias_bitrate">
+        <item>位元速率</item>
+    </string-array>
+    <string-array name="settings_search_alias_resolution">
+        <item>黑邊</item>
+    </string-array>
+    <string-array name="settings_search_alias_external_display">
+        <item>外接螢幕</item>
+        <item>副螢幕</item>
+    </string-array>
+    <string-array name="settings_search_alias_vibration">
+        <item>震動</item>
+    </string-array>
+    <string-array name="settings_search_alias_clipboard">
+        <item>剪貼板</item>
+    </string-array>
+    <string-array name="settings_search_alias_speakers">
+        <item>喇叭</item>
+    </string-array>
+</resources>
