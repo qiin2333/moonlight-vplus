@@ -38,6 +38,8 @@ Moonlight V+ extends [moonlight-android](https://github.com/moonlight-stream/moo
 | | Multi-profile | Multiple key layouts with real-time profile switching | |
 | | Wheel pad | Radial menu sectors with custom key bindings | `12.3.7` |
 | | Enhanced touch | Stylus, pen, multi-touch, and trackpad mode | `12.3.10` |
+| | Touch, Point, and Pointer | Two-finger tap to right-click in every mode; two-axis scrolling in Point and Pointer; [gesture guide](docs/USER_GUIDE_EN.md#zooming-and-operating-the-desktop) | |
+| | Pan and Zoom | Pinch from 1× to 10×, pan with mode-specific gestures or an arrow handle with a saved position | |
 | | Motion assist | Gyroscope aim / look with adjustable sensitivity | `12.3.3` |
 | | Multi-gamepad | Auto-detect Xbox / PS / Switch / third-party controllers | `12.5.3` |
 | **UI** | App desktop polish | Thumbnail backgrounds, custom sorting | |

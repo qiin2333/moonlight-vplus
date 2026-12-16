@@ -34,8 +34,8 @@ class DesktopTouchpadScrollTest {
             dispatchSwipe(game, MotionEvent.ACTION_DOWN, start, start, coords(0f, 0f))
             dispatchSwipe(game, MotionEvent.ACTION_MOVE, start, start + 1, coords(x, y), coords(x / 2, -y / 2))
             dispatchSwipe(game, MotionEvent.ACTION_UP, start, start + 3, coords(0f, 0f))
-            assertEquals(listOf(120, 60), recorder.horizontal)
-            assertEquals(listOf(-120, 60), recorder.vertical)
+            assertWheelUnits(listOf(120, 60), recorder.horizontal)
+            assertWheelUnits(listOf(-120, 60), recorder.vertical)
             assertEquals(0, recorder.positions)
         }
     }
@@ -55,6 +55,17 @@ class DesktopTouchpadScrollTest {
             assertEquals(listOf(-120), recorder.vertical)
             assertEquals(0, recorder.positions)
         }
+    }
+
+    private fun assertWheelUnits(expected: List<Int>, actual: List<Int>) {
+        assertEquals(expected.size, actual.size)
+        // Display-density factors can produce 119.999... wheel units. The scaler
+        // retains that fraction, so allow one integer unit while checking every
+        // packet, its order, and the total instead of requiring exact rounding.
+        expected.zip(actual).forEach { (wanted, emitted) ->
+            assertTrue(emitted - wanted in -1..1)
+        }
+        assertTrue(actual.sum() - expected.sum() in -1..1)
     }
 
     private fun dispatchSwipe(

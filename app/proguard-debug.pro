@@ -13,6 +13,10 @@
 -keep class com.limelight.utils.AboutDialogLauncher$DialogSnapshot { *; }
 
 # Instrumentation invokes these target-APK symbols after the debug APK is minified.
+# Direct detector tests use the optional callback overload across APKs.
+-keepclassmembers class com.limelight.utils.PanZoomHandler {
+    public static boolean handleTouchEvent$default(...);
+}
 # DesktopTouchpadScrollTest records the packets produced by the real Game input listener.
 -keep class com.limelight.nvstream.NvConnection {
     public <init>(android.content.Context,com.limelight.nvstream.http.ComputerDetails$AddressTuple,int,java.lang.String,java.lang.String,com.limelight.nvstream.StreamConfiguration,com.limelight.nvstream.http.LimelightCryptoProvider,java.security.cert.X509Certificate,android.view.Display,java.lang.String,boolean,boolean,boolean,boolean);
@@ -21,6 +25,7 @@
     public void sendMousePosition(short,short,short,short);
     public void sendMouseButtonDown(byte);
     public void sendMouseButtonUp(byte);
+    public int sendTouchEvent(byte,int,float,float,float,float,float,short);
 }
 -keepclassmembers class com.limelight.Game {
     *** setAbsoluteMouseLock*(boolean);
@@ -29,7 +34,40 @@
     public void setControllerManager(com.limelight.binding.input.advance_setting.ControllerManager);
     public void setTouchMode(boolean);
     public void setEnhancedTouch(boolean);
+    public void updateTouchpadSensitivity(int);
+    public boolean isMouseMoveOnlyEnabled();
+    public void toggleMouseMoveOnly();
+    public com.limelight.binding.input.touch.TouchContext[] getRelativeTouchContextMap();
 }
+# Pointer-speed instrumentation exercises the real initialization and cursor packet path.
+-keepclassmembers class com.limelight.TouchInputHandler {
+    public void initTouchContexts(...);
+    public java.util.HashMap getNativeTouchPointerMap();
+}
+# Native-hold instrumentation verifies that a restored contact keeps its original zone.
+-keepclassmembers class com.limelight.binding.input.touch.NativeTouchContext {
+    public static final com.limelight.binding.input.touch.NativeTouchContext$Companion Companion;
+}
+-keepclassmembers class com.limelight.binding.input.touch.NativeTouchContext$Companion {
+    public int getENHANCED_TOUCH_ON_RIGHT();
+    public void setENHANCED_TOUCH_ON_RIGHT(int);
+    public float getENHANCED_TOUCH_ZONE_DIVIDER();
+    public void setENHANCED_TOUCH_ZONE_DIVIDER(float);
+    public float getPOINTER_VELOCITY_FACTOR();
+    public void setPOINTER_VELOCITY_FACTOR(float);
+}
+-keepclassmembers class com.limelight.binding.input.touch.NativeTouchContext$Pointer {
+    public float getInitialX();
+    public float getSelectedX();
+}
+-keepclassmembers class com.limelight.binding.input.touch.RelativeTouchContext {
+    public void initializeLocalCursorRenderer(...);
+    public void destroyLocalCursorRenderer();
+}
+-keepclassmembers class com.limelight.ui.CursorView {
+    public <init>(android.content.Context);
+}
+-keep class com.limelight.preferences.TouchpadInputPreferences { *; }
 -keepclassmembers class com.limelight.R$style {
     public static int StreamTheme;
 }
@@ -125,6 +163,7 @@
 }
 -keepclassmembers class com.limelight.preferences.TouchpadInputValues {
     public <init>(...);
+    public int getSensitivity();
 }
 -keep class com.limelight.gamemenu.AudioHapticsCardState { <init>(...); public static final int $stable; }
 -keep class com.limelight.gamemenu.WaveformHapticsCardState { <init>(...); public static final int $stable; }

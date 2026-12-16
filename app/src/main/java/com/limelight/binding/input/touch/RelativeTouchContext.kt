@@ -33,6 +33,7 @@ class RelativeTouchContext(
     private var scrollSpeedPercent = 100
     private var gestureScrollSpeedPercent = 100
     private val scrollScaler = TouchpadScrollScaler()
+    private val horizontalScrollScaler = TouchpadScrollScaler()
     private var pointerCount = 0
     private var maxPointerCountInGesture = 0
 
@@ -218,6 +219,7 @@ class RelativeTouchContext(
 
         if (isNewFinger) {
             scrollScaler.reset()
+            horizontalScrollScaler.reset()
             gestureScrollSpeedPercent = scrollSpeedPercent
             // 新手势开始时，取消可能存在的未确认延迟单击
             cancelPendingSingleTap()
@@ -275,6 +277,7 @@ class RelativeTouchContext(
     /** Completes the current gesture and delivers any queued click or drag sequence. */
     override fun touchUpEvent(eventX: Int, eventY: Int, eventTime: Long) {
         scrollScaler.reset()
+        horizontalScrollScaler.reset()
         if (cancelled) {
             return
         }
@@ -388,6 +391,8 @@ class RelativeTouchContext(
                 if (pointerCount == 2) {
                     if (confirmedScroll) {
                         scrollScaler.send(deltaY, gestureScrollSpeedPercent, conn::sendMouseHighResScroll)
+                        // A left swipe exposes content to the right on the host.
+                        horizontalScrollScaler.send(-deltaX, gestureScrollSpeedPercent, conn::sendMouseHighResHScroll)
                     }
                 } else if (confirmedMove || isDoubleClickDrag || confirmedDrag) {
                     if (isDoubleClickDrag || (confirmedDrag && buttonIndexIsLeft())) {
@@ -422,6 +427,7 @@ class RelativeTouchContext(
     /** Cancels the active gesture while allowing confirmed synthetic clicks to finish. */
     override fun cancelTouch() {
         scrollScaler.reset()
+        horizontalScrollScaler.reset()
         cancelled = true
 
         cancelDragTimer()
@@ -458,6 +464,23 @@ class RelativeTouchContext(
     }
 
     //  启动"按住确认拖拽"计时器的方法
+    /** End input ownership immediately when switching modes or adjusting the viewport. */
+    fun cancelForModeChange() {
+        // Clear confirmed queues before cancelTouch(), which normally lets them finish.
+        leftClickQueue.clear()
+        completedQueuedDrags.clear()
+        leftSyntheticDownRunnable?.let { handler.removeCallbacks(it) }
+        leftSyntheticUpRunnable?.let { handler.removeCallbacks(it) }
+        leftSyntheticDownRunnable = null
+        leftSyntheticDownClick = null
+        leftSyntheticUpRunnable = null
+        leftSyntheticActive = false
+        buttonUpRunnables.forEach { handler.removeCallbacks(it) }
+        cancelTouch()
+        forwardedButtonsDown.toList().forEach { sendMouseButtonUpProxy(it) }
+        setPointerCount(0)
+    }
+
     private fun startDoubleTapHoldTimer() {
         cancelDoubleTapHoldTimer() // 防御性取消
         doubleTapHoldRunnable = Runnable {
@@ -674,7 +697,10 @@ class RelativeTouchContext(
     override fun isCancelled(): Boolean = cancelled
 
     override fun setPointerCount(pointerCount: Int) {
-        if (this.pointerCount != pointerCount) scrollScaler.reset()
+        if (this.pointerCount != pointerCount) {
+            scrollScaler.reset()
+            horizontalScrollScaler.reset()
+        }
         this.pointerCount = pointerCount
 
         if (pointerCount > maxPointerCountInGesture) {

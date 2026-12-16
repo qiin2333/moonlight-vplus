@@ -287,8 +287,8 @@
     <string name="audio_passthrough_buffer_normal">普通（约 160 ms）</string>
     <string name="audio_passthrough_buffer_high">高（约 320 ms）</string>
     <string name="category_input_settings">输入</string>
-    <string name="title_checkbox_touchscreen_trackpad">将触控屏作为触控板使用</string>
-    <string name="summary_checkbox_touchscreen_trackpad">如果启用，则将触控屏作为触控板使用。如果禁用，则启用多点触控模式。</string>
+    <string name="title_checkbox_touchscreen_trackpad">指针操作</string>
+    <string name="summary_checkbox_touchscreen_trackpad">启用后滑动移动鼠标指针；关闭后使用触屏或点触。</string>
     <string name="title_checkbox_touch_keyboard_auto_invoke">自动弹出电脑触摸键盘</string>
     <string name="summary_checkbox_touch_keyboard_auto_invoke">启用后，串流的电脑在文本框获得焦点时会自动弹出其触摸键盘（需要带有虚拟触摸屏的 Sunshine 主机）。</string>
     <string name="title_checkbox_remote_ime_auto_show">远程文本框自动弹出本地键盘</string>
@@ -302,9 +302,9 @@
     <string name="summary_checkbox_sync_touch_event_with_display">将触控更新按本机屏幕刷新节奏批量提交，可能使输入更稳定，也可能增加输入延迟。</string>
 
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">多指键盘快捷手势</string>
-    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">同时用多根手指轻触串流画面，显示或隐藏 Android 屏幕键盘。直接触控和触控板模式均可使用。</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">同时用多根手指轻触串流画面，显示或隐藏 Android 屏幕键盘。触屏、点触和指针模式均可使用。</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">键盘手势手指数</string>
-    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">直接触控模式下同时轻触的最少手指数；兼容触控和触控板模式固定为三指或更多。</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">触屏模式下同时轻触的最少手指数；点触和指针模式固定为三指或更多。</string>
 
     <string name="title_checkbox_multi_controller">将手柄识别为独立玩家</string>
     <string name="summary_checkbox_multi_controller">让主机分别识别每个已连接手柄；关闭后会将它们合并为一个手柄。</string>
@@ -988,7 +988,7 @@
     <string name="tip_close_apps">💡 串流小课堂：启用HDR可以获得更好的色彩与对比度表现，在Sunshine基地版中绑定对应的HDR配置文件可以更精准地与客户端屏幕同步，色彩绚丽～</string>
     <string name="tip_home_saves">💡 串流小课堂：主页的5个小鲨牙可以快速保存和切换串流配置～</string>
     <string name="tip_hdr_colors">💡 串流小课堂：调整分辨率可以平衡画质和性能，找到最适合的设置～</string>
-    <string name="tip_touch_modes">💡 串流小课堂：游戏菜单中可以切换触控模式，增强式多点触控适合手游，触控板模式适合办公，找到最适合你的操作方式～</string>
+    <string name="tip_touch_modes">💡 在游戏菜单切换操作方式：触屏像操作平板，点触直接定位鼠标，指针通过滑动移动鼠标。</string>
     <string name="tip_custom_keys">💡 串流小课堂：可以添加自定义按键组合，比如Ctrl+Shift+Esc快速打开任务管理器，让操作更便捷～</string>
     <string name="tip_performance_overlay">💡 串流小课堂：可以在返回菜单中调整性能监控图层和手势操作。</string>
     <string name="title_perf_overlay_style">覆盖层样式</string>
@@ -1074,18 +1074,18 @@
     <!-- 触控模式切换菜单 -->
     <string name="game_menu_switch_touch_mode">操作方式</string>
     <string name="game_menu_control">操作方式</string>
-    <string name="game_menu_touch_mode_enhanced">直接触控</string>
-    <string name="game_menu_touch_mode_classic">单指鼠标</string>
-    <string name="game_menu_touch_mode_trackpad">触控板</string>
-    <string name="game_menu_touch_mode_enhanced_short">触控</string>
-    <string name="game_menu_touch_mode_classic_short">鼠标</string>
-    <string name="game_menu_touch_mode_trackpad_short">触控板</string>
+    <string name="game_menu_touch_mode_enhanced">触屏</string>
+    <string name="game_menu_touch_mode_classic">点触</string>
+    <string name="game_menu_touch_mode_trackpad">指针</string>
+    <string name="game_menu_touch_mode_enhanced_short">触屏</string>
+    <string name="game_menu_touch_mode_classic_short">点触</string>
+    <string name="game_menu_touch_mode_trackpad_short">指针</string>
     <string name="game_menu_touch_mode_native_mouse_short">外设</string>
     <string name="game_menu_local_cursor_rendering">低延迟本地光标</string>
     <string name="game_menu_touch_mode_native_mouse">外接鼠标</string>
-    <string name="game_menu_touch_mode_enhanced_summary">直接触摸主机画面，支持多点触控</string>
-    <string name="game_menu_touch_mode_classic_summary">触摸位置直接控制鼠标</string>
-    <string name="game_menu_touch_mode_trackpad_summary">像笔记本触控板一样滑动，默认使用兼容的主机光标</string>
+    <string name="game_menu_touch_mode_enhanced_summary">单指点击、滑动远端，双指同时轻点右键；开启平移与缩放后，双指静止长按再拖动画面</string>
+    <string name="game_menu_touch_mode_classic_summary">轻点定位并点击，单指长按后拖动主机窗口；双指滑动滚动、轻点右键；开启平移与缩放后，单指直接拖动画面</string>
+    <string name="game_menu_touch_mode_trackpad_summary">单指移动鼠标，双指滑动滚动、轻点右键；开启平移与缩放后，双指长按再拖动画面</string>
     <string name="game_menu_touch_mode_native_mouse_summary">适合蓝牙、USB 鼠标和键盘触摸板</string>
     <string name="game_menu_touch_mode_ds5">DS5 触控板</string>
     <string name="game_menu_touch_mode_ds5_short">DS5</string>
@@ -1122,17 +1122,17 @@
     <string name="game_menu_option_enabled">已开启</string>
     <string name="game_menu_option_disabled">已关闭</string>
     <string name="game_menu_toggle_remote_mouse_summary">显示或隐藏主机侧远程鼠标</string>
-    <string name="toast_touch_mode_enhanced_on">增强式多点触控已开启</string>
-    <string name="toast_touch_mode_classic_on">经典鼠标模式已开启</string>
-    <string name="toast_touch_mode_trackpad_on">触控板模式已开启</string>
+    <string name="toast_touch_mode_enhanced_on">已切换触屏</string>
+    <string name="toast_touch_mode_classic_on">已切换点触</string>
+    <string name="toast_touch_mode_trackpad_on">已切换指针</string>
     <string name="toast_touch_mode_native_mouse_on">本地鼠标指针已开启</string>
 
     <!-- 本地鼠标模式预设 -->
     <string name="title_list_native_mouse_mode_preset">主机指针操作模式</string>
     <string name="summary_list_native_mouse_mode_preset">选择分区触控与指针、触点直接定位、触控板相对移动或捕获外接鼠标。</string>
-    <string name="native_mouse_mode_preset_enhanced">分区直接触控（触控区 + 指针区）</string>
-    <string name="native_mouse_mode_preset_classic">触点直接定位指针</string>
-    <string name="native_mouse_mode_preset_trackpad">触控板（相对移动）</string>
+    <string name="native_mouse_mode_preset_enhanced">触屏（支持触控与指针分区）</string>
+    <string name="native_mouse_mode_preset_classic">点触（触点直接定位鼠标）</string>
+    <string name="native_mouse_mode_preset_trackpad">指针（滑动相对移动）</string>
     <string name="native_mouse_mode_preset_native">外接鼠标（捕获指针）</string>
     <string name="toast_preset_applied">预设已应用: %s</string>
 
@@ -1508,22 +1508,22 @@
     <string name="crown_profile_name_error">档案名称需为 1-10 个字符</string>
     <string name="layout_page_config_text_9eba2">当前档案</string>
     <string name="layout_page_config_text_83a23">触控输入</string>
-    <string name="layout_page_config_text_f4b7c">触控板</string>
+    <string name="layout_page_config_text_f4b7c">指针</string>
     <string name="layout_page_device_text_mmo">仅鼠标移动</string>
     <string name="layout_page_device_text_dsc">DS5 触摸板切换</string>
     <string name="layout_page_device_text_mmo_true_text">仅鼠标移动</string>
     <string name="layout_page_device_text_mmo_false_text">鼠标移动+点击</string>
-    <string name="layout_page_config_text_8ea81">多点触控</string>
+    <string name="layout_page_config_text_8ea81">触屏</string>
     <string name="layout_page_config_text_cd2c1">设备同步振动</string>
     <string name="layout_page_config_text_f4651">虚拟按键振动</string>
     <string name="layout_page_config_text_66ab5">新建</string>
     <string name="layout_page_config_text_df603">完成</string>
     <string name="layout_page_device_text_5f411">返回</string>
     <string name="layout_page_device_text_d81bb">无</string>
-    <string name="layout_page_device_text_01e77">触控模式</string>
-    <string name="layout_page_device_text_03cbf">经典鼠标</string>
-    <string name="layout_page_device_text_dd502">触控板</string>
-    <string name="layout_page_device_text_d4ab3">多点触控</string>
+    <string name="layout_page_device_text_01e77">操作方式</string>
+    <string name="layout_page_device_text_03cbf">点触</string>
+    <string name="layout_page_device_text_dd502">指针</string>
+    <string name="layout_page_device_text_d4ab3">触屏</string>
     <string name="layout_page_device_text_1a70f">触控开关</string>
     <string name="layout_page_device_text_1e243">电脑键盘</string>
     <string name="layout_page_device_text_42968">安卓键盘</string>
@@ -1767,8 +1767,10 @@
     <string name="game_menu_card_config_title">卡片配置</string>
     <string name="toast_enable_mic_redirect">请在设置中开启麦克风重定向</string>
     <string name="game_menu_enable_pan_zoom">平移与缩放</string>
-    <string name="toast_pan_zoom_disabled">已关闭平移/缩放</string>
-    <string name="toast_pan_zoom_enabled">已开启平移/缩放</string>
+    <string name="game_menu_reset_pan_zoom">适应屏幕（重置缩放）</string>
+    <string name="pan_zoom_move_handle">拖动平移画面；长按后拖动可移动此图标</string>
+    <string name="toast_pan_zoom_disabled">已关闭平移与缩放手势，保留画面倍率和位置</string>
+    <string name="toast_pan_zoom_enabled">双指捏合缩放、轻点右键；触屏和指针双指静止长按后拖移，点触单指拖移。箭头也可平移；长按箭头后拖动可移动图标</string>
     <string name="toast_super_command_error">发送超级命令时发生错误: %s</string>
     <string name="toast_install_permission_denied">未获得安装权限，下载已取消</string>
     <string name="toast_check_update_failed">检查更新失败，请稍后重试</string>
@@ -2058,14 +2060,14 @@
     <string name="bitrate_haptic_mode_key_nodes">震动：关键节点</string>
     <string name="bitrate_haptic_mode_none">震动：关闭</string>
     <string name="empty_value">空</string>
-    <string name="touch_mode_classic_mouse">经典鼠标模式</string>
-    <string name="touch_mode_trackpad">触控板模式</string>
-    <string name="touch_mode_multitouch">多点触控模式</string>
+    <string name="touch_mode_classic_mouse">点触</string>
+    <string name="touch_mode_trackpad">指针</string>
+    <string name="touch_mode_multitouch">触屏</string>
     <string name="dialog_title_select_config">选择配置</string>
     <string name="toast_switched_to_config">已切换到：%1$s</string>
     <string name="toast_config_list_load_failed">无法加载配置列表</string>
-    <string name="toast_pan_zoom_disabled_short">已关闭平移/缩放</string>
-    <string name="toast_pan_zoom_enabled_short">已开启平移/缩放</string>
+    <string name="toast_pan_zoom_disabled_short">已关闭平移与缩放手势，画面保留</string>
+    <string name="toast_pan_zoom_enabled_short">双指轻点右键、捏合缩放；触屏和指针双指长按拖移，点触单指拖移</string>
     <string name="toast_touch_enabled_short">开启触控</string>
     <string name="toast_touch_disabled_short">关闭触控</string>
     <string name="group_button_cannot_add_self">不能将组按键添加到自身</string>

@@ -548,8 +548,8 @@
     <string name="summary_checkbox_gamepad_motion_fallback">Emulate controller motion with this Android device’s sensors when the controller cannot provide it. The host may identify the controller as a PlayStation controller.</string>
 
     <string name="category_input_settings">Input</string>
-    <string name="title_checkbox_touchscreen_trackpad">Use the touchscreen as a trackpad</string>
-    <string name="summary_checkbox_touchscreen_trackpad">If enabled, the touchscreen acts like a trackpad. If disabled, multi-point touch will be enabled.</string>
+    <string name="title_checkbox_touchscreen_trackpad">Pointer control</string>
+    <string name="summary_checkbox_touchscreen_trackpad">Swipe to move the mouse pointer when enabled; use Touch or Point when disabled.</string>
     <string name="title_checkbox_touch_keyboard_auto_invoke">Auto-invoke the PC touch keyboard</string>
     <string name="summary_checkbox_touch_keyboard_auto_invoke">When enabled, the streamed PC shows its touch keyboard when a text field gains focus (Sunshine hosts with the virtual touchscreen).</string>
     <string name="title_checkbox_remote_ime_auto_show">Auto-open the local keyboard for remote text fields</string>
@@ -563,9 +563,9 @@
     <string name="suffix_seekbar_flat_region_pixels">pixels</string>
 
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Multi-finger keyboard shortcut</string>
-    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Tap with several fingers at once on the stream to show or hide the Android on-screen keyboard. Works in direct touch and touchscreen trackpad modes.</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Tap with several fingers at once on the stream to show or hide the Android on-screen keyboard. Works in Touch, Point, and Pointer modes.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Keyboard shortcut finger count</string>
-    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimum simultaneous fingers required in enhanced touch mode. Compatibility touch and touchscreen trackpad modes always use three or more.</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimum simultaneous fingers required in Touch mode. Point and Pointer always use three or more fingers.</string>
     <string name="suffix_seekbar_keyboard_toggle_fingers_native_touch"> </string>
 
     <string name="title_checkbox_absolute_mouse_mode">Remote desktop mouse mode</string>
@@ -1221,7 +1221,7 @@
     <string name="tip_close_apps">💡 Tip: Enabling HDR provides better color and contrast performance. In Sunshine base version, binding the corresponding HDR profile can more precisely sync with the client screen, gorgeous colors~</string>
     <string name="tip_home_saves">💡 Tip: The 5 small sharks on the home page can quickly save and switch streaming configurations~</string>
     <string name="tip_hdr_colors">💡 Tip: Adjusting resolution can balance quality and performance, find the perfect settings~</string>
-    <string name="tip_touch_modes">💡 Tip: You can switch touch modes in the game menu. Enhanced multi-touch is suitable for mobile games, trackpad mode is great for office work. Find the operation method that suits you best~</string>
+    <string name="tip_touch_modes">💡 Switch control methods in the game menu: Touch works like a tablet, Point positions the mouse directly, and Pointer moves the mouse as you swipe.</string>
     <string name="tip_custom_keys">💡 Tip: You can add custom key combinations, like Ctrl+Shift+Esc to quickly open Task Manager, making operations more convenient~</string>
     <string name="tip_performance_overlay">💡 Tip: customize the performance overlay and its gestures in the game menu.</string>
     <string name="title_perf_overlay_style">Overlay style</string>
@@ -1307,18 +1307,18 @@
     <!-- 触控模式切换菜单 -->
     <string name="game_menu_switch_touch_mode">Control method</string>
     <string name="game_menu_control">Control</string>
-    <string name="game_menu_touch_mode_enhanced">Direct touch</string>
-    <string name="game_menu_touch_mode_classic">Single-finger mouse</string>
-    <string name="game_menu_touch_mode_trackpad">Touchpad</string>
+    <string name="game_menu_touch_mode_enhanced">Touch</string>
+    <string name="game_menu_touch_mode_classic">Point</string>
+    <string name="game_menu_touch_mode_trackpad">Pointer</string>
     <string name="game_menu_touch_mode_enhanced_short">Touch</string>
-    <string name="game_menu_touch_mode_classic_short">Mouse</string>
-    <string name="game_menu_touch_mode_trackpad_short">Pad</string>
+    <string name="game_menu_touch_mode_classic_short">Point</string>
+    <string name="game_menu_touch_mode_trackpad_short">Pointer</string>
     <string name="game_menu_touch_mode_native_mouse_short">Ext.</string>
     <string name="game_menu_local_cursor_rendering">Low-latency local cursor</string>
     <string name="game_menu_touch_mode_native_mouse">External mouse</string>
-    <string name="game_menu_touch_mode_enhanced_summary">Touch the host screen directly; supports multi-touch</string>
-    <string name="game_menu_touch_mode_classic_summary">The touched position directly controls the mouse</string>
-    <string name="game_menu_touch_mode_trackpad_summary">Swipe like a laptop touchpad; uses the compatible host cursor by default</string>
+    <string name="game_menu_touch_mode_enhanced_summary">Tap or swipe one finger to control the host; tap two fingers together to right-click. With Pan and Zoom enabled, hold two fingers still then drag to pan</string>
+    <string name="game_menu_touch_mode_classic_summary">Tap to position and click; hold one finger then drag to move host objects. Swipe two fingers to scroll or tap to right-click. With Pan and Zoom enabled, drag one finger immediately to pan</string>
+    <string name="game_menu_touch_mode_trackpad_summary">Move the mouse with one finger; scroll or tap to right-click with two. With Pan and Zoom enabled, hold two fingers then drag to pan</string>
     <string name="game_menu_touch_mode_native_mouse_summary">For Bluetooth, USB mice, and keyboard touchpads</string>
     <string name="game_menu_touch_mode_ds5">DS5 touchpad</string>
     <string name="game_menu_touch_mode_ds5_short">DS5</string>
@@ -1355,17 +1355,17 @@
     <string name="game_menu_option_enabled">Enabled</string>
     <string name="game_menu_option_disabled">Disabled</string>
     <string name="game_menu_toggle_remote_mouse_summary">Show or hide the host-side remote mouse</string>
-    <string name="toast_touch_mode_enhanced_on">Enhanced multi touch enabled</string>
-    <string name="toast_touch_mode_classic_on">Classic mouse mode enabled</string>
-    <string name="toast_touch_mode_trackpad_on">Trackpad mode enabled</string>
+    <string name="toast_touch_mode_enhanced_on">Touch mode enabled</string>
+    <string name="toast_touch_mode_classic_on">Point mode enabled</string>
+    <string name="toast_touch_mode_trackpad_on">Pointer mode enabled</string>
     <string name="toast_touch_mode_native_mouse_on">Native mouse pointer enabled</string>
 
     <!-- 本地鼠标模式预设 -->
     <string name="title_list_native_mouse_mode_preset">Pointer control mode</string>
     <string name="summary_list_native_mouse_mode_preset">Choose between a split touch/pointer layout, direct pointer positioning, relative touchpad movement, or captured external-mouse input.</string>
-    <string name="native_mouse_mode_preset_enhanced">Split direct touch (touch + pointer zones)</string>
-    <string name="native_mouse_mode_preset_classic">Direct pointer positioning</string>
-    <string name="native_mouse_mode_preset_trackpad">Touchpad (relative movement)</string>
+    <string name="native_mouse_mode_preset_enhanced">Touch (supports touch and pointer zones)</string>
+    <string name="native_mouse_mode_preset_classic">Point (direct mouse positioning)</string>
+    <string name="native_mouse_mode_preset_trackpad">Pointer (relative movement)</string>
     <string name="native_mouse_mode_preset_native">External mouse (captured pointer)</string>
     <string name="toast_preset_applied">Preset applied: %s</string>
 
@@ -1861,18 +1861,18 @@ Tap again to replace it.</string>
     <string name="crown_profile_name_error">Profile name must be 1-10 characters</string>
     <string name="layout_page_config_text_9eba2">Current Profile</string>
     <string name="layout_page_config_text_83a23">Touch Input</string>
-    <string name="layout_page_config_text_f4b7c">Touchpad</string>
-    <string name="layout_page_config_text_8ea81">Multi-Touch</string>
+    <string name="layout_page_config_text_f4b7c">Pointer</string>
+    <string name="layout_page_config_text_8ea81">Touch</string>
     <string name="layout_page_config_text_cd2c1">Device-synced vibration</string>
     <string name="layout_page_config_text_f4651">Virtual button vibration</string>
     <string name="layout_page_config_text_66ab5">New</string>
     <string name="layout_page_config_text_df603">Done</string>
     <string name="layout_page_device_text_5f411">Back</string>
     <string name="layout_page_device_text_d81bb">None</string>
-    <string name="layout_page_device_text_01e77">Touch Mode</string>
-    <string name="layout_page_device_text_03cbf">Classic Mouse</string>
-    <string name="layout_page_device_text_dd502">Touchpad</string>
-    <string name="layout_page_device_text_d4ab3">Multi-Touch</string>
+    <string name="layout_page_device_text_01e77">Control method</string>
+    <string name="layout_page_device_text_03cbf">Point</string>
+    <string name="layout_page_device_text_dd502">Pointer</string>
+    <string name="layout_page_device_text_d4ab3">Touch</string>
     <string name="layout_page_device_text_1a70f">Touch Toggle</string>
     <string name="layout_page_device_text_1e243">PC Keyboard</string>
     <string name="layout_page_device_text_42968">Android Keyboard</string>
@@ -2084,8 +2084,10 @@ Tap again to replace it.</string>
     <string name="game_menu_card_list_separator">, </string>
     <string name="toast_enable_mic_redirect">Enable microphone redirection in Settings first</string>
     <string name="game_menu_enable_pan_zoom">Pan and Zoom</string>
-    <string name="toast_pan_zoom_disabled">Pan/Zoom disabled</string>
-    <string name="toast_pan_zoom_enabled">Pan/Zoom enabled</string>
+    <string name="game_menu_reset_pan_zoom">Reset view to fit</string>
+    <string name="pan_zoom_move_handle">Drag to pan; hold then drag to move this handle</string>
+    <string name="toast_pan_zoom_disabled">Pan and zoom gestures off; zoom and position retained</string>
+    <string name="toast_pan_zoom_enabled">Pinch to zoom; tap two fingers to right-click. Pan: hold two fingers still then drag in Touch or Pointer; drag one in Point. The arrow also pans; hold it first to move the icon</string>
     <string name="toast_super_command_error">Couldn\'t send super command: %s</string>
     <string name="toast_install_permission_denied">Install permission denied, download cancelled</string>
     <string name="toast_check_update_failed">Failed to check for updates, please try later</string>
@@ -2132,14 +2134,14 @@ Tap again to replace it.</string>
     <string name="bitrate_haptic_mode_key_nodes">Haptics: milestones</string>
     <string name="bitrate_haptic_mode_none">Haptics: off</string>
     <string name="empty_value">None</string>
-    <string name="touch_mode_classic_mouse">Classic Mouse</string>
-    <string name="touch_mode_trackpad">Trackpad</string>
-    <string name="touch_mode_multitouch">Multi-touch</string>
+    <string name="touch_mode_classic_mouse">Point</string>
+    <string name="touch_mode_trackpad">Pointer</string>
+    <string name="touch_mode_multitouch">Touch</string>
     <string name="dialog_title_select_config">Select Profile</string>
     <string name="toast_switched_to_config">Switched to: %1$s</string>
     <string name="toast_config_list_load_failed">Cannot load profile list</string>
-    <string name="toast_pan_zoom_disabled_short">Pan/Zoom off</string>
-    <string name="toast_pan_zoom_enabled_short">Pan/Zoom on</string>
+    <string name="toast_pan_zoom_disabled_short">Pan and zoom gestures off; view retained</string>
+    <string name="toast_pan_zoom_enabled_short">Pinch to zoom; tap two fingers to right-click. Pan: Touch or Pointer, hold two then drag; Point, drag one</string>
     <string name="toast_touch_enabled_short">Touch on</string>
     <string name="toast_touch_disabled_short">Touch off</string>
     <string name="group_button_cannot_add_self">Cannot add a group button to itself</string>

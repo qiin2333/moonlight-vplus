@@ -394,6 +394,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         }
     }
     lateinit var streamView: StreamView
+    private var panZoomControl: com.limelight.ui.PanZoomControl? = null
     val screenDs5Touchpad = ScreenDs5Touchpad(this)
 
     /** Host support for controller touch, learned from the first touch packet of a stream. */
@@ -474,7 +475,37 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     fun getisTouchOverrideEnabled(): Boolean = isTouchOverrideEnabled
 
     fun setisTouchOverrideEnabled(isTouchOverrideEnabled: Boolean) {
+        if (this.isTouchOverrideEnabled == isTouchOverrideEnabled) return
+        touchInputHandler.cancelTouchGestureForViewportChange()
+        panZoomHandler.cancelTouchGesture()
         this.isTouchOverrideEnabled = isTouchOverrideEnabled
+        updatePanZoomControl()
+    }
+
+    fun isPanningViewport(): Boolean = panZoomControl?.isDragging == true
+
+    private fun updatePanZoomControl() {
+        val inPip = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isInPictureInPictureMode
+        val visible = isTouchOverrideEnabled && activeStreamView == streamView && !inPip && grabbedInput
+        if (visible && panZoomControl == null) {
+            val parent = streamView.parent as? FrameLayout ?: return
+            panZoomControl = com.limelight.ui.PanZoomControl(streamView.context, {
+                touchInputHandler.cancelTouchGestureForViewportChange()
+                panZoomHandler.cancelTouchGesture()
+            }, { dx, dy ->
+                val speed = touchpadInputSettings.values.sensitivity / 100f
+                panZoomHandler.panBy(dx * speed, dy * speed)
+            }).also { parent.addView(it) }
+        }
+        panZoomControl?.let {
+            if (!visible) it.cancelDrag()
+            it.visibility = if (visible) View.VISIBLE else View.GONE
+        }
+    }
+
+    fun resetPanZoom() {
+        touchInputHandler.cancelTouchGestureForViewportChange()
+        panZoomHandler.resetToFit()
     }
 
     // 仅鼠标移动模式：禁用所有屏幕触摸产生的鼠标点击事件，只保留鼠标移动
@@ -594,7 +625,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
         screenDs5Touchpad.attachIfEnabled(streamView.parent as FrameLayout)
         val cursorOverlayView = findViewById<CursorView>(R.id.cursorOverlay)
-        panZoomHandler = PanZoomHandler(this, this, streamView, cursorOverlayView, prefConfig)
+        panZoomHandler = PanZoomHandler(this, this, streamView, cursorOverlayView)
         remoteImeController = RemoteImeController(this, streamView, panZoomHandler,
             autoShowEnabled = prefConfig.remoteImeAutoShow)
 
@@ -1936,6 +1967,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             androidx.lifecycle.Lifecycle.State.RESUMED
         )
     ) {
+        if (::streamView.isInitialized) updatePanZoomControl()
         if (inPictureInPicture) {
             val pendingSnapshot = pendingPipExitSnapshot
             if (pendingSnapshot != null) {
@@ -2312,6 +2344,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     override fun onPause() {
         if (::controllerMouseHud.isInitialized) controllerMouseHud.clear()
+        if (::touchInputHandler.isInitialized && ::panZoomHandler.isInitialized) {
+            touchInputHandler.cancelTouchGestureForViewportChange()
+        }
         performanceOverlayManager?.cancelOverlayInteraction()
         if (::prefConfig.isInitialized && prefConfig.screenDs5Touchpad &&
             ::touchInputHandler.isInitialized && ::controllerHandler.isInitialized
@@ -2724,7 +2759,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             touchInputHandler.cancelNonRootTouchpad()
         }
         if (!grab && ::touchInputHandler.isInitialized) {
+            touchInputHandler.cancelTouchGestureForViewportChange()
             touchInputHandler.releaseMouseNavigationButtons()
+            if (::panZoomHandler.isInitialized) panZoomHandler.cancelTouchGesture()
         }
         if (!grab && grabbedInput && ::keyboardInputHandler.isInitialized) {
             resetVirtualKeyboardInput()
@@ -2740,6 +2777,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         }
         setMetaKeyCaptureState(grab && connected)
         grabbedInput = grab
+        if (::streamView.isInitialized) updatePanZoomControl()
         reconcileAbsoluteMouseLock()
     }
 
@@ -2911,7 +2949,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     override fun onGenericMotionEvent(event: MotionEvent): Boolean {
         if (usbForwarding?.consumes(event.device) == true) return true
-        return touchInputHandler.handleMotionEvent(getMotionEventTargetView(), event) || super.onGenericMotionEvent(event)
+        return touchInputHandler.handleMotionEvent(window.decorView, event) || super.onGenericMotionEvent(event)
     }
 
     override fun onGenericMotion(view: View, event: MotionEvent): Boolean {
@@ -3006,6 +3044,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         if (::notificationOverlayManager.isInitialized) notificationOverlayManager.reset()
         if (::touchInputHandler.isInitialized) {
             touchInputHandler.cancelNonRootTouchpad()
+            touchInputHandler.cancelTouchGestureForViewportChange()
             touchInputHandler.releaseMouseNavigationButtons()
         }
         if (::keyboardInputHandler.isInitialized) {
@@ -4681,6 +4720,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     fun refreshDisplayPosition() {
         DisplayPositionManager(this, prefConfig, streamView).refreshDisplayPosition(surfaceCreated)
+        updatePanZoomControl()
     }
 
     val activeStreamView: StreamView?

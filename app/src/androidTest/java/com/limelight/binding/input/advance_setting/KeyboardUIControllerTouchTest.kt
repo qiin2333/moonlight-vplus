@@ -66,6 +66,8 @@ class KeyboardUIControllerTouchTest {
         activityRule.scenario.onActivity { activity ->
             val numPage = activity.findViewById<View>(R.id.layout_num)
             val key = numPage.findViewWithTag<View>("k66")
+            assertTrue("Opening the keyboard must not send Enter", events.isEmpty())
+            assertFalse("Enter accent is not a held key", key.isPressed)
             val rect = Rect()
             assertTrue(key.getLocalVisibleRect(rect))
             assertTrue(key.width - rect.width() <= 1)
@@ -76,6 +78,7 @@ class KeyboardUIControllerTouchTest {
                 key.dispatchTouchEvent(event)
                 event.recycle()
             }
+            assertFalse("Enter must be released after the tap", key.isPressed)
         }
         assertEquals(
             listOf(

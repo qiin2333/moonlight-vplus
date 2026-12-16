@@ -741,7 +741,7 @@ open class NvConnection(
         }
     }
 
-    fun sendTouchEvent(
+    open fun sendTouchEvent(
         eventType: Byte, pointerId: Int, x: Float, y: Float, pressureOrDistance: Float,
         contactAreaMajor: Float, contactAreaMinor: Float, rotation: Short
     ): Int {

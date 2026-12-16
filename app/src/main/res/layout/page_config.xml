@@ -310,7 +310,7 @@
                     android:layout_marginTop="4dp"
                     app:max="1000"
                     app:min="1"
-                    app:progress="100"
+                    app:progress="200"
                     app:text="@string/apptext_pg_config_835d4" />
 
                 <com.limelight.utils.AppSwitchView

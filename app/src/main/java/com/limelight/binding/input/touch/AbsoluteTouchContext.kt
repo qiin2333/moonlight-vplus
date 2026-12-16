@@ -20,22 +20,9 @@ class AbsoluteTouchContext(
     private var lastTouchLocationX = 0
     private var lastTouchLocationY = 0
     private var cancelled = false
-    private var confirmedLongPress = false
     private var confirmedTap = false
 
     private val handler: Handler = Handler(Looper.getMainLooper())
-
-    private val longPressRunnable = Runnable {
-        // This timer should have already expired, but cancel it just in case
-        cancelTapDownTimer()
-
-        // Switch from a left click to a right click after a long press
-        confirmedLongPress = true
-        if (confirmedTap) {
-            conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT)
-        }
-        conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_RIGHT)
-    }
 
     private val tapDownRunnable = Runnable {
         // Start our tap
@@ -64,11 +51,9 @@ class AbsoluteTouchContext(
         lastTouchDownTime = eventTime
         cancelled = false
         confirmedTap = false
-        confirmedLongPress = false
 
         if (actionIndex == 0) {
             startTapDownTimer()
-            startLongPressTimer()
         }
 
         return true
@@ -94,12 +79,9 @@ class AbsoluteTouchContext(
         }
 
         if (actionIndex == 0) {
-            cancelLongPressTimer()
             cancelTapDownTimer()
 
-            if (confirmedLongPress) {
-                conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT)
-            } else if (confirmedTap) {
+            if (confirmedTap) {
                 conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT)
             } else {
                 tapConfirmed()
@@ -116,15 +98,6 @@ class AbsoluteTouchContext(
         lastTouchUpTime = eventTime
     }
 
-    private fun startLongPressTimer() {
-        cancelLongPressTimer()
-        handler.postDelayed(longPressRunnable, LONG_PRESS_TIME_THRESHOLD.toLong())
-    }
-
-    private fun cancelLongPressTimer() {
-        handler.removeCallbacks(longPressRunnable)
-    }
-
     private fun startTapDownTimer() {
         cancelTapDownTimer()
         handler.postDelayed(tapDownRunnable, TOUCH_DOWN_DEAD_ZONE_TIME_THRESHOLD.toLong())
@@ -134,15 +107,21 @@ class AbsoluteTouchContext(
         handler.removeCallbacks(tapDownRunnable)
     }
 
-    private fun tapConfirmed() {
-        if (confirmedTap || confirmedLongPress) {
+    /** A held Point gesture must grab the object at this press, even near a prior tap. */
+    fun startDrag() {
+        if (cancelled || actionIndex != 0) return
+        tapConfirmed(forcePosition = true)
+    }
+
+    private fun tapConfirmed(forcePosition: Boolean = false) {
+        if (confirmedTap) {
             return
         }
 
         confirmedTap = true
         cancelTapDownTimer()
 
-        if (lastTouchDownTime - lastTouchUpTime > DOUBLE_TAP_TIME_THRESHOLD ||
+        if (forcePosition || lastTouchDownTime - lastTouchUpTime > DOUBLE_TAP_TIME_THRESHOLD ||
             distanceExceeds(
                 lastTouchDownX - lastTouchUpX,
                 lastTouchDownY - lastTouchUpY,
@@ -159,13 +138,6 @@ class AbsoluteTouchContext(
             return true
         }
         if (actionIndex == 0) {
-            if (distanceExceeds(
-                    eventX - lastTouchDownX, eventY - lastTouchDownY,
-                    LONG_PRESS_DISTANCE_THRESHOLD.toDouble()
-                )
-            ) {
-                cancelLongPressTimer()
-            }
             if (confirmedTap || distanceExceeds(
                     eventX - lastTouchDownX, eventY - lastTouchDownY,
                     TOUCH_DOWN_DEAD_ZONE_DISTANCE_THRESHOLD.toDouble()
@@ -176,6 +148,8 @@ class AbsoluteTouchContext(
             }
         } else if (actionIndex == 1) {
             conn.sendMouseHighResScroll(((eventY - lastTouchLocationY) * SCROLL_SPEED_FACTOR).toShort())
+            // Horizontal wheel polarity is opposite to vertical wheel polarity.
+            conn.sendMouseHighResHScroll(((lastTouchLocationX - eventX) * SCROLL_SPEED_FACTOR).toShort())
         }
 
         lastTouchLocationX = eventX
@@ -185,16 +159,16 @@ class AbsoluteTouchContext(
     }
 
     override fun cancelTouch() {
+        if (cancelled) return
         cancelled = true
 
-        cancelLongPressTimer()
         cancelTapDownTimer()
+        handler.removeCallbacks(leftButtonUpRunnable)
 
-        if (confirmedLongPress) {
-            conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT)
-        } else if (confirmedTap) {
+        if (confirmedTap) {
             conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT)
         }
+        confirmedTap = false
     }
 
     override fun isCancelled(): Boolean = cancelled
@@ -207,9 +181,6 @@ class AbsoluteTouchContext(
 
     companion object {
         private const val SCROLL_SPEED_FACTOR = 3
-
-        private const val LONG_PRESS_TIME_THRESHOLD = 650
-        private const val LONG_PRESS_DISTANCE_THRESHOLD = 30
 
         private const val DOUBLE_TAP_TIME_THRESHOLD = 250
         private const val DOUBLE_TAP_DISTANCE_THRESHOLD = 60

@@ -24,6 +24,7 @@ import com.limelight.utils.AppSwitchStyle
 
 import com.limelight.Game // 确保导入 Game 类
 import com.limelight.R
+import com.limelight.preferences.TouchpadInputPreferences
 import com.limelight.binding.input.advance_setting.ControllerManager
 import com.limelight.binding.input.advance_setting.CrownConfigChoiceFactory
 import com.limelight.binding.input.advance_setting.CrownConfigChoice
@@ -379,7 +380,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
 
     private fun loadMouseSense(applyInputSettings: Boolean) {
         bindProfileParameter(R.id.mouse_sense_number_seekbar, R.id.apply_touchpad_sensitivity_switch,
-            COLUMN_INT_TOUCH_SENSE, COLUMN_APPLY_TOUCHPAD_SENSITIVITY, 100, 1000,
+            COLUMN_INT_TOUCH_SENSE, COLUMN_APPLY_TOUCHPAD_SENSITIVITY, TouchpadInputPreferences.DEFAULT_SENSITIVITY, 1000,
             applyInputSettings) { value -> controllerManager.touchController!!.adjustTouchSense(value) }
     }
 
@@ -580,7 +581,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         if (renameId == null) {
             values.put(COLUMN_BOOLEAN_TOUCH_ENABLE, true.toString())
             values.put(COLUMN_BOOLEAN_TOUCH_MODE, true.toString())
-            values.put(COLUMN_INT_TOUCH_SENSE, 100)
+            values.put(COLUMN_INT_TOUCH_SENSE, TouchpadInputPreferences.DEFAULT_SENSITIVITY)
             return db.createConfig(values)
         }
         return try {
