@@ -50,19 +50,22 @@ internal object LanDirectRuntime {
         val host: ComputerDetails, val uuid: String, val certificate: X509Certificate, internal val preflight: Boolean
     ) {
         @Volatile var retired = false
-        @Volatile var foregroundWaiting = false
-        @Volatile var backgroundTimedOut = false
-            private set
+        private object Background
+        @Volatile internal var foregroundWaiter: Any? = null
+        @Volatile private var expiredOwner: Any? = null
+        internal val expiredForOtherWaiter: Boolean
+            get() = expiredOwner?.let { it !== foregroundWaiter } == true
 
-        // Record the budget that actually stopped polling, even if a tap arrives during cleanup.
+        private fun budget(waiter: Any?) = if (preflight && waiter == null) PREFLIGHT_TIMEOUT_MS else CONNECT_TIMEOUT_MS
+        val timeoutMs: Long get() = budget(foregroundWaiter)
+
+        // Sample the owner and its budget together. Cleanup may outlive the opener that timed out.
         internal fun hasRouteBudget(elapsedMs: Long): Boolean {
-            val budget = timeoutMs
-            if (elapsedMs < budget) return true
-            if (preflight && budget == PREFLIGHT_TIMEOUT_MS) backgroundTimedOut = true
+            val waiter = foregroundWaiter
+            if (elapsedMs < budget(waiter)) return true
+            expiredOwner = waiter ?: Background
             return false
         }
-
-        val timeoutMs: Long get() = if (preflight && !foregroundWaiting) PREFLIGHT_TIMEOUT_MS else CONNECT_TIMEOUT_MS
     }
 
     class Use internal constructor(internal val instance: String) : AutoCloseable {

@@ -111,8 +111,7 @@ class LanDirectRuntimeRouteTest {
             assertFalse(waiter.isCompleted)
             assertEquals(65_000L, attempt.timeoutMs)
             assertTrue(attempt.hasRouteBudget(20_000L))
-            assertFalse(attempt.hasRouteBudget(65_000L))
-            assertFalse(attempt.backgroundTimedOut)
+            assertFalse(attempt.expiredForOtherWaiter)
             assertEquals("verified", LanDirectRuntime.publishIfCurrent(attempt) { "verified" })
             probe.finish(true)
             assertEquals(true, waiter.await())
@@ -179,6 +178,27 @@ class LanDirectRuntimeRouteTest {
             assertEquals(listOf("host/FAILED"), messages)
         } finally {
             LanDirectRuntime.endOpen(attempt)
+        }
+    }
+
+    @Test
+    fun foregroundTimeoutBelongsOnlyToTheWaiterThatSpentItsBudget() = runBlocking {
+        for (retry in listOf(false, true)) {
+            val attempt = newProbe()
+            try {
+                val probe = LanDirectPreflight.PendingProbe(attempt, 1L)
+                fun joinProbe() = async(start = CoroutineStart.UNDISPATCHED) { probe.await(attempt.host, 1L) {} }
+                val first = joinProbe()
+                assertFalse(attempt.hasRouteBudget(65_000L))
+                val current = if (retry) {
+                    first.cancelAndJoin()
+                    joinProbe()
+                } else first
+                probe.finish(false)
+                if (retry) assertNull(current.await()) else assertEquals(false, current.await())
+            } finally {
+                LanDirectRuntime.endOpen(attempt)
+            }
         }
     }
 

@@ -61,7 +61,7 @@ internal class LanDirectPreflight(
         private var deferredFeedback: (() -> Unit)? = null
 
         fun deferFeedback(uuid: String, notify: () -> Unit): Boolean {
-            if (attempt.uuid != uuid || !attempt.foregroundWaiting) return false
+            if (attempt.uuid != uuid || attempt.foregroundWaiter == null) return false
             deferredFeedback = notify
             return true
         }
@@ -80,18 +80,19 @@ internal class LanDirectPreflight(
         // null means that no matching probe completed. Re-check the latest routes in that case.
         suspend fun await(host: ComputerDetails, currentRevision: Long?, onWaiting: () -> Unit): Boolean? {
             if (!matches(host, currentRevision)) return null
-            attempt.foregroundWaiting = true
+            val waiter = Any()
+            attempt.foregroundWaiter = waiter
             return try {
                 onWaiting()
                 ready.await()
             } finally {
-                attempt.foregroundWaiting = false
+                if (attempt.foregroundWaiter === waiter) attempt.foregroundWaiter = null
             }
         }
 
         fun finish(success: Boolean?) {
             // A late join still waits for cleanup, but gets its own foreground attempt.
-            ready.complete(if (attempt.backgroundTimedOut) null else success)
+            ready.complete(if (attempt.expiredForOtherWaiter) null else success)
         }
     }
 

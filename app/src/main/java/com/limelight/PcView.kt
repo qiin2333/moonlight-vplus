@@ -3509,7 +3509,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                                 LanEnrolledHostRoute.hasEnrollment(applicationContext, host)
                             })
                     },
-                    openDirect = { openRemoteHost(it, action) },
+                    openDirect = { openRemoteHost(it, action, directOnly = true) },
                     openAutomatic = { openHost(it, action, retrySavedRoutes = true) }
                 )
                 withHostRoute(current, directFallback = fallback) {
@@ -3713,7 +3713,8 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     }
 
     private fun openRemoteHost(computer: ComputerDetails, action: DirectHostAction, onFailure: (() -> Unit)? = null,
-                               retriedAppListRoute: Boolean = false, progress: HostConnectionProgress? = null) {
+                               retriedAppListRoute: Boolean = false, progress: HostConnectionProgress? = null,
+                               directOnly: Boolean = false) {
         if (directConnectPending || !inForeground) return
         val uuid = computer.uuid ?: return
         val binder = managerBinder ?: return
@@ -3744,15 +3745,17 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                     feedback.show(R.string.lan_direct_connect_message)
                 }
                 val latest = currentHost() ?: return@launch
-                if (latest.routeNetworkGeneration != computer.routeNetworkGeneration ||
+                val routeChanged = latest.routeNetworkGeneration != computer.routeNetworkGeneration ||
                     latest.preferredRoute != computer.preferredRoute ||
                     (onFailure == null && latest.preferredRoute == null &&
-                        latest.state == ComputerDetails.State.ONLINE && computer.state != ComputerDetails.State.ONLINE)) {
+                        latest.state == ComputerDetails.State.ONLINE && computer.state != ComputerDetails.State.ONLINE)
+                // An explicit direct attempt must never re-enter automatic transport selection.
+                if (routeChanged && !directOnly) {
                     remoteConnectJob = null
                     if (onFailure != null) onFailure() else openHost(latest, action)
                     return@launch
                 }
-                val currentFailure = joined == false && joinedProbe?.matches(latest) == true
+                val currentFailure = !routeChanged && joined == false && joinedProbe?.matches(latest) == true
                 if (currentFailure || latest.pairState == PairState.NOT_PAIRED) {
                     failed = true
                     return@launch
@@ -3818,7 +3821,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                     directPreflight.releaseOpened()
                     if (onFailure != null) onFailure()
                     else showDirectRetry(if (action.opensAppList) R.string.lan_direct_retry_open_list
-                        else R.string.lan_direct_retry_action) { openRemoteHost(computer, action) }
+                        else R.string.lan_direct_retry_action) { currentHost()?.let { openRemoteHost(it, action, directOnly = directOnly) } }
                 }
             }
         }
