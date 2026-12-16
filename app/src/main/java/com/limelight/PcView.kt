@@ -3752,7 +3752,10 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 // An explicit direct attempt must never re-enter automatic transport selection.
                 if (routeChanged && !directOnly) {
                     remoteConnectJob = null
-                    if (onFailure != null) onFailure() else openHost(latest, action)
+                    // App-list recovery is bounded to one retry. Restoring automatic routing
+                    // instead needs a fresh selection on the new network before saved-route fallback.
+                    if (retriedAppListRoute && onFailure != null) onFailure()
+                    else openHost(latest, action, retrySavedRoutes = onFailure != null)
                     return@launch
                 }
                 val currentFailure = !routeChanged && joined == false && joinedProbe?.matches(latest) == true
