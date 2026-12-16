@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string-array name="settings_search_alias_wallpaper">
-        <item>fond d'écran</item>
+        <item>fond d\'écran</item>
     </string-array>
     <string-array name="settings_search_alias_motion">
         <item>gyroscope</item>
@@ -39,4 +39,5 @@
         <item>haut-parleurs</item>
     </string-array>
 </resources>
+
 
