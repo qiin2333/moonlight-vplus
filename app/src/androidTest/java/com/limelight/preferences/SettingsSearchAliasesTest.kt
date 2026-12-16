@@ -28,7 +28,7 @@ class SettingsSearchAliasesTest {
             Locale("ru") to "обои",
         )) {
             withSearch(locale) { search ->
-                assertEquals(setOf("background_source"), search(query))
+                assertEquals("locale=$locale query=$query", setOf("background_source"), search(query))
             }
         }
     }
