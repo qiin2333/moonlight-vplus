@@ -111,7 +111,7 @@ class LanDirectRuntimeRouteTest {
             assertFalse(waiter.isCompleted)
             assertEquals(65_000L, attempt.timeoutMs)
             assertTrue(attempt.hasRouteBudget(20_000L))
-            assertFalse(attempt.expiredForOtherWaiter)
+            assertFalse(attempt.failedForOtherWaiter)
             assertEquals("verified", LanDirectRuntime.publishIfCurrent(attempt) { "verified" })
             probe.finish(true)
             assertEquals(true, waiter.await())
@@ -199,6 +199,21 @@ class LanDirectRuntimeRouteTest {
             } finally {
                 LanDirectRuntime.endOpen(attempt)
             }
+        }
+    }
+
+    @Test
+    fun joiningAfterNativeStartFailureDoesNotInheritItDuringCleanup() = runBlocking {
+        val attempt = newProbe()
+        try {
+            val probe = LanDirectPreflight.PendingProbe(attempt, 1L)
+            attempt.recordFailure()
+            val waiter = async(start = CoroutineStart.UNDISPATCHED) { probe.await(attempt.host, 1L) {} }
+            attempt.recordFailure() // The worker returns after native cleanup.
+            probe.finish(false)
+            assertNull(waiter.await())
+        } finally {
+            LanDirectRuntime.endOpen(attempt)
         }
     }
 

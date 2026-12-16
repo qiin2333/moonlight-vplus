@@ -92,7 +92,7 @@ internal class LanDirectPreflight(
 
         fun finish(success: Boolean?) {
             // A late join still waits for cleanup, but gets its own foreground attempt.
-            ready.complete(if (attempt.expiredForOtherWaiter) null else success)
+            ready.complete(if (attempt.failedForOtherWaiter) null else success)
         }
     }
 
@@ -315,6 +315,7 @@ internal class LanDirectPreflight(
                     try {
                         val result = runInterruptible(Dispatchers.IO) {
                             LanDirectRuntime.connect(app, attempt).also {
+                                if (it == LanDirectRuntime.Result.Failed) attempt.recordFailure()
                                 connected = it as? LanDirectRuntime.Result.Connected
                             }
                         }

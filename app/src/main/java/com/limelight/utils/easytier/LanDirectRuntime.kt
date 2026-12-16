@@ -52,9 +52,15 @@ internal object LanDirectRuntime {
         @Volatile var retired = false
         private object Background
         @Volatile internal var foregroundWaiter: Any? = null
-        @Volatile private var expiredOwner: Any? = null
-        internal val expiredForOtherWaiter: Boolean
-            get() = expiredOwner?.let { it !== foregroundWaiter } == true
+        @Volatile private var failureOwner: Any? = null
+        internal val failedForOtherWaiter: Boolean
+            get() = failureOwner?.let { it !== foregroundWaiter } == true
+
+        // Only the worker records failures. Preserve the first decision across native cleanup
+        // and dispatch back to the main thread, where another opener may already be waiting.
+        internal fun recordFailure(waiter: Any? = foregroundWaiter) {
+            if (failureOwner == null) failureOwner = waiter ?: Background
+        }
 
         private fun budget(waiter: Any?) = if (preflight && waiter == null) PREFLIGHT_TIMEOUT_MS else CONNECT_TIMEOUT_MS
         val timeoutMs: Long get() = budget(foregroundWaiter)
@@ -63,7 +69,7 @@ internal object LanDirectRuntime {
         internal fun hasRouteBudget(elapsedMs: Long): Boolean {
             val waiter = foregroundWaiter
             if (elapsedMs < budget(waiter)) return true
-            expiredOwner = waiter ?: Background
+            recordFailure(waiter)
             return false
         }
     }
@@ -301,6 +307,7 @@ internal object LanDirectRuntime {
                     } ?: Result.Failed
                 } finally {
                     if (active !== path && warmed !== path) {
+                        attempt.recordFailure()
                         if (!startAttempted || deleteNativeInstance(instance)) {
                             file.delete()
                         } else {
