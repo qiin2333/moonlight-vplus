@@ -190,6 +190,7 @@ class TouchInputHandler(private val game: Game) {
 
     @RequiresApi(Build.VERSION_CODES.O)
     fun handleMotionEvent(view: View?, event: MotionEvent): Boolean {
+        if (threeFingerPanZoom.handleOwnedEvent(event)) return true
         if (!game.grabbedInput) return false
 
         val eventSource = event.source
@@ -572,13 +573,10 @@ class TouchInputHandler(private val game: Game) {
                 val keyboardTapFingers = game.prefConfig.nativeTouchFingersToToggleKeyboard
                     .takeIf { it > 0 }
                     ?.let { (if (enhancedTouchRouteOwner.ownsContinuation()) it else 3)..Int.MAX_VALUE }
-                if (threeFingerPanZoom.handle(
-                        event,
-                        enabled = game.prefConfig.enableThreeFingerPanZoom &&
-                            !game.prefConfig.screenDs5Touchpad &&
-                            !game.getisTouchOverrideEnabled() && !editingController,
-                        keyboardTapFingers = keyboardTapFingers
-                    )) {
+                if (game.prefConfig.enableThreeFingerPanZoom && !game.prefConfig.screenDs5Touchpad &&
+                    !game.getisTouchOverrideEnabled() && !editingController &&
+                    threeFingerPanZoom.tryStart(event, keyboardTapFingers)
+                ) {
                     return true
                 }
 

@@ -20,7 +20,12 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ThreeFingerPanZoomGestureTest {
-    private data class Contact(val id: Int, val x: Float, val y: Float = 200f)
+    private data class Contact(
+        val id: Int,
+        val x: Float,
+        val y: Float = 200f,
+        val toolType: Int = MotionEvent.TOOL_TYPE_FINGER
+    )
     private val contacts = listOf(Contact(5, 200f), Contact(2, 300f), Contact(9, 400f))
 
     private class Harness(panZoom: (MotionEvent) -> Unit = {}) {
@@ -66,6 +71,32 @@ class ThreeFingerPanZoomGestureTest {
         val h = Harness()
         assertFalse(start(h, enabled = false))
         assertTrue(h.events.isEmpty())
+        assertReleased(h)
+    }
+
+    @Test
+    fun fingersAndStylusCannotClaimPanZoom() {
+        val h = Harness()
+        for (toolType in listOf(MotionEvent.TOOL_TYPE_STYLUS, MotionEvent.TOOL_TYPE_ERASER)) {
+            val mixed = listOf(contacts[0], contacts[1].copy(toolType = toolType), contacts[2])
+            assertFalse(send(h, MotionEvent.ACTION_POINTER_DOWN, 100, mixed, actionIndex = 2))
+        }
+        assertTrue(h.events.isEmpty())
+        assertTrue(start(h))
+    }
+
+    @Test
+    fun stylusJoiningAnOwnedGestureStopsPanZoomAndConsumesItsTail() {
+        val h = Harness()
+        assertTrue(start(h))
+        val mixed = contacts + Contact(10, 450f, toolType = MotionEvent.TOOL_TYPE_STYLUS)
+        assertTrue(send(h, MotionEvent.ACTION_POINTER_DOWN, 120, mixed, actionIndex = 3))
+        assertEquals("pan-${MotionEvent.ACTION_CANCEL}", h.events.last())
+        val delivered = h.events.toList()
+        assertTrue(send(h, MotionEvent.ACTION_POINTER_UP, 140, mixed, actionIndex = 3))
+        assertTrue(send(h, MotionEvent.ACTION_CANCEL, 150, contacts))
+        assertEquals(delivered, h.events)
+        assertEquals(0, h.keyboardCount)
         assertReleased(h)
     }
 
@@ -123,8 +154,9 @@ class ThreeFingerPanZoomGestureTest {
         send(h, MotionEvent.ACTION_POINTER_DOWN, 130, five, actionIndex = 4)
         send(h, MotionEvent.ACTION_POINTER_UP, 150, five, actionIndex = 4)
         send(h, MotionEvent.ACTION_POINTER_UP, 160, contacts + Contact(10, 450f), actionIndex = 3)
-        send(h, MotionEvent.ACTION_POINTER_UP, 170, contacts.drop(1), actionIndex = 1)
-        send(h, MotionEvent.ACTION_UP, 180, contacts.take(1))
+        send(h, MotionEvent.ACTION_POINTER_UP, 170, contacts, actionIndex = 2)
+        send(h, MotionEvent.ACTION_POINTER_UP, 180, contacts.take(2), actionIndex = 1)
+        send(h, MotionEvent.ACTION_UP, 190, contacts.take(1))
         assertEquals(1, h.keyboardCount)
     }
 
@@ -157,7 +189,7 @@ class ThreeFingerPanZoomGestureTest {
         val move = event(MotionEvent.ACTION_MOVE, 150, contacts.map { it.copy(x = it.x + 50) })
         try {
             move.addBatch(1_180, coordinates(contacts), 0)
-            h.gesture.handle(move, enabled = true, keyboardTapFingers = 3..3)
+            assertTrue(h.gesture.handleOwnedEvent(move))
         } finally {
             move.recycle()
         }
@@ -177,18 +209,34 @@ class ThreeFingerPanZoomGestureTest {
     }
 
     @Test
-    fun systemCancelAndCaptureLossResetWithoutKeyboard() {
+    fun systemCancelReleasesOwnershipWithoutKeyboard() {
         val h = Harness()
         start(h)
-        send(h, MotionEvent.ACTION_CANCEL, 150, contacts)
+        assertTrue(send(h, MotionEvent.ACTION_CANCEL, 150, contacts))
         assertReleased(h)
-        start(h)
-        h.gesture.cancel()
-        h.gesture.cancel()
-        assertReleased(h)
-        assertEquals(2, h.events.count { it == "pan-${MotionEvent.ACTION_CANCEL}" })
+        assertEquals(1, h.events.count { it == "pan-${MotionEvent.ACTION_CANCEL}" })
         assertEquals(0, h.keyboardCount)
-        assertFalse(send(h, MotionEvent.ACTION_DOWN, 300, contacts.take(1)))
+    }
+
+    @Test
+    fun captureLossConsumesOldContactsUntilTheLastFingerLifts() {
+        val h = Harness()
+        assertTrue(start(h))
+        h.gesture.cancel()
+        h.gesture.cancel()
+        assertEquals(1, h.events.count { it == "pan-${MotionEvent.ACTION_CANCEL}" })
+        val delivered = h.events.toList()
+        val remaining = contacts.take(1)
+        val replacement = remaining + Contact(10, 450f)
+        assertFalse(send(h, MotionEvent.ACTION_DOWN, 130, remaining, deviceId = 1))
+        assertTrue(send(h, MotionEvent.ACTION_POINTER_UP, 140, contacts, actionIndex = 2))
+        assertTrue(send(h, MotionEvent.ACTION_POINTER_UP, 150, contacts.take(2), actionIndex = 1))
+        assertTrue(send(h, MotionEvent.ACTION_POINTER_DOWN, 160, replacement, actionIndex = 1))
+        assertTrue(send(h, MotionEvent.ACTION_POINTER_UP, 170, replacement, actionIndex = 1))
+        assertTrue(send(h, MotionEvent.ACTION_UP, 180, remaining))
+        assertEquals(delivered, h.events)
+        assertEquals(0, h.keyboardCount)
+        assertReleased(h)
     }
 
     @Test
@@ -203,11 +251,15 @@ class ThreeFingerPanZoomGestureTest {
 
     @Test
     fun newDownResetsGestureWithMissingTerminalEvent() {
-        val h = Harness()
-        start(h)
-        assertFalse(send(h, MotionEvent.ACTION_DOWN, 200, contacts.take(1)))
-        assertReleased(h)
-        assertEquals("pan-${MotionEvent.ACTION_CANCEL}", h.events.last())
+        for (captureLost in listOf(false, true)) {
+            val h = Harness()
+            assertTrue(start(h))
+            if (captureLost) h.gesture.cancel()
+            assertFalse(send(h, MotionEvent.ACTION_DOWN, 0, contacts.take(1), baseTime = 1_300L))
+            assertReleased(h)
+            assertEquals(1, h.events.count { it == "pan-${MotionEvent.ACTION_CANCEL}" })
+            assertTrue(start(h, baseTime = 1_300L))
+        }
     }
 
     @Test
@@ -267,11 +319,12 @@ class ThreeFingerPanZoomGestureTest {
         enabled: Boolean = true,
         tap: IntRange? = 3..3,
         flags: Int = 0,
-        baseTime: Long = 1_000L
+        baseTime: Long = 1_000L,
+        deviceId: Int = 0
     ): Boolean {
-        val event = event(action, time, points, actionIndex, flags, baseTime)
+        val event = event(action, time, points, actionIndex, flags, baseTime, deviceId)
         return try {
-            h.gesture.handle(event, enabled, tap)
+            h.gesture.handleOwnedEvent(event) || (enabled && h.gesture.tryStart(event, tap))
         } finally {
             event.recycle()
         }
@@ -287,10 +340,11 @@ class ThreeFingerPanZoomGestureTest {
         points: List<Contact>,
         actionIndex: Int = 0,
         flags: Int = 0,
-        baseTime: Long = 1_000L
+        baseTime: Long = 1_000L,
+        deviceId: Int = 0
     ) = MotionEvent.obtain(
         baseTime, baseTime + time, action or (actionIndex shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), points.size,
-        points.map { MotionEvent.PointerProperties().apply { id = it.id; toolType = MotionEvent.TOOL_TYPE_FINGER } }.toTypedArray(),
-        coordinates(points), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, flags
+        points.map { MotionEvent.PointerProperties().apply { id = it.id; toolType = it.toolType } }.toTypedArray(),
+        coordinates(points), 0, 0, 1f, 1f, deviceId, 0, InputDevice.SOURCE_TOUCHSCREEN, flags
     )
 }

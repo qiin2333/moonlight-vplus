@@ -4,6 +4,7 @@ import android.os.Build
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
+import com.limelight.containsStylusTool
 
 /** Owns a touchscreen gesture from the third contact until its terminal event. */
 internal class ThreeFingerPanZoomGesture(
@@ -12,7 +13,11 @@ internal class ThreeFingerPanZoomGesture(
     private val panZoom: (MotionEvent) -> Unit,
     private val toggleKeyboard: () -> Unit
 ) {
-    private var active = false
+    private enum class State { IDLE, PAN_ZOOM, DRAINING }
+
+    private var state = State.IDLE
+    private var deviceId = 0
+    private var downTime = 0L
     private var startTime = 0L
     private var keyboardTap = false
     private var tapFingersReached = false
@@ -22,27 +27,36 @@ internal class ThreeFingerPanZoomGesture(
     private var startX = FloatArray(0)
     private var startY = FloatArray(0)
 
-    /**
-     * [keyboardTapFingers] is the contact count of a quick tap that toggles the keyboard, or null
-     * when that shortcut is off. An open upper end accepts any larger tap.
-     */
-    fun handle(event: MotionEvent, enabled: Boolean, keyboardTapFingers: IntRange?): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) cancel()
-        if (!active) {
-            if (!enabled || event.actionMasked != MotionEvent.ACTION_POINTER_DOWN || event.pointerCount != 3) {
+    /** Receives the captured sequence before it can reach other input routes. */
+    fun handleOwnedEvent(event: MotionEvent): Boolean {
+        if (state == State.IDLE || event.deviceId != deviceId) return false
+        val finished = when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                if (event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN)) {
+                    cancel()
+                    state = State.IDLE
+                }
                 return false
             }
-            claim(event, keyboardTapFingers)
-        } else if (keyboardTap) {
-            trackTap(event)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> true
+            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_MOVE -> false
+            else -> return false
+        }
+        if (event.downTime != downTime) return false
+
+        if (state == State.PAN_ZOOM && containsStylusTool(event.pointerCount, event::getToolType)) {
+            cancel()
+        }
+        if (state == State.DRAINING) {
+            if (finished) state = State.IDLE
+            return true
         }
 
-        val finished = event.actionMasked == MotionEvent.ACTION_UP ||
-            event.actionMasked == MotionEvent.ACTION_CANCEL
+        if (keyboardTap) trackTap(event)
         val shouldToggle = finished && event.actionMasked == MotionEvent.ACTION_UP && keyboardTap &&
             tapFingersReached && event.eventTime - startTime in 0 until KEYBOARD_TAP_TIMEOUT_MS
         if (finished) {
-            active = false
+            state = State.IDLE
             keyboardTap = false
         }
         panZoom(event)
@@ -50,8 +64,18 @@ internal class ThreeFingerPanZoomGesture(
         return true
     }
 
-    private fun claim(event: MotionEvent, keyboardTapFingers: IntRange?) {
-        active = true
+    /** [keyboardTapFingers] is the allowed contact count, or null when the shortcut is off. */
+    fun tryStart(event: MotionEvent, keyboardTapFingers: IntRange?): Boolean {
+        if (state != State.IDLE || !event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN) ||
+            event.actionMasked != MotionEvent.ACTION_POINTER_DOWN || event.pointerCount != 3 ||
+            containsStylusTool(event.pointerCount, event::getToolType)
+        ) {
+            return false
+        }
+
+        state = State.PAN_ZOOM
+        deviceId = event.deviceId
+        downTime = event.downTime
         startTime = event.eventTime
         keyboardTap = keyboardTapFingers != null
         tapFingersReached = keyboardTapFingers?.contains(3) == true
@@ -64,6 +88,8 @@ internal class ThreeFingerPanZoomGesture(
         repeat(3) { index -> track(event, index) }
         cancelHostTouches()
         beginPanZoom(event)
+        panZoom(event)
+        return true
     }
 
     private fun trackTap(event: MotionEvent) {
@@ -96,8 +122,9 @@ internal class ThreeFingerPanZoomGesture(
     }
 
     fun cancel() {
-        if (!active) return
-        active = false
+        if (state != State.PAN_ZOOM) return
+        // The detectors end immediately. The remaining contacts still belong to this gesture.
+        state = State.DRAINING
         keyboardTap = false
         val time = SystemClock.uptimeMillis()
         val cancel = MotionEvent.obtain(time, time, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
