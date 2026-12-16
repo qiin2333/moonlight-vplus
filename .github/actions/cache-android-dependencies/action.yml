@@ -32,10 +32,8 @@ runs:
           ~/.gradle/caches/*/generated-gradle-jars
           ~/.gradle/caches/jars-9
         key: ${{ env.PREFIX }}-${{ env.DEPS }}-${{ inputs.workload }}
-        restore-keys: |
-          ${{ env.PREFIX }}-${{ env.DEPS }}-
-          ${{ env.PREFIX }}-
-          gradle-deps-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.project }}-
+        # Gradle workloads resolve different artifact sets. Restoring another workload's partial
+        # modules-2 snapshot can leave cached metadata pointing to AAR files that were never saved.
 
     - name: Cache USB/IP source archives
       uses: actions/cache@v4
