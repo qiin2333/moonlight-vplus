@@ -3376,6 +3376,7 @@ class ConfigurationSyncManager(private val context: Context) {
             "checkbox_enable_host_cadence_precise_sync",
             "checkbox_hdr_brightness_override",
             "checkbox_enable_keyboard_toggle_in_native_touch",
+            PreferenceConfiguration.THREE_FINGER_PAN_ZOOM_PREF_STRING,
             "checkbox_enable_mic",
             "checkbox_enable_native_mouse_pointer",
             "checkbox_enable_perf_overlay",

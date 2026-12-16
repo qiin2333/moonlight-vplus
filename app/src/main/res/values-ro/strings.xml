@@ -338,4 +338,7 @@
     <string name="summary_checkbox_absolute_mouse_mode">Activat: mouse-ul este mai direct. Dezactivează în jocurile care controlează camera. Comandă rapidă: Ctrl+Alt+Shift+M</string>
     <string name="game_menu_external_mouse_desktop_summary">Activat: mouse-ul este mai direct. Dezactivează în jocurile care controlează camera. Comandă rapidă: Ctrl+Alt+Shift+M</string>
     <string name="crown_store_card_author">Autor: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Deplasare și zoom cu trei degete</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Deplasarea/zoomul cu trei degete au fost dezactivate</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Deplasarea/zoomul cu trei degete au fost activate</string>
 </resources>

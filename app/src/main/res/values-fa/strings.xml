@@ -168,4 +168,7 @@
     <string name="summary_checkbox_absolute_mouse_mode">هنگام روشن بودن، کار با ماوس مستقیم‌تر است. در بازی‌هایی که دوربین را کنترل می‌کنند خاموش کنید. میان‌بر: Ctrl+Alt+Shift+M</string>
     <string name="game_menu_external_mouse_desktop_summary">هنگام روشن بودن، کار با ماوس مستقیم‌تر است. در بازی‌هایی که دوربین را کنترل می‌کنند خاموش کنید. میان‌بر: Ctrl+Alt+Shift+M</string>
     <string name="crown_store_card_author">نویسنده: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">جابه‌جایی و بزرگ‌نمایی با سه انگشت</string>
+    <string name="toast_three_finger_pan_zoom_disabled">جابه‌جایی/بزرگ‌نمایی با سه انگشت خاموش شد</string>
+    <string name="toast_three_finger_pan_zoom_enabled">جابه‌جایی/بزرگ‌نمایی با سه انگشت روشن شد</string>
 </resources>

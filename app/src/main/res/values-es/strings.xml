@@ -689,4 +689,7 @@
     <string name="absolute_mouse_lock_failed">No se pudo capturar el ratón. Se usará el puntero del sistema.</string>
     <string name="game_menu_external_mouse_desktop_summary">Activado: el ratón es más directo. Desactívalo en juegos que controlan la cámara. Atajo: Ctrl+Alt+Shift+M</string>
     <string name="crown_store_card_author">Autor: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Mover y ampliar con tres dedos</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Mover/ampliar con tres dedos desactivado</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Mover/ampliar con tres dedos activado</string>
 </resources>

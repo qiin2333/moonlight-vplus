@@ -442,4 +442,7 @@
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Mindestanzahl gleichzeitiger Finger im erweiterten Touch-Modus. Kompatibler Touch- und Touchpad-Modus verwenden immer drei oder mehr Finger.</string>
     <string name="game_menu_external_mouse_desktop_summary">Ein: Die Maus fühlt sich direkter an. Für Spiele mit Kamerasteuerung ausschalten. Kürzel: Ctrl+Alt+Shift+M</string>
     <string name="crown_store_card_author">Autor: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Drei-Finger-Verschieben und Zoomen</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Drei-Finger-Verschieben/Zoomen deaktiviert</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Drei-Finger-Verschieben/Zoomen aktiviert</string>
 </resources>
