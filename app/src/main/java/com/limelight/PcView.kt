@@ -3648,7 +3648,9 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     }
 
     private fun showDirectProbeResult(uuid: String, result: LanDirectPreflight.ManualResult) {
-        if (!inForeground || isFinishing || isDestroyed || managerBinder?.getComputerSnapshot(uuid) == null) return
+        if (!inForeground || isFinishing || isDestroyed) return
+        val host = managerBinder?.getComputerSnapshot(uuid) ?: return
+        if (host.pairState == PairState.NOT_PAIRED) return
         when (result) {
             LanDirectPreflight.ManualResult.READY -> showToast(getString(R.string.lan_direct_probe_ready))
             LanDirectPreflight.ManualResult.BUSY -> showToast(getString(R.string.lan_direct_busy))
@@ -3750,7 +3752,8 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                     if (onFailure != null) onFailure() else openHost(latest, action)
                     return@launch
                 }
-                if (joined == false || latest.pairState == PairState.NOT_PAIRED) {
+                val currentFailure = joined == false && joinedProbe?.matches(latest) == true
+                if (currentFailure || latest.pairState == PairState.NOT_PAIRED) {
                     failed = true
                     return@launch
                 }
@@ -3808,7 +3811,9 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 if (remoteConnectJob === owner) remoteConnectJob = null
                 if (opening != null) foregroundDirectOpen.value = false
                 val reportFailure = failed && isActive && isCurrent()
-                joinedProbe?.finishFeedback(consumed = feedbackConsumed || reportFailure)
+                joinedProbe?.let { probe ->
+                    probe.finishFeedback(consumed = feedbackConsumed || reportFailure || !probe.matches(currentHost()))
+                }
                 if (reportFailure) {
                     directPreflight.releaseOpened()
                     if (onFailure != null) onFailure()

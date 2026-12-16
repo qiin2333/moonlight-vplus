@@ -72,11 +72,14 @@ internal class LanDirectPreflight(
             if (!consumed) notify()
         }
 
+        fun matches(host: ComputerDetails?, currentRevision: Long? = LanEnrollmentStore.activeRevisions.value[attempt.uuid]) =
+            host != null && !attempt.retired && attempt.uuid == host.uuid && attempt.certificate == host.serverCert &&
+                host.pairState != PairState.NOT_PAIRED && revision == currentRevision &&
+                attempt.host.routeNetworkGeneration == host.routeNetworkGeneration
+
         // null means that no matching probe completed. Re-check the latest routes in that case.
         suspend fun await(host: ComputerDetails, currentRevision: Long?, onWaiting: () -> Unit): Boolean? {
-            if (attempt.retired || attempt.uuid != host.uuid || attempt.certificate != host.serverCert ||
-                host.pairState == PairState.NOT_PAIRED || revision != currentRevision ||
-                attempt.host.routeNetworkGeneration != host.routeNetworkGeneration) return null
+            if (!matches(host, currentRevision)) return null
             attempt.foregroundWaiting = true
             return try {
                 onWaiting()
@@ -87,7 +90,8 @@ internal class LanDirectPreflight(
         }
 
         fun finish(success: Boolean?) {
-            ready.complete(success)
+            // A late join still waits for cleanup, but gets its own foreground attempt.
+            ready.complete(if (attempt.backgroundTimedOut) null else success)
         }
     }
 

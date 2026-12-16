@@ -110,6 +110,9 @@ class LanDirectRuntimeRouteTest {
             }
             assertFalse(waiter.isCompleted)
             assertEquals(65_000L, attempt.timeoutMs)
+            assertTrue(attempt.hasRouteBudget(20_000L))
+            assertFalse(attempt.hasRouteBudget(65_000L))
+            assertFalse(attempt.backgroundTimedOut)
             assertEquals("verified", LanDirectRuntime.publishIfCurrent(attempt) { "verified" })
             probe.finish(true)
             assertEquals(true, waiter.await())
@@ -174,6 +177,38 @@ class LanDirectRuntimeRouteTest {
                 retry.report(LanDirectPreflight.ManualResult.FAILED, probe) { id, result -> messages += "$id/$result" }
             }
             assertEquals(listOf("host/FAILED"), messages)
+        } finally {
+            LanDirectRuntime.endOpen(attempt)
+        }
+    }
+
+    @Test
+    fun joiningDuringBackgroundTimeoutCleanupDoesNotInheritFailure() = runBlocking {
+        val attempt = newProbe()
+        try {
+            val probe = LanDirectPreflight.PendingProbe(attempt, 1L)
+            assertFalse(attempt.hasRouteBudget(20_000L))
+            val waiter = async(start = CoroutineStart.UNDISPATCHED) { probe.await(attempt.host, 1L) {} }
+            assertFalse(waiter.isCompleted)
+            probe.finish(false)
+            assertNull(waiter.await())
+        } finally {
+            LanDirectRuntime.endOpen(attempt)
+        }
+    }
+
+    @Test
+    fun completedProbeDoesNotApplyToNewEnrollmentOrRetiredPairing() = runBlocking {
+        val attempt = newProbe()
+        try {
+            val probe = LanDirectPreflight.PendingProbe(attempt, 1L)
+            val waiter = async(start = CoroutineStart.UNDISPATCHED) { probe.await(attempt.host, 1L) {} }
+            probe.finish(false)
+            assertEquals(false, waiter.await())
+            assertTrue(probe.matches(attempt.host, 1L))
+            assertFalse(probe.matches(attempt.host, 2L))
+            assertFalse(probe.matches(ComputerDetails(attempt.host).apply { pairState = PairState.NOT_PAIRED }, 1L))
+            assertFalse(probe.matches(null, 1L))
         } finally {
             LanDirectRuntime.endOpen(attempt)
         }

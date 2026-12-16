@@ -51,6 +51,17 @@ internal object LanDirectRuntime {
     ) {
         @Volatile var retired = false
         @Volatile var foregroundWaiting = false
+        @Volatile var backgroundTimedOut = false
+            private set
+
+        // Record the budget that actually stopped polling, even if a tap arrives during cleanup.
+        internal fun hasRouteBudget(elapsedMs: Long): Boolean {
+            val budget = timeoutMs
+            if (elapsedMs < budget) return true
+            if (preflight && budget == PREFLIGHT_TIMEOUT_MS) backgroundTimedOut = true
+            return false
+        }
+
         val timeoutMs: Long get() = if (preflight && !foregroundWaiting) PREFLIGHT_TIMEOUT_MS else CONNECT_TIMEOUT_MS
     }
 
@@ -428,7 +439,7 @@ internal object LanDirectRuntime {
         var sawPeer = false
         var sawHostRoute = false
         var sawDirectRoute = false
-        while (SystemClock.elapsedRealtime() < deadline()) {
+        while (attempt.hasRouteBudget(SystemClock.elapsedRealtime() - started)) {
             if (attempt.shouldStop()) return false
             if (LanEnrollmentNetwork.activeNetwork(connectivity) != attemptNetwork) {
                 LimeLog.warning("EasyTier direct attempt stopped because the active network changed")
