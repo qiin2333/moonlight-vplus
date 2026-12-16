@@ -50,6 +50,28 @@ internal object LanDirectRuntime {
         val host: ComputerDetails, val uuid: String, val certificate: X509Certificate, internal val preflight: Boolean
     ) {
         @Volatile var retired = false
+        private object Background
+        @Volatile internal var foregroundWaiter: Any? = null
+        @Volatile private var failureOwner: Any? = null
+        internal val failedForOtherWaiter: Boolean
+            get() = failureOwner?.let { it !== foregroundWaiter } == true
+
+        // Only the worker records failures. Preserve the first decision across native cleanup
+        // and dispatch back to the main thread, where another opener may already be waiting.
+        internal fun recordFailure(waiter: Any? = foregroundWaiter) {
+            if (failureOwner == null) failureOwner = waiter ?: Background
+        }
+
+        private fun budget(waiter: Any?) = if (preflight && waiter == null) PREFLIGHT_TIMEOUT_MS else CONNECT_TIMEOUT_MS
+        val timeoutMs: Long get() = budget(foregroundWaiter)
+
+        // Sample the owner and its budget together. Cleanup may outlive the opener that timed out.
+        internal fun hasRouteBudget(elapsedMs: Long): Boolean {
+            val waiter = foregroundWaiter
+            if (elapsedMs < budget(waiter)) return true
+            recordFailure(waiter)
+            return false
+        }
     }
 
     class Use internal constructor(internal val instance: String) : AutoCloseable {
@@ -285,6 +307,7 @@ internal object LanDirectRuntime {
                     } ?: Result.Failed
                 } finally {
                     if (active !== path && warmed !== path) {
+                        attempt.recordFailure()
                         if (!startAttempted || deleteNativeInstance(instance)) {
                             file.delete()
                         } else {
@@ -421,11 +444,12 @@ internal object LanDirectRuntime {
     private fun awaitPinnedHost(socketFactory: SSLSocketFactory, path: Active,
                                 connectivity: ConnectivityManager, attemptNetwork: Network, attempt: OpenAttempt): Boolean {
         val started = SystemClock.elapsedRealtime()
-        val deadline = started + if (attempt.preflight) PREFLIGHT_TIMEOUT_MS else CONNECT_TIMEOUT_MS
+        // A foreground waiter extends this attempt's original budget, without restarting the core.
+        fun deadline() = started + attempt.timeoutMs
         var sawPeer = false
         var sawHostRoute = false
         var sawDirectRoute = false
-        while (SystemClock.elapsedRealtime() < deadline) {
+        while (attempt.hasRouteBudget(SystemClock.elapsedRealtime() - started)) {
             if (attempt.shouldStop()) return false
             if (LanEnrollmentNetwork.activeNetwork(connectivity) != attemptNetwork) {
                 LimeLog.warning("EasyTier direct attempt stopped because the active network changed")
@@ -446,16 +470,16 @@ internal object LanDirectRuntime {
                     sawDirectRoute = true
                     LimeLog.info("EasyTier observed a direct Sunshine route after ${elapsed}s")
                 }
-                if (SystemClock.elapsedRealtime() < deadline && acceptsPinnedHost(socketFactory, path.port) &&
-                    LanEnrollmentNetwork.activeNetwork(connectivity) == attemptNetwork && SystemClock.elapsedRealtime() < deadline &&
+                if (SystemClock.elapsedRealtime() < deadline() && acceptsPinnedHost(socketFactory, path.port) &&
+                    LanEnrollmentNetwork.activeNetwork(connectivity) == attemptNetwork && SystemClock.elapsedRealtime() < deadline() &&
                     hasDirectRoute(path) && LanEnrollmentNetwork.activeNetwork(connectivity) == attemptNetwork &&
-                    SystemClock.elapsedRealtime() < deadline) {
+                    SystemClock.elapsedRealtime() < deadline()) {
                     val seconds = (SystemClock.elapsedRealtime() - started) / 1000
                     LimeLog.info("EasyTier verified a direct route and paired Sunshine TLS after ${seconds}s")
                     return true
                 }
             }
-            val remaining = deadline - SystemClock.elapsedRealtime()
+            val remaining = deadline() - SystemClock.elapsedRealtime()
             if (remaining > 0) Thread.sleep(minOf(ROUTE_POLL_INTERVAL_MS, remaining))
         }
         if (sawDirectRoute) {
