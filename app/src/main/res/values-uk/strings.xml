@@ -450,4 +450,7 @@
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Мінімальна кількість одночасних пальців у режимі розширеного дотику. Режими сумісного дотику та сенсорної панелі завжди використовують три або більше пальців.</string>
     <string name="game_menu_external_mouse_desktop_summary">Увімк.: керування мишею більш безпосереднє. Вимкніть в іграх з керуванням камерою. Сполучення клавіш: Ctrl+Alt+Shift+M</string>
     <string name="crown_store_card_author">Автор: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Переміщення та масштабування трьома пальцями</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Переміщення/масштабування трьома пальцями вимкнено</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Переміщення/масштабування трьома пальцями увімкнено</string>
 </resources>

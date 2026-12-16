@@ -594,7 +594,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
         screenDs5Touchpad.attachIfEnabled(streamView.parent as FrameLayout)
         val cursorOverlayView = findViewById<CursorView>(R.id.cursorOverlay)
-        panZoomHandler = PanZoomHandler(this, this, streamView, cursorOverlayView, prefConfig)
+        panZoomHandler = PanZoomHandler(this, streamView, cursorOverlayView, ::updatePipAutoEnter)
         remoteImeController = RemoteImeController(this, streamView, panZoomHandler,
             autoShowEnabled = prefConfig.remoteImeAutoShow)
 
@@ -2725,6 +2725,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         }
         if (!grab && ::touchInputHandler.isInitialized) {
             touchInputHandler.releaseMouseNavigationButtons()
+            touchInputHandler.cancelThreeFingerPanZoom()
         }
         if (!grab && grabbedInput && ::keyboardInputHandler.isInitialized) {
             resetVirtualKeyboardInput()

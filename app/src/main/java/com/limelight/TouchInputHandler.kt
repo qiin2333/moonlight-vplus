@@ -18,6 +18,7 @@ import com.limelight.binding.input.touch.EnhancedTouchGestureRouteOwner
 import com.limelight.binding.input.touch.NativeTouchContext
 import com.limelight.binding.input.touch.RelativeTouchContext
 import com.limelight.binding.input.touch.TouchContext
+import com.limelight.binding.input.touch.ThreeFingerPanZoomGesture
 import com.limelight.binding.input.touch.TouchpadScrollScaler
 import com.limelight.binding.input.touchpad.NonRootTouchpadHandler
 import com.limelight.binding.input.touchpad.HardwareTouchpadGesture
@@ -145,6 +146,13 @@ class TouchInputHandler(private val game: Game) {
     private var twoFingerStartX = 0f
     private var twoFingerStartY = 0f
 
+    private val threeFingerPanZoom = ThreeFingerPanZoomGesture(
+        movementThreshold = ViewConfiguration.get(game).scaledTouchSlop.toFloat(),
+        cancelHostTouches = ::cancelTouchesForPanZoom,
+        panZoom = { game.panZoomHandler.handleTouchEvent(it) },
+        toggleKeyboard = { game.toggleKeyboard() }
+    )
+
     private var lastAbsTouchUpTime = 0L
     private var lastAbsTouchDownTime = 0L
     private var lastAbsTouchUpX = 0f
@@ -182,7 +190,8 @@ class TouchInputHandler(private val game: Game) {
 
     @RequiresApi(Build.VERSION_CODES.O)
     fun handleMotionEvent(view: View?, event: MotionEvent): Boolean {
-        if (!game.grabbedInput) return false
+        if (threeFingerPanZoom.handleOwnedEvent(event)) return true
+        if (!game.grabbedInput) return threeFingerPanZoom.isDrainingSequence(event)
 
         val eventSource = event.source
         val hasStylusTool = eventHasStylusTool(event)
@@ -190,6 +199,7 @@ class TouchInputHandler(private val game: Game) {
         if (view != null && hasStylusTool && trySendPenEvent(view, event)) {
             return true
         }
+        if (threeFingerPanZoom.isDrainingSequence(event)) return true
 
         if (Build.VERSION.SDK_INT >= 34 && game.prefConfig.usesSystemMousePointer &&
             event.isFromSource(InputDevice.SOURCE_MOUSE) &&
@@ -553,6 +563,28 @@ class TouchInputHandler(private val game: Game) {
                     keyboardGestureDownTime = null
                 }
                 updateScreenDs5TouchpadGestureRoute(view, event)
+                val editingController = game.virtualController?.controllerMode.let {
+                    it == VirtualController.ControllerMode.MoveButtons ||
+                        it == VirtualController.ControllerMode.ResizeButtons
+                }
+                // Existing owners (DS5/manual pan/zoom/controller editor) keep their input.
+                // Once claimed, a three-finger gesture consumes its entire tail even if settings change.
+                // Enhanced touch keeps the configured minimum for the keyboard shortcut.
+                // Compatibility touch and the touchscreen trackpad use a minimum of three.
+                val keyboardTapFingers = game.prefConfig.nativeTouchFingersToToggleKeyboard
+                    .takeIf { it > 0 }
+                    ?.let { (if (enhancedTouchRouteOwner.ownsContinuation()) it else 3)..Int.MAX_VALUE }
+                if (game.prefConfig.enableThreeFingerPanZoom && !game.prefConfig.screenDs5Touchpad &&
+                    !game.getisTouchOverrideEnabled() &&
+                    !editingController && threeFingerPanZoom.tryStart(
+                        event,
+                        keyboardTapFingers,
+                        ds5RouteCanceled = ds5Route == Ds5Route.CANCELED
+                    )
+                ) {
+                    return true
+                }
+
                 if (event.actionMasked == MotionEvent.ACTION_DOWN) {
                     enhancedTouchRouteOwner.finish()
                     nativeTouchPointerMap.clear()
@@ -615,6 +647,7 @@ class TouchInputHandler(private val game: Game) {
 
                 val actionIndex = event.actionIndex
 
+                // Keep the legacy shortcut below DS5 and enhanced-touch routing when disabled.
                 if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN && event.pointerCount == 3) {
                     // Three contacts should not turn into a two-finger right click as they lift.
                     twoFingerTapPending = false
@@ -1803,6 +1836,28 @@ class TouchInputHandler(private val game: Game) {
 
     fun releaseMouseNavigationButtons() {
         navigationButtons.releaseAll()
+    }
+
+    fun cancelThreeFingerPanZoom() {
+        threeFingerPanZoom.cancel()
+    }
+
+    private fun cancelTouchesForPanZoom() {
+        keyboardGestureDownTime = null
+        twoFingerTapPending = false
+        twoFingerMoved = true
+        for (context in touchContextMap) {
+            context?.cancelTouch()
+            context?.setPointerCount(0)
+        }
+        if (enhancedTouchRouteOwner.ownsContinuation()) {
+            game.conn?.sendTouchEvent(
+                MoonBridge.LI_TOUCH_EVENT_CANCEL_ALL, 0,
+                0f, 0f, 0f, 0f, 0f, MoonBridge.LI_ROT_UNKNOWN
+            )
+        }
+        enhancedTouchRouteOwner.finish()
+        nativeTouchPointerMap.clear()
     }
 
     /**
