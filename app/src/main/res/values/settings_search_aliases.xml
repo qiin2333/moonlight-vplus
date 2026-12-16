@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Search terms for specific settings. These are not displayed in the UI. -->
+    <string-array name="settings_search_alias_wallpaper">
+        <item>wallpaper</item>
+    </string-array>
+    <string-array name="settings_search_alias_motion">
+        <item>gyro</item>
+        <item>motion control</item>
+    </string-array>
+    <string-array name="settings_search_alias_on_screen_keyboard">
+        <item>input method</item>
+        <item>virtual keyboard</item>
+        <item>soft keyboard</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer">
+        <item>cursor</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer_speed">
+        <item>mouse speed</item>
+    </string-array>
+    <string-array name="settings_search_alias_bitrate">
+        <item>bit rate</item>
+    </string-array>
+    <string-array name="settings_search_alias_resolution">
+        <item>black bars</item>
+    </string-array>
+    <string-array name="settings_search_alias_external_display">
+        <item>second screen</item>
+        <item>secondary display</item>
+    </string-array>
+    <string-array name="settings_search_alias_vibration">
+        <item>vibration</item>
+        <item>rumble</item>
+    </string-array>
+    <string-array name="settings_search_alias_clipboard">
+        <item>copy and paste</item>
+    </string-array>
+    <string-array name="settings_search_alias_speakers">
+        <item>speakers</item>
+    </string-array>
+</resources>

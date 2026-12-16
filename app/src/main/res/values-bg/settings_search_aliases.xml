@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="settings_search_alias_wallpaper">
+        <item>тапет</item>
+    </string-array>
+    <string-array name="settings_search_alias_motion">
+        <item>жирокомпас</item>
+        <item>управление с движение</item>
+    </string-array>
+    <string-array name="settings_search_alias_on_screen_keyboard">
+        <item>метод за въвеждане</item>
+        <item>виртуална клавиатура</item>
+        <item>софтуерна клавиатура</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer">
+        <item>курсор</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer_speed">
+        <item>скорост на мишката</item>
+    </string-array>
+    <string-array name="settings_search_alias_bitrate">
+        <item>битрейт</item>
+    </string-array>
+    <string-array name="settings_search_alias_resolution">
+        <item>черни полета</item>
+    </string-array>
+    <string-array name="settings_search_alias_external_display">
+        <item>втори екран</item>
+        <item>втори монитор</item>
+    </string-array>
+    <string-array name="settings_search_alias_vibration">
+        <item>вибрация</item>
+        <item>трептене</item>
+    </string-array>
+    <string-array name="settings_search_alias_clipboard">
+        <item>копиране и поставяне</item>
+    </string-array>
+    <string-array name="settings_search_alias_speakers">
+        <item>тонколони</item>
+    </string-array>
+</resources>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="settings_search_alias_wallpaper">
+        <item>תמונת רקע</item>
+    </string-array>
+    <string-array name="settings_search_alias_motion">
+        <item>ג׳ירוסקופ</item>
+        <item>שליטה בתנועה</item>
+    </string-array>
+    <string-array name="settings_search_alias_on_screen_keyboard">
+        <item>שיטת קלט</item>
+        <item>מקלדת וירטואלית</item>
+        <item>מקלדת תוכנה</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer">
+        <item>סמן</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer_speed">
+        <item>מהירות עכבר</item>
+    </string-array>
+    <string-array name="settings_search_alias_bitrate">
+        <item>קצב סיביות</item>
+    </string-array>
+    <string-array name="settings_search_alias_resolution">
+        <item>פסים שחורים</item>
+    </string-array>
+    <string-array name="settings_search_alias_external_display">
+        <item>מסך שני</item>
+        <item>תצוגה משנית</item>
+    </string-array>
+    <string-array name="settings_search_alias_vibration">
+        <item>רטט</item>
+        <item>רעידה</item>
+    </string-array>
+    <string-array name="settings_search_alias_clipboard">
+        <item>העתקה והדבקה</item>
+    </string-array>
+    <string-array name="settings_search_alias_speakers">
+        <item>רמקולים</item>
+    </string-array>
+</resources>

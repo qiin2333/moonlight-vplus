@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="settings_search_alias_wallpaper">
+        <item>papel de parede</item>
+    </string-array>
+    <string-array name="settings_search_alias_motion">
+        <item>giroscópio</item>
+        <item>controle por movimento</item>
+    </string-array>
+    <string-array name="settings_search_alias_on_screen_keyboard">
+        <item>método de entrada</item>
+        <item>teclado virtual</item>
+        <item>teclado de tela</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer">
+        <item>cursor</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer_speed">
+        <item>velocidade do mouse</item>
+    </string-array>
+    <string-array name="settings_search_alias_bitrate">
+        <item>taxa de bits</item>
+    </string-array>
+    <string-array name="settings_search_alias_resolution">
+        <item>barras pretas</item>
+    </string-array>
+    <string-array name="settings_search_alias_external_display">
+        <item>segunda tela</item>
+        <item>tela secundária</item>
+    </string-array>
+    <string-array name="settings_search_alias_vibration">
+        <item>vibração</item>
+        <item>rumble</item>
+    </string-array>
+    <string-array name="settings_search_alias_clipboard">
+        <item>copiar e colar</item>
+    </string-array>
+    <string-array name="settings_search_alias_speakers">
+        <item>alto-falantes</item>
+    </string-array>
+</resources>
