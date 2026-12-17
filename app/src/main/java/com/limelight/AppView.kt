@@ -1082,6 +1082,10 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                     if (event.action == KeyEvent.ACTION_DOWN) markUserInteractedWithFocus()
                     true
                 }
+                KeyEvent.KEYCODE_TAB -> {
+                    if (event.action == KeyEvent.ACTION_DOWN) markUserInteractedWithFocus()
+                    false
+                }
                 else -> false
             }
         }
@@ -1123,6 +1127,10 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                 KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_UP -> {
                     if (event.action == KeyEvent.ACTION_DOWN) markUserInteractedWithFocus()
                     true
+                }
+                KeyEvent.KEYCODE_TAB -> {
+                    if (event.action == KeyEvent.ACTION_DOWN) markUserInteractedWithFocus()
+                    false
                 }
                 else -> false
             }
