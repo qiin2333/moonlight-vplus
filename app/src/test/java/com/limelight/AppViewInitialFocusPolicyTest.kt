@@ -55,50 +55,41 @@ class AppViewInitialFocusPolicyTest {
     fun attemptsInitialFocusWhilePendingAndListIsNonEmpty() {
         assertTrue(
             shouldAttemptInitialAppFocus(
+                initialComputerStateLoaded = true,
                 pendingInitialFocus = true,
                 hasUserMovedFocus = false,
-                runningAppId = 0,
-                initialFocusedAppId = 0,
                 visibleAppIds = listOf(10, 20)
             )
         )
         assertFalse(
             shouldAttemptInitialAppFocus(
+                initialComputerStateLoaded = true,
                 pendingInitialFocus = true,
                 hasUserMovedFocus = false,
-                runningAppId = 10,
-                initialFocusedAppId = 0,
                 visibleAppIds = emptyList()
             )
         )
     }
 
     @Test
-    fun correctsInitialFocusOnceWhenRunningAppArrivesAfterCacheFocus() {
-        assertTrue(
-            shouldAttemptInitialAppFocus(
-                pendingInitialFocus = false,
-                hasUserMovedFocus = false,
-                runningAppId = 30,
-                initialFocusedAppId = 10,
-                visibleAppIds = listOf(10, 20, 30)
-            )
-        )
+    fun waitsUntilTheInitialHostStateHasLoaded() {
         assertFalse(
             shouldAttemptInitialAppFocus(
-                pendingInitialFocus = false,
+                initialComputerStateLoaded = false,
+                pendingInitialFocus = true,
                 hasUserMovedFocus = false,
-                runningAppId = 30,
-                initialFocusedAppId = 30,
-                visibleAppIds = listOf(10, 20, 30)
+                visibleAppIds = listOf(10, 20)
             )
         )
+    }
+
+    @Test
+    fun doesNotRepeatAutomaticFocusAfterTheInitialFocusWasApplied() {
         assertFalse(
             shouldAttemptInitialAppFocus(
+                initialComputerStateLoaded = true,
                 pendingInitialFocus = false,
                 hasUserMovedFocus = false,
-                runningAppId = 99,
-                initialFocusedAppId = 10,
                 visibleAppIds = listOf(10, 20, 30)
             )
         )
@@ -108,19 +99,17 @@ class AppViewInitialFocusPolicyTest {
     fun neverStealsFocusAfterUserInteracts() {
         assertFalse(
             shouldAttemptInitialAppFocus(
+                initialComputerStateLoaded = true,
                 pendingInitialFocus = true,
                 hasUserMovedFocus = true,
-                runningAppId = 30,
-                initialFocusedAppId = 0,
                 visibleAppIds = listOf(10, 20, 30)
             )
         )
         assertFalse(
             shouldAttemptInitialAppFocus(
+                initialComputerStateLoaded = true,
                 pendingInitialFocus = false,
                 hasUserMovedFocus = true,
-                runningAppId = 30,
-                initialFocusedAppId = 10,
                 visibleAppIds = listOf(10, 20, 30)
             )
         )

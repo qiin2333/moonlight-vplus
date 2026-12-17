@@ -73,6 +73,11 @@ class SelectionIndicatorAnimator(
     }
 
     fun showIndicator() {
+        val rv = recyclerView ?: return
+        if (!canShowIndicatorForGrid(rv)) {
+            selectionIndicator.visibility = View.INVISIBLE
+            return
+        }
         selectionIndicator.visibility = View.VISIBLE
     }
 

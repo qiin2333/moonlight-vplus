@@ -12,7 +12,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -86,8 +85,6 @@ internal fun LastSettingsPanel(
     var pillFocused by remember { mutableStateOf(false) }
     var switchFocused by remember { mutableStateOf(false) }
     val focused = pillFocused || switchFocused
-    val pillInteractionSource = remember { MutableInteractionSource() }
-    val switchInteractionSource = remember { MutableInteractionSource() }
     val rotation by animateFloatAsState(
         if (expanded) 180f else 0f, tween(160), label = "lastSettingsChevron"
     )
@@ -143,38 +140,17 @@ internal fun LastSettingsPanel(
                     .height(48.dp)
                     .clip(CircleShape)
                     .background(surface)
-                    .border(
-                        width = 1.dp,
-                        color = if (focused) accent.copy(alpha = 0.45f) else outline,
-                        shape = CircleShape
-                    )
-                    .padding(4.dp),
+                    .border(if (focused) 2.dp else 1.dp, if (focused) accent else outline, CircleShape)
+                    .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clip(CircleShape)
-                        .background(if (pillFocused) accentSoft else Color.Transparent, CircleShape)
-                        .then(
-                            if (pillFocused) Modifier.border(1.5.dp, accent, CircleShape)
-                            else Modifier
-                        )
                         .onFocusChanged { pillFocused = it.isFocused }
-                        .lastSettingsController(
-                            onClick = onToggleDetails,
-                            onReturnToApp = onReturnToApp,
-                            consumeLeft = true,
-                            consumeDown = true
-                        )
-                        .clickable(
-                            interactionSource = pillInteractionSource,
-                            indication = null,
-                            role = Role.Button,
-                            onClick = onToggleDetails
-                        )
-                        .padding(start = 12.dp, end = 10.dp)
+                        .lastSettingsController(onToggleDetails, onReturnToApp)
+                        .clickable(role = Role.Button, onClick = onToggleDetails)
                         .clearAndSetSemantics {
                             contentDescription = description
                             stateDescription = detailsAction
@@ -214,37 +190,19 @@ internal fun LastSettingsPanel(
                         }
                     }
                 }
-                Spacer(Modifier.width(4.dp))
                 Row(
                     Modifier
                         .fillMaxHeight()
-                        .clip(CircleShape)
-                        .background(if (switchFocused) accentSoft else Color.Transparent, CircleShape)
-                        .then(
-                            if (switchFocused) Modifier.border(1.5.dp, accent, CircleShape)
-                            else Modifier
-                        )
                         .onFocusChanged { switchFocused = it.isFocused }
-                        .lastSettingsController(
-                            onClick = { onReuseChanged(!reuse) },
-                            onReturnToApp = onReturnToApp,
-                            consumeRight = true,
-                            consumeDown = true
-                        )
-                        .toggleable(
-                            value = reuse,
-                            interactionSource = switchInteractionSource,
-                            indication = null,
-                            role = Role.Switch,
-                            onValueChange = onReuseChanged
-                        )
-                        .padding(start = 10.dp, end = 6.dp)
+                        .background(if (switchFocused) accentSoft else Color.Transparent, AppShapes.small)
+                        .lastSettingsController({ onReuseChanged(!reuse) }, onReturnToApp)
+                        .toggleable(reuse, role = Role.Switch, onValueChange = onReuseChanged)
                         .clearAndSetSemantics { contentDescription = switchDescription },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         stringResource(R.string.app_last_settings_reuse),
-                        Modifier.padding(end = 5.dp),
+                        Modifier.padding(start = 8.dp, end = 5.dp),
                         color = secondary, fontSize = 11.sp, maxLines = 1
                     )
                     Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) {
@@ -256,13 +214,7 @@ internal fun LastSettingsPanel(
     }
 }
 
-private fun Modifier.lastSettingsController(
-    onClick: () -> Unit,
-    onReturnToApp: () -> Unit,
-    consumeLeft: Boolean = false,
-    consumeRight: Boolean = false,
-    consumeDown: Boolean = false
-): Modifier =
+private fun Modifier.lastSettingsController(onClick: () -> Unit, onReturnToApp: () -> Unit): Modifier =
     onPreviewKeyEvent { event ->
         val key = event.nativeKeyEvent
         when (key.keyCode) {
@@ -274,9 +226,6 @@ private fun Modifier.lastSettingsController(
                 if (key.action == KeyEvent.ACTION_DOWN) onReturnToApp()
                 true
             }
-            KeyEvent.KEYCODE_DPAD_LEFT -> consumeLeft
-            KeyEvent.KEYCODE_DPAD_RIGHT -> consumeRight
-            KeyEvent.KEYCODE_DPAD_DOWN -> consumeDown
             else -> false
         }
     }
