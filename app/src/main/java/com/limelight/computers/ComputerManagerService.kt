@@ -171,7 +171,9 @@ class ComputerManagerService : Service() {
         activePolls.incrementAndGet()
         try {
             val tries = if (details.state == ComputerDetails.State.UNKNOWN) INITIAL_POLL_TRIES else OFFLINE_POLL_TRIES
-            val (key, reply) = pollComputer(details)
+            val pollRead = pollComputer(details)
+            val key = pollRead.key
+            val reply = pollRead.reply
             synchronized(hostWrites) {
                 if (!isPollCurrent(key)) return false
                 val uuid = reply?.uuid ?: details.uuid ?: return false
@@ -211,7 +213,13 @@ class ComputerManagerService : Service() {
                 val tuple = findPollingTuple(details)
                 // Publish the poll timestamp first so collectors can distinguish this from the
                 // stored snapshot emitted when polling starts.
-                tuple?.lastSuccessfulPollMs = SystemClock.elapsedRealtime()
+                if (tuple != null) {
+                    tuple.lastSuccessfulPollMs = pollTimestampForCommitMs(
+                        previousMs = tuple.lastSuccessfulPollMs,
+                        observedAtMs = pollRead.observedAtMs,
+                        completedAtMs = SystemClock.elapsedRealtime()
+                    )
+                }
                 emitComputerUpdate(tuple?.computer ?: details)
                 return true
             }
@@ -433,8 +441,15 @@ class ComputerManagerService : Service() {
 
         /** Returns the timestamp of the latest completed server poll. */
         fun getLastSuccessfulPollMs(uuid: String): Long = synchronized(pollingTuples) {
-            pollingTuples.firstOrNull { it.computer.uuid.equals(uuid, ignoreCase = true) }
-                ?.lastSuccessfulPollMs ?: 0L
+            val lastCommittedPollMs = pollingTuples.firstOrNull {
+                it.computer.uuid.equals(uuid, ignoreCase = true)
+            }?.lastSuccessfulPollMs ?: 0L
+            val recentPollTimesMs = recentPollResults.entries
+                .asSequence()
+                .filter { it.key.uuid.equals(uuid, ignoreCase = true) }
+                .map { it.value.pollTimeMs }
+                .asIterable()
+            latestKnownHostPollMs(lastCommittedPollMs, recentPollTimesMs)
         }
 
         fun getComputerSnapshot(uuid: String): ComputerDetails? = captureRouteInspection(uuid)?.host
@@ -1308,14 +1323,16 @@ class ComputerManagerService : Service() {
         }
         val now = SystemClock.elapsedRealtime()
         recentPollResults[key]?.let { recent ->
-            if (now - recent.pollTimeMs <= POLL_RESULT_REUSE_MS) return PollRead(key, recent.details)
+            if (now - recent.pollTimeMs <= POLL_RESULT_REUSE_MS) {
+                return PollRead(key, recent.details, recent.pollTimeMs)
+            }
             recentPollResults.remove(key, recent)
         }
         val flight = PollFlight()
         val existing = activePollFlights.putIfAbsent(key, flight)
         if (existing != null) {
             existing.latch.await()
-            return PollRead(key, existing.result)
+            return PollRead(key, existing.result, existing.observedAtMs)
         }
         try {
             val polled = parallelPollPc(host, key.tuple, key.network, key.pairEpoch) ?: return PollRead(key, null)
@@ -1326,7 +1343,8 @@ class ComputerManagerService : Service() {
                 recentPollResults.entries.removeAll { finished - it.value.pollTimeMs > POLL_RESULT_REUSE_MS }
                 recentPollResults[key] = RecentPoll(polled, finished)
                 flight.result = polled
-                return PollRead(key, polled)
+                flight.observedAtMs = finished
+                return PollRead(key, polled, finished)
             }
         } finally {
             flight.latch.countDown()
@@ -1604,6 +1622,7 @@ internal fun HostRoute.allowsBackgroundProbe(
 private class PollFlight {
     val latch = CountDownLatch(1)
     @Volatile var result: ComputerDetails? = null
+    @Volatile var observedAtMs: Long? = null
 }
 
 private data class RecentPoll(val details: ComputerDetails, val pollTimeMs: Long)
@@ -1651,7 +1670,13 @@ internal fun pollKeyFor(details: ComputerDetails, tuple: PollingTuple?, generati
             ?.takeIf { it.address == details.activeAddress }?.instance)
 }
 
-private data class PollRead(val key: PollKey, val reply: ComputerDetails?)
+private data class PollRead(val key: PollKey, val reply: ComputerDetails?, val observedAtMs: Long? = null)
+
+internal fun latestKnownHostPollMs(lastCommittedMs: Long, recentPollTimesMs: Iterable<Long>): Long =
+    recentPollTimesMs.fold(lastCommittedMs) { latest, observed -> maxOf(latest, observed) }
+
+internal fun pollTimestampForCommitMs(previousMs: Long, observedAtMs: Long?, completedAtMs: Long): Long =
+    maxOf(previousMs, observedAtMs ?: completedAtMs)
 
 internal fun ComputerDetails.withCurrentPollPorts(
     expected: Map<RouteEndpoint, Int>, live: ComputerDetails, expectedVersions: Map<RouteEndpoint, Long>
