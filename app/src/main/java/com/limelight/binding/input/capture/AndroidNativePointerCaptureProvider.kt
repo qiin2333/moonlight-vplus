@@ -252,7 +252,7 @@ class AndroidExternalPointerCaptureProvider(
             recoveryAttempt = 0
         } else {
             LimeLog.info("External mouse capture focus lost on one target; ${captureTargetState()}")
-            scheduleCaptureRecovery("focus lost on one target")
+            scheduleCaptureRecovery("focus lost on one target", resetAttempts = true)
         }
     }
 
