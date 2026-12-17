@@ -25,6 +25,9 @@ internal class PreciseSyncTimeline(private val fps: Int) {
 
     private val sampler = SourceSampler()
     private var reserved = 0L
+    // Preserve the host grid while the displayed slots catch up after an early fallback.
+    private var recoveryFrom = 0L
+    private var pendingSlot = 0L
     private var capped = false
     private var lastPeriod = 0L
 
@@ -37,14 +40,14 @@ internal class PreciseSyncTimeline(private val fps: Int) {
         val dual = fps == 60
         capped = dual && sampler.observe(now, ptsUs)
         if (!sampler.accepts(ptsUs, capped)) return DROP
-        prepare(times[1], period, host, ptsUs, dual)
+        val recoveryLimit = prepare(times[1], period, host, ptsUs, dual)
         // A lone 60 fps frame may spend part of the same 8 ms budget entering the window.
         val enter = goal - WINDOW_NS
         val checkAt = if (paired && alone && enter - now in 1L..5_000_000L &&
             times.indices.step(2).any { abs(times[it + 1] - goal) < period / 3 }
         ) waitUntil(enter) else now
 
-        val index = select(times, period, checkAt)
+        val index = select(times, period, checkAt, recoveryLimit)
         if (index < 0) return FALLBACK
         val slot = times[index + 1]
         val sendAt = minOf(times[index] - 3_000_000L, slot - 18_000_000L, now + 8_000_000L)
@@ -58,7 +61,12 @@ internal class PreciseSyncTimeline(private val fps: Int) {
             (target > 0L && target <= reserved + lastPeriod / 2))
 
     fun submitted(slot: Long, ptsUs: Long) {
-        reserved = slot
+        // Only a successful submission advances either position. Legacy fallback resets both.
+        reserved = if (pendingSlot != 0L) pendingSlot else slot
+        recoveryFrom = if (fps == 60 && !capped && pendingSlot != 0L &&
+            (slot < pendingSlot || slot < goal - lastPeriod / 3)
+        ) slot else 0L
+        pendingSlot = 0L
         if (capped) sampler.submitted(ptsUs)
     }
 
@@ -69,7 +77,7 @@ internal class PreciseSyncTimeline(private val fps: Int) {
     private var paired = false
     private var minimum = 0L
 
-    private fun prepare(anchor: Long, period: Long, host: Long, pts: Long, dual: Boolean) {
+    private fun prepare(anchor: Long, period: Long, host: Long, pts: Long, dual: Boolean): Long {
         fun snap(t: Long) = anchor + Math.floorDiv(t - anchor + period / 2, period) * period
         val stride = if (dual) 2L else 1L
         // Re-anchor to mapped host time if the regular grid drifts by nearly one refresh.
@@ -85,28 +93,39 @@ internal class PreciseSyncTimeline(private val fps: Int) {
         val phase = keep - host
         val strict = capped && reserved > 0L
         val continuous = reserved > 0L && delta in 1L..99_999L
-        paired = strict || (dual && continuous &&
-            delta in 12_000L..21_000L && phase in 14_000_000L..38_000_000L)
+        val regularPair = dual && continuous && delta in 12_000L..21_000L
+        paired = strict || (regularPair && phase in 14_000_000L..38_000_000L)
         minimum = if (strict) snap(reserved) + 2 * period else reserved + period
         goal = when {
             strict -> minimum
             paired || (continuous && phase in 16_000_000L..36_000_000L) -> keep
             else -> plan
         }
+        // Allow two source intervals (four refreshes) per step, with the usual slot tolerance.
+        return if (regularPair && !capped && recoveryFrom > 0L)
+            snap(recoveryFrom) + 4 * period + period / 3 else 0L
     }
 
     // Scan once. A fallback must pass every feasibility check of a preferred slot.
-    private fun select(ts: LongArray, period: Long, now: Long): Int {
+    private fun select(ts: LongArray, period: Long, now: Long, recoveryLimit: Long): Int {
         var fallback = -1
+        var bridge = -1
+        pendingSlot = 0L
         for (i in ts.indices step 2) {
             val slot = ts[i + 1]
             val lead = if (paired && abs(slot - goal) < period / 3)
                 10_000_000L else 14_000_000L
             if (slot <= minimum - period / 2 || slot < now + lead ||
                 slot > now + WINDOW_NS || ts[i] < now + 2_000_000L) continue
-            if (slot >= goal - period / 3) return i
+            if (slot >= goal - period / 3) {
+                pendingSlot = slot
+                // Use the latest feasible intermediate slot. Never drop a frame to enforce the limit.
+                return if (bridge >= 0 && slot > recoveryLimit) bridge else i
+            }
+            if (slot <= recoveryLimit) bridge = i
             if (fallback < 0) fallback = i
         }
+        if (fallback >= 0) pendingSlot = ts[fallback + 1]
         return fallback
     }
 

@@ -14,6 +14,40 @@ class PreciseSyncTimelineTest {
         now + (it / 2 + 1) * step - if (it % 2 == 0) 5_000_000L else 0L
     }
 
+    // The host plan is three refreshes ahead of start, just outside the 40 ms window.
+    private fun submitEarlyFallback() {
+        val slot = planner.choose(times(start - 2 * period), period, start + 1_000_000L,
+            0L, true, start - 17_000_000L) { it }
+        assertEquals(start, slot)
+        planner.submitted(slot, 0L)
+    }
+
+    @Test fun fallbackRecoveryBridgesFourRefreshesThenRejoinsHostGrid() {
+        submitEarlyFallback()
+        val bridge = planner.choose(times(start), period, start + 18_000_000L,
+            16_667L, true, start + 2_000_000L) { it }
+        assertEquals(start + 4 * period, bridge)
+        planner.submitted(bridge, 16_667L)
+        val next = planner.choose(times(start), period, start + 34_000_000L,
+            33_333L, true, start + 18_000_000L) { it }
+        assertEquals(start + 7 * period, next)
+    }
+
+    @Test fun recoverySkipsExpiredCandidatesAndKeepsFeasibleHostSlot() {
+        submitEarlyFallback()
+        val late = times(start).also { for (i in 0..6 step 2) it[i] = start }
+        val next = planner.choose(late, period, start + 18_000_000L,
+            16_667L, true, start + 2_000_000L) { it }
+        assertEquals(start + 5 * period, next)
+    }
+
+    @Test fun sourceGapDoesNotTriggerRecovery() {
+        submitEarlyFallback()
+        val next = planner.choose(times(start), period, start + 18_000_000L,
+            33_333L, true, start + 2_000_000L) { it }
+        assertEquals(start + 5 * period, next)
+    }
+
     @Test fun rejectStaleAndUnsupportedTimelines() {
         assertEquals(period, PreciseSyncTimeline.periodNs(times(start), start))
         for (data in listOf(longArrayOf(), longArrayOf(1, 2), times(start, 16_666_667L),
