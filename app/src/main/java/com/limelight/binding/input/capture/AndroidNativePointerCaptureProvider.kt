@@ -247,9 +247,11 @@ class AndroidExternalPointerCaptureProvider(
         LimeLog.info("External mouse capture window focus changed: active=$focusActive; ${captureTargetState()}")
         if (focusActive) {
             scheduleCaptureRecovery("window focus regained", resetAttempts = true)
-        } else {
+        } else if (captureTargets.none { it.hasWindowFocus() }) {
             captureHandler.removeCallbacks(captureRecovery)
             recoveryAttempt = 0
+        } else {
+            LimeLog.info("External mouse capture focus loss ignored while another target remains focused; ${captureTargetState()}")
         }
     }
 
