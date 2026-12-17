@@ -208,7 +208,11 @@ class ComputerManagerService : Service() {
                         if (newPc) addTuple(merged) else key.tuple?.refreshRoutePortVersions()
                     }
                 }
-                emitComputerUpdate(findPollingTuple(details)?.computer ?: details)
+                val tuple = findPollingTuple(details)
+                // Publish the poll timestamp first so collectors can distinguish this from the
+                // stored snapshot emitted when polling starts.
+                tuple?.lastSuccessfulPollMs = SystemClock.elapsedRealtime()
+                emitComputerUpdate(tuple?.computer ?: details)
                 return true
             }
         } finally {
@@ -260,7 +264,6 @@ class ComputerManagerService : Service() {
                     LimeLog.warning("${tuple.computer.name} is offline (try $offlineCount)")
                     offlineCount++
                 } else {
-                    tuple.lastSuccessfulPollMs = SystemClock.elapsedRealtime()
                     offlineCount = 0
                     populateExternalAddress(tuple.computer)
                 }
@@ -426,6 +429,12 @@ class ComputerManagerService : Service() {
                 }
             }
             return null
+        }
+
+        /** Returns the timestamp of the latest completed server poll. */
+        fun getLastSuccessfulPollMs(uuid: String): Long = synchronized(pollingTuples) {
+            pollingTuples.firstOrNull { it.computer.uuid.equals(uuid, ignoreCase = true) }
+                ?.lastSuccessfulPollMs ?: 0L
         }
 
         fun getComputerSnapshot(uuid: String): ComputerDetails? = captureRouteInspection(uuid)?.host
@@ -1737,6 +1746,7 @@ class PollingTuple(
     }
 
     val networkLock = Any()
+    @Volatile
     var lastSuccessfulPollMs: Long = 0
     @Volatile
     var nextProbeDelayMs: Long = 0

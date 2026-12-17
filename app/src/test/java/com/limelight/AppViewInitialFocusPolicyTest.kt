@@ -56,6 +56,7 @@ class AppViewInitialFocusPolicyTest {
         assertTrue(
             shouldAttemptInitialAppFocus(
                 initialComputerStateLoaded = true,
+                freshHostStatusLoaded = true,
                 pendingInitialFocus = true,
                 hasUserMovedFocus = false,
                 visibleAppIds = listOf(10, 20)
@@ -64,6 +65,7 @@ class AppViewInitialFocusPolicyTest {
         assertFalse(
             shouldAttemptInitialAppFocus(
                 initialComputerStateLoaded = true,
+                freshHostStatusLoaded = true,
                 pendingInitialFocus = true,
                 hasUserMovedFocus = false,
                 visibleAppIds = emptyList()
@@ -76,6 +78,7 @@ class AppViewInitialFocusPolicyTest {
         assertFalse(
             shouldAttemptInitialAppFocus(
                 initialComputerStateLoaded = false,
+                freshHostStatusLoaded = true,
                 pendingInitialFocus = true,
                 hasUserMovedFocus = false,
                 visibleAppIds = listOf(10, 20)
@@ -88,6 +91,7 @@ class AppViewInitialFocusPolicyTest {
         assertFalse(
             shouldAttemptInitialAppFocus(
                 initialComputerStateLoaded = true,
+                freshHostStatusLoaded = true,
                 pendingInitialFocus = false,
                 hasUserMovedFocus = false,
                 visibleAppIds = listOf(10, 20, 30)
@@ -100,6 +104,7 @@ class AppViewInitialFocusPolicyTest {
         assertFalse(
             shouldAttemptInitialAppFocus(
                 initialComputerStateLoaded = true,
+                freshHostStatusLoaded = true,
                 pendingInitialFocus = true,
                 hasUserMovedFocus = true,
                 visibleAppIds = listOf(10, 20, 30)
@@ -108,7 +113,43 @@ class AppViewInitialFocusPolicyTest {
         assertFalse(
             shouldAttemptInitialAppFocus(
                 initialComputerStateLoaded = true,
+                freshHostStatusLoaded = true,
                 pendingInitialFocus = false,
+                hasUserMovedFocus = true,
+                visibleAppIds = listOf(10, 20, 30)
+            )
+        )
+    }
+
+    @Test
+    fun cachedHostStateCannotConsumeInitialFocusBeforeFreshStatus() {
+        assertFalse(
+            shouldAttemptInitialAppFocus(
+                initialComputerStateLoaded = true,
+                freshHostStatusLoaded = false,
+                pendingInitialFocus = true,
+                hasUserMovedFocus = false,
+                visibleAppIds = listOf(10, 20, 30)
+            )
+        )
+    }
+
+    @Test
+    fun freshHostStatusAllowsFocusUnlessUserAlreadyInteracted() {
+        assertTrue(
+            shouldAttemptInitialAppFocus(
+                initialComputerStateLoaded = true,
+                freshHostStatusLoaded = true,
+                pendingInitialFocus = true,
+                hasUserMovedFocus = false,
+                visibleAppIds = listOf(10, 20, 30)
+            )
+        )
+        assertFalse(
+            shouldAttemptInitialAppFocus(
+                initialComputerStateLoaded = true,
+                freshHostStatusLoaded = true,
+                pendingInitialFocus = true,
                 hasUserMovedFocus = true,
                 visibleAppIds = listOf(10, 20, 30)
             )

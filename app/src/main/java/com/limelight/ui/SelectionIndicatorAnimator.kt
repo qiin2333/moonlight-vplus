@@ -57,6 +57,7 @@ class SelectionIndicatorAnimator(
     fun updatePosition(position: Int): Boolean {
         if (!isValidPosition(position)) return false
         val rv = recyclerView ?: return false
+        if (!canShowIndicatorForGrid(rv)) return false
 
         val viewHolder = rv.findViewHolderForAdapterPosition(position)
         if (viewHolder != null && viewHolder.itemView.width > 0 && viewHolder.itemView.height > 0) {

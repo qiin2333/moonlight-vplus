@@ -156,10 +156,11 @@ internal fun resolveInitialAppFocusPosition(
 
 internal fun shouldAttemptInitialAppFocus(
     initialComputerStateLoaded: Boolean,
+    freshHostStatusLoaded: Boolean,
     pendingInitialFocus: Boolean,
     hasUserMovedFocus: Boolean,
     visibleAppIds: List<Int>
-): Boolean = initialComputerStateLoaded && pendingInitialFocus &&
+): Boolean = initialComputerStateLoaded && freshHostStatusLoaded && pendingInitialFocus &&
     !hasUserMovedFocus && visibleAppIds.isNotEmpty()
 
 internal fun isAppViewFocusNavigationKey(keyCode: Int): Boolean = when (keyCode) {
@@ -262,6 +263,8 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
     private var nextSessionCheckMs = 0L
     private var featureGuideScheduled = false
     private var initialComputerStateLoaded = false
+    private var initialHostStatusPollBaselineMs: Long? = null
+    private var hasFreshInitialHostStatus = false
 
     // ==================== 上下文菜单 ID ====================
     companion object {
@@ -524,6 +527,9 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         // Don't start polling if we're not bound or in the foreground
         val binder = managerBinder ?: return
         if (!inForeground) return
+        // The service emits its stored snapshot before the first fresh host poll.
+        val initialPollBaselineMs = initialHostStatusPollBaselineMs
+            ?: binder.getLastSuccessfulPollMs(uuidString).also { initialHostStatusPollBaselineMs = it }
 
         pollingCollectJob?.cancel()
         pollingCollectJob = uiScope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -544,6 +550,10 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                     .filter { !suspendGridUpdates }
                     .filter { it.uuid.equals(uuidString, ignoreCase = true) }
                     .collect {
+                        if (!hasFreshInitialHostStatus &&
+                            binder.getLastSuccessfulPollMs(uuidString) > initialPollBaselineMs) {
+                            hasFreshInitialHostStatus = true
+                        }
                         val snapshot = binder.getComputerSnapshot(uuidString)
                         if (snapshot == null) finishDisconnected() else handleComputerUpdate(snapshot)
                     }
@@ -2511,6 +2521,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         visibleIds: List<Int> = visibleAppIds()
     ): Boolean = shouldAttemptInitialAppFocus(
         initialComputerStateLoaded = initialComputerStateLoaded,
+        freshHostStatusLoaded = hasFreshInitialHostStatus,
         pendingInitialFocus = pendingInitialAppFocus,
         hasUserMovedFocus = hasUserInteractedWithFocus,
         visibleAppIds = visibleIds
@@ -2538,7 +2549,8 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         val visibleIds = visibleAppIds()
         if (visibleIds.isEmpty()) {
             if (initialComputerStateLoaded && pendingInitialAppFocus &&
-                    !hasUserInteractedWithFocus && canApplyInitialAppFocusNow()) {
+                    hasFreshInitialHostStatus && !hasUserInteractedWithFocus &&
+                    canApplyInitialAppFocusNow()) {
                 val fallback = findViewById<View>(R.id.topPanelToggle)
                 if (fallback != null && currentFocus !== fallback) {
                     fallback.requestFocus()
@@ -2569,7 +2581,8 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         if (!canApplyInitialAppFocusNow()) return
         val visibleIds = visibleAppIds()
         if (visibleIds.isEmpty()) {
-            if (initialComputerStateLoaded && pendingInitialAppFocus && !hasUserInteractedWithFocus) {
+            if (initialComputerStateLoaded && hasFreshInitialHostStatus &&
+                    pendingInitialAppFocus && !hasUserInteractedWithFocus) {
                 val fallback = findViewById<View>(R.id.topPanelToggle)
                 if (fallback != null && currentFocus !== fallback) {
                     fallback.requestFocus()
