@@ -157,23 +157,12 @@ class ConnectionCallbackHandler(private val game: Game) {
 
     fun connectionStatusUpdate(connectionStatus: Int) {
         game.runOnUiThread {
-            if (game.prefConfig.disableWarnings) {
-                return@runOnUiThread
-            }
-
-            if (connectionStatus == MoonBridge.CONN_STATUS_POOR) {
-                val message = if (game.prefConfig.bitrate > 5000) {
-                    game.resources.getString(R.string.slow_connection_msg)
-                } else {
-                    game.resources.getString(R.string.poor_connection_msg)
+            when (connectionStatus) {
+                MoonBridge.CONN_STATUS_POOR -> if (game.connected && !game.prefConfig.disableWarnings) {
+                    game.notificationOverlayManager.show()
                 }
-                game.notificationOverlayManager.update(connectionStatus, message)
-                game.notificationOverlayManager.setRequestedVisible(true)
-            } else if (connectionStatus == MoonBridge.CONN_STATUS_OKAY) {
-                game.notificationOverlayManager.setRequestedVisible(false)
+                MoonBridge.CONN_STATUS_OKAY -> game.notificationOverlayManager.reset()
             }
-
-            game.notificationOverlayManager.applyVisibility()
         }
     }
 

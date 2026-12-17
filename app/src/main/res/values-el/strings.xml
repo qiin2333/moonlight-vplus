@@ -361,4 +361,17 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Προστέθηκαν %1$d, ενημερώθηκαν %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Βελτιωμένη τοπική σύλληψη ποντικιού</string>
+    <string name="absolute_mouse_lock_summary">Το ποντίκι δεν ενεργοποιεί τη χειρονομία επιστροφής ούτε τη γραμμή ειδοποιήσεων. Το Ctrl+Alt+Shift+L εναλλάσσει το κλείδωμα.</string>
+    <string name="absolute_mouse_lock_failed">Η δέσμευση του ποντικιού απέτυχε. Χρησιμοποιείται ο δείκτης του συστήματος.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Συντόμευση πληκτρολογίου πολλαπλής αφής</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Αγγίξτε ταυτόχρονα με πολλά δάχτυλα τη ροή για να εμφανίσετε ή να αποκρύψετε το πληκτρολόγιο οθόνης Android. Λειτουργεί στις λειτουργίες άμεσης αφής και επιφάνειας αφής.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Αριθμός δαχτύλων για χειρονομία πληκτρολογίου</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Ελάχιστος αριθμός ταυτόχρονων δαχτύλων στη λειτουργία βελτιωμένης αφής. Οι λειτουργίες συμβατής αφής και επιφάνειας αφής χρησιμοποιούν πάντα τρία ή περισσότερα δάχτυλα.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Ενεργό: το ποντίκι είναι πιο άμεσο. Απενεργοποιήστε το σε παιχνίδια που ελέγχουν την κάμερα. Συντόμευση: Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_external_mouse_desktop_summary">Ενεργό: το ποντίκι είναι πιο άμεσο. Απενεργοποιήστε το σε παιχνίδια που ελέγχουν την κάμερα. Συντόμευση: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Συντάκτης: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Μετακίνηση και ζουμ με τρία δάχτυλα</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Η μετακίνηση/ζουμ με τρία δάχτυλα απενεργοποιήθηκε</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Η μετακίνηση/ζουμ με τρία δάχτυλα ενεργοποιήθηκε</string>
 </resources>

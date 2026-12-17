@@ -184,6 +184,9 @@ internal class StartGestureReducer(
         DPAD
     }
 
+    /** A stick held when Android lost focus must center independently of the other controls. */
+    internal data class StickGuard(val left: Boolean = false, val right: Boolean = false)
+
     internal enum class EventAction {
         SCHEDULE_LONG_PRESS,
         CANCEL_LONG_PRESS,
@@ -220,22 +223,14 @@ internal class StartGestureReducer(
     private var directionCandidateFrames = 0
     private var nextMenuOpenRequestId = 0L
     private var pendingMenuOpenRequestId: Long? = null
-    private var pendingMenuSnapshot: PendingSnapshot? = null
     private var lastButtonFlags = 0
     private var lastLeftStickX = 0f
     private var lastLeftStickY = 0f
     private var lastRightStickX = 0f
     private var lastRightStickY = 0f
+    private var awaitingCenter = StickGuard()
     private var wheelInputCaptured = false
     private var neutralStateSent = false
-
-    private data class PendingSnapshot(
-        val buttonFlags: Int,
-        val leftStickX: Float,
-        val leftStickY: Float,
-        val rightStickX: Float,
-        val rightStickY: Float
-    )
 
     @Synchronized
     fun onStartDown(eventTimeMs: Long, startActionEnabled: Boolean): Update {
@@ -250,17 +245,17 @@ internal class StartGestureReducer(
     }
 
     /**
-     * The wheel appears once Start has been held long enough. The sticks and the D-pad are passed as
-     * they are at that moment, so one that is already pushed can be told from a push made to choose.
+     * Block directions already held when the wheel appears. Android can override the physical
+     * axes with gyro-assisted wheel directions without changing the release condition.
      */
     @Synchronized
     fun onLongPressTimeout(
         eventTimeMs: Long,
         startActionEnabled: Boolean,
-        leftStickX: Float = 0f,
-        leftStickY: Float = 0f,
-        rightStickX: Float = 0f,
-        rightStickY: Float = 0f,
+        leftStickX: Float = lastLeftStickX,
+        leftStickY: Float = lastLeftStickY,
+        rightStickX: Float = lastRightStickX,
+        rightStickY: Float = lastRightStickY,
         dpadFlags: Int = 0
     ): Update {
         if (!startActionEnabled || state != State.START_HELD || startDownTimeMs == 0L ||
@@ -270,7 +265,6 @@ internal class StartGestureReducer(
         }
         inputSource = null
         state = State.WHEEL_VISIBLE
-        updatePhysicalInput(lastButtonFlags, leftStickX, leftStickY, rightStickX, rightStickY)
         blockHeldDirections(leftStickX, leftStickY, rightStickX, rightStickY, dpadFlags)
         return snapshot(actions = listOf(EventAction.SHOW_WHEEL))
     }
@@ -288,13 +282,7 @@ internal class StartGestureReducer(
         if (state != State.WHEEL_VISIBLE) return snapshot()
         val dpadAxis = dpadToAxis(dpadFlags)
         lastEventTimeMs = eventTimeMs
-        updatePhysicalInput(
-            dpadFlags or (lastButtonFlags and ControllerPacket.PLAY_FLAG),
-            leftStickX,
-            leftStickY,
-            rightStickX,
-            rightStickY
-        )
+        lastButtonFlags = dpadFlags or (lastButtonFlags and ControllerPacket.PLAY_FLAG)
         forgetLetGoDirections(leftStickX, leftStickY, rightStickX, rightStickY, dpadAxis)
         // A stick at rest reports nothing, so the timer is what usually ends a return. This covers a
         // timer that ran late behind an input that was already on its way, which then counts as
@@ -377,61 +365,21 @@ internal class StartGestureReducer(
         return snapshot(actions = listOf(EventAction.SELECTION_CHANGED))
     }
 
-    /** Records the latest host snapshot while menu creation is pending. */
     @Synchronized
-    fun recordPendingSnapshot(
-        buttonFlags: Int,
-        leftStickX: Float,
-        leftStickY: Float,
-        rightStickX: Float,
-        rightStickY: Float
-    ) {
-        updatePhysicalInput(buttonFlags, leftStickX, leftStickY, rightStickX, rightStickY)
-        if (state == State.MENU_PENDING) {
-            pendingMenuSnapshot = PendingSnapshot(
-                buttonFlags,
-                leftStickX,
-                leftStickY,
-                rightStickX,
-                rightStickY
-            )
-        }
-    }
-
-    @Synchronized
-    fun onStartUp(
-        eventTimeMs: Long,
-        buttonFlags: Int = 0,
-        leftStickX: Float = 0f,
-        leftStickY: Float = 0f,
-        rightStickX: Float = 0f,
-        rightStickY: Float = 0f
-    ): Update {
-        if (isWheelDismissPress(buttonFlags)) {
+    fun onStartUp(eventTimeMs: Long, buttonFlags: Int = 0): Update {
+        val dismiss = isWheelDismissPress(buttonFlags)
+        lastButtonFlags = buttonFlags and ControllerPacket.PLAY_FLAG.inv()
+        if (dismiss) {
             // B wins over the Start release in the same report: it dismisses instead of committing.
-            updatePhysicalInput(
-                buttonFlags and ControllerPacket.PLAY_FLAG.inv(),
-                leftStickX,
-                leftStickY,
-                rightStickX,
-                rightStickY
-            )
             return dismissWheel(
                 captureForWheelButton(),
                 listOf(EventAction.CANCEL_LONG_PRESS, EventAction.HIDE_WHEEL)
             )
         }
-        updatePhysicalInput(
-            buttonFlags and ControllerPacket.PLAY_FLAG.inv(),
-            leftStickX,
-            leftStickY,
-            rightStickX,
-            rightStickY
-        )
         val heldDuration = if (startDownTimeMs == 0L) 0L else eventTimeMs - startDownTimeMs
         val actions = mutableListOf<EventAction>(EventAction.CANCEL_LONG_PRESS)
         if (state == State.WAIT_FOR_RELEASE) {
-            if (!hasPressedInput()) state = State.IDLE
+            state = releaseState()
             return snapshot(actions = actions)
         }
         if (state == State.MENU_PENDING || state == State.MENU_ACTIVE) {
@@ -461,12 +409,10 @@ internal class StartGestureReducer(
         if (state != State.MENU_PENDING || pendingMenuOpenRequestId != requestId) {
             return snapshot()
         }
-        val inputStillHeld = hasPressedInput()
         pendingMenuOpenRequestId = null
-        pendingMenuSnapshot = null
         val sendNeutral = opened && !neutralStateSent
         if (sendNeutral) neutralStateSent = true
-        state = if (opened) State.MENU_ACTIVE else if (inputStillHeld) State.WAIT_FOR_RELEASE else State.IDLE
+        state = if (opened) State.MENU_ACTIVE else releaseState()
         return snapshot(
             consumeAllInput = opened || state == State.WAIT_FOR_RELEASE,
             sendNeutralState = sendNeutral,
@@ -481,7 +427,6 @@ internal class StartGestureReducer(
         if (sendNeutral) neutralStateSent = true
         clearStartGesture()
         pendingMenuOpenRequestId = null
-        pendingMenuSnapshot = null
         state = State.MENU_ACTIVE
         return snapshot(
             actions = buildList {
@@ -496,31 +441,56 @@ internal class StartGestureReducer(
     @Synchronized
     fun onGameMenuUnavailable(): Update {
         if (state == State.MENU_PENDING || state == State.MENU_ACTIVE) {
-            state = if (hasPressedInput()) State.WAIT_FOR_RELEASE else State.IDLE
+            state = releaseState()
         }
         pendingMenuOpenRequestId = null
-        pendingMenuSnapshot = null
         return snapshot(consumeAllInput = state == State.WAIT_FOR_RELEASE)
     }
 
+    /**
+     * Only physical reports change the release condition. Wheel steering may include gyro
+     * corrections and host output may already have been neutralized. Return the guard for
+     * this report, including the centering frame (it may still exceed the game deadzone).
+     */
     @Synchronized
-    fun onInputSnapshot(
-        buttonFlags: Int,
-        leftStickX: Float = lastLeftStickX,
-        leftStickY: Float = lastLeftStickY,
-        rightStickX: Float = lastRightStickX,
-        rightStickY: Float = lastRightStickY
-    ): Update {
-        if (isWheelDismissPress(buttonFlags)) {
+    fun recordPhysicalSticks(leftX: Float, leftY: Float, rightX: Float, rightY: Float): StickGuard {
+        val guard = awaitingCenter
+        lastLeftStickX = leftX
+        lastLeftStickY = leftY
+        lastRightStickX = rightX
+        lastRightStickY = rightY
+        val left = guard.left && leftStickActive()
+        val right = guard.right && rightStickActive()
+        if (left != guard.left || right != guard.right) awaitingCenter = StickGuard(left, right)
+        return guard
+    }
+
+    /** Another window may receive the release. Never wait for it by blocking the entire pad. */
+    @Synchronized
+    fun onMenuFocusLost() {
+        if (state == State.MENU_ACTIVE) {
+            awaitingCenter = StickGuard(leftStickActive(), rightStickActive())
+        }
+    }
+
+    /** Android can replace an InputDevice when window focus changes. */
+    @Synchronized
+    fun copyMenuSticksTo(replacement: StartGestureReducer) {
+        if (state == State.MENU_ACTIVE || awaitingCenter.left || awaitingCenter.right) {
+            replacement.recordPhysicalSticks(lastLeftStickX, lastLeftStickY, lastRightStickX, lastRightStickY)
+            replacement.awaitingCenter = awaitingCenter
+        }
+    }
+
+    @Synchronized
+    fun onButtonSnapshot(buttonFlags: Int): Update {
+        val dismiss = isWheelDismissPress(buttonFlags)
+        lastButtonFlags = buttonFlags
+        if (dismiss) {
             // B is a wheel button: the host is told to let go before it could reach it.
-            updatePhysicalInput(buttonFlags, leftStickX, leftStickY, rightStickX, rightStickY)
             return dismissWheel(captureForWheelButton())
         }
-        updatePhysicalInput(buttonFlags, leftStickX, leftStickY, rightStickX, rightStickY)
-        if (state == State.WAIT_FOR_RELEASE && !hasPressedInput()) {
-            state = State.IDLE
-            return snapshot()
-        }
+        if (state == State.WAIT_FOR_RELEASE) state = releaseState()
         return snapshot()
     }
 
@@ -530,12 +500,16 @@ internal class StartGestureReducer(
         clearStartGesture()
         state = State.IDLE
         pendingMenuOpenRequestId = null
-        pendingMenuSnapshot = null
         lastButtonFlags = 0
-        lastLeftStickX = 0f
-        lastLeftStickY = 0f
-        lastRightStickX = 0f
-        lastRightStickY = 0f
+        // Cancelling Start is not a physical center report.
+        if (!awaitingCenter.left) {
+            lastLeftStickX = 0f
+            lastLeftStickY = 0f
+        }
+        if (!awaitingCenter.right) {
+            lastRightStickX = 0f
+            lastRightStickY = 0f
+        }
         wheelInputCaptured = false
         neutralStateSent = false
         return snapshot(
@@ -561,10 +535,16 @@ internal class StartGestureReducer(
     fun isMenuOpenRequestPending(requestId: Long): Boolean =
         state == State.MENU_PENDING && pendingMenuOpenRequestId == requestId
 
+    private fun releaseState(): State =
+        if (hasPressedInput()) State.WAIT_FOR_RELEASE else State.IDLE
+
+    private fun leftStickActive() = axisActive(lastLeftStickX, lastLeftStickY, exitThreshold)
+    private fun rightStickActive() = axisActive(lastRightStickX, lastRightStickY, exitThreshold)
+
     private fun hasPressedInput(): Boolean =
-        lastButtonFlags != 0 || (pendingMenuSnapshot?.buttonFlags ?: 0) != 0 ||
-            axisActive(lastLeftStickX, lastLeftStickY, exitThreshold) ||
-            axisActive(lastRightStickX, lastRightStickY, exitThreshold)
+        lastButtonFlags != 0 ||
+            (!awaitingCenter.left && leftStickActive()) ||
+            (!awaitingCenter.right && rightStickActive())
 
     /**
      * A wheel button counts as using the wheel. The host has been getting Start and the stick so far,
@@ -589,7 +569,7 @@ internal class StartGestureReducer(
         actions: List<EventAction> = listOf(EventAction.HIDE_WHEEL)
     ): Update {
         clearStartGesture()
-        state = if (hasPressedInput()) State.WAIT_FOR_RELEASE else State.IDLE
+        state = releaseState()
         return snapshot(actions = actions, sendNeutralState = captureStarted)
     }
 
@@ -604,13 +584,6 @@ internal class StartGestureReducer(
             state = State.MENU_PENDING
             val requestId = ++nextMenuOpenRequestId
             pendingMenuOpenRequestId = requestId
-            pendingMenuSnapshot = PendingSnapshot(
-                lastButtonFlags,
-                lastLeftStickX,
-                lastLeftStickY,
-                lastRightStickX,
-                lastRightStickY
-            )
             actions += EventAction.OPEN_GAME_MENU
             return snapshot(
                 actions = actions,
@@ -620,7 +593,7 @@ internal class StartGestureReducer(
             )
         }
 
-        state = if (hasPressedInput()) State.WAIT_FOR_RELEASE else State.IDLE
+        state = releaseState()
         return snapshot(
             actions = actions,
             consumeAllInput = state == State.WAIT_FOR_RELEASE,
@@ -752,20 +725,6 @@ internal class StartGestureReducer(
     private fun forgetDirectionCandidate() {
         directionCandidate = -1
         directionCandidateFrames = 0
-    }
-
-    private fun updatePhysicalInput(
-        buttonFlags: Int,
-        leftStickX: Float,
-        leftStickY: Float,
-        rightStickX: Float,
-        rightStickY: Float
-    ) {
-        lastButtonFlags = buttonFlags
-        lastLeftStickX = leftStickX
-        lastLeftStickY = leftStickY
-        lastRightStickX = rightStickX
-        lastRightStickY = rightStickY
     }
 
     private fun resolveInputSource(

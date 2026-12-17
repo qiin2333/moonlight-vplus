@@ -88,7 +88,7 @@ internal class GyroCardController(private val game: Game) {
             initialActionId = selectedKey,
             singleChoice = true,
             onAction = { action ->
-                game.prefConfig.gyroActivationKeyCode = action.id
+                game.controllerHandler.setGyroActivationKey(action.id)
                 game.prefConfig.writePreferences(game)
                 state = state.copy(activationKeyLabel = action.title.toString())
                 emitState()

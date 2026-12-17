@@ -158,4 +158,17 @@
     <string name="special_key_import_result">%1$d زیادکران، %2$d نوێکرانهوە</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">دەستپێکردنی خێرا: %1$s</string>
+    <string name="absolute_mouse_lock">باشترکردنی گرتنەوەی ماوسی ناوخۆیی</string>
+    <string name="absolute_mouse_lock_summary">ماوس جوڵەی گەڕانەوە و تەختەی ئاگانامەکان چالاک ناکات. Ctrl+Alt+Shift+L دەیکاتە نێوان کارا و ناکارا.</string>
+    <string name="absolute_mouse_lock_failed">بەستنەوەی ماوس سەرکەوتوو نەبوو. نیشاندەری سیستەم بەکاردێت.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">قەدبڕی تەختەکلیل بە چەند پەنجە</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">بە چەند پەنجەیەک پێکەوە لەسەر پەخشەکە دەست لێبدە بۆ پیشاندان یان شاردنەوەی تەختەکلیلی سەر شاشەی Android. لە دۆخەکانی دەستلێدانی ڕاستەوخۆ و تەچپاددا کاردەکات.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">ژمارەی پەنجەکان بۆ ئاماژەی تەختەکلیل</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">کەمترین ژمارەی پەنجەی هاوکات لە دۆخی دەستلێدانی پێشکەوتوودا. دۆخەکانی دەستلێدانی گونجاو و تەچپاد هەمیشە سێ پەنجە یان زیاتر بەکاردەهێنن.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">کارا: کار بە ماوس ڕاستەوخۆترە. لە یارییەکانی کۆنترۆڵکردنی کامێرا لەکاربخە. کورتەڕێگا: Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_external_mouse_desktop_summary">کارا: کار بە ماوس ڕاستەوخۆترە. لە یارییەکانی کۆنترۆڵکردنی کامێرا لەکاربخە. کورتەڕێگا: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">نووسەر: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">شێوەگۆڕین و گەورەکردن بە سێ پەنجە</string>
+    <string name="toast_three_finger_pan_zoom_disabled">شێوەگۆڕین/گەورەکردن بە سێ پەنجە ناکارا کرا</string>
+    <string name="toast_three_finger_pan_zoom_enabled">شێوەگۆڕین/گەورەکردن بە سێ پەنجە کارا کرا</string>
 </resources>

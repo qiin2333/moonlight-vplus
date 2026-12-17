@@ -409,6 +409,15 @@
     <string name="controller_diag_remaining_time">Осталось %1$s</string>
     <string name="controller_diag_tab_buttons">Кнопки</string>
     <string name="controller_diag_tab_visual">Схема</string>
+    <string name="controller_diag_visual_idle_hint">Начните тест для ввода</string>
+    <string name="controller_diag_visual_hud_title">СХЕМА</string>
+    <string name="controller_diag_visual_status_idle">ОЖИДАНИЕ</string>
+    <string name="controller_diag_visual_status_linking">ПОДКЛЮЧЕНИЕ</string>
+    <string name="controller_diag_visual_status_live">ПРИЁМ</string>
+    <string name="controller_diag_visual_status_live_path">ПРИЁМ · %1$s</string>
+    <string name="controller_diag_visual_status_releasing">ОСВОБОЖДЕНИЕ</string>
+    <string name="controller_diag_visual_path_system">СИСТЕМА</string>
+    <string name="controller_diag_visual_path_usb">USB</string>
     <string name="controller_diag_tab_shortcuts">Сочетания</string>
     <string name="controller_diag_current_pressed">Сейчас нажаты</string>
     <string name="controller_diag_no_buttons_pressed">Нет нажатых кнопок</string>
@@ -484,12 +493,12 @@
     <string name="summary_seekbar_long_press_flat_region">Пока палец внутри радиуса, передаётся начальная позиция. Это уменьшает дрожание при удержании по всему экрану. 0 — отключить.</string>
     <string name="suffix_seekbar_flat_region_pixels">пикс.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Вызов клавиатуры пальцами</string>
-    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">В режиме прямых касаний одновременное касание несколькими пальцами показывает или скрывает клавиатуру Android.</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Коснитесь экрана трансляции несколькими пальцами одновременно, чтобы показать или скрыть экранную клавиатуру Android. Работает в режиме прямых касаний и тачпада.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Число пальцев для клавиатуры</string>
-    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Минимум одновременных касаний в прямом режиме. В режиме тачпада — всегда три и более.</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Минимальное число одновременных касаний в расширенном режиме. В режиме совместимости и в режиме тачпада нужно не менее трёх пальцев.</string>
     <string name="suffix_seekbar_keyboard_toggle_fingers_native_touch"> </string>
     <string name="title_checkbox_absolute_mouse_mode">Мышь рабочего стола</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Более естественное ускорение мыши для удалённого рабочего стола, но несовместимо со многими играми.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Вкл.: управление мышью более прямое. Отключите в играх с управлением камерой. Сочетание клавиш: Ctrl+Alt+Shift+M</string>
     <string name="title_optimize_hardware_touchpad">Тачпад планшета</string>
     <string name="summary_optimize_hardware_touchpad">Особая обработка поддерживаемых тачпадов клавиатур планшета. Доступно в сборках с root и без него.</string>
     <string name="title_hardware_touchpad_pointer_speed">Скорость указателя тачпада</string>
@@ -832,6 +841,7 @@
     <string name="crown_store_profile_active">Активен</string>
     <string name="crown_store_legacy_tool_summary">Восстановить профиль Crown из старого файла .mdat.</string>
     <string name="crown_store_action_open">Открыть</string>
+    <string name="crown_store_action_edit">Изменить</string>
     <string name="crown_store_action_import_package">Импорт пакета</string>
     <string name="crown_store_action_refresh">Обновить</string>
     <string name="crown_store_action_import_profile">Добавить себе</string>
@@ -1733,14 +1743,13 @@
     <string name="wheel_new_group_created">Группа создана и привязана. Настройте её.</string>
     <string name="wheel_section_title">Сектор %1$d</string>
     <string name="easytier_panel_title">Ручная настройка сети</string>
-    <string name="easytier_status_running">Работает</string>
-    <string name="easytier_status_stopped">Остановлен или подключается</string>
-    <string name="easytier_pill_running">Работает</string>
-    <string name="easytier_pill_idle">Простой</string>
+    <string name="easytier_remote_streaming_tip">Если хост поддерживает прямое подключение через интернет, выполните сопряжение в одной локальной сети и при запросе подтвердите доступ. Затем в другой сети просто нажмите на хост, чтобы попробовать подключиться напрямую. Вручную настраивать сеть или включать VPN не нужно.</string>
+    <string name="easytier_stop_failed">Не удалось остановить EasyTier. Нажмите «Стоп» ещё раз.</string>
+    <string name="easytier_start_manual">Запуск сети</string>
+    <string name="easytier_status_running">Служба ручной сети работает</string>
     <string name="easytier_tab_status">Состояние</string>
     <string name="easytier_tab_config">Настройки</string>
     <string name="easytier_refresh_status">Обновить</string>
-    <string name="easytier_service_not_running">Служба остановлена или подключается…</string>
     <string name="easytier_refresh_hint">Нажмите «Обновить» для проверки состояния.</string>
     <string name="easytier_local_info">Этот узел</string>
     <string name="easytier_hostname">Имя узла:</string>
@@ -1757,7 +1766,7 @@
     <string name="easytier_relayed">ретрансляция</string>
     <string name="easytier_manager_uninitialized">Менеджер EasyTier не готов</string>
     <string name="easytier_starting">Запуск EasyTier…</string>
-    <string name="easytier_vpn_permission_required">Для запуска службы нужен доступ к VPN.</string>
+    <string name="easytier_vpn_permission_required">Разрешение на использование VPN нужно только при ручной настройке сети.</string>
     <string name="easytier_status_refreshed">Состояние обновлено</string>
     <string name="easytier_stopped">Служба EasyTier остановлена</string>
     <string name="easytier_config_saved">Настройки сохранены. Служба перезапущена.</string>
@@ -2352,4 +2361,11 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Добавлено: %1$d, обновлено: %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Улучшенный локальный захват мыши</string>
+    <string name="absolute_mouse_lock_summary">Мышь не вызывает жест «назад» и панель уведомлений. Ctrl+Alt+Shift+L переключает блокировку.</string>
+    <string name="absolute_mouse_lock_failed">Не удалось захватить мышь. Используется системный указатель.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Вкл.: управление мышью более прямое. Отключите в играх с управлением камерой. Сочетание клавиш: Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Перемещение и масштабирование тремя пальцами</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Перемещение/масштабирование тремя пальцами отключено</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Перемещение/масштабирование тремя пальцами включено</string>
 </resources>

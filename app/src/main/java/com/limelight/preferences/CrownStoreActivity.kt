@@ -44,13 +44,22 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
@@ -58,6 +67,8 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -88,6 +99,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.SolidColor
@@ -97,7 +109,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -107,6 +121,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
@@ -114,6 +129,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import com.limelight.ui.ThemedAppCompatActivity
+import com.limelight.ui.gamepadFocusOutline
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.config.PageConfigController
 import com.limelight.binding.input.advance_setting.share.CrownProfileShareManager
@@ -175,6 +191,13 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
         val failed: Boolean = false
     )
 
+    private data class CrownTabItem(val tab: CrownTab, val labelRes: Int, val iconRes: Int)
+
+    private val crownTabItems = listOf(
+        CrownTabItem(CrownTab.STORE, R.string.crown_store_tab_store, R.drawable.phc_crown),
+        CrownTabItem(CrownTab.MINE, R.string.crown_store_tab_mine, R.drawable.phc_list)
+    )
+
     private val mainHandler = Handler(Looper.getMainLooper())
     private val helper: SuperConfigDatabaseHelper by lazy { SuperConfigDatabaseHelper(this) }
 
@@ -206,6 +229,7 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         val openImportPackage = intent.getBooleanExtra(EXTRA_OPEN_IMPORT_PACKAGE, false)
         val openMyCrowns = intent.getBooleanExtra(EXTRA_OPEN_MY_CROWNS, false)
         setContent {
@@ -493,50 +517,111 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
         BackHandler(enabled = selectedProfile != null) {
             closeStoreProfileDetail()
         }
+        val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val scaffoldContent: @Composable (PaddingValues) -> Unit = { innerPadding ->
+            if (selectedProfile != null) {
+                CrownStoreProfileDetail(
+                    profile = selectedProfile,
+                    modifier = Modifier.padding(innerPadding)
+                )
+            } else {
+                when (state.selectedTab) {
+                    CrownTab.STORE -> CrownStoreTabContent(
+                        state = state,
+                        gridState = storeGridState,
+                        query = storeQuery,
+                        onQueryChange = { storeQuery = it },
+                        sort = storeSort,
+                        onSortChange = { storeSort = it },
+                        compact = isLandscape,
+                        modifier = Modifier.padding(innerPadding)
+                    )
+                    CrownTab.MINE -> Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                            .verticalScroll(mineScrollState)
+                            .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp)
+                    ) {
+                        CrownMineTabContent(state.localProfiles, state.recentlyImportedId)
+                    }
+                }
+            }
+        }
         CrownTheme {
             Surface(
                 modifier = Modifier.fillMaxSize(),
                 color = MaterialTheme.colorScheme.background
             ) {
-                Scaffold(
-                    containerColor = Color.Transparent,
-                    topBar = { CrownStoreTopBar(state) },
-                    bottomBar = {
-                        if (state.selectedStoreProfile == null) {
-                            CrownStoreBottomBar(state.selectedTab)
-                        } else {
-                            CrownStoreDetailBottomBar(state.selectedStoreProfile, state.importInProgress || state.storeImportFlowActive)
-                        }
-                    }
-                ) { innerPadding ->
-                    if (selectedProfile != null) {
-                        CrownStoreProfileDetail(
-                            profile = selectedProfile,
-                            modifier = Modifier.padding(innerPadding)
-                        )
-                    } else {
-                        when (state.selectedTab) {
-                            CrownTab.STORE -> CrownStoreTabContent(
-                                state = state,
-                                gridState = storeGridState,
-                                query = storeQuery,
-                                onQueryChange = { storeQuery = it },
-                                sort = storeSort,
-                                onSortChange = { storeSort = it },
-                                modifier = Modifier.padding(innerPadding)
-                            )
-                            CrownTab.MINE -> Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(innerPadding)
-                                    .verticalScroll(mineScrollState)
-                                    .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp)
-                            ) {
-                                CrownMineTabContent(state.localProfiles, state.recentlyImportedId)
+                // A side pane frees content height on landscape screens. Its width follows the
+                // window so it stays readable on dense displays without crowding narrow ones.
+                // Windows without the room for it keep the bottom tab bar.
+                BoxWithConstraints {
+                    val useLandscapeSidebar = isLandscape &&
+                        maxWidth >= SIDEBAR_MIN_WINDOW_WIDTH_DP.dp
+                    val sidebarWidth = (maxWidth * SIDEBAR_WIDTH_FRACTION)
+                        .coerceIn(SIDEBAR_MIN_WIDTH_DP.dp, SIDEBAR_MAX_WIDTH_DP.dp)
+                    CrownStoreScaffold(
+                        state = state,
+                        showTabBar = !useLandscapeSidebar,
+                        sidebar = if (useLandscapeSidebar) {
+                            { bottomBarHeight ->
+                                CrownStoreSidebar(state.selectedTab, sidebarWidth, bottomBarHeight)
                             }
-                        }
+                        } else {
+                            null
+                        },
+                        content = scaffoldContent
+                    )
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun CrownStoreScaffold(
+        state: CrownStoreUiState,
+        showTabBar: Boolean,
+        sidebar: (@Composable (bottomBarHeight: Dp) -> Unit)?,
+        content: @Composable (PaddingValues) -> Unit
+    ) {
+        val selectedProfile = state.selectedStoreProfile
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = { CrownStoreTopBar(state) },
+            bottomBar = {
+                if (selectedProfile != null) {
+                    CrownStoreDetailBottomBar(selectedProfile, state.importInProgress || state.storeImportFlowActive)
+                } else if (showTabBar) {
+                    CrownStoreBottomBar(state.selectedTab)
+                }
+            }
+        ) { innerPadding ->
+            if (sidebar != null) {
+                // The sidebar paints the start and bottom edges itself, so the row only
+                // keeps clear of the top bar and the end edge.
+                val layoutDirection = LocalLayoutDirection.current
+                val bottomBarHeight = innerPadding.calculateBottomPadding()
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(
+                            top = innerPadding.calculateTopPadding(),
+                            end = innerPadding.calculateEndPadding(layoutDirection)
+                        )
+                ) {
+                    sidebar(bottomBarHeight)
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .padding(bottom = bottomBarHeight)
+                    ) {
+                        content(PaddingValues(0.dp))
                     }
                 }
+            } else {
+                content(innerPadding)
             }
         }
     }
@@ -553,6 +638,11 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+                    )
+                )
                 .height(56.dp)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -646,6 +736,9 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .windowInsetsPadding(
+                        WindowInsets.systemBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+                    )
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -665,49 +758,97 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
 
     @Composable
     private fun CrownStoreBottomBar(selectedTab: CrownTab) {
-        val container = MaterialTheme.colorScheme.surface
         val selected = MaterialTheme.colorScheme.primary
         val unselected = MaterialTheme.colorScheme.onSurfaceVariant
         NavigationBar(
-            containerColor = container,
-            tonalElevation = 0.dp,
-            windowInsets = WindowInsets(0, 0, 0, 0)
+            containerColor = MaterialTheme.colorScheme.surface,
+            tonalElevation = 0.dp
         ) {
-            NavigationBarItem(
-                selected = selectedTab == CrownTab.STORE,
-                onClick = { selectTab(CrownTab.STORE) },
-                icon = {
-                    Icon(
-                        painter = painterResource(R.drawable.phc_crown),
-                        contentDescription = null
+            crownTabItems.forEach { item ->
+                NavigationBarItem(
+                    selected = selectedTab == item.tab,
+                    onClick = { selectTab(item.tab) },
+                    icon = { Icon(painterResource(item.iconRes), contentDescription = null) },
+                    label = { Text(stringResource(item.labelRes)) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = selected,
+                        selectedTextColor = selected,
+                        unselectedIconColor = unselected,
+                        unselectedTextColor = unselected,
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer
                     )
-                },
-                label = { Text(stringResource(R.string.crown_store_tab_store)) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = selected,
-                    selectedTextColor = selected,
-                    unselectedIconColor = unselected,
-                    unselectedTextColor = unselected,
-                    indicatorColor = MaterialTheme.colorScheme.primaryContainer
                 )
+            }
+        }
+    }
+
+    @Composable
+    private fun CrownStoreSidebar(selectedTab: CrownTab, width: Dp, bottomBarHeight: Dp) {
+        Column(
+            modifier = Modifier
+                .fillMaxHeight()
+                .background(MaterialTheme.colorScheme.surface)
+                .windowInsetsPadding(
+                    WindowInsets.systemBars.union(WindowInsets.displayCutout)
+                        .only(WindowInsetsSides.Start)
+                )
+                // The background still reaches the screen edge; only the items stay above
+                // the bottom bar or system navigation area.
+                .padding(bottom = bottomBarHeight)
+                .width(width)
+                .padding(horizontal = 8.dp, vertical = 8.dp)
+                .selectableGroup(),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            crownTabItems.forEach { item ->
+                CrownStoreSidebarItem(
+                    item = item,
+                    selected = selectedTab == item.tab,
+                    onClick = { selectTab(item.tab) }
+                )
+            }
+        }
+    }
+
+    @Composable
+    private fun CrownStoreSidebarItem(
+        item: CrownTabItem,
+        selected: Boolean,
+        onClick: () -> Unit
+    ) {
+        val accent = MaterialTheme.colorScheme.primary
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clip(AppShapes.medium)
+                .background(if (selected) accent.copy(alpha = 0.12f) else Color.Transparent)
+                .then(
+                    if (selected) {
+                        Modifier.border(1.dp, accent.copy(alpha = 0.70f), AppShapes.medium)
+                    } else {
+                        Modifier
+                    }
+                )
+                .gamepadFocusOutline(AppShapes.medium)
+                .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                painter = painterResource(item.iconRes),
+                contentDescription = null,
+                tint = if (selected) accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(22.dp)
             )
-            NavigationBarItem(
-                selected = selectedTab == CrownTab.MINE,
-                onClick = { selectTab(CrownTab.MINE) },
-                icon = {
-                    Icon(
-                        painter = painterResource(R.drawable.phc_list),
-                        contentDescription = null
-                    )
-                },
-                label = { Text(stringResource(R.string.crown_store_tab_mine)) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = selected,
-                    selectedTextColor = selected,
-                    unselectedIconColor = unselected,
-                    unselectedTextColor = unselected,
-                    indicatorColor = MaterialTheme.colorScheme.primaryContainer
-                )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = stringResource(item.labelRes),
+                color = if (selected) accent else MaterialTheme.colorScheme.onSurface,
+                fontSize = 14.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -721,6 +862,7 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
         onQueryChange: (String) -> Unit,
         sort: StoreSort,
         onSortChange: (StoreSort) -> Unit,
+        compact: Boolean,
         modifier: Modifier = Modifier
     ) {
         val profiles = state.storeProfiles
@@ -746,17 +888,21 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
                 StoreSort.NAME_DESC -> matches.sortedByDescending { it.name.lowercase(Locale.ROOT) }
             }
         }
-        val minimumCardWidth = 150.dp * LocalDensity.current.fontScale.coerceAtLeast(1f)
+        // Landscape windows are short, so cards get narrower there and more columns
+        // fit, like the compact grids on the diagnostic page.
+        val minimumCardWidth = (if (compact) 140.dp else 150.dp) *
+            LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val cardSpacing = if (compact) 8.dp else 10.dp
         BoxWithConstraints(modifier = modifier.fillMaxSize()) {
             // Include content padding and spacing when deciding how many cards fit.
-            val columnCount = ((maxWidth - 32.dp + 10.dp) / (minimumCardWidth + 10.dp))
+            val columnCount = ((maxWidth - 32.dp + cardSpacing) / (minimumCardWidth + cardSpacing))
                 .toInt().coerceIn(1, 4)
             LazyVerticalStaggeredGrid(
                 columns = StaggeredGridCells.Fixed(columnCount),
                 state = gridState,
                 modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalItemSpacing = 10.dp,
+                horizontalArrangement = Arrangement.spacedBy(cardSpacing),
+                verticalItemSpacing = cardSpacing,
                 contentPadding = PaddingValues(
                     start = 16.dp,
                     top = 10.dp,
@@ -898,7 +1044,8 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
                         ) { profile ->
                             CrownStoreProfileCard(
                                 profile = profile,
-                                modifier = Modifier.clickable { openStoreProfileDetail(profile) }
+                                modifier = Modifier.clickable { openStoreProfileDetail(profile) },
+                                compact = compact
                             )
                         }
                     }
@@ -1128,21 +1275,24 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
     @Composable
     private fun CrownStoreProfileCard(
         profile: CrownProfileShareManager.StoreProfile,
-        modifier: Modifier = Modifier
+        modifier: Modifier = Modifier,
+        compact: Boolean = false
     ) {
         val previewKey = profilePreviewKey(profile)
         val previewState = profilePreviewStates.value[previewKey]
         LaunchedEffect(previewKey, previewState) {
             ensureStoreProfilePreview(profile)
         }
-        CrownProfileCard(modifier, contentPadding = PaddingValues(12.dp)) {
+        CrownProfileCard(modifier, contentPadding = PaddingValues(if (compact) 10.dp else 12.dp)) {
             // Design P2: preview first so a screen of cards reads as layouts,
-            // then scan-level text only - no actions on the card itself.
-            CrownLayoutPreview(previewState, height = 84.dp, onRetry = {
+            // then scan-level text only - no actions on the card itself. Compact
+            // cards drop the summary and shrink the preview so short landscape
+            // windows keep more rows visible.
+            CrownLayoutPreview(previewState, height = if (compact) 60.dp else 84.dp, onRetry = {
                 invalidateProfilePreview(previewKey)
                 ensureStoreProfilePreview(profile)
             })
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(if (compact) 6.dp else 10.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -1157,21 +1307,28 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
                 )
             }
             Spacer(modifier = Modifier.height(4.dp))
-            val meta = listOfNotNull(
-                profile.game.takeIf { it.isNotBlank() },
-                profile.author.takeIf { it.isNotBlank() }
-            ).joinToString(" · ")
-            if (meta.isNotBlank()) {
-                CrownMetaText(meta, strong = false, maxLines = 2)
+            // The creator is a key reason to pick a profile, so it keeps its own
+            // labelled line instead of sharing one with the game name where it
+            // could be cut off.
+            if (profile.game.isNotBlank()) {
+                CrownMetaText(profile.game, strong = false, maxLines = 1)
+                Spacer(modifier = Modifier.height(2.dp))
             }
-            if (profile.summary.isNotBlank()) {
+            profile.author.takeIf { it.isNotBlank() }?.let { author ->
+                CrownMetaText(
+                    stringResource(R.string.crown_store_card_author, author),
+                    strong = true,
+                    maxLines = 1
+                )
+            }
+            if (!compact && profile.summary.isNotBlank()) {
                 Spacer(modifier = Modifier.height(6.dp))
                 CrownBodyText(profile.summary, maxLines = 2)
             }
             val elementCount = previewState?.preview?.elements?.size?.takeIf { it > 0 }
             val updatedLabel = formatStoreUpdatedAtCompact(profile.updatedAt)
             if (elementCount != null || updatedLabel.isNotBlank()) {
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(if (compact) 4.dp else 6.dp))
                 val footer = listOfNotNull(
                     elementCount?.let {
                         stringResource(R.string.crown_store_detail_element_count, it)
@@ -1368,6 +1525,23 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false }
                     ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.crown_store_action_edit)) },
+                            leadingIcon = {
+                                Icon(
+                                    painterResource(R.drawable.phc_action_edit),
+                                    contentDescription = null
+                                )
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                startActivity(
+                                    CrownEditorActivity.createIntent(
+                                        this@CrownStoreActivity, profile.id.toLong()
+                                    )
+                                )
+                            }
+                        )
                         DropdownMenuItem(
                             text = {
                                 Text(
@@ -3343,6 +3517,10 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
         private const val CROWN_STORE_MAX_INDEX_BYTES = 256 * 1024
         private const val CROWN_SHARE_MAX_DOWNLOAD_BYTES = 512 * 1024
         private const val LAYOUT_DPI_TOLERANCE = 8
+        private const val SIDEBAR_MIN_WINDOW_WIDTH_DP = 600
+        private const val SIDEBAR_WIDTH_FRACTION = 0.28f
+        private const val SIDEBAR_MIN_WIDTH_DP = 160
+        private const val SIDEBAR_MAX_WIDTH_DP = 280
         private const val DEFAULT_CROWN_CONFIG_ID = 0L
         private const val CURRENT_CROWN_CONFIG_ID_KEY = "current_config_id"
         private const val CROWN_STORE_REPORT_URL =

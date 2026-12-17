@@ -236,7 +236,7 @@
     <string name="pacing_balanced_alt">Limita gli FPS in uscita (fino alla frequenza di aggiornamento)</string>
     <string name="summary_seekbar_deadzone">Nota: Alcuni giochi possono imporre una deadzone più grande di quella che Moonlight è configurato per utilizzare.</string>
     <string name="title_checkbox_absolute_mouse_mode">Modalità mouse desktop remoto</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Questo può rendere l\'accelerazione del mouse più naturale per l\'utilizzo del desktop remoto, ma è incompatibile con molti giochi.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Attivo: il mouse è più diretto. Disattivalo nei giochi che controllano la visuale. Scorciatoia: Ctrl+Alt+Shift+M</string>
     <string name="summary_setup_guide">Visualizza le istruzioni su come configurare il tuo PC da gaming per lo streaming</string>
     <string name="title_troubleshooting">Guida alla risoluzione dei problemi</string>
     <string name="title_privacy_policy">Informativa sulla privacy</string>
@@ -437,4 +437,16 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d aggiunti, %2$d aggiornati</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Cattura locale del mouse migliorata</string>
+    <string name="absolute_mouse_lock_summary">Il mouse non attiva il gesto indietro né la barra delle notifiche. Ctrl+Alt+Shift+L alterna il blocco.</string>
+    <string name="absolute_mouse_lock_failed">Impossibile catturare il mouse. Verrà usato il puntatore di sistema.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Scorciatoia tastiera multi-dito</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Tocca contemporaneamente con più dita sullo streaming per mostrare o nascondere la tastiera su schermo Android. Funziona in modalità tocco diretto e touchpad.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Numero di dita per il gesto tastiera</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Numero minimo di dita simultanee in modalità tocco avanzato. Le modalità tocco compatibile e touchpad usano sempre tre o più dita.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Attivo: il mouse è più diretto. Disattivalo nei giochi che controllano la visuale. Scorciatoia: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Autore: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Sposta e ingrandisci con tre dita</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Spostamento/zoom con tre dita disattivato</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Spostamento/zoom con tre dita attivato</string>
 </resources>

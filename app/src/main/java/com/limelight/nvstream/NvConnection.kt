@@ -674,13 +674,13 @@ open class NvConnection(
         }
     }
 
-    fun sendMouseButtonDown(mouseButton: Byte) {
+    open fun sendMouseButtonDown(mouseButton: Byte) {
         if (!isMonkey) {
             MoonBridge.sendMouseButton(MouseButtonPacket.PRESS_EVENT, mouseButton)
         }
     }
 
-    fun sendMouseButtonUp(mouseButton: Byte) {
+    open fun sendMouseButtonUp(mouseButton: Byte) {
         if (!isMonkey) {
             MoonBridge.sendMouseButton(MouseButtonPacket.RELEASE_EVENT, mouseButton)
         }

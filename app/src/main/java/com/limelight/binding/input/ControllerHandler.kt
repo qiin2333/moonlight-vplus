@@ -52,11 +52,17 @@ import com.limelight.ui.GameMenuAxisSourceLifecycle
 import com.limelight.utils.Vector2d
 import com.limelight.utils.CompletionSignal
 
+import org.cgutman.shieldcontrollerextensions.SceChargingState
+import org.cgutman.shieldcontrollerextensions.SceConnectionState
+import org.cgutman.shieldcontrollerextensions.SceConnectionType
 import org.cgutman.shieldcontrollerextensions.SceManager
 
 import java.lang.reflect.InvocationTargetException
 import java.util.concurrent.ConcurrentSkipListMap
 import java.util.concurrent.atomic.AtomicInteger
+
+// The protocol stores trigger pressure as an unsigned byte, unlike signed stick axes.
+internal fun maxTriggerPressure(a: Byte, b: Byte): Byte = maxOf(a.toUByte(), b.toUByte()).toByte()
 
 class ControllerHandler(
     internal val activityContext: Activity,
@@ -65,7 +71,9 @@ class ControllerHandler(
     internal val prefConfig: PreferenceConfiguration,
     private val onTogglePerformanceOverlay: () -> Unit = {},
     private val onExitStream: () -> Unit = { activityContext.finish() },
-    private val onStartWheelAction: (StartWheelAction) -> Unit = {}
+    private val onStartWheelAction: (StartWheelAction) -> Unit = {},
+    private val onControllerMouseMode: (enabled: Boolean, fromWheel: Boolean, flipFaceButtons: Boolean) -> Unit =
+        { _, _, _ -> }
 ) : InputManager.InputDeviceListener, UsbDriverListener {
 
     /**
@@ -98,14 +106,8 @@ class ControllerHandler(
         const val PERFORMANCE_OVERLAY_COMBO_FLAGS: Int = ControllerPacket.BACK_FLAG or
             ControllerPacket.LB_FLAG or ControllerPacket.RB_FLAG or ControllerPacket.X_FLAG
 
-        private val USB_MENU_DIRECTION_MASK = ControllerPacket.UP_FLAG or
-            ControllerPacket.DOWN_FLAG or ControllerPacket.LEFT_FLAG or ControllerPacket.RIGHT_FLAG
-        private val MOUSE_DPAD_MASK = USB_MENU_DIRECTION_MASK
+        private const val USB_MENU_DIRECTION_MASK = ControllerDpadState.MASK
         private val MOUSE_BUTTON_MASK = ControllerPacket.A_FLAG or ControllerPacket.B_FLAG
-        private val MOUSE_DPAD_FLAGS = intArrayOf(
-            ControllerPacket.UP_FLAG, ControllerPacket.DOWN_FLAG,
-            ControllerPacket.LEFT_FLAG, ControllerPacket.RIGHT_FLAG
-        )
 
         private const val EMULATING_SPECIAL = 0x1
         private const val EMULATING_SELECT = 0x2
@@ -114,8 +116,6 @@ class ControllerHandler(
         internal const val MAX_GAMEPADS: Short = 16 // Limited by bits in activeGamepadMask
 
         internal fun usbGameMenuAxisSourceId(controllerId: Int): Int = Int.MIN_VALUE + controllerId
-
-        const val BATTERY_RECHECK_INTERVAL_MS = 120 * 1000
 
         const val GYRO_ACTIVATION_ALWAYS = ControllerGyroManager.GYRO_ACTIVATION_ALWAYS
 
@@ -157,21 +157,6 @@ class ControllerHandler(
         @JvmStatic
         fun clampFloat(v: Float, min: Float, max: Float): Float {
             return if (v < min) min else if (v > max) max else v
-        }
-
-        @JvmStatic
-        fun clampShortToStickRange(v: Int): Short {
-            if (v > 0x7FFE) return 0x7FFE.toShort()
-            if (v < -0x7FFE) return (-0x7FFE).toShort()
-            return v.toShort()
-        }
-
-        // Treat very small physical stick values as 0 to avoid jitter when summing
-        private const val PHYS_EPSILON: Short = 512 // ~1.6% of full scale
-
-        @JvmStatic
-        fun denoisePhys(v: Short): Short {
-            return if (Math.abs(v.toInt()) <= PHYS_EPSILON) 0 else v
         }
 
         @JvmStatic
@@ -367,12 +352,15 @@ class ControllerHandler(
     private val mouseKeyboardTranslator by lazy { KeyboardTranslator() }
     private val emulatedDpadHolds = EmulatedButtonHolds()
     private val emulatedMouseButtonHolds = EmulatedButtonHolds()
+    internal val systemInputFocus = ControllerInputFocus(activityContext.hasWindowFocus())
+    private var mouseWindowFocused = systemInputFocus.focused
 
     internal val inputDeviceContexts = SparseArray<InputDeviceContext>()
     @Volatile internal var inputDeviceContextSnapshot: List<InputDeviceContext> = emptyList()
         private set
     internal val driverControllerContexts = ConcurrentSkipListMap<Int, DriverControllerContext>()
     private val driverControllerContextsLifecycleLock = Any()
+    @Volatile private var gameMenuActive = false
     // Serializes lights session transfer in migrateContext/close in destroy() (main thread)
     // against session open/requestLights in handleSetControllerLED (common-c callback thread).
     internal val lightsSessionLock = Any()
@@ -416,6 +404,11 @@ class ControllerHandler(
 
     internal val defaultContext: InputDeviceContext
 
+    // Device 0 (also -1 on Android R) shares the screen pad. Save only its physical
+    // controls, once per fallback sequence, never the fused gyro or a whole context.
+    private var screenBeforeFallback: ScreenInputSnapshot? = null
+    internal val hasFallbackInput: Boolean get() = screenBeforeFallback != null
+
     // --- Managers ---
     internal val gyroManager = ControllerGyroManager(this)
     internal val rumbleManager = ControllerRumbleManager(this)
@@ -439,8 +432,7 @@ class ControllerHandler(
         deviceSensorManager = activityContext.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         inputManager = activityContext.getSystemService(Context.INPUT_SERVICE) as InputManager
 
-        // Create a HandlerThread to process battery state updates. These can be slow enough
-        // that they lead to ANRs if we do them on the main thread.
+        // Keep controller service calls and deferred updates off the main thread.
         backgroundHandlerThread = HandlerThread("ControllerHandler")
         backgroundHandlerThread.start()
         backgroundThreadHandler = Handler(backgroundHandlerThread.looper)
@@ -483,6 +475,22 @@ class ControllerHandler(
         }
 
         sceManager = SceManager(activityContext)
+        // SCE discovery can complete after the controller has arrived at the host.
+        // These callbacks run on Binder threads: defer all context access and reads.
+        sceManager.setDeviceListener(object : SceManager.SceDeviceListener() {
+            override fun onDeviceAdded(inputDeviceId: Int) = onShieldBatteryChanged(inputDeviceId)
+            override fun onBatteryPercentageChanged(inputDeviceId: Int, newBatteryPercentage: Int) =
+                onShieldBatteryChanged(inputDeviceId)
+            override fun onChargingStateChanged(inputDeviceId: Int, newChargingState: SceChargingState) =
+                onShieldBatteryChanged(inputDeviceId)
+            override fun onConnectionTypeChanged(inputDeviceId: Int, newConnectionType: SceConnectionType) =
+                onShieldBatteryChanged(inputDeviceId)
+            override fun onConnectionStateChanged(inputDeviceId: Int, newConnectionState: SceConnectionState) {
+                if (newConnectionState == SceConnectionState.CONNECTED) onShieldBatteryChanged(inputDeviceId)
+            }
+            override fun onInputDeviceIdChanged(oldInputDeviceId: Int, newInputDeviceId: Int) =
+                onShieldBatteryChanged(newInputDeviceId)
+        })
         sceManager.start()
 
         val ids = InputDevice.getDeviceIds()
@@ -672,7 +680,7 @@ class ControllerHandler(
                     if (isControllerSlotEnabled(number)) {
                         if (survivor != null) {
                             synchronized(survivor.controllerArrival) {
-                                survivor.controllerArrival.recordAttempt(survivor.sendControllerArrival())
+                                recordControllerArrivalAttempt(survivor, survivor.sendControllerArrival())
                             }
                             sendControllerInputPacketLocked(survivor)
                         } else if (number.toInt() == 0 &&
@@ -759,18 +767,12 @@ class ControllerHandler(
         hapticsCoordinator.retireController(number)
         gyroManager.retireController(number)
         if (number.toInt() == 0) {
+            screenBeforeFallback = null
             defaultContext.setMouseEmulation(false)
             defaultContext.inputMap = 0
             defaultContext.leftTrigger = 0
             defaultContext.rightTrigger = 0
-            defaultContext.leftStickX = 0
-            defaultContext.leftStickY = 0
-            defaultContext.rightStickX = 0
-            defaultContext.rightStickY = 0
-            defaultContext.physRightStickX = 0
-            defaultContext.physRightStickY = 0
-            defaultContext.gyroRightStickX = 0
-            defaultContext.gyroRightStickY = 0
+            defaultContext.clearStickAxes()
             defaultContext.controllerArrival.reset()
         }
         if (wasReported) {
@@ -809,12 +811,26 @@ class ControllerHandler(
 
     // Publish a stable structure for deferred motion checks; never enumerate SparseArray on that worker.
     private fun updateInputDeviceContext(id: Int, context: InputDeviceContext?) = synchronized(inputDeviceContexts) {
+        // A hot-plugged or lazily discovered controller can first move in the dialog.
+        if (gameMenuActive && context != null && inputDeviceContexts.get(id) !== context) {
+            context.startGesture.onGameMenuOpenedExternally()
+        }
         if (context == null) inputDeviceContexts.remove(id) else inputDeviceContexts.put(id, context)
         inputDeviceContextSnapshot = (0 until inputDeviceContexts.size()).map { inputDeviceContexts.valueAt(it) }
     }
 
     private fun localControllerContexts(): List<GenericControllerContext> =
         inputDeviceContextSnapshot + driverControllerContexts.values
+
+    // Input is also published by driver threads. Use the published Android snapshot
+    // and avoid constructing a combined list on every report.
+    private inline fun forEachLocalController(action: (GenericControllerContext) -> Unit) {
+        for (context in inputDeviceContextSnapshot) action(context)
+        for (context in driverControllerContexts.values) action(context)
+    }
+
+    private fun canContributeInput(context: GenericControllerContext): Boolean =
+        context.assignedControllerNumber && context.controllerArrival.isReported && isContextUsable(context)
 
     private fun restoreUsbForwarding(lease: UsbForwardingLease, devicePresent: Boolean) {
         check(Looper.myLooper() == mainThreadHandler.looper)
@@ -848,6 +864,13 @@ class ControllerHandler(
         gyroManager.onSensorsReenabled()
         hapticsCoordinator.refreshPrimaryController()
         lease.restored = true
+    }
+
+    private fun onShieldBatteryChanged(deviceId: Int) {
+        if (stopped) return
+        mainThreadHandler.post {
+            inputDeviceContexts.get(deviceId)?.requestShieldBatteryUpdate()
+        }
     }
 
     override fun onInputDeviceAdded(deviceId: Int) {
@@ -946,6 +969,7 @@ class ControllerHandler(
             newContext.migrateContext(existingContext)
             updateInputDeviceContext(deviceId, newContext)
         }
+        newContext.requestShieldBatteryUpdate()
         refreshSystemWaveformRoutes()
         if (wasController0GyroSource || contextWasController0GyroSource(newContext)) {
             gyroManager.onControllerSourceChanged(newContext.controllerNumber)
@@ -1064,6 +1088,7 @@ class ControllerHandler(
     }
 
     internal fun resetSystemStartGesture(context: InputDeviceContext) {
+        context.resumeGyroAfterWheel = false
         mainThreadHandler.removeCallbacks(context.startLongPressRunnable)
         mainThreadHandler.removeCallbacks(context.startReturnRunnable)
         handleSystemStartGestureUpdate(context, context.startGesture.reset())
@@ -1116,6 +1141,7 @@ class ControllerHandler(
                     }
                 }
                 StartGestureReducer.EventAction.OPEN_GAME_MENU -> {
+                    context.resumeGyroAfterWheel = false
                     val opened = gestures.showGameMenu(context)
                     update.menuOpenRequestId?.let { requestId ->
                         handleSystemStartGestureUpdate(
@@ -1127,7 +1153,13 @@ class ControllerHandler(
             }
         }
         if (update.sendNeutralState) {
+            // Android can finish a wheel gesture with just key-up events. USB reports
+            // already include both triggers when the shortcut releases input.
+            context.resumeGyroAfterWheel = !gameMenuActive && mouseWindowFocused && gyroManager.isRightStickMode
             sendNeutralControllerState(context)
+        } else if (context.resumeGyroAfterWheel && context.startGesture.state() == StartGestureReducer.State.IDLE) {
+            context.resumeGyroAfterWheel = false
+            if (!context.pendingExit && isContextUsable(context)) gyroManager.onWheelReleased(context)
         }
     }
 
@@ -1145,27 +1177,13 @@ class ControllerHandler(
      * the activity hears about every item all the same, to count it.
      */
     private fun runStartWheelAction(context: GenericControllerContext, action: StartWheelAction) {
-        if (action == StartWheelAction.MOUSE) context.toggleMouseEmulation()
+        if (action == StartWheelAction.MOUSE) context.toggleMouseEmulation(fromWheel = true)
         onStartWheelAction(action)
     }
 
-    /**
-     * Lets the wheel see a B press that came without any axis movement. The reducer dismisses the
-     * wheel for it, so the button never reaches the game.
-     */
-    private fun recordSystemStartWheelInput(context: InputDeviceContext): StartGestureReducer.Update {
-        val axes = wheelStickAxes(context)
-        return context.startGesture.onInputSnapshot(
-            context.inputMap or if (context.startGesture.isStartPressed()) {
-                ControllerPacket.PLAY_FLAG
-            } else {
-                0
-            },
-            leftStickX = axes.leftX,
-            leftStickY = axes.leftY,
-            rightStickX = axes.rightX,
-            rightStickY = axes.rightY
-        )
+    private fun updateSystemStartButtons(context: InputDeviceContext) {
+        val start = if (context.startGesture.isStartPressed()) ControllerPacket.PLAY_FLAG else 0
+        handleSystemStartGestureUpdate(context, context.startGesture.onButtonSnapshot(context.inputMap or start))
     }
 
     /** The wheel reads sticks in its own axes; one place keeps the sign and the scale. */
@@ -1174,8 +1192,8 @@ class ControllerHandler(
     private fun wheelStickAxes(context: GenericControllerContext): WheelStickAxes = WheelStickAxes(
         leftX = context.leftStickX.toFloat() / 32766f,
         leftY = hostStickYToWheelAxis(context.leftStickY),
-        rightX = context.rightStickX.toFloat() / 32766f,
-        rightY = hostStickYToWheelAxis(context.rightStickY)
+        rightX = context.rightStick.x.toFloat() / 32766f,
+        rightY = hostStickYToWheelAxis(context.rightStick.y)
     )
 
     /**
@@ -1189,55 +1207,36 @@ class ControllerHandler(
         }
     }
 
-    /**
-     * A local dialog has taken window focus, so no key-up can reach us before it closes. Forget
-     * every button that is down now instead of waiting for releases that will never arrive, or the
-     * controller would stay captured after the dialog is gone. Sticks are kept: their motion
-     * resumes as soon as the game has focus again.
-     */
-    private fun forgetHeldSystemButtons() {
-        // Device 0 (and -1 before Android 12) has a context of its own, outside the map.
-        forgetHeldSystemButtons(defaultContext)
-        for (i in 0 until inputDeviceContexts.size()) {
-            forgetHeldSystemButtons(inputDeviceContexts.valueAt(i))
-        }
+    private fun captureSystemInputForMenu(context: InputDeviceContext) {
+        if (context === defaultContext) screenBeforeFallback = null
+        context.resumeGyroAfterWheel = false
+        handleSystemStartGestureUpdate(context, context.startGesture.onGameMenuOpenedExternally())
+        clearSystemShortcuts(context)
+        clearSystemControls(context)
+        // Keep the independent physical stick snapshot for the menu release guard.
+        context.startGesture.onButtonSnapshot(0)
     }
 
-    private fun forgetHeldSystemButtons(context: InputDeviceContext) {
+    // Another window can consume both key releases and the final centering report.
+    private fun clearSystemControls(context: InputDeviceContext) {
+        context.clearStickAxes()
+        context.joyCon?.dpad?.clear()
         context.inputMap = 0
         context.leftTrigger = 0
         context.rightTrigger = 0
+    }
+
+    private fun clearSystemShortcuts(context: InputDeviceContext) {
         context.emulatingButtonFlags = 0
+        context.lastLbUpTime = 0
+        context.lastRbUpTime = 0
         context.pendingExit = false
         context.performanceOverlayShortcutState.reset()
-        val axes = wheelStickAxes(context)
-        context.startGesture.onInputSnapshot(
-            0,
-            leftStickX = axes.leftX,
-            leftStickY = axes.leftY,
-            rightStickX = axes.rightX,
-            rightStickY = axes.rightY
-        )
     }
 
     private fun updateSystemStartReleaseState(context: InputDeviceContext) {
         if (context.startGesture.state() == StartGestureReducer.State.WAIT_FOR_RELEASE) {
-            val buttonFlags = context.inputMap or if (context.startGesture.isStartPressed()) {
-                ControllerPacket.PLAY_FLAG
-            } else {
-                0
-            }
-            val axes = wheelStickAxes(context)
-            handleSystemStartGestureUpdate(
-                context,
-                context.startGesture.onInputSnapshot(
-                    buttonFlags,
-                    leftStickX = axes.leftX,
-                    leftStickY = axes.leftY,
-                    rightStickX = axes.rightX,
-                    rightStickY = axes.rightY
-                )
-            )
+            updateSystemStartButtons(context)
         }
     }
 
@@ -1297,12 +1296,19 @@ class ControllerHandler(
         // A split controller owns one reservation. Keep the surviving half and its held
         // inputs alive, while excluding all state belonging to the disconnected half.
         val peer = (context as? InputDeviceContext)?.let { joyConSupport.peer(it) }
-        if (peer != null && peer.assignedControllerNumber && context.assignedControllerNumber &&
+        val wasAssigned = synchronized(arrivalMetadataLock) {
+            val assigned = context.assignedControllerNumber
+            context.assignedControllerNumber = false
+            // A disconnect may arrive without a trigger-up event. Drop the hold before
+            // any surviving device publishes this slot, even outside player one.
+            if (assigned) gyroManager.releaseHold(context)
+            assigned
+        }
+        if (peer != null && peer.assignedControllerNumber && wasAssigned &&
             peer.controllerNumber == context.controllerNumber
         ) {
             peer.reservedControllerNumber = peer.reservedControllerNumber || context.reservedControllerNumber
             context.reservedControllerNumber = false
-            context.assignedControllerNumber = false
             synchronized(arrivalMetadataLock) {
                 sendControllerInputPacketLocked(peer,
                     forceNeutral = isControllerLocallyCaptured(peer.controllerNumber))
@@ -1315,32 +1321,29 @@ class ControllerHandler(
             updateControllerSlot(context.controllerNumber.toInt(), reserve = false)
         }
 
-        val wasAssigned = context.assignedControllerNumber
-        context.assignedControllerNumber = false
         context.reservedControllerNumber = false
 
-        // If this device was reported to the host, zero the values before removing.
-        // We must do this after clearing the currentControllers entry so this
-        // causes the device to be removed on the server PC.
-        //
-        // An assigned controller whose arrival is still pending has never sent a
-        // normal input packet. Sending a removal packet for it can create a legacy
-        // Xbox controller on hosts that keep controller 0 active.
+        // Publish the slot after releasing its reservation so the mask reflects the removal.
         if (wasAssigned || context.controllerArrival.isReported) {
             synchronized(arrivalMetadataLock) {
                 val activeMask = getActiveControllerMask()
                 motionSender.reset(context.controllerNumber,
                     clearDemand = (activeMask.toInt() and (1 shl context.controllerNumber.toInt())) == 0)
-                // A failed arrival may still have forwarded motion using an existing slot's demand.
-                if (!context.controllerArrival.isReported) {
+                // In single-controller mode a zero packet would also release the other
+                // pads' held inputs. A failed arrival can also share a slot's motion demand.
+                val reported = context.controllerArrival.isReported
+                if (!reported || !prefConfig.multiController) {
                     localControllerContexts().firstOrNull {
-                        isContextUsable(it) && it.assignedControllerNumber && it.controllerArrival.isReported &&
-                            it.controllerNumber == context.controllerNumber
+                        it.controllerNumber == context.controllerNumber && canContributeInput(it) &&
+                            (!reported || !it.mouseEmulationActive)
                     }?.let { survivor ->
                         sendControllerInputPacketLocked(survivor,
-                            forceNeutral = isControllerLocallyCaptured(survivor.controllerNumber))
+                            forceNeutral = gameMenuActive ||
+                                isControllerLocallyCaptured(survivor.controllerNumber, excluding = context))
+                        return
                     }
-                    return
+                    // A removal without an arrival can create a legacy Xbox controller on the host.
+                    if (!reported) return
                 }
                 conn.sendControllerInput(
                     context.controllerNumber, activeMask,
@@ -1533,12 +1536,23 @@ class ControllerHandler(
                     0, controllerArrivalMetadata[0] ?: ControllerArrivalMetadata(
                         MoonBridge.LI_CTYPE_XBOX, STANDARD_GAMEPAD_BUTTON_FLAGS, 0))
             } else context.sendControllerArrival()
-            context.controllerArrival.recordAttempt(result).also { reported ->
+            recordControllerArrivalAttempt(context, result).also { reported ->
                 if (reported && context is InputDeviceContext) {
                     mainThreadHandler.post { refreshDirectBluetoothWaveformRoutes() }
                 }
             }
         }
+
+    // All callers hold the context's arrival lock. Queue the initial battery read
+    // only after the first successful arrival is visible to the background worker.
+    private fun recordControllerArrivalAttempt(context: GenericControllerContext, result: Int): Boolean {
+        val wasReported = context.controllerArrival.isReported
+        return context.controllerArrival.recordAttempt(result).also { reported ->
+            if (!wasReported && reported && context is InputDeviceContext) {
+                context.requestShieldBatteryUpdate()
+            }
+        }
+    }
 
     private fun slotOrder(context: GenericControllerContext): List<Int> =
         initialControllerSlots.allocationOrder(source(context))
@@ -1546,7 +1560,7 @@ class ControllerHandler(
     /** Recompute capabilities after a paired half disappears, even if arrival was reported. */
     private fun refreshControllerArrival(context: InputDeviceContext) {
         synchronized(context.controllerArrival) {
-            context.controllerArrival.recordAttempt(context.sendControllerArrival())
+            recordControllerArrivalAttempt(context, context.sendControllerArrival())
         }
     }
 
@@ -1971,6 +1985,10 @@ class ControllerHandler(
 
     fun getGameMenuNavigationAxisPairs(event: MotionEvent, includeRightStick: Boolean = true): List<Pair<Float, Float>>? {
         val context = getContextForEvent(event) ?: return null
+        // Navigation may omit the right stick (e.g. microphone control). Release gating needs both.
+        if (context.startGesture.state() == StartGestureReducer.State.MENU_ACTIVE) {
+            readSystemSticks(context, event)
+        }
         return readMenuNavigationAxisPairs(
             mapping = MenuNavigationAxisMapping(
                 hatAxes = axisPairOrNull(context.hatXAxis, context.hatYAxis),
@@ -1987,6 +2005,17 @@ class ControllerHandler(
     fun getMenuRightStickY(event: MotionEvent): Float {
         val axis = getContextForEvent(event)?.rightStickYAxis ?: return 0f
         return if (axis != -1) event.getAxisValue(axis) else 0f
+    }
+
+    fun getScrollableMenuAxes(event: MotionEvent): Pair<List<Pair<Float, Float>>, Float> =
+        getGameMenuNavigationAxisPairs(event, includeRightStick = false).orEmpty() to getMenuRightStickY(event)
+
+    private fun getSystemInputContext(event: InputEvent): InputDeviceContext? {
+        val context = getContextForEvent(event)
+        if (context === defaultContext && screenBeforeFallback == null) {
+            screenBeforeFallback = ScreenInputSnapshot(defaultContext)
+        }
+        return context
     }
 
     private fun getContextForEvent(event: InputEvent): InputDeviceContext? {
@@ -2032,12 +2061,6 @@ class ControllerHandler(
     }
 
     // ========== Input Helpers ==========
-
-    private fun maxByMagnitude(a: Byte, b: Byte): Byte {
-        val absA = Math.abs(a.toInt())
-        val absB = Math.abs(b.toInt())
-        return if (absA > absB) a else b
-    }
 
     private fun maxByMagnitude(a: Short, b: Short): Short {
         val absA = Math.abs(a.toInt())
@@ -2229,12 +2252,17 @@ class ControllerHandler(
         synchronized(arrivalMetadataLock) { action() }
     }
 
-    internal fun isControllerLocallyCaptured(controllerNumber: Short): Boolean =
-        inputDeviceContextSnapshot.any {
-            it.controllerNumber == controllerNumber && it.isLocalInputCaptureActive()
-        } || driverControllerContexts.values.any {
-            it.controllerNumber == controllerNumber && it.isLocalInputCaptureActive()
-        }
+    internal fun isControllerLocallyCaptured(
+        controllerNumber: Short,
+        excluding: GenericControllerContext? = null
+    ): Boolean {
+        // Before assignment, a new pad's placeholder number must not block player one.
+        fun capturesSlot(context: GenericControllerContext) =
+            context !== excluding && context.controllerNumber == controllerNumber &&
+                (context.assignedControllerNumber || !prefConfig.multiController) &&
+                context.isLocalInputCaptureActive()
+        return inputDeviceContextSnapshot.any(::capturesSlot) || driverControllerContexts.values.any(::capturesSlot)
+    }
 
     private fun sendControllerInputPacketLocked(
         originalContext: GenericControllerContext,
@@ -2263,47 +2291,30 @@ class ControllerHandler(
         var rightStickX: Short = 0
         var rightStickY: Short = 0
 
-        // In order to properly handle controllers that are split into multiple devices,
-        // we must aggregate all controllers with the same controller number into a single
-        // device before we send it.
+        // A device can be assigned before its arrival is accepted. Never let an
+        // unrelated report (including a disconnect) publish its pending inputs.
         if (!forceNeutral) {
-            for (i in 0 until inputDeviceContexts.size()) {
-                val context: GenericControllerContext = inputDeviceContexts.valueAt(i)
-                if (context.assignedControllerNumber &&
-                    context.controllerNumber == controllerNumber &&
-                    context.mouseEmulationActive == originalContext.mouseEmulationActive
+            forEachLocalController { context ->
+                if (context.controllerNumber == controllerNumber &&
+                    context.mouseEmulationActive == originalContext.mouseEmulationActive && canContributeInput(context)
                 ) {
                     inputMap = inputMap or context.inputMap
-                    leftTrigger = maxByMagnitude(leftTrigger, context.leftTrigger)
-                    rightTrigger = maxByMagnitude(rightTrigger, context.rightTrigger)
+                    leftTrigger = maxTriggerPressure(leftTrigger, context.leftTrigger)
+                    rightTrigger = maxTriggerPressure(rightTrigger, context.rightTrigger)
                     leftStickX = maxByMagnitude(leftStickX, context.leftStickX)
                     leftStickY = maxByMagnitude(leftStickY, context.leftStickY)
-                    rightStickX = maxByMagnitude(rightStickX, context.rightStickX)
-                    rightStickY = maxByMagnitude(rightStickY, context.rightStickY)
-                }
-            }
-            for (context: GenericControllerContext in driverControllerContexts.values) {
-                if (context.assignedControllerNumber &&
-                    context.controllerNumber == controllerNumber &&
-                    context.mouseEmulationActive == originalContext.mouseEmulationActive
-                ) {
-                    inputMap = inputMap or context.inputMap
-                    leftTrigger = maxByMagnitude(leftTrigger, context.leftTrigger)
-                    rightTrigger = maxByMagnitude(rightTrigger, context.rightTrigger)
-                    leftStickX = maxByMagnitude(leftStickX, context.leftStickX)
-                    leftStickY = maxByMagnitude(leftStickY, context.leftStickY)
-                    rightStickX = maxByMagnitude(rightStickX, context.rightStickX)
-                    rightStickY = maxByMagnitude(rightStickY, context.rightStickY)
+                    rightStickX = maxByMagnitude(rightStickX, context.rightStick.x)
+                    rightStickY = maxByMagnitude(rightStickY, context.rightStick.y)
                 }
             }
             if (defaultContext.controllerNumber == controllerNumber) {
                 inputMap = inputMap or defaultContext.inputMap
-                leftTrigger = maxByMagnitude(leftTrigger, defaultContext.leftTrigger)
-                rightTrigger = maxByMagnitude(rightTrigger, defaultContext.rightTrigger)
+                leftTrigger = maxTriggerPressure(leftTrigger, defaultContext.leftTrigger)
+                rightTrigger = maxTriggerPressure(rightTrigger, defaultContext.rightTrigger)
                 leftStickX = maxByMagnitude(leftStickX, defaultContext.leftStickX)
                 leftStickY = maxByMagnitude(leftStickY, defaultContext.leftStickY)
-                rightStickX = maxByMagnitude(rightStickX, defaultContext.rightStickX)
-                rightStickY = maxByMagnitude(rightStickY, defaultContext.rightStickY)
+                rightStickX = maxByMagnitude(rightStickX, defaultContext.rightStick.x)
+                rightStickY = maxByMagnitude(rightStickY, defaultContext.rightStick.y)
             }
             if (controllerNumber.toInt() == 0 && prefConfig.screenDs5Touchpad && screenDs5TouchpadPressed) {
                 inputMap = inputMap or ControllerPacket.TOUCHPAD_FLAG
@@ -2311,23 +2322,10 @@ class ControllerHandler(
         }
 
         if (originalContext.mouseEmulationActive) {
-            val changedMask = inputMap xor originalContext.mouseEmulationLastInputMap
-            originalContext.mouseEmulationLastInputMap = inputMap
-            updateEmulatedMouseButtonsLocked(originalContext,
-                if (forceNeutral) 0 else originalContext.inputMap and MOUSE_BUTTON_MASK)
-            if (prefConfig.controllerMouseDpadArrows) {
-                updateEmulatedDpadKeysLocked(originalContext,
-                    if (forceNeutral) 0 else originalContext.inputMap and MOUSE_DPAD_MASK)
+            if (forceNeutral || !mouseWindowFocused) {
+                clearControllerMouseOutput(originalContext)
             } else {
-                updateEmulatedDpadKeysLocked(originalContext, 0)
-                if ((changedMask and ControllerPacket.UP_FLAG) != 0 &&
-                    (inputMap and ControllerPacket.UP_FLAG) != 0) conn.sendMouseScroll(1.toByte())
-                if ((changedMask and ControllerPacket.DOWN_FLAG) != 0 &&
-                    (inputMap and ControllerPacket.DOWN_FLAG) != 0) conn.sendMouseScroll((-1).toByte())
-                if ((changedMask and ControllerPacket.RIGHT_FLAG) != 0 &&
-                    (inputMap and ControllerPacket.RIGHT_FLAG) != 0) conn.sendMouseHScroll(1.toByte())
-                if ((changedMask and ControllerPacket.LEFT_FLAG) != 0 &&
-                    (inputMap and ControllerPacket.LEFT_FLAG) != 0) conn.sendMouseHScroll((-1).toByte())
+                updateControllerMouseButtons(originalContext)
             }
 
             stateSender.submit(
@@ -2566,6 +2564,13 @@ class ControllerHandler(
         // evaluates the deadzone.
     }
 
+    private fun updatePhysicalRightStick(context: GenericControllerContext, x: Float, y: Float) {
+        val vector = populateCachedVector(x, y)
+        handleDeadZone(vector, context.rightStickDeadzoneRadius)
+        context.rightStick.physicalX = (vector.x * 0x7FFE).toInt().toShort()
+        context.rightStick.physicalY = (-vector.y * 0x7FFE).toInt().toShort()
+    }
+
     private fun handleAxisSet(
         context: InputDeviceContext, lsX: Float, lsY: Float, rsX: Float,
         rsY: Float, lt: Float, rt: Float, hatX: Float, hatY: Float
@@ -2584,19 +2589,8 @@ class ControllerHandler(
             context.leftStickY = (-leftStickVector.y * 0x7FFE).toInt().toShort()
         }
 
-        // Handle physical right stick separately and then apply gyro fusion if needed
-        var physX: Short = 0
-        var physY: Short = 0
         if (context.rightStickXAxis != -1 && context.rightStickYAxis != -1) {
-            val rightStickVector = populateCachedVector(rsX, rsY)
-
-            handleDeadZone(rightStickVector, context.rightStickDeadzoneRadius)
-
-            physX = (rightStickVector.x * 0x7FFE).toInt().toShort()
-            physY = (-rightStickVector.y * 0x7FFE).toInt().toShort()
-            // cache physical right stick and apply EPS denoising
-            context.physRightStickX = denoisePhys(physX)
-            context.physRightStickY = denoisePhys(physY)
+            updatePhysicalRightStick(context, rsX, rsY)
         }
 
         if (context.leftTriggerAxis != -1 && context.rightTriggerAxis != -1) {
@@ -2630,21 +2624,7 @@ class ControllerHandler(
             context.rightTrigger = (rt * 0xFF).toInt().toByte()
         }
 
-        // Handle gyro hold activation edge detection for analog triggers
-        val wasHold = context.gyroHoldActive
-        context.gyroHoldActive = gyroManager.computeHoldFromAnalog(lt, rt)
-
-        // Apply gyro fusion to right stick if needed
-        if (gyroManager.isRightStickMode && context.gyroHoldActive) {
-            // 融合策略：按轴叠加并限幅
-            val gx = context.gyroRightStickX
-            val gy = context.gyroRightStickY
-            context.rightStickX = clampShortToStickRange(physX + gx)
-            context.rightStickY = clampShortToStickRange(physY + gy)
-        } else {
-            context.rightStickX = physX
-            context.rightStickY = physY
-        }
+        gyroManager.updateAnalogHold(context, lt, rt)
 
         val joyConDpad = context.joyCon?.dpad
         if (joyConDpad != null) {
@@ -2676,10 +2656,12 @@ class ControllerHandler(
         if (context.startGesture.state() == StartGestureReducer.State.WHEEL_VISIBLE) {
             handleSystemStartWheelAxes(context)
         }
-        if (wasHold && !context.gyroHoldActive) {
-            gyroManager.onGyroHoldDeactivated(context, restorePhysicalStick = false)
-        }
         if (context.isLocalInputCaptureActive()) {
+            // A release report may still be outside the game deadzone. Keep it local even
+            // if a different input source publishes this slot before the next motion event.
+            if (context.startGesture.state() == StartGestureReducer.State.WAIT_FOR_RELEASE) {
+                context.clearStickAxes()
+            }
             updateSystemStartReleaseState(context)
             return
         }
@@ -2883,11 +2865,11 @@ class ControllerHandler(
 
     private val stickCenterStore = StickCenterStore(activityContext)
 
-    fun handleMotionEvent(event: MotionEvent): Boolean {
-        val context = getContextForEvent(event) ?: return true
-
+    private inline fun readSystemSticks(
+        context: InputDeviceContext, event: MotionEvent,
+        consume: (Float, Float, Float, Float) -> Unit = { _, _, _, _ -> }
+    ) {
         var lsX = 0f; var lsY = 0f; var rsX = 0f; var rsY = 0f
-        var rt = 0f; var lt = 0f; var hatX = 0f; var hatY = 0f
 
         // We purposefully ignore the historical values in the motion event as it makes
         // the controller feel sluggish for some users.
@@ -2901,7 +2883,19 @@ class ControllerHandler(
             rsX = calibratedStickAxis(event, context.rightStickXAxis)
             rsY = calibratedStickAxis(event, context.rightStickYAxis)
         }
+        // A trigger or hat change also reports both sticks. Filter before caching the
+        // physical axes for the host, gyro fusion and mouse emulation.
+        val guard = context.startGesture.recordPhysicalSticks(lsX, lsY, rsX, rsY)
+        consume(
+            if (guard.left) 0f else lsX, if (guard.left) 0f else lsY,
+            if (guard.right) 0f else rsX, if (guard.right) 0f else rsY
+        )
+    }
 
+    fun handleMotionEvent(event: MotionEvent): Boolean {
+        if (!gameMenuActive && !systemInputFocus.accepts(event.eventTime)) return true
+        val context = getSystemInputContext(event) ?: return true
+        var rt = 0f; var lt = 0f; var hatX = 0f; var hatY = 0f
         if (context.leftTriggerAxis != -1 && context.rightTriggerAxis != -1) {
             lt = event.getAxisValue(context.leftTriggerAxis)
             rt = event.getAxisValue(context.rightTriggerAxis)
@@ -2912,7 +2906,12 @@ class ControllerHandler(
             hatY = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
         }
 
-        handleAxisSet(context, lsX, lsY, rsX, rsY, lt, rt, hatX, hatY)
+        readSystemSticks(context, event) { lsX, lsY, rsX, rsY ->
+            // Queued reports during the window handoff belong to the dialog too.
+            if (context.startGesture.state() != StartGestureReducer.State.MENU_ACTIVE) {
+                handleAxisSet(context, lsX, lsY, rsX, rsY, lt, rt, hatX, hatY)
+            }
+        }
 
         return true
     }
@@ -2937,8 +2936,99 @@ class ControllerHandler(
         }
     }
 
-    internal fun releaseEmulatedMouseButtons(context: GenericControllerContext) {
-        withControllerInputLock { updateEmulatedMouseButtonsLocked(context, 0) }
+    private fun updateControllerMouseButtons(context: GenericControllerContext) {
+        val drag = context.mouseMotion.updateDragTrigger(context.rightTrigger)
+        val buttons = context.inputMap and MOUSE_BUTTON_MASK
+        updateEmulatedMouseButtonsLocked(context, if (drag) buttons or ControllerPacket.A_FLAG else buttons)
+
+        val dpad = context.inputMap and ControllerDpadState.MASK
+        val arrows = prefConfig.controllerMouseDpadArrows
+        updateEmulatedDpadKeysLocked(context, if (arrows) dpad else 0)
+        sendControllerMouseDpadScroll(context.mouseMotion.updateDpad(SystemClock.uptimeMillis(), if (arrows) 0 else dpad))
+    }
+
+    private fun sendControllerMouseDpadScroll(flags: Int) {
+        if ((flags and ControllerPacket.UP_FLAG) != 0) conn.sendMouseScroll(1)
+        if ((flags and ControllerPacket.DOWN_FLAG) != 0) conn.sendMouseScroll(-1)
+        if ((flags and ControllerPacket.RIGHT_FLAG) != 0) conn.sendMouseHScroll(1)
+        if ((flags and ControllerPacket.LEFT_FLAG) != 0) conn.sendMouseHScroll(-1)
+    }
+
+    // Called under the controller input lock, including on mode changes and device removal.
+    internal fun clearControllerMouseOutput(context: GenericControllerContext) {
+        context.mouseMotion.reset()
+        updateEmulatedMouseButtonsLocked(context, 0)
+        updateEmulatedDpadKeysLocked(context, 0)
+    }
+
+    internal fun notifyControllerMouseMode(context: GenericControllerContext, fromWheel: Boolean) {
+        // The preference swaps Android KeyEvents. Driver and virtual inputs supply button flags.
+        val flipFaceButtons = context is InputDeviceContext && context !== defaultContext && prefConfig.flipFaceButtons
+        onControllerMouseMode(context.mouseEmulationActive, fromWheel, flipFaceButtons)
+    }
+
+    fun onControllerWindowFocusChanged(focused: Boolean, overlayVisible: Boolean) = withControllerInputLock {
+        val lostWindow = systemInputFocus.focused && !focused
+        val lostMouse = mouseWindowFocused && (!focused || overlayVisible)
+        systemInputFocus.update(focused, SystemClock.uptimeMillis())
+        mouseWindowFocused = focused && !overlayVisible
+        if (stopped) return@withControllerInputLock
+
+        // The game menu already captured its sources and owns the stick release guard.
+        if (lostWindow && !gameMenuActive) releaseSystemInputOnFocusLoss()
+        if (lostMouse) {
+            for (context in localControllerContexts() + defaultContext) {
+                if (context is InputDeviceContext) {
+                    context.resumeGyroAfterWheel = false
+                    clearJoyConDpadOnFocusLoss(context)
+                }
+                if (!context.mouseEmulationActive) continue
+                clearControllerMouseOutput(context)
+                // Android may deliver neither a key-up nor a centering event while a dialog owns
+                // focus. Require fresh input from these devices before moving the pointer again.
+                if (context is InputDeviceContext) {
+                    context.inputMap = context.inputMap and (MOUSE_BUTTON_MASK or ControllerDpadState.MASK).inv()
+                    context.leftTrigger = 0
+                    context.rightTrigger = 0
+                    context.clearStickAxes()
+                }
+            }
+        }
+    }
+
+    private fun releaseSystemInputOnFocusLoss() {
+        // A screen retransmission can replace device 0's controls without cancelling
+        // its pending Start timer or other Android shortcuts.
+        forEachSystemContext { context ->
+            resetSystemStartGesture(context)
+            clearSystemShortcuts(context)
+        }
+
+        val screen = screenBeforeFallback
+        val devices = if (screen == null) inputDeviceContextSnapshot else inputDeviceContextSnapshot + defaultContext
+        devices.forEach(::clearSystemControls)
+        screen?.restore(defaultContext)
+        val clearedGyro = gyroManager.onSystemInputFocusLost()
+
+        // Clear every source before publishing any slot. A button-only report or
+        // disconnect must never bring back another pad's pre-focus axes.
+        (devices + clearedGyro).filter { !it.mouseEmulationActive && canContributeInput(it) }
+            .distinctBy { it.controllerNumber }
+            .forEach { sendControllerInputPacket(it) }
+    }
+
+    private fun clearJoyConDpadOnFocusLoss(context: InputDeviceContext) {
+        val dpad = context.joyCon?.dpad ?: return
+        dpad.clear()
+        val buttons = context.inputMap and ControllerDpadState.MASK.inv()
+        if (buttons == context.inputMap) return
+        context.inputMap = buttons
+        // Local capture already sends a neutral state. Otherwise publish the released directions
+        // now, even if Android never delivers a key-up or another gamepad event.
+        if (!context.mouseEmulationActive && context.controllerArrival.isReported &&
+            !isControllerLocallyCaptured(context.controllerNumber)) {
+            sendControllerInputPacketLocked(context)
+        }
     }
 
     private fun sendEmulatedDpadKey(flag: Int, pressed: Boolean) {
@@ -2955,15 +3045,11 @@ class ControllerHandler(
 
     private fun updateEmulatedDpadKeysLocked(context: GenericControllerContext, mask: Int) {
         val changedMask = emulatedDpadHolds.update(context, mask)
-        for (flag in MOUSE_DPAD_FLAGS) {
+        for (flag in ControllerDpadState.DIRECTION_FLAGS) {
             if ((changedMask and flag) != 0) {
                 sendEmulatedDpadKey(flag, (emulatedDpadHolds.heldMask and flag) != 0)
             }
         }
-    }
-
-    internal fun releaseEmulatedDpadKeys(context: GenericControllerContext) {
-        withControllerInputLock { updateEmulatedDpadKeysLocked(context, 0) }
     }
 
     private fun calibratedStickAxis(event: MotionEvent, axis: Int): Float {
@@ -2972,44 +3058,45 @@ class ControllerHandler(
         return stickCenterStore.correct(device, axis, value)
     }
 
-    private fun convertRawStickAxisToPixelMovement(stickX: Short, stickY: Short): Vector2d {
-        val vector = Vector2d()
-        vector.initialize(stickX.toFloat(), stickY.toFloat())
-        vector.scalarMultiply((1 / 32766.0f).toDouble())
-        vector.scalarMultiply(4.0)
-        if (vector.magnitude > 0) {
-            // Move faster as the stick is pressed further from center
-            vector.scalarMultiply(Math.pow(vector.magnitude, 2.0))
-        }
-        return vector
-    }
+    internal fun isControllerMouseInputCaptured(context: GenericControllerContext): Boolean =
+        !mouseWindowFocused || context.isLocalInputCaptureActive() || isControllerLocallyCaptured(context.controllerNumber)
 
-    internal fun sendEmulatedMouseMove(context: GenericControllerContext, x: Short, y: Short) {
-        val vector = convertRawStickAxisToPixelMovement(x, y)
-        if (vector.magnitude >= 1) {
-            if (prefConfig.controllerMouseSpeedPercent == 100) {
-                conn.sendMouseMove(vector.x.toInt().toShort(), (-vector.y).toInt().toShort())
-            } else {
-                val scale = prefConfig.controllerMouseSpeedPercent / 100.0
-                val scaledX = vector.x * scale + context.mouseEmulationRemainderX
-                val scaledY = -vector.y * scale + context.mouseEmulationRemainderY
-                val moveX = scaledX.toInt()
-                val moveY = scaledY.toInt()
-                context.mouseEmulationRemainderX = scaledX - moveX
-                context.mouseEmulationRemainderY = scaledY - moveY
-                if (moveX != 0 || moveY != 0) {
-                    conn.sendMouseMove(moveX.toShort(), moveY.toShort())
-                }
+    internal fun reportControllerMouseMotion(context: GenericControllerContext) {
+        if (!isContextUsable(context) || isControllerMouseInputCaptured(context)) {
+            clearControllerMouseOutput(context)
+            return
+        }
+
+        val motion = context.mouseMotion
+        val peer = (context as? InputDeviceContext)?.let(joyConSupport::peer)
+        // Each half integrates its own stick. The paired right half also uses the left half's ZL.
+        val precisionTrigger = if (peer?.joyCon?.side == JoyConSide.LEFT &&
+            peer.mouseEmulationActive && !peer.retired) peer.leftTrigger else context.leftTrigger
+        motion.updatePrecisionTrigger(precisionTrigger)
+        val now = SystemClock.uptimeMillis()
+        val speed = prefConfig.controllerMouseSpeedPercent
+        val leftX = context.leftStickX
+        val leftY = context.leftStickY
+        val rightX = ControllerRightStick.denoise(context.rightStick.physicalX)
+        val rightY = ControllerRightStick.denoise(context.rightStick.physicalY)
+        when (prefConfig.analogStickForScrolling) {
+            PreferenceConfiguration.AnalogStickForScrolling.LEFT -> {
+                motion.move(now, rightX, rightY, 0, 0, speed, conn::sendMouseMove)
+                motion.scrollWithStick(now, leftX, leftY, ::sendControllerMouseStickScroll)
             }
+            PreferenceConfiguration.AnalogStickForScrolling.RIGHT -> {
+                motion.move(now, leftX, leftY, 0, 0, speed, conn::sendMouseMove)
+                motion.scrollWithStick(now, rightX, rightY, ::sendControllerMouseStickScroll)
+            }
+            PreferenceConfiguration.AnalogStickForScrolling.NONE ->
+                motion.move(now, leftX, leftY, rightX, rightY, speed, conn::sendMouseMove)
         }
+        if (!prefConfig.controllerMouseDpadArrows) sendControllerMouseDpadScroll(motion.repeatDpad(now))
     }
 
-    internal fun sendEmulatedMouseScroll(x: Short, y: Short) {
-        val vector = convertRawStickAxisToPixelMovement(x, y)
-        if (vector.magnitude >= 1) {
-            conn.sendMouseHighResScroll(vector.y.toInt().toShort())
-            conn.sendMouseHighResHScroll(vector.x.toInt().toShort())
-        }
+    private fun sendControllerMouseStickScroll(horizontal: Short, vertical: Short) {
+        if (vertical != 0.toShort()) conn.sendMouseHighResScroll(vertical)
+        if (horizontal != 0.toShort()) conn.sendMouseHighResHScroll(horizontal)
     }
 
     // ========== Button Handling ==========
@@ -3024,7 +3111,8 @@ class ControllerHandler(
     }
 
     fun handleButtonUp(event: KeyEvent): Boolean {
-        val context = getContextForEvent(event) ?: return true
+        if (!systemInputFocus.accepts(event.downTime)) return true
+        val context = getSystemInputContext(event) ?: return true
         return handleButtonUp(context, event, cancelled = false)
     }
 
@@ -3052,7 +3140,7 @@ class ControllerHandler(
         }
 
         val isStartKey = keyCode == KeyEvent.KEYCODE_BUTTON_START || keyCode == KeyEvent.KEYCODE_MENU
-        if (cancelled && isStartKey) resetSystemStartGesture(context)
+        if (cancelled && isStartKey && !gameMenuActive) resetSystemStartGesture(context)
 
         // If the button hasn't been down long enough, sleep for a bit before sending the up event
         // This allows "instant" button presses (like OUYA's virtual menu button) to work. This
@@ -3175,17 +3263,9 @@ class ControllerHandler(
         }
 
         if (isStartKey && !cancelled) {
-            val axes = wheelStickAxes(context)
             handleSystemStartGestureUpdate(
                 context,
-                context.startGesture.onStartUp(
-                    event.eventTime,
-                    buttonFlags = context.inputMap,
-                    rightStickX = axes.rightX,
-                    rightStickY = axes.rightY,
-                    leftStickX = axes.leftX,
-                    leftStickY = axes.leftY
-                )
+                context.startGesture.onStartUp(event.eventTime, buttonFlags = context.inputMap)
             )
         }
 
@@ -3245,7 +3325,8 @@ class ControllerHandler(
     }
 
     fun handleButtonDown(event: KeyEvent): Boolean {
-        val context = getContextForEvent(event) ?: return true
+        if (!systemInputFocus.accepts(event.downTime)) return true
+        val context = getSystemInputContext(event) ?: return true
 
         val captureAtEntry = context.isLocalInputCaptureActive()
         if (!captureAtEntry) {
@@ -3362,11 +3443,11 @@ class ControllerHandler(
                 handleSystemStartWheelAxes(context)
             }
             if (keyCode == KeyEvent.KEYCODE_BUTTON_B) {
-                handleSystemStartGestureUpdate(context, recordSystemStartWheelInput(context))
+                updateSystemStartButtons(context)
             }
             // Start+Back+LB+RB still quits: completing it over the wheel must not be swallowed by it.
             if (context.inputMap == DriverControllerShortcutStateMachine.EXIT_COMBO_FLAGS) {
-                handleSystemStartGestureUpdate(context, context.startGesture.reset())
+                resetSystemStartGesture(context)
                 context.pendingExit = true
             }
         }
@@ -3456,33 +3537,23 @@ class ControllerHandler(
         rightStickX: Short, rightStickY: Short,
         leftTrigger: Byte, rightTrigger: Byte
     ) {
+        // Delayed on-screen controller retransmissions must not repopulate a captured slot.
+        if (defaultContext.startGesture.state() == StartGestureReducer.State.MENU_ACTIVE) return
+        // A complete screen report replaces all previous fallback controls.
+        screenBeforeFallback = null
         defaultContext.leftStickX = leftStickX
         defaultContext.leftStickY = leftStickY
 
-        // 更新物理右摇杆值（用于陀螺仪融合）
-        defaultContext.physRightStickX = rightStickX
-        defaultContext.physRightStickY = rightStickY
-
+        defaultContext.rightStick.physicalX = rightStickX
+        defaultContext.rightStick.physicalY = rightStickY
         defaultContext.leftTrigger = leftTrigger
         defaultContext.rightTrigger = rightTrigger
-
-        // 更新陀螺仪激活状态
-        val wasHold = defaultContext.gyroHoldActive
-        val leftTriggerFloat = (leftTrigger.toInt() and 0xFF) / 255.0f
-        val rightTriggerFloat = (rightTrigger.toInt() and 0xFF) / 255.0f
-        defaultContext.gyroHoldActive =
-            gyroManager.computeHoldFromAnalog(leftTriggerFloat, rightTriggerFloat)
-
-        if (wasHold && !defaultContext.gyroHoldActive) {
-            gyroManager.onGyroHoldDeactivated(defaultContext, restorePhysicalStick = false)
-        }
-
-        if (!gyroManager.isRightStickMode || !defaultContext.gyroHoldActive) {
-            defaultContext.rightStickX = rightStickX
-            defaultContext.rightStickY = rightStickY
-        }
-
         defaultContext.inputMap = buttonFlags
+        gyroManager.updateAnalogHold(
+            defaultContext,
+            (leftTrigger.toInt() and 0xFF) / 255f,
+            (rightTrigger.toInt() and 0xFF) / 255f
+        )
 
         sendControllerInputPacket(defaultContext)
     }
@@ -3561,8 +3632,7 @@ class ControllerHandler(
                         }
                         val menuOpened = gestures.showGameMenuFromUsb(context)
                         if (menuOpened) {
-                            context.menuAxisSnapshotState.reset()
-                            activateDriverMenuCapture(excludedContext = context)
+                            captureMenuInput(usbOpener = context)
                         }
                         val resultUpdate = context.shortcutState.onGameMenuOpenResult(requestId, menuOpened)
                         handleDriverShortcutUpdate(context, resultUpdate)
@@ -3614,13 +3684,16 @@ class ControllerHandler(
         context.device?.resetTouchState()
     }
 
-    private fun activateDriverMenuCapture(excludedContext: DriverControllerContext? = null) {
+    fun onExternalGameMenuOpened() = captureMenuInput(usbOpener = null)
+
+    private fun captureMenuInput(usbOpener: DriverControllerContext?) {
         synchronized(driverControllerContextsLifecycleLock) {
             if (stopped) return
+            gameMenuActive = true
             for (context in driverControllerContexts.values) {
-                if (context === excludedContext) continue
-
                 context.menuAxisSnapshotState.reset()
+                // The opener commits its pending request through onGameMenuOpenResult.
+                if (context === usbOpener) continue
                 val update = context.shortcutState.onGameMenuOpenedExternally()
                 handleDriverShortcutUpdate(context, update)
                 if (update.sendNeutralState) {
@@ -3628,37 +3701,28 @@ class ControllerHandler(
                 }
             }
         }
+        forEachSystemContext(::captureSystemInputForMenu)
     }
 
-    fun onExternalGameMenuOpened() {
-        activateDriverMenuCapture()
-        // Device 0 (and -1 before Android 12) has a context of its own, outside the map.
-        handleSystemStartGestureUpdate(
-            defaultContext,
-            defaultContext.startGesture.onGameMenuOpenedExternally()
-        )
-        for (i in 0 until inputDeviceContexts.size()) {
-            val context = inputDeviceContexts.valueAt(i)
-            handleSystemStartGestureUpdate(
-                context,
-                context.startGesture.onGameMenuOpenedExternally()
-            )
-        }
-        // A local dialog owns the window from here, so no key-up will reach us; every caller needs
-        // this, and forgetting it inside the one call they all make is how it cannot be missed.
-        forgetHeldSystemButtons()
+    private inline fun forEachSystemContext(action: (InputDeviceContext) -> Unit) {
+        // Device 0 lives outside the map. Assigning slots can discover associated devices.
+        val devices = inputDeviceContextSnapshot
+        action(defaultContext)
+        devices.forEach(action)
+    }
+
+    fun onGameMenuFocusLost() {
+        // USB drivers keep reporting while a system window owns the Android input stream.
+        forEachSystemContext { it.startGesture.onMenuFocusLost() }
     }
 
     fun onExternalGameMenuDismissed() {
         synchronized(driverControllerContextsLifecycleLock) {
             if (stopped) return
+            gameMenuActive = false
             driverControllerContexts.values.forEach(DriverControllerContext::onGameMenuDismissed)
         }
-        // Device 0 (and -1 before Android 12) has a context of its own, outside the map.
-        defaultContext.startGesture.onGameMenuUnavailable()
-        for (i in 0 until inputDeviceContexts.size()) {
-            inputDeviceContexts.valueAt(i).startGesture.onGameMenuUnavailable()
-        }
+        forEachSystemContext { it.startGesture.onGameMenuUnavailable() }
     }
 
     private fun usbMenuKeyCode(buttonFlag: Int): Int? {
@@ -3679,10 +3743,6 @@ class ControllerHandler(
     private fun sendNeutralControllerState(context: GenericControllerContext) {
         motionSender.stopGyro(context.controllerNumber)
         context.performanceOverlayShortcutState.reset()
-        if (context.gyroHoldActive) {
-            context.gyroHoldActive = false
-            gyroManager.onGyroHoldDeactivated(context)
-        }
         if (context is InputDeviceContext) {
             conn.sendControllerTouchEvent(
                 context.controllerNumber.toByte(),
@@ -3694,6 +3754,9 @@ class ControllerHandler(
             )
         }
         synchronized(arrivalMetadataLock) {
+            gyroManager.onInputCaptured(context)
+            // Driver shortcuts retain their own physical snapshot during capture.
+            if (context is DriverControllerContext) context.clearStickAxes()
             sendControllerInputPacketLocked(context, forceNeutral = true)
         }
     }
@@ -3704,11 +3767,6 @@ class ControllerHandler(
         rightStickX: Float, rightStickY: Float,
         leftTrigger: Float, rightTrigger: Float
     ) {
-        @Suppress("NAME_SHADOWING")
-        var leftTrigger = leftTrigger
-        @Suppress("NAME_SHADOWING")
-        var rightTrigger = rightTrigger
-
         val context = driverControllerContexts[controllerId] ?: return
         if (!isContextUsable(context)) return
         val shortcutUpdate = context.shortcutState.onButtonSnapshot(
@@ -3765,61 +3823,27 @@ class ControllerHandler(
 
         updatePerformanceShortcut(context, buttonFlags)
 
-        // Gyro hold activation via analog LT/RT thresholds when mapped to L2/R2
-        val wasHold = context.gyroHoldActive
-        context.gyroHoldActive = gyroManager.computeHoldFromAnalog(leftTrigger, rightTrigger)
-        if (wasHold && !context.gyroHoldActive) {
-            // Ensure we immediately stop any residual gyro influence
-            gyroManager.onGyroHoldDeactivated(context)
+        // A key change reads the stored triggers to rebuild holds. Publish one complete
+        // report under the same lock, including any packet sent by the last release.
+        synchronized(arrivalMetadataLock) {
+            if (!isContextUsable(context)) return
+            val leftStickVector = populateCachedVector(leftStickX, leftStickY)
+            handleDeadZone(leftStickVector, context.leftStickDeadzoneRadius)
+            context.leftStickX = (leftStickVector.x * 0x7FFE).toInt().toShort()
+            context.leftStickY = (-leftStickVector.y * 0x7FFE).toInt().toShort()
+            updatePhysicalRightStick(context, rightStickX, rightStickY)
+
+            val lt = if (leftTrigger <= context.triggerDeadzone) 0f else leftTrigger
+            val rt = if (rightTrigger <= context.triggerDeadzone) 0f else rightTrigger
+            context.leftTrigger = (lt * 0xFF).toInt().toByte()
+            context.rightTrigger = (rt * 0xFF).toInt().toByte()
+            context.inputMap = buttonFlags
+            gyroManager.updateAnalogHold(context, lt, rt)
+
+            if (!isControllerLocallyCaptured(context.controllerNumber)) {
+                sendControllerInputPacketLocked(context)
+            }
         }
-
-        val leftStickVector = populateCachedVector(leftStickX, leftStickY)
-
-        handleDeadZone(leftStickVector, context.leftStickDeadzoneRadius)
-
-        context.leftStickX = (leftStickVector.x * 0x7FFE).toInt().toShort()
-        context.leftStickY = (-leftStickVector.y * 0x7FFE).toInt().toShort()
-
-        // Fuse physical right stick with gyro input to avoid jitter.
-        // Strategy: if gyro-hold is active, take the component with larger magnitude per-axis.
-        // Otherwise, use physical stick only.
-        val physX: Short
-        val physY: Short
-        run {
-            val rsv = populateCachedVector(rightStickX, rightStickY)
-            handleDeadZone(rsv, context.rightStickDeadzoneRadius)
-            physX = (rsv.x * 0x7FFE).toInt().toShort()
-            physY = (-rsv.y * 0x7FFE).toInt().toShort()
-            // cache physical right stick and apply EPS denoising
-            context.physRightStickX = denoisePhys(physX)
-            context.physRightStickY = denoisePhys(physY)
-        }
-
-        if (gyroManager.isRightStickMode && context.gyroHoldActive) {
-            // 融合策略：按轴叠加并限幅
-            val gx = context.gyroRightStickX
-            val gy = context.gyroRightStickY
-            context.rightStickX = clampShortToStickRange(physX + gx)
-            context.rightStickY = clampShortToStickRange(physY + gy)
-        } else {
-            context.rightStickX = physX
-            context.rightStickY = physY
-        }
-
-        if (leftTrigger <= context.triggerDeadzone) {
-            leftTrigger = 0f
-        }
-        if (rightTrigger <= context.triggerDeadzone) {
-            rightTrigger = 0f
-        }
-
-        context.leftTrigger = (leftTrigger * 0xFF).toInt().toByte()
-        context.rightTrigger = (rightTrigger * 0xFF).toInt().toByte()
-
-        context.inputMap = buttonFlags
-
-        sendControllerInputPacket(context)
-
     }
 
     private fun updatePerformanceShortcut(
@@ -3892,6 +3916,7 @@ class ControllerHandler(
                 context.destroy()
                 return
             }
+            if (gameMenuActive) context.shortcutState.onGameMenuOpenedExternally()
             driverControllerContexts[controller.getControllerId()] = context
         }
         hapticsCoordinator.refreshPrimaryController()
@@ -3957,11 +3982,13 @@ class ControllerHandler(
                     gyroManager.applyGyroToMouse(z / 57.2957795f, x / 57.2957795f, System.nanoTime())
                     return false
                 }
-                if (gyroManager.isRightStickMode && context.gyroHoldActive) {
+                if (gyroManager.isRightStickMode && context.assignedControllerNumber && context.gyroHoldActive) {
+                    // A different device may own the wheel for this slot.
+                    if (isControllerLocallyCaptured(context.controllerNumber)) return false
                     motionSender.pauseGyro(context.controllerNumber)
                     // x=pitch, y=roll, z=yaw — pass yaw as X and pitch as Y to match
                     // the same axis convention used in the device sensor listener (gz, gx)
-                    gyroManager.applyGyroToRightStick(context, z, x)
+                    gyroManager.applyGyroToRightStick(context, z, x, ControllerRightStick.GyroScope.DEVICE)
                     return false
                 }
             }
@@ -4397,6 +4424,9 @@ class ControllerHandler(
 
     fun setGyroAssistantMode(mode: GyroAssistantMode) =
         gyroManager.setAssistantMode(mode)
+
+    fun setGyroActivationKey(keyCode: Int) =
+        gyroManager.setActivationKey(keyCode)
 
     fun getGyroAssistantMode(): GyroAssistantMode = gyroManager.assistantMode
 

@@ -252,7 +252,7 @@
     <string name="fps_suffix_fps">FPS</string>
     <string name="summary_checkbox_gamepad_motion_fallback">Używa wbudowanych czujników ruchu urządzenia, jeśli czujniki gamepada nie są obsługiwane przez podłączony gamepad lub wersję systemu Android.
 \nUwaga: Włączenie tej opcji może spowodować, że gamepad będzie wyświetlany na hoście jako kontroler PlayStation.</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Może to sprawić, że akceleracja myszy będzie zachowywać się bardziej naturalnie podczas korzystania ze zdalnego pulpitu, ale jest niekompatybilna z wieloma grami.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Wł.: mysz jest bardziej bezpośrednia. Wyłącz w grach sterujących kamerą. Skrót: Ctrl+Alt+Shift+M</string>
     <string name="title_troubleshooting">Przewodnik rozwiązywania problemów</string>
     <string name="resolution_1440p">1440p</string>
     <string name="audioconf_stereo">Stereo</string>
@@ -431,4 +431,16 @@
     <string name="special_key_import_result">Dodano: %1$d, zaktualizowano: %2$d</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">Szybkie uruchamianie: %1$s</string>
+    <string name="absolute_mouse_lock">Ulepszone lokalne przechwytywanie myszy</string>
+    <string name="absolute_mouse_lock_summary">Mysz nie wywołuje gestu wstecz ani paska powiadomień. Ctrl+Alt+Shift+L przełącza blokadę.</string>
+    <string name="absolute_mouse_lock_failed">Nie udało się przechwycić myszy. Zostanie użyty wskaźnik systemowy.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Wielopalcowy skrót klawiatury</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Stuknij strumień kilkoma palcami naraz, aby pokazać lub ukryć klawiaturę ekranową Androida. Działa w trybach dotyku bezpośredniego i panelu dotykowego.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Liczba palców dla gestu klawiatury</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimalna liczba jednoczesnych palców w ulepszonym trybie dotyku. Tryb zgodnego dotyku i panel dotykowy zawsze używają trzech lub więcej palców.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Wł.: mysz jest bardziej bezpośrednia. Wyłącz w grach sterujących kamerą. Skrót: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Autor: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Przesuwanie i powiększanie trzema palcami</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Przesuwanie/powiększanie trzema palcami wyłączone</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Przesuwanie/powiększanie trzema palcami włączone</string>
 </resources>

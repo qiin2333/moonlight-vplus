@@ -126,7 +126,7 @@
     <string name="summary_checkbox_flip_face_buttons">Skiftar ansiktsknapparna A/B och X/Y för spelplattor och kontroller på skärmen</string>
     <string name="title_checkbox_flip_face_buttons">Skifta ansiktsknappar</string>
     <string name="title_checkbox_absolute_mouse_mode">Musläget för fjärrskrivbord</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Detta kan göra musacceleration mer naturligt för fjärrskrivbordsanvändning, men det är oförenligt med många spel.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">På: musen känns direktare. Stäng av för spel som styr kameran. Genväg: Ctrl+Alt+Shift+M</string>
     <string name="category_on_screen_controls_settings">Inställningar för kontroller på skärmen</string>
     <string name="title_checkbox_vibrate_osc">Sätt på darrning</string>
     <string name="summary_checkbox_vibrate_osc">Darrar din enhet för att ge svar på skärmkontrollerna</string>
@@ -430,4 +430,16 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Lade till %1$d, uppdaterade %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Förbättrad lokal musfångst</string>
+    <string name="absolute_mouse_lock_summary">Musen utlöser inte tillbaka-gesten eller aviseringsfältet. Ctrl+Alt+Shift+L slår om.</string>
+    <string name="absolute_mouse_lock_failed">Det gick inte att låsa musen. Systempekaren används.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Flerfingersgenväg för tangentbord</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Tryck med flera fingrar samtidigt på strömmen för att visa eller dölja Android-skärmtangentbordet. Fungerar i lägena direktpekning och pekplatta.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Antal fingrar för tangentbordsgester</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minsta antal samtidiga fingrar i förbättrat pekläge. Kompatibel pekning och pekplatteläge använder alltid tre eller fler fingrar.</string>
+    <string name="game_menu_external_mouse_desktop_summary">På: musen känns direktare. Stäng av för spel som styr kameran. Genväg: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Skapare: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Panorera och zooma med tre fingrar</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Panorering/zoom med tre fingrar avstängd</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Panorering/zoom med tre fingrar påslagen</string>
 </resources>

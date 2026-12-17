@@ -863,6 +863,12 @@
                     android:title="@string/title_checkbox_absolute_mouse_mode"
                     android:summary="@string/summary_checkbox_absolute_mouse_mode"
                     android:defaultValue="false" />
+                <CheckBoxPreference
+                    android:key="checkbox_absolute_mouse_lock"
+                    android:title="@string/absolute_mouse_lock"
+                    android:summary="@string/absolute_mouse_lock_summary"
+                    android:dependency="checkbox_absolute_mouse_mode"
+                    android:defaultValue="false" />
                 <ListPreference
                     android:key="list_mouse_axis_correction"
                     android:title="@string/title_list_mouse_axis_correction"

@@ -237,7 +237,7 @@
     <string name="title_checkbox_enable_audiofx">시스템 이퀄라이저 지원 활성화</string>
     <string name="summary_checkbox_enable_audiofx">스트리밍중 오디오 효과가 작동하도록 하지만 오디오 지연시간이 증가할 수 있습니다.</string>
     <string name="title_checkbox_absolute_mouse_mode">원격 데스크톱 마우스 모드</string>
-    <string name="summary_checkbox_absolute_mouse_mode">이 옵션을 활성화하면 마우스가 보다 자연스럽게 동작할 수 있지만 많은 게임과 호환되지 않습니다(특히 FPS에서).</string>
+    <string name="summary_checkbox_absolute_mouse_mode">켜면 마우스 조작이 더 부드럽습니다. 게임에서 시점을 돌릴 때는 끄세요. 단축키: Ctrl+Alt+Shift+M</string>
     <string name="audioconf_51surround">5.1 서라운드 사운드</string>
     <string name="audioconf_71surround">7.1 서라운드 사운드</string>
     <string name="title_frame_pacing">비디오 프레임 처리방식</string>
@@ -447,4 +447,16 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d개 추가, %2$d개 업데이트</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">로컬 마우스 캡처 개선</string>
+    <string name="absolute_mouse_lock_summary">마우스로 뒤로 가기 제스처나 알림을 실수로 실행하지 않습니다. Ctrl+Alt+Shift+L 전환</string>
+    <string name="absolute_mouse_lock_failed">마우스를 고정할 수 없어 시스템 포인터를 사용합니다.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">멀티핑거 키보드 단축키</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">스트림 화면을 여러 손가락으로 동시에 탭하여 Android 화상 키보드를 표시하거나 숨깁니다. 직접 터치 및 터치패드 모드에서 모두 작동합니다.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">키보드 제스처 손가락 수</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">향상된 터치 모드에서 동시에 필요한 최소 손가락 수입니다. 호환 터치 및 터치패드 모드는 항상 세 손가락 이상을 사용합니다.</string>
+    <string name="game_menu_external_mouse_desktop_summary">켜면 마우스 조작이 더 부드럽습니다. 게임에서 시점을 돌릴 때는 끄세요. 단축키: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">제작자: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">세 손가락 이동 및 확대/축소</string>
+    <string name="toast_three_finger_pan_zoom_disabled">세 손가락 이동/확대 축소 꺼짐</string>
+    <string name="toast_three_finger_pan_zoom_enabled">세 손가락 이동/확대 축소 켜짐</string>
 </resources>

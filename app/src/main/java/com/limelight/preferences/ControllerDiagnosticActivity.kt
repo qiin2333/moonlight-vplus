@@ -35,7 +35,6 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -90,12 +89,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -938,26 +932,14 @@ class ControllerDiagnosticActivity : ThemedComponentActivity(), UsbDriverListene
         } else {
             val startPressed = simulatorPressedFlags and ControllerPacket.PLAY_FLAG != 0
             val startWasPressed = previousFlags and ControllerPacket.PLAY_FLAG != 0
+            systemSimulatorGesture.recordPhysicalSticks(leftStickX, leftStickY, rightStickX, rightStickY)
             // B dismisses the wheel inside the shared state machine, in either branch below.
             val update = when {
                 startPressed && !startWasPressed ->
                     systemSimulatorGesture.onStartDown(eventTimeMs, startKeyActionEnabled)
                 !startPressed && startWasPressed ->
-                    systemSimulatorGesture.onStartUp(
-                        eventTimeMs,
-                        buttonFlags = simulatorPressedFlags,
-                        leftStickX = leftStickX,
-                        leftStickY = leftStickY,
-                        rightStickX = rightStickX,
-                        rightStickY = rightStickY
-                    )
-                else -> systemSimulatorGesture.onInputSnapshot(
-                    simulatorPressedFlags,
-                    leftStickX,
-                    leftStickY,
-                    rightStickX,
-                    rightStickY
-                )
+                    systemSimulatorGesture.onStartUp(eventTimeMs, simulatorPressedFlags)
+                else -> systemSimulatorGesture.onButtonSnapshot(simulatorPressedFlags)
             }
             applySystemReducerUpdate(update)
             val selectionUpdate = systemSimulatorGesture.onSelection(
@@ -1251,7 +1233,7 @@ private const val MEDIUM_LANDSCAPE_MIN_WIDTH_DP = 600
 private const val WIDE_LANDSCAPE_MIN_WIDTH_DP = 720
 private const val COMPACT_LANDSCAPE_MAX_HEIGHT_DP = 480
 
-private enum class ShortcutSimulatorResult {
+internal enum class ShortcutSimulatorResult {
     IDLE,
     HINT,
     MOUSE_EMULATION,
@@ -1260,7 +1242,7 @@ private enum class ShortcutSimulatorResult {
     EXIT_STREAM
 }
 
-private enum class ShortcutTestPhase {
+internal enum class ShortcutTestPhase {
     IDLE,
     STARTING,
     ACTIVE,
@@ -1295,7 +1277,7 @@ private enum class ControllerDiagnosticTab {
     SHORTCUTS
 }
 
-private data class ShortcutSimulatorUiState(
+internal data class ShortcutSimulatorUiState(
     val result: ShortcutSimulatorResult = ShortcutSimulatorResult.IDLE,
     val hintVisible: Boolean = false,
     val pressedFlags: Int = 0,
@@ -1309,7 +1291,7 @@ private data class ShortcutSimulatorUiState(
     val rightTrigger: Float = 0f
 )
 
-private object ControllerDiagnostics {
+internal object ControllerDiagnostics {
     enum class ConnectionType {
         USB,
         BLUETOOTH_OR_WIRELESS,
@@ -1815,7 +1797,7 @@ private fun ControllerSelectedTabContent(
             state = state,
             isLandscape = isLandscape
         )
-        ControllerDiagnosticTab.VISUAL -> GamepadSilhouetteVisualization(state)
+        ControllerDiagnosticTab.VISUAL -> GamepadSilhouetteVisualization(state, testPhase)
         ControllerDiagnosticTab.SHORTCUTS -> ControllerShortcutGuide(
             state = state,
             inputPath = state.inputPath ?: predictedInputPath,
@@ -3186,286 +3168,6 @@ private fun ShortcutKeyChip(label: String, active: Boolean) {
 }
 
 @Composable
-private fun GamepadSilhouetteVisualization(state: ShortcutSimulatorUiState) {
-    val configuration = LocalConfiguration.current
-    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val accent = appAccentColor()
-    val bodyColor = colorResource(R.color.game_menu_card_background)
-    val outline = colorResource(R.color.controller_diag_outline).copy(
-        alpha = CONTROLLER_DIAG_IDLE_OUTLINE_ALPHA
-    )
-    val idleControl = colorResource(R.color.controller_diag_control_surface)
-    val textColor = colorResource(R.color.game_menu_text_primary)
-    val shape = if (isLandscape) RectangleShape else GameMenuCardShape
-    val visualizationModifier = if (isLandscape) {
-        Modifier
-            .fillMaxWidth()
-            .height((configuration.screenHeightDp.dp - 120.dp).coerceIn(180.dp, 360.dp))
-    } else {
-        Modifier
-            .fillMaxWidth()
-            .aspectRatio(1.67f)
-    }
-
-    Surface(
-        color = colorResource(R.color.game_menu_dialog_background),
-        shape = shape,
-        border = BorderStroke(GameMenuDimens.surfaceStroke, outline),
-        modifier = visualizationModifier
-            .gamepadFocusOutline(shape)
-            .focusable()
-    ) {
-        Canvas(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(4.dp)
-        ) {
-            val designWidth = 1000f
-            val designHeight = 600f
-            val scale = minOf(size.width / designWidth, size.height / designHeight) * 1.13f
-            val originX = (size.width - designWidth * scale) / 2f
-            val originY = (size.height - designHeight * scale) / 2f
-            fun px(x: Float) = originX + x * scale
-            fun py(y: Float) = originY + y * scale
-            fun point(x: Float, y: Float) = Offset(px(x), py(y))
-            fun scaledSize(width: Float, height: Float) = Size(width * scale, height * scale)
-            fun activeColor(active: Boolean) = if (active) accent else idleControl
-            fun activeStroke(active: Boolean) = if (active) accent else outline
-
-            val bodyPath = Path().apply {
-                moveTo(px(500f), py(128f))
-                cubicTo(px(420f), py(112f), px(315f), py(116f), px(250f), py(145f))
-                cubicTo(px(178f), py(177f), px(145f), py(260f), px(105f), py(382f))
-                cubicTo(px(72f), py(482f), px(78f), py(548f), px(133f), py(556f))
-                cubicTo(px(196f), py(565f), px(225f), py(438f), px(315f), py(418f))
-                cubicTo(px(382f), py(403f), px(430f), py(445f), px(500f), py(445f))
-                cubicTo(px(570f), py(445f), px(618f), py(403f), px(685f), py(418f))
-                cubicTo(px(775f), py(438f), px(804f), py(565f), px(867f), py(556f))
-                cubicTo(px(922f), py(548f), px(928f), py(482f), px(895f), py(382f))
-                cubicTo(px(855f), py(260f), px(822f), py(177f), px(750f), py(145f))
-                cubicTo(px(685f), py(116f), px(580f), py(112f), px(500f), py(128f))
-                close()
-            }
-            drawPath(bodyPath, bodyColor)
-            drawPath(
-                bodyPath,
-                outline,
-                style = Stroke(width = 2.4f * scale, cap = StrokeCap.Round)
-            )
-
-            fun drawShoulder(
-                x: Float,
-                y: Float,
-                width: Float,
-                height: Float,
-                active: Boolean,
-                label: String,
-                analogValue: Float? = null
-            ) {
-                val corner = CornerRadius(16f * scale, 16f * scale)
-                val topLeft = point(x, y)
-                drawRoundRect(
-                    if (analogValue == null) activeColor(active) else idleControl,
-                    topLeft,
-                    scaledSize(width, height),
-                    corner
-                )
-                analogValue?.coerceIn(0f, 1f)?.takeIf { it > 0f }?.let { value ->
-                    drawRoundRect(
-                        accent.copy(alpha = 0.82f),
-                        topLeft,
-                        scaledSize(width * value, height),
-                        corner
-                    )
-                }
-                drawRoundRect(
-                    activeStroke(active),
-                    topLeft,
-                    scaledSize(width, height),
-                    corner,
-                    style = Stroke(width = 2f * scale)
-                )
-                drawControllerLabel(
-                    label,
-                    point(x + width / 2f, y + height / 2f),
-                    if (active && analogValue == null) Color.White else textColor,
-                    scale
-                )
-            }
-            drawShoulder(
-                185f, 66f, 150f, 48f,
-                state.leftTrigger > ANALOG_ACTIVE_THRESHOLD, "LT", state.leftTrigger
-            )
-            drawShoulder(
-                665f, 66f, 150f, 48f,
-                state.rightTrigger > ANALOG_ACTIVE_THRESHOLD, "RT", state.rightTrigger
-            )
-            drawShoulder(205f, 122f, 135f, 42f,
-                isPressed(state, ControllerPacket.LB_FLAG), "LB")
-            drawShoulder(660f, 122f, 135f, 42f,
-                isPressed(state, ControllerPacket.RB_FLAG), "RB")
-
-            fun drawStick(
-                centerX: Float,
-                centerY: Float,
-                axisX: Float,
-                axisY: Float,
-                pressed: Boolean,
-                label: String
-            ) {
-                val center = point(centerX, centerY)
-                drawCircle(idleControl, 66f * scale, center)
-                drawCircle(
-                    activeStroke(pressed),
-                    66f * scale,
-                    center,
-                    style = Stroke(width = 2.5f * scale)
-                )
-                val active = pressed || kotlin.math.abs(axisX) > ANALOG_ACTIVE_THRESHOLD ||
-                    kotlin.math.abs(axisY) > ANALOG_ACTIVE_THRESHOLD
-                val knob = point(
-                    centerX + axisX.coerceIn(-1f, 1f) * 30f,
-                    centerY + axisY.coerceIn(-1f, 1f) * 30f
-                )
-                drawCircle(if (active) accent else idleControl, 36f * scale, knob)
-                drawCircle(
-                    activeStroke(active),
-                    36f * scale,
-                    knob,
-                    style = Stroke(width = 2f * scale)
-                )
-                drawControllerLabel(label, point(centerX, centerY + 91f), textColor, scale, 22f)
-            }
-            drawStick(
-                360f, 235f, state.leftStickX, state.leftStickY,
-                isPressed(state, ControllerPacket.LS_CLK_FLAG), "L3"
-            )
-            drawStick(
-                630f, 350f, state.rightStickX, state.rightStickY,
-                isPressed(state, ControllerPacket.RS_CLK_FLAG), "R3"
-            )
-
-            val dpadCenter = point(278f, 350f)
-            drawCircle(idleControl, 74f * scale, dpadCenter)
-            drawCircle(outline, 74f * scale, dpadCenter, style = Stroke(width = 2f * scale))
-            fun drawDpadPart(x: Float, y: Float, width: Float, height: Float, flag: Int) {
-                val pressed = isPressed(state, flag)
-                val topLeft = point(x, y)
-                val partSize = scaledSize(width, height)
-                val corner = CornerRadius(8f * scale, 8f * scale)
-                drawRoundRect(activeColor(pressed), topLeft, partSize, corner)
-                drawRoundRect(
-                    activeStroke(pressed),
-                    topLeft,
-                    partSize,
-                    corner,
-                    style = Stroke(width = 1.5f * scale)
-                )
-            }
-            drawDpadPart(265f, 277f, 26f, 58f, ControllerPacket.UP_FLAG)
-            drawDpadPart(265f, 365f, 26f, 58f, ControllerPacket.DOWN_FLAG)
-            drawDpadPart(205f, 337f, 58f, 26f, ControllerPacket.LEFT_FLAG)
-            drawDpadPart(291f, 337f, 58f, 26f, ControllerPacket.RIGHT_FLAG)
-
-            fun drawFaceButton(x: Float, y: Float, label: String, flag: Int) {
-                val pressed = isPressed(state, flag)
-                drawCircle(activeColor(pressed), 34f * scale, point(x, y))
-                drawCircle(
-                    activeStroke(pressed),
-                    34f * scale,
-                    point(x, y),
-                    style = Stroke(width = 2f * scale)
-                )
-                drawControllerLabel(
-                    label,
-                    point(x, y),
-                    if (pressed) Color.White else textColor,
-                    scale
-                )
-            }
-            drawFaceButton(748f, 220f, "Y", ControllerPacket.Y_FLAG)
-            drawFaceButton(802f, 274f, "B", ControllerPacket.B_FLAG)
-            drawFaceButton(748f, 328f, "A", ControllerPacket.A_FLAG)
-            drawFaceButton(694f, 274f, "X", ControllerPacket.X_FLAG)
-
-            fun drawMetaButton(
-                x: Float,
-                y: Float,
-                width: Float,
-                label: String,
-                flag: Int,
-                labelSize: Float = 20f
-            ) {
-                val pressed = isPressed(state, flag)
-                val topLeft = point(x, y)
-                val metaSize = scaledSize(width, 36f)
-                val corner = CornerRadius(18f * scale, 18f * scale)
-                drawRoundRect(activeColor(pressed), topLeft, metaSize, corner)
-                drawRoundRect(
-                    activeStroke(pressed),
-                    topLeft,
-                    metaSize,
-                    corner,
-                    style = Stroke(width = 1.5f * scale)
-                )
-                drawControllerLabel(
-                    label,
-                    point(x + width / 2f, y + 18f),
-                    textColor,
-                    scale,
-                    labelSize
-                )
-            }
-            drawMetaButton(410f, 235f, 82f, "Select", ControllerPacket.BACK_FLAG, 17f)
-            drawMetaButton(508f, 235f, 82f, "Start", ControllerPacket.PLAY_FLAG, 17f)
-            drawMetaButton(405f, 292f, 80f, "Share", ControllerPacket.MISC_FLAG, 16f)
-            drawMetaButton(460f, 342f, 80f, "Home", ControllerPacket.SPECIAL_BUTTON_FLAG, 16f)
-            drawMetaButton(515f, 292f, 80f, "Touch", ControllerPacket.TOUCHPAD_FLAG, 16f)
-
-            listOf(
-                Triple(175f to 435f, "P1", ControllerPacket.PADDLE1_FLAG),
-                Triple(230f to 485f, "P2", ControllerPacket.PADDLE2_FLAG),
-                Triple(715f to 485f, "P3", ControllerPacket.PADDLE3_FLAG),
-                Triple(770f to 435f, "P4", ControllerPacket.PADDLE4_FLAG)
-            ).forEach { (position, label, flag) ->
-                drawMetaButton(position.first, position.second, 54f, label, flag)
-            }
-
-            drawLine(
-                outline.copy(alpha = 0.78f),
-                point(155f, 390f),
-                point(245f, 475f),
-                strokeWidth = 1.75f * scale
-            )
-            drawLine(
-                outline.copy(alpha = 0.78f),
-                point(845f, 390f),
-                point(755f, 475f),
-                strokeWidth = 1.75f * scale
-            )
-        }
-    }
-}
-
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawControllerLabel(
-    label: String,
-    center: Offset,
-    color: Color,
-    scale: Float,
-    designTextSize: Float = 26f
-) {
-    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-        this.color = color.toArgb()
-        textSize = designTextSize * scale
-        textAlign = android.graphics.Paint.Align.CENTER
-        typeface = android.graphics.Typeface.DEFAULT_BOLD
-    }
-    val baseline = center.y - (paint.ascent() + paint.descent()) / 2f
-    drawContext.canvas.nativeCanvas.drawText(label, center.x, baseline, paint)
-}
-
-
-@Composable
 private fun simulatorResultLabel(result: ShortcutSimulatorResult): String {
     return stringResource(
         when (result) {
@@ -4040,7 +3742,7 @@ private fun formatVidPid(vendorId: Int, productId: Int): String {
     return String.format(Locale.US, "%04X:%04X", vendorId, productId)
 }
 
-private fun isPressed(state: ShortcutSimulatorUiState, flag: Int): Boolean {
+internal fun isPressed(state: ShortcutSimulatorUiState, flag: Int): Boolean {
     return state.pressedFlags and flag != 0
 }
 
@@ -4050,4 +3752,4 @@ private fun formatCountdown(seconds: Int): String {
 }
 
 private const val CONTROLLER_DIAG_IDLE_OUTLINE_ALPHA = 0.68f
-private const val ANALOG_ACTIVE_THRESHOLD = 0.08f
+internal const val ANALOG_ACTIVE_THRESHOLD = 0.08f

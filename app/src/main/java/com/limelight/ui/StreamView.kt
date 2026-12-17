@@ -12,6 +12,14 @@ import android.view.inputmethod.InputMethodManager
 import android.text.InputType
 
 class StreamView : SurfaceView {
+    internal var captureChanged: ((Boolean) -> Unit)? = null
+
+    @android.annotation.TargetApi(Build.VERSION_CODES.O)
+    override fun onPointerCaptureChange(hasCapture: Boolean) {
+        super.onPointerCaptureChange(hasCapture)
+        captureChanged?.invoke(hasCapture)
+    }
+
     private var desiredAspectRatio = 0.0
     private var inputCallbacks: InputCallbacks? = null
     private var remotePassword = false

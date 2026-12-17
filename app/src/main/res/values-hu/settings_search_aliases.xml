@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="settings_search_alias_wallpaper">
+        <item>háttérkép</item>
+    </string-array>
+    <string-array name="settings_search_alias_motion">
+        <item>giroszkóp</item>
+        <item>mozgásvezérlés</item>
+    </string-array>
+    <string-array name="settings_search_alias_on_screen_keyboard">
+        <item>beviteli módszer</item>
+        <item>virtuális billentyűzet</item>
+        <item>szoftveres billentyűzet</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer">
+        <item>kurzor</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer_speed">
+        <item>egérsebesség</item>
+    </string-array>
+    <string-array name="settings_search_alias_bitrate">
+        <item>bitráta</item>
+    </string-array>
+    <string-array name="settings_search_alias_resolution">
+        <item>fekete sávok</item>
+    </string-array>
+    <string-array name="settings_search_alias_external_display">
+        <item>második képernyő</item>
+        <item>másodlagos kijelző</item>
+    </string-array>
+    <string-array name="settings_search_alias_vibration">
+        <item>rezgés</item>
+        <item>rázás</item>
+    </string-array>
+    <string-array name="settings_search_alias_clipboard">
+        <item>másolás és beillesztés</item>
+    </string-array>
+    <string-array name="settings_search_alias_speakers">
+        <item>hangszórók</item>
+    </string-array>
+</resources>

@@ -6,8 +6,36 @@ import androidx.preference.Preference
 import androidx.preference.PreferenceCategory
 import androidx.preference.PreferenceGroup
 import androidx.preference.PreferenceScreen
+import com.limelight.R
 import java.util.IdentityHashMap
 import java.util.Locale
+
+// Keep search vocabulary separate from the setting labels and their navigation hierarchy.
+private val searchAliasResources = mapOf(
+    "background_source" to R.array.settings_search_alias_wallpaper,
+    "checkbox_gamepad_motion_sensors" to R.array.settings_search_alias_motion,
+    "checkbox_gamepad_motion_fallback" to R.array.settings_search_alias_motion,
+    "checkbox_remote_ime_auto_show" to R.array.settings_search_alias_on_screen_keyboard,
+    "checkbox_touch_keyboard_auto_invoke" to R.array.settings_search_alias_on_screen_keyboard,
+    "checkbox_enable_keyboard_toggle_in_native_touch" to R.array.settings_search_alias_on_screen_keyboard,
+    "list_native_mouse_mode_preset" to R.array.settings_search_alias_pointer,
+    "seekbar_hardware_touchpad_pointer_speed" to R.array.settings_search_alias_pointer_speed,
+    "pointer_velocity_factor" to R.array.settings_search_alias_pointer_speed,
+    PreferenceConfiguration.BITRATE_PREF_STRING to R.array.settings_search_alias_bitrate,
+    "checkbox_adaptive_bitrate" to R.array.settings_search_alias_bitrate,
+    "list_abr_mode" to R.array.settings_search_alias_bitrate,
+    "list_resolution" to R.array.settings_search_alias_resolution,
+    "use_external_display" to R.array.settings_search_alias_external_display,
+    "list_game_rumble_mode" to R.array.settings_search_alias_vibration,
+    "seekbar_vibrate_fallback_strength" to R.array.settings_search_alias_vibration,
+    "checkbox_audio_vibration" to R.array.settings_search_alias_vibration,
+    "list_audio_vibration_mode" to R.array.settings_search_alias_vibration,
+    "list_audio_vibration_scene" to R.array.settings_search_alias_vibration,
+    "seekbar_audio_vibration_strength" to R.array.settings_search_alias_vibration,
+    "checkbox_clipboard_sync_text" to R.array.settings_search_alias_clipboard,
+    "checkbox_clipboard_sync_image" to R.array.settings_search_alias_clipboard,
+    "list_audio_config" to R.array.settings_search_alias_speakers,
+)
 
 /** Coordinates runtime eligibility with temporary search filtering. */
 internal class SettingsVisibilityController(
@@ -182,7 +210,14 @@ internal class SettingsVisibilityController(
             containsQuery(preference.summary, query) ||
             preference.key?.lowercase(Locale.ROOT)?.contains(query) == true ||
             (preference is LanguagePreference && preference.matchesLanguageQuery(query, exact = false)) ||
-            dropdownLabels(preference).any { containsQuery(it, query) }
+            dropdownLabels(preference).any { containsQuery(it, query) } ||
+            matchesAlias(preference, query)
+
+    private fun matchesAlias(preference: Preference, query: String): Boolean {
+        val key = preference.key ?: return false
+        val aliases = searchAliasResources[key] ?: return false
+        return preference.context.resources.getStringArray(aliases).any { containsQuery(it, query) }
+    }
 
     /** Search rows are navigation-only proxies; the real preferences remain in their screen. */
     private fun createSearchResults(root: PreferenceScreen) {

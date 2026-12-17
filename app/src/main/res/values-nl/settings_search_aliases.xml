@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="settings_search_alias_wallpaper">
+        <item>achtergrond</item>
+    </string-array>
+    <string-array name="settings_search_alias_motion">
+        <item>gyroscoop</item>
+        <item>bewegingsbesturing</item>
+    </string-array>
+    <string-array name="settings_search_alias_on_screen_keyboard">
+        <item>invoermethode</item>
+        <item>virtueel toetsenbord</item>
+        <item>softwaretoetsenbord</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer">
+        <item>cursor</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer_speed">
+        <item>muissnelheid</item>
+    </string-array>
+    <string-array name="settings_search_alias_bitrate">
+        <item>bitsnelheid</item>
+    </string-array>
+    <string-array name="settings_search_alias_resolution">
+        <item>zwarte balken</item>
+    </string-array>
+    <string-array name="settings_search_alias_external_display">
+        <item>tweede scherm</item>
+        <item>secundair scherm</item>
+    </string-array>
+    <string-array name="settings_search_alias_vibration">
+        <item>trilling</item>
+        <item>vibratie</item>
+    </string-array>
+    <string-array name="settings_search_alias_clipboard">
+        <item>kopiëren en plakken</item>
+    </string-array>
+    <string-array name="settings_search_alias_speakers">
+        <item>luidsprekers</item>
+    </string-array>
+</resources>

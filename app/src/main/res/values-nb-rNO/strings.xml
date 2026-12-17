@@ -356,4 +356,17 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">La til %1$d, oppdaterte %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Forbedret lokal musfangst</string>
+    <string name="absolute_mouse_lock_summary">Musen utløser ikke tilbake-bevegelsen eller varselpanelet. Ctrl+Alt+Shift+L slår om.</string>
+    <string name="absolute_mouse_lock_failed">Kunne ikke låse musen. Systempekeren brukes.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Flerfingers tastatursnarvei</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Trykk med flere fingre samtidig på strømmen for å vise eller skjule Android-skjermtastaturet. Fungerer i modusene direkte berøring og styreflate.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Antall fingre for tastaturbevegelse</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimum antall samtidige fingre i forbedret berøringsmodus. Kompatibel berøring og styreflate bruker alltid tre eller flere fingre.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">På: musen føles direkte. Slå av for spill som styrer kameraet. Snarvei: Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_external_mouse_desktop_summary">På: musen føles direkte. Slå av for spill som styrer kameraet. Snarvei: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Skaper: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Flytt og zoom med tre fingre</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Flytting/zoom med tre fingre er slått av</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Flytting/zoom med tre fingre er slått på</string>
 </resources>
