@@ -75,6 +75,10 @@ internal class FramePacingController(
     private val senderPtsByIndex = SparseLongArray(baseQueueLimit + 1)
     private var observingTimelines = false
     @Volatile private var frameTimes = EMPTY_TIMES
+    @Volatile private var last60HzNs = 0L
+    @Volatile private var waitingForOutput = false
+    private var lastSubmitNs = 0L
+    @Volatile private var lastSubmittedPtsUs = -1L
     @Volatile private var timeline: PreciseSyncTimeline? = null
     private var lastHostCadenceInvalidLogNs = 0L
 
@@ -149,6 +153,9 @@ internal class FramePacingController(
             outputBufferQueue.clear()
             burstQueue?.reset()
             senderPtsByIndex.clear()
+            waitingForOutput = false
+            lastSubmittedPtsUs = -1L
+            last60HzNs = 0L
             timeline = null
         }
         clearHostTargets()
@@ -197,7 +204,7 @@ internal class FramePacingController(
                     }
                 }
                 outputBufferQueue.addLast(bufferIndex)
-                if (frameTimes.isNotEmpty()) LockSupport.unpark(surfaceFlingerThread)
+                if (waitingForOutput || frameTimes.isNotEmpty()) LockSupport.unpark(surfaceFlingerThread)
                 dropped
             }
         } ?: return
@@ -311,6 +318,7 @@ internal class FramePacingController(
                     val frames = data.frameTimelines
                     val period = if (frames.size < 2) 0L else
                         frames[1].expectedPresentationTimeNanos - frames[0].expectedPresentationTimeNanos
+                    last60HzNs = if (period in 16_000_000L..17_000_000L) System.nanoTime() else 0L
                     frameTimes = if (PreciseSyncTimeline.supported(period)) {
                         LongArray(frames.size * 2).also { times ->
                             for (i in frames.indices) {
@@ -398,7 +406,9 @@ internal class FramePacingController(
                     // Keep the legacy clock ready for missing PTS or a display mode switch.
                     surfaceFlingerTargetTime = currentTime
                 } else if (currentTime >= surfaceFlingerTargetTime) {
-                    renderNextFrame(currentTime, vsyncOffsetNs, presentationDeadlineNs)
+                    if (!canWake(currentTime) || currentTime - lastSubmitNs >= surfaceFlingerFrameInterval / 2) {
+                        renderNextFrame(currentTime, vsyncOffsetNs, presentationDeadlineNs)
+                    }
                     updateTargetTime(currentTime)
                 }
 
@@ -406,6 +416,7 @@ internal class FramePacingController(
                 callbacks.onCodecRecoveryCheck(MediaCodecDecoderRenderer.CR_FLAG_CHOREOGRAPHER)
 
                 if (!useTimeline) {
+                    if (waitingForOutput) awaitLateOutput(vsyncOffsetNs, presentationDeadlineNs)
                     waitForNextFrame()
                 } else if (synchronized(outputBufferQueue) { outputBufferQueue.isEmpty() }) {
                     LockSupport.parkNanos(surfaceFlingerFrameInterval)
@@ -426,18 +437,52 @@ internal class FramePacingController(
         return now
     }
 
+    private fun canWake(now: Long): Boolean =
+        PreciseSyncWake.eligible(refreshRate, now, last60HzNs, surfaceFlingerFrameInterval)
+
+    // An empty poll opens one extra submission opportunity without moving the regular grid.
+    private fun awaitLateOutput(offset: Long, deadline: Long) {
+        try {
+            while (waitingForOutput && !stopping && !Thread.currentThread().isInterrupted) {
+                val now = System.nanoTime()
+                if (now >= surfaceFlingerTargetTime || !canWake(now)) return
+                val due = synchronized(outputBufferQueue) { lateOutputDue() }
+                if (due <= now) {
+                    renderNextFrame(now, offset, deadline, late = true)
+                    return
+                }
+                if (due > surfaceFlingerTargetTime) return
+                LockSupport.parkNanos(due - System.nanoTime())
+            }
+        } finally {
+            waitingForOutput = false
+        }
+    }
+
+    // Caller holds outputBufferQueue. An empty queue waits for an offer or the next poll.
+    private fun lateOutputDue(): Long {
+        val index = outputBufferQueue.peekFirst() ?: return surfaceFlingerTargetTime
+        val target = synchronized(hostTargetLock) { hostTargetByIndex.get(index, 0L) }
+        return PreciseSyncWake.due(lastSubmittedPtsUs, senderPtsByIndex.get(index, -1L),
+            target, lastSubmitNs, surfaceFlingerFrameInterval)
+    }
+
     @SuppressLint("DefaultLocale")
     private fun renderNextFrame(
         currentTime: Long, vsyncOffsetNs: Long, presentationDeadlineNs: Long,
-        times: LongArray = EMPTY_TIMES, period: Long = 0L,
+        times: LongArray = EMPTY_TIMES, period: Long = 0L, late: Boolean = false,
     ) {
         var ptsUs = -1L
         val alone: Boolean
         val nextOutputBuffer = synchronized(outputBufferQueue) {
+            // Recheck under the queue lock in case a newer offer trimmed the head.
+            if (late && lateOutputDue() > currentTime) return
             alone = outputBufferQueue.size == 1
             outputBufferQueue.pollFirst().also {
-                if (it == null) burstQueue?.onEmptyPoll(currentTime)
-                else if (observingTimelines) {
+                if (it == null) {
+                    burstQueue?.onEmptyPoll(currentTime)
+                    waitingForOutput = period == 0L && lastSubmittedPtsUs >= 0 && canWake(currentTime)
+                } else if (observingTimelines) {
                     ptsUs = senderPtsByIndex.get(it, -1L)
                     senderPtsByIndex.delete(it)
                 }
@@ -474,7 +519,10 @@ internal class FramePacingController(
                 decoder.releaseOutputBuffer(nextOutputBuffer, false)
                 return
             }
+            val sentAt = if (period == 0L && refreshRate == 60) System.nanoTime() else 0L
             decoder.releaseOutputBuffer(nextOutputBuffer, presentationTimeNs)
+            lastSubmitNs = sentAt
+            lastSubmittedPtsUs = if (sentAt != 0L) ptsUs else -1L
             if (planner != null) {
                 planner.submitted(if (slot > 0L) slot else maxOf(submitTime, presentationTimeNs), ptsUs)
             } else if (timeline != null) {
