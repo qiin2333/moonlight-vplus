@@ -98,14 +98,25 @@ internal fun gameMenuChildDialogOption(
     focusKey = focusKey
 )
 
-internal fun threeFingerPanZoomOption(label: String, checked: Boolean, toggle: Runnable) = GameMenu.MenuOption(
+internal fun threeFingerPanZoomOption(
+    label: String,
+    checked: Boolean,
+    toggle: Runnable,
+    reset: Runnable,
+    resetContentDescription: String
+) = GameMenu.MenuOption(
     label = label,
     isWithGameFocus = false,
     runnable = toggle,
     iconKey = "game_menu_enable_three_finger_pan_zoom",
     isShowIcon = true,
     isKeepDialog = true,
-    inlineControl = GameMenu.InlineControl.Toggle(checked, toggle),
+    inlineControl = GameMenu.InlineControl.ResetToggle(
+        checked = checked,
+        toggleAction = toggle,
+        resetAction = reset,
+        resetContentDescription = resetContentDescription
+    ),
     presentation = GameMenuOptionPresentation.COMPATIBLE_ACTION
 )
 

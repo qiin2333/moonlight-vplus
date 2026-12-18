@@ -442,4 +442,5 @@
     <string name="game_menu_enable_three_finger_pan_zoom">세 손가락 이동 및 확대/축소</string>
     <string name="toast_three_finger_pan_zoom_disabled">세 손가락 이동/확대 축소 꺼짐</string>
     <string name="toast_three_finger_pan_zoom_enabled">세 손가락 이동/확대 축소 켜짐</string>
+    <string name="game_menu_pan_zoom_reset">이동 및 확대/축소 초기화</string>
 </resources>

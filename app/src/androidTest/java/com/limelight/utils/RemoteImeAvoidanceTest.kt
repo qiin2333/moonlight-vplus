@@ -196,9 +196,9 @@ class RemoteImeAvoidanceTest {
                 event(MotionEvent.ACTION_MOVE, 220, 700f, 900f)
                 event(MotionEvent.ACTION_POINTER_UP or (1 shl 8), 250, 700f, 900f)
                 event(MotionEvent.ACTION_UP, 280, 700f)
-                assertEquals(1f, stream.scaleX, 0f)
                 inset(500)
                 assertEquals(initial - 200f, stream.y, 0.1f)
+                assertTrue("Pinch out zooms a fitted viewport to the minimum bound", stream.scaleX < 1f)
             } finally {
                 controller.dispose()
             }

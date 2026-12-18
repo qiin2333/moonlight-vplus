@@ -658,4 +658,5 @@
     <string name="game_menu_enable_three_finger_pan_zoom">Mover y ampliar con tres dedos</string>
     <string name="toast_three_finger_pan_zoom_disabled">Mover/ampliar con tres dedos desactivado</string>
     <string name="toast_three_finger_pan_zoom_enabled">Mover/ampliar con tres dedos activado</string>
+    <string name="game_menu_pan_zoom_reset">Restablecer desplazamiento y zoom</string>
 </resources>

@@ -433,4 +433,5 @@
     <string name="game_menu_enable_three_finger_pan_zoom">Переміщення та масштабування трьома пальцями</string>
     <string name="toast_three_finger_pan_zoom_disabled">Переміщення/масштабування трьома пальцями вимкнено</string>
     <string name="toast_three_finger_pan_zoom_enabled">Переміщення/масштабування трьома пальцями увімкнено</string>
+    <string name="game_menu_pan_zoom_reset">Скинути переміщення та масштабування</string>
 </resources>
