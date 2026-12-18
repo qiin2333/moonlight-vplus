@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.util.Log
 import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
+import com.limelight.binding.input.StylusDeviceClassifier
 import com.limelight.preferences.PreferenceConfiguration
 import java.util.ArrayDeque
 
@@ -51,6 +52,12 @@ class KeyboardAccessibilityService : AccessibilityService() {
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
         if (event.action != KeyEvent.ACTION_DOWN && event.action != KeyEvent.ACTION_UP) return false
+        // 触控笔上下滑（196/197）不在无障碍层拦截或转发，直接放行给窗口：
+        // 事件会继续进入 Game.dispatchKeyEvent -> XiaomiStylusGestureHandler 映射为 PgUp/PgDn，
+        // 避免被当作普通键盘按键转发吞掉或重复发键。真实外接键盘/手柄不受影响。
+        if (StylusDeviceClassifier.isStylusGestureKeyEvent(event, helperConnected = false)) {
+            return false
+        }
         val callback = keyEventCallback
         val mappedKey = if (interceptingEnabled && callback != null) mappedKeyCode(event) else null
         val decision = ownership.dispatch(

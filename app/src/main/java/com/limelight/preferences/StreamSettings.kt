@@ -2888,6 +2888,63 @@ class StreamSettings : ThemedAppCompatActivity() {
             preference.setSummary(summary)
         }
 
+        private fun setupXiaomiStylusGesturePreferences() {
+            findPreference<Preference>("pref_xiaomi_stylus_slide_up_key")?.setOnPreferenceClickListener {
+                val prefs = PreferenceManager.getDefaultSharedPreferences(requireContext())
+                val current = prefs.getInt(
+                    PreferenceConfiguration.XIAOMI_STYLUS_SLIDE_UP_VK_PREF_STRING,
+                    PreferenceConfiguration.DEFAULT_XIAOMI_STYLUS_SLIDE_UP_VK
+                )
+                StylusKeyPickerDialog.show(
+                    requireContext(),
+                    R.string.stylus_key_picker_title_up,
+                    current
+                ) { vk ->
+                    PreferenceManager.getDefaultSharedPreferences(requireContext()).edit {
+                        putInt(PreferenceConfiguration.XIAOMI_STYLUS_SLIDE_UP_VK_PREF_STRING, vk)
+                    }
+                    refreshXiaomiStylusGestureSummaries()
+                }
+                true
+            }
+            findPreference<Preference>("pref_xiaomi_stylus_slide_down_key")?.setOnPreferenceClickListener {
+                val prefs = PreferenceManager.getDefaultSharedPreferences(requireContext())
+                val current = prefs.getInt(
+                    PreferenceConfiguration.XIAOMI_STYLUS_SLIDE_DOWN_VK_PREF_STRING,
+                    PreferenceConfiguration.DEFAULT_XIAOMI_STYLUS_SLIDE_DOWN_VK
+                )
+                StylusKeyPickerDialog.show(
+                    requireContext(),
+                    R.string.stylus_key_picker_title_down,
+                    current
+                ) { vk ->
+                    PreferenceManager.getDefaultSharedPreferences(requireContext()).edit {
+                        putInt(PreferenceConfiguration.XIAOMI_STYLUS_SLIDE_DOWN_VK_PREF_STRING, vk)
+                    }
+                    refreshXiaomiStylusGestureSummaries()
+                }
+                true
+            }
+            refreshXiaomiStylusGestureSummaries()
+        }
+
+        private fun refreshXiaomiStylusGestureSummaries() {
+            if (!isAdded) return
+            val prefs = PreferenceManager.getDefaultSharedPreferences(requireContext())
+            val upVk = prefs.getInt(
+                PreferenceConfiguration.XIAOMI_STYLUS_SLIDE_UP_VK_PREF_STRING,
+                PreferenceConfiguration.DEFAULT_XIAOMI_STYLUS_SLIDE_UP_VK
+            )
+            val downVk = prefs.getInt(
+                PreferenceConfiguration.XIAOMI_STYLUS_SLIDE_DOWN_VK_PREF_STRING,
+                PreferenceConfiguration.DEFAULT_XIAOMI_STYLUS_SLIDE_DOWN_VK
+            )
+            findPreference<Preference>("pref_xiaomi_stylus_slide_up_key")?.summary =
+                getString(R.string.stylus_key_current_summary, StylusKeyNameFormatter.displayName(upVk))
+            findPreference<Preference>("pref_xiaomi_stylus_slide_down_key")?.summary =
+                getString(R.string.stylus_key_current_summary, StylusKeyNameFormatter.displayName(downVk))
+        }
+
         private fun refreshCrownPreferenceSummary() {
             val enabledPreference = findPreference<Preference>("checkbox_show_onscreen_keyboard")
                 ?: return
@@ -3287,6 +3344,7 @@ class StreamSettings : ThemedAppCompatActivity() {
             setupFloatBallSettings()
             setupLegacyBackedModeSelectors()
             setupShizukuKeyboardAuthorization()
+            setupXiaomiStylusGesturePreferences()
 
             // 让所有 ListPreference 在 summary 顶部显示当前选中值，
             // 避免用户必须点开才知道现值。原 summary 作为说明保留在第二行。
@@ -4195,6 +4253,14 @@ class StreamSettings : ThemedAppCompatActivity() {
                 changedKey == PreferenceConfiguration.GAME_RUMBLE_MODE_PREF_STRING
             ) {
                 updateDeviceRumbleVisibility()
+            }
+            if (changedKey == null || changedKey in setOf(
+                    PreferenceConfiguration.XIAOMI_STYLUS_GESTURE_MAP_PREF_STRING,
+                    PreferenceConfiguration.XIAOMI_STYLUS_SLIDE_UP_VK_PREF_STRING,
+                    PreferenceConfiguration.XIAOMI_STYLUS_SLIDE_DOWN_VK_PREF_STRING
+                )
+            ) {
+                refreshXiaomiStylusGestureSummaries()
             }
             if (changedKey == null || changedKey == BackgroundSource.KEY_SOURCE) {
                 updateBackgroundPreferenceVisibility(

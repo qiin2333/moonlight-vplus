@@ -23,6 +23,7 @@
     <string name="settings_section_input_touch">觸控</string>
     <string name="settings_section_input_mouse">滑鼠</string>
     <string name="settings_section_input_keyboard">鍵盤</string>
+    <string name="settings_section_input_stylus">觸控筆手勢</string>
     <string name="settings_section_gamepad_controls">手把操作</string>
     <string name="settings_section_gamepad_players">玩家</string>
     <string name="settings_section_gamepad_motion">體感</string>

@@ -17,6 +17,8 @@ import com.limelight.binding.audio.MicrophoneManager
 import com.limelight.binding.input.ControllerHandler
 import com.limelight.binding.input.GameInputDevice
 import com.limelight.binding.input.KeyboardTranslator
+import com.limelight.binding.input.XiaomiStylusGestureHandler
+import com.limelight.binding.input.XiaomiStylusHelper
 import com.limelight.binding.input.GyroAssistantMode
 import com.limelight.binding.input.StartWheelAction
 import com.limelight.binding.input.StartWheelSnapshot
@@ -177,6 +179,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     var isEventFromAccessibilityService = false
 
     lateinit var controllerHandler: ControllerHandler
+    private var xiaomiStylusHelper: XiaomiStylusHelper? = null
+    private var xiaomiStylusGestureHandler: XiaomiStylusGestureHandler? = null
     lateinit var touchInputHandler: TouchInputHandler
     var virtualController: VirtualController? = null
     lateinit var panZoomHandler: PanZoomHandler
@@ -525,6 +529,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             PreferenceConfiguration.isExternalDisplayEnabled(this)
         )
         prefConfig = PreferenceConfiguration.readPreferences(this, initialTargetDisplay)
+        val stylusHelper = XiaomiStylusHelper(this)
+        xiaomiStylusHelper = stylusHelper
+        xiaomiStylusGestureHandler = XiaomiStylusGestureHandler(this, stylusHelper)
         val committedDisplaySettings = if (displaySettingsCommitted) DisplayReconnectSettings.capture(prefConfig) else null
         orientationManager = OrientationManager(
             this,
@@ -1812,6 +1819,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                 externalMouseSelected = latest.enableNativeMousePointer
             )
             prefConfig.nativeTouchFingersToToggleKeyboard = latest.nativeTouchFingersToToggleKeyboard
+            prefConfig.enableXiaomiStylusGestureMap = latest.enableXiaomiStylusGestureMap
+            prefConfig.xiaomiStylusSlideUpVk = latest.xiaomiStylusSlideUpVk
+            prefConfig.xiaomiStylusSlideDownVk = latest.xiaomiStylusSlideDownVk
         }
         usbForeground = true
         withUsbForwarding { it.startForeground() }
@@ -1832,6 +1842,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             if (connected) audioVibrationService?.resumeAfterForeground()
         }
         streamInForeground = true
+        updateXiaomiStylusBinding()
         updateControllerWindowFocus()
         hostUnlockController?.onStreamForegroundChanged(true)
         Dialog.setVisibilityListener { updateKeyboardInterception() }
@@ -2235,6 +2246,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     override fun onDestroy() {
         destroying = true
+        xiaomiStylusGestureHandler?.releaseAll()
+        xiaomiStylusHelper?.unbind()
         suspendAbsoluteMouseLock()
         crownInputDialog?.dismiss()
         endStartWheelDisconnect(disconnect = false)
@@ -2326,6 +2339,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             floatBallHandler.suppress()
         }
         streamInForeground = false
+        xiaomiStylusGestureHandler?.releaseAll()
+        xiaomiStylusHelper?.unbind()
         hostUnlockController?.onStreamForegroundChanged(false)
         Dialog.setVisibilityListener(null)
         updateKeyboardInterception()
@@ -2763,6 +2778,23 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private fun isCrownNavigationKey(keyCode: Int): Boolean = when (keyCode) {
         in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_TAB -> crownConfigHasFocus
         else -> false
+    }
+
+    private fun updateXiaomiStylusBinding() {
+        if (!::prefConfig.isInitialized) return
+        val helper = xiaomiStylusHelper ?: return
+        if (streamInForeground && prefConfig.enableXiaomiStylusGestureMap) {
+            helper.bind()
+        } else {
+            helper.unbind()
+        }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (::prefConfig.isInitialized && streamInForeground && !hasLocalInputOverlay()) {
+            if (xiaomiStylusGestureHandler?.handleKeyEvent(event) == true) return true
+        }
+        return super.dispatchKeyEvent(event)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
