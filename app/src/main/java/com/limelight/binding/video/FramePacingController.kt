@@ -59,13 +59,9 @@ internal class FramePacingController(
     private val preciseHostCadenceClock =
         HostCadenceClock(cushionMul = 0.5, cushionFloorNs = 0L, enableDebugStats = BuildConfig.DEBUG)
 
-    // 旁挂 host-cadence step1 目标(纳秒,本地单调钟)通道，键为 bufferIndex；不改 outputBufferQueue 的 Int 类型，
-    // 故 BALANCED/EXPERIMENTAL 路径零影响。仅 PRECISE_SYNC 时填充，poll/丢弃/清空时同步移除，无泄漏。
-    // 关键：step1 时钟在"帧到达时"(offerOutputBuffer, 解码回调线程)采样，避免把 pacing 排队抖动注入 instOffset；
-    // loop 出队时只做 step2 的 vsync snap。时钟因此仅被到达线程单线程访问，无需线程安全。
+    // Buffer indices can be reused after resume. Enqueue, trim and consume both
+    // timestamps with their owning index under outputBufferQueue.
     private val hostTargetByIndex = SparseLongArray(baseQueueLimit + 1)
-    private val hostTargetLock = Any()
-    // Guard sender metadata with the queue. Only the pacing thread mutates the slot plan.
     private val senderPtsByIndex = SparseLongArray(baseQueueLimit + 1)
     private var observingTimelines = false
     @Volatile private var frameTimelines = FrameTimelines()
@@ -148,6 +144,7 @@ internal class FramePacingController(
         synchronized(outputBufferQueue) {
             outputBufferQueue.clear()
             burstQueue?.reset()
+            hostTargetByIndex.clear()
             senderPtsByIndex.clear()
             waitingForOutput = false
             lastSubmittedPtsUs = -1L
@@ -155,7 +152,6 @@ internal class FramePacingController(
             pacingStats.discontinuity()
             timeline = null
         }
-        clearHostTargets()
     }
 
     /**
@@ -167,18 +163,12 @@ internal class FramePacingController(
      */
     fun offerOutputBuffer(bufferIndex: Int, senderPtsUs: Long, pacingPtsUs: Long) {
         val decoder = videoDecoder
-        if (pacingPtsUs >= 0 &&
-            prefs.framePacing == PreferenceConfiguration.FRAME_PACING_PRECISE_SYNC
-        ) {
-            // step1: 帧到达即用 host-PI 去抖时钟算目标(时钟内部采样 nowNs=到达时刻)
-            val targetNs =
-                preciseHostCadenceClock.presentTimeNs(pacingPtsUs, effectiveFrameIntervalNs())
-            synchronized(hostTargetLock) {
-                hostTargetByIndex.put(bufferIndex, targetNs)
-            }
-        }
+        // Sample at arrival, before queue contention can skew the host clock.
+        val targetNs = if (pacingPtsUs >= 0 && isHostCadencePreciseSyncActive()) {
+            preciseHostCadenceClock.presentTimeNs(pacingPtsUs, effectiveFrameIntervalNs())
+        } else Long.MIN_VALUE
         val discardedBuffers = synchronized(outputBufferQueue) {
-            if (stopping) {
+            if (stopping || decoder !== videoDecoder) {
                 intArrayOf(bufferIndex)
             } else {
                 // Count, trim and enqueue against the same depth the policy observed.
@@ -187,12 +177,18 @@ internal class FramePacingController(
                 ) ?: baseQueueLimit
                 val count = outputBufferQueue.size + 1 - limit
                 val dropped = if (count > 0) IntArray(count) { outputBufferQueue.removeFirst() } else null
-                if (dropped != null) queueDrops += dropped.size
-                if (Build.VERSION.SDK_INT >= 33 && isHostCadencePreciseSyncActive() &&
-                    (refreshRate == 60 || refreshRate == 120)
-                ) {
-                    dropped?.forEach { senderPtsByIndex.delete(it) }
-                    if (senderPtsUs >= 0 && pacingPtsUs >= 0) {
+                if (dropped != null) {
+                    queueDrops += dropped.size
+                    for (index in dropped) {
+                        hostTargetByIndex.delete(index)
+                        senderPtsByIndex.delete(index)
+                    }
+                }
+                if (targetNs != Long.MIN_VALUE) {
+                    hostTargetByIndex.put(bufferIndex, targetNs)
+                    if (Build.VERSION.SDK_INT >= 33 && senderPtsUs >= 0 &&
+                        (refreshRate == 60 || refreshRate == 120)
+                    ) {
                         senderPtsByIndex.put(bufferIndex, senderPtsUs)
                         if (!observingTimelines) {
                             observingTimelines = true
@@ -206,7 +202,6 @@ internal class FramePacingController(
             }
         } ?: return
         for (dropped in discardedBuffers) {
-            takeHostTarget(dropped)
             try {
                 decoder?.releaseOutputBuffer(dropped, false)
             } catch (_: IllegalStateException) {
@@ -476,7 +471,7 @@ internal class FramePacingController(
     // Caller holds outputBufferQueue. An empty queue waits for an offer or the next poll.
     private fun lateOutputDue(): Long {
         val index = outputBufferQueue.peekFirst() ?: return surfaceFlingerTargetTime
-        val target = synchronized(hostTargetLock) { hostTargetByIndex.get(index, 0L) }
+        val target = hostTargetByIndex.get(index, 0L)
         return PreciseSyncWake.due(lastSubmittedPtsUs, senderPtsByIndex.get(index, -1L),
             target, lastSubmitNs, surfaceFlingerFrameInterval)
     }
@@ -486,6 +481,7 @@ internal class FramePacingController(
         currentTime: Long, vsyncOffsetNs: Long, presentationDeadlineNs: Long,
         times: LongArray = EMPTY_TIMES, period: Long = 0L, late: Boolean = false,
     ) {
+        var hostTargetNs = Long.MIN_VALUE
         var ptsUs = -1L
         val alone: Boolean
         val decoder: MediaCodec
@@ -502,9 +498,13 @@ internal class FramePacingController(
                 if (it == null) {
                     burstQueue?.onEmptyPoll(currentTime)
                     waitingForOutput = period == 0L && lastSubmittedPtsUs >= 0 && canWake(currentTime)
-                } else if (observingTimelines) {
-                    ptsUs = senderPtsByIndex.get(it, -1L)
-                    senderPtsByIndex.delete(it)
+                } else if (it >= 0) {
+                    hostTargetNs = hostTargetByIndex.get(it, Long.MIN_VALUE)
+                    hostTargetByIndex.delete(it)
+                    if (observingTimelines) {
+                        ptsUs = senderPtsByIndex.get(it, -1L)
+                        senderPtsByIndex.delete(it)
+                    }
                 }
             }
         }
@@ -513,7 +513,6 @@ internal class FramePacingController(
             return
         }
         if (nextOutputBuffer < 0) return // shutdown sentinel
-        val hostTargetNs = takeHostTarget(nextOutputBuffer)
         try {
             val planner = if (period > 0L && ptsUs >= 0 && hostTargetNs > 0L) {
                 timeline ?: PreciseSyncTimeline(refreshRate).also { timeline = it }
@@ -604,7 +603,7 @@ internal class FramePacingController(
 
     private fun resetInvalidHostCadence(message: String) {
         preciseHostCadenceClock.reset()
-        clearHostTargets()
+        synchronized(outputBufferQueue) { hostTargetByIndex.clear() }
 
         val nowNs = System.nanoTime()
         if (nowNs - lastHostCadenceInvalidLogNs >= HOST_CADENCE_INVALID_LOG_INTERVAL_NS) {
@@ -729,17 +728,4 @@ internal class FramePacingController(
 
         private val PERIOD = 600L
     }
-
-    private fun takeHostTarget(bufferIndex: Int): Long = synchronized(hostTargetLock) {
-        val targetNs = hostTargetByIndex.get(bufferIndex, Long.MIN_VALUE)
-        hostTargetByIndex.delete(bufferIndex)
-        targetNs
-    }
-
-    private fun clearHostTargets() {
-        synchronized(hostTargetLock) {
-            hostTargetByIndex.clear()
-        }
-    }
-
 }
