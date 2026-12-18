@@ -957,9 +957,12 @@ private fun TouchModeSensitivityControl(
     onSliderGesture: (Boolean) -> Unit
 ) {
     val touchpad = state.touchpadSensitivity.pointer.applicable
-    val parameters = if (touchpad) TouchpadPresetField.entries.map { field ->
+    val cameraDrag = state.touchpadSensitivity.cameraDrag
+    val parameters = if (touchpad) TouchpadPresetField.entries.filter { field ->
+        !cameraDrag || field == TouchpadPresetField.SENSITIVITY
+    }.map { field ->
         SensitivityParameter(
-            field.label,
+            if (cameraDrag) R.string.game_menu_mouse_camera_speed else field.label,
             if (field == TouchpadPresetField.SENSITIVITY) state.touchpadSensitivity.pointer.percent
                 else state.touchpadSensitivity.scrollPercent,
             1, field.max, { callbacks.onTouchpadSensitivity(field, it) },

@@ -3,13 +3,16 @@ package com.limelight.binding.input.touch
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import android.view.ViewConfiguration
 import com.limelight.nvstream.NvConnection
 import com.limelight.nvstream.input.MouseButtonPacket
 
 class AbsoluteTouchContext(
     private val conn: NvConnection,
     private val actionIndex: Int,
-    private var targetView: View
+    private var targetView: View,
+    private val isCameraDragEnabled: () -> Boolean,
+    private val cameraSensitivity: () -> Double
 ) : TouchContext {
     private var lastTouchDownX = 0
     private var lastTouchDownY = 0
@@ -22,6 +25,9 @@ class AbsoluteTouchContext(
     private var cancelled = false
     private var confirmedLongPress = false
     private var confirmedTap = false
+    private var cameraDragEnabled = false
+    private var pendingCameraClick = false
+    private val cameraDrag = MouseCameraDragGesture()
 
     private val handler: Handler = Handler(Looper.getMainLooper())
 
@@ -31,7 +37,10 @@ class AbsoluteTouchContext(
 
         // Switch from a left click to a right click after a long press
         confirmedLongPress = true
-        if (confirmedTap) {
+        if (cameraDragEnabled) {
+            releaseCameraClick()
+            positionForClick()
+        } else if (confirmedTap) {
             conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT)
         }
         conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_RIGHT)
@@ -43,6 +52,7 @@ class AbsoluteTouchContext(
     }
 
     private val leftButtonUpRunnable = Runnable {
+        pendingCameraClick = false
         conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT)
     }
 
@@ -67,7 +77,13 @@ class AbsoluteTouchContext(
         confirmedLongPress = false
 
         if (actionIndex == 0) {
-            startTapDownTimer()
+            cameraDragEnabled = isCameraDragEnabled()
+            if (cameraDragEnabled) {
+                val touchSlop = ViewConfiguration.get(targetView.context).scaledTouchSlop
+                cameraDrag.start(eventX, eventY, touchSlop.toDouble())
+            } else {
+                startTapDownTimer()
+            }
             startLongPressTimer()
         }
 
@@ -97,14 +113,23 @@ class AbsoluteTouchContext(
             cancelLongPressTimer()
             cancelTapDownTimer()
 
+            if (cameraDrag.finish()) {
+                conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT)
+                confirmedLongPress = false
+                lastTouchUpTime = 0
+                return
+            }
             if (confirmedLongPress) {
                 conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT)
+                if (cameraDragEnabled) confirmedLongPress = false
             } else if (confirmedTap) {
                 conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT)
             } else {
+                if (cameraDragEnabled) releaseCameraClick()
                 tapConfirmed()
 
                 handler.removeCallbacks(leftButtonUpRunnable)
+                pendingCameraClick = cameraDragEnabled
                 handler.postDelayed(leftButtonUpRunnable, 100)
             }
         }
@@ -141,8 +166,19 @@ class AbsoluteTouchContext(
 
         confirmedTap = true
         cancelTapDownTimer()
+        positionForClick()
+        conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_LEFT)
+    }
 
-        if (lastTouchDownTime - lastTouchUpTime > DOUBLE_TAP_TIME_THRESHOLD ||
+    private fun releaseCameraClick() {
+        if (!pendingCameraClick) return
+        handler.removeCallbacks(leftButtonUpRunnable)
+        leftButtonUpRunnable.run()
+    }
+
+    private fun positionForClick() {
+        if (lastTouchUpTime == 0L && cameraDragEnabled ||
+            lastTouchDownTime - lastTouchUpTime > DOUBLE_TAP_TIME_THRESHOLD ||
             distanceExceeds(
                 lastTouchDownX - lastTouchUpX,
                 lastTouchDownY - lastTouchUpY,
@@ -151,14 +187,24 @@ class AbsoluteTouchContext(
         ) {
             updatePosition(lastTouchDownX, lastTouchDownY)
         }
-        conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_LEFT)
     }
 
     override fun touchMoveEvent(eventX: Int, eventY: Int, eventTime: Long): Boolean {
         if (cancelled) {
             return true
         }
-        if (actionIndex == 0) {
+        if (actionIndex == 0 && cameraDragEnabled) {
+            cameraDrag.move(eventX, eventY, cameraSensitivity())?.let { motion ->
+                if (motion.started) {
+                    cancelLongPressTimer()
+                    releaseCameraClick()
+                    if (!confirmedLongPress) conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_RIGHT)
+                }
+                if (motion.dx.toInt() != 0 || motion.dy.toInt() != 0) {
+                    conn.sendMouseMove(motion.dx, motion.dy)
+                }
+            }
+        } else if (actionIndex == 0) {
             if (distanceExceeds(
                     eventX - lastTouchDownX, eventY - lastTouchDownY,
                     LONG_PRESS_DISTANCE_THRESHOLD.toDouble()
@@ -190,7 +236,13 @@ class AbsoluteTouchContext(
         cancelLongPressTimer()
         cancelTapDownTimer()
 
-        if (confirmedLongPress) {
+        if (cameraDragEnabled) {
+            if (cameraDrag.finish() || confirmedLongPress) {
+                conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT)
+            }
+            confirmedLongPress = false
+            releaseCameraClick()
+        } else if (confirmedLongPress) {
             conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT)
         } else if (confirmedTap) {
             conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT)
