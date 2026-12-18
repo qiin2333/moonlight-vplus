@@ -13,6 +13,9 @@ import android.view.ViewConfiguration
 import android.widget.Toast
 import androidx.annotation.RequiresApi
 import com.limelight.binding.input.DesktopMousePosition
+import com.limelight.binding.input.StylusInterceptResult
+import com.limelight.binding.input.StylusMappingController
+import com.limelight.binding.input.StylusMappingMode
 import com.limelight.binding.input.touch.AbsoluteTouchContext
 import com.limelight.binding.input.touch.EnhancedTouchGestureRouteOwner
 import com.limelight.binding.input.touch.NativeTouchContext
@@ -186,13 +189,43 @@ class TouchInputHandler(private val game: Game) {
     )
     private val screenDs5ClickHandler = Handler(Looper.getMainLooper())
     private var screenDs5ClickReleaseCallback: Runnable? = null
+    private val stylusMappingController: StylusMappingController by lazy {
+        StylusMappingController(game, this)
+    }
     // ---- 公共入口 ----
+
+    /** Stylus mapping mode is applied live without reconnecting. */
+    fun setStylusMappingMode(mode: StylusMappingMode) {
+        stylusMappingController.setMode(mode)
+    }
+
+    /** Cancel any active stylus timers/buttons/contacts on focus loss, menus and lifecycle pause. */
+    fun releaseStylusMapping(reason: String) {
+        stylusMappingController.releaseAll(reason)
+    }
 
     @RequiresApi(Build.VERSION_CODES.O)
     fun handleMotionEvent(view: View?, event: MotionEvent): Boolean {
         if (threeFingerPanZoom.handleOwnedEvent(event)) return true
         if (!game.grabbedInput) return threeFingerPanZoom.isDrainingSequence(event)
 
+        when (val intercept = stylusMappingController.handleMotionEvent(view, event)) {
+            StylusInterceptResult.NotApplicable -> {}
+            StylusInterceptResult.Consumed -> return true
+            is StylusInterceptResult.FingerOnly -> {
+                return try {
+                    handleMotionEventCore(view, intercept.event)
+                    true
+                } finally {
+                    intercept.event.recycle()
+                }
+            }
+        }
+        return handleMotionEventCore(view, event)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun handleMotionEventCore(view: View?, event: MotionEvent): Boolean {
         val eventSource = event.source
         val hasStylusTool = eventHasStylusTool(event)
 
@@ -996,7 +1029,7 @@ class TouchInputHandler(private val game: Game) {
         return getStreamViewRelativeNormalizedXY(view, rawX, rawY)
     }
 
-    private fun getStreamViewRelativeNormalizedXY(view: View?, rawX: Float, rawY: Float): FloatArray {
+    internal fun getStreamViewRelativeNormalizedXY(view: View?, rawX: Float, rawY: Float): FloatArray {
         val activeStreamView = game.activeStreamView ?: return floatArrayOf(0f, 0f)
 
         if (game.externalDisplayManager != null && game.externalDisplayManager?.isUsingExternalDisplay() == true) {
@@ -1019,7 +1052,13 @@ class TouchInputHandler(private val game: Game) {
         )
     }
 
-    private fun getStreamViewNormalizedContactArea(event: MotionEvent, pointerIndex: Int): FloatArray {
+    internal fun getStreamViewRelativeNormalizedXYForPointer(view: View?, event: MotionEvent, pointerIndex: Int): FloatArray =
+        getStreamViewRelativeNormalizedXY(view, event, pointerIndex)
+
+    internal fun getRotationDegreesForPointer(event: MotionEvent, pointerIndex: Int): Short =
+        TouchInputHandler.getRotationDegrees(event, pointerIndex)
+
+    internal fun getStreamViewNormalizedContactArea(event: MotionEvent, pointerIndex: Int): FloatArray {
         val orientation = if (event.device == null || event.device.getMotionRange(MotionEvent.AXIS_ORIENTATION, event.source) == null) {
             (Math.PI / 4).toFloat()
         } else {
@@ -1877,6 +1916,7 @@ class TouchInputHandler(private val game: Game) {
         }
         touchContextMap = if (!prefConfig.touchscreenTrackpad) absoluteTouchContextMap else relativeTouchContextMap
         game.touchpadInputSettings.apply()
+        stylusMappingController.resetForConnection(prefConfig.stylusMappingMode)
     }
 
     companion object {
@@ -1914,15 +1954,15 @@ class TouchInputHandler(private val game: Game) {
             }
         }
 
-        private fun getRotationDegrees(event: MotionEvent, pointerIndex: Int): Short {
-            val dev = event.device
-            if (dev?.getMotionRange(MotionEvent.AXIS_ORIENTATION, event.source) != null) {
-                var rotationDegrees = Math.toDegrees(event.getOrientation(pointerIndex).toDouble()).toInt().toShort()
-                if (rotationDegrees < 0) rotationDegrees = (rotationDegrees + 360).toShort()
-                return rotationDegrees
-            }
-            return MoonBridge.LI_ROT_UNKNOWN
+    internal fun getRotationDegrees(event: MotionEvent, pointerIndex: Int): Short {
+        val dev = event.device
+        if (dev?.getMotionRange(MotionEvent.AXIS_ORIENTATION, event.source) != null) {
+            var rotationDegrees = Math.toDegrees(event.getOrientation(pointerIndex).toDouble()).toInt().toShort()
+            if (rotationDegrees < 0) rotationDegrees = (rotationDegrees + 360).toShort()
+            return rotationDegrees
         }
+        return MoonBridge.LI_ROT_UNKNOWN
+    }
 
         private fun polarToCartesian(r: Float, theta: Float): FloatArray =
             floatArrayOf((r * cos(theta)), (r * sin(theta)))
