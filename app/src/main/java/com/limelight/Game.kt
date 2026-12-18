@@ -2978,6 +2978,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         conn?.let(::adoptResumedApp)
         setMetaKeyCaptureState(grabbedInput)
         orientationManager.connected = true
+        orientationManager.onConnectionEstablished()
         updatePipAutoEnter()
         return true
     }
