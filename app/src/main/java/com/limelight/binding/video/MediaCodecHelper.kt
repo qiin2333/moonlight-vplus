@@ -658,6 +658,7 @@ object MediaCodecHelper {
                     setNewOption = true
                 }
                 StandardLowLatencyPolicy.isXringDecoder(decoderName) &&
+                    mimeType?.equals("video/dolby-vision", ignoreCase = true) != true &&
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> if (tryNumber < 4) {
                     videoFormat.setFloat(MediaFormat.KEY_OPERATING_RATE, Short.MAX_VALUE.toFloat())
                     applyXringVendorParams(videoFormat)
