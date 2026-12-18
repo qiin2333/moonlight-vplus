@@ -109,8 +109,6 @@ class MediaCodecDecoderRenderer(
     @Volatile
     private var dolbyVisionRoutingActive = false
     private val loggedVendorParamsKeys = HashSet<String>()
-    @Volatile
-    private var lastConfigureFailureReason: String? = null
     private var rendererThread: Thread? = null
     private var needsSpsBitstreamFixup = false
     private var isExynos4 = false
@@ -1230,9 +1228,8 @@ class MediaCodecDecoderRenderer(
         }
     }
 
-    private fun applyStandardLowLatencyOptions(
+    private fun applyXringStandardLowLatencyOptions(
         format: MediaFormat,
-        decoderInfo: MediaCodecInfo,
         streamFps: Float,
         preserveExistingMaxOperatingRate: Boolean,
     ) {
@@ -1249,117 +1246,119 @@ class MediaCodecDecoderRenderer(
         }
     }
 
-    private fun tryConfigureWithLowLatencyFallback(
+    private fun configureXringDecoderWithFallback(
         decoderInfo: MediaCodecInfo,
         mimeType: String,
-        attemptFormat: MediaFormat,
-        tryNumber: Int,
-        hdr10PlusModeSelected: Boolean,
+        configuration: DecoderConfigurationSnapshot,
+        inputSizeOverride: Int?,
+        profile: Int?,
+        configuringHdr10Plus: Boolean,
         isLastOuterAttempt: Boolean,
         throwOnCodecError: Boolean,
-    ): Pair<Boolean, Boolean> {
+    ): Boolean {
         val advertisedLowLatency = MediaCodecHelper.decoderSupportsAndroidRLowLatency(
             decoderInfo,
             mimeType,
             logIfSupported = false,
         )
-        val xringCompat = StandardLowLatencyPolicy.isXringDecoder(decoderInfo.name)
-        val standardLowLatencyEligible = StandardLowLatencyPolicy.isEligible(
-            sdkInt = Build.VERSION.SDK_INT,
-            decoderName = decoderInfo.name,
-            mimeType = mimeType,
-            hevcLowLatencyMode = prefs.hevcLowLatencyMode,
-        )
-        val stage = StandardLowLatencyPolicy.stageForAttempt(standardLowLatencyEligible, tryNumber)
         val streamFps = (if (refreshRate > 0) refreshRate else prefs.fps).coerceAtLeast(1).toFloat()
+        val hdr10PlusModeSelected = HdrModePolicy.isHdr10PlusMode(prefs.hdrMode)
 
-        val legacyMoreAttempts = when (stage) {
-            StandardLowLatencyPolicy.ConfigureStage.EXTRA_AND_STANDARD -> {
-                MediaCodecHelper.setDecoderLowLatencyOptions(
-                    attemptFormat,
-                    decoderInfo,
-                    0,
-                    prefs.forceMtkMaxOperatingRate,
+        return StandardLowLatencyPolicy.configureWithFallback(
+            maxAttempts = MAX_DECODER_CONFIGURATION_TRIES,
+            attemptStage = { stage, isFinalAttempt ->
+                LimeLog.info(
+                    "Decoder configuration try: profile=${hdrProfileSelector.profileName(mimeType, profile)} " +
+                        "stage=$stage"
+                )
+                val attemptFormat = createBaseMediaFormat(
                     mimeType,
-                    prefs.hevcLowLatencyMode,
-                    hdr10PlusModeSelected = hdr10PlusModeSelected,
+                    inputSizeOverride,
+                    configuration,
                 )
-                applyStandardLowLatencyOptions(
-                    attemptFormat,
-                    decoderInfo,
-                    streamFps,
-                    preserveExistingMaxOperatingRate = true,
-                )
-                true
-            }
-            StandardLowLatencyPolicy.ConfigureStage.STANDARD_ONLY -> {
-                applyStandardLowLatencyOptions(
-                    attemptFormat,
-                    decoderInfo,
-                    streamFps,
-                    preserveExistingMaxOperatingRate = false,
-                )
-                true
-            }
-            StandardLowLatencyPolicy.ConfigureStage.DEFAULT_NO_LOW_LATENCY -> false
-            StandardLowLatencyPolicy.ConfigureStage.LEGACY_LADDER ->
-                MediaCodecHelper.setDecoderLowLatencyOptions(
-                    attemptFormat,
-                    decoderInfo,
-                    tryNumber,
-                    prefs.forceMtkMaxOperatingRate,
-                    mimeType,
-                    prefs.hevcLowLatencyMode,
-                    hdr10PlusModeSelected = hdr10PlusModeSelected,
-                )
-        }
+                if (profile != null) {
+                    attemptFormat.setInteger(MediaFormat.KEY_PROFILE, profile)
+                }
+                hdr10PlusOutputObserver.beginCodecConfiguration(configuringHdr10Plus)
 
-        val lowLatencyRequested = attemptFormat.containsKey("low-latency") &&
-            runCatching { attemptFormat.getInteger("low-latency") == 1 }.getOrDefault(false)
-        LimeLog.info(
-            "Low-latency config: decoder=${decoderInfo.name}, mime=$mimeType, stage=$stage, " +
-                "FEATURE_LowLatency advertised=$advertisedLowLatency, xringCompat=$xringCompat, " +
-                "KEY_LOW_LATENCY requested=$lowLatencyRequested, " +
-                "KEY_PRIORITY=${if (attemptFormat.containsKey(MediaFormat.KEY_PRIORITY)) runCatching { attemptFormat.getInteger(MediaFormat.KEY_PRIORITY) }.getOrNull() else "unset"}, " +
-                "KEY_OPERATING_RATE=${operatingRateSummary(attemptFormat)}"
+                when (stage) {
+                    StandardLowLatencyPolicy.ConfigureStage.EXTRA_AND_STANDARD -> {
+                        MediaCodecHelper.setDecoderLowLatencyOptions(
+                            attemptFormat,
+                            decoderInfo,
+                            0,
+                            prefs.forceMtkMaxOperatingRate,
+                            mimeType,
+                            prefs.hevcLowLatencyMode,
+                            hdr10PlusModeSelected = hdr10PlusModeSelected,
+                        )
+                        applyXringStandardLowLatencyOptions(
+                            attemptFormat,
+                            streamFps,
+                            preserveExistingMaxOperatingRate = true,
+                        )
+                    }
+                    StandardLowLatencyPolicy.ConfigureStage.STANDARD_ONLY -> {
+                        applyXringStandardLowLatencyOptions(
+                            attemptFormat,
+                            streamFps,
+                            preserveExistingMaxOperatingRate = false,
+                        )
+                    }
+                    StandardLowLatencyPolicy.ConfigureStage.DEFAULT_NO_LOW_LATENCY,
+                    StandardLowLatencyPolicy.ConfigureStage.LEGACY_LADDER -> Unit
+                }
+
+                val lowLatencyRequested = attemptFormat.containsKey("low-latency") &&
+                    runCatching { attemptFormat.getInteger("low-latency") == 1 }.getOrDefault(false)
+                LimeLog.info(
+                    "Low-latency config: decoder=${decoderInfo.name}, mime=$mimeType, stage=$stage, " +
+                        "FEATURE_LowLatency advertised=$advertisedLowLatency, xringCompat=true, " +
+                        "KEY_LOW_LATENCY requested=$lowLatencyRequested, " +
+                        "KEY_PRIORITY=${if (attemptFormat.containsKey(MediaFormat.KEY_PRIORITY)) runCatching { attemptFormat.getInteger(MediaFormat.KEY_PRIORITY) }.getOrNull() else "unset"}, " +
+                        "KEY_OPERATING_RATE=${operatingRateSummary(attemptFormat)}"
+                )
+
+                var failureReason: String? = null
+                val configured = tryConfigureDecoder(
+                    selectedDecoderInfo = decoderInfo,
+                    format = attemptFormat,
+                    throwOnCodecError = isFinalAttempt && isLastOuterAttempt && throwOnCodecError,
+                    stageLabel = stage.name,
+                    onCodecCreated = { codec ->
+                        logSupportedVendorParametersOnce(codec, decoderInfo.name, mimeType)
+                    },
+                    onFailure = { reason -> failureReason = reason },
+                )
+                if (!configured) {
+                    hdr10PlusOutputObserver.beginCodecConfiguration(false)
+                }
+                StandardLowLatencyPolicy.ConfigureAttempt(configured, failureReason)
+            },
+            onFallback = { from, to, reason ->
+                LimeLog.warning(
+                    "Low-latency configure fallback: decoder=${decoderInfo.name}, mime=$mimeType, " +
+                        "$from -> $to, reason=${reason ?: "configure failed"}"
+                )
+            },
         )
-
-        val hasMoreAttempts = StandardLowLatencyPolicy.hasMoreStages(
-            standardLowLatencyEligible,
-            stage,
-            legacyMoreAttempts,
-        ) && tryNumber < MAX_DECODER_CONFIGURATION_TRIES - 1
-
-        val configured = tryConfigureDecoder(
-            decoderInfo,
-            attemptFormat,
-            !hasMoreAttempts && isLastOuterAttempt && throwOnCodecError,
-            stage.name,
-        )
-        if (!configured && hasMoreAttempts) {
-            val nextStage = StandardLowLatencyPolicy.stageForAttempt(standardLowLatencyEligible, tryNumber + 1)
-            LimeLog.warning(
-                "Low-latency configure fallback: decoder=${decoderInfo.name}, mime=$mimeType, " +
-                    "$stage -> $nextStage, reason=${lastConfigureFailureReason ?: "configure failed"}"
-            )
-        }
-        return configured to hasMoreAttempts
     }
 
     private fun tryConfigureDecoder(
         selectedDecoderInfo: MediaCodecInfo,
         format: MediaFormat,
         throwOnCodecError: Boolean,
-        stageLabel: String = "DEFAULT",
+        stageLabel: String? = null,
+        onCodecCreated: ((MediaCodec) -> Unit)? = null,
+        onFailure: ((String) -> Unit)? = null,
     ): Boolean {
         var configured = false
         dolbyVisionRoutingActive = false
-        lastConfigureFailureReason = null
         val mimeType = format.getString(MediaFormat.KEY_MIME)
         try {
             val codec = MediaCodec.createByCodecName(selectedDecoderInfo.name)
             videoDecoder = codec
-            logSupportedVendorParametersOnce(codec, selectedDecoderInfo.name, mimeType)
+            onCodecCreated?.invoke(codec)
 
             // Async callback must be set before configure()
             setupAsyncCallback()
@@ -1369,25 +1368,37 @@ class MediaCodecDecoderRenderer(
                 isDolbyVisionMime(mimeType) &&
                     format.containsKey(DV_COLOR_MODE_KEY) &&
                     format.getInteger(DV_COLOR_MODE_KEY) == 1
-            LimeLog.info("Using codec " + selectedDecoderInfo.name + " for hardware decoding " + mimeType + " (stage=$stageLabel)")
+            LimeLog.info(
+                "Using codec " + selectedDecoderInfo.name + " for hardware decoding " + mimeType +
+                    if (stageLabel != null) " (stage=$stageLabel)" else ""
+            )
             configured = true
         } catch (e: IllegalArgumentException) {
-            lastConfigureFailureReason = "${e.javaClass.simpleName}: ${e.message ?: "invalid argument"}"
-            LimeLog.warning("Decoder configure failed [${selectedDecoderInfo.name} / $mimeType / $stageLabel]: $lastConfigureFailureReason")
+            val reason = "${e.javaClass.simpleName}: ${e.message ?: "invalid argument"}"
+            onFailure?.invoke(reason)
+            if (stageLabel != null) {
+                LimeLog.warning("Decoder configure failed [${selectedDecoderInfo.name} / $mimeType / $stageLabel]: $reason")
+            }
             e.printStackTrace()
             if (throwOnCodecError) {
                 throw e
             }
         } catch (e: IllegalStateException) {
-            lastConfigureFailureReason = "${e.javaClass.simpleName}: ${e.message ?: "illegal state"}"
-            LimeLog.warning("Decoder configure failed [${selectedDecoderInfo.name} / $mimeType / $stageLabel]: $lastConfigureFailureReason")
+            val reason = "${e.javaClass.simpleName}: ${e.message ?: "illegal state"}"
+            onFailure?.invoke(reason)
+            if (stageLabel != null) {
+                LimeLog.warning("Decoder configure failed [${selectedDecoderInfo.name} / $mimeType / $stageLabel]: $reason")
+            }
             e.printStackTrace()
             if (throwOnCodecError) {
                 throw e
             }
         } catch (e: IOException) {
-            lastConfigureFailureReason = "${e.javaClass.simpleName}: ${e.message ?: "I/O error"}"
-            LimeLog.warning("Decoder configure failed [${selectedDecoderInfo.name} / $mimeType / $stageLabel]: $lastConfigureFailureReason")
+            val reason = "${e.javaClass.simpleName}: ${e.message ?: "I/O error"}"
+            onFailure?.invoke(reason)
+            if (stageLabel != null) {
+                LimeLog.warning("Decoder configure failed [${selectedDecoderInfo.name} / $mimeType / $stageLabel]: $reason")
+            }
             e.printStackTrace()
             if (throwOnCodecError) {
                 throw IllegalStateException(e)
@@ -1476,22 +1487,24 @@ class MediaCodecDecoderRenderer(
                     attemptFormat.setInteger(MediaFormat.KEY_PROFILE, DV_PROFILE_DVHE_ST)
                     applyExtras(attemptFormat)
 
-                    val (configured, hasMoreAttempts) = tryConfigureWithLowLatencyFallback(
-                        decoderInfo = dvDecoder,
-                        mimeType = mimeType,
-                        attemptFormat = attemptFormat,
-                        tryNumber = tryNumber,
+                    val newFormat = MediaCodecHelper.setDecoderLowLatencyOptions(
+                        attemptFormat,
+                        dvDecoder,
+                        tryNumber,
+                        prefs.forceMtkMaxOperatingRate,
+                        mimeType,
+                        prefs.hevcLowLatencyMode,
                         hdr10PlusModeSelected = false,
-                        isLastOuterAttempt = false,
-                        throwOnCodecError = false,
                     )
-                    if (configured) {
+
+                    val isLastTry = !newFormat || tryNumber >= MAX_DECODER_CONFIGURATION_TRIES - 1
+                    if (tryConfigureDecoder(dvDecoder, attemptFormat, false)) {
                         LimeLog.info("Dolby Vision decoder configured: ${dvDecoder.name} " +
                             "(signaling=$label, nativeMapping=$dolbyVisionRoutingActive)")
                         return 0
                     }
 
-                    if (!hasMoreAttempts) {
+                    if (isLastTry) {
                         break
                     }
                     tryNumber++
@@ -1621,48 +1634,81 @@ class MediaCodecDecoderRenderer(
             hdr10PlusOutputObserver.beginCodecConfiguration(false)
 
             val sizingPlan = inputSizingPlan(selectedDecoderInfo, mimeType, configuration)
+            val xringTwoStageEligible = StandardLowLatencyPolicy.isEligible(
+                sdkInt = Build.VERSION.SDK_INT,
+                decoderName = selectedDecoderInfo.name,
+                mimeType = mimeType,
+                hevcLowLatencyMode = prefs.hevcLowLatencyMode,
+            )
             sizingLoop@ for ((sizingIndex, applyInputSizeOverride) in sizingPlan.overrideAttempts.withIndex()) {
                 for ((profileIndex, profile) in profileCandidates.withIndex()) {
-                    var tryNumber = 0
-                    while (true) {
-                        LimeLog.info(
-                            "Decoder configuration try: profile=${hdrProfileSelector.profileName(mimeType, profile)} " +
-                                "options=$tryNumber"
-                        )
+                    val isLastProfile = profileIndex == profileCandidates.lastIndex
+                    val isLastSizingAttempt = sizingIndex == sizingPlan.overrideAttempts.lastIndex
+                    val configuringHdr10Plus = hdrProfileSelector.isHdr10PlusProfile(mimeType, profile)
+                    val requestedInputSize = sizingPlan.requestedSize.takeIf { applyInputSizeOverride }
 
-                        val mediaFormat = createBaseMediaFormat(
-                            mimeType,
-                            sizingPlan.requestedSize.takeIf { applyInputSizeOverride },
-                            configuration,
-                        )
-                        if (profile != null) {
-                            mediaFormat.setInteger(MediaFormat.KEY_PROFILE, profile)
-                        }
-                        val configuringHdr10Plus = hdrProfileSelector.isHdr10PlusProfile(mimeType, profile)
-                        hdr10PlusOutputObserver.beginCodecConfiguration(configuringHdr10Plus)
-
-                        val isLastProfile = profileIndex == profileCandidates.lastIndex
-                        val isLastSizingAttempt = sizingIndex == sizingPlan.overrideAttempts.lastIndex
-                        val (configured, hasMoreAttempts) = tryConfigureWithLowLatencyFallback(
-                            decoderInfo = selectedDecoderInfo,
-                            mimeType = mimeType,
-                            attemptFormat = mediaFormat,
-                            tryNumber = tryNumber,
-                            hdr10PlusModeSelected = HdrModePolicy.isHdr10PlusMode(prefs.hdrMode),
-                            isLastOuterAttempt = isLastProfile && isLastSizingAttempt,
-                            throwOnCodecError = throwOnCodecError,
-                        )
-                        if (configured) {
+                    if (xringTwoStageEligible) {
+                        if (configureXringDecoderWithFallback(
+                                decoderInfo = selectedDecoderInfo,
+                                mimeType = mimeType,
+                                configuration = configuration,
+                                inputSizeOverride = requestedInputSize,
+                                profile = profile,
+                                configuringHdr10Plus = configuringHdr10Plus,
+                                isLastOuterAttempt = isLastProfile && isLastSizingAttempt,
+                                throwOnCodecError = throwOnCodecError,
+                            )
+                        ) {
                             decoderConfigured = true
                             break@sizingLoop
                         }
-
                         hdr10PlusOutputObserver.beginCodecConfiguration(false)
+                    } else {
+                        var tryNumber = 0
+                        while (true) {
+                            LimeLog.info(
+                                "Decoder configuration try: profile=${hdrProfileSelector.profileName(mimeType, profile)} " +
+                                    "options=$tryNumber"
+                            )
 
-                        if (!hasMoreAttempts) {
-                            break
+                            val mediaFormat = createBaseMediaFormat(
+                                mimeType,
+                                requestedInputSize,
+                                configuration,
+                            )
+                            if (profile != null) {
+                                mediaFormat.setInteger(MediaFormat.KEY_PROFILE, profile)
+                            }
+                            hdr10PlusOutputObserver.beginCodecConfiguration(configuringHdr10Plus)
+
+                            // Try low latency options while omitting Qualcomm output fences for HDR10+.
+                            val newFormat = MediaCodecHelper.setDecoderLowLatencyOptions(
+                                mediaFormat,
+                                selectedDecoderInfo,
+                                tryNumber,
+                                prefs.forceMtkMaxOperatingRate,
+                                mimeType,
+                                prefs.hevcLowLatencyMode,
+                                hdr10PlusModeSelected = HdrModePolicy.isHdr10PlusMode(prefs.hdrMode),
+                            )
+
+                            if (tryConfigureDecoder(
+                                    selectedDecoderInfo,
+                                    mediaFormat,
+                                    !newFormat && isLastProfile && isLastSizingAttempt && throwOnCodecError,
+                                )
+                            ) {
+                                decoderConfigured = true
+                                break@sizingLoop
+                            }
+
+                            hdr10PlusOutputObserver.beginCodecConfiguration(false)
+
+                            if (!newFormat || tryNumber >= MAX_DECODER_CONFIGURATION_TRIES - 1) {
+                                break
+                            }
+                            tryNumber++
                         }
-                        tryNumber++
                     }
 
                     if (profileIndex < profileCandidates.lastIndex) {

@@ -657,7 +657,8 @@ object MediaCodecHelper {
                     applyTegraVendorParams(videoFormat)
                     setNewOption = true
                 }
-                StandardLowLatencyPolicy.isXringDecoder(decoderName) -> if (tryNumber < 4) {
+                StandardLowLatencyPolicy.isXringDecoder(decoderName) &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> if (tryNumber < 4) {
                     videoFormat.setFloat(MediaFormat.KEY_OPERATING_RATE, Short.MAX_VALUE.toFloat())
                     applyXringVendorParams(videoFormat)
                     setNewOption = true

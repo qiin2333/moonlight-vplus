@@ -48,6 +48,11 @@ internal object StandardLowLatencyPolicy {
         }
     }
 
+    internal data class ConfigureAttempt(
+        val configured: Boolean,
+        val failureReason: String? = null,
+    )
+
     fun hasMoreStages(
         standardLowLatencyEligible: Boolean,
         stage: ConfigureStage,
@@ -56,5 +61,32 @@ internal object StandardLowLatencyPolicy {
         stage == ConfigureStage.EXTRA_AND_STANDARD || stage == ConfigureStage.STANDARD_ONLY
     } else {
         legacyMoreAttempts
+    }
+
+    /**
+     * Drives Stage 0 (EXTRA_AND_STANDARD) -> Stage 1 (STANDARD_ONLY) ->
+     * Stage 2 (DEFAULT_NO_LOW_LATENCY) retries, marking only the final stage
+     * when no fallback remains.
+     */
+    internal inline fun configureWithFallback(
+        maxAttempts: Int,
+        attemptStage: (stage: ConfigureStage, isFinalAttempt: Boolean) -> ConfigureAttempt,
+        onFallback: (from: ConfigureStage, to: ConfigureStage, reason: String?) -> Unit = { _, _, _ -> },
+    ): Boolean {
+        if (maxAttempts <= 0) return false
+        for (attempt in 0 until maxAttempts) {
+            val stage = stageForAttempt(standardLowLatencyEligible = true, attempt = attempt)
+            val hasNextStage = hasMoreStages(
+                standardLowLatencyEligible = true,
+                stage = stage,
+                legacyMoreAttempts = false,
+            ) && attempt < maxAttempts - 1
+            val result = attemptStage(stage, !hasNextStage)
+            if (result.configured) return true
+            if (!hasNextStage) return false
+            val nextStage = stageForAttempt(standardLowLatencyEligible = true, attempt = attempt + 1)
+            onFallback(stage, nextStage, result.failureReason)
+        }
+        return false
     }
 }

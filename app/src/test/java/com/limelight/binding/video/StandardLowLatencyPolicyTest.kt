@@ -99,4 +99,104 @@ class StandardLowLatencyPolicyTest {
             )
         )
     }
+
+    @Test
+    fun configureWithFallbackStopsAtStageZeroWhenAccepted() {
+        val tried = mutableListOf<Pair<StandardLowLatencyPolicy.ConfigureStage, Boolean>>()
+        val fallbacks = mutableListOf<Triple<StandardLowLatencyPolicy.ConfigureStage, StandardLowLatencyPolicy.ConfigureStage, String?>>()
+
+        val ok = StandardLowLatencyPolicy.configureWithFallback(
+            maxAttempts = 10,
+            attemptStage = { stage, isFinal ->
+                tried += stage to isFinal
+                StandardLowLatencyPolicy.ConfigureAttempt(configured = true)
+            },
+            onFallback = { from, to, reason -> fallbacks += Triple(from, to, reason) },
+        )
+
+        assertTrue(ok)
+        assertEquals(
+            listOf(StandardLowLatencyPolicy.ConfigureStage.EXTRA_AND_STANDARD to false),
+            tried,
+        )
+        assertTrue(fallbacks.isEmpty())
+    }
+
+    @Test
+    fun configureWithFallbackRetriesStandardOnlyAfterStageZeroFailure() {
+        val tried = mutableListOf<Pair<StandardLowLatencyPolicy.ConfigureStage, Boolean>>()
+        val fallbacks = mutableListOf<Triple<StandardLowLatencyPolicy.ConfigureStage, StandardLowLatencyPolicy.ConfigureStage, String?>>()
+
+        val ok = StandardLowLatencyPolicy.configureWithFallback(
+            maxAttempts = 10,
+            attemptStage = { stage, isFinal ->
+                tried += stage to isFinal
+                if (stage == StandardLowLatencyPolicy.ConfigureStage.EXTRA_AND_STANDARD) {
+                    StandardLowLatencyPolicy.ConfigureAttempt(configured = false, failureReason = "vendor key rejected")
+                } else {
+                    StandardLowLatencyPolicy.ConfigureAttempt(configured = true)
+                }
+            },
+            onFallback = { from, to, reason -> fallbacks += Triple(from, to, reason) },
+        )
+
+        assertTrue(ok)
+        assertEquals(
+            listOf(
+                StandardLowLatencyPolicy.ConfigureStage.EXTRA_AND_STANDARD to false,
+                StandardLowLatencyPolicy.ConfigureStage.STANDARD_ONLY to false,
+            ),
+            tried,
+        )
+        assertEquals(
+            listOf(
+                Triple(
+                    StandardLowLatencyPolicy.ConfigureStage.EXTRA_AND_STANDARD,
+                    StandardLowLatencyPolicy.ConfigureStage.STANDARD_ONLY,
+                    "vendor key rejected",
+                )
+            ),
+            fallbacks,
+        )
+    }
+
+    @Test
+    fun configureWithFallbackReachesDefaultAndMarksFinalAttemptAfterAllFailures() {
+        val tried = mutableListOf<Pair<StandardLowLatencyPolicy.ConfigureStage, Boolean>>()
+        val fallbacks = mutableListOf<Triple<StandardLowLatencyPolicy.ConfigureStage, StandardLowLatencyPolicy.ConfigureStage, String?>>()
+
+        val ok = StandardLowLatencyPolicy.configureWithFallback(
+            maxAttempts = 10,
+            attemptStage = { stage, isFinal ->
+                tried += stage to isFinal
+                StandardLowLatencyPolicy.ConfigureAttempt(configured = false, failureReason = "fail-$stage")
+            },
+            onFallback = { from, to, reason -> fallbacks += Triple(from, to, reason) },
+        )
+
+        assertFalse(ok)
+        assertEquals(
+            listOf(
+                StandardLowLatencyPolicy.ConfigureStage.EXTRA_AND_STANDARD to false,
+                StandardLowLatencyPolicy.ConfigureStage.STANDARD_ONLY to false,
+                StandardLowLatencyPolicy.ConfigureStage.DEFAULT_NO_LOW_LATENCY to true,
+            ),
+            tried,
+        )
+        assertEquals(
+            listOf(
+                Triple(
+                    StandardLowLatencyPolicy.ConfigureStage.EXTRA_AND_STANDARD,
+                    StandardLowLatencyPolicy.ConfigureStage.STANDARD_ONLY,
+                    "fail-EXTRA_AND_STANDARD",
+                ),
+                Triple(
+                    StandardLowLatencyPolicy.ConfigureStage.STANDARD_ONLY,
+                    StandardLowLatencyPolicy.ConfigureStage.DEFAULT_NO_LOW_LATENCY,
+                    "fail-STANDARD_ONLY",
+                ),
+            ),
+            fallbacks,
+        )
+    }
 }
