@@ -102,6 +102,12 @@ internal fun normalizeStreamPosition(
     )
 }
 
+internal fun shouldSuppressAbsoluteTouchForOffscreenStream(
+    isTouchscreenInput: Boolean,
+    isTrackpadMode: Boolean,
+    streamFullyOffscreen: Boolean
+): Boolean = isTouchscreenInput && !isTrackpadMode && streamFullyOffscreen
+
 internal inline fun visitMotionEventSamples(
     historySize: Int,
     pointerCount: Int,
@@ -200,6 +206,20 @@ class TouchInputHandler(private val game: Game) {
             return true
         }
         if (threeFingerPanZoom.isDrainingSequence(event)) return true
+
+        // Absolute touchscreen coordinates outside an entirely hidden stream would clamp to a
+        // host-screen edge. Keep this blank area input-safe while still allowing the local
+        // multi-finger gesture above to bring the picture back into view.
+        if (shouldSuppressAbsoluteTouchForOffscreenStream(
+                isTouchscreenInput = event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN),
+                isTrackpadMode = game.prefConfig.touchscreenTrackpad,
+                streamFullyOffscreen = game.activeStreamView === game.streamView &&
+                    game.panZoomHandler.isContentFullyOffscreen()
+            )
+        ) {
+            cancelTouchesForPanZoom()
+            return true
+        }
 
         if (Build.VERSION.SDK_INT >= 34 && game.prefConfig.usesSystemMousePointer &&
             event.isFromSource(InputDevice.SOURCE_MOUSE) &&

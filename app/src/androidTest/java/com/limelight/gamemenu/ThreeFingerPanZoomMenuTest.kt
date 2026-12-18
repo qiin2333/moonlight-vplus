@@ -1,17 +1,10 @@
 package com.limelight.gamemenu
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.focusable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.InputModeManager
 import androidx.compose.ui.input.key.Key
@@ -25,11 +18,11 @@ import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -71,45 +64,36 @@ class ThreeFingerPanZoomMenuTest {
     }
 
     @Test
-    fun resetButtonHasAnExplicitControllerFocusPath() {
+    fun controllerEntersOnToggleAndNavigatesToResetHorizontally() {
         var enabled by mutableStateOf(true)
         var resets = 0
-        lateinit var toggleFocusRequester: FocusRequester
-        lateinit var previousFocusRequester: FocusRequester
+        lateinit var initialFocusRequester: FocusRequester
         lateinit var inputModeManager: InputModeManager
         val toggleAction = Runnable { enabled = !enabled }
         val reset = Runnable { resets++ }
         composeRule.setContent {
-            toggleFocusRequester = remember { FocusRequester() }
-            previousFocusRequester = remember { FocusRequester() }
+            initialFocusRequester = remember { FocusRequester() }
             inputModeManager = LocalInputModeManager.current
-            Column {
-                Box(
-                    Modifier
-                        .size(40.dp)
-                        .focusRequester(previousFocusRequester)
-                        .focusProperties { down = toggleFocusRequester }
-                        .focusable()
-                        .testTag("precedingMenuOption")
-                )
-                MenuOptionColumn(
-                    options = listOf(threeFingerPanZoomOption(
+            MenuOptionColumn(
+                options = listOf(
+                    GameMenu.MenuOption("Previous", Runnable {}),
+                    threeFingerPanZoomOption(
                         "Three-finger pan/zoom", enabled, toggleAction, reset, "Reset pan and zoom"
-                    )),
-                    iconForOption = { 0 },
-                    onOptionClick = { it.runnable!!.run() },
-                    onInlineToggle = { it.toggleAction!!.run() },
-                    onSegmentClick = {},
-                    initialFocusRequester = toggleFocusRequester
-                )
-            }
+                    )
+                ),
+                iconForOption = { 0 },
+                onOptionClick = { it.runnable!!.run() },
+                onInlineToggle = { it.toggleAction!!.run() },
+                onSegmentClick = {},
+                initialFocusRequester = initialFocusRequester
+            )
         }
 
         composeRule.runOnIdle {
             inputModeManager.requestInputMode(InputMode.Keyboard)
-            assertTrue(previousFocusRequester.requestFocus())
+            assertTrue(initialFocusRequester.requestFocus())
         }
-        composeRule.onNodeWithTag("precedingMenuOption")
+        composeRule.onNodeWithText("Previous")
             .performKeyInput { pressKey(Key.DirectionDown) }
         val toggle = composeRule.onNodeWithTag("panZoomToggle")
         toggle.assertIsFocused()

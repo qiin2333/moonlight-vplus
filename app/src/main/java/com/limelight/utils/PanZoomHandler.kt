@@ -42,6 +42,18 @@ class PanZoomHandler(
         gestureDetector.onTouchEvent(motionEvent)
     }
 
+    fun isContentFullyOffscreen(): Boolean {
+        if (!updateDimensions()) return false
+        return isContentFullyOffscreen(
+            streamView.x,
+            streamView.y,
+            childWidth,
+            childHeight,
+            parentWidth,
+            parentHeight
+        )
+    }
+
     /**
      * Restores the stream to its layout base placement and scale. Used by the
      * game menu reset button when a pan or zoom left the picture off screen.
@@ -215,4 +227,19 @@ class PanZoomHandler(
         private const val MAX_SCALE = 10.0f
         private const val PAN_RANGE_VIEWPORTS = 1.0f
     }
+}
+
+internal fun isContentFullyOffscreen(
+    left: Float,
+    top: Float,
+    contentWidth: Float,
+    contentHeight: Float,
+    viewportWidth: Float,
+    viewportHeight: Float
+): Boolean {
+    if (contentWidth <= 0f || contentHeight <= 0f || viewportWidth <= 0f || viewportHeight <= 0f) {
+        return false
+    }
+    return left >= viewportWidth || left + contentWidth <= 0f ||
+        top >= viewportHeight || top + contentHeight <= 0f
 }
