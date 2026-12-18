@@ -9,6 +9,79 @@ import org.junit.Test
 
 class StylusMappingReviewFixesTest {
     @Test
+    fun canceledFingerPointerUpDoesNotCancelActiveStylusState() {
+        // Canceled stylus UP / POINTER_UP cancels mapped pen state.
+        assertTrue(
+            isCanceledStylusUpAction(
+                StylusMotionActions.UP, STYLUS_MOTION_FLAG_CANCELED, actionPointerIsStylus = true
+            )
+        )
+        assertTrue(
+            isCanceledStylusUpAction(
+                StylusMotionActions.POINTER_UP, STYLUS_MOTION_FLAG_CANCELED, actionPointerIsStylus = true
+            )
+        )
+        // Canceled finger POINTER_UP in a mixed event must leave the pen state alone.
+        assertFalse(
+            isCanceledStylusUpAction(
+                StylusMotionActions.POINTER_UP, STYLUS_MOTION_FLAG_CANCELED, actionPointerIsStylus = false
+            )
+        )
+        assertFalse(
+            isCanceledStylusUpAction(
+                StylusMotionActions.UP, STYLUS_MOTION_FLAG_CANCELED, actionPointerIsStylus = false
+            )
+        )
+        // Non-canceled flags and ACTION_CANCEL are not canceled-UP cases.
+        assertFalse(
+            isCanceledStylusUpAction(
+                StylusMotionActions.POINTER_UP, 0, actionPointerIsStylus = true
+            )
+        )
+        assertFalse(
+            isCanceledStylusUpAction(
+                StylusMotionActions.CANCEL, STYLUS_MOTION_FLAG_CANCELED, actionPointerIsStylus = true
+            )
+        )
+    }
+
+    @Test
+    fun failedNativeDownRetriesDownBeforeMoveAndCleansUpOnUpOrCancel() {
+        val state = NativeTouchDownRetryState()
+        state.markDownFailed(7)
+        assertTrue(state.needsDownRetry(7))
+        assertEquals(
+            listOf(NativeTouchMoveStep.RETRY_DOWN, NativeTouchMoveStep.MOVE),
+            nativeTouchMoveSteps(state.needsDownRetry(7))
+        )
+
+        // After the retried DOWN succeeds, the same MOVE attempt continues with MOVE only.
+        state.onDownSent(7)
+        assertFalse(state.needsDownRetry(7))
+        assertEquals(
+            listOf(NativeTouchMoveStep.MOVE),
+            nativeTouchMoveSteps(state.needsDownRetry(7))
+        )
+
+        // UP for a pointer whose DOWN never reached the host is skipped and clears state.
+        state.markDownFailed(8)
+        assertTrue(state.onPointerUp(8))
+        assertFalse(state.needsDownRetry(8))
+        assertTrue(state.pendingPointerIds().isEmpty())
+        // UP for a delivered pointer is not skipped.
+        assertFalse(state.onPointerUp(9))
+
+        // Cancel sends host cancels only for delivered pointers, skipping pending DOWN ones.
+        state.markDownFailed(10)
+        val pendingIds = state.pendingPointerIds()
+        assertEquals(listOf(10), pendingIds)
+        assertEquals(listOf(101), nativeTouchCancelHostIds(listOf(100, 101), listOf(100)))
+        state.clear()
+        assertFalse(state.needsDownRetry(10))
+        assertTrue(state.pendingPointerIds().isEmpty())
+    }
+
+    @Test
     fun canceledUpAndPointerUpAreRecognized() {
         assertTrue(isCanceledUpAction(StylusMotionActions.UP, STYLUS_MOTION_FLAG_CANCELED))
         assertTrue(isCanceledUpAction(StylusMotionActions.POINTER_UP, STYLUS_MOTION_FLAG_CANCELED))

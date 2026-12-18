@@ -95,6 +95,61 @@ internal fun isCanceledUpAction(actionMasked: Int, flags: Int): Boolean =
     (actionMasked == StylusMotionActions.UP || actionMasked == StylusMotionActions.POINTER_UP) &&
         (flags and STYLUS_MOTION_FLAG_CANCELED) != 0
 
+/**
+ * Only a canceled UP/POINTER_UP whose action pointer is the stylus/eraser should cancel the
+ * mapped pen state. A canceled finger POINTER_UP in a mixed event belongs to the finger pipeline.
+ */
+internal fun isCanceledStylusUpAction(
+    actionMasked: Int,
+    flags: Int,
+    actionPointerIsStylus: Boolean
+): Boolean = actionPointerIsStylus && isCanceledUpAction(actionMasked, flags)
+
+/**
+ * Tracks native touch pointers whose DOWN send failed transiently and must be retried before
+ * any MOVE can be delivered. Pointers without a delivered DOWN must skip UP/cancel sends.
+ */
+internal class NativeTouchDownRetryState {
+    private val pending = LinkedHashSet<Int>()
+
+    fun markDownFailed(androidPointerId: Int) {
+        pending.add(androidPointerId)
+    }
+
+    fun needsDownRetry(androidPointerId: Int): Boolean = pending.contains(androidPointerId)
+
+    fun onDownSent(androidPointerId: Int) {
+        pending.remove(androidPointerId)
+    }
+
+    fun clear(androidPointerId: Int) {
+        pending.remove(androidPointerId)
+    }
+
+    /** Returns true when this pointer's UP must be skipped (its DOWN never reached the host). */
+    fun onPointerUp(androidPointerId: Int): Boolean = pending.remove(androidPointerId)
+
+    fun pendingPointerIds(): List<Int> = pending.toList()
+
+    fun clear() {
+        pending.clear()
+    }
+}
+
+internal enum class NativeTouchMoveStep { RETRY_DOWN, MOVE }
+
+internal fun nativeTouchMoveSteps(needsDownRetry: Boolean): List<NativeTouchMoveStep> =
+    if (needsDownRetry) {
+        listOf(NativeTouchMoveStep.RETRY_DOWN, NativeTouchMoveStep.MOVE)
+    } else {
+        listOf(NativeTouchMoveStep.MOVE)
+    }
+
+internal fun nativeTouchCancelHostIds(
+    activeHostIds: List<Int>,
+    pendingDownHostIds: Collection<Int>
+): List<Int> = activeHostIds.filter { it !in pendingDownHostIds }
+
 /** Mirrors MoonBridge.LI_ERR_UNSUPPORTED without loading native code in JVM tests. */
 internal const val STYLUS_LI_ERR_UNSUPPORTED = -5501
 

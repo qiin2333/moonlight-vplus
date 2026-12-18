@@ -83,6 +83,7 @@ class StylusMappingController(
     private var touchChannel: String? = null
     private var absoluteFallback: AbsoluteTouchContext? = null
     private val fallbackState = StylusFallbackTouchState()
+    private val pendingNativeDown = NativeTouchDownRetryState()
 
     val currentMode: StylusMappingMode get() = mode
 
@@ -95,6 +96,7 @@ class StylusMappingController(
         pointerIdAllocator.reset()
         absoluteFallback = null
         fallbackState.onCancel()
+        pendingNativeDown.clear()
         nativeTouchSupport = NativeTouchSupport.UNKNOWN
         touchChannel = null
         mode = initialMode
@@ -117,16 +119,24 @@ class StylusMappingController(
     }
 
     private fun cancelActiveTouchContacts(reason: String) {
+        // Pointers whose DOWN never reached the host must not receive an orphan CANCEL.
+        val pendingHostIds = pendingNativeDown.pendingPointerIds()
+            .mapNotNull { pointerIdAllocator.activeFor(it) }
         val nativeIds = pointerIdAllocator.clear()
-        if (nativeIds.isNotEmpty()) {
+        pendingNativeDown.clear()
+        val cancelIds = nativeTouchCancelHostIds(nativeIds, pendingHostIds)
+        if (cancelIds.isNotEmpty()) {
             val conn = game.conn
-            for (hostPointerId in nativeIds) {
+            for (hostPointerId in cancelIds) {
                 conn?.sendTouchEvent(
                     MoonBridge.LI_TOUCH_EVENT_CANCEL, hostPointerId,
                     0f, 0f, 0f, 0f, 0f, MoonBridge.LI_ROT_UNKNOWN
                 )
             }
-            Log.i(TAG, "touch cancel: native pointers=$nativeIds reason=$reason")
+            Log.i(TAG, "touch cancel: native pointers=$cancelIds reason=$reason")
+        }
+        if (pendingHostIds.isNotEmpty()) {
+            Log.i(TAG, "touch cancel: skipped undelivered native pointers=$pendingHostIds reason=$reason")
         }
         if (fallbackState.contactActive) {
             absoluteFallback?.cancelTouch()
@@ -202,15 +212,15 @@ class StylusMappingController(
                 return fingerOnlyOrConsumed(event)
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
-                if (isCanceledUpAction(event.actionMasked, event.flags)) {
-                    // A canceled UP must not be treated as a tap or drag release.
+                val index = event.actionIndex
+                val isStylus = isStylusTool(event.getToolType(index))
+                if (isCanceledStylusUpAction(event.actionMasked, event.flags, isStylus)) {
+                    // A canceled stylus UP must not be treated as a tap or drag release;
+                    // a canceled finger pointer up in a mixed event leaves pen state alone.
                     mouseGesture.onCancel()
-                } else {
-                    val index = event.actionIndex
-                    if (isStylusTool(event.getToolType(index))) {
-                        val pixel = streamPixel(view, event, index)
-                        if (pixel != null) mouseGesture.onUp(pixel[0], pixel[1])
-                    }
+                } else if (isStylus) {
+                    val pixel = streamPixel(view, event, index)
+                    if (pixel != null) mouseGesture.onUp(pixel[0], pixel[1])
                 }
                 return fingerOnlyOrConsumed(event)
             }
@@ -248,13 +258,12 @@ class StylusMappingController(
                 return fingerOnlyOrConsumed(event)
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
-                if (isCanceledUpAction(event.actionMasked, event.flags)) {
+                val index = event.actionIndex
+                val isStylus = isStylusTool(event.getToolType(index))
+                if (isCanceledStylusUpAction(event.actionMasked, event.flags, isStylus)) {
                     cancelActiveTouchContacts("action_up_canceled")
-                } else {
-                    val index = event.actionIndex
-                    if (isStylusTool(event.getToolType(index))) {
-                        touchUp(view, event, index)
-                    }
+                } else if (isStylus) {
+                    touchUp(view, event, index)
                 }
                 return fingerOnlyOrConsumed(event)
             }
@@ -275,15 +284,17 @@ class StylusMappingController(
         }
         val hostPointerId = pointerIdAllocator.acquire(androidPointerId)
         when (sendNativeTouch(view, event, MoonBridge.LI_TOUCH_EVENT_DOWN, pointerIndex, hostPointerId)) {
-            StylusTouchSendOutcome.SENT -> return
+            StylusTouchSendOutcome.SENT -> pendingNativeDown.onDownSent(androidPointerId)
             StylusTouchSendOutcome.UNSUPPORTED -> {
+                pendingNativeDown.clear(androidPointerId)
                 pointerIdAllocator.release(androidPointerId)
                 fallbackDown(view, event, pointerIndex)
             }
             StylusTouchSendOutcome.FAILED -> {
-                // Transient failure (e.g. full input queue): keep the host pointer ID so later
-                // MOVE/UP events or releaseAll can retry or cancel it.
-                Log.w(TAG, "native touch DOWN failed, keeping pointerId=$hostPointerId")
+                // Transient failure (e.g. full input queue): keep the host pointer ID and retry
+                // DOWN on the next MOVE before any MOVE/UP; releaseAll skips undelivered CANCEL.
+                pendingNativeDown.markDownFailed(androidPointerId)
+                Log.w(TAG, "native touch DOWN failed, keeping pointerId=$hostPointerId for retry")
             }
         }
     }
@@ -300,14 +311,37 @@ class StylusMappingController(
             touchDown(view, event, pointerIndex)
             return
         }
-        when (sendNativeTouch(view, event, MoonBridge.LI_TOUCH_EVENT_MOVE, pointerIndex, hostPointerId)) {
-            StylusTouchSendOutcome.SENT -> {}
-            StylusTouchSendOutcome.UNSUPPORTED -> {
-                pointerIdAllocator.release(androidPointerId)
-                fallbackDown(view, event, pointerIndex)
-            }
-            StylusTouchSendOutcome.FAILED -> {
-                Log.w(TAG, "native touch MOVE failed, keeping pointerId=$hostPointerId")
+        for (step in nativeTouchMoveSteps(pendingNativeDown.needsDownRetry(androidPointerId))) {
+            when (step) {
+                NativeTouchMoveStep.RETRY_DOWN -> {
+                    when (sendNativeTouch(view, event, MoonBridge.LI_TOUCH_EVENT_DOWN, pointerIndex, hostPointerId)) {
+                        StylusTouchSendOutcome.SENT -> pendingNativeDown.onDownSent(androidPointerId)
+                        StylusTouchSendOutcome.UNSUPPORTED -> {
+                            pendingNativeDown.clear(androidPointerId)
+                            pointerIdAllocator.release(androidPointerId)
+                            fallbackDown(view, event, pointerIndex)
+                            return
+                        }
+                        StylusTouchSendOutcome.FAILED -> {
+                            Log.w(TAG, "native touch DOWN retry failed, keeping pointerId=$hostPointerId")
+                            return
+                        }
+                    }
+                }
+                NativeTouchMoveStep.MOVE -> {
+                    when (sendNativeTouch(view, event, MoonBridge.LI_TOUCH_EVENT_MOVE, pointerIndex, hostPointerId)) {
+                        StylusTouchSendOutcome.SENT -> {}
+                        StylusTouchSendOutcome.UNSUPPORTED -> {
+                            pendingNativeDown.clear(androidPointerId)
+                            pointerIdAllocator.release(androidPointerId)
+                            fallbackDown(view, event, pointerIndex)
+                            return
+                        }
+                        StylusTouchSendOutcome.FAILED -> {
+                            Log.w(TAG, "native touch MOVE failed, keeping pointerId=$hostPointerId")
+                        }
+                    }
+                }
             }
         }
     }
@@ -323,9 +357,19 @@ class StylusMappingController(
             fallbackUp(view, event, pointerIndex)
             return
         }
+        if (pendingNativeDown.onPointerUp(androidPointerId)) {
+            // DOWN never reached the host: drop the pointer ID without sending an orphan UP.
+            pointerIdAllocator.release(androidPointerId)
+            Log.i(TAG, "native touch UP skipped: DOWN never sent pointerId=$hostPointerId")
+            return
+        }
         when (sendNativeTouch(view, event, MoonBridge.LI_TOUCH_EVENT_UP, pointerIndex, hostPointerId)) {
-            StylusTouchSendOutcome.SENT -> pointerIdAllocator.release(androidPointerId)
+            StylusTouchSendOutcome.SENT -> {
+                pendingNativeDown.onDownSent(androidPointerId)
+                pointerIdAllocator.release(androidPointerId)
+            }
             StylusTouchSendOutcome.UNSUPPORTED -> {
+                pendingNativeDown.clear(androidPointerId)
                 pointerIdAllocator.release(androidPointerId)
                 fallbackUp(view, event, pointerIndex)
             }
