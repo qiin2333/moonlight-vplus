@@ -98,12 +98,10 @@
     <string name="conn_terminated_title">Соединение закрыто</string>
     <string name="conn_terminated_msg">Соединение было закрыто.</string>
     <string name="error_code_prefix">Код ошибки:</string>
-    <string name="notification_icon">Значок уведомления</string>
     <string name="copy_content">Копировать</string>
     <string name="copy_success">Скопировано в буфер обмена</string>
     <string name="copy_details">Копия сведений</string>
     <string name="ip_hint">IP-адрес ПК</string>
-    <string name="searching_pc">Поиск ПК в локальной сети…\n\nУбедитесь, что на ПК запущен Sunshine или включён GameStream в настройках SHIELD в GeForce Experience.</string>
     <string name="searching_pc_title">ПОИСК ПК…</string>
     <string name="yes">Да</string>
     <string name="no">Нет</string>
@@ -111,8 +109,6 @@
     <string name="title_details">Сведения</string>
     <string name="help">Справка</string>
     <string name="delete_pc_msg">Удалить этот ПК?</string>
-    <string name="slow_connection_msg">Медленная связь с ПК\nСнизьте битрейт</string>
-    <string name="poor_connection_msg">Нестабильная связь с ПК</string>
     <string name="perf_overlay_streamdetails">Видео: %1$s %2$.2f FPS</string>
     <string name="perf_overlay_decoder">Декодер: %1$s</string>
     <string name="perf_overlay_incomingfps">Входящая частота кадров: %1$.2f FPS</string>
@@ -351,8 +347,6 @@
     <string name="summary_dualsense_wireless_bridge">Поиск и подключение одного DualSense через отдельный USB Bluetooth-адаптер при трансляции. Android не сможет использовать этот адаптер для Bluetooth.</string>
     <string name="title_checkbox_usb_bind_all">Заменить системный драйвер Xbox</string>
     <string name="summary_checkbox_usb_bind_all">USB-драйвер Moonlight для всех поддерживаемых геймпадов, даже при наличии системной поддержки Xbox</string>
-    <string name="title_checkbox_mouse_emulation">Режим мыши геймпада (устар.)</string>
-    <string name="summary_checkbox_mouse_emulation">Устаревшая настройка сохранена для старых переводов и резервных копий.</string>
     <string name="title_checkbox_enable_start_key_menu">Круговое меню при удержании Start</string>
     <string name="summary_checkbox_enable_start_key_menu">Удерживайте Start, чтобы открыть колесо: наведите стик или крестовину на один из восьми пунктов и отпустите Start, и пункт выполнится. Чтобы отменить выбор, уберите стик или крестовину с пункта и держите Start, пока не исчезнет подсветка. Отключите, чтобы выключить этот ярлык.</string>
     <string name="title_controller_diagnostic">Проверка сочетаний геймпада</string>
@@ -394,18 +388,14 @@
     <string name="start_wheel_toast_perf_hidden">Слой статистики: скрыт</string>
     <string name="start_wheel_toast_gyro_on">Гироскоп включён</string>
     <string name="start_wheel_toast_gyro_off">Гироскоп выключен</string>
-    <string name="controller_diag_simulator_title">Тест сочетаний</string>
-    <string name="controller_diag_simulator_summary">Удерживайте Start или нажмите Start + Select + LB + RB.</string>
     <string name="controller_diag_test_label">Тест</string>
     <string name="controller_diag_start_test">Начать</string>
     <string name="controller_diag_stop_test">Стоп</string>
-    <string name="controller_diag_stop_test_countdown">Стоп %1$s</string>
     <string name="controller_diag_cancel_start">Отмена</string>
     <string name="controller_diag_stopping_test">Остановка…</string>
     <string name="controller_diag_duration_thirty_seconds">30 с</string>
     <string name="controller_diag_duration_one_minute">1 мин</string>
     <string name="controller_diag_duration_three_minutes">3 мин</string>
-    <string name="controller_diag_duration_label">Длительность</string>
     <string name="controller_diag_remaining_time">Осталось %1$s</string>
     <string name="controller_diag_tab_buttons">Кнопки</string>
     <string name="controller_diag_tab_visual">Схема</string>
@@ -419,13 +409,9 @@
     <string name="controller_diag_visual_path_system">СИСТЕМА</string>
     <string name="controller_diag_visual_path_usb">USB</string>
     <string name="controller_diag_tab_shortcuts">Сочетания</string>
-    <string name="controller_diag_current_pressed">Сейчас нажаты</string>
-    <string name="controller_diag_no_buttons_pressed">Нет нажатых кнопок</string>
-    <string name="controller_diag_available_shortcuts">Доступные сочетания</string>
     <string name="controller_diag_shortcut_menu_title">Игровое меню</string>
     <string name="controller_diag_shortcut_menu_system">Удерживайте Start. Когда появится колесо, удерживайте ↑ на крестовине и отпустите Start, чтобы открыть меню.</string>
     <string name="controller_diag_shortcut_menu_usb">Удерживайте Start. Когда появится колесо, удерживайте ↑ на крестовине и отпустите Start, чтобы открыть меню.</string>
-    <string name="controller_diag_shortcut_menu_pending">Запустите тест для определения пути ввода и проверки сочетания.</string>
     <string name="controller_diag_shortcut_mouse_title">Режим мыши</string>
     <string name="controller_diag_shortcut_mouse_usb">Удерживайте Start. Когда появится колесо, удерживайте вправо на крестовине и отпустите Start, чтобы переключить мышь.</string>
     <string name="controller_diag_shortcut_exit_title">Выход</string>
@@ -455,8 +441,6 @@
     <string name="controller_diag_simulator_inactive">Тест не запущен</string>
     <string name="controller_diag_simulator_starting">Подключение геймпада</string>
     <string name="controller_diag_simulator_stopping">Остановка теста</string>
-    <string name="controller_diag_simulator_input_path">Ввод теста: %1$s</string>
-    <string name="controller_diag_simulator_status">Результат</string>
     <string name="controller_diag_simulator_idle">Ожидание ввода</string>
     <string name="controller_diag_simulator_mouse_result">Распознано: режим мыши</string>
     <string name="controller_diag_simulator_menu_result">Распознано: игровое меню</string>
@@ -464,7 +448,6 @@
     <string name="controller_diag_simulator_exit_result">Распознано: выход из трансляции</string>
     <string name="controller_diag_simulator_controller">Геймпад: %1$s</string>
     <string name="controller_diag_simulator_waiting_input">Ожидание геймпада</string>
-    <string name="controller_diag_simulator_current_buttons">Кнопки</string>
     <string name="controller_diag_note_usb_ready">При трансляции используется USB-драйвер V+.</string>
     <string name="controller_diag_note_usb_permission">Используется USB-драйвер V+; может понадобиться доступ к USB.</string>
     <string name="controller_diag_note_system_usb">При трансляции используется ввод Android.</string>
@@ -511,7 +494,6 @@
     <string name="summary_list_esc_menu_key">Клавиша двойного нажатия для меню возврата.</string>
     <string name="title_checkbox_mouse_nav_buttons">Кнопки мыши «Назад/Вперёд»</string>
     <string name="summary_checkbox_mouse_nav_buttons">Передавать кнопки навигации на ПК. Отключите, если перестал работать правый щелчок.</string>
-    <string name="category_enhanced_touch_settings">Настройка прямых касаний</string>
     <string name="title_checkbox_enable_enhanced_touch">Разделённый сенсорный ввод</string>
     <string name="summary_checkbox_enable_enhanced_touch">Служебная настройка, задаваемая выбранным способом управления.</string>
     <string name="title_checkbox_enhanced_touch_on_which_side">Зона указателя слева</string>
@@ -531,8 +513,6 @@
     <string name="category_on_screen_controls_settings">Экранный геймпад</string>
     <string name="title_checkbox_show_onscreen_controls">Показывать экранный геймпад</string>
     <string name="summary_checkbox_show_onscreen_controls">Виртуальный геймпад поверх сенсорного экрана</string>
-    <string name="title_checkbox_vibrate_osc">Включить вибрацию</string>
-    <string name="summary_checkbox_vibrate_osc">Вибрация устройства для экранного геймпада</string>
     <string name="title_only_l3r3">Только L3 и R3</string>
     <string name="summary_only_l3r3">Скрыть все экранные кнопки, кроме L3 и R3</string>
     <string name="title_show_guide_button">Кнопка Guide/Home</string>
@@ -735,7 +715,6 @@
     <string name="audio_passthrough_buffer_low">Малый (~96 мс)</string>
     <string name="audio_passthrough_buffer_normal">Обычный (~160 мс)</string>
     <string name="audio_passthrough_buffer_high">Большой (~320 мс)</string>
-    <string name="category_connection_settings">Подключение</string>
     <string name="title_setup_guide">Настройка</string>
     <string name="summary_setup_guide">Как настроить игровой ПК для трансляции</string>
     <string name="title_troubleshooting">Решение проблем</string>
@@ -792,9 +771,6 @@
     <string name="pacing_smoothness">Плавность прежде всего (большая задержка)</string>
     <string name="pacing_experimental_low_latency">Сверхнизкая задержка (экспериментально)</string>
     <string name="pacing_precise_sync">Точная синхронизация (рекомендуется)</string>
-    <string name="title_analog_scrolling">Прокрутка стиком</string>
-    <string name="summary_analog_scrolling">Стик для прокрутки в режиме эмуляции мыши</string>
-    <string name="analogscroll_none">Нет (оба стика двигают мышь)</string>
     <string name="analogscroll_right">Правый стик</string>
     <string name="analogscroll_left">Левый стик</string>
     <string name="mic_button">Микрофон</string>
@@ -820,7 +796,6 @@
     <string name="crown_profile_created">Профиль «%1$s» создан. Его можно выбрать в списке.</string>
     <string name="summary_crown_config_management_with_count">Доступно профилей: %1$d</string>
     <string name="summary_crown_enabled_state">%1$s · элементов: %2$d · готово для текущего стрима</string>
-    <string name="summary_crown_current_profile">Профиль, используемый при включённом вводе Crown.</string>
     <string name="summary_crown_current_profile_empty">Профиль Crown ещё не выбран.</string>
     <string name="summary_crown_store_view">Просмотр раскладок, превью и профилей сообщества.</string>
     <string name="title_crown_import_package">Импорт пакета Crown</string>
@@ -832,7 +807,6 @@
     <string name="title_crown_store_view">Crown</string>
     <string name="crown_store_tab_store">Каталог Crown</string>
     <string name="crown_store_tab_mine">Мои Crown</string>
-    <string name="crown_store_store_summary">Раскладки Crown с GitHub. Выберите подходящую и добавьте себе.</string>
     <string name="crown_store_my_summary">Управление профилями, импорт пакетов и публикация раскладок.</string>
     <string name="crown_store_my_workspace_title">Ваши профили Crown</string>
     <string name="crown_store_local_profiles">Локальные профили</string>
@@ -857,7 +831,6 @@
     <string name="crown_store_empty_state_message">Профиль появится здесь после принятия в репозиторий каталога на GitHub.</string>
     <string name="crown_store_my_empty_message">Импортируйте профиль здесь или создайте его во время трансляции через Crown → Сменить профиль → Раскладка.</string>
     <string name="crown_store_local_tools">Инструменты</string>
-    <string name="crown_store_layout_basis">Экран: %1$s</string>
     <string name="crown_store_layout_orientation_landscape">альбомный</string>
     <string name="crown_store_layout_orientation_portrait">книжный</string>
     <string name="crown_store_layout_orientation_unknown">экран</string>
@@ -920,7 +893,6 @@
     <string name="crown_share_source_link_host">Ссылка: %1$s</string>
     <string name="hint_crown_share_import_url">URL GitHub raw, Gist или Pages</string>
     <string name="message_crown_share_import_url">Вставьте прямую ссылку на пакет Crown: GitHub raw, Gist или GitHub Pages.</string>
-    <string name="message_crown_share_import_preview">Импорт Crown:\nИмя: %1$s\nАвтор: %2$s\nИгра: %3$s\nИсточник: %4$s\nВерсия данных: %5$d\nКнопки/элементы: %6$d\nНастройки: %7$d\n\nИзменятся только данные профиля Crown.</string>
     <string name="toast_crown_share_export_success">Пакет Crown создан</string>
     <string name="toast_crown_share_export_failed">Не удалось экспортировать пакет Crown</string>
     <string name="toast_crown_share_import_success">Профиль импортирован. Откройте его меню в «Моих коронах», чтобы использовать.</string>
@@ -1086,16 +1058,11 @@
     <string name="game_menu_touch_pointer_side_left">Слева</string>
     <string name="game_menu_touch_pointer_side_right">Справа</string>
     <string name="toast_ds5_touchpad_unsupported">ПК не поддерживает тачпад DS5; восстановлен прежний режим касаний</string>
-    <string name="game_menu_current_selection">Сейчас: %1$s</string>
     <string name="game_menu_trackpad_double_click_drag">Двойное касание с удержанием — перенос</string>
     <string name="game_menu_trackpad_tap_behavior">Касание одним пальцем</string>
     <string name="game_menu_option_enabled">Вкл.</string>
     <string name="game_menu_option_disabled">Выкл.</string>
     <string name="game_menu_toggle_remote_mouse_summary">Показать или скрыть курсор на стороне ПК</string>
-    <string name="toast_touch_mode_enhanced_on">Улучшенный мультитач включён</string>
-    <string name="toast_touch_mode_classic_on">Классический режим мыши включён</string>
-    <string name="toast_touch_mode_trackpad_on">Режим тачпада включён</string>
-    <string name="toast_touch_mode_native_mouse_on">Системный курсор включён</string>
     <string name="title_list_native_mouse_mode_preset">Режим управления указателем</string>
     <string name="summary_list_native_mouse_mode_preset">Зоны касаний и указателя, прямое позиционирование, относительный тачпад или захват внешней мыши.</string>
     <string name="native_mouse_mode_preset_enhanced">Раздельные зоны касаний и указателя</string>
@@ -1103,8 +1070,6 @@
     <string name="native_mouse_mode_preset_trackpad">Тачпад (относительное движение)</string>
     <string name="native_mouse_mode_preset_native">Внешняя мышь (захват курсора)</string>
     <string name="toast_preset_applied">Применён профиль: %s</string>
-    <string name="game_menu_add_custom_key">Добавить сочетание</string>
-    <string name="game_menu_delete_custom_key">Удалить сочетания</string>
     <string name="dialog_title_add_custom_key">Добавить сочетание</string>
     <string name="dialog_hint_key_name">Название (напр. Ctrl+Shift+Esc)</string>
     <string name="dialog_hint_key_codes">Коды (напр. 0x11, 0x10, 0x1B)</string>
@@ -1134,19 +1099,15 @@
     <string name="dialog_title_select_keys_to_delete">Выберите сочетания для удаления</string>
     <string name="dialog_button_delete">УДАЛИТЬ</string>
     <string name="toast_name_and_codes_cannot_be_empty">Введите имя и хотя бы один код клавиши</string>
-    <string name="toast_key_code_format_error">Каждый код должен начинаться с «0x»</string>
     <string name="toast_custom_key_saved">Сочетание «%s» сохранено</string>
     <string name="toast_save_failed">Не удалось сохранить. Проверьте формат кодов клавиш.</string>
     <string name="toast_no_custom_keys_to_delete">Нет сочетаний для удаления</string>
     <string name="toast_selected_keys_deleted">Выбранные сочетания удалены</string>
-    <string name="toast_delete_failed">Не удалось удалить сочетания</string>
-    <string name="toast_load_key_list_failed">Не удалось загрузить сочетания</string>
     <string name="toast_load_custom_keys_corrupted">Не удалось загрузить сочетания: сохранённые данные повреждены</string>
     <string name="gyro_activation_method">Активация</string>
     <string name="gyro_invert_x_axis">Инверсия X</string>
     <string name="gyro_invert_y_axis">Инверсия Y</string>
     <string name="gyro_sensitivity">Чувствит.</string>
-    <string name="gyro_sensitivity_format">Чувствительность %.1fx</string>
     <string name="gyro_activation_always">Всегда</string>
     <string name="gyro_activation_left_trigger">LT (L2)</string>
     <string name="gyro_activation_right_trigger">RT (R2)</string>
@@ -1195,10 +1156,7 @@
     <string name="time_unknown">Время неизвестно</string>
     <string name="storage_permission_required">Для сохранения изображений разрешите доступ к памяти в настройках</string>
     <string name="downloading_image_please_wait">Повторная загрузка изображения…</string>
-    <string name="image_download_failed_retry">Не удалось скачать изображение. Повторите попытку</string>
-    <string name="image_download_failed_with_error">Ошибка загрузки: %1$s</string>
     <string name="image_not_loaded_please_retry">Изображение не загружено. Повторите позже</string>
-    <string name="image_invalid">Некорректное изображение</string>
     <string name="image_saved_successfully">Изображение успешно сохранено в: Pictures/vplus</string>
     <string name="image_save_failed_with_error">Не удалось сохранить изображение: %1$s</string>
     <string name="config_save_failed">Не удалось сохранить настройки</string>
@@ -1218,7 +1176,6 @@
     <string name="pcview_theme_follow_system">Системная</string>
     <string name="pcview_theme_light">Светлая</string>
     <string name="pcview_theme_dark">Тёмная</string>
-    <string name="pcview_theme_applied">Тема: %1$s</string>
     <string name="pcview_press_back_again_to_exit">Нажмите «Назад» ещё раз для выхода</string>
     <string name="save_to_scene">В сценарий %1$d</string>
     <string name="overwrite_current_config">Перезаписать настройки?</string>
@@ -1234,7 +1191,6 @@
     <string name="daily_limit_reached">Лимит на сегодня исчерпан (5/5). Попробуйте завтра!</string>
     <string name="refreshing_with_remaining">Обновление… (осталось на сегодня: %1$d)</string>
     <string name="background_refreshed_with_remaining">Фон обновлён! (осталось на сегодня: %1$d)</string>
-    <string name="refresh_failed_please_retry">Не удалось обновить. Повторите попытку</string>
     <string name="refresh_failed_with_error">Ошибка обновления: %1$s</string>
     <string name="refresh_failed_network">Нет сети для загрузки фона</string>
     <string name="game_menu_toggle_remote_mouse">Показать/скрыть курсор ПК</string>
@@ -1243,7 +1199,6 @@
     <string name="notification_channel_desc">Поддержание связи, когда Moonlight работает в фоне</string>
     <string name="title_seekbar_output_buffer_queue_limit">Очередь кадров</string>
     <string name="summary_seekbar_output_buffer_queue_limit">Автоматический режим улавливает малейшие изменения ритма трансляции и подстраивается, чтобы сохранить плавность изображения и отзывчивость управления.\nПри фиксированном лимите в 1 кадр воспроизведение на некоторых устройствах может быть нестабильным.</string>
-    <string name="suffix_seekbar_output_buffer_queue_limit">кадр.</string>
     <string name="title_force_mtk_max_operating_rate">Макс. скорость MediaTek (эксп.)</string>
     <string name="summary_force_mtk_max_operating_rate">Только для декодеров MediaTek. Может снизить задержку на одних устройствах и сильно повысить на других. Включайте лишь для проверки известной проблемы MediaTek.</string>
     <string name="title_hevc_low_latency_mode">HEVC с малой задержкой</string>
@@ -1357,7 +1312,6 @@
     <string name="title_seekbar_double_tap_time_threshold">Интервал двойного касания</string>
     <string name="summary_seekbar_double_tap_time_threshold">Время распознавания двойного касания</string>
     <string name="dialog_seekbar_double_tap_time_threshold">Чем больше интервал, тем проще выполнить двойное касание.</string>
-    <string name="title_local_cursor_rendering">Локальный курсор без задержки</string>
     <string name="summary_local_cursor_rendering">Следует только за этим тачпадом. Отключите для мыши ПК, Steam Input и FPS-игр.</string>
     <string name="toast_local_cursor_fallback">Используется совместимый курсор ПК</string>
     <string name="title_special_key_map">Сочетания клавиш Moonlight</string>
@@ -1394,14 +1348,8 @@
     <string name="layout_pc_view_cd_4b18b">Сценарий 5</string>
     <string name="layout_config_item_text_c8ce4">Имя</string>
     <string name="layout_config_item_text_2f4aa">Удалить</string>
-    <string name="layout_custom_dialog_text_c9831">Включить Crown</string>
     <string name="layout_custom_dialog_text_6d521">Сон</string>
     <string name="layout_custom_dialog_text_c3992">Выход</string>
-    <string name="layout_custom_dialog_text_f090a">Сочетания спецклавиш</string>
-    <string name="layout_custom_dialog_text_cf458">Битрейт</string>
-    <string name="layout_custom_dialog_cd_99c74">Подсказка</string>
-    <string name="layout_custom_dialog_text_6b362">Сейчас: 10 Мбит/с</string>
-    <string name="layout_custom_dialog_text_90bba">Гироскоп · Управление</string>
     <string name="layout_details_dialog_text_4bcc9">Сведения</string>
     <string name="layout_dlg_easytier_panel_text_7ae64">Состояние сети</string>
     <string name="layout_dlg_easytier_panel_text_5117b">Изменить настройки</string>
@@ -1447,7 +1395,6 @@
     <string name="layout_dlg_peer_info_item_text_e960e">Тип NAT:</string>
     <string name="layout_dlg_peer_info_item_text_9d9a3">Задержка:</string>
     <string name="layout_dlg_peer_info_item_text_681b4">Трафик (Rx/Tx):</string>
-    <string name="layout_game_menu_super_empty_text_a7970">Суперкоманд пока нет</string>
     <string name="layout_game_menu_super_empty_text_fac9d">Создайте суперкоманды в Foundation Sunshine Edition.</string>
     <string name="game_menu_super_commands">Суперкоманды</string>
     <string name="layout_item_key_value_text_0952a">Раздел 1</string>
@@ -1480,7 +1427,6 @@
     <string name="layout_page_config_text_cd2c1">Вибрация вместе с устройством</string>
     <string name="layout_page_config_text_f4651">Вибрация экранных кнопок</string>
     <string name="layout_page_config_text_66ab5">Новый</string>
-    <string name="layout_page_config_text_df603">Готово</string>
     <string name="layout_page_device_text_5f411">Назад</string>
     <string name="layout_page_device_text_d81bb">Нет</string>
     <string name="layout_page_device_text_01e77">Ввод</string>
@@ -1622,8 +1568,6 @@
     <string name="toast_virtual_controller_not_enabled">Экранный геймпад не включён</string>
     <string name="toast_enable_notification_for_bg">Разрешите уведомления в настройках для фоновой трансляции</string>
     <string name="toast_disconnect_error">Ошибка отключения: %s</string>
-    <string name="game_menu_disable_double_click_drag">Откл. перенос двойным касанием</string>
-    <string name="game_menu_enable_double_click_drag">Вкл. перенос двойным касанием</string>
     <string name="toast_double_click_drag_enabled">Перенос двойным касанием включён</string>
     <string name="toast_double_click_drag_disabled">Перенос двойным касанием отключён</string>
     <string name="game_menu_on">Вкл.</string>
@@ -1659,7 +1603,6 @@
     <string name="summary_game_menu_cards_selected">Показаны: %1$s</string>
     <string name="summary_game_menu_cards_none">Карточек нет</string>
     <string name="title_game_menu_opacity">Непрозрачность меню</string>
-    <string name="summary_game_menu_opacity">Непрозрачность меню трансляции. В режиме для слабых устройств меню остаётся непрозрачным.</string>
     <string name="game_menu_opacity_button">Изменить непрозрачность меню, сейчас %1$d%%</string>
     <string name="game_menu_card_list_separator">", "</string>
     <string name="toast_enable_mic_redirect">Сначала включите передачу микрофона в настройках</string>
@@ -1697,7 +1640,6 @@
     <string name="update_progress_paused">Загрузка приостановлена</string>
     <string name="update_progress_installing">Загрузка завершена, подготовка установки…</string>
     <string name="update_progress_switching_source">Смена источника загрузки…</string>
-    <string name="toast_all_sources_failed">Все источники недоступны. Повторите позже</string>
     <string name="toast_download_failed_try_browser">Ошибка загрузки. Повторите позже или скачайте через браузер</string>
     <string name="toast_cannot_get_download_file">Нет доступа к файлу. Установите вручную из загрузок</string>
     <string name="toast_install_launch_failed">Установщик не запущен. Установите вручную из загрузок</string>
@@ -1715,7 +1657,6 @@
     <string name="touch_mode_classic_mouse">Классическая мышь</string>
     <string name="touch_mode_trackpad">Тачпад</string>
     <string name="touch_mode_multitouch">Мультитач</string>
-    <string name="dialog_title_select_config">Выберите профиль</string>
     <string name="toast_switched_to_config">Выбран: %1$s</string>
     <string name="toast_config_list_load_failed">Не удалось загрузить профили</string>
     <string name="toast_pan_zoom_disabled_short">Сдвиг/зум выкл.</string>
@@ -1764,7 +1705,6 @@
     <string name="easytier_traffic">Трафик:</string>
     <string name="easytier_subnet_mismatch">подсеть не совпадает</string>
     <string name="easytier_relayed">ретрансляция</string>
-    <string name="easytier_manager_uninitialized">Менеджер EasyTier не готов</string>
     <string name="easytier_starting">Запуск EasyTier…</string>
     <string name="easytier_vpn_permission_required">Разрешение на использование VPN нужно только при ручной настройке сети.</string>
     <string name="easytier_status_refreshed">Состояние обновлено</string>
@@ -1850,7 +1790,6 @@
     <string name="diag_device_supported">Есть</string>
     <string name="diag_device_not_declared">Не заявлено</string>
     <string name="diag_screen_brightness">Яркость экрана</string>
-    <string name="diag_default_suffix">по умолчанию</string>
     <string name="diag_peak_brightness">Пиковая яркость</string>
     <string name="diag_min_brightness">Мин. яркость</string>
     <string name="diag_avg_brightness">Средняя яркость</string>
@@ -1864,7 +1803,6 @@
     <string name="diag_current_ratio">Текущее отнош.</string>
     <string name="diag_highest_ratio">Макс. соотношение</string>
     <string name="diag_approx_current">≈ текущее</string>
-    <string name="diag_ratio_peak">Пик по отнош.</string>
     <string name="diag_sdr_nits_limited">Android не сообщает sdrNits, точность ограничена</string>
     <string name="diag_report_to_host">Передано на ПК</string>
     <string name="diag_system_brightness">Системная яркость</string>
@@ -1920,7 +1858,6 @@
     <string name="iperf_output_empty_hint">Здесь появятся результаты и подробный журнал.</string>
     <string name="title_document_handbook">Руководство</string>
     <string name="summary_document_handbook">Документация по настройке, трансляции, вводу и решению проблем.</string>
-    <string name="handbook_back">Назад</string>
     <string name="handbook_exit">Закрыть</string>
     <string name="handbook_previous_page">Назад</string>
     <string name="handbook_next_page">Вперёд</string>
@@ -2126,7 +2063,6 @@
     <string name="controller_mouse_scroll_stick_summary">Выберите стик для прокрутки в режиме мыши</string>
     <string name="controller_mouse_speed_percent">%1$d%%</string>
     <string name="crown_store_card_author">Автор: %1$s</string>
-    <string name="crown_store_card_game">Игра: %1$s</string>
     <string name="crown_store_clear_search">Очистить поиск</string>
     <string name="crown_store_no_search_results">Подходящих профилей Crown нет</string>
     <string name="crown_store_results_count">Профили Crown: %1$d</string>
@@ -2215,9 +2151,7 @@
     <string name="perf_overlay_style_classic">Классика</string>
     <string name="game_menu_perf_overlay_style">Стиль статистики</string>
     <string name="perf_hud_style_changed">Выбрано «%1$s».</string>
-    <string name="perf_hud_long_press_hint">Долгое нажатие на показатель открывает пояснение.</string>
     <string name="perf_hud_hint">💡 Настройте оверлей производительности и его жесты в игровом меню.</string>
-    <string name="perf_hud_dock_orientation_hint">Выбранная ориентация применится, когда панель перестанет быть закреплённой.</string>
     <string name="perf_hud_label_one_percent_low" formatted="false">1%L</string>
     <string name="perf_hud_label_latency">Задержка</string>
     <string name="perf_hud_label_latency_chain">Цепочка задержки (оценка)</string>
@@ -2294,11 +2228,9 @@
     <string name="special_key_action_list">Список</string>
     <string name="special_key_action_add">Добавить</string>
     <string name="special_key_action_delete">Удалить</string>
-    <string name="special_key_action_reorder">Сортировка</string>
     <string name="special_key_action_done">Готово</string>
     <string name="special_key_action_import">Импорт</string>
     <string name="special_key_action_share">Поделиться</string>
-    <string name="special_key_reorder_hint">Удерживайте и перетаскивайте для сортировки. Геймпад: A — взять, крестовина — двигать, A — положить, B — отмена</string>
     <string name="special_key_reorder_picked_hint">Взято: нажмите A, чтобы положить, B — отмена</string>
     <string name="special_key_empty_hint">Специальных клавиш пока нет. Нажмите «Добавить», чтобы создать.</string>
     <string name="dialog_title_edit_custom_key">Изменить специальную клавишу</string>
@@ -2310,8 +2242,6 @@
     <string name="special_key_import_paste_hint">Вставьте сюда текст импорта</string>
     <string name="special_key_import_preview_title">Предпросмотр импорта</string>
     <string name="special_key_import_preview_count">Клавиш: %1$d</string>
-    <string name="special_key_import_choose_strategy">Выберите режим импорта…</string>
-    <string name="special_key_import_strategy_title">Режим импорта</string>
     <string name="special_key_import_merge">Объединить</string>
     <string name="special_key_import_merge_description">Сохранить существующие клавиши и добавить только новые</string>
     <string name="special_key_import_update">Обновить совпадения</string>
@@ -2322,7 +2252,6 @@
     <string name="special_key_import_replace_description">Удалить существующие клавиши и импортировать этот набор (необратимо)</string>
     <string name="special_key_import_replace_confirm_title">Заменить все клавиши?</string>
     <string name="special_key_import_replace_confirm">Заменить все существующие специальные клавиши</string>
-    <string name="special_key_import_success">Импортировано клавиш: %1$d</string>
     <string name="special_key_import_invalid">Недопустимое содержимое импорта</string>
     <string name="special_key_import_invalid_empty">Содержимое импорта пусто</string>
     <string name="special_key_import_invalid_json">Некорректный формат содержимого импорта</string>
@@ -2334,8 +2263,6 @@
     <string name="special_key_import_invalid_keys">Для каждой клавиши нужно от 1 до 8 кодов</string>
     <string name="special_key_import_invalid_keycode">Недопустимый код клавиши</string>
     <string name="special_key_import_invalid_qr">QR-код недействителен или повреждён</string>
-    <string name="special_key_share_title">Поделиться специальными клавишами</string>
-    <string name="special_key_share_all">Поделиться всеми</string>
     <string name="special_key_share_selected">Поделиться выбранными</string>
     <string name="special_key_share_qr_title">QR-код специальных клавиш</string>
     <string name="special_key_share_qr_too_large">Содержимое слишком велико для QR-кода; текст импорта скопирован</string>

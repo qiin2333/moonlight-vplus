@@ -87,9 +87,6 @@
 
     <!-- General strings -->
     <string name="ip_hint">串流电脑的IP地址</string>
-    <string name="searching_pc">在你的本地网络中搜索串流主机PC...
-\n
-\n 确保Sunshine在主机上运行，或在GeForce Experience SHIELD设置中启用GameStream。</string>
     <string name="searching_pc_title">正在搜索主机…</string>
     <string name="yes">确定</string>
     <string name="no">取消</string>
@@ -97,9 +94,7 @@
     <string name="title_details"> 详情 </string>
     <string name="help"> 帮助 </string>
     <string name="delete_pc_msg"> 你确定要删除这台电脑？ </string>
-    <string name="slow_connection_msg"> 与电脑连接过慢。\n 请降低码率。</string>
     <string name="stream_network_unstable">网络不稳</string>
-    <string name="poor_connection_msg"> 与电脑连接不良。</string>
     <string name="perf_overlay_decoder">解码器： %1$s</string>
     <string name="perf_overlay_incomingfps">网络接收帧数： %1$.2f FPS</string>
     <string name="perf_overlay_renderingfps">渲染帧数： %1$.2f FPS</string>
@@ -366,18 +361,14 @@
     <string name="start_wheel_toast_perf_hidden">性能图层：隐藏</string>
     <string name="start_wheel_toast_gyro_on">体感助手已开启</string>
     <string name="start_wheel_toast_gyro_off">体感助手已关闭</string>
-    <string name="controller_diag_simulator_title">快捷键测试</string>
-    <string name="controller_diag_simulator_summary">长按 Start，或按 Start + Select + LB + RB。</string>
     <string name="controller_diag_test_label">测试</string>
     <string name="controller_diag_start_test">开始</string>
     <string name="controller_diag_stop_test">停止</string>
-    <string name="controller_diag_stop_test_countdown">停止 %1$s</string>
     <string name="controller_diag_cancel_start">取消</string>
     <string name="controller_diag_stopping_test">正在停止…</string>
     <string name="controller_diag_duration_thirty_seconds">30 秒</string>
     <string name="controller_diag_duration_one_minute">1 分钟</string>
     <string name="controller_diag_duration_three_minutes">3 分钟</string>
-    <string name="controller_diag_duration_label">时长</string>
     <string name="controller_diag_remaining_time">剩余 %1$s</string>
     <string name="controller_diag_tab_buttons">按键</string>
     <string name="controller_diag_tab_visual">可视化</string>
@@ -391,13 +382,9 @@
     <string name="controller_diag_visual_path_system">系统</string>
     <string name="controller_diag_visual_path_usb">USB</string>
     <string name="controller_diag_tab_shortcuts">快捷键</string>
-    <string name="controller_diag_current_pressed">当前按下</string>
-    <string name="controller_diag_no_buttons_pressed">未按下按键</string>
-    <string name="controller_diag_available_shortcuts">可用快捷键</string>
     <string name="controller_diag_shortcut_menu_title">游戏菜单</string>
     <string name="controller_diag_shortcut_menu_system">长按 Start，轮盘出现后按住十字键上，再松开 Start 即打开菜单。</string>
     <string name="controller_diag_shortcut_menu_usb">长按 Start，轮盘出现后按住十字键上，再松开 Start 即打开菜单。</string>
-    <string name="controller_diag_shortcut_menu_pending">开始测试后会识别输入路径，并测试这个快捷键。</string>
     <string name="controller_diag_shortcut_mouse_title">鼠标模式</string>
     <string name="controller_diag_shortcut_mouse_usb">长按 Start，轮盘出现后按住十字键右，再松开 Start 即切换鼠标模拟。</string>
     <string name="controller_diag_shortcut_exit_title">退出串流</string>
@@ -427,8 +414,6 @@
     <string name="controller_diag_simulator_inactive">尚未开始</string>
     <string name="controller_diag_simulator_starting">正在连接手柄</string>
     <string name="controller_diag_simulator_stopping">正在停止测试</string>
-    <string name="controller_diag_simulator_input_path">测试输入：%1$s</string>
-    <string name="controller_diag_simulator_status">结果</string>
     <string name="controller_diag_simulator_idle">等待按键</string>
     <string name="controller_diag_simulator_mouse_result">已识别：鼠标模式</string>
     <string name="controller_diag_simulator_menu_result">已识别：游戏菜单</string>
@@ -436,7 +421,6 @@
     <string name="controller_diag_simulator_exit_result">已识别：退出串流</string>
     <string name="controller_diag_simulator_controller">手柄：%1$s</string>
     <string name="controller_diag_simulator_waiting_input">等待手柄</string>
-    <string name="controller_diag_simulator_current_buttons">按键</string>
     <string name="controller_diag_note_usb_ready">串流时使用 V+ USB 接管。</string>
     <string name="controller_diag_note_usb_permission">串流时使用 V+ USB 接管，可能需要 USB 权限。</string>
     <string name="controller_diag_note_system_usb">串流时使用系统手柄输入。</string>
@@ -446,7 +430,6 @@
     <string name="title_checkbox_mouse_nav_buttons">鼠标前进/后退键</string>
     <string name="summary_checkbox_mouse_nav_buttons">把鼠标导航键发送到主机；如果本机右键因此失效，请关闭此项。</string>
 
-    <string name="category_enhanced_touch_settings">直接触控调校</string>
     <string name="title_checkbox_enable_enhanced_touch">使用分区直接触控</string>
     <string name="summary_checkbox_enable_enhanced_touch">由“控制方式预设”管理的旧版存储开关。</string>
     <string name="title_checkbox_enhanced_touch_on_which_side">指针区放在左侧</string>
@@ -467,8 +450,6 @@
     <string name="category_on_screen_controls_settings">屏幕虚拟手柄</string>
     <string name="title_checkbox_show_onscreen_controls">显示屏幕控制按钮</string>
     <string name="summary_checkbox_show_onscreen_controls">在触摸屏上显示一层虚拟手柄。</string>
-    <string name="title_checkbox_vibrate_osc"> 启用震动 </string>
-    <string name="summary_checkbox_vibrate_osc"> 使用屏幕控制按钮时震动设备以模拟游戏震动效果。 </string>
     <string name="title_only_l3r3">只显示 L3 和 R3</string>
     <string name="summary_only_l3r3">隐藏除 L3 和 R3 外的所有虚拟按钮。</string>
     <string name="title_show_guide_button">显示手柄 Guide/Home 键（西瓜键）</string>
@@ -513,7 +494,6 @@
     <string name="summary_game_menu_cards_selected">已显示：%1$s</string>
     <string name="summary_game_menu_cards_none">未显示任何卡片</string>
     <string name="title_game_menu_opacity">返回菜单透明度</string>
-    <string name="summary_game_menu_opacity">调整串流返回菜单的透明度。低性能渲染模式会保持不透明。</string>
     <string name="game_menu_opacity_button">调整返回菜单透明度，当前 %1$d%%</string>
     <string name="game_menu_card_list_separator">、</string>
     <string name="category_backup_restore">设置备份</string>
@@ -605,7 +585,6 @@
     <string name="pcview_theme_follow_system">跟随系统</string>
     <string name="pcview_theme_light">浅色</string>
     <string name="pcview_theme_dark">深色</string>
-    <string name="pcview_theme_applied">主题已切换为%1$s</string>
 
     <string name="pcview_press_back_again_to_exit">再按一次返回键退出</string>
     <string name="title_enable_host_cadence_precise_sync">精确同步更顺滑</string>
@@ -735,7 +714,6 @@
     <string name="check_for_updates">检查更新</string>
     <string name="summary_check_for_updates">检查是否有新版本可用。</string>
     <string name="category_help">帮助</string>
-    <string name="category_connection_settings">连接</string>
     <string name="title_setup_guide">安装向导</string>
     <string name="title_troubleshooting">解决方案向导</string>
     <string name="summary_troubleshooting">查看有关诊断和修复常见流传输问题的提示。</string>
@@ -832,12 +810,9 @@
     <string name="error_code_prefix">错误代码:</string>
     <string name="title_seekbar_vibrate_fallback_strength">设备游戏振动强度</string>
     <string name="suffix_seekbar_vibrate_fallback_strength">％</string>
-    <string name="title_analog_scrolling">使用摇杆滚动</string>
     <string name="analogscroll_left">左摇杆</string>
     <string name="analogscroll_right">右摇杆</string>
-    <string name="summary_analog_scrolling">选择鼠标模拟模式下用于滚动的摇杆；另一个摇杆仍用于移动指针。</string>
     <string name="summary_seekbar_vibrate_fallback_strength">增强或减弱设备的震动强度。</string>
-    <string name="analogscroll_none">默认 (两个摇杆都控制鼠标)</string>
 
     <string name="mic_button">麦克风</string>
     <string name="mic_enabled">麦克风已启用</string>
@@ -866,7 +841,6 @@
     <string name="crown_profile_created">已创建“%1$s”，可在配置列表中切换。</string>
     <string name="summary_crown_config_management_with_count">%1$d 套配置可切换</string>
     <string name="summary_crown_enabled_state">%1$s · %2$d 个控件 · 已适配当前串流</string>
-    <string name="summary_crown_current_profile">启用王冠输入时使用的配置。</string>
     <string name="summary_crown_current_profile_empty">还没有选择王冠配置。</string>
     <string name="summary_crown_store_view">浏览布局预览和社区分享的配置。</string>
     <string name="title_crown_import_package">导入王冠分享包</string>
@@ -1008,9 +982,7 @@
     <string name="game_menu_perf_orientation_docked">离开停靠布局后生效。</string>
     <string name="game_menu_perf_orientation_portrait">竖屏时固定为纵向布局。</string>
     <string name="perf_hud_style_changed">已切换到「%1$s」。</string>
-    <string name="perf_hud_long_press_hint">长按某个指标可查看说明。</string>
     <string name="perf_hud_hint">💡 串流小课堂：可以在返回菜单中调整性能监控图层和手势操作。</string>
-    <string name="perf_hud_dock_orientation_hint">离开停靠布局后将应用选择的方向。</string>
     <string name="tip_performance_overlay_classic">💡 串流小课堂：可以在返回菜单中调整性能监控图层和手势操作。</string>
     <string name="perf_hud_label_one_percent_low" formatted="false">1%L</string>
     <string name="perf_hud_label_latency">延迟</string>
@@ -1116,16 +1088,11 @@
     <string name="game_menu_touch_pointer_side_left">左侧</string>
     <string name="game_menu_touch_pointer_side_right">右侧</string>
     <string name="toast_ds5_touchpad_unsupported">主机不支持 DS5 触控板，触摸将按原触控方式处理</string>
-    <string name="game_menu_current_selection">当前：%1$s</string>
     <string name="game_menu_trackpad_double_click_drag">双击并按住拖动</string>
     <string name="game_menu_trackpad_tap_behavior">单指点击</string>
     <string name="game_menu_option_enabled">已开启</string>
     <string name="game_menu_option_disabled">已关闭</string>
     <string name="game_menu_toggle_remote_mouse_summary">显示或隐藏主机侧远程鼠标</string>
-    <string name="toast_touch_mode_enhanced_on">增强式多点触控已开启</string>
-    <string name="toast_touch_mode_classic_on">经典鼠标模式已开启</string>
-    <string name="toast_touch_mode_trackpad_on">触控板模式已开启</string>
-    <string name="toast_touch_mode_native_mouse_on">本地鼠标指针已开启</string>
 
     <!-- 本地鼠标模式预设 -->
     <string name="title_list_native_mouse_mode_preset">主机指针操作模式</string>
@@ -1138,8 +1105,6 @@
 
     <!-- 自定义特殊按键 -->
     <!-- 菜单项 -->
-    <string name="game_menu_add_custom_key">添加自定义按键…</string>
-    <string name="game_menu_delete_custom_key">删除自定义按键…</string>
 
     <!-- 添加自定义按键对话框 -->
     <string name="dialog_title_add_custom_key">添加自定义按键</string>
@@ -1155,13 +1120,10 @@
 
     <!-- Toast 提示信息 -->
     <string name="toast_name_and_codes_cannot_be_empty">名称和按键码不能为空哦～(｡•́︿•̀｡)</string>
-    <string name="toast_key_code_format_error">格式有点小问题，按键码要以“0x”开头喔~</string>
     <string name="toast_custom_key_saved">自定义按键‘%s’已保存，棒棒哒！(๑•̀ㅂ•́)و✧</string>
     <string name="toast_save_failed">保存失败了，请检查格式喵~</string>
     <string name="toast_no_custom_keys_to_delete">还没有可删除的自定义按键呢(＞人＜;)</string>
     <string name="toast_selected_keys_deleted">已成功删除选中的按键，干得漂亮！</string>
-    <string name="toast_delete_failed">删除失败了，试试看再来一次？</string>
-    <string name="toast_load_key_list_failed">加载按键列表失败了喵~</string>
     <string name="toast_load_custom_keys_corrupted">加载自定义按键失败了，抱歉抱歉~</string>
 
     <!-- 陀螺仪相关字符串 -->
@@ -1169,7 +1131,6 @@
     <string name="gyro_invert_x_axis">X 轴反转</string>
     <string name="gyro_invert_y_axis">Y 轴反转</string>
     <string name="gyro_sensitivity">灵敏度</string>
-    <string name="gyro_sensitivity_format">灵敏度 %.1fx</string>
     <string name="gyro_activation_always">常开</string>
     <string name="gyro_activation_left_trigger">LT (L2)</string>
     <string name="gyro_activation_right_trigger">RT (R2)</string>
@@ -1249,10 +1210,7 @@
     <!-- PcView hardcoded strings - Chinese translations -->
     <string name="storage_permission_required">需要存储权限才能保存图片，请在设置中授予权限</string>
     <string name="downloading_image_please_wait">正在重新下载图片，请稍候...</string>
-    <string name="image_download_failed_retry">图片下载失败，请重试</string>
-    <string name="image_download_failed_with_error">图片下载失败: %1$s</string>
     <string name="image_not_loaded_please_retry">图片未加载，请稍后再试</string>
-    <string name="image_invalid">图片无效</string>
     <string name="image_saved_successfully">图片成功保存到：Pictures/vplus</string>
     <string name="image_save_failed_with_error">图片保存失败：%1$s</string>
     <string name="config_save_failed">配置保存失败</string>
@@ -1277,7 +1235,6 @@
     <string name="daily_limit_reached">每日限制已达到 (5/5)。请明天再试！</string>
     <string name="refreshing_with_remaining">刷新中... (今日剩余 %1$d 次)</string>
     <string name="background_refreshed_with_remaining">背景刷新成功！(今日剩余 %1$d 次)</string>
-    <string name="refresh_failed_please_retry">刷新失败，请重试</string>
     <string name="refresh_failed_with_error">刷新失败: %1$s</string>
     <string name="refresh_failed_network">网络不可用，暂时无法获取背景</string>
 
@@ -1291,7 +1248,6 @@
     <!-- 输出缓冲区队列大小 -->
     <string name="title_seekbar_output_buffer_queue_limit">解码帧队列</string>
     <string name="summary_seekbar_output_buffer_queue_limit">「自动」感知串流节奏的细微变化，自适应调校，让画面流畅、操控跟手。\n手动设为 1 帧时，部分设备的画面可能不稳定。</string>
-    <string name="suffix_seekbar_output_buffer_queue_limit">帧</string>
 
     <!-- 屏幕组合模式 -->
     <string name="title_screen_combination_mode">屏幕组合</string>
@@ -1367,7 +1323,6 @@
     <string name="dialog_seekbar_double_tap_time_threshold">调整双击识别的时间间隔，数值越大越容易触发双击</string>
 
     <!-- 本地光标 -->
-    <string name="title_local_cursor_rendering">低延迟本地光标</string>
     <string name="summary_local_cursor_rendering">仅跟随本机触控板；使用主机鼠标、Steam Input 或 FPS 游戏时请关闭。</string>
     <string name="toast_local_cursor_fallback">已自动使用兼容指针模式</string>
 
@@ -1375,7 +1330,6 @@
     <string name="title_shizuku_keyboard_accessibility">使用 Shizuku 启用键盘无障碍</string>
     <string name="summary_shizuku_keyboard_accessibility">开始串流时，通过已授权的 Shizuku 启用本应用的键盘无障碍服务。</string>
     <string name="title_shizuku_keyboard_authorization">Shizuku 授权</string>
-    <string name="summary_shizuku_not_installed">请先安装并启动 Shizuku。</string>
     <string name="summary_shizuku_not_running">Shizuku 未运行。</string>
     <string name="summary_shizuku_authorization_required">点按进行授权。</string>
     <string name="summary_shizuku_authorized">已授权。</string>
@@ -1429,14 +1383,8 @@
     <string name="layout_pc_view_cd_4b18b">场景5</string>
     <string name="layout_config_item_text_c8ce4">重命名</string>
     <string name="layout_config_item_text_2f4aa">删除</string>
-    <string name="layout_custom_dialog_text_c9831">启用王冠</string>
     <string name="layout_custom_dialog_text_6d521">睡眠</string>
     <string name="layout_custom_dialog_text_c3992">退出</string>
-    <string name="layout_custom_dialog_text_f090a">特殊按键 Shortcuht</string>
-    <string name="layout_custom_dialog_text_cf458">码率调整</string>
-    <string name="layout_custom_dialog_cd_99c74">提示信息</string>
-    <string name="layout_custom_dialog_text_6b362">当前: 10 Mbps</string>
-    <string name="layout_custom_dialog_text_90bba">体感助手 · Gyro Control</string>
     <string name="layout_details_dialog_text_4bcc9">详细信息</string>
     <string name="layout_dlg_easytier_panel_text_7ae64">网络状态</string>
     <string name="layout_dlg_easytier_panel_text_5117b">编辑配置</string>
@@ -1482,7 +1430,6 @@
     <string name="layout_dlg_peer_info_item_text_e960e">NAT 类型:</string>
     <string name="layout_dlg_peer_info_item_text_9d9a3">延迟:</string>
     <string name="layout_dlg_peer_info_item_text_681b4">流量 (收/发):</string>
-    <string name="layout_game_menu_super_empty_text_a7970">还没有炒鸡指令哦</string>
     <string name="layout_game_menu_super_empty_text_fac9d">快去用 Foundation Sunshine 为应用添加超级指令吧~ (๑•̀ㅂ•́)و✧</string>
     <string name="game_menu_super_commands">超级指令</string>
     <string name="layout_item_key_value_text_0952a">分区 1</string>
@@ -1517,7 +1464,6 @@
     <string name="layout_page_config_text_cd2c1">设备同步振动</string>
     <string name="layout_page_config_text_f4651">虚拟按键振动</string>
     <string name="layout_page_config_text_66ab5">新建</string>
-    <string name="layout_page_config_text_df603">完成</string>
     <string name="layout_page_device_text_5f411">返回</string>
     <string name="layout_page_device_text_d81bb">无</string>
     <string name="layout_page_device_text_01e77">触控模式</string>
@@ -1703,7 +1649,6 @@
     <string name="settings_search_contains">包含：%1$s</string>
     <string name="settings_search_match_separator">、</string>
     <string name="no_app_found_for_streaming">未找到可串流的应用</string>
-    <string name="notification_icon">通知图标</string>
     <string name="pacing_precise_sync">精确同步（推荐）</string>
     <string name="summary_checkbox_control_only">仅建立控制流连接，不传输音视频流。适用于远程输入控制场景。需要 Sunshine 服务端支持仅控制模式。</string>
     <string name="summary_checkbox_enable_background_audio">隐藏整个窗口并在后台播放音频，可一边使用其他应用一边收听。</string>
@@ -1733,8 +1678,6 @@
     <string name="perf_bandwidth">带宽</string>
     <string name="perf_render_latency">渲染延迟</string>
     <string name="toast_disconnect_error">断开连接时发生错误: %s</string>
-    <string name="game_menu_disable_double_click_drag">关闭双击按住</string>
-    <string name="game_menu_enable_double_click_drag">开启双击按住</string>
     <string name="toast_double_click_drag_enabled">已开启双击按住功能</string>
     <string name="toast_double_click_drag_disabled">已关闭双击按住功能</string>
     <string name="game_menu_on">开启</string>
@@ -1802,7 +1745,6 @@
     <string name="update_progress_paused">下载已暂停</string>
     <string name="update_progress_installing">下载完成，正在准备安装...</string>
     <string name="update_progress_switching_source">正在切换下载源...</string>
-    <string name="toast_all_sources_failed">所有下载源均失败，请稍后重试</string>
     <string name="toast_download_failed_try_browser">下载失败，请稍后重试或使用浏览器下载</string>
     <string name="toast_cannot_get_download_file">无法获取下载文件，请在下载目录中手动安装</string>
     <string name="toast_install_launch_failed">启动安装失败，请在下载目录中手动安装</string>
@@ -1901,7 +1843,6 @@
     <string name="title_crown_store_view">王冠超市</string>
     <string name="crown_store_tab_store">超市王冠</string>
     <string name="crown_store_tab_mine">我的王冠</string>
-    <string name="crown_store_store_summary">来看看大家晒在 GitHub 上的王冠配置，喜欢哪套就带回本地。</string>
     <string name="crown_store_my_summary">管理配置、导入分享包、投稿喜欢的布局。</string>
     <string name="crown_store_my_workspace_title">你的王冠空间</string>
     <string name="crown_store_local_profiles">本地配置</string>
@@ -1922,7 +1863,6 @@
     <string name="crown_store_sort_name_asc">名称 A–Z</string>
     <string name="crown_store_sort_name_desc">名称 Z–A</string>
     <string name="crown_store_results_count">%1$d 套王冠</string>
-    <string name="crown_store_card_game">游戏：%1$s</string>
     <string name="crown_store_card_author">作者：%1$s</string>
     <string name="crown_store_no_search_results">没有匹配的王冠</string>
     <string name="crown_store_try_another_search">换个配置名、游戏、作者或标签试试。</string>
@@ -1940,7 +1880,6 @@
     <string name="crown_store_my_empty_message">可以在这里导入配置，也可以进入串流，在“王冠 → 切换配置 → 布局”中新建。</string>
     <string name="crown_store_local_tools">本地小工具</string>
     <string name="crown_store_action_use_profile">使用这套配置</string>
-    <string name="crown_store_layout_basis">适配：%1$s</string>
     <string name="crown_store_layout_orientation_landscape">横屏</string>
     <string name="crown_store_layout_orientation_portrait">竖屏</string>
     <string name="crown_store_layout_orientation_unknown">屏幕</string>
@@ -2001,7 +1940,6 @@
     <string name="crown_share_source_link_host">链接：%1$s</string>
     <string name="hint_crown_share_import_url">GitHub raw、Gist 或 Pages 链接</string>
     <string name="message_crown_share_import_url">粘贴王冠分享包的直链。GitHub raw、Gist 和 GitHub Pages 都可以，交给我来拆包。</string>
-    <string name="message_crown_share_import_preview">准备导入这套王冠：\n名称：%1$s\n作者：%2$s\n游戏：%3$s\n来源：%4$s\n负载版本：%5$d\n按钮/元素：%6$d\n设置项：%7$d\n\n只会写入王冠配置数据，不会碰其它设置。</string>
     <string name="toast_crown_share_export_success">王冠分享包已打好</string>
     <string name="toast_crown_share_export_failed">没能导出王冠分享包</string>
     <string name="toast_crown_share_import_success">配置已导入，请在我的王冠中打开配置菜单并选择使用</string>
@@ -2064,7 +2002,6 @@
     <string name="touch_mode_classic_mouse">经典鼠标模式</string>
     <string name="touch_mode_trackpad">触控板模式</string>
     <string name="touch_mode_multitouch">多点触控模式</string>
-    <string name="dialog_title_select_config">选择配置</string>
     <string name="toast_switched_to_config">已切换到：%1$s</string>
     <string name="toast_config_list_load_failed">无法加载配置列表</string>
     <string name="toast_pan_zoom_disabled_short">已关闭平移/缩放</string>
@@ -2113,7 +2050,6 @@
     <string name="easytier_traffic">流量：</string>
     <string name="easytier_subnet_mismatch">网段不匹配</string>
     <string name="easytier_relayed">中转</string>
-    <string name="easytier_manager_uninitialized">EasyTier Manager尚未初始化</string>
     <string name="easytier_native_libraries_unavailable">当前安装包未包含适用于本应用运行架构的 EasyTier 本地库，无法使用 EasyTier。</string>
     <string name="easytier_starting">EasyTier服务正在启动…</string>
     <string name="easytier_vpn_permission_required">仅手动组网需要 VPN 权限。</string>
@@ -2217,7 +2153,6 @@
     <string name="diag_device_supported">设备支持</string>
     <string name="diag_device_not_declared">设备未声明</string>
     <string name="diag_screen_brightness">屏幕亮度</string>
-    <string name="diag_default_suffix">默认</string>
     <string name="diag_peak_brightness">峰值亮度</string>
     <string name="diag_min_brightness">最小亮度</string>
     <string name="diag_avg_brightness">平均亮度</string>
@@ -2235,7 +2170,6 @@
     <string name="diag_current_ratio">当前比率</string>
     <string name="diag_highest_ratio">最高比率</string>
     <string name="diag_approx_current">≈当前</string>
-    <string name="diag_ratio_peak">Ratio 峰值</string>
     <string name="diag_sdr_nits_limited">Android 未公开 sdrNits，精度受限</string>
     <string name="diag_report_to_host">上报服务端</string>
     <string name="diag_system_brightness">系统亮度</string>
@@ -2274,7 +2208,6 @@
     <!-- 安全文档手册 -->
     <string name="title_document_handbook">用户手册</string>
     <string name="summary_document_handbook">查看安装、串流、输入与故障排查文档。</string>
-    <string name="handbook_back">返回</string>
     <string name="handbook_exit">退出文档手册</string>
     <string name="handbook_previous_page">上一页</string>
     <string name="handbook_next_page">下一页</string>
@@ -2579,11 +2512,9 @@
     <string name="special_key_action_list">列表视图</string>
     <string name="special_key_action_add">添加</string>
     <string name="special_key_action_delete">删除</string>
-    <string name="special_key_action_reorder">排序</string>
     <string name="special_key_action_done">完成</string>
     <string name="special_key_action_import">导入</string>
     <string name="special_key_action_share">分享</string>
-    <string name="special_key_reorder_hint">长按拖动调整顺序；手柄：A 选中，方向键移动，A 放置，B 取消</string>
     <string name="special_key_reorder_picked_hint">已选中：按 A 放置，B 取消</string>
     <string name="special_key_empty_hint">暂无特殊按键，点击「添加」创建。</string>
     <string name="dialog_title_edit_custom_key">编辑特殊按键</string>
@@ -2595,8 +2526,6 @@
     <string name="special_key_import_paste_hint">在此粘贴导入文本</string>
     <string name="special_key_import_preview_title">导入预览</string>
     <string name="special_key_import_preview_count">%1$d 个按键</string>
-    <string name="special_key_import_choose_strategy">选择导入方式…</string>
-    <string name="special_key_import_strategy_title">导入方式</string>
     <string name="special_key_import_merge">合并</string>
     <string name="special_key_import_merge_description">保留现有按键，仅追加新按键</string>
     <string name="special_key_import_update">更新同名项</string>
@@ -2607,7 +2536,6 @@
     <string name="special_key_import_replace_description">清空现有按键并导入该分享包，不可撤销</string>
     <string name="special_key_import_replace_confirm_title">确定替换全部按键？</string>
     <string name="special_key_import_replace_confirm">替换全部现有特殊按键</string>
-    <string name="special_key_import_success">已导入 %1$d 个按键</string>
     <string name="special_key_import_invalid">导入内容无效</string>
     <string name="special_key_import_invalid_empty">导入内容为空</string>
     <string name="special_key_import_invalid_json">导入内容格式错误</string>
@@ -2619,8 +2547,6 @@
     <string name="special_key_import_invalid_keys">每个按键需要 1-8 个键码</string>
     <string name="special_key_import_invalid_keycode">键码无效</string>
     <string name="special_key_import_invalid_qr">二维码无效或已损坏</string>
-    <string name="special_key_share_title">分享特殊按键</string>
-    <string name="special_key_share_all">分享全部</string>
     <string name="special_key_share_selected">分享选中项</string>
     <string name="special_key_share_qr_title">特殊按键二维码</string>
     <string name="special_key_share_qr_too_large">内容过长，无法生成二维码，已复制导入文本</string>

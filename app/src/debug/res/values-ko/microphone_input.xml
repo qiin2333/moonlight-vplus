@@ -7,8 +7,6 @@
     <string name="mic_input_bluetooth_permission">Bluetooth 마이크(권한 필요)</string>
     <string name="mic_input_usb">USB 마이크</string>
     <string name="mic_input_microphone">마이크</string>
-    <string name="mic_input_named_device" translatable="false">%1$s · %2$s</string>
-    <string name="mic_input_numbered_device" translatable="false">%1$s (%2$d)</string>
     <string name="mic_input_active">녹음 중: %1$s</string>
     <string name="mic_input_unavailable">선택한 기기를 사용할 수 없습니다.</string>
     <string name="mic_input_route_pending">오디오 입력 경로 대기 중</string>

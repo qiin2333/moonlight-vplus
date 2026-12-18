@@ -7,8 +7,6 @@
     <string name="mic_input_bluetooth_permission">Bluetooth mikrofonu (izin gerekli)</string>
     <string name="mic_input_usb">USB mikrofonu</string>
     <string name="mic_input_microphone">Mikrofon</string>
-    <string name="mic_input_named_device" translatable="false">%1$s · %2$s</string>
-    <string name="mic_input_numbered_device" translatable="false">%1$s (%2$d)</string>
     <string name="mic_input_active">Şuradan kaydediliyor: %1$s</string>
     <string name="mic_input_unavailable">Seçilen cihaz kullanılamıyor.</string>
     <string name="mic_input_route_pending">Ses giriş yolu bekleniyor</string>

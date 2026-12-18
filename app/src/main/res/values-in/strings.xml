@@ -57,17 +57,11 @@
     <string name="conn_terminated_title">Koneksi dihentikan</string>
     <string name="conn_terminated_msg">Koneksi telah terhenti</string>
     <string name="ip_hint">Alamat IP komputer GeForce</string>
-    <string name="searching_pc">Mencari komputer yang menjalankan GameStream...
-\n
-\nPastikan GameStream diaktifkan pada pengaturan SHIELD GeForce Experience.</string>
     <string name="yes">Ya</string>
     <string name="no">Tidak</string>
     <string name="lost_connection">Koneksi dengan komputer hilang</string>
     <string name="title_details">Rincian</string>
     <string name="delete_pc_msg">Apakah Anda yakin ingin menghapus komputer ini\?</string>
-    <string name="slow_connection_msg">Koneksi terhadap komputer lambat
-\nKurangi bitrate anda</string>
-    <string name="poor_connection_msg">Koneksi dengan komputer buruk</string>
     <string name="perf_overlay_streamdetails">Stream video: %1$s %2$.2f FPS</string>
     <string name="perf_overlay_decoder">Dekoder: %1$s</string>
     <string name="perf_overlay_incomingfps">Kecepatan bingkai masuk dari jaringan: %1$.2f FPS</string>
@@ -160,8 +154,6 @@
     <string name="title_checkbox_mouse_nav_buttons">Aktifkan tombol mouse mundur dan maju</string>
     <string name="title_checkbox_absolute_mouse_mode">Mode mouse desktop jarak jauh</string>
     <string name="summary_checkbox_show_onscreen_controls">Tampilkan hamparan pengontrol virtual di layar sentuh</string>
-    <string name="title_checkbox_vibrate_osc">Aktifkan getaran</string>
-    <string name="summary_checkbox_vibrate_osc">Getarkan perangkat Anda untuk meniru gemuruh untuk kontrol di layar</string>
     <string name="summary_only_l3r3">Sembunyikan semua tombol virtual kecuali L3 dan R3</string>
     <string name="summary_reset_osc">Menyetel ulang semua kontrol di layar ke ukuran dan posisi default</string>
     <string name="summary_osc_opacity">Jadikan kontrol di layar lebih/kurang transparan</string>
@@ -196,8 +188,6 @@
 \nTerakhir, perangkat atau PC host Anda mungkin tidak mendukung streaming pada resolusi asli. Jika tidak berfungsi pada perangkat Anda, sayangnya Anda kurang beruntung.</string>
     <string name="summary_audio_config_list">Aktifkan suara surround 5.1 atau 7.1 untuk sistem home theater</string>
     <string name="summary_seekbar_deadzone">Catatan: Beberapa game dapat menerapkan zona mati yang lebih besar daripada yang dikonfigurasi untuk digunakan oleh Moonlight.</string>
-    <string name="title_checkbox_mouse_emulation">Emulasi mouse melalui gamepad</string>
-    <string name="summary_checkbox_mouse_emulation">Menekan lama tombol Mulai akan mengalihkan gamepad ke mode mouse</string>
     <string name="title_reset_osc">Hapus tata letak kontrol di layar yang disimpan</string>
     <string name="summary_checkbox_mouse_nav_buttons">Mengaktifkan opsi ini dapat merusak klik kanan pada beberapa perangkat bermasalah</string>
     <string name="title_checkbox_enable_pip">Aktifkan mode pengamat Gambar-dalam-Gambar</string>
@@ -294,11 +284,9 @@
     <string name="special_key_action_list">Tampilan daftar</string>
     <string name="special_key_action_add">Tambah</string>
     <string name="special_key_action_delete">Hapus</string>
-    <string name="special_key_action_reorder">Urutkan</string>
     <string name="special_key_action_done">Selesai</string>
     <string name="special_key_action_import">Impor</string>
     <string name="special_key_action_share">Bagikan</string>
-    <string name="special_key_reorder_hint">Tekan lama dan geser untuk mengurutkan. Gamepad: A ambil, tombol arah pindah, A letakkan, B batal</string>
     <string name="special_key_reorder_picked_hint">Diambil: tekan A untuk meletakkan, B untuk batal</string>
     <string name="special_key_empty_hint">Belum ada tombol khusus. Ketuk Tambah untuk membuat.</string>
     <string name="dialog_title_edit_custom_key">Edit tombol khusus</string>
@@ -310,8 +298,6 @@
     <string name="special_key_import_paste_hint">Tempel teks impor di sini</string>
     <string name="special_key_import_preview_title">Pratinjau impor</string>
     <string name="special_key_import_preview_count">%1$d tombol</string>
-    <string name="special_key_import_choose_strategy">Pilih mode impor…</string>
-    <string name="special_key_import_strategy_title">Mode impor</string>
     <string name="special_key_import_merge">Gabungkan</string>
     <string name="special_key_import_merge_description">Pertahankan tombol yang ada, hanya tambahkan yang baru</string>
     <string name="special_key_import_update">Perbarui yang sama</string>
@@ -322,7 +308,6 @@
     <string name="special_key_import_replace_description">Hapus tombol yang ada dan impor paket ini (tidak bisa dibatalkan)</string>
     <string name="special_key_import_replace_confirm_title">Ganti semua tombol?</string>
     <string name="special_key_import_replace_confirm">Ganti semua tombol khusus yang ada</string>
-    <string name="special_key_import_success">%1$d tombol diimpor</string>
     <string name="special_key_import_invalid">Konten impor tidak valid</string>
     <string name="special_key_import_invalid_empty">Konten impor kosong</string>
     <string name="special_key_import_invalid_json">Format konten impor salah</string>
@@ -334,8 +319,6 @@
     <string name="special_key_import_invalid_keys">Setiap tombol butuh 1-8 kode</string>
     <string name="special_key_import_invalid_keycode">Kode tombol tidak valid</string>
     <string name="special_key_import_invalid_qr">Kode QR tidak valid atau rusak</string>
-    <string name="special_key_share_title">Bagikan tombol khusus</string>
-    <string name="special_key_share_all">Bagikan semua</string>
     <string name="special_key_share_selected">Bagikan yang dipilih</string>
     <string name="special_key_share_qr_title">Kode QR tombol khusus</string>
     <string name="special_key_share_qr_too_large">Konten terlalu besar untuk QR; teks impor disalin</string>

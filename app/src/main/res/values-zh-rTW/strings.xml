@@ -82,9 +82,6 @@
     <string name="conn_terminated_msg">連線已終止</string>
     <!-- General strings -->
     <string name="ip_hint">主機電腦的 IP 位址</string>
-    <string name="searching_pc">正在您的區域網路中搜尋主機電腦…
-\n
-\n 請確保 Sunshine 正在您的主機電腦中執行，或在 GFE SHIELD 設定中啟用 GAMESTREAM。</string>
     <string name="searching_pc_title">正在搜尋主機…</string>
     <string name="yes">確定</string>
     <string name="no">取消</string>
@@ -92,9 +89,6 @@
     <string name="title_details">詳細資料</string>
     <string name="help">說明</string>
     <string name="delete_pc_msg"> 你確定要刪除這台電腦？ </string>
-    <string name="slow_connection_msg">與電腦連線過慢
-\n 請降低位元速率</string>
-    <string name="poor_connection_msg">與電腦連線不良</string>
     <string name="perf_overlay_decoder">解碼器：%1$s</string>
     <string name="perf_overlay_incomingfps">網路接收影格速率：%1$.2f FPS</string>
     <string name="perf_overlay_renderingfps">轉譯影格速率：%1$.2f FPS</string>
@@ -238,29 +232,21 @@
     <string name="start_wheel_toast_perf_hidden">效能圖層：隱藏</string>
     <string name="start_wheel_toast_gyro_on">體感助手已開啟</string>
     <string name="start_wheel_toast_gyro_off">體感助手已關閉</string>
-    <string name="controller_diag_simulator_title">快捷鍵測試</string>
-    <string name="controller_diag_simulator_summary">長按 Start，或按 Start + Select + LB + RB。</string>
     <string name="controller_diag_test_label">測試</string>
     <string name="controller_diag_start_test">開始</string>
     <string name="controller_diag_stop_test">停止</string>
-    <string name="controller_diag_stop_test_countdown">停止 %1$s</string>
     <string name="controller_diag_cancel_start">取消</string>
     <string name="controller_diag_stopping_test">正在停止…</string>
     <string name="controller_diag_duration_thirty_seconds">30 秒</string>
     <string name="controller_diag_duration_one_minute">1 分鐘</string>
     <string name="controller_diag_duration_three_minutes">3 分鐘</string>
-    <string name="controller_diag_duration_label">時長</string>
     <string name="controller_diag_remaining_time">剩餘 %1$s</string>
     <string name="controller_diag_tab_buttons">按鍵</string>
     <string name="controller_diag_tab_visual">視覺化</string>
     <string name="controller_diag_tab_shortcuts">快捷鍵</string>
-    <string name="controller_diag_current_pressed">目前按下</string>
-    <string name="controller_diag_no_buttons_pressed">未按下按鍵</string>
-    <string name="controller_diag_available_shortcuts">可用快捷鍵</string>
     <string name="controller_diag_shortcut_menu_title">遊戲選單</string>
     <string name="controller_diag_shortcut_menu_system">長按 Start，輪盤出現後按住十字鍵上，再放開 Start 即開啟選單。</string>
     <string name="controller_diag_shortcut_menu_usb">長按 Start，輪盤出現後按住十字鍵上，再放開 Start 即開啟選單。</string>
-    <string name="controller_diag_shortcut_menu_pending">開始測試後會識別輸入路徑，並測試這個快捷鍵。</string>
     <string name="controller_diag_shortcut_mouse_title">滑鼠模式</string>
     <string name="controller_diag_shortcut_mouse_usb">長按 Start，輪盤出現後按住十字鍵右，再放開 Start 即切換滑鼠模擬。</string>
     <string name="controller_diag_shortcut_exit_title">退出串流</string>
@@ -290,8 +276,6 @@
     <string name="controller_diag_simulator_inactive">尚未開始</string>
     <string name="controller_diag_simulator_starting">正在連線手把</string>
     <string name="controller_diag_simulator_stopping">正在停止測試</string>
-    <string name="controller_diag_simulator_input_path">測試輸入：%1$s</string>
-    <string name="controller_diag_simulator_status">結果</string>
     <string name="controller_diag_simulator_idle">等待按鍵</string>
     <string name="controller_diag_simulator_mouse_result">已識別：滑鼠模式</string>
     <string name="controller_diag_simulator_menu_result">已識別：遊戲選單</string>
@@ -299,7 +283,6 @@
     <string name="controller_diag_simulator_exit_result">已識別：結束串流</string>
     <string name="controller_diag_simulator_controller">手把：%1$s</string>
     <string name="controller_diag_simulator_waiting_input">等待手把</string>
-    <string name="controller_diag_simulator_current_buttons">按鍵</string>
     <string name="controller_diag_note_usb_ready">串流時使用 V+ USB 接管。</string>
     <string name="controller_diag_note_usb_permission">串流時使用 V+ USB 接管，可能需要 USB 權限。</string>
     <string name="controller_diag_note_system_usb">串流時使用系統手把輸入。</string>
@@ -313,8 +296,6 @@
     <string name="category_on_screen_controls_settings">螢幕虛擬手把</string>
     <string name="title_checkbox_show_onscreen_controls">顯示螢幕控制按鈕</string>
     <string name="summary_checkbox_show_onscreen_controls">在觸控式螢幕上顯示一層虛擬控制器</string>
-    <string name="title_checkbox_vibrate_osc"> 啟用震動 </string>
-    <string name="summary_checkbox_vibrate_osc">使用螢幕控制按鈕時震動裝置以仿真遊戲低頻音</string>
     <string name="title_only_l3r3">僅顯示 L3 和 R3</string>
     <string name="summary_only_l3r3">隱藏除 L3 和 R3 外的所有虛擬按鈕</string>
     <string name="title_reset_osc">重設已儲存的螢幕虛擬手把版面配置</string>
@@ -324,7 +305,6 @@
     <string name="toast_reset_osc_success">螢幕虛擬手把按鈕版面配置已重設</string>
     <string name="category_ui_settings">介面</string>
     <string name="title_game_menu_opacity">返回選單透明度</string>
-    <string name="summary_game_menu_opacity">調整串流返回選單的透明度。低效能渲染模式會保持不透明。</string>
     <string name="game_menu_opacity_button">調整返回選單透明度，目前 %1$d%%</string>
     <string name="title_language_list">語言</string>
     <string name="summary_language_list">選擇 Moonlight 顯示的語言</string>
@@ -634,7 +614,6 @@
     <string name="summary_checkbox_mic_voice_enhancement">減少低頻雜訊並提升語音清晰度，可用於固定增益和音量平衡模式。</string>
     <string name="category_advanced_features">串流效能</string>
     <string name="category_framegen_settings">影格生成</string>
-    <string name="category_enhanced_touch_settings">直接觸控調校</string>
     <string name="category_display_behavior">畫面顯示</string>
     <string name="category_screen_position_settings">視訊</string>
     <string name="game_menu_display_settings">顯示設定</string>
@@ -689,8 +668,6 @@
     <string name="summary_checkbox_lock_screen_after_disconnect">斷線或結束串流後向主機傳送 Win+L，不會鎖定目前 Android 裝置。</string>
     <string name="title_checkbox_swap_quit_and_disconnect">讓「結束」僅中斷連線</string>
     <string name="summary_checkbox_swap_quit_and_disconnect">「結束」操作只中斷 Moonlight 連線，不再要求主機停止正在串流的遊戲或應用程式。</string>
-    <string name="title_analog_scrolling">使用搖桿捲動</string>
-    <string name="summary_analog_scrolling">選擇滑鼠模擬模式下用於捲動的搖桿；另一個搖桿仍用於移動游標。</string>
     <string name="title_list_audio_codec">接收的音訊編解碼器</string>
     <string name="summary_list_audio_codec">選擇向主機要求的音訊格式。自動模式對立體聲使用 PCM、對環繞聲使用 AC3；Opus 在本機解碼，啟用直通後 AC3/E-AC3/PCM 可由音訊裝置處理。</string>
     <string name="title_list_native_mouse_mode_preset">主機游標操作模式</string>
@@ -701,7 +678,6 @@
     <string name="crown_profile_created">已建立「%1$s」，可在設定檔清單中切換。</string>
     <string name="summary_crown_config_management_with_count">%1$d 套設定檔可切換</string>
     <string name="summary_crown_enabled_state">%1$s · %2$d 個控制項 · 已符合目前串流</string>
-    <string name="summary_crown_current_profile">啟用 Crown 輸入時使用的設定檔。</string>
     <string name="summary_crown_current_profile_empty">尚未選擇 Crown 設定檔。</string>
     <string name="summary_crown_store_view">瀏覽版面預覽和社群分享的設定檔。</string>
     <string name="title_crown_store_view">Crown 市集</string>
@@ -784,9 +760,7 @@
     <string name="game_menu_perf_orientation_docked">離開停靠版面後生效。</string>
     <string name="game_menu_perf_orientation_portrait">直向螢幕時固定為縱向版面。</string>
     <string name="perf_hud_style_changed">已切換到「%1$s」。</string>
-    <string name="perf_hud_long_press_hint">長按某個指標可查看說明。</string>
     <string name="perf_hud_hint">💡 串流小課堂：可以在返回選單中調整效能監控圖層和手勢操作。</string>
-    <string name="perf_hud_dock_orientation_hint">離開停靠版面後將套用所選方向。</string>
     <string name="tip_performance_overlay_classic">💡 串流小課堂：可以在返回選單中調整效能監控圖層和手勢操作。</string>
     <string name="perf_hud_label_latency">延遲</string>
     <string name="perf_hud_label_latency_chain">延遲鏈（估算）</string>
@@ -853,7 +827,6 @@
     <string name="summary_perf_overlay_position">未拖曳過時的初始位置。經典樣式可選頂部/底部或四角；直向時 HUD 有空間會自動停靠在畫面下方。</string>
     <string name="title_perf_overlay_display_items">效能統計指標</string>
     <string name="summary_perf_overlay_display_items">選擇要顯示的串流、解碼器、網路、主機和裝置指標。</string>
-    <string name="category_connection_settings">連線</string>
     <string name="title_screen_position">串流畫面位置</string>
     <string name="summary_screen_position">串流畫面未填滿螢幕且不延展時，選擇它的對齊位置。</string>
     <string name="title_screen_offset_x">畫面水平偏移</string>
@@ -996,7 +969,6 @@
     <string name="title_shizuku_keyboard_accessibility">使用 Shizuku 啟用鍵盤無障礙</string>
     <string name="summary_shizuku_keyboard_accessibility">開始串流時，透過已授權的 Shizuku 啟用本應用程式的鍵盤無障礙服務。</string>
     <string name="title_shizuku_keyboard_authorization">Shizuku 授權</string>
-    <string name="summary_shizuku_not_installed">請先安裝並啟動 Shizuku。</string>
     <string name="summary_shizuku_not_running">Shizuku 未運行。</string>
     <string name="summary_shizuku_authorization_required">點按進行授權。</string>
     <string name="summary_shizuku_authorized">已授權。</string>
@@ -1053,12 +1025,10 @@
     <string name="suffix_enhanced_touch_zone_divider">%</string>
     <string name="suffix_pointer_velocity_factor">%</string>
     <string name="suffix_seekbar_keyboard_toggle_fingers_native_touch"> </string>
-    <string name="suffix_seekbar_output_buffer_queue_limit">影格</string>
     <!-- Labels shown as the current value of settings list preferences. -->
     <string name="abr_mode_quality">畫質優先</string>
     <string name="abr_mode_balanced">平衡</string>
     <string name="abr_mode_low_latency">低延遲</string>
-    <string name="analogscroll_none">無（兩支搖桿皆移動滑鼠）</string>
     <string name="analogscroll_right">右搖桿</string>
     <string name="analogscroll_left">左搖桿</string>
     <string name="audio_codec_auto">自動</string>
@@ -1297,11 +1267,9 @@
     <string name="special_key_action_list">清單檢視</string>
     <string name="special_key_action_add">新增</string>
     <string name="special_key_action_delete">刪除</string>
-    <string name="special_key_action_reorder">排序</string>
     <string name="special_key_action_done">完成</string>
     <string name="special_key_action_import">匯入</string>
     <string name="special_key_action_share">分享</string>
-    <string name="special_key_reorder_hint">長按拖曳調整順序；手把：A 選取，方向鍵移動，A 放置，B 取消</string>
     <string name="special_key_reorder_picked_hint">已選取：按 A 放置，B 取消</string>
     <string name="special_key_empty_hint">尚無特殊按鍵，點擊「新增」建立。</string>
     <string name="dialog_title_edit_custom_key">編輯特殊按鍵</string>
@@ -1313,8 +1281,6 @@
     <string name="special_key_import_paste_hint">在此貼上匯入文字</string>
     <string name="special_key_import_preview_title">匯入預覽</string>
     <string name="special_key_import_preview_count">%1$d 個按鍵</string>
-    <string name="special_key_import_choose_strategy">選擇匯入方式…</string>
-    <string name="special_key_import_strategy_title">匯入方式</string>
     <string name="special_key_import_merge">合併</string>
     <string name="special_key_import_merge_description">保留現有按鍵，僅新增新按鍵</string>
     <string name="special_key_import_update">更新同名項目</string>
@@ -1325,7 +1291,6 @@
     <string name="special_key_import_replace_description">清空現有按鍵並匯入此分享包，無法復原</string>
     <string name="special_key_import_replace_confirm_title">確定替換全部按鍵？</string>
     <string name="special_key_import_replace_confirm">替換全部現有特殊按鍵</string>
-    <string name="special_key_import_success">已匯入 %1$d 個按鍵</string>
     <string name="special_key_import_invalid">匯入內容無效</string>
     <string name="special_key_import_invalid_empty">匯入內容為空</string>
     <string name="special_key_import_invalid_json">匯入內容格式錯誤</string>
@@ -1337,8 +1302,6 @@
     <string name="special_key_import_invalid_keys">每個按鍵需要 1-8 個鍵碼</string>
     <string name="special_key_import_invalid_keycode">鍵碼無效</string>
     <string name="special_key_import_invalid_qr">QR Code 無效或已損壞</string>
-    <string name="special_key_share_title">分享特殊按鍵</string>
-    <string name="special_key_share_all">分享全部</string>
     <string name="special_key_share_selected">分享所選項目</string>
     <string name="special_key_share_qr_title">特殊按鍵 QR Code</string>
     <string name="special_key_share_qr_too_large">內容過長，無法產生 QR Code，已複製匯入文字</string>
