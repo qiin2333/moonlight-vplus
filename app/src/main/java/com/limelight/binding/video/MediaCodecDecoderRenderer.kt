@@ -3207,23 +3207,11 @@ class MediaCodecDecoderRenderer(
             return null
         }
 
-        // 计算跳帧率
-        // surfaceFlingerSkippedFrames: Surface Flinger线程因缓冲区为空而跳过的帧
-        // 总跳帧 = SF线程跳帧 + 网络丢帧
-        val totalFramesExpected = framePacingController.getSurfaceFlingerFrameCount() +
-            framePacingController.getSurfaceFlingerSkippedFrames()
-        var skipRate = 0f
-
-        if (totalFramesExpected > 0) {
-            skipRate = framePacingController.getSurfaceFlingerSkippedFrames().toFloat() /
-                totalFramesExpected * 100f
-        }
-
         return context.getString(
             R.string.stats_precise_sync,
             globalVideoStats.totalFramesRendered,
             globalVideoStats.totalFramesReceived,
-            skipRate
+            framePacingController.preciseSyncSkipRate()
         )
     }
 

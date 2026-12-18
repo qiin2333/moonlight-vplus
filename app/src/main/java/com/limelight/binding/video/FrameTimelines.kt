@@ -4,10 +4,8 @@ package com.limelight.binding.video
 internal class FrameTimelines {
     @Volatile var last60HzNs = 0L
         private set
-    @Volatile private var published = LongArray(0)
+    private var published = LongArray(0)
     private var local = LongArray(0)
-
-    val available get() = published.isNotEmpty()
 
     @Synchronized
     fun clear() {

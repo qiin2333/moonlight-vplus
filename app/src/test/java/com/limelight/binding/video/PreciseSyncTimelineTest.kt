@@ -16,7 +16,7 @@ class PreciseSyncTimelineTest {
 
     // The host plan is three refreshes ahead of start, just outside the 40 ms window.
     private fun submitEarlyFallback() {
-        val slot = planner.choose(times(start - 2 * period), period, start + 1_000_000L,
+        val slot = planner.choose(times(start - 2 * period), period, start + 24_000_000L,
             0L, true, start - 17_000_000L) { it }
         assertEquals(start, slot)
         planner.submitted(slot, 0L)
@@ -24,28 +24,73 @@ class PreciseSyncTimelineTest {
 
     @Test fun fallbackRecoveryBridgesFourRefreshesThenRejoinsHostGrid() {
         submitEarlyFallback()
-        val bridge = planner.choose(times(start), period, start + 18_000_000L,
+        val bridge = planner.choose(times(start), period, start + 41_000_000L,
             16_667L, true, start + 2_000_000L) { it }
         assertEquals(start + 4 * period, bridge)
         planner.submitted(bridge, 16_667L)
-        val next = planner.choose(times(start), period, start + 34_000_000L,
-            33_333L, true, start + 18_000_000L) { it }
+        val next = planner.choose(times(start), period, start + 57_000_000L,
+            33_333L, true, start + 19_000_000L) { it }
         assertEquals(start + 7 * period, next)
     }
 
     @Test fun recoverySkipsExpiredCandidatesAndKeepsFeasibleHostSlot() {
         submitEarlyFallback()
         val late = times(start).also { for (i in 0..6 step 2) it[i] = start }
-        val next = planner.choose(late, period, start + 18_000_000L,
+        val next = planner.choose(late, period, start + 41_000_000L,
             16_667L, true, start + 2_000_000L) { it }
         assertEquals(start + 5 * period, next)
     }
 
     @Test fun sourceGapDoesNotTriggerRecovery() {
         submitEarlyFallback()
-        val next = planner.choose(times(start), period, start + 18_000_000L,
+        val next = planner.choose(times(start), period, start + 41_000_000L,
             33_333L, true, start + 2_000_000L) { it }
         assertEquals(start + 5 * period, next)
+    }
+
+    @Test fun firstFeasibleSlotNeedsNoExtraHostOffset() {
+        for (fps in listOf(60, 120)) {
+            val slot = PreciseSyncTimeline(fps).choose(times(start), period, start,
+                0L, true, start) { it }
+            assertEquals(start + 2 * period, slot)
+        }
+    }
+
+    @Test fun preservesMinimumLeadAndDeadlineMarginIndependently() {
+        fun choose(lead: Long, deadline: Long): Long {
+            val candidates = times(start + lead - period)
+            candidates[0] = start + deadline
+            return PreciseSyncTimeline(120).choose(candidates, period, start, 0L, true, start) { it }
+        }
+        assertEquals(start + 14_000_000L, choose(14_000_000L, 2_000_000L))
+        assertEquals(start + 13_999_999L + period, choose(13_999_999L, 3_000_000L))
+        assertEquals(start + 14_000_000L + period, choose(14_000_000L, 1_999_999L))
+    }
+
+    @Test fun oversleepCannotReserveAnExpiredSlot() {
+        val target = start + 3 * period
+        val slot = planner.choose(times(start), period, target, 0L, true, start) { target }
+        assertEquals(PreciseSyncTimeline.FALLBACK, slot)
+        planner.submitted(start, 0L)
+        assertFalse(planner.conflictsWithFallback(start + period, 0L))
+        val next = planner.choose(times(start), period, start, 16_667L, true, start) { it }
+        assertEquals(start + 2 * period, next)
+    }
+
+    @Test fun legacyFallbackProtectsTheSubmittedBridgeOnly() {
+        submitEarlyFallback()
+        val bridge = planner.choose(times(start), period, start + 41_000_000L,
+            16_667L, true, start + 2_000_000L) { it }
+        planner.submitted(bridge, 16_667L)
+        assertTrue(planner.conflictsWithFallback(bridge - 1, 0L))
+        assertFalse(planner.conflictsWithFallback(bridge + 1_000_000L, 0L))
+    }
+
+    @Test fun recoveryUsesLatestBridgeWhenHostSlotIsOutsideWindow() {
+        submitEarlyFallback()
+        val bridge = planner.choose(times(start), period, start + 41_000_000L,
+            16_667L, true, start - 1_000_000L) { it }
+        assertEquals(start + 4 * period, bridge)
     }
 
     @Test fun rejectStaleAndUnsupportedTimelines() {

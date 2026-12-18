@@ -8,7 +8,7 @@ internal class PreciseSyncTimeline(private val fps: Int) {
         const val DROP = -1L
         const val FALLBACK = 0L
         const val SUBMIT_MARGIN_NS = 2_000_000L
-        // The experimental max(40 ms, 3 refreshes) is always 40 ms at 120 Hz.
+        // Bound how far ahead the pacing thread can reserve a slot.
         private const val WINDOW_NS = 40_000_000L
 
         fun supported(period: Long) = period in 7_500_000L..9_000_000L
@@ -24,9 +24,10 @@ internal class PreciseSyncTimeline(private val fps: Int) {
     }
 
     private val sampler = SourceSampler()
-    private var reserved = 0L
+    private var plannedSlot = 0L
+    private var lastSubmittedSlot = 0L
     // Preserve the host grid while the displayed slots catch up after an early fallback.
-    private var recoveryFrom = 0L
+    private var recovering = false
     private var pendingSlot = 0L
     private var capped = false
     private var lastPeriod = 0L
@@ -51,21 +52,24 @@ internal class PreciseSyncTimeline(private val fps: Int) {
         if (index < 0) return FALLBACK
         val slot = times[index + 1]
         val sendAt = minOf(times[index] - 3_000_000L, slot - 18_000_000L, now + 8_000_000L)
-        if (sendAt > checkAt) waitUntil(sendAt)
+        if (sendAt > checkAt && waitUntil(sendAt) > times[index] - SUBMIT_MARGIN_NS) {
+            pendingSlot = 0L
+            return FALLBACK
+        }
         return slot
     }
 
     // Keep the reservation across a missing snapshot until it is safe to resume legacy pacing.
     fun conflictsWithFallback(now: Long, target: Long): Boolean =
-        reserved > 0L && (now < reserved + (if (capped) lastPeriod * 3 / 2 else 0L) ||
-            (target > 0L && target <= reserved + lastPeriod / 2))
+        lastSubmittedSlot > 0L && (now < lastSubmittedSlot + (if (capped) lastPeriod * 3 / 2 else 0L) ||
+            (target > 0L && target <= lastSubmittedSlot + lastPeriod / 2))
 
     fun submitted(slot: Long, ptsUs: Long) {
-        // Only a successful submission advances either position. Legacy fallback resets both.
-        reserved = if (pendingSlot != 0L) pendingSlot else slot
-        recoveryFrom = if (fps == 60 && !capped && pendingSlot != 0L &&
+        // A bridge advances the host plan farther than the slot actually sent to MediaCodec.
+        lastSubmittedSlot = slot
+        plannedSlot = if (pendingSlot != 0L) pendingSlot else slot
+        recovering = fps == 60 && !capped && pendingSlot != 0L &&
             (slot < pendingSlot || slot < goal - lastPeriod / 3)
-        ) slot else 0L
         pendingSlot = 0L
         if (capped) sampler.submitted(ptsUs)
     }
@@ -81,29 +85,28 @@ internal class PreciseSyncTimeline(private val fps: Int) {
         fun snap(t: Long) = anchor + Math.floorDiv(t - anchor + period / 2, period) * period
         val stride = if (dual) 2L else 1L
         // Re-anchor to mapped host time if the regular grid drifts by nearly one refresh.
-        val ideal = host + 23_000_000L
         val regular = snap(plan) + stride * period
         plan = if (plan > 0 && host - previousHost in 1L..100_000_000L &&
-            abs(regular - ideal) < period * 85 / 100) regular else snap(ideal)
+            abs(regular - host) < period * 85 / 100) regular else snap(host)
         previousHost = host
 
         val delta = pts - previousPts
         previousPts = pts
-        val keep = snap(reserved) + stride * period
+        val keep = snap(plannedSlot) + stride * period
         val phase = keep - host
-        val strict = capped && reserved > 0L
-        val continuous = reserved > 0L && delta in 1L..99_999L
+        val strict = capped && plannedSlot > 0L
+        val continuous = plannedSlot > 0L && delta in 1L..99_999L
         val regularPair = dual && continuous && delta in 12_000L..21_000L
         paired = strict || (regularPair && phase in 14_000_000L..38_000_000L)
-        minimum = if (strict) snap(reserved) + 2 * period else reserved + period
+        minimum = if (strict) keep else plannedSlot + period
         goal = when {
             strict -> minimum
             paired || (continuous && phase in 16_000_000L..36_000_000L) -> keep
             else -> plan
         }
         // Allow two source intervals (four refreshes) per step, with the usual slot tolerance.
-        return if (regularPair && !capped && recoveryFrom > 0L)
-            snap(recoveryFrom) + 4 * period + period / 3 else 0L
+        return if (regularPair && !capped && recovering)
+            snap(lastSubmittedSlot) + 4 * period + period / 3 else 0L
     }
 
     // Scan once. A fallback must pass every feasibility check of a preferred slot.
@@ -116,7 +119,7 @@ internal class PreciseSyncTimeline(private val fps: Int) {
             val lead = if (paired && abs(slot - goal) < period / 3)
                 10_000_000L else 14_000_000L
             if (slot <= minimum - period / 2 || slot < now + lead ||
-                slot > now + WINDOW_NS || ts[i] < now + 2_000_000L) continue
+                slot > now + WINDOW_NS || ts[i] < now + SUBMIT_MARGIN_NS) continue
             if (slot >= goal - period / 3) {
                 pendingSlot = slot
                 // Use the latest feasible intermediate slot. Never drop a frame to enforce the limit.
@@ -125,6 +128,7 @@ internal class PreciseSyncTimeline(private val fps: Int) {
             if (slot <= recoveryLimit) bridge = i
             if (fallback < 0) fallback = i
         }
+        if (bridge >= 0) fallback = bridge
         if (fallback >= 0) pendingSlot = ts[fallback + 1]
         return fallback
     }

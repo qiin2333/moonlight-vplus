@@ -91,8 +91,7 @@ internal class FramePacingController(
     private var surfaceFlingerActive = false
     private var surfaceFlingerLastFrameTime = 0L
     private var surfaceFlingerFrameInterval = 0L
-    private var surfaceFlingerFrameCount = 0
-    private var surfaceFlingerSkippedFrames = 0
+    private var pacingStats = PreciseSyncStats()
     private var queueDrops = 0
     private var surfaceFlingerTargetTime = 0L
     private var surfaceFlingerTimingError = 0L
@@ -134,7 +133,7 @@ internal class FramePacingController(
         choreographerHandlerThread?.runCatching { join() }
         surfaceFlingerThread?.runCatching { join() }
         if (surfaceFlingerThread != null) {
-            LimeLog.info("Precise Sync queue: empty ticks=$surfaceFlingerSkippedFrames, " +
+            LimeLog.info("Precise Sync queue: missed slots=${pacingStats.skipped}, " +
                 "discarded=$queueDrops, burst expansions=${burstQueue?.expansions ?: 0}")
         }
     }
@@ -147,6 +146,7 @@ internal class FramePacingController(
             waitingForOutput = false
             lastSubmittedPtsUs = -1L
             frameTimelines.clear()
+            pacingStats.discontinuity()
             timeline = null
         }
         clearHostTargets()
@@ -195,7 +195,7 @@ internal class FramePacingController(
                     }
                 }
                 outputBufferQueue.addLast(bufferIndex)
-                if (waitingForOutput || frameTimelines.available) LockSupport.unpark(surfaceFlingerThread)
+                if (waitingForOutput) LockSupport.unpark(surfaceFlingerThread)
                 dropped
             }
         } ?: return
@@ -209,9 +209,7 @@ internal class FramePacingController(
         }
     }
 
-    fun getSurfaceFlingerFrameCount(): Int = surfaceFlingerFrameCount
-
-    fun getSurfaceFlingerSkippedFrames(): Int = surfaceFlingerSkippedFrames
+    fun preciseSyncSkipRate(): Float = pacingStats.skipRate()
 
     /** 安全的帧间隔（纳秒）：surfaceFlinger 未初始化时回退到 refreshRate 推导，避免除零/0 间隔。 */
     private fun effectiveFrameIntervalNs(): Long =
@@ -333,8 +331,7 @@ internal class FramePacingController(
         surfaceFlingerFrameInterval = (1_000_000_000.0 / refreshRate).toLong()
         surfaceFlingerTargetTime = System.nanoTime() + surfaceFlingerFrameInterval
         surfaceFlingerLastFrameTime = System.nanoTime()
-        surfaceFlingerFrameCount = 0
-        surfaceFlingerSkippedFrames = 0
+        pacingStats = PreciseSyncStats()
         queueDrops = 0
         surfaceFlingerTimingError = 0
 
@@ -391,9 +388,8 @@ internal class FramePacingController(
                     outputBufferQueue.isEmpty() || senderPtsByIndex.get(outputBufferQueue.first, -1L) >= 0
                 }
                 if (useTimeline) {
-                    if (synchronized(outputBufferQueue) { outputBufferQueue.isNotEmpty() }) {
-                        renderNextFrame(currentTime, vsyncOffsetNs, presentationDeadlineNs, times, period)
-                    }
+                    // Poll even when empty so automatic burst buffering sees starvation.
+                    renderNextFrame(currentTime, vsyncOffsetNs, presentationDeadlineNs, times, period)
                     // Keep the legacy clock ready for missing PTS or a display mode switch.
                     surfaceFlingerTargetTime = currentTime
                 } else if (currentTime >= surfaceFlingerTargetTime) {
@@ -408,9 +404,17 @@ internal class FramePacingController(
 
                 if (!useTimeline) {
                     if (waitingForOutput) awaitLateOutput(vsyncOffsetNs, presentationDeadlineNs)
+                    if (!stopping) pacingStats.finishPoll()
                     waitForNextFrame()
-                } else if (synchronized(outputBufferQueue) { outputBufferQueue.isEmpty() }) {
-                    LockSupport.parkNanos(surfaceFlingerFrameInterval)
+                } else {
+                    // Arm under the offer lock so an enqueue cannot race the empty check.
+                    synchronized(outputBufferQueue) {
+                        waitingForOutput = outputBufferQueue.isEmpty()
+                    }
+                    if (waitingForOutput) {
+                        LockSupport.parkNanos(surfaceFlingerFrameInterval)
+                        waitingForOutput = false
+                    }
                 }
             } catch (e: Exception) {
                 LimeLog.warning("Surface Flinger线程异常: ${e.message}")
@@ -440,7 +444,8 @@ internal class FramePacingController(
                 val due = synchronized(outputBufferQueue) { lateOutputDue() }
                 if (due <= now) {
                     renderNextFrame(now, offset, deadline, late = true)
-                    return
+                    // A trim may have replaced the head before the locked dequeue.
+                    continue
                 }
                 if (due > surfaceFlingerTargetTime) return
                 LockSupport.parkNanos(due - System.nanoTime())
@@ -467,7 +472,10 @@ internal class FramePacingController(
         val alone: Boolean
         val nextOutputBuffer = synchronized(outputBufferQueue) {
             // Recheck under the queue lock in case a newer offer trimmed the head.
-            if (late && lateOutputDue() > currentTime) return
+            if (late) {
+                if (lateOutputDue() > currentTime) return
+                waitingForOutput = false
+            }
             alone = outputBufferQueue.size == 1
             outputBufferQueue.pollFirst().also {
                 if (it == null) {
@@ -480,7 +488,7 @@ internal class FramePacingController(
             }
         }
         if (nextOutputBuffer == null) {
-            surfaceFlingerSkippedFrames++
+            if (period == 0L) pacingStats.emptyPoll()
             return
         }
         if (nextOutputBuffer < 0) return // shutdown sentinel
@@ -492,20 +500,20 @@ internal class FramePacingController(
             val slot = planner?.choose(times, period, hostTargetNs, ptsUs, alone,
                 System.nanoTime(), ::waitUntil) ?: PreciseSyncTimeline.FALLBACK
             val decoder = videoDecoder ?: return
-            if (slot == PreciseSyncTimeline.DROP) {
+            if (stopping || slot == PreciseSyncTimeline.DROP) {
                 decoder.releaseOutputBuffer(nextOutputBuffer, false)
                 return
             }
+            val submitTime = if (slot == 0L && timeline != null) System.nanoTime() else currentTime
             val presentationTimeNs =
                 if (slot > 0L) slot - PreciseSyncTimeline.SUBMIT_MARGIN_NS
                 else if (hostTargetNs != Long.MIN_VALUE && vsyncOffsetNs != 0L) {
                     computeHostCadenceSnapTime(
-                        hostTargetNs, currentTime, vsyncOffsetNs, presentationDeadlineNs
+                        hostTargetNs, submitTime, vsyncOffsetNs, presentationDeadlineNs
                     )
                 } else {
                     calculatePresentationTime(currentTime, vsyncOffsetNs, presentationDeadlineNs)
                 }
-            val submitTime = if (slot == 0L && timeline != null) System.nanoTime() else currentTime
             if (slot == 0L && timeline?.conflictsWithFallback(submitTime, presentationTimeNs) == true) {
                 decoder.releaseOutputBuffer(nextOutputBuffer, false)
                 return
@@ -524,11 +532,12 @@ internal class FramePacingController(
                 val effectivePresentNs = when {
                     slot > 0L -> slot
                     presentationTimeNs > 0L -> presentationTimeNs
-                    else -> snapUpToVsync(currentTime, vsyncOffsetNs)
+                    else -> snapUpToVsync(submitTime, vsyncOffsetNs)
                 }
                 presentStats?.record(effectivePresentNs)
                 JitterMonitor.recordPresent(effectivePresentNs)
             }
+            pacingStats.submitted(slot, period, refreshRate)
             updateTimingStats(currentTime)
         } catch (e: IllegalStateException) {
             LimeLog.warning("精确同步模式渲染异常: ${e.message}")
@@ -613,7 +622,7 @@ internal class FramePacingController(
             surfaceFlingerTimingError += (actualInterval - surfaceFlingerFrameInterval)
         }
         surfaceFlingerLastFrameTime = currentTime
-        surfaceFlingerFrameCount++
+        val surfaceFlingerFrameCount = pacingStats.submitted
         callbacks.onFrameRendered()
 
         if (BuildConfig.DEBUG && surfaceFlingerFrameCount % 12000 == 0) {
@@ -621,7 +630,7 @@ internal class FramePacingController(
             LimeLog.info(
                 String.format(
                     "精确同步: %d帧, 跳帧: %d, 平均误差: %.3fms",
-                    surfaceFlingerFrameCount, surfaceFlingerSkippedFrames, avgError
+                    surfaceFlingerFrameCount, pacingStats.skipped, avgError
                 )
             )
         }
@@ -643,14 +652,14 @@ internal class FramePacingController(
 
         // Use LockSupport.parkNanos() for efficient waiting, wake early for precision
         if (sleepTimeNs > 1_000_000) { // > 1ms
-            LockSupport.parkNanos(sleepTimeNs - 500_000) // Wake 0.5ms early
+            waitUntil(surfaceFlingerTargetTime - 500_000) // Ignore early offer wakeups.
         } else if (sleepTimeNs > 100_000) { // > 0.1ms
             LockSupport.parkNanos(sleepTimeNs shr 1) // Wait half the time
         }
 
         // Busy-wait for sub-microsecond precision
         @Suppress("ControlFlowWithEmptyBody")
-        while (System.nanoTime() < surfaceFlingerTargetTime) {
+        while (!stopping && System.nanoTime() < surfaceFlingerTargetTime) {
         }
     }
 
