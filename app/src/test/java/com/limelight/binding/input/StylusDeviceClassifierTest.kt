@@ -45,6 +45,33 @@ class StylusDeviceClassifierTest {
     }
 
     @Test
+    fun rejectsGamepadNamesContainingPenSubstring() {
+        // "Open Gamepad" contains "pen" as a substring, but not as a whole word.
+        assertFalse(
+            StylusDeviceClassifier.isStylusDevice(
+                0, 0x100001, "Open Gamepad", helperConnected = false
+            )
+        )
+        assertFalse(
+            StylusDeviceClassifier.isStylusDevice(
+                0, 0x401, "Open Wireless Controller", helperConnected = false
+            )
+        )
+        // Name-only gamepad detection (e.g. after source filtering) must also not treat "Open" as "pen".
+        assertFalse(
+            StylusDeviceClassifier.isStylusDevice(
+                0, 0x100001, "Open Haptics Gamepad", helperConnected = false
+            )
+        )
+        // Keyboard-like device whose name merely contains the substring "pen" is not a stylus.
+        assertFalse(
+            StylusDeviceClassifier.isStylusDevice(
+                0, keyboardSource, "Open Keyboard", helperConnected = false
+            )
+        )
+    }
+
+    @Test
     fun acceptsExplicitStylusSources() {
         assertTrue(
             StylusDeviceClassifier.isStylusDevice(

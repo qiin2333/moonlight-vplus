@@ -47,12 +47,25 @@ object StylusDeviceClassifier {
         val isGamepad = (sources and InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD ||
             (sources and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK
         val looksLikeGamepad = GAMEPAD_NAME_KEYWORDS.any { name.contains(it) }
-        val looksLikeExplicitStylus = EXPLICIT_STYLUS_NAME_KEYWORDS.any { name.contains(it) }
+        val looksLikeExplicitStylus = EXPLICIT_STYLUS_NAME_KEYWORDS.any { containsWord(name, it) }
         // 纯手柄/摇杆（即使名字含 xiaomi/touch 等泛词）不得按触控笔放行。
         if ((isGamepad || looksLikeGamepad) && !looksLikeExplicitStylus) return false
 
-        if (STYLUS_NAME_KEYWORDS.any { name.contains(it) }) return true
+        if (STYLUS_NAME_KEYWORDS.any { containsWord(name, it) }) return true
         if (deviceId <= 0 && helperConnected) return true
+        return false
+    }
+
+    /** Whole-word keyword match so names like "Open Gamepad" do not match "pen". */
+    private fun containsWord(name: String, word: String): Boolean {
+        var index = name.indexOf(word)
+        while (index >= 0) {
+            val beforeOk = index == 0 || !name[index - 1].isLetterOrDigit()
+            val afterIndex = index + word.length
+            val afterOk = afterIndex >= name.length || !name[afterIndex].isLetterOrDigit()
+            if (beforeOk && afterOk) return true
+            index = name.indexOf(word, index + 1)
+        }
         return false
     }
 

@@ -39,7 +39,7 @@ internal object StylusKeyPickerDialog {
         titleRes: Int,
         currentVk: Int,
         onSelected: (Int) -> Unit
-    ) {
+    ): AlertDialog {
         val builder = AlertDialog.Builder(context, R.style.VirtualKeyboardDialogStyle)
         val dialogView = LayoutInflater.from(context).inflate(R.layout.dialog_stylus_key_picker, null)
         builder.setView(dialogView)
@@ -74,5 +74,6 @@ internal object StylusKeyPickerDialog {
 
         dialog.show()
         picker.requestInitialFocus()
+        return dialog
     }
 }

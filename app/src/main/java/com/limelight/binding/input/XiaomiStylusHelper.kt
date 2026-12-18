@@ -43,6 +43,8 @@ class XiaomiStylusHelper(context: Context) : ServiceConnection {
     private var binder: IBinder? = null
     @Volatile
     private var registered = false
+    private var callbackRegistered = false
+    private var legacyCallbackBinder: IBinder? = null
     private var registrationAttempted = false
     private var protocol: Protocol = Protocol.NONE
     private var autoRebind = false
@@ -112,6 +114,8 @@ class XiaomiStylusHelper(context: Context) : ServiceConnection {
         }
         binder = null
         registered = false
+        callbackRegistered = false
+        legacyCallbackBinder = null
         registrationAttempted = false
         protocol = Protocol.NONE
         if (bound) {
@@ -130,6 +134,14 @@ class XiaomiStylusHelper(context: Context) : ServiceConnection {
     override fun onServiceConnected(name: ComponentName, service: IBinder) {
         binder = service
         registered = registerWithService(service)
+        if (!registered) {
+            // registerWithService already tried to roll back the registration; make sure
+            // unbind() will not attempt to unregister from a protocol that was never registered.
+            if (!callbackRegistered) {
+                protocol = Protocol.NONE
+                legacyCallbackBinder = null
+            }
+        }
         LimeLog.info(
             "XiaomiStylus: connected ${name.flattenToShortString()}, " +
                 "protocol=$protocol, registered=$registered"
@@ -140,7 +152,10 @@ class XiaomiStylusHelper(context: Context) : ServiceConnection {
         // 系统服务进程重启时保留绑定，系统会再次回调 onServiceConnected。
         binder = null
         registered = false
+        callbackRegistered = false
+        legacyCallbackBinder = null
         registrationAttempted = false
+        protocol = Protocol.NONE
         LimeLog.info("XiaomiStylus: service disconnected ${name.flattenToShortString()}")
     }
 
@@ -237,6 +252,8 @@ class XiaomiStylusHelper(context: Context) : ServiceConnection {
             LimeLog.warning("XiaomiStylus: pencil engine register failed (version=$version)")
             return false
         }
+        protocol = Protocol.PENCIL_ENGINE
+        callbackRegistered = true
         val status = transact(
             service,
             TOKEN_PENCIL_ENGINE,
@@ -248,6 +265,19 @@ class XiaomiStylusHelper(context: Context) : ServiceConnection {
         }
         if (status != 0) {
             LimeLog.warning("XiaomiStylus: pencil engine setFeature(2,1) failed status=$status")
+            // The callback was already registered; roll it back so it cannot leak.
+            val rolledBack = transact(
+                service,
+                TOKEN_PENCIL_ENGINE,
+                CODE_UNREGISTER,
+                expectIntResult = false
+            ) {} != null
+            if (rolledBack) {
+                callbackRegistered = false
+                protocol = Protocol.NONE
+            } else {
+                LimeLog.warning("XiaomiStylus: pencil engine rollback unregister failed; unbind will retry")
+            }
             return false
         }
         return true
@@ -270,6 +300,11 @@ class XiaomiStylusHelper(context: Context) : ServiceConnection {
             LimeLog.warning("XiaomiStylus: legacy service register failed")
             return false
         }
+        protocol = Protocol.LEGACY_SERVICE
+        callbackRegistered = true
+        // Remember the exact binder passed to registerCallbackWithPackage so unregister uses
+        // the same callback reference.
+        legacyCallbackBinder = callbackBinder
         // sendCommand(2, 1)：开启触控笔侧滑手势上报
         val commandOk = transact(
             service,
@@ -282,6 +317,23 @@ class XiaomiStylusHelper(context: Context) : ServiceConnection {
         } != null
         if (!commandOk) {
             LimeLog.warning("XiaomiStylus: legacy service sendCommand(2,1) failed")
+            // The callback was already registered; roll it back so it cannot leak.
+            val rolledBack = transact(
+                service,
+                DESCRIPTOR_LEGACY_SERVICE,
+                CODE_LEGACY_UNREGISTER,
+                expectIntResult = false
+            ) {
+                writeStrongBinder(callbackBinder)
+                writeString(context.packageName)
+            } != null
+            if (rolledBack) {
+                callbackRegistered = false
+                legacyCallbackBinder = null
+                protocol = Protocol.NONE
+            } else {
+                LimeLog.warning("XiaomiStylus: legacy rollback unregister failed; unbind will retry")
+            }
             return false
         }
         return true
@@ -310,8 +362,9 @@ class XiaomiStylusHelper(context: Context) : ServiceConnection {
                         }
                     }
                     runCatching {
+                        val registeredCallback = legacyCallbackBinder ?: callback
                         transact(service, DESCRIPTOR_LEGACY_SERVICE, CODE_LEGACY_UNREGISTER, expectIntResult = false) {
-                            writeStrongBinder(callback)
+                            writeStrongBinder(registeredCallback)
                             writeString(context.packageName)
                         }
                     }

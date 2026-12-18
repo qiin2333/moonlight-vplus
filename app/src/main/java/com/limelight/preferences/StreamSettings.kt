@@ -1339,6 +1339,7 @@ class StreamSettings : ThemedAppCompatActivity() {
         private var customResolutionsDialog: android.app.Dialog? = null
         private var customFrameRatesDialog: android.app.Dialog? = null
         private var settingsChoiceDialog: android.app.Dialog? = null
+        private var stylusKeyPickerDialog: AlertDialog? = null
         private var settingsChoiceGeneration = 0
         private var settingsChoiceViewDestroyed = false
         private data class MultiChoiceDraft(val key: String, val values: Set<String>, val changed: Boolean = false)
@@ -2839,6 +2840,8 @@ class StreamSettings : ThemedAppCompatActivity() {
             settingsChoiceGeneration++
             settingsChoiceDialog?.dismiss()
             settingsChoiceDialog = null
+            stylusKeyPickerDialog?.dismiss()
+            stylusKeyPickerDialog = null
             navigationGeneration++
             listView.viewTreeObserver.takeIf { it.isAlive }
                 ?.removeOnWindowFocusChangeListener(navigationWindowFocusListener)
@@ -2895,16 +2898,11 @@ class StreamSettings : ThemedAppCompatActivity() {
                     PreferenceConfiguration.XIAOMI_STYLUS_SLIDE_UP_VK_PREF_STRING,
                     PreferenceConfiguration.DEFAULT_XIAOMI_STYLUS_SLIDE_UP_VK
                 )
-                StylusKeyPickerDialog.show(
-                    requireContext(),
+                showStylusKeyPickerDialog(
                     R.string.stylus_key_picker_title_up,
-                    current
-                ) { vk ->
-                    PreferenceManager.getDefaultSharedPreferences(requireContext()).edit {
-                        putInt(PreferenceConfiguration.XIAOMI_STYLUS_SLIDE_UP_VK_PREF_STRING, vk)
-                    }
-                    refreshXiaomiStylusGestureSummaries()
-                }
+                    current,
+                    PreferenceConfiguration.XIAOMI_STYLUS_SLIDE_UP_VK_PREF_STRING
+                )
                 true
             }
             findPreference<Preference>("pref_xiaomi_stylus_slide_down_key")?.setOnPreferenceClickListener {
@@ -2913,19 +2911,34 @@ class StreamSettings : ThemedAppCompatActivity() {
                     PreferenceConfiguration.XIAOMI_STYLUS_SLIDE_DOWN_VK_PREF_STRING,
                     PreferenceConfiguration.DEFAULT_XIAOMI_STYLUS_SLIDE_DOWN_VK
                 )
-                StylusKeyPickerDialog.show(
-                    requireContext(),
+                showStylusKeyPickerDialog(
                     R.string.stylus_key_picker_title_down,
-                    current
-                ) { vk ->
-                    PreferenceManager.getDefaultSharedPreferences(requireContext()).edit {
-                        putInt(PreferenceConfiguration.XIAOMI_STYLUS_SLIDE_DOWN_VK_PREF_STRING, vk)
-                    }
-                    refreshXiaomiStylusGestureSummaries()
-                }
+                    current,
+                    PreferenceConfiguration.XIAOMI_STYLUS_SLIDE_DOWN_VK_PREF_STRING
+                )
                 true
             }
             refreshXiaomiStylusGestureSummaries()
+        }
+
+        private fun showStylusKeyPickerDialog(titleRes: Int, currentVk: Int, prefKey: String) {
+            stylusKeyPickerDialog?.dismiss()
+            stylusKeyPickerDialog = null
+            val dialog = StylusKeyPickerDialog.show(
+                requireContext(),
+                titleRes,
+                currentVk
+            ) { vk ->
+                if (!isAdded) return@show
+                PreferenceManager.getDefaultSharedPreferences(requireContext()).edit {
+                    putInt(prefKey, vk)
+                }
+                refreshXiaomiStylusGestureSummaries()
+            }
+            dialog.setOnDismissListener {
+                if (stylusKeyPickerDialog === dialog) stylusKeyPickerDialog = null
+            }
+            stylusKeyPickerDialog = dialog
         }
 
         private fun refreshXiaomiStylusGestureSummaries() {
