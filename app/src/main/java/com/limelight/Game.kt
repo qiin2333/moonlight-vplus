@@ -17,6 +17,7 @@ import com.limelight.binding.audio.MicrophoneManager
 import com.limelight.binding.input.ControllerHandler
 import com.limelight.binding.input.GameInputDevice
 import com.limelight.binding.input.KeyboardTranslator
+import com.limelight.binding.input.StylusMappingMode
 import com.limelight.binding.input.GyroAssistantMode
 import com.limelight.binding.input.StartWheelAction
 import com.limelight.binding.input.StartWheelSnapshot
@@ -122,6 +123,7 @@ import android.os.Looper
 import android.os.SystemClock
 import androidx.preference.PreferenceManager
 import android.util.Rational
+import android.util.Log
 import android.view.Display
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -475,6 +477,21 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     fun setisTouchOverrideEnabled(isTouchOverrideEnabled: Boolean) {
         this.isTouchOverrideEnabled = isTouchOverrideEnabled
+    }
+
+    /** Switch stylus mapping mode live (no reconnect) and persist it in the default prefs. */
+    fun setStylusMappingMode(mode: StylusMappingMode) {
+        if (::prefConfig.isInitialized) {
+            prefConfig.stylusMappingMode = mode
+        }
+        defaultPreferences().edit()
+            .putString(PreferenceConfiguration.STYLUS_MAPPING_MODE_PREF_STRING, mode.prefValue)
+            .apply()
+        if (::touchInputHandler.isInitialized) {
+            touchInputHandler.setStylusMappingMode(mode)
+        } else {
+            Log.i("StylusMapping", "mode=${mode.prefValue} (saved)")
+        }
     }
 
     // 仅鼠标移动模式：禁用所有屏幕触摸产生的鼠标点击事件，只保留鼠标移动
@@ -1812,6 +1829,10 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                 externalMouseSelected = latest.enableNativeMousePointer
             )
             prefConfig.nativeTouchFingersToToggleKeyboard = latest.nativeTouchFingersToToggleKeyboard
+            prefConfig.stylusMappingMode = latest.stylusMappingMode
+            if (::touchInputHandler.isInitialized) {
+                touchInputHandler.setStylusMappingMode(latest.stylusMappingMode)
+            }
         }
         usbForeground = true
         withUsbForwarding { it.startForeground() }
@@ -2141,6 +2162,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         resetVirtualKeyboardInput()
         reconcileAbsoluteMouseLock()
         inputCaptureProvider.onWindowFocusChanged(hasFocus)
+        if (!hasFocus && ::touchInputHandler.isInitialized) {
+            touchInputHandler.releaseStylusMapping("window_focus_lost")
+        }
         if (hasFocus) {
             // Android only delivers OnPrimaryClipChangedListener events while
             // the app holds input focus; clips copied in another app while
@@ -2235,6 +2259,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     override fun onDestroy() {
         destroying = true
+        if (::touchInputHandler.isInitialized) touchInputHandler.releaseStylusMapping("onDestroy")
         suspendAbsoluteMouseLock()
         crownInputDialog?.dismiss()
         endStartWheelDisconnect(disconnect = false)
@@ -2326,6 +2351,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             floatBallHandler.suppress()
         }
         streamInForeground = false
+        if (::touchInputHandler.isInitialized) touchInputHandler.releaseStylusMapping("onPause")
         hostUnlockController?.onStreamForegroundChanged(false)
         Dialog.setVisibilityListener(null)
         updateKeyboardInterception()
@@ -2726,6 +2752,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         if (!grab && ::touchInputHandler.isInitialized) {
             touchInputHandler.releaseMouseNavigationButtons()
             touchInputHandler.cancelThreeFingerPanZoom()
+            touchInputHandler.releaseStylusMapping("input_ungrab")
         }
         if (!grab && grabbedInput && ::keyboardInputHandler.isInitialized) {
             resetVirtualKeyboardInput()
@@ -4029,6 +4056,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         }
 
         suspendAbsoluteMouseLock()
+        if (::touchInputHandler.isInitialized) touchInputHandler.releaseStylusMapping("game_menu")
         existingMenu?.dismiss()
         activeGameMenu = null
         performanceOverlayManager?.cancelOverlayInteraction()

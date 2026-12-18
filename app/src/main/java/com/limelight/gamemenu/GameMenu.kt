@@ -66,6 +66,7 @@ import com.limelight.R
 import com.limelight.StreamActionExecutor
 import com.limelight.binding.input.GameInputDevice
 import com.limelight.binding.input.KeyboardTranslator
+import com.limelight.binding.input.StylusMappingMode
 import com.limelight.binding.input.MenuAxisNavigationState
 import com.limelight.binding.input.advance_setting.KeyboardKeyPickerController
 import com.limelight.binding.input.advance_setting.config.PageConfigController
@@ -730,6 +731,48 @@ class GameMenu(
     /**
      * 显示触控模式菜单
      */
+    private fun stylusMappingModeLabelRes(mode: StylusMappingMode): Int = when (mode) {
+        StylusMappingMode.NATIVE -> R.string.stylus_mapping_mode_native
+        StylusMappingMode.MOUSE -> R.string.stylus_mapping_mode_mouse
+        StylusMappingMode.TOUCH -> R.string.stylus_mapping_mode_touch
+    }
+
+    private fun stylusMappingModeSummaryRes(mode: StylusMappingMode): Int = when (mode) {
+        StylusMappingMode.NATIVE -> R.string.stylus_mapping_mode_native_summary
+        StylusMappingMode.MOUSE -> R.string.stylus_mapping_mode_mouse_summary
+        StylusMappingMode.TOUCH -> R.string.stylus_mapping_mode_touch_summary
+    }
+
+    private fun showStylusMappingModeSheet() {
+        val modes = StylusMappingMode.values().toList()
+        val current = game.prefConfig.stylusMappingMode
+        val actions = modes.mapIndexed { index, mode ->
+            AppActionSheet.Action(
+                id = index,
+                title = getString(stylusMappingModeLabelRes(mode)),
+                description = getString(stylusMappingModeSummaryRes(mode)),
+                checked = mode == current
+            )
+        }
+        registerChildDialog(
+            AppActionSheet.show(
+                context = game,
+                title = getString(R.string.game_menu_stylus_mapping_mode),
+                actions = actions,
+                initialActionId = modes.indexOf(current).takeIf { it >= 0 },
+                singleChoice = true,
+                onAction = { action ->
+                    modes.getOrNull(action.id)?.let {
+                        game.setStylusMappingMode(it)
+                        // The sheet dismisses before onAction; refresh the parent menu so the
+                        // "current mode" subtitle reflects the new selection immediately.
+                        rebuildAndReplaceMenu()
+                    }
+                }
+            )
+        )
+    }
+
     private fun showTouchModeMenu() {
         touchpadSensitivityController.refresh()
         // While the DS5 pad captures zone touches the trackpad-specific options
@@ -3374,6 +3417,20 @@ class GameMenu(
             label = getString(R.string.game_menu_enable_three_finger_pan_zoom).trim(),
             checked = game.prefConfig.enableThreeFingerPanZoom,
             toggle = threeFingerPanZoomToggle
+        ))
+
+        normalOptions.add(MenuOption(
+            label = getString(R.string.game_menu_stylus_mapping_mode).trim(),
+            isWithGameFocus = false,
+            runnable = Runnable { showStylusMappingModeSheet() },
+            iconKey = "mouse_mode",
+            isShowIcon = true,
+            isKeepDialog = true,
+            subtitle = game.getString(
+                R.string.game_menu_stylus_mapping_current,
+                getString(stylusMappingModeLabelRes(game.prefConfig.stylusMappingMode))
+            ),
+            showChevron = true
         ))
 
         // 王冠功能

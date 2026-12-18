@@ -1288,6 +1288,14 @@
     <string name="game_menu_touch_mode_ds5_summary">A zone acts as the DualSense pad while the rest stays multi-touch. Double-tap to click; hold the second tap to hold the button. Firm press also clicks; drag edges to resize.</string>
     <string name="game_menu_touch_mode_primary_group">Primary input mode (choose one)</string>
     <string name="game_menu_touch_mode_compatible_group">Compatible options</string>
+    <string name="game_menu_stylus_mapping_mode">Stylus mode</string>
+    <string name="game_menu_stylus_mapping_current">Current: %1$s</string>
+    <string name="stylus_mapping_mode_native">Native</string>
+    <string name="stylus_mapping_mode_native_summary">Use the original Moonlight V+ stylus behavior</string>
+    <string name="stylus_mapping_mode_mouse">Mouse</string>
+    <string name="stylus_mapping_mode_mouse_summary">Hover moves the cursor, tap clicks, drag with the pen, long-press for right-click</string>
+    <string name="stylus_mapping_mode_touch">Touch</string>
+    <string name="stylus_mapping_mode_touch_summary">Use the pen directly on the host screen like finger touch</string>
     <string name="game_menu_touch_pointer_speed">Pointer-zone speed</string>
     <string name="game_menu_touch_pointer_speed_value">%1$d%%</string>
     <string name="game_menu_touch_pointer_pixels_value">%1$d pixels</string>
