@@ -41,7 +41,7 @@ internal class FramePacingController(
         fun onCodecRecoveryCheck(flag: Int): Boolean
     }
 
-    private var videoDecoder: MediaCodec? = null
+    @Volatile private var videoDecoder: MediaCodec? = null
     private var refreshRate = 0
 
     @Volatile
@@ -85,10 +85,8 @@ internal class FramePacingController(
     private var presentationDeadlineNs = 0L
 
     // PreciseSync state
-    private var surfaceFlingerThread: Thread? = null
+    @Volatile private var surfaceFlingerThread: Thread? = null
 
-    @Volatile
-    private var surfaceFlingerActive = false
     private var surfaceFlingerLastFrameTime = 0L
     private var surfaceFlingerFrameInterval = 0L
     private var pacingStats = PreciseSyncStats()
@@ -124,7 +122,6 @@ internal class FramePacingController(
     fun prepareForStop() {
         if (stopping) return
         stopping = true
-        surfaceFlingerActive = false
 
         surfaceFlingerThread?.interrupt()
 
@@ -341,7 +338,6 @@ internal class FramePacingController(
 
         LimeLog.info("启动精确同步模式")
         cacheDisplayTiming(includePresentationDeadline = true)
-        surfaceFlingerActive = true
         surfaceFlingerFrameInterval = (1_000_000_000.0 / refreshRate).toLong()
         surfaceFlingerTargetTime = System.nanoTime() + surfaceFlingerFrameInterval
         surfaceFlingerLastFrameTime = System.nanoTime()
@@ -352,7 +348,7 @@ internal class FramePacingController(
         val fVsyncOffset = appVsyncOffsetNs
         val fDeadline = presentationDeadlineNs
 
-        surfaceFlingerThread = Thread {
+        val worker = Thread {
             Thread.currentThread().name = "Video - Precise Sync"
             try {
                 Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY)
@@ -361,7 +357,9 @@ internal class FramePacingController(
             }
             runSurfaceFlingerLoop(fVsyncOffset, fDeadline)
             LimeLog.info("精确同步模式线程结束")
-        }.also { it.start() }
+        }
+        surfaceFlingerThread = worker
+        worker.start()
     }
 
     @Suppress("DEPRECATION")
@@ -391,9 +389,14 @@ internal class FramePacingController(
         }
     }
 
+    private fun isCurrentWorker(): Boolean {
+        val worker = Thread.currentThread()
+        return !stopping && !worker.isInterrupted && worker === surfaceFlingerThread
+    }
+
     @SuppressLint("DefaultLocale")
     private fun runSurfaceFlingerLoop(vsyncOffsetNs: Long, presentationDeadlineNs: Long) {
-        while (surfaceFlingerActive && !stopping && !Thread.currentThread().isInterrupted) {
+        while (isCurrentWorker()) {
             try {
                 val currentTime = System.nanoTime()
                 val times = frameTimelines.snapshot()
@@ -413,6 +416,7 @@ internal class FramePacingController(
                     updateTargetTime(currentTime)
                 }
 
+                if (!isCurrentWorker()) return
                 // Participate in codec recovery quiescence (same as Choreographer path)
                 callbacks.onCodecRecoveryCheck(MediaCodecDecoderRenderer.CR_FLAG_CHOREOGRAPHER)
 
@@ -439,7 +443,7 @@ internal class FramePacingController(
 
     private fun waitUntil(deadline: Long): Long {
         var now = System.nanoTime()
-        while (!stopping && !Thread.currentThread().isInterrupted && now < deadline) {
+        while (isCurrentWorker() && now < deadline) {
             LockSupport.parkNanos(deadline - now)
             now = System.nanoTime()
         }
@@ -452,7 +456,7 @@ internal class FramePacingController(
     // An empty poll opens one extra submission opportunity without moving the regular grid.
     private fun awaitLateOutput(offset: Long, deadline: Long) {
         try {
-            while (waitingForOutput && !stopping && !Thread.currentThread().isInterrupted) {
+            while (waitingForOutput && isCurrentWorker()) {
                 val now = System.nanoTime()
                 if (now >= surfaceFlingerTargetTime || !canWake(now)) return
                 val due = synchronized(outputBufferQueue) { lateOutputDue() }
@@ -484,7 +488,10 @@ internal class FramePacingController(
     ) {
         var ptsUs = -1L
         val alone: Boolean
+        val decoder: MediaCodec
         val nextOutputBuffer = synchronized(outputBufferQueue) {
+            if (!isCurrentWorker()) return
+            decoder = videoDecoder ?: return
             // Recheck under the queue lock in case a newer offer trimmed the head.
             if (late) {
                 if (lateOutputDue() > currentTime) return
@@ -513,8 +520,10 @@ internal class FramePacingController(
             } else null
             val slot = planner?.choose(times, period, hostTargetNs, ptsUs, alone,
                 System.nanoTime(), ::waitUntil) ?: PreciseSyncTimeline.FALLBACK
-            val decoder = videoDecoder ?: return
-            if (stopping || slot == PreciseSyncTimeline.DROP) {
+            // Extreme Resume can replace the codec while choose() waits. The old
+            // codec reclaims its buffers on release, even if the new one reuses the index.
+            if (!isCurrentWorker() || decoder !== videoDecoder) return
+            if (slot == PreciseSyncTimeline.DROP) {
                 decoder.releaseOutputBuffer(nextOutputBuffer, false)
                 return
             }
@@ -534,6 +543,7 @@ internal class FramePacingController(
             }
             val sentAt = if (period == 0L && refreshRate == 60) System.nanoTime() else 0L
             decoder.releaseOutputBuffer(nextOutputBuffer, presentationTimeNs)
+            if (!isCurrentWorker() || decoder !== videoDecoder) return
             lastSubmitNs = sentAt
             lastSubmittedPtsUs = if (sentAt != 0L) ptsUs else -1L
             if (planner != null) {
@@ -554,6 +564,7 @@ internal class FramePacingController(
             pacingStats.submitted(slot, period, refreshRate)
             updateTimingStats(currentTime)
         } catch (e: IllegalStateException) {
+            if (!isCurrentWorker() || decoder !== videoDecoder) return
             LimeLog.warning("精确同步模式渲染异常: ${e.message}")
             callbacks.onDecoderException(e)
         }
@@ -673,7 +684,7 @@ internal class FramePacingController(
 
         // Busy-wait for sub-microsecond precision
         @Suppress("ControlFlowWithEmptyBody")
-        while (!stopping && System.nanoTime() < surfaceFlingerTargetTime) {
+        while (isCurrentWorker() && System.nanoTime() < surfaceFlingerTargetTime) {
         }
     }
 
