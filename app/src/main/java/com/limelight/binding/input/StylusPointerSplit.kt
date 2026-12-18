@@ -87,6 +87,75 @@ internal fun computeFingerOnlyAction(
     }
 }
 
+/** Mirrors android.view.MotionEvent.FLAG_CANCELED for JVM unit tests. */
+internal const val STYLUS_MOTION_FLAG_CANCELED = 0x00000020
+
+/** True when an UP / POINTER_UP event is actually a canceled gesture. */
+internal fun isCanceledUpAction(actionMasked: Int, flags: Int): Boolean =
+    (actionMasked == StylusMotionActions.UP || actionMasked == StylusMotionActions.POINTER_UP) &&
+        (flags and STYLUS_MOTION_FLAG_CANCELED) != 0
+
+/** Mirrors MoonBridge.LI_ERR_UNSUPPORTED without loading native code in JVM tests. */
+internal const val STYLUS_LI_ERR_UNSUPPORTED = -5501
+
+internal enum class StylusTouchSendOutcome { SENT, UNSUPPORTED, FAILED }
+
+/** Classify LiSendTouchEvent's return value (0 = queued, LI_ERR_UNSUPPORTED = protocol gap). */
+internal fun classifyTouchSendOutcome(result: Int): StylusTouchSendOutcome = when (result) {
+    0 -> StylusTouchSendOutcome.SENT
+    STYLUS_LI_ERR_UNSUPPORTED -> StylusTouchSendOutcome.UNSUPPORTED
+    else -> StylusTouchSendOutcome.FAILED
+}
+
+sealed class PanZoomTouchCancellation {
+    object CancelAll : PanZoomTouchCancellation()
+    data class CancelPointers(val pointerIds: List<Int>) : PanZoomTouchCancellation()
+}
+
+/**
+ * When the stylus owns active native touch contacts, cancelling three-finger pan/zoom must not
+ * broadcast CANCEL_ALL (which would also kill stylus host pointers); cancel only finger pointers.
+ */
+internal fun computePanZoomTouchCancellation(
+    fingerPointerIds: Collection<Int>,
+    stylusHostPointerIds: Collection<Int>
+): PanZoomTouchCancellation =
+    if (stylusHostPointerIds.isEmpty()) {
+        PanZoomTouchCancellation.CancelAll
+    } else {
+        PanZoomTouchCancellation.CancelPointers(fingerPointerIds.distinct())
+    }
+
+/** Route a split finger-only event to an owned gesture first, then to the core handler. */
+internal inline fun <T> dispatchFilteredFingerEvent(
+    filteredEvent: T,
+    handleOwnedGesture: (T) -> Boolean,
+    handleCore: (T) -> Boolean
+): Boolean = if (handleOwnedGesture(filteredEvent)) true else {
+    handleCore(filteredEvent)
+    true
+}
+
+/**
+ * Selects historical sample indices in strictly ascending eventTime order for replay before the
+ * current sample. Non-monotonic samples (<= previous selected time) and samples not earlier than
+ * the current event time are skipped so MotionEvent.addBatch cannot receive bad timestamps.
+ */
+internal fun selectAscendingHistoryIndices(
+    historyTimes: LongArray,
+    currentEventTime: Long
+): IntArray {
+    val selected = ArrayList<Int>(historyTimes.size)
+    var lastTime = Long.MIN_VALUE
+    for (index in historyTimes.indices) {
+        val time = historyTimes[index]
+        if (time <= lastTime || time >= currentEventTime) continue
+        selected.add(index)
+        lastTime = time
+    }
+    return selected.toIntArray()
+}
+
 /**
  * Allocates non-negative host pointer IDs for the stylus touch channel starting well above
  * normal Android finger pointer IDs so the two never collide on the host.

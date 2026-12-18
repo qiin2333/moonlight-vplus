@@ -124,7 +124,7 @@ class StylusMouseGestureTest {
         assertEquals(
             listOf(
                 "move(100,100)", "move(100,100)", "Ldown", "Lup",
-                "move(200,200)", "move(225,200)", "Ldown"
+                "move(200,200)", "move(200,200)", "Ldown", "move(225,200)"
             ),
             sink.events
         )
@@ -133,7 +133,7 @@ class StylusMouseGestureTest {
         assertFalse(scheduler.hasPending("long_press"))
 
         scheduler.advanceBy(1000)
-        assertEquals(7, sink.events.size)
+        assertEquals(8, sink.events.size)
     }
 
     @Test
@@ -196,13 +196,13 @@ class StylusMouseGestureTest {
         assertEquals(StylusMouseGesture.Phase.DRAG, gesture.phase)
 
         scheduler.advanceBy(600)
-        assertEquals(listOf("move(100,100)", "move(120,100)", "Ldown"), sink.events)
+        assertEquals(listOf("move(100,100)", "move(100,100)", "Ldown", "move(120,100)"), sink.events)
 
         gesture.onMove(160, 120)
         gesture.onUp(170, 120)
         assertEquals(
             listOf(
-                "move(100,100)", "move(120,100)", "Ldown",
+                "move(100,100)", "move(100,100)", "Ldown", "move(120,100)",
                 "move(160,120)", "move(170,120)", "Lup"
             ),
             sink.events
@@ -264,7 +264,10 @@ class StylusMouseGestureTest {
         gesture.onDown(50, 50)
         gesture.onMove(90, 50)
         gesture.onDown(200, 200)
-        assertEquals(listOf("move(50,50)", "move(90,50)", "Ldown", "Lup", "move(200,200)"), sink.events)
+        assertEquals(
+            listOf("move(50,50)", "move(50,50)", "Ldown", "move(90,50)", "Lup", "move(200,200)"),
+            sink.events
+        )
     }
 
     @Test
@@ -282,5 +285,44 @@ class StylusMouseGestureTest {
         val beforeHover = sink.events.size
         gesture.onHover(200, 200)
         assertEquals(beforeHover, sink.events.size)
+    }
+
+    @Test
+    fun hoverDuringPendingTapPulseReleasesButtonBeforeMoving() {
+        val sink = RecordingSink()
+        val scheduler = FakeScheduler()
+        val gesture = newGesture(sink, scheduler)
+
+        gesture.onDown(100, 100)
+        gesture.onUp(100, 100)
+        scheduler.advanceBy(10)
+        assertTrue(gesture.isLeftDown)
+        assertTrue(scheduler.hasPending("left_up"))
+
+        gesture.onHover(140, 150)
+        assertEquals(
+            listOf("move(100,100)", "move(100,100)", "Ldown", "Lup", "move(140,150)"),
+            sink.events
+        )
+        assertFalse(gesture.isLeftDown)
+        assertFalse(scheduler.hasPending("left_up"))
+        scheduler.advanceBy(200)
+        assertEquals(5, sink.events.size)
+    }
+
+    @Test
+    fun dragStartPressesAtDownPointBeforeMovingToCurrentPosition() {
+        val sink = RecordingSink()
+        val scheduler = FakeScheduler()
+        val gesture = newGesture(sink, scheduler)
+
+        gesture.onDown(10, 20)
+        gesture.onMove(80, 90)
+
+        assertEquals(
+            listOf("move(10,20)", "move(10,20)", "Ldown", "move(80,90)"),
+            sink.events
+        )
+        assertTrue(gesture.isLeftDown)
     }
 }

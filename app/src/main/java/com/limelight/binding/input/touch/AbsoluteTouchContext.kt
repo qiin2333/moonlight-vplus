@@ -22,6 +22,7 @@ class AbsoluteTouchContext(
     private var cancelled = false
     private var confirmedLongPress = false
     private var confirmedTap = false
+    private var leftTapPulsePending = false
 
     private val handler: Handler = Handler(Looper.getMainLooper())
 
@@ -43,11 +44,22 @@ class AbsoluteTouchContext(
     }
 
     private val leftButtonUpRunnable = Runnable {
+        leftTapPulsePending = false
         conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT)
     }
 
     fun setTargetView(view: View) {
         this.targetView = view
+    }
+
+    fun hasPendingTapPulse(): Boolean = leftTapPulsePending
+
+    /** Release a pending tap pulse now and cancel its delayed left-button-up runnable. */
+    fun flushPendingTapPulse() {
+        if (!leftTapPulsePending) return
+        leftTapPulsePending = false
+        handler.removeCallbacks(leftButtonUpRunnable)
+        conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT)
     }
 
     override fun getActionIndex(): Int = actionIndex
@@ -56,6 +68,9 @@ class AbsoluteTouchContext(
         if (!isNewFinger) {
             return true
         }
+
+        // A new contact preempts any previous tap pulse; release it at the old position.
+        flushPendingTapPulse()
 
         lastTouchLocationX = eventX
         lastTouchDownX = eventX
@@ -104,6 +119,7 @@ class AbsoluteTouchContext(
             } else {
                 tapConfirmed()
 
+                leftTapPulsePending = true
                 handler.removeCallbacks(leftButtonUpRunnable)
                 handler.postDelayed(leftButtonUpRunnable, 100)
             }
@@ -189,8 +205,12 @@ class AbsoluteTouchContext(
 
         cancelLongPressTimer()
         cancelTapDownTimer()
+        handler.removeCallbacks(leftButtonUpRunnable)
 
-        if (confirmedLongPress) {
+        if (leftTapPulsePending) {
+            leftTapPulsePending = false
+            conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT)
+        } else if (confirmedLongPress) {
             conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT)
         } else if (confirmedTap) {
             conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT)

@@ -82,16 +82,19 @@ class StylusMappingController(
     private var nativeTouchSupport = NativeTouchSupport.UNKNOWN
     private var touchChannel: String? = null
     private var absoluteFallback: AbsoluteTouchContext? = null
-    private var fallbackTouchActive = false
+    private val fallbackState = StylusFallbackTouchState()
 
     val currentMode: StylusMappingMode get() = mode
+
+    /** Host pointer IDs currently owned by the stylus native touch channel. */
+    fun activeNativeTouchHostPointerIds(): List<Int> = pointerIdAllocator.activeIds()
 
     /** Called when a new stream connection initializes touch contexts. */
     fun resetForConnection(initialMode: StylusMappingMode) {
         releaseAll("new_connection")
         pointerIdAllocator.reset()
         absoluteFallback = null
-        fallbackTouchActive = false
+        fallbackState.onCancel()
         nativeTouchSupport = NativeTouchSupport.UNKNOWN
         touchChannel = null
         mode = initialMode
@@ -125,11 +128,17 @@ class StylusMappingController(
             }
             Log.i(TAG, "touch cancel: native pointers=$nativeIds reason=$reason")
         }
-        if (fallbackTouchActive) {
+        if (fallbackState.contactActive) {
             absoluteFallback?.cancelTouch()
-            fallbackTouchActive = false
             Log.i(TAG, "touch cancel: absolute fallback reason=$reason")
         }
+        // The fallback context posts a 100 ms left-button release after a tap; flush it even
+        // after the pen has lifted so releaseAll/menu/focus loss never leaves the button held.
+        if (fallbackState.hasPendingPulse() || absoluteFallback?.hasPendingTapPulse() == true) {
+            absoluteFallback?.flushPendingTapPulse()
+            Log.i(TAG, "touch cancel: absolute fallback pending pulse reason=$reason")
+        }
+        fallbackState.onCancel()
     }
 
     fun handleMotionEvent(view: View?, event: MotionEvent): StylusInterceptResult {
@@ -193,10 +202,15 @@ class StylusMappingController(
                 return fingerOnlyOrConsumed(event)
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
-                val index = event.actionIndex
-                if (isStylusTool(event.getToolType(index))) {
-                    val pixel = streamPixel(view, event, index)
-                    if (pixel != null) mouseGesture.onUp(pixel[0], pixel[1])
+                if (isCanceledUpAction(event.actionMasked, event.flags)) {
+                    // A canceled UP must not be treated as a tap or drag release.
+                    mouseGesture.onCancel()
+                } else {
+                    val index = event.actionIndex
+                    if (isStylusTool(event.getToolType(index))) {
+                        val pixel = streamPixel(view, event, index)
+                        if (pixel != null) mouseGesture.onUp(pixel[0], pixel[1])
+                    }
                 }
                 return fingerOnlyOrConsumed(event)
             }
@@ -234,9 +248,13 @@ class StylusMappingController(
                 return fingerOnlyOrConsumed(event)
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
-                val index = event.actionIndex
-                if (isStylusTool(event.getToolType(index))) {
-                    touchUp(view, event, index)
+                if (isCanceledUpAction(event.actionMasked, event.flags)) {
+                    cancelActiveTouchContacts("action_up_canceled")
+                } else {
+                    val index = event.actionIndex
+                    if (isStylusTool(event.getToolType(index))) {
+                        touchUp(view, event, index)
+                    }
                 }
                 return fingerOnlyOrConsumed(event)
             }
@@ -256,11 +274,18 @@ class StylusMappingController(
             return
         }
         val hostPointerId = pointerIdAllocator.acquire(androidPointerId)
-        if (sendNativeTouch(view, event, MoonBridge.LI_TOUCH_EVENT_DOWN, pointerIndex, hostPointerId)) {
-            return
+        when (sendNativeTouch(view, event, MoonBridge.LI_TOUCH_EVENT_DOWN, pointerIndex, hostPointerId)) {
+            StylusTouchSendOutcome.SENT -> return
+            StylusTouchSendOutcome.UNSUPPORTED -> {
+                pointerIdAllocator.release(androidPointerId)
+                fallbackDown(view, event, pointerIndex)
+            }
+            StylusTouchSendOutcome.FAILED -> {
+                // Transient failure (e.g. full input queue): keep the host pointer ID so later
+                // MOVE/UP events or releaseAll can retry or cancel it.
+                Log.w(TAG, "native touch DOWN failed, keeping pointerId=$hostPointerId")
+            }
         }
-        pointerIdAllocator.release(androidPointerId)
-        fallbackDown(view, event, pointerIndex)
     }
 
     private fun touchMove(view: View?, event: MotionEvent, pointerIndex: Int) {
@@ -275,9 +300,15 @@ class StylusMappingController(
             touchDown(view, event, pointerIndex)
             return
         }
-        if (!sendNativeTouch(view, event, MoonBridge.LI_TOUCH_EVENT_MOVE, pointerIndex, hostPointerId)) {
-            pointerIdAllocator.release(androidPointerId)
-            fallbackDown(view, event, pointerIndex)
+        when (sendNativeTouch(view, event, MoonBridge.LI_TOUCH_EVENT_MOVE, pointerIndex, hostPointerId)) {
+            StylusTouchSendOutcome.SENT -> {}
+            StylusTouchSendOutcome.UNSUPPORTED -> {
+                pointerIdAllocator.release(androidPointerId)
+                fallbackDown(view, event, pointerIndex)
+            }
+            StylusTouchSendOutcome.FAILED -> {
+                Log.w(TAG, "native touch MOVE failed, keeping pointerId=$hostPointerId")
+            }
         }
     }
 
@@ -292,10 +323,15 @@ class StylusMappingController(
             fallbackUp(view, event, pointerIndex)
             return
         }
-        val sent = sendNativeTouch(view, event, MoonBridge.LI_TOUCH_EVENT_UP, pointerIndex, hostPointerId)
-        pointerIdAllocator.release(androidPointerId)
-        if (!sent) {
-            fallbackUp(view, event, pointerIndex)
+        when (sendNativeTouch(view, event, MoonBridge.LI_TOUCH_EVENT_UP, pointerIndex, hostPointerId)) {
+            StylusTouchSendOutcome.SENT -> pointerIdAllocator.release(androidPointerId)
+            StylusTouchSendOutcome.UNSUPPORTED -> {
+                pointerIdAllocator.release(androidPointerId)
+                fallbackUp(view, event, pointerIndex)
+            }
+            StylusTouchSendOutcome.FAILED -> {
+                Log.w(TAG, "native touch UP failed, keeping pointerId=$hostPointerId for cancel/retry")
+            }
         }
     }
 
@@ -305,8 +341,8 @@ class StylusMappingController(
         eventType: Byte,
         pointerIndex: Int,
         hostPointerId: Int
-    ): Boolean {
-        val conn = game.conn ?: return false
+    ): StylusTouchSendOutcome {
+        val conn = game.conn ?: return StylusTouchSendOutcome.FAILED
         val normalized = touchInputHandler.getStreamViewRelativeNormalizedXYForPointer(view, event, pointerIndex)
         val contactArea = touchInputHandler.getStreamViewNormalizedContactArea(event, pointerIndex)
         val rotation = touchInputHandler.getRotationDegreesForPointer(event, pointerIndex)
@@ -317,18 +353,26 @@ class StylusMappingController(
             contactArea[0], contactArea[1],
             rotation
         )
-        if (result == MoonBridge.LI_ERR_UNSUPPORTED) {
-            if (nativeTouchSupport != NativeTouchSupport.UNSUPPORTED) {
-                nativeTouchSupport = NativeTouchSupport.UNSUPPORTED
-                Log.i(TAG, "touch channel: host rejected LI_TOUCH_EVENT packets, falling back to AbsoluteTouchContext")
+        return when (classifyTouchSendOutcome(result)) {
+            StylusTouchSendOutcome.SENT -> {
+                if (nativeTouchSupport != NativeTouchSupport.SUPPORTED) {
+                    nativeTouchSupport = NativeTouchSupport.SUPPORTED
+                }
+                noteTouchChannel("native LI_TOUCH_EVENT")
+                StylusTouchSendOutcome.SENT
             }
-            return false
+            StylusTouchSendOutcome.UNSUPPORTED -> {
+                if (nativeTouchSupport != NativeTouchSupport.UNSUPPORTED) {
+                    nativeTouchSupport = NativeTouchSupport.UNSUPPORTED
+                    Log.i(TAG, "touch channel: host rejected LI_TOUCH_EVENT packets, falling back to AbsoluteTouchContext")
+                }
+                StylusTouchSendOutcome.UNSUPPORTED
+            }
+            StylusTouchSendOutcome.FAILED -> {
+                Log.w(TAG, "native touch send failed eventType=$eventType pointerId=$hostPointerId result=$result")
+                StylusTouchSendOutcome.FAILED
+            }
         }
-        if (nativeTouchSupport != NativeTouchSupport.SUPPORTED) {
-            nativeTouchSupport = NativeTouchSupport.SUPPORTED
-        }
-        noteTouchChannel("native LI_TOUCH_EVENT")
-        return true
     }
 
     private fun noteTouchChannel(channel: String) {
@@ -354,23 +398,31 @@ class StylusMappingController(
         val context = getFallbackContext() ?: return
         val pixel = streamPixel(view, event, pointerIndex) ?: return
         noteTouchChannel("absolute touch fallback")
+        // A new contact preempts the previous tap's 100 ms release pulse; flush it first so
+        // the old delayed runnable cannot release the new drag early.
+        if (fallbackState.hasPendingPulse() || context.hasPendingTapPulse()) {
+            context.flushPendingTapPulse()
+            Log.i(TAG, "touch fallback: preempted pending click pulse")
+        }
         context.touchDownEvent(pixel[0], pixel[1], event.eventTime, true)
-        fallbackTouchActive = true
+        fallbackState.onDown()
     }
 
     private fun fallbackMove(view: View?, event: MotionEvent, pointerIndex: Int) {
-        if (!fallbackTouchActive) return
+        if (!fallbackState.contactActive) return
         val context = getFallbackContext() ?: return
         val pixel = streamPixel(view, event, pointerIndex) ?: return
         context.touchMoveEvent(pixel[0], pixel[1], event.eventTime)
     }
 
     private fun fallbackUp(view: View?, event: MotionEvent, pointerIndex: Int) {
-        if (!fallbackTouchActive) return
+        if (!fallbackState.contactActive) return
         val context = getFallbackContext() ?: return
         val pixel = streamPixel(view, event, pointerIndex) ?: return
         context.touchUpEvent(pixel[0], pixel[1], event.eventTime)
-        fallbackTouchActive = false
+        // Track the post-tap release pulse separately from the physical contact so
+        // releaseAll/cancel can still flush it within the 100 ms window.
+        fallbackState.onUp(context.hasPendingTapPulse())
     }
 
     // ---- Mixed pointer handling ----
@@ -396,14 +448,58 @@ class StylusMappingController(
             out++
         }
         val action = split.actionMasked or (split.actionIndex shl StylusMotionActions.POINTER_INDEX_SHIFT)
+        var splitEvent: MotionEvent? = null
         val fingerEvent = try {
-            MotionEvent.obtain(
-                event.downTime, event.eventTime, action, fingerCount, properties, coords,
-                event.metaState, event.buttonState, event.xPrecision, event.yPrecision,
-                event.deviceId, event.edgeFlags, event.source, event.flags
-            )
+            // MotionEvent.addBatch moves the current sample into history and sets the new sample
+            // as current, so replay must start from the oldest historical sample, add later
+            // historical samples in ascending time order, and add the current sample last.
+            val historyIndices = if (split.actionMasked == MotionEvent.ACTION_MOVE && event.historySize > 0) {
+                val times = LongArray(event.historySize) { event.getHistoricalEventTime(it) }
+                selectAscendingHistoryIndices(times, event.eventTime)
+            } else {
+                IntArray(0)
+            }
+            val created = if (historyIndices.isNotEmpty()) {
+                val historicalCoords = Array(fingerCount) { MotionEvent.PointerCoords() }
+                fun fillHistoricalCoords(historyIndex: Int) {
+                    var outIndex = 0
+                    for (i in 0 until pointerCount) {
+                        if (isStylusTool(event.getToolType(i))) continue
+                        event.getHistoricalPointerCoords(i, historyIndex, historicalCoords[outIndex])
+                        outIndex++
+                    }
+                }
+                val firstHistoryIndex = historyIndices[0]
+                fillHistoricalCoords(firstHistoryIndex)
+                val first = MotionEvent.obtain(
+                    event.downTime, event.getHistoricalEventTime(firstHistoryIndex),
+                    MotionEvent.ACTION_MOVE, fingerCount, properties, historicalCoords,
+                    event.metaState, event.buttonState, event.xPrecision, event.yPrecision,
+                    event.deviceId, event.edgeFlags, event.source, event.flags
+                )
+                splitEvent = first
+                for (k in 1 until historyIndices.size) {
+                    val historyIndex = historyIndices[k]
+                    fillHistoricalCoords(historyIndex)
+                    first.addBatch(
+                        event.getHistoricalEventTime(historyIndex),
+                        historicalCoords,
+                        event.metaState
+                    )
+                }
+                first.addBatch(event.eventTime, coords, event.metaState)
+                first
+            } else {
+                MotionEvent.obtain(
+                    event.downTime, event.eventTime, action, fingerCount, properties, coords,
+                    event.metaState, event.buttonState, event.xPrecision, event.yPrecision,
+                    event.deviceId, event.edgeFlags, event.source, event.flags
+                ).also { splitEvent = it }
+            }
+            created
         } catch (t: Throwable) {
             Log.w(TAG, "failed to split finger-only event: ${t.message}")
+            splitEvent?.recycle()
             null
         } ?: return StylusInterceptResult.Consumed
         return StylusInterceptResult.FingerOnly(fingerEvent)

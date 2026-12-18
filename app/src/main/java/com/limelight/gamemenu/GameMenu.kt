@@ -762,7 +762,12 @@ class GameMenu(
                 initialActionId = modes.indexOf(current).takeIf { it >= 0 },
                 singleChoice = true,
                 onAction = { action ->
-                    modes.getOrNull(action.id)?.let { game.setStylusMappingMode(it) }
+                    modes.getOrNull(action.id)?.let {
+                        game.setStylusMappingMode(it)
+                        // The sheet dismisses before onAction; refresh the parent menu so the
+                        // "current mode" subtitle reflects the new selection immediately.
+                        rebuildAndReplaceMenu()
+                    }
                 }
             )
         )

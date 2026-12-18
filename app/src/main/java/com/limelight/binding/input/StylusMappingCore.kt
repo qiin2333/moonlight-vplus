@@ -30,6 +30,35 @@ internal fun normalizedToStreamPixel(normalized: FloatArray, width: Int, height:
 }
 
 /**
+ * Tracks the fallback AbsoluteTouchContext contact separately from its 100 ms post-tap
+ * left-button release pulse, so a new contact or releaseAll can preempt/clean up the pulse
+ * even after the pen has already lifted.
+ */
+internal class StylusFallbackTouchState {
+    var contactActive: Boolean = false
+        private set
+    var tapPulsePending: Boolean = false
+        private set
+
+    fun onDown() {
+        tapPulsePending = false
+        contactActive = true
+    }
+
+    fun onUp(pulsePendingAfterUp: Boolean) {
+        contactActive = false
+        tapPulsePending = pulsePendingAfterUp
+    }
+
+    fun onCancel() {
+        contactActive = false
+        tapPulsePending = false
+    }
+
+    fun hasPendingPulse(): Boolean = tapPulsePending
+}
+
+/**
  * Mouse-mode gesture state machine for TOOL_TYPE_STYLUS / TOOL_TYPE_ERASER.
  *
  * Phases:
@@ -68,7 +97,12 @@ class StylusMouseGesture(
         get() = phase != Phase.IDLE || leftDown || rightDown || pendingLeftUp || pendingRightUp
 
     fun onHover(x: Int, y: Int) {
-        if (phase == Phase.IDLE) sink.moveMouse(x, y)
+        if (phase == Phase.IDLE) {
+            // Release any pending click pulse before moving the cursor so the pulse
+            // cannot turn into an unintended drag.
+            flushAllButtons("hover_preempt")
+            sink.moveMouse(x, y)
+        }
     }
 
     fun onDown(x: Int, y: Int) {
@@ -90,8 +124,11 @@ class StylusMouseGesture(
                     scheduler.cancel(TOKEN_LONG_PRESS)
                     flushAllButtons("drag_start")
                     phase = Phase.DRAG
-                    sink.moveMouse(x, y)
+                    // Press at the original down point before moving to the current position,
+                    // so a fast pen flick cannot start the drag after an overshoot.
+                    sink.moveMouse(downX, downY)
                     pressPrimary("drag_start")
+                    sink.moveMouse(x, y)
                     log("drag_start")
                 }
             }
