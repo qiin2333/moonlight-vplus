@@ -7,8 +7,6 @@
     <string name="mic_input_bluetooth_permission">Microfon Bluetooth (este necesară permisiunea)</string>
     <string name="mic_input_usb">Microfon USB</string>
     <string name="mic_input_microphone">Microfon</string>
-    <string name="mic_input_named_device" translatable="false">%1$s · %2$s</string>
-    <string name="mic_input_numbered_device" translatable="false">%1$s (%2$d)</string>
     <string name="mic_input_active">Se înregistrează de la: %1$s</string>
     <string name="mic_input_unavailable">Dispozitivul selectat nu este disponibil.</string>
     <string name="mic_input_route_pending">Se așteaptă ruta de intrare audio</string>

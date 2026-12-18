@@ -123,7 +123,6 @@
     <string name="conn_terminated_title">Connection Terminated</string>
     <string name="conn_terminated_msg">The connection was terminated.</string>
     <string name="error_code_prefix">Error code:</string>
-    <string name="notification_icon">Notification icon</string>
 
     <!-- Copy strings -->
     <string name="copy_content">Copy Content</string>
@@ -132,8 +131,6 @@
 
     <!-- General strings -->
     <string name="ip_hint">IP address of host PC</string>
-    <string name="searching_pc">Searching for host PCs on your local network…\n\n
-        Ensure Sunshine is running on your host PC or GameStream is enabled in the GeForce Experience SHIELD settings.</string>
     <string name="searching_pc_title">SEARCHING FOR HOSTS…</string>
     <string name="yes">Yes</string>
     <string name="no">No</string>
@@ -141,9 +138,7 @@
     <string name="title_details">Details</string>
     <string name="help">Help</string>
     <string name="delete_pc_msg">Are you sure you want to delete this PC?</string>
-    <string name="slow_connection_msg">Slow connection to PC\nReduce your bitrate</string>
     <string name="stream_network_unstable">Unstable network</string>
-    <string name="poor_connection_msg">Poor connection to PC</string>
     <string name="perf_overlay_streamdetails">Video stream: %1$s %2$.2f FPS</string>
     <string name="perf_overlay_decoder">Decoder: %1$s</string>
     <string name="perf_overlay_incomingfps">Incoming frame rate from network: %1$.2f FPS</string>
@@ -415,8 +410,6 @@
     <string name="title_checkbox_usb_bind_all">Override native Xbox gamepad support</string>
     <string name="summary_checkbox_usb_bind_all">Use Moonlight\'s USB driver for all supported gamepads, even if native Xbox controller support is present</string>
     <!-- Legacy translations retained for backup-era resource compatibility; no preference uses them. -->
-    <string name="title_checkbox_mouse_emulation">Gamepad mouse mode (legacy)</string>
-    <string name="summary_checkbox_mouse_emulation">This retired setting is preserved only for older translations and backups.</string>
     <string name="title_checkbox_enable_start_key_menu">Hold Start for the action wheel</string>
     <string name="summary_checkbox_enable_start_key_menu">Hold Start to open the wheel: point the stick or the D-pad at one of eight items and release Start to run it. To call a choice off, point away from the item and keep Start held until its highlight has faded. Turn off to disable this shortcut.</string>
     <string name="title_controller_diagnostic">Controller shortcut test</string>
@@ -458,18 +451,14 @@
     <string name="start_wheel_toast_perf_hidden">Stats overlay: hidden</string>
     <string name="start_wheel_toast_gyro_on">Gyro on</string>
     <string name="start_wheel_toast_gyro_off">Gyro off</string>
-    <string name="controller_diag_simulator_title">Shortcut test</string>
-    <string name="controller_diag_simulator_summary">Hold Start, or press Start + Select + LB + RB.</string>
     <string name="controller_diag_test_label">Test</string>
     <string name="controller_diag_start_test">Start</string>
     <string name="controller_diag_stop_test">Stop</string>
-    <string name="controller_diag_stop_test_countdown">Stop %1$s</string>
     <string name="controller_diag_cancel_start">Cancel</string>
     <string name="controller_diag_stopping_test">Stopping…</string>
     <string name="controller_diag_duration_thirty_seconds">30 sec</string>
     <string name="controller_diag_duration_one_minute">1 min</string>
     <string name="controller_diag_duration_three_minutes">3 min</string>
-    <string name="controller_diag_duration_label">Duration</string>
     <string name="controller_diag_remaining_time">Remaining %1$s</string>
     <string name="controller_diag_tab_buttons">Buttons</string>
     <string name="controller_diag_tab_visual">Visual</string>
@@ -483,13 +472,9 @@
     <string name="controller_diag_visual_path_system">SYSTEM</string>
     <string name="controller_diag_visual_path_usb">USB</string>
     <string name="controller_diag_tab_shortcuts">Shortcuts</string>
-    <string name="controller_diag_current_pressed">Currently pressed</string>
-    <string name="controller_diag_no_buttons_pressed">No buttons pressed</string>
-    <string name="controller_diag_available_shortcuts">Available shortcuts</string>
     <string name="controller_diag_shortcut_menu_title">Game menu</string>
     <string name="controller_diag_shortcut_menu_system">Hold Start. When the wheel appears, hold D-pad Up, then release Start to open the menu.</string>
     <string name="controller_diag_shortcut_menu_usb">Hold Start. When the wheel appears, hold D-pad Up, then release Start to open the menu.</string>
-    <string name="controller_diag_shortcut_menu_pending">Start the test to identify the input path and test this shortcut.</string>
     <string name="controller_diag_shortcut_mouse_title">Mouse mode</string>
     <string name="controller_diag_shortcut_mouse_usb">Hold Start. When the wheel appears, hold D-pad Right, then release Start to switch mouse emulation.</string>
     <string name="controller_diag_shortcut_exit_title">Exit stream</string>
@@ -519,8 +504,6 @@
     <string name="controller_diag_simulator_inactive">Test not started</string>
     <string name="controller_diag_simulator_starting">Connecting controller</string>
     <string name="controller_diag_simulator_stopping">Stopping test</string>
-    <string name="controller_diag_simulator_input_path">Test input: %1$s</string>
-    <string name="controller_diag_simulator_status">Result</string>
     <string name="controller_diag_simulator_idle">Waiting for input</string>
     <string name="controller_diag_simulator_mouse_result">Recognized: mouse mode</string>
     <string name="controller_diag_simulator_menu_result">Recognized: game menu</string>
@@ -528,7 +511,6 @@
     <string name="controller_diag_simulator_exit_result">Recognized: exit stream</string>
     <string name="controller_diag_simulator_controller">Controller: %1$s</string>
     <string name="controller_diag_simulator_waiting_input">Waiting for controller</string>
-    <string name="controller_diag_simulator_current_buttons">Buttons</string>
     <string name="controller_diag_note_usb_ready">Uses V+ USB takeover when streaming.</string>
     <string name="controller_diag_note_usb_permission">Uses V+ USB takeover; USB permission may be required.</string>
     <string name="controller_diag_note_system_usb">Uses Android controller input when streaming.</string>
@@ -590,7 +572,6 @@
     <string name="title_checkbox_mouse_nav_buttons">Mouse Back/Forward buttons</string>
     <string name="summary_checkbox_mouse_nav_buttons">Send mouse navigation buttons to the host. Disable this if right-click stops working on your device.</string>
 
-    <string name="category_enhanced_touch_settings">Direct touch tuning</string>
     <string name="title_checkbox_enable_enhanced_touch">Use split direct touch</string>
     <string name="summary_checkbox_enable_enhanced_touch">Legacy storage switch controlled by the Control method preset.</string>
     <string name="title_checkbox_enhanced_touch_on_which_side">Pointer zone on left</string>
@@ -611,8 +592,6 @@
     <string name="category_on_screen_controls_settings">On-screen gamepad</string>
     <string name="title_checkbox_show_onscreen_controls">Show on-screen controls</string>
     <string name="summary_checkbox_show_onscreen_controls">Show virtual controller overlay on touchscreen</string>
-    <string name="title_checkbox_vibrate_osc">Enable vibration</string>
-    <string name="summary_checkbox_vibrate_osc">Vibrates your device to emulate rumble for the on-screen controls</string>
     <string name="title_only_l3r3">Only show L3 and R3</string>
     <string name="summary_only_l3r3">Hide all virtual buttons except L3 and R3</string>
     <string name="title_show_guide_button">Show controller Guide/Home button</string>
@@ -774,11 +753,8 @@
     <string name="hdr_mode_hlg">HLG (Hybrid Log-Gamma)</string>
     <string name="hdr_mode_dolby_vision">Dolby Vision 8.1 (use this first)</string>
     <string name="hdr_mode_dolby_vision_84">Dolby Vision 8.4 HLG (use if 8.1 shows no picture)</string>
-    <string name="hdr_mode_pyrowave_hdr10_plus" translatable="false">HDR10+ → PQ</string>
     <string name="hdr_mode_pyrowave_vivid_pq" translatable="false">HDR Vivid → PQ</string>
     <string name="hdr_mode_pyrowave_vivid_hlg" translatable="false">HDR Vivid → HLG</string>
-    <string name="hdr_mode_pyrowave_dv81" translatable="false">Dolby Vision 8.1 → PQ</string>
-    <string name="hdr_mode_pyrowave_dv84" translatable="false">Dolby Vision 8.4 → HLG</string>
     <string name="title_full_range">Force full color range</string>
     <string name="summary_full_range">Requests full-range video from the host and decodes it as full range. Leave this off unless limited/full range mismatch makes the picture look washed out or crushes shadow and highlight detail. This is separate from HDR.</string>
     <string name="title_enable_perf_overlay">Show performance stats while streaming</string>
@@ -828,7 +804,6 @@
     <string name="audio_passthrough_buffer_low">Low (~96 ms)</string>
     <string name="audio_passthrough_buffer_normal">Normal (~160 ms)</string>
     <string name="audio_passthrough_buffer_high">High (~320 ms)</string>
-    <string name="category_connection_settings">Connection</string>
     <string name="title_setup_guide">Setup guide</string>
     <string name="summary_setup_guide">View instructions on how to set up your gaming PC for streaming</string>
     <string name="title_troubleshooting">Troubleshooting guide</string>
@@ -923,9 +898,6 @@
     <string name="pacing_experimental_low_latency">Experimental ultra-low latency</string>
     <string name="pacing_precise_sync">Precise Sync (Recommended)</string>
 
-    <string name="title_analog_scrolling">Use an analog stick to scroll</string>
-    <string name="summary_analog_scrolling">Select an analog stick to scroll when in mouse emulation mode</string>
-    <string name="analogscroll_none">None (both sticks move the mouse)</string>
     <string name="analogscroll_right">Right analog stick</string>
     <string name="analogscroll_left">Left analog stick</string>
 
@@ -956,7 +928,6 @@
     <string name="crown_profile_created">Created %1$s. Select it to switch profiles.</string>
     <string name="summary_crown_config_management_with_count">%1$d profiles ready to switch</string>
     <string name="summary_crown_enabled_state">%1$s · %2$d controls · ready for the current stream</string>
-    <string name="summary_crown_current_profile">The profile used when Crown input is enabled.</string>
     <string name="summary_crown_current_profile_empty">No Crown profile selected yet.</string>
     <string name="summary_crown_store_view">Browse layouts, previews, and community profiles.</string>
     <string name="title_crown_import_package">Import a Crown package</string>
@@ -968,7 +939,6 @@
     <string name="title_crown_store_view">Crown Market</string>
     <string name="crown_store_tab_store">Crown Market</string>
     <string name="crown_store_tab_mine">My Crowns</string>
-    <string name="crown_store_store_summary">Browse Crown layouts shared on GitHub. Pick one you like and bring it home.</string>
     <string name="crown_store_my_summary">Manage profiles, import packages, and publish layouts.</string>
     <string name="crown_store_my_workspace_title">Your Crown space</string>
     <string name="crown_store_local_profiles">Local profiles</string>
@@ -989,7 +959,6 @@
     <string name="crown_store_sort_name_asc">Name A–Z</string>
     <string name="crown_store_sort_name_desc">Name Z–A</string>
     <string name="crown_store_results_count">%1$d crowns</string>
-    <string name="crown_store_card_game">Game: %1$s</string>
     <string name="crown_store_card_author">Author: %1$s</string>
     <string name="crown_store_no_search_results">No matching crowns</string>
     <string name="crown_store_try_another_search">Try another name, game, author, or tag.</string>
@@ -1007,7 +976,6 @@
     <string name="crown_store_my_empty_message">Import a profile here, or start a stream and open Crown → Switch Config → Layout to create one.</string>
     <string name="crown_store_local_tools">Local toolkit</string>
     <string name="crown_store_action_use_profile">Use this profile</string>
-    <string name="crown_store_layout_basis">Fit: %1$s</string>
     <string name="crown_store_layout_orientation_landscape">landscape</string>
     <string name="crown_store_layout_orientation_portrait">portrait</string>
     <string name="crown_store_layout_orientation_unknown">screen</string>
@@ -1069,7 +1037,6 @@
     <string name="crown_share_source_link_host">Link: %1$s</string>
     <string name="hint_crown_share_import_url">GitHub raw, Gist, or Pages URL</string>
     <string name="message_crown_share_import_url">Paste a direct link to a Crown share package. GitHub raw, Gist, and GitHub Pages links are all welcome.</string>
-    <string name="message_crown_share_import_preview">Ready to import this Crown:\nName: %1$s\nCreator: %2$s\nGame: %3$s\nSource: %4$s\nPayload version: %5$d\nButtons/elements: %6$d\nSettings: %7$d\n\nOnly Crown profile data will be changed.</string>
     <string name="toast_crown_share_export_success">Crown share package packed</string>
     <string name="toast_crown_share_export_failed">Could not export Crown share package</string>
     <string name="toast_crown_share_import_success">Profile imported. Open its menu in My Crowns to use it.</string>
@@ -1241,9 +1208,7 @@
     <string name="game_menu_perf_orientation_docked">The selected direction applies when the overlay is no longer docked.</string>
     <string name="game_menu_perf_orientation_portrait">The layout is always vertical in portrait.</string>
     <string name="perf_hud_style_changed">Switched to %1$s.</string>
-    <string name="perf_hud_long_press_hint">Long-press a metric to see what it means.</string>
     <string name="perf_hud_hint">💡 Tip: customize the performance overlay and its gestures in the game menu.</string>
-    <string name="perf_hud_dock_orientation_hint">The selected layout will apply when the overlay is no longer docked.</string>
     <string name="tip_performance_overlay_classic">💡 Tip: customize the performance overlay and its gestures in the game menu.</string>
     <string name="perf_hud_label_one_percent_low" formatted="false">1%L</string>
     <string name="perf_hud_label_latency">Latency</string>
@@ -1349,16 +1314,11 @@
     <string name="game_menu_touch_pointer_side_left">Left</string>
     <string name="game_menu_touch_pointer_side_right">Right</string>
     <string name="toast_ds5_touchpad_unsupported">Host doesn\'t support DS5 touchpad; touches fall back to the previous mode</string>
-    <string name="game_menu_current_selection">Current: %1$s</string>
     <string name="game_menu_trackpad_double_click_drag">Double-tap and hold to drag</string>
     <string name="game_menu_trackpad_tap_behavior">Single-finger tap</string>
     <string name="game_menu_option_enabled">Enabled</string>
     <string name="game_menu_option_disabled">Disabled</string>
     <string name="game_menu_toggle_remote_mouse_summary">Show or hide the host-side remote mouse</string>
-    <string name="toast_touch_mode_enhanced_on">Enhanced multi touch enabled</string>
-    <string name="toast_touch_mode_classic_on">Classic mouse mode enabled</string>
-    <string name="toast_touch_mode_trackpad_on">Trackpad mode enabled</string>
-    <string name="toast_touch_mode_native_mouse_on">Native mouse pointer enabled</string>
 
     <!-- 本地鼠标模式预设 -->
     <string name="title_list_native_mouse_mode_preset">Pointer control mode</string>
@@ -1371,8 +1331,6 @@
 
     <!-- 自定义特殊按键 -->
     <!-- 菜单项 -->
-    <string name="game_menu_add_custom_key">Add Custom Key</string>
-    <string name="game_menu_delete_custom_key">Delete Custom Keys</string>
 
     <!-- 添加自定义按键对话框 -->
     <string name="dialog_title_add_custom_key">Add Custom Key</string>
@@ -1412,13 +1370,10 @@
 
     <!-- Toast 提示信息 -->
     <string name="toast_name_and_codes_cannot_be_empty">Enter a name and at least one key code</string>
-    <string name="toast_key_code_format_error">Each key code must start with "0x"</string>
     <string name="toast_custom_key_saved">Custom key \'%s\' saved</string>
     <string name="toast_save_failed">Couldn\'t save. Check the key-code format and try again.</string>
     <string name="toast_no_custom_keys_to_delete">No custom keys to delete</string>
     <string name="toast_selected_keys_deleted">Selected custom keys deleted</string>
-    <string name="toast_delete_failed">Couldn\'t delete the selected keys</string>
-    <string name="toast_load_key_list_failed">Couldn\'t load custom keys</string>
     <string name="toast_load_custom_keys_corrupted">Couldn\'t load custom keys because the saved data is invalid</string>
 
     <!-- gyro related strings -->
@@ -1426,7 +1381,6 @@
     <string name="gyro_invert_x_axis">Invert X</string>
     <string name="gyro_invert_y_axis">Invert Y</string>
     <string name="gyro_sensitivity">Sensitivity</string>
-    <string name="gyro_sensitivity_format">Sensitivity %.1fx</string>
     <string name="gyro_activation_always">Always On</string>
     <string name="gyro_activation_left_trigger">LT (L2)</string>
     <string name="gyro_activation_right_trigger">RT (R2)</string>
@@ -1527,10 +1481,7 @@
     <!-- PcView hardcoded strings -->
     <string name="storage_permission_required">Storage permission required to save images, please grant permission in settings</string>
     <string name="downloading_image_please_wait">Re-downloading image, please wait...</string>
-    <string name="image_download_failed_retry">Image download failed, please retry</string>
-    <string name="image_download_failed_with_error">Image download failed: %1$s</string>
     <string name="image_not_loaded_please_retry">Image not loaded, please try again later</string>
-    <string name="image_invalid">Invalid image</string>
     <string name="image_saved_successfully">Image successfully saved to system directory (Pictures/vplus)</string>
     <string name="image_save_failed_with_error">Image save failed: %1$s</string>
     <string name="config_save_failed">Configuration save failed</string>
@@ -1550,7 +1501,6 @@
     <string name="pcview_theme_follow_system">Follow System</string>
     <string name="pcview_theme_light">Light</string>
     <string name="pcview_theme_dark">Dark</string>
-    <string name="pcview_theme_applied">Theme set to %1$s</string>
 
     <string name="pcview_press_back_again_to_exit">Press Back again to exit</string>
     <string name="save_to_scene">Save to Scene %1$d</string>
@@ -1567,7 +1517,6 @@
     <string name="daily_limit_reached">Daily limit reached (5/5). Try again tomorrow!</string>
     <string name="refreshing_with_remaining">Refreshing... (%1$d left today)</string>
     <string name="background_refreshed_with_remaining">Background refreshed! (%1$d left today)</string>
-    <string name="refresh_failed_please_retry">Refresh failed, please retry</string>
     <string name="refresh_failed_with_error">Refresh failed: %1$s</string>
     <string name="refresh_failed_network">Network unavailable, can’t fetch background right now</string>
 
@@ -1581,7 +1530,6 @@
     <!-- Output Buffer Queue Limit -->
     <string name="title_seekbar_output_buffer_queue_limit">Decoded frame queue</string>
     <string name="summary_seekbar_output_buffer_queue_limit">Automatic senses subtle shifts in the rhythm of your stream and adapts for smooth motion and responsive controls.\nA fixed limit of 1 frame may cause unstable playback on some devices.</string>
-    <string name="suffix_seekbar_output_buffer_queue_limit">frames</string>
     <string name="title_force_mtk_max_operating_rate">Force MediaTek decoder maximum rate (Experimental)</string>
     <string name="summary_force_mtk_max_operating_rate">Compatibility override for MediaTek decoders only. It may reduce latency on some devices, but can cause severe delay on others. Leave off unless testing a known MediaTek decoder issue.</string>
     <string name="title_hevc_low_latency_mode">HEVC low-latency decoding</string>
@@ -1715,7 +1663,6 @@ Tap again to replace it.</string>
     <string name="dialog_seekbar_double_tap_time_threshold">Adjust the time interval for double-tap recognition. Larger values make double-tap easier to trigger.</string>
 
     <!-- Local cursor rendering -->
-    <string name="title_local_cursor_rendering">Low-latency local cursor</string>
     <string name="summary_local_cursor_rendering">Tracks this touchpad only; keep off with a host mouse, Steam Input, or FPS games.</string>
     <string name="toast_local_cursor_fallback">Using compatible cursor mode for this host</string>
 
@@ -1723,7 +1670,6 @@ Tap again to replace it.</string>
     <string name="title_shizuku_keyboard_accessibility">Enable keyboard accessibility with Shizuku</string>
     <string name="summary_shizuku_keyboard_accessibility">When a stream starts, use an authorized Shizuku service to enable this app\'s keyboard accessibility service.</string>
     <string name="title_shizuku_keyboard_authorization">Shizuku authorization</string>
-    <string name="summary_shizuku_not_installed">Install and start Shizuku first.</string>
     <string name="summary_shizuku_not_running">Shizuku is not running.</string>
     <string name="summary_shizuku_authorization_required">Tap to authorize.</string>
     <string name="summary_shizuku_authorized">Authorized.</string>
@@ -1778,14 +1724,8 @@ Tap again to replace it.</string>
     <string name="layout_pc_view_cd_4b18b">Scene 5</string>
     <string name="layout_config_item_text_c8ce4">Rename</string>
     <string name="layout_config_item_text_2f4aa">Delete</string>
-    <string name="layout_custom_dialog_text_c9831">Enable Crown</string>
     <string name="layout_custom_dialog_text_6d521">Sleep</string>
     <string name="layout_custom_dialog_text_c3992">Exit</string>
-    <string name="layout_custom_dialog_text_f090a">Special Keys Shortcut</string>
-    <string name="layout_custom_dialog_text_cf458">Bitrate Adjustment</string>
-    <string name="layout_custom_dialog_cd_99c74">Tooltip</string>
-    <string name="layout_custom_dialog_text_6b362">Current: 10 Mbps</string>
-    <string name="layout_custom_dialog_text_90bba">Gyro Assistant · Gyro Control</string>
     <string name="layout_details_dialog_text_4bcc9">Details</string>
     <string name="layout_dlg_easytier_panel_text_7ae64">Network Status</string>
     <string name="layout_dlg_easytier_panel_text_5117b">Edit Configuration</string>
@@ -1831,7 +1771,6 @@ Tap again to replace it.</string>
     <string name="layout_dlg_peer_info_item_text_e960e">NAT Type:</string>
     <string name="layout_dlg_peer_info_item_text_9d9a3">Latency:</string>
     <string name="layout_dlg_peer_info_item_text_681b4">Traffic (Rx/Tx):</string>
-    <string name="layout_game_menu_super_empty_text_a7970">No super commands yet</string>
     <string name="layout_game_menu_super_empty_text_fac9d">Create super commands in Foundation Sunshine.</string>
     <string name="game_menu_super_commands">Super Commands</string>
     <string name="layout_item_key_value_text_0952a">Section 1</string>
@@ -1866,7 +1805,6 @@ Tap again to replace it.</string>
     <string name="layout_page_config_text_cd2c1">Device-synced vibration</string>
     <string name="layout_page_config_text_f4651">Virtual button vibration</string>
     <string name="layout_page_config_text_66ab5">New</string>
-    <string name="layout_page_config_text_df603">Done</string>
     <string name="layout_page_device_text_5f411">Back</string>
     <string name="layout_page_device_text_d81bb">None</string>
     <string name="layout_page_device_text_01e77">Touch Mode</string>
@@ -2038,8 +1976,6 @@ Tap again to replace it.</string>
     <string name="perf_bandwidth">Bandwidth</string>
     <string name="perf_render_latency">Render Latency</string>
     <string name="toast_disconnect_error">Error disconnecting: %s</string>
-    <string name="game_menu_disable_double_click_drag">Disable double-click drag</string>
-    <string name="game_menu_enable_double_click_drag">Enable double-click drag</string>
     <string name="toast_double_click_drag_enabled">Double-click drag enabled</string>
     <string name="toast_double_click_drag_disabled">Double-click drag disabled</string>
     <string name="game_menu_on">On</string>
@@ -2079,7 +2015,6 @@ Tap again to replace it.</string>
     <string name="summary_game_menu_cards_selected">Shown: %1$s</string>
     <string name="summary_game_menu_cards_none">No cards shown</string>
     <string name="title_game_menu_opacity">Game menu opacity</string>
-    <string name="summary_game_menu_opacity">Adjust the opacity of the in-stream game menu. Low-performance rendering mode remains opaque.</string>
     <string name="game_menu_opacity_button">Adjust game menu opacity, currently %1$d%%</string>
     <string name="game_menu_card_list_separator">, </string>
     <string name="toast_enable_mic_redirect">Enable microphone redirection in Settings first</string>
@@ -2120,7 +2055,6 @@ Tap again to replace it.</string>
     <string name="update_progress_paused">Download paused</string>
     <string name="update_progress_installing">Download complete, preparing to install…</string>
     <string name="update_progress_switching_source">Switching download source…</string>
-    <string name="toast_all_sources_failed">All download sources failed, please try later</string>
     <string name="toast_download_failed_try_browser">Download failed, please try later or use browser</string>
     <string name="toast_cannot_get_download_file">Cannot access download file, please install manually from downloads</string>
     <string name="toast_install_launch_failed">Failed to launch installer, please install manually from downloads</string>
@@ -2138,7 +2072,6 @@ Tap again to replace it.</string>
     <string name="touch_mode_classic_mouse">Classic Mouse</string>
     <string name="touch_mode_trackpad">Trackpad</string>
     <string name="touch_mode_multitouch">Multi-touch</string>
-    <string name="dialog_title_select_config">Select Profile</string>
     <string name="toast_switched_to_config">Switched to: %1$s</string>
     <string name="toast_config_list_load_failed">Cannot load profile list</string>
     <string name="toast_pan_zoom_disabled_short">Pan/Zoom off</string>
@@ -2187,7 +2120,6 @@ Tap again to replace it.</string>
     <string name="easytier_traffic">Traffic:</string>
     <string name="easytier_subnet_mismatch">subnet mismatch</string>
     <string name="easytier_relayed">relayed</string>
-    <string name="easytier_manager_uninitialized">EasyTier manager is not ready</string>
     <string name="easytier_native_libraries_unavailable">EasyTier is unavailable because this installation does not include its native libraries for the current app architecture.</string>
     <string name="easytier_starting">EasyTier service is starting…</string>
     <string name="easytier_vpn_permission_required">VPN permission is only needed for manual networking.</string>
@@ -2281,7 +2213,6 @@ Tap again to replace it.</string>
     <string name="diag_device_supported">Supported</string>
     <string name="diag_device_not_declared">Not declared</string>
     <string name="diag_screen_brightness">Screen Brightness</string>
-    <string name="diag_default_suffix">default</string>
     <string name="diag_peak_brightness">Peak Brightness</string>
     <string name="diag_min_brightness">Minimum Brightness</string>
     <string name="diag_avg_brightness">Average Brightness</string>
@@ -2299,7 +2230,6 @@ Tap again to replace it.</string>
     <string name="diag_current_ratio">Current Ratio</string>
     <string name="diag_highest_ratio">Highest Ratio</string>
     <string name="diag_approx_current">≈ current</string>
-    <string name="diag_ratio_peak">Ratio Peak</string>
     <string name="diag_sdr_nits_limited">Android does not expose sdrNits, so accuracy is limited</string>
     <string name="diag_report_to_host">Reported to Host</string>
     <string name="diag_system_brightness">System Brightness</string>
@@ -2367,7 +2297,6 @@ Tap again to replace it.</string>
     <!-- Secure document handbook -->
     <string name="title_document_handbook">User handbook</string>
     <string name="summary_document_handbook">Open setup, streaming, input, and troubleshooting documentation.</string>
-    <string name="handbook_back">Back</string>
     <string name="handbook_exit">Exit handbook</string>
     <string name="handbook_previous_page">Previous page</string>
     <string name="handbook_next_page">Next page</string>
@@ -2659,11 +2588,9 @@ Tap again to replace it.</string>
     <string name="special_key_action_list">List View</string>
     <string name="special_key_action_add">Add</string>
     <string name="special_key_action_delete">Delete</string>
-    <string name="special_key_action_reorder">Reorder</string>
     <string name="special_key_action_done">Done</string>
     <string name="special_key_action_import">Import</string>
     <string name="special_key_action_share">Share</string>
-    <string name="special_key_reorder_hint">Long-press and drag to reorder. Gamepad: A to pick, D-pad to move, A to place, B to cancel</string>
     <string name="special_key_reorder_picked_hint">Picked: press A to place, B to cancel</string>
     <string name="special_key_empty_hint">No special keys yet. Tap Add to create one.</string>
     <string name="dialog_title_edit_custom_key">Edit Special Key</string>
@@ -2675,8 +2602,6 @@ Tap again to replace it.</string>
     <string name="special_key_import_paste_hint">Paste the import text here</string>
     <string name="special_key_import_preview_title">Import Preview</string>
     <string name="special_key_import_preview_count">%1$d keys</string>
-    <string name="special_key_import_choose_strategy">Choose Import Mode…</string>
-    <string name="special_key_import_strategy_title">Import Mode</string>
     <string name="special_key_import_merge">Merge</string>
     <string name="special_key_import_merge_description">Keep existing keys and only append new ones</string>
     <string name="special_key_import_update">Update Matching</string>
@@ -2687,7 +2612,6 @@ Tap again to replace it.</string>
     <string name="special_key_import_replace_description">Clear existing keys and import this pack (irreversible)</string>
     <string name="special_key_import_replace_confirm_title">Replace All Keys?</string>
     <string name="special_key_import_replace_confirm">Replace all existing special keys</string>
-    <string name="special_key_import_success">Imported %1$d keys</string>
     <string name="special_key_import_invalid">Invalid import content</string>
     <string name="special_key_import_invalid_empty">Import content is empty</string>
     <string name="special_key_import_invalid_json">Malformed import content</string>
@@ -2699,8 +2623,6 @@ Tap again to replace it.</string>
     <string name="special_key_import_invalid_keys">Each key needs 1-8 key codes</string>
     <string name="special_key_import_invalid_keycode">Invalid key code</string>
     <string name="special_key_import_invalid_qr">Invalid or corrupted QR code</string>
-    <string name="special_key_share_title">Share Special Keys</string>
-    <string name="special_key_share_all">Share All</string>
     <string name="special_key_share_selected">Share Selected</string>
     <string name="special_key_share_qr_title">Special Keys QR Code</string>
     <string name="special_key_share_qr_too_large">Content too large for a QR code; import text copied instead</string>

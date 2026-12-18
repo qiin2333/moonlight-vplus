@@ -7,8 +7,6 @@
     <string name="mic_input_bluetooth_permission">מיקרופון Bluetooth (נדרשת הרשאה)</string>
     <string name="mic_input_usb">מיקרופון USB</string>
     <string name="mic_input_microphone">מיקרופון</string>
-    <string name="mic_input_named_device" translatable="false">%1$s · %2$s</string>
-    <string name="mic_input_numbered_device" translatable="false">%1$s (%2$d)</string>
     <string name="mic_input_active">הקלטה מ־%1$s</string>
     <string name="mic_input_unavailable">המכשיר שנבחר אינו זמין.</string>
     <string name="mic_input_route_pending">ממתין לנתיב קלט השמע</string>

@@ -7,8 +7,6 @@
     <string name="mic_input_bluetooth_permission">Bluetooth マイク（権限が必要）</string>
     <string name="mic_input_usb">USB マイク</string>
     <string name="mic_input_microphone">マイク</string>
-    <string name="mic_input_named_device" translatable="false">%1$s · %2$s</string>
-    <string name="mic_input_numbered_device" translatable="false">%1$s (%2$d)</string>
     <string name="mic_input_active">録音中: %1$s</string>
     <string name="mic_input_unavailable">選択したデバイスは利用できません。</string>
     <string name="mic_input_route_pending">音声入力ルートを待機中</string>

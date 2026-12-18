@@ -11,8 +11,6 @@
     <string name="mic_input_unavailable">Selected device is unavailable.</string>
     <string name="mic_input_route_pending">Waiting for the audio input route</string>
     <string name="mic_input_failed">Unable to select this microphone. Please try again.</string>
-    <string name="mic_input_named_device" translatable="false">%1$s · %2$s</string>
-    <string name="mic_input_numbered_device" translatable="false">%1$s (%2$d)</string>
     <string name="mic_input_bluetooth_quality">Using a Bluetooth microphone may change the communication output route and reduce playback quality.</string>
     <string name="mic_input_system_silenced">Microphone muted by Android</string>
     <string name="title_mic_test">Test microphone</string>
