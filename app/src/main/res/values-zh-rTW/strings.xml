@@ -930,8 +930,6 @@
     <string name="game_menu_adaptive_bitrate_tip">根據封包遺失與延遲自動調整位元率，優先使用 Sunshine 伺服器端控制。自適應位元率會從基準位元率開始，並在其附近調整；所選模式會決定最低與最高範圍。</string>
     <string name="title_abr_mode">位元率調整偏好</string>
     <string name="summary_abr_mode">選擇畫質與反應速度之間的取捨。</string>
-    <string name="title_enable_host_cadence_precise_sync">主機影格節奏增強</string>
-    <string name="summary_enable_host_cadence_precise_sync">在穩定網路上減少細微重複卡頓，尤其適合 90/120 FPS；可能增加約 1–3 ms 延遲。</string>
     <string name="title_checkbox_control_only">僅控制模式</string>
     <string name="summary_checkbox_control_only">只建立控制連線，不傳送視訊與音訊。需要支援僅控制模式的 Sunshine 主機。</string>
     <string name="title_checkbox_clipboard_sync_text">與主機同步剪貼簿文字</string>
@@ -1197,7 +1195,6 @@
     <string name="float_ball_summary_custom_position">已拖動定位</string>
     <string name="display_resolution_current_not_saved">目前使用 · 未儲存在清單</string>
     <!-- Previously hard-coded strings -->
-    <string name="pacing_label_precise_sync_enhanced">精確同步(增強)</string>
     <string name="pacing_label_precise_sync">精確同步</string>
     <string name="pacing_label_low_latency">低延遲</string>
     <string name="pacing_label_balanced">均衡</string>

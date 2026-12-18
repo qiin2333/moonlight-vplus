@@ -587,8 +587,6 @@
     <string name="pcview_theme_dark">深色</string>
 
     <string name="pcview_press_back_again_to_exit">再按一次返回键退出</string>
-    <string name="title_enable_host_cadence_precise_sync">精确同步更顺滑</string>
-    <string name="summary_enable_host_cadence_precise_sync">网络稳定时可减少规律性小卡顿，90/120 FPS 下更容易感觉到。可能增加约 1-3 ms 延迟。</string>
     <string name="title_perf_overlay_orientation">性能统计布局</string>
     <string name="summary_perf_overlay_orientation">经典样式：横向单行或纵向单列。HUD：仅对浮动状态下的标准档生效。</string>
     <string name="title_perf_overlay_clock_format">时钟格式</string>
@@ -2454,7 +2452,6 @@
     <string name="toast_crown_config_version_unsupported">不支持此 Crown 配置版本</string>
     <string name="display_resolution_current_not_saved">当前使用 · 未保存在列表</string>
     <!-- Previously hard-coded strings -->
-    <string name="pacing_label_precise_sync_enhanced">精确同步(增强)</string>
     <string name="pacing_label_precise_sync">精确同步</string>
     <string name="pacing_label_low_latency">低延迟</string>
     <string name="pacing_label_balanced">均衡</string>

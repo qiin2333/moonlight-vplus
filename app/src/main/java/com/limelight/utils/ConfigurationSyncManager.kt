@@ -3373,7 +3373,6 @@ class ConfigurationSyncManager(private val context: Context) {
             "checkbox_enable_float_ball",
             "checkbox_enable_hdr",
             "checkbox_enable_hdr_high_brightness",
-            "checkbox_enable_host_cadence_precise_sync",
             "checkbox_hdr_brightness_override",
             "checkbox_enable_keyboard_toggle_in_native_touch",
             PreferenceConfiguration.THREE_FINGER_PAN_ZOOM_PREF_STRING,

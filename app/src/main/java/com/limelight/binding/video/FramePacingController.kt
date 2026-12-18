@@ -56,17 +56,11 @@ internal class FramePacingController(
     val burstBufferEnabled: Boolean get() = burstQueue != null
 
     // ---- PRECISE_SYNC 两步 host-cadence 呈现（step1: host-PI 去抖 → step2: snap 到本地 vsync）----
-    // 由 checkbox_enable_host_cadence_precise_sync 控制（仅在精确同步模式下显示，默认开）。
-    // 关闭时 PRECISE_SYNC 完全走原有本地网格逻辑，行为零变化；
-    // 开启后仅在 PRECISE_SYNC 用 host PTS 复现主机出帧节奏(step1)，再 snap 到最近 vsync 上沿(step2)，
-    // 消除"本地自由网格 vs 主机节奏"错拍的周期性判抖/重复丢帧；因有 snap 兜底，cushion 取低档(0.5×MAD, floor0)，
-    // 延迟增量约 +1~3ms(已离线仿真验证)。仅本线程访问，故 HostCadenceClock 无需线程安全。
-    private val useHostCadencePreciseSync = prefs.enableHostCadencePreciseSync
     private val preciseHostCadenceClock =
         HostCadenceClock(cushionMul = 0.5, cushionFloorNs = 0L, enableDebugStats = BuildConfig.DEBUG)
 
     // 旁挂 host-cadence step1 目标(纳秒,本地单调钟)通道，键为 bufferIndex；不改 outputBufferQueue 的 Int 类型，
-    // 故 BALANCED/EXPERIMENTAL 路径零影响。仅上述开关开启且 PRECISE_SYNC 时填充，poll/丢弃/清空时同步移除，无泄漏。
+    // 故 BALANCED/EXPERIMENTAL 路径零影响。仅 PRECISE_SYNC 时填充，poll/丢弃/清空时同步移除，无泄漏。
     // 关键：step1 时钟在"帧到达时"(offerOutputBuffer, 解码回调线程)采样，避免把 pacing 排队抖动注入 instOffset；
     // loop 出队时只做 step2 的 vsync snap。时钟因此仅被到达线程单线程访问，无需线程安全。
     private val hostTargetByIndex = SparseLongArray(baseQueueLimit + 1)
@@ -74,16 +68,13 @@ internal class FramePacingController(
     // Guard sender metadata with the queue. Only the pacing thread mutates the slot plan.
     private val senderPtsByIndex = SparseLongArray(baseQueueLimit + 1)
     private var observingTimelines = false
-    @Volatile private var frameTimes = EMPTY_TIMES
-    @Volatile private var last60HzNs = 0L
+    private val frameTimelines = FrameTimelines()
     @Volatile private var waitingForOutput = false
     private var lastSubmitNs = 0L
     @Volatile private var lastSubmittedPtsUs = -1L
     @Volatile private var timeline: PreciseSyncTimeline? = null
     private var lastHostCadenceInvalidLogNs = 0L
 
-    // present-interval 对照埋点：两步开/关都记录同一指标(相邻呈现间隔，以 vsync 为单位)，
-    // 捕捉"错拍 dup/drop"判抖，供开/关态用同一把尺对比。仅 DEBUG，release 关闭零开销。
     private val presentStats = if (BuildConfig.DEBUG) PresentStats() else null
 
     // Choreographer state
@@ -155,7 +146,7 @@ internal class FramePacingController(
             senderPtsByIndex.clear()
             waitingForOutput = false
             lastSubmittedPtsUs = -1L
-            last60HzNs = 0L
+            frameTimelines.clear()
             timeline = null
         }
         clearHostTargets()
@@ -170,7 +161,7 @@ internal class FramePacingController(
      */
     fun offerOutputBuffer(bufferIndex: Int, senderPtsUs: Long, pacingPtsUs: Long) {
         val decoder = videoDecoder
-        if (useHostCadencePreciseSync && pacingPtsUs >= 0 &&
+        if (pacingPtsUs >= 0 &&
             prefs.framePacing == PreferenceConfiguration.FRAME_PACING_PRECISE_SYNC
         ) {
             // step1: 帧到达即用 host-PI 去抖时钟算目标(时钟内部采样 nowNs=到达时刻)
@@ -204,7 +195,7 @@ internal class FramePacingController(
                     }
                 }
                 outputBufferQueue.addLast(bufferIndex)
-                if (waitingForOutput || frameTimes.isNotEmpty()) LockSupport.unpark(surfaceFlingerThread)
+                if (waitingForOutput || frameTimelines.available) LockSupport.unpark(surfaceFlingerThread)
                 dropped
             }
         } ?: return
@@ -229,12 +220,10 @@ internal class FramePacingController(
 
     /** PRECISE_SYNC 两步 host-cadence 呈现是否处于激活态（需要上游注入 host PTS）。 */
     fun isHostCadencePreciseSyncActive(): Boolean =
-        useHostCadencePreciseSync &&
             prefs.framePacing == PreferenceConfiguration.FRAME_PACING_PRECISE_SYNC
 
     /** 抖动图表标题用的 pacing 模式短标签。 */
     private fun framePacingLabel(): String = when {
-        isHostCadencePreciseSyncActive() -> activity.getString(R.string.pacing_label_precise_sync_enhanced)
         prefs.framePacing == PreferenceConfiguration.FRAME_PACING_PRECISE_SYNC -> activity.getString(R.string.pacing_label_precise_sync)
         prefs.framePacing == PreferenceConfiguration.FRAME_PACING_EXPERIMENTAL_LOW_LATENCY -> activity.getString(R.string.pacing_label_low_latency)
         prefs.framePacing == PreferenceConfiguration.FRAME_PACING_BALANCED -> activity.getString(R.string.pacing_label_balanced)
@@ -310,27 +299,29 @@ internal class FramePacingController(
     @androidx.annotation.RequiresApi(33)
     private fun observeTimelines() {
         activity.runOnUiThread {
-            val choreographer = Choreographer.getInstance()
-            choreographer.postVsyncCallback(object : Choreographer.VsyncCallback {
-                override fun onVsync(data: Choreographer.FrameData) {
-                    if (stopping) return
-                    // FrameData is only valid during this callback. Publish a complete snapshot.
-                    val frames = data.frameTimelines
-                    val period = if (frames.size < 2) 0L else
-                        frames[1].expectedPresentationTimeNanos - frames[0].expectedPresentationTimeNanos
-                    last60HzNs = if (period in 16_000_000L..17_000_000L) System.nanoTime() else 0L
-                    frameTimes = if (PreciseSyncTimeline.supported(period)) {
-                        LongArray(frames.size * 2).also { times ->
-                            for (i in frames.indices) {
-                                times[2 * i] = frames[i].deadlineNanos
-                                times[2 * i + 1] = frames[i].expectedPresentationTimeNanos
-                            }
-                        }
-                    } else EMPTY_TIMES
-                    choreographer.postVsyncCallback(this)
-                }
-            })
+            if (!stopping) NativeVsync({ stopping }, frameTimelines, ::observeJavaTimelines).observe()
         }
+    }
+
+    @androidx.annotation.RequiresApi(33)
+    private fun observeJavaTimelines() {
+        LimeLog.warning("Native frame timelines unavailable, using Java Choreographer")
+        val choreographer = Choreographer.getInstance()
+        choreographer.postVsyncCallback(object : Choreographer.VsyncCallback {
+            private var scratch = EMPTY_TIMES
+
+            override fun onVsync(data: Choreographer.FrameData) {
+                if (stopping) return
+                val frames = data.frameTimelines
+                if (scratch.size < frames.size * 2) scratch = LongArray(frames.size * 2)
+                for (i in frames.indices) {
+                    scratch[2 * i] = frames[i].deadlineNanos
+                    scratch[2 * i + 1] = frames[i].expectedPresentationTimeNanos
+                }
+                frameTimelines.publish(scratch, frames.size, System.nanoTime())
+                choreographer.postVsyncCallback(this)
+            }
+        })
     }
 
     private fun startSurfaceFlingerThread() {
@@ -394,7 +385,7 @@ internal class FramePacingController(
         while (surfaceFlingerActive && !stopping) {
             try {
                 val currentTime = System.nanoTime()
-                val times = frameTimes
+                val times = frameTimelines.snapshot()
                 val period = PreciseSyncTimeline.periodNs(times, currentTime)
                 val useTimeline = period > 0 && synchronized(outputBufferQueue) {
                     outputBufferQueue.isEmpty() || senderPtsByIndex.get(outputBufferQueue.first, -1L) >= 0
@@ -438,7 +429,7 @@ internal class FramePacingController(
     }
 
     private fun canWake(now: Long): Boolean =
-        PreciseSyncWake.eligible(refreshRate, now, last60HzNs, surfaceFlingerFrameInterval)
+        PreciseSyncWake.eligible(refreshRate, now, frameTimelines.last60HzNs, surfaceFlingerFrameInterval)
 
     // An empty poll opens one extra submission opportunity without moving the regular grid.
     private fun awaitLateOutput(offset: Long, deadline: Long) {
@@ -507,7 +498,7 @@ internal class FramePacingController(
             }
             val presentationTimeNs =
                 if (slot > 0L) slot - PreciseSyncTimeline.SUBMIT_MARGIN_NS
-                else if (useHostCadencePreciseSync && hostTargetNs != Long.MIN_VALUE && vsyncOffsetNs != 0L) {
+                else if (hostTargetNs != Long.MIN_VALUE && vsyncOffsetNs != 0L) {
                     computeHostCadenceSnapTime(
                         hostTargetNs, currentTime, vsyncOffsetNs, presentationDeadlineNs
                     )
