@@ -64,7 +64,7 @@ internal class FramePacingController(
     private val hostTargetByIndex = SparseLongArray(baseQueueLimit + 1)
     private val senderPtsByIndex = SparseLongArray(baseQueueLimit + 1)
     private var observingTimelines = false
-    @Volatile private var frameTimelines = FrameTimelines()
+    private val frameTimelines = FrameTimelines()
     @Volatile private var waitingForOutput = false
     private var lastSubmitNs = 0L
     @Volatile private var lastSubmittedPtsUs = -1L
@@ -85,7 +85,7 @@ internal class FramePacingController(
 
     private var surfaceFlingerLastFrameTime = 0L
     private var surfaceFlingerFrameInterval = 0L
-    private var pacingStats = PreciseSyncStats()
+    private val pacingStats = PreciseSyncStats()
     private var queueDrops = 0
     private var surfaceFlingerTargetTime = 0L
     private var surfaceFlingerTimingError = 0L
@@ -93,16 +93,6 @@ internal class FramePacingController(
     fun start(decoder: MediaCodec, refreshRate: Int) {
         this.videoDecoder = decoder
         this.refreshRate = refreshRate
-        // A resumed decoder reuses this controller. Retire both the observer and
-        // its buffer before clearing stopping, even if its last callback is still queued.
-        if (stopping) {
-            synchronized(outputBufferQueue) {
-                frameTimelines = FrameTimelines()
-                observingTimelines = false
-                lastSubmitNs = 0L
-            }
-        }
-        this.stopping = false
         JitterMonitor.reset(refreshRate, framePacingLabel())
         startChoreographerThread()
         startSurfaceFlingerThread()
@@ -297,32 +287,31 @@ internal class FramePacingController(
 
     @androidx.annotation.RequiresApi(33)
     private fun observeTimelines() {
-        val session = frameTimelines
         activity.runOnUiThread {
-            if (!stopping && session === frameTimelines) {
-                NativeVsync({ stopping || session !== frameTimelines }, session) {
-                    observeJavaTimelines(session)
+            if (!stopping) {
+                NativeVsync({ stopping }, frameTimelines) {
+                    observeJavaTimelines()
                 }.observe()
             }
         }
     }
 
     @androidx.annotation.RequiresApi(33)
-    private fun observeJavaTimelines(session: FrameTimelines) {
+    private fun observeJavaTimelines() {
         LimeLog.warning("Native frame timelines unavailable, using Java Choreographer")
         val choreographer = Choreographer.getInstance()
         choreographer.postVsyncCallback(object : Choreographer.VsyncCallback {
             private var scratch = EMPTY_TIMES
 
             override fun onVsync(data: Choreographer.FrameData) {
-                if (stopping || session !== frameTimelines) return
+                if (stopping) return
                 val frames = data.frameTimelines
                 if (scratch.size < frames.size * 2) scratch = LongArray(frames.size * 2)
                 for (i in frames.indices) {
                     scratch[2 * i] = frames[i].deadlineNanos
                     scratch[2 * i + 1] = frames[i].expectedPresentationTimeNanos
                 }
-                session.publish(scratch, frames.size, System.nanoTime())
+                frameTimelines.publish(scratch, frames.size, System.nanoTime())
                 choreographer.postVsyncCallback(this)
             }
         })
@@ -336,9 +325,6 @@ internal class FramePacingController(
         surfaceFlingerFrameInterval = (1_000_000_000.0 / refreshRate).toLong()
         surfaceFlingerTargetTime = System.nanoTime() + surfaceFlingerFrameInterval
         surfaceFlingerLastFrameTime = System.nanoTime()
-        pacingStats = PreciseSyncStats()
-        queueDrops = 0
-        surfaceFlingerTimingError = 0
 
         val fVsyncOffset = appVsyncOffsetNs
         val fDeadline = presentationDeadlineNs
