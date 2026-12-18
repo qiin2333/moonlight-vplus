@@ -1706,18 +1706,13 @@ class StreamSettings : ThemedAppCompatActivity() {
             }
         }
 
-        private fun updateHostCadencePreciseSyncVisibility(framePacingValue: String? = null) {
-            val hostCadencePref = findPreference<CheckBoxPreference>(
-                PreferenceConfiguration.ENABLE_HOST_CADENCE_PRECISE_SYNC_STRING
-            ) ?: return
+        private fun updateReduceRefreshRateVisibility() {
             val prefs = PreferenceManager.getDefaultSharedPreferences(requireActivity())
-            val selectedFramePacing = framePacingValue
-                ?: prefs.getString(
-                    PreferenceConfiguration.FRAME_PACING_PREF_STRING,
-                    PreferenceConfiguration.DEFAULT_FRAME_PACING
-                )
+            val selectedFramePacing = prefs.getString(
+                PreferenceConfiguration.FRAME_PACING_PREF_STRING,
+                PreferenceConfiguration.DEFAULT_FRAME_PACING
+            )
 
-            updateRuntimeVisibility(hostCadencePref, selectedFramePacing == "precise-sync")
             updateRuntimeVisibility(
                 findPreference("checkbox_reduce_refresh_rate"),
                 selectedFramePacing == "balanced",
@@ -4194,7 +4189,7 @@ class StreamSettings : ThemedAppCompatActivity() {
             if (changedKey == null ||
                 changedKey == PreferenceConfiguration.FRAME_PACING_PREF_STRING
             ) {
-                updateHostCadencePreciseSyncVisibility()
+                updateReduceRefreshRateVisibility()
             }
             if (changedKey == null ||
                 changedKey == PreferenceConfiguration.GAME_RUMBLE_MODE_PREF_STRING

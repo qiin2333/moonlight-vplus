@@ -675,8 +675,6 @@
     <string name="summary_enable_jitter_monitor">График интервалов показа кадров: рывки, разброс и гистограмма. При отключении не влияет на производительность.</string>
     <string name="jitter_monitor_empty_title">Ожидание данных кадров</string>
     <string name="jitter_monitor_empty_message">График появится после получения замеров</string>
-    <string name="title_enable_host_cadence_precise_sync">Плавность точной синхронизации</string>
-    <string name="summary_enable_host_cadence_precise_sync">Уменьшает повторяющиеся микрорывки в стабильной сети, особенно при 90/120 FPS. Может добавить 1–3 мс задержки.</string>
     <string name="title_perf_overlay_orientation">Вид статистики</string>
     <string name="summary_perf_overlay_orientation">Классика: строка или столбец. HUD: только для плавающего стиля «Стандарт».</string>
     <string name="title_perf_overlay_clock_format">Формат часов</string>

@@ -30,6 +30,7 @@ internal class FramePacingController(
 ) : Choreographer.FrameCallback {
 
     companion object {
+        private val EMPTY_TIMES = LongArray(0)
         private const val HOST_CADENCE_MAX_FUTURE_FRAMES = 3L
         private const val HOST_CADENCE_INVALID_LOG_INTERVAL_NS = 1_000_000_000L
     }
@@ -40,7 +41,7 @@ internal class FramePacingController(
         fun onCodecRecoveryCheck(flag: Int): Boolean
     }
 
-    private var videoDecoder: MediaCodec? = null
+    @Volatile private var videoDecoder: MediaCodec? = null
     private var refreshRate = 0
 
     @Volatile
@@ -55,25 +56,21 @@ internal class FramePacingController(
     val burstBufferEnabled: Boolean get() = burstQueue != null
 
     // ---- PRECISE_SYNC 两步 host-cadence 呈现（step1: host-PI 去抖 → step2: snap 到本地 vsync）----
-    // 由 checkbox_enable_host_cadence_precise_sync 控制（仅在精确同步模式下显示，默认开）。
-    // 关闭时 PRECISE_SYNC 完全走原有本地网格逻辑，行为零变化；
-    // 开启后仅在 PRECISE_SYNC 用 host PTS 复现主机出帧节奏(step1)，再 snap 到最近 vsync 上沿(step2)，
-    // 消除"本地自由网格 vs 主机节奏"错拍的周期性判抖/重复丢帧；因有 snap 兜底，cushion 取低档(0.5×MAD, floor0)，
-    // 延迟增量约 +1~3ms(已离线仿真验证)。仅本线程访问，故 HostCadenceClock 无需线程安全。
-    private val useHostCadencePreciseSync = prefs.enableHostCadencePreciseSync
     private val preciseHostCadenceClock =
         HostCadenceClock(cushionMul = 0.5, cushionFloorNs = 0L, enableDebugStats = BuildConfig.DEBUG)
 
-    // 旁挂 host-cadence step1 目标(纳秒,本地单调钟)通道，键为 bufferIndex；不改 outputBufferQueue 的 Int 类型，
-    // 故 BALANCED/EXPERIMENTAL 路径零影响。仅上述开关开启且 PRECISE_SYNC 时填充，poll/丢弃/清空时同步移除，无泄漏。
-    // 关键：step1 时钟在"帧到达时"(offerOutputBuffer, 解码回调线程)采样，避免把 pacing 排队抖动注入 instOffset；
-    // loop 出队时只做 step2 的 vsync snap。时钟因此仅被到达线程单线程访问，无需线程安全。
+    // Buffer indices can be reused after resume. Enqueue, trim and consume both
+    // timestamps with their owning index under outputBufferQueue.
     private val hostTargetByIndex = SparseLongArray(baseQueueLimit + 1)
-    private val hostTargetLock = Any()
+    private val senderPtsByIndex = SparseLongArray(baseQueueLimit + 1)
+    private var observingTimelines = false
+    private val frameTimelines = FrameTimelines()
+    @Volatile private var waitingForOutput = false
+    private var lastSubmitNs = 0L
+    @Volatile private var lastSubmittedPtsUs = -1L
+    @Volatile private var timeline: PreciseSyncTimeline? = null
     private var lastHostCadenceInvalidLogNs = 0L
 
-    // present-interval 对照埋点：两步开/关都记录同一指标(相邻呈现间隔，以 vsync 为单位)，
-    // 捕捉"错拍 dup/drop"判抖，供开/关态用同一把尺对比。仅 DEBUG，release 关闭零开销。
     private val presentStats = if (BuildConfig.DEBUG) PresentStats() else null
 
     // Choreographer state
@@ -84,14 +81,11 @@ internal class FramePacingController(
     private var presentationDeadlineNs = 0L
 
     // PreciseSync state
-    private var surfaceFlingerThread: Thread? = null
+    @Volatile private var surfaceFlingerThread: Thread? = null
 
-    @Volatile
-    private var surfaceFlingerActive = false
     private var surfaceFlingerLastFrameTime = 0L
     private var surfaceFlingerFrameInterval = 0L
-    private var surfaceFlingerFrameCount = 0
-    private var surfaceFlingerSkippedFrames = 0
+    private val pacingStats = PreciseSyncStats()
     private var queueDrops = 0
     private var surfaceFlingerTargetTime = 0L
     private var surfaceFlingerTimingError = 0L
@@ -99,7 +93,6 @@ internal class FramePacingController(
     fun start(decoder: MediaCodec, refreshRate: Int) {
         this.videoDecoder = decoder
         this.refreshRate = refreshRate
-        this.stopping = false
         JitterMonitor.reset(refreshRate, framePacingLabel())
         startChoreographerThread()
         startSurfaceFlingerThread()
@@ -115,7 +108,6 @@ internal class FramePacingController(
     fun prepareForStop() {
         if (stopping) return
         stopping = true
-        surfaceFlingerActive = false
 
         surfaceFlingerThread?.interrupt()
 
@@ -133,7 +125,7 @@ internal class FramePacingController(
         choreographerHandlerThread?.runCatching { join() }
         surfaceFlingerThread?.runCatching { join() }
         if (surfaceFlingerThread != null) {
-            LimeLog.info("Precise Sync queue: empty ticks=$surfaceFlingerSkippedFrames, " +
+            LimeLog.info("Precise Sync queue: missed slots=${pacingStats.skipped}, " +
                 "discarded=$queueDrops, burst expansions=${burstQueue?.expansions ?: 0}")
         }
     }
@@ -142,8 +134,14 @@ internal class FramePacingController(
         synchronized(outputBufferQueue) {
             outputBufferQueue.clear()
             burstQueue?.reset()
+            hostTargetByIndex.clear()
+            senderPtsByIndex.clear()
+            waitingForOutput = false
+            lastSubmittedPtsUs = -1L
+            frameTimelines.clear()
+            pacingStats.discontinuity()
+            timeline = null
         }
-        clearHostTargets()
     }
 
     /**
@@ -155,18 +153,12 @@ internal class FramePacingController(
      */
     fun offerOutputBuffer(bufferIndex: Int, senderPtsUs: Long, pacingPtsUs: Long) {
         val decoder = videoDecoder
-        if (useHostCadencePreciseSync && pacingPtsUs >= 0 &&
-            prefs.framePacing == PreferenceConfiguration.FRAME_PACING_PRECISE_SYNC
-        ) {
-            // step1: 帧到达即用 host-PI 去抖时钟算目标(时钟内部采样 nowNs=到达时刻)
-            val targetNs =
-                preciseHostCadenceClock.presentTimeNs(pacingPtsUs, effectiveFrameIntervalNs())
-            synchronized(hostTargetLock) {
-                hostTargetByIndex.put(bufferIndex, targetNs)
-            }
-        }
+        // Sample at arrival, before queue contention can skew the host clock.
+        val targetNs = if (pacingPtsUs >= 0 && isHostCadencePreciseSyncActive()) {
+            preciseHostCadenceClock.presentTimeNs(pacingPtsUs, effectiveFrameIntervalNs())
+        } else Long.MIN_VALUE
         val discardedBuffers = synchronized(outputBufferQueue) {
-            if (stopping) {
+            if (stopping || decoder !== videoDecoder) {
                 intArrayOf(bufferIndex)
             } else {
                 // Count, trim and enqueue against the same depth the policy observed.
@@ -175,13 +167,31 @@ internal class FramePacingController(
                 ) ?: baseQueueLimit
                 val count = outputBufferQueue.size + 1 - limit
                 val dropped = if (count > 0) IntArray(count) { outputBufferQueue.removeFirst() } else null
-                if (dropped != null) queueDrops += dropped.size
+                if (dropped != null) {
+                    queueDrops += dropped.size
+                    for (index in dropped) {
+                        hostTargetByIndex.delete(index)
+                        senderPtsByIndex.delete(index)
+                    }
+                }
+                if (targetNs != Long.MIN_VALUE) {
+                    hostTargetByIndex.put(bufferIndex, targetNs)
+                    if (Build.VERSION.SDK_INT >= 33 && senderPtsUs >= 0 &&
+                        (refreshRate == 60 || refreshRate == 120)
+                    ) {
+                        senderPtsByIndex.put(bufferIndex, senderPtsUs)
+                        if (!observingTimelines) {
+                            observingTimelines = true
+                            observeTimelines()
+                        }
+                    }
+                }
                 outputBufferQueue.addLast(bufferIndex)
+                if (waitingForOutput) LockSupport.unpark(surfaceFlingerThread)
                 dropped
             }
         } ?: return
         for (dropped in discardedBuffers) {
-            takeHostTarget(dropped)
             try {
                 decoder?.releaseOutputBuffer(dropped, false)
             } catch (_: IllegalStateException) {
@@ -190,9 +200,7 @@ internal class FramePacingController(
         }
     }
 
-    fun getSurfaceFlingerFrameCount(): Int = surfaceFlingerFrameCount
-
-    fun getSurfaceFlingerSkippedFrames(): Int = surfaceFlingerSkippedFrames
+    fun preciseSyncSkipRate(): Float = pacingStats.skipRate()
 
     /** 安全的帧间隔（纳秒）：surfaceFlinger 未初始化时回退到 refreshRate 推导，避免除零/0 间隔。 */
     private fun effectiveFrameIntervalNs(): Long =
@@ -201,12 +209,10 @@ internal class FramePacingController(
 
     /** PRECISE_SYNC 两步 host-cadence 呈现是否处于激活态（需要上游注入 host PTS）。 */
     fun isHostCadencePreciseSyncActive(): Boolean =
-        useHostCadencePreciseSync &&
             prefs.framePacing == PreferenceConfiguration.FRAME_PACING_PRECISE_SYNC
 
     /** 抖动图表标题用的 pacing 模式短标签。 */
     private fun framePacingLabel(): String = when {
-        isHostCadencePreciseSyncActive() -> activity.getString(R.string.pacing_label_precise_sync_enhanced)
         prefs.framePacing == PreferenceConfiguration.FRAME_PACING_PRECISE_SYNC -> activity.getString(R.string.pacing_label_precise_sync)
         prefs.framePacing == PreferenceConfiguration.FRAME_PACING_EXPERIMENTAL_LOW_LATENCY -> activity.getString(R.string.pacing_label_low_latency)
         prefs.framePacing == PreferenceConfiguration.FRAME_PACING_BALANCED -> activity.getString(R.string.pacing_label_balanced)
@@ -279,24 +285,51 @@ internal class FramePacingController(
 
     // ==================== PreciseSync mode ====================
 
+    @androidx.annotation.RequiresApi(33)
+    private fun observeTimelines() {
+        activity.runOnUiThread {
+            if (!stopping) {
+                NativeVsync({ stopping }, frameTimelines) {
+                    observeJavaTimelines()
+                }.observe()
+            }
+        }
+    }
+
+    @androidx.annotation.RequiresApi(33)
+    private fun observeJavaTimelines() {
+        LimeLog.warning("Native frame timelines unavailable, using Java Choreographer")
+        val choreographer = Choreographer.getInstance()
+        choreographer.postVsyncCallback(object : Choreographer.VsyncCallback {
+            private var scratch = EMPTY_TIMES
+
+            override fun onVsync(data: Choreographer.FrameData) {
+                if (stopping) return
+                val frames = data.frameTimelines
+                if (scratch.size < frames.size * 2) scratch = LongArray(frames.size * 2)
+                for (i in frames.indices) {
+                    scratch[2 * i] = frames[i].deadlineNanos
+                    scratch[2 * i + 1] = frames[i].expectedPresentationTimeNanos
+                }
+                frameTimelines.publish(scratch, frames.size, System.nanoTime())
+                choreographer.postVsyncCallback(this)
+            }
+        })
+    }
+
     private fun startSurfaceFlingerThread() {
         if (prefs.framePacing != PreferenceConfiguration.FRAME_PACING_PRECISE_SYNC) return
 
         LimeLog.info("启动精确同步模式")
         cacheDisplayTiming(includePresentationDeadline = true)
-        surfaceFlingerActive = true
         surfaceFlingerFrameInterval = (1_000_000_000.0 / refreshRate).toLong()
         surfaceFlingerTargetTime = System.nanoTime() + surfaceFlingerFrameInterval
         surfaceFlingerLastFrameTime = System.nanoTime()
-        surfaceFlingerFrameCount = 0
-        surfaceFlingerSkippedFrames = 0
-        queueDrops = 0
-        surfaceFlingerTimingError = 0
 
         val fVsyncOffset = appVsyncOffsetNs
         val fDeadline = presentationDeadlineNs
 
-        surfaceFlingerThread = Thread {
+        val worker = Thread {
             Thread.currentThread().name = "Video - Precise Sync"
             try {
                 Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY)
@@ -305,7 +338,9 @@ internal class FramePacingController(
             }
             runSurfaceFlingerLoop(fVsyncOffset, fDeadline)
             LimeLog.info("精确同步模式线程结束")
-        }.also { it.start() }
+        }
+        surfaceFlingerThread = worker
+        worker.start()
     }
 
     @Suppress("DEPRECATION")
@@ -335,20 +370,53 @@ internal class FramePacingController(
         }
     }
 
+    private fun isCurrentWorker(): Boolean {
+        val worker = Thread.currentThread()
+        return !stopping && !worker.isInterrupted && worker === surfaceFlingerThread
+    }
+
     @SuppressLint("DefaultLocale")
     private fun runSurfaceFlingerLoop(vsyncOffsetNs: Long, presentationDeadlineNs: Long) {
-        while (surfaceFlingerActive && !stopping) {
+        while (isCurrentWorker()) {
             try {
                 val currentTime = System.nanoTime()
-                if (currentTime >= surfaceFlingerTargetTime) {
-                    renderNextFrame(currentTime, vsyncOffsetNs, presentationDeadlineNs)
+                val times = frameTimelines.snapshot()
+                val period = PreciseSyncTimeline.periodNs(times, currentTime)
+                val useTimeline = period > 0 && synchronized(outputBufferQueue) {
+                    outputBufferQueue.isEmpty() || senderPtsByIndex.get(outputBufferQueue.first, -1L) >= 0
+                }
+                if (useTimeline) {
+                    // Waiting for the next decoded frame is not a missed scheduled poll.
+                    if (synchronized(outputBufferQueue) { outputBufferQueue.isNotEmpty() }) {
+                        renderNextFrame(currentTime, vsyncOffsetNs, presentationDeadlineNs, times, period)
+                    }
+                    // Keep the legacy clock ready for missing PTS or a display mode switch.
+                    surfaceFlingerTargetTime = currentTime
+                } else if (currentTime >= surfaceFlingerTargetTime) {
+                    if (!canWake(currentTime) || currentTime - lastSubmitNs >= surfaceFlingerFrameInterval / 2) {
+                        renderNextFrame(currentTime, vsyncOffsetNs, presentationDeadlineNs)
+                    }
                     updateTargetTime(currentTime)
                 }
 
+                if (!isCurrentWorker()) return
                 // Participate in codec recovery quiescence (same as Choreographer path)
                 callbacks.onCodecRecoveryCheck(MediaCodecDecoderRenderer.CR_FLAG_CHOREOGRAPHER)
 
-                waitForNextFrame()
+                if (!useTimeline) {
+                    if (waitingForOutput) awaitLateOutput(vsyncOffsetNs, presentationDeadlineNs)
+                    if (!stopping) pacingStats.finishPoll()
+                    waitForNextFrame()
+                } else {
+                    // Arm under the offer lock so an enqueue cannot race the empty check.
+                    synchronized(outputBufferQueue) {
+                        waitingForOutput = outputBufferQueue.isEmpty()
+                    }
+                    if (waitingForOutput) {
+                        LockSupport.parkNanos(surfaceFlingerFrameInterval)
+                        waitingForOutput = false
+                    }
+                }
             } catch (e: Exception) {
                 LimeLog.warning("Surface Flinger线程异常: ${e.message}")
                 e.printStackTrace()
@@ -356,38 +424,134 @@ internal class FramePacingController(
         }
     }
 
+    private fun waitUntil(deadline: Long): Long {
+        var now = System.nanoTime()
+        while (isCurrentWorker() && now < deadline) {
+            LockSupport.parkNanos(deadline - now)
+            now = System.nanoTime()
+        }
+        return now
+    }
+
+    private fun canWake(now: Long): Boolean =
+        PreciseSyncWake.eligible(refreshRate, now, frameTimelines.last60HzNs, surfaceFlingerFrameInterval)
+
+    // An empty poll opens one extra submission opportunity without moving the regular grid.
+    private fun awaitLateOutput(offset: Long, deadline: Long) {
+        try {
+            while (waitingForOutput && isCurrentWorker()) {
+                val now = System.nanoTime()
+                if (now >= surfaceFlingerTargetTime || !canWake(now)) return
+                val due = synchronized(outputBufferQueue) { lateOutputDue() }
+                if (due <= now) {
+                    renderNextFrame(now, offset, deadline, late = true)
+                    // A trim may have replaced the head before the locked dequeue.
+                    continue
+                }
+                if (due > surfaceFlingerTargetTime) return
+                LockSupport.parkNanos(due - System.nanoTime())
+            }
+        } finally {
+            waitingForOutput = false
+        }
+    }
+
+    // Caller holds outputBufferQueue. An empty queue waits for an offer or the next poll.
+    private fun lateOutputDue(): Long {
+        val index = outputBufferQueue.peekFirst() ?: return surfaceFlingerTargetTime
+        val target = hostTargetByIndex.get(index, 0L)
+        return PreciseSyncWake.due(lastSubmittedPtsUs, senderPtsByIndex.get(index, -1L),
+            target, lastSubmitNs, surfaceFlingerFrameInterval)
+    }
+
     @SuppressLint("DefaultLocale")
     private fun renderNextFrame(
-        currentTime: Long, vsyncOffsetNs: Long, presentationDeadlineNs: Long
+        currentTime: Long, vsyncOffsetNs: Long, presentationDeadlineNs: Long,
+        times: LongArray = EMPTY_TIMES, period: Long = 0L, late: Boolean = false,
     ) {
+        var hostTargetNs = Long.MIN_VALUE
+        var ptsUs = -1L
+        val alone: Boolean
+        val decoder: MediaCodec
         val nextOutputBuffer = synchronized(outputBufferQueue) {
-            outputBufferQueue.pollFirst().also { if (it == null) burstQueue?.onEmptyPoll(currentTime) }
+            if (!isCurrentWorker()) return
+            decoder = videoDecoder ?: return
+            // Recheck under the queue lock in case a newer offer trimmed the head.
+            if (late) {
+                if (lateOutputDue() > currentTime) return
+                waitingForOutput = false
+            }
+            alone = outputBufferQueue.size == 1
+            outputBufferQueue.pollFirst().also {
+                if (it == null) {
+                    burstQueue?.onEmptyPoll(currentTime)
+                    waitingForOutput = period == 0L && lastSubmittedPtsUs >= 0 && canWake(currentTime)
+                } else if (it >= 0) {
+                    hostTargetNs = hostTargetByIndex.get(it, Long.MIN_VALUE)
+                    hostTargetByIndex.delete(it)
+                    if (observingTimelines) {
+                        ptsUs = senderPtsByIndex.get(it, -1L)
+                        senderPtsByIndex.delete(it)
+                    }
+                }
+            }
         }
         if (nextOutputBuffer == null) {
-            surfaceFlingerSkippedFrames++
+            if (period == 0L) pacingStats.emptyPoll()
             return
         }
         if (nextOutputBuffer < 0) return // shutdown sentinel
-        val hostTargetNs = takeHostTarget(nextOutputBuffer)
         try {
+            val planner = if (period > 0L && ptsUs >= 0 && hostTargetNs > 0L) {
+                timeline ?: PreciseSyncTimeline(refreshRate).also { timeline = it }
+            } else null
+            val slot = planner?.choose(times, period, hostTargetNs, ptsUs, alone,
+                System.nanoTime(), ::waitUntil) ?: PreciseSyncTimeline.FALLBACK
+            // Extreme Resume can replace the codec while choose() waits. The old
+            // codec reclaims its buffers on release, even if the new one reuses the index.
+            if (!isCurrentWorker() || decoder !== videoDecoder) return
+            if (slot == PreciseSyncTimeline.DROP) {
+                decoder.releaseOutputBuffer(nextOutputBuffer, false)
+                return
+            }
+            val submitTime = if (slot == 0L && timeline != null) System.nanoTime() else currentTime
             val presentationTimeNs =
-                if (useHostCadencePreciseSync && hostTargetNs != Long.MIN_VALUE && vsyncOffsetNs != 0L) {
+                if (slot > 0L) slot - PreciseSyncTimeline.SUBMIT_MARGIN_NS
+                else if (hostTargetNs != Long.MIN_VALUE && vsyncOffsetNs != 0L) {
                     computeHostCadenceSnapTime(
-                        hostTargetNs, currentTime, vsyncOffsetNs, presentationDeadlineNs
+                        hostTargetNs, submitTime, vsyncOffsetNs, presentationDeadlineNs
                     )
                 } else {
                     calculatePresentationTime(currentTime, vsyncOffsetNs, presentationDeadlineNs)
                 }
-            videoDecoder?.releaseOutputBuffer(nextOutputBuffer, presentationTimeNs)
+            if (slot == 0L && timeline?.conflictsWithFallback(submitTime, presentationTimeNs) == true) {
+                decoder.releaseOutputBuffer(nextOutputBuffer, false)
+                return
+            }
+            val sentAt = if (period == 0L && refreshRate == 60) System.nanoTime() else 0L
+            decoder.releaseOutputBuffer(nextOutputBuffer, presentationTimeNs)
+            if (!isCurrentWorker() || decoder !== videoDecoder) return
+            lastSubmitNs = sentAt
+            lastSubmittedPtsUs = if (sentAt != 0L) ptsUs else -1L
+            if (planner != null) {
+                planner.submitted(if (slot > 0L) slot else maxOf(submitTime, presentationTimeNs), ptsUs)
+            } else if (timeline != null) {
+                timeline = null
+            }
             if (presentStats != null || JitterMonitor.enabled) {
                 // presentationTimeNs==0 表示立即呈现 → 用 currentTime snap 近似 SurfaceFlinger 落点
-                val effectivePresentNs = if (presentationTimeNs > 0) presentationTimeNs
-                else snapUpToVsync(currentTime, vsyncOffsetNs)
+                val effectivePresentNs = when {
+                    slot > 0L -> slot
+                    presentationTimeNs > 0L -> presentationTimeNs
+                    else -> snapUpToVsync(submitTime, vsyncOffsetNs)
+                }
                 presentStats?.record(effectivePresentNs)
                 JitterMonitor.recordPresent(effectivePresentNs)
             }
+            pacingStats.submitted(slot, period, refreshRate)
             updateTimingStats(currentTime)
         } catch (e: IllegalStateException) {
+            if (!isCurrentWorker() || decoder !== videoDecoder) return
             LimeLog.warning("精确同步模式渲染异常: ${e.message}")
             callbacks.onDecoderException(e)
         }
@@ -427,7 +591,7 @@ internal class FramePacingController(
 
     private fun resetInvalidHostCadence(message: String) {
         preciseHostCadenceClock.reset()
-        clearHostTargets()
+        synchronized(outputBufferQueue) { hostTargetByIndex.clear() }
 
         val nowNs = System.nanoTime()
         if (nowNs - lastHostCadenceInvalidLogNs >= HOST_CADENCE_INVALID_LOG_INTERVAL_NS) {
@@ -470,7 +634,7 @@ internal class FramePacingController(
             surfaceFlingerTimingError += (actualInterval - surfaceFlingerFrameInterval)
         }
         surfaceFlingerLastFrameTime = currentTime
-        surfaceFlingerFrameCount++
+        val surfaceFlingerFrameCount = pacingStats.submitted
         callbacks.onFrameRendered()
 
         if (BuildConfig.DEBUG && surfaceFlingerFrameCount % 12000 == 0) {
@@ -478,7 +642,7 @@ internal class FramePacingController(
             LimeLog.info(
                 String.format(
                     "精确同步: %d帧, 跳帧: %d, 平均误差: %.3fms",
-                    surfaceFlingerFrameCount, surfaceFlingerSkippedFrames, avgError
+                    surfaceFlingerFrameCount, pacingStats.skipped, avgError
                 )
             )
         }
@@ -500,14 +664,14 @@ internal class FramePacingController(
 
         // Use LockSupport.parkNanos() for efficient waiting, wake early for precision
         if (sleepTimeNs > 1_000_000) { // > 1ms
-            LockSupport.parkNanos(sleepTimeNs - 500_000) // Wake 0.5ms early
+            waitUntil(surfaceFlingerTargetTime - 500_000) // Ignore early offer wakeups.
         } else if (sleepTimeNs > 100_000) { // > 0.1ms
             LockSupport.parkNanos(sleepTimeNs shr 1) // Wait half the time
         }
 
         // Busy-wait for sub-microsecond precision
         @Suppress("ControlFlowWithEmptyBody")
-        while (System.nanoTime() < surfaceFlingerTargetTime) {
+        while (isCurrentWorker() && System.nanoTime() < surfaceFlingerTargetTime) {
         }
     }
 
@@ -552,17 +716,4 @@ internal class FramePacingController(
 
         private val PERIOD = 600L
     }
-
-    private fun takeHostTarget(bufferIndex: Int): Long = synchronized(hostTargetLock) {
-        val targetNs = hostTargetByIndex.get(bufferIndex, Long.MIN_VALUE)
-        hostTargetByIndex.delete(bufferIndex)
-        targetNs
-    }
-
-    private fun clearHostTargets() {
-        synchronized(hostTargetLock) {
-            hostTargetByIndex.clear()
-        }
-    }
-
 }

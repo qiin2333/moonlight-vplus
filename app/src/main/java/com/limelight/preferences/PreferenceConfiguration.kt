@@ -232,7 +232,6 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
     var audioPassthroughBufferBytes: Int = 16 * 1024
     var useAc3Iec61937: Boolean = false
     var framePacing = 0
-    var enableHostCadencePreciseSync = false // 精确同步·两步 host-cadence 呈现（仅精确同步模式生效）
     var absoluteMouseMode = false
     var absoluteMouseLockEnabled = false
     internal val externalMouseMode: ExternalMouseMode
@@ -561,7 +560,6 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
                 .putString(ABR_MODE_PREF_STRING, abrMode)
                 .putString(VIDEO_FORMAT_PREF_STRING, getVideoFormatPreferenceString(videoFormat))
                 .putString(FRAME_PACING_PREF_STRING, getFramePacingPreferenceString(framePacing))
-                .putBoolean(ENABLE_HOST_CADENCE_PRECISE_SYNC_STRING, enableHostCadencePreciseSync)
                 .putBoolean(STRETCH_PREF_STRING, stretchVideo)
                 .putBoolean(SOPS_PREF_STRING, enableSops)
                 .putBoolean(UNLOCK_FPS_STRING, unlockFps)
@@ -607,7 +605,6 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         copy.videoFormat = this.videoFormat
         copy.decoderInputBufferMode = this.decoderInputBufferMode
         copy.framePacing = this.framePacing
-        copy.enableHostCadencePreciseSync = this.enableHostCadencePreciseSync
         copy.stretchVideo = this.stretchVideo
         copy.enableSops = this.enableSops
         copy.unlockFps = this.unlockFps
@@ -755,7 +752,6 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         private const val SWAP_QUIT_AND_DISCONNECT_PERF_STRING = "checkbox_swap_quit_and_disconnect"
         const val SCREEN_COMBINATION_MODE_PREF_STRING = "list_screen_combination_mode"
         const val FRAME_PACING_PREF_STRING = "frame_pacing"
-        const val ENABLE_HOST_CADENCE_PRECISE_SYNC_STRING = "checkbox_enable_host_cadence_precise_sync"
         internal const val ABSOLUTE_MOUSE_LOCK_PREF_STRING = "checkbox_absolute_mouse_lock"
         internal const val ABSOLUTE_MOUSE_MODE_PREF_STRING = "checkbox_absolute_mouse_mode"
         internal fun readAbsoluteMouseMode(prefs: SharedPreferences): Boolean =
@@ -1658,7 +1654,6 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
                 prefs.getString(DECODER_INPUT_BUFFER_MODE_PREF_STRING, DecoderInputBufferMode.AUTO.preferenceValue)
             )
             config.framePacing = getFramePacingValue(context)
-            config.enableHostCadencePreciseSync = prefs.getBoolean(ENABLE_HOST_CADENCE_PRECISE_SYNC_STRING, true)
 
             config.analogStickForScrolling = getAnalogStickForScrollingValue(context)
             config.controllerMouseSpeedPercent = prefs.getInt(CONTROLLER_MOUSE_SPEED_PREF_STRING, 100).coerceIn(50, 200)
