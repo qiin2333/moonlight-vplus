@@ -206,7 +206,6 @@ class SettingsResourceHygieneTest {
         val localizedArrays = setOf(
             "abr_mode_names",
             "fec_mode_names",
-            "analog_scrolling_names",
             "audio_codec_names",
             "audio_config_names",
             "audio_passthrough_buffer_names",
