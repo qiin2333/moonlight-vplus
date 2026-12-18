@@ -386,8 +386,10 @@ internal class FramePacingController(
                     outputBufferQueue.isEmpty() || senderPtsByIndex.get(outputBufferQueue.first, -1L) >= 0
                 }
                 if (useTimeline) {
-                    // Poll even when empty so automatic burst buffering sees starvation.
-                    renderNextFrame(currentTime, vsyncOffsetNs, presentationDeadlineNs, times, period)
+                    // Waiting for the next decoded frame is not a missed scheduled poll.
+                    if (synchronized(outputBufferQueue) { outputBufferQueue.isNotEmpty() }) {
+                        renderNextFrame(currentTime, vsyncOffsetNs, presentationDeadlineNs, times, period)
+                    }
                     // Keep the legacy clock ready for missing PTS or a display mode switch.
                     surfaceFlingerTargetTime = currentTime
                 } else if (currentTime >= surfaceFlingerTargetTime) {
