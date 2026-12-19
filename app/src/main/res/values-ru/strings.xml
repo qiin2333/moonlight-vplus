@@ -1064,12 +1064,7 @@
     <string name="game_menu_option_enabled">Вкл.</string>
     <string name="game_menu_option_disabled">Выкл.</string>
     <string name="game_menu_toggle_remote_mouse_summary">Показать или скрыть курсор на стороне ПК</string>
-    <string name="title_list_native_mouse_mode_preset">Режим управления указателем</string>
-    <string name="summary_list_native_mouse_mode_preset">Зоны касаний и указателя, прямое позиционирование, относительный тачпад или захват внешней мыши.</string>
-    <string name="native_mouse_mode_preset_enhanced">Раздельные зоны касаний и указателя</string>
-    <string name="native_mouse_mode_preset_classic">Прямое позиционирование</string>
-    <string name="native_mouse_mode_preset_trackpad">Тачпад (относительное движение)</string>
-    <string name="native_mouse_mode_preset_native">Внешняя мышь (захват курсора)</string>
+    <!-- Пресеты режима указателя. Названия и описания вариантов общие с игровым меню, см. pointer_control_mode.xml -->
     <string name="toast_preset_applied">Применён профиль: %s</string>
     <string name="dialog_title_add_custom_key">Добавить сочетание</string>
     <string name="dialog_hint_key_name">Название (напр. Ctrl+Shift+Esc)</string>
@@ -1924,7 +1919,6 @@
     <string name="mic_volume_processing_mode_gain">Фиксированное усиление</string>
     <string name="mic_volume_processing_mode_balance">Выравнивание громкости</string>
     <string name="mic_volume_processing_mode_legacy">Только обработка (старые настройки)</string>
-    <string name="native_mouse_mode_preset_custom">Пользовательский (старые настройки)</string>
     <string name="title_enable_external_config_sync">Включить автосинхронизацию?</string>
     <string name="message_enable_external_config_sync">Moonlight будет объединять настройки с этой папкой в обе стороны. Новые настройки устройства сохраняются туда, а новые внешние настройки этого же устройства могут применяться автоматически.</string>
     <string name="config_sync_action_enable">Включить</string>

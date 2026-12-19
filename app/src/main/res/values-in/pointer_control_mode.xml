@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pointer control mode panel. Option labels and descriptions are shared with the in-game "Control method" menu. -->
+<resources>
+    <string name="title_list_native_mouse_mode_preset">Mode kontrol kursor</string>
+    <string name="summary_list_native_mouse_mode_preset">Pilih cara sentuhan atau mouse mengendalikan kursor komputer.</string>
+    <string name="native_mouse_mode_preset_custom">Kustom (pengaturan lama dipulihkan)</string>
+
+    <string name="game_menu_touch_mode_enhanced">Sentuh langsung</string>
+    <string name="game_menu_touch_mode_classic">Mouse satu jari</string>
+    <string name="game_menu_touch_mode_trackpad">Trackpad</string>
+    <string name="game_menu_touch_mode_native_mouse">Mouse eksternal</string>
+    <string name="game_menu_touch_mode_enhanced_short">Sentuh</string>
+    <string name="game_menu_touch_mode_classic_short">Mouse</string>
+    <string name="game_menu_touch_mode_trackpad_short">Pad</string>
+    <string name="game_menu_touch_mode_native_mouse_short">Ekst.</string>
+    <string name="game_menu_touch_mode_enhanced_summary">Sentuh layar komputer secara langsung; mendukung multi-sentuh</string>
+    <string name="game_menu_touch_mode_classic_summary">Posisi sentuhan langsung mengendalikan mouse</string>
+    <string name="game_menu_touch_mode_trackpad_summary">Usap seperti di trackpad laptop; secara default menggunakan kursor komputer yang kompatibel</string>
+    <string name="game_menu_touch_mode_native_mouse_summary">Untuk mouse Bluetooth dan USB serta trackpad keyboard</string>
+
+    <!-- In-game "Control method" page: title, group headers and the DS5 touchpad option. -->
+    <string name="game_menu_switch_touch_mode">Metode kontrol</string>
+    <string name="game_menu_control">Kontrol</string>
+    <string name="game_menu_touch_mode_primary_group">Mode input utama (pilih satu)</string>
+    <string name="game_menu_touch_mode_compatible_group">Opsi yang kompatibel</string>
+    <string name="game_menu_touch_mode_ds5">Trackpad DS5</string>
+    <string name="game_menu_touch_mode_ds5_short">DS5</string>
+    <string name="game_menu_touch_mode_ds5_summary">Satu zona berfungsi sebagai pad DualSense sementara bagian lain tetap multi-sentuh. Ketuk dua kali untuk mengklik; tahan ketukan kedua untuk menahan tombol. Tekanan kuat juga mengklik; seret tepi untuk mengubah ukuran.</string>
+    <string name="toast_ds5_touchpad_unsupported">Komputer tidak mendukung trackpad DS5; sentuhan kembali ke mode sebelumnya</string>
+</resources>

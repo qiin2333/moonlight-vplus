@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pointer control mode panel. Option labels and descriptions are shared with the in-game "Control method" menu. -->
+<resources>
+    <string name="title_list_native_mouse_mode_preset">מצב שליטה בסמן</string>
+    <string name="summary_list_native_mouse_mode_preset">בחרו כיצד מגע או עכבר שולטים בסמן של המחשב.</string>
+    <string name="native_mouse_mode_preset_custom">מותאם אישית (הגדרות ישנות ששוחזרו)</string>
+
+    <string name="game_menu_touch_mode_enhanced">מגע ישיר</string>
+    <string name="game_menu_touch_mode_classic">עכבר באצבע אחת</string>
+    <string name="game_menu_touch_mode_trackpad">משטח מגע</string>
+    <string name="game_menu_touch_mode_native_mouse">עכבר חיצוני</string>
+    <string name="game_menu_touch_mode_enhanced_short">מגע</string>
+    <string name="game_menu_touch_mode_classic_short">עכבר</string>
+    <string name="game_menu_touch_mode_trackpad_short">משטח</string>
+    <string name="game_menu_touch_mode_native_mouse_short">חיצוני</string>
+    <string name="game_menu_touch_mode_enhanced_summary">געו ישירות במסך המחשב; תומך במגע מרובה</string>
+    <string name="game_menu_touch_mode_classic_summary">נקודת המגע שולטת ישירות בעכבר</string>
+    <string name="game_menu_touch_mode_trackpad_summary">החליקו כמו במשטח המגע של מחשב נייד; כברירת מחדל נעשה שימוש בסמן התואם של המחשב</string>
+    <string name="game_menu_touch_mode_native_mouse_summary">לעכברי Bluetooth ו-USB ולמשטחי מגע של מקלדות</string>
+
+    <!-- In-game "Control method" page: title, group headers and the DS5 touchpad option. -->
+    <string name="game_menu_switch_touch_mode">שיטת שליטה</string>
+    <string name="game_menu_control">שליטה</string>
+    <string name="game_menu_touch_mode_primary_group">מצב קלט ראשי (בחירה אחת)</string>
+    <string name="game_menu_touch_mode_compatible_group">אפשרויות תואמות</string>
+    <string name="game_menu_touch_mode_ds5">משטח מגע DS5</string>
+    <string name="game_menu_touch_mode_ds5_short">DS5</string>
+    <string name="game_menu_touch_mode_ds5_summary">אזור אחד פועל כמשטח המגע של DualSense ואילו השאר נשאר מגע מרובה. הקישו פעמיים ללחיצה; החזיקו את ההקשה השנייה כדי להחזיק את הלחצן. גם לחיצה חזקה לוחצת; גררו את הקצוות כדי לשנות גודל.</string>
+    <string name="toast_ds5_touchpad_unsupported">המחשב אינו תומך במשטח מגע DS5; המגעים חוזרים למצב הקודם</string>
+</resources>

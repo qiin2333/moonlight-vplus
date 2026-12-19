@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pointer control mode panel. Option labels and descriptions are shared with the in-game "Control method" menu. -->
+<resources>
+    <string name="title_list_native_mouse_mode_preset">Mode de contrôle du curseur</string>
+    <string name="summary_list_native_mouse_mode_preset">Choisissez comment le tactile ou la souris contrôle le curseur de l\'ordinateur.</string>
+    <string name="native_mouse_mode_preset_custom">Personnalisé (anciens paramètres restaurés)</string>
+
+    <string name="game_menu_touch_mode_enhanced">Toucher direct</string>
+    <string name="game_menu_touch_mode_classic">Souris à un doigt</string>
+    <string name="game_menu_touch_mode_trackpad">Trackpad</string>
+    <string name="game_menu_touch_mode_native_mouse">Souris externe</string>
+    <string name="game_menu_touch_mode_enhanced_short">Tactile</string>
+    <string name="game_menu_touch_mode_classic_short">Souris</string>
+    <string name="game_menu_touch_mode_trackpad_short">Pad</string>
+    <string name="game_menu_touch_mode_native_mouse_short">Ext.</string>
+    <string name="game_menu_touch_mode_enhanced_summary">Touchez directement l\'écran de l\'ordinateur. Le multi-touch est pris en charge</string>
+    <string name="game_menu_touch_mode_classic_summary">La position touchée contrôle directement la souris</string>
+    <string name="game_menu_touch_mode_trackpad_summary">Glissez comme sur un trackpad de portable. Le curseur compatible de l\'ordinateur est utilisé par défaut</string>
+    <string name="game_menu_touch_mode_native_mouse_summary">Pour les souris Bluetooth et USB et les trackpads de clavier</string>
+
+    <!-- In-game "Control method" page: title, group headers and the DS5 touchpad option. -->
+    <string name="game_menu_switch_touch_mode">Méthode de contrôle</string>
+    <string name="game_menu_control">Contrôle</string>
+    <string name="game_menu_touch_mode_primary_group">Mode de saisie principal (choisissez-en un)</string>
+    <string name="game_menu_touch_mode_compatible_group">Options compatibles</string>
+    <string name="game_menu_touch_mode_ds5">Trackpad DS5</string>
+    <string name="game_menu_touch_mode_ds5_short">DS5</string>
+    <string name="game_menu_touch_mode_ds5_summary">Une zone sert de pad DualSense tandis que le reste reste multi-touch. Touchez deux fois pour cliquer; maintenez le second toucher pour maintenir le bouton. L\'appui ferme clique aussi; faites glisser les bords pour redimensionner.</string>
+    <string name="toast_ds5_touchpad_unsupported">L\'ordinateur ne prend pas en charge le trackpad DS5; les touchers reviennent au mode précédent</string>
+</resources>

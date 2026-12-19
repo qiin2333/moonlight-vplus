@@ -1095,13 +1095,7 @@
     <string name="game_menu_option_disabled">已关闭</string>
     <string name="game_menu_toggle_remote_mouse_summary">显示或隐藏主机侧远程鼠标</string>
 
-    <!-- 本地鼠标模式预设 -->
-    <string name="title_list_native_mouse_mode_preset">主机指针操作模式</string>
-    <string name="summary_list_native_mouse_mode_preset">选择分区触控与指针、触点直接定位、触控板相对移动或捕获外接鼠标。</string>
-    <string name="native_mouse_mode_preset_enhanced">分区直接触控（触控区 + 指针区）</string>
-    <string name="native_mouse_mode_preset_classic">触点直接定位指针</string>
-    <string name="native_mouse_mode_preset_trackpad">触控板（相对移动）</string>
-    <string name="native_mouse_mode_preset_native">外接鼠标（捕获指针）</string>
+    <!-- 本地鼠标模式预设。选项名称与说明复用上方「操作方式」的 game_menu_touch_mode_* 字串，见 pointer_control_mode.xml -->
     <string name="toast_preset_applied">预设已应用: %s</string>
 
     <!-- 自定义特殊按键 -->
@@ -2277,7 +2271,6 @@
     <string name="mic_volume_processing_mode_gain">固定增益</string>
     <string name="mic_volume_processing_mode_balance">音量平衡</string>
     <string name="mic_volume_processing_mode_legacy">仅启用处理（从旧版设置恢复）</string>
-    <string name="native_mouse_mode_preset_custom">自定义（从旧版设置恢复）</string>
     <string name="title_enable_external_config_sync">启用自动设置同步？</string>
     <string name="message_enable_external_config_sync">Moonlight 会与这个文件夹双向合并设置：当前设备上的较新设置会保存到文件夹，文件夹中属于同一设备的较新设置也可能被自动应用。</string>
     <string name="config_sync_action_enable">启用同步</string>

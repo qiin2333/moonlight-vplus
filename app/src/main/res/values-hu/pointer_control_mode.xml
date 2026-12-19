@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pointer control mode panel. Option labels and descriptions are shared with the in-game "Control method" menu. -->
+<resources>
+    <string name="title_list_native_mouse_mode_preset">Kurzorvezérlési mód</string>
+    <string name="summary_list_native_mouse_mode_preset">Válassza ki, hogyan irányítsa az érintés vagy az egér a számítógép kurzorát.</string>
+    <string name="native_mouse_mode_preset_custom">Egyéni (régi beállítások visszaállítva)</string>
+
+    <string name="game_menu_touch_mode_enhanced">Közvetlen érintés</string>
+    <string name="game_menu_touch_mode_classic">Egyujjas egér</string>
+    <string name="game_menu_touch_mode_trackpad">Trackpad</string>
+    <string name="game_menu_touch_mode_native_mouse">Külső egér</string>
+    <string name="game_menu_touch_mode_enhanced_short">Érintés</string>
+    <string name="game_menu_touch_mode_classic_short">Egér</string>
+    <string name="game_menu_touch_mode_trackpad_short">Pad</string>
+    <string name="game_menu_touch_mode_native_mouse_short">Külső</string>
+    <string name="game_menu_touch_mode_enhanced_summary">Érintse meg közvetlenül a számítógép képernyőjét; többujjas vezérlést is támogat</string>
+    <string name="game_menu_touch_mode_classic_summary">Az érintés helye közvetlenül irányítja az egeret</string>
+    <string name="game_menu_touch_mode_trackpad_summary">Húzza az ujját, mint egy laptop trackpadján; alapértelmezés szerint a számítógép kompatibilis kurzorát használja</string>
+    <string name="game_menu_touch_mode_native_mouse_summary">Bluetooth- és USB-egerekhez, valamint billentyűzetek trackpadjéhez</string>
+
+    <!-- In-game "Control method" page: title, group headers and the DS5 touchpad option. -->
+    <string name="game_menu_switch_touch_mode">Vezérlési mód</string>
+    <string name="game_menu_control">Vezérlés</string>
+    <string name="game_menu_touch_mode_primary_group">Elsődleges bemeneti mód (válasszon egyet)</string>
+    <string name="game_menu_touch_mode_compatible_group">Kompatibilis beállítások</string>
+    <string name="game_menu_touch_mode_ds5">DS5 trackpad</string>
+    <string name="game_menu_touch_mode_ds5_short">DS5</string>
+    <string name="game_menu_touch_mode_ds5_summary">Egy zóna DualSense-padként működik, a többi rész többujjas marad. Dupla koppintás a kattintáshoz; a második koppintás tartásával tarthatja a gombot. Az erős nyomás is kattint; húzza a széleket az átméretezéshez.</string>
+    <string name="toast_ds5_touchpad_unsupported">A számítógép nem támogatja a DS5 trackpadet; az érintések visszatérnek az előző módra</string>
+</resources>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pointer control mode panel. Option labels and descriptions are shared with the in-game "Control method" menu. -->
+<resources>
+    <string name="title_list_native_mouse_mode_preset">دۆخی بەڕێوەبردنی نیشانەرەی کۆمپیوتەر</string>
+    <string name="summary_list_native_mouse_mode_preset">هەڵبژێرە کە دەستدان یان ماوس چۆن نیشانەرەی کۆمپیوتەر بەڕێوە دەبات.</string>
+    <string name="native_mouse_mode_preset_custom">بەپێی خۆت (ڕێکخانە کۆنەکان گەڕێندرایەنەوە)</string>
+
+    <string name="game_menu_touch_mode_enhanced">دەستدانی ڕاستەوخۆ</string>
+    <string name="game_menu_touch_mode_classic">ماوس بە یەک پەنجە</string>
+    <string name="game_menu_touch_mode_trackpad">تڕاکپاد</string>
+    <string name="game_menu_touch_mode_native_mouse">ماوسی دەرەکی</string>
+    <string name="game_menu_touch_mode_enhanced_short">دەستدان</string>
+    <string name="game_menu_touch_mode_classic_short">ماوس</string>
+    <string name="game_menu_touch_mode_trackpad_short">تڕاکپاد</string>
+    <string name="game_menu_touch_mode_native_mouse_short">دەرەکی</string>
+    <string name="game_menu_touch_mode_enhanced_summary">بە ڕاستەوخۆ شاشەی کۆمپیوتەر دەستدان بکە؛ فرە دەستدان پشتگیری دەکرێت</string>
+    <string name="game_menu_touch_mode_classic_summary">شوێنی دەستدان ڕاستەوخۆ ماوس کۆنترۆڵ دەکات</string>
+    <string name="game_menu_touch_mode_trackpad_summary">وەک تڕاکپادی لاپتۆپ بسووڕێنەوە؛ بە بنەڕەتی نیشانەرەی گونجاوی کۆمپیوتەر بەکاردەهێنرێت</string>
+    <string name="game_menu_touch_mode_native_mouse_summary">بۆ ماوسی بلوتووس و USB و تڕاکپادی تەختەکلیل</string>
+
+    <!-- In-game "Control method" page: title, group headers and the DS5 touchpad option. -->
+    <string name="game_menu_switch_touch_mode">شێوازی بەڕێوەبردن</string>
+    <string name="game_menu_control">بەڕێوەبردن</string>
+    <string name="game_menu_touch_mode_primary_group">دۆخی سەرەکی دەستدان (یەک هەڵبژێرە)</string>
+    <string name="game_menu_touch_mode_compatible_group">هەڵبژاردە گونجاوەکان</string>
+    <string name="game_menu_touch_mode_ds5">تڕاکپادی DS5</string>
+    <string name="game_menu_touch_mode_ds5_short">DS5</string>
+    <string name="game_menu_touch_mode_ds5_summary">ناوچەیەک وەک تڕاکپادی DualSense کار دەکات وە بەشەکانی تر فرە دەستدان دەبن. بۆ کلیک دووجار دەستدان بکە؛ بۆ ڕاگرتنی دوگمەکە دەستدانی دووەم بۆ ماوەیەک ڕابگرە. دەستدانی بەهێزیش کلیک دەکات؛ بۆ گۆڕینی قەبارە لێوەکان بکێشە.</string>
+    <string name="toast_ds5_touchpad_unsupported">کۆمپیوتەر تڕاکپادی DS5 پشتگیری ناکات؛ دەستدان بەپێی دۆخی پێشوو جێبەجێ دەکرێت</string>
+</resources>
