@@ -49,6 +49,13 @@ class XiaomiStylusHelper(context: Context) : ServiceConnection {
     private var protocol: Protocol = Protocol.NONE
     private var autoRebind = false
 
+    /**
+     * Invoked after the system PencilEngine service disconnects. May fire on a Binder thread;
+     * callers that touch UI/game state must marshal to the main thread themselves.
+     */
+    @Volatile
+    var onServiceDisconnectedListener: (() -> Unit)? = null
+
     /** 服务是否已经绑定并且拿到了 Binder（不代表手势已成功开启）。 */
     val isConnected: Boolean
         get() = bound && binder != null
@@ -150,6 +157,7 @@ class XiaomiStylusHelper(context: Context) : ServiceConnection {
 
     override fun onServiceDisconnected(name: ComponentName) {
         // 系统服务进程重启时保留绑定，系统会再次回调 onServiceConnected。
+        val wasRegistered = registered
         binder = null
         registered = false
         callbackRegistered = false
@@ -157,6 +165,13 @@ class XiaomiStylusHelper(context: Context) : ServiceConnection {
         registrationAttempted = false
         protocol = Protocol.NONE
         LimeLog.info("XiaomiStylus: service disconnected ${name.flattenToShortString()}")
+        if (wasRegistered) {
+            try {
+                onServiceDisconnectedListener?.invoke()
+            } catch (t: Throwable) {
+                LimeLog.warning("XiaomiStylus: disconnect listener failed: ${t.message}")
+            }
+        }
     }
 
     override fun onBindingDied(name: ComponentName) {

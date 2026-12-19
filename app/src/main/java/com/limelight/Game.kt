@@ -20,6 +20,7 @@ import com.limelight.binding.input.KeyboardTranslator
 import com.limelight.binding.input.XiaomiStylusGestureHandler
 import com.limelight.binding.input.XiaomiStylusHelper
 import com.limelight.binding.input.GyroAssistantMode
+import com.limelight.binding.input.StylusGestureGate
 import com.limelight.binding.input.StartWheelAction
 import com.limelight.binding.input.StartWheelSnapshot
 import com.limelight.binding.input.advance_setting.ControllerManager
@@ -532,6 +533,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         val stylusHelper = XiaomiStylusHelper(this)
         xiaomiStylusHelper = stylusHelper
         xiaomiStylusGestureHandler = XiaomiStylusGestureHandler(this, stylusHelper)
+        stylusHelper.onServiceDisconnectedListener = {
+            runOnUiThread { xiaomiStylusGestureHandler?.releaseAll() }
+        }
         val committedDisplaySettings = if (displaySettingsCommitted) DisplayReconnectSettings.capture(prefConfig) else null
         orientationManager = OrientationManager(
             this,
@@ -2798,22 +2802,39 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         }
     }
 
+    /**
+     * Single entry point for stylus gesture keys across dispatchKeyEvent, external-display
+     * onKey, and framework/accessibility onKeyDown/onKeyUp. New gestures only start while the
+     * stream is foreground, input is grabbed, and no local overlay is visible; UP/CANCEL for
+     * an already-held gesture is still consumed by the handler to avoid stuck keys.
+     */
+    private fun handleXiaomiStylusGestureKey(event: KeyEvent): Boolean {
+        val allowed = StylusGestureGate.allowsGesture(
+            prefInitialized = ::prefConfig.isInitialized,
+            streamInForeground = streamInForeground,
+            grabbedInput = grabbedInput,
+            hasLocalInputOverlay = hasLocalInputOverlay()
+        )
+        if (!allowed) return false
+        return xiaomiStylusGestureHandler?.handleKeyEvent(event) == true
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (::prefConfig.isInitialized && streamInForeground && !hasLocalInputOverlay()) {
-            if (xiaomiStylusGestureHandler?.handleKeyEvent(event) == true) return true
-        }
+        if (handleXiaomiStylusGestureKey(event)) return true
         return super.dispatchKeyEvent(event)
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (usbForwarding?.consumes(event.device) == true) return true
         if (isCrownNavigationKey(keyCode)) return super.onKeyDown(keyCode, event)
+        if (handleXiaomiStylusGestureKey(event)) return true
         return keyboardInputHandler.handleKeyDown(event) || super.onKeyDown(keyCode, event)
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         if (usbForwarding?.consumes(event.device) == true) return true
         if (isCrownNavigationKey(keyCode)) return super.onKeyUp(keyCode, event)
+        if (handleXiaomiStylusGestureKey(event)) return true
         return keyboardInputHandler.handleKeyUp(event) || super.onKeyUp(keyCode, event)
     }
 
@@ -4441,9 +4462,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         // reach this listener; apply the same stylus gesture interception here. Main-display
         // events already accepted in dispatchKeyEvent never reach this point, and non-matching
         // events are idempotent no-ops.
-        if (::prefConfig.isInitialized && streamInForeground && !hasLocalInputOverlay()) {
-            if (xiaomiStylusGestureHandler?.handleKeyEvent(keyEvent) == true) return true
-        }
+        if (handleXiaomiStylusGestureKey(keyEvent)) return true
         if (usbForwarding?.consumes(keyEvent.device) == true) return true
         return when (keyEvent.action) {
             KeyEvent.ACTION_DOWN -> keyboardInputHandler.handleKeyDown(keyEvent)

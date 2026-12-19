@@ -27,6 +27,7 @@ class XiaomiStylusGestureHandler(
     private var heldDownAt = 0L
     private var pendingUpKey: Int? = null
     private var pendingUpRunnable: Runnable? = null
+    private val heldGesture = StylusGestureHeldState()
 
     private val loggedDevices = HashSet<Int>()
 
@@ -37,7 +38,15 @@ class XiaomiStylusGestureHandler(
         if (!game.prefConfig.enableXiaomiStylusGestureMap) return false
 
         val device = event.device
-        val isStylus = isStylusDevice(event, device)
+        val action = event.action
+        // Android KeyEvent has no ACTION_CANCEL; canceled key events arrive as ACTION_UP with
+        // KeyEvent.FLAG_CANCELED, so ACTION_UP covers both normal and canceled releases.
+        val isRelease = action == KeyEvent.ACTION_UP
+        // A held gesture must still be released if the helper service dropped between DOWN
+        // and UP (e.g. null-device virtual injection), even though the classifier would now
+        // reject the event because helper.isConnected is false.
+        val forcedRelease = isRelease && heldGesture.shouldForceRelease(keyCode, event.deviceId)
+        val isStylus = forcedRelease || isStylusDevice(event, device)
         logDeviceOnce(event, device, isStylus)
         if (!isStylus) return false
 
@@ -46,12 +55,12 @@ class XiaomiStylusGestureHandler(
         } else {
             game.prefConfig.xiaomiStylusSlideDownVk
         }
-        if (vk <= 0) return true
 
-        when (event.action) {
+        when (action) {
             KeyEvent.ACTION_DOWN -> {
+                if (vk <= 0) return true
                 if (event.repeatCount == 0) {
-                    handleDown(vk)
+                    handleDown(vk, keyCode, event.deviceId)
                 }
                 return true
             }
@@ -70,19 +79,23 @@ class XiaomiStylusGestureHandler(
         heldKey?.let { sendKey(it, down = false) }
         heldKey = null
         heldDownAt = 0L
+        heldGesture.clear()
     }
 
-    private fun handleDown(vk: Int) {
+    private fun handleDown(vk: Int, keyCode: Int, deviceId: Int) {
         // 同一手势的抬起被脉冲保护延迟时，先立即补齐上一次抬起，避免粘连。
         flushPendingUp()
         heldKey?.let { sendKey(it, down = false) }
         sendKey(vk, down = true)
         heldKey = vk
         heldDownAt = SystemClock.uptimeMillis()
+        heldGesture.recordDown(keyCode, deviceId)
     }
 
     private fun handleUp(vk: Int) {
-        val currentHeld = heldKey ?: return
+        val currentHeld = heldKey
+        heldGesture.clear()
+        if (currentHeld == null) return
         heldKey = null
         if (currentHeld != vk) {
             // 不同按键交叠，先释放旧的
