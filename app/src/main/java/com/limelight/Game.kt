@@ -1713,6 +1713,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             externalMouseSelected = latest.enableNativeMousePointer
         )
         prefConfig.refreshControllerMotionPreferencesFrom(latest)
+        prefConfig.refreshHardwareTouchpadPreferencesFrom(latest)
         prefConfig.nativeTouchFingersToToggleKeyboard = latest.nativeTouchFingersToToggleKeyboard
     }
 

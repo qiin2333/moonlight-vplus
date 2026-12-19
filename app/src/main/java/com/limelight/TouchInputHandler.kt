@@ -2182,7 +2182,10 @@ class TouchInputHandler(private val game: Game) {
         keyboardGestureDownTime = null
         // Contact ownership and the negotiated touchpad protocol belong to this connection.
         hardwareTouchpadGesture = HardwareTouchpadGesture()
-        nonRootTouchpadHandler = NonRootTouchpadHandler { game.prefConfig.hardwareTouchpadPointerSpeedPercent }
+        nonRootTouchpadHandler = NonRootTouchpadHandler(
+            pointerSpeedPercent = { game.prefConfig.hardwareTouchpadPointerSpeedPercent },
+            swapAxes = prefConfig.hardwareTouchpadAxisCorrection
+        )
         systemScrollX.reset()
         systemScrollY.reset()
         for (i in 0 until TOUCH_CONTEXT_LENGTH) {
