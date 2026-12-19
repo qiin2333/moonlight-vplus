@@ -102,21 +102,68 @@ internal fun normalizeStreamPosition(
     )
 }
 
-internal fun shouldSuppressAbsoluteTouchForOffscreenStream(
+internal fun isPointInsideTransformedStream(
+    x: Float,
+    y: Float,
+    streamLeft: Float,
+    streamTop: Float,
+    scaleX: Float,
+    scaleY: Float,
+    streamWidth: Int,
+    streamHeight: Int,
+    edgeTolerancePx: Float = 0f
+): Boolean {
+    if (streamWidth <= 0 || streamHeight <= 0 ||
+        !x.isFinite() || !y.isFinite() ||
+        !streamLeft.isFinite() || !streamTop.isFinite() ||
+        !scaleX.isFinite() || !scaleY.isFinite() || scaleX <= 0f || scaleY <= 0f ||
+        !edgeTolerancePx.isFinite() || edgeTolerancePx < 0f
+    ) {
+        return false
+    }
+
+    val renderedWidth = streamWidth * scaleX
+    val renderedHeight = streamHeight * scaleY
+    return x in (streamLeft - edgeTolerancePx)..(streamLeft + renderedWidth + edgeTolerancePx) &&
+        y in (streamTop - edgeTolerancePx)..(streamTop + renderedHeight + edgeTolerancePx)
+}
+
+internal fun shouldSuppressAbsoluteTouchOutsideStream(
     isTouchscreenInput: Boolean,
     isTrackpadMode: Boolean,
-    streamFullyOffscreen: Boolean,
-    localPanZoomOverrideEnabled: Boolean
-): Boolean = isTouchscreenInput && !isTrackpadMode && !localPanZoomOverrideEnabled && streamFullyOffscreen
+    touchOutsideStream: Boolean,
+    localInputOwnsTouch: Boolean
+): Boolean = isTouchscreenInput && !isTrackpadMode && !localInputOwnsTouch && touchOutsideStream
 
-internal fun routeLocalGestureBeforeOffscreenSuppression(
-    shouldSuppressOffscreenTouch: Boolean,
+internal fun shouldSendTouchPositionForWheelScroll(
+    usesInternalStreamTransform: Boolean,
+    touchInsideStream: Boolean
+): Boolean = !usesInternalStreamTransform || touchInsideStream
+
+internal class OutsideStreamTouchSequenceGuard {
+    private var suppressingSequence = false
+
+    fun shouldSuppress(actionMasked: Int, touchOutsideStream: Boolean): Boolean {
+        if (actionMasked == MotionEvent.ACTION_DOWN) suppressingSequence = false
+
+        val shouldSuppress = suppressingSequence || touchOutsideStream
+        if (shouldSuppress) suppressingSequence = true
+
+        if (actionMasked == MotionEvent.ACTION_UP || actionMasked == MotionEvent.ACTION_CANCEL) {
+            suppressingSequence = false
+        }
+        return shouldSuppress
+    }
+}
+
+internal fun routeLocalGestureBeforeOutsideStreamSuppression(
+    shouldSuppressOutsideStreamTouch: Boolean,
     tryStartLocalGesture: () -> Boolean,
-    suppressOffscreenTouch: () -> Unit
+    suppressTouchSequence: () -> Unit
 ): Boolean {
     if (tryStartLocalGesture()) return true
-    if (!shouldSuppressOffscreenTouch) return false
-    suppressOffscreenTouch()
+    if (!shouldSuppressOutsideStreamTouch) return false
+    suppressTouchSequence()
     return true
 }
 
@@ -187,6 +234,7 @@ class TouchInputHandler(private val game: Game) {
     var lastMouseHoverTime = 0L          // 键盘处理也会读
     private var waitRelease = false
     private var detectScrolling = false
+    private val outsideStreamTouchSequenceGuard = OutsideStreamTouchSequenceGuard()
     var detectMouseMiddle = false         // 键盘处理也会读写
     var detectMouseMiddleDown = false     // 键盘处理也会读写
     private var relativeTouchpadRemainderX = 0f
@@ -262,12 +310,7 @@ class TouchInputHandler(private val game: Game) {
                         val timeDiff = android.os.SystemClock.uptimeMillis() - lastMouseHoverTime
                         if (timeDiff <= 40 || waitRelease) {
                             fakeScrollInitialY = event.y
-                            game.conn?.sendMousePosition(
-                                event.x.toInt().toShort(),
-                                event.y.toInt().toShort(),
-                                game.streamView.width.toShort(),
-                                game.streamView.height.toShort()
-                            )
+                            sendTouchMousePositionForWheelScroll(event)
                             return true
                         } else {
                             detectScrolling = false
@@ -592,13 +635,22 @@ class TouchInputHandler(private val game: Game) {
                 val keyboardTapFingers = game.prefConfig.nativeTouchFingersToToggleKeyboard
                     .takeIf { it > 0 }
                     ?.let { (if (enhancedTouchRouteOwner.ownsContinuation()) it else 3)..Int.MAX_VALUE }
-                if (routeLocalGestureBeforeOffscreenSuppression(
-                        shouldSuppressOffscreenTouch = shouldSuppressAbsoluteTouchForOffscreenStream(
-                            isTouchscreenInput = event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN),
+                val isTouchscreenInput = event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN)
+                val localInputOwnsTouch = game.getisTouchOverrideEnabled() ||
+                    ds5Route == Ds5Route.PAD || ds5Route == Ds5Route.RESIZE
+                val shouldCheckStreamBounds = isTouchscreenInput &&
+                    !game.prefConfig.touchscreenTrackpad &&
+                    !localInputOwnsTouch
+                val touchOutsideStream = shouldCheckStreamBounds &&
+                    (0 until event.pointerCount).any { isTouchPointerOutsideStream(event, it) }
+                val suppressOutsideStreamSequence = shouldCheckStreamBounds &&
+                    outsideStreamTouchSequenceGuard.shouldSuppress(event.actionMasked, touchOutsideStream)
+                if (routeLocalGestureBeforeOutsideStreamSuppression(
+                        shouldSuppressOutsideStreamTouch = shouldSuppressAbsoluteTouchOutsideStream(
+                            isTouchscreenInput = isTouchscreenInput,
                             isTrackpadMode = game.prefConfig.touchscreenTrackpad,
-                            streamFullyOffscreen = game.activeStreamView === game.streamView &&
-                                game.panZoomHandler.isContentFullyOffscreen(),
-                            localPanZoomOverrideEnabled = game.getisTouchOverrideEnabled()
+                            touchOutsideStream = suppressOutsideStreamSequence,
+                            localInputOwnsTouch = localInputOwnsTouch
                         ),
                         tryStartLocalGesture = {
                             game.prefConfig.enableThreeFingerPanZoom && !game.prefConfig.screenDs5Touchpad &&
@@ -609,7 +661,7 @@ class TouchInputHandler(private val game: Game) {
                                     ds5RouteCanceled = ds5Route == Ds5Route.CANCELED
                                 )
                         },
-                        suppressOffscreenTouch = ::cancelTouchesForPanZoom
+                        suppressTouchSequence = ::cancelTouchesForPanZoom
                     )
                 ) {
                     return true
@@ -1003,6 +1055,50 @@ class TouchInputHandler(private val game: Game) {
             if (game.absoluteMouseLocked) showLockedMousePosition()
         }
         game.conn?.sendMousePosition(eventX.toInt().toShort(), eventY.toInt().toShort(), activeStreamView.width.toShort(), activeStreamView.height.toShort())
+    }
+
+    /** Keeps the touch-to-wheel gesture available over blank space without moving the host cursor there. */
+    private fun sendTouchMousePositionForWheelScroll(event: MotionEvent) {
+        val activeStreamView = game.activeStreamView ?: return
+        val internalStreamTransform = activeStreamView === game.streamView &&
+            game.externalDisplayManager?.isUsingExternalDisplay() != true
+        val touchInsideStream = !internalStreamTransform || !isTouchPointerOutsideStream(event, 0)
+        if (!shouldSendTouchPositionForWheelScroll(internalStreamTransform, touchInsideStream)) return
+
+        val position = if (internalStreamTransform) {
+            getNormalizedCoordinates(game.streamView, event.x, event.y)
+        } else {
+            floatArrayOf(event.x, event.y)
+        }
+
+        if (activeStreamView.width <= 0 || activeStreamView.height <= 0) return
+        game.conn?.sendMousePosition(
+            position[0].coerceIn(0f, activeStreamView.width.toFloat()).toInt().toShort(),
+            position[1].coerceIn(0f, activeStreamView.height.toFloat()).toInt().toShort(),
+            activeStreamView.width.toShort(),
+            activeStreamView.height.toShort()
+        )
+    }
+
+    private fun isTouchPointerOutsideStream(event: MotionEvent, pointerIndex: Int): Boolean {
+        if (game.externalDisplayManager?.isUsingExternalDisplay() == true ||
+            game.activeStreamView !== game.streamView
+        ) {
+            return false
+        }
+
+        val streamView = game.streamView
+        return !isPointInsideTransformedStream(
+            event.getX(pointerIndex),
+            event.getY(pointerIndex),
+            streamView.x,
+            streamView.y,
+            streamView.scaleX,
+            streamView.scaleY,
+            streamView.width,
+            streamView.height,
+            TOUCH_EDGE_TOLERANCE_DP * game.resources.displayMetrics.density
+        )
     }
 
     // ---- Touch/Pen 事件发送 ----
@@ -1913,6 +2009,7 @@ class TouchInputHandler(private val game: Game) {
         const val TOUCH_CONTEXT_LENGTH = 2
         private const val TWO_FINGER_TAP_THRESHOLD = 100L
         private const val TWO_FINGER_MOVE_THRESHOLD = 40f
+        private const val TOUCH_EDGE_TOLERANCE_DP = 24f
         // Matches the verified HarmonyOS DS5 touchpad behavior (24vp tap slop,
         // 50ms clickpad hold).
         private const val SCREEN_DS5_TAP_MOVEMENT_DP = 24f
