@@ -1,6 +1,7 @@
 package com.limelight
 
 import android.view.MotionEvent
+import com.limelight.binding.input.touch.TouchpadScrollScaler
 import com.limelight.utils.isContentFullyOffscreen
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -17,6 +18,19 @@ class StreamPositionMappingTest {
     @Test fun mapsCoordinatesAlreadyRelativeToTheStream() {
         assertArrayEquals(floatArrayOf(0.25f, 0.75f),
             normalizeStreamPosition(100f, 150f, 0f, 0f, 1f, 1f, 400, 200), 0.00001f)
+    }
+
+    @Test fun scalesPhoneCoordinatesToAnExternalStreamViewport() {
+        assertArrayEquals(
+            floatArrayOf(1920f, 1080f),
+            scalePositionBetweenViewports(960f, 540f, 1920, 1080, 3840, 2160),
+            0.00001f
+        )
+        assertArrayEquals(
+            floatArrayOf(0f, 0f),
+            scalePositionBetweenViewports(10f, 20f, 0, 1080, 3840, 2160),
+            0f
+        )
     }
 
     @Test fun clampsOutsideBoundsAndHandlesInvalidDimensions() {
@@ -170,6 +184,26 @@ class StreamPositionMappingTest {
             sendScroll = sentScroll::add
         )
         assertEquals(listOf(-10f), sentScroll)
+    }
+
+    @Test fun fractionalOutsideScrollDeltasAccumulateUntilAWholeWheelUnitIsReady() {
+        val tracker = SecondaryTouchScrollTracker()
+        val scaler = TouchpadScrollScaler()
+        val sentScroll = mutableListOf<Short>()
+        tracker.begin(100f)
+
+        repeat(4) { step ->
+            tracker.move(
+                historySize = 0,
+                historicalY = { error("No history expected") },
+                currentY = 100f - (step + 1) * 0.25f,
+                emitScroll = true
+            ) { deltaY ->
+                scaler.sendWheelUnits(deltaY.toDouble() * 3) { sentScroll += it }
+            }
+        }
+
+        assertEquals(-3, sentScroll.sumOf { it.toInt() })
     }
 
     @Test fun touchToWheelScrollSkipsBlankSpacePointerMovesButKeepsOtherRoutes() {

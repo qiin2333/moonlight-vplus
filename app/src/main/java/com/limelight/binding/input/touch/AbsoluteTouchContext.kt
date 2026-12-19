@@ -7,20 +7,34 @@ import com.limelight.nvstream.NvConnection
 import com.limelight.nvstream.input.MouseButtonPacket
 
 internal class TouchButtonPressOwnership {
-    private var pressedButton: Byte? = null
+    private data class Press(val button: Byte, val token: Long)
 
-    fun press(button: Byte) {
-        pressedButton = button
+    private var nextToken = 0L
+    private var pressed: Press? = null
+
+    fun press(button: Byte): Long {
+        nextToken += 1
+        pressed = Press(button, nextToken)
+        return nextToken
     }
 
-    fun release(button: Byte): Boolean {
-        if (pressedButton != button) return false
-        pressedButton = null
+    fun tokenFor(button: Byte): Long? = pressed?.takeIf { it.button == button }?.token
+
+    fun release(button: Byte, token: Long? = null): Boolean {
+        val current = pressed ?: return false
+        if (current.button != button || (token != null && current.token != token)) return false
+        pressed = null
         return true
     }
 
-    fun releaseOwnedButton(): Byte? = pressedButton.also { pressedButton = null }
+    fun releaseOwnedButton(): Byte? = pressed?.button.also { pressed = null }
 }
+
+internal fun shouldUpdateAbsoluteTouchPosition(
+    confirmedTap: Boolean,
+    confirmedLongPress: Boolean,
+    movedBeyondDeadZone: Boolean
+): Boolean = confirmedTap || confirmedLongPress || movedBeyondDeadZone
 
 class AbsoluteTouchContext(
     private val conn: NvConnection,
@@ -39,6 +53,7 @@ class AbsoluteTouchContext(
     private var confirmedLongPress = false
     private var confirmedTap = false
     private val buttonPressOwnership = TouchButtonPressOwnership()
+    private var pendingLeftButtonUp: Runnable? = null
 
     private val handler: Handler = Handler(Looper.getMainLooper())
 
@@ -60,19 +75,35 @@ class AbsoluteTouchContext(
         tapConfirmed()
     }
 
-    private val leftButtonUpRunnable = Runnable { releaseTouchButton(MouseButtonPacket.BUTTON_LEFT) }
-
     fun setTargetView(view: View) {
         this.targetView = view
     }
 
-    private fun pressTouchButton(button: Byte) {
-        buttonPressOwnership.press(button)
+    private fun pressTouchButton(button: Byte): Long {
+        val token = buttonPressOwnership.press(button)
         conn.sendMouseButtonDown(button)
+        return token
     }
 
-    private fun releaseTouchButton(button: Byte) {
-        if (buttonPressOwnership.release(button)) conn.sendMouseButtonUp(button)
+    private fun releaseTouchButton(button: Byte, token: Long? = null) {
+        if (buttonPressOwnership.release(button, token)) conn.sendMouseButtonUp(button)
+    }
+
+    private fun clearPendingLeftButtonUp() {
+        pendingLeftButtonUp?.let(handler::removeCallbacks)
+        pendingLeftButtonUp = null
+    }
+
+    private fun scheduleLeftButtonUp(token: Long) {
+        clearPendingLeftButtonUp()
+        val runnable = object : Runnable {
+            override fun run() {
+                releaseTouchButton(MouseButtonPacket.BUTTON_LEFT, token)
+                if (pendingLeftButtonUp === this) pendingLeftButtonUp = null
+            }
+        }
+        pendingLeftButtonUp = runnable
+        handler.postDelayed(runnable, 100)
     }
 
     override fun getActionIndex(): Int = actionIndex
@@ -80,6 +111,11 @@ class AbsoluteTouchContext(
     override fun touchDownEvent(eventX: Int, eventY: Int, eventTime: Long, isNewFinger: Boolean): Boolean {
         if (!isNewFinger) {
             return true
+        }
+
+        if (actionIndex == 0) {
+            clearPendingLeftButtonUp()
+            releaseTouchButton(MouseButtonPacket.BUTTON_LEFT)
         }
 
         lastTouchLocationX = eventX
@@ -130,9 +166,8 @@ class AbsoluteTouchContext(
                 releaseTouchButton(MouseButtonPacket.BUTTON_LEFT)
             } else {
                 tapConfirmed()
-
-                handler.removeCallbacks(leftButtonUpRunnable)
-                handler.postDelayed(leftButtonUpRunnable, 100)
+                val token = buttonPressOwnership.tokenFor(MouseButtonPacket.BUTTON_LEFT)
+                if (token != null) scheduleLeftButtonUp(token)
                 confirmedTap = false
             }
         }
@@ -194,9 +229,14 @@ class AbsoluteTouchContext(
             ) {
                 cancelLongPressTimer()
             }
-            if (confirmedTap || distanceExceeds(
-                    eventX - lastTouchDownX, eventY - lastTouchDownY,
-                    TOUCH_DOWN_DEAD_ZONE_DISTANCE_THRESHOLD.toDouble()
+            if (shouldUpdateAbsoluteTouchPosition(
+                    confirmedTap,
+                    confirmedLongPress,
+                    distanceExceeds(
+                        eventX - lastTouchDownX,
+                        eventY - lastTouchDownY,
+                        TOUCH_DOWN_DEAD_ZONE_DISTANCE_THRESHOLD.toDouble()
+                    )
                 )
             ) {
                 tapConfirmed()
@@ -220,7 +260,7 @@ class AbsoluteTouchContext(
 
         confirmedLongPress = false
         confirmedTap = false
-        handler.removeCallbacks(leftButtonUpRunnable)
+        clearPendingLeftButtonUp()
         buttonPressOwnership.releaseOwnedButton()?.let(conn::sendMouseButtonUp)
     }
 

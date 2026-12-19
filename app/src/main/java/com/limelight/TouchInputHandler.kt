@@ -102,6 +102,23 @@ internal fun normalizeStreamPosition(
     )
 }
 
+internal fun scalePositionBetweenViewports(
+    x: Float,
+    y: Float,
+    sourceWidth: Int,
+    sourceHeight: Int,
+    targetWidth: Int,
+    targetHeight: Int
+): FloatArray {
+    if (sourceWidth <= 0 || sourceHeight <= 0 || targetWidth <= 0 || targetHeight <= 0) {
+        return floatArrayOf(0f, 0f)
+    }
+    return floatArrayOf(
+        x * targetWidth / sourceWidth,
+        y * targetHeight / sourceHeight
+    )
+}
+
 internal fun isPointInsideTransformedStream(
     x: Float,
     y: Float,
@@ -302,6 +319,7 @@ class TouchInputHandler(private val game: Game) {
     private var detectScrolling = false
     private val outsideStreamTouchSequenceGuard = OutsideStreamTouchSequenceGuard()
     private val outsideStreamScrollTracker = SecondaryTouchScrollTracker()
+    private val outsideStreamScrollScaler = TouchpadScrollScaler()
     var detectMouseMiddle = false         // 键盘处理也会读写
     var detectMouseMiddleDown = false     // 键盘处理也会读写
     private var relativeTouchpadRemainderX = 0f
@@ -328,6 +346,7 @@ class TouchInputHandler(private val game: Game) {
         ) {
             outsideStreamTouchSequenceGuard.beginSequence()
             outsideStreamScrollTracker.reset()
+            outsideStreamScrollScaler.reset()
         }
         if (threeFingerPanZoom.handleOwnedEvent(event)) return true
         if (!game.grabbedInput) return threeFingerPanZoom.isDrainingSequence(event)
@@ -1157,6 +1176,19 @@ class TouchInputHandler(private val game: Game) {
 
         val position = if (internalStreamTransform) {
             getNormalizedCoordinates(game.streamView, event.x, event.y)
+        } else if (game.externalDisplayManager?.isUsingExternalDisplay() == true ||
+            activeStreamView !== game.streamView
+        ) {
+            val phoneDisplaySize = Point()
+            game.windowManager.defaultDisplay.getRealSize(phoneDisplaySize)
+            scalePositionBetweenViewports(
+                event.x,
+                event.y,
+                phoneDisplaySize.x,
+                phoneDisplaySize.y,
+                activeStreamView.width,
+                activeStreamView.height
+            )
         } else {
             floatArrayOf(event.x, event.y)
         }
@@ -1210,10 +1242,14 @@ class TouchInputHandler(private val game: Game) {
             getNormalizedCoordinates(game.streamView, 0f, rawY)[1]
 
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> outsideStreamScrollTracker.reset()
+            MotionEvent.ACTION_DOWN -> {
+                outsideStreamScrollTracker.reset()
+                outsideStreamScrollScaler.reset()
+            }
             MotionEvent.ACTION_POINTER_DOWN -> {
                 if (event.pointerCount >= 2 && event.actionIndex == 1) {
                     outsideStreamScrollTracker.begin(streamRelativeY(event.getY(1)))
+                    outsideStreamScrollScaler.reset()
                 }
             }
             MotionEvent.ACTION_MOVE -> {
@@ -1226,14 +1262,24 @@ class TouchInputHandler(private val game: Game) {
                         currentY = streamRelativeY(event.getY(1)),
                         emitScroll = emitScroll
                     ) { deltaY ->
-                        game.conn?.sendMouseHighResScroll((deltaY * ABSOLUTE_TOUCH_SCROLL_SPEED).toInt().toShort())
+                        outsideStreamScrollScaler.sendWheelUnits(
+                            deltaY.toDouble() * ABSOLUTE_TOUCH_SCROLL_SPEED
+                        ) { scroll ->
+                            game.conn?.sendMouseHighResScroll(scroll)
+                        }
                     }
                 }
             }
             MotionEvent.ACTION_POINTER_UP -> {
-                if (event.actionIndex <= 1) outsideStreamScrollTracker.reset()
+                if (event.actionIndex <= 1) {
+                    outsideStreamScrollTracker.reset()
+                    outsideStreamScrollScaler.reset()
+                }
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> outsideStreamScrollTracker.reset()
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                outsideStreamScrollTracker.reset()
+                outsideStreamScrollScaler.reset()
+            }
         }
     }
 
