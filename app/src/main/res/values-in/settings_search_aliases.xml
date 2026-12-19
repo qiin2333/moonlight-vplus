@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="settings_search_alias_wallpaper">
+        <item>gambar latar</item>
+    </string-array>
+    <string-array name="settings_search_alias_motion">
+        <item>giroskop</item>
+        <item>kontrol gerakan</item>
+    </string-array>
+    <string-array name="settings_search_alias_on_screen_keyboard">
+        <item>metode masukan</item>
+        <item>keyboard virtual</item>
+        <item>keyboard layar</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer">
+        <item>kursor</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer_speed">
+        <item>kecepatan mouse</item>
+    </string-array>
+    <string-array name="settings_search_alias_bitrate">
+        <item>bitrate</item>
+    </string-array>
+    <string-array name="settings_search_alias_resolution">
+        <item>bilah hitam</item>
+    </string-array>
+    <string-array name="settings_search_alias_external_display">
+        <item>layar kedua</item>
+        <item>tampilan sekunder</item>
+    </string-array>
+    <string-array name="settings_search_alias_vibration">
+        <item>getaran</item>
+        <item>getar</item>
+    </string-array>
+    <string-array name="settings_search_alias_clipboard">
+        <item>salin dan tempel</item>
+    </string-array>
+    <string-array name="settings_search_alias_speakers">
+        <item>speaker</item>
+    </string-array>
+</resources>

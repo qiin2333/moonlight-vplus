@@ -90,11 +90,9 @@
     <string name="special_key_action_list">نمای فهرستی</string>
     <string name="special_key_action_add">افزودن</string>
     <string name="special_key_action_delete">حذف</string>
-    <string name="special_key_action_reorder">مرتب‌سازی</string>
     <string name="special_key_action_done">انجام شد</string>
     <string name="special_key_action_import">ورود</string>
     <string name="special_key_action_share">اشتراک</string>
-    <string name="special_key_reorder_hint">برای مرتب‌سازی نگه دارید و بکشید. دسته: A برداشتن، جهت‌نما جابه‌جایی، A گذاشتن، B لغو</string>
     <string name="special_key_reorder_picked_hint">برداشته شد: A برای گذاشتن، B برای لغو</string>
     <string name="special_key_empty_hint">هنوز کلید ویژه‌ای نیست. برای ساخت، افزودن را لمس کنید.</string>
     <string name="dialog_title_edit_custom_key">ویرایش کلید ویژه</string>
@@ -106,8 +104,6 @@
     <string name="special_key_import_paste_hint">متن ورود را اینجا بچسبانید</string>
     <string name="special_key_import_preview_title">پیش‌نمایش ورود</string>
     <string name="special_key_import_preview_count">%1$d کلید</string>
-    <string name="special_key_import_choose_strategy">انتخاب حالت ورود…</string>
-    <string name="special_key_import_strategy_title">حالت ورود</string>
     <string name="special_key_import_merge">ادغام</string>
     <string name="special_key_import_merge_description">کلیدهای موجود حفظ و فقط موارد جدید اضافه می‌شود</string>
     <string name="special_key_import_update">به‌روزرسانی یکسان‌ها</string>
@@ -118,7 +114,6 @@
     <string name="special_key_import_replace_description">کلیدهای موجود پاک و این بسته وارد می‌شود (غیرقابل بازگشت)</string>
     <string name="special_key_import_replace_confirm_title">جایگزینی همه کلیدها؟</string>
     <string name="special_key_import_replace_confirm">جایگزینی همه کلیدهای ویژه موجود</string>
-    <string name="special_key_import_success">%1$d کلید وارد شد</string>
     <string name="special_key_import_invalid">محتوای ورود نامعتبر است</string>
     <string name="special_key_import_invalid_empty">محتوای ورود خالی است</string>
     <string name="special_key_import_invalid_json">قالب محتوای ورود نادرست است</string>
@@ -130,8 +125,6 @@
     <string name="special_key_import_invalid_keys">هر کلید به ۱ تا ۸ کد نیاز دارد</string>
     <string name="special_key_import_invalid_keycode">کد کلید نامعتبر است</string>
     <string name="special_key_import_invalid_qr">کد QR نامعتبر یا آسیب‌دیده است</string>
-    <string name="special_key_share_title">اشتراک کلیدهای ویژه</string>
-    <string name="special_key_share_all">اشتراک همه</string>
     <string name="special_key_share_selected">اشتراک انتخاب‌شده‌ها</string>
     <string name="special_key_share_qr_title">کد QR کلیدهای ویژه</string>
     <string name="special_key_share_qr_too_large">محتوا برای QR بیش از حد بزرگ است؛ متن کپی شد</string>
@@ -158,4 +151,18 @@
     <string name="special_key_import_result">%1$d افزوده، %2$d به‌روزرسانی شد</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">اجرای سریع: %1$s</string>
+    <string name="absolute_mouse_lock">بهینه‌سازی گرفتن محلی ماوس</string>
+    <string name="absolute_mouse_lock_summary">ماوس حرکت بازگشت و پنل اعلان را فعال نمی‌کند. Ctrl+Alt+Shift+L آن را روشن یا خاموش می‌کند.</string>
+    <string name="absolute_mouse_lock_failed">محدود کردن ماوس ممکن نشد. نشانگر سیستم استفاده می‌شود.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">میانبر چندلمسی صفحه‌کلید</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">برای نمایش یا پنهان کردن صفحه‌کلید روی صفحه Android، هم‌زمان با چند انگشت روی استریم ضربه بزنید. در حالت‌های لمس مستقیم و تاچ‌پد کار می‌کند.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">تعداد انگشتان برای ژست صفحه‌کلید</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">حداقل تعداد انگشتان هم‌زمان در حالت لمس پیشرفته. حالت‌های لمس سازگار و تاچ‌پد همیشه از سه انگشت یا بیشتر استفاده می‌کنند.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">هنگام روشن بودن، کار با ماوس مستقیم‌تر است. در بازی‌هایی که دوربین را کنترل می‌کنند خاموش کنید. میان‌بر: Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_external_mouse_desktop_summary">هنگام روشن بودن، کار با ماوس مستقیم‌تر است. در بازی‌هایی که دوربین را کنترل می‌کنند خاموش کنید. میان‌بر: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">نویسنده: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">جابه‌جایی و بزرگ‌نمایی با سه انگشت</string>
+    <string name="toast_three_finger_pan_zoom_disabled">جابه‌جایی/بزرگ‌نمایی با سه انگشت خاموش شد</string>
+    <string name="toast_three_finger_pan_zoom_enabled">جابه‌جایی/بزرگ‌نمایی با سه انگشت روشن شد</string>
+    <string name="game_menu_pan_zoom_reset">بازنشانی جابه‌جایی و بزرگ‌نمایی</string>
 </resources>

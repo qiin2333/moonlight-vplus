@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="settings_search_alias_wallpaper">
+        <item>обои</item>
+    </string-array>
+    <string-array name="settings_search_alias_motion">
+        <item>гироскоп</item>
+        <item>управление движением</item>
+    </string-array>
+    <string-array name="settings_search_alias_on_screen_keyboard">
+        <item>метод ввода</item>
+        <item>виртуальная клавиатура</item>
+        <item>экранная клавиатура</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer">
+        <item>курсор</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer_speed">
+        <item>скорость мыши</item>
+    </string-array>
+    <string-array name="settings_search_alias_bitrate">
+        <item>битрейт</item>
+    </string-array>
+    <string-array name="settings_search_alias_resolution">
+        <item>чёрные полосы</item>
+    </string-array>
+    <string-array name="settings_search_alias_external_display">
+        <item>второй экран</item>
+        <item>дополнительный дисплей</item>
+    </string-array>
+    <string-array name="settings_search_alias_vibration">
+        <item>вибрация</item>
+        <item>отдача</item>
+    </string-array>
+    <string-array name="settings_search_alias_clipboard">
+        <item>копирование и вставка</item>
+    </string-array>
+    <string-array name="settings_search_alias_speakers">
+        <item>динамики</item>
+    </string-array>
+</resources>

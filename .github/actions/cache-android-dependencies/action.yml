@@ -16,16 +16,24 @@ runs:
         PREFIX: gradle-deps-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.project }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties') }}
         DEPS: ${{ inputs.project == 'usbip' && hashFiles('usbip-diagnostics/*.gradle', 'usbip-backend/build.gradle') || hashFiles('*.gradle', 'gradle.properties', 'gradle/libs.versions.toml', '*/build.gradle', '.deps/moonlight-audio-haptics/platform/android/*.gradle*') }}
       with:
+        # The configuration cache tracks generated build-classpath files as inputs:
+        # instrumented plugin jars under transforms, compiled dependency accessor
+        # classes, and the generated Gradle API jars. Without restoring them a
+        # restored configuration cache entry is discarded on every fresh runner
+        # with "... has been removed" and the configuration phase replays fully.
         path: |
           ~/.gradle/wrapper/dists
           ~/.gradle/caches/modules-2
           !~/.gradle/caches/modules-2/*.lock
           !~/.gradle/caches/modules-2/gc.properties
+          ~/.gradle/caches/*/transforms
+          !~/.gradle/caches/*/transforms/.internal/locks
+          ~/.gradle/caches/*/dependencies-accessors
+          ~/.gradle/caches/*/generated-gradle-jars
+          ~/.gradle/caches/jars-9
         key: ${{ env.PREFIX }}-${{ env.DEPS }}-${{ inputs.workload }}
-        restore-keys: |
-          ${{ env.PREFIX }}-${{ env.DEPS }}-
-          ${{ env.PREFIX }}-
-          gradle-deps-v1-${{ runner.os }}-${{ runner.arch }}-${{ inputs.project }}-
+        # Gradle workloads resolve different artifact sets. Restoring another workload's partial
+        # modules-2 snapshot can leave cached metadata pointing to AAR files that were never saved.
 
     - name: Cache USB/IP source archives
       uses: actions/cache@v4

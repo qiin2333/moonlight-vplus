@@ -66,9 +66,6 @@
     <string name="title_details">Detaljer</string>
     <string name="help">Hjälp</string>
     <string name="delete_pc_msg">Är du säker på att du vill ta bort den här datorn\?</string>
-    <string name="slow_connection_msg">Långsam anslutning till datorn
-\nMinska din bithastighet</string>
-    <string name="poor_connection_msg">Dålig anslutning till datorn</string>
     <string name="perf_overlay_streamdetails">Videoström: %1$s %2$.2f FPS</string>
     <string name="perf_overlay_decoder">Avkodare: %1$s</string>
     <string name="perf_overlay_incomingfps">Inkommande bildfrekvens från nätverket: %1$.2f FPS</string>
@@ -120,16 +117,12 @@
     <string name="title_checkbox_xb1_driver">Drivrutin för Xbox 360/One USB-spelplatta</string>
     <string name="summary_checkbox_xb1_driver">Aktiverar en inbyggd USB-drivrutin för enheter som inte har stöd för Xbox-kontroller</string>
     <string name="title_checkbox_usb_bind_all">Behärska det ursprungliga stödet för Xbox-spelplatta</string>
-    <string name="title_checkbox_mouse_emulation">Erterliknande av mus genom spelplatta</string>
-    <string name="summary_checkbox_mouse_emulation">Om du trycker länge på startknappen skiftar du spelplatta till musläge</string>
     <string name="title_checkbox_mouse_nav_buttons">Sätt på musknapparna bakåt och framåt</string>
     <string name="summary_checkbox_flip_face_buttons">Skiftar ansiktsknapparna A/B och X/Y för spelplattor och kontroller på skärmen</string>
     <string name="title_checkbox_flip_face_buttons">Skifta ansiktsknappar</string>
     <string name="title_checkbox_absolute_mouse_mode">Musläget för fjärrskrivbord</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Detta kan göra musacceleration mer naturligt för fjärrskrivbordsanvändning, men det är oförenligt med många spel.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">På: musen känns direktare. Stäng av för spel som styr kameran. Genväg: Ctrl+Alt+Shift+M</string>
     <string name="category_on_screen_controls_settings">Inställningar för kontroller på skärmen</string>
-    <string name="title_checkbox_vibrate_osc">Sätt på darrning</string>
-    <string name="summary_checkbox_vibrate_osc">Darrar din enhet för att ge svar på skärmkontrollerna</string>
     <string name="title_only_l3r3">Visa bara L3 och R3</string>
     <string name="summary_only_l3r3">Dölj alla synliga knappar utom L3 och R3</string>
     <string name="title_reset_osc">Rensa sparad formgivning för kontroller på skärmen</string>
@@ -202,9 +195,6 @@
 \n
 \nFörsök att inaktivera HDR-läget, ändra streamingupplösningen eller ändra värddatorns skärmupplösning.</string>
     <string name="ip_hint">IP-adress för värddatorn</string>
-    <string name="searching_pc">Söker efter värddatorer i det lokala nätverket...
-\n
-\n Kontrollera att Sunshine körs på värddatorn eller att GameStream är aktiverat i inställningarna för GeForce Experience SHIELD.</string>
     <string name="perf_overlay_netlatency">Genomsnittlig nätverksfördröjning: %1$d ms (varians: %2$d ms)</string>
     <string name="applist_quit_fail">Misslyckades att avsluta</string>
     <string name="title_native_res_dialog">Varning för ursprunglig upplösning</string>
@@ -251,14 +241,11 @@
 \nObs: Om du aktiverar det här alternativet kan din spelkontroll visas som en PlayStation-kontroller på värden.</string>
     <string name="title_checkbox_gamepad_motion_fallback">Emulera spelkontroll rörelsesensor stöd</string>
     <string name="error_code_prefix">Felkod:</string>
-    <string name="summary_analog_scrolling">Välj en analog spak för att scrolla när du är i musemuleringsläge</string>
-    <string name="analogscroll_none">Ingen (båda spakarna flyttar musen)</string>
     <string name="analogscroll_left">Vänster analogspak</string>
     <string name="title_seekbar_vibrate_fallback_strength">Justera intensiteten på emulerat skakande</string>
     <string name="summary_seekbar_vibrate_fallback_strength">Förstärk eller reducera vibrationsintensiteten på din enhet</string>
     <string name="analogscroll_right">Höger analogspak</string>
     <string name="suffix_seekbar_vibrate_fallback_strength">%</string>
-    <string name="title_analog_scrolling">Använd en analog spak för att bläddra</string>
     <string name="title_screen_combination_mode">Skärmkombination</string>
     <string name="summary_screen_combination_mode">Skärmkontroll för Foundation Sunshine</string>
     <string name="screen_combination_mode_dialog_subtitle">Gäller skärmkontroll för Foundation Sunshine</string>
@@ -363,11 +350,9 @@
     <string name="special_key_action_list">Listvy</string>
     <string name="special_key_action_add">Lägg till</string>
     <string name="special_key_action_delete">Ta bort</string>
-    <string name="special_key_action_reorder">Sortera</string>
     <string name="special_key_action_done">Klar</string>
     <string name="special_key_action_import">Importera</string>
     <string name="special_key_action_share">Dela</string>
-    <string name="special_key_reorder_hint">Håll och dra för att sortera. Gamepad: A för att ta, pilknappar för att flytta, A för att släppa, B för att avbryta</string>
     <string name="special_key_reorder_picked_hint">Tagen: tryck A för att släppa, B för att avbryta</string>
     <string name="special_key_empty_hint">Inga specialtangenter än. Tryck på Lägg till för att skapa.</string>
     <string name="dialog_title_edit_custom_key">Redigera specialtangent</string>
@@ -379,8 +364,6 @@
     <string name="special_key_import_paste_hint">Klistra in importtexten här</string>
     <string name="special_key_import_preview_title">Förhandsvisning</string>
     <string name="special_key_import_preview_count">%1$d tangenter</string>
-    <string name="special_key_import_choose_strategy">Välj importläge…</string>
-    <string name="special_key_import_strategy_title">Importläge</string>
     <string name="special_key_import_merge">Slå ihop</string>
     <string name="special_key_import_merge_description">Behåller befintliga tangenter och lägger bara till nya</string>
     <string name="special_key_import_update">Uppdatera identiska</string>
@@ -391,7 +374,6 @@
     <string name="special_key_import_replace_description">Raderar befintliga tangenter och importerar paketet (oåterkalleligt)</string>
     <string name="special_key_import_replace_confirm_title">Ersätta alla tangenter?</string>
     <string name="special_key_import_replace_confirm">Ersätter alla befintliga specialtangenter</string>
-    <string name="special_key_import_success">Importerade %1$d tangenter</string>
     <string name="special_key_import_invalid">Ogiltigt importinnehåll</string>
     <string name="special_key_import_invalid_empty">Importinnehållet är tomt</string>
     <string name="special_key_import_invalid_json">Importinnehållet är felformaterat</string>
@@ -403,8 +385,6 @@
     <string name="special_key_import_invalid_keys">Varje tangent behöver 1–8 koder</string>
     <string name="special_key_import_invalid_keycode">Ogiltig tangentkod</string>
     <string name="special_key_import_invalid_qr">QR-koden är ogiltig eller skadad</string>
-    <string name="special_key_share_title">Dela specialtangenter</string>
-    <string name="special_key_share_all">Dela alla</string>
     <string name="special_key_share_selected">Dela valda</string>
     <string name="special_key_share_qr_title">QR-kod för specialtangenter</string>
     <string name="special_key_share_qr_too_large">Innehållet är för stort för QR; importtext kopierad</string>
@@ -430,4 +410,17 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Lade till %1$d, uppdaterade %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Förbättrad lokal musfångst</string>
+    <string name="absolute_mouse_lock_summary">Musen utlöser inte tillbaka-gesten eller aviseringsfältet. Ctrl+Alt+Shift+L slår om.</string>
+    <string name="absolute_mouse_lock_failed">Det gick inte att låsa musen. Systempekaren används.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Flerfingersgenväg för tangentbord</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Tryck med flera fingrar samtidigt på strömmen för att visa eller dölja Android-skärmtangentbordet. Fungerar i lägena direktpekning och pekplatta.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Antal fingrar för tangentbordsgester</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minsta antal samtidiga fingrar i förbättrat pekläge. Kompatibel pekning och pekplatteläge använder alltid tre eller fler fingrar.</string>
+    <string name="game_menu_external_mouse_desktop_summary">På: musen känns direktare. Stäng av för spel som styr kameran. Genväg: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Skapare: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Panorera och zooma med tre fingrar</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Panorering/zoom med tre fingrar avstängd</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Panorering/zoom med tre fingrar påslagen</string>
+    <string name="game_menu_pan_zoom_reset">Återställ panorering och zoom</string>
 </resources>

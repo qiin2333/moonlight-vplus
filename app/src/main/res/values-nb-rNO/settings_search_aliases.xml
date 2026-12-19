@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="settings_search_alias_wallpaper">
+        <item>bakgrunnsbilde</item>
+    </string-array>
+    <string-array name="settings_search_alias_motion">
+        <item>gyroskop</item>
+        <item>bevegelsesstyring</item>
+    </string-array>
+    <string-array name="settings_search_alias_on_screen_keyboard">
+        <item>inndatametode</item>
+        <item>virtuelt tastatur</item>
+        <item>skjermtastatur</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer">
+        <item>markør</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer_speed">
+        <item>mushastighet</item>
+    </string-array>
+    <string-array name="settings_search_alias_bitrate">
+        <item>bithastighet</item>
+    </string-array>
+    <string-array name="settings_search_alias_resolution">
+        <item>svarte felt</item>
+    </string-array>
+    <string-array name="settings_search_alias_external_display">
+        <item>andre skjerm</item>
+        <item>sekundærskjerm</item>
+    </string-array>
+    <string-array name="settings_search_alias_vibration">
+        <item>vibrasjon</item>
+        <item>rumble</item>
+    </string-array>
+    <string-array name="settings_search_alias_clipboard">
+        <item>kopiere og lime inn</item>
+    </string-array>
+    <string-array name="settings_search_alias_speakers">
+        <item>høyttalere</item>
+    </string-array>
+</resources>

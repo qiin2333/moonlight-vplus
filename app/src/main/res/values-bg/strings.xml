@@ -96,7 +96,6 @@
     <string name="lost_connection">Загубена връзка с компютър</string>
     <string name="title_details">Подробности</string>
     <string name="delete_pc_msg">Сигурни ли сте, че искате да изтриете този компютър\?</string>
-    <string name="poor_connection_msg">Лоша връзка с компютъра</string>
     <string name="perf_overlay_streamdetails">Видео поток: %1$s %2$.2f FPS</string>
     <string name="perf_overlay_decoder">Декодер: %1$s</string>
     <string name="perf_overlay_netdrops">Кадри, пропуснати от вашата мрежова връзка: %1$.2f%%</string>
@@ -246,11 +245,9 @@
     <string name="special_key_action_list">Списък</string>
     <string name="special_key_action_add">Добавяне</string>
     <string name="special_key_action_delete">Изтриване</string>
-    <string name="special_key_action_reorder">Подреждане</string>
     <string name="special_key_action_done">Готово</string>
     <string name="special_key_action_import">Импорт</string>
     <string name="special_key_action_share">Споделяне</string>
-    <string name="special_key_reorder_hint">Задръжте и плъзнете за подреждане. Геймпад: A за хващане, стрелки за местене, A за пускане, B за отказ</string>
     <string name="special_key_reorder_picked_hint">Хванато: A за пускане, B за отказ</string>
     <string name="special_key_empty_hint">Все още няма специални клавиши. Докоснете Добавяне, за да създадете.</string>
     <string name="dialog_title_edit_custom_key">Редактиране на специална клавиша</string>
@@ -262,8 +259,6 @@
     <string name="special_key_import_paste_hint">Поставете текста за импорт тук</string>
     <string name="special_key_import_preview_title">Преглед преди импорт</string>
     <string name="special_key_import_preview_count">%1$d клавиши</string>
-    <string name="special_key_import_choose_strategy">Избор на режим на импорт…</string>
-    <string name="special_key_import_strategy_title">Режим на импорт</string>
     <string name="special_key_import_merge">Обединяване</string>
     <string name="special_key_import_merge_description">Запазва съществуващите клавиши и добавя само нови</string>
     <string name="special_key_import_update">Обновяване на съвпадения</string>
@@ -274,7 +269,6 @@
     <string name="special_key_import_replace_description">Изтрива съществуващите клавиши и импортира този пакет (необратимо)</string>
     <string name="special_key_import_replace_confirm_title">Да се заменят ли всички клавиши?</string>
     <string name="special_key_import_replace_confirm">Замяна на всички съществуващи специални клавиши</string>
-    <string name="special_key_import_success">Импортирани клавиши: %1$d</string>
     <string name="special_key_import_invalid">Невалидно съдържание за импорт</string>
     <string name="special_key_import_invalid_empty">Съдържанието за импорт е празно</string>
     <string name="special_key_import_invalid_json">Съдържанието за импорт е повредено</string>
@@ -286,8 +280,6 @@
     <string name="special_key_import_invalid_keys">Всяка клавиша трябва да има от 1 до 8 кода</string>
     <string name="special_key_import_invalid_keycode">Невалиден код на клавиша</string>
     <string name="special_key_import_invalid_qr">QR кодът е невалиден или повреден</string>
-    <string name="special_key_share_title">Споделяне на специални клавиши</string>
-    <string name="special_key_share_all">Споделяне на всички</string>
     <string name="special_key_share_selected">Споделяне на избраните</string>
     <string name="special_key_share_qr_title">QR код на специалните клавиши</string>
     <string name="special_key_share_qr_too_large">Съдържанието е твърде голямо за QR код; текстът за импорт е копиран</string>
@@ -314,4 +306,18 @@
     <string name="special_key_import_result">Добавени: %1$d, обновени: %2$d</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">Бързо стартиране: %1$s</string>
+    <string name="absolute_mouse_lock">Подобрено локално прихващане на мишката</string>
+    <string name="absolute_mouse_lock_summary">Мишката не задейства жеста за връщане и лентата с известия. Ctrl+Alt+Shift+L превключва заключването.</string>
+    <string name="absolute_mouse_lock_failed">Мишката не можа да бъде заключена. Използва се системният показалец.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Мултитъч пряк път за клавиатура</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Докоснете едновременно с няколко пръста върху потока, за да покажете или скриете екранната клавиатура на Android. Работи в режимите за директно докосване и тъчпад.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Брой пръсти за жест на клавиатурата</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Минимален брой едновременни пръсти в режим на подобрено докосване. Режимите за съвместимо докосване и тъчпад винаги използват три или повече пръста.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Вкл.: мишката е по-пряка. Изключете в игри, които управляват камерата. Клавишна комбинация: Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_external_mouse_desktop_summary">Вкл.: мишката е по-пряка. Изключете в игри, които управляват камерата. Клавишна комбинация: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Автор: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Плъзгане и мащабиране с три пръста</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Плъзгането/мащабирането с три пръста е изключено</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Плъзгането/мащабирането с три пръста е включено</string>
+    <string name="game_menu_pan_zoom_reset">Нулиране на преместването и мащаба</string>
 </resources>

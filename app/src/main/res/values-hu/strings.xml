@@ -33,8 +33,6 @@
     <string name="title_reset_osc">A képernyőn lévő mentett vezérlők elrendezésének törlése</string>
     <string name="summary_only_l3r3">Az összes virtuális gombot elrejti az L3 és R3 kivételével</string>
     <string name="title_only_l3r3">Csak az L3-at és az R3-at mutatják</string>
-    <string name="summary_checkbox_vibrate_osc">Rezeg a készülék, hogy utánozza a képernyőn megjelenő vezérlők zúgását</string>
-    <string name="title_checkbox_vibrate_osc">Rezgés engedélyezése</string>
     <string name="summary_checkbox_show_onscreen_controls">A virtuális vezérlő fedvényének megjelenítése az érintőképernyőn</string>
     <string name="title_checkbox_show_onscreen_controls">A képernyőn megjelenő vezérlők megjelenítése</string>
     <string name="category_on_screen_controls_settings">A képernyőn megjelenő vezérlők beállításai</string>
@@ -42,8 +40,6 @@
     <string name="title_checkbox_flip_face_buttons">Flip face gombok</string>
     <string name="summary_checkbox_mouse_nav_buttons">Ennek az opciónak az engedélyezése megszakíthatja a jobb egérgombbal való kattintást néhány hibás eszközön</string>
     <string name="title_checkbox_mouse_nav_buttons">Engedélyezze az előre és hátra gombokat</string>
-    <string name="summary_checkbox_mouse_emulation">A Start gomb hosszan tartó megnyomásával egér üzemmódba kapcsol a játéktábla</string>
-    <string name="title_checkbox_mouse_emulation">Egér emuláció a játékvezérlőn keresztül</string>
     <string name="summary_checkbox_usb_bind_all">Használja a Moonlight USB-illesztőprogramját az összes támogatott játékvezérlőhöz, még akkor is, ha natív Xbox vezérlő támogatás van jelen</string>
     <string name="title_checkbox_usb_bind_all">Az natív Xbox játéktámogatás felülbírálása</string>
     <string name="summary_checkbox_xb1_driver">Beépített USB-illesztőprogramot engedélyez natív Xbox vezérlő támogatás nélküli eszközökhöz</string>
@@ -108,18 +104,12 @@
     <string name="perf_overlay_incomingfps">Bejövő képkockasebesség a hálózatról:%1$.2f FPS</string>
     <string name="perf_overlay_decoder">Dekóder:%1$s</string>
     <string name="perf_overlay_streamdetails">Videófolyam:%1$s %2$.2f FPS</string>
-    <string name="poor_connection_msg">Gyenge kapcsolat a PC-vel</string>
-    <string name="slow_connection_msg">Lassú kapcsolat a PC-vel
-\nCsökkentse a bitrátát</string>
     <string name="delete_pc_msg">Biztosan törli ezt a számítógépet\?</string>
     <string name="help">Segítség</string>
     <string name="title_details">Részletek</string>
     <string name="lost_connection">Megszakadt a kapcsolat a PC-vel</string>
     <string name="no">Nem</string>
     <string name="yes">Igen</string>
-    <string name="searching_pc">A helyi hálózaton lévő PC-k keresése...
-\n
-\nGyőződj meg róla, hogy a Sunshine fut a gazdaszámítógépen, vagy a GameStream engedélyezve van a GeForce Experience SHIELD beállításaiban.</string>
     <string name="ip_hint">A számítógép IP-címe</string>
     <string name="conn_terminated_msg">A kapcsolat megszakadt</string>
     <string name="conn_terminated_title">A kapcsolat megszűnt</string>
@@ -238,7 +228,7 @@
     <string name="title_checkbox_absolute_mouse_mode">Távoli asztali egér mód</string>
     <string name="title_full_range">Teljeskörű videó erőltetése</string>
     <string name="summary_checkbox_reduce_refresh_rate">Az alacsonyabb kijelzőfrissítési frekvencia energiát takaríthat meg némi további videokésleltetés árán</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Ezáltal az egérgyorsítás természetesebben viselkedik a távoli asztali használat során, de sok játékkal nem kompatibilis.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Bekapcsolva az egér közvetlenebb. Kapcsold ki a kamerát irányító játékokban. Gyorsbillentyű: Ctrl+Alt+Shift+M</string>
     <string name="pair_pairing_help">Ha a számítógépen Sunshine fut, lépj a Sunshine webes felhasználói felületére a PIN-kód megadásához.</string>
     <string name="title_setup_guide">Telepítési útmutató</string>
     <string name="title_checkbox_gamepad_touchpad_as_mouse">Az egeret mindig az érintőpaddal vezérelje</string>
@@ -335,11 +325,9 @@
     <string name="special_key_action_list">Listanézet</string>
     <string name="special_key_action_add">Hozzáadás</string>
     <string name="special_key_action_delete">Törlés</string>
-    <string name="special_key_action_reorder">Rendezés</string>
     <string name="special_key_action_done">Kész</string>
     <string name="special_key_action_import">Importálás</string>
     <string name="special_key_action_share">Megosztás</string>
-    <string name="special_key_reorder_hint">Hosszú nyomás és húzás a rendezéshez. Gamepad: A felvétel, iránygombok mozgatás, A lerakás, B mégse</string>
     <string name="special_key_reorder_picked_hint">Felvéve: A a lerakáshoz, B a mégse</string>
     <string name="special_key_empty_hint">Még nincsenek speciális billentyűk. A Hozzáadás elemmel hozz létre egyet.</string>
     <string name="dialog_title_edit_custom_key">Speciális billentyű szerkesztése</string>
@@ -351,8 +339,6 @@
     <string name="special_key_import_paste_hint">Illeszd be ide az importálandó szöveget</string>
     <string name="special_key_import_preview_title">Importálás előnézete</string>
     <string name="special_key_import_preview_count">%1$d billentyű</string>
-    <string name="special_key_import_choose_strategy">Importmód kiválasztása…</string>
-    <string name="special_key_import_strategy_title">Importmód</string>
     <string name="special_key_import_merge">Összevonás</string>
     <string name="special_key_import_merge_description">Meglévő billentyűk megtartása, csak újak hozzáadása</string>
     <string name="special_key_import_update">Azonosak frissítése</string>
@@ -363,7 +349,6 @@
     <string name="special_key_import_replace_description">Törli a meglévő billentyűket és importálja ezt a csomagot (visszavonhatatlan)</string>
     <string name="special_key_import_replace_confirm_title">Mindet lecserél?</string>
     <string name="special_key_import_replace_confirm">Az összes meglévő speciális billentyű cseréje</string>
-    <string name="special_key_import_success">%1$d billentyű importálva</string>
     <string name="special_key_import_invalid">Érvénytelen importtartalom</string>
     <string name="special_key_import_invalid_empty">Az importtartalom üres</string>
     <string name="special_key_import_invalid_json">Az importtartalom formátuma hibás</string>
@@ -375,8 +360,6 @@
     <string name="special_key_import_invalid_keys">Minden billentyűhöz 1–8 kód kell</string>
     <string name="special_key_import_invalid_keycode">Érvénytelen billentyűkód</string>
     <string name="special_key_import_invalid_qr">A QR kód érvénytelen vagy sérült</string>
-    <string name="special_key_share_title">Speciális billentyűk megosztása</string>
-    <string name="special_key_share_all">Mindet megoszt</string>
     <string name="special_key_share_selected">Kijelöltek megosztása</string>
     <string name="special_key_share_qr_title">Speciális billentyűk QR kódja</string>
     <string name="special_key_share_qr_too_large">A tartalom túl nagy QR kódhoz; az importszöveg a vágólapon</string>
@@ -402,4 +385,17 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d hozzáadva, %2$d frissítve</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Helyi egérrögzítés fejlesztése</string>
+    <string name="absolute_mouse_lock_summary">Az egér nem indít vissza-gesztust vagy értesítési sávot. Ctrl+Alt+Shift+L kapcsolja.</string>
+    <string name="absolute_mouse_lock_failed">Az egér rögzítése sikertelen. A rendszermutató lesz használatban.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Többujjas billentyűzet-parancs</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Érintse meg egyszerre több ujjal a streamet az Android képernyő-billentyűzet megjelenítéséhez vagy elrejtéséhez. Közvetlen érintés és érintőpad módban is működik.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Ujjak száma a billentyűzet-gesztushoz</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimális egyidejű ujjak száma továbbfejlesztett érintés módban. A kompatibilis érintés és az érintőpad mód mindig három vagy több ujjat használ.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Bekapcsolva az egér közvetlenebb. Kapcsold ki a kamerát irányító játékokban. Gyorsbillentyű: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Szerző: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Panorámázás és nagyítás három ujjal</string>
+    <string name="toast_three_finger_pan_zoom_disabled">A háromujjas panorámázás/nagyítás kikapcsolva</string>
+    <string name="toast_three_finger_pan_zoom_enabled">A háromujjas panorámázás/nagyítás bekapcsolva</string>
+    <string name="game_menu_pan_zoom_reset">Eltolás és nagyítás visszaállítása</string>
 </resources>

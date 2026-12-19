@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="settings_search_alias_wallpaper">
+        <item>bakgrundsbild</item>
+    </string-array>
+    <string-array name="settings_search_alias_motion">
+        <item>gyroskop</item>
+        <item>rörelsestyrning</item>
+    </string-array>
+    <string-array name="settings_search_alias_on_screen_keyboard">
+        <item>inmatningsmetod</item>
+        <item>virtuellt tangentbord</item>
+        <item>skärmtangentbord</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer">
+        <item>markör</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer_speed">
+        <item>mushastighet</item>
+    </string-array>
+    <string-array name="settings_search_alias_bitrate">
+        <item>bithastighet</item>
+    </string-array>
+    <string-array name="settings_search_alias_resolution">
+        <item>svarta kanter</item>
+    </string-array>
+    <string-array name="settings_search_alias_external_display">
+        <item>andra skärm</item>
+        <item>sekundärskärm</item>
+    </string-array>
+    <string-array name="settings_search_alias_vibration">
+        <item>vibration</item>
+        <item>skakningar</item>
+    </string-array>
+    <string-array name="settings_search_alias_clipboard">
+        <item>kopiera och klistra in</item>
+    </string-array>
+    <string-array name="settings_search_alias_speakers">
+        <item>högtalare</item>
+    </string-array>
+</resources>

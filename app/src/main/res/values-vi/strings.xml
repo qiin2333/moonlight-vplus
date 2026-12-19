@@ -30,8 +30,6 @@
     <string name="title_reset_osc">Xoá bộ cục điều khiển trên màn hình đã lưu</string>
     <string name="summary_only_l3r3">Ẩn tất cả nút ảo trừ L3 và R3</string>
     <string name="title_only_l3r3">Chỉ hiện L3 và R3</string>
-    <string name="summary_checkbox_vibrate_osc">Làm thiết bị rung để giả lập rumble đối với điều khiển trên màn hình</string>
-    <string name="title_checkbox_vibrate_osc">Bật rung</string>
     <string name="summary_checkbox_show_onscreen_controls">Hiện bộ điều khiển ảo trên màn hình cảm ứng</string>
     <string name="title_checkbox_show_onscreen_controls">Hiện điều khiển trên màn hình</string>
     <string name="category_on_screen_controls_settings">Cài đặt điều khiển trên màn hình</string>
@@ -39,8 +37,6 @@
     <string name="title_checkbox_flip_face_buttons">Đảo các nút ở mặt</string>
     <string name="summary_checkbox_mouse_nav_buttons">Việc bật tuỳ chọn này có thể sẽ làm hỏng việc nhấn chuột phải trên một số thiết bị có lỗi</string>
     <string name="title_checkbox_mouse_nav_buttons">Bật các nút quay lại và đi trước của chuột</string>
-    <string name="summary_checkbox_mouse_emulation">Việc nhấn giữ nút Start sẽ chuyển tay cầm điều khiển vào chế độ chuột</string>
-    <string name="title_checkbox_mouse_emulation">Giả lập chuột qua tay cầm điều khiển</string>
     <string name="summary_checkbox_usb_bind_all">Sử dụng driver USB của Moonlight cho tất cả tay cầm điều khiển được hỗ trợ, kể cả nếu có hỗ trợ tay cầm điều khiển Xbox</string>
     <string name="title_checkbox_usb_bind_all">Ghi đè lên sự hỗ trợ tay cầm điều khiển Xbox</string>
     <string name="summary_checkbox_xb1_driver">Bật một driver USB được tích hợp cho các thiết bị không hỗ trợ tay cầm điều khiển Xbox</string>
@@ -103,14 +99,8 @@
     <string name="perf_overlay_renderingfps">Tốc độ khung hình kết xuất: %1$.2f FPS</string>
     <string name="perf_overlay_netdrops">Khung hình bị giảm bởi kết nối mạng: %1$.2f%%</string>
     <string name="perf_overlay_dectime">Thời gian giải mã trung bình: %1$.2f ms</string>
-    <string name="poor_connection_msg">Kết nối đến PC bị kém</string>
-    <string name="slow_connection_msg">Kết nối đến PC bị chậm.
-\nHãy giảm tốc độ bit</string>
     <string name="delete_pc_msg">Bạn có chắc bạn muốn xoá PC này không\?</string>
     <string name="yes">Có</string>
-    <string name="searching_pc">Đang tìm các PC có GameStream đang chạy…
-\n
-\nHãy chắc chắn là GameStream được bật trong cài đặt GeForce Experience SHIELD.</string>
     <string name="ip_hint">Địa chỉ IP của PC GeForce</string>
     <string name="conn_terminated_msg">Kết nối đã bị chấm dứt</string>
     <string name="conn_terminated_title">Kết nối bị chấm dứt</string>
@@ -312,11 +302,9 @@
     <string name="special_key_action_list">Dạng danh sách</string>
     <string name="special_key_action_add">Thêm</string>
     <string name="special_key_action_delete">Xóa</string>
-    <string name="special_key_action_reorder">Sắp xếp</string>
     <string name="special_key_action_done">Xong</string>
     <string name="special_key_action_import">Nhập</string>
     <string name="special_key_action_share">Chia sẻ</string>
-    <string name="special_key_reorder_hint">Nhấn giữ và kéo để sắp xếp. Tay cầm: A chọn, phím hướng di chuyển, A thả, B hủy</string>
     <string name="special_key_reorder_picked_hint">Đã chọn: nhấn A để thả, B để hủy</string>
     <string name="special_key_empty_hint">Chưa có phím đặc biệt. Chạm Thêm để tạo.</string>
     <string name="dialog_title_edit_custom_key">Sửa phím đặc biệt</string>
@@ -328,8 +316,6 @@
     <string name="special_key_import_paste_hint">Dán văn bản nhập tại đây</string>
     <string name="special_key_import_preview_title">Xem trước khi nhập</string>
     <string name="special_key_import_preview_count">%1$d phím</string>
-    <string name="special_key_import_choose_strategy">Chọn cách nhập…</string>
-    <string name="special_key_import_strategy_title">Cách nhập</string>
     <string name="special_key_import_merge">Gộp</string>
     <string name="special_key_import_merge_description">Giữ các phím hiện có và chỉ thêm phím mới</string>
     <string name="special_key_import_update">Cập nhật trùng khớp</string>
@@ -340,7 +326,6 @@
     <string name="special_key_import_replace_description">Xóa các phím hiện có và nhập gói này (không thể hoàn tác)</string>
     <string name="special_key_import_replace_confirm_title">Thay thế tất cả phím?</string>
     <string name="special_key_import_replace_confirm">Thay thế tất cả phím đặc biệt hiện có</string>
-    <string name="special_key_import_success">Đã nhập %1$d phím</string>
     <string name="special_key_import_invalid">Nội dung nhập không hợp lệ</string>
     <string name="special_key_import_invalid_empty">Nội dung nhập đang trống</string>
     <string name="special_key_import_invalid_json">Nội dung nhập bị lỗi định dạng</string>
@@ -352,8 +337,6 @@
     <string name="special_key_import_invalid_keys">Mỗi phím cần 1-8 mã</string>
     <string name="special_key_import_invalid_keycode">Mã phím không hợp lệ</string>
     <string name="special_key_import_invalid_qr">Mã QR không hợp lệ hoặc bị hỏng</string>
-    <string name="special_key_share_title">Chia sẻ phím đặc biệt</string>
-    <string name="special_key_share_all">Chia sẻ tất cả</string>
     <string name="special_key_share_selected">Chia sẻ mục đã chọn</string>
     <string name="special_key_share_qr_title">Mã QR phím đặc biệt</string>
     <string name="special_key_share_qr_too_large">Nội dung quá lớn cho mã QR; đã sao chép văn bản nhập</string>
@@ -379,4 +362,18 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Đã thêm %1$d, cập nhật %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Tối ưu bắt giữ chuột cục bộ</string>
+    <string name="absolute_mouse_lock_summary">Chuột không kích hoạt cử chỉ quay lại hay thanh thông báo. Ctrl+Alt+Shift+L để chuyển đổi.</string>
+    <string name="absolute_mouse_lock_failed">Không thể khóa chuột. Đang dùng con trỏ hệ thống.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Phím tắt bàn phím đa ngón</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Chạm đồng thời bằng nhiều ngón tay lên luồng phát để hiện hoặc ẩn bàn phím trên màn hình Android. Hoạt động ở chế độ chạm trực tiếp và bàn di chuột.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Số ngón tay cho cử chỉ bàn phím</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Số ngón tay đồng thời tối thiểu trong chế độ chạm nâng cao. Chế độ chạm tương thích và bàn di chuột luôn sử dụng ba ngón tay trở lên.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Khi bật, thao tác chuột trực tiếp hơn. Tắt trong trò chơi điều khiển góc nhìn. Phím tắt: Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_external_mouse_desktop_summary">Khi bật, thao tác chuột trực tiếp hơn. Tắt trong trò chơi điều khiển góc nhìn. Phím tắt: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Tác giả: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Di chuyển và thu phóng bằng ba ngón tay</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Đã tắt di chuyển/thu phóng ba ngón tay</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Đã bật di chuyển/thu phóng ba ngón tay</string>
+    <string name="game_menu_pan_zoom_reset">Đặt lại di chuyển và thu phóng</string>
 </resources>

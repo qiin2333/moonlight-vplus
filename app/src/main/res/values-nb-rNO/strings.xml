@@ -13,9 +13,6 @@
     <string name="perf_overlay_netdrops">Bilderammer droppet av din nettverkstilknytning: %1$.2f%%</string>
     <string name="perf_overlay_dectime">Gjennomsnittlig dekodingstid: %1$.2f ms</string>
     <string name="lost_connection">Mistet tilknytning til PC</string>
-    <string name="searching_pc">Søker etter PC-er med GameStream kjørende …
-\n
-\nForsikre deg om at GameStream er påslått i GeForce Experience SHEILD-innstillingene.</string>
     <string name="conn_starting">Starter</string>
     <string name="conn_hardware_latency">Gjennomsnittlig latens for maskinvarerammedekoding:</string>
     <string name="conn_client_latency_hw">maskinvaredekoderlatens:</string>
@@ -62,8 +59,6 @@
     <string name="dialog_title_reset_osc">Tilbakestill oppsett</string>
     <string name="summary_only_l3r3">Skjul alle virtuelle knapper unntatt L3 og R3</string>
     <string name="title_only_l3r3">Kun vis L3 og R3</string>
-    <string name="title_checkbox_vibrate_osc">Skru på vibrering</string>
-    <string name="title_checkbox_mouse_emulation">Museemulering via spillkontroller</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="category_input_settings">Inndatainnstillinger</string>
     <string name="title_audio_config_list">Kringlydsoppsett</string>
@@ -90,9 +85,6 @@
     <string name="applist_menu_quit">Avslutt økt</string>
     <string name="applist_menu_resume">Fortsett økt</string>
     <string name="applist_connect_msg">Kobler til PC …</string>
-    <string name="poor_connection_msg">Dårlig tilknytning til PC</string>
-    <string name="slow_connection_msg">Vis tilkobling til PC
-\nReduser bitraten din</string>
     <string name="delete_pc_msg">Er du sikker på at du vil slette denne PC-en\?</string>
     <string name="help">Hjelp</string>
     <string name="title_details">Detaljer</string>
@@ -126,7 +118,6 @@
     <string name="scut_invalid_uuid">Angitt PC er ikke gyldig</string>
     <string name="scut_pc_not_found">PC ikke funnet</string>
     <string name="scut_deleted_pc">PC slettet</string>
-    <string name="summary_checkbox_mouse_emulation">Å lang-trykke «Start»-knappen veksler spillkontroller til musemodus</string>
     <string name="title_checkbox_usb_bind_all">Overstyr systemspesifikk kontrollerstøtte</string>
     <string name="summary_checkbox_xb1_driver">Skrur på en innebygd USB-driver for enheter uten systemspesifikk Xbox-kontrollerstøtte</string>
     <string name="summary_checkbox_touchscreen_trackpad">Får pekeskjermen til å oppføre seg som en pekeflate. Ellers kontrolleres pekeskjermen musen direkte.</string>
@@ -144,7 +135,6 @@
     <string name="summary_checkbox_enable_pip">Tillater strømmen å vises (men ikke kontrolleres) under fleroppgaveløsning</string>
     <string name="title_checkbox_enable_pip">Skru på bilde-i-bilde-observatørmodus</string>
     <string name="title_reset_osc">Tøm lagret oppsett for innstillingskontroller som vises på skjermen</string>
-    <string name="summary_checkbox_vibrate_osc">Vibrerer din enhet for innstillingskontroller som vises på skjermen</string>
     <string name="summary_checkbox_show_onscreen_controls">Vis virtuelle innstillingskontroller for innstillinger i overleggslag på pekeskjermen</string>
     <string name="title_checkbox_show_onscreen_controls">Vis innstillingskontroller på skjermen</string>
     <string name="category_on_screen_controls_settings">Innstillinger for innstillingskontroller som vises på skjermen</string>
@@ -289,11 +279,9 @@
     <string name="special_key_action_list">Listevisning</string>
     <string name="special_key_action_add">Legg til</string>
     <string name="special_key_action_delete">Slett</string>
-    <string name="special_key_action_reorder">Sorter</string>
     <string name="special_key_action_done">Ferdig</string>
     <string name="special_key_action_import">Importer</string>
     <string name="special_key_action_share">Del</string>
-    <string name="special_key_reorder_hint">Hold og dra for å sortere. Gamepad: A for å ta, piltaster for å flytte, A for å slippe, B for å avbryte</string>
     <string name="special_key_reorder_picked_hint">Tatt: trykk A for å slippe, B for å avbryte</string>
     <string name="special_key_empty_hint">Ingen spesialtaster ennå. Trykk Legg til for å opprette.</string>
     <string name="dialog_title_edit_custom_key">Rediger spesialtast</string>
@@ -305,8 +293,6 @@
     <string name="special_key_import_paste_hint">Lim inn importteksten her</string>
     <string name="special_key_import_preview_title">Forhåndsvisning</string>
     <string name="special_key_import_preview_count">%1$d taster</string>
-    <string name="special_key_import_choose_strategy">Velg importmodus…</string>
-    <string name="special_key_import_strategy_title">Importmodus</string>
     <string name="special_key_import_merge">Slå sammen</string>
     <string name="special_key_import_merge_description">Beholder eksisterende taster og legger bare til nye</string>
     <string name="special_key_import_update">Oppdater like</string>
@@ -317,7 +303,6 @@
     <string name="special_key_import_replace_description">Sletter eksisterende taster og importerer pakken (uopprettelig)</string>
     <string name="special_key_import_replace_confirm_title">Erstatt alle taster?</string>
     <string name="special_key_import_replace_confirm">Erstatt alle eksisterende spesialtaster</string>
-    <string name="special_key_import_success">Importerte %1$d taster</string>
     <string name="special_key_import_invalid">Ugyldig importinnhold</string>
     <string name="special_key_import_invalid_empty">Importinnholdet er tomt</string>
     <string name="special_key_import_invalid_json">Importinnholdet er feilformatert</string>
@@ -329,8 +314,6 @@
     <string name="special_key_import_invalid_keys">Hver tast trenger 1–8 koder</string>
     <string name="special_key_import_invalid_keycode">Ugyldig tastekode</string>
     <string name="special_key_import_invalid_qr">QR-koden er ugyldig eller skadet</string>
-    <string name="special_key_share_title">Del spesialtaster</string>
-    <string name="special_key_share_all">Del alle</string>
     <string name="special_key_share_selected">Del valgte</string>
     <string name="special_key_share_qr_title">QR-kode for spesialtaster</string>
     <string name="special_key_share_qr_too_large">Innholdet er for stort for QR; importtekst kopiert</string>
@@ -356,4 +339,18 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">La til %1$d, oppdaterte %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Forbedret lokal musfangst</string>
+    <string name="absolute_mouse_lock_summary">Musen utløser ikke tilbake-bevegelsen eller varselpanelet. Ctrl+Alt+Shift+L slår om.</string>
+    <string name="absolute_mouse_lock_failed">Kunne ikke låse musen. Systempekeren brukes.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Flerfingers tastatursnarvei</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Trykk med flere fingre samtidig på strømmen for å vise eller skjule Android-skjermtastaturet. Fungerer i modusene direkte berøring og styreflate.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Antall fingre for tastaturbevegelse</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimum antall samtidige fingre i forbedret berøringsmodus. Kompatibel berøring og styreflate bruker alltid tre eller flere fingre.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">På: musen føles direkte. Slå av for spill som styrer kameraet. Snarvei: Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_external_mouse_desktop_summary">På: musen føles direkte. Slå av for spill som styrer kameraet. Snarvei: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Skaper: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Flytt og zoom med tre fingre</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Flytting/zoom med tre fingre er slått av</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Flytting/zoom med tre fingre er slått på</string>
+    <string name="game_menu_pan_zoom_reset">Tilbakestill panorering og zoom</string>
 </resources>

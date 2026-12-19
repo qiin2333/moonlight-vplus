@@ -53,9 +53,6 @@
     <string name="conn_terminated_msg">연결이 종료되었습니다</string>
     <!-- General strings -->
     <string name="ip_hint">호스트 PC의 IP 주소</string>
-    <string name="searching_pc">로컬 네트워크의 호스트 PC를 검색중…
-\n
-\n 호스트 PC에서 Sunshine이 실행 중인지 또는 GeForce Experience SHIELD 설정에서 GameStream이 활성화되어 있는지 확인하십시오.</string>
     <string name="yes">예</string>
     <string name="no">아니오</string>
     <string name="lost_connection">PC 연결 끊김</string>
@@ -142,9 +139,6 @@
     <string name="perf_overlay_renderingfps">렌더링 프레임속도 : %1$.2f FPS</string>
     <string name="perf_overlay_incomingfps">네트워크를 통해 받은 프레임속도: %1$.2f FPS</string>
     <string name="perf_overlay_decoder">디코더:%1$s</string>
-    <string name="poor_connection_msg">PC와의 연결이 불안정함</string>
-    <string name="slow_connection_msg">PC와의 연결이 불안정합니다.
-\n비트레이트를 줄이세요</string>
     <string name="delete_pc_msg">이 PC를 삭제 하시겠습니까\?</string>
     <string name="title_details">세부정보</string>
     <string name="check_ports_msg">다음 포트의 방화벽 및 포트 포워딩 설정을 확인하십시오:</string>
@@ -200,15 +194,11 @@
     <string name="summary_only_l3r3">L3 및 R3을 제외한 모든 가상 버튼을 숨깁니다</string>
     <string name="title_only_l3r3">L3와 R3버튼만 표시하기</string>
     <string name="summary_checkbox_flip_face_buttons">컨트롤러 및 가상 컨트롤러의 A / B 와 X / Y 버튼을 바꿉니다</string>
-    <string name="summary_checkbox_vibrate_osc">가상 컨트롤러에서 장치를 진동하여 게임패드 진동을 구현합니다</string>
-    <string name="title_checkbox_vibrate_osc">진동 활성화</string>
     <string name="title_checkbox_flip_face_buttons">버튼 바꾸기</string>
     <string name="summary_checkbox_mouse_nav_buttons">이 옵션을 활성화하면 일부 장치에서 오른쪽 클릭에 문제가 있을 수 있습니다</string>
     <string name="title_checkbox_mouse_nav_buttons">마우스 사이드버튼 활성화</string>
-    <string name="summary_checkbox_mouse_emulation">패드의 Start 버튼을 길게 누르면 컨트롤러가 마우스 모드로 전환됩니다</string>
     <string name="summary_checkbox_usb_bind_all">Xbox 컨트롤러를 기본으로 지원하는 경우에도 지원되는 모든 컨트롤러에 Moonlight의 USB 드라이버를 사용합니다</string>
     <string name="title_checkbox_usb_bind_all">기본 Xbox 컨트롤러 지원 무시</string>
-    <string name="title_checkbox_mouse_emulation">컨트롤러를 마우스처럼 사용하기</string>
     <string name="perf_overlay_streamdetails">비디오 스트림 : %1$s %2$.2f FPS</string>
     <string name="unable_to_pin_shortcut">현재 런처에서는 바로가기 생성이 불가능합니다.</string>
     <!-- Array strings -->
@@ -237,7 +227,7 @@
     <string name="title_checkbox_enable_audiofx">시스템 이퀄라이저 지원 활성화</string>
     <string name="summary_checkbox_enable_audiofx">스트리밍중 오디오 효과가 작동하도록 하지만 오디오 지연시간이 증가할 수 있습니다.</string>
     <string name="title_checkbox_absolute_mouse_mode">원격 데스크톱 마우스 모드</string>
-    <string name="summary_checkbox_absolute_mouse_mode">이 옵션을 활성화하면 마우스가 보다 자연스럽게 동작할 수 있지만 많은 게임과 호환되지 않습니다(특히 FPS에서).</string>
+    <string name="summary_checkbox_absolute_mouse_mode">켜면 마우스 조작이 더 부드럽습니다. 게임에서 시점을 돌릴 때는 끄세요. 단축키: Ctrl+Alt+Shift+M</string>
     <string name="audioconf_51surround">5.1 서라운드 사운드</string>
     <string name="audioconf_71surround">7.1 서라운드 사운드</string>
     <string name="title_frame_pacing">비디오 프레임 처리방식</string>
@@ -380,11 +370,9 @@
     <string name="special_key_action_list">목록 보기</string>
     <string name="special_key_action_add">추가</string>
     <string name="special_key_action_delete">삭제</string>
-    <string name="special_key_action_reorder">순서 변경</string>
     <string name="special_key_action_done">완료</string>
     <string name="special_key_action_import">가져오기</string>
     <string name="special_key_action_share">공유</string>
-    <string name="special_key_reorder_hint">길게 눌러 드래그하여 순서 변경. 게임패드: A 선택, 방향키 이동, A 배치, B 취소</string>
     <string name="special_key_reorder_picked_hint">선택됨: A로 배치, B로 취소</string>
     <string name="special_key_empty_hint">특수 키가 없습니다. 추가에서 만들어 주세요.</string>
     <string name="dialog_title_edit_custom_key">특수 키 편집</string>
@@ -396,8 +384,6 @@
     <string name="special_key_import_paste_hint">여기에 가져오기 텍스트를 붙여넣으세요</string>
     <string name="special_key_import_preview_title">가져오기 미리보기</string>
     <string name="special_key_import_preview_count">키 %1$d개</string>
-    <string name="special_key_import_choose_strategy">가져오기 방식 선택…</string>
-    <string name="special_key_import_strategy_title">가져오기 방식</string>
     <string name="special_key_import_merge">병합</string>
     <string name="special_key_import_merge_description">기존 키를 유지하고 새 키만 추가</string>
     <string name="special_key_import_update">같은 항목 업데이트</string>
@@ -408,7 +394,6 @@
     <string name="special_key_import_replace_description">기존 키를 지우고 이 팩을 가져옴(되돌릴 수 없음)</string>
     <string name="special_key_import_replace_confirm_title">모든 키를 바꿀까요?</string>
     <string name="special_key_import_replace_confirm">기존 특수 키를 모두 바꾸기</string>
-    <string name="special_key_import_success">키 %1$d개를 가져왔습니다</string>
     <string name="special_key_import_invalid">가져오기 내용이 잘못되었습니다</string>
     <string name="special_key_import_invalid_empty">가져오기 내용이 비어 있습니다</string>
     <string name="special_key_import_invalid_json">가져오기 내용 형식이 잘못되었습니다</string>
@@ -420,8 +405,6 @@
     <string name="special_key_import_invalid_keys">각 키에는 1~8개의 키 코드가 필요합니다</string>
     <string name="special_key_import_invalid_keycode">키 코드가 잘못되었습니다</string>
     <string name="special_key_import_invalid_qr">QR 코드가 잘못되었거나 손상되었습니다</string>
-    <string name="special_key_share_title">특수 키 공유</string>
-    <string name="special_key_share_all">모두 공유</string>
     <string name="special_key_share_selected">선택 항목 공유</string>
     <string name="special_key_share_qr_title">특수 키 QR 코드</string>
     <string name="special_key_share_qr_too_large">내용이 너무 길어 QR 코드를 만들 수 없습니다. 텍스트를 복사했습니다</string>
@@ -447,4 +430,17 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d개 추가, %2$d개 업데이트</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">로컬 마우스 캡처 개선</string>
+    <string name="absolute_mouse_lock_summary">마우스로 뒤로 가기 제스처나 알림을 실수로 실행하지 않습니다. Ctrl+Alt+Shift+L 전환</string>
+    <string name="absolute_mouse_lock_failed">마우스를 고정할 수 없어 시스템 포인터를 사용합니다.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">멀티핑거 키보드 단축키</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">스트림 화면을 여러 손가락으로 동시에 탭하여 Android 화상 키보드를 표시하거나 숨깁니다. 직접 터치 및 터치패드 모드에서 모두 작동합니다.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">키보드 제스처 손가락 수</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">향상된 터치 모드에서 동시에 필요한 최소 손가락 수입니다. 호환 터치 및 터치패드 모드는 항상 세 손가락 이상을 사용합니다.</string>
+    <string name="game_menu_external_mouse_desktop_summary">켜면 마우스 조작이 더 부드럽습니다. 게임에서 시점을 돌릴 때는 끄세요. 단축키: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">제작자: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">세 손가락 이동 및 확대/축소</string>
+    <string name="toast_three_finger_pan_zoom_disabled">세 손가락 이동/확대 축소 꺼짐</string>
+    <string name="toast_three_finger_pan_zoom_enabled">세 손가락 이동/확대 축소 켜짐</string>
+    <string name="game_menu_pan_zoom_reset">이동 및 확대/축소 초기화</string>
 </resources>

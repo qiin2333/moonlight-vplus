@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="settings_search_alias_wallpaper">
+        <item>duvar kağıdı</item>
+    </string-array>
+    <string-array name="settings_search_alias_motion">
+        <item>jiroskop</item>
+        <item>hareket kontrolü</item>
+    </string-array>
+    <string-array name="settings_search_alias_on_screen_keyboard">
+        <item>giriş yöntemi</item>
+        <item>sanal klavye</item>
+        <item>yazılım klavyesi</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer">
+        <item>imleç</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer_speed">
+        <item>fare hızı</item>
+    </string-array>
+    <string-array name="settings_search_alias_bitrate">
+        <item>bit hızı</item>
+    </string-array>
+    <string-array name="settings_search_alias_resolution">
+        <item>siyah bantlar</item>
+    </string-array>
+    <string-array name="settings_search_alias_external_display">
+        <item>ikinci ekran</item>
+        <item>ikincil ekran</item>
+    </string-array>
+    <string-array name="settings_search_alias_vibration">
+        <item>titreşim</item>
+        <item>sarsıntı</item>
+    </string-array>
+    <string-array name="settings_search_alias_clipboard">
+        <item>kopyala ve yapıştır</item>
+    </string-array>
+    <string-array name="settings_search_alias_speakers">
+        <item>hoparlörler</item>
+    </string-array>
+</resources>

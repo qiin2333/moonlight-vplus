@@ -14,6 +14,41 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class KeyboardAccessibilityInterceptionTest {
     @Test
+    fun reportsReadyOnlyForTheBoundInterceptingCallback() = withService { service ->
+        val callback = object : KeyboardAccessibilityService.KeyEventCallback {
+            override fun onKeyEvent(event: KeyEvent) = Unit
+            override fun onKeyboardCaptureLost() = Unit
+        }
+
+        assertFalse(service.isReadyFor(callback))
+        service.keyEventCallback = callback
+        assertFalse(service.isReadyFor(callback))
+
+        KeyboardAccessibilityService.setIntercepting(true)
+        assertTrue(service.isReadyFor(callback))
+
+        service.keyEventCallback = null
+        assertFalse(service.isReadyFor(callback))
+    }
+
+    @Test
+    fun captureLossCallbackObservesDisabledInterception() = withService { service ->
+        var readyDuringLoss = true
+        val callback = object : KeyboardAccessibilityService.KeyEventCallback {
+            override fun onKeyEvent(event: KeyEvent) = Unit
+            override fun onKeyboardCaptureLost() {
+                readyDuringLoss = service.isReadyFor(this)
+            }
+        }
+
+        service.keyEventCallback = callback
+        KeyboardAccessibilityService.setIntercepting(true)
+        KeyboardAccessibilityService.setIntercepting(false)
+
+        assertFalse(readyDuringLoss)
+    }
+
+    @Test
     fun chordsKeepOwnershipWhenUpCarriesAnotherKeysDownTime() = withService { service ->
         val forwarded = mutableListOf<Int>()
         var releases = 0

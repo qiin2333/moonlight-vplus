@@ -6,15 +6,11 @@ import android.view.MotionEvent
 import android.view.ScaleGestureDetector
 import android.view.View
 
-import com.limelight.Game
-import com.limelight.preferences.PreferenceConfiguration
-
 class PanZoomHandler(
     context: Context,
-    private val game: Game,
     private val streamView: View,
     private val cursorOverlay: View,
-    private val prefConfig: PreferenceConfiguration
+    private val onScaleEnd: () -> Unit
 ) {
     private val scaleGestureDetector: ScaleGestureDetector
     private val gestureDetector: GestureDetector
@@ -46,6 +42,33 @@ class PanZoomHandler(
         gestureDetector.onTouchEvent(motionEvent)
     }
 
+    fun isContentFullyOffscreen(): Boolean {
+        if (!updateDimensions()) return false
+        return isContentFullyOffscreen(
+            streamView.x,
+            streamView.y,
+            childWidth,
+            childHeight,
+            parentWidth,
+            parentHeight
+        )
+    }
+
+    /**
+     * Restores the stream to its layout base placement and scale. Used by the
+     * game menu reset button when a pan or zoom left the picture off screen.
+     */
+    fun resetTransform() {
+        scaleFactor = 1f
+        userTransformActive = false
+        parent = streamView.parent as? View
+        if (!updateDimensions()) return
+        childX = streamView.left.toFloat()
+        childY = streamView.top.toFloat()
+        applyTransform()
+        onScaleEnd()
+    }
+
     private fun updateDimensions(): Boolean {
         if (parent == null) parent = streamView.parent as? View
         val currentParent = parent ?: return false
@@ -57,24 +80,29 @@ class PanZoomHandler(
             currentParent.width > 0 && currentParent.height > 0
     }
 
-    private fun constrainToBounds() {
+    private fun applyGestureTransform() {
         if (!updateDimensions()) return
-
-        if (parentWidth >= childWidth) {
-            childX = (parentWidth - childWidth) / 2
-        } else {
-            val boundaryX = parentWidth - childWidth
-            childX = maxOf(boundaryX, minOf(childX, 0f))
-        }
-
-        if (parentHeight >= childHeight) {
-            childY = (parentHeight - childHeight) / 2
-        } else {
-            val boundaryY = parentHeight - childHeight
-            childY = maxOf(boundaryY, minOf(childY, 0f))
-        }
-
+        clampPanToSoftBounds()
         applyTransform()
+    }
+
+    /**
+     * Soft pan bounds limit how far the stream can travel without limiting
+     * zoom. The stream center may drift at most one viewport past either
+     * screen edge, so the picture can leave the screen completely but never
+     * end up many screens away. Zoom keeps its own independent 0.25x-10x
+     * range.
+     */
+    private fun clampPanToSoftBounds() {
+        childX = clampPanAxis(childX, childWidth, parentWidth)
+        childY = clampPanAxis(childY, childHeight, parentHeight)
+    }
+
+    private fun clampPanAxis(value: Float, contentSize: Float, viewportSize: Float): Float {
+        val maxDrift = viewportSize * PAN_RANGE_VIEWPORTS
+        val center = value + contentSize / 2f
+        val boundedCenter = center.coerceIn(-maxDrift, viewportSize + maxDrift)
+        return boundedCenter - contentSize / 2f
     }
 
     private fun applyTransform() {
@@ -135,7 +163,7 @@ class PanZoomHandler(
         childX = dPivotX2 + parentWidth / 2
         childY = dPivotY2 + parentHeight / 2
 
-        constrainToBounds()
+        applyGestureTransform()
     }
 
     private inner class ScaleListener : ScaleGestureDetector.SimpleOnScaleGestureListener() {
@@ -143,8 +171,7 @@ class PanZoomHandler(
             val previousX = childX
             val previousY = childY
             val previousScale = scaleFactor
-            var newScaleFactor = scaleFactor * detector.scaleFactor
-            newScaleFactor = maxOf(1f, minOf(newScaleFactor, MAX_SCALE)) // Apply minimum scale
+            val newScaleFactor = (scaleFactor * detector.scaleFactor).coerceIn(MIN_SCALE, MAX_SCALE)
 
             // Calculate pivot point
             val focusX = detector.focusX
@@ -158,7 +185,7 @@ class PanZoomHandler(
 
             scaleFactor = newScaleFactor
 
-            constrainToBounds()
+            applyGestureTransform()
             if (childX != previousX || childY != previousY || scaleFactor != previousScale) {
                 userTransformActive = true
                 onUserTransform?.invoke()
@@ -167,7 +194,7 @@ class PanZoomHandler(
         }
 
         override fun onScaleEnd(detector: ScaleGestureDetector) {
-            game.updatePipAutoEnter()
+            onScaleEnd()
         }
     }
 
@@ -186,7 +213,7 @@ class PanZoomHandler(
             childX -= distanceX
             childY -= distanceY
 
-            constrainToBounds()
+            applyGestureTransform()
             if (childX != previousX || childY != previousY) {
                 userTransformActive = true
                 onUserTransform?.invoke()
@@ -196,6 +223,23 @@ class PanZoomHandler(
     }
 
     companion object {
+        private const val MIN_SCALE = 0.25f
         private const val MAX_SCALE = 10.0f
+        private const val PAN_RANGE_VIEWPORTS = 1.0f
     }
+}
+
+internal fun isContentFullyOffscreen(
+    left: Float,
+    top: Float,
+    contentWidth: Float,
+    contentHeight: Float,
+    viewportWidth: Float,
+    viewportHeight: Float
+): Boolean {
+    if (contentWidth <= 0f || contentHeight <= 0f || viewportWidth <= 0f || viewportHeight <= 0f) {
+        return false
+    }
+    return left >= viewportWidth || left + contentWidth <= 0f ||
+        top >= viewportHeight || top + contentHeight <= 0f
 }

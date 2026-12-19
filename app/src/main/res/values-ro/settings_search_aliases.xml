@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="settings_search_alias_wallpaper">
+        <item>imagine de fundal</item>
+    </string-array>
+    <string-array name="settings_search_alias_motion">
+        <item>giroscop</item>
+        <item>control prin mișcare</item>
+    </string-array>
+    <string-array name="settings_search_alias_on_screen_keyboard">
+        <item>metodă de introducere</item>
+        <item>tastatură virtuală</item>
+        <item>tastatură software</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer">
+        <item>cursor</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer_speed">
+        <item>viteza mouse-ului</item>
+    </string-array>
+    <string-array name="settings_search_alias_bitrate">
+        <item>rată de biți</item>
+    </string-array>
+    <string-array name="settings_search_alias_resolution">
+        <item>bare negre</item>
+    </string-array>
+    <string-array name="settings_search_alias_external_display">
+        <item>al doilea ecran</item>
+        <item>ecran secundar</item>
+    </string-array>
+    <string-array name="settings_search_alias_vibration">
+        <item>vibrație</item>
+        <item>tremur</item>
+    </string-array>
+    <string-array name="settings_search_alias_clipboard">
+        <item>copiere și lipire</item>
+    </string-array>
+    <string-array name="settings_search_alias_speakers">
+        <item>difuzoare</item>
+    </string-array>
+</resources>

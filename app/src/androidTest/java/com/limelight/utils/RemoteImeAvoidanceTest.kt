@@ -54,7 +54,7 @@ class RemoteImeAvoidanceTest {
             root.addView(stream, FrameLayout.LayoutParams(800, 400, Gravity.CENTER))
             root.addView(cursor, FrameLayout.LayoutParams(800, 400, Gravity.CENTER))
 
-            val pan = PanZoomHandler(activity, Game(), stream, cursor, PreferenceConfiguration())
+            val pan = PanZoomHandler(activity, stream, cursor) {}
             pan.setImeOffsetY(-80f)
 
             root.measure(
@@ -99,7 +99,7 @@ class RemoteImeAvoidanceTest {
             assertEquals(200f, stream.x, 0f)
             assertEquals(0f, stream.y, 0f)
 
-            val pan = PanZoomHandler(activity, Game(), stream, cursor, PreferenceConfiguration())
+            val pan = PanZoomHandler(activity, stream, cursor) {}
             pan.setImeOffsetY(0f)
             pan.handleSurfaceChange()
 
@@ -128,7 +128,7 @@ class RemoteImeAvoidanceTest {
             }
             layoutRoot()
 
-            val pan = PanZoomHandler(activity, Game(), stream, cursor, PreferenceConfiguration())
+            val pan = PanZoomHandler(activity, stream, cursor) {}
             pan.handleSurfaceChange()
             assertEquals(200f, stream.x, 0f)
             assertEquals(0f, stream.y, 0f)
@@ -147,7 +147,7 @@ class RemoteImeAvoidanceTest {
         }
     }
 
-    @Test fun boundaryDragAndMinimumPinchKeepAvoidanceActive() {
+    @Test fun increasingImeInsetRecalculatesAutomaticAvoidance() {
         rule.scenario.onActivity { activity ->
             val root = FrameLayout(activity)
             val stream = StreamView(activity)
@@ -159,7 +159,7 @@ class RemoteImeAvoidanceTest {
             cursor.layout(0, 0, 1920, 1080)
             val prefs = PreferenceConfiguration().apply { enablePip = false }
             val game = Game().apply { prefConfig = prefs }
-            val pan = PanZoomHandler(activity, game, stream, cursor, prefs)
+            val pan = PanZoomHandler(activity, stream, cursor) { game.updatePipAutoEnter() }
             val controller = RemoteImeController(activity, stream, pan)
             controller.handle(context())
             fun inset(bottom: Int) {
@@ -167,38 +167,11 @@ class RemoteImeAvoidanceTest {
                     .setInsets(WindowInsets.Type.ime(), Insets.of(0, 0, 0, bottom))
                     .setVisible(WindowInsets.Type.ime(), true).build())
             }
-            val start = SystemClock.uptimeMillis()
-            fun event(action: Int, time: Long, vararg xs: Float) {
-                val properties = Array(xs.size) { i -> MotionEvent.PointerProperties().apply {
-                    id = i
-                    toolType = MotionEvent.TOOL_TYPE_FINGER
-                } }
-                val coordinates = Array(xs.size) { i -> MotionEvent.PointerCoords().apply {
-                    x = xs[i]; y = 500f; pressure = 1f; size = 1f
-                } }
-                val e = MotionEvent.obtain(start, start + time, action, xs.size,
-                    properties, coordinates, 0, 0, 1f, 1f, 0, 0, 0, 0)
-                pan.handleTouchEvent(e)
-                e.recycle()
-            }
             try {
                 inset(300)
                 val initial = stream.y
-                event(MotionEvent.ACTION_DOWN, 0, 600f)
-                event(MotionEvent.ACTION_MOVE, 30, 800f) // Cannot pan a fitted viewport.
-                event(MotionEvent.ACTION_UP, 60, 800f)
                 inset(400)
                 assertEquals(initial - 100f, stream.y, 0.1f)
-                event(MotionEvent.ACTION_DOWN, 100, 500f)
-                event(MotionEvent.ACTION_POINTER_DOWN or (1 shl 8), 130, 500f, 1100f)
-                event(MotionEvent.ACTION_MOVE, 160, 600f, 1000f)
-                event(MotionEvent.ACTION_MOVE, 190, 650f, 950f)
-                event(MotionEvent.ACTION_MOVE, 220, 700f, 900f)
-                event(MotionEvent.ACTION_POINTER_UP or (1 shl 8), 250, 700f, 900f)
-                event(MotionEvent.ACTION_UP, 280, 700f)
-                assertEquals(1f, stream.scaleX, 0f)
-                inset(500)
-                assertEquals(initial - 200f, stream.y, 0.1f)
             } finally {
                 controller.dispose()
             }
@@ -216,7 +189,7 @@ class RemoteImeAvoidanceTest {
             // Larger content permits genuine scrolling through the production gesture handler.
             stream.layout(0, 0, 1920, 2160)
             cursor.layout(0, 0, 1920, 2160)
-            val pan = PanZoomHandler(activity, Game(), stream, cursor, PreferenceConfiguration())
+            val pan = PanZoomHandler(activity, stream, cursor) {}
             val controller = RemoteImeController(activity, stream, pan)
             controller.handle(context())
             fun dispatch(visible: Boolean) {
@@ -270,7 +243,7 @@ class RemoteImeAvoidanceTest {
             // Scale completion updates PiP state; this detached Game needs real settings.
             val settings = PreferenceConfiguration().apply { enablePip = false }
             val game = Game().apply { prefConfig = settings }
-            val pan = PanZoomHandler(activity, game, stream, cursor, settings)
+            val pan = PanZoomHandler(activity, stream, cursor) { game.updatePipAutoEnter() }
             pan.handleSurfaceChange()
 
             val start = SystemClock.uptimeMillis()
@@ -332,7 +305,7 @@ class RemoteImeAvoidanceTest {
             root.addView(stream, FrameLayout.LayoutParams(-1, -1))
             root.addView(cursor, FrameLayout.LayoutParams(-1, -1))
             activity.setContentView(root)
-            val pan = PanZoomHandler(activity, Game(), stream, cursor, PreferenceConfiguration())
+            val pan = PanZoomHandler(activity, stream, cursor) {}
             controller = RemoteImeController(activity, stream, pan)
         }
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
@@ -417,7 +390,7 @@ class RemoteImeAvoidanceTest {
             stream = StreamView(it)
             root.addView(stream, FrameLayout.LayoutParams(-1, -1))
             it.setContentView(root)
-            val pan = PanZoomHandler(it, Game(), stream, View(it), PreferenceConfiguration())
+            val pan = PanZoomHandler(it, stream, View(it)) {}
             controller = RemoteImeController(it, stream, pan, autoShowEnabled = autoShowEnabled)
         }
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()

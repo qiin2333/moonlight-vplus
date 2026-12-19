@@ -65,7 +65,6 @@
     <string name="summary_checkbox_multi_controller">Bu seçeneğin işaretinin kaldırılması bir oyun kumandasının her zaman mevcut olmasını zorlar</string>
     <string name="title_seekbar_deadzone">Analog çubuk ölü bölgesini ayarlama</string>
     <string name="summary_checkbox_xb1_driver">Yerel Xbox oyun kumandası desteği olmayan cihazlar için yerleşik USB sürücüsünü etkinleştirir</string>
-    <string name="title_checkbox_mouse_emulation">Oyun kumandası üzerinden fare emülasyonu</string>
     <string name="title_checkbox_mouse_nav_buttons">Geri ve ileri fare düğmelerini etkinleştirme</string>
     <string name="category_on_screen_controls_settings">Ekran Kontrolleri Ayarları</string>
     <string name="title_checkbox_show_onscreen_controls">Ekran kontrollerini göster</string>
@@ -91,9 +90,6 @@
     <string name="lost_connection">Bilgisayar ile bağlantı kesildi</string>
     <string name="help">Yardım</string>
     <string name="delete_pc_msg">Bu bilgisayarı silmek istediğinizden emin misiniz\?</string>
-    <string name="slow_connection_msg">Bilgisayara yavaş bağlantı
-\nBit hızınızı düşürün</string>
-    <string name="poor_connection_msg">Bilgisayar ile zayıf bağlantı</string>
     <string name="perf_overlay_streamdetails">Video akışı: %1$s %2$.2f FPS</string>
     <string name="perf_overlay_decoder">Kod çözücü: %1$s</string>
     <string name="perf_overlay_incomingfps">Ağdan gelen kare hızı: %1$.2f FPS</string>
@@ -143,7 +139,6 @@
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">Xbox 360/One USB oyun kumandası sürücüsü</string>
     <string name="title_checkbox_usb_bind_all">Yerel Xbox oyun kumandası desteğini geçersiz kılma</string>
-    <string name="summary_checkbox_mouse_emulation">Başlat düğmesine uzun süre basmak oyun kumandasını fare moduna geçirir</string>
     <string name="summary_checkbox_mouse_nav_buttons">Bu seçeneği etkinleştirmek bazı hatalı cihazlarda sağ tıklamayı bozabilir</string>
     <string name="title_checkbox_flip_face_buttons">Yüz düğmelerini çevirme</string>
     <string name="title_checkbox_absolute_mouse_mode">Uzak masaüstü fare modu</string>
@@ -151,9 +146,6 @@
     <string name="message_decoding_error">Moonlight, bu cihazın video kod çözücüsü ile uyumsuzluk nedeniyle çöktü. GeForce Experience\'ın bilgisayarınızdaki en son sürüme güncellendiğinden emin olun. Çökmeler devam ederse akış ayarlarını değiştirmeyi deneyin.</string>
     <string name="conn_hardware_latency">Ortalama donanım kod çözme gecikmesi:</string>
     <string name="title_decoding_reset">Video Ayarlarını Sıfırla</string>
-    <string name="searching_pc">GameStream\'in çalıştığı bilgisayarlar aranıyor...
-\n
-\n GeForce Experience SHIELD ayarlarında GameStream\'in etkinleştirildiğinden emin olun.</string>
     <string name="applist_connect_msg">Bilgisayara bağlanıyor…</string>
     <string name="no">Hayır</string>
     <string name="perf_overlay_netlatency">Ortalama ağ gecikmesi: %1$d ms (varyans: %2$d ms)</string>
@@ -169,7 +161,7 @@
     <string name="title_checkbox_stretch_video">Videoyu tam ekrana genişlet</string>
     <string name="summary_checkbox_usb_bind_all">Yerel Xbox oyun kumandası desteği mevcut olsa bile desteklenen tüm oyun kumandaları için Moonlight\'ın USB sürücüsünü kullan</string>
     <string name="summary_checkbox_flip_face_buttons">Oyun kumandaları ve ekran kontrolleri için A/B ve X/Y yüz düğmelerini değiştirir</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Bu fare hızlandırmanın uzak masaüstü kullanımı için daha doğal davranmasını sağlayabilir, ancak birçok oyunla uyumsuzdur.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Açık: fare daha doğrudan. Kamerayı yönlendiren oyunlarda kapatın. Kısayol: Ctrl+Alt+Shift+M</string>
     <string name="title_screen_combination_mode">Ekran birleşimi</string>
     <string name="summary_screen_combination_mode">Foundation Sunshine ekran denetimi</string>
     <string name="screen_combination_mode_dialog_subtitle">Foundation Sunshine ekran denetimi için geçerlidir</string>
@@ -276,11 +268,9 @@
     <string name="special_key_action_list">Liste görünümü</string>
     <string name="special_key_action_add">Ekle</string>
     <string name="special_key_action_delete">Sil</string>
-    <string name="special_key_action_reorder">Sırala</string>
     <string name="special_key_action_done">Tamam</string>
     <string name="special_key_action_import">İçe aktar</string>
     <string name="special_key_action_share">Paylaş</string>
-    <string name="special_key_reorder_hint">Sıralamak için basılı tutun ve sürükleyin. Gamepad: A al, yön tuşları taşı, A bırak, B iptal</string>
     <string name="special_key_reorder_picked_hint">Alındı: bırakmak için A, iptal için B</string>
     <string name="special_key_empty_hint">Henüz özel tuş yok. Oluşturmak için Ekle\'ye dokunun.</string>
     <string name="dialog_title_edit_custom_key">Özel tuşu düzenle</string>
@@ -292,8 +282,6 @@
     <string name="special_key_import_paste_hint">İçe aktarma metnini buraya yapıştırın</string>
     <string name="special_key_import_preview_title">İçe aktarma önizlemesi</string>
     <string name="special_key_import_preview_count">%1$d tuş</string>
-    <string name="special_key_import_choose_strategy">İçe aktarma modunu seç…</string>
-    <string name="special_key_import_strategy_title">İçe aktarma modu</string>
     <string name="special_key_import_merge">Birleştir</string>
     <string name="special_key_import_merge_description">Mevcut tuşları korur, yalnızca yenileri ekler</string>
     <string name="special_key_import_update">Aynı olanları güncelle</string>
@@ -304,7 +292,6 @@
     <string name="special_key_import_replace_description">Mevcut tuşları siler ve bu paketi içe aktarır (geri alınamaz)</string>
     <string name="special_key_import_replace_confirm_title">Tüm tuşlar değiştirilsin mi?</string>
     <string name="special_key_import_replace_confirm">Mevcut tüm özel tuşları değiştirir</string>
-    <string name="special_key_import_success">%1$d tuş içe aktarıldı</string>
     <string name="special_key_import_invalid">İçe aktarma içeriği geçersiz</string>
     <string name="special_key_import_invalid_empty">İçe aktarma içeriği boş</string>
     <string name="special_key_import_invalid_json">İçe aktarma içeriğinin biçimi bozuk</string>
@@ -316,8 +303,6 @@
     <string name="special_key_import_invalid_keys">Her tuş 1-8 kod gerektirir</string>
     <string name="special_key_import_invalid_keycode">Geçersiz tuş kodu</string>
     <string name="special_key_import_invalid_qr">QR kodu geçersiz veya bozuk</string>
-    <string name="special_key_share_title">Özel tuşları paylaş</string>
-    <string name="special_key_share_all">Tümünü paylaş</string>
     <string name="special_key_share_selected">Seçilenleri paylaş</string>
     <string name="special_key_share_qr_title">Özel tuşlar QR kodu</string>
     <string name="special_key_share_qr_too_large">İçerik QR için çok büyük; içe aktarma metni kopyalandı</string>
@@ -344,4 +329,17 @@
     <string name="special_key_import_result">%1$d eklendi, %2$d güncellendi</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">Hızlı başlat: %1$s</string>
+    <string name="absolute_mouse_lock">Gelişmiş yerel fare yakalama</string>
+    <string name="absolute_mouse_lock_summary">Fare geri hareketini veya bildirim çubuğunu tetiklemez. Ctrl+Alt+Shift+L kilidi açıp kapatır.</string>
+    <string name="absolute_mouse_lock_failed">Fare kilitlenemedi. Sistem işaretçisi kullanılıyor.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Çoklu parmak klavye kısayolu</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Android ekran klavyesini göstermek veya gizlemek için akışa aynı anda birkaç parmakla dokunun. Doğrudan dokunma ve dokunmatik yüzey modlarında çalışır.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Klavye hareketi parmak sayısı</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Gelişmiş dokunma modunda gereken en az eşzamanlı parmak sayısı. Uyumluluk dokunma ve dokunmatik yüzey modları her zaman üç veya daha fazla parmak kullanır.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Açık: fare daha doğrudan. Kamerayı yönlendiren oyunlarda kapatın. Kısayol: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Oluşturan: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Üç parmakla kaydırma ve yakınlaştırma</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Üç parmak kaydırma/yakınlaştırma kapalı</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Üç parmak kaydırma/yakınlaştırma açık</string>
+    <string name="game_menu_pan_zoom_reset">Kaydırmayı ve yakınlaştırmayı sıfırla</string>
 </resources>

@@ -60,9 +60,6 @@
     <string name="conn_terminated_msg">La connessione è stata interrotta</string>
     <!-- General strings -->
     <string name="ip_hint">Indirizzo IP del PC</string>
-    <string name="searching_pc">Ricerca di PC nella rete locale…
-\n
-\n Assicurati che Sunshine sia avviato o che GameStream sia abilitato nelle impostazioni SHIELD di GeForce Experience.</string>
     <string name="yes">Sì</string>
     <string name="no">No</string>
     <string name="lost_connection">Connessione con il PC persa</string>
@@ -109,8 +106,6 @@
     <string name="summary_checkbox_xb1_driver">Abilita un driver USB integrato per dispositivi senza supporto al controller Xbox nativo</string>
     <string name="title_checkbox_usb_bind_all">Sovrascrivi il supporto ai controller su Android</string>
     <string name="summary_checkbox_usb_bind_all">Forza i driver USB di Moonlight di assumere il controllo su tutti i controller Xbox supportati</string>
-    <string name="title_checkbox_mouse_emulation">Emulazione del mouse tramite controller</string>
-    <string name="summary_checkbox_mouse_emulation">Tenendo premuto il pulsante Start, il controller passerà alla modalità mouse</string>
     <string name="category_on_screen_controls_settings">Impostazioni dei controlli a schermo</string>
     <string name="title_checkbox_show_onscreen_controls">Mostra controlli a schermo</string>
     <string name="summary_checkbox_show_onscreen_controls">Mostra l\'overlay virtuale del controller su schermo</string>
@@ -149,9 +144,6 @@
     <string name="pcview_menu_test_network">Controlla la Connessione di Rete</string>
     <string name="title_details">Dettagli</string>
     <string name="delete_pc_msg">Sei sicuro di voler rimuovere questo PC\?</string>
-    <string name="slow_connection_msg">Connessione lenta al PC
-\nRidurre il bitrate</string>
-    <string name="poor_connection_msg">Connessione al PC di bassa qualità</string>
     <string name="applist_menu_hide_app">Nascondi App</string>
     <string name="applist_menu_scut">Crea Collegamento</string>
     <string name="applist_menu_tv_channel">Aggiungi al Canale</string>
@@ -170,7 +162,6 @@
     <string name="nettest_text_success">La tua rete non sembra bloccare Moonlight. Se hai ancora problemi di connessione, controlla le impostazioni del firewall del PC.
 \n
 \nSe stai cercando di trasmettere via Internet, installa il Moonlight Internet Hosting Tool sul tuo PC ed avvia il Test per la trasmissione via Internet incluso per controllare la connessione ad Internet del tuo PC.</string>
-    <string name="title_checkbox_vibrate_osc">Abilita vibrazione</string>
     <string name="title_audio_config_list">Configurazione suono surround</string>
     <string name="title_checkbox_touchscreen_trackpad">Usa lo schermo touch come un trackpad</string>
     <string name="summary_audio_config_list">Abilita il sourround 5.1 o 7.1 per sistemi home-theater</string>
@@ -192,7 +183,6 @@
     <string name="summary_checkbox_mouse_nav_buttons">Abilitare questa opzione può far smettere di funzionare il click destro su alcuni dispositivi</string>
     <string name="title_checkbox_flip_face_buttons">Inverti i bottoni frontali</string>
     <string name="summary_checkbox_flip_face_buttons">Inverte i bottoni A/B e X/Y sui controller e sui controlli a schermo</string>
-    <string name="summary_checkbox_vibrate_osc">Fa vibrare il tuo dispositivo per emulare la vibrazione con i controlli a schermo</string>
     <string name="resolution_360p">360p</string>
     <string name="resolution_480p">480p</string>
     <string name="resolution_720p">720p</string>
@@ -236,7 +226,7 @@
     <string name="pacing_balanced_alt">Limita gli FPS in uscita (fino alla frequenza di aggiornamento)</string>
     <string name="summary_seekbar_deadzone">Nota: Alcuni giochi possono imporre una deadzone più grande di quella che Moonlight è configurato per utilizzare.</string>
     <string name="title_checkbox_absolute_mouse_mode">Modalità mouse desktop remoto</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Questo può rendere l\'accelerazione del mouse più naturale per l\'utilizzo del desktop remoto, ma è incompatibile con molti giochi.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Attivo: il mouse è più diretto. Disattivalo nei giochi che controllano la visuale. Scorciatoia: Ctrl+Alt+Shift+M</string>
     <string name="summary_setup_guide">Visualizza le istruzioni su come configurare il tuo PC da gaming per lo streaming</string>
     <string name="title_troubleshooting">Guida alla risoluzione dei problemi</string>
     <string name="title_privacy_policy">Informativa sulla privacy</string>
@@ -370,11 +360,9 @@
     <string name="special_key_action_list">Vista elenco</string>
     <string name="special_key_action_add">Aggiungi</string>
     <string name="special_key_action_delete">Elimina</string>
-    <string name="special_key_action_reorder">Riordina</string>
     <string name="special_key_action_done">Fatto</string>
     <string name="special_key_action_import">Importa</string>
     <string name="special_key_action_share">Condividi</string>
-    <string name="special_key_reorder_hint">Tieni premuto e trascina per riordinare. Gamepad: A per selezionare, croce direzionale per spostare, A per rilasciare, B per annullare</string>
     <string name="special_key_reorder_picked_hint">Selezionato: premi A per rilasciare, B per annullare</string>
     <string name="special_key_empty_hint">Nessun tasto speciale. Tocca Aggiungi per crearne uno.</string>
     <string name="dialog_title_edit_custom_key">Modifica tasto speciale</string>
@@ -386,8 +374,6 @@
     <string name="special_key_import_paste_hint">Incolla qui il testo da importare</string>
     <string name="special_key_import_preview_title">Anteprima importazione</string>
     <string name="special_key_import_preview_count">%1$d tasti</string>
-    <string name="special_key_import_choose_strategy">Scegli modalità di importazione…</string>
-    <string name="special_key_import_strategy_title">Modalità di importazione</string>
     <string name="special_key_import_merge">Unisci</string>
     <string name="special_key_import_merge_description">Mantiene i tasti esistenti e aggiunge solo i nuovi</string>
     <string name="special_key_import_update">Aggiorna corrispondenti</string>
@@ -398,7 +384,6 @@
     <string name="special_key_import_replace_description">Cancella i tasti esistenti e importa questo pacchetto (irreversibile)</string>
     <string name="special_key_import_replace_confirm_title">Sostituire tutti i tasti?</string>
     <string name="special_key_import_replace_confirm">Sostituisce tutti i tasti speciali esistenti</string>
-    <string name="special_key_import_success">Importati %1$d tasti</string>
     <string name="special_key_import_invalid">Contenuto di importazione non valido</string>
     <string name="special_key_import_invalid_empty">Il contenuto di importazione è vuoto</string>
     <string name="special_key_import_invalid_json">Contenuto di importazione non valido</string>
@@ -410,8 +395,6 @@
     <string name="special_key_import_invalid_keys">Ogni tasto richiede da 1 a 8 codici</string>
     <string name="special_key_import_invalid_keycode">Codice tasto non valido</string>
     <string name="special_key_import_invalid_qr">Codice QR non valido o corrotto</string>
-    <string name="special_key_share_title">Condividi tasti speciali</string>
-    <string name="special_key_share_all">Condividi tutto</string>
     <string name="special_key_share_selected">Condividi selezione</string>
     <string name="special_key_share_qr_title">Codice QR dei tasti speciali</string>
     <string name="special_key_share_qr_too_large">Contenuto troppo grande per un QR; testo di importazione copiato</string>
@@ -437,4 +420,17 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d aggiunti, %2$d aggiornati</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Cattura locale del mouse migliorata</string>
+    <string name="absolute_mouse_lock_summary">Il mouse non attiva il gesto indietro né la barra delle notifiche. Ctrl+Alt+Shift+L alterna il blocco.</string>
+    <string name="absolute_mouse_lock_failed">Impossibile catturare il mouse. Verrà usato il puntatore di sistema.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Scorciatoia tastiera multi-dito</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Tocca contemporaneamente con più dita sullo streaming per mostrare o nascondere la tastiera su schermo Android. Funziona in modalità tocco diretto e touchpad.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Numero di dita per il gesto tastiera</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Numero minimo di dita simultanee in modalità tocco avanzato. Le modalità tocco compatibile e touchpad usano sempre tre o più dita.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Attivo: il mouse è più diretto. Disattivalo nei giochi che controllano la visuale. Scorciatoia: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Autore: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Sposta e ingrandisci con tre dita</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Spostamento/zoom con tre dita disattivato</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Spostamento/zoom con tre dita attivato</string>
+    <string name="game_menu_pan_zoom_reset">Reimposta spostamento e zoom</string>
 </resources>

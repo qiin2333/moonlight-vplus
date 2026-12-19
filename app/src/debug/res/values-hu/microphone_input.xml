@@ -7,8 +7,6 @@
     <string name="mic_input_bluetooth_permission">Bluetooth-mikrofon (engedély szükséges)</string>
     <string name="mic_input_usb">USB-mikrofon</string>
     <string name="mic_input_microphone">Mikrofon</string>
-    <string name="mic_input_named_device" translatable="false">%1$s · %2$s</string>
-    <string name="mic_input_numbered_device" translatable="false">%1$s (%2$d)</string>
     <string name="mic_input_active">Felvétel innen: %1$s</string>
     <string name="mic_input_unavailable">A kiválasztott eszköz nem érhető el.</string>
     <string name="mic_input_route_pending">Várakozás a hangbemeneti útvonalra</string>

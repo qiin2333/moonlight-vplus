@@ -10,6 +10,7 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.PointerIcon
 import android.view.View
+import com.limelight.LimeLog
 
 @TargetApi(Build.VERSION_CODES.O)
 open class AndroidNativePointerCaptureProvider(
@@ -52,11 +53,16 @@ open class AndroidNativePointerCaptureProvider(
     }
 
     override fun hideCursor() {
-        super.hideCursor()
-        inputManager.registerInputDeviceListener(this, null)
-        if (hasCaptureCompatibleInputDevice()) {
+        prepareCapture()
+        if (hasCaptureCompatibleInputDevice() && targetView.hasWindowFocus()) {
             targetView.requestPointerCapture()
         }
+    }
+
+    /** Prepare native capture without requesting it on this provider's default target. */
+    protected fun prepareCapture() {
+        super.hideCursor()
+        inputManager.registerInputDeviceListener(this, null)
     }
 
     override fun onWindowFocusChanged(focusActive: Boolean) {
@@ -81,25 +87,28 @@ open class AndroidNativePointerCaptureProvider(
             (eventSource == InputDevice.SOURCE_TOUCHPAD && targetView.hasPointerCapture())
     }
 
-    override fun getRelativeAxisX(event: MotionEvent): Float {
-        val axis = if (event.source == InputDevice.SOURCE_MOUSE_RELATIVE)
-            MotionEvent.AXIS_X else MotionEvent.AXIS_RELATIVE_X
-        var x = event.getAxisValue(axis)
+    private fun relativeAxisX(event: MotionEvent) =
+        if (event.source == InputDevice.SOURCE_MOUSE_RELATIVE) MotionEvent.AXIS_X else MotionEvent.AXIS_RELATIVE_X
+
+    private fun relativeAxisY(event: MotionEvent) =
+        if (event.source == InputDevice.SOURCE_MOUSE_RELATIVE) MotionEvent.AXIS_Y else MotionEvent.AXIS_RELATIVE_Y
+
+    override fun getRelativeAxisSamples(event: MotionEvent): List<Pair<Float, Float>> {
+        val axisX = relativeAxisX(event)
+        val axisY = relativeAxisY(event)
+        val samples = ArrayList<Pair<Float, Float>>(event.historySize + 1)
         for (i in 0 until event.historySize) {
-            x += event.getHistoricalAxisValue(axis, i)
+            samples.add(event.getHistoricalAxisValue(axisX, i) to event.getHistoricalAxisValue(axisY, i))
         }
-        return x
+        samples.add(event.getAxisValue(axisX) to event.getAxisValue(axisY))
+        return samples
     }
 
-    override fun getRelativeAxisY(event: MotionEvent): Float {
-        val axis = if (event.source == InputDevice.SOURCE_MOUSE_RELATIVE)
-            MotionEvent.AXIS_Y else MotionEvent.AXIS_RELATIVE_Y
-        var y = event.getAxisValue(axis)
-        for (i in 0 until event.historySize) {
-            y += event.getHistoricalAxisValue(axis, i)
-        }
-        return y
-    }
+    override fun getRelativeAxisX(event: MotionEvent): Float =
+        getRelativeAxisSamples(event).fold(0f) { sum, sample -> sum + sample.first }
+
+    override fun getRelativeAxisY(event: MotionEvent): Float =
+        getRelativeAxisSamples(event).fold(0f) { sum, sample -> sum + sample.second }
 
     override fun onInputDeviceAdded(deviceId: Int) {
         if (!targetView.hasPointerCapture() && hasCaptureCompatibleInputDevice()) {
@@ -132,45 +141,119 @@ class AndroidExternalPointerCaptureProvider(
 ) : AndroidNativePointerCaptureProvider(activity, captureHost) {
 
     private val captureTargets = listOf(targetView, externalStreamView)
+    private val captureHandler = Handler(Looper.getMainLooper())
+    private var recoveryAttempt = 0
+    private val captureRecovery = object : Runnable {
+        override fun run() {
+            if (!isCapturing || isCursorVisible) return
+
+            if (captureTargets.none { it.hasWindowFocus() } || !hasCaptureCompatibleInputDevice()) {
+                LimeLog.info("External mouse capture recovery paused; waiting for window focus or compatible input device; ${captureTargetState()}")
+                recoveryAttempt = 0
+                return
+            }
+
+            recoveryAttempt++
+            if (requestCaptureOnFocusedTargets("retry $recoveryAttempt")) {
+                recoveryAttempt = 0
+                return
+            }
+
+            if (recoveryAttempt >= MAX_CAPTURE_RECOVERY_ATTEMPTS) {
+                LimeLog.warning("External mouse capture recovery stopped after $recoveryAttempt attempts; ${captureTargetState()}")
+                recoveryAttempt = 0
+                return
+            }
+            captureHandler.postDelayed(this, CAPTURE_RETRY_DELAY_MS)
+        }
+    }
 
     private fun hasActivePointerCapture(): Boolean =
         captureTargets.any { it.hasPointerCapture() }
 
-    private fun requestCaptureOnFocusedTargets() {
-        val focusedTargets = captureTargets.filter { it.hasWindowFocus() }
-        val targets = focusedTargets.ifEmpty { listOf(targetView) }
+    private fun captureTargetState(): String = captureTargets.joinToString {
+        "${targetName(it)}(windowFocus=${it.hasWindowFocus()}, viewFocus=${it.hasFocus()}, captured=${it.hasPointerCapture()})"
+    }
 
-        targets.forEach { target ->
-            if (!target.hasPointerCapture() && hasCaptureCompatibleInputDevice()) {
-                target.requestFocus()
+    private fun targetName(view: View): String = when (view) {
+        externalStreamView -> "external"
+        else -> "activity"
+    }
+
+    private fun requestCaptureOnFocusedTargets(reason: String): Boolean {
+        if (!isCapturing || isCursorVisible) return false
+        val focusedTargets = captureTargets.filter { it.hasWindowFocus() }
+        if (focusedTargets.isEmpty()) {
+            LimeLog.info("External mouse capture waiting for a focused window ($reason); ${captureTargetState()}")
+            return false
+        }
+
+        if (focusedTargets.any { it.hasPointerCapture() }) {
+            LimeLog.info("External mouse capture active ($reason); ${captureTargetState()}")
+            captureHandler.removeCallbacks(captureRecovery)
+            return true
+        }
+
+        if (!hasCaptureCompatibleInputDevice()) {
+            LimeLog.info("External mouse capture has no compatible input device ($reason); ${captureTargetState()}")
+            return false
+        }
+
+        focusedTargets.forEach { target ->
+            if (!target.hasPointerCapture()) {
                 target.requestPointerCapture()
             }
         }
+        LimeLog.info("External mouse capture requested ($reason); ${captureTargetState()}")
+        return false
+    }
+
+    private fun scheduleCaptureRecovery(reason: String, resetAttempts: Boolean = false) {
+        if (!isCapturing || isCursorVisible) return
+        if (resetAttempts) recoveryAttempt = 0
+        captureHandler.removeCallbacks(captureRecovery)
+        LimeLog.info("External mouse capture recovery scheduled ($reason); ${captureTargetState()}")
+        captureHandler.postDelayed(captureRecovery, CAPTURE_RETRY_DELAY_MS)
     }
 
     override fun showCursor() {
+        captureHandler.removeCallbacks(captureRecovery)
+        recoveryAttempt = 0
         super.showCursor()
         externalStreamView.releasePointerCapture()
         externalStreamView.pointerIcon = null
+        LimeLog.info("External mouse capture disabled; ${captureTargetState()}")
+    }
+
+    override fun destroy() {
+        captureHandler.removeCallbacks(captureRecovery)
+        recoveryAttempt = 0
+        disableCapture()
+        super.destroy()
     }
 
     override fun hideCursor() {
-        super.hideCursor()
+        prepareCapture()
         externalStreamView.pointerIcon = PointerIcon.getSystemIcon(
             externalStreamView.context,
             PointerIcon.TYPE_NULL
         )
-        requestCaptureOnFocusedTargets()
+        recoveryAttempt = 0
+        requestCaptureOnFocusedTargets("capture enabled")
+        scheduleCaptureRecovery("capture enabled")
     }
 
     override fun onWindowFocusChanged(focusActive: Boolean) {
-        if (!focusActive || !isCapturing || isCursorVisible) return
-
-        Handler(Looper.getMainLooper()).postDelayed({
-            if (isCapturing && !isCursorVisible && hasCaptureCompatibleInputDevice()) {
-                requestCaptureOnFocusedTargets()
-            }
-        }, CAPTURE_RETRY_DELAY_MS)
+        LimeLog.info("External mouse capture window focus changed: active=$focusActive; ${captureTargetState()}")
+        if (focusActive) {
+            scheduleCaptureRecovery("window focus regained", resetAttempts = true)
+        } else if (captureTargets.none { it.hasWindowFocus() }) {
+            captureHandler.removeCallbacks(captureRecovery)
+            recoveryAttempt = 0
+        } else {
+            LimeLog.info("External mouse capture focus lost on one target; ${captureTargetState()}")
+            scheduleCaptureRecovery("focus lost on one target", resetAttempts = true)
+        }
     }
 
     override fun isCapturingActive(): Boolean =
@@ -184,7 +267,8 @@ class AndroidExternalPointerCaptureProvider(
 
     override fun onInputDeviceAdded(deviceId: Int) {
         if (!hasActivePointerCapture() && hasCaptureCompatibleInputDevice()) {
-            requestCaptureOnFocusedTargets()
+            requestCaptureOnFocusedTargets("input device added")
+            scheduleCaptureRecovery("input device added", resetAttempts = true)
         }
     }
 
@@ -195,6 +279,7 @@ class AndroidExternalPointerCaptureProvider(
     }
 
     private companion object {
-        private const val CAPTURE_RETRY_DELAY_MS = 500L
+        private const val CAPTURE_RETRY_DELAY_MS = 250L
+        private const val MAX_CAPTURE_RECOVERY_ATTEMPTS = 12
     }
 }

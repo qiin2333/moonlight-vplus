@@ -7,8 +7,6 @@
     <string name="mic_input_bluetooth_permission">Microfono Bluetooth (autorizzazione richiesta)</string>
     <string name="mic_input_usb">Microfono USB</string>
     <string name="mic_input_microphone">Microfono</string>
-    <string name="mic_input_named_device" translatable="false">%1$s · %2$s</string>
-    <string name="mic_input_numbered_device" translatable="false">%1$s (%2$d)</string>
     <string name="mic_input_active">Registrazione da: %1$s</string>
     <string name="mic_input_unavailable">Il dispositivo selezionato non è disponibile.</string>
     <string name="mic_input_route_pending">In attesa del percorso di ingresso audio</string>

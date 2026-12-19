@@ -76,17 +76,12 @@
     <string name="conn_terminated_msg">La connexion a été interrompue.</string>
     <!-- General strings -->
     <string name="ip_hint">Adresse IP du PC hôte</string>
-    <string name="searching_pc">Recherche de PC hôtes sur votre réseau local…
-\n
-\n Assurez-vous que Sunshine est en cours d\'execution ou que GameStream est activé dans les paramètres GeForce Experience SHIELD.</string>
     <string name="yes">Oui</string>
     <string name="no">Non</string>
     <string name="lost_connection">Connexion perdue avec le PC</string>
     <string name="title_details">Détails</string>
     <string name="help">Aide</string>
     <string name="delete_pc_msg">Êtes-vous sûr de vouloir supprimer ce PC \?</string>
-    <string name="slow_connection_msg">Connexion lente au PC\nRéduisez votre débit</string>
-    <string name="poor_connection_msg">Mauvaise connexion au PC</string>
     <string name="perf_overlay_decoder">Décodeur : %1$s</string>
     <string name="perf_overlay_incomingfps">Fréquence d\'images entrantes du réseau : %1$.2f FPS</string>
     <string name="perf_overlay_renderingfps">Fréquence d\'images de rendu : %1$.2f FPS</string>
@@ -144,8 +139,6 @@
     <string name="summary_checkbox_xb1_driver">Active un pilote USB intégré pour les appareils qui ne prennent pas nativement en charge les manettes Xbox</string>
     <string name="title_checkbox_usb_bind_all">Remplacer le support natif des manettes Xbox</string>
     <string name="summary_checkbox_usb_bind_all">Utilise le pilote USB de Moonlight pour toutes les manettes prises en charge, même si l\'appareil supporte nativement celles-ci</string>
-    <string name="title_checkbox_mouse_emulation">Émuler la souris avec la manette</string>
-    <string name="summary_checkbox_mouse_emulation">Appuyez longuement sur le bouton Start pour faire basculer la manette en mode souris</string>
     <string name="title_checkbox_mouse_nav_buttons">Activer les boutons de la souris arrière et avant</string>
     <string name="summary_checkbox_mouse_nav_buttons">L\' activation de cette option peut casser le clic droit sur certains appareils bogués</string>
     <string name="title_checkbox_flip_face_buttons">Inverser les boutons en façade</string>
@@ -153,8 +146,6 @@
     <string name="category_on_screen_controls_settings">Paramètres des commandes à l\'écran</string>
     <string name="title_checkbox_show_onscreen_controls">Afficher les commandes à l\'écran</string>
     <string name="summary_checkbox_show_onscreen_controls">Affiche une manette virtuelle sur l\'écran tacile</string>
-    <string name="title_checkbox_vibrate_osc">Activer les vibrations</string>
-    <string name="summary_checkbox_vibrate_osc">Fait vibrer votre appareil pour émuler les vibrations des commandes à l\'écran</string>
     <string name="title_only_l3r3">Montrer seulement L3 et R3</string>
     <string name="summary_only_l3r3">Cacher tous les boutons sauf L3 et R3</string>
     <string name="title_reset_osc">Réinitialiser la disposition des commandes</string>
@@ -238,7 +229,7 @@
     <string name="pacing_balanced_alt">Limiter les FPS de sortie (jusqu’au taux de rafraîchissement)</string>
     <string name="title_checkbox_absolute_mouse_mode">Mode souris pour bureau à distance</string>
     <string name="summary_seekbar_deadzone">Remarque : Certains jeux peuvent imposer une zone morte plus grande que celle que Moonlight est configuré pour utiliser.</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Cela peut rendre l\'accélération de la souris plus naturelle pour l\'utilisation du bureau à distance, mais il est incompatible avec de nombreux jeux.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Activé : la souris est plus directe. Désactivez pour les jeux qui dirigent la caméra. Raccourci : Ctrl+Alt+Shift+M</string>
     <string name="title_checkbox_reduce_refresh_rate">Autoriser la réduction du taux de rafraîchissement</string>
     <string name="summary_checkbox_reduce_refresh_rate">Des taux de rafraîchissement d\'affichage plus bas peuvent économiser de l\'énergie au détriment d\'une latence vidéo plus importante</string>
     <string name="summary_checkbox_enable_audiofx">Permet aux effets audio de fonctionner lors du streaming, mais peut augmenter la latence</string>
@@ -263,9 +254,6 @@
     <string name="summary_checkbox_gamepad_motion_fallback">Utilise les capteurs de mouvement de votre appareil si la manette connéctée n\'en a pas, ou qu\'ils ne sont pas pris en charge par votre version d\'Android.
 \nRemarque : activer cette option peut faire apparaître votre manette côté hôte comme une manette PlayStation.</string>
     <string name="title_checkbox_gamepad_motion_fallback">Émuler les capteurs de mouvement de la manette</string>
-    <string name="title_analog_scrolling">Utiliser un stick analogique pour faire défiler</string>
-    <string name="summary_analog_scrolling">Séléctionner un stick analogique à utiliser pour faire défiler lors de l\'émulation de la souris</string>
-    <string name="analogscroll_none">Aucun (les deux sticks déplacent la souris)</string>
     <string name="analogscroll_right">Stick analogique droit</string>
     <string name="analogscroll_left">Stick analogique gauche</string>
     <string name="error_code_prefix">Code d\'erreur :</string>
@@ -376,11 +364,9 @@
     <string name="special_key_action_list">Vue liste</string>
     <string name="special_key_action_add">Ajouter</string>
     <string name="special_key_action_delete">Supprimer</string>
-    <string name="special_key_action_reorder">Réordonner</string>
     <string name="special_key_action_done">Terminé</string>
     <string name="special_key_action_import">Importer</string>
     <string name="special_key_action_share">Partager</string>
-    <string name="special_key_reorder_hint">Appui long et glisser pour réordonner. Manette : A pour saisir, croix directionnelle pour déplacer, A pour déposer, B pour annuler</string>
     <string name="special_key_reorder_picked_hint">Saisi : A pour déposer, B pour annuler</string>
     <string name="special_key_empty_hint">Aucune touche spéciale. Touchez Ajouter pour en créer une.</string>
     <string name="dialog_title_edit_custom_key">Modifier la touche spéciale</string>
@@ -392,8 +378,6 @@
     <string name="special_key_import_paste_hint">Collez ici le texte à importer</string>
     <string name="special_key_import_preview_title">Aperçu de l\'import</string>
     <string name="special_key_import_preview_count">%1$d touches</string>
-    <string name="special_key_import_choose_strategy">Choisir le mode d\'import…</string>
-    <string name="special_key_import_strategy_title">Mode d\'import</string>
     <string name="special_key_import_merge">Fusionner</string>
     <string name="special_key_import_merge_description">Conserver les touches existantes, ajouter uniquement les nouvelles</string>
     <string name="special_key_import_update">Mettre à jour les identiques</string>
@@ -404,7 +388,6 @@
     <string name="special_key_import_replace_description">Effacer les touches existantes et importer ce pack (irréversible)</string>
     <string name="special_key_import_replace_confirm_title">Remplacer toutes les touches ?</string>
     <string name="special_key_import_replace_confirm">Remplacer toutes les touches spéciales existantes</string>
-    <string name="special_key_import_success">%1$d touches importées</string>
     <string name="special_key_import_invalid">Contenu d\'import invalide</string>
     <string name="special_key_import_invalid_empty">Le contenu d\'import est vide</string>
     <string name="special_key_import_invalid_json">Contenu d\'import mal formé</string>
@@ -416,8 +399,6 @@
     <string name="special_key_import_invalid_keys">Chaque touche nécessite 1 à 8 codes</string>
     <string name="special_key_import_invalid_keycode">Code de touche invalide</string>
     <string name="special_key_import_invalid_qr">QR code invalide ou corrompu</string>
-    <string name="special_key_share_title">Partager les touches spéciales</string>
-    <string name="special_key_share_all">Tout partager</string>
     <string name="special_key_share_selected">Partager la sélection</string>
     <string name="special_key_share_qr_title">QR code des touches spéciales</string>
     <string name="special_key_share_qr_too_large">Contenu trop grand pour un QR code ; texte d\'import copié</string>
@@ -443,4 +424,17 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d ajoutées, %2$d mises à jour</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Capture locale de la souris améliorée</string>
+    <string name="absolute_mouse_lock_summary">La souris ne déclenche ni le geste retour ni la barre de notification. Ctrl+Alt+Shift+L bascule le verrouillage.</string>
+    <string name="absolute_mouse_lock_failed">Impossible de capturer la souris. Le pointeur système est utilisé.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Raccourci clavier multi-doigts</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Appuyez simultanément avec plusieurs doigts sur le flux pour afficher ou masquer le clavier virtuel Android. Fonctionne en mode tactile direct et pavé tactile.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Nombre de doigts pour le geste clavier</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Nombre minimal de doigts simultanés en mode tactile amélioré. Les modes tactile compatible et pavé tactile utilisent toujours trois doigts ou plus.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Activé : la souris est plus directe. Désactivez pour les jeux qui dirigent la caméra. Raccourci : Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Auteur : %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Déplacer et zoomer à trois doigts</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Déplacement/zoom à trois doigts désactivé</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Déplacement/zoom à trois doigts activé</string>
+    <string name="game_menu_pan_zoom_reset">Réinitialiser le déplacement et le zoom</string>
 </resources>

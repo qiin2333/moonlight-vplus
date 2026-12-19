@@ -56,9 +56,6 @@
     <string name="conn_terminated_title">Conexão Encerrada</string>
     <string name="conn_terminated_msg">A conexão foi encerrada</string>
     <string name="ip_hint">Endereço de IP do PC GeForce</string>
-    <string name="searching_pc">Procurando por PCs a executar o GameStream...
-\n
-\nCertifique-se de que o GameStream esteja ativado nas configurações do SHIELD do GeForce Experience.</string>
     <string name="perf_overlay_renderingfps">Taxa de quadros renderizando: %1$.2f FPS</string>
     <string name="perf_overlay_netdrops">Quadros dropados pela rede: %1$.2f%%</string>
     <string name="perf_overlay_netlatency">Latência média da rede: %1$d ms (variação: %2$d ms)</string>
@@ -84,11 +81,9 @@
     <string name="summary_checkbox_xb1_driver">Ativa um driver USB integrado para aparelhos sem suporte nativo aos controles Xbox</string>
     <string name="title_checkbox_usb_bind_all">Substituir o suporte nativo ao gamepad do Xbox</string>
     <string name="summary_checkbox_usb_bind_all">Use o driver USB do Moonlight para todos os gamepads suportados, mesmo se houver suporte nativo ao controle Xbox</string>
-    <string name="title_checkbox_mouse_emulation">Emulação de rato pelo gamepad</string>
-    <string name="summary_checkbox_mouse_emulation">Segure o botão Start para mudar o gamepad ao modo de rato</string>
     <string name="summary_checkbox_flip_face_buttons">Inverte os botões A/B e X/Y dos gamepads e controles de ecrã</string>
     <string name="title_checkbox_absolute_mouse_mode">Modo de rato para área de trabalho remota</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Isso pode alterar a aceleração do rato para se comportar mais naturalmente para uso em desktop remoto, mas é incompatível com muitos jogos.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Ligado: o rato é mais direto. Desative em jogos que controlam a câmara. Atalho: Ctrl+Alt+Shift+M</string>
     <string name="category_on_screen_controls_settings">Configurações de Controles de Ecrã</string>
     <string name="title_checkbox_show_onscreen_controls">Mostrar controles no ecrã</string>
     <string name="summary_checkbox_show_onscreen_controls">Ativa o controle virtual no ecrã de toque</string>
@@ -142,9 +137,6 @@
     <string name="title_details">Detalhes</string>
     <string name="help">Ajuda</string>
     <string name="delete_pc_msg">Tem certeza de que deseja apagar este PC\?</string>
-    <string name="poor_connection_msg">Conexão ruim com o PC</string>
-    <string name="slow_connection_msg">Conexão lenta com o PC
-\nReduza sua taxa de bits</string>
     <string name="perf_overlay_streamdetails">Transmissão: %1$s %2$.2f FPS</string>
     <string name="perf_overlay_decoder">Decodificador: %1$s</string>
     <string name="perf_overlay_incomingfps">Taxa de quadros recebidos pela rede:: %1$.2f FPS</string>
@@ -182,8 +174,6 @@
     <string name="title_checkbox_touchscreen_trackpad">Usar o ecrã como um trackpad</string>
     <string name="summary_checkbox_touchscreen_trackpad">Se ativado, o ecrã sensível ao toque funciona como um trackpad. Se desativado, o ecrã controla diretamente o cursor do rato.</string>
     <string name="summary_checkbox_multi_controller">Desmarque esta opção para forçar o gamepad a estar sempre presente</string>
-    <string name="title_checkbox_vibrate_osc">Ativar vibração</string>
-    <string name="summary_checkbox_vibrate_osc">Vibra o seu aparelho para emular rumble nos controles de ecrã</string>
     <string name="title_only_l3r3">Mostrar somente L3 e R3</string>
     <string name="title_reset_osc">Limpar o layout salvo dos controles de ecrã</string>
     <string name="summary_reset_osc">Redefine todos os controles no ecrã para tamanho e posição padrão dele</string>
@@ -235,17 +225,13 @@
     <string name="resolution_480p">480p</string>
     <string name="resolution_720p">720p</string>
     <string name="summary_frame_pacing">Escolha como as imagens de vídeo são sincronizadas. O ritmo preciso pode usar as marcas temporais de apresentação do vídeo (PTS) e é recomendado para a maioria dos dispositivos.</string>
-    <string name="analogscroll_none">Nenhum (ambos os sticks movem o rato)</string>
     <string name="analogscroll_right">Stick analógico direito</string>
     <string name="analogscroll_left">Stick analógico esquerdo</string>
-    <string name="title_analog_scrolling">Usar um stick analógico para fazer scroll</string>
-    <string name="summary_analog_scrolling">Selecciona um stick analógico para fazer scroll quando a emulação de rato está ativada</string>
 
     <!-- Missing translations added -->
     <string name="no_app_found_for_streaming">Nenhuma app encontrada para streaming</string>
     <string name="error_interrupted">A operação foi interrompida</string>
     <string name="error_code_prefix">Código de erro:</string>
-    <string name="notification_icon">Ícone de notificação</string>
     <string name="copy_content">Copiar Conteúdo</string>
     <string name="copy_success">Conteúdo copiado para a área de transferência</string>
     <string name="copy_details">Copiar Detalhes</string>
@@ -332,9 +318,9 @@
     <string name="summary_seekbar_long_press_flat_region">Funciona para toda a tela. Aumente para maior região plana de pressão longa.</string>
     <string name="suffix_seekbar_flat_region_pixels">pixels</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Ativar alternância de teclado no modo de toque multiponto</string>
-    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">\t</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Toque na tela da transmissão com vários dedos ao mesmo tempo para mostrar ou ocultar o teclado na tela do Android. Funciona nos modos de toque direto e touchpad.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Dedos para tocar</string>
-    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Número mínimo de dedos para tocar para alternar o teclado na tela local no modo de toque multiponto.</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Número mínimo de dedos que devem tocar a tela ao mesmo tempo no modo de toque aprimorado. Nos modos de compatibilidade e touchpad, use três dedos ou mais.</string>
     <string name="suffix_seekbar_keyboard_toggle_fingers_native_touch"> </string>
     <string name="title_checkbox_enable_esc_menu">Permitir tecla personalizada para abrir menu de retorno</string>
     <string name="summary_checkbox_enable_esc_menu">Quando ativado, pressionar duas vezes a tecla selecionada abre o menu de retorno do stream</string>
@@ -342,7 +328,6 @@
     <string name="summary_list_esc_menu_key">Escolha qual tecla abrirá o menu de retorno quando pressionada duas vezes</string>
     
     <!-- Enhanced touch settings -->
-    <string name="category_enhanced_touch_settings">Toque multiponto aprimorado</string>
     <string name="title_checkbox_enable_enhanced_touch">Ativar toque aprimorado</string>
     <string name="summary_checkbox_enable_enhanced_touch">\t</string>
     <string name="title_checkbox_enhanced_touch_on_which_side">Inverter zona de toque aprimorado</string>
@@ -529,10 +514,8 @@
     <string name="game_menu_touch_mode_enhanced_summary">Toque diretamente no ecrã do anfitrião; suporta multitoque</string>
     <string name="game_menu_touch_mode_classic_summary">A posição tocada controla diretamente o rato</string>
     <string name="game_menu_touch_mode_trackpad_summary">Deslize como num touchpad; usa o cursor compatível do anfitrião por predefinição</string>
-    <string name="title_local_cursor_rendering">Cursor local de baixa latência</string>
     <string name="summary_local_cursor_rendering">Segue apenas este touchpad; desative-o ao usar o rato do anfitrião ou o Steam Input, ou ao jogar jogos FPS.</string>
     <string name="game_menu_touch_mode_native_mouse_summary">Para ratos Bluetooth, USB e touchpads de teclado</string>
-    <string name="game_menu_current_selection">Atual: %1$s</string>
     <string name="game_menu_trackpad_double_click_drag">Toque duas vezes e mantenha para arrastar</string>
     <string name="game_menu_trackpad_tap_behavior">Toque com um dedo</string>
     <string name="game_menu_option_enabled">Ativado</string>
@@ -541,10 +524,6 @@
     <string name="toast_local_cursor_fallback">A usar um modo de cursor compatível para este anfitrião</string>
     <string name="toast_local_cursor_enabled">Cursor local de baixa latência ativado</string>
     <string name="toast_local_cursor_disabled">Cursor local de baixa latência desativado</string>
-    <string name="toast_touch_mode_enhanced_on">Toque multiponto aprimorado ativado</string>
-    <string name="toast_touch_mode_classic_on">Modo de rato clássico ativado</string>
-    <string name="toast_touch_mode_trackpad_on">Modo trackpad ativado</string>
-    <string name="toast_touch_mode_native_mouse_on">Ponteiro de rato nativo ativado</string>
     
     <!-- Mouse mode preset -->
     <string name="title_list_native_mouse_mode_preset">Predefinição do método de controle</string>
@@ -556,8 +535,6 @@
     <string name="toast_preset_applied">Predefinição aplicada: %s</string>
     
     <!-- Custom special keys -->
-    <string name="game_menu_add_custom_key">Adicionar botão personalizado</string>
-    <string name="game_menu_delete_custom_key">Excluir botão personalizado</string>
     <string name="dialog_title_add_custom_key">Adicionar botões personalizados</string>
     <string name="dialog_hint_key_name">Nome da tecla (ex: Ctrl+Shift+Esc)</string>
     <string name="dialog_hint_key_codes">Códigos de tecla (ex: 0x11, 0x10, 0x1B)</string>
@@ -568,13 +545,10 @@
     <string name="dialog_title_select_keys_to_delete">Selecione o botão para excluir</string>
     <string name="dialog_button_delete">EXCLUIR</string>
     <string name="toast_name_and_codes_cannot_be_empty">Nome e código da tecla não podem estar vazios</string>
-    <string name="toast_key_code_format_error">Erro de formato, o código da tecla deve começar com \"0x\"</string>
     <string name="toast_custom_key_saved">Botão personalizado \'%s\' foi salvo</string>
     <string name="toast_save_failed">Falha ao salvar, verifique o formato</string>
     <string name="toast_no_custom_keys_to_delete">Não há teclas personalizadas que possam ser excluídas</string>
     <string name="toast_selected_keys_deleted">O botão selecionado foi excluído</string>
-    <string name="toast_delete_failed">Falha na exclusão</string>
-    <string name="toast_load_key_list_failed">Falha ao carregar lista de botões</string>
     <string name="toast_load_custom_keys_corrupted">Falha ao carregar botão personalizado</string>
     
     <!-- Gyro -->
@@ -582,7 +556,6 @@
     <string name="gyro_invert_x_axis">Inverter X</string>
     <string name="gyro_invert_y_axis">Inverter Y</string>
     <string name="gyro_sensitivity">Sensibilidade</string>
-    <string name="gyro_sensitivity_format">Sensibilidade %.1fx</string>
     <string name="gyro_activation_always">Sempre ativo</string>
     
     <!-- Accessibility service -->
@@ -632,10 +605,7 @@
     <!-- PcView strings -->
     <string name="storage_permission_required">Permissão de armazenamento necessária para salvar imagens, conceda permissão nas configurações</string>
     <string name="downloading_image_please_wait">Re-baixando imagem, por favor aguarde...</string>
-    <string name="image_download_failed_retry">Falha no download da imagem, tente novamente</string>
-    <string name="image_download_failed_with_error">Falha no download da imagem: %1$s</string>
     <string name="image_not_loaded_please_retry">Imagem não carregada, tente novamente mais tarde</string>
-    <string name="image_invalid">Imagem inválida</string>
     <string name="image_saved_successfully">Imagem guardada com sucesso em: Pictures/vplus</string>
     <string name="image_save_failed_with_error">Falha ao guardar a imagem: %1$s</string>
     <string name="config_save_failed">Falha ao salvar configuração</string>
@@ -654,7 +624,6 @@
     <string name="daily_limit_reached">Limite diário atingido (5/5). Tente novamente amanhã!</string>
     <string name="refreshing_with_remaining">Atualizando... (%1$d restantes hoje)</string>
     <string name="background_refreshed_with_remaining">Fundo atualizado! (%1$d restantes hoje)</string>
-    <string name="refresh_failed_please_retry">Falha na atualização, tente novamente</string>
     <string name="refresh_failed_with_error">Falha na atualização: %1$s</string>
     <string name="game_menu_toggle_remote_mouse">Mostrar/Ocultar rato remoto</string>
     <string name="toast_remote_mouse_toast">Rato remoto exibido/oculto</string>
@@ -662,7 +631,6 @@
     <!-- Output Buffer Queue -->
     <string name="title_seekbar_output_buffer_queue_limit">Limite da fila de buffer de saída</string>
     <string name="summary_seekbar_output_buffer_queue_limit">O modo automático percebe pequenas variações no ritmo da transmissão e se adapta para manter a imagem fluida e os controles responsivos.\nUm limite fixo de 1 quadro pode causar instabilidade na reprodução em alguns dispositivos.</string>
-    <string name="suffix_seekbar_output_buffer_queue_limit">quadros</string>
     <string name="unpaired_devices_shown">Dispositivos não pareados exibidos</string>
     <string name="unpaired_devices_hidden">Dispositivos não pareados ocultos</string>
     <string name="new_unpaired_device_shown">Novo dispositivo não pareado detectado, exibindo dispositivos não pareados</string>
@@ -761,11 +729,9 @@
     <string name="special_key_action_list">Vista em lista</string>
     <string name="special_key_action_add">Adicionar</string>
     <string name="special_key_action_delete">Eliminar</string>
-    <string name="special_key_action_reorder">Reordenar</string>
     <string name="special_key_action_done">Concluído</string>
     <string name="special_key_action_import">Importar</string>
     <string name="special_key_action_share">Partilhar</string>
-    <string name="special_key_reorder_hint">Toque longo e arraste para reordenar. Comando: A para pegar, direções para mover, A para largar, B para cancelar</string>
     <string name="special_key_reorder_picked_hint">Pego: prima A para largar, B para cancelar</string>
     <string name="special_key_empty_hint">Ainda não há teclas especiais. Toque em Adicionar para criar uma.</string>
     <string name="dialog_title_edit_custom_key">Editar tecla especial</string>
@@ -777,8 +743,6 @@
     <string name="special_key_import_paste_hint">Cola aqui o texto de importação</string>
     <string name="special_key_import_preview_title">Pré-visualização</string>
     <string name="special_key_import_preview_count">%1$d teclas</string>
-    <string name="special_key_import_choose_strategy">Escolher modo de importação…</string>
-    <string name="special_key_import_strategy_title">Modo de importação</string>
     <string name="special_key_import_merge">Unir</string>
     <string name="special_key_import_merge_description">Mantém as teclas existentes e adiciona apenas as novas</string>
     <string name="special_key_import_update">Atualizar iguais</string>
@@ -789,7 +753,6 @@
     <string name="special_key_import_replace_description">Apaga as teclas existentes e importa este pacote (irreversível)</string>
     <string name="special_key_import_replace_confirm_title">Substituir todas as teclas?</string>
     <string name="special_key_import_replace_confirm">Substituir todas as teclas especiais existentes</string>
-    <string name="special_key_import_success">Importadas %1$d teclas</string>
     <string name="special_key_import_invalid">Conteúdo de importação inválido</string>
     <string name="special_key_import_invalid_empty">O conteúdo de importação está vazio</string>
     <string name="special_key_import_invalid_json">Conteúdo de importação malformado</string>
@@ -801,8 +764,6 @@
     <string name="special_key_import_invalid_keys">Cada tecla precisa de 1 a 8 códigos</string>
     <string name="special_key_import_invalid_keycode">Código de tecla inválido</string>
     <string name="special_key_import_invalid_qr">Código QR inválido ou danificado</string>
-    <string name="special_key_share_title">Partilhar teclas especiais</string>
-    <string name="special_key_share_all">Partilhar tudo</string>
     <string name="special_key_share_selected">Partilhar seleção</string>
     <string name="special_key_share_qr_title">Código QR das teclas especiais</string>
     <string name="special_key_share_qr_too_large">Conteúdo demasiado grande para um QR; texto de importação copiado</string>
@@ -829,4 +790,13 @@
     <string name="special_key_import_result">%1$d adicionadas, %2$d atualizadas</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">Início rápido: %1$s</string>
+    <string name="absolute_mouse_lock">Captura local do rato melhorada</string>
+    <string name="absolute_mouse_lock_summary">O rato não aciona o gesto de voltar nem a barra de notificações. Ctrl+Alt+Shift+L alterna o bloqueio.</string>
+    <string name="absolute_mouse_lock_failed">Não foi possível capturar o rato. Será usado o ponteiro do sistema.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Ligado: o rato é mais direto. Desative em jogos que controlam a câmara. Atalho: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Autor: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Mover e ampliar com três dedos</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Mover/ampliar com três dedos desativado</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Mover/ampliar com três dedos ativado</string>
+    <string name="game_menu_pan_zoom_reset">Repor deslocamento e zoom</string>
 </resources>

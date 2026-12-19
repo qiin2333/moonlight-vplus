@@ -1707,18 +1707,13 @@ class StreamSettings : ThemedAppCompatActivity() {
             }
         }
 
-        private fun updateHostCadencePreciseSyncVisibility(framePacingValue: String? = null) {
-            val hostCadencePref = findPreference<CheckBoxPreference>(
-                PreferenceConfiguration.ENABLE_HOST_CADENCE_PRECISE_SYNC_STRING
-            ) ?: return
+        private fun updateReduceRefreshRateVisibility() {
             val prefs = PreferenceManager.getDefaultSharedPreferences(requireActivity())
-            val selectedFramePacing = framePacingValue
-                ?: prefs.getString(
-                    PreferenceConfiguration.FRAME_PACING_PREF_STRING,
-                    PreferenceConfiguration.DEFAULT_FRAME_PACING
-                )
+            val selectedFramePacing = prefs.getString(
+                PreferenceConfiguration.FRAME_PACING_PREF_STRING,
+                PreferenceConfiguration.DEFAULT_FRAME_PACING
+            )
 
-            updateRuntimeVisibility(hostCadencePref, selectedFramePacing == "precise-sync")
             updateRuntimeVisibility(
                 findPreference("checkbox_reduce_refresh_rate"),
                 selectedFramePacing == "balanced",
@@ -3350,6 +3345,9 @@ class StreamSettings : ThemedAppCompatActivity() {
 
             // Hide remote desktop mouse mode on pre-Oreo (which doesn't have pointer capture)
             // and NVIDIA SHIELD devices (which support raw mouse input in pointer capture mode)
+            if (!PreferenceConfiguration.supportsDesktopMouseMode(requireContext()) || com.limelight.BuildConfig.ROOT_BUILD) {
+                findPreference<Preference>(PreferenceConfiguration.ABSOLUTE_MOUSE_LOCK_PREF_STRING)?.let { it.parent?.removePreference(it) }
+            }
             if (!PreferenceConfiguration.supportsDesktopMouseMode(requireContext())) {
                 findPreference<Preference>(PreferenceConfiguration.ABSOLUTE_MOUSE_MODE_PREF_STRING)?.let { it.parent?.removePreference(it) }
             }
@@ -4200,7 +4198,7 @@ class StreamSettings : ThemedAppCompatActivity() {
             if (changedKey == null ||
                 changedKey == PreferenceConfiguration.FRAME_PACING_PREF_STRING
             ) {
-                updateHostCadencePreciseSyncVisibility()
+                updateReduceRefreshRateVisibility()
             }
             if (changedKey == null ||
                 changedKey == PreferenceConfiguration.GAME_RUMBLE_MODE_PREF_STRING

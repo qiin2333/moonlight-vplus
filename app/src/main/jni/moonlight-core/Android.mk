@@ -57,6 +57,7 @@ LOCAL_SRC_FILES := moonlight-common-c/src/AudioStream.c \
                    moonlight-common-c/enet/protocol.c \
                    moonlight-common-c/enet/unix.c \
                    moonlight-common-c/enet/win32.c \
+                   frame_timelines.cpp \
                    simplejni.c \
                    callbacks.c \
                    usb_isochronous.c \

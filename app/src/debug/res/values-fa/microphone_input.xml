@@ -7,8 +7,6 @@
     <string name="mic_input_bluetooth_permission">میکروفون بلوتوث (نیازمند مجوز)</string>
     <string name="mic_input_usb">میکروفون USB</string>
     <string name="mic_input_microphone">میکروفون</string>
-    <string name="mic_input_named_device" translatable="false">%1$s · %2$s</string>
-    <string name="mic_input_numbered_device" translatable="false">%1$s (%2$d)</string>
     <string name="mic_input_active">ضبط از: %1$s</string>
     <string name="mic_input_unavailable">دستگاه انتخاب‌شده در دسترس نیست.</string>
     <string name="mic_input_route_pending">در انتظار مسیر ورودی صدا</string>

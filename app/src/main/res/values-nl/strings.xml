@@ -48,9 +48,6 @@
     <string name="conn_terminated_msg">De verbinding is beëindigd</string>
     <!-- General strings -->
     <string name="ip_hint">IP adres van GeForce PC</string>
-    <string name="searching_pc">Zoeken naar PCs met GeForce Experience actief…
-\n
-\n Controleer dat GameStream is ingeschakeld in de GeForce Experience SHIELD instellingen.</string>
     <string name="yes">Ja</string>
     <string name="no">Nee</string>
     <string name="lost_connection">Verbinding met PC verloren</string>
@@ -143,9 +140,6 @@
     <string name="no_video_received_error">Geen video ontvangen van de host.</string>
     <string name="no_frame_received_error">De kwaliteit van uw netwerkverbinding is niet goed. Verlaag de bitrate of gebruik een snellere verbinding.</string>
     <string name="check_ports_msg">Controleer uw firewall en port forwarding regels voor de poort(en):</string>
-    <string name="slow_connection_msg">Trage verbinding met PC
-\nVerlaag uw bitrate</string>
-    <string name="poor_connection_msg">Slechte verbinding met PC</string>
     <string name="applist_connect_msg">Verbinden met PC…</string>
     <string name="applist_menu_details">Details Bekijken</string>
     <string name="applist_menu_scut">Snelkoppeling Maken</string>
@@ -158,12 +152,8 @@
     <string name="category_input_settings">Invoerinstellingen</string>
     <string name="title_checkbox_touchscreen_trackpad">Gebruik het touchscreen als een trackpad</string>
     <string name="summary_osc_opacity">Maak de on-screen besturingselementen minder of meer transparant</string>
-    <string name="title_checkbox_mouse_emulation">Muis simulatie via gamepad</string>
-    <string name="summary_checkbox_mouse_emulation">De startknop lang indrukken zal de muis-modus activeren op uw gamepad</string>
     <string name="title_checkbox_mouse_nav_buttons">Vorige en volgende muisknoppen activeren</string>
     <string name="summary_checkbox_flip_face_buttons">Schakelt de face-knoppen A/B en X/Y om voor gamepads en voor on-screen besturing</string>
-    <string name="title_checkbox_vibrate_osc">Trillen inschakelen</string>
-    <string name="summary_checkbox_vibrate_osc">Trilt uw apparaat om gerommel te simuleren voor de on-screen besturing</string>
     <string name="summary_only_l3r3">Alle virtuele knoppen verbergen behalve L3 en R3</string>
     <string name="title_reset_osc">Opgeslagen on-screen layout wissen</string>
     <string name="dialog_title_reset_osc">Reset Layout</string>
@@ -305,11 +295,9 @@
     <string name="special_key_action_list">Lijstweergave</string>
     <string name="special_key_action_add">Toevoegen</string>
     <string name="special_key_action_delete">Verwijderen</string>
-    <string name="special_key_action_reorder">Sorteren</string>
     <string name="special_key_action_done">Klaar</string>
     <string name="special_key_action_import">Importeren</string>
     <string name="special_key_action_share">Delen</string>
-    <string name="special_key_reorder_hint">Houd ingedrukt en sleep om te sorteren. Gamepad: A pakken, pijltjes verplaatsen, A neerzetten, B annuleren</string>
     <string name="special_key_reorder_picked_hint">Vastgepakt: A om neer te zetten, B om te annuleren</string>
     <string name="special_key_empty_hint">Nog geen speciale toetsen. Tik op Toevoegen om er een te maken.</string>
     <string name="dialog_title_edit_custom_key">Speciale toets bewerken</string>
@@ -321,8 +309,6 @@
     <string name="special_key_import_paste_hint">Plak hier de importtekst</string>
     <string name="special_key_import_preview_title">Importvoorbeeld</string>
     <string name="special_key_import_preview_count">%1$d toetsen</string>
-    <string name="special_key_import_choose_strategy">Kies importmodus…</string>
-    <string name="special_key_import_strategy_title">Importmodus</string>
     <string name="special_key_import_merge">Samenvoegen</string>
     <string name="special_key_import_merge_description">Bestaande toetsen behouden, alleen nieuwe toevoegen</string>
     <string name="special_key_import_update">Identieke bijwerken</string>
@@ -333,7 +319,6 @@
     <string name="special_key_import_replace_description">Bestaande toetsen wissen en dit pakket importeren (onomkeerbaar)</string>
     <string name="special_key_import_replace_confirm_title">Alle toetsen vervangen?</string>
     <string name="special_key_import_replace_confirm">Alle bestaande speciale toetsen vervangen</string>
-    <string name="special_key_import_success">%1$d toetsen geïmporteerd</string>
     <string name="special_key_import_invalid">Ongeldige importinhoud</string>
     <string name="special_key_import_invalid_empty">De importinhoud is leeg</string>
     <string name="special_key_import_invalid_json">Importinhoud is onjuist geformatteerd</string>
@@ -345,8 +330,6 @@
     <string name="special_key_import_invalid_keys">Elke toets heeft 1-8 codes nodig</string>
     <string name="special_key_import_invalid_keycode">Ongeldige toetscode</string>
     <string name="special_key_import_invalid_qr">QR-code ongeldig of beschadigd</string>
-    <string name="special_key_share_title">Speciale toetsen delen</string>
-    <string name="special_key_share_all">Alles delen</string>
     <string name="special_key_share_selected">Selectie delen</string>
     <string name="special_key_share_qr_title">QR-code van speciale toetsen</string>
     <string name="special_key_share_qr_too_large">Inhoud te groot voor QR; importtekst gekopieerd</string>
@@ -372,4 +355,18 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d toegevoegd, %2$d bijgewerkt</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Verbeterde lokale muiscapture</string>
+    <string name="absolute_mouse_lock_summary">De muis activeert het terug-gebaren en het meldingspaneel niet. Ctrl+Alt+Shift+L schakelt het om.</string>
+    <string name="absolute_mouse_lock_failed">De muis kon niet worden vastgezet. De systeemaanwijzer wordt gebruikt.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Meervoudige vinger-toetsenbordsnelkoppeling</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Tik met meerdere vingers tegelijk op de stream om het Android-schermtoetsenbord weer te geven of te verbergen. Werkt in directe aanraak- en touchpadmodus.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Aantal vingers voor toetsenbordgebaar</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimum aantal gelijktijdige vingers in verbeterde aanraakmodus. Compatibele aanraak- en touchpadmodus gebruiken altijd drie of meer vingers.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Aan: de muis voelt directer. Zet het uit voor games die de camera besturen. Sneltoets: Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_external_mouse_desktop_summary">Aan: de muis voelt directer. Zet het uit voor games die de camera besturen. Sneltoets: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Auteur: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Pan en zoom met drie vingers</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Pan/zoom met drie vingers uitgeschakeld</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Pan/zoom met drie vingers ingeschakeld</string>
+    <string name="game_menu_pan_zoom_reset">Pan en zoom resetten</string>
 </resources>

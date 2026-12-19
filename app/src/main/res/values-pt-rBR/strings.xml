@@ -7,7 +7,6 @@
     <string name="pacing_experimental_low_latency">Latência ultrabaixa (experimental)</string>
     <string name="summary_enable_hdr">Transmita HDR quando o jogo e a GPU do PC suportarem. O HDR requer uma GPU da série GTX 1000 ou posterior.</string>
     <string name="summary_enable_post_stream_toast">Exibe uma mensagem com informações de latência após o término da transmissão</string>
-    <string name="summary_checkbox_vibrate_osc">Vibra seu dispositivo para emular rumble nos controles de tela</string>
     <string name="pcview_menu_header_offline">Indisponível</string>
     <string name="pcview_menu_header_unknown">Atualizando</string>
     <string name="pacing_smoothness">Fluidez em primeiro lugar (maior latência)</string>
@@ -22,9 +21,6 @@
     <string name="addpc_fail">Não foi possível conectar ao computador especificado. Certifique-se de que as portas necessárias sejam permitidas pelo firewall.</string>
     <string name="conn_error_msg">Falha ao iniciar</string>
     <string name="ip_hint">Endereço de IP do PC GeForce</string>
-    <string name="searching_pc">Procurando por PCs rodando o GameStream...
-\n
-\nCertifique-se de que o GameStream esteja ativado nas configurações do SHIELD do GeForce Experience.</string>
     <string name="nettest_text_success">Sua rede não parece estar bloqueando o Moonlight. Se você ainda tiver problemas para se conectar, verifique as configurações de firewall do seu PC.
 \n
 \nSe você estiver tentando transmitir pela Internet, instale o Moonlight Internet Hosting Tool em seu PC e execute o Internet Streaming Tester para verificar a conexão com a Internet do seu PC.</string>
@@ -108,9 +104,6 @@
     <string name="title_details">Detalhes</string>
     <string name="help">Ajuda</string>
     <string name="delete_pc_msg">Tem certeza de que deseja excluir este PC\?</string>
-    <string name="slow_connection_msg">Conexão lenta com o PC
-\nReduza sua taxa de bits</string>
-    <string name="poor_connection_msg">Conexão ruim com o PC</string>
     <string name="conn_terminated_title">Conexão Encerrada</string>
     <string name="title_decoding_error">Decodificador de Vídeo Crashou</string>
     <string name="title_decoding_reset">Resetar Configurações de Vídeo</string>
@@ -175,7 +168,6 @@
     <string name="suffix_seekbar_bitrate_mbps">Mbps</string>
     <string name="title_checkbox_show_onscreen_controls">Mostrar controles na tela</string>
     <string name="summary_checkbox_show_onscreen_controls">Habilita o controle virtual na tela de toque</string>
-    <string name="title_checkbox_vibrate_osc">Habilitar vibração</string>
     <string name="title_only_l3r3">Mostrar somente L3 e R3</string>
     <string name="summary_only_l3r3">Esconde todos os botões virtuais exceto o L3 e R3</string>
     <string name="title_checkbox_touchscreen_trackpad">Usar a tela como um trackpad</string>
@@ -186,8 +178,6 @@
     <string name="title_checkbox_xb1_driver">Driver de gamepad USB Xbox 360/One</string>
     <string name="title_checkbox_usb_bind_all">Substituir o suporte nativo ao gamepad do Xbox</string>
     <string name="summary_checkbox_usb_bind_all">Use o driver USB do Moonlight para todos os gamepads suportados, mesmo se houver suporte nativo ao controle Xbox</string>
-    <string name="title_checkbox_mouse_emulation">Emulação de mouse via gamepad</string>
-    <string name="summary_checkbox_mouse_emulation">Segure o botão Start para mudar o gamepad para o modo de mouse</string>
     <string name="summary_checkbox_mouse_nav_buttons">Ativar esta opção pode bugar o clique com o botão direito em alguns dispositivos com bugs</string>
     <string name="summary_checkbox_flip_face_buttons">Inverte os botões A/B e X/Y dos gamepads e controles de tela</string>
     <string name="category_on_screen_controls_settings">Configurações de Controles de Tela</string>
@@ -223,7 +213,7 @@
     <string name="summary_setup_guide">Veja instruções sobre como configurar seu PC para streaming</string>
     <string name="summary_troubleshooting">Veja dicas para diagnosticar e corrigir problemas comuns de streaming</string>
     <string name="title_privacy_policy">Política de privacidade</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Isso pode alterar a aceleração do mouse para se comportar mais naturalmente para uso em desktop remoto, mas é incompatível com muitos jogos.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Ligado: o mouse é mais direto. Desative em jogos que controlam a câmera. Atalho: Ctrl+Alt+Shift+M</string>
     <string name="summary_privacy_policy">Veja a política de privacidade do Moonlight</string>
     <string name="pacing_balanced_alt">Limitar FPS de saída (até a taxa de atualização)</string>
     <string name="summary_seekbar_deadzone">Nota: Alguns jogos podem impor uma zona morta maior do que o Moonlight está configurado para usar.</string>
@@ -237,11 +227,8 @@
 \n
 \nTente desativar o modo HDR, alterar a resolução de streaming ou alterar a resolução do PC host.</string>
     <string name="summary_full_range">Isso causará perda de detalhes em áreas claras e escuras se o seu dispositivo não exibir corretamente todo o conteúdo de vídeo em cores.</string>
-    <string name="analogscroll_none">Nenhum (ambos os sticks movem o rato)</string>
     <string name="analogscroll_right">Stick analógico direito</string>
     <string name="analogscroll_left">Stick analógico esquerdo</string>
-    <string name="title_analog_scrolling">Usar um stick analógico para fazer scroll</string>
-    <string name="summary_analog_scrolling">Selecciona um stick analógico para fazer scroll quando a emulação de rato está ativada</string>
     <string name="title_screen_combination_mode">Combinação de telas</string>
     <string name="summary_screen_combination_mode">Controle de telas do Foundation Sunshine</string>
     <string name="screen_combination_mode_dialog_subtitle">Aplica-se ao controle de telas do Foundation Sunshine</string>
@@ -346,11 +333,9 @@
     <string name="special_key_action_list">Visão em lista</string>
     <string name="special_key_action_add">Adicionar</string>
     <string name="special_key_action_delete">Excluir</string>
-    <string name="special_key_action_reorder">Reordenar</string>
     <string name="special_key_action_done">Concluído</string>
     <string name="special_key_action_import">Importar</string>
     <string name="special_key_action_share">Compartilhar</string>
-    <string name="special_key_reorder_hint">Toque longo e arraste para reordenar. Controle: A para pegar, direcionais para mover, A para soltar, B para cancelar</string>
     <string name="special_key_reorder_picked_hint">Pego: pressione A para soltar, B para cancelar</string>
     <string name="special_key_empty_hint">Nenhuma tecla especial ainda. Toque em Adicionar para criar uma.</string>
     <string name="dialog_title_edit_custom_key">Editar tecla especial</string>
@@ -362,8 +347,6 @@
     <string name="special_key_import_paste_hint">Cole aqui o texto de importação</string>
     <string name="special_key_import_preview_title">Prévia da importação</string>
     <string name="special_key_import_preview_count">%1$d teclas</string>
-    <string name="special_key_import_choose_strategy">Escolher modo de importação…</string>
-    <string name="special_key_import_strategy_title">Modo de importação</string>
     <string name="special_key_import_merge">Mesclar</string>
     <string name="special_key_import_merge_description">Mantém as teclas existentes e adiciona apenas as novas</string>
     <string name="special_key_import_update">Atualizar iguais</string>
@@ -374,7 +357,6 @@
     <string name="special_key_import_replace_description">Apaga as teclas existentes e importa este pacote (irreversível)</string>
     <string name="special_key_import_replace_confirm_title">Substituir todas as teclas?</string>
     <string name="special_key_import_replace_confirm">Substituir todas as teclas especiais existentes</string>
-    <string name="special_key_import_success">%1$d teclas importadas</string>
     <string name="special_key_import_invalid">Conteúdo de importação inválido</string>
     <string name="special_key_import_invalid_empty">O conteúdo de importação está vazio</string>
     <string name="special_key_import_invalid_json">Conteúdo de importação malformado</string>
@@ -386,8 +368,6 @@
     <string name="special_key_import_invalid_keys">Cada tecla precisa de 1 a 8 códigos</string>
     <string name="special_key_import_invalid_keycode">Código de tecla inválido</string>
     <string name="special_key_import_invalid_qr">Código QR inválido ou corrompido</string>
-    <string name="special_key_share_title">Compartilhar teclas especiais</string>
-    <string name="special_key_share_all">Compartilhar tudo</string>
     <string name="special_key_share_selected">Compartilhar seleção</string>
     <string name="special_key_share_qr_title">Código QR das teclas especiais</string>
     <string name="special_key_share_qr_too_large">Conteúdo muito grande para um QR; texto de importação copiado</string>
@@ -413,4 +393,17 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d adicionadas, %2$d atualizadas</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Captura local do mouse melhorada</string>
+    <string name="absolute_mouse_lock_summary">O mouse não aciona o gesto de voltar nem a barra de notificações. Ctrl+Alt+Shift+L alterna o bloqueio.</string>
+    <string name="absolute_mouse_lock_failed">Não foi possível capturar o mouse. O ponteiro do sistema será usado.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Atalho de teclado multitoque</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Toque com vários dedos ao mesmo tempo na transmissão para mostrar ou ocultar o teclado na tela do Android. Funciona nos modos toque direto e touchpad.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Número de dedos para o gesto do teclado</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Número mínimo de dedos simultâneos no modo de toque aprimorado. Os modos de toque de compatibilidade e touchpad sempre usam três ou mais dedos.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Ligado: o mouse é mais direto. Desative em jogos que controlam a câmera. Atalho: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Autor: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Mover e ampliar com três dedos</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Mover/ampliar com três dedos desativado</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Mover/ampliar com três dedos ativado</string>
+    <string name="game_menu_pan_zoom_reset">Redefinir deslocamento e zoom</string>
 </resources>

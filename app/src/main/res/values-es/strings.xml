@@ -48,9 +48,6 @@
     <string name="conn_terminated_msg">La conexión ha finalizado.</string>
     <!-- General strings -->
     <string name="ip_hint">Dirección IP del host del ordenador</string>
-    <string name="searching_pc">Buscando el hostal del PC en tu red local...
-\n
-\n Asegúrate de que Sunshine se está ejecutando en el PC anfitrión o de que GameStream está activado en los ajustes de GeForce Experience SHIELD.</string>
     <string name="yes">Si</string>
     <string name="no">No</string>
     <string name="lost_connection">Conexión perdida</string>
@@ -143,7 +140,6 @@
     <string name="title_decoding_reset">Reiniciar Opciones de Video</string>
     <string name="no_video_received_error">No se recibe video desde el equipo anfitrión.</string>
     <string name="applist_details_id">ID de Aplicación:</string>
-    <string name="title_checkbox_mouse_emulation">Emulación de ratón usando el mando</string>
     <string name="pacing_latency">Baja latencia (respuesta más rápida)</string>
     <string name="pacing_precise_sync">Ritmo de fotogramas preciso (recomendado)</string>
     <string name="pacing_balanced">Equilibrado (latencia y fluidez)</string>
@@ -184,7 +180,6 @@
 \n
 \nAsegúrate de que no tienes ningún contenido protegido por DRM abierto en tu ordenador. También puedes probar a reiniciar el ordenador.</string>
     <string name="title_details">Detalles</string>
-    <string name="poor_connection_msg">Conexión pobre al PC</string>
     <string name="applist_menu_details">Ver Detalles</string>
     <string name="applist_menu_scut">Crear Acceso Directo</string>
     <string name="applist_menu_tv_channel">Agregar al Canal</string>
@@ -202,13 +197,10 @@
     <string name="summary_audio_config_list">Activar sonido envolvente de 5.1 o 7.1 canales para sistemas de teatro en casa</string>
     <string name="summary_checkbox_enable_audiofx">Permitir funcionar efectos de sonido durante la transmisión, pero podría incrementar la latencia del sonido</string>
     <string name="summary_checkbox_usb_bind_all">Usar el controlador de USB de Moonlight para todos los mandos soportados, incluso si el control de Xbox se encuentra presente</string>
-    <string name="summary_checkbox_mouse_emulation">Presionar por un periodo largo el botón de inicio hará cambiar el mando a modo de ratón</string>
     <string name="title_checkbox_mouse_nav_buttons">Activar los botones atrás y adelante del ratón</string>
     <string name="summary_enable_post_stream_toast">Mostrar un mensaje sobre la información de latencia cuando la transmisión termine</string>
     <string name="help">Ayuda</string>
     <string name="delete_pc_msg">¿Estás seguro de eliminar este PC\?</string>
-    <string name="slow_connection_msg">Conexión lenta al PC
-\nReduce la tasa de bits</string>
     <string name="addpc_wrong_sitelocal">La dirección no luce correcta. Debes usar la dirección IP Pública de tu Rúter para la transmisión por Internet.</string>
     <string name="title_native_res_dialog">Advertencia Resolución Nativa</string>
     <string name="suffix_seekbar_bitrate_mbps">Mbps</string>
@@ -217,13 +209,11 @@
     <string name="summary_checkbox_touchscreen_trackpad">Si está activo, la pantalla táctil funcionará como panel táctil. Si está desactivado, la pantalla táctil directamente controlará el cursor del ratón.</string>
     <string name="summary_seekbar_deadzone">Nota: Algunos juegos pueden forzar una zona muerta mayor a la que Moonlight esta configurada a usar.</string>
     <string name="title_checkbox_flip_face_buttons">Invertir botones frontales</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Esto puede hacer que la aceleración de mouse se comporte mas natural para uso de escritorio remoto, pero es incompatible con muchos juegos.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Activado: el ratón es más directo. Desactívalo en juegos que controlan la cámara. Atajo: Ctrl+Alt+Shift+M</string>
     <string name="title_checkbox_enable_audiofx">Activar el soporte para ecualizador de sistema</string>
     <string name="title_checkbox_usb_bind_all">Sobrescribir el soporte nativo del control de Xbox</string>
     <string name="summary_checkbox_flip_face_buttons">Invertir botones frontales A/B y X/Y para los mandos y los botones sobre la pantalla</string>
     <string name="title_checkbox_absolute_mouse_mode">Modo de ratón para escritorio remoto</string>
-    <string name="title_checkbox_vibrate_osc">Activar vibración</string>
-    <string name="summary_checkbox_vibrate_osc">Hacer vibrar tu dispositivo para emular la vibración del juego para los controles en pantalla</string>
     <string name="title_reset_osc">Borrar la configuración guardada de la plantilla para el control en pantalla</string>
     <string name="dialog_title_reset_osc">Reiniciar a Plantilla Predeterminada</string>
     <string name="dialog_text_reset_osc">¿Estás seguro de que quieres eliminar tus configuraciones guardadas para las plantillas de los controles en pantalla\?</string>
@@ -264,11 +254,8 @@
     <string name="summary_checkbox_gamepad_motion_fallback">Utiliza los sensores de movimiento integrados de tu dispositivo si el gamepad conectado o tu versión de Android no admiten los sensores del gamepad.
 \nNota: Activar esta opción puede hacer que tu gamepad aparezca como un mando de PlayStation en el host.</string>
     <string name="title_checkbox_gamepad_motion_fallback">Emular el sensor de movimiento del gamepad</string>
-    <string name="analogscroll_none">Ninguno (ambos joysticks mueven el mouse)</string>
     <string name="analogscroll_right">Joystick analógico derecho</string>
     <string name="analogscroll_left">Joystick analógico izquierdo</string>
-    <string name="title_analog_scrolling">Usa un joystick analógico para hacer scroll</string>
-    <string name="summary_analog_scrolling">Selecciona un joystick analógico para scroll cuando la emulación del mouse está habilitada</string>
     <string name="error_code_prefix">Código del error:</string>
     <string name="title_seekbar_vibrate_fallback_strength">Ajustar la intensidad del ruido emulado</string>
     <string name="summary_seekbar_vibrate_fallback_strength">Amplifica o reduce la intensidad de la vibración de tu dispositivo</string>
@@ -286,7 +273,6 @@
     <string name="accessibility_service_description">Para proporcionar una experiencia completa de juegos de PC con tu teclado externo, este servicio necesita capturar todas las teclas del teclado.\n\nUna vez habilitado, podrás usar todos los atajos del sistema como las teclas Win/Command, Alt+Tab, etc., igual que en tu computadora.\n\nTen la seguridad de que este servicio solo se usa para enviar operaciones de teclas directamente a tu computadora, y no grabaremos ni subiremos ningún contenido de tu entrada.</string>
     <string name="applist_menu_start_with_vdd"> Iniciar Con Pantalla Virtual </string>
     <string name="category_crown_features">Área de Características Crown</string>
-    <string name="category_enhanced_touch_settings">👆 Toque Multi-Punto Mejorado</string>
     <string name="category_screen_position_settings">Configuración de Pantalla</string>
     <string name="check_for_updates">Buscar actualizaciones</string>
     <string name="copy_content">Copiar Contenido</string>
@@ -311,7 +297,6 @@
     <string name="dialog_title_pointer_velocity_factor">Establecer factor de velocidad del puntero para la zona de toque mejorada. Establecer 100% para deshabilitar</string>
     <string name="dialog_title_select_keys_to_delete">Seleccionar el botón a eliminar</string>
     <string name="dialog_virtual_keyboard_hint">Haz clic en las teclas para crear una combinación</string>
-    <string name="game_menu_add_custom_key">Agregar botón personalizado</string>
     <string name="game_menu_adjust_bitrate">Ajustar Tasa de Bits</string>
     <string name="game_menu_bitrate_adjustment_failed">Error al ajustar tasa de bits</string>
     <string name="game_menu_bitrate_adjustment_success">Tasa de bits ajustada exitosamente a %d Mbps</string>
@@ -322,7 +307,6 @@
     <string name="game_menu_configure_crown_function">Configurar Función Crown</string>
     <string name="game_menu_configure_settings">Cambiar de configuración</string>
     <string name="game_menu_crown_function">Función Crown</string>
-    <string name="game_menu_delete_custom_key">Eliminar botón personalizado</string>
     <string name="game_menu_disconnect">Desconectar</string>
     <string name="game_menu_disconnect_and_quit">Desconectar y Salir</string>
     <string name="game_menu_edit_mode">Editar distribución de botones</string>
@@ -359,10 +343,8 @@
     <string name="game_menu_touch_mode_enhanced_summary">Toca directamente la pantalla del host; admite multitoque</string>
     <string name="game_menu_touch_mode_classic_summary">La posición tocada controla directamente el ratón</string>
     <string name="game_menu_touch_mode_trackpad_summary">Desliza como en un portátil; usa el cursor compatible del host de forma predeterminada</string>
-    <string name="title_local_cursor_rendering">Cursor local de baja latencia</string>
     <string name="summary_local_cursor_rendering">Solo sigue este panel táctil; desactívalo al usar el ratón del host, Steam Input o juegos FPS.</string>
     <string name="game_menu_touch_mode_native_mouse_summary">Para ratones Bluetooth, USB y paneles táctiles de teclado</string>
-    <string name="game_menu_current_selection">Actual: %1$s</string>
     <string name="game_menu_trackpad_double_click_drag">Toca dos veces y mantén para arrastrar</string>
     <string name="game_menu_trackpad_tap_behavior">Toque con un dedo</string>
     <string name="game_menu_option_enabled">Activado</string>
@@ -376,14 +358,12 @@
     <string name="gyro_invert_x_axis">X Rev</string>
     <string name="gyro_invert_y_axis">Y Rev</string>
     <string name="gyro_sensitivity">Sensibilidad</string>
-    <string name="gyro_sensitivity_format">Sensibilidad %.1fx</string>
     <string name="height_hint">ej. 1080</string>
     <string name="mic_button">Micrófono</string>
     <string name="mic_disabled">Micrófono deshabilitado</string>
     <string name="mic_enabled">Micrófono habilitado</string>
     <string name="mic_permission_required">Permiso de micrófono requerido</string>
     <string name="mic_stats_continuity">Continuidad de audio: %1$.1f%% (Capturado:%2$d Codificado:%3$d Enviado:%4$d Perdido:%5$d)</string>
-    <string name="notification_icon">Icono de notificación</string>
     <string name="pacing_experimental_low_latency">Latencia ultrabaja (experimental)</string>
     <string name="pcview_menu_sleep_fail">Falló el sueño del host</string>
     <string name="pcview_menu_sleep_success">Éxito del sueño del host</string>
@@ -418,7 +398,7 @@
     <string name="summary_check_for_updates">Verificar si hay una nueva versión disponible</string>
     <string name="summary_checkbox_enable_enhanced_touch">	</string>
     <string name="summary_checkbox_enable_esc_menu">Cuando está habilitado, presionar doble ESC abre el menú de retorno de transmisión, una sola presión de ESC se pasa al host</string>
-    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">	</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Toca la pantalla de la transmisión con varios dedos a la vez para mostrar u ocultar el teclado en pantalla de Android. Funciona en los modos de toque directo y panel táctil.</string>
     <string name="summary_checkbox_enable_mic">Enviar el audio del micrófono de este dispositivo al host. Requiere Foundation Sunshine 2025.0720 o posterior.</string>
     <string name="summary_list_mic_initial_state">Elegir el estado del micrófono al iniciar cada transmisión.</string>
     <string name="mic_initial_state_off">Desactivado</string>
@@ -444,7 +424,7 @@
     <string name="summary_screen_offset_y">Desplazamiento vertical de la pantalla</string>
     <string name="summary_screen_position">Elegir la posición de la pantalla cuando se usa resolución no pantalla completa</string>
     <string name="summary_seekbar_long_press_flat_region">Funciona para toda la pantalla. Incrementar para región plana de presión larga más grande, dentro de la cual la aplicación envía coordenadas de contacto inicial al servidor.</string>
-    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Número mínimo de dedos para tocar para alternar teclado local en pantalla en modo de toque multi-punto. \nEn modo panel táctil, siempre solo necesitas tocar 3 o más dedos para alternar teclado local.</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Número mínimo de dedos que deben tocar la pantalla a la vez en el modo de toque mejorado. En los modos de compatibilidad y panel táctil se usan tres o más dedos.</string>
     <string name="summary_seekbar_mic_bitrate">Ajustar la calidad de audio de redirección del micrófono. Tasas de bits más altas proporcionan mejor calidad de audio pero usan más ancho de banda.</string>
     <string name="summary_seekbar_scale">La resolución solicitada al host es equivalente a la resolución base del cliente * factor de escala. Esto cambiará la precisión del material de renderizado del juego en el lado del host (transmisión de super-resolución). Reducir esta proporción también puede usarse para reducir la presión de GPU en el lado del host. ⚠Nota: Verificar si el host soporta la resolución escalada antes de aplicar esta opción.</string>
     <string name="summary_show_guide_button">Mostrar el botón de guía en pantalla</string>
@@ -500,20 +480,13 @@
     <string name="toast_back_key_menu_switch_1">La configuración de función crown ha sido salida</string>
     <string name="toast_back_key_menu_switch_2">Entrado en la configuración de función crown</string>
     <string name="toast_custom_key_saved">El botón personalizado \'%s\' ha sido guardado</string>
-    <string name="toast_delete_failed">Eliminación falló</string>
     <string name="toast_elements_hidden">Botón virtual oculto</string>
     <string name="toast_elements_visible">Botón virtual mostrado</string>
-    <string name="toast_key_code_format_error">Error de formato, el código de tecla debe comenzar con \'0x\'</string>
     <string name="toast_load_custom_keys_corrupted">Falló al cargar botón personalizado</string>
-    <string name="toast_load_key_list_failed">Falló al cargar lista de botones</string>
     <string name="toast_name_and_codes_cannot_be_empty">El nombre y código de tecla no pueden estar vacíos</string>
     <string name="toast_no_custom_keys_to_delete">No hay teclas personalizadas que se puedan eliminar</string>
     <string name="toast_save_failed">Guardar falló, por favor verifica el formato</string>
     <string name="toast_selected_keys_deleted">El botón seleccionado ha sido eliminado</string>
-    <string name="toast_touch_mode_classic_on">Modo de ratón clásico habilitado</string>
-    <string name="toast_touch_mode_enhanced_on">Toque multi-punto mejorado habilitado</string>
-    <string name="toast_touch_mode_native_mouse_on">Puntero de ratón nativo habilitado</string>
-    <string name="toast_touch_mode_trackpad_on">Modo panel táctil habilitado</string>
     <string name="width_hint">ej. 1920</string>
 
     <string name="title_screen_combination_mode">Combinación de pantallas</string>
@@ -617,11 +590,9 @@
     <string name="special_key_action_list">Vista de lista</string>
     <string name="special_key_action_add">Añadir</string>
     <string name="special_key_action_delete">Eliminar</string>
-    <string name="special_key_action_reorder">Ordenar</string>
     <string name="special_key_action_done">Listo</string>
     <string name="special_key_action_import">Importar</string>
     <string name="special_key_action_share">Compartir</string>
-    <string name="special_key_reorder_hint">Mantén pulsado y arrastra para reordenar. Mando: A para tomar, cruceta para mover, A para soltar, B para cancelar</string>
     <string name="special_key_reorder_picked_hint">Tomada: pulsa A para soltar, B para cancelar</string>
     <string name="special_key_empty_hint">Aún no hay teclas especiales. Toca Añadir para crear una.</string>
     <string name="dialog_title_edit_custom_key">Editar tecla especial</string>
@@ -633,8 +604,6 @@
     <string name="special_key_import_paste_hint">Pega aquí el texto de importación</string>
     <string name="special_key_import_preview_title">Vista previa</string>
     <string name="special_key_import_preview_count">%1$d teclas</string>
-    <string name="special_key_import_choose_strategy">Elegir modo de importación…</string>
-    <string name="special_key_import_strategy_title">Modo de importación</string>
     <string name="special_key_import_merge">Combinar</string>
     <string name="special_key_import_merge_description">Conserva las teclas existentes y añade solo las nuevas</string>
     <string name="special_key_import_update">Actualizar coincidentes</string>
@@ -645,7 +614,6 @@
     <string name="special_key_import_replace_description">Borra las teclas existentes e importa este paquete (irreversible)</string>
     <string name="special_key_import_replace_confirm_title">¿Reemplazar todas las teclas?</string>
     <string name="special_key_import_replace_confirm">Reemplazar todas las teclas especiales existentes</string>
-    <string name="special_key_import_success">Se importaron %1$d teclas</string>
     <string name="special_key_import_invalid">Contenido de importación no válido</string>
     <string name="special_key_import_invalid_empty">El contenido de importación está vacío</string>
     <string name="special_key_import_invalid_json">Contenido de importación mal formado</string>
@@ -657,8 +625,6 @@
     <string name="special_key_import_invalid_keys">Cada tecla necesita de 1 a 8 códigos</string>
     <string name="special_key_import_invalid_keycode">Código de tecla no válido</string>
     <string name="special_key_import_invalid_qr">Código QR no válido o dañado</string>
-    <string name="special_key_share_title">Compartir teclas especiales</string>
-    <string name="special_key_share_all">Compartir todo</string>
     <string name="special_key_share_selected">Compartir selección</string>
     <string name="special_key_share_qr_title">Código QR de teclas especiales</string>
     <string name="special_key_share_qr_too_large">Contenido demasiado grande para un QR; se copió el texto de importación</string>
@@ -684,4 +650,13 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d añadidas, %2$d actualizadas</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Captura local del ratón mejorada</string>
+    <string name="absolute_mouse_lock_summary">El ratón no activa el gesto atrás ni la barra de notificaciones. Ctrl+Alt+Shift+L alterna el bloqueo.</string>
+    <string name="absolute_mouse_lock_failed">No se pudo capturar el ratón. Se usará el puntero del sistema.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Activado: el ratón es más directo. Desactívalo en juegos que controlan la cámara. Atajo: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Autor: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Mover y ampliar con tres dedos</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Mover/ampliar con tres dedos desactivado</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Mover/ampliar con tres dedos activado</string>
+    <string name="game_menu_pan_zoom_reset">Restablecer desplazamiento y zoom</string>
 </resources>

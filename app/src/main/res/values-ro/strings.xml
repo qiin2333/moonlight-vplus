@@ -64,16 +64,12 @@
     <string name="conn_terminated_msg">Conexiunea a fost terminată</string>
     <!-- General strings -->
     <string name="ip_hint">Adresa IP a PC-ului cu GFE</string>
-    <string name="searching_pc">Se caută PC-uri cu GameStream activat…\n\n
-        Asigură-te ca GameStream este activat în setările Geforce Experience SHIELD.</string>
     <string name="yes">Da</string>
     <string name="no">Nu</string>
     <string name="lost_connection">S-a pierdut conexiunea catre PC</string>
     <string name="title_details">Detalii</string>
     <string name="help">Ajutor</string>
     <string name="delete_pc_msg">Sigur dorești să ștergi acest PC?</string>
-    <string name="slow_connection_msg">Conexiune inceată catre PC\nRedu rata de biți</string>
-    <string name="poor_connection_msg">Conexiune slabă catre PC</string>
     <string name="perf_overlay_decoder">Decodor: %1$s</string>
     <string name="perf_overlay_incomingfps">Rata cadrelor primite din rețea: %1$.2f FPS</string>
     <string name="perf_overlay_renderingfps">Rata de afisare a cadrelor: %1$.2f FPS</string>
@@ -130,15 +126,11 @@
     <string name="summary_checkbox_xb1_driver">Activează un driver USB pentru dispozitivele fără suport nativ pentru controllere Xbox</string>
     <string name="title_checkbox_usb_bind_all">Inlocuiește driverul implicit pentru controllere</string>
     <string name="summary_checkbox_usb_bind_all">Forțează driverul USB Moonlight să preia toate controllerele Xbox suportate</string>
-    <string name="title_checkbox_mouse_emulation">Simulează mouse cu controllerul</string>
-    <string name="summary_checkbox_mouse_emulation">Apăsarea lungă pe butonul Start schimba modul de operare a controllerului în modul mouse.</string>
     <string name="title_checkbox_mouse_nav_buttons">Activează butoanele de înainte și înapoi ale mousului</string>
     <string name="summary_checkbox_mouse_nav_buttons">Această opțiune poate afecta click dreapta pentru unele dispozitive problematice.</string>
     <string name="category_on_screen_controls_settings">Setări ale controalelor pe ecran</string>
     <string name="title_checkbox_show_onscreen_controls">Afișează controale pe ecran</string>
     <string name="summary_checkbox_show_onscreen_controls">Afișează un controller virtual pe ecran</string>
-    <string name="title_checkbox_vibrate_osc">Activează vibrațiile</string>
-    <string name="summary_checkbox_vibrate_osc">Dispozitivul va vibra asemănător unui controller</string>
     <string name="title_only_l3r3">Afișează doar L3 si R3</string>
     <string name="summary_only_l3r3">Ascunde toate butoanele în afară de L3 and R3</string>
     <string name="title_reset_osc">Șterge schema salvată a controalelor</string>
@@ -261,11 +253,9 @@
     <string name="special_key_action_list">Listă</string>
     <string name="special_key_action_add">Adaugă</string>
     <string name="special_key_action_delete">Șterge</string>
-    <string name="special_key_action_reorder">Sortează</string>
     <string name="special_key_action_done">Gata</string>
     <string name="special_key_action_import">Importă</string>
     <string name="special_key_action_share">Partajează</string>
-    <string name="special_key_reorder_hint">Apasă lung și trage pentru sortare. Gamepad: A ridică, cruciuliță mută, A lasă, B anulează</string>
     <string name="special_key_reorder_picked_hint">Ridicat: A pentru a lăsa, B pentru a anula</string>
     <string name="special_key_empty_hint">Nu există încă taste speciale. Atinge Adaugă pentru a crea.</string>
     <string name="dialog_title_edit_custom_key">Editează tasta specială</string>
@@ -277,8 +267,6 @@
     <string name="special_key_import_paste_hint">Lipește aici textul de import</string>
     <string name="special_key_import_preview_title">Previzualizare import</string>
     <string name="special_key_import_preview_count">%1$d taste</string>
-    <string name="special_key_import_choose_strategy">Alege modul de import…</string>
-    <string name="special_key_import_strategy_title">Modul de import</string>
     <string name="special_key_import_merge">Îmbină</string>
     <string name="special_key_import_merge_description">Păstrează tastele existente și adaugă doar cele noi</string>
     <string name="special_key_import_update">Actualizează identicele</string>
@@ -289,7 +277,6 @@
     <string name="special_key_import_replace_description">Șterge tastele existente și importă acest pachet (ireversibil)</string>
     <string name="special_key_import_replace_confirm_title">Înlocuiești toate tastele?</string>
     <string name="special_key_import_replace_confirm">Înlocuiește toate tastele speciale existente</string>
-    <string name="special_key_import_success">Importate %1$d taste</string>
     <string name="special_key_import_invalid">Conținut de import invalid</string>
     <string name="special_key_import_invalid_empty">Conținutul de import este gol</string>
     <string name="special_key_import_invalid_json">Conținutul de import este corupt</string>
@@ -301,8 +288,6 @@
     <string name="special_key_import_invalid_keys">Fiecare tastă necesită 1-8 coduri</string>
     <string name="special_key_import_invalid_keycode">Cod de tastă invalid</string>
     <string name="special_key_import_invalid_qr">Codul QR este invalid sau corupt</string>
-    <string name="special_key_share_title">Partajează tastele speciale</string>
-    <string name="special_key_share_all">Partajează tot</string>
     <string name="special_key_share_selected">Partajează selecția</string>
     <string name="special_key_share_qr_title">Codul QR al tastelor speciale</string>
     <string name="special_key_share_qr_too_large">Conținutul este prea mare pentru QR; textul de import a fost copiat</string>
@@ -328,4 +313,18 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Adăugate: %1$d, actualizate: %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Capturare locală a mouse-ului îmbunătățită</string>
+    <string name="absolute_mouse_lock_summary">Mouse-ul nu declanșează gestul înapoi sau bara de notificări. Ctrl+Alt+Shift+L comută blocarea.</string>
+    <string name="absolute_mouse_lock_failed">Mouse-ul nu a putut fi capturat. Se folosește indicatorul sistemului.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Scurtătură tastatură multi-deget</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Atingeți cu mai multe degete simultan pe flux pentru a afișa sau ascunde tastatura pe ecran Android. Funcționează în modurile atingere directă și touchpad.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Număr de degete pentru gestul tastaturii</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Numărul minim de degete simultane în modul de atingere îmbunătățit. Modurile atingere compatibilă și touchpad folosesc întotdeauna trei sau mai multe degete.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Activat: mouse-ul este mai direct. Dezactivează în jocurile care controlează camera. Comandă rapidă: Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_external_mouse_desktop_summary">Activat: mouse-ul este mai direct. Dezactivează în jocurile care controlează camera. Comandă rapidă: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Autor: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Deplasare și zoom cu trei degete</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Deplasarea/zoomul cu trei degete au fost dezactivate</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Deplasarea/zoomul cu trei degete au fost activate</string>
+    <string name="game_menu_pan_zoom_reset">Resetează deplasarea și zoomul</string>
 </resources>

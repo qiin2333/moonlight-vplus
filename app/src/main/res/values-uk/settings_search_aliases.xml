@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="settings_search_alias_wallpaper">
+        <item>шпалери</item>
+    </string-array>
+    <string-array name="settings_search_alias_motion">
+        <item>гіроскоп</item>
+        <item>керування рухом</item>
+    </string-array>
+    <string-array name="settings_search_alias_on_screen_keyboard">
+        <item>метод введення</item>
+        <item>віртуальна клавіатура</item>
+        <item>екранна клавіатура</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer">
+        <item>курсор</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer_speed">
+        <item>швидкість миші</item>
+    </string-array>
+    <string-array name="settings_search_alias_bitrate">
+        <item>бітрейт</item>
+    </string-array>
+    <string-array name="settings_search_alias_resolution">
+        <item>чорні смуги</item>
+    </string-array>
+    <string-array name="settings_search_alias_external_display">
+        <item>другий екран</item>
+        <item>додатковий дисплей</item>
+    </string-array>
+    <string-array name="settings_search_alias_vibration">
+        <item>вібрація</item>
+        <item>віддача</item>
+    </string-array>
+    <string-array name="settings_search_alias_clipboard">
+        <item>копіювання та вставлення</item>
+    </string-array>
+    <string-array name="settings_search_alias_speakers">
+        <item>динаміки</item>
+    </string-array>
+</resources>

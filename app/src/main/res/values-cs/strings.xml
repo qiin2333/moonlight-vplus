@@ -39,9 +39,6 @@
     <string name="applist_menu_hide_app">Skrýt aplikaci</string>
     <string name="title_add_pc">Přidat PC ručně</string>
     <string name="title_audio_config_list">Konfigurace prostorového zvuku</string>
-    <string name="searching_pc">Hledání PC, na kterých běží GameStream...
-\n
-\nUjistěte se, že je GameStream povolen v záložce SHIELD v nastavení GeForce Experience.</string>
     <string name="applist_menu_quit">Ukončit</string>
     <string name="applist_menu_quit_and_start">Ukončit současnou hru a spustit</string>
     <string name="applist_menu_cancel">Zrušit</string>
@@ -72,12 +69,10 @@
     <string name="summary_seekbar_deadzone">Poznámka: Některé hry mohou vynutit větší deadzone, než jaká je nastavena v Moonlightu.</string>
     <string name="title_checkbox_xb1_driver">Xbox 360/One USB gamepad ovladač</string>
     <string name="title_checkbox_usb_bind_all">Vynutit nativní podporu herního ovladače Xbox</string>
-    <string name="summary_checkbox_mouse_emulation">Dlouhým podržením tlačítka Start přepnete herní ovladač do režimu myši</string>
     <string name="summary_checkbox_usb_bind_all">Použít USB ovladač Moonlightu pro všechny podporované gamepady, i když existuje nativní podpora pro Xbox ovladač</string>
-    <string name="title_checkbox_mouse_emulation">Emulace myši pomocí herního ovladače</string>
     <string name="title_checkbox_flip_face_buttons">Přehodit tlačítka A/B, X/Y</string>
     <string name="title_checkbox_absolute_mouse_mode">Režim myši pro vzdálenou plochu</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Tímto zapnete přirozenější zrychlování myši pro použití ve vzdálené ploše, ale možnost je nekompatibilní se spoustou her.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Zapnuto: myš je přímější. Vypněte ve hrách, které řídí kameru. Zkratka: Ctrl+Alt+Shift+M</string>
     <string name="summary_osc_opacity">Zmenšete či zvětšete průhlednost ovladače na obrazovce</string>
     <string name="summary_only_l3r3">Skryje veškerá virtuální tlačítka kromě L3 a R3</string>
     <string name="category_ui_settings">Nastavení zobrazení</string>
@@ -191,9 +186,6 @@
     <string name="wol_fail">Nezdařilo se odeslat Wake-On-LAN pakety</string>
     <string name="help">Nápověda</string>
     <string name="delete_pc_msg">Určitě chcete smazat tento PC\?</string>
-    <string name="slow_connection_msg">Pomalé připojení k PC
-\nSnižte datový tok</string>
-    <string name="poor_connection_msg">Špatné připojení k PC</string>
     <string name="perf_overlay_streamdetails">Video stream: %1$s %2$.2f FPS</string>
     <string name="perf_overlay_decoder">Dekodér: %1$s</string>
     <string name="perf_overlay_incomingfps">Příchozí snímková frekvence po síti: %1$.2f FPS</string>
@@ -214,8 +206,6 @@
     <string name="category_on_screen_controls_settings">Nastavení ovládání na obrazovce</string>
     <string name="title_checkbox_show_onscreen_controls">Zobrazovat ovládání na obrazovce</string>
     <string name="summary_checkbox_show_onscreen_controls">Zobrazit překrytí virtuálního ovladače na dotykovém displeji</string>
-    <string name="title_checkbox_vibrate_osc">Povolit vibrace</string>
-    <string name="summary_checkbox_vibrate_osc">Vibruje vašim zařízením pro emulaci vibrací ovladače při použití ovladače na obrazovce</string>
     <string name="title_only_l3r3">Zobrazit pouze L3 a R3</string>
     <string name="summary_checkbox_enable_pip">Umožní, aby byl stream sledován (ale ne ovládá) během multitaskingu</string>
     <string name="title_language_list">Jazyk</string>
@@ -339,11 +329,9 @@
     <string name="special_key_action_list">Seznam</string>
     <string name="special_key_action_add">Přidat</string>
     <string name="special_key_action_delete">Smazat</string>
-    <string name="special_key_action_reorder">Řazení</string>
     <string name="special_key_action_done">Hotovo</string>
     <string name="special_key_action_import">Import</string>
     <string name="special_key_action_share">Sdílet</string>
-    <string name="special_key_reorder_hint">Podržte a táhněte pro řazení. Gamepad: A vezme, směry přesunou, A položí, B zruší</string>
     <string name="special_key_reorder_picked_hint">Vzato: A položí, B zruší</string>
     <string name="special_key_empty_hint">Žádné speciální klávesy. Klepněte na Přidat pro vytvoření.</string>
     <string name="dialog_title_edit_custom_key">Upravit speciální klávesu</string>
@@ -355,8 +343,6 @@
     <string name="special_key_import_paste_hint">Sem vložte text pro import</string>
     <string name="special_key_import_preview_title">Náhled importu</string>
     <string name="special_key_import_preview_count">Kláves: %1$d</string>
-    <string name="special_key_import_choose_strategy">Zvolit způsob importu…</string>
-    <string name="special_key_import_strategy_title">Způsob importu</string>
     <string name="special_key_import_merge">Sloučit</string>
     <string name="special_key_import_merge_description">Zachová stávající klávesy a přidá pouze nové</string>
     <string name="special_key_import_update">Aktualizovat shodné</string>
@@ -367,7 +353,6 @@
     <string name="special_key_import_replace_description">Smaže stávající klávesy a importuje tento balíček (nevratné)</string>
     <string name="special_key_import_replace_confirm_title">Nahradit všechny klávesy?</string>
     <string name="special_key_import_replace_confirm">Nahradí všechny existující speciální klávesy</string>
-    <string name="special_key_import_success">Importováno kláves: %1$d</string>
     <string name="special_key_import_invalid">Neplatný obsah importu</string>
     <string name="special_key_import_invalid_empty">Obsah importu je prázdný</string>
     <string name="special_key_import_invalid_json">Obsah importu je poškozený</string>
@@ -379,8 +364,6 @@
     <string name="special_key_import_invalid_keys">Každá klávesa potřebuje 1–8 kódů</string>
     <string name="special_key_import_invalid_keycode">Neplatný kód klávesy</string>
     <string name="special_key_import_invalid_qr">QR kód je neplatný nebo poškozený</string>
-    <string name="special_key_share_title">Sdílet speciální klávesy</string>
-    <string name="special_key_share_all">Sdílet vše</string>
     <string name="special_key_share_selected">Sdílet vybrané</string>
     <string name="special_key_share_qr_title">QR kód speciálních kláves</string>
     <string name="special_key_share_qr_too_large">Obsah je příliš velký pro QR; text importu byl zkopírován</string>
@@ -406,4 +389,17 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Přidáno: %1$d, aktualizováno: %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Vylepšené místní zachytávání myši</string>
+    <string name="absolute_mouse_lock_summary">Myš nespustí gesto zpět ani panel oznámení. Ctrl+Alt+Shift+L přepíná.</string>
+    <string name="absolute_mouse_lock_failed">Myš se nepodařilo zachytit. Použije se systémový ukazatel.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Vícedotyková zkratka klávesnice</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Klepnutím několika prsty najednou na stream zobrazíte nebo skryjete klávesnici Android na obrazovce. Funguje v režimech přímého dotyku a touchpadu.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Počet prstů pro gesto klávesnice</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimální počet současných prstů v režimu vylepšeného dotyku. Režimy kompatibilního dotyku a touchpadu vždy používají tři nebo více prstů.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Zapnuto: myš je přímější. Vypněte ve hrách, které řídí kameru. Zkratka: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Autor: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Posouvání a přiblížení třemi prsty</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Posouvání/přiblížení třemi prsty vypnuto</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Posouvání/přiblížení třemi prsty zapnuto</string>
+    <string name="game_menu_pan_zoom_reset">Obnovit posun a přiblížení</string>
 </resources>

@@ -1,0 +1,36 @@
+name: Save Android build caches
+description: Publish the Gradle task and configuration caches of a master run and keep the task cache bounded.
+inputs:
+  cache-scope:
+    description: Gradle task cache prefix for this workload
+    required: true
+runs:
+  using: composite
+  steps:
+    # Gradle drops unused entries by access time, which a cache restore resets, so the directory only grows
+    # otherwise: every master run used to save everything any earlier run had produced (3.7 GB, most of it stale).
+    # Entries are written once, so deleting what no run has written for 30 days keeps the restore and the save short.
+    - name: Drop build cache entries older than 30 days
+      shell: bash
+      run: |
+        dir="$HOME/.gradle/caches/build-cache-1"
+        if [[ -d "$dir" ]]; then
+          before=$(du -sm "$dir" | cut -f1)
+          find "$dir" -maxdepth 1 -type f ! -name 'gc.properties' ! -name '*.lock' -mtime +30 -delete
+          after=$(du -sm "$dir" | cut -f1)
+          echo "Gradle build cache: ${before} MB -> ${after} MB" | tee -a "$GITHUB_STEP_SUMMARY"
+        fi
+
+    - name: Save Gradle task cache
+      continue-on-error: true
+      uses: actions/cache/save@v4
+      with:
+        path: ~/.gradle/caches/build-cache-1
+        key: buildcache-${{ inputs.cache-scope }}-${{ github.run_id }}
+
+    - name: Save Gradle configuration cache
+      continue-on-error: true
+      uses: actions/cache/save@v4
+      with:
+        path: .gradle/configuration-cache
+        key: gradle-config-cache-v1-${{ inputs.cache-scope }}-${{ github.run_id }}

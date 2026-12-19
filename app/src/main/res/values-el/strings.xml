@@ -86,13 +86,11 @@
     <string name="summary_checkbox_xb1_driver">Ενεργοποιεί ένα ενσωματωμένο πρόγραμμα οδήγησης USB για συσκευές χωρίς εγγενή υποστήριξη χειριστηρίου Xbox</string>
     <string name="title_checkbox_usb_bind_all">Παράκαμψη εγγενούς υποστήριξης του Xbox gamepad</string>
     <string name="summary_checkbox_usb_bind_all">Χρησιμοποιήστε το πρόγραμμα οδήγησης USB του Moonlight για όλα τα υποστηριζόμενα gamepad, ακόμα και αν υπάρχει υποστήριξη εγγενούς ελεγκτή Xbox</string>
-    <string name="title_checkbox_mouse_emulation">Εξομοίωση ποντικιού μέσω gamepad</string>
     <string name="title_checkbox_mouse_nav_buttons">Ενεργοποίηση κουμπιών ποντικιού πίσω και εμπρός</string>
     <string name="summary_checkbox_mouse_nav_buttons">Η ενεργοποίηση αυτής της επιλογής μπορεί να διακόψει το δεξί κλικ σε ορισμένες συσκευές με σφάλματα</string>
     <string name="title_checkbox_flip_face_buttons">Αναστροφή κουμπιών πρόσωψης</string>
     <string name="summary_checkbox_flip_face_buttons">Αλλάζει τα κουμπιά πρόσοψης A/B και X/Y για τα gamepad και τα χειριστήρια στην οθόνη</string>
     <string name="summary_checkbox_show_onscreen_controls">Εμφάνιση επικάλυψης εικονικού ελεγκτή στην οθόνη αφής</string>
-    <string name="title_checkbox_vibrate_osc">Ενεργοποίηση δόνησης</string>
     <string name="title_only_l3r3">Εμφάνιση μόνο των L3 και R3</string>
     <string name="summary_only_l3r3">Απόκρυψη όλων των εικονικών κουμπιών εκτός των L3 και R3</string>
     <string name="dialog_title_reset_osc">Επαναφορά διάταξης</string>
@@ -151,14 +149,8 @@
     <string name="addpc_wrong_sitelocal">Αυτή η διεύθυνση δεν φαίνεται σωστή. Πρέπει να χρησιμοποιείτε τη δημόσια διεύθυνση IP του δρομολογητή σας για ροή μέσω του Διαδικτύου.</string>
     <string name="conn_error_title">Σφάλμα σύνδεσης</string>
     <string name="conn_error_msg">Απέτυχε η εκκίνηση</string>
-    <string name="searching_pc">Αναζήτηση για υπολογιστές με GameStream σε λειτουργία...
-\n
-\n Βεβαιωθείτε ότι το GameStream είναι ενεργοποιημένο στις ρυθμίσεις GeForce Experience SHIELD.</string>
     <string name="no">Οχι</string>
     <string name="delete_pc_msg">Είστε βέβαιοι ότι θέλετε να διαγράψετε αυτόν τον υπολογιστή;</string>
-    <string name="slow_connection_msg">Αργή σύνδεση με υπολογιστή
-\nΜειώστε το bitrate σας</string>
-    <string name="poor_connection_msg">Κακή σύνδεση με τον υπολογιστή</string>
     <string name="applist_connect_msg">Σύνδεση σε υπολογιστή…</string>
     <string name="applist_menu_quit_and_start">Τερματισμός τρέχοντος παιχνιδιού και έναρξη</string>
     <string name="summary_checkbox_touchscreen_trackpad">Εάν είναι ενεργοποιημένη, η οθόνη αφής λειτουργεί σαν trackpad. Εάν είναι απενεργοποιημένη, η οθόνη αφής ελέγχει απευθείας τον κέρσορα του ποντικιού.</string>
@@ -185,11 +177,9 @@
 \n
 \nΤέλος, η συσκευή ή ο κεντρικός υπολογιστής σας ενδέχεται να μην υποστηρίζει ροή σε εγγενή ανάλυση. Εάν δεν λειτουργεί στη συσκευή σας, δυστυχώς δεν είστε τυχεροί.</string>
     <string name="title_seekbar_deadzone">Ρύθμιση της νεκρής ζώνης του αναλογικού μοχλού</string>
-    <string name="summary_checkbox_mouse_emulation">Με παρατεταμένο πάτημα του κουμπιού Έναρξη θα αλλάξει το gamepad σε λειτουργία ποντικιού</string>
     <string name="category_on_screen_controls_settings">Ρυθμίσεις στοιχείων ελέγχου στην οθόνη</string>
     <string name="summary_reset_osc">Επαναφέρει όλα τα στοιχεία ελέγχου στην οθόνη στο προεπιλεγμένο μέγεθος και τη θέση τους</string>
     <string name="title_checkbox_show_onscreen_controls">Εμφάνιση στοιχείων ελέγχου στην οθόνη</string>
-    <string name="summary_checkbox_vibrate_osc">Δονεί τη συσκευή σας για να μιμηθεί το rumble για τα χειριστήρια στην οθόνη</string>
     <string name="title_reset_osc">Εκκαθάριση αποθηκευμένης διάταξης στοιχείων ελέγχου στην οθόνη</string>
     <string name="dialog_title_osc_opacity">Αλλαγή αδιαφάνειας</string>
     <string name="title_checkbox_enable_sops">Βελτιστοποίηση ρυθμίσεων παιχνιδιού</string>
@@ -294,11 +284,9 @@
     <string name="special_key_action_list">Λίστα</string>
     <string name="special_key_action_add">Προσθήκη</string>
     <string name="special_key_action_delete">Διαγραφή</string>
-    <string name="special_key_action_reorder">Ταξινόμηση</string>
     <string name="special_key_action_done">Τέλος</string>
     <string name="special_key_action_import">Εισαγωγή</string>
     <string name="special_key_action_share">Κοινή χρήση</string>
-    <string name="special_key_reorder_hint">Πατήστε παρατεταμένα και σύρετε για ταξινόμηση. Χειριστήριο: A για σύλληψη, d-pad για κίνηση, A για απόθεση, B για ακύρωση</string>
     <string name="special_key_reorder_picked_hint">Σε σύλληψη: A για απόθεση, B για ακύρωση</string>
     <string name="special_key_empty_hint">Δεν υπάρχουν ειδικά πλήκτρα. Αγγίξτε Προσθήκη για δημιουργία.</string>
     <string name="dialog_title_edit_custom_key">Επεξεργασία ειδικού πλήκτρου</string>
@@ -310,8 +298,6 @@
     <string name="special_key_import_paste_hint">Επικολλήστε εδώ το κείμενο εισαγωγής</string>
     <string name="special_key_import_preview_title">Προεπισκόπηση εισαγωγής</string>
     <string name="special_key_import_preview_count">%1$d πλήκτρα</string>
-    <string name="special_key_import_choose_strategy">Επιλογή τρόπου εισαγωγής…</string>
-    <string name="special_key_import_strategy_title">Τρόπος εισαγωγής</string>
     <string name="special_key_import_merge">Συγχώνευση</string>
     <string name="special_key_import_merge_description">Διατήρηση υπαρχόντων πλήκτρων, προσθήκη μόνο νέων</string>
     <string name="special_key_import_update">Ενημέρωση όμοιων</string>
@@ -322,7 +308,6 @@
     <string name="special_key_import_replace_description">Διαγραφή υπαρχόντων πλήκτρων και εισαγωγή αυτού του πακέτου (ανεπανόρθωτο)</string>
     <string name="special_key_import_replace_confirm_title">Αντικατάσταση όλων των πλήκτρων;</string>
     <string name="special_key_import_replace_confirm">Αντικαθιστά όλα τα υπάρχοντα ειδικά πλήκτρα</string>
-    <string name="special_key_import_success">Εισήχθησαν %1$d πλήκτρα</string>
     <string name="special_key_import_invalid">Μη έγκυρο περιεχόμενο εισαγωγής</string>
     <string name="special_key_import_invalid_empty">Το περιεχόμενο εισαγωγής είναι κενό</string>
     <string name="special_key_import_invalid_json">Κατεστραμμένο περιεχόμενο εισαγωγής</string>
@@ -334,8 +319,6 @@
     <string name="special_key_import_invalid_keys">Κάθε πλήκτρο χρειάζεται 1-8 κωδικούς</string>
     <string name="special_key_import_invalid_keycode">Μη έγκυρος κωδικός πλήκτρου</string>
     <string name="special_key_import_invalid_qr">Μη έγκυρο ή κατεστραμμένο QR</string>
-    <string name="special_key_share_title">Κοινή χρήση ειδικών πλήκτρων</string>
-    <string name="special_key_share_all">Κοινή χρήση όλων</string>
     <string name="special_key_share_selected">Κοινή χρήση επιλεγμένων</string>
     <string name="special_key_share_qr_title">QR ειδικών πλήκτρων</string>
     <string name="special_key_share_qr_too_large">Πολύ μεγάλο περιεχόμενο για QR· το κείμενο αντιγράφηκε</string>
@@ -361,4 +344,18 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Προστέθηκαν %1$d, ενημερώθηκαν %2$d</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Βελτιωμένη τοπική σύλληψη ποντικιού</string>
+    <string name="absolute_mouse_lock_summary">Το ποντίκι δεν ενεργοποιεί τη χειρονομία επιστροφής ούτε τη γραμμή ειδοποιήσεων. Το Ctrl+Alt+Shift+L εναλλάσσει το κλείδωμα.</string>
+    <string name="absolute_mouse_lock_failed">Η δέσμευση του ποντικιού απέτυχε. Χρησιμοποιείται ο δείκτης του συστήματος.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Συντόμευση πληκτρολογίου πολλαπλής αφής</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Αγγίξτε ταυτόχρονα με πολλά δάχτυλα τη ροή για να εμφανίσετε ή να αποκρύψετε το πληκτρολόγιο οθόνης Android. Λειτουργεί στις λειτουργίες άμεσης αφής και επιφάνειας αφής.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Αριθμός δαχτύλων για χειρονομία πληκτρολογίου</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Ελάχιστος αριθμός ταυτόχρονων δαχτύλων στη λειτουργία βελτιωμένης αφής. Οι λειτουργίες συμβατής αφής και επιφάνειας αφής χρησιμοποιούν πάντα τρία ή περισσότερα δάχτυλα.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Ενεργό: το ποντίκι είναι πιο άμεσο. Απενεργοποιήστε το σε παιχνίδια που ελέγχουν την κάμερα. Συντόμευση: Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_external_mouse_desktop_summary">Ενεργό: το ποντίκι είναι πιο άμεσο. Απενεργοποιήστε το σε παιχνίδια που ελέγχουν την κάμερα. Συντόμευση: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Συντάκτης: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Μετακίνηση και ζουμ με τρία δάχτυλα</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Η μετακίνηση/ζουμ με τρία δάχτυλα απενεργοποιήθηκε</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Η μετακίνηση/ζουμ με τρία δάχτυλα ενεργοποιήθηκε</string>
+    <string name="game_menu_pan_zoom_reset">Επαναφορά μετακίνησης και ζουμ</string>
 </resources>

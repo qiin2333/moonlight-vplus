@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="settings_search_alias_wallpaper">
+        <item>tapeta</item>
+    </string-array>
+    <string-array name="settings_search_alias_motion">
+        <item>gyroskop</item>
+        <item>ovládání pohybem</item>
+    </string-array>
+    <string-array name="settings_search_alias_on_screen_keyboard">
+        <item>metoda zadávání</item>
+        <item>virtuální klávesnice</item>
+        <item>softwarová klávesnice</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer">
+        <item>kurzor</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer_speed">
+        <item>rychlost myši</item>
+    </string-array>
+    <string-array name="settings_search_alias_bitrate">
+        <item>bitová rychlost</item>
+    </string-array>
+    <string-array name="settings_search_alias_resolution">
+        <item>černé pruhy</item>
+    </string-array>
+    <string-array name="settings_search_alias_external_display">
+        <item>druhá obrazovka</item>
+        <item>sekundární displej</item>
+    </string-array>
+    <string-array name="settings_search_alias_vibration">
+        <item>vibrace</item>
+        <item>otřesy</item>
+    </string-array>
+    <string-array name="settings_search_alias_clipboard">
+        <item>kopírování a vkládání</item>
+    </string-array>
+    <string-array name="settings_search_alias_speakers">
+        <item>reproduktory</item>
+    </string-array>
+</resources>

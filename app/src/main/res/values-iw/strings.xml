@@ -53,7 +53,6 @@
     <string name="conn_terminated_msg">החיבור הופסק</string>
     <string name="ip_hint">כתובת IP של המחשב המארח</string>
     <string name="title_details">פרטים</string>
-    <string name="poor_connection_msg">חיבור חלש למחשב</string>
     <string name="perf_overlay_decoder">מפענח: %1$s</string>
     <string name="perf_overlay_incomingfps">פריימים לשניה מהרשת: %1$.2f FPS</string>
     <string name="perf_overlay_netdrops">פריימים שנפלו בחיבור רשת: %1$.2f%%</string>
@@ -94,8 +93,6 @@
     <string name="early_termination_error">מששהו קרה במחשב המארח כשהחלה הזרמה.
 \n
 \nאנא וודא שאין תוכן מוגן DRM פתוח במחשב. אפשר לנסות להפעיל מחדש את המחשב.</string>
-    <string name="slow_connection_msg">חיבור איטי למחשב
-\nהורד Bitrate</string>
     <string name="frame_conversion_error">המחשב המארח דיווח על שגיאת הצפנת וידיאו.
 \n
 \nנסה לבטל הגדרת HDR, החלפת רזולוציית הזרמה או לשנות את רזולוציית המחשב המארח.</string>
@@ -107,9 +104,6 @@
     <string name="delete_pc_msg">אתה בטוח שאתה רוצה להסיר מחשב זה\?</string>
     <string name="conn_client_latency_hw">מהירות פענוח חומרתי:</string>
     <string name="conn_error_msg">נכשל להפעיל</string>
-    <string name="searching_pc">מחפש מחשבים ברשת המקומית שלך...
-\n
-\nוודא שסאנשיין או GeForce Experience פועלים.</string>
     <string name="yes">כן</string>
     <string name="no">לא</string>
     <string name="help">עזרה</string>
@@ -243,11 +237,9 @@
     <string name="special_key_action_list">תצוגת רשימה</string>
     <string name="special_key_action_add">הוספה</string>
     <string name="special_key_action_delete">מחיקה</string>
-    <string name="special_key_action_reorder">סידור</string>
     <string name="special_key_action_done">סיום</string>
     <string name="special_key_action_import">ייבוא</string>
     <string name="special_key_action_share">שיתוף</string>
-    <string name="special_key_reorder_hint">לחיצה ארוכה וגרירה לסידור. גיימפד: A לתפיסה, החצים להזזה, A להנחה, B לביטול</string>
     <string name="special_key_reorder_picked_hint">נתפס: A להנחה, B לביטול</string>
     <string name="special_key_empty_hint">אין עדיין מקשים מיוחדים. הקש על הוספה ליצירה.</string>
     <string name="dialog_title_edit_custom_key">עריכת מקש מיוחד</string>
@@ -259,8 +251,6 @@
     <string name="special_key_import_paste_hint">הדבק כאן את טקסט הייבוא</string>
     <string name="special_key_import_preview_title">תצוגה מקדימה</string>
     <string name="special_key_import_preview_count">%1$d מקשים</string>
-    <string name="special_key_import_choose_strategy">בחר אופן ייבוא…</string>
-    <string name="special_key_import_strategy_title">אופן ייבוא</string>
     <string name="special_key_import_merge">מיזוג</string>
     <string name="special_key_import_merge_description">שמירת המקשים הקיימים והוספת חדשים בלבד</string>
     <string name="special_key_import_update">עדכון זהים</string>
@@ -271,7 +261,6 @@
     <string name="special_key_import_replace_description">מחיקת המקשים הקיימים וייבוא החבילה (בלתי הפיך)</string>
     <string name="special_key_import_replace_confirm_title">להחליף את כל המקשים?</string>
     <string name="special_key_import_replace_confirm">החלפת כל המקשים המיוחדים הקיימים</string>
-    <string name="special_key_import_success">יובאו %1$d מקשים</string>
     <string name="special_key_import_invalid">תוכן ייבוא לא תקין</string>
     <string name="special_key_import_invalid_empty">תוכן הייבוא ריק</string>
     <string name="special_key_import_invalid_json">תוכן הייבוא פגום</string>
@@ -283,8 +272,6 @@
     <string name="special_key_import_invalid_keys">לכל מקש נדרשים 1-8 קודים</string>
     <string name="special_key_import_invalid_keycode">קוד מקש לא תקין</string>
     <string name="special_key_import_invalid_qr">קוד QR לא תקין או פגום</string>
-    <string name="special_key_share_title">שיתוף מקשים מיוחדים</string>
-    <string name="special_key_share_all">שיתוף הכל</string>
     <string name="special_key_share_selected">שיתוף הנבחרים</string>
     <string name="special_key_share_qr_title">QR של המקשים המיוחדים</string>
     <string name="special_key_share_qr_too_large">התוכן גדול מדי ל-QR; טקסט הייבוא הועתק</string>
@@ -310,4 +297,18 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d נוספו, %2$d עודכנו</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">לכידת עכבר מקומית משופרת</string>
+    <string name="absolute_mouse_lock_summary">העכבר לא מפעיל את מחוות החזרה או את סרגל ההתראות. Ctrl+Alt+Shift+L מפעיל או משביט את הנעילה.</string>
+    <string name="absolute_mouse_lock_failed">לא ניתן לנעול את העכבר. ייעשה שימוש במצביע המערכת.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">קיצור מקלדת רב-אצבעי</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">הקש במספר אצבעות בו-זמנית על השידור כדי להציג או להסתיר את מקלדת המסך של Android. פועל במצבי מגע ישיר ומשטח מגע.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">מספר אצבעות למחוות מקלדת</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">מספר האצבעות המינימלי בו-זמנית במצב מגע משופר. מצבי מגע תואם ומשטח מגע משתמשים תמיד בשלוש אצבעות או יותר.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">כשמופעל: העכבר ישיר יותר. כבו במשחקים ששולטים במצלמה. קיצור דרך: Ctrl+Alt+Shift+M</string>
+    <string name="game_menu_external_mouse_desktop_summary">כשמופעל: העכבר ישיר יותר. כבו במשחקים ששולטים במצלמה. קיצור דרך: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">יוצר: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">הזזה והגדלה בשלוש אצבעות</string>
+    <string name="toast_three_finger_pan_zoom_disabled">הזזה/הגדלה בשלוש אצבעות כבויה</string>
+    <string name="toast_three_finger_pan_zoom_enabled">הזזה/הגדלה בשלוש אצבעות פעילה</string>
+    <string name="game_menu_pan_zoom_reset">איפוס הזזה והגדלה</string>
 </resources>

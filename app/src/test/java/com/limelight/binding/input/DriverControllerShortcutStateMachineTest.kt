@@ -164,6 +164,52 @@ class DriverControllerShortcutStateMachineTest {
     }
 
     @Test
+    fun openingTheMenuReplaysOnlyButtonsReportedWhilePending() {
+        val driver = machine().also { it.open() }
+        val request = requireNotNull(requestMenu(driver).menuOpenRequestId)
+        driver.buttons(ControllerPacket.DOWN_FLAG, 854)
+        val opened = driver.onGameMenuOpenResult(request, true)
+        assertEquals(
+            listOf(DriverControllerShortcutStateMachine.ButtonChange(ControllerPacket.DOWN_FLAG, true)),
+            opened.menuButtonChanges
+        )
+        assertTrue(driver.buttons(ControllerPacket.DOWN_FLAG, 855).menuButtonChanges.isEmpty())
+    }
+
+    @Test
+    fun releasingTheDpadWhileTheMenuIsPendingDoesNotSwallowTheNextButtonOnFailure() {
+        val driver = machine().also { it.open() }
+        val request = requireNotNull(requestMenu(driver).menuOpenRequestId)
+        assertTrue(driver.buttons(0, 854).consumeAllInput)
+        assertFalse(driver.onGameMenuOpenResult(request, false).consumeAllInput)
+        assertFalse(driver.buttons(ControllerPacket.LB_FLAG, 855).consumeAllInput)
+    }
+
+    @Test
+    fun aStickMovedWhileTheMenuIsPendingStillNeedsToCenterOnFailure() {
+        val driver = machine().also { it.open() }
+        val request = requireNotNull(requestMenu(driver).menuOpenRequestId)
+        driver.buttons(0, 854)
+        driver.pull(rightY = 0.8f, frames = 1, at = 854)
+        assertTrue(driver.onGameMenuOpenResult(request, false).consumeAllInput)
+        assertTrue(driver.buttons(0, 855).consumeAllInput)
+        assertFalse(driver.pull(frames = 1, at = 855).consumeAllInput)
+    }
+
+    @Test
+    fun aDriverJoiningAnOpenMenuWaitsForARealCenterReport() {
+        val driver = machine()
+        driver.onGameMenuOpenedExternally()
+        assertTrue(driver.needsAxisUpdates())
+        driver.onSelectionAxes(0f, 0f, 0f, 0.8f, 100)
+        assertTrue(driver.onGameMenuUnavailable().consumeAllInput)
+        assertTrue(driver.buttons(0, 110).consumeAllInput)
+        assertTrue(driver.onSelectionAxes(0f, 0f, 0f, 0.6f, 110).consumeAllInput)
+        assertFalse(driver.onSelectionAxes(0f, 0f, 0f, 0f, 120).consumeAllInput)
+        assertFalse(driver.buttons(ControllerPacket.LB_FLAG, 130).consumeAllInput)
+    }
+
+    @Test
     fun theExitComboWinsAtIdleAndOverTheWheel() {
         val idle = machine()
         val pressed = idle.buttons(DriverControllerShortcutStateMachine.EXIT_COMBO_FLAGS, 100)

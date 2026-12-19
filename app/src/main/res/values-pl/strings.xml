@@ -8,19 +8,12 @@
     <string name="conn_establishing_title">Nawiązywanie połączenia</string>
     <string name="conn_establishing_msg">Uruchamianie połączenia</string>
     <string name="title_details">Szczegóły</string>
-    <string name="searching_pc">Wyszukiwanie komputerów-hostów w sieci lokalnej...
-\n
-\nUpewnij się, że aplikacja Sunshine jest uruchomiona na komputerze-hoście lub funkcja GameStream jest włączona w ustawieniach aplikacji GeForce Experience SHIELD.</string>
     <string name="yes">Tak</string>
     <string name="title_audio_config_list">Konfiguracja dźwięku przestrzennego</string>
     <string name="summary_audio_config_list">Włączenie dźwięku przestrzennego 5.1 lub 7.1 dla systemów kina domowego</string>
-    <string name="summary_checkbox_mouse_emulation">Długie naciśnięcie przycisku Start spowoduje przełączenie gamepada w tryb myszy</string>
     <string name="error_code_prefix">Kod błędu:</string>
     <string name="help">Pomoc</string>
     <string name="delete_pc_msg">Czy na pewno chcesz usunąć ten komputer?</string>
-    <string name="slow_connection_msg">Wolne połączenie z komputerem
-\nZmniejsz szybkość transmisji</string>
-    <string name="poor_connection_msg">Słabe połączenie z komputerem</string>
     <string name="perf_overlay_streamdetails">Strumień wideo: %1$s %2$.2f FPS</string>
     <string name="perf_overlay_decoder">Dekoder: %1$s</string>
     <string name="perf_overlay_incomingfps">Przychodząca liczba klatek na sekundę z sieci: %1$.2f FPS</string>
@@ -60,7 +53,6 @@
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">Sterownik USB gamepada Xbox 360/One</string>
     <string name="title_checkbox_usb_bind_all">Zastąpienie natywnej obsługi gamepada Xbox</string>
-    <string name="title_checkbox_mouse_emulation">Emulacja myszy za pomocą gamepada</string>
     <string name="title_checkbox_flip_face_buttons">Zamiana przycisków akcji A/B/X/Y</string>
     <string name="summary_checkbox_xb1_driver">Włącza wbudowany sterownik USB dla urządzeń bez natywnej obsługi kontrolera Xbox</string>
     <string name="summary_checkbox_usb_bind_all">Użyj sterownika USB Moonlight dla wszystkich obsługiwanych gamepadów, nawet jeśli natywna obsługa kontrolera Xbox jest obecna</string>
@@ -77,9 +69,7 @@
     <string name="category_on_screen_controls_settings">Ustawienia sterowania na ekranie</string>
     <string name="title_checkbox_show_onscreen_controls">Wyświetlanie ustawień sterowania na ekranie</string>
     <string name="summary_checkbox_show_onscreen_controls">Wyświetlanie nakładki wirtualnego kontrolera na ekranie dotykowym</string>
-    <string name="title_checkbox_vibrate_osc">Włącz wibracje</string>
     <string name="summary_checkbox_mouse_nav_buttons">Włączenie tej opcji może uniemożliwić kliknięcie prawym przyciskiem myszy na niektórych problematycznych urządzeniach</string>
-    <string name="summary_checkbox_vibrate_osc">Wibruje urządzenie, aby naśladować dudnienie przy ustawieniach sterowania na ekranie</string>
     <string name="title_only_l3r3">Pokaż tylko L3 i R3</string>
     <string name="summary_only_l3r3">Ukryj wszystkie przyciski wirtualne z wyjątkiem L3 i R3</string>
     <string name="title_reset_osc">Wyczyść zapisany układ elementów sterujących na ekranie</string>
@@ -123,9 +113,6 @@
     <string name="videoformat_h264always">Preferowany H.264</string>
     <string name="pacing_balanced_alt">Ogranicz wyjściowe FPS (do częstotliwości odświeżania)</string>
     <string name="pacing_smoothness">Płynność przede wszystkim (większe opóźnienie)</string>
-    <string name="title_analog_scrolling">Użyj drążka analogowego do przewijania</string>
-    <string name="summary_analog_scrolling">Wybór drążka analogowego do przewijania w trybie emulacji myszy</string>
-    <string name="analogscroll_none">Brak (oba drążki poruszają myszą)</string>
     <string name="analogscroll_right">Prawy drążek analogowy</string>
     <string name="analogscroll_left">Lewy drążek analogowy</string>
     <string name="scut_invalid_app_id">Podana aplikacja jest niepoprawna</string>
@@ -252,7 +239,7 @@
     <string name="fps_suffix_fps">FPS</string>
     <string name="summary_checkbox_gamepad_motion_fallback">Używa wbudowanych czujników ruchu urządzenia, jeśli czujniki gamepada nie są obsługiwane przez podłączony gamepad lub wersję systemu Android.
 \nUwaga: Włączenie tej opcji może spowodować, że gamepad będzie wyświetlany na hoście jako kontroler PlayStation.</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Może to sprawić, że akceleracja myszy będzie zachowywać się bardziej naturalnie podczas korzystania ze zdalnego pulpitu, ale jest niekompatybilna z wieloma grami.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Wł.: mysz jest bardziej bezpośrednia. Wyłącz w grach sterujących kamerą. Skrót: Ctrl+Alt+Shift+M</string>
     <string name="title_troubleshooting">Przewodnik rozwiązywania problemów</string>
     <string name="resolution_1440p">1440p</string>
     <string name="audioconf_stereo">Stereo</string>
@@ -363,11 +350,9 @@
     <string name="special_key_action_list">Lista</string>
     <string name="special_key_action_add">Dodaj</string>
     <string name="special_key_action_delete">Usuń</string>
-    <string name="special_key_action_reorder">Sortuj</string>
     <string name="special_key_action_done">Gotowe</string>
     <string name="special_key_action_import">Importuj</string>
     <string name="special_key_action_share">Udostępnij</string>
-    <string name="special_key_reorder_hint">Przytrzymaj i przeciągnij, aby sortować. Pad: A chwyć, krzyżak przesuń, A upuść, B anuluj</string>
     <string name="special_key_reorder_picked_hint">Chwycono: A aby upuścić, B aby anulować</string>
     <string name="special_key_empty_hint">Brak specjalnych klawiszy. Dotknij Dodaj, aby utworzyć.</string>
     <string name="dialog_title_edit_custom_key">Edytuj klawisz specjalny</string>
@@ -379,8 +364,6 @@
     <string name="special_key_import_paste_hint">Wklej tutaj tekst importu</string>
     <string name="special_key_import_preview_title">Podgląd importu</string>
     <string name="special_key_import_preview_count">Klawiszy: %1$d</string>
-    <string name="special_key_import_choose_strategy">Wybierz tryb importu…</string>
-    <string name="special_key_import_strategy_title">Tryb importu</string>
     <string name="special_key_import_merge">Scal</string>
     <string name="special_key_import_merge_description">Zachowuje istniejące klawisze i dodaje tylko nowe</string>
     <string name="special_key_import_update">Aktualizuj identyczne</string>
@@ -391,7 +374,6 @@
     <string name="special_key_import_replace_description">Usuwa istniejące klawisze i importuje ten zestaw (nieodwracalne)</string>
     <string name="special_key_import_replace_confirm_title">Zamienić wszystkie klawisze?</string>
     <string name="special_key_import_replace_confirm">Zamienia wszystkie istniejące klawisze specjalne</string>
-    <string name="special_key_import_success">Zaimportowano klawiszy: %1$d</string>
     <string name="special_key_import_invalid">Nieprawidłowa zawartość importu</string>
     <string name="special_key_import_invalid_empty">Zawartość importu jest pusta</string>
     <string name="special_key_import_invalid_json">Zawartość importu jest uszkodzona</string>
@@ -403,8 +385,6 @@
     <string name="special_key_import_invalid_keys">Każdy klawisz wymaga 1–8 kodów</string>
     <string name="special_key_import_invalid_keycode">Nieprawidłowy kod klawisza</string>
     <string name="special_key_import_invalid_qr">Kod QR jest nieprawidłowy lub uszkodzony</string>
-    <string name="special_key_share_title">Udostępnij klawisze specjalne</string>
-    <string name="special_key_share_all">Udostępnij wszystko</string>
     <string name="special_key_share_selected">Udostępnij wybrane</string>
     <string name="special_key_share_qr_title">Kod QR klawiszy specjalnych</string>
     <string name="special_key_share_qr_too_large">Zawartość za duża dla kodu QR; tekst importu skopiowany</string>
@@ -431,4 +411,17 @@
     <string name="special_key_import_result">Dodano: %1$d, zaktualizowano: %2$d</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">Szybkie uruchamianie: %1$s</string>
+    <string name="absolute_mouse_lock">Ulepszone lokalne przechwytywanie myszy</string>
+    <string name="absolute_mouse_lock_summary">Mysz nie wywołuje gestu wstecz ani paska powiadomień. Ctrl+Alt+Shift+L przełącza blokadę.</string>
+    <string name="absolute_mouse_lock_failed">Nie udało się przechwycić myszy. Zostanie użyty wskaźnik systemowy.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Wielopalcowy skrót klawiatury</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Stuknij strumień kilkoma palcami naraz, aby pokazać lub ukryć klawiaturę ekranową Androida. Działa w trybach dotyku bezpośredniego i panelu dotykowego.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Liczba palców dla gestu klawiatury</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Minimalna liczba jednoczesnych palców w ulepszonym trybie dotyku. Tryb zgodnego dotyku i panel dotykowy zawsze używają trzech lub więcej palców.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Wł.: mysz jest bardziej bezpośrednia. Wyłącz w grach sterujących kamerą. Skrót: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Autor: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Przesuwanie i powiększanie trzema palcami</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Przesuwanie/powiększanie trzema palcami wyłączone</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Przesuwanie/powiększanie trzema palcami włączone</string>
+    <string name="game_menu_pan_zoom_reset">Resetuj przesuwanie i powiększanie</string>
 </resources>

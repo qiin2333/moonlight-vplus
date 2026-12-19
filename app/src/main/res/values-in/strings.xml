@@ -57,17 +57,11 @@
     <string name="conn_terminated_title">Koneksi dihentikan</string>
     <string name="conn_terminated_msg">Koneksi telah terhenti</string>
     <string name="ip_hint">Alamat IP komputer GeForce</string>
-    <string name="searching_pc">Mencari komputer yang menjalankan GameStream...
-\n
-\nPastikan GameStream diaktifkan pada pengaturan SHIELD GeForce Experience.</string>
     <string name="yes">Ya</string>
     <string name="no">Tidak</string>
     <string name="lost_connection">Koneksi dengan komputer hilang</string>
     <string name="title_details">Rincian</string>
     <string name="delete_pc_msg">Apakah Anda yakin ingin menghapus komputer ini\?</string>
-    <string name="slow_connection_msg">Koneksi terhadap komputer lambat
-\nKurangi bitrate anda</string>
-    <string name="poor_connection_msg">Koneksi dengan komputer buruk</string>
     <string name="perf_overlay_streamdetails">Stream video: %1$s %2$.2f FPS</string>
     <string name="perf_overlay_decoder">Dekoder: %1$s</string>
     <string name="perf_overlay_incomingfps">Kecepatan bingkai masuk dari jaringan: %1$.2f FPS</string>
@@ -115,7 +109,7 @@
     <string name="category_input_settings">Pengaturan Masukan</string>
     <string name="title_checkbox_touchscreen_trackpad">Gunakan layar sentuh sebagai trackpad</string>
     <string name="suffix_seekbar_deadzone">%</string>
-    <string name="summary_checkbox_absolute_mouse_mode">Ini dapat membuat akselerasi mouse berperilaku lebih alami untuk penggunaan desktop jarak jauh, tetapi tidak kompatibel dengan banyak game.</string>
+    <string name="summary_checkbox_absolute_mouse_mode">Saat aktif, mouse terasa lebih langsung. Nonaktifkan untuk game yang mengendalikan kamera. Pintasan: Ctrl+Alt+Shift+M</string>
     <string name="category_on_screen_controls_settings">Pengaturan Kontrol di Layar</string>
     <string name="title_checkbox_show_onscreen_controls">Tampilkan kontrol di layar</string>
     <string name="summary_checkbox_small_icon_mode">Seni kotak yang lebih kecil di kisi aplikasi memungkinkan lebih banyak aplikasi terlihat di layar</string>
@@ -160,8 +154,6 @@
     <string name="title_checkbox_mouse_nav_buttons">Aktifkan tombol mouse mundur dan maju</string>
     <string name="title_checkbox_absolute_mouse_mode">Mode mouse desktop jarak jauh</string>
     <string name="summary_checkbox_show_onscreen_controls">Tampilkan hamparan pengontrol virtual di layar sentuh</string>
-    <string name="title_checkbox_vibrate_osc">Aktifkan getaran</string>
-    <string name="summary_checkbox_vibrate_osc">Getarkan perangkat Anda untuk meniru gemuruh untuk kontrol di layar</string>
     <string name="summary_only_l3r3">Sembunyikan semua tombol virtual kecuali L3 dan R3</string>
     <string name="summary_reset_osc">Menyetel ulang semua kontrol di layar ke ukuran dan posisi default</string>
     <string name="summary_osc_opacity">Jadikan kontrol di layar lebih/kurang transparan</string>
@@ -196,8 +188,6 @@
 \nTerakhir, perangkat atau PC host Anda mungkin tidak mendukung streaming pada resolusi asli. Jika tidak berfungsi pada perangkat Anda, sayangnya Anda kurang beruntung.</string>
     <string name="summary_audio_config_list">Aktifkan suara surround 5.1 atau 7.1 untuk sistem home theater</string>
     <string name="summary_seekbar_deadzone">Catatan: Beberapa game dapat menerapkan zona mati yang lebih besar daripada yang dikonfigurasi untuk digunakan oleh Moonlight.</string>
-    <string name="title_checkbox_mouse_emulation">Emulasi mouse melalui gamepad</string>
-    <string name="summary_checkbox_mouse_emulation">Menekan lama tombol Mulai akan mengalihkan gamepad ke mode mouse</string>
     <string name="title_reset_osc">Hapus tata letak kontrol di layar yang disimpan</string>
     <string name="summary_checkbox_mouse_nav_buttons">Mengaktifkan opsi ini dapat merusak klik kanan pada beberapa perangkat bermasalah</string>
     <string name="title_checkbox_enable_pip">Aktifkan mode pengamat Gambar-dalam-Gambar</string>
@@ -294,11 +284,9 @@
     <string name="special_key_action_list">Tampilan daftar</string>
     <string name="special_key_action_add">Tambah</string>
     <string name="special_key_action_delete">Hapus</string>
-    <string name="special_key_action_reorder">Urutkan</string>
     <string name="special_key_action_done">Selesai</string>
     <string name="special_key_action_import">Impor</string>
     <string name="special_key_action_share">Bagikan</string>
-    <string name="special_key_reorder_hint">Tekan lama dan geser untuk mengurutkan. Gamepad: A ambil, tombol arah pindah, A letakkan, B batal</string>
     <string name="special_key_reorder_picked_hint">Diambil: tekan A untuk meletakkan, B untuk batal</string>
     <string name="special_key_empty_hint">Belum ada tombol khusus. Ketuk Tambah untuk membuat.</string>
     <string name="dialog_title_edit_custom_key">Edit tombol khusus</string>
@@ -310,8 +298,6 @@
     <string name="special_key_import_paste_hint">Tempel teks impor di sini</string>
     <string name="special_key_import_preview_title">Pratinjau impor</string>
     <string name="special_key_import_preview_count">%1$d tombol</string>
-    <string name="special_key_import_choose_strategy">Pilih mode impor…</string>
-    <string name="special_key_import_strategy_title">Mode impor</string>
     <string name="special_key_import_merge">Gabungkan</string>
     <string name="special_key_import_merge_description">Pertahankan tombol yang ada, hanya tambahkan yang baru</string>
     <string name="special_key_import_update">Perbarui yang sama</string>
@@ -322,7 +308,6 @@
     <string name="special_key_import_replace_description">Hapus tombol yang ada dan impor paket ini (tidak bisa dibatalkan)</string>
     <string name="special_key_import_replace_confirm_title">Ganti semua tombol?</string>
     <string name="special_key_import_replace_confirm">Ganti semua tombol khusus yang ada</string>
-    <string name="special_key_import_success">%1$d tombol diimpor</string>
     <string name="special_key_import_invalid">Konten impor tidak valid</string>
     <string name="special_key_import_invalid_empty">Konten impor kosong</string>
     <string name="special_key_import_invalid_json">Format konten impor salah</string>
@@ -334,8 +319,6 @@
     <string name="special_key_import_invalid_keys">Setiap tombol butuh 1-8 kode</string>
     <string name="special_key_import_invalid_keycode">Kode tombol tidak valid</string>
     <string name="special_key_import_invalid_qr">Kode QR tidak valid atau rusak</string>
-    <string name="special_key_share_title">Bagikan tombol khusus</string>
-    <string name="special_key_share_all">Bagikan semua</string>
     <string name="special_key_share_selected">Bagikan yang dipilih</string>
     <string name="special_key_share_qr_title">Kode QR tombol khusus</string>
     <string name="special_key_share_qr_too_large">Konten terlalu besar untuk QR; teks impor disalin</string>
@@ -361,4 +344,17 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d ditambahkan, %2$d diperbarui</string>
     <!-- Special key panel: list edit hint -->
+    <string name="absolute_mouse_lock">Optimasi penangkapan mouse lokal</string>
+    <string name="absolute_mouse_lock_summary">Mouse tidak memicu gestur kembali atau panel notifikasi. Ctrl+Alt+Shift+L mengaktifkan atau menonaktifkannya.</string>
+    <string name="absolute_mouse_lock_failed">Mouse tidak dapat dikunci. Penunjuk sistem digunakan.</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Pintasan papan ketik multi-jari</string>
+    <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Ketuk dengan beberapa jari sekaligus pada streaming untuk menampilkan atau menyembunyikan papan ketik layar Android. Berfungsi di mode sentuh langsung dan touchpad.</string>
+    <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Jumlah jari untuk gestur papan ketik</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Jumlah minimum jari secara bersamaan dalam mode sentuh yang ditingkatkan. Mode sentuh kompatibilitas dan touchpad selalu menggunakan tiga jari atau lebih.</string>
+    <string name="game_menu_external_mouse_desktop_summary">Saat aktif, mouse terasa lebih langsung. Nonaktifkan untuk game yang mengendalikan kamera. Pintasan: Ctrl+Alt+Shift+M</string>
+    <string name="crown_store_card_author">Pembuat: %1$s</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">Geser dan zoom dengan tiga jari</string>
+    <string name="toast_three_finger_pan_zoom_disabled">Geser/zoom tiga jari dinonaktifkan</string>
+    <string name="toast_three_finger_pan_zoom_enabled">Geser/zoom tiga jari diaktifkan</string>
+    <string name="game_menu_pan_zoom_reset">Atur ulang geser dan zoom</string>
 </resources>
