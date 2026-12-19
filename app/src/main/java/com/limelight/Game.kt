@@ -2893,6 +2893,10 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         enableNativeMousePointer(true)
     }
 
+    fun resetThreeFingerPanZoomTransform() {
+        panZoomHandler.resetTransform()
+    }
+
     fun toggleExternalMouseDesktopMode() {
         // The shortcut can arrive on the evdev reader thread, which has no Looper.
         runOnUiThread {

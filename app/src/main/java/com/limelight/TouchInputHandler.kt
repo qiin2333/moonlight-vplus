@@ -102,6 +102,24 @@ internal fun normalizeStreamPosition(
     )
 }
 
+internal fun shouldSuppressAbsoluteTouchForOffscreenStream(
+    isTouchscreenInput: Boolean,
+    isTrackpadMode: Boolean,
+    streamFullyOffscreen: Boolean,
+    localPanZoomOverrideEnabled: Boolean
+): Boolean = isTouchscreenInput && !isTrackpadMode && !localPanZoomOverrideEnabled && streamFullyOffscreen
+
+internal fun routeLocalGestureBeforeOffscreenSuppression(
+    shouldSuppressOffscreenTouch: Boolean,
+    tryStartLocalGesture: () -> Boolean,
+    suppressOffscreenTouch: () -> Unit
+): Boolean {
+    if (tryStartLocalGesture()) return true
+    if (!shouldSuppressOffscreenTouch) return false
+    suppressOffscreenTouch()
+    return true
+}
+
 internal inline fun visitMotionEventSamples(
     historySize: Int,
     pointerCount: Int,
@@ -574,12 +592,24 @@ class TouchInputHandler(private val game: Game) {
                 val keyboardTapFingers = game.prefConfig.nativeTouchFingersToToggleKeyboard
                     .takeIf { it > 0 }
                     ?.let { (if (enhancedTouchRouteOwner.ownsContinuation()) it else 3)..Int.MAX_VALUE }
-                if (game.prefConfig.enableThreeFingerPanZoom && !game.prefConfig.screenDs5Touchpad &&
-                    !game.getisTouchOverrideEnabled() &&
-                    !editingController && threeFingerPanZoom.tryStart(
-                        event,
-                        keyboardTapFingers,
-                        ds5RouteCanceled = ds5Route == Ds5Route.CANCELED
+                if (routeLocalGestureBeforeOffscreenSuppression(
+                        shouldSuppressOffscreenTouch = shouldSuppressAbsoluteTouchForOffscreenStream(
+                            isTouchscreenInput = event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN),
+                            isTrackpadMode = game.prefConfig.touchscreenTrackpad,
+                            streamFullyOffscreen = game.activeStreamView === game.streamView &&
+                                game.panZoomHandler.isContentFullyOffscreen(),
+                            localPanZoomOverrideEnabled = game.getisTouchOverrideEnabled()
+                        ),
+                        tryStartLocalGesture = {
+                            game.prefConfig.enableThreeFingerPanZoom && !game.prefConfig.screenDs5Touchpad &&
+                                !game.getisTouchOverrideEnabled() && !editingController &&
+                                threeFingerPanZoom.tryStart(
+                                    event,
+                                    keyboardTapFingers,
+                                    ds5RouteCanceled = ds5Route == Ds5Route.CANCELED
+                                )
+                        },
+                        suppressOffscreenTouch = ::cancelTouchesForPanZoom
                     )
                 ) {
                     return true

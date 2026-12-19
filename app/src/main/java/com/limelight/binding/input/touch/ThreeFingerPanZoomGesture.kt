@@ -76,7 +76,7 @@ internal class ThreeFingerPanZoomGesture(
         ds5RouteCanceled: Boolean = false
     ): Boolean {
         if (state != State.IDLE || !event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN) ||
-            event.actionMasked != MotionEvent.ACTION_POINTER_DOWN || event.pointerCount != 3 ||
+            event.actionMasked != MotionEvent.ACTION_POINTER_DOWN || event.pointerCount < 3 ||
             ds5RouteCanceled ||
             containsStylusTool(event.pointerCount, event::getToolType)
         ) {

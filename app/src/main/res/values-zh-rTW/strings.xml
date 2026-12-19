@@ -3,9 +3,10 @@
     <string name="game_menu_enable_pan_zoom">平移與縮放</string>
     <string name="toast_pan_zoom_disabled">已關閉平移/縮放</string>
     <string name="toast_pan_zoom_enabled">已開啟平移/縮放</string>
-    <string name="game_menu_enable_three_finger_pan_zoom">三指平移/縮放</string>
+    <string name="game_menu_enable_three_finger_pan_zoom">三指平移縮放</string>
     <string name="toast_three_finger_pan_zoom_disabled">已關閉三指平移/縮放</string>
     <string name="toast_three_finger_pan_zoom_enabled">已開啟三指平移/縮放</string>
+    <string name="game_menu_pan_zoom_reset">重設平移與縮放</string>
     <string name="open_source_title">開源授權</string>
     <string name="about_dialog_open_source_action">開源授權</string>
     <string name="open_source_intro">查看此應用所含開源元件的專案來源與授權條款</string>
