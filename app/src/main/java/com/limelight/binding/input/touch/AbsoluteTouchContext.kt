@@ -6,6 +6,22 @@ import android.view.View
 import com.limelight.nvstream.NvConnection
 import com.limelight.nvstream.input.MouseButtonPacket
 
+internal class TouchButtonPressOwnership {
+    private var pressedButton: Byte? = null
+
+    fun press(button: Byte) {
+        pressedButton = button
+    }
+
+    fun release(button: Byte): Boolean {
+        if (pressedButton != button) return false
+        pressedButton = null
+        return true
+    }
+
+    fun releaseOwnedButton(): Byte? = pressedButton.also { pressedButton = null }
+}
+
 class AbsoluteTouchContext(
     private val conn: NvConnection,
     private val actionIndex: Int,
@@ -22,6 +38,7 @@ class AbsoluteTouchContext(
     private var cancelled = false
     private var confirmedLongPress = false
     private var confirmedTap = false
+    private val buttonPressOwnership = TouchButtonPressOwnership()
 
     private val handler: Handler = Handler(Looper.getMainLooper())
 
@@ -32,9 +49,10 @@ class AbsoluteTouchContext(
         // Switch from a left click to a right click after a long press
         confirmedLongPress = true
         if (confirmedTap) {
-            conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT)
+            releaseTouchButton(MouseButtonPacket.BUTTON_LEFT)
+            confirmedTap = false
         }
-        conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_RIGHT)
+        pressTouchButton(MouseButtonPacket.BUTTON_RIGHT)
     }
 
     private val tapDownRunnable = Runnable {
@@ -42,12 +60,19 @@ class AbsoluteTouchContext(
         tapConfirmed()
     }
 
-    private val leftButtonUpRunnable = Runnable {
-        conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT)
-    }
+    private val leftButtonUpRunnable = Runnable { releaseTouchButton(MouseButtonPacket.BUTTON_LEFT) }
 
     fun setTargetView(view: View) {
         this.targetView = view
+    }
+
+    private fun pressTouchButton(button: Byte) {
+        buttonPressOwnership.press(button)
+        conn.sendMouseButtonDown(button)
+    }
+
+    private fun releaseTouchButton(button: Byte) {
+        if (buttonPressOwnership.release(button)) conn.sendMouseButtonUp(button)
     }
 
     override fun getActionIndex(): Int = actionIndex
@@ -98,14 +123,17 @@ class AbsoluteTouchContext(
             cancelTapDownTimer()
 
             if (confirmedLongPress) {
-                conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT)
+                confirmedLongPress = false
+                releaseTouchButton(MouseButtonPacket.BUTTON_RIGHT)
             } else if (confirmedTap) {
-                conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT)
+                confirmedTap = false
+                releaseTouchButton(MouseButtonPacket.BUTTON_LEFT)
             } else {
                 tapConfirmed()
 
                 handler.removeCallbacks(leftButtonUpRunnable)
                 handler.postDelayed(leftButtonUpRunnable, 100)
+                confirmedTap = false
             }
         }
 
@@ -151,7 +179,7 @@ class AbsoluteTouchContext(
         ) {
             updatePosition(lastTouchDownX, lastTouchDownY)
         }
-        conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_LEFT)
+        pressTouchButton(MouseButtonPacket.BUTTON_LEFT)
     }
 
     override fun touchMoveEvent(eventX: Int, eventY: Int, eventTime: Long): Boolean {
@@ -190,11 +218,10 @@ class AbsoluteTouchContext(
         cancelLongPressTimer()
         cancelTapDownTimer()
 
-        if (confirmedLongPress) {
-            conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT)
-        } else if (confirmedTap) {
-            conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT)
-        }
+        confirmedLongPress = false
+        confirmedTap = false
+        handler.removeCallbacks(leftButtonUpRunnable)
+        buttonPressOwnership.releaseOwnedButton()?.let(conn::sendMouseButtonUp)
     }
 
     override fun isCancelled(): Boolean = cancelled

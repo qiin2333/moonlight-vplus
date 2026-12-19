@@ -72,15 +72,104 @@ class StreamPositionMappingTest {
 
     @Test fun outsideTouchSuppressesItsWholeSequenceThenAllowsNextTap() {
         val guard = OutsideStreamTouchSequenceGuard()
-        assertTrue(guard.shouldSuppress(MotionEvent.ACTION_DOWN, touchOutsideStream = true))
-        assertTrue(guard.shouldSuppress(MotionEvent.ACTION_POINTER_DOWN, touchOutsideStream = false))
-        assertTrue(guard.shouldSuppress(MotionEvent.ACTION_MOVE, touchOutsideStream = false))
-        assertTrue(guard.shouldSuppress(MotionEvent.ACTION_POINTER_UP, touchOutsideStream = false))
-        assertTrue(guard.shouldSuppress(MotionEvent.ACTION_UP, touchOutsideStream = false))
-        assertFalse(guard.shouldSuppress(MotionEvent.ACTION_DOWN, touchOutsideStream = false))
-        assertTrue(guard.shouldSuppress(MotionEvent.ACTION_POINTER_DOWN, touchOutsideStream = true))
-        assertTrue(guard.shouldSuppress(MotionEvent.ACTION_CANCEL, touchOutsideStream = false))
-        assertFalse(guard.shouldSuppress(MotionEvent.ACTION_DOWN, touchOutsideStream = false))
+        val outsideDown = guard.evaluate(
+            MotionEvent.ACTION_DOWN, boundsCheckEnabled = true, touchOutsideStream = true
+        )
+        assertTrue(outsideDown.shouldSuppress)
+        assertTrue(outsideDown.suppressionStarted)
+        val secondPointer = guard.evaluate(
+            MotionEvent.ACTION_POINTER_DOWN, boundsCheckEnabled = true, touchOutsideStream = false
+        )
+        assertTrue(secondPointer.shouldSuppress)
+        assertFalse(secondPointer.suppressionStarted)
+        assertTrue(guard.evaluate(
+            MotionEvent.ACTION_MOVE, boundsCheckEnabled = true, touchOutsideStream = false
+        ).shouldSuppress)
+        assertTrue(guard.evaluate(
+            MotionEvent.ACTION_POINTER_UP, boundsCheckEnabled = true, touchOutsideStream = false
+        ).shouldSuppress)
+        assertTrue(guard.evaluate(
+            MotionEvent.ACTION_UP, boundsCheckEnabled = true, touchOutsideStream = false
+        ).shouldSuppress)
+        assertFalse(guard.evaluate(
+            MotionEvent.ACTION_DOWN, boundsCheckEnabled = true, touchOutsideStream = false
+        ).shouldSuppress)
+        assertTrue(guard.evaluate(
+            MotionEvent.ACTION_POINTER_DOWN, boundsCheckEnabled = true, touchOutsideStream = true
+        ).shouldSuppress)
+        assertTrue(guard.evaluate(
+            MotionEvent.ACTION_CANCEL, boundsCheckEnabled = true, touchOutsideStream = false
+        ).shouldSuppress)
+        assertFalse(guard.evaluate(
+            MotionEvent.ACTION_DOWN, boundsCheckEnabled = true, touchOutsideStream = false
+        ).shouldSuppress)
+    }
+
+    @Test fun suppressedSequenceEndsEvenWhenItsFinalEventUsesAnExemptInputRoute() {
+        val guard = OutsideStreamTouchSequenceGuard()
+        assertTrue(guard.evaluate(
+            MotionEvent.ACTION_DOWN, boundsCheckEnabled = true, touchOutsideStream = true
+        ).shouldSuppress)
+
+        // The route can change to local pan/zoom or trackpad mode before ACTION_UP.
+        assertTrue(guard.evaluate(
+            MotionEvent.ACTION_UP, boundsCheckEnabled = false, touchOutsideStream = false
+        ).shouldSuppress)
+        assertFalse(guard.evaluate(
+            MotionEvent.ACTION_DOWN, boundsCheckEnabled = false, touchOutsideStream = true
+        ).shouldSuppress)
+        assertFalse(guard.evaluate(
+            MotionEvent.ACTION_MOVE, boundsCheckEnabled = true, touchOutsideStream = false
+        ).shouldSuppress)
+    }
+
+    @Test fun boundsCheckFindsOutsideHistoricalSamplesInBatchedMotionEvents() {
+        val samplesByPointer = listOf(
+            listOf(130f, 90f, 90f),
+            listOf(90f, 90f, 90f)
+        )
+        fun isOutside(pointer: Int, sample: Int) =
+            samplesByPointer[pointer][if (sample == CURRENT_MOTION_SAMPLE) 2 else sample] > 120f
+
+        assertTrue(hasOutsideMotionEventSample(
+            historySize = 2, pointerCount = 2, isOutside = ::isOutside
+        ))
+        val insideSamplesByPointer = List(2) { List(3) { 90f } }
+        assertFalse(hasOutsideMotionEventSample(historySize = 2, pointerCount = 2) { pointer, sample ->
+            insideSamplesByPointer[pointer][if (sample == CURRENT_MOTION_SAMPLE) 2 else sample] > 120f
+        })
+    }
+
+    @Test fun secondaryTouchScrollPreservesBatchedDeltasAndCanTrackWithoutEmitting() {
+        val tracker = SecondaryTouchScrollTracker()
+        val sentScroll = mutableListOf<Float>()
+        tracker.begin(100f)
+        tracker.move(
+            historySize = 2,
+            historicalY = { index -> listOf(90f, 75f)[index] },
+            currentY = 60f,
+            emitScroll = true,
+            sendScroll = sentScroll::add
+        )
+        assertEquals(listOf(-10f, -15f, -15f), sentScroll)
+
+        sentScroll.clear()
+        tracker.move(
+            historySize = 1,
+            historicalY = { 45f },
+            currentY = 30f,
+            emitScroll = false,
+            sendScroll = sentScroll::add
+        )
+        assertTrue(sentScroll.isEmpty())
+        tracker.move(
+            historySize = 0,
+            historicalY = { error("No history expected") },
+            currentY = 20f,
+            emitScroll = true,
+            sendScroll = sentScroll::add
+        )
+        assertEquals(listOf(-10f), sentScroll)
     }
 
     @Test fun touchToWheelScrollSkipsBlankSpacePointerMovesButKeepsOtherRoutes() {
