@@ -90,9 +90,9 @@ class ExternalDisplayManager(
 
     fun isUsingExternalDisplay(): Boolean = targetDisplayResolver.isExternalDisplaySelected()
 
-    fun setKeyboardCaptureEnabled(enabled: Boolean) {
+    fun setKeyboardCaptureEnabled(enabled: Boolean): Boolean? {
         keyboardCaptureEnabled = enabled
-        externalPresentation?.window?.let { NativeKeyboardCapture.apply(it, enabled) }
+        return externalPresentation?.window?.let { NativeKeyboardCapture.apply(it, enabled) }
     }
 
     /**

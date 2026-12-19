@@ -2097,11 +2097,18 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         if (!enabled) return
 
         // Samsung's proprietary path must be tried before Android 16.1 native capture.
-        if (requestSamsungMetaKeyEvent(true)) return
+        val samsungCaptureApplied = requestSamsungMetaKeyEvent(true)
+        val nativeCaptureAvailable =
+            com.limelight.binding.input.capture.NativeKeyboardCapture.isAvailable(window)
+
+        // Samsung's API targets the Activity window. The external Presentation needs
+        // its own native request whenever Android supports it.
+        externalDisplayManager?.setKeyboardCaptureEnabled(nativeCaptureAvailable)
+        if (samsungCaptureApplied) return
 
         // Use Android's native capture only when no higher-priority path is active.
         if (com.limelight.binding.input.capture.NativeKeyboardCapture.apply(window, true)) {
-            externalDisplayManager?.setKeyboardCaptureEnabled(true)
+            return
         }
     }
 

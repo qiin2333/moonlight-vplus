@@ -32,6 +32,23 @@ class KeyboardAccessibilityInterceptionTest {
     }
 
     @Test
+    fun captureLossCallbackObservesDisabledInterception() = withService { service ->
+        var readyDuringLoss = true
+        val callback = object : KeyboardAccessibilityService.KeyEventCallback {
+            override fun onKeyEvent(event: KeyEvent) = Unit
+            override fun onKeyboardCaptureLost() {
+                readyDuringLoss = service.isReadyFor(this)
+            }
+        }
+
+        service.keyEventCallback = callback
+        KeyboardAccessibilityService.setIntercepting(true)
+        KeyboardAccessibilityService.setIntercepting(false)
+
+        assertFalse(readyDuringLoss)
+    }
+
+    @Test
     fun chordsKeepOwnershipWhenUpCarriesAnotherKeysDownTime() = withService { service ->
         val forwarded = mutableListOf<Int>()
         var releases = 0

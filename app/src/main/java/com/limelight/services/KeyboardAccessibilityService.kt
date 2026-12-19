@@ -127,8 +127,9 @@ class KeyboardAccessibilityService : AccessibilityService() {
 
         fun setIntercepting(enabled: Boolean) {
             Log.d(TAG, "Setting interception to: $enabled")
-            if (interceptingEnabled && !enabled) instance?.pauseInterception()
+            if (interceptingEnabled == enabled) return
             interceptingEnabled = enabled
+            if (!enabled) instance?.pauseInterception()
         }
 
         fun wasConsumed(event: KeyEvent): Boolean =
