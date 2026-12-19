@@ -1,5 +1,6 @@
 package com.limelight.binding.input.capture
 
+import android.content.pm.PackageManager
 import android.os.Build
 import android.view.Window
 
@@ -9,13 +10,23 @@ object NativeKeyboardCapture {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA &&
             Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1
         ) {
-            val attributes = window.attributes
-            if (attributes.hasKeyboardCapture() != enabled) {
-                attributes.setKeyboardCaptureEnabled(enabled)
-                window.attributes = attributes
+            if (enabled && window.context.checkSelfPermission(CAPTURE_KEYBOARD_PERMISSION) != PackageManager.PERMISSION_GRANTED) {
+                return false
             }
-            return true
+
+            return try {
+                val attributes = window.attributes
+                if (attributes.hasKeyboardCapture() != enabled) {
+                    attributes.setKeyboardCaptureEnabled(enabled)
+                    window.attributes = attributes
+                }
+                attributes.hasKeyboardCapture() == enabled
+            } catch (_: SecurityException) {
+                false
+            }
         }
         return false
     }
+
+    private const val CAPTURE_KEYBOARD_PERMISSION = "android.permission.CAPTURE_KEYBOARD"
 }
