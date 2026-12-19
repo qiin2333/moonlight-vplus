@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="lan_enrollment_approval_title">원격 직접 연결 허용</string>
+    <string name="lan_enrollment_approval">Sunshine에도 같은 코드(%1$s)가 표시되는지 확인한 뒤 Sunshine에서 이 기기를 허용하세요. 기기마다 한 번만 허용하면 됩니다. 설정이 끝날 때까지 두 기기를 같은 로컬 네트워크에 연결해 두세요.</string>
+    <string name="lan_enrollment_expired">승인 요청이 만료되었습니다. 두 기기가 같은 로컬 네트워크에 연결된 상태에서 이 호스트를 다시 열어 승인을 요청하세요.</string>
+    <string name="lan_enrollment_later">나중에</string>
+</resources>
