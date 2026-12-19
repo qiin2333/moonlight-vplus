@@ -191,7 +191,7 @@ class KeyboardInputHandler(private val game: Game) {
                         if (!game.grabbedInput) {
                             game.inputCaptureProvider.enableCapture()
                             game.grabbedInput = true
-                            game.setMetaKeyCaptureState(game.connected)
+                            game.refreshMetaKeyCaptureState()
                         }
                         game.cursorVisible = !game.cursorVisible
                         if (game.cursorVisible) game.inputCaptureProvider.showCursor()
