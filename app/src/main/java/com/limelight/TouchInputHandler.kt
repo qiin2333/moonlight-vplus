@@ -341,12 +341,13 @@ class TouchInputHandler(private val game: Game) {
 
     @RequiresApi(Build.VERSION_CODES.O)
     fun handleMotionEvent(view: View?, event: MotionEvent): Boolean {
-        if (event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN) &&
-            event.actionMasked == MotionEvent.ACTION_DOWN
-        ) {
-            outsideStreamTouchSequenceGuard.beginSequence()
-            outsideStreamScrollTracker.reset()
-            outsideStreamScrollScaler.reset()
+        if (event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN)) {
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                outsideStreamTouchSequenceGuard.beginSequence()
+            }
+            if (event.actionMasked == MotionEvent.ACTION_DOWN || game.getisTouchOverrideEnabled()) {
+                resetOutsideStreamTouchScroll()
+            }
         }
         if (threeFingerPanZoom.handleOwnedEvent(event)) return true
         if (!game.grabbedInput) return threeFingerPanZoom.isDrainingSequence(event)
@@ -1281,6 +1282,11 @@ class TouchInputHandler(private val game: Game) {
                 outsideStreamScrollScaler.reset()
             }
         }
+    }
+
+    private fun resetOutsideStreamTouchScroll() {
+        outsideStreamScrollTracker.reset()
+        outsideStreamScrollScaler.reset()
     }
 
     // ---- Touch/Pen 事件发送 ----

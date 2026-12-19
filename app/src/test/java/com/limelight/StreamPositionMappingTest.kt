@@ -206,6 +206,32 @@ class StreamPositionMappingTest {
         assertEquals(-3, sentScroll.sumOf { it.toInt() })
     }
 
+    @Test fun resettingOutsideScrollAfterManualPanZoomDropsTheOldBaselineAndRemainder() {
+        val tracker = SecondaryTouchScrollTracker()
+        val scaler = TouchpadScrollScaler()
+        val sentScroll = mutableListOf<Short>()
+        tracker.begin(100f)
+        scaler.sendWheelUnits(0.75) { sentScroll += it }
+
+        tracker.reset()
+        scaler.reset()
+        tracker.move(
+            historySize = 0,
+            historicalY = { error("No history expected") },
+            currentY = 10f,
+            emitScroll = true
+        ) { deltaY -> scaler.sendWheelUnits(deltaY.toDouble() * 3) { sentScroll += it } }
+        assertTrue(sentScroll.isEmpty())
+
+        tracker.move(
+            historySize = 0,
+            historicalY = { error("No history expected") },
+            currentY = 9f,
+            emitScroll = true
+        ) { deltaY -> scaler.sendWheelUnits(deltaY.toDouble() * 3) { sentScroll += it } }
+        assertEquals(listOf<Short>(-3), sentScroll)
+    }
+
     @Test fun touchToWheelScrollSkipsBlankSpacePointerMovesButKeepsOtherRoutes() {
         assertFalse(shouldSendTouchPositionForWheelScroll(
             usesInternalStreamTransform = true,
