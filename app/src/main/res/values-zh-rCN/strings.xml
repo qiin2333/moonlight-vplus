@@ -1334,6 +1334,18 @@
     <string name="title_special_key_map">Moonlight 键盘快捷键</string>
     <string name="summary_special_key_map">键盘Home键映射Esc键，Esc+数字键/符号映射F1到F12，Esc+Q键映射串流菜单，安卓截图键映射Windows截图，安卓上一首/播放暂停/下一首分别映射到F5/F10/F11。</string>
 
+    <!-- 小米焦点触控笔 Pro 侧滑手势映射 -->
+    <string name="title_xiaomi_stylus_gesture_map">启用小米焦点触控笔 Pro 侧滑映射</string>
+    <string name="summary_xiaomi_stylus_gesture_map">串流时注册 HyperOS 手写笔引擎，接收笔身上滑/下滑手势并映射为键盘按键发送到主机。</string>
+    <string name="title_xiaomi_stylus_slide_up_key">笔身上滑映射按键</string>
+    <string name="summary_xiaomi_stylus_slide_up_key">笔身上滑时发送到主机的按键。</string>
+    <string name="title_xiaomi_stylus_slide_down_key">笔身下滑映射按键</string>
+    <string name="summary_xiaomi_stylus_slide_down_key">笔身下滑时发送到主机的按键。</string>
+    <string name="stylus_key_current_summary">当前按键：%1$s</string>
+    <string name="stylus_key_picker_current">当前：%1$s</string>
+    <string name="stylus_key_picker_title_up">选择笔身上滑按键</string>
+    <string name="stylus_key_picker_title_down">选择笔身下滑按键</string>
+
     <!-- 修复鼠标中键 -->
     <string name="title_fix_mouse_middle">修复鼠标中键</string>
     <string name="summary_fix_mouse_middle">在一些设备上鼠标中键可能被识别为返回键，选中尝试修复此问题。</string>
