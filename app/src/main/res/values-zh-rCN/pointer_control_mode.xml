@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 主机指针操作模式面板。选项名称与说明共用 game_menu_touch_mode_* 字串，保证与游戏内「操作方式」一致。 -->
+<resources>
+    <string name="title_list_native_mouse_mode_preset">主机指针操作模式</string>
+    <string name="summary_list_native_mouse_mode_preset">选择用手指或鼠标控制主机指针的方式。</string>
+    <string name="native_mouse_mode_preset_custom">自定义（从旧版设置恢复）</string>
+</resources>

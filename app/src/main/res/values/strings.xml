@@ -1321,13 +1321,7 @@
     <string name="game_menu_option_disabled">Disabled</string>
     <string name="game_menu_toggle_remote_mouse_summary">Show or hide the host-side remote mouse</string>
 
-    <!-- 本地鼠标模式预设 -->
-    <string name="title_list_native_mouse_mode_preset">Pointer control mode</string>
-    <string name="summary_list_native_mouse_mode_preset">Choose between a split touch/pointer layout, direct pointer positioning, relative touchpad movement, or captured external-mouse input.</string>
-    <string name="native_mouse_mode_preset_enhanced">Split direct touch (touch + pointer zones)</string>
-    <string name="native_mouse_mode_preset_classic">Direct pointer positioning</string>
-    <string name="native_mouse_mode_preset_trackpad">Touchpad (relative movement)</string>
-    <string name="native_mouse_mode_preset_native">External mouse (captured pointer)</string>
+    <!-- 本地鼠标模式预设。选项名称与说明复用游戏内「操作方式」的 game_menu_touch_mode_* 字串，见 pointer_control_mode.xml -->
     <string name="toast_preset_applied">Preset applied: %s</string>
 
     <!-- 自定义特殊按键 -->
@@ -2366,7 +2360,6 @@ Tap again to replace it.</string>
     <string name="mic_volume_processing_mode_gain">Fixed gain</string>
     <string name="mic_volume_processing_mode_balance">Volume balancing</string>
     <string name="mic_volume_processing_mode_legacy">Processing only (restored legacy settings)</string>
-    <string name="native_mouse_mode_preset_custom">Custom (restored legacy settings)</string>
     <string name="title_enable_external_config_sync">Enable automatic settings sync?</string>
     <string name="message_enable_external_config_sync">Moonlight will merge settings in both directions with this folder. Newer settings from this device are saved there, and newer external settings for the same device may be applied automatically.</string>
     <string name="config_sync_action_enable">Enable sync</string>

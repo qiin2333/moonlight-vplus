@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 主机指针操作模式面板。选项名称与说明共用 game_menu_touch_mode_* 字串，保证与游戏内「操作方式」一致。 -->
+<resources>
+    <string name="title_list_native_mouse_mode_preset">主机指针操作模式</string>
+    <string name="summary_list_native_mouse_mode_preset">选择用手指或鼠标控制主机指针的方式。</string>
+    <string name="native_mouse_mode_preset_custom">自定义（从旧版设置恢复）</string>
+
+    <!-- 游戏内「操作方式」与设置面板共用的名称 -->
+    <string name="game_menu_touch_mode_enhanced">直接触控</string>
+    <string name="game_menu_touch_mode_classic">单指鼠标</string>
+    <string name="game_menu_touch_mode_trackpad">触控板</string>
+    <string name="game_menu_touch_mode_native_mouse">外接鼠标</string>
+    <string name="game_menu_touch_mode_enhanced_short">触控</string>
+    <string name="game_menu_touch_mode_classic_short">鼠标</string>
+    <string name="game_menu_touch_mode_trackpad_short">触控板</string>
+    <string name="game_menu_touch_mode_native_mouse_short">外设</string>
+    <string name="game_menu_touch_mode_enhanced_summary">直接触摸主机画面，支持多点触控</string>
+    <string name="game_menu_touch_mode_classic_summary">触摸位置直接控制鼠标</string>
+    <string name="game_menu_touch_mode_trackpad_summary">像笔记本触控板一样滑动，默认使用兼容的主机光标</string>
+    <string name="game_menu_touch_mode_native_mouse_summary">适合蓝牙、USB 鼠标和键盘触摸板</string>
+
+    <!-- In-game "Control method" page: title, group headers and the DS5 touchpad option. -->
+    <string name="game_menu_switch_touch_mode">操作方式</string>
+    <string name="game_menu_control">操作方式</string>
+    <string name="game_menu_touch_mode_primary_group">主要输入模式（单选）</string>
+    <string name="game_menu_touch_mode_compatible_group">辅助选项（可共存）</string>
+    <string name="game_menu_touch_mode_ds5">DS5 触控板</string>
+    <string name="game_menu_touch_mode_ds5_short">DS5</string>
+    <string name="game_menu_touch_mode_ds5_summary">分区内为 DualSense 触控板，其余区域正常多点触控。双击点击，第二下按住可长按；也可用力按压点击，拖动边缘调整大小。</string>
+    <string name="toast_ds5_touchpad_unsupported">主机不支持 DS5 触控板，触摸将按原触控方式处理</string>
+</resources>

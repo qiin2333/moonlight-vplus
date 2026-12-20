@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Панель режима указателя. Названия и описания вариантов общие с игровым меню («Способ управления»). -->
+<resources>
+    <string name="title_list_native_mouse_mode_preset">Режим управления указателем</string>
+    <string name="summary_list_native_mouse_mode_preset">Выберите, как касания или мышь управляют указателем на ПК.</string>
+    <string name="native_mouse_mode_preset_custom">Пользовательский (старые настройки)</string>
+</resources>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pointer control mode panel. Option labels and descriptions are shared with the in-game "Control method" menu. -->
+<resources>
+    <string name="title_list_native_mouse_mode_preset">Modus zur Zeigersteuerung</string>
+    <string name="summary_list_native_mouse_mode_preset">Wählen, wie Touchscreen oder Maus den Zeiger des Hosts steuern.</string>
+    <string name="native_mouse_mode_preset_custom">Benutzerdefiniert (alte Einstellungen wiederhergestellt)</string>
+
+    <string name="game_menu_touch_mode_enhanced">Direkte Berührung</string>
+    <string name="game_menu_touch_mode_classic">Ein-Finger-Maus</string>
+    <string name="game_menu_touch_mode_trackpad">Trackpad</string>
+    <string name="game_menu_touch_mode_native_mouse">Externe Maus</string>
+    <string name="game_menu_touch_mode_enhanced_short">Touch</string>
+    <string name="game_menu_touch_mode_classic_short">Maus</string>
+    <string name="game_menu_touch_mode_trackpad_short">Pad</string>
+    <string name="game_menu_touch_mode_native_mouse_short">Ext.</string>
+    <string name="game_menu_touch_mode_enhanced_summary">Den Host-Bildschirm direkt berühren; unterstützt Multitouch</string>
+    <string name="game_menu_touch_mode_classic_summary">Die Touch-Position steuert die Maus direkt</string>
+    <string name="game_menu_touch_mode_trackpad_summary">Wischen wie auf einem Laptop-Trackpad; standardmäßig wird der kompatible Host-Cursor verwendet</string>
+    <string name="game_menu_touch_mode_native_mouse_summary">Für Bluetooth- und USB-Mäuse sowie Tastatur-Trackpads</string>
+
+    <!-- In-game "Control method" page: title, group headers and the DS5 touchpad option. -->
+    <string name="game_menu_switch_touch_mode">Steuerungsmethode</string>
+    <string name="game_menu_control">Steuerung</string>
+    <string name="game_menu_touch_mode_primary_group">Primärer Eingabemodus (einen auswählen)</string>
+    <string name="game_menu_touch_mode_compatible_group">Kompatible Optionen</string>
+    <string name="game_menu_touch_mode_ds5">DS5-Trackpad</string>
+    <string name="game_menu_touch_mode_ds5_short">DS5</string>
+    <string name="game_menu_touch_mode_ds5_summary">Eine Zone fungiert als DualSense-Pad, der Rest bleibt Multitouch. Doppeltippen zum Klicken; zweiten Tipp halten, um die Taste zu halten. Festes Drücken klickt ebenfalls; Ränder ziehen zum Skalieren.</string>
+    <string name="toast_ds5_touchpad_unsupported">Host unterstützt kein DS5-Trackpad; Berührungen fallen auf den vorherigen Modus zurück</string>
+</resources>

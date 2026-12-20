@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 主機游標操作模式面板。選項名稱與說明共用 game_menu_touch_mode_* 字串，保證與遊戲內「操作方式」一致。 -->
+<resources>
+    <string name="title_list_native_mouse_mode_preset">主機游標操作模式</string>
+    <string name="summary_list_native_mouse_mode_preset">選擇用手指或滑鼠控制主機游標的方式。</string>
+    <string name="native_mouse_mode_preset_custom">自訂（從舊版設定還原）</string>
+
+    <!-- 遊戲內「操作方式」與設定面板共用的名稱 -->
+    <string name="game_menu_touch_mode_enhanced">直接觸控</string>
+    <string name="game_menu_touch_mode_classic">單指滑鼠</string>
+    <string name="game_menu_touch_mode_trackpad">觸控板</string>
+    <string name="game_menu_touch_mode_native_mouse">外接滑鼠</string>
+    <string name="game_menu_touch_mode_enhanced_short">觸控</string>
+    <string name="game_menu_touch_mode_classic_short">滑鼠</string>
+    <string name="game_menu_touch_mode_trackpad_short">觸控板</string>
+    <string name="game_menu_touch_mode_native_mouse_short">外設</string>
+    <string name="game_menu_touch_mode_enhanced_summary">直接觸控主機畫面，支援多點觸控</string>
+    <string name="game_menu_touch_mode_classic_summary">觸控位置直接控制滑鼠</string>
+    <string name="game_menu_touch_mode_trackpad_summary">像筆記型電腦觸控板一樣滑動，預設使用相容的主機游標</string>
+    <string name="game_menu_touch_mode_native_mouse_summary">適合藍牙、USB 滑鼠和鍵盤觸控板</string>
+
+    <!-- In-game "Control method" page: title, group headers and the DS5 touchpad option. -->
+    <string name="game_menu_switch_touch_mode">操作方式</string>
+    <string name="game_menu_control">操作方式</string>
+    <string name="game_menu_touch_mode_primary_group">主要輸入模式（單選）</string>
+    <string name="game_menu_touch_mode_compatible_group">輔助選項（可共存）</string>
+    <string name="game_menu_touch_mode_ds5">DS5 觸控板</string>
+    <string name="game_menu_touch_mode_ds5_short">DS5</string>
+    <string name="game_menu_touch_mode_ds5_summary">分區內為 DualSense 觸控板，其餘區域正常多點觸控。雙擊點擊，第二下按住可長按；也可用力按壓點擊，拖動邊緣調整大小。</string>
+    <string name="toast_ds5_touchpad_unsupported">主機不支援 DS5 觸控板，觸控將按原觸控方式處理</string>
+</resources>

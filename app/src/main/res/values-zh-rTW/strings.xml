@@ -671,9 +671,6 @@
     <string name="summary_checkbox_swap_quit_and_disconnect">「結束」操作只中斷 Moonlight 連線，不再要求主機停止正在串流的遊戲或應用程式。</string>
     <string name="title_list_audio_codec">接收的音訊編解碼器</string>
     <string name="summary_list_audio_codec">選擇向主機要求的音訊格式。自動模式對立體聲使用 PCM、對環繞聲使用 AC3；Opus 在本機解碼，啟用直通後 AC3/E-AC3/PCM 可由音訊裝置處理。</string>
-    <string name="title_list_native_mouse_mode_preset">主機游標操作模式</string>
-    <string name="summary_list_native_mouse_mode_preset">選擇分區觸控與游標、觸點直接定位、觸控板相對移動或擷取外接滑鼠。</string>
-    <string name="native_mouse_mode_preset_custom">自訂（從舊版設定還原）</string>
     <string name="title_crown_config_management">管理 Crown 設定檔</string>
     <string name="summary_crown_config_management">在這裡選擇、匯入、匯出或合併設定檔。如要新增，請在串流中開啟「Crown → 切換配置 → 佈局」。</string>
     <string name="crown_profile_created">已建立「%1$s」，可在設定檔清單中切換。</string>
@@ -1059,10 +1056,6 @@
     <string name="hdr_mode_dolby_vision_84">Dolby Vision 8.4 HLG（選 8.1 無畫面時）</string>
     <string name="mic_menu_action_show_button">顯示或隱藏懸浮麥克風按鈕</string>
     <string name="mic_menu_action_toggle_microphone">直接切換麥克風</string>
-    <string name="native_mouse_mode_preset_enhanced">分區直接觸控（觸控區 + 游標區）</string>
-    <string name="native_mouse_mode_preset_classic">觸點直接定位游標</string>
-    <string name="native_mouse_mode_preset_trackpad">觸控板（相對移動）</string>
-    <string name="native_mouse_mode_preset_native">外接滑鼠（擷取游標）</string>
     <string name="pacing_precise_sync">精準影格節奏（建議）</string>
     <string name="title_background_stream_behavior">Moonlight 進入背景時</string>
     <string name="summary_background_stream_behavior">選擇立即中斷、返回時恢復、保持連線，或保持連線並繼續播放聲音。</string>

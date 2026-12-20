@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pointer control mode panel. Option labels and descriptions are shared with the in-game "Control method" menu. -->
+<resources>
+    <string name="title_list_native_mouse_mode_preset">ポインター操作モード</string>
+    <string name="summary_list_native_mouse_mode_preset">タッチまたはマウスで PC のポインターを操作する方法を選びます。</string>
+    <string name="native_mouse_mode_preset_custom">カスタム（旧設定から復元）</string>
+
+    <string name="game_menu_touch_mode_enhanced">直接タッチ</string>
+    <string name="game_menu_touch_mode_classic">一本指マウス</string>
+    <string name="game_menu_touch_mode_trackpad">トラックパッド</string>
+    <string name="game_menu_touch_mode_native_mouse">外部マウス</string>
+    <string name="game_menu_touch_mode_enhanced_short">タッチ</string>
+    <string name="game_menu_touch_mode_classic_short">マウス</string>
+    <string name="game_menu_touch_mode_trackpad_short">パッド</string>
+    <string name="game_menu_touch_mode_native_mouse_short">外部</string>
+    <string name="game_menu_touch_mode_enhanced_summary">PC の画面を直接タッチします。マルチタッチに対応</string>
+    <string name="game_menu_touch_mode_classic_summary">タッチした位置がそのままマウスを操作します</string>
+    <string name="game_menu_touch_mode_trackpad_summary">ノート PC のトラックパッドのようにスワイプします。既定では互換カーソルを使用します</string>
+    <string name="game_menu_touch_mode_native_mouse_summary">Bluetooth・USB マウスやキーボードのトラックパッド向け</string>
+
+    <!-- In-game "Control method" page: title, group headers and the DS5 touchpad option. -->
+    <string name="game_menu_switch_touch_mode">操作方法</string>
+    <string name="game_menu_control">操作</string>
+    <string name="game_menu_touch_mode_primary_group">メインの入力モード（1 つ選択）</string>
+    <string name="game_menu_touch_mode_compatible_group">併用できるオプション</string>
+    <string name="game_menu_touch_mode_ds5">DS5 トラックパッド</string>
+    <string name="game_menu_touch_mode_ds5_short">DS5</string>
+    <string name="game_menu_touch_mode_ds5_summary">領域が DualSense のタッチパッドとして動作し、それ以外はマルチタッチのままです。ダブルタップでクリック、2 回目を押し続けると長押しです。強く押してもクリックになり、端をドラッグするとサイズを変更できます。</string>
+    <string name="toast_ds5_touchpad_unsupported">PC が DS5 トラックパッドに対応していないため、タッチは以前のモードで処理されます</string>
+</resources>
