@@ -356,4 +356,5 @@
     <string name="game_menu_enable_three_finger_pan_zoom">Geser dan zoom dengan tiga jari</string>
     <string name="toast_three_finger_pan_zoom_disabled">Geser/zoom tiga jari dinonaktifkan</string>
     <string name="toast_three_finger_pan_zoom_enabled">Geser/zoom tiga jari diaktifkan</string>
+    <string name="game_menu_pan_zoom_reset">Atur ulang geser dan zoom</string>
 </resources>

@@ -164,4 +164,5 @@
     <string name="game_menu_enable_three_finger_pan_zoom">شێوەگۆڕین و گەورەکردن بە سێ پەنجە</string>
     <string name="toast_three_finger_pan_zoom_disabled">شێوەگۆڕین/گەورەکردن بە سێ پەنجە ناکارا کرا</string>
     <string name="toast_three_finger_pan_zoom_enabled">شێوەگۆڕین/گەورەکردن بە سێ پەنجە کارا کرا</string>
+    <string name="game_menu_pan_zoom_reset">ڕێکخستنەوەی گواستنەوە و گەورەکردن</string>
 </resources>

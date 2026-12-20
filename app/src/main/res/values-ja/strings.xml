@@ -325,4 +325,5 @@
     <string name="game_menu_enable_three_finger_pan_zoom">3 本指での移動とズーム</string>
     <string name="toast_three_finger_pan_zoom_disabled">3 本指の移動/ズームをオフにしました</string>
     <string name="toast_three_finger_pan_zoom_enabled">3 本指の移動/ズームをオンにしました</string>
+    <string name="game_menu_pan_zoom_reset">パンとズームをリセット</string>
 </resources>

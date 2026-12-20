@@ -53,6 +53,16 @@ class ThreeFingerPanZoomGestureTest {
     }
 
     @Test
+    fun startsWhenTheFirstObservedPointerDownAlreadyHasFourContacts() {
+        val h = Harness()
+        val fourContacts = contacts + Contact(11, 500f)
+        assertTrue(send(h, MotionEvent.ACTION_POINTER_DOWN, 100, fourContacts, actionIndex = 3, tap = null))
+        assertEquals(1, h.events.count { it == "cancel-host" })
+        assertTrue(send(h, MotionEvent.ACTION_CANCEL, 150, fourContacts, tap = null))
+        assertReleased(h)
+    }
+
+    @Test
     fun detectorDownSequencePreservesPointerIdsWhenNewContactIsNotLast() {
         val frames = mutableListOf<Pair<Int, List<Int>>>()
         val h = Harness { event ->
@@ -64,6 +74,59 @@ class ThreeFingerPanZoomGestureTest {
         assertEquals(listOf(5, 9), frames[1].second)
         assertEquals(MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), frames[1].first)
         assertEquals(listOf(5, 2, 9), frames[2].second)
+    }
+
+    @Test
+    fun softBoundsLimitRunawayPanAndAllowFullyOffscreen() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val density = context.resources.displayMetrics.density
+            val width = (800 * density).toInt()
+            val height = (600 * density).toInt()
+            val parent = FrameLayout(context)
+            val stream = View(context)
+            val cursor = View(context)
+            parent.addView(stream, FrameLayout.LayoutParams(width, height))
+            parent.addView(cursor, FrameLayout.LayoutParams(width, height))
+            parent.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+            )
+            parent.layout(0, 0, width, height)
+            val panZoom = PanZoomHandler(context, stream, cursor) {}
+            panZoom.handleSurfaceChange()
+            val h = Harness(panZoom::handleTouchEvent)
+            val baseTime = SystemClock.uptimeMillis()
+            fun points(left: Float, middle: Float, right: Float) = listOf(
+                Contact(5, left * density, 200 * density),
+                Contact(2, middle * density, 200 * density),
+                Contact(9, right * density, 200 * density)
+            )
+            send(h, MotionEvent.ACTION_POINTER_DOWN, 100, points(200f, 300f, 400f), actionIndex = 2, baseTime = baseTime)
+            send(h, MotionEvent.ACTION_MOVE, 150, points(100f, 300f, 500f), baseTime = baseTime)
+            var time = 200L
+            var offset = 0f
+            repeat(6) {
+                offset -= 4000f
+                send(h, MotionEvent.ACTION_MOVE, time, points(offset, offset + 200f, offset + 400f), baseTime = baseTime)
+                time += 50L
+            }
+            assertEquals("Runaway pan clamps at one viewport past the edge", -1.5f * width, stream.x, 1f)
+            assertTrue("A fully off-screen stream is detected", panZoom.isContentFullyOffscreen())
+            panZoom.resetTransform()
+            assertFalse("Reset restores the stream to the viewport", panZoom.isContentFullyOffscreen())
+            time += 100L
+            offset = 0f
+            repeat(4) {
+                offset += 4000f
+                send(h, MotionEvent.ACTION_MOVE, time, points(offset, offset + 200f, offset + 400f), baseTime = baseTime)
+                time += 50L
+            }
+            assertEquals("Runaway pan is bounded on the opposite edge", 1.5f * width, stream.x, 1f)
+            assertTrue("Content can fully leave the screen", stream.x >= width)
+            assertTrue("The off-screen guard detects the opposite edge", panZoom.isContentFullyOffscreen())
+            send(h, MotionEvent.ACTION_CANCEL, time, contacts, baseTime = baseTime)
+        }
     }
 
     @Test
@@ -341,12 +404,56 @@ class ThreeFingerPanZoomGestureTest {
             send(h, MotionEvent.ACTION_MOVE, 250, points(0f, 300f, 600f), baseTime = baseTime)
             assertTrue("Pinch changes scale", stream.scaleX > 1f)
             val oldX = stream.x
-            send(h, MotionEvent.ACTION_MOVE, 280, points(-40f, 260f, 560f), baseTime = baseTime)
+            send(h, MotionEvent.ACTION_MOVE, 280, points(-100f, 300f, 700f), baseTime = baseTime)
+            send(h, MotionEvent.ACTION_MOVE, 310, points(-140f, 260f, 660f), baseTime = baseTime)
             assertTrue("Translation follows the three-finger movement", stream.x < oldX)
             assertEquals(stream.scaleX, cursor.scaleX, 0f)
             assertEquals(stream.x, cursor.x, 0f)
             assertEquals(stream.y, cursor.y, 0f)
-            send(h, MotionEvent.ACTION_CANCEL, 300, contacts, baseTime = baseTime)
+            send(h, MotionEvent.ACTION_CANCEL, 330, contacts, baseTime = baseTime)
+        }
+    }
+
+    @Test
+    fun realAndroidDetectorCanReachMinimumZoomAboveMinimumSpan() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync {
+            val context = ApplicationProvider.getApplicationContext<Context>()
+            val density = context.resources.displayMetrics.density
+            val width = (1200 * density).toInt()
+            val height = (800 * density).toInt()
+            val parent = FrameLayout(context)
+            val stream = View(context)
+            val cursor = View(context)
+            parent.addView(stream, FrameLayout.LayoutParams(width, height))
+            parent.addView(cursor, FrameLayout.LayoutParams(width, height))
+            parent.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY)
+            )
+            parent.layout(0, 0, width, height)
+            val panZoom = PanZoomHandler(context, stream, cursor) {}
+            panZoom.handleSurfaceChange()
+            val h = Harness(panZoom::handleTouchEvent)
+            val baseTime = SystemClock.uptimeMillis()
+            fun points(left: Float, middle: Float, right: Float) = listOf(
+                Contact(5, left * density, 300 * density),
+                Contact(2, middle * density, 300 * density),
+                Contact(9, right * density, 300 * density)
+            )
+            send(h, MotionEvent.ACTION_POINTER_DOWN, 100, points(-900f, 300f, 1500f), actionIndex = 2, baseTime = baseTime)
+            send(h, MotionEvent.ACTION_MOVE, 150, points(-800f, 300f, 1400f), baseTime = baseTime)
+            send(h, MotionEvent.ACTION_MOVE, 200, points(-700f, 300f, 1300f), baseTime = baseTime)
+            send(h, MotionEvent.ACTION_MOVE, 250, points(-600f, 300f, 1200f), baseTime = baseTime)
+            send(h, MotionEvent.ACTION_MOVE, 300, points(-500f, 300f, 1100f), baseTime = baseTime)
+            send(h, MotionEvent.ACTION_MOVE, 350, points(-400f, 300f, 1000f), baseTime = baseTime)
+            send(h, MotionEvent.ACTION_MOVE, 400, points(-300f, 300f, 900f), baseTime = baseTime)
+            send(h, MotionEvent.ACTION_MOVE, 450, points(-200f, 300f, 800f), baseTime = baseTime)
+            send(h, MotionEvent.ACTION_MOVE, 500, points(-100f, 300f, 700f), baseTime = baseTime)
+            send(h, MotionEvent.ACTION_MOVE, 550, points(0f, 300f, 600f), baseTime = baseTime)
+            send(h, MotionEvent.ACTION_MOVE, 600, points(75f, 300f, 525f), baseTime = baseTime)
+            assertEquals("The configured minimum zoom remains reachable", 0.25f, stream.scaleX, 0.01f)
+            assertEquals(stream.scaleX, cursor.scaleX, 0f)
+            send(h, MotionEvent.ACTION_CANCEL, 650, points(75f, 300f, 525f), baseTime = baseTime)
         }
     }
 

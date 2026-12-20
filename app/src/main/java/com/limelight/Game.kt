@@ -1724,6 +1724,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             externalMouseSelected = latest.enableNativeMousePointer
         )
         prefConfig.refreshControllerMotionPreferencesFrom(latest)
+        prefConfig.refreshHardwareTouchpadPreferencesFrom(latest)
         prefConfig.nativeTouchFingersToToggleKeyboard = latest.nativeTouchFingersToToggleKeyboard
     }
 
@@ -1870,15 +1871,19 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             override fun onKeyboardAccessibilityConnected(service: KeyboardAccessibilityService) {
                 if (!isFinishing) bindKeyboardAccessibility(service)
             }
+
+            override fun onKeyboardAccessibilityDisconnected() {
+                if (!isFinishing) refreshMetaKeyCaptureState()
+            }
         }
 
     private fun bindKeyboardAccessibility(service: KeyboardAccessibilityService?) {
-        updateKeyboardInterception()
         if (service != null) {
             service.keyEventCallback = this
         } else {
             LimeLog.warning("KeyboardAccessibilityService is not running.")
         }
+        updateKeyboardInterception()
     }
 
     override fun onKeyEvent(event: KeyEvent) {
@@ -1899,6 +1904,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         // Accessibility interception paused mid-gesture: release any mapped stylus keys so a
         // swallowed UP cannot leave them stuck on the host.
         xiaomiStylusGestureHandler?.releaseAll()
+        refreshMetaKeyCaptureState()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
@@ -2101,12 +2107,43 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     }
 
     fun setMetaKeyCaptureState(enabled: Boolean) {
-        externalDisplayManager?.setKeyboardCaptureEnabled(enabled)
-        if (com.limelight.binding.input.capture.NativeKeyboardCapture.apply(window, enabled)) {
+        if (enabled && KeyboardAccessibilityService.instance?.isReadyFor(this) == true) {
+            disableSystemKeyboardCapture()
             return
         }
 
-        // Older Samsung devices expose a proprietary API for Meta key capture.
+        disableSystemKeyboardCapture()
+        if (!enabled) return
+
+        // Samsung's proprietary path must be tried before Android 16.1 native capture.
+        val samsungCaptureApplied = requestSamsungMetaKeyEvent(true)
+        val nativeCaptureAvailable =
+            com.limelight.binding.input.capture.NativeKeyboardCapture.isAvailable(window)
+
+        // Samsung's API targets the Activity window. The external Presentation needs
+        // its own native request whenever Android supports it.
+        externalDisplayManager?.setKeyboardCaptureEnabled(nativeCaptureAvailable)
+        if (samsungCaptureApplied) return
+
+        // Use Android's native capture only when no higher-priority path is active.
+        if (com.limelight.binding.input.capture.NativeKeyboardCapture.apply(window, true)) {
+            return
+        }
+    }
+
+    fun refreshMetaKeyCaptureState() {
+        setMetaKeyCaptureState(
+            grabbedInput && connected && streamInForeground && !hasLocalInputOverlay()
+        )
+    }
+
+    private fun disableSystemKeyboardCapture() {
+        com.limelight.binding.input.capture.NativeKeyboardCapture.apply(window, false)
+        externalDisplayManager?.setKeyboardCaptureEnabled(false)
+        requestSamsungMetaKeyEvent(false)
+    }
+
+    private fun requestSamsungMetaKeyEvent(enabled: Boolean): Boolean {
         try {
             val semWindowManager = Class.forName("com.samsung.android.view.SemWindowManager")
             val getInstanceMethod = semWindowManager.getMethod("getInstance")
@@ -2116,6 +2153,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                 val parameterTypes = arrayOf<Class<*>>(ComponentName::class.java, Boolean::class.javaPrimitiveType!!)
                 val requestMetaKeyEventMethod = semWindowManager.getDeclaredMethod("requestMetaKeyEvent", *parameterTypes)
                 requestMetaKeyEventMethod.invoke(manager, this.componentName, enabled)
+                return true
             } else {
                 LimeLog.warning("SemWindowManager.getInstance() returned null")
             }
@@ -2128,6 +2166,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         } catch (_: ExceptionInInitializerError) {
         } catch (_: NoClassDefFoundError) {
         }
+        return false
     }
 
     override fun onUserLeaveHint() {
@@ -2398,6 +2437,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             keyboardInputHandler.releaseForwardedKeys()
         }
         KeyboardAccessibilityService.setIntercepting(intercepting)
+        refreshMetaKeyCaptureState()
     }
 
     private fun updateAudioHapticsRuntimeEnabled(foreground: Boolean) {
@@ -2769,8 +2809,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         } else if (!lockCaptureRequested) {
             inputCaptureProvider.disableCapture()
         }
-        setMetaKeyCaptureState(grab && connected)
         grabbedInput = grab
+        refreshMetaKeyCaptureState()
         reconcileAbsoluteMouseLock()
     }
 
@@ -2957,6 +2997,10 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         enableNativeMousePointer(true)
     }
 
+    fun resetThreeFingerPanZoomTransform() {
+        panZoomHandler.resetTransform()
+    }
+
     fun toggleExternalMouseDesktopMode() {
         // The shortcut can arrive on the evdev reader thread, which has no Looper.
         runOnUiThread {
@@ -3040,7 +3084,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private fun onConnectionEstablished(): Boolean {
         if (!streamSession.markConnectionEstablished()) return false
         conn?.let(::adoptResumedApp)
-        setMetaKeyCaptureState(grabbedInput)
+        refreshMetaKeyCaptureState()
         orientationManager.connected = true
         updatePipAutoEnter()
         return true
