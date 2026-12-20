@@ -56,6 +56,7 @@ class PageDeviceController(
             gamepadVisible = gamepadVisible == View.VISIBLE,
             allowMacro = allowMacro,
             keyLayers = keyLayers,
+            resolveKeyLabel = ::getKeyNameByValue,
             onSelected = { tag, label ->
                 if (tag == "DCS") {
                     choosingProfile = true
@@ -93,19 +94,19 @@ class PageDeviceController(
         CrownContexts.parseLayerAction(value)?.let { action ->
             val session = controllerManager.elementController?.contexts
             val layerName = if (action.layerId.isEmpty()) {
-                "基础层"
+                context.getString(R.string.crown_ctx_base_layer)
             } else {
                 session?.model?.sets?.firstOrNull { it.id == session.setId }
                     ?.layers?.firstOrNull { it.id == action.layerId }?.name
                     ?: action.layerId
             }
             val verb = when (action.prefix) {
-                "@hold:" -> "按住层"
-                "@toggle:" -> "锁定层"
-                "@switch:" -> "独占切层"
-                else -> "按键层"
+                "@hold:" -> context.getString(R.string.crown_ctx_action_hold)
+                "@toggle:" -> context.getString(R.string.crown_ctx_action_toggle)
+                "@switch:" -> context.getString(R.string.crown_ctx_action_switch_verb)
+                else -> context.getString(R.string.crown_ctx_layer_kind)
             }
-            val baseText = "$verb：$layerName"
+            val baseText = context.getString(R.string.crown_ctx_action_layer_label_fmt, verb, layerName)
             val keyTag = action.keyTag
             return if (keyTag != null) "$baseText + ${getKeyNameByValue(keyTag)}" else baseText
         }

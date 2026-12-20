@@ -159,4 +159,11 @@
     <string name="crown_ctx_panel_inherits_fmt">继承：%1$s</string>
     <string name="crown_ctx_dialog_parent_label">继承自</string>
     <string name="crown_ctx_dialog_parent_desc_fmt">继承自 %1$s</string>
+    <string name="crown_ctx_layer_attach_none">同时发键：无（仅切层）</string>
+    <string name="crown_ctx_layer_attach_fmt">同时发键：%1$s</string>
+    <string name="crown_ctx_layer_attach_pick">选按键</string>
+    <string name="crown_ctx_layer_attach_change">更换</string>
+    <string name="crown_ctx_layer_attach_clear">清除</string>
+    <string name="crown_ctx_layer_attach_picking_hint">请选择要同时发送的按键（键鼠 / 手柄 / 宏）</string>
+    <string name="crown_ctx_layer_attach_back">返回</string>
 </resources>

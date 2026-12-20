@@ -159,4 +159,11 @@
     <string name="crown_ctx_panel_inherits_fmt">繼承：%1$s</string>
     <string name="crown_ctx_dialog_parent_label">繼承自</string>
     <string name="crown_ctx_dialog_parent_desc_fmt">繼承自 %1$s</string>
+    <string name="crown_ctx_layer_attach_none">同時發鍵：無（僅切層）</string>
+    <string name="crown_ctx_layer_attach_fmt">同時發鍵：%1$s</string>
+    <string name="crown_ctx_layer_attach_pick">選按鍵</string>
+    <string name="crown_ctx_layer_attach_change">更換</string>
+    <string name="crown_ctx_layer_attach_clear">清除</string>
+    <string name="crown_ctx_layer_attach_picking_hint">請選擇要同時發送的按鍵（鍵鼠 / 手把 / 巨集）</string>
+    <string name="crown_ctx_layer_attach_back">返回</string>
 </resources>

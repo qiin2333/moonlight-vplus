@@ -1390,4 +1390,126 @@ class CrownContextsDeviceTest {
             }
         }
     }
+
+    @SdkSuppress(minSdkVersion = 29)
+    @Test fun unifiedPickerLayerTabAttachesKeyAndClearsOnReopen() = editor { scenario, _, _ ->
+        val layerTabTitle = context.getString(R.string.crown_ctx_layer_kind)
+        scenario.onActivity { activity ->
+            val controller = activity.controller()
+            val base = controller.contexts.setId
+            assertTrue(controller.contexts.save(controller.contexts.model.addLayer(base, "A")))
+            val layerA = controller.contexts.model.sets.first().layers.single().id
+            val host = activity.findViewById<FrameLayout>(R.id.advance_setting_view)
+            var deliveredTag: String? = null
+            var deliveredLabel: String? = null
+            val callback = PageDeviceController.DeviceCallBack { view ->
+                deliveredTag = view.tag as? String
+                deliveredLabel = view.text?.toString()
+            }
+            fun modal(): View = host.getChildAt(host.childCount - 1)
+            fun layerTabView(root: View): TextView = root.allViews.filterIsInstance<TextView>()
+                .first { it.text?.toString() == layerTabTitle }
+            fun clickTag(root: View, tag: String) {
+                val target = root.findViewWithTag<View>(tag)
+                assertNotNull("Missing view $tag", target)
+                assertTrue("Unable to click $tag", target!!.performClick())
+            }
+            fun clickText(root: View, text: String) {
+                val target = root.allViews.filterIsInstance<TextView>()
+                    .firstOrNull { it.isClickable && it.text?.toString() == text }
+                assertNotNull("Missing clickable text $text", target)
+                assertTrue("Unable to click $text", target!!.performClick())
+            }
+            val attachPrefix = context.getString(R.string.crown_ctx_layer_attach_fmt, "")
+
+            // Open the picker, switch to Layers, and enter the inline attached-key picking state.
+            controller.pageDevice().open(callback, View.VISIBLE, View.VISIBLE, View.VISIBLE,
+                allowLayerActions = true)
+            assertTrue(CrownUnifiedActionPicker.isShowing())
+            clickText(modal(), layerTabTitle)
+            val m1 = modal()
+            clickTag(m1, "crown_layer_attach_pick")
+            assertEquals(View.GONE, layerTabView(m1).visibility)
+            val back = m1.findViewWithTag<View>("crown_layer_attach_back")
+            assertNotNull("Picking attached key must show the back action", back)
+            assertEquals(View.VISIBLE, back!!.visibility)
+            val key = m1.findViewWithTag<View>("k48")
+            assertNotNull("Keyboard page must show k48 while picking", key)
+            assertTrue(key!!.performClick())
+            assertTrue("Picker must stay open after choosing an attached key",
+                CrownUnifiedActionPicker.isShowing())
+
+            // Back on Layers with the attached key echoed and Clear available.
+            val m2 = modal()
+            assertEquals(View.VISIBLE, layerTabView(m2).visibility)
+            val bannerBack = m2.findViewWithTag<View>("crown_layer_attach_back")
+            assertNotNull(bannerBack)
+            assertEquals(View.GONE, (bannerBack!!.parent as View).visibility)
+            assertTrue("Layers page must echo the attached key",
+                m2.allViews.filterIsInstance<TextView>().any {
+                    it.text?.toString()?.startsWith(attachPrefix) == true
+                })
+            val change = m2.findViewWithTag<View>("crown_layer_attach_pick") as? TextView
+            assertEquals(context.getString(R.string.crown_ctx_layer_attach_change), change?.text?.toString())
+            assertNotNull("Clear must appear for an attached key",
+                m2.findViewWithTag<View>("crown_layer_attach_clear"))
+
+            // Pick layer A: callback emits @hold:<layerA>|k48.
+            clickText(m2, "A")
+            assertFalse(CrownUnifiedActionPicker.isShowing())
+            val holdTag = requireNotNull(deliveredTag) { "No action delivered for layer A" }
+            assertEquals(CrownContexts.encodeLayerAction("@hold:", layerA, "k48"), holdTag)
+            assertTrue("Hold action must carry the attached key", holdTag.startsWith("@hold:$layerA|"))
+            assertTrue("Callback label must include the attached key",
+                deliveredLabel?.contains(" + ") == true)
+
+            // Apply to button 1 and verify Playtest activates the layer, sends k48, then releases all.
+            controller.button(1).bindPrimaryKey(holdTag, "")
+            controller.enterPlaytest()
+            val down = controller.button(1).event(MotionEvent.ACTION_DOWN)
+            assertEquals(listOf(layerA), controller.contexts.activeLayers)
+            controller.assertKeys(48)
+            controller.button(1).event(MotionEvent.ACTION_UP, down)
+            controller.assertKeys()
+            assertTrue(controller.contexts.activeLayers.isEmpty())
+            controller.exitPlaytest()
+
+            // Reopen with the persisted tag: echo attached key, clear it, then bind @switch:|k48.
+            deliveredTag = null
+            deliveredLabel = null
+            controller.pageDevice().open(callback, View.VISIBLE, View.VISIBLE, View.VISIBLE,
+                initialTag = holdTag, allowLayerActions = true)
+            assertTrue(CrownUnifiedActionPicker.isShowing())
+            val m3 = modal()
+            assertEquals(View.VISIBLE, layerTabView(m3).visibility)
+            assertTrue("Reopened picker must echo the attached key",
+                m3.allViews.filterIsInstance<TextView>().any {
+                    it.text?.toString()?.startsWith(attachPrefix) == true
+                })
+            val clear = m3.findViewWithTag<View>("crown_layer_attach_clear")
+            assertNotNull("Reopened picker must offer Clear", clear)
+            assertTrue(clear!!.performClick())
+            val m4 = modal()
+            assertNull("Clear must remove the Clear action",
+                m4.findViewWithTag<View>("crown_layer_attach_clear"))
+            assertTrue("Clear must restore the empty attached-key label",
+                m4.allViews.filterIsInstance<TextView>().any {
+                    it.text?.toString() == context.getString(R.string.crown_ctx_layer_attach_none)
+                })
+
+            // Switch to @switch:, pick a key again, and select the base-layer row.
+            clickText(m4, context.getString(R.string.crown_ctx_action_switch_exclusive))
+            val m5 = modal()
+            clickTag(m5, "crown_layer_attach_pick")
+            val key2 = modal().findViewWithTag<View>("k48")
+            assertNotNull("Keyboard page must show k48 while picking", key2)
+            assertTrue(key2!!.performClick())
+            val m6 = modal()
+            clickText(m6, context.getString(R.string.crown_ctx_action_switch_base_row))
+            assertFalse(CrownUnifiedActionPicker.isShowing())
+            val switchTag = requireNotNull(deliveredTag) { "No action delivered for switch base row" }
+            assertEquals(CrownContexts.encodeLayerAction("@switch:", "", "k48"), switchTag)
+            assertTrue("Switch action must carry the attached key", switchTag.startsWith("@switch:|"))
+        }
+    }
 }

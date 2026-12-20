@@ -159,4 +159,11 @@
     <string name="crown_ctx_panel_inherits_fmt">Inherits: %1$s</string>
     <string name="crown_ctx_dialog_parent_label">Inherit from</string>
     <string name="crown_ctx_dialog_parent_desc_fmt">Inherit from %1$s</string>
+    <string name="crown_ctx_layer_attach_none">Also send key: None (layer only)</string>
+    <string name="crown_ctx_layer_attach_fmt">Also send key: %1$s</string>
+    <string name="crown_ctx_layer_attach_pick">Pick key</string>
+    <string name="crown_ctx_layer_attach_change">Change</string>
+    <string name="crown_ctx_layer_attach_clear">Clear</string>
+    <string name="crown_ctx_layer_attach_picking_hint">Pick a key, mouse, gamepad, or macro to send with the layer</string>
+    <string name="crown_ctx_layer_attach_back">Back</string>
 </resources>

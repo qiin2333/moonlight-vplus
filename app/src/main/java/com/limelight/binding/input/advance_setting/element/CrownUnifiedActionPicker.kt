@@ -14,6 +14,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.element.CrownUnifiedActionPickerData.Tab
@@ -56,7 +57,8 @@ object CrownUnifiedActionPicker {
         keyboardVisible: Boolean = true,
         mouseVisible: Boolean = true,
         gamepadVisible: Boolean = true,
-        keyLayers: List<Pair<String, String>> = emptyList()
+        keyLayers: List<Pair<String, String>> = emptyList(),
+        resolveKeyLabel: (String) -> String = { it }
     ) {
         current?.cancel()
         lateinit var session: PickerSession
@@ -71,6 +73,7 @@ object CrownUnifiedActionPicker {
             mouseVisible = mouseVisible,
             gamepadVisible = gamepadVisible,
             keyLayers = keyLayers,
+            resolveKeyLabel = resolveKeyLabel,
             scrimDismiss = scrimDismiss,
             onSelected = onSelected,
             onDismiss = onDismiss,
@@ -98,6 +101,7 @@ private class PickerSession(
     private val mouseVisible: Boolean,
     private val gamepadVisible: Boolean,
     private val keyLayers: List<Pair<String, String>>,
+    private val resolveKeyLabel: (String) -> String,
     private val scrimDismiss: Boolean,
     private val onSelected: (tag: String, label: String) -> Unit,
     private val onDismiss: () -> Unit,
@@ -130,6 +134,10 @@ private class PickerSession(
         initialTag?.trim()?.startsWith("@switch:") == true -> "@switch:"
         else -> "@hold:"
     }
+    private val initialLayerAction = initialTag?.trim()?.let { CrownContexts.parseLayerAction(it) }
+    private var attachedKeyTag: String? = initialLayerAction?.keyTag
+    private var attachedKeyLabel: String? = initialLayerAction?.keyTag?.let { resolveKeyLabel(it) }
+    private var pickingAttachedKey: Boolean = false
 
     private val metrics = context.resources.displayMetrics
     private var availableWidth = metrics.widthPixels
@@ -138,6 +146,7 @@ private class PickerSession(
     private var macroEditor: CrownMacroEditor? = null
     private var previousFocus: View? = null
     private val tabViews = LinkedHashMap<Tab, TextView>()
+    private lateinit var attachBanner: LinearLayout
 
     private val contentHost: FrameLayout = FrameLayout(context)
     private val panel: LinearLayout = LinearLayout(context).apply {
@@ -314,6 +323,52 @@ private class PickerSession(
             ).apply { topMargin = dp(8) }
         )
 
+        attachBanner = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            visibility = View.GONE
+            setBackgroundResource(R.drawable.crown_picker_row_normal_bg)
+            setPadding(dp(10), dp(4), dp(6), dp(4))
+            minimumHeight = dp(38)
+        }
+        attachBanner.addView(
+            TextView(context).apply {
+                text = context.getString(R.string.crown_ctx_layer_attach_picking_hint)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                setTextColor(color(R.color.crown_text_secondary))
+                includeFontPadding = false
+                maxLines = 2
+            },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        attachBanner.addView(
+            TextView(context).apply {
+                tag = "crown_layer_attach_back"
+                text = context.getString(R.string.crown_ctx_layer_attach_back)
+                gravity = Gravity.CENTER
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(color(R.color.crown_text_primary))
+                setBackgroundResource(R.drawable.crown_picker_segment_bg)
+                minimumHeight = dp(30)
+                setPadding(dp(10), 0, dp(10), 0)
+                isSingleLine = true
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { exitAttachPicking() }
+            },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)).apply {
+                marginStart = dp(8)
+            }
+        )
+        panel.addView(
+            attachBanner,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(6) }
+        )
+
         panel.addView(
             contentHost,
             LinearLayout.LayoutParams(
@@ -333,12 +388,38 @@ private class PickerSession(
 
     private fun updateTabViews() {
         for ((tab, view) in tabViews) {
+            val hidden = pickingAttachedKey && (tab == Tab.LAYER || tab == Tab.SYSTEM)
+            view.visibility = if (hidden) View.GONE else View.VISIBLE
             val active = tab == currentTab
             view.isSelected = active
             view.setTextColor(
                 color(if (active) R.color.ui_shell_accent else R.color.crown_text_secondary)
             )
         }
+        updateAttachBanner()
+    }
+
+    private fun updateAttachBanner() {
+        attachBanner.visibility = if (pickingAttachedKey) View.VISIBLE else View.GONE
+    }
+
+    private fun beginAttachPicking() {
+        val target = listOf(Tab.KEYBOARD, Tab.MOUSE, Tab.GAMEPAD, Tab.MACRO)
+            .firstOrNull { it in tabs } ?: return
+        pickingAttachedKey = true
+        macroEditor = null
+        currentTab = target
+        updateTabViews()
+        renderContent()
+    }
+
+    private fun exitAttachPicking() {
+        if (!pickingAttachedKey) return
+        pickingAttachedKey = false
+        macroEditor = null
+        currentTab = Tab.LAYER
+        updateTabViews()
+        renderContent()
     }
 
     private fun renderContent() {
@@ -409,7 +490,80 @@ private class PickerSession(
             )
         )
 
-        val initialLayerAction = initialTag?.trim()?.let { CrownContexts.parseLayerAction(it) }
+        val attachRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = dp(38)
+            setPadding(dp(10), dp(4), dp(6), dp(4))
+            setBackgroundResource(
+                if (attachedKeyTag != null) R.drawable.crown_picker_row_selected_bg
+                else R.drawable.crown_picker_row_normal_bg
+            )
+        }
+        attachRow.addView(
+            TextView(context).apply {
+                text = if (attachedKeyTag == null) {
+                    context.getString(R.string.crown_ctx_layer_attach_none)
+                } else {
+                    context.getString(
+                        R.string.crown_ctx_layer_attach_fmt,
+                        attachedKeyLabel ?: attachedKeyTag.orEmpty()
+                    )
+                }
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setTextColor(color(R.color.crown_text_primary))
+                includeFontPadding = false
+                isSingleLine = true
+            },
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        fun addAttachButton(text: String, tag: String, onClick: () -> Unit) {
+            attachRow.addView(
+                TextView(context).apply {
+                    this.tag = tag
+                    this.text = text
+                    gravity = Gravity.CENTER
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(color(R.color.crown_text_primary))
+                    setBackgroundResource(R.drawable.crown_picker_segment_bg)
+                    minimumHeight = dp(30)
+                    setPadding(dp(8), 0, dp(8), 0)
+                    isSingleLine = true
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { onClick() }
+                },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30)).apply {
+                    marginStart = dp(6)
+                }
+            )
+        }
+        addAttachButton(
+            context.getString(
+                if (attachedKeyTag == null) R.string.crown_ctx_layer_attach_pick
+                else R.string.crown_ctx_layer_attach_change
+            ),
+            "crown_layer_attach_pick"
+        ) { beginAttachPicking() }
+        if (attachedKeyTag != null) {
+            addAttachButton(
+                context.getString(R.string.crown_ctx_layer_attach_clear),
+                "crown_layer_attach_clear"
+            ) {
+                attachedKeyTag = null
+                attachedKeyLabel = null
+                renderContent()
+            }
+        }
+        root.addView(
+            attachRow,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(6) }
+        )
+
         val layerVerb = when (layerModePrefix) {
             "@hold:" -> context.getString(R.string.crown_ctx_action_hold)
             "@toggle:" -> context.getString(R.string.crown_ctx_action_toggle)
@@ -419,7 +573,7 @@ private class PickerSession(
         val list = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
         }
-        fun addRow(label: String, tag: String, callbackLabel: String, rowLayerId: String) {
+        fun addRow(label: String, baseCallbackLabel: String, rowLayerId: String) {
             val selected = initialLayerAction != null &&
                 initialLayerAction.prefix == layerModePrefix &&
                 initialLayerAction.layerId == rowLayerId
@@ -440,7 +594,14 @@ private class PickerSession(
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
-                    submitSelection(tag, callbackLabel)
+                    val keyTag = attachedKeyTag
+                    val finalTag = CrownContexts.encodeLayerAction(layerModePrefix, rowLayerId, keyTag)
+                    val finalLabel = if (keyTag != null) {
+                        "$baseCallbackLabel + ${attachedKeyLabel ?: keyTag}"
+                    } else {
+                        baseCallbackLabel
+                    }
+                    submitSelection(finalTag, finalLabel)
                 }
             }
             list.addView(
@@ -453,12 +614,15 @@ private class PickerSession(
         }
 
         if (layerModePrefix == "@switch:") {
-            addRow(context.getString(R.string.crown_ctx_action_switch_base_row), "@switch:", context.getString(R.string.crown_ctx_action_switch_base_label), "")
+            addRow(
+                context.getString(R.string.crown_ctx_action_switch_base_row),
+                context.getString(R.string.crown_ctx_action_switch_base_label),
+                ""
+            )
         }
         for ((id, name) in keyLayers) {
             addRow(
                 name,
-                CrownContexts.encodeLayerAction(layerModePrefix, id, null),
                 context.getString(R.string.crown_ctx_action_layer_label_fmt, layerVerb, name),
                 id
             )
@@ -545,9 +709,14 @@ private class PickerSession(
     }
 
     private fun showMacroEditor() {
+        val editorInitialTag = if (pickingAttachedKey) {
+            attachedKeyTag?.takeIf { it.startsWith(CrownBindingActions.MACRO_PREFIX) }
+        } else {
+            initialTag
+        }
         val editor = macroEditor ?: CrownMacroEditor(
             context = context,
-            initialTag = initialTag,
+            initialTag = editorInitialTag,
             landscape = availableWidth > availableHeight && availableWidth >= dp(480),
             onSave = { tag, label -> submitSelection(tag, label) }
         ).also { macroEditor = it }
@@ -565,6 +734,24 @@ private class PickerSession(
 
     private fun submitSelection(tag: String, label: String) {
         if (closed) return
+        if (pickingAttachedKey) {
+            if (!CrownContexts.supports(tag) || tag == "null" || tag.startsWith("@")) {
+                Toast.makeText(
+                    context,
+                    R.string.crown_ctx_err_unsupported_action_generic,
+                    Toast.LENGTH_SHORT
+                ).show()
+                return
+            }
+            attachedKeyTag = tag
+            attachedKeyLabel = label.takeIf { it.isNotBlank() } ?: resolveKeyLabel(tag)
+            pickingAttachedKey = false
+            macroEditor = null
+            currentTab = Tab.LAYER
+            updateTabViews()
+            renderContent()
+            return
+        }
         if (!closeInternal()) return
         try {
             onSelected(tag, label)
@@ -604,7 +791,9 @@ private class PickerSession(
 
     private fun handleHardwareKey(event: KeyEvent): Boolean {
         if (closed) return false
-        return UiDismissKeyHandler.handle(event.action, event.keyCode) { cancel() }
+        return UiDismissKeyHandler.handle(event.action, event.keyCode) {
+            if (pickingAttachedKey) exitAttachPicking() else cancel()
+        }
     }
 
     private fun updatePanelSize(hostWidth: Int, hostHeight: Int) {
