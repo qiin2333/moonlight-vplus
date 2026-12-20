@@ -1198,13 +1198,14 @@ class MediaCodecDecoderRenderer(
     ) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         val key = "$decoderName|${mimeType ?: "unknown"}"
-        if (!loggedVendorParamsKeys.add(key)) return
+        if (key in loggedVendorParamsKeys) return
         try {
             val vendorParams = codec.supportedVendorParameters
             LimeLog.info(
                 "Codec supportedVendorParameters [$decoderName / $mimeType] (${vendorParams.size}): " +
                     if (vendorParams.isEmpty()) "<none>" else vendorParams.joinToString(", ")
             )
+            loggedVendorParamsKeys.add(key)
         } catch (e: Exception) {
             LimeLog.warning(
                 "Failed to query supportedVendorParameters for $decoderName ($mimeType): " +
@@ -1305,15 +1306,14 @@ class MediaCodecDecoderRenderer(
                             preserveExistingMaxOperatingRate = false,
                         )
                     }
-                    StandardLowLatencyPolicy.ConfigureStage.DEFAULT_NO_LOW_LATENCY,
-                    StandardLowLatencyPolicy.ConfigureStage.LEGACY_LADDER -> Unit
+                    StandardLowLatencyPolicy.ConfigureStage.DEFAULT_NO_LOW_LATENCY -> Unit
                 }
 
                 val lowLatencyRequested = attemptFormat.containsKey("low-latency") &&
                     runCatching { attemptFormat.getInteger("low-latency") == 1 }.getOrDefault(false)
                 LimeLog.info(
                     "Low-latency config: decoder=${decoderInfo.name}, mime=$mimeType, stage=$stage, " +
-                        "FEATURE_LowLatency advertised=$advertisedLowLatency, xringCompat=true, " +
+                        "FEATURE_LowLatency advertised=$advertisedLowLatency, " +
                         "KEY_LOW_LATENCY requested=$lowLatencyRequested, " +
                         "KEY_PRIORITY=${if (attemptFormat.containsKey(MediaFormat.KEY_PRIORITY)) runCatching { attemptFormat.getInteger(MediaFormat.KEY_PRIORITY) }.getOrNull() else "unset"}, " +
                         "KEY_OPERATING_RATE=${operatingRateSummary(attemptFormat)}"

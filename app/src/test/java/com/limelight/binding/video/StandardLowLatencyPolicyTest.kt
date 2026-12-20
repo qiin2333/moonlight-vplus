@@ -57,19 +57,14 @@ class StandardLowLatencyPolicyTest {
 
     @Test
     fun twoStageFallbackProgressesFromExtraToStandardOnlyThenDefault() {
-        val s0 = StandardLowLatencyPolicy.stageForAttempt(standardLowLatencyEligible = true, attempt = 0)
-        val s1 = StandardLowLatencyPolicy.stageForAttempt(standardLowLatencyEligible = true, attempt = 1)
-        val s2 = StandardLowLatencyPolicy.stageForAttempt(standardLowLatencyEligible = true, attempt = 2)
-        val legacy = StandardLowLatencyPolicy.stageForAttempt(standardLowLatencyEligible = false, attempt = 0)
+        val s0 = StandardLowLatencyPolicy.stageForAttempt(0)
+        val s1 = StandardLowLatencyPolicy.stageForAttempt(1)
+        val s2 = StandardLowLatencyPolicy.stageForAttempt(2)
 
         assertEquals(StandardLowLatencyPolicy.ConfigureStage.EXTRA_AND_STANDARD, s0)
         assertEquals(StandardLowLatencyPolicy.ConfigureStage.STANDARD_ONLY, s1)
         assertEquals(StandardLowLatencyPolicy.ConfigureStage.DEFAULT_NO_LOW_LATENCY, s2)
-        assertEquals(StandardLowLatencyPolicy.ConfigureStage.LEGACY_LADDER, legacy)
-
-        assertTrue(StandardLowLatencyPolicy.hasMoreStages(true, s0, legacyMoreAttempts = false))
-        assertTrue(StandardLowLatencyPolicy.hasMoreStages(true, s1, legacyMoreAttempts = false))
-        assertFalse(StandardLowLatencyPolicy.hasMoreStages(true, s2, legacyMoreAttempts = true))
+        assertEquals(StandardLowLatencyPolicy.ConfigureStage.DEFAULT_NO_LOW_LATENCY, StandardLowLatencyPolicy.stageForAttempt(3))
     }
 
     @Test

@@ -18,8 +18,9 @@ internal object StandardLowLatencyPolicy {
         EXTRA_AND_STANDARD,
         STANDARD_ONLY,
         DEFAULT_NO_LOW_LATENCY,
-        LEGACY_LADDER,
     }
+
+    private val configureStages = ConfigureStage.values()
 
     fun isXringDecoder(decoderName: String): Boolean =
         decoderName.startsWith("c2.xring.", ignoreCase = true) &&
@@ -36,55 +37,33 @@ internal object StandardLowLatencyPolicy {
         return !HevcLowLatencyPolicy.shouldSkipLowLatencyOptions(mimeType, decoderName, hevcLowLatencyMode)
     }
 
-    fun stageForAttempt(
-        standardLowLatencyEligible: Boolean,
-        attempt: Int,
-    ): ConfigureStage {
-        if (!standardLowLatencyEligible) return ConfigureStage.LEGACY_LADDER
-        return when (attempt) {
-            0 -> ConfigureStage.EXTRA_AND_STANDARD
-            1 -> ConfigureStage.STANDARD_ONLY
-            else -> ConfigureStage.DEFAULT_NO_LOW_LATENCY
-        }
-    }
+    fun stageForAttempt(attempt: Int): ConfigureStage =
+        configureStages.getOrElse(attempt) { ConfigureStage.DEFAULT_NO_LOW_LATENCY }
 
     internal data class ConfigureAttempt(
         val configured: Boolean,
         val failureReason: String? = null,
     )
 
-    fun hasMoreStages(
-        standardLowLatencyEligible: Boolean,
-        stage: ConfigureStage,
-        legacyMoreAttempts: Boolean,
-    ): Boolean = if (standardLowLatencyEligible) {
-        stage == ConfigureStage.EXTRA_AND_STANDARD || stage == ConfigureStage.STANDARD_ONLY
-    } else {
-        legacyMoreAttempts
-    }
-
     /**
      * Drives Stage 0 (EXTRA_AND_STANDARD) -> Stage 1 (STANDARD_ONLY) ->
      * Stage 2 (DEFAULT_NO_LOW_LATENCY) retries, marking only the final stage
      * when no fallback remains.
      */
-    internal inline fun configureWithFallback(
+    internal fun configureWithFallback(
         maxAttempts: Int,
         attemptStage: (stage: ConfigureStage, isFinalAttempt: Boolean) -> ConfigureAttempt,
         onFallback: (from: ConfigureStage, to: ConfigureStage, reason: String?) -> Unit = { _, _, _ -> },
     ): Boolean {
         if (maxAttempts <= 0) return false
-        for (attempt in 0 until maxAttempts) {
-            val stage = stageForAttempt(standardLowLatencyEligible = true, attempt = attempt)
-            val hasNextStage = hasMoreStages(
-                standardLowLatencyEligible = true,
-                stage = stage,
-                legacyMoreAttempts = false,
-            ) && attempt < maxAttempts - 1
+        val attempts = minOf(maxAttempts, configureStages.size)
+        for (attempt in 0 until attempts) {
+            val stage = stageForAttempt(attempt)
+            val hasNextStage = attempt < attempts - 1
             val result = attemptStage(stage, !hasNextStage)
             if (result.configured) return true
             if (!hasNextStage) return false
-            val nextStage = stageForAttempt(standardLowLatencyEligible = true, attempt = attempt + 1)
+            val nextStage = stageForAttempt(attempt + 1)
             onFallback(stage, nextStage, result.failureReason)
         }
         return false
