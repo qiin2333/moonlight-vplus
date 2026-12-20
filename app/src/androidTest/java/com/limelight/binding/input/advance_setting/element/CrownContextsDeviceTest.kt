@@ -1510,6 +1510,27 @@ class CrownContextsDeviceTest {
             val switchTag = requireNotNull(deliveredTag) { "No action delivered for switch base row" }
             assertEquals(CrownContexts.encodeLayerAction("@switch:", "", "k48"), switchTag)
             assertTrue("Switch action must carry the attached key", switchTag.startsWith("@switch:|"))
+
+            // Reopen an existing layer-only binding, attach a key, and tap Save without re-clicking the layer row.
+            deliveredTag = null
+            deliveredLabel = null
+            controller.pageDevice().open(
+                callback,
+                View.VISIBLE,
+                View.VISIBLE,
+                View.VISIBLE,
+                initialTag = "@toggle:$layerA",
+                allowLayerActions = true
+            )
+            assertTrue(CrownUnifiedActionPicker.isShowing())
+            clickTag(modal(), "crown_layer_attach_pick")
+            val key3 = modal().findViewWithTag<View>("k48")
+            assertNotNull("Keyboard page must show k48 while picking", key3)
+            assertTrue(key3!!.performClick())
+            assertTrue(CrownUnifiedActionPicker.isShowing())
+            clickTag(modal(), "crown_layer_confirm")
+            assertFalse(CrownUnifiedActionPicker.isShowing())
+            assertEquals(CrownContexts.encodeLayerAction("@toggle:", layerA, "k48"), deliveredTag)
         }
     }
 }

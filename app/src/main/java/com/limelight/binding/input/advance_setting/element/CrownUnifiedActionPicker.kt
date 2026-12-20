@@ -135,6 +135,7 @@ private class PickerSession(
         else -> "@hold:"
     }
     private val initialLayerAction = initialTag?.trim()?.let { CrownContexts.parseLayerAction(it) }
+    private var selectedLayerId: String? = initialLayerAction?.layerId
     private var attachedKeyTag: String? = initialLayerAction?.keyTag
     private var attachedKeyLabel: String? = initialLayerAction?.keyTag?.let { resolveKeyLabel(it) }
     private var pickingAttachedKey: Boolean = false
@@ -490,6 +491,34 @@ private class PickerSession(
             )
         )
 
+        val layerVerb = when (layerModePrefix) {
+            "@hold:" -> context.getString(R.string.crown_ctx_action_hold)
+            "@toggle:" -> context.getString(R.string.crown_ctx_action_toggle)
+            "@switch:" -> context.getString(R.string.crown_ctx_action_switch_verb)
+            else -> context.getString(R.string.crown_ctx_layer_kind)
+        }
+        val validSelectedLayerId: String? = selectedLayerId?.takeIf { candidate ->
+            if (candidate.isEmpty()) layerModePrefix == "@switch:"
+            else keyLayers.any { it.first == candidate }
+        }
+        fun callbackLabelFor(rowLayerId: String): String {
+            if (rowLayerId.isEmpty()) {
+                return context.getString(R.string.crown_ctx_action_switch_base_label)
+            }
+            val name = keyLayers.firstOrNull { it.first == rowLayerId }?.second ?: rowLayerId
+            return context.getString(R.string.crown_ctx_action_layer_label_fmt, layerVerb, name)
+        }
+        fun commitLayerAction(rowLayerId: String, baseCallbackLabel: String) {
+            val keyTag = attachedKeyTag
+            val finalTag = CrownContexts.encodeLayerAction(layerModePrefix, rowLayerId, keyTag)
+            val finalLabel = if (keyTag != null) {
+                "$baseCallbackLabel + ${attachedKeyLabel ?: keyTag}"
+            } else {
+                baseCallbackLabel
+            }
+            submitSelection(finalTag, finalLabel)
+        }
+
         val attachRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -517,7 +546,12 @@ private class PickerSession(
             },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         )
-        fun addAttachButton(text: String, tag: String, onClick: () -> Unit) {
+        fun addAttachButton(
+            text: String,
+            tag: String,
+            primary: Boolean = false,
+            onClick: () -> Unit
+        ) {
             attachRow.addView(
                 TextView(context).apply {
                     this.tag = tag
@@ -525,8 +559,13 @@ private class PickerSession(
                     gravity = Gravity.CENTER
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
                     setTypeface(typeface, Typeface.BOLD)
-                    setTextColor(color(R.color.crown_text_primary))
-                    setBackgroundResource(R.drawable.crown_picker_segment_bg)
+                    setTextColor(
+                        color(if (primary) R.color.crown_on_accent else R.color.crown_text_primary)
+                    )
+                    setBackgroundResource(
+                        if (primary) R.drawable.crown_picker_primary_button_bg
+                        else R.drawable.crown_picker_segment_bg
+                    )
                     minimumHeight = dp(30)
                     setPadding(dp(8), 0, dp(8), 0)
                     isSingleLine = true
@@ -556,6 +595,15 @@ private class PickerSession(
                 renderContent()
             }
         }
+        if (validSelectedLayerId != null) {
+            addAttachButton(
+                context.getString(R.string.crown_ctx_dialog_save),
+                "crown_layer_confirm",
+                primary = true
+            ) {
+                commitLayerAction(validSelectedLayerId, callbackLabelFor(validSelectedLayerId))
+            }
+        }
         root.addView(
             attachRow,
             LinearLayout.LayoutParams(
@@ -564,19 +612,11 @@ private class PickerSession(
             ).apply { topMargin = dp(6) }
         )
 
-        val layerVerb = when (layerModePrefix) {
-            "@hold:" -> context.getString(R.string.crown_ctx_action_hold)
-            "@toggle:" -> context.getString(R.string.crown_ctx_action_toggle)
-            "@switch:" -> context.getString(R.string.crown_ctx_action_switch_verb)
-            else -> context.getString(R.string.crown_ctx_layer_kind)
-        }
         val list = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
         }
         fun addRow(label: String, baseCallbackLabel: String, rowLayerId: String) {
-            val selected = initialLayerAction != null &&
-                initialLayerAction.prefix == layerModePrefix &&
-                initialLayerAction.layerId == rowLayerId
+            val selected = validSelectedLayerId == rowLayerId
             val row = TextView(context).apply {
                 text = label
                 gravity = Gravity.CENTER_VERTICAL
@@ -594,14 +634,8 @@ private class PickerSession(
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
-                    val keyTag = attachedKeyTag
-                    val finalTag = CrownContexts.encodeLayerAction(layerModePrefix, rowLayerId, keyTag)
-                    val finalLabel = if (keyTag != null) {
-                        "$baseCallbackLabel + ${attachedKeyLabel ?: keyTag}"
-                    } else {
-                        baseCallbackLabel
-                    }
-                    submitSelection(finalTag, finalLabel)
+                    selectedLayerId = rowLayerId
+                    commitLayerAction(rowLayerId, baseCallbackLabel)
                 }
             }
             list.addView(
@@ -661,7 +695,7 @@ private class PickerSession(
         val panel = CrownMacroEditorKeycapPanel(
             context = context,
             onKeySelected = { tag, label -> submitSelection(tag, label) },
-            selectedTag = { initialSelectedTag },
+            selectedTag = { if (pickingAttachedKey) attachedKeyTag else initialSelectedTag },
             includeMouseWheel = false
         )
         return panel.view
@@ -701,7 +735,7 @@ private class PickerSession(
     }
 
     private fun isLegacyViewSelected(viewTag: String): Boolean {
-        val selected = initialSelectedTag ?: return false
+        val selected = (if (pickingAttachedKey) attachedKeyTag else initialSelectedTag) ?: return false
         return selected == viewTag ||
             (viewTag == "DCS" && selected.startsWith("DCS:")) ||
             (viewTag == "LS" && selected == "g64") ||
