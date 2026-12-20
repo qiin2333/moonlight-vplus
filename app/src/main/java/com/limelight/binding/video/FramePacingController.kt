@@ -177,7 +177,7 @@ internal class FramePacingController(
                 if (targetNs != Long.MIN_VALUE) {
                     hostTargetByIndex.put(bufferIndex, targetNs)
                     if (Build.VERSION.SDK_INT >= 33 && senderPtsUs >= 0 &&
-                        (refreshRate == 60 || refreshRate == 120)
+                        PreciseSyncTimeline.supportsInput(refreshRate)
                     ) {
                         senderPtsByIndex.put(bufferIndex, senderPtsUs)
                         if (!observingTimelines) {
@@ -381,7 +381,7 @@ internal class FramePacingController(
             try {
                 val currentTime = System.nanoTime()
                 val times = frameTimelines.snapshot()
-                val period = PreciseSyncTimeline.periodNs(times, currentTime)
+                val period = PreciseSyncTimeline.periodNs(times, currentTime, refreshRate)
                 val useTimeline = period > 0 && synchronized(outputBufferQueue) {
                     outputBufferQueue.isEmpty() || senderPtsByIndex.get(outputBufferQueue.first, -1L) >= 0
                 }

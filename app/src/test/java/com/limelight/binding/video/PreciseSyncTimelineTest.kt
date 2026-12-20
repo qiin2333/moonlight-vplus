@@ -94,10 +94,74 @@ class PreciseSyncTimelineTest {
     }
 
     @Test fun rejectStaleAndUnsupportedTimelines() {
-        assertEquals(period, PreciseSyncTimeline.periodNs(times(start), start))
+        assertEquals(period, PreciseSyncTimeline.periodNs(times(start), start, 120))
         for (data in listOf(longArrayOf(), longArrayOf(1, 2), times(start, 16_666_667L),
             times(start, 11_111_111L), times(start - 12 * period), times(start + 12 * period))) {
-            assertEquals(0L, PreciseSyncTimeline.periodNs(data, start))
+            assertEquals(0L, PreciseSyncTimeline.periodNs(data, start, 120))
+        }
+    }
+
+    @Test fun fasterDisplaysRequireMatchingInputAndFreshTimelines() {
+        assertEquals(period, PreciseSyncTimeline.periodNs(times(start), start, 60))
+        for (fps in listOf(144, 165, 240)) {
+            val step = 1_000_000_000L / fps
+            val frames = times(start, step)
+            assertEquals(step, PreciseSyncTimeline.periodNs(frames, start, fps))
+            assertEquals(0L, PreciseSyncTimeline.periodNs(frames, start, 120))
+            assertEquals(0L, PreciseSyncTimeline.periodNs(frames, start, 60))
+            assertEquals(0L, PreciseSyncTimeline.periodNs(times(start), start, fps))
+            assertEquals(0L, PreciseSyncTimeline.periodNs(frames, start + 12 * step, fps))
+        }
+    }
+
+    @Test fun matchedHighRefreshKeepsEveryIdealFrameAcrossPhasesAndDeadlines() {
+        for (fps in listOf(144, 165, 240)) {
+            val step = 1_000_000_000L / fps
+            for (deadline in listOf(5_000_000L, 12_333_333L)) for (phase in 0 until 64) {
+                val policy = PreciseSyncTimeline(fps)
+                var last = 0L
+                repeat(120) { frame ->
+                    val now = start + frame * step
+                    val pts = frame * step / 1000
+                    val frames = times(now + phase * step / 64, step)
+                    for (i in frames.indices step 2) frames[i] = frames[i + 1] - deadline
+                    val slot = policy.choose(frames, step, now, pts, true, now) { it }
+                    val earliest = now + maxOf(14_000_000L * 120 / fps,
+                        deadline + PreciseSyncTimeline.SUBMIT_MARGIN_NS)
+                    assertTrue(slot in earliest until earliest + step)
+                    assertTrue(slot - deadline >= now + PreciseSyncTimeline.SUBMIT_MARGIN_NS)
+                    if (last != 0L) assertEquals(last + step, slot)
+                    policy.submitted(slot, pts)
+                    last = slot
+                }
+            }
+        }
+    }
+
+    @Test fun fastDisplayDoesNotDropForAnOpenDeadlineInsideMinimumLead() {
+        val step = 1_000_000_000L / 240
+        val frames = times(start, step).also { it[0] = start + 3_000_000L }
+        val policy = PreciseSyncTimeline(240)
+        policy.submitted(start + step, 0L)
+        assertEquals(start + 2 * step,
+            policy.choose(frames, step, start - 2 * step, 4_167L, true, start) { it })
+    }
+
+    @Test fun fastDisplayReturnsAReservedRefreshAndBoundsTheSubmissionWait() {
+        for (fps in listOf(144, 165, 240)) {
+            val step = 1_000_000_000L / fps
+            val policy = PreciseSyncTimeline(fps)
+            val candidates = times(start, step)
+            policy.submitted(start + 3 * step, 0L)
+            assertEquals(PreciseSyncTimeline.DROP,
+                policy.choose(candidates, step, start, step / 1000, true, start) { it })
+            var waited = 0L
+            val slot = policy.choose(candidates, step, start + step, 2 * step / 1000, true, start) {
+                waited = it - start
+                it
+            }
+            assertEquals(start + 4 * step, slot)
+            assertEquals(8_000_000L * 120 / fps, waited)
         }
     }
 
