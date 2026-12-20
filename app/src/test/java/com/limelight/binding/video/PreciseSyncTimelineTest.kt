@@ -94,10 +94,74 @@ class PreciseSyncTimelineTest {
     }
 
     @Test fun rejectStaleAndUnsupportedTimelines() {
-        assertEquals(period, PreciseSyncTimeline.periodNs(times(start), start))
+        assertEquals(period, PreciseSyncTimeline.periodNs(times(start), start, 120))
         for (data in listOf(longArrayOf(), longArrayOf(1, 2), times(start, 16_666_667L),
             times(start, 11_111_111L), times(start - 12 * period), times(start + 12 * period))) {
-            assertEquals(0L, PreciseSyncTimeline.periodNs(data, start))
+            assertEquals(0L, PreciseSyncTimeline.periodNs(data, start, 120))
+        }
+    }
+
+    @Test fun fasterDisplaysRequireMatchingInputAndFreshTimelines() {
+        assertEquals(period, PreciseSyncTimeline.periodNs(times(start), start, 60))
+        for (fps in listOf(144, 165, 240)) {
+            val step = 1_000_000_000L / fps
+            val frames = times(start, step)
+            assertEquals(step, PreciseSyncTimeline.periodNs(frames, start, fps))
+            assertEquals(0L, PreciseSyncTimeline.periodNs(frames, start, 120))
+            assertEquals(0L, PreciseSyncTimeline.periodNs(frames, start, 60))
+            assertEquals(0L, PreciseSyncTimeline.periodNs(times(start), start, fps))
+            assertEquals(0L, PreciseSyncTimeline.periodNs(frames, start + 12 * step, fps))
+        }
+    }
+
+    @Test fun matchedHighRefreshKeepsEveryIdealFrameAcrossPhasesAndDeadlines() {
+        for (fps in listOf(144, 165, 240)) {
+            val step = 1_000_000_000L / fps
+            for (deadline in listOf(5_000_000L, 12_333_333L)) for (phase in 0 until 64) {
+                val policy = PreciseSyncTimeline(fps)
+                var last = 0L
+                repeat(120) { frame ->
+                    val now = start + frame * step
+                    val pts = frame * step / 1000
+                    val frames = times(now + phase * step / 64, step)
+                    for (i in frames.indices step 2) frames[i] = frames[i + 1] - deadline
+                    val slot = policy.choose(frames, step, now, pts, true, now) { it }
+                    val earliest = now + maxOf(14_000_000L * 120 / fps,
+                        deadline + PreciseSyncTimeline.SUBMIT_MARGIN_NS)
+                    assertTrue(slot in earliest until earliest + step)
+                    assertTrue(slot - deadline >= now + PreciseSyncTimeline.SUBMIT_MARGIN_NS)
+                    if (last != 0L) assertEquals(last + step, slot)
+                    policy.submitted(slot, pts)
+                    last = slot
+                }
+            }
+        }
+    }
+
+    @Test fun fastDisplayDoesNotDropForAnOpenDeadlineInsideMinimumLead() {
+        val step = 1_000_000_000L / 240
+        val frames = times(start, step).also { it[0] = start + 3_000_000L }
+        val policy = PreciseSyncTimeline(240)
+        policy.submitted(start + step, 0L)
+        assertEquals(start + 2 * step,
+            policy.choose(frames, step, start - 2 * step, 4_167L, true, start) { it })
+    }
+
+    @Test fun fastDisplayReturnsAReservedRefreshAndBoundsTheSubmissionWait() {
+        for (fps in listOf(144, 165, 240)) {
+            val step = 1_000_000_000L / fps
+            val policy = PreciseSyncTimeline(fps)
+            val candidates = times(start, step)
+            policy.submitted(start + 3 * step, 0L)
+            assertEquals(PreciseSyncTimeline.DROP,
+                policy.choose(candidates, step, start, step / 1000, true, start) { it })
+            var waited = 0L
+            val slot = policy.choose(candidates, step, start + step, 2 * step / 1000, true, start) {
+                waited = it - start
+                it
+            }
+            assertEquals(start + 4 * step, slot)
+            assertEquals(8_000_000L * 120 / fps, waited)
         }
     }
 
@@ -124,10 +188,88 @@ class PreciseSyncTimelineTest {
         return slots
     }
 
+    @Test fun irregularPtsWithinPhaseWindowKeepsTwoRefreshesOnlyAt60() {
+        for (fps in listOf(60, 120)) {
+            val policy = PreciseSyncTimeline(fps)
+            val first = policy.choose(times(start), period, start, 0L, true, start) { it }
+            assertEquals(start + 2 * period, first)
+            policy.submitted(first, 0L)
+            // Outside the regular 12–21 ms PTS range, but inside the 60/120 phase window.
+            val now = start + period
+            val next = policy.choose(times(now), period, now, 25_000L, true, now) { it }
+            assertEquals(first + (if (fps == 60) 2 else 1) * period, next)
+        }
+    }
+
     @Test fun normal60KeepsEverySourceFrame() {
         val slots = replay(60, 2)
         assertEquals(60, slots.size)
         assertTrue(slots.zipWithNext().all { (a, b) -> b - a == 2 * period })
+    }
+
+    private fun chooseBacklogged(
+        policy: PreciseSyncTimeline,
+        now: Long = start,
+        lag: Long = 4 * period,
+        previousDeadline: Long = now + PreciseSyncTimeline.SUBMIT_MARGIN_NS,
+    ): Long {
+        val pts = (now - start) / 1000
+        policy.submitted(now + 3 * period, pts)
+        val candidates = times(now).also { it[4] = previousDeadline }
+        return policy.choose(candidates, period, now + 4 * period - lag, pts + 8_333L, true, now) { it }
+    }
+
+    @Test fun backlogDropRequiresExcessLagAndAnOpenReservedSlotAt120() {
+        val threshold = period * 7 / 2
+        val next = start + 4 * period
+        assertEquals(next, chooseBacklogged(PreciseSyncTimeline(120), lag = threshold))
+        assertEquals(PreciseSyncTimeline.DROP, chooseBacklogged(PreciseSyncTimeline(120), lag = threshold + 1))
+        assertEquals(next, chooseBacklogged(PreciseSyncTimeline(120),
+            previousDeadline = start + PreciseSyncTimeline.SUBMIT_MARGIN_NS - 1))
+        assertEquals(next, chooseBacklogged(planner))
+    }
+
+    @Test fun backlogDropLeavesSlotFreeForNextFrame() {
+        val policy = PreciseSyncTimeline(120)
+        assertEquals(PreciseSyncTimeline.DROP, chooseBacklogged(policy))
+        val next = policy.choose(times(start), period, start + period, 16_667L, true, start + period) { it }
+        assertEquals(start + 4 * period, next)
+    }
+
+    @Test fun backlogCorrectionsAreAtLeast250msApart() {
+        val policy = PreciseSyncTimeline(120)
+        assertEquals(PreciseSyncTimeline.DROP, chooseBacklogged(policy))
+        val before = start + 249_999_999L
+        assertEquals(before + 4 * period, chooseBacklogged(policy, before))
+
+        val atBoundary = PreciseSyncTimeline(120)
+        assertEquals(PreciseSyncTimeline.DROP, chooseBacklogged(atBoundary))
+        assertEquals(PreciseSyncTimeline.DROP, chooseBacklogged(atBoundary, start + 250_000_000L))
+    }
+
+    @Test fun legacyHandoffKeepsCooldownButReleasesOldReservations() {
+        val cooldown = PreciseSyncTimeline.BacklogCooldown()
+        val original = PreciseSyncTimeline(120, cooldown)
+        assertEquals(PreciseSyncTimeline.DROP, chooseBacklogged(original))
+        assertTrue(original.conflictsWithFallback(start + period, 0L))
+        assertFalse(original.conflictsWithFallback(start + 5 * period, start + 6 * period))
+
+        // A successful legacy submission discards the old planner.
+        val resumed = PreciseSyncTimeline(120, cooldown)
+        assertFalse(resumed.conflictsWithFallback(start + period, 0L))
+        val now = start + 100_000_000L
+        assertEquals(now + 4 * period, chooseBacklogged(resumed, now))
+
+        // Another handoff must neither reset nor extend the original cooldown.
+        val before = start + 249_999_999L
+        assertEquals(before + 4 * period, chooseBacklogged(PreciseSyncTimeline(120, cooldown), before))
+        assertEquals(PreciseSyncTimeline.DROP,
+            chooseBacklogged(PreciseSyncTimeline(120, cooldown), start + 250_000_000L))
+    }
+
+    @Test fun newStreamDoesNotInheritBacklogCooldown() {
+        assertEquals(PreciseSyncTimeline.DROP, chooseBacklogged(PreciseSyncTimeline(120)))
+        assertEquals(PreciseSyncTimeline.DROP, chooseBacklogged(PreciseSyncTimeline(120), start + period))
     }
 
     @Test fun native120NeverEngagesSampler() {
