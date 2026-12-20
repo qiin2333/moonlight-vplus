@@ -4,6 +4,30 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class WheelPadBindingsTest {
+    @Test fun popupCommitsOneFullLoopAndNeverPartiallyExecutesAHoldChord() {
+        val press = CrownBindingActions.Step.Input("k51", true)
+        val steps = listOf(CrownBindingActions.Step.Wait(100), press, press.copy(down = false))
+        val loop = CrownBindingActions.encodeMacro(steps, repeat = true)
+        val hold = CrownBindingActions.encodeMacro(listOf(press), hold = true)
+        assertEquals("k59+${CrownBindingActions.encodeMacro(steps)}", WheelPadBindings.popupAction("k59+$loop"))
+        assertEquals(null, WheelPadBindings.popupAction("k59+$hold"))
+        assertEquals("gb42", WheelPadBindings.popupAction("gb42"))
+        assertEquals("k59+$hold", WheelPadBindings.load(WheelPadBindings.serialize(listOf("k59+$hold", "m1")), null, 2).values[0])
+    }
+
+    @Test fun macroCommasNeverSplitNeighbouringSectorsOrChangeChordKeys() {
+        val macro = CrownBindingActions.encodeMacro(listOf(
+            CrownBindingActions.Step.Input("k51", true), CrownBindingActions.Step.Wait(45),
+            CrownBindingActions.Step.Input("k51", false)
+        ))
+        val sectors = listOf("gb42", "k59+$macro+m1", "", macro, "k32", "")
+        val stored = WheelPadBindings.serialize(sectors)
+        assertEquals(sectors.size - 1, stored.count { it == ',' })
+        val loaded = WheelPadBindings.load(stored, null, sectors.size)
+        assertEquals(sectors, loaded.values)
+        assertEquals(stored, WheelPadBindings.serialize(loaded.values))
+    }
+
     @Test
     fun emptyAndTrailingSlotsRetainTheirBindings() {
         val loaded = WheelPadBindings.load("k51,,k47,", null, 4)

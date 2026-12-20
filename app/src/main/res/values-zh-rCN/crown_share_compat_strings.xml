@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crown_share_compat_dialog_title">旧版本无法执行部分按键</string>
+    <string name="crown_share_compat_dialog_message">旧版会将以下绑定留空，新版可从本文件恢复原动作。\n\n%1$s\n\n请保留这份文件。从旧版再次导出会丢失这些动作。</string>
+    <string name="crown_share_compat_action_continue">继续</string>
+</resources>

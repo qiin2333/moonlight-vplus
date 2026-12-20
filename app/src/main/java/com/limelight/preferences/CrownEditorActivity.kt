@@ -11,6 +11,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.ControllerManager
+import com.limelight.binding.input.advance_setting.element.CrownUnifiedActionPicker
 import com.limelight.utils.UiHelper
 
 /**
@@ -60,6 +61,10 @@ class CrownEditorActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
+        if (CrownUnifiedActionPicker.isShowing()) {
+            CrownUnifiedActionPicker.dismiss()
+            return
+        }
         val pages = controllerManager?.superPagesController
         if (pages != null) {
             // Same as the in-stream Crown behavior: back navigates the side pages only.
@@ -67,6 +72,11 @@ class CrownEditorActivity : Activity() {
             return
         }
         super.onBackPressed()
+    }
+
+    override fun onPause() {
+        controllerManager?.elementController?.takeIf { it.isPlaytestMode() }?.cancelActiveInput()
+        super.onPause()
     }
 
     override fun onDestroy() {

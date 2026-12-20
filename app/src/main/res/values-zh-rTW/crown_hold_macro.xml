@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crown_hold_macro_mode">持續按住</string>
+    <string name="crown_hold_macro_summary">鬆開時自動釋放 · 保留的鍵：%1$s</string>
+    <string name="crown_hold_macro_none_held">無</string>
+    <string name="crown_hold_macro_nothing_held">持續按住模式需要至少保留一個未鬆開的按鍵。</string>
+    <string name="crown_popup_macro_hint">彈出式輪盤鬆手觸發，循環巨集僅執行一輪。持續按住請使用常駐輪盤。</string>
+</resources>

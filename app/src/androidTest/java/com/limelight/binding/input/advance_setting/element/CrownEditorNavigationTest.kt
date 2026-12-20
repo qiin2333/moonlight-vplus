@@ -10,14 +10,22 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.limelight.Game
 import com.limelight.R
+import com.limelight.binding.PlatformBinding
 import com.limelight.binding.input.advance_setting.ControllerManager
 import com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
+import com.limelight.nvstream.NvConnection
+import com.limelight.nvstream.StreamConfiguration
+import com.limelight.nvstream.http.ComputerDetails
+import com.limelight.nvstream.input.MouseButtonPacket
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @RunWith(AndroidJUnit4::class)
 class CrownEditorNavigationTest {
@@ -53,6 +61,55 @@ class CrownEditorNavigationTest {
         val manager = ControllerManager(root, game)
         game.controllerManager = manager
         return Triple(game, manager, elements)
+    }
+
+    private class MouseRecorder(game: Game) : NvConnection(game,
+        ComputerDetails.AddressTuple("127.0.0.1", 1), 1, "test", "test", StreamConfiguration.Builder().build(),
+        PlatformBinding.getCryptoProvider(game), null, game.windowManager.defaultDisplay, null, false, false, false,
+        resumeIfRunning = false) {
+        val events = mutableListOf<Pair<Byte, Boolean>>()
+        override fun sendMouseButtonDown(mouseButton: Byte) { events.add(mouseButton to true) }
+        override fun sendMouseButtonUp(mouseButton: Byte) { events.add(mouseButton to false) }
+    }
+
+    @Test fun enteringEditorReleasesSharedMouseAndStopsRetriesBeforeConnectionReplacement() {
+        val connection = Game::class.java.getDeclaredField("conn").apply { isAccessible = true }
+        val drained = CountDownLatch(1)
+        lateinit var replacement: MouseRecorder
+        lateinit var fixture: Triple<Game, ControllerManager, FrameLayout>
+        activity.scenario.onActivity { host ->
+            fixture = createController(host)
+            val (game, manager) = fixture
+            val editor = manager.elementController!!
+            val recorder = MouseRecorder(game)
+            replacement = MouseRecorder(game)
+            connection.set(game, recorder)
+            val first = editor.getSendEventHandler("m1")!!
+            val second = editor.getSendEventHandler("m1")!!
+            val left = MouseButtonPacket.BUTTON_LEFT
+            first.sendEvent(true)
+            second.sendEvent(true)
+            first.sendEvent(false)
+            assertEquals(listOf(left to true), recorder.events)
+            editor.enterEditMode()
+            assertEquals(listOf(left to true, left to false), recorder.events)
+            connection.set(game, replacement)
+            second.sendEvent(false)
+            // Run after both scheduled retransmission deadlines on the input queue.
+            editor.getHandler().postDelayed({ drained.countDown() }, 100L)
+        }
+        try {
+            assertTrue(drained.await(5, TimeUnit.SECONDS))
+            activity.scenario.onActivity {
+                assertTrue("New connection received a stale mouse event: ${replacement.events}", replacement.events.isEmpty())
+            }
+        } finally {
+            activity.scenario.onActivity {
+                fixture.second.elementController?.dispose()
+                fixture.second.superConfigDatabaseHelper?.close()
+                connection.set(fixture.first, null)
+            }
+        }
     }
 
     @Test fun editingFromGameMenuReturnsOnceWithoutOpeningCrownSidebar() {

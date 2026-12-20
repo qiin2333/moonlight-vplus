@@ -1,5 +1,6 @@
 package com.limelight.binding.input.advance_setting
 
+import com.limelight.binding.input.advance_setting.share.CrownCompatibleBindings
 import com.limelight.utils.MathUtils
 import org.json.JSONArray
 import org.json.JSONObject
@@ -44,6 +45,14 @@ object DirectConfigTransfer {
         }
 
     fun forBackup(payload: String, profiles: Map<Long, String>): String {
+        // Convert DCS targets before saving any combination slots in the extension.
+        val portable = portableTargets(payload, profiles)
+        return if (CrownCompatibleBindings.mayNeedProjection(portable)) {
+            CrownCompatibleBindings.encode(portable)
+        } else portable
+    }
+
+    private fun portableTargets(payload: String, profiles: Map<Long, String>): String {
         if (!payload.contains(DirectConfigAction.PREFIX)) return payload
         val root = JSONObject(payload)
         val elements = JSONArray(root.getString("elements"))

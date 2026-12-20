@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crown_inspector_tab_normal">Normal</string>
+    <string name="crown_inspector_tab_advanced">Advanced &amp; Tweaks</string>
+    <string name="crown_inspector_section_tweaks">Other fine-tuning</string>
+</resources>

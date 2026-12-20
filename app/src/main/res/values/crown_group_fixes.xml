@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crown_group_cannot_add_cycle">Cannot add: this control would create a group loop</string>
+    <string name="crown_group_cannot_add_duplicate">This control is already a child of the group</string>
+    <string name="crown_group_cannot_add_invalid">Cannot add an invalid control to the group</string>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crown_plain_text_empty_label">Buttons without labels are invisible in text-only mode. Add a label in button settings.</string>
+    <string name="crown_theme_plain_text">Plain Text · No Effects</string>
+</resources>

@@ -377,6 +377,61 @@ class CrownProfileShareManagerTest {
         )
     }
 
+    @Test
+    fun bundleRoundTripPreservesKeyLayerMetadataAndBindings() {
+        val ctxJson = """{"v":1,"sets":[{"id":"base","name":"默认","layers":[{"id":"l1","name":"技能"}]}],"ownerLayer":"l1"}"""
+        val elements = JSONArray()
+            .put(
+                JSONObject()
+                    .put("element_id", 1)
+                    .put("element_type", 0)
+                    .put("element_value", "@hold:l1|k29")
+                    .put("element_text", "按住切层")
+                    .put("element_central_x", 200)
+                    .put("element_central_y", 200)
+                    .put("element_width", 100)
+                    .put("element_height", 100)
+            )
+            .put(
+                JSONObject()
+                    .put("element_id", 2)
+                    .put("element_type", 0)
+                    .put("element_value", "k30")
+                    .put("element_text", "子层专属")
+                    .put("element_central_x", 200)
+                    .put("element_central_y", 200)
+                    .put("element_width", 100)
+                    .put("element_height", 100)
+                    .put("extra_attributes", JSONObject().put("crownContextsV1", ctxJson).toString())
+            )
+            .toString()
+        val payload = validPayloadForElements(elements)
+        val bundle = CrownProfileShareManager.createBundle(
+            profileName = "Key Layer Layout",
+            payload = payload,
+            metadata = CrownProfileShareManager.ExportMetadata(
+                packageName = "com.limelight.test",
+                appVersionCode = 121531022,
+                appVersionName = "12.18.11"
+            )
+        )
+
+        val rawPayloadInBundle = JSONObject(bundle).getJSONObject("profile").getString("payload")
+        val rawElements = JSONArray(JSONObject(rawPayloadInBundle).getString("elements"))
+        assertEquals("null", rawElements.getJSONObject(0).getString("element_value"))
+
+        val preview = CrownProfileShareManager.parsePreview(rawPayloadInBundle)
+        assertEquals(1, preview.elements.size)
+        assertEquals("按住切层", preview.elements[0].text)
+
+        val imported = CrownProfileShareManager.parseImportText(bundle)
+        val importedElements = JSONArray(JSONObject(imported.payload).getString("elements"))
+        assertEquals("@hold:l1|k29", importedElements.getJSONObject(0).getString("element_value"))
+        val importedCtx = JSONObject(importedElements.getJSONObject(1).getString("extra_attributes"))
+            .getString("crownContextsV1")
+        assertEquals(ctxJson, importedCtx)
+    }
+
     @Test(expected = CrownProfileShareManager.CrownProfileShareException::class)
     fun parseStoreIndexRejectsWrongKind() {
         val index = JSONObject()

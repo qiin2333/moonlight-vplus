@@ -4,6 +4,30 @@ package com.limelight.binding.input.advance_setting.element
 internal object WheelPadBindings {
     data class Loaded(val values: MutableList<String>, val names: MutableList<String>)
 
+    // The legacy format reserves commas for sectors and '+' for simultaneous keys.
+    // Valid CMAC payloads only contain digital tags, booleans and integers.
+    private fun transformMacros(value: String, from: String, to: String): String {
+        if (CrownBindingActions.MACRO_PREFIX !in value) return value
+        return value.split('+').joinToString("+") { key ->
+            if (key.startsWith(CrownBindingActions.MACRO_PREFIX)) key.replace(from, to) else key
+        }
+    }
+
+    fun serialize(values: List<String>): String = values.joinToString(",") { transformMacros(it, ",", "%2C") }
+
+    /** Popup wheels commit on finger-up, so there is no remaining hold interval. */
+    fun popupAction(value: String): String? {
+        if (CrownBindingActions.MACRO_PREFIX !in value) return value
+        val actions = value.split('+').map { item ->
+            val tag = item.trim()
+            if (!tag.startsWith(CrownBindingActions.MACRO_PREFIX)) return@map item
+            val macro = CrownBindingActions.parseMacro(tag)
+            if (!macro.isValid || macro.hold) return null
+            if (macro.repeat) CrownBindingActions.encodeMacro(macro.steps) else tag
+        }
+        return actions.joinToString("+")
+    }
+
     fun load(value: String?, names: List<String>?, count: Int): Loaded {
         require(count >= 2)
         val tokens = value?.takeIf { it.isNotEmpty() }?.split(',').orEmpty()
@@ -13,7 +37,7 @@ internal object WheelPadBindings {
             // Legacy names were unescaped. Keep the stored slot order rather than
             // guessing whether a comma was a name character or an empty sector.
             val parts = tokens.getOrNull(i)?.split('|', limit = 2)
-            values.add(parts?.get(0) ?: "null")
+            values.add(transformMacros(parts?.get(0) ?: "null", "%2C", ","))
             loadedNames.add(if (names != null) names.getOrElse(i) { "" }
                 else parts?.getOrNull(1).orEmpty())
         }

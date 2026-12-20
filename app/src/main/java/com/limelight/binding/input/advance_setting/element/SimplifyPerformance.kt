@@ -224,9 +224,15 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
 
         val theme = currentMaterialTheme
         if (theme != null || Color.alpha(backgroundColor) != 0) {
+            val material = getMaterialParams()
             surfaceRenderer.drawButtonSurface(
                 canvas, w, h, r, 0.9f * density, density,
-                0x28FFFFFF, 0x28FFFFFF, backgroundColor, 0f, theme
+                0x28FFFFFF, 0x28FFFFFF, backgroundColor, 0f, theme,
+                pressScale = material.pressScale,
+                pressSinkDp = material.pressSinkDp,
+                topHighlight = material.topHighlight,
+                glowRadiusDp = material.glowRadiusDp,
+                glowStrength = material.glowStrength
             )
         }
 
@@ -242,7 +248,7 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
         }
         paintText.clearShadowLayer()
 
-        val mode = elementController.getMode()
+        val mode = drawMode()
         if (mode === ElementController.Mode.Select ||
             (mode === ElementController.Mode.Edit &&
                 !elementController.isSelectedElement(this) &&

@@ -19,6 +19,8 @@ import com.limelight.binding.input.advance_setting.DirectConfigTransfer
 import com.limelight.binding.input.advance_setting.ai.CrownAiProfileMemory
 import com.limelight.binding.input.advance_setting.config.PageConfigController
 import com.limelight.binding.input.advance_setting.element.Element
+import com.limelight.binding.input.advance_setting.share.CrownCompatibleBindings
+import com.limelight.binding.input.advance_setting.share.CrownProfileShareManager
 import com.limelight.utils.ConfigurationSyncScheduler
 import com.limelight.utils.MathUtils
 import java.lang.reflect.Type
@@ -250,6 +252,24 @@ class SuperConfigDatabaseHelper(context: Context?) :
             check(rows == 1) { "Expected one Crown element to restore, found $rows" }
         }
 
+    /** Replaces only extra_attributes for a batch of elements in one transaction. */
+    internal fun updateElementExtraAttributes(configId: Long, updates: Map<Long, String>): Boolean {
+        if (updates.isEmpty()) return true
+        return writeConfigTransaction {
+            check(configExists(configId)) { "Crown config no longer exists" }
+            for ((elementId, extraAttributes) in updates) {
+                val values = ContentValues().apply {
+                    put(Element.COLUMN_STRING_EXTRA_ATTRIBUTES, extraAttributes)
+                }
+                val rows = writableDataBase.update(
+                    "element", values, "config_id = ? AND element_id = ?",
+                    arrayOf(configId.toString(), elementId.toString())
+                )
+                check(rows == 1) { "Expected one Crown element to update, found $rows" }
+            }
+        }
+    }
+
     internal fun restoreElements(configId: Long, rows: List<ContentValues>): Boolean =
         writeConfigTransaction {
             check(configExists(configId))
@@ -416,7 +436,16 @@ class SuperConfigDatabaseHelper(context: Context?) :
 
     fun importConfig(configString: String): Int = importConfig(configString, false)
 
-    fun importConfigForBackup(configString: String): Int = importConfig(configString, true)
+    fun importConfigForBackup(configString: String): Int {
+        val restored = if (CrownCompatibleBindings.EXTENSION_KEY in configString) {
+            try {
+                CrownCompatibleBindings.decode(configString)
+            } catch (_: CrownProfileShareManager.CrownProfileShareException) {
+                return -1
+            }
+        } else configString
+        return importConfig(restored, true)
+    }
 
     /** Assign new IDs to the profile and elements, then repair group and wheel references. */
     private fun importConfig(configString: String, fromBackup: Boolean): Int {

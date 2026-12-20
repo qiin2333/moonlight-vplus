@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crown_quick_bind_group_keyboard">键盘</string>
+    <string name="crown_quick_bind_group_mouse">鼠标</string>
+    <string name="crown_quick_bind_group_gamepad">手柄</string>
+    <string name="crown_quick_bind_all">完整</string>
+    <string name="crown_quick_bind_exit">退出</string>
+    <string name="crown_quick_bind_prev">上一页</string>
+    <string name="crown_quick_bind_next">下一页</string>
+    <string name="crown_quick_bind_page">%1$d/%2$d</string>
+</resources>

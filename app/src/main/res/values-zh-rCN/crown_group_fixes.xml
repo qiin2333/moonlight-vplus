@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crown_group_cannot_add_cycle">不能添加：该控件会造成组按键循环嵌套</string>
+    <string name="crown_group_cannot_add_duplicate">该控件已经是此组按键的子按键</string>
+    <string name="crown_group_cannot_add_invalid">无法将无效控件添加到此组按键</string>
+</resources>

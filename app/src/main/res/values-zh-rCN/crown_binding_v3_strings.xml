@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crown_binding_wait">等待</string>
+    <string name="crown_binding_wait_ms">等待（ms）</string>
+    <string name="crown_binding_add">添加</string>
+    <string name="crown_binding_clear">清空</string>
+    <string name="crown_binding_move_up">上移</string>
+    <string name="crown_binding_move_down">下移</string>
+    <string name="crown_binding_delete">删除</string>
+    <string name="crown_binding_total">%1$d / 64 步 · %2$d / 30000 ms</string>
+    <string name="crown_binding_valid">可以绑定</string>
+    <string name="crown_binding_invalid_json">宏数据无效，请清空或添加步骤重新编排。</string>
+    <string name="crown_binding_empty_macro">请至少添加一组按下与释放步骤。</string>
+    <string name="crown_binding_too_many">宏最多包含 64 个步骤。</string>
+    <string name="crown_binding_invalid_input">宏仅支持键盘与鼠标动作。</string>
+    <string name="crown_binding_invalid_wait">等待须为 1 到 30000 ms 的整数。</string>
+    <string name="crown_binding_too_long">总等待时间不能超过 30 秒。</string>
+    <string name="crown_binding_duplicate_press">此输入已经按下，请先释放。</string>
+    <string name="crown_binding_unmatched_release">此输入必须先按下再释放。</string>
+    <string name="crown_binding_unreleased">绑定前请释放所有已按下的输入。</string>
+    <string name="crown_binding_no_input">宏必须包含键盘或鼠标动作。</string>
+    <string name="crown_binding_step_error">第 %1$d 步：%2$s</string>
+    <string name="crown_binding_macro_label">宏 · %1$d 步</string>
+</resources>

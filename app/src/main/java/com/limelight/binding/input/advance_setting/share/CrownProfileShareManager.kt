@@ -16,8 +16,14 @@ import java.net.URL
 object CrownProfileShareManager {
     const val BUNDLE_KIND = "crown-profile-bundle"
     const val INDEX_KIND = "crown-profile-index"
+    // v1 is the compatible export version; existing v2 bundles stay readable.
     const val SCHEMA_VERSION = 1
+    const val MAX_SUPPORTED_SCHEMA_VERSION = 2
+    const val MIN_SUPPORTED_SCHEMA_VERSION = 1
     const val FILE_EXTENSION = ".crown.json"
+
+    fun isSupportedSchemaVersion(version: Int): Boolean =
+        version in MIN_SUPPORTED_SCHEMA_VERSION..MAX_SUPPORTED_SCHEMA_VERSION
 
     data class ExportMetadata(
         val packageName: String,
@@ -122,7 +128,8 @@ object CrownProfileShareManager {
         displayMetadata: BundleDisplayMetadata = BundleDisplayMetadata()
     ): String {
         val cleanName = profileName.trim().ifBlank { "Crown Profile" }
-        val payloadInfo = validatePayload(payload)
+        val compatiblePayload = CrownCompatibleBindings.encode(payload)
+        val payloadInfo = validatePayload(compatiblePayload)
         val timestamp = formatIso8601(metadata.exportedAtMillis)
         val bundleId = "crown.${suggestedFileStem(cleanName)}.${payloadInfo.payloadSha256.take(8)}"
 
@@ -143,7 +150,7 @@ object CrownProfileShareManager {
                 JSONObject()
                     .put("profileId", "public-payload-${payloadInfo.payloadSha256}")
                     .put("name", cleanName)
-                    .put("payload", payload)
+                    .put("payload", compatiblePayload)
                     .put("payloadSha256", payloadInfo.payloadSha256)
             )
             .put("createdAt", timestamp)
@@ -252,7 +259,7 @@ object CrownProfileShareManager {
                 layoutBasis?.heightPx ?: DEFAULT_PREVIEW_HEIGHT_PX
             )
 
-        val parsedElements = buildList {
+        val parsedEntries = buildList {
             for (index in 0 until elements.length()) {
                 val element = elements.optJSONObject(index) ?: continue
                 val elementType = element.optInt("element_type", -1)
@@ -294,10 +301,14 @@ object CrownProfileShareManager {
                         text = element.optString("element_text", "").trim(),
                         alpha = if (invisible) opacity.coerceAtMost(0.28f) else opacity,
                         invisible = invisible
-                    )
+                    ) to isLayerOnlyPreviewElement(element)
                 )
             }
         }
+        val parsedElements = parsedEntries
+            .filterNot { it.second }
+            .ifEmpty { parsedEntries }
+            .map { it.first }
 
         val inferredWidth = parsedElements.maxOfOrNull { it.centerX + it.width / 2f }
             ?.coerceAtLeast(1f)
@@ -343,7 +354,7 @@ object CrownProfileShareManager {
             throw CrownProfileShareException("Crown store index has an unsupported kind")
         }
         val schemaVersion = root.optInt("schemaVersion", -1)
-        if (schemaVersion != SCHEMA_VERSION) {
+        if (!isSupportedSchemaVersion(schemaVersion)) {
             throw CrownProfileShareException("Unsupported Crown store index version")
         }
 
@@ -403,7 +414,7 @@ object CrownProfileShareManager {
 
     private fun parseBundle(root: JSONObject): ImportedProfile {
         val schemaVersion = root.optInt("schemaVersion", -1)
-        if (schemaVersion != SCHEMA_VERSION) {
+        if (!isSupportedSchemaVersion(schemaVersion)) {
             throw CrownProfileShareException("Unsupported Crown profile bundle version")
         }
 
@@ -420,7 +431,9 @@ object CrownProfileShareManager {
             throw CrownProfileShareException("Crown profile bundle checksum does not match")
         }
 
-        val payloadInfo = validatePayload(payload)
+        validatePayload(payload)
+        val restoredPayload = CrownCompatibleBindings.decode(payload)
+        val payloadInfo = validatePayload(restoredPayload)
         val author = root.optJSONObject("author")?.optString("name", "").orEmpty()
         val game = root.optJSONObject("game")?.optString("name", "").orEmpty()
         val layoutBasis = parseLayoutBasis(root.optJSONObject("layoutBasis"))
@@ -435,14 +448,16 @@ object CrownProfileShareManager {
             game = game,
             layoutBasis = layoutBasis,
             sourceLabel = "Crown share package",
-            payload = payload,
+            payload = restoredPayload,
             payloadInfo = payloadInfo,
             installName = name
         )
     }
 
     private fun parseLegacyPayload(payload: String): ImportedProfile {
-        val payloadInfo = validatePayload(payload)
+        validatePayload(payload)
+        val restoredPayload = CrownCompatibleBindings.decode(payload)
+        val payloadInfo = validatePayload(restoredPayload)
         return ImportedProfile(
             name = "Crown Profile",
             summary = "",
@@ -450,7 +465,7 @@ object CrownProfileShareManager {
             game = "",
             layoutBasis = null,
             sourceLabel = "Legacy .mdat",
-            payload = payload,
+            payload = restoredPayload,
             payloadInfo = payloadInfo
         )
     }
@@ -523,6 +538,16 @@ object CrownProfileShareManager {
 
     private fun previewColor(value: Int, fallback: Int): Int {
         return if (value ushr 24 == 0) fallback else value
+    }
+
+    private fun isLayerOnlyPreviewElement(element: JSONObject): Boolean {
+        val extraText = element.optString("extra_attributes", "").trim()
+        if (extraText.isEmpty() || !extraText.contains("crownContextsV1")) return false
+        val extra = runCatching { JSONObject(extraText) }.getOrNull() ?: return false
+        val ctxText = extra.optString("crownContextsV1", "").trim()
+        if (ctxText.isEmpty()) return false
+        val ctx = runCatching { JSONObject(ctxText) }.getOrNull() ?: return false
+        return ctx.optString("ownerLayer", "").trim().isNotEmpty()
     }
 
     private fun suggestedFileStem(profileName: String): String {

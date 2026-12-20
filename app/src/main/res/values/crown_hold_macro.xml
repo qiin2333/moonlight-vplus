@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crown_hold_macro_mode">Hold</string>
+    <string name="crown_hold_macro_summary">Held until you release the button · %1$s</string>
+    <string name="crown_hold_macro_none_held">None</string>
+    <string name="crown_hold_macro_nothing_held">Hold mode needs at least one key still pressed at the end.</string>
+    <string name="crown_popup_macro_hint">Popup wheels trigger on release, and looping macros run only one round. Use a persistent wheel for hold macros.</string>
+</resources>

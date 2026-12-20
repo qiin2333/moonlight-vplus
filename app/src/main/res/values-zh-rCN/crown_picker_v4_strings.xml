@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crown_picker_tab_keyboard">键盘</string>
+    <string name="crown_picker_tab_mouse">鼠标</string>
+    <string name="crown_picker_macro_click">单击</string>
+    <string name="crown_picker_macro_press">按下</string>
+    <string name="crown_picker_macro_release">抬起</string>
+    <string name="crown_picker_macro_add_wait">添加等待</string>
+    <string name="crown_picker_macro_wait_edit">等待时长（毫秒）</string>
+    <string name="crown_picker_macro_helper">点按按键插入单击，每次按下须有抬起。</string>
+    <string name="crown_picker_macro_empty_timeline">尚无步骤，点按下方按键插入。</string>
+    <string name="crown_picker_macro_bind_desc">绑定宏</string>
+    <string name="crown_picker_macro_step_index">%1$d.</string>
+    <string name="crown_picker_macro_mode_once">单次</string>
+    <string name="crown_picker_macro_mode_loop">循环</string>
+</resources>

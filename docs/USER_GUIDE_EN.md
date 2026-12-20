@@ -20,9 +20,17 @@ Enable the desired on-screen controller, touch, or motion settings in the app. M
 
 Audio vibration can target the device, controller, or both. If it does not work, confirm that the output device can vibrate and check the audio vibration settings. Audio passthrough and the device audio path may affect the result.
 
+## Crown on-screen buttons
+
+- To **hide the ∞ badge**, open the combination button settings and turn off **Show combine badge** on the **Normal** tab. This keeps the label, colors and assigned actions.
+- To **show only labels**, choose **Plain Text · No Effects**. This applies to regular, combination, movable, switch and group buttons. An empty label makes the button transparent while its touch area stays active. Use matching normal and pressed text colors to keep the label unchanged when pressed.
+- To **hold Shift and W together**, open the macro editor. Tap **Once** to switch to **Loop**, then tap again for **Hold**. Select **Press**, add Shift and W in order, then tap **Bind**. Lifting your finger releases W, then Shift. For a switch button, tap again to release. For a wheel, use a persistent wheel and slide out of the sector to release. Popup wheels trigger on release and run looping macros once.
+
 ## Backups and profile sharing
 
 Use Backup and Sync to restore settings on this device, and keep the backup password safe. On a new device, pair your computers again. To share a control layout, export only its Crown profile. See [Backups and migration](BACKUP_AND_MIGRATION_EN.md) for the steps.
+
+**Keep the original file exported by the newer client.** Older versions leave unsupported bindings empty. A macro in a combination clears the entire combination on older versions. A macro in a wheel affects only its sector. Newer clients can recover those actions from the original file. Exporting again from an older client loses them.
 
 ## Reporting a problem
 

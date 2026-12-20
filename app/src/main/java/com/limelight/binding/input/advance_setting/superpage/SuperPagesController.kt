@@ -6,6 +6,8 @@ import android.content.Context
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 import com.limelight.R
 
@@ -27,6 +29,22 @@ class SuperPagesController(
 
     private var openingPage: SuperPageLayout? = null
     private var closingPage: SuperPageLayout? = null
+
+    private var chromeVisibilityBeforeGesture = android.view.View.VISIBLE
+    private var chromeSuspended = false
+    var chromeAlpha: Float
+        get() = superPagesBox.alpha
+        set(value) {
+            if (value <= 0f && !chromeSuspended) {
+                chromeVisibilityBeforeGesture = superPagesBox.visibility
+                chromeSuspended = true
+                superPagesBox.visibility = android.view.View.INVISIBLE
+            } else if (value > 0f && chromeSuspended) {
+                chromeSuspended = false
+                superPagesBox.visibility = chromeVisibilityBeforeGesture
+            }
+            superPagesBox.alpha = value
+        }
 
     init {
         rightListener = object : SuperPageLayout.DoubleFingerSwipeListener {
@@ -50,6 +68,7 @@ class SuperPagesController(
                 closingPage?.endAnimator()
                 pageNow.layoutParams = pageNow.layoutParams.apply {
                     width = resolvePageWidth(pageNow, pageNow.fitToViewport)
+                    if (pageNow.edgeDocked) applySafeVerticalBounds(this as FrameLayout.LayoutParams, pageNow)
                 }
                 pageNow.x = getVisiblePosition(pageNow).toFloat()
             }
@@ -109,14 +128,24 @@ class SuperPagesController(
             }
         })
 
+        if (pageNew.preferLeftEdge) {
+            boxPosition = BoxPosition.Left
+        }
         openingPage = pageNew
         pageNew.fitToViewport = fitToViewport
+        val edgeDocked = pageNew.edgeDocked
         val layoutParams = FrameLayout.LayoutParams(
             resolvePageWidth(openingPage!!, fitToViewport),
             ViewGroup.LayoutParams.MATCH_PARENT
         ).apply {
-            topMargin = dpToPx(20)
-            bottomMargin = dpToPx(20)
+            if (edgeDocked) {
+                applySafeVerticalBounds(this, pageNew)
+                leftMargin = 0
+                rightMargin = 0
+            } else {
+                topMargin = dpToPx(20)
+                bottomMargin = dpToPx(20)
+            }
         }
         superPagesBox.addView(openingPage, layoutParams)
         openingPage!!.setDoubleFingerSwipeListener(if (boxPosition == BoxPosition.Right) rightListener else leftListener)
@@ -149,17 +178,39 @@ class SuperPagesController(
         }
     }
 
+    private fun applySafeVerticalBounds(params: FrameLayout.LayoutParams, page: SuperPageLayout) {
+        val safe = ViewCompat.getRootWindowInsets(superPagesBox)?.getInsets(
+            WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+        val location = IntArray(2)
+        val rootLocation = IntArray(2)
+        superPagesBox.getLocationInWindow(location)
+        superPagesBox.rootView.getLocationInWindow(rootLocation)
+        params.topMargin = maxOf(dpToPx(page.edgeTopInsetDp),
+            (rootLocation[1] + (safe?.top ?: 0) - location[1]).coerceAtLeast(0))
+        params.bottomMargin = (location[1] + superPagesBox.height -
+            (rootLocation[1] + superPagesBox.rootView.height - (safe?.bottom ?: 0))).coerceAtLeast(0)
+    }
+
     private fun getVisiblePosition(page: SuperPageLayout): Int {
         return if (boxPosition == BoxPosition.Right) {
-            superPagesBox.width - dpToPx(PAGE_EDGE_MARGIN_DP) - pageWidth(page)
+            if (page.edgeDocked) superPagesBox.width - pageWidth(page)
+            else superPagesBox.width - dpToPx(PAGE_EDGE_MARGIN_DP) - pageWidth(page)
+        } else if (page.edgeDocked) {
+            0
         } else {
             dpToPx(PAGE_EDGE_MARGIN_DP)
         }
     }
 
     private fun resolvePageWidth(page: SuperPageLayout, fitToViewport: Boolean): Int {
+        if (superPagesBox.width <= 0) return requestedPageWidth(page)
+        if (page.fillWidth) {
+            val maxWidth = dpToPx(page.maxWidthDp)
+            return minOf(maxWidth, superPagesBox.width).coerceAtLeast(1)
+        }
         val requestedWidth = requestedPageWidth(page)
-        if (!fitToViewport || superPagesBox.width <= 0) return requestedWidth
+        if (page.edgeDocked) return requestedWidth.coerceAtMost(superPagesBox.width).coerceAtLeast(1)
+        if (!fitToViewport) return requestedWidth
 
         val availableWidth = superPagesBox.width - dpToPx(PAGE_EDGE_MARGIN_DP * 2)
         return requestedWidth.coerceAtMost(availableWidth.coerceAtLeast(1))

@@ -282,10 +282,9 @@ class Dialog private constructor(
         }
 
         private fun safeDismiss(d: Dialog) {
-            // Activity 已经 finishing / destroyed 时，DecorView 可能已经从 WindowManager 解绑，
-            // 此时 isShowing 仍可能为 true，直接 dismiss 会触发
-            // IllegalArgumentException: View ... not attached to window manager
-            if (d.activity.isFinishing || d.activity.isDestroyed) {
+            // Game.onStop() runs after finish() while the dialog window is still attached.
+            // Dismiss it before the Activity loses its window token.
+            if (d.activity.isDestroyed) {
                 return
             }
             try {

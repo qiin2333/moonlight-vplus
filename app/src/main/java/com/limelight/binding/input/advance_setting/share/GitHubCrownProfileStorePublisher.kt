@@ -90,7 +90,7 @@ object GitHubCrownProfileStorePublisher {
     ) {
         val root = JSONObject(indexText)
         if (root.optString("kind") != CrownProfileShareManager.INDEX_KIND ||
-            root.optInt("schemaVersion", -1) != CrownProfileShareManager.SCHEMA_VERSION) {
+            !CrownProfileShareManager.isSupportedSchemaVersion(root.optInt("schemaVersion", -1))) {
             throw GitHubCrownStoreException("Crown store index has an unsupported schema")
         }
 

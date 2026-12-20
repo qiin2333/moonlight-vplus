@@ -88,8 +88,16 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         private const val CORNER_BOTTOM_RIGHT = 4
 
         const val CROWN_EXTRA_MATERIAL_PRESET = "materialPreset"
+        const val CROWN_EXTRA_MATERIAL_TOP_HIGHLIGHT = CrownMaterialParams.KEY_TOP_HIGHLIGHT
+        const val CROWN_EXTRA_MATERIAL_THICKNESS_DP = CrownMaterialParams.KEY_THICKNESS_DP
+        const val CROWN_EXTRA_MATERIAL_GLOW_RADIUS_DP = CrownMaterialParams.KEY_GLOW_RADIUS_DP
+        const val CROWN_EXTRA_MATERIAL_GLOW_STRENGTH = CrownMaterialParams.KEY_GLOW_STRENGTH
+        const val CROWN_EXTRA_MATERIAL_PRESS_SCALE = CrownMaterialParams.KEY_PRESS_SCALE
+        const val CROWN_EXTRA_MATERIAL_PRESS_SINK_DP = CrownMaterialParams.KEY_PRESS_SINK_DP
+        const val CROWN_EXTRA_MATERIAL_LOCK_ACCENT = CrownMaterialParams.KEY_LOCK_ACCENT
         const val CROWN_EXTRA_ICON = "iconId"
         const val CROWN_EXTRA_CONTENT_MODE = "contentMode"
+        const val CROWN_EXTRA_SHOW_COMBINE_BADGE = "crownShowCombineBadge"
         const val CROWN_EXTRA_ASPECT_LOCK = "aspectLock"
         const val CROWN_EXTRA_REF_WIDTH = "refW"
         const val CROWN_EXTRA_REF_HEIGHT = "refH"
@@ -157,8 +165,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     @JvmField
     protected val elementController: ElementController = elementController
 
-    private val crownExtras: MutableMap<String, Any> =
-        parseCrownExtras(attributesMap[COLUMN_STRING_EXTRA_ATTRIBUTES] as? String)
+    private val crownExtras = CrownElementExtras(attributesMap[COLUMN_STRING_EXTRA_ATTRIBUTES] as? String)
 
     protected val surfaceRenderer: CrownSurfaceRenderer
         get() = elementController.surfaceRenderer
@@ -166,72 +173,63 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     protected val currentMaterialTheme: CrownMaterialTheme?
         get() = crownMaterialPresetId()?.let(CrownMaterialTheme::fromId)
 
-    private fun parseCrownExtras(raw: String?): MutableMap<String, Any> {
-        if (raw.isNullOrBlank()) return mutableMapOf()
-        return try {
-            val type = object : TypeToken<MutableMap<String, Any>>() {}.type
-            Gson().fromJson<MutableMap<String, Any>>(raw, type) ?: mutableMapOf()
-        } catch (_: Exception) {
-            mutableMapOf()
-        }
-    }
+    fun crownExtraString(key: String): String? = crownExtras.getString(key)
 
-    fun crownExtraString(key: String): String? = crownExtras[key]?.toString()?.takeIf { it.isNotEmpty() && it != "null" }
+    fun crownExtraInt(key: String, defaultValue: Int = 0): Int = crownExtras.getInt(key, defaultValue)
 
-    fun crownExtraInt(key: String, defaultValue: Int = 0): Int = when (val value = crownExtras[key]) {
-        is Number -> value.toInt()
-        is String -> value.toIntOrNull() ?: defaultValue
-        is Boolean -> if (value) 1 else 0
-        else -> defaultValue
-    }
+    fun crownExtraFloat(key: String): Float? = crownExtras.getFloat(key)
 
-    fun crownExtraFloat(key: String): Float? = when (val value = crownExtras[key]) {
-        is Number -> value.toFloat()
-        is String -> value.toFloatOrNull()
-        else -> null
-    }
+    fun crownExtraBoolean(key: String): Boolean? = crownExtras.getBoolean(key)
 
-    fun crownExtraBoolean(key: String): Boolean? = when (val value = crownExtras[key]) {
-        is Boolean -> value
-        is String -> value.toBooleanStrictOrNull()
-        is Number -> value.toInt() != 0
-        else -> null
-    }
+    fun setCrownExtra(key: String, value: Any?) = crownExtras.set(key, value)
 
-    fun setCrownExtra(key: String, value: Any?) {
-        if (value == null) crownExtras.remove(key) else crownExtras[key] = value
-    }
+    fun crownExtrasJson(): String = crownExtras.toJson()
 
-    fun crownExtrasJson(): String = Gson().toJson(crownExtras)
-
-    fun crownExtrasSnapshot(): MutableMap<String, Any> = HashMap(crownExtras)
+    fun crownExtrasSnapshot(): MutableMap<String, Any> = crownExtras.snapshot()
 
     fun persistCrownExtras() {
         val id = elementId ?: return
-        val values = ContentValues()
-        values.put(COLUMN_STRING_EXTRA_ATTRIBUTES, crownExtrasJson())
-        elementController.updateElement(id, values)
+        val cv = ContentValues()
+        cv.put(COLUMN_STRING_EXTRA_ATTRIBUTES, crownExtrasJson())
+        elementController.updateElement(id, cv)
     }
 
-    fun crownMaterialPresetId(): String? = crownExtraString(CROWN_EXTRA_MATERIAL_PRESET)
+    fun crownMaterialPresetId(): String? = crownExtras.materialPresetId()
 
     fun markCrownMaterial(theme: CrownMaterialTheme) {
-        setCrownExtra(CROWN_EXTRA_MATERIAL_PRESET, theme.id)
+        crownExtras.markMaterial(theme)
         persistCrownExtras()
     }
 
-    fun crownIconId(): String? = crownExtraString(CROWN_EXTRA_ICON)
+    fun getMaterialParams(): CrownMaterialParams = crownExtras.getMaterialParams()
 
-    fun setCrownIcon(iconId: String?) {
-        setCrownExtra(CROWN_EXTRA_ICON, iconId)
+    fun setMaterialParams(params: CrownMaterialParams) {
+        crownExtras.setMaterialParams(params)
         persistCrownExtras()
         invalidate()
     }
 
-    fun crownContentMode(): Int = crownExtraInt(CROWN_EXTRA_CONTENT_MODE, CROWN_CONTENT_MODE_AUTO)
+    fun crownIconId(): String? = crownExtras.iconId()
+
+    fun setCrownIcon(iconId: String?) {
+        crownExtras.setIcon(iconId)
+        persistCrownExtras()
+        invalidate()
+    }
+
+    fun crownContentMode(): Int = crownExtras.contentMode()
 
     fun setCrownContentMode(mode: Int) {
-        setCrownExtra(CROWN_EXTRA_CONTENT_MODE, mode)
+        crownExtras.setContentMode(mode)
+        persistCrownExtras()
+        invalidate()
+    }
+
+    internal fun showCombineBadge(): Boolean =
+        crownExtraBoolean(CROWN_EXTRA_SHOW_COMBINE_BADGE) ?: true
+
+    internal fun setShowCombineBadge(show: Boolean) {
+        setCrownExtra(CROWN_EXTRA_SHOW_COMBINE_BADGE, show)
         persistCrownExtras()
         invalidate()
     }
@@ -263,7 +261,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         val width = values.getAsInteger(COLUMN_INT_ELEMENT_WIDTH) ?: return
         val height = values.getAsInteger(COLUMN_INT_ELEMENT_HEIGHT) ?: return
         val extraAttributes = values.getAsString(COLUMN_STRING_EXTRA_ATTRIBUTES)
-        if (extraAttributes != null) crownExtras.putAll(parseCrownExtras(extraAttributes))
+        if (extraAttributes != null) crownExtras.mergeJson(extraAttributes)
         val parentView = parent as? View
         if (parentView != null && parentView.width > 0 && parentView.height > 0) {
             recordCrownLayout(parentView.width, parentView.height, x, y, width, height)
@@ -359,9 +357,23 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         pressedTextColor: Int,
         pressProgress: Float
     ) {
+        val session = elementController.contexts
+        val binding = if (session.model.overrides.isEmpty()) null else session.resolve(this, COLUMN_STRING_ELEMENT_VALUE)
+        val caption = binding?.let { elementController.contextOverrideLabel(it) } ?: text
+        if (currentMaterialTheme == CrownMaterialTheme.PLAIN_TEXT) {
+            surfaceRenderer.drawPlainTextContent(
+                canvas, width, height, density, caption,
+                textSizePercent, normalTextColor, pressedTextColor,
+                resolvePressVisualProgress(if (isPressed) 1f else 0f)
+            )
+            return
+        }
+        val material = getMaterialParams()
         surfaceRenderer.drawButtonContent(
-            canvas, width, height, density, text, valueTag, crownIconId(),
-            textSizePercent, normalTextColor, pressedTextColor, pressProgress, crownContentMode()
+            canvas, width, height, density, caption, binding?.tag ?: valueTag, crownIconId(),
+            textSizePercent, normalTextColor, pressedTextColor, pressProgress, crownContentMode(),
+            pressScale = material.pressScale,
+            pressSinkDp = material.pressSinkDp
         )
     }
 
@@ -409,6 +421,9 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     private var pressAnimStartValue = 0f
     private var pressAnimStartTimeMs = 0L
     private var lastVisualPressed = false
+
+    // Rendering-only override: never changes the live control's press animation or input state.
+    private var inspectorPreviewPressProgress: Float? = null
 
     @JvmField
     var editColor = EDIT_COLOR_EDIT
@@ -535,7 +550,36 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         this.elementSelectedCallBack = elementSelectedCallBack
     }
 
-    protected open fun getPressVisualProgress(): Float = pressVisualProgress
+    protected val isInspectorPreviewDrawing: Boolean
+        get() = inspectorPreviewPressProgress != null
+
+    protected fun drawMode(): ElementController.Mode =
+        if (isInspectorPreviewDrawing) ElementController.Mode.Normal else elementController.getMode()
+
+    protected fun resolvePressVisualProgress(runtimeProgress: Float): Float =
+        inspectorPreviewPressProgress ?: runtimeProgress
+
+    protected open fun getPressVisualProgress(): Float = resolvePressVisualProgress(pressVisualProgress)
+
+    /**
+     * Draw only the real control content, without View.draw(), edit selection handles,
+     * runtime animation updates or touch/input dispatch. The Inspector owns the animation.
+     */
+    fun drawInspectorPreview(canvas: Canvas, pressing: Boolean) {
+        drawInspectorPreview(canvas, if (pressing) 1f else 0f)
+    }
+
+    fun drawInspectorPreview(canvas: Canvas, pressProgress: Float) {
+        val previousProgress = inspectorPreviewPressProgress
+        val checkpoint = canvas.save()
+        inspectorPreviewPressProgress = if (pressProgress.isFinite()) pressProgress.coerceIn(0f, 1f) else 0f
+        try {
+            onElementDraw(canvas)
+        } finally {
+            inspectorPreviewPressProgress = previousProgress
+            canvas.restoreToCount(checkpoint)
+        }
+    }
 
     private fun updatePressAnimation() {
         val now = SystemClock.uptimeMillis()
@@ -562,7 +606,7 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     }
 
     override fun onDraw(canvas: Canvas) {
-        updatePressAnimation()
+        if (currentMaterialTheme != CrownMaterialTheme.PLAIN_TEXT) updatePressAnimation()
         onElementDraw(canvas)
         val mode = elementController.getMode()
         if (mode === ElementController.Mode.Edit) {
@@ -575,13 +619,12 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         super.onDraw(canvas)
     }
 
-    private fun resizeFrameExpand(): Float {
-        val density = resources.displayMetrics.density
-        val minSide = minOf(width, height).toFloat()
-        return maxOf(4f * density, (52f * density - minSide) / 2f).coerceAtMost(6f * density)
-    }
+    private fun resizeFrameExpand(): Float = 0f
 
     fun hitTestResizeCornerGlobal(globalX: Float, globalY: Float): Int {
+        if (!elementController.layerEditPolicy.canEditGeometry(this)) {
+            return CORNER_NONE
+        }
         if (!elementController.isSelectedElement(this) || elementController.isMultiSelectMode() ||
             elementController.isStyleBrushArmed() || elementController.isTapToBindMode()) {
             return CORNER_NONE
@@ -598,9 +641,6 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         }
         val expand = resizeFrameExpand()
         val hitRadius = 26f * density
-        if (hypot((x + expand).toDouble(), (y + expand).toDouble()) <= hitRadius) return CORNER_TOP_LEFT
-        if (hypot((x - width - expand).toDouble(), (y + expand).toDouble()) <= hitRadius) return CORNER_TOP_RIGHT
-        if (hypot((x + expand).toDouble(), (y - height - expand).toDouble()) <= hitRadius) return CORNER_BOTTOM_LEFT
         if (hypot((x - width - expand).toDouble(), (y - height - expand).toDouble()) <= hitRadius) return CORNER_BOTTOM_RIGHT
         return CORNER_NONE
     }
@@ -668,26 +708,21 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         rect.set(-expand, -expand, width + expand, height + expand)
         canvas.drawRoundRect(rect, 8f * density, 8f * density, selection)
 
-        if (isPrimary && !elementController.isMultiSelectMode()) {
+        if (isPrimary && !elementController.isMultiSelectMode() &&
+            elementController.layerEditPolicy.canEditGeometry(this)) {
             val handleRadius = 5f * density
             val glowRadius = 9f * density
-            val corners = arrayOf(
-                floatArrayOf(-expand, -expand),
-                floatArrayOf(width + expand, -expand),
-                floatArrayOf(-expand, height + expand),
-                floatArrayOf(width + expand, height + expand)
-            )
-            for (pt in corners) {
-                selection.style = Paint.Style.FILL
-                selection.color = (accent and 0x00FFFFFF) or 0x2A000000
-                canvas.drawCircle(pt[0], pt[1], glowRadius, selection)
-                selection.color = 0xF00B0F17.toInt()
-                canvas.drawCircle(pt[0], pt[1], handleRadius, selection)
-                selection.style = Paint.Style.STROKE
-                selection.strokeWidth = 1.8f * density
-                selection.color = 0xFFF2F6FF.toInt()
-                canvas.drawCircle(pt[0], pt[1], handleRadius, selection)
-            }
+            val x = rect.right
+            val y = rect.bottom
+            selection.style = Paint.Style.FILL
+            selection.color = (accent and 0x00FFFFFF) or 0x2A000000
+            canvas.drawCircle(x, y, glowRadius, selection)
+            selection.color = 0xF00B0F17.toInt()
+            canvas.drawCircle(x, y, handleRadius, selection)
+            selection.style = Paint.Style.STROKE
+            selection.strokeWidth = 1.8f * density
+            selection.color = 0xFFF2F6FF.toInt()
+            canvas.drawCircle(x, y, handleRadius, selection)
         }
 
         if (isPrimary && activeResizeCorner != CORNER_NONE) {
@@ -720,12 +755,15 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
                 selection
             )
             selection.color = 0xFFF2F6FF.toInt()
-            val baseline = centerY - (selection.fontMetrics.ascent + selection.fontMetrics.descent) / 2f
+            val baseline = centerY - (selection.ascent() + selection.descent()) / 2f
             canvas.drawText(sizeLabel, width / 2f, baseline, selection)
         }
     }
 
     private fun hitTestResizeCorner(x: Float, y: Float): Int {
+        if (!elementController.layerEditPolicy.canEditGeometry(this)) {
+            return CORNER_NONE
+        }
         if (!elementController.isSelectedElement(this) || elementController.isMultiSelectMode()) {
             return CORNER_NONE
         }
@@ -738,14 +776,9 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         val expand = resizeFrameExpand()
         val out = 4f * density
         val hitRadius = 22f * density
-        val tl = Pair(-expand - out, -expand - out)
-        val tr = Pair(width + expand + out, -expand - out)
-        val bl = Pair(-expand - out, height + expand + out)
-        val br = Pair(width + expand + out, height + expand + out)
-        if (hypot((x - tl.first).toDouble(), (y - tl.second).toDouble()) <= hitRadius) return CORNER_TOP_LEFT
-        if (hypot((x - tr.first).toDouble(), (y - tr.second).toDouble()) <= hitRadius) return CORNER_TOP_RIGHT
-        if (hypot((x - bl.first).toDouble(), (y - bl.second).toDouble()) <= hitRadius) return CORNER_BOTTOM_LEFT
-        if (hypot((x - br.first).toDouble(), (y - br.second).toDouble()) <= hitRadius) return CORNER_BOTTOM_RIGHT
+        val right = width + expand + out
+        val bottom = height + expand + out
+        if (hypot((x - right).toDouble(), (y - bottom).toDouble()) <= hitRadius) return CORNER_BOTTOM_RIGHT
         return CORNER_NONE
     }
 
@@ -780,6 +813,33 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     open fun releaseLatchedInput() {
     }
 
+    @set:JvmName("setGroupHiddenFlag")
+    internal var groupHidden: Boolean = false
+    @set:JvmName("setLayerHiddenFlag")
+    internal var layerHidden: Boolean = false
+
+    internal fun setGroupHidden(hidden: Boolean) {
+        groupHidden = hidden
+        refreshEffectiveVisibility()
+    }
+
+    internal fun setLayerHidden(hidden: Boolean) {
+        layerHidden = hidden
+        refreshEffectiveVisibility()
+    }
+
+    protected open fun isSelfHidden(): Boolean = false
+
+    internal fun refreshEffectiveVisibility() {
+        val hidden = groupHidden || layerHidden || isSelfHidden()
+        val target = if (hidden) View.INVISIBLE else View.VISIBLE
+        if (visibility == View.VISIBLE && target == View.INVISIBLE &&
+            !elementController.isPreservedDuringLayerVisibility(this)) {
+            releaseLatchedInput()
+        }
+        if (visibility != target) visibility = target
+    }
+
     private fun beginTap(event: MotionEvent) {
         lastRawX = event.rawX
         lastRawY = event.rawY
@@ -812,11 +872,15 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
                 if (event.actionMasked == MotionEvent.ACTION_DOWN) {
                     elementController.notifyElementUserActivity()
                 }
-                elementController.beginElementEvent(this, event.actionMasked)
+                if (!elementController.beginElementEvent(this, event)) return true
+                var handled = false
                 try {
-                    return onElementTouchEvent(event)
+                    handled = onElementTouchEvent(event)
+                    return handled
                 } finally {
-                    elementController.endElementEvent(this, event.actionMasked)
+                    // A rejected DOWN (e.g. outside a popup wheel) has no matching UP.
+                    val rejectedDown = !handled && event.actionMasked == MotionEvent.ACTION_DOWN
+                    elementController.endElementEvent(this, if (rejectedDown) MotionEvent.ACTION_CANCEL else event.actionMasked)
                 }
             }
             ElementController.Mode.Edit -> {
@@ -857,6 +921,9 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
                         val rawDx = event.rawX - lastRawX
                         val rawDy = event.rawY - lastRawY
                         updateTap(rawDx, rawDy)
+                        if (!elementController.layerEditPolicy.canEditGeometry(this)) {
+                            return true
+                        }
                         if (!editTransformStarted && hypot(rawDx, rawDy) < touchSlop) return true
                         if (activeResizeCorner != CORNER_NONE) {
                             editTransformStarted = true

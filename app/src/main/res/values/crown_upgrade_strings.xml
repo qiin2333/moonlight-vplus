@@ -4,6 +4,8 @@
     <string name="crown_theme_stealth">Stealth Outline</string>
     <string name="crown_theme_cyber">Cyber Glow</string>
     <string name="crown_theme_tactile">Tactile Cap</string>
+    <string name="crown_theme_liquid">Liquid Glass</string>
+    <string name="crown_theme_matte">Console Matte</string>
     <string name="crown_theme_section">Material Theme</string>
     <string name="crown_theme_applied">Applied %1$s theme</string>
     <string name="crown_idle_fade_switch">Idle auto-fade</string>
@@ -23,12 +25,16 @@
     <string name="crown_toolbar_done">Done</string>
 
     <string name="crown_ctx_bind">Key</string>
+    <string name="crown_ctx_nudge">Move</string>
     <string name="crown_ctx_size">Size</string>
     <string name="crown_ctx_brush">Brush</string>
     <string name="crown_ctx_copy">Copy</string>
     <string name="crown_ctx_delete">Delete</string>
     <string name="crown_ctx_more">More</string>
     <string name="crown_back">‹ Back</string>
+    <string name="crown_nudge_selected_count">Selected %1$d</string>
+    <string name="crown_move_done">Done</string>
+    <string name="crown_move_active_prefix">Moving</string>
 
     <string name="crown_brush_armed">Style copied — tap any control to apply</string>
     <string name="crown_brush_applied">Style applied</string>
@@ -71,7 +77,6 @@
     <string name="crown_multi_mirrored">Mirrored %1$d controls</string>
 
     <string name="crown_bind_hint">Tap a canvas button, then tap a key below</string>
-    <string name="crown_bind_full_keyboard">All Keys…</string>
     <string name="crown_bind_applied">Bound to %1$s</string>
     <string name="crown_bind_unsupported">This control does not support quick binding</string>
 
@@ -92,8 +97,76 @@
     <string name="crown_multi_align_right">Align R</string>
     <string name="crown_multi_align_top">Align T</string>
 
-    <string name="crown_inspector_advanced">Advanced Appearance &amp; Coords</string>
     <string name="crown_inspector_apply_all">Apply Style to All</string>
     <string name="crown_inspector_apply_same_type">Apply Style to Same Type</string>
     <string name="crown_style_applied_count">Applied style to %1$d controls</string>
+
+    <string name="crown_add_panel_hint">Tap to add or drag sideways onto the canvas to place</string>
+
+    <!-- Unified action picker (Stage 4 / S3) -->
+    <string name="crown_picker_title">Bind Action</string>
+    <string name="crown_picker_search_hint">Search keys, gamepad buttons, macros…</string>
+    <string name="crown_picker_tab_gamepad">Gamepad</string>
+    <string name="crown_picker_tab_macro">Macros</string>
+    <string name="crown_picker_tab_system">System</string>
+    <string name="crown_picker_tap_bind">Tap-to-bind</string>
+    <string name="crown_picker_bind">Bind</string>
+    <string name="crown_picker_close">Close action picker</string>
+    <string name="crown_picker_key_esc">Esc</string>
+    <string name="crown_picker_key_tab">Tab</string>
+    <string name="crown_picker_key_backtick">`</string>
+    <string name="crown_picker_key_1">1</string>
+    <string name="crown_picker_key_2">2</string>
+    <string name="crown_picker_key_3">3</string>
+    <string name="crown_picker_key_4">4</string>
+    <string name="crown_picker_key_5">5</string>
+    <string name="crown_picker_key_q">Q</string>
+    <string name="crown_picker_key_w">W</string>
+    <string name="crown_picker_key_e">E</string>
+    <string name="crown_picker_key_r">R</string>
+    <string name="crown_picker_key_t">T</string>
+    <string name="crown_picker_key_a">A</string>
+    <string name="crown_picker_key_s">S</string>
+    <string name="crown_picker_key_d">D</string>
+    <string name="crown_picker_key_f">F</string>
+    <string name="crown_picker_key_g">G</string>
+    <string name="crown_picker_key_z">Z</string>
+    <string name="crown_picker_key_x">X</string>
+    <string name="crown_picker_key_c">C</string>
+    <string name="crown_picker_key_v">V</string>
+    <string name="crown_picker_key_b">B</string>
+    <string name="crown_picker_key_shift">Shift</string>
+    <string name="crown_picker_key_ctrl">Ctrl</string>
+    <string name="crown_picker_key_alt">Alt</string>
+    <string name="crown_picker_key_space">Space</string>
+    <string name="crown_picker_key_enter">Enter</string>
+    <string name="crown_picker_key_backspace">Backspace</string>
+    <string name="crown_picker_mouse_left">Left</string>
+    <string name="crown_picker_mouse_right">Right</string>
+    <string name="crown_picker_mouse_middle">Middle</string>
+    <string name="crown_picker_mouse_side1">Side 1</string>
+    <string name="crown_picker_mouse_side2">Side 2</string>
+    <string name="crown_picker_wheel_up">Wheel ↑</string>
+    <string name="crown_picker_wheel_down">Wheel ↓</string>
+    <string name="crown_picker_gamepad_a">A</string>
+    <string name="crown_picker_gamepad_b">B</string>
+    <string name="crown_picker_gamepad_x">X</string>
+    <string name="crown_picker_gamepad_y">Y</string>
+    <string name="crown_picker_gamepad_lb">LB</string>
+    <string name="crown_picker_gamepad_rb">RB</string>
+    <string name="crown_picker_gamepad_lt">LT</string>
+    <string name="crown_picker_gamepad_rt">RT</string>
+    <string name="crown_picker_gamepad_up">↑</string>
+    <string name="crown_picker_gamepad_down">↓</string>
+    <string name="crown_picker_gamepad_left">←</string>
+    <string name="crown_picker_gamepad_right">→</string>
+    <string name="crown_picker_gamepad_ls">LS</string>
+    <string name="crown_picker_gamepad_rs">RS</string>
+    <string name="crown_picker_gamepad_view">View</string>
+    <string name="crown_picker_gamepad_menu">Menu</string>
+    <string name="crown_toolbar_playtest">Playtest</string>
+    <string name="crown_playtest_active">Playtesting</string>
+    <string name="crown_playtest_exit">Exit playtest</string>
+    <string name="crown_playtest_no_write">Playtest never writes layout config</string>
+
 </resources>
