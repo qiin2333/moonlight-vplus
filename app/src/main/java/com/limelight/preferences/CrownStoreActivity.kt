@@ -118,8 +118,6 @@ import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -936,7 +934,6 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 48.dp)
-                                    .semantics { contentDescription = searchHint }
                                     .border(
                                         width = if (searchFocused) 2.dp else 1.dp,
                                         color = if (searchFocused) MaterialTheme.colorScheme.primary else searchHintColor.copy(alpha = 0.55f),
