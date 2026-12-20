@@ -1837,7 +1837,7 @@
     <!-- 王冠配置分享与 Store -->
     <string name="crown_config_action_import_legacy">导入旧版 .mdat</string>
     <string name="title_crown_store_view">王冠超市</string>
-    <string name="crown_store_tab_store">超市王冠</string>
+    <string name="crown_store_tab_store">王冠超市</string>
     <string name="crown_store_tab_mine">我的王冠</string>
     <string name="crown_store_my_summary">管理配置、导入分享包、投稿喜欢的布局。</string>
     <string name="crown_store_my_workspace_title">你的王冠空间</string>
