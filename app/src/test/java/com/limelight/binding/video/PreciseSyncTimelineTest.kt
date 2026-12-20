@@ -188,6 +188,19 @@ class PreciseSyncTimelineTest {
         return slots
     }
 
+    @Test fun irregularPtsWithinPhaseWindowKeepsTwoRefreshesOnlyAt60() {
+        for (fps in listOf(60, 120)) {
+            val policy = PreciseSyncTimeline(fps)
+            val first = policy.choose(times(start), period, start, 0L, true, start) { it }
+            assertEquals(start + 2 * period, first)
+            policy.submitted(first, 0L)
+            // Outside the regular 12–21 ms PTS range, but inside the 60/120 phase window.
+            val now = start + period
+            val next = policy.choose(times(now), period, now, 25_000L, true, now) { it }
+            assertEquals(first + (if (fps == 60) 2 else 1) * period, next)
+        }
+    }
+
     @Test fun normal60KeepsEverySourceFrame() {
         val slots = replay(60, 2)
         assertEquals(60, slots.size)

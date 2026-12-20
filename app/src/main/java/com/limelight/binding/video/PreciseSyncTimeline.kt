@@ -49,8 +49,6 @@ internal class PreciseSyncTimeline(
     private val minLead = budget(14)
     private val sendLead = budget(18)
     private val maxWait = budget(8)
-    private val minPhase = budget(16)
-    private val maxPhase = budget(36)
     private val sampler = SourceSampler()
     private var plannedSlot = 0L
     private var lastSubmittedSlot = 0L
@@ -129,20 +127,23 @@ internal class PreciseSyncTimeline(
             abs(regular - host) < period * 85 / 100) regular else snap(host)
         previousHost = host
 
+        // At matched rates the reservation already enforces a one-refresh stride.
+        minimum = plannedSlot + period
+        if (!dual) {
+            goal = plan
+            return 0L
+        }
+
         val delta = pts - previousPts
         previousPts = pts
-        val keep = snap(plannedSlot) + stride * period
+        val keep = snap(plannedSlot) + 2 * period
         val phase = keep - host
         val strict = capped && plannedSlot > 0L
         val continuous = plannedSlot > 0L && delta in 1L..99_999L
-        val regularPair = dual && continuous && delta in 12_000L..21_000L
+        val regularPair = continuous && delta in 12_000L..21_000L
         paired = strict || (regularPair && phase in 14_000_000L..38_000_000L)
-        minimum = if (strict) keep else plannedSlot + period
-        goal = when {
-            strict -> minimum
-            paired || (continuous && phase in minPhase..maxPhase) -> keep
-            else -> plan
-        }
+        if (strict) minimum = keep
+        goal = if (paired || (continuous && phase in 16_000_000L..36_000_000L)) keep else plan
         // Allow two source intervals (four refreshes) per step, with the usual slot tolerance.
         return if (regularPair && !capped && recovering)
             snap(lastSubmittedSlot) + 4 * period + period / 3 else 0L
