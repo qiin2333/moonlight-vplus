@@ -10,6 +10,7 @@ internal class PreciseSyncTimeline(private val fps: Int) {
         const val SUBMIT_MARGIN_NS = 2_000_000L
         // Bound how far ahead the pacing thread can reserve a slot.
         private const val WINDOW_NS = 40_000_000L
+        private const val DROP_COOLDOWN_NS = 250_000_000L
 
         fun supported(period: Long) = period in 7_500_000L..9_000_000L
 
@@ -26,6 +27,7 @@ internal class PreciseSyncTimeline(private val fps: Int) {
     private val sampler = SourceSampler()
     private var plannedSlot = 0L
     private var lastSubmittedSlot = 0L
+    private var lastBacklogDrop = -DROP_COOLDOWN_NS
     // Preserve the host grid while the displayed slots catch up after an early fallback.
     private var recovering = false
     private var pendingSlot = 0L
@@ -51,6 +53,18 @@ internal class PreciseSyncTimeline(private val fps: Int) {
         val index = select(times, period, checkAt, recoveryLimit)
         if (index < 0) return FALLBACK
         val slot = times[index + 1]
+        // At 120/120 a late frame can leave every subsequent frame one refresh behind.
+        // Give back one slot above 3.5 refreshes only when the preceding deadline is
+        // still open but the slot is reserved. Space corrections out during bursts.
+        if (fps == 120 && index >= 2 && slot - host > period * 7 / 2 &&
+            slot - lastSubmittedSlot < period * 3 / 2 &&
+            times[index - 2] >= now + SUBMIT_MARGIN_NS &&
+            now - lastBacklogDrop >= DROP_COOLDOWN_NS
+        ) {
+            pendingSlot = 0L
+            lastBacklogDrop = now
+            return DROP
+        }
         val sendAt = minOf(times[index] - 3_000_000L, slot - 18_000_000L, now + 8_000_000L)
         if (sendAt > checkAt && waitUntil(sendAt) > times[index] - SUBMIT_MARGIN_NS) {
             pendingSlot = 0L

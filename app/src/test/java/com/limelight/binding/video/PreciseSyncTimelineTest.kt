@@ -130,6 +130,46 @@ class PreciseSyncTimelineTest {
         assertTrue(slots.zipWithNext().all { (a, b) -> b - a == 2 * period })
     }
 
+    private fun chooseBacklogged(
+        policy: PreciseSyncTimeline,
+        now: Long = start,
+        lag: Long = 4 * period,
+        previousDeadline: Long = now + PreciseSyncTimeline.SUBMIT_MARGIN_NS,
+    ): Long {
+        val pts = (now - start) / 1000
+        policy.submitted(now + 3 * period, pts)
+        val candidates = times(now).also { it[4] = previousDeadline }
+        return policy.choose(candidates, period, now + 4 * period - lag, pts + 8_333L, true, now) { it }
+    }
+
+    @Test fun backlogDropRequiresExcessLagAndAnOpenReservedSlotAt120() {
+        val threshold = period * 7 / 2
+        val next = start + 4 * period
+        assertEquals(next, chooseBacklogged(PreciseSyncTimeline(120), lag = threshold))
+        assertEquals(PreciseSyncTimeline.DROP, chooseBacklogged(PreciseSyncTimeline(120), lag = threshold + 1))
+        assertEquals(next, chooseBacklogged(PreciseSyncTimeline(120),
+            previousDeadline = start + PreciseSyncTimeline.SUBMIT_MARGIN_NS - 1))
+        assertEquals(next, chooseBacklogged(planner))
+    }
+
+    @Test fun backlogDropLeavesSlotFreeForNextFrame() {
+        val policy = PreciseSyncTimeline(120)
+        assertEquals(PreciseSyncTimeline.DROP, chooseBacklogged(policy))
+        val next = policy.choose(times(start), period, start + period, 16_667L, true, start + period) { it }
+        assertEquals(start + 4 * period, next)
+    }
+
+    @Test fun backlogCorrectionsAreAtLeast250msApart() {
+        val policy = PreciseSyncTimeline(120)
+        assertEquals(PreciseSyncTimeline.DROP, chooseBacklogged(policy))
+        val before = start + 249_999_999L
+        assertEquals(before + 4 * period, chooseBacklogged(policy, before))
+
+        val atBoundary = PreciseSyncTimeline(120)
+        assertEquals(PreciseSyncTimeline.DROP, chooseBacklogged(atBoundary))
+        assertEquals(PreciseSyncTimeline.DROP, chooseBacklogged(atBoundary, start + 250_000_000L))
+    }
+
     @Test fun native120NeverEngagesSampler() {
         val slots = replay(120, 1)
         assertEquals(120, slots.size)
