@@ -118,6 +118,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:text="@string/layout_page_simplify_performance_text_7ec90"
+                            android:textColor="@color/crown_text_secondary"
                             android:textSize="12sp"
                             android:paddingBottom="4dp"/>
                         <com.limelight.binding.input.advance_setting.superpage.ElementEditText
@@ -139,6 +140,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:text="@string/layout_page_analog_stick_text_4573a"
+                            android:textColor="@color/crown_text_secondary"
                             android:textSize="12sp"
                             android:paddingBottom="4dp"/>
                         <com.limelight.binding.input.advance_setting.superpage.ElementEditText
@@ -150,6 +152,28 @@
                             android:textSize="13sp"
                             android:background="@drawable/crown_color_input_bg"/>
                     </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:orientation="vertical"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp">
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/layout_page_analog_stick_text_9b4ba"
+                        android:textColor="@color/crown_text_secondary"
+                        android:textSize="12sp"
+                        android:paddingBottom="4dp"/>
+                    <com.limelight.binding.input.advance_setting.superpage.ElementEditText
+                        android:id="@+id/page_simplify_performance_border_color"
+                        android:layout_width="match_parent"
+                        android:layout_height="40dp"
+                        android:gravity="center"
+                        android:text="#28FFFFFF"
+                        android:textSize="13sp"
+                        android:background="@drawable/crown_color_input_bg"/>
                 </LinearLayout>
             </LinearLayout>
 
@@ -173,15 +197,22 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/layout_page_simplify_performance_text_1673c"
+                    android:textColor="@color/crown_text_secondary"
                     android:textSize="12sp"
                     android:paddingBottom="4dp"/>
                 <EditText
                     android:id="@+id/page_simplify_performance_text"
                     android:layout_width="match_parent"
-                    android:layout_height="50dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="120dp"
+                    android:maxLines="8"
+                    android:gravity="top|start"
+                    android:textSize="13sp"
+                    android:scrollbars="vertical"
+                    android:overScrollMode="ifContentScrolls"
                     android:background="@drawable/crown_config_input_bg"
                     android:padding="8dp"
-                    android:singleLine="true"/>
+                    android:inputType="textMultiLine"/>
                 
                 <LinearLayout
                     android:orientation="horizontal"
@@ -209,6 +240,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:text="@string/layout_page_simplify_performance_text_98e2e"
+                    android:textColor="@color/crown_text_secondary"
                     android:textSize="11sp"
                     android:alpha="0.7"/>
             </LinearLayout>

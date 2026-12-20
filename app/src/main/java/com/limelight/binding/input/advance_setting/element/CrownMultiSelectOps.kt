@@ -35,7 +35,7 @@ internal class CrownMultiSelectOps(
         if (current.isEmpty()) return emptyList()
         val filtered = filter(current)
         if (filtered.isEmpty() && notify) {
-            elementController.showToast(CrownLayerEditPolicy.INHERITED_LOCK_HINT)
+            elementController.showToast(context.getString(R.string.crown_ctx_inherited_lock_hint))
         }
         return filtered
     }
@@ -258,8 +258,10 @@ internal class CrownMultiSelectOps(
         var hiddenCount = 0
         val deletedIds = LinkedHashSet<Long>()
         val eligibleTargets = targets.filter { el ->
-            val ownerLayer = el.elementId?.let { updatedModel.ownerLayer(it) }.orEmpty()
-            ownerLayer.isEmpty() || ownerLayer == editingLayer
+            val id = el.elementId
+            val ownerLayer = id?.let { updatedModel.ownerLayer(it) }.orEmpty()
+            ownerLayer == editingLayer ||
+                (id != null && updatedModel.isInheritedInLayer(id, session.setId, editingLayer))
         }
         val partition = elementController.layerEditPolicy.partitionForDelete(eligibleTargets)
         try {
@@ -295,7 +297,7 @@ internal class CrownMultiSelectOps(
         historyManager.commitFullConfig(before, after, null)
         refreshToolbar()
         if (hiddenCount > 0) {
-            elementController.showToast("已在当前按键层隐藏 $hiddenCount 个基础按键")
+            elementController.showToast(context.getString(R.string.crown_ctx_toast_hidden_base_count_fmt, hiddenCount))
         }
     }
 
@@ -309,7 +311,7 @@ internal class CrownMultiSelectOps(
         } catch (_: Exception) {
         }
         elementController.loadAllElement(configId)
-        elementController.showToast("删除失败，已恢复")
+        elementController.showToast(context.getString(R.string.crown_ctx_toast_delete_failed_restored))
         refreshToolbar()
     }
 
@@ -467,7 +469,7 @@ internal class CrownMultiSelectOps(
     fun applyMaterialThemeToSelected(theme: CrownMaterialTheme) {
         val el = selectedElementProvider() ?: return
         if (!elementController.layerEditPolicy.canEditAppearance(el)) {
-            elementController.showToast(CrownLayerEditPolicy.INHERITED_LOCK_HINT)
+            elementController.showToast(context.getString(R.string.crown_ctx_inherited_lock_hint))
             return
         }
         if (!theme.supports(el.elementType)) return
@@ -541,7 +543,7 @@ internal class CrownMultiSelectOps(
                     updated = updated.bind(id, set, layerId, slot, CrownOverride(tag, storedLabel))
                 }
             } catch (error: IllegalArgumentException) {
-                elementController.showToast(error.message ?: "无法绑定此动作")
+                elementController.showToast(formatContextError(context, error))
                 return
             }
             if (updated != model && !session.save(updated)) return

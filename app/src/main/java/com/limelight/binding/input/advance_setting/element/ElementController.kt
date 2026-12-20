@@ -37,6 +37,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     // 空按键
     private val context: Context = context
+    internal val appContext: Context get() = context
     private val game: Game? = context as? Game
     private val handler: Handler = Handler(Looper.getMainLooper())
     private var currentToast: Toast? = null
@@ -76,9 +77,9 @@ class ElementController(private val controllerManager: ControllerManager, layout
         refresh = { floatingToolbarController.refreshContexts() }
     )
     internal val layerEditPolicy: CrownLayerEditPolicy<Element> =
-        CrownLayerEditPolicy { contexts.isBaseElementInEditingLayer(it) }
+        CrownLayerEditPolicy { contexts.isInheritedElementInEditingLayer(it) }
 
-    internal fun isContextEditing() = mode === Mode.Edit && !playtestActive
+    internal fun isContextEditing() = (mode === Mode.Edit || mode === Mode.Select) && !playtestActive
     internal fun contextButtonNames(): Map<Long, String> = controllerManager.superConfigDatabaseHelper
         ?.snapshotElements(currentConfigId).orEmpty().mapNotNull { row ->
             val id = row.getAsLong(Element.COLUMN_LONG_ELEMENT_ID) ?: return@mapNotNull null
@@ -835,11 +836,32 @@ class ElementController(private val controllerManager: ControllerManager, layout
     fun deleteElement(element: Element) {
         if (playtestActive) return
         if (element !in elementList) return
+        val releasedGroupChildren = if (element is GroupButton) {
+            element.getChildIds().mapNotNull(::findElementById)
+        } else {
+            emptyList()
+        }
         controllerManager.superConfigDatabaseHelper!!.deleteElement(currentConfigId, element.elementId!!)
         elementLoader.detach(element)
         elementList.remove(element)
         if (element.crownExtraString(CrownContexts.EXTRA) != null) contexts.load(keepSelection = true)
         elementList.filterIsInstance<GroupButton>().forEach { it.forgetChild(element) }
+        if (releasedGroupChildren.isNotEmpty()) {
+            val remainingHiddenChildSets = elementList
+                .filterIsInstance<GroupButton>()
+                .filter { it.areChildrenHidden() }
+                .map { it.getChildIds() }
+            val restoreIds = CrownGroupGraph.childrenToRestoreOnGroupDelete(
+                deletedGroupId = element.elementId ?: -1L,
+                directChildIds = releasedGroupChildren.mapNotNull { it.elementId },
+                remainingHiddenGroupChildSets = remainingHiddenChildSets
+            )
+            releasedGroupChildren.forEach { child ->
+                if (child in elementList && child.elementId in restoreIds) {
+                    child.setGroupHidden(false)
+                }
+            }
+        }
     }
 
     fun adjustLayer(element: Element) {
@@ -1053,14 +1075,14 @@ class ElementController(private val controllerManager: ControllerManager, layout
         }
         actionRouter.cancelMacros()
 
-        val leavingEditMode = this.mode === Mode.Edit && mode !== Mode.Edit
+        val leavingToNormal = this.mode !== Mode.Normal && mode === Mode.Normal
         if (this.mode === Mode.Normal) {
             cancelActiveInput()
         }
         this.mode = mode
-        if (leavingEditMode) {
+        if (leavingToNormal) {
             contexts.resetEditingLayer()
-        } else if (mode === Mode.Edit) {
+        } else if (mode === Mode.Edit || mode === Mode.Select) {
             contexts.applyCanvasLayerState()
         }
         when (mode) {
@@ -1481,7 +1503,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 return
             }
             if (!layerEditPolicy.canEditAppearance(element)) {
-                showToast(CrownLayerEditPolicy.INHERITED_LOCK_HINT)
+                showToast(context.getString(R.string.crown_ctx_inherited_lock_hint))
                 return
             }
             val before = captureSnapshot(element)
@@ -1709,14 +1731,14 @@ class ElementController(private val controllerManager: ControllerManager, layout
             model.get(id, set, "", slot) != null
         if (overrideCondition && slot in slots) {
             if (!CrownContexts.supports(valueTag)) {
-                showToast("此动作请在按键属性中设置为原始绑定")
+                showToast(context.getString(R.string.crown_ctx_toast_bind_original_in_props))
                 return
             }
             val storedLabel = if (CrownContexts.parseLayerAction(valueTag) != null) "" else label
             val updated = try {
                 model.bind(id, set, layerId, slot, CrownOverride(valueTag, storedLabel))
             } catch (error: IllegalArgumentException) {
-                showToast(error.message ?: "无法绑定此动作")
+                showToast(formatContextError(context, error))
                 return
             }
             if (contexts.save(updated)) {
@@ -1938,7 +1960,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 val before = try {
                     historyManager.captureConfigSnapshot(db, currentConfigId)
                 } catch (_: Exception) {
-                    showToast("删除失败，已恢复")
+                    showToast(context.getString(R.string.crown_ctx_toast_delete_failed_restored))
                     return
                 }
                 if (before.isEmpty()) {
@@ -1959,7 +1981,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
                     } catch (_: Exception) {
                     }
                     loadAllElement(currentConfigId)
-                    showToast("删除失败，已恢复")
+                    showToast(context.getString(R.string.crown_ctx_toast_delete_failed_restored))
                     return
                 }
                 if (hidden > 0 || owned.isNotEmpty()) {
@@ -1969,7 +1991,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
                         } catch (_: Exception) {
                         }
                         loadAllElement(currentConfigId)
-                        showToast("删除失败，已恢复")
+                        showToast(context.getString(R.string.crown_ctx_toast_delete_failed_restored))
                         return
                     }
                 }
@@ -1982,7 +2004,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
                     historyManager.commitFullConfig(before, after, state.selectedElement?.elementId)
                 }
                 floatingToolbarController.refresh()
-                if (hidden > 0) showToast("已在当前按键层隐藏 $hidden 个基础按键")
+                if (hidden > 0) showToast(context.getString(R.string.crown_ctx_toast_hidden_base_count_fmt, hidden))
                 return
             }
         }
@@ -2006,7 +2028,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         val updated = try {
             contexts.model.setHiddenInLayer(elementId, setId, layerId, true)
         } catch (error: IllegalArgumentException) {
-            showToast(error.message ?: "无法在当前按键层隐藏")
+            showToast(formatContextError(context, error))
             return false
         }
         if (!contexts.save(updated)) return false
@@ -2019,7 +2041,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         state.multiSelection.remove(element)
         if (state.selectedElement === element) setSelectedElement(null)
         floatingToolbarController.refresh()
-        showToast("已在当前按键层隐藏")
+        showToast(context.getString(R.string.crown_ctx_toast_hidden_in_layer))
         return true
     }
 
@@ -2042,13 +2064,13 @@ class ElementController(private val controllerManager: ControllerManager, layout
         val next = try {
             model.deleteLayer(setId, layerId).removeElements(ownedIds)
         } catch (error: IllegalArgumentException) {
-            showToast(error.message ?: "无法删除按键层")
+            showToast(formatContextError(context, error))
             return false
         }
         val before = try {
             historyManager.captureConfigSnapshot(db, currentConfigId)
         } catch (_: Exception) {
-            showToast("删除按键层失败")
+            showToast(context.getString(R.string.crown_ctx_toast_delete_layer_failed))
             return false
         }
         if (before.isEmpty()) return false
@@ -2075,7 +2097,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
             } catch (_: Exception) {
             }
             loadAllElement(currentConfigId)
-            showToast("删除按键层失败")
+            showToast(context.getString(R.string.crown_ctx_toast_delete_layer_failed))
             return false
         }
         if (!session.saveWithoutHistory(next, allowEmptyRows = elementList.isEmpty())) {
@@ -2084,7 +2106,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
             } catch (_: Exception) {
             }
             loadAllElement(currentConfigId)
-            showToast("删除按键层失败")
+            showToast(context.getString(R.string.crown_ctx_toast_delete_layer_failed))
             return false
         }
         val after = try {
@@ -2099,7 +2121,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
             session.resetEditingLayer()
         }
         floatingToolbarController.refresh()
-        showToast("按键层已删除")
+        showToast(context.getString(R.string.crown_ctx_toast_layer_deleted))
         return true
     }
 

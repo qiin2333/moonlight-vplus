@@ -2,6 +2,7 @@ package com.limelight.binding.input.advance_setting.element
 
 import android.app.Dialog
 import android.content.Context
+import com.limelight.R
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
@@ -60,7 +61,7 @@ internal class CrownContextsPanel(
             return
         }
         if (!controller.isContextEditing()) {
-            controller.showToast("请先进入编辑模式再管理按键层")
+            controller.showToast(context.getString(R.string.crown_ctx_panel_enter_edit_first))
             return
         }
         alive = true
@@ -159,19 +160,19 @@ internal class CrownContextsPanel(
 
     private fun elementLabel(element: Element): String {
         val title = when (element) {
-            is DigitalCommonButton -> "普通按键"
-            is DigitalCombineButton -> "组合键"
-            is DigitalSwitchButton -> "开关按键"
-            is DigitalMovableButton -> "移动按键"
-            is DigitalPad -> "方向键"
-            is DigitalStick -> "数字摇杆"
-            is AnalogStick -> "模拟摇杆"
-            is InvisibleAnalogStick -> "隐形模拟摇杆"
-            is InvisibleDigitalStick -> "隐形数字摇杆"
-            is WheelPad -> "轮盘"
-            is GroupButton -> "分组"
-            is SimplifyPerformance -> "性能简化键"
-            else -> element.getCrownInspectorTitle().trim().ifBlank { "控件" }
+            is DigitalCommonButton -> context.getString(R.string.crown_ctx_type_common_button)
+            is DigitalCombineButton -> context.getString(R.string.crown_ctx_type_combine_button)
+            is DigitalSwitchButton -> context.getString(R.string.crown_ctx_type_switch_button)
+            is DigitalMovableButton -> context.getString(R.string.crown_ctx_type_movable_button)
+            is DigitalPad -> context.getString(R.string.crown_ctx_type_dpad)
+            is DigitalStick -> context.getString(R.string.crown_ctx_type_digital_stick)
+            is AnalogStick -> context.getString(R.string.crown_ctx_type_analog_stick)
+            is InvisibleAnalogStick -> context.getString(R.string.crown_ctx_type_invisible_analog_stick)
+            is InvisibleDigitalStick -> context.getString(R.string.crown_ctx_type_invisible_digital_stick)
+            is WheelPad -> context.getString(R.string.crown_ctx_type_wheel_pad)
+            is GroupButton -> context.getString(R.string.crown_ctx_type_group_button)
+            is SimplifyPerformance -> context.getString(R.string.crown_ctx_type_performance)
+            else -> element.getCrownInspectorTitle().trim().ifBlank { context.getString(R.string.crown_ctx_type_generic) }
         }
         val name = buttonNames[element.elementId] ?: title
         val number = controller.elements.indexOf(element) + 1
@@ -179,8 +180,8 @@ internal class CrownContextsPanel(
     }
 
     private fun layerName(set: CrownSet?, layerId: String): String {
-        if (layerId.isEmpty()) return "基础层"
-        return set?.layers?.firstOrNull { it.id == layerId }?.name ?: "已删除层"
+        if (layerId.isEmpty()) return context.getString(R.string.crown_ctx_base_layer)
+        return set?.layers?.firstOrNull { it.id == layerId }?.name ?: context.getString(R.string.crown_ctx_deleted_layer)
     }
 
     // --- Rendering --------------------------------------------------------------
@@ -269,7 +270,7 @@ internal class CrownContextsPanel(
         val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
         }
-        column.addView(CrownContextPanelUi.text(context, "按键层", 16.5f, CrownContextPanelUi.TEXT_PRIMARY, true))
+        column.addView(CrownContextPanelUi.text(context, context.getString(R.string.crown_ctx_panel_title), 16.5f, CrownContextPanelUi.TEXT_PRIMARY, true))
         val subtitle = CrownContextPanelUi.text(context, headerStatusText(session, currentSet), 10.5f, CrownContextPanelUi.TEXT_SECONDARY)
         subtitle.maxLines = 1
         subtitle.ellipsize = TextUtils.TruncateAt.END
@@ -287,9 +288,9 @@ internal class CrownContextsPanel(
         )
         val close = CrownContextPanelUi.button(
             context,
-            "关闭",
+            context.getString(R.string.crown_ctx_panel_close),
             CrownContextPanelUi.ButtonStyle.OUTLINE,
-            "关闭按键层面板",
+            context.getString(R.string.crown_ctx_panel_close_desc),
             38,
             12f
         )
@@ -307,9 +308,9 @@ internal class CrownContextsPanel(
         val activeNames = session.activeLayers.mapNotNull { id ->
             currentSet?.layers?.firstOrNull { it.id == id }?.name
         }
-        val activeText = if (activeNames.isEmpty()) "基础层" else activeNames.joinToString(" + ")
-        val statusLabel = if (session.isPreviewing) "预览" else "激活"
-        return "编辑：${layerName(currentSet, session.editingLayerId)} · $statusLabel：$activeText"
+        val activeText = if (activeNames.isEmpty()) context.getString(R.string.crown_ctx_base_layer) else activeNames.joinToString(" + ")
+        val statusLabel = if (session.isPreviewing) context.getString(R.string.crown_ctx_panel_status_preview) else context.getString(R.string.crown_ctx_panel_status_active)
+        return context.getString(R.string.crown_ctx_panel_summary_fmt, layerName(currentSet, session.editingLayerId), statusLabel, activeText)
     }
 
     private fun buildMessageBanner(value: String, error: Boolean): TextView {
@@ -352,7 +353,7 @@ internal class CrownContextsPanel(
             gravity = Gravity.CENTER_VERTICAL
         }
         layerHeader.addView(
-            CrownContextPanelUi.text(context, "按键层", 13.5f, CrownContextPanelUi.TEXT_PRIMARY, true),
+            CrownContextPanelUi.text(context, context.getString(R.string.crown_ctx_panel_title), 13.5f, CrownContextPanelUi.TEXT_PRIMARY, true),
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         )
         layerHeader.addView(
@@ -371,9 +372,9 @@ internal class CrownContextsPanel(
         }
         val addLayer = CrownContextPanelUi.button(
             context,
-            "+ 新建层",
+            context.getString(R.string.crown_ctx_panel_new_layer),
             CrownContextPanelUi.ButtonStyle.OUTLINE,
-            "新建按键层",
+            context.getString(R.string.crown_ctx_panel_new_layer_desc),
             38,
             11f,
             2
@@ -384,9 +385,9 @@ internal class CrownContextsPanel(
         }
         val renameLayer = CrownContextPanelUi.button(
             context,
-            "重命名",
+            context.getString(R.string.crown_ctx_panel_rename),
             CrownContextPanelUi.ButtonStyle.NORMAL,
-            "重命名按键层",
+            context.getString(R.string.crown_ctx_panel_rename_desc),
             38,
             11f,
             2
@@ -396,16 +397,16 @@ internal class CrownContextsPanel(
             if (!alive) return@setOnClickListener
             val target = currentLayer(currentSet)
             if (target == null) {
-                showBanner("请先选择自定义按键层（基础层不可重命名）", true)
+                showBanner(context.getString(R.string.crown_ctx_panel_rename_base_blocked), true)
                 return@setOnClickListener
             }
             promptRenameLayer(currentSet, target)
         }
         val deleteLayer = CrownContextPanelUi.button(
             context,
-            "删除层",
+            context.getString(R.string.crown_ctx_panel_delete),
             CrownContextPanelUi.ButtonStyle.DANGER,
-            "删除按键层",
+            context.getString(R.string.crown_ctx_panel_delete_desc),
             38,
             11f,
             2
@@ -415,7 +416,7 @@ internal class CrownContextsPanel(
             if (!alive) return@setOnClickListener
             val target = currentLayer(currentSet)
             if (target == null) {
-                showBanner("请先选择自定义按键层（基础层不可删除）", true)
+                showBanner(context.getString(R.string.crown_ctx_panel_delete_base_blocked), true)
                 return@setOnClickListener
             }
             promptDeleteLayer(target)
@@ -452,7 +453,7 @@ internal class CrownContextsPanel(
             }
             isClickable = true
             isFocusable = true
-            contentDescription = "编辑基础层"
+            contentDescription = context.getString(R.string.crown_ctx_panel_edit_base_desc)
             setOnClickListener {
                 if (!alive) return@setOnClickListener
                 if (controller.contexts.editingLayerId.isNotEmpty()) {
@@ -464,10 +465,10 @@ internal class CrownContextsPanel(
         }
         val baseColumn = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         baseColumn.addView(
-            CrownContextPanelUi.text(context, "基础层", 12.5f, CrownContextPanelUi.TEXT_PRIMARY, true)
+            CrownContextPanelUi.text(context, context.getString(R.string.crown_ctx_base_layer), 12.5f, CrownContextPanelUi.TEXT_PRIMARY, true)
         )
         baseColumn.addView(
-            CrownContextPanelUi.text(context, "常驻 · 原绑定始终生效", 10.5f, CrownContextPanelUi.TEXT_SECONDARY),
+            CrownContextPanelUi.text(context, context.getString(R.string.crown_ctx_panel_base_subtitle), 10.5f, CrownContextPanelUi.TEXT_SECONDARY),
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
@@ -479,7 +480,7 @@ internal class CrownContextsPanel(
         )
         if (baseEditing) {
             baseRow.addView(
-                CrownContextPanelUi.text(context, "编辑中", 10f, accentColor, true),
+                CrownContextPanelUi.text(context, context.getString(R.string.crown_ctx_panel_editing_badge), 10f, accentColor, true),
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
@@ -488,9 +489,9 @@ internal class CrownContextsPanel(
         }
         val baseExclusive = CrownContextPanelUi.button(
             context,
-            "独占",
+            context.getString(R.string.crown_ctx_panel_exclusive),
             CrownContextPanelUi.ButtonStyle.NORMAL,
-            "独占切换基础层（清空所有激活层）",
+            context.getString(R.string.crown_ctx_panel_exclusive_base_desc),
             34,
             10.5f,
             4
@@ -511,7 +512,7 @@ internal class CrownContextsPanel(
         if (layers.isEmpty()) {
             val empty = CrownContextPanelUi.text(
                 context,
-                "点「+ 新建层」创建按键层，为部分按键设置不同用途。",
+                context.getString(R.string.crown_ctx_panel_empty_hint),
                 10.5f,
                 CrownContextPanelUi.TEXT_MUTED
             )
@@ -546,7 +547,7 @@ internal class CrownContextsPanel(
                     )
                     isClickable = true
                     isFocusable = true
-                    contentDescription = "编辑按键层 ${layer.name}"
+                    contentDescription = context.getString(R.string.crown_ctx_panel_edit_layer_desc_fmt, layer.name)
                     setOnClickListener {
                         if (!alive) return@setOnClickListener
                         if (controller.contexts.editingLayerId != layer.id) {
@@ -569,7 +570,7 @@ internal class CrownContextsPanel(
                 )
                 if (editing) {
                     nameLine.addView(
-                        CrownContextPanelUi.text(context, "编辑中", 9.5f, accentColor, true),
+                        CrownContextPanelUi.text(context, context.getString(R.string.crown_ctx_panel_editing_badge), 9.5f, accentColor, true),
                         LinearLayout.LayoutParams(
                             ViewGroup.LayoutParams.WRAP_CONTENT,
                             ViewGroup.LayoutParams.WRAP_CONTENT
@@ -583,9 +584,29 @@ internal class CrownContextsPanel(
                         ViewGroup.LayoutParams.WRAP_CONTENT
                     )
                 )
+                if (layer.parentLayerId.isNotEmpty()) {
+                    val inherits = CrownContextPanelUi.text(
+                        context,
+                        context.getString(
+                            R.string.crown_ctx_panel_inherits_fmt,
+                            layerName(currentSet, layer.parentLayerId)
+                        ),
+                        10f,
+                        CrownContextPanelUi.TEXT_SECONDARY
+                    )
+                    inherits.maxLines = 1
+                    inherits.ellipsize = TextUtils.TruncateAt.END
+                    nameArea.addView(
+                        inherits,
+                        LinearLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT
+                        ).apply { topMargin = dp(2) }
+                    )
+                }
                 val status = CrownContextPanelUi.text(
                     context,
-                    "未激活",
+                    context.getString(R.string.crown_ctx_panel_state_inactive),
                     10.5f,
                     CrownContextPanelUi.TEXT_MUTED
                 )
@@ -602,27 +623,27 @@ internal class CrownContextsPanel(
                 )
                 val holdButton = CrownContextPanelUi.button(
                     context,
-                    "按住",
+                    context.getString(R.string.crown_ctx_panel_hold),
                     CrownContextPanelUi.ButtonStyle.NORMAL,
-                    "按住按键层 ${layer.name}",
+                    context.getString(R.string.crown_ctx_panel_hold_desc_fmt, layer.name),
                     34,
                     10.5f,
                     2
                 )
                 val lockButton = CrownContextPanelUi.button(
                     context,
-                    "锁定",
+                    context.getString(R.string.crown_ctx_panel_toggle),
                     CrownContextPanelUi.ButtonStyle.NORMAL,
-                    "锁定按键层 ${layer.name}",
+                    context.getString(R.string.crown_ctx_panel_toggle_desc_fmt, layer.name),
                     34,
                     10.5f,
                     2
                 )
                 val exclusiveButton = CrownContextPanelUi.button(
                     context,
-                    "独占",
+                    context.getString(R.string.crown_ctx_panel_exclusive),
                     CrownContextPanelUi.ButtonStyle.NORMAL,
-                    "独占切换按键层 ${layer.name}",
+                    context.getString(R.string.crown_ctx_panel_exclusive_layer_desc_fmt, layer.name),
                     34,
                     10.5f,
                     2
@@ -673,7 +694,8 @@ internal class CrownContextsPanel(
         if (layerId.isEmpty()) return null
         val hiddenElements = controller.elements.filter { element ->
             val id = element.elementId ?: return@filter false
-            model.ownerLayer(id).isEmpty() && model.isHiddenInLayer(id, layerId)
+            model.isInheritedInLayer(id, session.setId, layerId) &&
+                !model.resolveVisibility(id, session.setId, listOf(layerId))
         }
         if (hiddenElements.isEmpty()) return null
 
@@ -690,7 +712,7 @@ internal class CrownContextsPanel(
         card.addView(
             CrownContextPanelUi.text(
                 context,
-                "已隐藏的基础按键（点击恢复）",
+                context.getString(R.string.crown_ctx_panel_hidden_header),
                 11.5f,
                 CrownContextPanelUi.TEXT_SECONDARY,
                 true
@@ -711,7 +733,7 @@ internal class CrownContextsPanel(
                 context,
                 label,
                 CrownContextPanelUi.ButtonStyle.NORMAL,
-                "恢复显示 $label",
+                context.getString(R.string.crown_ctx_panel_restore_desc_fmt, label),
                 34,
                 10.5f,
                 10
@@ -742,7 +764,7 @@ internal class CrownContextsPanel(
     private fun buildHint(): TextView {
         return CrownContextPanelUi.text(
             context,
-            "切层后直接在画布改键、隐藏或添加本层专属按键；切层动作可在改键弹窗的「按键层」页签绑定。",
+            context.getString(R.string.crown_ctx_panel_footer_tip),
             10.5f,
             CrownContextPanelUi.TEXT_MUTED
         ).apply {
@@ -759,24 +781,24 @@ internal class CrownContextsPanel(
         val session = controller.contexts
         val elementId = element.elementId ?: return
         if (layerId.isEmpty() || session.editingLayerId != layerId) return
-        if (session.model.ownerLayer(elementId).isNotEmpty()) return
+        if (!session.model.isInheritedInLayer(elementId, session.setId, layerId)) return
         val next = try {
             session.model.setHiddenInLayer(elementId, session.setId, layerId, hidden)
         } catch (error: IllegalArgumentException) {
-            showBanner(error.message ?: "无法修改按键层显隐", true)
+            showBanner(formatContextError(context, error), true)
             return
         }
         if (!session.save(next)) {
-            showBanner("保存失败：仅编辑模式可修改按键层", true)
+            showBanner(context.getString(R.string.crown_ctx_toast_edit_mode_only), true)
             return
         }
         val currentSet = session.model.sets.firstOrNull { it.id == session.setId }
             ?: session.model.sets.firstOrNull()
         val targetLayerName = layerName(currentSet, layerId)
         message = if (hidden) {
-            "已在按键层「$targetLayerName」隐藏「${elementLabel(element)}」"
+            context.getString(R.string.crown_ctx_panel_hidden_fmt, targetLayerName, elementLabel(element))
         } else {
-            "已在按键层「$targetLayerName」恢复显示「${elementLabel(element)}」"
+            context.getString(R.string.crown_ctx_panel_restored_fmt, targetLayerName, elementLabel(element))
         }
         messageIsError = false
         render()
@@ -817,10 +839,10 @@ internal class CrownContextsPanel(
             val active = layerId in activeSet
             val exclusivePreview = previewing && activeSet == setOf(layerId)
             row.statusView.text = when {
-                exclusivePreview -> "独占预览中"
-                active && previewing -> "预览中"
-                active -> "激活中"
-                else -> "未激活"
+                exclusivePreview -> context.getString(R.string.crown_ctx_panel_state_exclusive_preview)
+                active && previewing -> context.getString(R.string.crown_ctx_panel_state_previewing)
+                active -> context.getString(R.string.crown_ctx_panel_state_active)
+                else -> context.getString(R.string.crown_ctx_panel_state_inactive)
             }
             row.statusView.setTextColor(
                 if (active) accentColor else CrownContextPanelUi.TEXT_MUTED
@@ -923,34 +945,131 @@ internal class CrownContextsPanel(
         if (alive) render()
     }
 
+    private fun buildParentPicker(
+        options: List<Pair<String, String>>,
+        initialParentId: String
+    ): Pair<View, () -> String> {
+        var selectedId = initialParentId
+        val root = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+        root.addView(
+            CrownContextPanelUi.text(
+                context,
+                context.getString(R.string.crown_ctx_dialog_parent_label),
+                10.5f,
+                CrownContextPanelUi.TEXT_SECONDARY,
+                true
+            )
+        )
+        val scroll = HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+        }
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        val buttons = ArrayList<Pair<String, TextView>>()
+        fun applySelection(button: TextView, selected: Boolean) {
+            button.isSelected = selected
+            button.background = if (selected) {
+                CrownContextPanelUi.stateful(
+                    context,
+                    CrownContextPanelUi.accentSoft(context),
+                    CrownContextPanelUi.withAlpha(accent(), 0x58),
+                    CrownContextPanelUi.accentBorder(context),
+                    11,
+                    accent()
+                )
+            } else {
+                CrownContextPanelUi.stateful(
+                    context,
+                    CrownContextPanelUi.CARD_BG_ALT,
+                    CrownContextPanelUi.CARD_PRESSED,
+                    CrownContextPanelUi.BORDER,
+                    11,
+                    null
+                )
+            }
+        }
+        for ((id, label) in options) {
+            val button = CrownContextPanelUi.button(
+                context,
+                label,
+                if (id == selectedId) {
+                    CrownContextPanelUi.ButtonStyle.OUTLINE
+                } else {
+                    CrownContextPanelUi.ButtonStyle.NORMAL
+                },
+                context.getString(R.string.crown_ctx_dialog_parent_desc_fmt, label),
+                34,
+                10.5f,
+                10
+            )
+            button.layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { marginEnd = dp(6) }
+            button.setOnClickListener {
+                selectedId = id
+                for ((buttonId, optionButton) in buttons) {
+                    applySelection(optionButton, buttonId == selectedId)
+                }
+            }
+            buttons.add(id to button)
+            row.addView(button)
+        }
+        scroll.addView(
+            row,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+        root.addView(
+            scroll,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(6) }
+        )
+        return root to { selectedId }
+    }
+
     private fun promptAddLayer(currentSet: CrownSet?) {
         if (currentSet == null) return
+        val options = ArrayList<Pair<String, String>>()
+        options.add("" to context.getString(R.string.crown_ctx_base_layer))
+        for (layer in currentSet.layers) options.add(layer.id to layer.name)
+        val (pickerView, selectedParentId) = buildParentPicker(options, "")
         popup = CrownContextPanelUi.showInputDialog(
             context = context,
-            title = "新建按键层",
-            message = "添加按键层（最多 12 层）；新建后自动选为编辑目标。",
-            hint = "按键层名称（1–16 字）",
+            title = context.getString(R.string.crown_ctx_dialog_new_title),
+            message = context.getString(R.string.crown_ctx_dialog_new_msg),
+            hint = context.getString(R.string.crown_ctx_dialog_name_hint),
             initial = "",
             maxLength = 16,
-            confirmLabel = "新建"
+            confirmLabel = context.getString(R.string.crown_ctx_dialog_create),
+            extraView = pickerView
         ) { raw ->
-            if (!alive) return@showInputDialog "面板已关闭"
+            if (!alive) return@showInputDialog context.getString(R.string.crown_ctx_err_panel_closed)
             val session = controller.contexts
             val setId = session.setId
             val model = session.model
             val set = model.sets.firstOrNull { it.id == setId }
-                ?: return@showInputDialog "当前按键层配置已不存在"
+                ?: return@showInputDialog context.getString(R.string.crown_ctx_err_set_missing)
             val beforeIds = set.layers.map { it.id }.toSet()
             val next = try {
-                model.addLayer(setId, raw)
+                model.addLayer(setId, raw, selectedParentId())
             } catch (error: IllegalArgumentException) {
-                return@showInputDialog error.message ?: "无法新建按键层"
+                return@showInputDialog formatContextError(context, error)
             }
             val created = next.sets.firstOrNull { it.id == setId }
                 ?.layers?.firstOrNull { it.id !in beforeIds }
-            if (!session.save(next, setId)) return@showInputDialog "保存失败，请确认当前处于编辑模式"
+            if (!session.save(next, setId)) return@showInputDialog context.getString(R.string.crown_ctx_err_save_edit_mode)
             if (created != null) session.setEditingLayer(created.id)
-            message = "已新建按键层「${raw.trim()}」"
+            message = context.getString(R.string.crown_ctx_banner_created_fmt, raw.trim())
             messageIsError = false
             if (alive) render()
             null
@@ -958,28 +1077,46 @@ internal class CrownContextsPanel(
     }
 
     private fun promptRenameLayer(currentSet: CrownSet?, layer: CrownLayer) {
+        val setIdSnapshot = controller.contexts.setId
+        val modelSnapshot = controller.contexts.model
+        val options = ArrayList<Pair<String, String>>()
+        options.add("" to context.getString(R.string.crown_ctx_base_layer))
+        for (candidate in currentSet?.layers.orEmpty()) {
+            if (layer.id in modelSnapshot.ancestryChain(setIdSnapshot, candidate.id)) continue
+            options.add(candidate.id to candidate.name)
+        }
+        val (pickerView, selectedParentId) = buildParentPicker(options, layer.parentLayerId)
         popup = CrownContextPanelUi.showInputDialog(
             context = context,
-            title = "重命名按键层",
-            message = "重命名后，已有按键仍会控制这个按键层。",
-            hint = "按键层名称（1–16 字）",
+            title = context.getString(R.string.crown_ctx_dialog_rename_title),
+            message = context.getString(R.string.crown_ctx_dialog_rename_msg),
+            hint = context.getString(R.string.crown_ctx_dialog_name_hint),
             initial = layer.name,
             maxLength = 16,
-            confirmLabel = "保存"
+            confirmLabel = context.getString(R.string.crown_ctx_dialog_save),
+            extraView = pickerView
         ) { raw ->
-            if (!alive) return@showInputDialog "面板已关闭"
+            if (!alive) return@showInputDialog context.getString(R.string.crown_ctx_err_panel_closed)
             val session = controller.contexts
             val setId = session.setId
             val model = session.model
             val next = try {
-                model.renameLayer(setId, layer.id, raw)
+                var updated = model
+                if (raw.trim() != layer.name) {
+                    updated = updated.renameLayer(setId, layer.id, raw)
+                }
+                val parentId = selectedParentId()
+                if (parentId != layer.parentLayerId) {
+                    updated = updated.setLayerParent(setId, layer.id, parentId)
+                }
+                updated
             } catch (error: IllegalArgumentException) {
-                return@showInputDialog error.message ?: "按键层名称无效"
+                return@showInputDialog formatContextError(context, error)
             }
-            if (!session.save(next, setId)) return@showInputDialog "保存失败，请确认当前处于编辑模式"
+            if (!session.save(next, setId)) return@showInputDialog context.getString(R.string.crown_ctx_err_save_edit_mode)
             val renamed = next.sets.firstOrNull { it.id == setId }
                 ?.layers?.firstOrNull { it.id == layer.id }?.name ?: raw.trim()
-            message = "已重命名按键层为「$renamed」"
+            message = context.getString(R.string.crown_ctx_banner_renamed_fmt, renamed)
             messageIsError = false
             if (alive) render()
             null
@@ -989,9 +1126,9 @@ internal class CrownContextsPanel(
     private fun promptDeleteLayer(layer: CrownLayer) {
         popup = CrownContextPanelUi.showConfirmDialog(
             context = context,
-            title = "删除按键层",
-            message = "删除按键层「${layer.name}」将一并删除该层专属按键，并清理本层覆盖、显隐记录与切层引用。是否继续？",
-            confirmLabel = "删除",
+            title = context.getString(R.string.crown_ctx_dialog_delete_title),
+            message = context.getString(R.string.crown_ctx_dialog_delete_msg_fmt, layer.name),
+            confirmLabel = context.getString(R.string.crown_ctx_dialog_delete_confirm),
             danger = true
         ) {
             if (!alive) return@showConfirmDialog
@@ -999,12 +1136,12 @@ internal class CrownContextsPanel(
             if (!deleted) {
                 popup = CrownContextPanelUi.showMessageDialog(
                     context,
-                    "无法删除按键层",
-                    "删除失败，请确认当前处于编辑模式。"
+                    context.getString(R.string.crown_ctx_err_delete_failed),
+                    context.getString(R.string.crown_ctx_err_delete_edit_mode)
                 )
                 return@showConfirmDialog
             }
-            message = "已删除按键层「${layer.name}」及其专属按键"
+            message = context.getString(R.string.crown_ctx_banner_deleted_fmt, layer.name)
             messageIsError = false
             if (alive) render()
         }

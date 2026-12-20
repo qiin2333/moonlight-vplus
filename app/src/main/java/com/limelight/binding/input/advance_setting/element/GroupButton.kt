@@ -845,6 +845,8 @@ class GroupButton(attributesMap: Map<String, Any>,
      */
     fun getChildIds(): List<Long> = CrownGroupChildManager.getChildIds(childElementList)
 
+    internal fun areChildrenHidden(): Boolean = childVisibility != CHILD_VISIBLE
+
     internal fun positionFollowers(): List<Element> =
         if (childPositionAttributeFollow) childElementList.toList() else emptyList()
 

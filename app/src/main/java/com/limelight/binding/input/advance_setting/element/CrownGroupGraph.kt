@@ -105,4 +105,30 @@ internal object CrownGroupGraph {
         }
         return result
     }
+
+    /**
+     * Computes which direct children of [deletedGroupId] should be restored to
+     * visible state when that group is deleted: any direct child (excluding a
+     * malformed self-reference) that is no longer covered by any surviving hidden
+     * group's child set.
+     */
+    fun childrenToRestoreOnGroupDelete(
+        deletedGroupId: Long,
+        directChildIds: Collection<Long>,
+        remainingHiddenGroupChildSets: Collection<Collection<Long>>
+    ): Set<Long> {
+        if (directChildIds.isEmpty()) return emptySet()
+        val stillHidden = HashSet<Long>()
+        for (childSet in remainingHiddenGroupChildSets) {
+            stillHidden.addAll(childSet)
+        }
+        val restored = LinkedHashSet<Long>()
+        for (childId in directChildIds) {
+            if (childId == deletedGroupId) continue
+            if (childId !in stillHidden) {
+                restored.add(childId)
+            }
+        }
+        return restored
+    }
 }

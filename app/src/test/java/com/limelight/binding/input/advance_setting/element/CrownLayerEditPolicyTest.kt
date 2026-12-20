@@ -89,8 +89,4 @@ class CrownLayerEditPolicyTest {
         assertTrue(policy.canEditGeometry(3L))
         assertEquals(CrownLayerEditPolicy.DeleteAction.DELETE, policy.deleteAction(3L))
     }
-
-    @Test fun inheritedLockHintMatchesContract() {
-        assertEquals("基础层继承按键请在基础层修改位置与外观", CrownLayerEditPolicy.INHERITED_LOCK_HINT)
-    }
 }

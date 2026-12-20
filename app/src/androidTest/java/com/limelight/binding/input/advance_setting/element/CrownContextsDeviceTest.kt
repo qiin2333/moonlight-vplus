@@ -161,13 +161,14 @@ class CrownContextsDeviceTest {
     }
 
     private fun clickHiddenBaseRestoreChip() {
+        val restorePrefix = context.getString(R.string.crown_ctx_panel_restore_desc_fmt, "")
         instrumentation.waitForIdleSync()
         instrumentation.runOnMainSync {
             val root = panelWindowWith {
-                it.contentDescription?.toString()?.startsWith("恢复显示 ") == true
+                it.contentDescription?.toString()?.startsWith(restorePrefix) == true
             }
             val target = root.allViews.firstOrNull {
-                it.isShown && it.contentDescription?.toString()?.startsWith("恢复显示 ") == true
+                it.isShown && it.contentDescription?.toString()?.startsWith(restorePrefix) == true
             }
             assertTrue("Missing hidden base restore chip", target?.performClick() == true)
         }
@@ -495,10 +496,11 @@ class CrownContextsDeviceTest {
 
     @SdkSuppress(minSdkVersion = 29)
     @Test fun manageAndBindThroughPanelDialogs() = editor { scenario, _, _ ->
+        val layerKindDesc = context.getString(R.string.crown_ctx_layer_kind)
         scenario.onActivity { activity ->
             val controller = activity.controller()
             controller.setSelectedElement(controller.button(1))
-            assertTrue(activity.window.decorView.allViews.single { it.contentDescription == "按键层" }.performClick())
+            assertTrue(activity.window.decorView.allViews.single { it.contentDescription == layerKindDesc }.performClick())
         }
         fun click(label: String, name: String? = null) {
             instrumentation.waitForIdleSync()
@@ -509,30 +511,30 @@ class CrownContextsDeviceTest {
                 assertTrue("Missing dialog action $label", target?.performClick() == true)
             }
         }
-        click("新建按键层")
-        click("新建", "临时")
-        click("重命名按键层")
-        click("保存", "瞄准")
+        click(context.getString(R.string.crown_ctx_panel_new_layer_desc))
+        click(context.getString(R.string.crown_ctx_dialog_create), "临时")
+        click(context.getString(R.string.crown_ctx_panel_rename_desc))
+        click(context.getString(R.string.crown_ctx_dialog_save), "瞄准")
         scenario.onActivity { activity ->
             val session = activity.controller().contexts
             val layer = session.model.sets.first().layers.single()
             assertEquals("瞄准", layer.name)
             assertEquals(layer.id, session.editingLayerId)
         }
-        click("编辑基础层")
+        click(context.getString(R.string.crown_ctx_panel_edit_base_desc))
         scenario.onActivity { activity ->
             assertEquals("", activity.controller().contexts.editingLayerId)
         }
-        click("编辑按键层 瞄准")
-        click("删除按键层")
-        click("删除")
+        click(context.getString(R.string.crown_ctx_panel_edit_layer_desc_fmt, "瞄准"))
+        click(context.getString(R.string.crown_ctx_panel_delete_desc))
+        click(context.getString(R.string.crown_ctx_dialog_delete_confirm))
         scenario.onActivity { activity ->
             val session = activity.controller().contexts
             assertTrue(session.model.sets.first().layers.isEmpty())
             assertTrue(session.activeLayers.isEmpty())
             assertEquals("", session.editingLayerId)
         }
-        click("关闭按键层面板")
+        click(context.getString(R.string.crown_ctx_panel_close_desc))
         scenario.awaitEditorWindow()
         scenario.onActivity { assertEquals(CrownContexts(), it.controller().contexts.model) }
     }
@@ -611,10 +613,12 @@ class CrownContextsDeviceTest {
             }
         }
         capture("contexts-toolbar")
+        val layerKindDesc = context.getString(R.string.crown_ctx_layer_kind)
+        val baseLayerName = context.getString(R.string.crown_ctx_base_layer)
         scenario.onActivity { activity ->
             with(activity.controller()) {
                 val chips = arrayListOf<View>()
-                activity.window.decorView.findViewsWithText(chips, "按键层", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+                activity.window.decorView.findViewsWithText(chips, layerKindDesc, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
                 assertTrue(chips.single { it.isShown }.performClick())
             }
         }
@@ -622,7 +626,7 @@ class CrownContextsDeviceTest {
         instrumentation.waitForIdleSync()
         instrumentation.runOnMainSync {
             val root = WindowInspector.getGlobalWindowViews().last { it.isShown && it.context.packageName == context.packageName }
-            assertTrue(root.allViews.filterIsInstance<TextView>().any { it.isShown && it.text.toString().contains("基础层") })
+            assertTrue(root.allViews.filterIsInstance<TextView>().any { it.isShown && it.text.toString().contains(baseLayerName) })
         }
         instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         scenario.awaitEditorWindow()
@@ -856,14 +860,15 @@ class CrownContextsDeviceTest {
                 setSelectedElement(button(2))
             }
         }
+        val layerKindDesc = context.getString(R.string.crown_ctx_layer_kind)
         scenario.onActivity { activity ->
             val chips = arrayListOf<View>()
-            activity.window.decorView.findViewsWithText(chips, "按键层", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+            activity.window.decorView.findViewsWithText(chips, layerKindDesc, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
             assertTrue(chips.first { it.isShown }.performClick())
         }
         instrumentation.waitForIdleSync()
 
-        clickPanelAction("独占切换基础层（清空所有激活层）")
+        clickPanelAction(context.getString(R.string.crown_ctx_panel_exclusive_base_desc))
         scenario.onActivity { activity ->
             with(activity.controller()) {
                 assertTrue(contexts.isPreviewing)
@@ -873,7 +878,7 @@ class CrownContextsDeviceTest {
             }
         }
 
-        clickPanelAction("锁定按键层 B")
+        clickPanelAction(context.getString(R.string.crown_ctx_panel_toggle_desc_fmt, "B"))
         scenario.onActivity { activity ->
             with(activity.controller()) {
                 assertEquals(listOf(layerB), contexts.activeLayers)
@@ -882,10 +887,11 @@ class CrownContextsDeviceTest {
             }
         }
 
+        val holdLayerADesc = context.getString(R.string.crown_ctx_panel_hold_desc_fmt, "A")
         scenario.onActivity { activity ->
             with(activity.controller()) {
-                val root = panelWindowWith { it.contentDescription?.toString() == "按住按键层 A" }
-                val hold = root.allViews.first { it.contentDescription?.toString() == "按住按键层 A" }
+                val root = panelWindowWith { it.contentDescription?.toString() == holdLayerADesc }
+                val hold = root.allViews.first { it.contentDescription?.toString() == holdLayerADesc }
                 val down = MotionEvent.obtain(SystemClock.uptimeMillis(), SystemClock.uptimeMillis(),
                     MotionEvent.ACTION_DOWN, hold.width / 2f, hold.height / 2f, 0)
                 try {
@@ -908,7 +914,7 @@ class CrownContextsDeviceTest {
             }
         }
 
-        clickPanelAction("独占切换按键层 A")
+        clickPanelAction(context.getString(R.string.crown_ctx_panel_exclusive_layer_desc_fmt, "A"))
         scenario.onActivity { activity ->
             with(activity.controller()) {
                 assertTrue(contexts.isPreviewing)
@@ -918,7 +924,7 @@ class CrownContextsDeviceTest {
             }
         }
 
-        clickPanelAction("关闭按键层面板")
+        clickPanelAction(context.getString(R.string.crown_ctx_panel_close_desc))
         scenario.onActivity { activity ->
             with(activity.controller()) {
                 assertFalse(contexts.isPreviewing)
@@ -945,11 +951,16 @@ class CrownContextsDeviceTest {
 
                 val card = page.findViewWithTag<View>("crown_inspector_layer_override")
                 assertNotNull("Inherited inspector must show the layer override card", card)
+                val rebindSuffix = context.getString(R.string.crown_ctx_action_rebind_slot_fmt, "")
+                val key2RebindDesc = context.getString(
+                    R.string.crown_ctx_action_rebind_slot_fmt,
+                    context.getString(R.string.crown_ctx_slot_key_2)
+                )
                 val keyButtons = card!!.allViews.filterIsInstance<TextView>()
-                    .filter { it.contentDescription?.toString()?.endsWith(" · 改键值") == true }
+                    .filter { it.contentDescription?.toString()?.endsWith(rebindSuffix) == true }
                 assertEquals("Combine override card must expose all five slots", 5, keyButtons.count())
                 assertTrue(card.allViews.filterIsInstance<TextView>()
-                    .any { it.contentDescription?.toString() == "键值2 · 改键值" })
+                    .any { it.contentDescription?.toString() == key2RebindDesc })
 
                 val actionBar = page.findViewWithTag<View>("crown_detail_action_bar") as ViewGroup
                 val autoColor = actionBar.findViewWithTag<View>("crown_action_auto_color")
@@ -961,10 +972,10 @@ class CrownContextsDeviceTest {
                 assertEquals(View.GONE, copy!!.visibility)
                 assertFalse(copy.isEnabled)
                 val delete = actionBar.findViewWithTag<View>("crown_action_delete") as ViewGroup
-                assertEquals("在本层隐藏", (delete.getChildAt(0) as TextView).text.toString())
+                assertEquals(context.getString(R.string.crown_ctx_hide_in_layer), (delete.getChildAt(0) as TextView).text.toString())
 
                 val overrideButton = card.allViews.filterIsInstance<TextView>()
-                    .single { it.contentDescription?.toString() == "键值2 · 改键值" }
+                    .single { it.contentDescription?.toString() == key2RebindDesc }
                 assertTrue(overrideButton.performClick())
                 assertTrue(CrownUnifiedActionPicker.isShowing())
                 val host = activity.findViewById<FrameLayout>(R.id.advance_setting_view)
@@ -1035,9 +1046,10 @@ class CrownContextsDeviceTest {
                 setSelectedElement(button(2))
             }
         }
+        val layerKindDesc = context.getString(R.string.crown_ctx_layer_kind)
         scenario.onActivity { activity ->
             val chips = arrayListOf<View>()
-            activity.window.decorView.findViewsWithText(chips, "按键层", View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+            activity.window.decorView.findViewsWithText(chips, layerKindDesc, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
             assertTrue(chips.first { it.isShown }.performClick())
         }
         instrumentation.waitForIdleSync()
@@ -1050,11 +1062,12 @@ class CrownContextsDeviceTest {
                 assertEquals(View.VISIBLE, restored!!.visibility)
             }
         }
-        clickPanelAction("关闭按键层面板")
+        clickPanelAction(context.getString(R.string.crown_ctx_panel_close_desc))
     }
 
     @SdkSuppress(minSdkVersion = 29)
     @Test fun unifiedPickerLayerTabVisibilityAndWheelOptOut() = editor { scenario, _, _ ->
+        val layerTabTitle = context.getString(R.string.crown_ctx_layer_kind)
         scenario.onActivity { activity ->
             val controller = activity.controller()
             val base = controller.contexts.setId
@@ -1067,7 +1080,7 @@ class CrownContextsDeviceTest {
             assertTrue(CrownUnifiedActionPicker.isShowing())
             val withLayers = host.getChildAt(host.childCount - 1)
             assertTrue("Layer tab must appear when layer actions are allowed",
-                withLayers.allViews.filterIsInstance<TextView>().any { it.text.toString() == "按键层" })
+                withLayers.allViews.filterIsInstance<TextView>().any { it.text.toString() == layerTabTitle })
             CrownUnifiedActionPicker.dismiss()
             assertFalse(CrownUnifiedActionPicker.isShowing())
 
@@ -1076,9 +1089,305 @@ class CrownContextsDeviceTest {
             assertTrue(CrownUnifiedActionPicker.isShowing())
             val withoutLayers = host.getChildAt(host.childCount - 1)
             assertFalse("Layer tab must be hidden when layer actions are not allowed",
-                withoutLayers.allViews.filterIsInstance<TextView>().any { it.text.toString() == "按键层" })
+                withoutLayers.allViews.filterIsInstance<TextView>().any { it.text.toString() == layerTabTitle })
             CrownUnifiedActionPicker.dismiss()
             assertFalse(CrownUnifiedActionPicker.isShowing())
+        }
+    }
+
+    @Test fun nonBaseLayerGroupButtonSelectModePreservesEditingLayer() = editor { scenario, _, _ ->
+        scenario.onActivity { activity ->
+            with(activity.controller()) {
+                val base = contexts.setId
+                assertTrue(contexts.save(contexts.model.addLayer(base, "LayerA")))
+                val layerA = contexts.model.sets.first().layers.single().id
+                contexts.setEditingLayer(layerA)
+
+                val layerGroup = addElement(GroupButton.getInitialInfo().apply {
+                    put(Element.COLUMN_STRING_ELEMENT_TEXT, "LayerGroup")
+                    put(Element.COLUMN_STRING_ELEMENT_VALUE, "-1")
+                    put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, 760)
+                    put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, 340)
+                }) as GroupButton
+                val layerBtn = addElement(DigitalCommonButton.getInitialInfo().apply {
+                    put(Element.COLUMN_STRING_ELEMENT_TEXT, "LayerBtn")
+                    put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, 920)
+                    put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, 340)
+                })
+
+                assertEquals(layerA, contexts.editingLayerId)
+                assertEquals(View.VISIBLE, layerGroup.visibility)
+                assertEquals(View.VISIBLE, layerBtn.visibility)
+
+                // Enter GroupButton child-selection mode: must NOT reset to Base Layer
+                changeMode(ElementController.Mode.Select)
+                assertEquals(layerA, contexts.editingLayerId)
+                assertTrue(isContextEditing())
+                assertEquals(View.VISIBLE, layerGroup.visibility)
+                assertEquals(View.VISIBLE, layerBtn.visibility)
+
+                // Return to Edit mode: must keep editingLayerId intact
+                changeMode(ElementController.Mode.Edit)
+                assertEquals(layerA, contexts.editingLayerId)
+                assertEquals(View.VISIBLE, layerGroup.visibility)
+                assertEquals(View.VISIBLE, layerBtn.visibility)
+
+                // Leaving to Normal mode must reset editingLayerId
+                changeMode(ElementController.Mode.Normal)
+                assertEquals("", contexts.editingLayerId)
+            }
+        }
+    }
+
+    @Test fun nonBaseLayerGroupButtonChildSelectionFullLoop() = editor { scenario, db, profile ->
+        scenario.onActivity { activity ->
+            with(activity.controller()) {
+                val base = contexts.setId
+                assertTrue(contexts.save(contexts.model.addLayer(base, "LayerA")))
+                val layerA = contexts.model.sets.first().layers.single().id
+                contexts.setEditingLayer(layerA)
+
+                val baseBtn = elements.first { it.elementId == 1L }
+                val layerGroup = addElement(GroupButton.getInitialInfo().apply {
+                    put(Element.COLUMN_STRING_ELEMENT_TEXT, "LayerGroup")
+                    put(Element.COLUMN_STRING_ELEMENT_VALUE, "-1")
+                    put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, 760)
+                    put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, 340)
+                }) as GroupButton
+                val layerBtn = addElement(DigitalCommonButton.getInitialInfo().apply {
+                    put(Element.COLUMN_STRING_ELEMENT_TEXT, "LayerBtn")
+                    put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, 920)
+                    put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, 340)
+                })
+                val groupId = layerGroup.elementId!!
+                val layerBtnId = layerBtn.elementId!!
+                val baseBtnId = baseBtn.elementId!!
+
+                // Open the group's inspector page and click the real child-selection button
+                val page = layerGroup.getInfoPage()
+                superPagesController.openNewPage(page)
+                val selectBtn = page.findViewById<View>(R.id.page_group_button_select_child_button)
+                assertNotNull(selectBtn)
+                assertTrue(selectBtn.performClick())
+
+                // Must be in Mode.Select with editingLayerId preserved and both controls visible
+                assertEquals(ElementController.Mode.Select, getMode())
+                assertEquals(layerA, contexts.editingLayerId)
+                assertTrue(isContextEditing())
+                assertEquals(View.VISIBLE, layerGroup.visibility)
+                assertEquals(View.VISIBLE, layerBtn.visibility)
+                assertEquals(View.VISIBLE, baseBtn.visibility)
+
+                // Actually tap both the layer-owned button and inherited base button in Mode.Select
+                fun tapElementInSelectMode(target: Element) {
+                    val t = SystemClock.uptimeMillis()
+                    val down = MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 10f, 10f, 0)
+                    val up = MotionEvent.obtain(t, t + 40L, MotionEvent.ACTION_UP, 10f, 10f, 0)
+                    try {
+                        assertTrue(target.onTouchEvent(down))
+                        assertTrue(target.onTouchEvent(up))
+                    } finally {
+                        down.recycle()
+                        up.recycle()
+                    }
+                }
+                tapElementInSelectMode(layerBtn)
+                tapElementInSelectMode(baseBtn)
+
+                // Return from pageNull to finish child selection and persist
+                superPagesController.pageNull.pageReturn()
+
+                assertEquals(ElementController.Mode.Edit, getMode())
+                assertEquals(layerA, contexts.editingLayerId)
+                assertEquals(listOf(layerBtnId, baseBtnId), layerGroup.getChildIds())
+
+                val persistedValue = db.queryElementAttribute(
+                    profile, groupId, Element.COLUMN_STRING_ELEMENT_VALUE
+                ) as? String
+                assertEquals("-1,$layerBtnId,$baseBtnId", persistedValue)
+
+                // Toggle group child visibility in runtime with layerA active
+                changeMode(ElementController.Mode.Normal)
+                contexts.toggle(layerA)
+                assertEquals(View.VISIBLE, layerGroup.visibility)
+                assertEquals(View.VISIBLE, layerBtn.visibility)
+                assertEquals(View.VISIBLE, baseBtn.visibility)
+
+                layerGroup.triggerAction()
+                assertTrue(layerGroup.areChildrenHidden())
+                assertTrue(layerBtn.groupHidden)
+                assertTrue(baseBtn.groupHidden)
+                assertEquals(View.INVISIBLE, layerBtn.visibility)
+                assertEquals(View.INVISIBLE, baseBtn.visibility)
+
+                layerGroup.triggerAction()
+                assertFalse(layerGroup.areChildrenHidden())
+                assertFalse(layerBtn.groupHidden)
+                assertFalse(baseBtn.groupHidden)
+                assertEquals(View.VISIBLE, layerBtn.visibility)
+                assertEquals(View.VISIBLE, baseBtn.visibility)
+            }
+        }
+    }
+
+    @SdkSuppress(minSdkVersion = 29)
+    @Test fun customLayerInheritanceEndToEnd() = editor { scenario, _, profile ->
+        var layerAId = ""
+        var layerBId = ""
+        var ownedAId = 0L
+        val layerKindDesc = context.getString(R.string.crown_ctx_layer_kind)
+
+        fun clickDialogAction(label: String, name: String? = null) {
+            instrumentation.waitForIdleSync()
+            instrumentation.runOnMainSync {
+                val root = WindowInspector.getGlobalWindowViews().last {
+                    it.isShown && it.context.packageName == context.packageName
+                }
+                if (name != null) root.allViews.filterIsInstance<EditText>().single().setText(name)
+                val target = root.allViews.firstOrNull {
+                    it.isShown && (it.contentDescription?.toString() == label || it.tag == label)
+                }
+                assertTrue("Missing dialog action $label", target?.performClick() == true)
+            }
+            instrumentation.waitForIdleSync()
+        }
+
+        scenario.onActivity { activity ->
+            val controller = activity.controller()
+            controller.setSelectedElement(controller.button(1))
+            val chips = arrayListOf<View>()
+            activity.window.decorView.findViewsWithText(chips, layerKindDesc, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+            assertTrue(chips.first { it.isShown }.performClick())
+        }
+        instrumentation.waitForIdleSync()
+
+        // Create parent layer A through the panel dialog, then child layer B inheriting from A.
+        clickPanelAction(context.getString(R.string.crown_ctx_panel_new_layer_desc))
+        clickDialogAction(context.getString(R.string.crown_ctx_dialog_create), "A")
+        clickPanelAction(context.getString(R.string.crown_ctx_panel_new_layer_desc))
+        clickDialogAction(context.getString(R.string.crown_ctx_dialog_parent_desc_fmt, "A"))
+        clickDialogAction(context.getString(R.string.crown_ctx_dialog_create), "B")
+        scenario.onActivity { activity ->
+            with(activity.controller()) {
+                val layers = contexts.model.sets.first().layers
+                val layerA = layers.single { it.name == "A" }
+                val layerB = layers.single { it.name == "B" }
+                layerAId = layerA.id
+                layerBId = layerB.id
+                assertEquals("", layerA.parentLayerId)
+                assertEquals(layerAId, layerB.parentLayerId)
+                assertEquals(layerBId, contexts.editingLayerId)
+            }
+        }
+
+        // In A add a layer-owned control and override base key 1.
+        clickPanelAction(context.getString(R.string.crown_ctx_panel_edit_layer_desc_fmt, "A"))
+        scenario.onActivity { activity ->
+            with(activity.controller()) {
+                assertEquals(layerAId, contexts.editingLayerId)
+                ownedAId = addElement(DigitalCommonButton.getInitialInfo().apply {
+                    put(Element.COLUMN_STRING_ELEMENT_TEXT, "A专属")
+                    put(slot, "k45")
+                    put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, 500)
+                    put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, 500)
+                }).elementId!!
+                setSelectedElement(button(1))
+                applyQuickKeyToSelected("k51", "A技能")
+                assertEquals(layerAId, contexts.model.ownerLayer(ownedAId))
+                assertEquals("k51", contexts.model.get(1L, contexts.setId, layerAId, slot)?.tag)
+            }
+        }
+
+        // In B, A's owned control is visible and locked as inherited; base key 1 inherits A's override.
+        clickPanelAction(context.getString(R.string.crown_ctx_panel_edit_layer_desc_fmt, "B"))
+        scenario.onActivity { activity ->
+            with(activity.controller()) {
+                assertEquals(layerBId, contexts.editingLayerId)
+                val ownedA = findElementById(ownedAId)!!
+                assertEquals(View.VISIBLE, ownedA.visibility)
+                assertTrue(layerEditPolicy.isInherited(ownedA))
+                assertFalse(layerEditPolicy.canEditGeometry(ownedA))
+                assertFalse(layerEditPolicy.canEditAppearance(ownedA))
+                assertEquals(CrownLayerEditPolicy.DeleteAction.HIDE_IN_LAYER, layerEditPolicy.deleteAction(ownedA))
+                assertEquals("k51", contexts.resolve(button(1), slot)?.tag)
+                assertEquals("k51", contexts.resolveForEditingLayer(button(1), slot)?.tag)
+            }
+        }
+
+        // Hide A's owned control in B: B hides it while A still shows it.
+        scenario.onActivity { activity ->
+            with(activity.controller()) {
+                deleteElementWithHistory(findElementById(ownedAId)!!)
+                assertTrue(contexts.model.isHiddenInLayer(ownedAId, layerBId))
+                assertEquals(View.INVISIBLE, findElementById(ownedAId)!!.visibility)
+            }
+        }
+        clickPanelAction(context.getString(R.string.crown_ctx_panel_edit_layer_desc_fmt, "A"))
+        scenario.onActivity { activity ->
+            with(activity.controller()) {
+                assertEquals(layerAId, contexts.editingLayerId)
+                assertEquals(View.VISIBLE, findElementById(ownedAId)!!.visibility)
+            }
+        }
+        // Back to B and restore the inherited control through the panel restore chip.
+        clickPanelAction(context.getString(R.string.crown_ctx_panel_edit_layer_desc_fmt, "B"))
+        clickHiddenBaseRestoreChip()
+        scenario.onActivity { activity ->
+            with(activity.controller()) {
+                assertEquals(View.VISIBLE, findElementById(ownedAId)!!.visibility)
+                assertFalse(contexts.model.isHiddenInLayer(ownedAId, layerBId))
+            }
+        }
+
+        // Override base key 1 in B as well, keeping A's override intact.
+        scenario.onActivity { activity ->
+            with(activity.controller()) {
+                setSelectedElement(button(1))
+                applyQuickKeyToSelected("k46", "B技能")
+                assertEquals("k51", contexts.model.get(1L, contexts.setId, layerAId, slot)?.tag)
+                assertEquals("k46", contexts.model.get(1L, contexts.setId, layerBId, slot)?.tag)
+                assertEquals("k46", contexts.resolveForEditingLayer(button(1), slot)?.tag)
+            }
+        }
+
+        // Runtime: with only B active, B's override is used.
+        clickPanelAction(context.getString(R.string.crown_ctx_panel_close_desc))
+        scenario.onActivity { activity ->
+            with(activity.controller()) {
+                enterPlaytest()
+                contexts.switchLayerExclusive(layerBId)
+                assertEquals(listOf(layerBId), contexts.activeLayers)
+                val down = button(1).event(MotionEvent.ACTION_DOWN)
+                assertKeys(46)
+                button(1).event(MotionEvent.ACTION_UP, down)
+                assertKeys()
+                exitPlaytest()
+            }
+        }
+
+        // Rename dialog reparents B back to Base Layer; verify persisted after reload.
+        scenario.onActivity { activity ->
+            val chips = arrayListOf<View>()
+            activity.window.decorView.findViewsWithText(chips, layerKindDesc, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+            assertTrue(chips.first { it.isShown }.performClick())
+        }
+        instrumentation.waitForIdleSync()
+        clickPanelAction(context.getString(R.string.crown_ctx_panel_edit_layer_desc_fmt, "B"))
+        clickPanelAction(context.getString(R.string.crown_ctx_panel_rename_desc))
+        clickDialogAction(context.getString(
+            R.string.crown_ctx_dialog_parent_desc_fmt,
+            context.getString(R.string.crown_ctx_base_layer)
+        ))
+        clickDialogAction(context.getString(R.string.crown_ctx_dialog_save))
+        scenario.onActivity { activity ->
+            with(activity.controller()) {
+                val layerB = contexts.model.sets.first().layers.single { it.id == layerBId }
+                assertEquals("", layerB.parentLayerId)
+                loadAllElement(profile)
+                val reloaded = contexts.model.sets.first().layers.single { it.id == layerBId }
+                assertEquals("", reloaded.parentLayerId)
+                assertEquals("B", reloaded.name)
+            }
         }
     }
 }

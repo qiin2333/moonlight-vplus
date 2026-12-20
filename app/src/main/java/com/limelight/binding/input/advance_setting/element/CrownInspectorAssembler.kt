@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.content.res.Resources
+import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Build
 import android.text.TextUtils
@@ -29,6 +30,7 @@ import androidx.core.content.ContextCompat
 import com.limelight.Game
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.ControllerManager
+import com.limelight.binding.input.advance_setting.superpage.CrownSectionTextView
 import com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
 import com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
 import com.limelight.binding.input.advance_setting.superpage.SuperPagesController
@@ -124,11 +126,11 @@ internal class CrownInspectorAssembler(
             setPadding(dp(12), dp(8), dp(12), dp(8))
         }
         card.addView(CrownContextPanelUi.text(
-            context, "当前按键层重写", 13f, textPrimary, true
+            context, context.getString(R.string.crown_ctx_inspector_title), 13f, textPrimary, true
         ))
         card.addView(
             CrownContextPanelUi.text(
-                context, "当前按键层：$layerName", 11.5f, accentColor, true
+                context, context.getString(R.string.crown_ctx_inspector_current_layer_fmt, layerName), 11.5f, accentColor, true
             ),
             LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
@@ -137,7 +139,7 @@ internal class CrownInspectorAssembler(
         card.addView(
             CrownContextPanelUi.text(
                 context,
-                "基础层继承按键：仅可重写本层键值与显示文本，位置与外观请切回基础层修改",
+                context.getString(R.string.crown_ctx_inspector_inherited_hint),
                 11.5f,
                 textSecondary
             ).apply { setLineSpacing(0f, 1.15f) },
@@ -167,8 +169,8 @@ internal class CrownInspectorAssembler(
                 gravity = Gravity.CENTER_VERTICAL
             }
             val keyButton = createLayerOverrideActionButton(
-                "改键值",
-                if (multiSlot) "$slotLabel · 改键值" else "改键值",
+                context.getString(R.string.crown_ctx_action_rebind),
+                if (multiSlot) context.getString(R.string.crown_ctx_action_rebind_slot_fmt, slotLabel) else context.getString(R.string.crown_ctx_action_rebind),
                 LayerOverrideButtonStyle.NORMAL
             ) {
                 elementController.openQuickKeyPicker(owner, slot) {
@@ -176,25 +178,25 @@ internal class CrownInspectorAssembler(
                 }
             }
             val labelButton = createLayerOverrideActionButton(
-                "改显示文本",
-                if (multiSlot) "$slotLabel · 改显示文本" else "改显示文本",
+                context.getString(R.string.crown_ctx_action_edit_label),
+                if (multiSlot) context.getString(R.string.crown_ctx_action_edit_label_slot_fmt, slotLabel) else context.getString(R.string.crown_ctx_action_edit_label),
                 LayerOverrideButtonStyle.NORMAL
             ) {
                 promptLayerOverrideLabel(page, owner, slot)
             }
             val disableButton = createLayerOverrideActionButton(
-                "禁用",
-                if (multiSlot) "$slotLabel · 禁用" else "禁用",
+                context.getString(R.string.crown_ctx_action_disable),
+                if (multiSlot) context.getString(R.string.crown_ctx_action_disable_slot_fmt, slotLabel) else context.getString(R.string.crown_ctx_action_disable),
                 LayerOverrideButtonStyle.DANGER
             ) {
-                saveLayerOverride(page, owner, slot, CrownOverride("null", "禁用"), "已在本层禁用")
+                saveLayerOverride(page, owner, slot, CrownOverride("null", context.getString(R.string.crown_ctx_action_disable)), context.getString(R.string.crown_ctx_toast_disabled_in_layer))
             }
             val inheritButton = createLayerOverrideActionButton(
-                "恢复继承",
-                if (multiSlot) "$slotLabel · 恢复继承" else "恢复继承",
+                context.getString(R.string.crown_ctx_action_restore_inherit),
+                if (multiSlot) context.getString(R.string.crown_ctx_action_restore_inherit_slot_fmt, slotLabel) else context.getString(R.string.crown_ctx_action_restore_inherit),
                 LayerOverrideButtonStyle.SECONDARY
             ) {
-                saveLayerOverride(page, owner, slot, null, "已恢复继承基础层")
+                saveLayerOverride(page, owner, slot, null, context.getString(R.string.crown_ctx_toast_restored_inherit))
             }
             actions.addView(keyButton, layerOverrideActionParams())
             actions.addView(labelButton, layerOverrideActionParams())
@@ -281,13 +283,13 @@ internal class CrownInspectorAssembler(
             layerOverride == null -> {
                 val inheritedLabel = effective?.let { elementController.contextOverrideLabel(it) }
                 if (inheritedLabel.isNullOrBlank()) {
-                    "本层状态：继承基础层"
+                    context.getString(R.string.crown_ctx_status_inherit)
                 } else {
-                    "本层状态：继承基础层（当前生效：$inheritedLabel）"
+                    context.getString(R.string.crown_ctx_status_inherit_fmt, inheritedLabel)
                 }
             }
-            layerOverride.tag == "null" -> "本层状态：已禁用（阻断下层）"
-            else -> "本层状态：已重写为 ${elementController.contextOverrideLabel(layerOverride)}"
+            layerOverride.tag == "null" -> context.getString(R.string.crown_ctx_status_disabled)
+            else -> context.getString(R.string.crown_ctx_status_overridden_fmt, elementController.contextOverrideLabel(layerOverride))
         }
     }
 
@@ -301,7 +303,7 @@ internal class CrownInspectorAssembler(
         val session = elementController.contexts
         val elementId = owner.elementId ?: return
         if (slot !in contextSlots(owner)) {
-            Toast.makeText(context, "控件或槽位已变化，请重新选择", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.crown_ctx_toast_slot_changed), Toast.LENGTH_SHORT).show()
             return
         }
         if (!elementController.layerEditPolicy.usesLayerBindingOverride(owner)) {
@@ -311,17 +313,17 @@ internal class CrownInspectorAssembler(
         val layerId = session.editingLayerId
         if (layerId.isEmpty()) return
         if (value != null && value.tag != "null" && !CrownContexts.supports(value.tag)) {
-            Toast.makeText(context, "不支持的动作：${value.label.ifBlank { value.tag }}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.crown_ctx_err_unsupported_action, value.label.ifBlank { value.tag }), Toast.LENGTH_SHORT).show()
             return
         }
         val next = try {
             session.model.bind(elementId, session.setId, layerId, slot, value)
         } catch (error: IllegalArgumentException) {
-            Toast.makeText(context, error.message ?: "无法保存该按键层重写", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, formatContextError(context, error), Toast.LENGTH_SHORT).show()
             return
         }
         if (!session.save(next)) {
-            Toast.makeText(context, "保存失败：仅编辑模式可修改按键层", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.crown_ctx_toast_edit_mode_only), Toast.LENGTH_SHORT).show()
             return
         }
         Toast.makeText(context, successText, Toast.LENGTH_SHORT).show()
@@ -350,7 +352,7 @@ internal class CrownInspectorAssembler(
         val fallback = existing ?: effective ?: original
         val tag = fallback?.tag?.takeIf { it.isNotBlank() }
         if (tag == null || !CrownContexts.supports(tag)) {
-            Toast.makeText(context, "请先为本层绑定按键，再修改显示文本", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.crown_ctx_toast_bind_before_label), Toast.LENGTH_SHORT).show()
             return
         }
         val initial = existing?.label?.trim()?.takeIf { it.isNotEmpty() && it != tag }
@@ -358,28 +360,28 @@ internal class CrownInspectorAssembler(
             ?: tag
         CrownContextPanelUi.showInputDialog(
             context = context,
-            title = "修改显示文本",
-            message = "仅修改该按键在当前按键层画布上显示的文字，不影响基础层原文本。",
-            hint = "输入显示文本（留空则恢复默认按键名）",
+            title = context.getString(R.string.crown_ctx_dialog_edit_label_title),
+            message = context.getString(R.string.crown_ctx_dialog_edit_label_msg),
+            hint = context.getString(R.string.crown_ctx_dialog_edit_label_hint),
             initial = initial,
             maxLength = 24,
-            confirmLabel = "保存"
+            confirmLabel = context.getString(R.string.crown_ctx_dialog_save)
         ) { raw ->
             val liveOwner = elementController.elements.firstOrNull { it.elementId == elementId }
-                ?: return@showInputDialog "控件已不存在"
+                ?: return@showInputDialog context.getString(R.string.crown_ctx_err_control_missing)
             val liveSession = elementController.contexts
             if (liveSession.setId != setId || liveSession.editingLayerId != layerId) {
-                return@showInputDialog "当前按键层已切换，请重新打开"
+                return@showInputDialog context.getString(R.string.crown_ctx_err_layer_switched)
             }
             if (!elementController.layerEditPolicy.usesLayerBindingOverride(liveOwner) || slot !in contextSlots(liveOwner)) {
-                return@showInputDialog "控件或槽位已变化，请重新选择"
+                return@showInputDialog context.getString(R.string.crown_ctx_toast_slot_changed)
             }
             val liveExisting = liveSession.model.get(elementId, setId, layerId, slot)
             val liveEffective = liveSession.resolveForEditingLayer(liveOwner, slot)
             val liveTag = liveExisting?.tag ?: liveEffective?.tag ?: tag
-            if (!CrownContexts.supports(liveTag)) return@showInputDialog "不支持的动作"
+            if (!CrownContexts.supports(liveTag)) return@showInputDialog context.getString(R.string.crown_ctx_err_unsupported_action_generic)
             val trimmed = raw.trim()
-            if (trimmed.any { it.isISOControl() }) return@showInputDialog "显示文本不能包含控制字符"
+            if (trimmed.any { it.isISOControl() }) return@showInputDialog context.getString(R.string.crown_ctx_err_label_control_chars)
             val nextLabel = trimmed.ifEmpty {
                 runCatching { elementController.contextKeyName(liveTag) }
                     .getOrDefault(liveTag).ifBlank { liveTag }
@@ -387,12 +389,12 @@ internal class CrownInspectorAssembler(
             val next = try {
                 liveSession.model.bind(elementId, setId, layerId, slot, CrownOverride(liveTag, nextLabel))
             } catch (error: IllegalArgumentException) {
-                return@showInputDialog error.message ?: "无法保存该显示文本"
+                return@showInputDialog formatContextError(context, error)
             }
             if (!liveSession.save(next)) {
-                return@showInputDialog "保存失败：仅编辑模式可修改按键层"
+                return@showInputDialog context.getString(R.string.crown_ctx_toast_edit_mode_only)
             }
-            Toast.makeText(context, "已更新显示文本：$nextLabel", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(R.string.crown_ctx_toast_label_updated_fmt, nextLabel), Toast.LENGTH_SHORT).show()
             syncLayerOverrideLock(page, owner)
             null
         }
@@ -1011,7 +1013,7 @@ internal class CrownInspectorAssembler(
                 isGroupOwner -> context.getString(R.string.crown_inspector_delete_group_only)
                 else -> deleteButton.text ?: context.getString(R.string.crown_ctx_delete)
             }
-            val deleteLabel = if (hideInLayer) "在本层隐藏" else originalDeleteLabel
+            val deleteLabel = if (hideInLayer) context.getString(R.string.crown_ctx_hide_in_layer) else originalDeleteLabel
             val deleteAction = createCrownTextActionButton(deleteLabel, false) {
                 deleteInspectorElement(page)
             }.apply {
@@ -1066,7 +1068,7 @@ internal class CrownInspectorAssembler(
             val labelView = (action as? ViewGroup)?.getChildAt(0) as? TextView ?: return@let
             val originalLabel = action.getTag(TAG_ACTION_ORIGINAL_LABEL) as? CharSequence
                 ?: context.getString(R.string.crown_ctx_delete)
-            labelView.text = if (hideInLayer) "在本层隐藏" else originalLabel
+            labelView.text = if (hideInLayer) context.getString(R.string.crown_ctx_hide_in_layer) else originalLabel
             labelView.setTextColor(ContextCompat.getColor(context, R.color.app_action_sheet_danger))
         }
     }
@@ -1127,7 +1129,7 @@ internal class CrownInspectorAssembler(
         val deleteDescription: CharSequence = if (owner != null &&
             elementController.layerEditPolicy.deleteAction(owner) == CrownLayerEditPolicy.DeleteAction.HIDE_IN_LAYER
         ) {
-            "在本层隐藏"
+            context.getString(R.string.crown_ctx_hide_in_layer)
         } else if (originalDelete.contentDescription != null) {
             originalDelete.contentDescription
         } else {
@@ -1358,6 +1360,16 @@ internal class CrownInspectorAssembler(
             val editText = view as EditText
             editText.setTextColor(context.resources.getColor(R.color.crown_text_primary))
             editText.setHintTextColor(context.resources.getColor(R.color.crown_text_secondary))
+        } else if (view is TextView && view !is CrownSectionTextView && !isNightMode()) {
+            val c = view.currentTextColor
+            if (Color.red(c) >= 210 && Color.green(c) >= 210 && Color.blue(c) >= 210) {
+                val targetColor = if (view.alpha < 0.9f || view.textSize <= dp(13)) {
+                    R.color.crown_text_secondary
+                } else {
+                    R.color.crown_text_primary
+                }
+                view.setTextColor(ContextCompat.getColor(context, targetColor))
+            }
         }
 
         if (view is ViewGroup) {

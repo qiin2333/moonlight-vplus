@@ -624,6 +624,134 @@ class CrownInspectorPersistenceTest {
         }
     }
 
+    @Test
+    fun simplifyPerformanceInspectorShowsMultilineTemplateReadableTextAndPersistsBorderColor() {
+        val perfId = newElementId()
+        val expectedBorderColor = 0xCC33AAFF.toInt()
+        withEditor(
+            seed = { db, profileId ->
+                insertElement(db, profileId, perfId, SimplifyPerformance.getInitialInfo()) {
+                    put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, 360)
+                    put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, 220)
+                }
+            }
+        ) { scenario, db, profile ->
+            val page = openInspector(scenario, perfId)
+            scenario.onActivity { activity ->
+                val density = activity.resources.displayMetrics.density
+                val edit = page.findViewById<EditText>(R.id.page_simplify_performance_text)
+                assertNotNull("Template EditText must exist", edit)
+                assertTrue("Template EditText must allow multiline editing", edit.maxLines >= 8)
+                assertTrue(
+                    "Template EditText must have sufficient height to avoid 2-line clipping",
+                    edit.minHeight >= (100f * density).toInt()
+                )
+                assertNotNull(
+                    "Border color picker row must exist",
+                    page.findViewById<View>(R.id.page_simplify_performance_border_color)
+                )
+
+                val nightMask = activity.resources.configuration.uiMode and
+                    android.content.res.Configuration.UI_MODE_NIGHT_MASK
+                if (nightMask != android.content.res.Configuration.UI_MODE_NIGHT_YES) {
+                    val whiteHelpTexts = views(page).filterIsInstance<TextView>().filter { tv ->
+                        tv.isShown && tv.text.isNotBlank() && tv !is Button &&
+                            (tv.currentTextColor and 0x00FFFFFF) == 0x00FFFFFF &&
+                            android.graphics.Color.alpha(tv.currentTextColor) > 200
+                    }
+                    assertTrue(
+                        "Light-mode inspector must not leave white-on-white TextViews: ${whiteHelpTexts.map { it.text }}",
+                        whiteHelpTexts.isEmpty()
+                    )
+                }
+
+                val ctrl = controller(activity)
+                val perf = requireNotNull(ctrl.findElementById(perfId)) as SimplifyPerformance
+                val style = requireNotNull(perf.getCrownStyle())
+                perf.applyCrownStyle(style.copy(normalColor = expectedBorderColor))
+                perf.save()
+                assertEquals(expectedBorderColor, perf.getCrownStyle()?.normalColor)
+            }
+            instrumentation.waitForIdleSync()
+            val savedBorder = (db.queryElementAttribute(
+                profile, perfId, Element.COLUMN_INT_ELEMENT_PRESSED_COLOR
+            ) as Number).toInt()
+            assertEquals("Border color must persist to COLUMN_INT_ELEMENT_PRESSED_COLOR", expectedBorderColor, savedBorder)
+        }
+    }
+
+    @Test
+    fun groupButtonQuickToolbarDeleteDialogRestoresHiddenChildAndSupportsWithChildren() {
+        val keepId = newElementId()
+        val childId = newElementId()
+        val groupId = newElementId()
+        withEditor(
+            seed = { db, profileId ->
+                insertElement(db, profileId, keepId, DigitalCommonButton.getInitialInfo()) {
+                    put(Element.COLUMN_STRING_ELEMENT_TEXT, "KEEP")
+                    put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, 700)
+                }
+                insertElement(db, profileId, childId, DigitalCommonButton.getInitialInfo()) {
+                    put(Element.COLUMN_STRING_ELEMENT_TEXT, "HID")
+                    put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, 360)
+                }
+                insertElement(db, profileId, groupId, GroupButton.getInitialInfo()) {
+                    put(Element.COLUMN_STRING_ELEMENT_TEXT, "GRP")
+                    put(Element.COLUMN_STRING_ELEMENT_VALUE, "-1,$childId")
+                }
+            }
+        ) { scenario, _, _ ->
+            lateinit var onlyGroupLabel: String
+            lateinit var withChildrenLabel: String
+            scenario.onActivity { activity ->
+                val ctrl = controller(activity)
+                val group = requireNotNull(ctrl.findElementById(groupId)) as GroupButton
+                val child = requireNotNull(ctrl.findElementById(childId))
+                child.setGroupHidden(true)
+                assertEquals(View.INVISIBLE, child.visibility)
+
+                onlyGroupLabel = activity.getString(R.string.crown_group_delete_only_group)
+                withChildrenLabel = activity.getString(R.string.crown_group_delete_with_children, 1)
+                ctrl.setSelectedElement(group)
+                val deleteLabel = activity.getString(R.string.crown_ctx_delete)
+                val quickDelete = views(activity.window.decorView).filterIsInstance<TextView>()
+                    .firstOrNull { it.isShown && it.text.toString() == deleteLabel }
+                    ?: throw AssertionError("Quick toolbar delete button not found")
+                click(quickDelete)
+            }
+            instrumentation.waitForIdleSync()
+            clickNodeByText(onlyGroupLabel)
+            instrumentation.waitForIdleSync()
+
+            scenario.onActivity { activity ->
+                val ctrl = controller(activity)
+                assertNull("Only-group choice removes the group", ctrl.findElementById(groupId))
+                val survivingChild = requireNotNull(ctrl.findElementById(childId))
+                assertEquals("Hidden child must be restored to VISIBLE when group is deleted",
+                    View.VISIBLE, survivingChild.visibility)
+                assertTrue(ctrl.canUndo())
+                ctrl.undo()
+                val restoredGroup = requireNotNull(ctrl.findElementById(groupId)) as GroupButton
+                ctrl.setSelectedElement(restoredGroup)
+                val deleteLabel = activity.getString(R.string.crown_ctx_delete)
+                val quickDelete = views(activity.window.decorView).filterIsInstance<TextView>()
+                    .firstOrNull { it.isShown && it.text.toString() == deleteLabel }
+                    ?: throw AssertionError("Quick toolbar delete button not found after undo")
+                click(quickDelete)
+            }
+            instrumentation.waitForIdleSync()
+            clickNodeByText(withChildrenLabel)
+            instrumentation.waitForIdleSync()
+
+            scenario.onActivity { activity ->
+                val ctrl = controller(activity)
+                assertNull("With-children choice removes the group", ctrl.findElementById(groupId))
+                assertNull("With-children choice removes its child", ctrl.findElementById(childId))
+                assertNotNull("Unrelated element must remain", ctrl.findElementById(keepId))
+            }
+        }
+    }
+
     private data class GroupFixture(
         val unrelatedId: Long,
         val groupId: Long,

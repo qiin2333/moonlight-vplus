@@ -129,4 +129,52 @@ class CrownGroupGraphTest {
         }
         return false
     }
+
+    @Test
+    fun childrenToRestoreOnGroupDelete_restoresExclusiveChildrenAndKeepsSharedHidden() {
+        val restored = CrownGroupGraph.childrenToRestoreOnGroupDelete(
+            deletedGroupId = 100L,
+            directChildIds = listOf(1L, 2L, 3L),
+            remainingHiddenGroupChildSets = listOf(listOf(2L, 9L))
+        )
+        assertEquals(setOf(1L, 3L), restored)
+    }
+
+    @Test
+    fun childrenToRestoreOnGroupDelete_ignoresSelfReferenceAndHandlesEmpty() {
+        val restored = CrownGroupGraph.childrenToRestoreOnGroupDelete(
+            deletedGroupId = 100L,
+            directChildIds = listOf(100L, 5L),
+            remainingHiddenGroupChildSets = emptyList()
+        )
+        assertEquals(setOf(5L), restored)
+        assertEquals(
+            emptySet<Long>(),
+            CrownGroupGraph.childrenToRestoreOnGroupDelete(100L, emptyList(), listOf(listOf(1L)))
+        )
+    }
+
+    @Test
+    fun childrenToRestoreOnGroupDelete_undoRestoresSymmetricHiddenState() {
+        val groupAChildren = listOf(1L, 2L)
+        val groupBChildren = listOf(2L, 3L)
+
+        // Before delete: both A and B are hidden -> {1, 2, 3} hidden
+        val hiddenBeforeDelete = (groupAChildren + groupBChildren).toSet()
+        assertEquals(setOf(1L, 2L, 3L), hiddenBeforeDelete)
+
+        // Delete A only: child 1 is restored, child 2 stays hidden because of B
+        val restoredOnDelete = CrownGroupGraph.childrenToRestoreOnGroupDelete(
+            deletedGroupId = 10L,
+            directChildIds = groupAChildren,
+            remainingHiddenGroupChildSets = listOf(groupBChildren)
+        )
+        assertEquals(setOf(1L), restoredOnDelete)
+        val hiddenAfterDelete = hiddenBeforeDelete - restoredOnDelete
+        assertEquals(setOf(2L, 3L), hiddenAfterDelete)
+
+        // Undo restores group A in hidden state -> {1, 2, 3} hidden again
+        val hiddenAfterUndo = (groupAChildren + groupBChildren).toSet()
+        assertEquals(hiddenBeforeDelete, hiddenAfterUndo)
+    }
 }

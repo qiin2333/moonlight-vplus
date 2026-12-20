@@ -250,7 +250,7 @@ object CrownUnifiedActionPickerData {
         Tab.MACRO -> ActionItem("macro_new", "", R.string.crown_picker_tab_macro, "Macro", Group.MACRO)
         Tab.MOUSE -> mouseItems.first { it.tag == "m1" }
         Tab.SYSTEM -> emptyItem
-        Tab.LAYER -> ActionItem("layer", "", null, "按键层", Group.SYSTEM)
+        Tab.LAYER -> ActionItem("layer", "", R.string.crown_ctx_layer_kind, "Layer", Group.SYSTEM)
     }
 
     fun findByTag(tag: String?, allowMacro: Boolean = true): ActionItem? {

@@ -14,7 +14,20 @@ import java.math.BigDecimal
 import java.util.Collections
 import java.util.IdentityHashMap
 
-internal data class CrownLayer(val id: String, val name: String)
+internal class CrownContextValidationException(
+    val code: Code,
+    val arg: String? = null,
+    val limit: Int? = null,
+    message: String
+) : IllegalArgumentException(message) {
+    enum class Code {
+        LAYER_NOT_FOUND, LAYER_CYCLE, UNSUPPORTED_SLOT, UNSUPPORTED_ACTION, LABEL_TOO_LONG,
+        REF_LAYER_NOT_FOUND, MAX_LAYERS_EXCEEDED, LAYER_NAME_EXISTS, JSON_TOO_LONG,
+        SET_NOT_FOUND, NAME_EMPTY, NAME_TOO_LONG, NAME_CONTROL_CHARS
+    }
+}
+
+internal data class CrownLayer(val id: String, val name: String, val parentLayerId: String = "")
 
 /**
  * LEGACY COMPATIBILITY BOUNDARY:
@@ -35,10 +48,11 @@ internal data class CrownOverride(val tag: String, val label: String) {
 
 internal data class CrownElementLayerMeta(
     val ownerLayer: String = "",
-    val hiddenLayers: Set<String> = emptySet()
+    val hiddenLayers: Set<String> = emptySet(),
+    val shownLayers: Set<String> = emptySet()
 ) {
     val isEmpty: Boolean
-        get() = ownerLayer.isEmpty() && hiddenLayers.isEmpty()
+        get() = ownerLayer.isEmpty() && hiddenLayers.isEmpty() && shownLayers.isEmpty()
 }
 
 internal data class CrownLayerAction(val prefix: String, val layerId: String, val keyTag: String?)
@@ -64,10 +78,51 @@ internal data class CrownContexts(
         for (index in active.indices.reversed()) {
             val layerId = active[index]
             if (layerId.isEmpty() || set.layers.none { it.id == layerId }) continue
-            val found = elementOverrides[keyOf(setId, layerId, slot)]
-            if (found != null) return found
+            for (candidate in ancestryChain(setId, layerId).reversed()) {
+                val found = elementOverrides[keyOf(setId, candidate, slot)]
+                if (found != null) return found
+            }
         }
         return elementOverrides[keyOf(setId, "", slot)]
+    }
+
+    fun ancestryChain(setId: String, layerId: String): List<String> {
+        if (layerId.isEmpty()) return emptyList()
+        val set = sets.firstOrNull { it.id == setId } ?: return emptyList()
+        val byId = set.layers.associateBy { it.id }
+        if (layerId !in byId) return emptyList()
+        val chain = ArrayList<String>()
+        val visited = HashSet<String>()
+        var current = layerId
+        while (current.isNotEmpty()) {
+            if (!visited.add(current)) break
+            val layer = byId[current] ?: break
+            chain.add(current)
+            current = layer.parentLayerId
+        }
+        chain.reverse()
+        return chain
+    }
+
+    fun ancestorsOf(setId: String, layerId: String): Set<String> =
+        ancestryChain(setId, layerId).dropLast(1).toSet()
+
+    fun descendantsOf(setId: String, layerId: String): Set<String> {
+        if (layerId.isEmpty()) return emptySet()
+        val set = sets.firstOrNull { it.id == setId } ?: return emptySet()
+        val result = LinkedHashSet<String>()
+        for (layer in set.layers) {
+            if (layer.id != layerId && layerId in ancestorsOf(setId, layer.id)) {
+                result.add(layer.id)
+            }
+        }
+        return result
+    }
+
+    fun isInheritedInLayer(elementId: Long, setId: String, layerId: String): Boolean {
+        if (layerId.isEmpty()) return false
+        val owner = ownerLayer(elementId)
+        return owner.isEmpty() || owner in ancestorsOf(setId, layerId)
     }
 
     fun ownerLayer(elementId: Long): String = elementMeta[elementId]?.ownerLayer ?: ""
@@ -75,7 +130,7 @@ internal data class CrownContexts(
     fun setOwnerLayer(elementId: Long, setId: String, layerId: String): CrownContexts {
         val set = requireSet(setId)
         if (layerId.isNotEmpty() && set.layers.none { it.id == layerId }) {
-            throw IllegalArgumentException("按键层不存在")
+            throw CrownContextValidationException(CrownContextValidationException.Code.LAYER_NOT_FOUND, message = "按键层不存在")
         }
         return updateMeta(elementId) { it.copy(ownerLayer = layerId) }
     }
@@ -91,25 +146,63 @@ internal data class CrownContexts(
     ): CrownContexts {
         val set = requireSet(setId)
         if (layerId.isEmpty() || set.layers.none { it.id == layerId }) {
-            throw IllegalArgumentException("按键层不存在")
+            throw CrownContextValidationException(CrownContextValidationException.Code.LAYER_NOT_FOUND, message = "按键层不存在")
+        }
+        if (hidden) {
+            return updateMeta(elementId) { meta ->
+                meta.copy(
+                    hiddenLayers = meta.hiddenLayers + layerId,
+                    shownLayers = meta.shownLayers - layerId
+                )
+            }
         }
         return updateMeta(elementId) { meta ->
-            val updatedHidden = if (hidden) meta.hiddenLayers + layerId else meta.hiddenLayers - layerId
-            meta.copy(hiddenLayers = updatedHidden)
+            val cleared = meta.copy(
+                hiddenLayers = meta.hiddenLayers - layerId,
+                shownLayers = meta.shownLayers - layerId
+            )
+            val probe = copy(elementMeta = elementMeta + (elementId to cleared))
+            if (!probe.resolveVisibility(elementId, setId, listOf(layerId)) &&
+                probe.isInheritedInLayer(elementId, setId, layerId)
+            ) {
+                cleared.copy(shownLayers = cleared.shownLayers + layerId)
+            } else {
+                cleared
+            }
         }
     }
 
     fun resolveVisibility(elementId: Long, setId: String, active: List<String>): Boolean {
         val meta = elementMeta[elementId] ?: return true
-        if (meta.ownerLayer.isNotEmpty()) return meta.ownerLayer in active
-        if (meta.hiddenLayers.isEmpty()) return true
-        val set = sets.firstOrNull { it.id == setId } ?: return true
+        val set = sets.firstOrNull { it.id == setId }
+        if (meta.ownerLayer.isEmpty()) {
+            if (set == null) return true
+            for (index in active.indices.reversed()) {
+                val layerId = active[index]
+                if (layerId.isEmpty() || set.layers.none { it.id == layerId }) continue
+                for (ancestorId in ancestryChain(setId, layerId).reversed()) {
+                    if (ancestorId in meta.shownLayers) return true
+                    if (ancestorId in meta.hiddenLayers) return false
+                }
+            }
+            return true
+        }
+        if (set == null) return false
+        var hasMatchingActive = false
         for (index in active.indices.reversed()) {
             val layerId = active[index]
             if (layerId.isEmpty() || set.layers.none { it.id == layerId }) continue
-            return layerId !in meta.hiddenLayers
+            val chain = ancestryChain(setId, layerId)
+            val ownerIndex = chain.indexOf(meta.ownerLayer)
+            if (ownerIndex < 0) continue
+            hasMatchingActive = true
+            for (chainIndex in chain.lastIndex downTo ownerIndex) {
+                val ancestorId = chain[chainIndex]
+                if (ancestorId in meta.shownLayers) return true
+                if (ancestorId in meta.hiddenLayers) return false
+            }
         }
-        return true
+        return hasMatchingActive
     }
 
     fun elementsOwnedByLayer(layerId: String): Set<Long> {
@@ -144,17 +237,17 @@ internal data class CrownContexts(
     ): CrownContexts {
         val set = requireSet(setId)
         if (layerId.isNotEmpty() && set.layers.none { it.id == layerId }) {
-            throw IllegalArgumentException("按键层不存在")
+            throw CrownContextValidationException(CrownContextValidationException.Code.LAYER_NOT_FOUND, message = "按键层不存在")
         }
-        if (!isSupportedSlot(slot)) throw IllegalArgumentException("不支持的按键槽位")
+        if (!isSupportedSlot(slot)) throw CrownContextValidationException(CrownContextValidationException.Code.UNSUPPORTED_SLOT, message = "不支持的按键槽位")
         if (value != null) {
-            if (!supports(value.tag)) throw IllegalArgumentException("不支持的动作：${value.tag}")
+            if (!supports(value.tag)) throw CrownContextValidationException(CrownContextValidationException.Code.UNSUPPORTED_ACTION, arg = value.tag, message = "不支持的动作：${value.tag}")
             if (value.label.length > MAX_LABEL_LENGTH) {
-                throw IllegalArgumentException("动作标签不能超过 $MAX_LABEL_LENGTH 个字符")
+                throw CrownContextValidationException(CrownContextValidationException.Code.LABEL_TOO_LONG, limit = MAX_LABEL_LENGTH, message = "动作标签不能超过 $MAX_LABEL_LENGTH 个字符")
             }
             val setById = sets.associateBy { it.id }
             if (!supportsTagReferences(value.tag, setId, setById)) {
-                throw IllegalArgumentException("引用的按键层不存在")
+                throw CrownContextValidationException(CrownContextValidationException.Code.REF_LAYER_NOT_FOUND, message = "引用的按键层不存在")
             }
         }
         val existingElement = overrides[elementId].orEmpty()
@@ -167,26 +260,48 @@ internal data class CrownContexts(
         return copy(overrides = updatedOverrides)
     }
 
-    fun addLayer(setId: String, name: String): CrownContexts {
+    fun addLayer(setId: String, name: String, parentLayerId: String = ""): CrownContexts {
         val set = requireSet(setId)
+        if (parentLayerId.isNotEmpty() && set.layers.none { it.id == parentLayerId }) {
+            throw CrownContextValidationException(CrownContextValidationException.Code.LAYER_NOT_FOUND, message = "按键层不存在")
+        }
         val normalizedName = validateName(name, "按键层")
         if (set.layers.size >= MAX_LAYERS) {
-            throw IllegalArgumentException("最多只能有 $MAX_LAYERS 个按键层")
+            throw CrownContextValidationException(CrownContextValidationException.Code.MAX_LAYERS_EXCEEDED, limit = MAX_LAYERS, message = "最多只能有 $MAX_LAYERS 个按键层")
         }
-        if (set.layers.any { it.name == normalizedName }) throw IllegalArgumentException("按键层名称已存在")
+        if (set.layers.any { it.name == normalizedName }) throw CrownContextValidationException(CrownContextValidationException.Code.LAYER_NAME_EXISTS, message = "按键层名称已存在")
         val id = nextId("layer-", set.layers.map { it.id }.toSet())
-        val layer = CrownLayer(id, normalizedName)
+        val layer = CrownLayer(id, normalizedName, parentLayerId)
         return copy(sets = sets.map {
             if (it.id == setId) it.copy(layers = it.layers + layer) else it
         })
     }
 
+    fun setLayerParent(setId: String, id: String, parentLayerId: String): CrownContexts {
+        val set = requireSet(setId)
+        if (set.layers.none { it.id == id }) {
+            throw CrownContextValidationException(CrownContextValidationException.Code.LAYER_NOT_FOUND, message = "按键层不存在")
+        }
+        if (parentLayerId.isNotEmpty() && set.layers.none { it.id == parentLayerId }) {
+            throw CrownContextValidationException(CrownContextValidationException.Code.LAYER_NOT_FOUND, message = "按键层不存在")
+        }
+        if (parentLayerId == id || (parentLayerId.isNotEmpty() && id in ancestryChain(setId, parentLayerId))) {
+            throw CrownContextValidationException(CrownContextValidationException.Code.LAYER_CYCLE, message = "不能循环继承按键层")
+        }
+        return copy(sets = sets.map { candidate ->
+            if (candidate.id != setId) candidate
+            else candidate.copy(layers = candidate.layers.map { layer ->
+                if (layer.id == id) layer.copy(parentLayerId = parentLayerId) else layer
+            })
+        })
+    }
+
     fun renameLayer(setId: String, id: String, name: String): CrownContexts {
         val set = requireSet(setId)
-        if (set.layers.none { it.id == id }) throw IllegalArgumentException("按键层不存在")
+        if (set.layers.none { it.id == id }) throw CrownContextValidationException(CrownContextValidationException.Code.LAYER_NOT_FOUND, message = "按键层不存在")
         val normalizedName = validateName(name, "按键层")
         if (set.layers.any { it.id != id && it.name == normalizedName }) {
-            throw IllegalArgumentException("按键层名称已存在")
+            throw CrownContextValidationException(CrownContextValidationException.Code.LAYER_NAME_EXISTS, message = "按键层名称已存在")
         }
         return copy(sets = sets.map { candidate ->
             if (candidate.id != setId) candidate
@@ -198,9 +313,14 @@ internal data class CrownContexts(
 
     fun deleteLayer(setId: String, id: String): CrownContexts {
         val set = requireSet(setId)
-        if (set.layers.none { it.id == id }) throw IllegalArgumentException("按键层不存在")
-        val updatedSets = sets.map {
-            if (it.id == setId) it.copy(layers = it.layers.filterNot { layer -> layer.id == id }) else it
+        val deletedLayer = set.layers.firstOrNull { it.id == id }
+            ?: throw CrownContextValidationException(CrownContextValidationException.Code.LAYER_NOT_FOUND, message = "按键层不存在")
+        val deletedParentId = deletedLayer.parentLayerId
+        val updatedSets = sets.map { candidate ->
+            if (candidate.id != setId) candidate
+            else candidate.copy(layers = candidate.layers.filterNot { layer -> layer.id == id }.map { layer ->
+                if (layer.parentLayerId == id) layer.copy(parentLayerId = deletedParentId) else layer
+            })
         }
         val setById = updatedSets.associateBy { it.id }
         val updatedOverrides = cleanOverrides(setById) { parts, value ->
@@ -214,7 +334,8 @@ internal data class CrownContexts(
         for ((elementId, meta) in elementMeta) {
             val next = meta.copy(
                 ownerLayer = if (meta.ownerLayer == id) "" else meta.ownerLayer,
-                hiddenLayers = if (id in meta.hiddenLayers) meta.hiddenLayers - id else meta.hiddenLayers
+                hiddenLayers = if (id in meta.hiddenLayers) meta.hiddenLayers - id else meta.hiddenLayers,
+                shownLayers = if (id in meta.shownLayers) meta.shownLayers - id else meta.shownLayers
             )
             if (!next.isEmpty) updatedMeta[elementId] = next
         }
@@ -235,6 +356,9 @@ internal data class CrownContexts(
                 val layerJson = JsonObject()
                 layerJson.addProperty("id", layer.id)
                 layerJson.addProperty("name", layer.name)
+                if (layer.parentLayerId.isNotEmpty() && set.layers.any { it.id == layer.parentLayerId }) {
+                    layerJson.addProperty("parentLayerId", layer.parentLayerId)
+                }
                 layersJson.add(layerJson)
             }
             setJson.add("layers", layersJson)
@@ -270,8 +394,14 @@ internal data class CrownContexts(
                 for (layerId in hiddenLayers) hiddenJson.add(layerId)
                 root.add("hiddenLayers", hiddenJson)
             }
+            val shownLayers = meta.shownLayers.filter { it in validLayerIds }.sorted()
+            if (shownLayers.isNotEmpty()) {
+                val shownJson = JsonArray()
+                for (layerId in shownLayers) shownJson.add(layerId)
+                root.add("shownLayers", shownJson)
+            }
         }
-        return GSON.toJson(root).also { require(it.length <= MAX_JSON_LENGTH) { "此控件的按键层数据过大" } }
+        return GSON.toJson(root).also { if (it.length > MAX_JSON_LENGTH) throw CrownContextValidationException(CrownContextValidationException.Code.JSON_TOO_LONG, message = "此控件的按键层数据过大") }
     }
 
     companion object {
@@ -349,7 +479,9 @@ internal data class CrownContexts(
             val chosenSets = parsedRows.maxWithOrNull(
                 compareBy<Pair<Long, ParsedPayload>> { it.second.sets.size }
                     .thenBy { it.second.sets.sumOf { set -> set.layers.size } }
-            )?.second?.sets ?: return CrownContexts()
+            )?.second?.sets?.map { set ->
+                set.copy(layers = sanitizeLayerParents(set.layers))
+            } ?: return CrownContexts()
             val setById = chosenSets.associateBy { it.id }
             val knownLayerIds = HashSet<String>()
             for (set in chosenSets) {
@@ -372,8 +504,12 @@ internal data class CrownContexts(
                 for (layerId in payload.hiddenLayers) {
                     if (layerId in knownLayerIds) hidden.add(layerId)
                 }
-                if (owner.isNotEmpty() || hidden.isNotEmpty()) {
-                    decodedMeta[elementId] = CrownElementLayerMeta(owner, hidden)
+                val shown = LinkedHashSet<String>()
+                for (layerId in payload.shownLayers) {
+                    if (layerId in knownLayerIds) shown.add(layerId)
+                }
+                if (owner.isNotEmpty() || hidden.isNotEmpty() || shown.isNotEmpty()) {
+                    decodedMeta[elementId] = CrownElementLayerMeta(owner, hidden, shown)
                 }
             }
             return CrownContexts(chosenSets, decodedOverrides, decodedMeta)
@@ -391,7 +527,7 @@ internal data class CrownContexts(
     }
 
     private fun requireSet(id: String): CrownSet =
-        sets.firstOrNull { it.id == id } ?: throw IllegalArgumentException("基础层配置不存在")
+        sets.firstOrNull { it.id == id } ?: throw CrownContextValidationException(CrownContextValidationException.Code.SET_NOT_FOUND, message = "基础层配置不存在")
 
     private fun cleanOverrides(
         setById: Map<String, CrownSet>,
@@ -444,11 +580,16 @@ internal class CrownLayerStack {
         }
     }
 
-    fun toggle(id: String) {
+    fun toggle(id: String, descendants: Set<String> = emptySet()) {
         if (id.isEmpty()) return
-        if (id in locked) {
+        val activeDescendants = descendants.filter { it in locked }
+        if (id in locked || activeDescendants.isNotEmpty()) {
             locked.remove(id)
             if (id !in owners) order.remove(id)
+            for (childId in activeDescendants) {
+                locked.remove(childId)
+                if (childId !in owners) order.remove(childId)
+            }
         } else {
             locked.add(id)
             if (id !in order) order.add(id)
@@ -478,7 +619,7 @@ internal class CrownLayerStack {
     }
 }
 
-private const val MAX_LABEL_LENGTH = 256
+const val MAX_LABEL_LENGTH = 256
 private const val MAX_JSON_LENGTH = 1_048_576
 private const val MAX_JSON_DEPTH = 16
 
@@ -494,8 +635,56 @@ private data class ParsedPayload(
     val sets: List<CrownSet>,
     val overrides: List<RawOverride>,
     val ownerLayer: String = "",
-    val hiddenLayers: Set<String> = emptySet()
+    val hiddenLayers: Set<String> = emptySet(),
+    val shownLayers: Set<String> = emptySet()
 )
+
+private fun sanitizeLayerParents(layers: List<CrownLayer>): List<CrownLayer> {
+    if (layers.isEmpty()) return layers
+    val knownIds = layers.mapTo(HashSet()) { it.id }
+    var current = layers.map { layer ->
+        val parent = layer.parentLayerId
+        if (parent.isNotEmpty() && (parent !in knownIds || parent == layer.id)) {
+            layer.copy(parentLayerId = "")
+        } else {
+            layer
+        }
+    }
+    var changed = true
+    while (changed) {
+        changed = false
+        val byId = current.associateBy { it.id }
+        current = current.map { layer ->
+            val parent = layer.parentLayerId
+            if (parent.isEmpty()) {
+                layer
+            } else {
+                var cursor = parent
+                val visited = HashSet<String>()
+                var cyclic = false
+                while (cursor.isNotEmpty()) {
+                    if (cursor == layer.id || !visited.add(cursor)) {
+                        cyclic = true
+                        break
+                    }
+                    val parentLayer = byId[cursor]
+                    if (parentLayer == null) {
+                        cyclic = true
+                        break
+                    }
+                    cursor = parentLayer.parentLayerId
+                }
+                if (cyclic) {
+                    changed = true
+                    layer.copy(parentLayerId = "")
+                } else {
+                    layer
+                }
+            }
+        }
+    }
+    return current
+}
 
 private fun keyOf(setId: String, layerId: String, slot: String): String = "$setId/$layerId/$slot"
 
@@ -514,12 +703,12 @@ private fun splitKey(key: String): Triple<String, String, String>? {
 
 private fun validateName(raw: String, kind: String): String {
     val trimmed = raw.trim()
-    if (trimmed.isEmpty()) throw IllegalArgumentException("${kind}名称不能为空")
+    if (trimmed.isEmpty()) throw CrownContextValidationException(CrownContextValidationException.Code.NAME_EMPTY, arg = kind, message = "${kind}名称不能为空")
     if (trimmed.length > CrownContexts.MAX_NAME_LENGTH) {
-        throw IllegalArgumentException("${kind}名称不能超过 ${CrownContexts.MAX_NAME_LENGTH} 个字符")
+        throw CrownContextValidationException(CrownContextValidationException.Code.NAME_TOO_LONG, arg = kind, limit = CrownContexts.MAX_NAME_LENGTH, message = "${kind}名称不能超过 ${CrownContexts.MAX_NAME_LENGTH} 个字符")
     }
     if (trimmed.any { it.isISOControl() }) {
-        throw IllegalArgumentException("${kind}名称不能包含控制字符")
+        throw CrownContextValidationException(CrownContextValidationException.Code.NAME_CONTROL_CHARS, arg = kind, message = "${kind}名称不能包含控制字符")
     }
     return trimmed
 }
@@ -580,7 +769,7 @@ private fun parsePayload(json: String): ParsedPayload? {
     val obj = root.asJsonObject
     if (obj.keySet().any {
             it != "version" && it != "sets" && it != "overrides" &&
-                it != "ownerLayer" && it != "hiddenLayers"
+                it != "ownerLayer" && it != "hiddenLayers" && it != "shownLayers"
         }
     ) {
         return null
@@ -615,13 +804,21 @@ private fun parsePayload(json: String): ParsedPayload? {
         for (layerItem in layersArray) {
             if (!layerItem.isJsonObject) return null
             val layerObj = layerItem.asJsonObject
-            if (layerObj.keySet().any { it != "id" && it != "name" }) return null
+            if (layerObj.keySet().any { it != "id" && it != "name" && it != "parentLayerId" }) return null
             val layerId = layerObj.strictString("id") ?: return null
             val layerNameRaw = layerObj.strictString("name") ?: return null
             val layerName = layerNameRaw.trim()
             if (!isValidId(layerId) || !isValidStoredName(layerName)) return null
             if (!seenLayerIds.add(layerId) || !seenLayerNames.add(layerName)) return null
-            layers += CrownLayer(layerId, layerName)
+            var parentLayerId = ""
+            val parentElement = layerObj.get("parentLayerId")
+            if (parentElement != null) {
+                if (!parentElement.isJsonPrimitive || !parentElement.asJsonPrimitive.isString) return null
+                val rawParent = parentElement.asString
+                if (rawParent.isNotEmpty() && !isValidId(rawParent)) return null
+                parentLayerId = rawParent
+            }
+            layers += CrownLayer(layerId, layerName, parentLayerId)
         }
         sets += CrownSet(setId, setName, layers)
     }
@@ -643,6 +840,16 @@ private fun parsePayload(json: String): ParsedPayload? {
             hiddenLayers.add(layerId)
         }
     }
+    val shownLayers = LinkedHashSet<String>()
+    obj.get("shownLayers")?.let { shownElement ->
+        if (!shownElement.isJsonArray) return null
+        for (item in shownElement.asJsonArray) {
+            if (!item.isJsonPrimitive || !item.asJsonPrimitive.isString) return null
+            val layerId = item.asString
+            if (!isValidId(layerId)) return null
+            shownLayers.add(layerId)
+        }
+    }
     val overrides = ArrayList<RawOverride>()
     val overridesElement = obj.get("overrides")
     if (overridesElement != null) {
@@ -662,7 +869,7 @@ private fun parsePayload(json: String): ParsedPayload? {
             overrides += RawOverride(setId, layerId, slot, tag, label)
         }
     }
-    return ParsedPayload(sets, overrides, ownerLayer, hiddenLayers)
+    return ParsedPayload(sets, overrides, ownerLayer, hiddenLayers, shownLayers)
 }
 
 private fun parseStrictJson(json: String): JsonElement? {

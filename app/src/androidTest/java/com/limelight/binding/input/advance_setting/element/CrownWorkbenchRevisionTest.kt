@@ -98,6 +98,7 @@ class CrownWorkbenchRevisionTest {
     private fun assertNoRetiredLayerEntry(root: View) {
         val retiredLabel = Regex("layers?|outline|切层|切層|图层|圖層|大纲|大綱", RegexOption.IGNORE_CASE)
         assertFalse("No retired layer/outline tab or entry", views(root).any {
+            if (it.tag == "crown_contexts_chip") return@any false
             retiredLabel.containsMatchIn((it as? TextView)?.text?.toString().orEmpty()) ||
                 retiredLabel.containsMatchIn(it.contentDescription?.toString().orEmpty())
         })

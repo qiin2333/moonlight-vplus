@@ -3,4 +3,8 @@
     <string name="crown_group_cannot_add_cycle">Cannot add: this control would create a group loop</string>
     <string name="crown_group_cannot_add_duplicate">This control is already a child of the group</string>
     <string name="crown_group_cannot_add_invalid">Cannot add an invalid control to the group</string>
+    <string name="crown_group_delete_title">Delete Group Button</string>
+    <string name="crown_group_delete_message">This group contains %1$d child controls. Deleting only the group restores any hidden children.</string>
+    <string name="crown_group_delete_only_group">Group Only</string>
+    <string name="crown_group_delete_with_children">With %1$d Children</string>
 </resources>

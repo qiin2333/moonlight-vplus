@@ -223,7 +223,7 @@ internal object CrownContextPanelUi {
         context: Context,
         title: String,
         message: String,
-        buttonLabel: String = "知道了",
+        buttonLabel: String = context.getString(R.string.crown_ctx_dialog_got_it),
         onClosed: (() -> Unit)? = null
     ): Dialog {
         val dialog = createDialog(context)
@@ -286,7 +286,8 @@ internal object CrownContextPanelUi {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val cancel = button(context, "取消", ButtonStyle.NORMAL, "取消", 42, 12f)
+        val cancelLabel = context.getString(R.string.crown_ctx_dialog_cancel)
+        val cancel = button(context, cancelLabel, ButtonStyle.NORMAL, cancelLabel, 42, 12f)
         cancel.setOnClickListener { dialog.dismiss() }
         val confirm = button(
             context,
@@ -331,7 +332,8 @@ internal object CrownContextPanelUi {
         hint: String,
         initial: String,
         maxLength: Int = 16,
-        confirmLabel: String = "保存",
+        confirmLabel: String = context.getString(R.string.crown_ctx_dialog_save),
+        extraView: View? = null,
         onConfirm: (String) -> String?
     ): Dialog {
         val dialog = createDialog(context)
@@ -373,6 +375,15 @@ internal object CrownContextPanelUi {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { topMargin = dp(context, 10) }
         )
+        if (extraView != null) {
+            root.addView(
+                extraView,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(context, 10) }
+            )
+        }
         val errorView = text(context, "", 11.5f, DANGER, true).apply {
             visibility = View.GONE
         }
@@ -387,7 +398,8 @@ internal object CrownContextPanelUi {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val cancel = button(context, "取消", ButtonStyle.NORMAL, "取消", 42, 12f)
+        val cancelLabel = context.getString(R.string.crown_ctx_dialog_cancel)
+        val cancel = button(context, cancelLabel, ButtonStyle.NORMAL, cancelLabel, 42, 12f)
         cancel.setOnClickListener { dialog.dismiss() }
         val confirm = button(context, confirmLabel, ButtonStyle.ACCENT, confirmLabel, 42, 12f)
         confirm.setOnClickListener {

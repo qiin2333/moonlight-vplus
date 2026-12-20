@@ -286,7 +286,7 @@ private class PickerSession(
         }
         tabs.forEachIndexed { index, tab ->
             val tabView = TextView(context).apply {
-                text = if (tab == Tab.LAYER) "按键层" else context.getString(tab.titleRes)
+                text = if (tab == Tab.LAYER) context.getString(R.string.crown_ctx_layer_kind) else context.getString(tab.titleRes)
                 gravity = Gravity.CENTER
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
                 setTypeface(typeface, Typeface.BOLD)
@@ -364,9 +364,9 @@ private class PickerSession(
             orientation = LinearLayout.VERTICAL
         }
         val modes = listOf(
-            "@hold:" to "按住层",
-            "@toggle:" to "锁定层",
-            "@switch:" to "独占切换"
+            "@hold:" to context.getString(R.string.crown_ctx_action_hold),
+            "@toggle:" to context.getString(R.string.crown_ctx_action_toggle),
+            "@switch:" to context.getString(R.string.crown_ctx_action_switch_exclusive)
         )
         val modeRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -411,10 +411,10 @@ private class PickerSession(
 
         val initialLayerAction = initialTag?.trim()?.let { CrownContexts.parseLayerAction(it) }
         val layerVerb = when (layerModePrefix) {
-            "@hold:" -> "按住层"
-            "@toggle:" -> "锁定层"
-            "@switch:" -> "独占切层"
-            else -> "按键层"
+            "@hold:" -> context.getString(R.string.crown_ctx_action_hold)
+            "@toggle:" -> context.getString(R.string.crown_ctx_action_toggle)
+            "@switch:" -> context.getString(R.string.crown_ctx_action_switch_verb)
+            else -> context.getString(R.string.crown_ctx_layer_kind)
         }
         val list = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -453,13 +453,13 @@ private class PickerSession(
         }
 
         if (layerModePrefix == "@switch:") {
-            addRow("基础层（清空所有层）", "@switch:", "独占切层：基础层", "")
+            addRow(context.getString(R.string.crown_ctx_action_switch_base_row), "@switch:", context.getString(R.string.crown_ctx_action_switch_base_label), "")
         }
         for ((id, name) in keyLayers) {
             addRow(
                 name,
                 CrownContexts.encodeLayerAction(layerModePrefix, id, null),
-                "$layerVerb：$name",
+                context.getString(R.string.crown_ctx_action_layer_label_fmt, layerVerb, name),
                 id
             )
         }

@@ -663,4 +663,275 @@ class CrownEditorGestureTest {
         assertEquals("k29",
             db.queryElementAttribute(profile, 2L, Element.COLUMN_STRING_ELEMENT_VALUE))
     }
+
+    private fun dbCentralInt(
+        db: SuperConfigDatabaseHelper,
+        profileId: Long,
+        elementId: Long,
+        column: String
+    ): Int = (db.queryElementAttribute(profileId, elementId, column) as Number).toInt()
+
+    @Test
+    fun fullScreenMoveSingleSelectDragsDefersDbToggleSpeedAndUndoes() = withEditor(
+        buildElements = { profile ->
+            listOf(keyInfo(profile, 1L, "k51", "W", ordinaryExtras))
+        }
+    ) { scenario, db, profile ->
+        waitFor(scenario, "Editor and key did not load") { activity ->
+            val canvas = activity.findViewById<View>(R.id.layer_2_element)
+            elements(activity).size == 1 && canvas.width > 0 && canvas.height > 0 &&
+                chromeShown(activity)
+        }
+        awaitFrame(scenario)
+
+        // Select key 1 by real tap
+        val keyPoint = screenPoint(scenario, climbClickable = false) { activity ->
+            elements(activity).single { it.elementId == 1L }
+        }
+        injectTap(keyPoint[0], keyPoint[1])
+        waitFor(scenario, "Key 1 was not selected") { activity ->
+            controllerOf(activity).getSelectedElement()?.elementId == 1L &&
+                views(activity.window.decorView).filterIsInstance<TextView>().any {
+                    it.isShown && it.text.toString() == activity.getString(R.string.crown_ctx_nudge)
+                }
+        }
+        awaitFrame(scenario)
+
+        var x0 = 0
+        var y0 = 0
+        var dragStartX = 0f
+        var dragStartY = 0f
+        scenario.onActivity { activity ->
+            val el = elements(activity).single { it.elementId == 1L }
+            x0 = el.getElementCentralX()
+            y0 = el.getElementCentralY()
+            val canvasRect = screenRect(activity.findViewById(R.id.layer_2_element))
+            dragStartX = canvasRect.exactCenterX()
+            dragStartY = canvasRect.exactCenterY()
+        }
+        val dbX0 = dbCentralInt(db, profile, 1L, Element.COLUMN_INT_ELEMENT_CENTRAL_X)
+        val dbY0 = dbCentralInt(db, profile, 1L, Element.COLUMN_INT_ELEMENT_CENTRAL_Y)
+
+        // Open full-screen Move mode via toolbar Move chip
+        tapView(scenario) { activity ->
+            findShownTextView(
+                activity.window.decorView,
+                activity.getString(R.string.crown_ctx_nudge)
+            )
+        }
+        waitFor(scenario, "Move HUD did not appear") { activity ->
+            views(activity.window.decorView).filterIsInstance<TextView>().any {
+                it.isShown && it.text.toString() == "1x"
+            } && views(activity.window.decorView).filterIsInstance<TextView>().any {
+                it.isShown && it.text.toString() == activity.getString(R.string.crown_move_done)
+            }
+        }
+        awaitFrame(scenario)
+
+        // Drag at 1x speed: ACTION_DOWN -> ACTION_MOVE (hold before ACTION_UP to verify deferred DB write)
+        val downTime1 = SystemClock.uptimeMillis()
+        injectMotion(downTime1, downTime1, MotionEvent.ACTION_DOWN, dragStartX, dragStartY)
+        injectMotion(downTime1, downTime1 + 25L, MotionEvent.ACTION_MOVE, dragStartX + 60f, dragStartY + 40f)
+        waitFor(scenario, "Element did not move at 1x speed during drag") { activity ->
+            val el = elements(activity).single { it.elementId == 1L }
+            el.getElementCentralX() == x0 + 60 && el.getElementCentralY() == y0 + 40
+        }
+        assertEquals("DB X must not be written before ACTION_UP", dbX0,
+            dbCentralInt(db, profile, 1L, Element.COLUMN_INT_ELEMENT_CENTRAL_X))
+        assertEquals("DB Y must not be written before ACTION_UP", dbY0,
+            dbCentralInt(db, profile, 1L, Element.COLUMN_INT_ELEMENT_CENTRAL_Y))
+
+        // Release finger -> DB must now persist and commit 1 undo step
+        injectMotion(downTime1, downTime1 + 60L, MotionEvent.ACTION_UP, dragStartX + 60f, dragStartY + 40f)
+        waitFor(scenario, "Undo did not become available after Move ACTION_UP") { activity ->
+            controllerOf(activity).canUndo()
+        }
+        assertEquals("DB X must persist after ACTION_UP", x0 + 60,
+            dbCentralInt(db, profile, 1L, Element.COLUMN_INT_ELEMENT_CENTRAL_X))
+        assertEquals("DB Y must persist after ACTION_UP", y0 + 40,
+            dbCentralInt(db, profile, 1L, Element.COLUMN_INT_ELEMENT_CENTRAL_Y))
+
+        // Toggle speed chip 1x -> 0.5x and drag again by raw (60, 40) -> half delta (30, 20)
+        tapView(scenario) { activity ->
+            findShownTextView(activity.window.decorView, "1x")
+        }
+        waitFor(scenario, "Speed chip did not switch to 0.5x") { activity ->
+            views(activity.window.decorView).filterIsInstance<TextView>().any {
+                it.isShown && it.text.toString() == "0.5x"
+            }
+        }
+        val downTime2 = SystemClock.uptimeMillis()
+        injectMotion(downTime2, downTime2, MotionEvent.ACTION_DOWN, dragStartX, dragStartY)
+        injectMotion(downTime2, downTime2 + 25L, MotionEvent.ACTION_MOVE, dragStartX + 60f, dragStartY + 40f)
+        injectMotion(downTime2, downTime2 + 60L, MotionEvent.ACTION_UP, dragStartX + 60f, dragStartY + 40f)
+        waitFor(scenario, "Element did not move at 0.5x speed") { activity ->
+            val el = elements(activity).single { it.elementId == 1L }
+            el.getElementCentralX() == x0 + 90 && el.getElementCentralY() == y0 + 60
+        }
+        assertEquals("DB X must persist 0.5x drag", x0 + 90,
+            dbCentralInt(db, profile, 1L, Element.COLUMN_INT_ELEMENT_CENTRAL_X))
+        assertEquals("DB Y must persist 0.5x drag", y0 + 60,
+            dbCentralInt(db, profile, 1L, Element.COLUMN_INT_ELEMENT_CENTRAL_Y))
+
+        // Exit Move mode via Move HUD Done chip (not top toolbar Done which shares "Done" text)
+        tapView(scenario) { activity ->
+            val speedChip = findShownTextView(activity.window.decorView, "0.5x")
+            findShownTextView(
+                speedChip.parent as ViewGroup,
+                activity.getString(R.string.crown_move_done)
+            )
+        }
+        waitFor(scenario, "Move HUD did not hide after Done") { activity ->
+            views(activity.window.decorView).filterIsInstance<TextView>().none {
+                it.isShown && it.text.toString() == "0.5x"
+            }
+        }
+
+        // Single-step undo restores 0.5x drag first, second undo restores 1x drag
+        tapView(scenario) { activity ->
+            findShownByDescription(
+                activity.window.decorView,
+                activity.getString(R.string.crown_toolbar_undo)
+            )
+        }
+        waitFor(scenario, "First undo did not restore post-1x position") { activity ->
+            val el = elements(activity).single { it.elementId == 1L }
+            el.getElementCentralX() == x0 + 60 && el.getElementCentralY() == y0 + 40
+        }
+        tapView(scenario) { activity ->
+            findShownByDescription(
+                activity.window.decorView,
+                activity.getString(R.string.crown_toolbar_undo)
+            )
+        }
+        waitFor(scenario, "Second undo did not restore original position") { activity ->
+            val el = elements(activity).single { it.elementId == 1L }
+            el.getElementCentralX() == x0 && el.getElementCentralY() == y0
+        }
+        assertEquals("DB X after undo must match original snapshot", dbX0,
+            dbCentralInt(db, profile, 1L, Element.COLUMN_INT_ELEMENT_CENTRAL_X))
+        assertEquals("DB Y after undo must match original snapshot", dbY0,
+            dbCentralInt(db, profile, 1L, Element.COLUMN_INT_ELEMENT_CENTRAL_Y))
+    }
+
+    @Test
+    fun fullScreenMoveMultiSelectDragsBothDefersDbAndUndoesInOneStep() = withEditor(
+        buildElements = { profile ->
+            listOf(
+                keyInfo(profile, 1L, "k51", "W", ordinaryExtras),
+                keyInfo(profile, 2L, "k29", "A", secondaryExtras)
+            )
+        }
+    ) { scenario, db, profile ->
+        waitFor(scenario, "Editor and both keys did not load") { activity ->
+            val canvas = activity.findViewById<View>(R.id.layer_2_element)
+            elements(activity).size == 2 && canvas.width > 0 && canvas.height > 0 &&
+                chromeShown(activity)
+        }
+        awaitFrame(scenario)
+
+        var x1 = 0
+        var y1 = 0
+        var x2 = 0
+        var y2 = 0
+        var dragStartX = 0f
+        var dragStartY = 0f
+        scenario.onActivity { activity ->
+            val controller = controllerOf(activity)
+            val first = elements(activity).single { it.elementId == 1L }
+            val second = elements(activity).single { it.elementId == 2L }
+            x1 = first.getElementCentralX()
+            y1 = first.getElementCentralY()
+            x2 = second.getElementCentralX()
+            y2 = second.getElementCentralY()
+            val canvasRect = screenRect(activity.findViewById(R.id.layer_2_element))
+            dragStartX = canvasRect.exactCenterX()
+            dragStartY = canvasRect.exactCenterY()
+            controller.toggleMultiSelectMode()
+            controller.handleElementTapInEditMode(first)
+            controller.handleElementTapInEditMode(second)
+        }
+        val dbX1 = dbCentralInt(db, profile, 1L, Element.COLUMN_INT_ELEMENT_CENTRAL_X)
+        val dbY1 = dbCentralInt(db, profile, 1L, Element.COLUMN_INT_ELEMENT_CENTRAL_Y)
+        val dbX2 = dbCentralInt(db, profile, 2L, Element.COLUMN_INT_ELEMENT_CENTRAL_X)
+        val dbY2 = dbCentralInt(db, profile, 2L, Element.COLUMN_INT_ELEMENT_CENTRAL_Y)
+
+        waitFor(scenario, "Multi-select Move chip did not appear") { activity ->
+            controllerOf(activity).getMultiSelectionCount() == 2 &&
+                views(activity.window.decorView).filterIsInstance<TextView>().any {
+                    it.isShown && it.text.toString() == activity.getString(R.string.crown_ctx_nudge)
+                }
+        }
+        awaitFrame(scenario)
+
+        tapView(scenario) { activity ->
+            findShownTextView(
+                activity.window.decorView,
+                activity.getString(R.string.crown_ctx_nudge)
+            )
+        }
+        waitFor(scenario, "Multi-select Move HUD did not appear") { activity ->
+            views(activity.window.decorView).filterIsInstance<TextView>().any {
+                it.isShown && it.text.toString() == "1x"
+            } && views(activity.window.decorView).filterIsInstance<TextView>().any {
+                it.isShown && it.text.toString() == activity.getString(R.string.crown_move_done)
+            }
+        }
+        awaitFrame(scenario)
+
+        // Drag both keys: verify deferred DB persistence before ACTION_UP
+        val downTime = SystemClock.uptimeMillis()
+        injectMotion(downTime, downTime, MotionEvent.ACTION_DOWN, dragStartX, dragStartY)
+        injectMotion(downTime, downTime + 25L, MotionEvent.ACTION_MOVE, dragStartX + 50f, dragStartY + 30f)
+        waitFor(scenario, "Both keys did not move together during multi-select drag") { activity ->
+            val first = elements(activity).single { it.elementId == 1L }
+            val second = elements(activity).single { it.elementId == 2L }
+            first.getElementCentralX() == x1 + 50 && first.getElementCentralY() == y1 + 30 &&
+                second.getElementCentralX() == x2 + 50 && second.getElementCentralY() == y2 + 30
+        }
+        assertEquals(dbX1, dbCentralInt(db, profile, 1L, Element.COLUMN_INT_ELEMENT_CENTRAL_X))
+        assertEquals(dbY1, dbCentralInt(db, profile, 1L, Element.COLUMN_INT_ELEMENT_CENTRAL_Y))
+        assertEquals(dbX2, dbCentralInt(db, profile, 2L, Element.COLUMN_INT_ELEMENT_CENTRAL_X))
+        assertEquals(dbY2, dbCentralInt(db, profile, 2L, Element.COLUMN_INT_ELEMENT_CENTRAL_Y))
+
+        // Release finger -> both DB rows persist
+        injectMotion(downTime, downTime + 60L, MotionEvent.ACTION_UP, dragStartX + 50f, dragStartY + 30f)
+        waitFor(scenario, "Undo did not become available after multi-select Move ACTION_UP") { activity ->
+            controllerOf(activity).canUndo()
+        }
+        assertEquals(x1 + 50, dbCentralInt(db, profile, 1L, Element.COLUMN_INT_ELEMENT_CENTRAL_X))
+        assertEquals(y1 + 30, dbCentralInt(db, profile, 1L, Element.COLUMN_INT_ELEMENT_CENTRAL_Y))
+        assertEquals(x2 + 50, dbCentralInt(db, profile, 2L, Element.COLUMN_INT_ELEMENT_CENTRAL_X))
+        assertEquals(y2 + 30, dbCentralInt(db, profile, 2L, Element.COLUMN_INT_ELEMENT_CENTRAL_Y))
+
+        // Exit Move mode via Move HUD Done chip and undo both keys in a single step
+        tapView(scenario) { activity ->
+            val speedChip = findShownTextView(activity.window.decorView, "1x")
+            findShownTextView(
+                speedChip.parent as ViewGroup,
+                activity.getString(R.string.crown_move_done)
+            )
+        }
+        waitFor(scenario, "Multi-select Move HUD did not hide") { activity ->
+            views(activity.window.decorView).filterIsInstance<TextView>().none {
+                it.isShown && it.text.toString() == "1x"
+            }
+        }
+        scenario.onActivity { activity ->
+            val controller = controllerOf(activity)
+            if (controller.isMultiSelectMode()) controller.toggleMultiSelectMode()
+            assertTrue("Undo must be available before restoring", controller.canUndo())
+            controller.undo()
+        }
+        waitFor(scenario, "Single undo did not restore both keys") { activity ->
+            val first = elements(activity).single { it.elementId == 1L }
+            val second = elements(activity).single { it.elementId == 2L }
+            first.getElementCentralX() == x1 && first.getElementCentralY() == y1 &&
+                second.getElementCentralX() == x2 && second.getElementCentralY() == y2
+        }
+        assertEquals(dbX1, dbCentralInt(db, profile, 1L, Element.COLUMN_INT_ELEMENT_CENTRAL_X))
+        assertEquals(dbY1, dbCentralInt(db, profile, 1L, Element.COLUMN_INT_ELEMENT_CENTRAL_Y))
+        assertEquals(dbX2, dbCentralInt(db, profile, 2L, Element.COLUMN_INT_ELEMENT_CENTRAL_X))
+        assertEquals(dbY2, dbCentralInt(db, profile, 2L, Element.COLUMN_INT_ELEMENT_CENTRAL_Y))
+    }
 }

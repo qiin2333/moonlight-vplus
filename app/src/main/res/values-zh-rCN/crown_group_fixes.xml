@@ -3,4 +3,8 @@
     <string name="crown_group_cannot_add_cycle">不能添加：该控件会造成组按键循环嵌套</string>
     <string name="crown_group_cannot_add_duplicate">该控件已经是此组按键的子按键</string>
     <string name="crown_group_cannot_add_invalid">无法将无效控件添加到此组按键</string>
+    <string name="crown_group_delete_title">删除组按键</string>
+    <string name="crown_group_delete_message">该组包含 %1$d 个子按键。仅删组会自动恢复隐藏的子按键。</string>
+    <string name="crown_group_delete_only_group">仅删组</string>
+    <string name="crown_group_delete_with_children">含 %1$d 个子按键</string>
 </resources>

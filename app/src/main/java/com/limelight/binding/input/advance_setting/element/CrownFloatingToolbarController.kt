@@ -1,5 +1,6 @@
 package com.limelight.binding.input.advance_setting.element
 
+import android.app.AlertDialog
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Color
@@ -115,6 +116,7 @@ class CrownFloatingToolbarController(
     private lateinit var opacitySeekBar: SeekBar
     private var sizePopoverVisible = false
     private var popoverElement: Element? = null
+    private var deleteGroupDialog: AlertDialog? = null
 
     // Theme & Visuals popover / Icon & content mode popover
     private val appearancePopovers = CrownAppearancePopovers(
@@ -305,6 +307,10 @@ class CrownFloatingToolbarController(
             multiPopups.hideAll()
             changed = true
         }
+        deleteGroupDialog?.let {
+            it.dismiss()
+            deleteGroupDialog = null
+        }
         if (changed) {
             refresh()
             restorePopoverFocus(opener)
@@ -314,6 +320,8 @@ class CrownFloatingToolbarController(
     internal fun dismissContexts() {
         contextsPanel?.dismiss()
         contextsPanel = null
+        deleteGroupDialog?.dismiss()
+        deleteGroupDialog = null
     }
 
     internal fun refreshContexts() {
@@ -329,7 +337,7 @@ class CrownFloatingToolbarController(
         val hasLayers = current?.layers?.isNotEmpty() == true
         val configured = hasLayers || model.overrides.isNotEmpty() || model.elementMeta.isNotEmpty()
         val highlighted = editingId.isNotEmpty() || configured
-        contextsChip.text = if (editingId.isNotEmpty()) "按键层 · $editingName" else "按键层"
+        contextsChip.text = if (editingId.isNotEmpty()) context.getString(R.string.crown_ctx_toolbar_chip_fmt, editingName) else context.getString(R.string.crown_ctx_layer_kind)
         contextsChip.setTextColor(color(if (highlighted) R.color.ui_shell_accent else R.color.crown_text_primary))
         val activeNames = session.activeLayers.mapNotNull { id ->
             current?.layers?.firstOrNull { it.id == id }?.name
@@ -338,9 +346,9 @@ class CrownFloatingToolbarController(
         contextStatus.visibility = if (showStatus) View.VISIBLE else View.GONE
         if (showStatus) {
             contextStatus.text = if (session.activeLayers.isNotEmpty()) {
-                activeNames.joinToString(" › ").ifEmpty { "基础层" }
+                activeNames.joinToString(" › ").ifEmpty { context.getString(R.string.crown_ctx_base_layer) }
             } else {
-                "基础层"
+                context.getString(R.string.crown_ctx_base_layer)
             }
         }
         if (elementController.isContextEditing()) refresh()
@@ -535,7 +543,7 @@ class CrownFloatingToolbarController(
             }
         )
         ctxDeleteBtn.text = if (policy.deleteAction(element) == CrownLayerEditPolicy.DeleteAction.HIDE_IN_LAYER) {
-            "隐藏"
+            context.getString(R.string.crown_ctx_toolbar_hide)
         } else {
             context.getString(R.string.crown_ctx_delete)
         }
@@ -622,13 +630,14 @@ class CrownFloatingToolbarController(
             dismissPopovers()
             elementController.toggleTapToBindMode()
         }
-        contextsChip = createTextChip("按键层") {
+        contextsChip = createTextChip(context.getString(R.string.crown_ctx_layer_kind)) {
             dismissPopovers()
             if (elementController.isContextEditing() && contextsPanel?.isShowing() != true) {
                 contextsPanel = CrownContextsPanel(context, elementController).also { it.show() }
             }
         }.apply {
-            contentDescription = "按键层"
+            tag = "crown_contexts_chip"
+            contentDescription = context.getString(R.string.crown_ctx_layer_kind)
             maxWidth = dp(132)
             ellipsize = android.text.TextUtils.TruncateAt.END
         }
@@ -783,6 +792,15 @@ class CrownFloatingToolbarController(
         ctxDeleteBtn = createTextChip(context.getString(R.string.crown_ctx_delete)) {
             val selected = elementController.getSelectedElement() ?: return@createTextChip
             dismissPopovers()
+            if (selected is GroupButton &&
+                elementController.layerEditPolicy.deleteAction(selected) != CrownLayerEditPolicy.DeleteAction.HIDE_IN_LAYER
+            ) {
+                val childCount = selected.getChildIds().count { elementController.findElementById(it) != null }
+                if (childCount > 0) {
+                    showDeleteGroupDialog(selected, childCount)
+                    return@createTextChip
+                }
+            }
             elementController.deleteElementWithHistory(selected)
         }.apply {
             setTextColor(color(R.color.app_action_sheet_danger))
@@ -812,6 +830,24 @@ class CrownFloatingToolbarController(
             Gravity.TOP or Gravity.START
         )
         overlayRoot.addView(contextualBar, params)
+    }
+
+    private fun showDeleteGroupDialog(group: GroupButton, childCount: Int) {
+        deleteGroupDialog?.dismiss()
+        val dialog = AlertDialog.Builder(context, R.style.AppDialogStyle)
+            .setTitle(R.string.crown_group_delete_title)
+            .setMessage(context.getString(R.string.crown_group_delete_message, childCount))
+            .setPositiveButton(R.string.crown_group_delete_only_group) { _, _ ->
+                elementController.deleteElementWithHistory(group)
+            }
+            .setNeutralButton(context.getString(R.string.crown_group_delete_with_children, childCount)) { _, _ ->
+                elementController.deleteGroupWithChildren(group)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .setOnDismissListener { deleteGroupDialog = null }
+            .create()
+        deleteGroupDialog = dialog
+        dialog.show()
     }
 
     private fun buildSizePopover() {

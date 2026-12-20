@@ -37,7 +37,9 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
         private const val SIMPLIFY_PERFORMANCE_TEXT_DEFAULT = "  带宽: ##带宽##    主机/网络/解码: ##主机延时## / ##网络延时## / ##解码时间##    帧率: ##帧率##    丢帧: ##丢帧率##    渲染:##渲染延迟##    时间:HH:MM:SS"
         private const val COLUMN_INT_SIMPLIFY_PERFORMANCE_TEXT_SIZE = Element.COLUMN_INT_ELEMENT_THICK
         private const val COLUMN_INT_SIMPLIFY_PERFORMANCE_TEXT_COLOR = Element.COLUMN_INT_ELEMENT_NORMAL_COLOR
+        private const val COLUMN_INT_SIMPLIFY_PERFORMANCE_BORDER_COLOR = Element.COLUMN_INT_ELEMENT_PRESSED_COLOR
         private const val COLUMN_INT_SIMPLIFY_PERFORMANCE_PRE_PARSE_TEXT = Element.COLUMN_STRING_ELEMENT_TEXT
+        private const val DEFAULT_BORDER_COLOR = 0x28FFFFFF
         private const val HEARTBEAT_INTERVAL_MS = 1000L // 1秒心跳间隔
 
         @JvmStatic
@@ -60,6 +62,7 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
             contentValues.put(COLUMN_INT_ELEMENT_RADIUS, 19)
             contentValues.put(COLUMN_INT_SIMPLIFY_PERFORMANCE_TEXT_SIZE, 30)
             contentValues.put(COLUMN_INT_SIMPLIFY_PERFORMANCE_TEXT_COLOR, 0xB3FFFFFF.toInt())
+            contentValues.put(COLUMN_INT_SIMPLIFY_PERFORMANCE_BORDER_COLOR, DEFAULT_BORDER_COLOR)
             contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, 0xB8111622.toInt())
             return contentValues
         }
@@ -81,6 +84,7 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
     // setElementLayer 只更新基类字段，而 getSaveContentValues 读取本类副本。
     // Kotlin 属性不允许重名遮蔽，改用独立字段保留该行为。
     private var layerValue: Int
+    private var borderColor: Int
     private var backgroundColor: Int
 
     // 添加时钟相关字段
@@ -140,6 +144,7 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
         layerValue = (attributesMap.get(COLUMN_INT_ELEMENT_LAYER) as Long).toInt()
         textSize = (attributesMap.get(COLUMN_INT_SIMPLIFY_PERFORMANCE_TEXT_SIZE) as Long).toInt()
         textColor = (attributesMap.get(COLUMN_INT_SIMPLIFY_PERFORMANCE_TEXT_COLOR) as Long).toInt()
+        borderColor = (attributesMap[COLUMN_INT_SIMPLIFY_PERFORMANCE_BORDER_COLOR] as? Number)?.toInt() ?: DEFAULT_BORDER_COLOR
         backgroundColor = (attributesMap.get(COLUMN_INT_ELEMENT_BACKGROUND_COLOR) as Long).toInt()
 
         // 检查是否包含时钟占位符
@@ -223,11 +228,11 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
         val r = radius.toFloat().coerceAtMost(minOf(w, h) * 0.5f)
 
         val theme = currentMaterialTheme
-        if (theme != null || Color.alpha(backgroundColor) != 0) {
+        if (theme != null || Color.alpha(backgroundColor) != 0 || Color.alpha(borderColor) != 0) {
             val material = getMaterialParams()
             surfaceRenderer.drawButtonSurface(
                 canvas, w, h, r, 0.9f * density, density,
-                0x28FFFFFF, 0x28FFFFFF, backgroundColor, 0f, theme,
+                borderColor, borderColor, backgroundColor, 0f, theme,
                 pressScale = material.pressScale,
                 pressSinkDp = material.pressSinkDp,
                 topHighlight = material.topHighlight,
@@ -281,6 +286,7 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
         val textSizeNumberSeekbar = simplifyPerformancePage.findViewById<NumberSeekbar>(R.id.page_simplify_performance_text_size)
         val layerNumberSeekbar = simplifyPerformancePage.findViewById<NumberSeekbar>(R.id.page_simplify_performance_layer)
         val textColorElementEditText = simplifyPerformancePage.findViewById<ElementEditText>(R.id.page_simplify_performance_text_color)
+        val borderColorElementEditText = simplifyPerformancePage.findViewById<ElementEditText>(R.id.page_simplify_performance_border_color)
         val backgroundColorElementEditText = simplifyPerformancePage.findViewById<ElementEditText>(R.id.page_simplify_performance_background_color)
         val copyButton = simplifyPerformancePage.findViewById<Button>(R.id.page_simplify_performance_copy)
         val deleteButton = simplifyPerformancePage.findViewById<Button>(R.id.page_simplify_performance_delete)
@@ -378,6 +384,7 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
         })
 
         CrownColorPickerBinder.bind(this, textColorElementEditText, { this.textColor }, this::setElementTextColor)
+        CrownColorPickerBinder.bind(this, borderColorElementEditText, { this.borderColor }, this::setElementBorderColor)
         CrownColorPickerBinder.bind(this, backgroundColorElementEditText, { this.backgroundColor }, this::setElementBackgroundColor)
 
         copyButton.setOnClickListener {
@@ -408,6 +415,7 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
         contentValues.put(COLUMN_INT_ELEMENT_RADIUS, radius)
         contentValues.put(COLUMN_INT_SIMPLIFY_PERFORMANCE_TEXT_SIZE, textSize)
         contentValues.put(COLUMN_INT_SIMPLIFY_PERFORMANCE_TEXT_COLOR, textColor)
+        contentValues.put(COLUMN_INT_SIMPLIFY_PERFORMANCE_BORDER_COLOR, borderColor)
         contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, backgroundColor)
         return contentValues
     }
@@ -450,6 +458,11 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
         changeSize()
     }
 
+    fun setElementBorderColor(borderColor: Int) {
+        this.borderColor = borderColor
+        invalidate()
+    }
+
     fun setElementBackgroundColor(backgroundColor: Int) {
         this.backgroundColor = backgroundColor
         invalidate()
@@ -457,8 +470,8 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
 
     override fun getCrownStyle(): CrownElementStyle {
         return CrownElementStyle(
-            normalColor = textColor,
-            pressedColor = textColor,
+            normalColor = borderColor,
+            pressedColor = borderColor,
             backgroundColor = backgroundColor,
             normalTextColor = textColor,
             pressedTextColor = textColor,
@@ -469,6 +482,7 @@ class SimplifyPerformance(attributesMap: Map<String, Any>,
     }
 
     override fun applyCrownStyle(style: CrownElementStyle) {
+        borderColor = style.normalColor
         style.normalTextColor?.let { textColor = it }
         backgroundColor = style.backgroundColor
         style.radius?.let { radius = it.coerceAtMost(minOf(getElementWidth(), getElementHeight()) / 2) }

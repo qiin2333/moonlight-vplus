@@ -315,7 +315,7 @@ class CrownContextsTest {
         assertTrue(hiddenAim.resolveVisibility(1L, "base", emptyList()))
         assertTrue(hiddenAim.resolveVisibility(1L, "base", listOf("missing")))
         assertFalse(hiddenAim.resolveVisibility(1L, "base", listOf(aim)))
-        assertTrue(hiddenAim.resolveVisibility(1L, "base", listOf(aim, vehicle)))
+        assertFalse(hiddenAim.resolveVisibility(1L, "base", listOf(aim, vehicle)))
         assertFalse(hiddenAim.resolveVisibility(1L, "base", listOf(vehicle, aim)))
 
         val hiddenBoth = hiddenAim.setHiddenInLayer(1L, "base", vehicle, true)
@@ -324,7 +324,7 @@ class CrownContextsTest {
         val unhidden = hiddenBoth.setHiddenInLayer(1L, "base", aim, false)
         assertFalse(unhidden.isHiddenInLayer(1L, aim))
         assertTrue(unhidden.resolveVisibility(1L, "base", listOf(aim)))
-        assertTrue(unhidden.resolveVisibility(1L, "base", listOf(vehicle, aim)))
+        assertFalse(unhidden.resolveVisibility(1L, "base", listOf(vehicle, aim)))
         assertFalse(unhidden.resolveVisibility(1L, "base", listOf(aim, vehicle)))
         expectIllegal { model.setHiddenInLayer(1L, "base", "", true) }
         expectIllegal { model.setHiddenInLayer(1L, "base", "missing", true) }
@@ -588,5 +588,338 @@ class CrownContextsTest {
         assertTrue(stack.active.isEmpty())
         stack.toggle("vehicle")
         assertEquals(listOf("vehicle"), stack.active)
+    }
+
+    @Test
+    fun toggleParentCascadesOffActiveDescendantsWithoutAffectingSiblings() {
+        val modelA = CrownContexts().addLayer("base", "A")
+        val aId = modelA.sets[0].layers[0].id
+        val modelB = modelA.addLayer("base", "B", aId)
+        val bId = modelB.sets[0].layers[1].id
+        val modelC = modelB.addLayer("base", "C", bId)
+        val cId = modelC.sets[0].layers[2].id
+        val modelD = modelC.addLayer("base", "D")
+        val dId = modelD.sets[0].layers[3].id
+
+        assertEquals(setOf(bId, cId), modelD.descendantsOf("base", aId))
+        assertEquals(setOf(cId), modelD.descendantsOf("base", bId))
+        assertEquals(emptySet<String>(), modelD.descendantsOf("base", cId))
+
+        // Base -> A -> B -> toggle A closes both A and child B back to Base.
+        val stack = CrownLayerStack()
+        stack.toggle(aId, modelD.descendantsOf("base", aId))
+        stack.toggle(bId, modelD.descendantsOf("base", bId))
+        assertEquals(listOf(aId, bId), stack.active)
+        stack.toggle(aId, modelD.descendantsOf("base", aId))
+        assertTrue(stack.active.isEmpty())
+
+        // With sibling D active: [D, A, B, C] -> toggle B closes B & C leaving [D, A]; toggle A leaves [D].
+        stack.toggle(dId, modelD.descendantsOf("base", dId))
+        stack.toggle(aId, modelD.descendantsOf("base", aId))
+        stack.toggle(bId, modelD.descendantsOf("base", bId))
+        stack.toggle(cId, modelD.descendantsOf("base", cId))
+        assertEquals(listOf(dId, aId, bId, cId), stack.active)
+        stack.toggle(bId, modelD.descendantsOf("base", bId))
+        assertEquals(listOf(dId, aId), stack.active)
+        stack.toggle(aId, modelD.descendantsOf("base", aId))
+        assertEquals(listOf(dId), stack.active)
+
+        // Entered child B directly via switchExclusive; toggling parent A closes B back to Base.
+        stack.switchExclusive(bId)
+        assertEquals(listOf(bId), stack.active)
+        stack.toggle(aId, modelD.descendantsOf("base", aId))
+        assertTrue(stack.active.isEmpty())
+    }
+
+    @Test
+    fun validationErrorsExposeStructuredCodes() {
+        val model = CrownContexts().addLayer("base", "Aim")
+        val dup = try { model.addLayer("base", "Aim"); null } catch (e: CrownContextValidationException) { e }
+        assertEquals(CrownContextValidationException.Code.LAYER_NAME_EXISTS, dup?.code)
+        val empty = try { model.addLayer("base", "   "); null } catch (e: CrownContextValidationException) { e }
+        assertEquals(CrownContextValidationException.Code.NAME_EMPTY, empty?.code)
+    }
+
+    private fun expectCode(code: CrownContextValidationException.Code, block: () -> Unit) {
+        try {
+            block()
+            fail("Expected CrownContextValidationException($code)")
+        } catch (e: CrownContextValidationException) {
+            assertEquals(code, e.code)
+        }
+    }
+
+    @Test
+    fun nestedLayerInheritanceResolvesOverridesByChainAndActiveStack() {
+        val a = CrownContexts().addLayer("base", "A")
+        val aId = a.sets[0].layers[0].id
+        val b = a.addLayer("base", "B", aId)
+        val bId = b.sets[0].layers[1].id
+        val c = b.addLayer("base", "C", bId)
+        val cId = c.sets[0].layers[2].id
+        assertEquals(aId, c.sets[0].layers[1].parentLayerId)
+        assertEquals(bId, c.sets[0].layers[2].parentLayerId)
+
+        val bound = c
+            .bind(1L, "base", "", "element_value", CrownOverride("k51", "W"))
+            .bind(1L, "base", "", "element_down_value", CrownOverride("k52", "X"))
+            .bind(1L, "base", aId, "element_value", CrownOverride("k47", "G"))
+            .bind(1L, "base", aId, "element_up_value", CrownOverride("k48", "H"))
+            .bind(1L, "base", aId, "element_left_value", CrownOverride("k54", "L"))
+            .bind(1L, "base", bId, "element_up_value", CrownOverride("k49", "I"))
+            .bind(1L, "base", cId, "element_value", CrownOverride("k50", "J"))
+
+        // C inherits B, B inherits A, and Base is the final fallback.
+        assertEquals(CrownOverride("k50", "J"), bound.resolve(1L, "base", listOf(cId), "element_value"))
+        assertEquals(CrownOverride("k49", "I"), bound.resolve(1L, "base", listOf(bId), "element_up_value"))
+        assertEquals(CrownOverride("k49", "I"), bound.resolve(1L, "base", listOf(cId), "element_up_value"))
+        assertEquals(CrownOverride("k54", "L"), bound.resolve(1L, "base", listOf(cId), "element_left_value"))
+        assertEquals(CrownOverride("k52", "X"), bound.resolve(1L, "base", listOf(cId), "element_down_value"))
+        assertNull(bound.resolve(1L, "base", listOf(cId), "element_right_value"))
+
+        // Multi-active stack: last active layer wins, including overrides found in its ancestry first.
+        assertEquals(CrownOverride("k47", "G"), bound.resolve(1L, "base", listOf(cId, bId), "element_value"))
+        assertEquals(CrownOverride("k49", "I"), bound.resolve(1L, "base", listOf(cId, bId), "element_up_value"))
+        assertEquals(CrownOverride("k50", "J"), bound.resolve(1L, "base", listOf(bId, cId), "element_value"))
+        assertEquals(CrownOverride("k49", "I"), bound.resolve(1L, "base", listOf(bId, cId), "element_up_value"))
+
+        // Explicit disable in C blocks inherited A/Base overrides until removed.
+        val disabledC = bound.bind(1L, "base", cId, "element_value", CrownOverride("null", "禁用"))
+        assertEquals(CrownOverride("null", "禁用"), disabledC.resolve(1L, "base", listOf(cId), "element_value"))
+        assertEquals(CrownOverride("k47", "G"), disabledC.resolve(1L, "base", listOf(bId), "element_value"))
+        val reenabled = disabledC.bind(1L, "base", cId, "element_value", null)
+        assertEquals(CrownOverride("k47", "G"), reenabled.resolve(1L, "base", listOf(cId), "element_value"))
+        assertEquals(CrownOverride("k49", "I"), reenabled.resolve(1L, "base", listOf(cId), "element_up_value"))
+
+        // Explicit override on C itself takes priority over B and A.
+        val overrideC = reenabled.bind(1L, "base", cId, "element_up_value", CrownOverride("k53", "K"))
+        assertEquals(CrownOverride("k53", "K"), overrideC.resolve(1L, "base", listOf(cId), "element_up_value"))
+        assertEquals(CrownOverride("k49", "I"), overrideC.resolve(1L, "base", listOf(bId), "element_up_value"))
+    }
+
+    @Test
+    fun ancestryChainAndInheritanceAwareVisibilityFollowParentChain() {
+        val modelA = CrownContexts().addLayer("base", "A")
+        val aId = modelA.sets[0].layers[0].id
+        val modelB = modelA.addLayer("base", "B", aId)
+        val bId = modelB.sets[0].layers[1].id
+        val modelC = modelB.addLayer("base", "C", bId)
+        val cId = modelC.sets[0].layers[2].id
+        val modelD = modelC.addLayer("base", "D")
+        val dId = modelD.sets[0].layers[3].id
+
+        assertEquals(emptyList<String>(), modelD.ancestryChain("base", ""))
+        assertEquals(emptyList<String>(), modelD.ancestryChain("base", "missing"))
+        assertEquals(emptyList<String>(), modelD.ancestryChain("missing", aId))
+        assertEquals(listOf(aId), modelD.ancestryChain("base", aId))
+        assertEquals(listOf(aId, bId, cId), modelD.ancestryChain("base", cId))
+        assertEquals(emptySet<String>(), modelD.ancestorsOf("base", aId))
+        assertEquals(setOf(aId, bId), modelD.ancestorsOf("base", cId))
+
+        val owned = modelD.setOwnerLayer(2L, "base", aId)
+        assertFalse(owned.isInheritedInLayer(1L, "base", ""))
+        assertTrue(owned.isInheritedInLayer(1L, "base", aId))
+        assertTrue(owned.isInheritedInLayer(1L, "base", cId))
+        assertFalse(owned.isInheritedInLayer(2L, "base", aId))
+        assertTrue(owned.isInheritedInLayer(2L, "base", bId))
+        assertTrue(owned.isInheritedInLayer(2L, "base", cId))
+        assertFalse(owned.isInheritedInLayer(2L, "base", dId))
+
+        // Base control hidden in A propagates to B and C, stays hidden when sibling D is stacked on top of A/B,
+        // and remains visible when only unrelated D is active.
+        val hiddenA = owned.setHiddenInLayer(1L, "base", aId, true)
+        assertFalse(hiddenA.resolveVisibility(1L, "base", listOf(aId)))
+        assertFalse(hiddenA.resolveVisibility(1L, "base", listOf(bId)))
+        assertFalse(hiddenA.resolveVisibility(1L, "base", listOf(cId)))
+        assertTrue(hiddenA.resolveVisibility(1L, "base", listOf(dId)))
+        assertFalse(hiddenA.resolveVisibility(1L, "base", listOf(aId, dId)))
+        assertFalse(hiddenA.resolveVisibility(1L, "base", listOf(bId, dId)))
+        assertFalse(hiddenA.resolveVisibility(1L, "base", listOf(dId, aId)))
+
+        // C explicitly restores the control without affecting parent A/B.
+        val restoredC = hiddenA.setHiddenInLayer(1L, "base", cId, false)
+        assertEquals(setOf(cId), restoredC.elementMeta[1L]?.shownLayers)
+        assertTrue(restoredC.resolveVisibility(1L, "base", listOf(cId)))
+        assertFalse(restoredC.resolveVisibility(1L, "base", listOf(bId)))
+        assertFalse(restoredC.resolveVisibility(1L, "base", listOf(aId)))
+        assertTrue(restoredC.resolveVisibility(1L, "base", listOf(bId, cId)))
+        assertFalse(restoredC.resolveVisibility(1L, "base", listOf(cId, bId)))
+        assertFalse(restoredC.isHiddenInLayer(1L, cId))
+
+        // Hiding again in C removes the explicit restore for that layer.
+        val rehiddenC = restoredC.setHiddenInLayer(1L, "base", cId, true)
+        assertTrue(rehiddenC.isHiddenInLayer(1L, cId))
+        assertTrue(rehiddenC.elementMeta[1L]?.shownLayers.isNullOrEmpty())
+        assertFalse(rehiddenC.resolveVisibility(1L, "base", listOf(cId)))
+
+        // Controls owned by A are inherited by B/C, can be hidden in B, and restored in C.
+        val hiddenB = hiddenA.setHiddenInLayer(2L, "base", bId, true)
+        assertTrue(hiddenB.resolveVisibility(2L, "base", listOf(aId)))
+        assertFalse(hiddenB.resolveVisibility(2L, "base", listOf(bId)))
+        assertFalse(hiddenB.resolveVisibility(2L, "base", listOf(cId)))
+        assertFalse(hiddenB.resolveVisibility(2L, "base", listOf(dId)))
+        val restoredOwnedC = hiddenB.setHiddenInLayer(2L, "base", cId, false)
+        assertTrue(restoredOwnedC.resolveVisibility(2L, "base", listOf(cId)))
+        assertFalse(restoredOwnedC.resolveVisibility(2L, "base", listOf(bId)))
+        assertTrue(restoredOwnedC.resolveVisibility(2L, "base", listOf(dId, cId)))
+        assertTrue(restoredOwnedC.resolveVisibility(2L, "base", listOf(cId, dId)))
+        assertFalse(restoredOwnedC.resolveVisibility(2L, "base", listOf(dId)))
+    }
+
+    @Test
+    fun setLayerParentUpdatesParentAndRejectsSelfAndIndirectCycles() {
+        val modelA = CrownContexts().addLayer("base", "A")
+        val aId = modelA.sets[0].layers[0].id
+        val modelB = modelA.addLayer("base", "B", aId)
+        val bId = modelB.sets[0].layers[1].id
+        val modelC = modelB.addLayer("base", "C", bId)
+        val cId = modelC.sets[0].layers[2].id
+
+        expectCode(CrownContextValidationException.Code.LAYER_CYCLE) {
+            modelC.setLayerParent("base", aId, aId)
+        }
+        expectCode(CrownContextValidationException.Code.LAYER_CYCLE) {
+            modelC.setLayerParent("base", aId, cId)
+        }
+        expectCode(CrownContextValidationException.Code.LAYER_CYCLE) {
+            modelC.setLayerParent("base", bId, cId)
+        }
+        expectCode(CrownContextValidationException.Code.LAYER_NOT_FOUND) {
+            modelC.setLayerParent("base", "missing", aId)
+        }
+        expectCode(CrownContextValidationException.Code.LAYER_NOT_FOUND) {
+            modelC.setLayerParent("base", aId, "missing")
+        }
+        expectCode(CrownContextValidationException.Code.SET_NOT_FOUND) {
+            modelC.setLayerParent("missing", aId, "")
+        }
+
+        // Reparent C directly under base, then under A, then back to B.
+        val rootedC = modelC.setLayerParent("base", cId, "")
+        assertEquals("", rootedC.sets[0].layers[2].parentLayerId)
+        assertEquals(listOf(cId), rootedC.ancestryChain("base", cId))
+        assertEquals(setOf(aId), rootedC.ancestorsOf("base", bId))
+        val underA = rootedC.setLayerParent("base", cId, aId)
+        assertEquals(listOf(aId, cId), underA.ancestryChain("base", cId))
+        val underC = underA.setLayerParent("base", bId, cId)
+        assertEquals(listOf(aId, cId, bId), underC.ancestryChain("base", bId))
+
+        expectCode(CrownContextValidationException.Code.LAYER_NOT_FOUND) {
+            modelC.addLayer("base", "Bad", "missing")
+        }
+        val added = modelC.addLayer("base", "ChildOfB", bId)
+        assertEquals(bId, added.sets[0].layers.last().parentLayerId)
+    }
+
+    @Test
+    fun deleteLayerReparentsDirectChildrenAndCleansShownLayers() {
+        val root = CrownContexts().addLayer("base", "X")
+        val xId = root.sets[0].layers[0].id
+        val withA = root.addLayer("base", "A", xId)
+        val aId = withA.sets[0].layers[1].id
+        val withB = withA.addLayer("base", "B", aId)
+        val bId = withB.sets[0].layers[2].id
+        val withC = withB.addLayer("base", "C", bId)
+        val cId = withC.sets[0].layers[3].id
+
+        val populated = withC
+            .setOwnerLayer(1L, "base", aId)
+            .bind(1L, "base", aId, "element_value", CrownOverride("k51", "W"))
+            .setHiddenInLayer(2L, "base", aId, true)
+            .setHiddenInLayer(2L, "base", cId, false)
+            .setHiddenInLayer(3L, "base", aId, true)
+
+        assertEquals(setOf(xId, aId, bId), populated.ancestorsOf("base", cId))
+        assertTrue(populated.elementMeta[2L]?.hiddenLayers?.contains(aId) == true)
+        assertTrue(populated.elementMeta[2L]?.shownLayers?.contains(cId) == true)
+
+        val deleted = populated.deleteLayer("base", aId)
+        assertTrue(deleted.sets[0].layers.none { it.id == aId })
+        // B was A's direct child and is reattached to A's parent X; C stays under B.
+        assertEquals(xId, deleted.sets[0].layers.first { it.id == bId }.parentLayerId)
+        assertEquals(bId, deleted.sets[0].layers.first { it.id == cId }.parentLayerId)
+        assertEquals(listOf(xId, bId, cId), deleted.ancestryChain("base", cId))
+        assertEquals("", deleted.ownerLayer(1L))
+        assertNull(deleted.get(1L, "base", aId, "element_value"))
+        assertFalse(deleted.isHiddenInLayer(2L, aId))
+        assertFalse(deleted.isHiddenInLayer(3L, aId))
+
+        // Element 2 still has shownLayers C (hidden A removed); element 3 has no remaining meta.
+        assertEquals(setOf(cId), deleted.elementMeta[2L]?.shownLayers)
+        assertTrue(deleted.elementMeta[2L]?.hiddenLayers.isNullOrEmpty())
+        assertFalse(deleted.elementMeta.containsKey(3L))
+        assertEquals("", deleted.ownerLayer(1L))
+    }
+
+    @Test
+    fun encodeDecodeRoundTripsParentLayerAndShownLayersAndSanitizesCorruptData() {
+        val modelA = CrownContexts().addLayer("base", "A")
+        val aId = modelA.sets[0].layers[0].id
+        val modelB = modelA.addLayer("base", "B", aId)
+        val bId = modelB.sets[0].layers[1].id
+        val modelC = modelB.addLayer("base", "C", bId)
+        val cId = modelC.sets[0].layers[2].id
+        val model = modelC
+            .bind(7L, "base", aId, "element_value", CrownOverride("k47", "G"))
+            .setHiddenInLayer(7L, "base", aId, true)
+            .setHiddenInLayer(7L, "base", cId, false)
+            .setHiddenInLayer(8L, "base", bId, true)
+
+        val encoded = model.encode(7L)
+        assertTrue(encoded.contains("\"parentLayerId\":\"$aId\""))
+        assertTrue(encoded.contains("\"parentLayerId\":\"$bId\""))
+        assertTrue(encoded.contains("\"hiddenLayers\":[\"$aId\"]"))
+        assertTrue(encoded.contains("\"shownLayers\":[\"$cId\"]"))
+        assertFalse(encoded.contains("\"parentLayerId\":\"\""))
+
+        val decoded = CrownContexts.decode(mapOf(100L to encoded, 200L to model.encode(8L)))
+        assertEquals(model.sets, decoded.sets)
+        assertEquals(model.elementMeta[7L], decoded.elementMeta[100L])
+        assertEquals(model.elementMeta[8L], decoded.elementMeta[200L])
+        assertEquals(listOf(aId, bId, cId), decoded.ancestryChain("base", cId))
+        assertTrue(decoded.resolveVisibility(100L, "base", listOf(cId)))
+        assertFalse(decoded.resolveVisibility(100L, "base", listOf(bId)))
+        assertFalse(decoded.resolveVisibility(100L, "base", listOf(aId)))
+        assertTrue(decoded.resolveVisibility(200L, "base", listOf(aId)))
+        assertFalse(decoded.resolveVisibility(200L, "base", listOf(bId)))
+        assertEquals(CrownOverride("k47", "G"), decoded.resolve(100L, "base", listOf(cId), "element_value"))
+
+        val plain = CrownContexts().encode(1L)
+        assertFalse(plain.contains("\"shownLayers\""))
+        assertFalse(plain.contains("\"parentLayerId\""))
+
+        // Corrupt parentLayerId type / shownLayers type rejects the payload.
+        val badParentType = encoded.replace("\"parentLayerId\":\"$aId\"", "\"parentLayerId\":42")
+        assertEquals(CrownContexts(), CrownContexts.decode(mapOf(1L to badParentType)))
+        val badShownType = encoded.replace("\"shownLayers\":[\"$cId\"]", "\"shownLayers\":\"$cId\"")
+        assertEquals(CrownContexts(), CrownContexts.decode(mapOf(1L to badShownType)))
+        val badParentValue = encoded.replace("\"parentLayerId\":\"$aId\"", "\"parentLayerId\":\"a/b\"")
+        assertEquals(CrownContexts(), CrownContexts.decode(mapOf(1L to badParentValue)))
+
+        // Dangling and cyclic parentLayerId values degrade safely to "" without losing layers/meta.
+        val corrupt = "{\"version\":1,\"sets\":[{\"id\":\"base\",\"name\":\"默认\",\"layers\":[" +
+            "{\"id\":\"layer-1\",\"name\":\"A\",\"parentLayerId\":\"layer-2\"}," +
+            "{\"id\":\"layer-2\",\"name\":\"B\",\"parentLayerId\":\"layer-1\"}," +
+            "{\"id\":\"layer-3\",\"name\":\"C\",\"parentLayerId\":\"ghost\"}," +
+            "{\"id\":\"layer-4\",\"name\":\"D\",\"parentLayerId\":\"layer-4\"}" +
+            "]}],\"overrides\":[],\"hiddenLayers\":[\"layer-1\",\"ghost\"]," +
+            "\"shownLayers\":[\"layer-2\",\"ghost\"]}"
+        val sanitized = CrownContexts.decode(mapOf(9L to corrupt))
+        assertEquals(4, sanitized.sets[0].layers.size)
+        val parents = sanitized.sets[0].layers.associate { it.id to it.parentLayerId }
+        assertFalse(parents.values.any { it == "ghost" || it == "layer-4" })
+        // The cyclic edge is broken deterministically and the remaining chain stays acyclic.
+        val chain1 = sanitized.ancestryChain("base", "layer-1")
+        val chain2 = sanitized.ancestryChain("base", "layer-2")
+        assertTrue(chain1.isEmpty() || chain1.first() != "layer-2")
+        assertTrue(chain2.isEmpty() || "layer-1" !in chain2 || chain2.first() == "layer-1")
+        assertEquals(listOf("layer-3"), sanitized.ancestryChain("base", "layer-3"))
+        assertEquals(listOf("layer-4"), sanitized.ancestryChain("base", "layer-4"))
+        assertTrue(sanitized.sets[0].layers.all { layer ->
+            val chain = sanitized.ancestryChain("base", layer.id)
+            chain.size <= 4 && chain.toSet().size == chain.size
+        })
+        assertEquals(setOf("layer-1"), sanitized.elementMeta[9L]?.hiddenLayers)
+        assertEquals(setOf("layer-2"), sanitized.elementMeta[9L]?.shownLayers)
     }
 }

@@ -1,6 +1,8 @@
 package com.limelight.binding.input.advance_setting.element
 
 import android.content.ContentValues
+import android.content.Context
+import com.limelight.R
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -11,31 +13,31 @@ private const val TRACKPAD_MODE_EXTRA = "isTrackpadMode"
 private val CONTEXTS_EXTRAS_GSON = Gson()
 private val DEFAULT_CONTEXTS = CrownContexts()
 
-private val COMMON_BUTTON_CONTEXT_SLOTS: Map<String, String> = mapOf(
-    Element.COLUMN_STRING_ELEMENT_VALUE to "按键"
+private val COMMON_BUTTON_CONTEXT_SLOTS: Map<String, Int> = mapOf(
+    Element.COLUMN_STRING_ELEMENT_VALUE to R.string.crown_ctx_slot_button
 )
-private val COMBINE_BUTTON_CONTEXT_SLOTS: Map<String, String> = mapOf(
-    Element.COLUMN_STRING_ELEMENT_VALUE to "键值1",
-    Element.COLUMN_STRING_ELEMENT_UP_VALUE to "键值2",
-    Element.COLUMN_STRING_ELEMENT_DOWN_VALUE to "键值3",
-    Element.COLUMN_STRING_ELEMENT_LEFT_VALUE to "键值4",
-    Element.COLUMN_STRING_ELEMENT_RIGHT_VALUE to "键值5"
+private val COMBINE_BUTTON_CONTEXT_SLOTS: Map<String, Int> = mapOf(
+    Element.COLUMN_STRING_ELEMENT_VALUE to R.string.crown_ctx_slot_key_1,
+    Element.COLUMN_STRING_ELEMENT_UP_VALUE to R.string.crown_ctx_slot_key_2,
+    Element.COLUMN_STRING_ELEMENT_DOWN_VALUE to R.string.crown_ctx_slot_key_3,
+    Element.COLUMN_STRING_ELEMENT_LEFT_VALUE to R.string.crown_ctx_slot_key_4,
+    Element.COLUMN_STRING_ELEMENT_RIGHT_VALUE to R.string.crown_ctx_slot_key_5
 )
-private val DIGITAL_PAD_CONTEXT_SLOTS: Map<String, String> = mapOf(
-    Element.COLUMN_STRING_ELEMENT_UP_VALUE to "上",
-    Element.COLUMN_STRING_ELEMENT_DOWN_VALUE to "下",
-    Element.COLUMN_STRING_ELEMENT_LEFT_VALUE to "左",
-    Element.COLUMN_STRING_ELEMENT_RIGHT_VALUE to "右"
+private val DIGITAL_PAD_CONTEXT_SLOTS: Map<String, Int> = mapOf(
+    Element.COLUMN_STRING_ELEMENT_UP_VALUE to R.string.crown_ctx_slot_up,
+    Element.COLUMN_STRING_ELEMENT_DOWN_VALUE to R.string.crown_ctx_slot_down,
+    Element.COLUMN_STRING_ELEMENT_LEFT_VALUE to R.string.crown_ctx_slot_left,
+    Element.COLUMN_STRING_ELEMENT_RIGHT_VALUE to R.string.crown_ctx_slot_right
 )
-private val DIGITAL_STICK_CONTEXT_SLOTS: Map<String, String> = mapOf(
-    Element.COLUMN_STRING_ELEMENT_UP_VALUE to "上",
-    Element.COLUMN_STRING_ELEMENT_DOWN_VALUE to "下",
-    Element.COLUMN_STRING_ELEMENT_LEFT_VALUE to "左",
-    Element.COLUMN_STRING_ELEMENT_RIGHT_VALUE to "右",
-    Element.COLUMN_STRING_ELEMENT_MIDDLE_VALUE to "中键"
+private val DIGITAL_STICK_CONTEXT_SLOTS: Map<String, Int> = mapOf(
+    Element.COLUMN_STRING_ELEMENT_UP_VALUE to R.string.crown_ctx_slot_up,
+    Element.COLUMN_STRING_ELEMENT_DOWN_VALUE to R.string.crown_ctx_slot_down,
+    Element.COLUMN_STRING_ELEMENT_LEFT_VALUE to R.string.crown_ctx_slot_left,
+    Element.COLUMN_STRING_ELEMENT_RIGHT_VALUE to R.string.crown_ctx_slot_right,
+    Element.COLUMN_STRING_ELEMENT_MIDDLE_VALUE to R.string.crown_ctx_slot_middle
 )
-private val ANALOG_STICK_CONTEXT_SLOTS: Map<String, String> = mapOf(
-    Element.COLUMN_STRING_ELEMENT_MIDDLE_VALUE to "中键"
+private val ANALOG_STICK_CONTEXT_SLOTS: Map<String, Int> = mapOf(
+    Element.COLUMN_STRING_ELEMENT_MIDDLE_VALUE to R.string.crown_ctx_slot_middle
 )
 
 /**
@@ -131,11 +133,9 @@ internal class CrownContextSession(
         if (!isCurrentLayer(id)) return
         val wasPreviewing = previewingInEditMode
         if (controller.isContextEditing()) previewingInEditMode = true
-        val wasActive = id in layerStack.active
-        val beforeSize = layerStack.active.size
-        layerStack.toggle(id)
-        val nowActive = layerStack.active
-        if (!wasPreviewing || nowActive.size != beforeSize || (id in nowActive) != wasActive) {
+        val beforeActive = layerStack.active.toList()
+        layerStack.toggle(id, currentModel.descendantsOf(currentSetId, id))
+        if (!wasPreviewing || layerStack.active != beforeActive) {
             updateCanvas()
             refresh()
         }
@@ -191,10 +191,10 @@ internal class CrownContextSession(
         return layerStack.active
     }
 
-    fun isBaseElementInEditingLayer(element: Element): Boolean {
+    fun isInheritedElementInEditingLayer(element: Element): Boolean {
         if (!controller.isContextEditing() || currentEditingLayerId.isEmpty()) return false
         val elementId = element.elementId ?: return false
-        return currentModel.ownerLayer(elementId).isEmpty()
+        return currentModel.isInheritedInLayer(elementId, currentSetId, currentEditingLayerId)
     }
 
     fun switchLayerExclusive(layerId: String) {
@@ -259,7 +259,7 @@ internal class CrownContextSession(
     ): Boolean {
         if (!controller.isContextEditing()) return false
         if (next.sets.isEmpty()) {
-            showSaveFailure("按键层配置无效")
+            showSaveFailure(controller.appContext.getString(R.string.crown_ctx_save_fail_invalid_config))
             return false
         }
         val targetSetId = when {
@@ -269,7 +269,7 @@ internal class CrownContextSession(
         }
         val helper = db()
         if (helper == null) {
-            showSaveFailure("数据库不可用")
+            showSaveFailure(controller.appContext.getString(R.string.crown_ctx_save_fail_db_unavailable))
             return false
         }
         val cfg = configId()
@@ -280,7 +280,7 @@ internal class CrownContextSession(
             return false
         }
         if (beforeRows.isEmpty() && !allowEmptyRows) {
-            showSaveFailure("请先添加控件")
+            showSaveFailure(controller.appContext.getString(R.string.crown_ctx_save_fail_no_controls))
             return false
         }
         if (next == currentModel) {
@@ -383,7 +383,7 @@ internal class CrownContextSession(
                 }
                 val sourceMeta = source.elementMeta[elementId]
                 if (sourceMeta != null && source.ownerLayer(elementId).isEmpty() &&
-                    sourceMeta.hiddenLayers.isNotEmpty()) {
+                    (sourceMeta.hiddenLayers.isNotEmpty() || sourceMeta.shownLayers.isNotEmpty())) {
                     val validLayerIds = HashSet<String>()
                     for (set in prepared.sets) {
                         for (layer in set.layers) validLayerIds.add(layer.id)
@@ -395,6 +395,17 @@ internal class CrownContextSession(
                         } ?: continue
                         prepared = try {
                             prepared.setHiddenInLayer(elementId, targetSet.id, layerId, true)
+                        } catch (_: IllegalArgumentException) {
+                            prepared
+                        }
+                    }
+                    for (layerId in sourceMeta.shownLayers) {
+                        if (layerId !in validLayerIds) continue
+                        val targetSet = prepared.sets.firstOrNull { set ->
+                            set.layers.any { it.id == layerId }
+                        } ?: continue
+                        prepared = try {
+                            prepared.setHiddenInLayer(elementId, targetSet.id, layerId, false)
                         } catch (_: IllegalArgumentException) {
                             prepared
                         }
@@ -427,8 +438,8 @@ internal class CrownContextSession(
         applyCanvasLayerState()
     }
 
-    private fun showSaveFailure(reason: String = "按键层修改未写入") {
-        controller.showToast("保存失败：$reason")
+    private fun showSaveFailure(reason: String = controller.appContext.getString(R.string.crown_ctx_save_fail_not_written)) {
+        controller.showToast(controller.appContext.getString(R.string.crown_ctx_save_failed_fmt, reason))
     }
 }
 
@@ -442,10 +453,10 @@ internal fun contextSlots(element: Element): Map<String, String> {
         element.crownExtraBoolean(TRACKPAD_MODE_EXTRA) == true) {
         return emptyMap()
     }
-    return contextSlotsForType(element.elementType)
+    return contextSlotsForType(element.elementType).mapValues { element.context.getString(it.value) }
 }
 
-private fun contextSlotsForRow(row: ContentValues): Map<String, String> {
+private fun contextSlotsForRow(row: ContentValues): Map<String, Int> {
     val type = row.getAsLong(Element.COLUMN_INT_ELEMENT_TYPE)?.toInt() ?: return emptyMap()
     if (type == Element.ELEMENT_TYPE_DIGITAL_MOVABLE_BUTTON) {
         val extras = CrownElementExtras(row.getAsString(Element.COLUMN_STRING_EXTRA_ATTRIBUTES))
@@ -454,7 +465,7 @@ private fun contextSlotsForRow(row: ContentValues): Map<String, String> {
     return contextSlotsForType(type)
 }
 
-private fun contextSlotsForType(type: Int): Map<String, String> = when (type) {
+private fun contextSlotsForType(type: Int): Map<String, Int> = when (type) {
     Element.ELEMENT_TYPE_DIGITAL_COMMON_BUTTON,
     Element.ELEMENT_TYPE_DIGITAL_SWITCH_BUTTON,
     Element.ELEMENT_TYPE_DIGITAL_MOVABLE_BUTTON -> COMMON_BUTTON_CONTEXT_SLOTS
@@ -488,4 +499,26 @@ private fun mergeContextExtra(raw: String?, encoded: String): String {
     val root = parseExtrasObject(raw) ?: JsonObject()
     root.addProperty(CrownContexts.EXTRA, encoded)
     return CONTEXTS_EXTRAS_GSON.toJson(root)
+}
+
+internal fun formatContextError(context: Context, error: Throwable): String {
+    if (error is CrownContextValidationException) {
+        val kind = context.getString(R.string.crown_ctx_layer_kind)
+        return when (error.code) {
+            CrownContextValidationException.Code.LAYER_NOT_FOUND -> context.getString(R.string.crown_ctx_err_layer_not_found)
+            CrownContextValidationException.Code.LAYER_CYCLE -> context.getString(R.string.crown_ctx_err_layer_cycle)
+            CrownContextValidationException.Code.UNSUPPORTED_SLOT -> context.getString(R.string.crown_ctx_err_unsupported_slot)
+            CrownContextValidationException.Code.UNSUPPORTED_ACTION -> context.getString(R.string.crown_ctx_err_unsupported_action, error.arg.orEmpty())
+            CrownContextValidationException.Code.LABEL_TOO_LONG -> context.getString(R.string.crown_ctx_err_label_too_long, error.limit ?: 256)
+            CrownContextValidationException.Code.REF_LAYER_NOT_FOUND -> context.getString(R.string.crown_ctx_err_ref_layer_not_found)
+            CrownContextValidationException.Code.MAX_LAYERS_EXCEEDED -> context.getString(R.string.crown_ctx_err_max_layers, error.limit ?: CrownContexts.MAX_LAYERS)
+            CrownContextValidationException.Code.LAYER_NAME_EXISTS -> context.getString(R.string.crown_ctx_err_layer_name_exists)
+            CrownContextValidationException.Code.JSON_TOO_LONG -> context.getString(R.string.crown_ctx_err_json_too_long)
+            CrownContextValidationException.Code.SET_NOT_FOUND -> context.getString(R.string.crown_ctx_err_set_not_found)
+            CrownContextValidationException.Code.NAME_EMPTY -> context.getString(R.string.crown_ctx_err_name_empty, kind)
+            CrownContextValidationException.Code.NAME_TOO_LONG -> context.getString(R.string.crown_ctx_err_name_too_long, kind, error.limit ?: CrownContexts.MAX_NAME_LENGTH)
+            CrownContextValidationException.Code.NAME_CONTROL_CHARS -> context.getString(R.string.crown_ctx_err_name_control_chars, kind)
+        }
+    }
+    return error.message?.takeIf { it.isNotBlank() } ?: context.getString(R.string.crown_ctx_err_unknown)
 }

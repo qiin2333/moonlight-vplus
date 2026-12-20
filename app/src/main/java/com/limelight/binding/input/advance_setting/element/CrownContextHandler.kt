@@ -1,5 +1,7 @@
 package com.limelight.binding.input.advance_setting.element
 
+import com.limelight.R
+
 private const val CONTEXT_DISABLED_TAG = "null"
 private const val CONTEXT_ACTION_HOLD = "@hold:"
 private const val CONTEXT_ACTION_TOGGLE = "@toggle:"
@@ -32,34 +34,24 @@ internal fun ElementController.contextHandler(
 internal fun ElementController.contextOverrideLabel(override: CrownOverride): String {
     val tag = override.tag
     val label = override.label
-    if (tag == CONTEXT_DISABLED_TAG) return label.ifBlank { "禁用" }
+    if (tag == CONTEXT_DISABLED_TAG) return label.ifBlank { appContext.getString(R.string.crown_ctx_action_disable) }
     val trimmed = label.trim()
     if (trimmed.isNotEmpty() && trimmed != tag) return trimmed
     val action = CrownContexts.parseLayerAction(tag)
     if (action != null) {
         val layerName = when {
-            action.layerId.isEmpty() -> "基础层"
+            action.layerId.isEmpty() -> appContext.getString(R.string.crown_ctx_base_layer)
             else -> currentLayerName(action.layerId) ?: when (action.prefix) {
-                CONTEXT_ACTION_HOLD -> "按住层"
-                CONTEXT_ACTION_TOGGLE -> "锁定层"
-                CONTEXT_ACTION_SWITCH -> "切换层"
+                CONTEXT_ACTION_HOLD -> appContext.getString(R.string.crown_ctx_action_hold)
+                CONTEXT_ACTION_TOGGLE -> appContext.getString(R.string.crown_ctx_action_toggle)
+                CONTEXT_ACTION_SWITCH -> appContext.getString(R.string.crown_ctx_action_switch)
                 else -> action.layerId
             }
         }
         val keyTag = action.keyTag
         return if (keyTag != null) "$layerName + ${contextKeyName(keyTag)}" else layerName
     }
-    return when {
-        tag.startsWith(CONTEXT_ACTION_HOLD) -> {
-            val id = tag.substring(CONTEXT_ACTION_HOLD.length)
-            currentLayerName(id) ?: "按住层"
-        }
-        tag.startsWith(CONTEXT_ACTION_TOGGLE) -> {
-            val id = tag.substring(CONTEXT_ACTION_TOGGLE.length)
-            currentLayerName(id) ?: "锁定层"
-        }
-        else -> tag
-    }
+    return tag
 }
 
 private fun ElementController.currentLayerName(layerId: String): String? {
@@ -251,30 +243,6 @@ private class CrownContextSlotHandler(
                     else -> {
                         capture(ROUTE_DISABLED, epoch, null, null)
                     }
-                }
-            }
-            tag.startsWith(CONTEXT_ACTION_HOLD) -> {
-                val id = tag.substring(CONTEXT_ACTION_HOLD.length)
-                if (id.isEmpty() || !layerExists(id)) {
-                    capture(ROUTE_DISABLED, epoch, null, null)
-                } else {
-                    capture(ROUTE_HOLD, epoch, null, id)
-                    controller.preserveElementPressDuringCancel(element) {
-                        controller.contexts.hold(id, this, true)
-                    }
-                    clearCaptureIfEpochChanged(epoch)
-                }
-            }
-            tag.startsWith(CONTEXT_ACTION_TOGGLE) -> {
-                val id = tag.substring(CONTEXT_ACTION_TOGGLE.length)
-                if (id.isEmpty() || !layerExists(id)) {
-                    capture(ROUTE_DISABLED, epoch, null, null)
-                } else {
-                    capture(ROUTE_TOGGLE, epoch, null, id)
-                    controller.preserveElementPressDuringCancel(element) {
-                        controller.contexts.toggle(id)
-                    }
-                    clearCaptureIfEpochChanged(epoch)
                 }
             }
             else -> {
