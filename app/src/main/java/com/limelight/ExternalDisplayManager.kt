@@ -43,6 +43,7 @@ class ExternalDisplayManager(
         fun onExternalDisplayDisconnected()
         fun onStreamViewReady(streamView: StreamView)
         fun onExternalDisplayWindowFocusChanged(hasFocus: Boolean) = Unit
+        fun onTargetDisplayChanged() = Unit
     }
 
     var callback: ExternalDisplayCallback? = null
@@ -136,7 +137,10 @@ class ExternalDisplayManager(
             }
 
             override fun onDisplayChanged(displayId: Int) {
-                LimeLog.info("Display changed: $displayId")
+                val targetDisplay = targetDisplayResolver.currentDisplay()
+                if (displayId == targetDisplay.displayId) {
+                    callback?.onTargetDisplayChanged()
+                }
             }
         }
 
