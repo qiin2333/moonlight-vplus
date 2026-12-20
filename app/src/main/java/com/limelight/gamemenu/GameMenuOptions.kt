@@ -98,6 +98,40 @@ internal fun MenuOptionColumn(
         .takeIf { initialFocusOptionKey != null && it >= 0 }
         ?: options.indexOfFirst { it.iconKey == initialFocusIconKey }
             .takeIf { initialFocusIconKey != null && it >= 0 } ?: 0
+    val resetFocusRequesterKeys = options.mapIndexed { index, option ->
+        (option.focusKey ?: "${option.iconKey}:$index") to
+            (option.inlineControl is GameMenu.InlineControl.ResetToggle)
+    }
+    val resetToggleFocusRequesters = remember(
+        resetFocusRequesterKeys,
+        initialFocusRequester,
+        initialFocusIndex
+    ) {
+        options.mapIndexed { index, option ->
+            if (option.inlineControl is GameMenu.InlineControl.ResetToggle) {
+                if (index == initialFocusIndex && initialFocusRequester != null) {
+                    initialFocusRequester
+                } else {
+                    FocusRequester()
+                }
+            } else {
+                null
+            }
+        }
+    }
+
+    fun focusNavigationModifier(index: Int): Modifier {
+        val previousIsResetToggle = index > 0 &&
+            options[index - 1].inlineControl is GameMenu.InlineControl.ResetToggle
+        val nextIsResetToggle = index < options.lastIndex &&
+            options[index + 1].inlineControl is GameMenu.InlineControl.ResetToggle
+        if (!previousIsResetToggle && !nextIsResetToggle) return Modifier
+        return Modifier.focusProperties {
+            if (previousIsResetToggle) up = resetToggleFocusRequesters[index - 1]!!
+            if (nextIsResetToggle) down = resetToggleFocusRequesters[index + 1]!!
+        }
+    }
+
     Column(modifier, verticalArrangement = Arrangement.spacedBy(GameMenuDimens.tight)) {
         if (stableFocusKeys) {
             options.forEachIndexed { index, option ->
@@ -109,7 +143,9 @@ internal fun MenuOptionColumn(
                         onInlineToggle = onInlineToggle,
                         onSegmentClick = onSegmentClick,
                         modifier = optionFocusModifier,
+                        focusNavigationModifier = focusNavigationModifier(index),
                         initialFocusRequester = initialFocusRequester.takeIf { index == initialFocusIndex },
+                        resetToggleFocusRequester = resetToggleFocusRequesters[index],
                         inlineControlsFocusable = inlineControlsFocusable
                     )
                 }
@@ -123,7 +159,9 @@ internal fun MenuOptionColumn(
                     onInlineToggle = onInlineToggle,
                     onSegmentClick = onSegmentClick,
                     modifier = optionFocusModifier,
+                    focusNavigationModifier = focusNavigationModifier(index),
                     initialFocusRequester = initialFocusRequester.takeIf { index == initialFocusIndex },
+                    resetToggleFocusRequester = resetToggleFocusRequesters[index],
                     inlineControlsFocusable = inlineControlsFocusable
                 )
             }
@@ -139,7 +177,9 @@ private fun MenuOptionRow(
     onInlineToggle: (GameMenu.InlineControl.Toggle) -> Unit,
     onSegmentClick: (GameMenu.SegmentOption) -> Unit,
     modifier: Modifier = Modifier,
+    focusNavigationModifier: Modifier = Modifier,
     initialFocusRequester: FocusRequester? = null,
+    resetToggleFocusRequester: FocusRequester? = null,
     inlineControlsFocusable: Boolean = true
 ) {
     val hapticFeedback = LocalGameMenuHapticFeedback.current
@@ -168,6 +208,8 @@ private fun MenuOptionRow(
     val initialFocusModifier = initialFocusRequester?.let {
         Modifier.focusRequester(it).then(focusModifier)
     } ?: Modifier
+    val resetFocusRequester = remember { FocusRequester() }
+    val toggleFocusRequester = resetToggleFocusRequester ?: initialFocusRequester ?: remember { FocusRequester() }
     val rowInteraction = when {
         inlineControl is GameMenu.InlineControl.Toggle &&
             hasDedicatedToggleAction &&
@@ -192,6 +234,9 @@ private fun MenuOptionRow(
                     toggleableState = if (inlineControl.checked) ToggleableState.On else ToggleableState.Off
                 }
                 .gameMenuActivatable(hapticFeedback, activate, option)
+        inlineControl is GameMenu.InlineControl.ResetToggle && option.runnable != null ->
+            Modifier
+                .gameMenuPointerActivatable(hapticFeedback, activate, option)
         inlineControl !is GameMenu.InlineControl.Segmented && option.runnable != null ->
             initialFocusModifier
                 .gamepadFocusOutline(shape)
@@ -207,6 +252,14 @@ private fun MenuOptionRow(
             .background(colorResource(R.color.game_menu_list_item_normal))
             .border(GameMenuDimens.surfaceStroke, borderColor, shape)
             .then(modifier)
+            .then(focusNavigationModifier)
+            .then(
+                if (inlineControl is GameMenu.InlineControl.ResetToggle) {
+                    Modifier.testTag("panZoomEntryAction")
+                } else {
+                    Modifier
+                }
+            )
             .then(rowInteraction)
             .padding(horizontal = GameMenuDimens.section),
         verticalAlignment = Alignment.CenterVertically
@@ -309,6 +362,27 @@ private fun MenuOptionRow(
                     } else {
                         null
                     }
+                )
+            }
+            is GameMenu.InlineControl.ResetToggle -> {
+                InlineResetToggle(
+                    checked = inlineControl.checked,
+                    toggleContentDescription = option.label,
+                    resetContentDescription = inlineControl.resetContentDescription,
+                    onToggle = {
+                        hapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                        onInlineToggle(
+                            GameMenu.InlineControl.Toggle(
+                                inlineControl.checked,
+                                inlineControl.toggleAction
+                            )
+                        )
+                    },
+                    onReset = inlineControl.resetAction::run,
+                    modifier = Modifier.padding(start = GameMenuDimens.compact),
+                    controlsFocusable = inlineControlsFocusable,
+                    toggleFocusRequester = toggleFocusRequester,
+                    resetFocusRequester = resetFocusRequester
                 )
             }
             is GameMenu.InlineControl.Segmented -> {
@@ -426,6 +500,26 @@ internal fun Modifier.gameMenuActivatable(
 }
 }
 
+/** A touch/accessibility action for a row whose controller focus belongs to its child controls. */
+private fun Modifier.gameMenuPointerActivatable(
+    hapticFeedback: (Int) -> Unit,
+    action: () -> Unit,
+    inputKey: Any?
+): Modifier = composed {
+    this.semantics {
+        onClick(label = null) {
+            hapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            action()
+            true
+        }
+    }.pointerInput(inputKey) {
+        detectTapGestures {
+            hapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            action()
+        }
+    }
+}
+
 @Composable
 private fun MenuChevron(size: Dp = 13.dp) {
     Icon(
@@ -464,6 +558,79 @@ internal fun InlineToggle(
         contentAlignment = Alignment.Center
     ) {
         AppSwitch(checked = checked, onCheckedChange = null)
+    }
+}
+
+@Composable
+private fun InlineResetToggle(
+    checked: Boolean,
+    toggleContentDescription: String,
+    resetContentDescription: String,
+    onToggle: () -> Unit,
+    onReset: () -> Unit,
+    modifier: Modifier = Modifier,
+    controlsFocusable: Boolean,
+    toggleFocusRequester: FocusRequester,
+    resetFocusRequester: FocusRequester
+) {
+    val hapticFeedback = LocalGameMenuHapticFeedback.current
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (checked) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(appAccentColor().copy(alpha = 0.08f))
+                    .border(
+                        GameMenuDimens.surfaceStroke,
+                        appAccentColor().copy(alpha = 0.20f),
+                        CircleShape
+                    )
+                    .focusRequester(resetFocusRequester)
+                    .focusProperties {
+                        canFocus = controlsFocusable
+                        right = toggleFocusRequester
+                    }
+                    .gamepadFocusOutline(CircleShape)
+                    .semantics { contentDescription = resetContentDescription }
+                    .testTag("panZoomResetButton")
+                    .gameMenuActivatable(hapticFeedback, onReset, resetContentDescription),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.phc_action_reset),
+                    contentDescription = null,
+                    tint = appAccentColor(),
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+            Spacer(Modifier.width(GameMenuDimens.compact))
+        }
+        InlineToggle(
+            checked = checked,
+            contentDescription = toggleContentDescription,
+            modifier = if (checked) Modifier
+                .focusRequester(toggleFocusRequester)
+                .focusProperties {
+                    canFocus = controlsFocusable
+                    left = resetFocusRequester
+                }
+                .testTag("panZoomToggle")
+            else Modifier
+                .focusRequester(toggleFocusRequester)
+                .testTag("panZoomToggle"),
+            onToggle = if (controlsFocusable) {
+                {
+                    hapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                    onToggle()
+                }
+            } else {
+                null
+            }
+        )
     }
 }
 

@@ -673,6 +673,12 @@ class GameMenu(
             val checked: Boolean,
             val toggleAction: Runnable? = null
         ) : InlineControl
+        data class ResetToggle(
+            val checked: Boolean,
+            val toggleAction: Runnable,
+            val resetAction: Runnable,
+            val resetContentDescription: String
+        ) : InlineControl
         data class Segmented(
             val segments: List<SegmentOption>,
             val maxWidth: Dp? = null
@@ -3416,7 +3422,9 @@ class GameMenu(
         normalOptions.add(threeFingerPanZoomOption(
             label = getString(R.string.game_menu_enable_three_finger_pan_zoom).trim(),
             checked = game.prefConfig.enableThreeFingerPanZoom,
-            toggle = threeFingerPanZoomToggle
+            toggle = threeFingerPanZoomToggle,
+            reset = Runnable { game.resetThreeFingerPanZoomTransform() },
+            resetContentDescription = getString(R.string.game_menu_pan_zoom_reset)
         ))
 
         normalOptions.add(MenuOption(
@@ -3739,7 +3747,7 @@ class GameMenu(
             "game_menu_cancel" to R.drawable.ic_cancel_cute,
             "mouse_mode" to R.drawable.ic_candy_mouse,
             "game_menu_mouse_emulation" to R.drawable.ic_mouse_emulation_cute,
-            "game_menu_enable_three_finger_pan_zoom" to R.drawable.ic_mouse_emulation_cute,
+            "game_menu_enable_three_finger_pan_zoom" to R.drawable.ic_pan_zoom_cute,
             "game_menu_pan_zoom" to R.drawable.ic_pan_zoom_cute,
             "crown_function_menu" to R.drawable.ic_super_crown,
             "crown_visibility" to R.drawable.ic_ui_settings,

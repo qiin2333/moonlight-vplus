@@ -37,6 +37,9 @@ class KeyboardAccessibilityService : AccessibilityService() {
             field = value
         }
 
+    fun isReadyFor(callback: KeyEventCallback): Boolean =
+        keyEventCallback === callback && interceptingEnabled
+
     private fun pauseInterception() {
         ownership.pause()
         keyEventCallback?.onKeyboardCaptureLost()
@@ -107,7 +110,10 @@ class KeyboardAccessibilityService : AccessibilityService() {
         ownership.clear()
         consumedEvents.clear()
         super.onDestroy()
-        if (instance === this) instance = null
+        if (instance === this) {
+            instance = null
+            connectionListener?.onKeyboardAccessibilityDisconnected()
+        }
         Log.i(TAG, "Accessibility Service destroyed.")
     }
 
@@ -121,8 +127,9 @@ class KeyboardAccessibilityService : AccessibilityService() {
 
         fun setIntercepting(enabled: Boolean) {
             Log.d(TAG, "Setting interception to: $enabled")
-            if (interceptingEnabled && !enabled) instance?.pauseInterception()
+            if (interceptingEnabled == enabled) return
             interceptingEnabled = enabled
+            if (!enabled) instance?.pauseInterception()
         }
 
         fun wasConsumed(event: KeyEvent): Boolean =
@@ -133,5 +140,6 @@ class KeyboardAccessibilityService : AccessibilityService() {
 
     interface ConnectionListener {
         fun onKeyboardAccessibilityConnected(service: KeyboardAccessibilityService)
+        fun onKeyboardAccessibilityDisconnected() = Unit
     }
 }

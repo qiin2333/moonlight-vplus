@@ -310,4 +310,5 @@
     <string name="game_menu_enable_three_finger_pan_zoom">הזזה והגדלה בשלוש אצבעות</string>
     <string name="toast_three_finger_pan_zoom_disabled">הזזה/הגדלה בשלוש אצבעות כבויה</string>
     <string name="toast_three_finger_pan_zoom_enabled">הזזה/הגדלה בשלוש אצבעות פעילה</string>
+    <string name="game_menu_pan_zoom_reset">איפוס הזזה והגדלה</string>
 </resources>

@@ -164,4 +164,5 @@
     <string name="game_menu_enable_three_finger_pan_zoom">جابه‌جایی و بزرگ‌نمایی با سه انگشت</string>
     <string name="toast_three_finger_pan_zoom_disabled">جابه‌جایی/بزرگ‌نمایی با سه انگشت خاموش شد</string>
     <string name="toast_three_finger_pan_zoom_enabled">جابه‌جایی/بزرگ‌نمایی با سه انگشت روشن شد</string>
+    <string name="game_menu_pan_zoom_reset">بازنشانی جابه‌جایی و بزرگ‌نمایی</string>
 </resources>

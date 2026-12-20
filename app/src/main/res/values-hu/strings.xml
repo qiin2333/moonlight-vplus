@@ -397,4 +397,5 @@
     <string name="game_menu_enable_three_finger_pan_zoom">Panorámázás és nagyítás három ujjal</string>
     <string name="toast_three_finger_pan_zoom_disabled">A háromujjas panorámázás/nagyítás kikapcsolva</string>
     <string name="toast_three_finger_pan_zoom_enabled">A háromujjas panorámázás/nagyítás bekapcsolva</string>
+    <string name="game_menu_pan_zoom_reset">Eltolás és nagyítás visszaállítása</string>
 </resources>
