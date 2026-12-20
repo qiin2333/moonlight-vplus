@@ -69,6 +69,8 @@ internal class FramePacingController(
     private var lastSubmitNs = 0L
     @Volatile private var lastSubmittedPtsUs = -1L
     @Volatile private var timeline: PreciseSyncTimeline? = null
+    // A legacy submission invalidates reservations, but not the stream's drop cooldown.
+    private val backlogCooldown = PreciseSyncTimeline.BacklogCooldown()
     private var lastHostCadenceInvalidLogNs = 0L
 
     private val presentStats = if (BuildConfig.DEBUG) PresentStats() else null
@@ -503,7 +505,7 @@ internal class FramePacingController(
         if (nextOutputBuffer < 0) return // shutdown sentinel
         try {
             val planner = if (period > 0L && ptsUs >= 0 && hostTargetNs > 0L) {
-                timeline ?: PreciseSyncTimeline(refreshRate).also { timeline = it }
+                timeline ?: PreciseSyncTimeline(refreshRate, backlogCooldown).also { timeline = it }
             } else null
             val slot = planner?.choose(times, period, hostTargetNs, ptsUs, alone,
                 System.nanoTime(), ::waitUntil) ?: PreciseSyncTimeline.FALLBACK

@@ -234,6 +234,31 @@ class PreciseSyncTimelineTest {
         assertEquals(PreciseSyncTimeline.DROP, chooseBacklogged(atBoundary, start + 250_000_000L))
     }
 
+    @Test fun legacyHandoffKeepsCooldownButReleasesOldReservations() {
+        val cooldown = PreciseSyncTimeline.BacklogCooldown()
+        val original = PreciseSyncTimeline(120, cooldown)
+        assertEquals(PreciseSyncTimeline.DROP, chooseBacklogged(original))
+        assertTrue(original.conflictsWithFallback(start + period, 0L))
+        assertFalse(original.conflictsWithFallback(start + 5 * period, start + 6 * period))
+
+        // A successful legacy submission discards the old planner.
+        val resumed = PreciseSyncTimeline(120, cooldown)
+        assertFalse(resumed.conflictsWithFallback(start + period, 0L))
+        val now = start + 100_000_000L
+        assertEquals(now + 4 * period, chooseBacklogged(resumed, now))
+
+        // Another handoff must neither reset nor extend the original cooldown.
+        val before = start + 249_999_999L
+        assertEquals(before + 4 * period, chooseBacklogged(PreciseSyncTimeline(120, cooldown), before))
+        assertEquals(PreciseSyncTimeline.DROP,
+            chooseBacklogged(PreciseSyncTimeline(120, cooldown), start + 250_000_000L))
+    }
+
+    @Test fun newStreamDoesNotInheritBacklogCooldown() {
+        assertEquals(PreciseSyncTimeline.DROP, chooseBacklogged(PreciseSyncTimeline(120)))
+        assertEquals(PreciseSyncTimeline.DROP, chooseBacklogged(PreciseSyncTimeline(120), start + period))
+    }
+
     @Test fun native120NeverEngagesSampler() {
         val slots = replay(120, 1)
         assertEquals(120, slots.size)

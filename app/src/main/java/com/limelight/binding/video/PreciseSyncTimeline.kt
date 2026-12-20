@@ -3,7 +3,10 @@ package com.limelight.binding.video
 import kotlin.math.abs
 
 /** One pacing thread owns the plan. All times except sender PTS are monotonic nanoseconds. */
-internal class PreciseSyncTimeline(private val fps: Int) {
+internal class PreciseSyncTimeline(
+    private val fps: Int,
+    private val backlogCooldown: BacklogCooldown = BacklogCooldown(),
+) {
     companion object {
         const val DROP = -1L
         const val FALLBACK = 0L
@@ -30,6 +33,16 @@ internal class PreciseSyncTimeline(private val fps: Int) {
         }
     }
 
+    class BacklogCooldown {
+        private var lastDrop = -DROP_COOLDOWN_NS
+
+        fun tryAcquire(now: Long): Boolean {
+            if (now - lastDrop < DROP_COOLDOWN_NS) return false
+            lastDrop = now
+            return true
+        }
+    }
+
     // Preserve the 120 Hz budgets in refresh units. Real deadlines and the 40 ms
     // safety ceiling remain independent of the display rate.
     private fun budget(msAt120: Long) = msAt120 * 120_000_000L / maxOf(fps, 120)
@@ -41,7 +54,6 @@ internal class PreciseSyncTimeline(private val fps: Int) {
     private val sampler = SourceSampler()
     private var plannedSlot = 0L
     private var lastSubmittedSlot = 0L
-    private var lastBacklogDrop = -DROP_COOLDOWN_NS
     // Preserve the host grid while the displayed slots catch up after an early fallback.
     private var recovering = false
     private var pendingSlot = 0L
@@ -73,10 +85,9 @@ internal class PreciseSyncTimeline(private val fps: Int) {
             slot - lastSubmittedSlot < period * 3 / 2 &&
             times[index - 1] >= now + minLead &&
             times[index - 2] >= now + SUBMIT_MARGIN_NS &&
-            now - lastBacklogDrop >= DROP_COOLDOWN_NS
+            backlogCooldown.tryAcquire(now)
         ) {
             pendingSlot = 0L
-            lastBacklogDrop = now
             return DROP
         }
         val sendAt = minOf(times[index] - 3_000_000L, slot - sendLead, now + maxWait)
