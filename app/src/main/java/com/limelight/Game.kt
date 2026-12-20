@@ -2862,6 +2862,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         return xiaomiStylusGestureHandler?.handleKeyEvent(event) == true
     }
 
+    @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (handleXiaomiStylusGestureKey(event)) return true
         return super.dispatchKeyEvent(event)
