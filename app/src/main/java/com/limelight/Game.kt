@@ -326,6 +326,13 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     internal var absoluteMouseLocked = false
         private set
     private var streamAcceptsPointer = false
+    private val pointerCaptureDeviceListener = object : InputManager.InputDeviceListener {
+        override fun onInputDeviceAdded(deviceId: Int) = reconcileAbsoluteMouseLock()
+
+        override fun onInputDeviceRemoved(deviceId: Int) = reconcileAbsoluteMouseLock()
+
+        override fun onInputDeviceChanged(deviceId: Int) = reconcileAbsoluteMouseLock()
+    }
 
     internal val supportsAbsoluteMouseLock: Boolean
         get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && prefConfig.supportsDesktopMouseMode &&
@@ -341,14 +348,6 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         reconcileAbsoluteMouseLock()
     }
 
-    /**
-     * Android's CursorInputMapper rotates relative mouse movement by the inverse of the display
-     * rotation unless the mouse is flagged orientation-aware, which stock mice are not. In portrait
-     * the system pointer therefore follows the panel instead of the hand, and so does the position
-     * forwarded to the host. Captured relative input skips that rotation, so the desktop pointer
-     * must be captured on any rotated stream, not only when the user enabled the optimization.
-     * Touchpads are not affected by that rotation, so a touchpad-only setup keeps its pointer.
-     */
     private fun wantsPointerLock() =
         absoluteMouseLockEnabled || (streamDisplayRotated() && hasMouseInputDevice())
 
@@ -358,8 +357,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private fun hasMouseInputDevice(): Boolean =
         InputDevice.getDeviceIds().any { id ->
             InputDevice.getDevice(id)?.let { device ->
-                device.supportsSource(InputDevice.SOURCE_MOUSE) ||
-                    device.supportsSource(InputDevice.SOURCE_MOUSE_RELATIVE)
+                (device.supportsSource(InputDevice.SOURCE_MOUSE) ||
+                    device.supportsSource(InputDevice.SOURCE_MOUSE_RELATIVE)) &&
+                    !device.supportsSource(InputDevice.SOURCE_TOUCHPAD)
             } == true
         }
 
@@ -370,8 +370,6 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     private val lockCaptureTimeout = Runnable {
         if (lockCaptureRequested && !absoluteMouseLocked) {
-            // Only the user's own switch explains a failed capture; a request made just because
-            // the display is rotated falls back to the system pointer without a toast.
             val reportFailure = wantsLockCapture() && absoluteMouseLockEnabled
             suspendAbsoluteMouseLock()
             if (reportFailure) {
@@ -749,6 +747,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
         val inputManager = getSystemService(INPUT_SERVICE) as InputManager
         inputManager.registerInputDeviceListener(keyboardInputHandler.keyboardTranslator, null)
+        inputManager.registerInputDeviceListener(pointerCaptureDeviceListener, null)
 
         touchInputHandler = TouchInputHandler(this)
         touchInputHandler.initTouchContexts(conn!!, streamView, prefConfig)
@@ -957,6 +956,10 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                 releaseExternalCaptureHost()
                 setInputGrabState(grabbedInput)
                 cursorServiceManager.setExternalDisplayActive(false)
+            }
+
+            override fun onTargetDisplayChanged() {
+                reconcileAbsoluteMouseLock()
             }
 
             override fun onStreamViewReady(streamView: StreamView) {
@@ -1935,7 +1938,6 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         super.onConfigurationChanged(newConfig)
 
         orientationManager.onConfigurationChanged()
-        // The stream display's rotation decides whether the desktop pointer must be captured.
         reconcileAbsoluteMouseLock()
 
         virtualController?.refreshLayout()
@@ -2359,6 +2361,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         if (::keyboardInputHandler.isInitialized) {
             val inputManager = getSystemService(INPUT_SERVICE) as InputManager
             inputManager.unregisterInputDeviceListener(keyboardInputHandler.keyboardTranslator)
+            inputManager.unregisterInputDeviceListener(pointerCaptureDeviceListener)
         }
 
         lowLatencyWifiLock?.release()
