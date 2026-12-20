@@ -14,7 +14,7 @@
     <string name="game_menu_touch_mode_trackpad_short">Pad</string>
     <string name="game_menu_touch_mode_native_mouse_short">Ext.</string>
     <string name="game_menu_touch_mode_enhanced_summary">Dotýkejte se obrazovky počítače přímo; podporuje vícedotykové ovládání</string>
-    <string name="game_menu_touch_mode_classic_summary">Místo dotiku přímo ovládá myš</string>
+    <string name="game_menu_touch_mode_classic_summary">Místo dotyku přímo ovládá myš</string>
     <string name="game_menu_touch_mode_trackpad_summary">Listujte jako na trackpadu notebooku; ve výchozím nastavení používá kompatibilní kurzor počítače</string>
     <string name="game_menu_touch_mode_native_mouse_summary">Pro myši Bluetooth a USB a trackpady klávesnic</string>
 

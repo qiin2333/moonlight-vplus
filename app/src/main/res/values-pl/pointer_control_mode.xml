@@ -14,7 +14,7 @@
     <string name="game_menu_touch_mode_trackpad_short">Gładzik</string>
     <string name="game_menu_touch_mode_native_mouse_short">Zewn.</string>
     <string name="game_menu_touch_mode_enhanced_summary">Dotykaj bezpośrednio ekranu komputera; obsługuje wielodotyk</string>
-    <string name="game_menu_touch_mode_classic_summary">Miejsce dotynku bezpośrednio steruje myszą</string>
+    <string name="game_menu_touch_mode_classic_summary">Miejsce dotyku bezpośrednio steruje myszą</string>
     <string name="game_menu_touch_mode_trackpad_summary">Przesuwaj jak na gładziku laptopa; domyślnie używa zgodnego kursora komputera</string>
     <string name="game_menu_touch_mode_native_mouse_summary">Dla myszy Bluetooth i USB oraz gładzików klawiatur</string>
 

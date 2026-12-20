@@ -25,6 +25,6 @@
     <string name="game_menu_touch_mode_compatible_group">Сумісні параметри</string>
     <string name="game_menu_touch_mode_ds5">Тачпад DS5</string>
     <string name="game_menu_touch_mode_ds5_short">DS5</string>
-    <string name="game_menu_touch_mode_ds5_summary">Зона працює як пад DualSense, а решта екрана підтримує мультитач. Подвійний дотик — клік; утримуйте другий дотик, щоб затиснути кнопку. Сильний натиск також клікає; пертягуйте краї, щоб змінити розмір.</string>
+    <string name="game_menu_touch_mode_ds5_summary">Зона працює як пад DualSense, а решта екрана підтримує мультитач. Подвійний дотик — клік; утримуйте другий дотик, щоб затиснути кнопку. Сильний натиск також клікає; перетягуйте краї, щоб змінити розмір.</string>
     <string name="toast_ds5_touchpad_unsupported">Комп’ютер не підтримує тачпад DS5; дотики повертаються до попереднього режиму</string>
 </resources>
