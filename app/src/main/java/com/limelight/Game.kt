@@ -341,22 +341,47 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         reconcileAbsoluteMouseLock()
     }
 
-    private fun wantsLockCapture() = connected && absoluteMouseLockEnabled && supportsAbsoluteMouseLock &&
+    /**
+     * Android's CursorInputMapper rotates relative mouse movement by the inverse of the display
+     * rotation unless the mouse is flagged orientation-aware, which stock mice are not. In portrait
+     * the system pointer therefore follows the panel instead of the hand, and so does the position
+     * forwarded to the host. Captured relative input skips that rotation, so the desktop pointer
+     * must be captured on any rotated stream, not only when the user enabled the optimization.
+     * Touchpads are not affected by that rotation, so a touchpad-only setup keeps its pointer.
+     */
+    private fun wantsPointerLock() =
+        absoluteMouseLockEnabled || (streamDisplayRotated() && hasMouseInputDevice())
+
+    private fun streamDisplayRotated(): Boolean =
+        currentTargetDisplay.rotation != Surface.ROTATION_0
+
+    private fun hasMouseInputDevice(): Boolean =
+        InputDevice.getDeviceIds().any { id ->
+            InputDevice.getDevice(id)?.let { device ->
+                device.supportsSource(InputDevice.SOURCE_MOUSE) ||
+                    device.supportsSource(InputDevice.SOURCE_MOUSE_RELATIVE)
+            } == true
+        }
+
+    private fun wantsLockCapture() = connected && wantsPointerLock() && supportsAbsoluteMouseLock &&
             prefConfig.usesSystemMousePointer && grabbedInput && !destroying &&
             streamAcceptsPointer && streamView.hasWindowFocus() &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !isInPictureInPictureMode
 
     private val lockCaptureTimeout = Runnable {
         if (lockCaptureRequested && !absoluteMouseLocked) {
-            if (wantsLockCapture()) {
-                suspendAbsoluteMouseLock()
+            // Only the user's own switch explains a failed capture; a request made just because
+            // the display is rotated falls back to the system pointer without a toast.
+            val reportFailure = wantsLockCapture() && absoluteMouseLockEnabled
+            suspendAbsoluteMouseLock()
+            if (reportFailure) {
                 Toast.makeText(this, R.string.absolute_mouse_lock_failed, Toast.LENGTH_SHORT).show()
-            } else suspendAbsoluteMouseLock()
+            }
         }
     }
 
     private fun reconcileAbsoluteMouseLock() {
-        if (!absoluteMouseLockEnabled && !lockCaptureRequested) return
+        if (!wantsPointerLock() && !lockCaptureRequested) return
         if (!wantsLockCapture()) {
             suspendAbsoluteMouseLock()
         } else if (!lockCaptureRequested) {
@@ -1910,6 +1935,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         super.onConfigurationChanged(newConfig)
 
         orientationManager.onConfigurationChanged()
+        // The stream display's rotation decides whether the desktop pointer must be captured.
+        reconcileAbsoluteMouseLock()
 
         virtualController?.refreshLayout()
         controllerManager?.refreshLayout()
