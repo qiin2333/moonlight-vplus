@@ -306,6 +306,32 @@ class SettingsResourceHygieneTest {
     }
 
     @Test
+    fun localizedFloatBallActionsMatchPersistedActionCount() {
+        val defaultArrays = parse(File(resourceDir, "values/arrays.xml"))
+        val actionValues = defaultArrays.documentElement
+            .getElementsByTagName("string-array")
+            .asElementSequence()
+            .single { it.getAttribute("name") == "float_ball_action_values" }
+            .childNodes.asElementSequence()
+            .filter { it.tagName == "item" }
+            .map { it.textContent.trim() }
+            .toList()
+
+        listOf("values", "values-zh-rCN", "values-zh-rTW").forEach { directory ->
+            val arrays = parse(File(resourceDir, "$directory/arrays.xml"))
+            val actionNames = arrays.documentElement
+                .getElementsByTagName("string-array")
+                .asElementSequence()
+                .single { it.getAttribute("name") == "float_ball_action_names" }
+                .childNodes.asElementSequence()
+                .filter { it.tagName == "item" }
+                .toList()
+
+            assertEquals("$directory float-ball picker actions", actionValues.size, actionNames.size)
+        }
+    }
+
+    @Test
     fun requiredSettingsRemainDiscoverable() {
         val preferences = parse(File(resourceDir, "xml/preferences.xml"))
         val actualKeys = preferences.documentElement.getElementsByTagName("*")
