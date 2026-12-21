@@ -506,7 +506,9 @@ class FloatBallManager constructor(
                 downX = event.rawX
                 downY = event.rawY
                 handler.removeCallbacks(autoHideRunnable)
-                if (isHalfShown) restoreFullShowPosition()
+                // Do not move the window here. Shifting it under a stationary finger makes the
+                // detector's local coordinates jump past the touch slop, which cancels the pending
+                // single tap. The half-hidden ball is revealed once the gesture has been resolved.
                 originalX = layoutParams.x.toFloat()
                 originalY = layoutParams.y.toFloat()
             }
@@ -516,6 +518,12 @@ class FloatBallManager constructor(
                 val moveY = event.rawY - downY
                 if (!isDragging && (abs(moveX) > touchSlop || abs(moveY) > touchSlop)) {
                     isDragging = true
+                    if (isHalfShown) {
+                        // Reveal where the finger grabbed the ball and keep it under the finger.
+                        restoreFullShowPosition()
+                        originalX = layoutParams.x - moveX
+                        originalY = layoutParams.y - moveY
+                    }
                 }
                 if (isDragging) {
                     val coordinates = FloatingButtonPlacement.clampCustom(
@@ -565,6 +573,7 @@ class FloatBallManager constructor(
                 startAutoHideTimer()
             }
         } else {
+            if (isHalfShown) restoreFullShowPosition()
             startAutoHideTimer()
         }
         resetTouchState()
