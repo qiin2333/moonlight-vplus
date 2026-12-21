@@ -79,6 +79,35 @@ class FloatBallTapSequencerTest {
     }
 
     @Test
+    fun heldThirdPressKeepsTheTripleTapWithoutALeakingSingleTap() {
+        val sequencer = sequencer(waitForTripleTap = true)
+
+        sequencer.tapDown(1_000)
+        sequencer.doubleTapDown(1_100)
+        sequencer.doubleTapUp(1_150)
+        sequencer.tapDown(1_250)
+        assertEquals(listOf("triple"), fired)
+
+        // GestureDetector defers the confirmation to the release and passes the UP event.
+        assertFalse(sequencer.onSingleTapConfirmed(downTime = 1_250))
+        assertEquals(listOf("triple"), fired)
+    }
+
+    @Test
+    fun hidingTheBallAfterATripleTapKeepsTheSwallowedPress() {
+        val sequencer = sequencer(waitForTripleTap = true)
+
+        sequencer.tapDown(1_000)
+        sequencer.doubleTapDown(1_100)
+        sequencer.doubleTapUp(1_150)
+        sequencer.tapDown(1_250)
+        sequencer.cancelPending()
+
+        assertFalse(sequencer.onSingleTapConfirmed(downTime = 1_250))
+        assertTrue("A later press must still be delivered", sequencer.onSingleTapConfirmed(downTime = 5_000))
+    }
+
+    @Test
     fun thirdTapOutsideTheWindowDoesNotPromoteTheDoubleTap() {
         val sequencer = sequencer(waitForTripleTap = true)
 

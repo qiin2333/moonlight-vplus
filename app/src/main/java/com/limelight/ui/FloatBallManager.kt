@@ -125,18 +125,25 @@ internal class FloatBallTapSequencer(
     /**
      * [GestureDetector.OnDoubleTapListener.onSingleTapConfirmed]. Returns false when the
      * confirmation belongs to the third press of a triple tap and must be dropped.
+     *
+     * The detector passes the DOWN event when its timer fires, but the UP event when the press
+     * was held past the timeout, so the press is identified by [MotionEvent.getDownTime].
      */
-    fun onSingleTapConfirmed(eventTime: Long): Boolean {
-        if (eventTime != swallowedSingleTapDownTime) return true
+    fun onSingleTapConfirmed(downTime: Long): Boolean {
+        if (downTime != swallowedSingleTapDownTime) return true
         swallowedSingleTapDownTime = -1L
         return false
     }
 
+    /**
+     * Drops a waiting double tap. The swallowed third-press identity is kept on purpose: hiding
+     * the ball does not clear the detector's own pending confirmation, which still has to be
+     * dropped when it arrives. The identity only ever matches that one press.
+     */
     fun cancelPending() {
         pendingDoubleTap?.let(cancel)
         pendingDoubleTap = null
         doubleTapDownSeen = false
-        swallowedSingleTapDownTime = -1L
     }
 }
 
@@ -239,7 +246,7 @@ class FloatBallManager constructor(
             }
 
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                if (tapSequencer.onSingleTapConfirmed(e.eventTime)) listener?.onSingleClick()
+                if (tapSequencer.onSingleTapConfirmed(e.downTime)) listener?.onSingleClick()
                 return true
             }
 
