@@ -52,12 +52,15 @@ internal fun floatBallViewport(
 /**
  * Resolves a double tap that may still turn into a triple tap.
  *
- * [GestureDetector] reports the third tap of a sequence as a second
- * [GestureDetector.OnDoubleTapListener.onDoubleTap] inside the same timing window, so the double
- * tap can only be confirmed once that window has closed.
+ * [GestureDetector] only pairs non-overlapping double taps. The second tap consumes the pending
+ * single-tap message, so a third tap arrives as a fresh [GestureDetector.OnGestureListener.onDown]
+ * followed by a late [GestureDetector.OnDoubleTapListener.onSingleTapConfirmed]. A double tap is
+ * therefore deferred after the second release, promoted on a third press inside the same window,
+ * and the stray single-tap confirmation for that third press is swallowed.
  */
 internal class FloatBallTapSequencer(
     private val doubleTapTimeoutMs: Long,
+    private val doubleTapSlopPx: Float,
     private val postDelayed: (Runnable, Long) -> Unit,
     private val cancel: (Runnable) -> Unit,
     private val onDoubleTap: () -> Unit,
@@ -68,22 +71,25 @@ internal class FloatBallTapSequencer(
 
     private var pendingDoubleTap: Runnable? = null
     private var doubleTapDownSeen = false
+    private var lastDoubleTapUpTime = 0L
+    private var lastDoubleTapUpX = 0f
+    private var lastDoubleTapUpY = 0f
+    private var swallowedSingleTapDownTime = -1L
 
+    /** [GestureDetector.OnDoubleTapListener.onDoubleTap]: the second tap went down. */
     fun onDoubleTapDown() {
-        val pending = pendingDoubleTap
-        if (pending != null) {
-            cancel(pending)
-            pendingDoubleTap = null
-            doubleTapDownSeen = false
-            onTripleTap()
-        } else {
-            doubleTapDownSeen = true
-        }
+        // GestureDetector consumed the pending single tap here, so nothing is left to swallow.
+        swallowedSingleTapDownTime = -1L
+        doubleTapDownSeen = true
     }
 
-    fun onDoubleTapUp() {
+    /** [GestureDetector.OnDoubleTapListener.onDoubleTapEvent] for ACTION_UP of the second tap. */
+    fun onDoubleTapUp(eventTime: Long, x: Float, y: Float) {
         if (!doubleTapDownSeen) return
         doubleTapDownSeen = false
+        lastDoubleTapUpTime = eventTime
+        lastDoubleTapUpX = x
+        lastDoubleTapUpY = y
         if (!waitForTripleTap) {
             onDoubleTap()
             return
@@ -99,10 +105,38 @@ internal class FloatBallTapSequencer(
         postDelayed(pending, doubleTapTimeoutMs)
     }
 
+    /** [GestureDetector.OnGestureListener.onDown]: promotes a waiting double tap to a triple tap. */
+    fun onTapDown(eventTime: Long, x: Float, y: Float) {
+        val pending = pendingDoubleTap ?: return
+        val deltaTime = eventTime - lastDoubleTapUpTime
+        val deltaX = x - lastDoubleTapUpX
+        val deltaY = y - lastDoubleTapUpY
+        if (deltaTime > doubleTapTimeoutMs ||
+            deltaX * deltaX + deltaY * deltaY >= doubleTapSlopPx * doubleTapSlopPx
+        ) {
+            return
+        }
+        cancel(pending)
+        pendingDoubleTap = null
+        swallowedSingleTapDownTime = eventTime
+        onTripleTap()
+    }
+
+    /**
+     * [GestureDetector.OnDoubleTapListener.onSingleTapConfirmed]. Returns false when the
+     * confirmation belongs to the third press of a triple tap and must be dropped.
+     */
+    fun onSingleTapConfirmed(eventTime: Long): Boolean {
+        if (eventTime != swallowedSingleTapDownTime) return true
+        swallowedSingleTapDownTime = -1L
+        return false
+    }
+
     fun cancelPending() {
         pendingDoubleTap?.let(cancel)
         pendingDoubleTap = null
         doubleTapDownSeen = false
+        swallowedSingleTapDownTime = -1L
     }
 }
 
@@ -152,6 +186,7 @@ class FloatBallManager constructor(
     private val autoHideRunnable = AutoHideRunnable()
     private val tapSequencer = FloatBallTapSequencer(
         doubleTapTimeoutMs = ViewConfiguration.getDoubleTapTimeout().toLong(),
+        doubleTapSlopPx = ViewConfiguration.get(context).scaledDoubleTapSlop.toFloat(),
         postDelayed = { runnable, delayMs -> handler.postDelayed(runnable, delayMs) },
         cancel = handler::removeCallbacks,
         onDoubleTap = { listener?.onDoubleClick() },
@@ -198,8 +233,13 @@ class FloatBallManager constructor(
 
     private fun initGestureDetector(context: Context): GestureDetector =
         GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent): Boolean {
+                tapSequencer.onTapDown(e.eventTime, e.rawX, e.rawY)
+                return true
+            }
+
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                listener?.onSingleClick()
+                if (tapSequencer.onSingleTapConfirmed(e.eventTime)) listener?.onSingleClick()
                 return true
             }
 
@@ -209,7 +249,9 @@ class FloatBallManager constructor(
             }
 
             override fun onDoubleTapEvent(e: MotionEvent): Boolean {
-                if (e.actionMasked == MotionEvent.ACTION_UP) tapSequencer.onDoubleTapUp()
+                if (e.actionMasked == MotionEvent.ACTION_UP) {
+                    tapSequencer.onDoubleTapUp(e.eventTime, e.rawX, e.rawY)
+                }
                 return true
             }
 
@@ -597,7 +639,8 @@ class FloatBallManager constructor(
     }
 
     private fun startAutoHideTimer() {
-        if (released) return
+        // A gesture action such as toggle_visibility may have detached the view on this same UP.
+        if (released || floatBall?.parent == null) return
         handler.removeCallbacks(autoHideRunnable)
         if (autoHideDelay > 0) {
             handler.postDelayed(autoHideRunnable, autoHideDelay)
