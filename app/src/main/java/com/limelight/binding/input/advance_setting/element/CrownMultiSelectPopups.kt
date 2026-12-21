@@ -12,6 +12,7 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import com.limelight.R
 import kotlin.math.roundToInt
 
@@ -26,10 +27,8 @@ internal class CrownMultiSelectPopups(
     private val onFocusPopover: (ViewGroup, View?) -> Unit,
     private val onClearPopoverFocus: () -> View?,
     private val onRestorePopoverFocus: (View?) -> Unit,
-    private val onToggleNudge: (View?) -> Unit,
+    private val onToggleNudge: () -> Unit,
     private val createTextChip: (String, () -> Unit) -> TextView,
-    @Suppress("unused")
-    private val createIconTextChip: (Int, String, Boolean, () -> Unit) -> LinearLayout,
     private val chipMarginParams: () -> LinearLayout.LayoutParams
 ) {
     private var built = false
@@ -94,7 +93,7 @@ internal class CrownMultiSelectPopups(
             toggleMultiPopup(multiAlignPopup, bar.findFocus())
         }, chipMarginParams())
         multiMoveChip = createTextChip(context.getString(R.string.crown_ctx_nudge)) {
-            onToggleNudge(bar.findFocus())
+            onToggleNudge()
         }
         bar.addView(multiMoveChip, chipMarginParams())
         bar.addView(createTextChip(context.getString(R.string.crown_multi_popup_size) + " ▴") {
@@ -367,7 +366,7 @@ internal class CrownMultiSelectPopups(
     }
 
     private fun color(resId: Int): Int {
-        return context.resources.getColor(resId)
+        return ContextCompat.getColor(context, resId)
     }
 
     private fun dp(value: Int): Int {

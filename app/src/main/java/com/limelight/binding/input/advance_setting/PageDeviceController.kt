@@ -42,9 +42,7 @@ class PageDeviceController(
         var choosingProfile = false
         val keyLayers = if (allowLayerActions) {
             controllerManager.elementController?.contexts?.let { session ->
-                val set = session.model.sets.firstOrNull { it.id == session.setId }
-                    ?: session.model.sets.firstOrNull()
-                set?.layers.orEmpty().map { it.id to it.name }
+                session.currentSet?.layers.orEmpty().map { it.id to it.name }
             }.orEmpty()
         } else {
             emptyList()
@@ -96,8 +94,7 @@ class PageDeviceController(
             val layerName = if (action.layerId.isEmpty()) {
                 context.getString(R.string.crown_ctx_base_layer)
             } else {
-                session?.model?.sets?.firstOrNull { it.id == session.setId }
-                    ?.layers?.firstOrNull { it.id == action.layerId }?.name
+                session?.currentSet?.layers?.firstOrNull { it.id == action.layerId }?.name
                     ?: action.layerId
             }
             val verb = when (action.prefix) {

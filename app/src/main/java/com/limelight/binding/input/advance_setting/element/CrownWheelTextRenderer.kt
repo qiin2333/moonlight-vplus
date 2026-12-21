@@ -41,14 +41,11 @@ internal class CrownWheelTextRenderer {
     }
 
     /**
-     * Keeps the required seven-parameter call shape. To reproduce WheelPad's
-     * previous rendering exactly, callers should also pass the wheel's accent
-     * arc paint and pressed color through [accentArcPaint] and [pressedColor].
-     * [density] is retained by contract; the original implementation used raw
-     * pixel constants and never consulted density, so it stays unused here to
-     * keep rendering identical.
+     * To reproduce WheelPad's previous rendering exactly, callers should pass
+     * the wheel's accent arc paint and pressed color through [accentArcPaint]
+     * and [pressedColor]. The original implementation used raw pixel constants
+     * and never consulted display density.
      */
-    @Suppress("UNUSED_PARAMETER")
     fun drawCenterDirectionPointer(
         canvas: Canvas,
         cx: Float,
@@ -56,7 +53,6 @@ internal class CrownWheelTextRenderer {
         innerR: Float,
         angleDeg: Float,
         pointerPaint: Paint,
-        density: Float,
         accentArcPaint: Paint? = null,
         pressedColor: Int = 0
     ) {

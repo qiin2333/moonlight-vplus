@@ -2,6 +2,7 @@ package com.limelight.binding.input.advance_setting.element
 
 import android.content.ContentValues
 import android.content.Context
+import com.limelight.LimeLog
 import com.limelight.R
 import com.google.gson.Gson
 import com.google.gson.JsonObject
@@ -40,6 +41,13 @@ private val ANALOG_STICK_CONTEXT_SLOTS: Map<String, Int> = mapOf(
     Element.COLUMN_STRING_ELEMENT_MIDDLE_VALUE to R.string.crown_ctx_slot_middle
 )
 
+internal class PendingContextSave(
+    val next: CrownContexts,
+    val targetSetId: String,
+    val encodedRows: Map<Long, String>,
+    val updated: Boolean
+)
+
 /**
  * Edit-session model for action sets and layers. Persists only the [CrownContexts.EXTRA]
  * entry inside each element's `extra_attributes` and never writes during runtime/playtest.
@@ -59,6 +67,9 @@ internal class CrownContextSession(
 
     val model: CrownContexts
         get() = currentModel
+
+    val currentSet: CrownSet?
+        get() = model.primarySet
 
     val isPreviewing: Boolean
         get() = previewingInEditMode
@@ -84,7 +95,11 @@ internal class CrownContextSession(
         } else {
             try {
                 CrownContexts.decode(encodedRows)
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                LimeLog.warning(
+                    "CrownContextSession: failed to decode context extras, falling back to defaults: " +
+                        "${error.javaClass.simpleName}: ${error.message}"
+                )
                 CrownContexts()
             }
         }
@@ -197,6 +212,12 @@ internal class CrownContextSession(
         return currentModel.isInheritedInLayer(elementId, currentSetId, currentEditingLayerId)
     }
 
+    fun isOtherLayerElementInEditingLayer(element: Element): Boolean {
+        if (!controller.isContextEditing()) return false
+        val elementId = element.elementId ?: return false
+        return currentModel.isOtherLayerElementInLayer(elementId, currentSetId, currentEditingLayerId)
+    }
+
     fun switchLayerExclusive(layerId: String) {
         if (layerId.isNotEmpty() && !isCurrentLayer(layerId)) return
         controller.cancelActiveInput()
@@ -223,7 +244,11 @@ internal class CrownContextSession(
     fun originals(): Map<Long, Map<String, CrownOverride>> {
         val rows = try {
             db()?.snapshotElements(configId()).orEmpty()
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            LimeLog.warning(
+                "CrownContextSession: failed to snapshot elements for originals: " +
+                    "${error.javaClass.simpleName}: ${error.message}"
+            )
             return emptyMap()
         }
         val result = LinkedHashMap<Long, Map<String, CrownOverride>>()
@@ -251,16 +276,69 @@ internal class CrownContextSession(
         allowEmptyRows: Boolean = false
     ): Boolean = saveInternal(next, selectedId, recordHistory = false, allowEmptyRows = allowEmptyRows)
 
+    internal fun persistWithoutHistoryInTransaction(
+        next: CrownContexts,
+        selectedId: String = currentSetId,
+        allowEmptyRows: Boolean = false
+    ): PendingContextSave? {
+        val prepared = prepareContextSave(next, selectedId, allowEmptyRows, showFailure = false) ?: return null
+        if (!prepared.modelChanged) {
+            return PendingContextSave(next, prepared.targetSetId, emptyMap(), updated = false)
+        }
+        val persisted = writeContextRows(prepared, recordHistory = false, showFailure = false) ?: return null
+        return PendingContextSave(next, prepared.targetSetId, persisted.encodedRows, updated = true)
+    }
+
+    internal fun applyCommittedSave(pending: PendingContextSave) {
+        if (!pending.updated) {
+            applyNoModelChange(pending.targetSetId)
+            return
+        }
+        publishModelChange(pending.next, pending.targetSetId, pending.encodedRows)
+    }
+
     private fun saveInternal(
         next: CrownContexts,
         selectedId: String,
         recordHistory: Boolean,
         allowEmptyRows: Boolean = false
     ): Boolean {
-        if (!controller.isContextEditing()) return false
-        if (next.sets.isEmpty()) {
-            showSaveFailure(controller.appContext.getString(R.string.crown_ctx_save_fail_invalid_config))
-            return false
+        val prepared = prepareContextSave(next, selectedId, allowEmptyRows, showFailure = true) ?: return false
+        if (!prepared.modelChanged && !recordHistory) {
+            applyNoModelChange(prepared.targetSetId)
+            return true
+        }
+        val persisted = writeContextRows(prepared, recordHistory, showFailure = true) ?: return false
+        val rowsToCommit = persisted.historyAfterRows
+        if (rowsToCommit != null) {
+            try {
+                history.commitFullConfig(prepared.beforeRows, rowsToCommit, controller.getSelectedElement()?.elementId)
+            } catch (error: Exception) {
+                LimeLog.warning(
+                    "CrownContextSession: failed to record context edit history: " +
+                        "${error.javaClass.simpleName}: ${error.message}"
+                )
+            }
+        }
+        if (!prepared.modelChanged) {
+            if (persisted.extrasUpdated) syncElementCrownExtras(persisted.encodedRows)
+            applyNoModelChange(prepared.targetSetId)
+            return true
+        }
+        publishModelChange(prepared.next, prepared.targetSetId, persisted.encodedRows)
+        return true
+    }
+
+    private fun prepareContextSave(
+        next: CrownContexts,
+        selectedId: String,
+        allowEmptyRows: Boolean,
+        showFailure: Boolean
+    ): PreparedContextSave? {
+        if (!controller.isContextEditing()) return null
+        if (next.sets.size != 1) {
+            if (showFailure) showSaveFailure(controller.appContext.getString(R.string.crown_ctx_save_fail_invalid_config))
+            return null
         }
         val targetSetId = when {
             next.sets.any { it.id == selectedId } -> selectedId
@@ -269,68 +347,91 @@ internal class CrownContextSession(
         }
         val helper = db()
         if (helper == null) {
-            showSaveFailure(controller.appContext.getString(R.string.crown_ctx_save_fail_db_unavailable))
-            return false
+            if (showFailure) showSaveFailure(controller.appContext.getString(R.string.crown_ctx_save_fail_db_unavailable))
+            return null
         }
         val cfg = configId()
         val beforeRows = try {
             helper.snapshotElements(cfg)
-        } catch (_: Exception) {
-            showSaveFailure()
-            return false
+        } catch (error: Exception) {
+            LimeLog.warning(
+                "CrownContextSession: failed to snapshot elements before save: " +
+                    "${error.javaClass.simpleName}: ${error.message}"
+            )
+            if (showFailure) showSaveFailure()
+            return null
         }
         if (beforeRows.isEmpty() && !allowEmptyRows) {
-            showSaveFailure(controller.appContext.getString(R.string.crown_ctx_save_fail_no_controls))
-            return false
+            if (showFailure) showSaveFailure(controller.appContext.getString(R.string.crown_ctx_save_fail_no_controls))
+            return null
         }
-        if (next == currentModel) {
-            if (targetSetId != currentSetId) {
-                currentSetId = targetSetId
-                currentEditingLayerId = ""
-                previewingInEditMode = false
-                layerStack.clear()
-                updateCanvas()
-                refresh()
-            } else {
-                applyCanvasLayerState()
-            }
-            return true
-        }
+        return PreparedContextSave(
+            next = next,
+            targetSetId = targetSetId,
+            helper = helper,
+            configId = cfg,
+            beforeRows = beforeRows,
+            modelChanged = next != currentModel
+        )
+    }
 
+    private fun writeContextRows(
+        prepared: PreparedContextSave,
+        recordHistory: Boolean,
+        showFailure: Boolean
+    ): PersistedContextRows? {
         val encodedRows = HashMap<Long, String>()
+        val updates = LinkedHashMap<Long, String>()
+        var afterRows: List<ContentValues>? = null
         try {
-            val updates = LinkedHashMap<Long, String>()
-            for (row in beforeRows) {
+            for (row in prepared.beforeRows) {
                 val elementId = row.getAsLong(Element.COLUMN_LONG_ELEMENT_ID) ?: continue
                 val rawExtras = row.getAsString(Element.COLUMN_STRING_EXTRA_ATTRIBUTES)
-                val encoded = next.encode(elementId)
+                val encoded = prepared.next.encode(elementId)
                 encodedRows[elementId] = encoded
                 if (contextExtraFromRaw(rawExtras) == encoded) continue
                 updates[elementId] = mergeContextExtra(rawExtras, encoded)
             }
-            if (updates.isNotEmpty() && !helper.updateElementExtraAttributes(cfg, updates)) {
-                showSaveFailure()
-                return false
-            }
-            if (updates.isNotEmpty() && recordHistory) {
-                val afterRows = beforeRows.map { row ->
+            if (updates.isNotEmpty() && recordHistory && prepared.modelChanged) {
+                afterRows = prepared.beforeRows.map { row ->
                     val extras = updates[row.getAsLong(Element.COLUMN_LONG_ELEMENT_ID)] ?: return@map row
                     ContentValues(row).apply { put(Element.COLUMN_STRING_EXTRA_ATTRIBUTES, extras) }
                 }
-                history.commitFullConfig(beforeRows, afterRows, controller.getSelectedElement()?.elementId)
             }
-        } catch (_: Exception) {
-            showSaveFailure()
-            return false
+            if (updates.isNotEmpty() && !prepared.helper.updateElementExtraAttributes(prepared.configId, updates)) {
+                if (showFailure) showSaveFailure()
+                return null
+            }
+        } catch (error: Exception) {
+            LimeLog.warning(
+                "CrownContextSession: failed to persist context extras: " +
+                    "${error.javaClass.simpleName}: ${error.message}"
+            )
+            if (showFailure) showSaveFailure()
+            return null
         }
+        return PersistedContextRows(encodedRows, updates.isNotEmpty(), afterRows)
+    }
 
+    private fun applyNoModelChange(targetSetId: String) {
+        if (targetSetId != currentSetId) {
+            applySetSelection(targetSetId)
+            updateCanvas()
+            refresh()
+        } else {
+            applyCanvasLayerState()
+        }
+    }
+
+    private fun publishModelChange(
+        next: CrownContexts,
+        targetSetId: String,
+        encodedRows: Map<Long, String>
+    ) {
         val selectionChanged = targetSetId != currentSetId
         currentModel = next
-        currentSetId = targetSetId
         if (selectionChanged) {
-            currentEditingLayerId = ""
-            previewingInEditMode = false
-            layerStack.clear()
+            applySetSelection(targetSetId)
         } else {
             if (currentEditingLayerId.isNotEmpty() && !isCurrentLayer(currentEditingLayerId)) {
                 currentEditingLayerId = ""
@@ -338,14 +439,39 @@ internal class CrownContextSession(
             }
             pruneActiveLayers()
         }
+        syncElementCrownExtras(encodedRows)
+        updateCanvas()
+        refresh()
+    }
+
+    private fun applySetSelection(targetSetId: String) {
+        currentSetId = targetSetId
+        currentEditingLayerId = ""
+        previewingInEditMode = false
+        layerStack.clear()
+    }
+
+    private fun syncElementCrownExtras(encodedRows: Map<Long, String>) {
         for (element in controller.elements) {
             val encoded = encodedRows[element.elementId] ?: continue
             element.setCrownExtra(CrownContexts.EXTRA, encoded)
         }
-        updateCanvas()
-        refresh()
-        return true
     }
+
+    private class PreparedContextSave(
+        val next: CrownContexts,
+        val targetSetId: String,
+        val helper: SuperConfigDatabaseHelper,
+        val configId: Long,
+        val beforeRows: List<ContentValues>,
+        val modelChanged: Boolean
+    )
+
+    private class PersistedContextRows(
+        val encodedRows: Map<Long, String>,
+        val extrasUpdated: Boolean,
+        val historyAfterRows: List<ContentValues>?
+    )
 
     /**
      * Keeps the current set catalog for a new element and carries a duplicated element's
@@ -361,7 +487,11 @@ internal class CrownContextSession(
         if (existingEncoded != null) {
             val source = try {
                 CrownContexts.decode(mapOf(elementId to existingEncoded))
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                LimeLog.warning(
+                    "CrownContextSession: failed to decode copied element context extras: " +
+                        "${error.javaClass.simpleName}: ${error.message}"
+                )
                 null
             }
             if (source != null) {
@@ -375,7 +505,11 @@ internal class CrownContextSession(
                             val override = source.get(elementId, sourceSet.id, layerId, slot) ?: continue
                             prepared = try {
                                 prepared.bind(elementId, sourceSet.id, layerId, slot, override)
-                            } catch (_: IllegalArgumentException) {
+                            } catch (error: IllegalArgumentException) {
+                                LimeLog.warning(
+                                    "CrownContextSession: failed to copy override for element $elementId: " +
+                                        "${error.javaClass.simpleName}: ${error.message}"
+                                )
                                 prepared
                             }
                         }
@@ -395,7 +529,11 @@ internal class CrownContextSession(
                         } ?: continue
                         prepared = try {
                             prepared.setHiddenInLayer(elementId, targetSet.id, layerId, true)
-                        } catch (_: IllegalArgumentException) {
+                        } catch (error: IllegalArgumentException) {
+                            LimeLog.warning(
+                                "CrownContextSession: failed to copy hidden-layer state for element $elementId: " +
+                                    "${error.javaClass.simpleName}: ${error.message}"
+                            )
                             prepared
                         }
                     }
@@ -406,7 +544,11 @@ internal class CrownContextSession(
                         } ?: continue
                         prepared = try {
                             prepared.setHiddenInLayer(elementId, targetSet.id, layerId, false)
-                        } catch (_: IllegalArgumentException) {
+                        } catch (error: IllegalArgumentException) {
+                            LimeLog.warning(
+                                "CrownContextSession: failed to copy shown-layer state for element $elementId: " +
+                                    "${error.javaClass.simpleName}: ${error.message}"
+                            )
                             prepared
                         }
                     }
@@ -416,7 +558,11 @@ internal class CrownContextSession(
         if (editingLayer != null) {
             prepared = try {
                 prepared.setOwnerLayer(elementId, currentSetId, editingLayer)
-            } catch (_: IllegalArgumentException) {
+            } catch (error: IllegalArgumentException) {
+                LimeLog.warning(
+                    "CrownContextSession: failed to assign owner layer for element $elementId: " +
+                        "${error.javaClass.simpleName}: ${error.message}"
+                )
                 prepared
             }
         }
@@ -483,7 +629,11 @@ private fun parseExtrasObject(raw: String?): JsonObject? {
     return try {
         val parsed = JsonParser.parseString(raw)
         if (parsed.isJsonObject) parsed.asJsonObject else null
-    } catch (_: Exception) {
+    } catch (error: Exception) {
+        LimeLog.warning(
+            "CrownContextSession: failed to parse extra attributes JSON: " +
+                "${error.javaClass.simpleName}: ${error.message}"
+        )
         null
     }
 }

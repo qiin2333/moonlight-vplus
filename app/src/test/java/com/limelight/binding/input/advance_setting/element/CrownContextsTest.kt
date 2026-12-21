@@ -922,4 +922,138 @@ class CrownContextsTest {
         assertEquals(setOf("layer-1"), sanitized.elementMeta[9L]?.hiddenLayers)
         assertEquals(setOf("layer-2"), sanitized.elementMeta[9L]?.shownLayers)
     }
+
+    @Test
+    fun decodePrefersMajoritySanitizedCatalogOverSingleLargerDirtyRow() {
+        val clean = CrownContexts().addLayer("base", "A").addLayer("base", "B")
+        val dirty = CrownContexts()
+            .addLayer("base", "A")
+            .addLayer("base", "B")
+            .addLayer("base", "C")
+            .addLayer("base", "D")
+        // Same layer ids/names as clean; cyclic parents sanitize back to the clean catalog.
+        val cyclicCatalog = "{\"version\":1,\"sets\":[{\"id\":\"base\",\"name\":\"默认\",\"layers\":[" +
+            "{\"id\":\"layer-1\",\"name\":\"A\",\"parentLayerId\":\"layer-2\"}," +
+            "{\"id\":\"layer-2\",\"name\":\"B\",\"parentLayerId\":\"layer-1\"}" +
+            "]}],\"overrides\":[]}"
+        val cleanBound = clean.bind(10L, "base", "", "element_value", CrownOverride("k51", "W"))
+        val decoded = CrownContexts.decode(linkedMapOf(
+            1L to dirty.encode(1L),
+            2L to cyclicCatalog,
+            10L to cleanBound.encode(10L)
+        ))
+        assertEquals(clean.sets, decoded.sets)
+        assertEquals(CrownOverride("k51", "W"), decoded.get(10L, "base", "", "element_value"))
+        assertNull(decoded.get(1L, "base", "", "element_value"))
+    }
+
+    @Test
+    fun decodeTieBreaksByLayerCountThenMinimumElementId() {
+        val smaller = CrownContexts().addLayer("base", "A")
+        val larger = smaller.addLayer("base", "B")
+        val byLayerCount = CrownContexts.decode(linkedMapOf(
+            5L to smaller.encode(5L),
+            9L to larger.encode(9L)
+        ))
+        assertEquals(larger.sets, byLayerCount.sets)
+
+        val catalogOne = CrownContexts().addLayer("base", "A")
+        val catalogTwo = CrownContexts().addLayer("base", "B")
+        val byElementId = CrownContexts.decode(linkedMapOf(
+            30L to catalogTwo.encode(30L),
+            20L to catalogOne.encode(20L)
+        ))
+        assertEquals(catalogOne.sets, byElementId.sets)
+    }
+
+    @Test
+    fun encodeRejectsMultiContainerModels() {
+        val multi = CrownContexts(sets = listOf(
+            CrownSet("base", "默认"),
+            CrownSet("extra", "额外")
+        ))
+        assertNull(multi.primarySet)
+        assertEquals("base", CrownContexts().primarySet?.id)
+        expectIllegal { multi.encode(1L) }
+    }
+
+    @Test
+    fun isOtherLayerElementInLayerCoversBaseSiblingDescendantAndInheritedCases() {
+        val modelRoot = CrownContexts().addLayer("base", "A")
+        val aId = modelRoot.sets[0].layers[0].id
+        val modelB = modelRoot.addLayer("base", "B", aId)
+        val bId = modelB.sets[0].layers[1].id
+        val modelC = modelB.addLayer("base", "C", bId)
+        val cId = modelC.sets[0].layers[2].id
+        val modelD = modelC.addLayer("base", "D")
+        val dId = modelD.sets[0].layers[3].id
+
+        val model = modelD
+            .setOwnerLayer(1L, "base", aId)
+            .setOwnerLayer(2L, "base", bId)
+            .setOwnerLayer(3L, "base", cId)
+            .setOwnerLayer(4L, "base", dId)
+
+        // Editing the base layer: every custom-layer-owned control belongs to another layer.
+        assertTrue(model.isOtherLayerElementInLayer(1L, "base", ""))
+        assertTrue(model.isOtherLayerElementInLayer(2L, "base", ""))
+        assertTrue(model.isOtherLayerElementInLayer(3L, "base", ""))
+        assertTrue(model.isOtherLayerElementInLayer(4L, "base", ""))
+
+        // Base-owned and unknown elements are never owned by another layer.
+        assertFalse(model.isOtherLayerElementInLayer(99L, "base", ""))
+        assertFalse(model.isOtherLayerElementInLayer(99L, "base", aId))
+        val withBaseOwned = model.setOwnerLayer(5L, "base", "")
+        assertFalse(withBaseOwned.isOtherLayerElementInLayer(5L, "base", ""))
+        assertFalse(withBaseOwned.isOtherLayerElementInLayer(5L, "base", aId))
+
+        // Editing A: A-owned control is local; descendants inherit it; siblings/unrelated are foreign.
+        assertFalse(model.isOtherLayerElementInLayer(1L, "base", aId))
+        assertTrue(model.isOtherLayerElementInLayer(4L, "base", aId))
+        assertTrue(model.isOtherLayerElementInLayer(2L, "base", dId))
+        assertTrue(model.isOtherLayerElementInLayer(3L, "base", dId))
+
+        // Editing B: ancestor A-owned control is inherited (not foreign); descendant C and sibling D are foreign.
+        assertFalse(model.isOtherLayerElementInLayer(1L, "base", bId))
+        assertFalse(model.isOtherLayerElementInLayer(2L, "base", bId))
+        assertTrue(model.isOtherLayerElementInLayer(3L, "base", bId))
+        assertTrue(model.isOtherLayerElementInLayer(4L, "base", bId))
+
+        // Editing descendant C: ancestors A and B are inherited; sibling D is foreign.
+        assertFalse(model.isOtherLayerElementInLayer(1L, "base", cId))
+        assertFalse(model.isOtherLayerElementInLayer(2L, "base", cId))
+        assertFalse(model.isOtherLayerElementInLayer(3L, "base", cId))
+        assertTrue(model.isOtherLayerElementInLayer(4L, "base", cId))
+
+        // Editing sibling D: every control owned by A/B/C is a foreign layer element.
+        assertTrue(model.isOtherLayerElementInLayer(1L, "base", dId))
+        assertTrue(model.isOtherLayerElementInLayer(2L, "base", dId))
+        assertTrue(model.isOtherLayerElementInLayer(3L, "base", dId))
+        assertFalse(model.isOtherLayerElementInLayer(4L, "base", dId))
+    }
+
+    @Test
+    fun layerIdValidationRejectsPipeCharacter() {
+        assertTrue(crownIsValidId("layer-1"))
+        assertTrue(crownIsValidId("A_1"))
+        assertFalse(crownIsValidId("a|b"))
+        assertFalse(crownIsValidId("|"))
+        assertFalse(crownIsValidId("layer|"))
+        assertFalse(crownIsValidId("|layer"))
+        assertFalse(crownIsValidId(""))
+        assertFalse(crownIsValidId("a/b"))
+        assertFalse(crownIsValidId("a b"))
+        assertFalse(crownIsValidId("a\nb"))
+
+        // Tags whose sole layerId portion contains '|' cannot round-trip as a single layer reference.
+        assertNull(CrownContexts.parseLayerAction("@hold:a|b"))
+        assertNull(CrownContexts.parseLayerAction("@toggle:a|b"))
+        assertNull(CrownContexts.parseLayerAction("@switch:a|b"))
+        listOf("@hold:a|b", "@toggle:a|b", "@switch:a|b").forEach {
+            assertFalse(it, CrownContexts.supports(it))
+        }
+        expectIllegal {
+            CrownContexts().bind(1L, "base", "", "element_value", CrownOverride("@hold:a|b", "坏"))
+        }
+    }
 }

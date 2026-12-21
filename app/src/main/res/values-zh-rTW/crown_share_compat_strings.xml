@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="crown_share_compat_dialog_title">舊版本無法執行部分按鍵</string>
-    <string name="crown_share_compat_dialog_message">舊版會將以下綁定留空，新版可從本檔案還原原有動作。\n\n%1$s\n\n請保留這份檔案。從舊版再次匯出會遺失這些動作。</string>
-    <string name="crown_share_compat_action_continue">繼續</string>
-</resources>

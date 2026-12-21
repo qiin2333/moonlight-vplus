@@ -55,11 +55,7 @@ internal fun ElementController.contextOverrideLabel(override: CrownOverride): St
 }
 
 private fun ElementController.currentLayerName(layerId: String): String? {
-    val model = contexts.model
-    val current = model.sets.firstOrNull { it.id == contexts.setId }
-    return current?.layers?.firstOrNull { it.id == layerId }?.name
-        ?: model.sets.asSequence().flatMap { it.layers.asSequence() }
-            .firstOrNull { it.id == layerId }?.name
+    return contexts.currentSet?.layers?.firstOrNull { it.id == layerId }?.name
 }
 
 private class CrownContextSlotHandler(
@@ -162,8 +158,7 @@ private class CrownContextSlotHandler(
 
     private fun layerExists(id: String): Boolean {
         val session = controller.contexts
-        return session.model.sets.firstOrNull { it.id == session.setId }
-            ?.layers?.any { it.id == id } == true
+        return session.currentSet?.layers?.any { it.id == id } == true
     }
 
     private fun pressCaptured() {

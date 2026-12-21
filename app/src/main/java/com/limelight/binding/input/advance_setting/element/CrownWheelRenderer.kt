@@ -136,7 +136,6 @@ internal class CrownWheelRenderer(
     ): Boolean {
         val centerX = view.width / 2.0f
         val centerY = view.height / 2.0f
-        val density = view.resources.displayMetrics.density
 
         // Wheel size always derives from diameter (decoupled from view trigger size).
         val wheelRadius = diameter / 2.0f
@@ -267,7 +266,7 @@ internal class CrownWheelRenderer(
         // 3. Center direction pointer.
         if (activeIndex != -1 && innerDiscR > 14f) {
             textRenderer.drawCenterDirectionPointer(
-                canvas, centerX, centerY, innerDiscR, lastPointerAngleDeg, paintPointer, density,
+                canvas, centerX, centerY, innerDiscR, lastPointerAngleDeg, paintPointer,
                 paintAccentArc, appearance.pressedColor
             )
         }

@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="crown_hold_macro_mode">持续按住</string>
-    <string name="crown_hold_macro_summary">松开时自动释放 · 保留的键：%1$s</string>
-    <string name="crown_hold_macro_none_held">无</string>
-    <string name="crown_hold_macro_nothing_held">持续按住模式需要至少保留一个未松开的按键。</string>
-    <string name="crown_popup_macro_hint">弹出式轮盘松手触发，循环宏仅执行一轮。持续按住请使用常驻轮盘。</string>
-</resources>

@@ -169,4 +169,84 @@
     <string name="crown_playtest_exit">結束試玩</string>
     <string name="crown_playtest_no_write">試玩不會寫入布局設定</string>
 
+    <!-- 按鍵標記、純文字模式與預覽 -->
+    <string name="crown_show_combine_badge">顯示組合鍵標記</string>
+    <string name="crown_plain_text_empty_label">純文字模式下，空白按鍵會完全透明。可在按鍵屬性中補上文字。</string>
+    <string name="crown_theme_plain_text">純文字 · 無特效</string>
+    <string name="crown_preview_v3_hold">按住預覽</string>
+
+    <!-- 分組管理與檢查器分頁 -->
+    <string name="crown_group_cannot_add_cycle">不能新增：該控制項會造成組按鍵循環巢狀</string>
+    <string name="crown_group_cannot_add_duplicate">該控制項已經是此組按鍵的子按鍵</string>
+    <string name="crown_group_cannot_add_invalid">無法將無效控制項新增至此組按鍵</string>
+    <string name="crown_group_delete_title">刪除組按鍵</string>
+    <string name="crown_group_delete_message">該組包含 %1$d 個子按鍵。僅刪組會自動恢復隱藏的子按鍵。</string>
+    <string name="crown_group_delete_only_group">僅刪組</string>
+    <string name="crown_group_delete_with_children">含 %1$d 個子按鍵</string>
+    <string name="crown_inspector_delete_group_only">僅刪除分組</string>
+    <string name="crown_wheel_edit_macro">編輯巨集</string>
+    <string name="crown_inspector_tab_normal">普通</string>
+    <string name="crown_inspector_tab_advanced">高級外觀與微調</string>
+    <string name="crown_inspector_section_tweaks">其他微調</string>
+
+    <!-- 綁定編輯器巨集驗證 -->
+    <string name="crown_binding_wait">等待</string>
+    <string name="crown_binding_wait_ms">等待（ms）</string>
+    <string name="crown_binding_add">加入</string>
+    <string name="crown_binding_clear">清空</string>
+    <string name="crown_binding_move_up">上移</string>
+    <string name="crown_binding_move_down">下移</string>
+    <string name="crown_binding_delete">刪除</string>
+    <string name="crown_binding_total">%1$d / 64 步 · %2$d / 30000 ms</string>
+    <string name="crown_binding_valid">可以綁定</string>
+    <string name="crown_binding_invalid_json">巨集資料無效，請清空或加入步驟重新編排。</string>
+    <string name="crown_binding_empty_macro">請至少加入一組按下與放開步驟。</string>
+    <string name="crown_binding_too_many">巨集最多包含 64 個步驟。</string>
+    <string name="crown_binding_invalid_input">巨集僅支援鍵盤與滑鼠動作。</string>
+    <string name="crown_binding_invalid_wait">等待須為 1 到 30000 ms 的整數。</string>
+    <string name="crown_binding_too_long">總等待時間不能超過 30 秒。</string>
+    <string name="crown_binding_duplicate_press">此輸入已經按下，請先放開。</string>
+    <string name="crown_binding_unmatched_release">此輸入必須先按下再放開。</string>
+    <string name="crown_binding_unreleased">綁定前請放開所有已按下的輸入。</string>
+    <string name="crown_binding_no_input">巨集必須包含鍵盤或滑鼠動作。</string>
+    <string name="crown_binding_step_error">第 %1$d 步：%2$s</string>
+    <string name="crown_binding_macro_label">巨集 · %1$d 步</string>
+
+    <!-- 持續按住巨集與輪盤提示 -->
+    <string name="crown_hold_macro_mode">持續按住</string>
+    <string name="crown_hold_macro_summary">鬆開時自動釋放 · 保留的鍵：%1$s</string>
+    <string name="crown_hold_macro_none_held">無</string>
+    <string name="crown_hold_macro_nothing_held">持續按住模式需要至少保留一個未鬆開的按鍵。</string>
+    <string name="crown_popup_macro_hint">彈出式輪盤鬆手觸發，循環巨集僅執行一輪。持續按住請使用常駐輪盤。</string>
+
+    <!-- 動作選擇器巨集時間軸 -->
+    <string name="crown_picker_tab_keyboard">鍵盤</string>
+    <string name="crown_picker_tab_mouse">滑鼠</string>
+    <string name="crown_picker_macro_click">單擊</string>
+    <string name="crown_picker_macro_press">按下</string>
+    <string name="crown_picker_macro_release">放開</string>
+    <string name="crown_picker_macro_add_wait">加入等待</string>
+    <string name="crown_picker_macro_wait_edit">等待時間（毫秒）</string>
+    <string name="crown_picker_macro_helper">點按按鍵插入單擊，每次按下須有放開。</string>
+    <string name="crown_picker_macro_empty_timeline">尚無步驟，點按下方按鍵插入。</string>
+    <string name="crown_picker_macro_bind_desc">綁定巨集</string>
+    <string name="crown_picker_macro_step_index">%1$d.</string>
+    <string name="crown_picker_macro_mode_once">單次</string>
+    <string name="crown_picker_macro_mode_loop">循環</string>
+
+    <!-- 快速綁定翻頁 -->
+    <string name="crown_quick_bind_group_keyboard">鍵盤</string>
+    <string name="crown_quick_bind_group_mouse">滑鼠</string>
+    <string name="crown_quick_bind_group_gamepad">手把</string>
+    <string name="crown_quick_bind_all">完整</string>
+    <string name="crown_quick_bind_exit">退出</string>
+    <string name="crown_quick_bind_prev">上一頁</string>
+    <string name="crown_quick_bind_next">下一頁</string>
+    <string name="crown_quick_bind_page">%1$d/%2$d</string>
+
+    <!-- 分享相容性提示 -->
+    <string name="crown_share_compat_dialog_title">舊版本無法執行部分按鍵</string>
+    <string name="crown_share_compat_dialog_message">舊版會將以下綁定留空，新版可從本檔案還原原有動作。\n\n%1$s\n\n請保留這份檔案。從舊版再次匯出會遺失這些動作。</string>
+    <string name="crown_share_compat_action_continue">繼續</string>
+
 </resources>

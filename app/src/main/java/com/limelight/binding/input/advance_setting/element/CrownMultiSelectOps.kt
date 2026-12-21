@@ -3,6 +3,7 @@ package com.limelight.binding.input.advance_setting.element
 import android.content.ContentValues
 import android.content.Context
 import android.widget.FrameLayout
+import com.limelight.LimeLog
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.ControllerManager
 import kotlin.math.roundToInt
@@ -241,59 +242,76 @@ internal class CrownMultiSelectOps(
         val multiSelection = multiSelectionProvider()
         if (multiSelection.isEmpty()) return
         val db = controllerManager.superConfigDatabaseHelper ?: return
+        val session = elementController.contexts
+        val configId = currentConfigIdProvider()
+        val selectedElementId = selectedElementProvider()?.elementId
+        val selectedIds = multiSelection.mapNotNull { it.elementId }.toSet()
+        val editingLayer = session.editingLayerId
         val targets = multiSelection.filter { it.visibility == android.view.View.VISIBLE }
         multiSelection.clear()
         if (targets.isEmpty()) {
             refreshToolbar()
             return
         }
-        val before = historyManager.captureConfigSnapshot(db, currentConfigIdProvider())
+        val before = try {
+            historyManager.captureConfigSnapshot(db, configId)
+        } catch (error: Exception) {
+            LimeLog.warning(
+                "CrownMultiSelectOps: failed to snapshot before multi-delete: " +
+                    "${error.javaClass.simpleName}: ${error.message}"
+            )
+            rollbackMultiDelete(configId, editingLayer, selectedElementId, selectedIds)
+            return
+        }
         val selected = selectedElementProvider()
         if (selected != null && targets.contains(selected)) {
             setSelectedElement(null)
         }
-        val session = elementController.contexts
-        val editingLayer = session.editingLayerId
         var updatedModel = session.model
         var hiddenCount = 0
         val deletedIds = LinkedHashSet<Long>()
-        val eligibleTargets = targets.filter { el ->
-            val id = el.elementId
-            val ownerLayer = id?.let { updatedModel.ownerLayer(it) }.orEmpty()
-            ownerLayer == editingLayer ||
-                (id != null && updatedModel.isInheritedInLayer(id, session.setId, editingLayer))
+        var deletedContextRow = false
+        val partition = elementController.layerEditPolicy.partitionForDelete(targets)
+        val pageToClose = controllerManager.superPagesController?.let { pages ->
+            val owner = pages.pageNow.getTag(R.id.crown_auto_color_owner)
+            val closing = partition.toHide + partition.toDelete
+            pages.pageNow.takeIf { closing.any { target -> target === owner } }
         }
-        val partition = elementController.layerEditPolicy.partitionForDelete(eligibleTargets)
-        try {
+        val after = ArrayList<ContentValues>()
+        var pending: PendingContextSave? = null
+        val committed = db.runElementEditTransaction(configId) {
             for (el in partition.toHide) {
-                controllerManager.superPagesController?.let { pages ->
-                    if (pages.pageNow === el.getInfoPage()) {
-                        pages.openNewPage(pages.pageNull)
-                    }
-                }
                 val id = el.elementId ?: continue
                 updatedModel = updatedModel.setHiddenInLayer(id, session.setId, editingLayer, true)
                 hiddenCount++
             }
             for (el in partition.toDelete) {
-                controllerManager.superPagesController?.let { pages ->
-                    if (pages.pageNow === el.getInfoPage()) {
-                        pages.openNewPage(pages.pageNull)
-                    }
-                }
+                if (el.crownExtraString(CrownContexts.EXTRA) != null) deletedContextRow = true
                 el.elementId?.let { deletedIds.add(it) }
-                elementController.deleteElement(el)
+                elementController.deleteElementInTransaction(el)
             }
-        } catch (_: Exception) {
-            rollbackMultiDelete(db, before)
+            if (deletedIds.isNotEmpty()) updatedModel = updatedModel.removeElements(deletedIds)
+            if (hiddenCount > 0) {
+                pending = session.persistWithoutHistoryInTransaction(updatedModel, allowEmptyRows = true)
+                    ?: return@runElementEditTransaction false
+            }
+            after.addAll(historyManager.captureConfigSnapshot(db, configId))
+            true
+        }
+        if (!committed) {
+            LimeLog.warning("CrownMultiSelectOps: multi-delete rolled back; reloading elements")
+            rollbackMultiDelete(configId, editingLayer, selectedElementId, selectedIds)
             return
         }
-        if (deletedIds.isNotEmpty()) updatedModel = updatedModel.removeElements(deletedIds)
-        if (hiddenCount > 0 && !session.saveWithoutHistory(updatedModel, allowEmptyRows = true)) {
-            rollbackMultiDelete(db, before)
-            return
+        pending?.let(session::applyCommittedSave)
+        controllerManager.superPagesController?.let { pages ->
+            if (pageToClose != null && pages.pageNow === pageToClose) {
+                pages.openNewPage(pages.pageNull)
+            }
         }
-        val after = historyManager.captureConfigSnapshot(db, currentConfigIdProvider())
+        if (hiddenCount == 0 && deletedContextRow) {
+            session.load(keepSelection = true)
+        }
         historyManager.commitFullConfig(before, after, null)
         refreshToolbar()
         if (hiddenCount > 0) {
@@ -302,15 +320,12 @@ internal class CrownMultiSelectOps(
     }
 
     private fun rollbackMultiDelete(
-        db: com.limelight.binding.input.advance_setting.sqlite.SuperConfigDatabaseHelper,
-        before: List<ContentValues>
+        configId: Long,
+        editingLayerId: String,
+        selectedElementId: Long?,
+        selectedIds: Set<Long>
     ) {
-        val configId = currentConfigIdProvider()
-        try {
-            db.restoreElements(configId, before)
-        } catch (_: Exception) {
-        }
-        elementController.loadAllElement(configId)
+        elementController.restoreAfterRolledBackEdit(configId, editingLayerId, selectedElementId, selectedIds)
         elementController.showToast(context.getString(R.string.crown_ctx_toast_delete_failed_restored))
         refreshToolbar()
     }
@@ -524,7 +539,7 @@ internal class CrownMultiSelectOps(
         fun needsOverride(id: Long): Boolean {
             val isLayerOwned = layerId.isNotEmpty() && model.ownerLayer(id) == layerId
             return (layerId.isNotEmpty() && !isLayerOwned) ||
-                model.sets.first().id != set || model.get(id, set, "", slot) != null
+                model.get(id, set, "", slot) != null
         }
         val overrideTargets = targets.filter { needsOverride(it.first) }
         val rawTargets = targets.filterNot { needsOverride(it.first) }

@@ -23,6 +23,7 @@ import com.google.gson.reflect.TypeToken
 import com.limelight.utils.AppSwitchStyle
 
 import com.limelight.Game
+import com.limelight.LimeLog
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.ControllerManager
 import com.limelight.binding.input.advance_setting.PageDeviceController
@@ -77,7 +78,10 @@ class ElementController(private val controllerManager: ControllerManager, layout
         refresh = { floatingToolbarController.refreshContexts() }
     )
     internal val layerEditPolicy: CrownLayerEditPolicy<Element> =
-        CrownLayerEditPolicy { contexts.isInheritedElementInEditingLayer(it) }
+        CrownLayerEditPolicy(
+            isInheritedElement = { contexts.isInheritedElementInEditingLayer(it) },
+            isOwnedByOtherLayer = { contexts.isOtherLayerElementInEditingLayer(it) }
+        )
 
     internal fun isContextEditing() = (mode === Mode.Edit || mode === Mode.Select) && !playtestActive
     internal fun contextButtonNames(): Map<Long, String> = controllerManager.superConfigDatabaseHelper
@@ -306,8 +310,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
         private const val SPECIAL_KEY_MOUSE_MOVE_ONLY = "MMO" // 仅鼠标移动
         private const val SPECIAL_KEY_DS5_TOUCHPAD_CYCLE = "DSC" // DS5 触摸板 开/关
 
-        private val CROWN_DETAIL_ACTION_BAR_TAG = "crown_detail_action_bar"
-        private val CROWN_INSPECTOR_COMPACT_TAG = "crown_inspector_compact"
         private val PREF_CROWN_ALIGNMENT_SNAP_ENABLED = "crown_alignment_snap_enabled"
         private const val ALIGNMENT_SNAP_THRESHOLD_DP = 8
         private const val IDLE_FADE_TIMEOUT_MS = 3000L
@@ -834,17 +836,31 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     fun deleteElement(element: Element) {
+        deleteElementInternal(element, reloadContexts = true)
+    }
+
+    /** Used inside a caller-owned DB edit transaction; the caller persists or reloads contexts. */
+    internal fun deleteElementInTransaction(element: Element) {
+        deleteElementInternal(element, reloadContexts = false)
+    }
+
+    private fun deleteElementInternal(element: Element, reloadContexts: Boolean) {
         if (playtestActive) return
         if (element !in elementList) return
+        val elementId = element.elementId ?: return
         val releasedGroupChildren = if (element is GroupButton) {
             element.getChildIds().mapNotNull(::findElementById)
         } else {
             emptyList()
         }
-        controllerManager.superConfigDatabaseHelper!!.deleteElement(currentConfigId, element.elementId!!)
+        controllerManager.superConfigDatabaseHelper!!.deleteElement(currentConfigId, elementId)
         elementLoader.detach(element)
         elementList.remove(element)
-        if (element.crownExtraString(CrownContexts.EXTRA) != null) contexts.load(keepSelection = true)
+        state.multiSelection.remove(element)
+        if (state.selectedElement === element) setSelectedElement(null)
+        if (reloadContexts && element.crownExtraString(CrownContexts.EXTRA) != null) {
+            contexts.load(keepSelection = true)
+        }
         elementList.filterIsInstance<GroupButton>().forEach { it.forgetChild(element) }
         if (releasedGroupChildren.isNotEmpty()) {
             val remainingHiddenChildSets = elementList
@@ -852,7 +868,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 .filter { it.areChildrenHidden() }
                 .map { it.getChildIds() }
             val restoreIds = CrownGroupGraph.childrenToRestoreOnGroupDelete(
-                deletedGroupId = element.elementId ?: -1L,
+                deletedGroupId = elementId,
                 directChildIds = releasedGroupChildren.mapNotNull { it.elementId },
                 remainingHiddenGroupChildSets = remainingHiddenChildSets
             )
@@ -1303,6 +1319,32 @@ class ElementController(private val controllerManager: ControllerManager, layout
         replayHistoryResult(result)
     }
 
+    internal fun restoreAfterRolledBackEdit(
+        configId: Long,
+        editingLayerId: String,
+        selectedElementId: Long?,
+        selectedIds: Set<Long>
+    ) {
+        loadAllElement(configId)
+        // Reload replaces every Element instance; cached inspector listeners still
+        // refer to the detached objects, just as after undo/redo.
+        controllerManager.superPagesController?.let { pages ->
+            if (pages.pageNow !== pages.pageNull && pages.pageNow !== pageEdit) {
+                pages.openNewPage(pages.pageNull)
+            }
+        }
+        if (contexts.editingLayerId != editingLayerId) {
+            contexts.setEditingLayer(editingLayerId)
+        }
+        state.multiSelection.clear()
+        for (element in elementList) {
+            val id = element.elementId
+            if (id != null && id in selectedIds) state.multiSelection.add(element)
+        }
+        state.selectedElement = selectedElementId?.let(::findElementById)
+        state.selectedElement?.invalidate()
+    }
+
     private fun replayHistoryResult(result: CrownEditHistoryManager.ReplayResult) {
         val selectedIds = state.multiSelection.mapNotNullTo(mutableSetOf()) { it.elementId }
         result.theme?.let { id ->
@@ -1727,8 +1769,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         val id = target.elementId ?: return
         val isLayerOwned = layerId.isNotEmpty() && model.ownerLayer(id) == layerId
         val isBaseOverrideInLayer = layerId.isNotEmpty() && !isLayerOwned
-        val overrideCondition = isBaseOverrideInLayer || model.sets.first().id != set ||
-            model.get(id, set, "", slot) != null
+        val overrideCondition = isBaseOverrideInLayer || model.get(id, set, "", slot) != null
         if (overrideCondition && slot in slots) {
             if (!CrownContexts.supports(valueTag)) {
                 showToast(context.getString(R.string.crown_ctx_toast_bind_original_in_props))
@@ -1750,7 +1791,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
         if (layerId.isNotEmpty() && model.get(id, set, layerId, slot) != null) {
             val cleared = try {
                 model.bind(id, set, layerId, slot, null)
-            } catch (_: IllegalArgumentException) {
+            } catch (error: IllegalArgumentException) {
+                LimeLog.warning("ElementController: failed to clear layer slot binding: ${error.javaClass.simpleName}: ${error.message}")
                 null
             }
             if (cleared != null && !contexts.save(cleared)) return
@@ -1824,33 +1866,10 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 if (slot != Element.COLUMN_STRING_ELEMENT_MIDDLE_VALUE) return false
                 target.setElementMiddleValue(valueTag)
             }
-            is DigitalCombineButton -> return invokeCombineSlotSetter(target, slot, valueTag)
+            is DigitalCombineButton -> return target.setSlotValue(slot, valueTag)
             else -> return false
         }
         return true
-    }
-
-    private fun invokeCombineSlotSetter(
-        target: DigitalCombineButton,
-        slot: String,
-        valueTag: String
-    ): Boolean {
-        val methodName = when (slot) {
-            Element.COLUMN_STRING_ELEMENT_VALUE -> "setElementValue1"
-            Element.COLUMN_STRING_ELEMENT_UP_VALUE -> "setElementValue2"
-            Element.COLUMN_STRING_ELEMENT_DOWN_VALUE -> "setElementValue3"
-            Element.COLUMN_STRING_ELEMENT_LEFT_VALUE -> "setElementValue4"
-            Element.COLUMN_STRING_ELEMENT_RIGHT_VALUE -> "setElementValue5"
-            else -> return false
-        }
-        return try {
-            val method = target.javaClass.getDeclaredMethod(methodName, String::class.java)
-            method.isAccessible = true
-            method.invoke(target, valueTag)
-            true
-        } catch (_: Exception) {
-            false
-        }
     }
 
     private fun applySmartBindIcon(element: Element, valueTag: String, label: String) {
@@ -1924,91 +1943,50 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     internal fun deleteGroupWithChildren(group: GroupButton) {
         val editingLayerId = contexts.editingLayerId
-        if (editingLayerId.isNotEmpty()) {
-            val targets = listOf<Element>(group) + group.getChildIds().mapNotNull(::findElementById)
-            val partition = layerEditPolicy.partitionForDelete(targets)
-            if (partition.toHide.isNotEmpty()) {
-                if (playtestActive) return
-                val baseTargets = partition.toHide
-                val owned = partition.toDelete
-                var updated = contexts.model
-                var hidden = 0
-                for (el in baseTargets) {
-                    val id = el.elementId ?: continue
-                    updated = try {
-                        updated.setHiddenInLayer(id, contexts.setId, editingLayerId, true)
-                    } catch (_: IllegalArgumentException) {
-                        continue
-                    }
-                    hidden++
+        val targets = listOf<Element>(group) + group.getChildIds().mapNotNull(::findElementById)
+        val partition = layerEditPolicy.partitionForDelete(targets)
+        if (partition.toHide.isEmpty() && partition.toDelete.isEmpty()) {
+            floatingToolbarController.refresh()
+            return
+        }
+        if (editingLayerId.isNotEmpty() && partition.toHide.isNotEmpty()) {
+            if (playtestActive) return
+            val baseTargets = partition.toHide
+            val owned = partition.toDelete
+            var updated = contexts.model
+            var hidden = 0
+            for (el in baseTargets) {
+                val id = el.elementId ?: continue
+                updated = try {
+                    updated.setHiddenInLayer(id, contexts.setId, editingLayerId, true)
+                } catch (error: IllegalArgumentException) {
+                    LimeLog.warning(
+                        "ElementController: failed to hide element $id in layer $editingLayerId: " +
+                            "${error.javaClass.simpleName}: ${error.message}"
+                    )
+                    continue
                 }
-                val ownedIds = owned.mapNotNull { it.elementId }.toSet()
-                if (ownedIds.isNotEmpty()) updated = updated.removeElements(ownedIds)
-                controllerManager.superPagesController?.let { pages ->
-                    val owner = pages.pageNow.getTag(R.id.crown_auto_color_owner)
-                    if (targets.any { it === owner }) {
-                        pages.openNewPage(pages.pageNull)
-                    }
-                }
-                state.multiSelection.removeAll(targets.toSet())
-                if (state.selectedElement in targets) setSelectedElement(null)
-                val db = controllerManager.superConfigDatabaseHelper
-                if (db == null) {
-                    floatingToolbarController.refresh()
-                    return
-                }
-                val before = try {
-                    historyManager.captureConfigSnapshot(db, currentConfigId)
-                } catch (_: Exception) {
-                    showToast(context.getString(R.string.crown_ctx_toast_delete_failed_restored))
-                    return
-                }
-                if (before.isEmpty()) {
-                    floatingToolbarController.refresh()
-                    return
-                }
-                try {
-                    for (el in owned) {
-                        val id = el.elementId ?: continue
-                        db.deleteElement(currentConfigId, id)
-                        elementLoader.detach(el)
-                        elementList.remove(el)
-                        elementList.filterIsInstance<GroupButton>().forEach { it.forgetChild(el) }
-                    }
-                } catch (_: Exception) {
-                    try {
-                        db.restoreElements(currentConfigId, before)
-                    } catch (_: Exception) {
-                    }
-                    loadAllElement(currentConfigId)
-                    showToast(context.getString(R.string.crown_ctx_toast_delete_failed_restored))
-                    return
-                }
-                if (hidden > 0 || owned.isNotEmpty()) {
-                    if (!contexts.saveWithoutHistory(updated, allowEmptyRows = elementList.isEmpty())) {
-                        try {
-                            db.restoreElements(currentConfigId, before)
-                        } catch (_: Exception) {
-                        }
-                        loadAllElement(currentConfigId)
-                        showToast(context.getString(R.string.crown_ctx_toast_delete_failed_restored))
-                        return
-                    }
-                }
-                val after = try {
-                    historyManager.captureConfigSnapshot(db, currentConfigId)
-                } catch (_: Exception) {
-                    null
-                }
-                if (after != null) {
-                    historyManager.commitFullConfig(before, after, state.selectedElement?.elementId)
-                }
+                hidden++
+            }
+            val ownedIds = owned.mapNotNull { it.elementId }.toSet()
+            if (ownedIds.isNotEmpty()) updated = updated.removeElements(ownedIds)
+            if (controllerManager.superConfigDatabaseHelper == null) {
                 floatingToolbarController.refresh()
-                if (hidden > 0) showToast(context.getString(R.string.crown_ctx_toast_hidden_base_count_fmt, hidden))
                 return
             }
+            val deleted = executeContextDeleteTransaction(
+                targetsToDelete = owned,
+                pageTargetsToClose = targets,
+                nextContexts = updated,
+                saveContexts = hidden > 0 || owned.isNotEmpty(),
+                failureToastResId = R.string.crown_ctx_toast_delete_failed_restored
+            )
+            if (!deleted) return
+            floatingToolbarController.refresh()
+            if (hidden > 0) showToast(context.getString(R.string.crown_ctx_toast_hidden_base_count_fmt, hidden))
+            return
         }
-        deleteWithHistory(group, group.getChildIds().mapNotNull(::findElementById))
+        deleteElementsWithHistory(partition.toDelete)
     }
 
     fun deleteElementWithHistory(element: Element) {
@@ -2056,7 +2034,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     internal fun deleteActionLayer(layerId: String): Boolean {
         if (!isContextEditing() || layerId.isEmpty()) return false
-        val db = controllerManager.superConfigDatabaseHelper ?: return false
+        if (controllerManager.superConfigDatabaseHelper == null) return false
         val session = contexts
         val setId = session.setId
         val model = session.model
@@ -2067,56 +2045,15 @@ class ElementController(private val controllerManager: ControllerManager, layout
             showToast(formatContextError(context, error))
             return false
         }
-        val before = try {
-            historyManager.captureConfigSnapshot(db, currentConfigId)
-        } catch (_: Exception) {
-            showToast(context.getString(R.string.crown_ctx_toast_delete_layer_failed))
-            return false
-        }
-        if (before.isEmpty()) return false
         val targets = elementList.filter { it.elementId in ownedIds }
-        controllerManager.superPagesController?.let { pages ->
-            val owner = pages.pageNow.getTag(R.id.crown_auto_color_owner)
-            if (targets.any { it === owner }) {
-                pages.openNewPage(pages.pageNull)
-            }
-        }
-        state.multiSelection.removeAll(targets.toSet())
-        if (state.selectedElement in targets) setSelectedElement(null)
-        try {
-            for (target in targets) {
-                val id = target.elementId ?: continue
-                db.deleteElement(currentConfigId, id)
-                elementLoader.detach(target)
-                elementList.remove(target)
-                elementList.filterIsInstance<GroupButton>().forEach { it.forgetChild(target) }
-            }
-        } catch (_: Exception) {
-            try {
-                db.restoreElements(currentConfigId, before)
-            } catch (_: Exception) {
-            }
-            loadAllElement(currentConfigId)
-            showToast(context.getString(R.string.crown_ctx_toast_delete_layer_failed))
-            return false
-        }
-        if (!session.saveWithoutHistory(next, allowEmptyRows = elementList.isEmpty())) {
-            try {
-                db.restoreElements(currentConfigId, before)
-            } catch (_: Exception) {
-            }
-            loadAllElement(currentConfigId)
-            showToast(context.getString(R.string.crown_ctx_toast_delete_layer_failed))
-            return false
-        }
-        val after = try {
-            historyManager.captureConfigSnapshot(db, currentConfigId)
-        } catch (_: Exception) {
-            null
-        }
-        if (after != null) {
-            historyManager.commitFullConfig(before, after, state.selectedElement?.elementId)
-        }
+        val deleted = executeContextDeleteTransaction(
+            targetsToDelete = targets,
+            pageTargetsToClose = targets,
+            nextContexts = next,
+            saveContexts = true,
+            failureToastResId = R.string.crown_ctx_toast_delete_layer_failed
+        )
+        if (!deleted) return false
         if (session.editingLayerId == layerId) {
             session.resetEditingLayer()
         }
@@ -2125,21 +2062,120 @@ class ElementController(private val controllerManager: ControllerManager, layout
         return true
     }
 
-    private fun deleteWithHistory(element: Element, children: List<Element>) {
-        if (playtestActive || element !in elementList) return
-        val db = controllerManager.superConfigDatabaseHelper ?: return
-        val before = historyManager.captureConfigSnapshot(db, currentConfigId)
-        val targets = listOf(element) + children
-        controllerManager.superPagesController?.let { pages ->
+    private fun executeContextDeleteTransaction(
+        targetsToDelete: List<Element>,
+        pageTargetsToClose: List<Element>,
+        nextContexts: CrownContexts,
+        saveContexts: Boolean,
+        failureToastResId: Int
+    ): Boolean {
+        val db = controllerManager.superConfigDatabaseHelper ?: return false
+        val before = try {
+            historyManager.captureConfigSnapshot(db, currentConfigId)
+        } catch (error: Exception) {
+            LimeLog.warning(
+                "ElementController: failed to snapshot before context delete: " +
+                    "${error.javaClass.simpleName}: ${error.message}"
+            )
+            showToast(context.getString(failureToastResId))
+            return false
+        }
+        if (before.isEmpty()) {
+            floatingToolbarController.refresh()
+            return false
+        }
+        val selectedElementId = state.selectedElement?.elementId
+        val selectedIds = state.multiSelection.mapNotNull { it.elementId }.toSet()
+        val editingLayerId = contexts.editingLayerId
+        val pageToClose = controllerManager.superPagesController?.let { pages ->
             val owner = pages.pageNow.getTag(R.id.crown_auto_color_owner)
-            if (targets.any { it === owner }) {
+            pages.pageNow.takeIf { pageTargetsToClose.any { target -> target === owner } }
+        }
+        state.multiSelection.removeAll(pageTargetsToClose.toSet())
+        if (state.selectedElement in pageTargetsToClose) setSelectedElement(null)
+        val after = ArrayList<ContentValues>()
+        var pending: PendingContextSave? = null
+        val committed = db.runElementEditTransaction(currentConfigId) {
+            for (target in targetsToDelete) {
+                deleteElementInTransaction(target)
+            }
+            if (saveContexts) {
+                pending = contexts.persistWithoutHistoryInTransaction(
+                    nextContexts,
+                    allowEmptyRows = elementList.isEmpty()
+                ) ?: return@runElementEditTransaction false
+            }
+            after.addAll(historyManager.captureConfigSnapshot(db, currentConfigId))
+            true
+        }
+        if (!committed) {
+            LimeLog.warning("ElementController: context delete rolled back; reloading elements")
+            restoreAfterRolledBackEdit(currentConfigId, editingLayerId, selectedElementId, selectedIds)
+            showToast(context.getString(failureToastResId))
+            floatingToolbarController.refresh()
+            return false
+        }
+        pending?.let(contexts::applyCommittedSave)
+        controllerManager.superPagesController?.let { pages ->
+            if (pageToClose != null && pages.pageNow === pageToClose) {
                 pages.openNewPage(pages.pageNull)
             }
         }
-        state.multiSelection.removeAll(targets.toSet())
-        if (state.selectedElement in targets) setSelectedElement(null)
-        targets.forEach(::deleteElement)
-        val after = historyManager.captureConfigSnapshot(db, currentConfigId)
+        historyManager.commitFullConfig(before, after, state.selectedElement?.elementId)
+        return true
+    }
+
+    private fun deleteWithHistory(element: Element, children: List<Element>) {
+        deleteElementsWithHistory(listOf(element) + children)
+    }
+
+    private fun deleteElementsWithHistory(targets: List<Element>) {
+        if (playtestActive) return
+        val liveTargets = targets.filter { it in elementList }.distinct()
+        if (liveTargets.isEmpty()) return
+        val db = controllerManager.superConfigDatabaseHelper ?: return
+        val editingLayerId = contexts.editingLayerId
+        val selectedElementId = state.selectedElement?.elementId
+        val selectedIds = state.multiSelection.mapNotNull { it.elementId }.toSet()
+        val pageToClose = controllerManager.superPagesController?.let { pages ->
+            val owner = pages.pageNow.getTag(R.id.crown_auto_color_owner)
+            pages.pageNow.takeIf { liveTargets.any { target -> target === owner } }
+        }
+        val before = try {
+            historyManager.captureConfigSnapshot(db, currentConfigId)
+        } catch (error: Exception) {
+            LimeLog.warning(
+                "ElementController: failed to snapshot before delete: " +
+                    "${error.javaClass.simpleName}: ${error.message}"
+            )
+            showToast(context.getString(R.string.crown_ctx_toast_delete_failed_restored))
+            floatingToolbarController.refresh()
+            return
+        }
+        val deletedContextRow = liveTargets.any { it.crownExtraString(CrownContexts.EXTRA) != null }
+        val after = ArrayList<ContentValues>()
+        val committed = db.runElementEditTransaction(currentConfigId) {
+            for (target in liveTargets) {
+                deleteElementInTransaction(target)
+            }
+            after.addAll(historyManager.captureConfigSnapshot(db, currentConfigId))
+            true
+        }
+        if (!committed) {
+            LimeLog.warning("ElementController: delete rolled back; reloading elements")
+            restoreAfterRolledBackEdit(currentConfigId, editingLayerId, selectedElementId, selectedIds)
+            showToast(context.getString(R.string.crown_ctx_toast_delete_failed_restored))
+            floatingToolbarController.refresh()
+            return
+        }
+        controllerManager.superPagesController?.let { pages ->
+            if (pageToClose != null && pages.pageNow === pageToClose) {
+                pages.openNewPage(pages.pageNull)
+            }
+        }
+        if (deletedContextRow) {
+            contexts.load(keepSelection = true)
+        }
         historyManager.commitFullConfig(before, after, null)
         floatingToolbarController.refresh()
     }

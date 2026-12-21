@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="crown_plain_text_empty_label">纯文字模式下，空白按键会完全透明。可在按键属性中补上文字。</string>
-    <string name="crown_theme_plain_text">纯文字 · 无特效</string>
-</resources>

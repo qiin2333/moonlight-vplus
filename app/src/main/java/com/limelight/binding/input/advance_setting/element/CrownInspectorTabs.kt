@@ -2,7 +2,6 @@ package com.limelight.binding.input.advance_setting.element
 
 import android.content.Context
 import android.content.res.Configuration
-import android.content.res.Resources
 import android.graphics.Typeface
 import android.text.TextUtils
 import android.util.TypedValue
@@ -13,9 +12,9 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
+import androidx.core.content.ContextCompat
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.element.CrownInspectorTabsClassifier.BATCH_STYLE_TAG
 import com.limelight.binding.input.advance_setting.element.CrownInspectorTabsClassifier.QUICK_STYLE_TAG
@@ -56,9 +55,6 @@ internal object CrownInspectorTabs {
             }
         }
 
-        val advancedLabels = CrownInspectorTabsClassifier.advancedSectionStringIds
-            .map { context.getString(it).trim() }
-            .toSet()
         val rootChildren = ArrayList<View>(root.childCount)
         for (i in 0 until root.childCount) rootChildren.add(root.getChildAt(i))
 
@@ -87,28 +83,17 @@ internal object CrownInspectorTabs {
         var batchCard: View? = null
 
         for (child in candidates) {
-            if (child.tag == QUICK_STYLE_TAG) {
-                if (quickCard == null) quickCard = child
+            if (child.tag == QUICK_STYLE_TAG && quickCard == null) {
+                quickCard = child
                 continue
             }
-            if (child.tag == BATCH_STYLE_TAG) {
-                if (batchCard == null) batchCard = child
+            if (child.tag == BATCH_STYLE_TAG && batchCard == null) {
+                batchCard = child
                 continue
-            }
-            when (fallbackDynamicCardTag(child)) {
-                QUICK_STYLE_TAG -> {
-                    if (quickCard == null) quickCard = child
-                    continue
-                }
-                BATCH_STYLE_TAG -> {
-                    if (batchCard == null) batchCard = child
-                    continue
-                }
             }
 
-            val sectionLabel = findSectionLabel(child)
-            val page = if (sectionLabel == null) CrownInspectorTabsPage.NORMAL
-            else CrownInspectorTabsClassifier.pageForSectionLabel(sectionLabel, advancedLabels)
+            val sectionStringResId = findSectionStringResId(child) ?: 0
+            val page = CrownInspectorTabsClassifier.pageForSectionStringResId(sectionStringResId)
             if (page == CrownInspectorTabsPage.ADVANCED) {
                 advancedCards.add(child)
                 continue
@@ -213,7 +198,8 @@ internal object CrownInspectorTabs {
             if (selected) R.drawable.crown_inspector_tab_selected_bg
             else R.drawable.crown_inspector_tab_unselected_bg
         )
-        tab.setTextColor(context.resources.getColor(
+        tab.setTextColor(ContextCompat.getColor(
+            context,
             if (selected) R.color.ui_shell_accent else R.color.crown_text_secondary
         ))
         tab.setTypeface(tab.typeface, if (selected) Typeface.BOLD else Typeface.NORMAL)
@@ -228,36 +214,17 @@ internal object CrownInspectorTabs {
         return false
     }
 
-    private fun findSectionLabel(view: View): String? {
+    private fun findSectionStringResId(view: View): Int? {
         if (view is CrownSectionTextView && !view.text.isNullOrBlank()) {
-            return view.text.toString()
+            return view.sectionTextResId
         }
         if (view is ViewGroup) {
             for (i in 0 until view.childCount) {
-                val found = findSectionLabel(view.getChildAt(i))
+                val found = findSectionStringResId(view.getChildAt(i))
                 if (found != null) return found
             }
         }
         return null
-    }
-
-    private fun fallbackDynamicCardTag(view: View): String? {
-        if (view !is ViewGroup || view.background == null) return null
-        if (findSectionLabel(view) != null) return null
-        return CrownInspectorTabsClassifier.fallbackDynamicCardTag(
-            hasSeekBar = containsView(view) { it is SeekBar },
-            hasButtons = containsView(view) { it !== view && (it is Button || it.isClickable) }
-        )
-    }
-
-    private fun containsView(view: View, predicate: (View) -> Boolean): Boolean {
-        if (predicate(view)) return true
-        if (view is ViewGroup) {
-            for (i in 0 until view.childCount) {
-                if (containsView(view.getChildAt(i), predicate)) return true
-            }
-        }
-        return false
     }
 
     private fun extractAdvancedRows(card: View, tweakTargets: MutableList<View>, colorTargets: MutableList<View>) {
@@ -279,7 +246,7 @@ internal object CrownInspectorTabs {
 
     private fun collectSecondaryRowTargets(view: View, card: ViewGroup, out: MutableList<View>) {
         if (view is NumberSeekbar) {
-            if (CrownInspectorTabsClassifier.isSecondaryTweakId(resourceEntryName(view))) {
+            if (CrownInspectorRoles.isSecondaryTweak(view.id)) {
                 val parent = view.parent as? LinearLayout
                 if (parent != null && parent !== card &&
                     parent.orientation == LinearLayout.HORIZONTAL &&
@@ -301,11 +268,10 @@ internal object CrownInspectorTabs {
     }
 
     private fun isSecondarySeekbar(view: View): Boolean =
-        view is NumberSeekbar &&
-            CrownInspectorTabsClassifier.isSecondaryTweakId(resourceEntryName(view))
+        view is NumberSeekbar && CrownInspectorRoles.isSecondaryTweak(view.id)
 
     private fun collectColorRowTargets(view: View, card: ViewGroup, out: MutableList<View>) {
-        if (isInputView(view) && CrownInspectorTabsClassifier.isColorInputId(resourceEntryName(view))) {
+        if (isInputView(view) && CrownInspectorRoles.isColorInput(view.id)) {
             var target: View = view
             var parent = view.parent as? ViewGroup
             while (parent != null && parent !== card) {
@@ -333,7 +299,7 @@ internal object CrownInspectorTabs {
         fun visit(v: View) {
             if (isInputView(v)) {
                 total++
-                if (CrownInspectorTabsClassifier.isColorInputId(resourceEntryName(v))) color++
+                if (CrownInspectorRoles.isColorInput(v.id)) color++
             }
             if (v is ViewGroup) {
                 for (i in 0 until v.childCount) visit(v.getChildAt(i))
@@ -415,7 +381,7 @@ internal object CrownInspectorTabs {
             text = context.getString(R.string.crown_inspector_section_tweaks)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(context.resources.getColor(R.color.crown_section_label))
+            setTextColor(ContextCompat.getColor(context, R.color.crown_section_label))
             setPadding(0, 0, 0, dp(context, 6))
         }
         card.addView(title, linearLayoutParams())
@@ -479,15 +445,6 @@ internal object CrownInspectorTabs {
             }
         }
         return null
-    }
-
-    private fun resourceEntryName(view: View): String {
-        if (view.id == View.NO_ID) return ""
-        return try {
-            view.context.resources.getResourceEntryName(view.id)
-        } catch (_: Resources.NotFoundException) {
-            ""
-        }
     }
 
     private fun isNightMode(context: Context): Boolean =

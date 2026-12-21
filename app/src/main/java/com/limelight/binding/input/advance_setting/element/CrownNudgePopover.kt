@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import com.limelight.R
 import kotlin.math.roundToInt
 
@@ -46,6 +47,7 @@ internal class CrownNudgePopover(
     private var sessionActive = false
     private var sessionToken: Any? = null
     private var sessionMoved = false
+    private var tapCandidate = false
 
     val isVisible: Boolean
         get() = built && touchPad.visibility == View.VISIBLE
@@ -58,15 +60,22 @@ internal class CrownNudgePopover(
         built = true
 
         touchPad = object : View(context) {
+            override fun onTouchEvent(event: MotionEvent): Boolean = handleTouchEvent(event)
+
+            override fun performClick(): Boolean {
+                super.performClick()
+                return true
+            }
+
             override fun onDetachedFromWindow() {
                 finishActiveSession(notify = false)
                 activePointerId = MotionEvent.INVALID_POINTER_ID
+                tapCandidate = false
                 super.onDetachedFromWindow()
             }
         }.apply {
             visibility = View.GONE
             isClickable = true
-            setOnTouchListener { _, event -> handleTouchEvent(event) }
         }
         overlayRoot.addView(touchPad, 0, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
@@ -126,6 +135,7 @@ internal class CrownNudgePopover(
         if (!built) return
         finishActiveSession(notify = false)
         activePointerId = MotionEvent.INVALID_POINTER_ID
+        tapCandidate = false
         accX = 0f
         accY = 0f
         targetElement = element
@@ -139,6 +149,7 @@ internal class CrownNudgePopover(
         if (!built) return
         finishActiveSession(notify = false)
         activePointerId = MotionEvent.INVALID_POINTER_ID
+        tapCandidate = false
         accX = 0f
         accY = 0f
         targetElement = null
@@ -188,6 +199,7 @@ internal class CrownNudgePopover(
     fun hide() {
         if (!built) return
         activePointerId = MotionEvent.INVALID_POINTER_ID
+        tapCandidate = false
         accX = 0f
         accY = 0f
         touchPad.visibility = View.GONE
@@ -209,11 +221,13 @@ internal class CrownNudgePopover(
                     lastY = event.y
                     accX = 0f
                     accY = 0f
+                    tapCandidate = true
                     startSession()
                 }
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
+                tapCandidate = false
                 val idx = event.findPointerIndex(activePointerId)
                 if (idx >= 0 && sessionActive) {
                     val x = event.getX(idx)
@@ -237,11 +251,20 @@ internal class CrownNudgePopover(
             MotionEvent.ACTION_POINTER_UP -> {
                 val idx = event.actionIndex
                 if (idx >= 0 && event.getPointerId(idx) == activePointerId) {
+                    tapCandidate = false
                     endHold()
                 }
                 return true
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+            MotionEvent.ACTION_UP -> {
+                val click = tapCandidate
+                tapCandidate = false
+                endHold()
+                if (click) touchPad.performClick()
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                tapCandidate = false
                 endHold()
                 return true
             }
@@ -309,7 +332,7 @@ internal class CrownNudgePopover(
             .mapNotNull { it.elementId }
             .toSet()
 
-    private fun color(resId: Int): Int = context.resources.getColor(resId)
+    private fun color(resId: Int): Int = ContextCompat.getColor(context, resId)
 
     private fun dp(value: Int): Int = (value * context.resources.displayMetrics.density).roundToInt()
 }

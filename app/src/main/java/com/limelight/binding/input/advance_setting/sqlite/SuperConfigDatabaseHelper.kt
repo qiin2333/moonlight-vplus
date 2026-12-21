@@ -12,13 +12,17 @@ import com.google.gson.JsonDeserializationContext
 import com.google.gson.JsonDeserializer
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
+import com.google.gson.JsonParser
 import com.google.gson.JsonSerializationContext
 import com.google.gson.JsonSerializer
 import com.google.gson.annotations.SerializedName
 import com.limelight.binding.input.advance_setting.DirectConfigTransfer
 import com.limelight.binding.input.advance_setting.ai.CrownAiProfileMemory
 import com.limelight.binding.input.advance_setting.config.PageConfigController
+import com.limelight.binding.input.advance_setting.element.CrownContexts
 import com.limelight.binding.input.advance_setting.element.Element
+import com.limelight.binding.input.advance_setting.element.mergeCrownContextRows
+import com.limelight.binding.input.advance_setting.element.remapLayerActionTag
 import com.limelight.binding.input.advance_setting.share.CrownCompatibleBindings
 import com.limelight.binding.input.advance_setting.share.CrownProfileShareManager
 import com.limelight.utils.ConfigurationSyncScheduler
@@ -32,6 +36,8 @@ class SuperConfigDatabaseHelper(context: Context?) :
     private val appContext = requireNotNull(context).applicationContext
     private val writableDataBase = writableDatabase
     private val readableDataBase = readableDatabase
+    private var activeTransactionDepth = 0
+    private var pendingSyncNotify = false
 
     private class ExportFile(
         @SerializedName("version") var version: Int,
@@ -280,6 +286,13 @@ class SuperConfigDatabaseHelper(context: Context?) :
             }
         }
 
+    /** Runs one edit batch atomically; returning false or throwing rolls back every row. */
+    internal fun runElementEditTransaction(configId: Long, edit: () -> Boolean): Boolean =
+        writeConfigTransaction {
+            check(configExists(configId)) { "Crown config no longer exists" }
+            check(edit()) { "Crown element edit failed" }
+        }
+
     fun queryAllElementIds(configId: Long): MutableList<Long> =
         readableDataBase.query("element", arrayOf("element_id", "element_layer"), "config_id = ?",
             arrayOf(configId.toString()), null, null, "element_id + (element_layer * 281474976710656) ASC").use { cursor ->
@@ -372,6 +385,10 @@ class SuperConfigDatabaseHelper(context: Context?) :
     }
 
     private fun notifyConfigSyncChanged() {
+        if (activeTransactionDepth > 0 || writableDataBase.inTransaction()) {
+            pendingSyncNotify = true
+            return
+        }
         ConfigurationSyncScheduler.requestSyncSoon(appContext)
     }
 
@@ -491,27 +508,165 @@ class SuperConfigDatabaseHelper(context: Context?) :
         }
         val committed = writeConfigTransaction {
             check(existConfigId in queryAllConfigIds()) { "Crown merge target no longer exists" }
+            val existingSnapshot = snapshotElements(existConfigId)
             insertImportedElements(existConfigId, elements)
+            mergeImportedCrownContexts(existConfigId, existingSnapshot, elements)
         }
         return if (committed) 0 else -1
     }
 
     /** Notify sync only after the complete profile write commits. */
     private inline fun writeConfigTransaction(write: () -> Unit): Boolean {
+        activeTransactionDepth++
+        var committed = false
         try {
             writableDataBase.beginTransaction()
             try {
                 write()
                 writableDataBase.setTransactionSuccessful()
+                committed = true
             } finally {
                 writableDataBase.endTransaction()
             }
         } catch (error: Exception) {
             Log.e("CrownConfig", "Failed to write Crown configuration", error)
             return false
+        } finally {
+            activeTransactionDepth--
+            if (!committed) pendingSyncNotify = false
         }
-        notifyConfigSyncChanged()
+        if (committed && activeTransactionDepth == 0 && !writableDataBase.inTransaction()) {
+            pendingSyncNotify = false
+            notifyConfigSyncChanged()
+        }
         return true
+    }
+
+    private fun mergeImportedCrownContexts(
+        configId: Long,
+        existingSnapshot: List<ContentValues>,
+        importedElements: Array<ContentValues>
+    ) {
+        val existingRows = LinkedHashMap<Long, String?>()
+        val rawExtras = HashMap<Long, String?>()
+        for (row in existingSnapshot) {
+            val elementId = row.getAsLong(Element.COLUMN_LONG_ELEMENT_ID) ?: continue
+            val rawExtra = row.get(Element.COLUMN_STRING_EXTRA_ATTRIBUTES) as? String
+            rawExtras[elementId] = rawExtra
+            existingRows[elementId] = extractCrownContextsExtra(rawExtra)
+        }
+        val importedRows = LinkedHashMap<Long, String?>()
+        for (element in importedElements) {
+            val elementId = element.getAsLong(Element.COLUMN_LONG_ELEMENT_ID) ?: continue
+            val rawExtra = element.get(Element.COLUMN_STRING_EXTRA_ATTRIBUTES) as? String
+            rawExtras[elementId] = rawExtra
+            importedRows[elementId] = extractCrownContextsExtra(rawExtra)
+        }
+        val mergeResult = mergeCrownContextRows(existingRows, importedRows) ?: return
+        for ((elementId, encoded) in mergeResult.encodedByElementId) {
+            val mergedExtras = mergeCrownContextsExtra(rawExtras[elementId], encoded)
+            val values = ContentValues().apply {
+                put(Element.COLUMN_STRING_EXTRA_ATTRIBUTES, mergedExtras)
+            }
+            val updated = writableDataBase.update(
+                "element", values, "config_id = ? AND element_id = ?",
+                arrayOf(configId.toString(), elementId.toString())
+            )
+            check(updated == 1) { "Unable to update merged Crown layer catalog" }
+        }
+        if (mergeResult.remappedLayerIds.isEmpty()) return
+        for (element in importedElements) {
+            val elementId = element.getAsLong(Element.COLUMN_LONG_ELEMENT_ID) ?: continue
+            val updates = ContentValues()
+            for (field in DirectConfigTransfer.FIELDS) {
+                val current = element.get(field) as? String ?: continue
+                val remapped = remapCrownBindingValue(current, mergeResult.remappedLayerIds)
+                if (remapped != current) updates.put(field, remapped)
+            }
+            if (updates.size() == 0) continue
+            val updated = writableDataBase.update(
+                "element", updates, "config_id = ? AND element_id = ?",
+                arrayOf(configId.toString(), elementId.toString())
+            )
+            check(updated == 1) { "Unable to remap Crown layer actions" }
+        }
+    }
+
+    private fun extractCrownContextsExtra(rawExtra: String?): String? {
+        if (rawExtra.isNullOrBlank()) return null
+        return try {
+            val parsed = JsonParser.parseString(rawExtra)
+            if (!parsed.isJsonObject) return null
+            val value = parsed.asJsonObject.get(CrownContexts.EXTRA) ?: return null
+            if (!value.isJsonPrimitive || !value.asJsonPrimitive.isString) return null
+            value.asString.takeIf { it.isNotEmpty() && it != "null" }
+        } catch (error: Exception) {
+            Log.w("CrownConfig", "Failed to parse Crown extra attributes JSON", error)
+            null
+        }
+    }
+
+    private fun mergeCrownContextsExtra(rawExtra: String?, encoded: String): String {
+        val root = if (rawExtra.isNullOrBlank()) {
+            JsonObject()
+        } else {
+            try {
+                val parsed = JsonParser.parseString(rawExtra)
+                if (parsed.isJsonObject) parsed.asJsonObject else JsonObject()
+            } catch (error: Exception) {
+                Log.w("CrownConfig", "Failed to parse Crown extra attributes JSON", error)
+                JsonObject()
+            }
+        }
+        root.addProperty(CrownContexts.EXTRA, encoded)
+        return JSON_GSON.toJson(root)
+    }
+
+    private fun remapCrownBindingValue(
+        value: String,
+        remappedLayerIds: Map<String, String>
+    ): String {
+        if (value.isEmpty()) return value
+        if (!value.contains("@hold:") &&
+            !value.contains("@toggle:") &&
+            !value.contains("@switch:")
+        ) {
+            return value
+        }
+        return value.split(',').joinToString(",") { segment ->
+            remapCrownBindingSegment(segment, remappedLayerIds)
+        }
+    }
+
+    private fun remapCrownBindingSegment(
+        segment: String,
+        remappedLayerIds: Map<String, String>
+    ): String {
+        if (segment.isEmpty()) return segment
+        val direct = remapLayerActionTag(segment, remappedLayerIds) ?: segment
+        if (direct != segment) return direct
+        val separator = segment.indexOf('|')
+        val head = if (separator >= 0) segment.substring(0, separator) else segment
+        val tail = if (separator >= 0) segment.substring(separator) else ""
+        val remappedHead = remapCrownBindingHead(head, remappedLayerIds)
+        return if (remappedHead == head) segment else remappedHead + tail
+    }
+
+    private fun remapCrownBindingHead(
+        head: String,
+        remappedLayerIds: Map<String, String>
+    ): String {
+        if (!head.contains('+')) return remapLayerActionTag(head, remappedLayerIds) ?: head
+        return head.split('+').joinToString("+") { part ->
+            val mapped = remapLayerActionTag(part, remappedLayerIds) ?: part
+            if (mapped != part) {
+                mapped
+            } else {
+                val trimmed = part.trim()
+                val trimmedMapped = remapLayerActionTag(trimmed, remappedLayerIds) ?: trimmed
+                if (trimmedMapped != trimmed) part.replace(trimmed, trimmedMapped) else part
+            }
+        }
     }
 
     private fun insertImportedElements(configId: Long, elements: Array<ContentValues>) {
@@ -594,6 +749,7 @@ class SuperConfigDatabaseHelper(context: Context?) :
         const val DATABASE_NAME = "super_config.db"
         // Version 10 adds independent input-parameter application flags.
         const val DATABASE_VERSION = 10
+        val JSON_GSON = Gson()
         val CONFIG_MIGRATION_COLUMNS = listOf(
             PageConfigController.COLUMN_BOOLEAN_GAME_VIBRATOR to "TEXT DEFAULT 'false'",
             PageConfigController.COLUMN_BOOLEAN_BUTTON_VIBRATOR to "TEXT DEFAULT 'false'",

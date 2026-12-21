@@ -525,6 +525,18 @@ class DigitalCombineButton(attributesMap: Map<String, Any>,
         )
     }
 
+    internal fun setSlotValue(slot: String, value: String?): Boolean {
+        when (slot) {
+            Element.COLUMN_STRING_ELEMENT_VALUE -> setElementValue1(value)
+            Element.COLUMN_STRING_ELEMENT_UP_VALUE -> setElementValue2(value)
+            Element.COLUMN_STRING_ELEMENT_DOWN_VALUE -> setElementValue3(value)
+            Element.COLUMN_STRING_ELEMENT_LEFT_VALUE -> setElementValue4(value)
+            Element.COLUMN_STRING_ELEMENT_RIGHT_VALUE -> setElementValue5(value)
+            else -> return false
+        }
+        return true
+    }
+
     fun setElementRadius(radius: Int) {
         this.radius = radius
         invalidate()

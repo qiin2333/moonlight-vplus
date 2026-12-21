@@ -10,6 +10,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import com.limelight.R
 import kotlin.math.roundToInt
 
@@ -386,7 +387,7 @@ internal class CrownQuickBindBar(
         }
     }
 
-    private fun color(resId: Int): Int = context.resources.getColor(resId)
+    private fun color(resId: Int): Int = ContextCompat.getColor(context, resId)
 
     private fun dp(value: Int): Int = (value * density).roundToInt()
 
@@ -423,10 +424,10 @@ internal class CrownQuickBindBar(
  * Small wrapping row for header controls: when the host becomes narrow the
  * header wraps to a second line instead of clipping or introducing a scroll.
  */
-private class QuickBindWrapLayout(
+private class QuickBindWrapLayout @JvmOverloads constructor(
     context: Context,
-    private val gapX: Int,
-    private val gapY: Int
+    private val gapX: Int = 0,
+    private val gapY: Int = 0
 ) : ViewGroup(context) {
 
     override fun generateDefaultLayoutParams(): ViewGroup.LayoutParams =

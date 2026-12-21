@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="crown_share_compat_dialog_title">Older versions cannot run some bindings</string>
-    <string name="crown_share_compat_dialog_message">Older versions leave these bindings empty. New versions restore them from this file.\n\n%1$s\n\nKeep the original file. Exporting again from an older version loses these actions.</string>
-    <string name="crown_share_compat_action_continue">Continue</string>
-</resources>

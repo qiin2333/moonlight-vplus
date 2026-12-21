@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="crown_inspector_tab_normal">普通</string>
-    <string name="crown_inspector_tab_advanced">高級外觀與微調</string>
-    <string name="crown_inspector_section_tweaks">其他微調</string>
-</resources>

@@ -89,4 +89,62 @@ class CrownLayerEditPolicyTest {
         assertTrue(policy.canEditGeometry(3L))
         assertEquals(CrownLayerEditPolicy.DeleteAction.DELETE, policy.deleteAction(3L))
     }
+
+    @Test fun deleteActionRoutesInheritedFirstThenOtherLayerThenDelete() {
+        val inherited = setOf("inherited")
+        val otherLayer = setOf("inherited", "other", "foreign")
+        val policy = CrownLayerEditPolicy<String>(
+            isInheritedElement = { it in inherited },
+            isOwnedByOtherLayer = { it in otherLayer }
+        )
+
+        // Inherited wins even when the item is also reported as owned by another layer.
+        assertEquals(CrownLayerEditPolicy.DeleteAction.HIDE_IN_LAYER, policy.deleteAction("inherited"))
+        assertEquals(CrownLayerEditPolicy.DeleteAction.SKIP_OTHER_LAYER, policy.deleteAction("other"))
+        assertEquals(CrownLayerEditPolicy.DeleteAction.SKIP_OTHER_LAYER, policy.deleteAction("foreign"))
+        assertEquals(CrownLayerEditPolicy.DeleteAction.DELETE, policy.deleteAction("owned"))
+
+        // Non-delete capabilities remain governed solely by inherited state.
+        assertTrue(policy.canEditGeometry("other"))
+        assertTrue(policy.canEditAppearance("other"))
+        assertTrue(policy.canDuplicate("other"))
+        assertFalse(policy.usesLayerBindingOverride("other"))
+    }
+
+    @Test fun partitionForDeleteDistributesThreeStatesPreservingOrder() {
+        val inherited = setOf("i1", "i2")
+        val otherLayer = setOf("s1", "s2", "i1")
+        val policy = CrownLayerEditPolicy<String>(
+            isInheritedElement = { it in inherited },
+            isOwnedByOtherLayer = { it in otherLayer }
+        )
+        val items = listOf("d1", "i1", "s1", "d2", "s2", "i2", "d3")
+
+        val partition = policy.partitionForDelete(items)
+        assertEquals(listOf("i1", "i2"), partition.toHide)
+        assertEquals(listOf("d1", "d2", "d3"), partition.toDelete)
+        assertEquals(listOf("s1", "s2"), partition.skipped)
+
+        val empty = policy.partitionForDelete(emptyList())
+        assertEquals(emptyList<String>(), empty.toHide)
+        assertEquals(emptyList<String>(), empty.toDelete)
+        assertEquals(emptyList<String>(), empty.skipped)
+
+        val allSkipped = policy.partitionForDelete(listOf("s2", "s1"))
+        assertEquals(emptyList<String>(), allSkipped.toHide)
+        assertEquals(emptyList<String>(), allSkipped.toDelete)
+        assertEquals(listOf("s2", "s1"), allSkipped.skipped)
+    }
+
+    @Test fun singleArgumentDefaultOtherLayerPredicateTreatsEverythingAsOwned() {
+        val inherited = setOf("b1")
+        val policy = CrownLayerEditPolicy<String> { it in inherited }
+
+        assertEquals(CrownLayerEditPolicy.DeleteAction.DELETE, policy.deleteAction("l1"))
+        assertEquals(CrownLayerEditPolicy.DeleteAction.HIDE_IN_LAYER, policy.deleteAction("b1"))
+        val partition = policy.partitionForDelete(listOf("l1", "b1"))
+        assertEquals(listOf("b1"), partition.toHide)
+        assertEquals(listOf("l1"), partition.toDelete)
+        assertTrue(partition.skipped.isEmpty())
+    }
 }

@@ -2,6 +2,7 @@ package com.limelight.binding.input.advance_setting.element
 
 import android.app.Dialog
 import android.content.Context
+import android.content.DialogInterface
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
@@ -28,23 +29,68 @@ import kotlin.math.roundToInt
  * Shared dark "actions & layers" visual kit: high-contrast rounded controls on a
  * fixed dark surface so the panel does not depend on the activity day/night theme.
  */
-internal object CrownContextPanelUi {
-    val PANEL_BG: Int = Color.parseColor("#181A21")
-    val CARD_BG: Int = Color.parseColor("#242732")
-    val CARD_BG_ALT: Int = Color.parseColor("#2D3140")
-    val CARD_PRESSED: Int = Color.parseColor("#3A3F54")
-    val BORDER: Int = Color.parseColor("#33FFFFFF")
-    val BORDER_STRONG: Int = Color.parseColor("#55FFFFFF")
-    val TEXT_PRIMARY: Int = Color.parseColor("#F5F3F8")
-    val TEXT_SECONDARY: Int = Color.parseColor("#B7BECD")
-    val TEXT_MUTED: Int = Color.parseColor("#8B93A5")
-    val DANGER: Int = Color.parseColor("#FF9AAA")
-    val DANGER_SOFT: Int = Color.parseColor("#22FF9AAA")
-    val ON_ACCENT: Int = Color.parseColor("#1B1D24")
+internal data class CrownContextPanelPalette(
+    val panelBg: Int,
+    val cardBg: Int,
+    val cardBgAlt: Int,
+    val cardPressed: Int,
+    val border: Int,
+    val borderStrong: Int,
+    val textPrimary: Int,
+    val textSecondary: Int,
+    val textMuted: Int,
+    val danger: Int,
+    val dangerSoft: Int,
+    val onAccent: Int,
+    val layerNamePressed: Int,
+    val dangerPressed: Int
+)
 
+/**
+ * Dialog that lets the panel append a dismiss observer without overwriting the
+ * listener already installed by the dialog builder.
+ */
+internal class CrownContextDialog(context: Context) : Dialog(context) {
+    private val dismissListeners = ArrayList<DialogInterface.OnDismissListener>()
+    private val dispatcher = DialogInterface.OnDismissListener { dialog ->
+        for (listener in dismissListeners.toList()) listener.onDismiss(dialog)
+    }
+
+    override fun setOnDismissListener(listener: DialogInterface.OnDismissListener?) {
+        dismissListeners.clear()
+        if (listener != null) dismissListeners.add(listener)
+        super.setOnDismissListener(if (dismissListeners.isEmpty()) null else dispatcher)
+    }
+
+    fun addOnDismissListener(listener: DialogInterface.OnDismissListener) {
+        dismissListeners.add(listener)
+        super.setOnDismissListener(dispatcher)
+    }
+}
+
+/**
+ * Shared dark "actions & layers" visual kit: high-contrast rounded controls on a
+ * fixed dark surface so the panel does not depend on the activity day/night theme.
+ */
+internal object CrownContextPanelUi {
     enum class ButtonStyle { NORMAL, OUTLINE, ACCENT, DANGER }
 
-
+    fun palette(context: Context): CrownContextPanelPalette = CrownContextPanelPalette(
+        panelBg = ContextCompat.getColor(context, R.color.crown_context_panel_bg),
+        cardBg = ContextCompat.getColor(context, R.color.crown_context_card_bg),
+        cardBgAlt = ContextCompat.getColor(context, R.color.crown_context_card_bg_alt),
+        cardPressed = ContextCompat.getColor(context, R.color.crown_context_card_pressed),
+        border = ContextCompat.getColor(context, R.color.crown_context_border),
+        borderStrong = ContextCompat.getColor(context, R.color.crown_context_border_strong),
+        textPrimary = ContextCompat.getColor(context, R.color.crown_context_text_primary),
+        textSecondary = ContextCompat.getColor(context, R.color.crown_context_text_secondary),
+        textMuted = ContextCompat.getColor(context, R.color.crown_context_text_muted),
+        danger = ContextCompat.getColor(context, R.color.crown_context_danger),
+        dangerSoft = ContextCompat.getColor(context, R.color.crown_context_danger_soft),
+        onAccent = ContextCompat.getColor(context, R.color.crown_context_on_accent),
+        layerNamePressed = ContextCompat.getColor(context, R.color.crown_context_layer_name_pressed),
+        dangerPressed = ContextCompat.getColor(context, R.color.crown_context_danger_pressed)
+    )
 
     fun accent(context: Context): Int = ContextCompat.getColor(context, R.color.ui_shell_accent)
 
@@ -112,14 +158,17 @@ internal object CrownContextPanelUi {
         accent(context)
     )
 
-    fun normalBackground(context: Context): StateListDrawable = stateful(
-        context,
-        CARD_BG,
-        CARD_BG_ALT,
-        BORDER,
-        12,
-        accent(context)
-    )
+    fun normalBackground(context: Context): StateListDrawable {
+        val palette = palette(context)
+        return stateful(
+            context,
+            palette.cardBg,
+            palette.cardBgAlt,
+            palette.border,
+            12,
+            accent(context)
+        )
+    }
 
     fun text(
         context: Context,
@@ -146,6 +195,7 @@ internal object CrownContextPanelUi {
         textSizeSp: Float = 12f,
         horizontalPaddingDp: Int = 6
     ): TextView {
+        val palette = palette(context)
         val accentColor = accent(context)
         val fill: Int
         val pressed: Int
@@ -154,32 +204,32 @@ internal object CrownContextPanelUi {
         val focusStroke: Int?
         when (style) {
             ButtonStyle.NORMAL -> {
-                fill = CARD_BG_ALT
-                pressed = CARD_PRESSED
-                stroke = BORDER
-                textColor = TEXT_PRIMARY
+                fill = palette.cardBgAlt
+                pressed = palette.cardPressed
+                stroke = palette.border
+                textColor = palette.textPrimary
                 focusStroke = null
             }
             ButtonStyle.OUTLINE -> {
                 fill = accentSoft(context)
                 pressed = withAlpha(accentColor, 0x58)
                 stroke = accentBorder(context)
-                textColor = TEXT_PRIMARY
+                textColor = palette.textPrimary
                 focusStroke = accentColor
             }
             ButtonStyle.ACCENT -> {
                 fill = accentColor
                 pressed = lighten(accentColor, 34)
                 stroke = null
-                textColor = ON_ACCENT
-                focusStroke = TEXT_PRIMARY
+                textColor = palette.onAccent
+                focusStroke = palette.textPrimary
             }
             ButtonStyle.DANGER -> {
-                fill = DANGER_SOFT
-                pressed = Color.parseColor("#44FF9AAA")
-                stroke = withAlpha(DANGER, 0x80)
-                textColor = DANGER
-                focusStroke = DANGER
+                fill = palette.dangerSoft
+                pressed = palette.dangerPressed
+                stroke = withAlpha(palette.danger, 0x80)
+                textColor = palette.danger
+                focusStroke = palette.danger
             }
         }
         return TextView(context).apply {
@@ -202,7 +252,7 @@ internal object CrownContextPanelUi {
     }
 
     fun createDialog(context: Context): Dialog {
-        return Dialog(context).apply {
+        return CrownContextDialog(context).apply {
             requestWindowFeature(Window.FEATURE_NO_TITLE)
             window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         }
@@ -226,15 +276,16 @@ internal object CrownContextPanelUi {
         buttonLabel: String = context.getString(R.string.crown_ctx_dialog_got_it),
         onClosed: (() -> Unit)? = null
     ): Dialog {
+        val palette = palette(context)
         val dialog = createDialog(context)
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(context, 16), dp(context, 14), dp(context, 16), dp(context, 14))
-            background = rounded(context, PANEL_BG, BORDER_STRONG, 16)
+            background = rounded(context, palette.panelBg, palette.borderStrong, 16)
         }
-        root.addView(text(context, title, 15f, TEXT_PRIMARY, true))
+        root.addView(text(context, title, 15f, palette.textPrimary, true))
         root.addView(
-            text(context, message, 12.5f, TEXT_SECONDARY).apply {
+            text(context, message, 12.5f, palette.textSecondary).apply {
                 setLineSpacing(0f, 1.15f)
             },
             LinearLayout.LayoutParams(
@@ -266,15 +317,16 @@ internal object CrownContextPanelUi {
         danger: Boolean = true,
         onConfirm: () -> Unit
     ): Dialog {
+        val palette = palette(context)
         val dialog = createDialog(context)
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(context, 16), dp(context, 14), dp(context, 16), dp(context, 14))
-            background = rounded(context, PANEL_BG, BORDER_STRONG, 16)
+            background = rounded(context, palette.panelBg, palette.borderStrong, 16)
         }
-        root.addView(text(context, title, 15f, TEXT_PRIMARY, true))
+        root.addView(text(context, title, 15f, palette.textPrimary, true))
         root.addView(
-            text(context, message, 12.5f, TEXT_SECONDARY).apply {
+            text(context, message, 12.5f, palette.textSecondary).apply {
                 setLineSpacing(0f, 1.15f)
             },
             LinearLayout.LayoutParams(
@@ -336,16 +388,17 @@ internal object CrownContextPanelUi {
         extraView: View? = null,
         onConfirm: (String) -> String?
     ): Dialog {
+        val palette = palette(context)
         val dialog = createDialog(context)
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(context, 16), dp(context, 14), dp(context, 16), dp(context, 14))
-            background = rounded(context, PANEL_BG, BORDER_STRONG, 16)
+            background = rounded(context, palette.panelBg, palette.borderStrong, 16)
         }
-        root.addView(text(context, title, 15f, TEXT_PRIMARY, true))
+        root.addView(text(context, title, 15f, palette.textPrimary, true))
         if (!message.isNullOrBlank()) {
             root.addView(
-                text(context, message, 11.5f, TEXT_SECONDARY).apply {
+                text(context, message, 11.5f, palette.textSecondary).apply {
                     setLineSpacing(0f, 1.12f)
                 },
                 LinearLayout.LayoutParams(
@@ -361,9 +414,9 @@ internal object CrownContextPanelUi {
             filters = arrayOf(InputFilter.LengthFilter(maxLength))
             isSingleLine = true
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setTextColor(TEXT_PRIMARY)
-            setHintTextColor(TEXT_MUTED)
-            background = rounded(context, CARD_BG_ALT, BORDER_STRONG, 10)
+            setTextColor(palette.textPrimary)
+            setHintTextColor(palette.textMuted)
+            background = rounded(context, palette.cardBgAlt, palette.borderStrong, 10)
             setPadding(dp(context, 12), dp(context, 10), dp(context, 12), dp(context, 10))
             minHeight = dp(context, 46)
             contentDescription = title
@@ -384,7 +437,7 @@ internal object CrownContextPanelUi {
                 ).apply { topMargin = dp(context, 10) }
             )
         }
-        val errorView = text(context, "", 11.5f, DANGER, true).apply {
+        val errorView = text(context, "", 11.5f, palette.danger, true).apply {
             visibility = View.GONE
         }
         root.addView(
