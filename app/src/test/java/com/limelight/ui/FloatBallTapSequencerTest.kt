@@ -1,14 +1,12 @@
 package com.limelight.ui
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Drives [FloatBallTapSequencer] with the exact callback order GestureDetector emits, taken from
- * its ACTION_DOWN/ACTION_UP handling: the second tap reports onDoubleTap, onDoubleTapEvent(DOWN),
- * onDown; the third tap only reports onDown and later onSingleTapConfirmed with that down event.
+ * Drives [FloatBallTapSequencer] with the callbacks GestureDetector reports once its double-tap
+ * listener is detached: onDown for every press and onSingleTapUp for every release that stayed
+ * inside the tap region. A press lasts 50 ms unless stated otherwise.
  */
 class FloatBallTapSequencerTest {
     private val scheduled = mutableListOf<Pair<Runnable, Long>>()
@@ -20,163 +18,188 @@ class FloatBallTapSequencerTest {
         doubleTapSlopPx = 100f,
         postDelayed = { runnable, delay -> scheduled += runnable to delay },
         cancel = { runnable -> cancelled += runnable },
+        onSingleTap = { fired += "single" },
         onDoubleTap = { fired += "double" },
         onTripleTap = { fired += "triple" },
     ).apply { this.waitForTripleTap = waitForTripleTap }
 
-    private fun FloatBallTapSequencer.tapDown(time: Long, x: Float = 10f) = onTapDown(time, x, 10f)
-
-    private fun FloatBallTapSequencer.doubleTapDown(time: Long) {
-        onDoubleTapDown()
-        tapDown(time)
+    private fun FloatBallTapSequencer.tap(downTime: Long, x: Float = 10f) {
+        onTapDown(downTime, x, 10f)
+        onTapUp(downTime + 50)
     }
 
-    private fun FloatBallTapSequencer.doubleTapUp(time: Long) = onDoubleTapUp(time, 10f, 10f)
+    /** Lets the window of everything scheduled so far close. */
+    private fun closeWindows() = scheduled.toList().forEach { it.first.run() }
 
     @Test
-    fun doubleTapFiresImmediatelyWhenNoTripleTapIsAssigned() {
-        val sequencer = sequencer(waitForTripleTap = false)
-
-        sequencer.tapDown(1_000)
-        sequencer.doubleTapDown(1_100)
-        assertEquals("Double tap must not fire before the second tap is released", emptyList<String>(), fired)
-        sequencer.doubleTapUp(1_150)
-
-        assertEquals(listOf("double"), fired)
-        assertTrue("No timeout should be scheduled", scheduled.isEmpty())
-    }
-
-    @Test
-    fun thirdTapPromotesThePendingDoubleTapAndSwallowsItsSingleTapConfirmation() {
+    fun singleTapFiresOnceTheWindowCloses() {
         val sequencer = sequencer(waitForTripleTap = true)
 
-        sequencer.tapDown(1_000)
-        sequencer.doubleTapDown(1_100)
-        sequencer.doubleTapUp(1_150)
-        assertEquals("Double tap must wait for a possible third tap", emptyList<String>(), fired)
+        sequencer.tap(1_000)
+        assertEquals("A lone tap must wait for a possible second one", emptyList<String>(), fired)
         assertEquals(listOf(300L), scheduled.map { it.second })
 
-        sequencer.tapDown(1_250)
+        closeWindows()
+        assertEquals(listOf("single"), fired)
+    }
 
-        assertEquals(listOf("triple"), fired)
-        assertEquals(listOf(scheduled.single().first), cancelled)
-        assertFalse(
-            "GestureDetector confirms the third press as a single tap once its window closes",
-            sequencer.onSingleTapConfirmed(1_250),
+    @Test
+    fun doubleTapFiresOnReleaseWhenNoTripleTapIsAssigned() {
+        val sequencer = sequencer(waitForTripleTap = false)
+
+        sequencer.tap(1_000)
+        sequencer.tap(1_100)
+
+        assertEquals(listOf("double"), fired)
+        assertEquals(
+            "The single-tap window of the first tap is dropped",
+            scheduled.map { it.first },
+            cancelled.toList(),
         )
     }
 
     @Test
-    fun doubleTapFiresWhenTheWindowClosesWithoutAThirdTap() {
+    fun doubleTapWaitsForAThirdTapWhenAssigned() {
         val sequencer = sequencer(waitForTripleTap = true)
 
-        sequencer.tapDown(1_000)
-        sequencer.doubleTapDown(1_100)
-        sequencer.doubleTapUp(1_150)
-        scheduled.single().first.run()
+        sequencer.tap(1_000)
+        sequencer.tap(1_100)
+        assertEquals("A double tap must wait for a possible third tap", emptyList<String>(), fired)
+        assertEquals(300L, scheduled.last().second)
 
+        closeWindows()
         assertEquals(listOf("double"), fired)
     }
 
     @Test
-    fun heldThirdPressKeepsTheTripleTapWithoutALeakingSingleTap() {
+    fun tripleTapFiresOnTheThirdReleaseAndFurtherTapsOfTheRunAreDropped() {
         val sequencer = sequencer(waitForTripleTap = true)
 
-        sequencer.tapDown(1_000)
-        sequencer.doubleTapDown(1_100)
-        sequencer.doubleTapUp(1_150)
-        sequencer.tapDown(1_250)
-        assertEquals(listOf("triple"), fired)
+        sequencer.tap(1_000)
+        sequencer.tap(1_100)
+        val waitingDoubleTap = scheduled.last().first
 
-        // GestureDetector defers the confirmation to the release and passes the UP event.
-        assertFalse(sequencer.onSingleTapConfirmed(downTime = 1_250))
+        sequencer.onTapDown(1_200, 10f, 10f)
+        assertEquals("The third press must not fire anything", emptyList<String>(), fired)
+        sequencer.onTapUp(1_250)
         assertEquals(listOf("triple"), fired)
+        assertEquals(waitingDoubleTap, cancelled.last())
+
+        // GestureDetector used to pair the third and fourth releases into another double tap,
+        // and a fifth release must not start a new run either.
+        sequencer.tap(1_300)
+        sequencer.tap(1_400)
+        sequencer.tap(1_500)
+        assertEquals(listOf("triple"), fired)
+        assertEquals("Nothing may wait for a tap after the triple tap", 2, scheduled.size)
     }
 
     @Test
-    fun hidingTheBallAfterATripleTapKeepsTheSwallowedPress() {
+    fun tapAfterTheWindowClosedStartsANewRun() {
         val sequencer = sequencer(waitForTripleTap = true)
 
-        sequencer.tapDown(1_000)
-        sequencer.doubleTapDown(1_100)
-        sequencer.doubleTapUp(1_150)
-        sequencer.tapDown(1_250)
-        sequencer.cancelPending()
+        sequencer.tap(1_000)
+        sequencer.tap(1_100)
+        sequencer.tap(1_200)
+        assertEquals(listOf("triple"), fired)
 
-        assertFalse(sequencer.onSingleTapConfirmed(downTime = 1_250))
-        assertTrue("A later press must still be delivered", sequencer.onSingleTapConfirmed(downTime = 5_000))
+        // 1_250 + 300 = 1_550: the run is over, so this tap stands on its own.
+        sequencer.tap(1_551)
+        closeWindows()
+        assertEquals(listOf("triple", "single"), fired)
     }
 
     @Test
-    fun thirdTapOutsideTheWindowDoesNotPromoteTheDoubleTap() {
+    fun latePressClosesThePreviousRunAsADoubleTap() {
         val sequencer = sequencer(waitForTripleTap = true)
 
-        sequencer.tapDown(1_000)
-        sequencer.doubleTapDown(1_100)
-        sequencer.doubleTapUp(1_150)
-        sequencer.tapDown(1_451)
-        scheduled.single().first.run()
+        sequencer.tap(1_000)
+        sequencer.tap(1_100)
+        val waitingDoubleTap = scheduled.last().first
 
+        // 1_150 + 300 = 1_450: too late to be the third tap, even if the timer has not run yet.
+        sequencer.onTapDown(1_451, 10f, 10f)
         assertEquals(listOf("double"), fired)
-        assertTrue(cancelled.isEmpty())
+        assertEquals(waitingDoubleTap, cancelled.last())
+
+        sequencer.onTapUp(1_500)
+        closeWindows()
+        assertEquals(listOf("double", "single"), fired)
     }
 
     @Test
-    fun cancellingDropsThePendingDoubleTap() {
+    fun distantPressStartsANewRun() {
         val sequencer = sequencer(waitForTripleTap = true)
 
-        sequencer.tapDown(1_000)
-        sequencer.doubleTapDown(1_100)
-        sequencer.doubleTapUp(1_150)
-        val pending = scheduled.single().first
+        sequencer.tap(1_000, x = 10f)
+        sequencer.tap(1_150, x = 200f)
+
+        assertEquals(listOf("single"), fired)
+        closeWindows()
+        assertEquals("Two presses too far apart are two single taps", listOf("single", "single"), fired)
+    }
+
+    @Test
+    fun pressWithinTheDoubleTapSlopIsPartOfTheRun() {
+        val sequencer = sequencer(waitForTripleTap = true)
+
+        sequencer.tap(1_000, x = 10f)
+        sequencer.tap(1_150, x = 109f)
+        sequencer.tap(1_250, x = 10f)
+
+        assertEquals(listOf("triple"), fired)
+    }
+
+    @Test
+    fun longPressEndsTheRun() {
+        val sequencer = sequencer(waitForTripleTap = true)
+
+        sequencer.tap(1_000)
+        // A held press: the detector reports onLongPress and, on old Android versions, a tap up.
+        sequencer.onTapDown(1_100, 10f, 10f)
+        sequencer.onLongPress()
+        sequencer.onTapUp(1_800)
+        assertEquals(emptyList<String>(), fired)
+
+        sequencer.tap(1_850)
+        closeWindows()
+        assertEquals("A tap after a long press is a single tap of its own", listOf("single"), fired)
+    }
+
+    @Test
+    fun secondFingerEndsTheRun() {
+        val sequencer = sequencer(waitForTripleTap = true)
+
+        sequencer.tap(1_000)
+        sequencer.tap(1_100)
+        sequencer.onPointerDown()
+        sequencer.onTapUp(1_160)
+        closeWindows()
+
+        assertEquals("A multi-touch gesture is not a triple tap", emptyList<String>(), fired)
+    }
+
+    @Test
+    fun cancellingDropsTheWaitingTaps() {
+        val sequencer = sequencer(waitForTripleTap = true)
+
+        sequencer.tap(1_000)
+        sequencer.tap(1_100)
+        val waitingDoubleTap = scheduled.last().first
         sequencer.cancelPending()
-        pending.run()
+        waitingDoubleTap.run()
 
-        assertEquals(listOf(pending), cancelled)
+        assertEquals(waitingDoubleTap, cancelled.last())
         assertEquals(emptyList<String>(), fired)
     }
 
     @Test
-    fun releaseWithoutAPrecedingDownIsIgnored() {
+    fun releaseWithoutAPrecedingPressIsIgnored() {
         val sequencer = sequencer(waitForTripleTap = true)
 
-        sequencer.doubleTapUp(1_000)
+        sequencer.onTapUp(1_000)
 
         assertEquals(emptyList<String>(), fired)
-        assertTrue(scheduled.isEmpty())
-    }
-
-    @Test
-    fun singleTapsAfterATripleTapAreDelivered() {
-        val sequencer = sequencer(waitForTripleTap = true)
-
-        sequencer.tapDown(1_000)
-        sequencer.doubleTapDown(1_100)
-        sequencer.doubleTapUp(1_150)
-        sequencer.tapDown(1_250)
-        assertEquals(listOf("triple"), fired)
-
-        sequencer.tapDown(5_000)
-        assertTrue("A later single tap must still be delivered", sequencer.onSingleTapConfirmed(5_000))
-        assertEquals(listOf("triple"), fired)
-    }
-
-    @Test
-    fun aFourthTapReArmsTheDoubleTapAfterATripleTap() {
-        val sequencer = sequencer(waitForTripleTap = true)
-
-        sequencer.tapDown(1_000)
-        sequencer.doubleTapDown(1_100)
-        sequencer.doubleTapUp(1_150)
-        sequencer.tapDown(1_250)
-        sequencer.doubleTapDown(1_350)
-        sequencer.doubleTapUp(1_400)
-        scheduled.last().first.run()
-
-        assertEquals(listOf("triple", "double"), fired)
-        assertTrue(
-            "The swallowed confirmation must be forgotten once GestureDetector pairs a new double tap",
-            sequencer.onSingleTapConfirmed(1_350),
-        )
+        assertEquals(emptyList<Pair<Runnable, Long>>(), scheduled)
     }
 }

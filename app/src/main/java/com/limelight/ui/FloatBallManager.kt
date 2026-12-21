@@ -50,100 +50,133 @@ internal fun floatBallViewport(
 )
 
 /**
- * Resolves a double tap that may still turn into a triple tap.
+ * Counts a run of taps on the floating ball and resolves it into a single, double or triple click.
  *
- * [GestureDetector] only pairs non-overlapping double taps. The second tap consumes the pending
- * single-tap message, so a third tap arrives as a fresh [GestureDetector.OnGestureListener.onDown]
- * followed by a late [GestureDetector.OnDoubleTapListener.onSingleTapConfirmed]. A double tap is
- * therefore deferred after the second release, promoted on a third press inside the same window,
- * and the stray single-tap confirmation for that third press is swallowed.
+ * [GestureDetector] only pairs double taps: a third tap is reported as a fresh single tap and a
+ * fourth one starts a new double tap, so one quick run of four taps used to fire a triple tap and
+ * then a double tap. The detector's double-tap listener is therefore detached and the taps are
+ * counted here from its [GestureDetector.OnGestureListener.onDown] and
+ * [GestureDetector.OnGestureListener.onSingleTapUp] callbacks instead.
+ *
+ * A run continues while each press starts within [doubleTapTimeoutMs] of the previous release
+ * and within [doubleTapSlopPx] of the previous press. The first release waits for the window to
+ * close before it fires as a single tap. The second does the same while [waitForTripleTap] is
+ * set, since a third tap may still promote it; otherwise it fires at once and ends the run, as
+ * the detector behaved before the triple tap existed. The third release fires the triple tap at
+ * once and every further tap of the same run is dropped.
  */
 internal class FloatBallTapSequencer(
     private val doubleTapTimeoutMs: Long,
     private val doubleTapSlopPx: Float,
     private val postDelayed: (Runnable, Long) -> Unit,
     private val cancel: (Runnable) -> Unit,
+    private val onSingleTap: () -> Unit,
     private val onDoubleTap: () -> Unit,
     private val onTripleTap: () -> Unit,
 ) {
-    /** When false a double tap fires on the second tap's release without waiting for a third. */
+    /** When true a double tap waits briefly for a possible third tap before it fires. */
     var waitForTripleTap: Boolean = false
 
-    private var pendingDoubleTap: Runnable? = null
-    private var doubleTapDownSeen = false
-    private var lastDoubleTapUpTime = 0L
-    private var lastDoubleTapUpX = 0f
-    private var lastDoubleTapUpY = 0f
-    private var swallowedSingleTapDownTime = -1L
+    private var pendingResolve: Runnable? = null
+    private var tapCount = 0
+    private var tapDownSeen = false
+    private var ignoreTapUp = false
+    private var lastTapDownX = 0f
+    private var lastTapDownY = 0f
+    private var lastTapUpTime = 0L
 
-    /** [GestureDetector.OnDoubleTapListener.onDoubleTap]: the second tap went down. */
-    fun onDoubleTapDown() {
-        // GestureDetector consumed the pending single tap here, so nothing is left to swallow.
-        swallowedSingleTapDownTime = -1L
-        doubleTapDownSeen = true
+    /** [GestureDetector.OnGestureListener.onDown]: extends the current run or starts a new one. */
+    fun onTapDown(eventTime: Long, x: Float, y: Float) {
+        val deltaX = x - lastTapDownX
+        val deltaY = y - lastTapDownY
+        // A run only continues after a release that was counted as a tap. A drag, a long press or
+        // a cancelled gesture ends it even when the next press comes quickly. Once the triple tap
+        // has fired the run keeps absorbing taps until the window closes.
+        val continuesRun = !tapDownSeen && tapCount >= 1 &&
+            eventTime - lastTapUpTime <= doubleTapTimeoutMs &&
+            deltaX * deltaX + deltaY * deltaY < doubleTapSlopPx * doubleTapSlopPx
+        if (continuesRun) {
+            cancelPendingResolve()
+        } else {
+            // The window of the previous run has closed: report what it ended with.
+            resolvePendingNow()
+            tapCount = 0
+        }
+        tapDownSeen = true
+        ignoreTapUp = false
+        lastTapDownX = x
+        lastTapDownY = y
     }
 
-    /** [GestureDetector.OnDoubleTapListener.onDoubleTapEvent] for ACTION_UP of the second tap. */
-    fun onDoubleTapUp(eventTime: Long, x: Float, y: Float) {
-        if (!doubleTapDownSeen) return
-        doubleTapDownSeen = false
-        lastDoubleTapUpTime = eventTime
-        lastDoubleTapUpX = x
-        lastDoubleTapUpY = y
-        if (!waitForTripleTap) {
-            onDoubleTap()
-            return
-        }
-        val pending = object : Runnable {
-            override fun run() {
-                if (pendingDoubleTap !== this) return
-                pendingDoubleTap = null
+    /** [GestureDetector.OnGestureListener.onSingleTapUp]: counts the released press. */
+    fun onTapUp(eventTime: Long) {
+        if (!tapDownSeen || ignoreTapUp) return
+        tapDownSeen = false
+        lastTapUpTime = eventTime
+        tapCount++
+        when (tapCount) {
+            1 -> scheduleResolve()
+            2 -> if (waitForTripleTap) {
+                scheduleResolve()
+            } else {
+                tapCount = 0
                 onDoubleTap()
             }
+            TRIPLE_TAP_COUNT -> onTripleTap()
+            // Further taps of the same run only repeat the triple tap and are dropped.
         }
-        pendingDoubleTap = pending
-        postDelayed(pending, doubleTapTimeoutMs)
     }
 
-    /** [GestureDetector.OnGestureListener.onDown]: promotes a waiting double tap to a triple tap. */
-    fun onTapDown(eventTime: Long, x: Float, y: Float) {
-        val pending = pendingDoubleTap ?: return
-        val deltaTime = eventTime - lastDoubleTapUpTime
-        val deltaX = x - lastDoubleTapUpX
-        val deltaY = y - lastDoubleTapUpY
-        if (deltaTime > doubleTapTimeoutMs ||
-            deltaX * deltaX + deltaY * deltaY >= doubleTapSlopPx * doubleTapSlopPx
-        ) {
-            return
-        }
-        cancel(pending)
-        pendingDoubleTap = null
-        swallowedSingleTapDownTime = eventTime
-        onTripleTap()
+    /** [GestureDetector.OnGestureListener.onLongPress]: a held press is never a tap. */
+    fun onLongPress() {
+        ignoreTapUp = true
+    }
+
+    /** [MotionEvent.ACTION_POINTER_DOWN]: a second finger ends the run of single-finger taps. */
+    fun onPointerDown() {
+        cancelPending()
+        ignoreTapUp = true
     }
 
     /**
-     * [GestureDetector.OnDoubleTapListener.onSingleTapConfirmed]. Returns false when the
-     * confirmation belongs to the third press of a triple tap and must be dropped.
-     *
-     * The detector passes the DOWN event when its timer fires, but the UP event when the press
-     * was held past the timeout, so the press is identified by [MotionEvent.getDownTime].
-     */
-    fun onSingleTapConfirmed(downTime: Long): Boolean {
-        if (downTime != swallowedSingleTapDownTime) return true
-        swallowedSingleTapDownTime = -1L
-        return false
-    }
-
-    /**
-     * Drops a waiting double tap. The swallowed third-press identity is kept on purpose: hiding
-     * the ball does not clear the detector's own pending confirmation, which still has to be
-     * dropped when it arrives. The identity only ever matches that one press.
+     * Drops a waiting resolution and ends the run, e.g. when the ball is hidden or the touch is
+     * cancelled.
      */
     fun cancelPending() {
-        pendingDoubleTap?.let(cancel)
-        pendingDoubleTap = null
-        doubleTapDownSeen = false
+        cancelPendingResolve()
+        tapCount = 0
+        tapDownSeen = false
+        ignoreTapUp = false
+    }
+
+    /** Resolves the current run once no further tap can extend it. */
+    private fun scheduleResolve() {
+        val count = tapCount
+        val resolve = object : Runnable {
+            override fun run() {
+                if (pendingResolve !== this) return
+                pendingResolve = null
+                tapCount = 0
+                if (count >= 2) onDoubleTap() else onSingleTap()
+            }
+        }
+        pendingResolve = resolve
+        postDelayed(resolve, doubleTapTimeoutMs)
+    }
+
+    private fun resolvePendingNow() {
+        val resolve = pendingResolve ?: return
+        cancel(resolve)
+        resolve.run()
+    }
+
+    private fun cancelPendingResolve() {
+        pendingResolve?.let(cancel)
+        pendingResolve = null
+    }
+
+    private companion object {
+        const val TRIPLE_TAP_COUNT = 3
     }
 }
 
@@ -196,6 +229,7 @@ class FloatBallManager constructor(
         doubleTapSlopPx = ViewConfiguration.get(context).scaledDoubleTapSlop.toFloat(),
         postDelayed = { runnable, delayMs -> handler.postDelayed(runnable, delayMs) },
         cancel = handler::removeCallbacks,
+        onSingleTap = { listener?.onSingleClick() },
         onDoubleTap = { listener?.onDoubleClick() },
         onTripleTap = { listener?.onTripleClick() }
     )
@@ -245,24 +279,13 @@ class FloatBallManager constructor(
                 return true
             }
 
-            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                if (tapSequencer.onSingleTapConfirmed(e.downTime)) listener?.onSingleClick()
-                return true
-            }
-
-            override fun onDoubleTap(e: MotionEvent): Boolean {
-                tapSequencer.onDoubleTapDown()
-                return true
-            }
-
-            override fun onDoubleTapEvent(e: MotionEvent): Boolean {
-                if (e.actionMasked == MotionEvent.ACTION_UP) {
-                    tapSequencer.onDoubleTapUp(e.eventTime, e.rawX, e.rawY)
-                }
+            override fun onSingleTapUp(e: MotionEvent): Boolean {
+                tapSequencer.onTapUp(e.eventTime)
                 return true
             }
 
             override fun onLongPress(e: MotionEvent) {
+                tapSequencer.onLongPress()
                 if (!isDragging) listener?.onLongClick()
             }
 
@@ -295,7 +318,12 @@ class FloatBallManager constructor(
                 )
                 return true
             }
-        })
+        }).also { detector ->
+            // SimpleOnGestureListener also implements OnDoubleTapListener, which the constructor
+            // attaches. With it, the second tap of a pair is reported through onDoubleTapEvent
+            // instead of onSingleTapUp; FloatBallTapSequencer counts the taps itself.
+            detector.setOnDoubleTapListener(null)
+        }
 
     private fun handleConfigurationChanged() {
         val view = floatBall?.takeIf { it.parent != null } ?: return
@@ -539,7 +567,10 @@ class FloatBallManager constructor(
 
             MotionEvent.ACTION_UP -> finishTouchGesture()
 
+            MotionEvent.ACTION_POINTER_DOWN -> tapSequencer.onPointerDown()
+
             MotionEvent.ACTION_CANCEL -> {
+                tapSequencer.cancelPending()
                 val coordinates = FloatingButtonPlacement.clampCustom(
                     originalX,
                     originalY,
