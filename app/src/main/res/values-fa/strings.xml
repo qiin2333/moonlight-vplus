@@ -165,4 +165,7 @@
     <string name="toast_three_finger_pan_zoom_disabled">جابه‌جایی/بزرگ‌نمایی با سه انگشت خاموش شد</string>
     <string name="toast_three_finger_pan_zoom_enabled">جابه‌جایی/بزرگ‌نمایی با سه انگشت روشن شد</string>
     <string name="game_menu_pan_zoom_reset">بازنشانی جابه‌جایی و بزرگ‌نمایی</string>
+    <string name="quick_btn_host_keyboard">صفحه‌کلید میزبان</string>
+    <string name="quick_btn_local_keyboard">&#x635;&#x641;&#x62d;&#x647;&#x200c;&#x6a9;&#x644;&#x6cc;&#x62f; &#x645;&#x62d;&#x644;&#x6cc;</string>
+    <string name="float_ball_action_open_keyboard">&#x635;&#x641;&#x62d;&#x647;&#x200c;&#x6a9;&#x644;&#x6cc;&#x62f; &#x631;&#x648;&#x6cc; &#x635;&#x641;&#x62d;&#x647; V+</string>
 </resources>

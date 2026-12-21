@@ -398,4 +398,7 @@
     <string name="toast_three_finger_pan_zoom_disabled">A háromujjas panorámázás/nagyítás kikapcsolva</string>
     <string name="toast_three_finger_pan_zoom_enabled">A háromujjas panorámázás/nagyítás bekapcsolva</string>
     <string name="game_menu_pan_zoom_reset">Eltolás és nagyítás visszaállítása</string>
+    <string name="quick_btn_host_keyboard">Gazdag&#xE9;p billenty&#x171;zete</string>
+    <string name="quick_btn_local_keyboard">Helyi billenty&#x171;zet</string>
+    <string name="float_ball_action_open_keyboard">V+ k&#xE9;perny&#x151;-billenty&#x171;zet</string>
 </resources>

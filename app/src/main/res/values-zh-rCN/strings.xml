@@ -2569,4 +2569,5 @@
     <string name="absolute_mouse_lock">本地鼠标捕获优化</string>
     <string name="absolute_mouse_lock_summary">鼠标不会误触返回手势和通知栏。Ctrl+Alt+Shift+L 切换</string>
     <string name="absolute_mouse_lock_failed">鼠标捕获失败，已恢复系统指针。</string>
+    <string name="quick_btn_host_keyboard">主机屏幕键盘</string>
 </resources>

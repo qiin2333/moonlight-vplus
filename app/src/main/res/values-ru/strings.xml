@@ -550,7 +550,7 @@
     <string name="title_float_ball_swipe_right_action">Смахивание вправо</string>
     <string name="summary_float_ball_swipe_right_action">Действие при смахивании кнопки вправо</string>
     <string name="float_ball_action_none">Нет действия</string>
-    <string name="float_ball_action_open_keyboard">Экранная клавиатура</string>
+    <string name="float_ball_action_open_keyboard">Экранная клавиатура V+</string>
     <string name="float_ball_action_open_menu">Игровое меню</string>
     <string name="float_ball_action_toggle_visibility">Показать/скрыть кнопку</string>
     <string name="float_ball_action_show_perf_overlay">Показать слой мониторинга производительности</string>
@@ -1823,7 +1823,7 @@
     <string name="quick_btn_alt_tab">Alt+Tab</string>
     <string name="quick_btn_alt_f4">Alt+F4</string>
     <string name="quick_btn_pc_keys">Клав. ПК</string>
-    <string name="quick_btn_local_keyboard">Клавиатура</string>
+    <string name="quick_btn_local_keyboard">Клавиатура Android</string>
     <string name="quick_btn_controller">Геймпад</string>
     <string name="quick_btn_perf">Стат.</string>
     <string name="quick_btn_remote_mouse">Курсор ПК</string>
@@ -2291,4 +2291,5 @@
     <string name="toast_three_finger_pan_zoom_disabled">Перемещение/масштабирование тремя пальцами отключено</string>
     <string name="toast_three_finger_pan_zoom_enabled">Перемещение/масштабирование тремя пальцами включено</string>
     <string name="game_menu_pan_zoom_reset">Сбросить перемещение и масштабирование</string>
+    <string name="quick_btn_host_keyboard">Экранная клавиатура ПК</string>
 </resources>

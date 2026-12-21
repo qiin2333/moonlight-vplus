@@ -2645,4 +2645,5 @@ Tap again to replace it.</string>
     <string name="absolute_mouse_lock">Improved local mouse capture</string>
     <string name="absolute_mouse_lock_summary">The mouse cannot trigger Android gestures or the notification shade. Ctrl+Alt+Shift+L toggles it.</string>
     <string name="absolute_mouse_lock_failed">Mouse capture unavailable. Using the system pointer.</string>
+    <string name="quick_btn_host_keyboard">Host on-screen keyboard</string>
 </resources>

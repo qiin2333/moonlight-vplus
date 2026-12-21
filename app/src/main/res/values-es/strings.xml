@@ -659,4 +659,7 @@
     <string name="toast_three_finger_pan_zoom_disabled">Mover/ampliar con tres dedos desactivado</string>
     <string name="toast_three_finger_pan_zoom_enabled">Mover/ampliar con tres dedos activado</string>
     <string name="game_menu_pan_zoom_reset">Restablecer desplazamiento y zoom</string>
+    <string name="quick_btn_host_keyboard">Teclado del host</string>
+    <string name="float_ball_action_open_keyboard">Teclado en pantalla de V+</string>
+    <string name="quick_btn_local_keyboard">Teclado local</string>
 </resources>

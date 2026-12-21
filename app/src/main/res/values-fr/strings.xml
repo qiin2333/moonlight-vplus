@@ -437,4 +437,7 @@
     <string name="toast_three_finger_pan_zoom_disabled">Déplacement/zoom à trois doigts désactivé</string>
     <string name="toast_three_finger_pan_zoom_enabled">Déplacement/zoom à trois doigts activé</string>
     <string name="game_menu_pan_zoom_reset">Réinitialiser le déplacement et le zoom</string>
+    <string name="quick_btn_host_keyboard">Clavier de l&#x2019;h&#xF4;te</string>
+    <string name="quick_btn_local_keyboard">Clavier local</string>
+    <string name="float_ball_action_open_keyboard">Clavier visuel V+</string>
 </resources>
