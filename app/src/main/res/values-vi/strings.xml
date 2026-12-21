@@ -376,4 +376,7 @@
     <string name="toast_three_finger_pan_zoom_disabled">Đã tắt di chuyển/thu phóng ba ngón tay</string>
     <string name="toast_three_finger_pan_zoom_enabled">Đã bật di chuyển/thu phóng ba ngón tay</string>
     <string name="game_menu_pan_zoom_reset">Đặt lại di chuyển và thu phóng</string>
+    <string name="quick_btn_host_keyboard">B&#xE0;n ph&#xED;m m&#xE1;y ch&#x1EE7;</string>
+    <string name="quick_btn_local_keyboard">B&#xE0;n ph&#xED;m c&#x1EE5;c b&#x1ED9;</string>
+    <string name="float_ball_action_open_keyboard">B&#xE0;n ph&#xED;m &#x1EA3;o V+</string>
 </resources>

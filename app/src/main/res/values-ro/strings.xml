@@ -327,4 +327,7 @@
     <string name="toast_three_finger_pan_zoom_disabled">Deplasarea/zoomul cu trei degete au fost dezactivate</string>
     <string name="toast_three_finger_pan_zoom_enabled">Deplasarea/zoomul cu trei degete au fost activate</string>
     <string name="game_menu_pan_zoom_reset">Resetează deplasarea și zoomul</string>
+    <string name="quick_btn_host_keyboard">Tastatura gazdei</string>
+    <string name="quick_btn_local_keyboard">Tastatur&#x103; local&#x103;</string>
+    <string name="float_ball_action_open_keyboard">Tastatur&#x103; virtual&#x103; V+</string>
 </resources>

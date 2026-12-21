@@ -1327,4 +1327,6 @@
     <string name="absolute_mouse_lock_failed">滑鼠擷取失敗，已恢復系統指標。</string>
     <string name="game_menu_external_mouse_desktop_summary">開啟時滑鼠操作更跟手，玩遊戲轉視角時請關閉。快捷鍵切換：Ctrl+Alt+Shift+M</string>
     <string name="crown_store_card_author">作者：%1$s</string>
+    <string name="quick_btn_host_keyboard">主機螢幕鍵盤</string>
+    <string name="quick_btn_local_keyboard">本機鍵盤</string>
 </resources>

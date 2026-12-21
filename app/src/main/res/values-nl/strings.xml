@@ -369,4 +369,7 @@
     <string name="toast_three_finger_pan_zoom_disabled">Pan/zoom met drie vingers uitgeschakeld</string>
     <string name="toast_three_finger_pan_zoom_enabled">Pan/zoom met drie vingers ingeschakeld</string>
     <string name="game_menu_pan_zoom_reset">Pan en zoom resetten</string>
+    <string name="quick_btn_host_keyboard">Toetsenbord van host</string>
+    <string name="quick_btn_local_keyboard">Lokaal toetsenbord</string>
+    <string name="float_ball_action_open_keyboard">V+-schermtoetsenbord</string>
 </resources>

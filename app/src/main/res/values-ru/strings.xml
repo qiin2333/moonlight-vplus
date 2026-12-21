@@ -2291,4 +2291,5 @@
     <string name="toast_three_finger_pan_zoom_disabled">Перемещение/масштабирование тремя пальцами отключено</string>
     <string name="toast_three_finger_pan_zoom_enabled">Перемещение/масштабирование тремя пальцами включено</string>
     <string name="game_menu_pan_zoom_reset">Сбросить перемещение и масштабирование</string>
+    <string name="quick_btn_host_keyboard">&#x41a;&#x43b;&#x430;&#x432;&#x438;&#x430;&#x442;&#x443;&#x440;&#x430; &#x445;&#x43e;&#x441;&#x442;&#x430;</string>
 </resources>

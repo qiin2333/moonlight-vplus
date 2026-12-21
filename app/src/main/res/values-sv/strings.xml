@@ -423,4 +423,7 @@
     <string name="toast_three_finger_pan_zoom_disabled">Panorering/zoom med tre fingrar avstängd</string>
     <string name="toast_three_finger_pan_zoom_enabled">Panorering/zoom med tre fingrar påslagen</string>
     <string name="game_menu_pan_zoom_reset">Återställ panorering och zoom</string>
+    <string name="quick_btn_host_keyboard">V&#xE4;rddatorns tangentbord</string>
+    <string name="quick_btn_local_keyboard">Lokalt tangentbord</string>
+    <string name="float_ball_action_open_keyboard">V+:s sk&#xE4;rmtangentbord</string>
 </resources>

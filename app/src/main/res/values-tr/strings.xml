@@ -342,4 +342,7 @@
     <string name="toast_three_finger_pan_zoom_disabled">Üç parmak kaydırma/yakınlaştırma kapalı</string>
     <string name="toast_three_finger_pan_zoom_enabled">Üç parmak kaydırma/yakınlaştırma açık</string>
     <string name="game_menu_pan_zoom_reset">Kaydırmayı ve yakınlaştırmayı sıfırla</string>
+    <string name="quick_btn_host_keyboard">Ana bilgisayar klavyesi</string>
+    <string name="quick_btn_local_keyboard">Yerel klavye</string>
+    <string name="float_ball_action_open_keyboard">V+ ekran klavyesi</string>
 </resources>

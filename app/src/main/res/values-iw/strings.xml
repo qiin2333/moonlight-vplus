@@ -311,4 +311,7 @@
     <string name="toast_three_finger_pan_zoom_disabled">הזזה/הגדלה בשלוש אצבעות כבויה</string>
     <string name="toast_three_finger_pan_zoom_enabled">הזזה/הגדלה בשלוש אצבעות פעילה</string>
     <string name="game_menu_pan_zoom_reset">איפוס הזזה והגדלה</string>
+    <string name="quick_btn_host_keyboard">&#x5de;&#x5e7;&#x5dc;&#x5d3;&#x5ea; &#x5d4;&#x5de;&#x5e1;&#x5da; &#x5e9;&#x5dc; &#x5d4;&#x5de;&#x5d7;&#x5e9;&#x5d1; &#x5d4;&#x5de;&#x5d0;&#x5e8;&#x5d7;</string>
+    <string name="quick_btn_local_keyboard">&#x5de;&#x5e7;&#x5dc;&#x5d3;&#x5ea; &#x5de;&#x5e7;&#x5d5;&#x5de;&#x5d9;&#x5ea;</string>
+    <string name="float_ball_action_open_keyboard">&#x5de;&#x5e7;&#x5dc;&#x5d3;&#x5ea; &#x5de;&#x5e1;&#x5da; &#x5e9;&#x5dc; V+</string>
 </resources>

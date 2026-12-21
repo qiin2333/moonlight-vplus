@@ -433,4 +433,7 @@
     <string name="toast_three_finger_pan_zoom_disabled">Spostamento/zoom con tre dita disattivato</string>
     <string name="toast_three_finger_pan_zoom_enabled">Spostamento/zoom con tre dita attivato</string>
     <string name="game_menu_pan_zoom_reset">Reimposta spostamento e zoom</string>
+    <string name="quick_btn_host_keyboard">Tastiera host</string>
+    <string name="quick_btn_local_keyboard">Tastiera locale</string>
+    <string name="float_ball_action_open_keyboard">Tastiera su schermo V+</string>
 </resources>

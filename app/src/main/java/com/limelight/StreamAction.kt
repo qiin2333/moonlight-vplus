@@ -125,6 +125,7 @@ object StreamActionRegistry {
         "send_alt_tab",
         "send_alt_f4",
         "toggle_keyboard",
+        "toggle_host_keyboard",
         "toggle_controller",
         "toggle_perf",
         "toggle_remote_mouse",
@@ -158,6 +159,13 @@ object StreamActionRegistry {
             "KB",
             R.drawable.ic_keyboard_cute,
             labelRes = R.string.quick_btn_local_keyboard,
+            isWithGameFocus = true
+        ),
+        "toggle_host_keyboard" to StreamAction(
+            "toggle_host_keyboard",
+            "Host KB",
+            R.drawable.ic_host_keyboard,
+            labelRes = R.string.quick_btn_host_keyboard,
             isWithGameFocus = true
         ),
         "toggle_controller" to StreamAction("toggle_controller", "Pad", R.drawable.ic_controller_cute, 0, R.string.quick_btn_controller),
@@ -263,6 +271,11 @@ class StreamActionExecutor(
                 game.toggleKeyboard()
                 true
             }
+            "toggle_host_keyboard" -> sendKeys(shortArrayOf(
+                KeyboardTranslator.VK_LWIN.toShortKey(),
+                KeyboardTranslator.VK_LCONTROL.toShortKey(),
+                KeyboardTranslator.VK_O.toShortKey()
+            ))
             "toggle_controller" -> {
                 game.toggleVirtualController()
                 true

@@ -165,4 +165,7 @@
     <string name="toast_three_finger_pan_zoom_disabled">شێوەگۆڕین/گەورەکردن بە سێ پەنجە ناکارا کرا</string>
     <string name="toast_three_finger_pan_zoom_enabled">شێوەگۆڕین/گەورەکردن بە سێ پەنجە کارا کرا</string>
     <string name="game_menu_pan_zoom_reset">ڕێکخستنەوەی گواستنەوە و گەورەکردن</string>
+    <string name="quick_btn_host_keyboard">&#x6a9;&#x6cc;&#x628;&#x6e;&#x648;&#x631;&#x6cc; &#x6a9;&#x648;&#x6d5;&#x6d6;&#x6d5;&#x646;</string>
+    <string name="quick_btn_local_keyboard">&#x6a9;&#x6cc;&#x628;&#x6e;&#x648;&#x631;&#x6cc; &#x646;&#x627;&#x648;&#x62e;&#x648;&#x6cc;&#x6cc;</string>
+    <string name="float_ball_action_open_keyboard">&#x6a9;&#x6cc;&#x628;&#x6e;&#x648;&#x631;&#x6cc; &#x633;&#x45;&#x631;&#x634;&#x627;&#x634;&#x6d5;&#x6cc; V+</string>
 </resources>
