@@ -43,10 +43,10 @@ internal fun floatBallViewport(
     buttonWidth = ballSize,
     buttonHeight = ballSize,
     edgeInset = 0,
-    leftInset = if (enableEdgeSnap) 0 else safeInsetLeft,
-    topInset = if (enableEdgeSnap) 0 else safeInsetTop,
-    rightInset = if (enableEdgeSnap) 0 else safeInsetRight,
-    bottomInset = if (enableEdgeSnap) 0 else safeInsetBottom
+    leftInset = if (enableEdgeSnap) { 0 } else { safeInsetLeft },
+    topInset = if (enableEdgeSnap) { 0 } else { safeInsetTop },
+    rightInset = if (enableEdgeSnap) { 0 } else { safeInsetRight },
+    bottomInset = if (enableEdgeSnap) { 0 } else { safeInsetBottom }
 )
 
 /**
@@ -81,6 +81,7 @@ internal class FloatBallTapSequencer(
     private var tapCount = 0
     private var tapDownSeen = false
     private var ignoreTapUp = false
+    private var deferredDoubleTap = false
     private var lastTapDownX = 0f
     private var lastTapDownY = 0f
     private var lastTapUpTime = 0L
@@ -96,10 +97,17 @@ internal class FloatBallTapSequencer(
             eventTime - lastTapUpTime <= doubleTapTimeoutMs &&
             deltaX * deltaX + deltaY * deltaY < doubleTapSlopPx * doubleTapSlopPx
         if (continuesRun) {
+            if (tapCount == 2 && waitForTripleTap) {
+                deferredDoubleTap = true
+            }
             cancelPendingResolve()
         } else {
             // The window of the previous run has closed: report what it ended with.
             resolvePendingNow()
+            if (deferredDoubleTap) {
+                deferredDoubleTap = false
+                onDoubleTap()
+            }
             tapCount = 0
         }
         tapDownSeen = true
@@ -110,7 +118,9 @@ internal class FloatBallTapSequencer(
 
     /** [GestureDetector.OnGestureListener.onSingleTapUp]: counts the released press. */
     fun onTapUp(eventTime: Long) {
-        if (!tapDownSeen || ignoreTapUp) return
+        if (!tapDownSeen || ignoreTapUp) {
+            return
+        }
         tapDownSeen = false
         lastTapUpTime = eventTime
         tapCount++
@@ -122,13 +132,20 @@ internal class FloatBallTapSequencer(
                 tapCount = 0
                 onDoubleTap()
             }
-            TRIPLE_TAP_COUNT -> onTripleTap()
+            TRIPLE_TAP_COUNT -> {
+                deferredDoubleTap = false
+                onTripleTap()
+            }
             // Further taps of the same run only repeat the triple tap and are dropped.
         }
     }
 
     /** [GestureDetector.OnGestureListener.onLongPress]: a held press is never a tap. */
     fun onLongPress() {
+        if (tapDownSeen && tapCount == 2 && waitForTripleTap) {
+            deferredDoubleTap = true
+        }
+        tapDownSeen = false
         ignoreTapUp = true
     }
 
@@ -147,6 +164,7 @@ internal class FloatBallTapSequencer(
         tapCount = 0
         tapDownSeen = false
         ignoreTapUp = false
+        deferredDoubleTap = false
     }
 
     /** Resolves the current run once no further tap can extend it. */
@@ -154,10 +172,16 @@ internal class FloatBallTapSequencer(
         val count = tapCount
         val resolve = object : Runnable {
             override fun run() {
-                if (pendingResolve !== this) return
+                if (pendingResolve !== this) {
+                    return
+                }
                 pendingResolve = null
                 tapCount = 0
-                if (count >= 2) onDoubleTap() else onSingleTap()
+                if (count >= 2) {
+                    onDoubleTap()
+                } else {
+                    onSingleTap()
+                }
             }
         }
         pendingResolve = resolve
@@ -286,7 +310,9 @@ class FloatBallManager constructor(
 
             override fun onLongPress(e: MotionEvent) {
                 tapSequencer.onLongPress()
-                if (!isDragging) listener?.onLongClick()
+                if (!isDragging) {
+                    listener?.onLongClick()
+                }
             }
 
             override fun onFling(
@@ -311,9 +337,17 @@ class FloatBallManager constructor(
                 isFlinging = true
                 listener?.onSwipe(
                     if (abs(deltaX) > abs(deltaY)) {
-                        if (deltaX > 0) SwipeDirection.RIGHT else SwipeDirection.LEFT
+                        if (deltaX > 0) {
+                            SwipeDirection.RIGHT
+                        } else {
+                            SwipeDirection.LEFT
+                        }
                     } else {
-                        if (deltaY > 0) SwipeDirection.DOWN else SwipeDirection.UP
+                        if (deltaY > 0) {
+                            SwipeDirection.DOWN
+                        } else {
+                            SwipeDirection.UP
+                        }
                     }
                 )
                 return true
@@ -358,7 +392,9 @@ class FloatBallManager constructor(
     )
 
     private fun applyAnchorPosition(updateView: Boolean = true) {
-        if (screenWidth <= 0 || screenHeight <= 0) return
+        if (screenWidth <= 0 || screenHeight <= 0) {
+            return
+        }
         val viewport = currentViewport()
         var coordinates = FloatingButtonPlacement.resolve(
             FloatingButtonPlacement.POSITION_CUSTOM,
@@ -377,7 +413,9 @@ class FloatBallManager constructor(
         lastSavedY = coordinates.y
         layoutParams.x = coordinates.x
         layoutParams.y = coordinates.y
-        if (updateView) updateViewPosition()
+        if (updateView) {
+            updateViewPosition()
+        }
     }
 
     private fun restoreStoredPosition() {
@@ -483,8 +521,12 @@ class FloatBallManager constructor(
                 }
 
                 override fun onAnimationEnd(animation: Animator) {
-                    if (snapAnimator === animation) snapAnimator = null
-                    if (!canceled && !released) onComplete?.run()
+                    if (snapAnimator === animation) {
+                        snapAnimator = null
+                    }
+                    if (!canceled && !released) {
+                        onComplete?.run()
+                    }
                 }
             })
             start()
@@ -604,7 +646,9 @@ class FloatBallManager constructor(
                 startAutoHideTimer()
             }
         } else {
-            if (isHalfShown) restoreFullShowPosition()
+            if (isHalfShown) {
+                restoreFullShowPosition()
+            }
             startAutoHideTimer()
         }
         resetTouchState()
@@ -627,7 +671,9 @@ class FloatBallManager constructor(
     }
 
     private fun applyHalfShowPosition(updateView: Boolean = true) {
-        if (!enableEdgeSnap || currentEdge == FloatBallEdge.FREE) return
+        if (!enableEdgeSnap || currentEdge == FloatBallEdge.FREE) {
+            return
+        }
         val halfShown = FloatBallPlacement.halfShownCoordinates(
             FloatingButtonCoordinates(lastSavedX, lastSavedY),
             currentEdge,
@@ -638,11 +684,15 @@ class FloatBallManager constructor(
         floatBall?.alpha = (ballOpacity / 100.0f) * HALF_SHOWN_ALPHA_MULTIPLIER
         isHalfShown = true
         positionStore.setHalfShown(true)
-        if (updateView) updateViewPosition()
+        if (updateView) {
+            updateViewPosition()
+        }
     }
 
     private fun restoreFullShowPosition() {
-        if (!isHalfShown) return
+        if (!isHalfShown) {
+            return
+        }
         layoutParams.x = lastSavedX
         layoutParams.y = lastSavedY
         floatBall?.alpha = ballOpacity / 100.0f
@@ -652,10 +702,14 @@ class FloatBallManager constructor(
     }
 
     private fun updateViewPosition() {
-        if (released) return
+        if (released) {
+            return
+        }
         val context = getContext()
         val view = floatBall
-        if (view == null || context == null) return
+        if (view == null || context == null) {
+            return
+        }
         copyHostDisplayMode(context)
         try {
             if (view.parent == null) {
@@ -674,7 +728,9 @@ class FloatBallManager constructor(
      * mirror an unlisted app falls back to the 90 Hz default while streaming.
      */
     private fun copyHostDisplayMode(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            return
+        }
         val host = (context as? Activity)?.window?.attributes ?: return
         layoutParams.preferredDisplayModeId = host.preferredDisplayModeId
         layoutParams.preferredRefreshRate = host.preferredRefreshRate
@@ -682,12 +738,16 @@ class FloatBallManager constructor(
 
     /** Re-applies the host window's display mode after the stream changed it. */
     fun syncHostDisplayMode() {
-        if (floatBall?.parent != null) updateViewPosition()
+        if (floatBall?.parent != null) {
+            updateViewPosition()
+        }
     }
 
     private fun startAutoHideTimer() {
         // A gesture action such as toggle_visibility may have detached the view on this same UP.
-        if (released || floatBall?.parent == null) return
+        if (released || floatBall?.parent == null) {
+            return
+        }
         handler.removeCallbacks(autoHideRunnable)
         if (autoHideDelay > 0) {
             handler.postDelayed(autoHideRunnable, autoHideDelay)
@@ -695,7 +755,9 @@ class FloatBallManager constructor(
     }
 
     fun showFloatBall() {
-        if (released) return
+        if (released) {
+            return
+        }
         updateScreenSize()
         val wasHalfShown = isHalfShown
         isHalfShown = false
@@ -713,7 +775,9 @@ class FloatBallManager constructor(
         handler.removeCallbacksAndMessages(null)
         val view = floatBall ?: return
         try {
-            if (view.parent != null) windowManager.removeView(view)
+            if (view.parent != null) {
+                windowManager.removeView(view)
+            }
         } catch (e: RuntimeException) {
             Log.e(TAG, "Hide failed: ${e.message}")
         }
@@ -735,7 +799,9 @@ class FloatBallManager constructor(
 
     private inner class AutoHideRunnable : Runnable {
         override fun run() {
-            if (isDragging || isHalfShown || isFlinging) return
+            if (isDragging || isHalfShown || isFlinging) {
+                return
+            }
             applyHalfShowPosition()
         }
     }

@@ -167,6 +167,25 @@ class FloatBallTapSequencerTest {
     }
 
     @Test
+    fun heldThirdPressPreservesTheCompletedDoubleTapForTheNextPress() {
+        val sequencer = sequencer(waitForTripleTap = true)
+
+        sequencer.tap(1_000)
+        sequencer.tap(1_100)
+        sequencer.onTapDown(1_200, 10f, 10f)
+        sequencer.onLongPress()
+        sequencer.onTapUp(1_800)
+
+        assertEquals("A held third press does not turn into a tap action", emptyList<String>(), fired)
+
+        sequencer.onTapDown(3_000, 10f, 10f)
+        assertEquals("The completed double tap is delivered when the next run begins", listOf("double"), fired)
+        sequencer.onTapUp(3_050)
+        closeWindows()
+        assertEquals(listOf("double", "single"), fired)
+    }
+
+    @Test
     fun secondFingerEndsTheRun() {
         val sequencer = sequencer(waitForTripleTap = true)
 
