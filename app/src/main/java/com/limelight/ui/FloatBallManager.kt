@@ -49,6 +49,63 @@ internal fun floatBallViewport(
     bottomInset = if (enableEdgeSnap) 0 else safeInsetBottom
 )
 
+/**
+ * Resolves a double tap that may still turn into a triple tap.
+ *
+ * [GestureDetector] reports the third tap of a sequence as a second
+ * [GestureDetector.OnDoubleTapListener.onDoubleTap] inside the same timing window, so the double
+ * tap can only be confirmed once that window has closed.
+ */
+internal class FloatBallTapSequencer(
+    private val doubleTapTimeoutMs: Long,
+    private val postDelayed: (Runnable, Long) -> Unit,
+    private val cancel: (Runnable) -> Unit,
+    private val onDoubleTap: () -> Unit,
+    private val onTripleTap: () -> Unit,
+) {
+    /** When false a double tap fires on the second tap's release without waiting for a third. */
+    var waitForTripleTap: Boolean = false
+
+    private var pendingDoubleTap: Runnable? = null
+    private var doubleTapDownSeen = false
+
+    fun onDoubleTapDown() {
+        val pending = pendingDoubleTap
+        if (pending != null) {
+            cancel(pending)
+            pendingDoubleTap = null
+            doubleTapDownSeen = false
+            onTripleTap()
+        } else {
+            doubleTapDownSeen = true
+        }
+    }
+
+    fun onDoubleTapUp() {
+        if (!doubleTapDownSeen) return
+        doubleTapDownSeen = false
+        if (!waitForTripleTap) {
+            onDoubleTap()
+            return
+        }
+        val pending = object : Runnable {
+            override fun run() {
+                if (pendingDoubleTap !== this) return
+                pendingDoubleTap = null
+                onDoubleTap()
+            }
+        }
+        pendingDoubleTap = pending
+        postDelayed(pending, doubleTapTimeoutMs)
+    }
+
+    fun cancelPending() {
+        pendingDoubleTap?.let(cancel)
+        pendingDoubleTap = null
+        doubleTapDownSeen = false
+    }
+}
+
 /** Manages the in-stream float ball view, gestures, and device-local position. */
 class FloatBallManager constructor(
     context: Context,
@@ -93,14 +150,29 @@ class FloatBallManager constructor(
 
     private val handler = Handler(context.mainLooper)
     private val autoHideRunnable = AutoHideRunnable()
+    private val tapSequencer = FloatBallTapSequencer(
+        doubleTapTimeoutMs = ViewConfiguration.getDoubleTapTimeout().toLong(),
+        postDelayed = { runnable, delayMs -> handler.postDelayed(runnable, delayMs) },
+        cancel = handler::removeCallbacks,
+        onDoubleTap = { listener?.onDoubleClick() },
+        onTripleTap = { listener?.onTripleClick() }
+    )
     private val componentCallbacks: ComponentCallbacks
     private val gestureDetector: GestureDetector
 
     enum class SwipeDirection { UP, DOWN, LEFT, RIGHT }
 
+    /** When true, a double tap waits briefly for a possible third tap before it fires. */
+    var enableTripleClickDetection: Boolean
+        get() = tapSequencer.waitForTripleTap
+        set(value) {
+            tapSequencer.waitForTripleTap = value
+        }
+
     interface OnFloatBallInteractListener {
         fun onSingleClick()
         fun onDoubleClick()
+        fun onTripleClick()
         fun onLongClick()
         fun onSwipe(direction: SwipeDirection)
     }
@@ -132,7 +204,12 @@ class FloatBallManager constructor(
             }
 
             override fun onDoubleTap(e: MotionEvent): Boolean {
-                listener?.onDoubleClick()
+                tapSequencer.onDoubleTapDown()
+                return true
+            }
+
+            override fun onDoubleTapEvent(e: MotionEvent): Boolean {
+                if (e.actionMasked == MotionEvent.ACTION_UP) tapSequencer.onDoubleTapUp()
                 return true
             }
 
@@ -542,6 +619,7 @@ class FloatBallManager constructor(
 
     fun hideFloatBall() {
         cancelSnapAnimation()
+        tapSequencer.cancelPending()
         handler.removeCallbacksAndMessages(null)
         val view = floatBall ?: return
         try {

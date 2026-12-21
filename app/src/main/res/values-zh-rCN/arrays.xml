@@ -31,8 +31,8 @@
     <!-- 浮球手势动作 -->
     <string-array name="float_ball_action_names">
         <item>无动作</item>
-        <item>V+ 屏幕键盘</item>
-        <item>本地键盘</item>
+        <item>V+ 虚拟屏幕键盘</item>
+        <item>本地输入法</item>
         <item>主机屏幕键盘</item>
         <item>打开菜单</item>
         <item>切换悬浮球显隐</item>

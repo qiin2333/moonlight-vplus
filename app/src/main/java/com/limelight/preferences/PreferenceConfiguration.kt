@@ -324,6 +324,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
     // 悬浮球交互监听器设置
     var floatBallSingleClickAction: String = ""
     var floatBallDoubleClickAction: String = ""
+    var floatBallTripleClickAction: String = ""
     var floatBallLongClickAction: String = ""
     var floatBallSwipeUpAction: String = ""
     var floatBallSwipeDownAction: String = ""
@@ -840,6 +841,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         // 悬浮球交互监听器设置
         private const val FLOAT_BALL_SINGLE_CLICK_ACTION_PREF_STRING = "list_float_ball_single_click_action"
         private const val FLOAT_BALL_DOUBLE_CLICK_ACTION_PREF_STRING = "list_float_ball_double_click_action"
+        private const val FLOAT_BALL_TRIPLE_CLICK_ACTION_PREF_STRING = "list_float_ball_triple_click_action"
         private const val FLOAT_BALL_LONG_CLICK_ACTION_PREF_STRING = "list_float_ball_long_click_action"
         private const val FLOAT_BALL_SWIPE_UP_ACTION_PREF_STRING = "list_float_ball_swipe_up_action"
         private const val FLOAT_BALL_SWIPE_DOWN_ACTION_PREF_STRING = "list_float_ball_swipe_down_action"
@@ -1050,6 +1052,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         // 悬浮球交互监听器默认值
         private const val DEFAULT_FLOAT_BALL_SINGLE_CLICK_ACTION = "open_keyboard" // 单击打开键盘
         private const val DEFAULT_FLOAT_BALL_DOUBLE_CLICK_ACTION = "open_menu" // 双击打开菜单
+        private const val DEFAULT_FLOAT_BALL_TRIPLE_CLICK_ACTION = "none" // 三击默认无操作
         private const val DEFAULT_FLOAT_BALL_LONG_CLICK_ACTION = "none" // 长按默认无操作
         private const val DEFAULT_FLOAT_BALL_SWIPE_UP_ACTION = "none" // 向上滑动无操作
         private const val DEFAULT_FLOAT_BALL_SWIPE_DOWN_ACTION = "none" // 向下滑动无操作
@@ -1962,6 +1965,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
             // 读取悬浮球交互监听器设置
             config.floatBallSingleClickAction = prefs.getString(FLOAT_BALL_SINGLE_CLICK_ACTION_PREF_STRING, DEFAULT_FLOAT_BALL_SINGLE_CLICK_ACTION) ?: DEFAULT_FLOAT_BALL_SINGLE_CLICK_ACTION
             config.floatBallDoubleClickAction = prefs.getString(FLOAT_BALL_DOUBLE_CLICK_ACTION_PREF_STRING, DEFAULT_FLOAT_BALL_DOUBLE_CLICK_ACTION) ?: DEFAULT_FLOAT_BALL_DOUBLE_CLICK_ACTION
+            config.floatBallTripleClickAction = prefs.getString(FLOAT_BALL_TRIPLE_CLICK_ACTION_PREF_STRING, DEFAULT_FLOAT_BALL_TRIPLE_CLICK_ACTION) ?: DEFAULT_FLOAT_BALL_TRIPLE_CLICK_ACTION
             config.floatBallLongClickAction = prefs.getString(FLOAT_BALL_LONG_CLICK_ACTION_PREF_STRING, DEFAULT_FLOAT_BALL_LONG_CLICK_ACTION) ?: DEFAULT_FLOAT_BALL_LONG_CLICK_ACTION
             config.floatBallSwipeUpAction = prefs.getString(FLOAT_BALL_SWIPE_UP_ACTION_PREF_STRING, DEFAULT_FLOAT_BALL_SWIPE_UP_ACTION) ?: DEFAULT_FLOAT_BALL_SWIPE_UP_ACTION
             config.floatBallSwipeDownAction = prefs.getString(FLOAT_BALL_SWIPE_DOWN_ACTION_PREF_STRING, DEFAULT_FLOAT_BALL_SWIPE_DOWN_ACTION) ?: DEFAULT_FLOAT_BALL_SWIPE_DOWN_ACTION

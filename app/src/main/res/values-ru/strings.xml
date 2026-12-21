@@ -539,6 +539,8 @@
     <string name="summary_float_ball_single_click_action">Действие при одиночном нажатии</string>
     <string name="title_float_ball_double_click_action">Двойное нажатие</string>
     <string name="summary_float_ball_double_click_action">Действие при двойном нажатии</string>
+    <string name="title_float_ball_triple_click_action">Тройное нажатие</string>
+    <string name="summary_float_ball_triple_click_action">Действие при тройном нажатии</string>
     <string name="title_float_ball_long_click_action">Удержание</string>
     <string name="summary_float_ball_long_click_action">Действие при долгом нажатии</string>
     <string name="title_float_ball_swipe_up_action">Смахивание вверх</string>

@@ -471,6 +471,8 @@
     <string name="summary_float_ball_single_click_action">点击悬浮球一次时执行的动作。</string>
     <string name="title_float_ball_double_click_action">双击动作</string>
     <string name="summary_float_ball_double_click_action">双击悬浮球时执行的动作。</string>
+    <string name="title_float_ball_triple_click_action">三击动作</string>
+    <string name="summary_float_ball_triple_click_action">三击悬浮球时执行的动作。</string>
     <string name="title_float_ball_long_click_action">长按动作</string>
     <string name="summary_float_ball_long_click_action">长按悬浮球时执行的动作。</string>
     <string name="title_float_ball_swipe_up_action">向上滑动动作</string>
@@ -1758,7 +1760,7 @@
     <string name="quick_btn_alt_tab">Alt+Tab</string>
     <string name="quick_btn_alt_f4">Alt+F4</string>
     <string name="quick_btn_pc_keys">电脑按键</string>
-    <string name="quick_btn_local_keyboard">本地键盘</string>
+    <string name="quick_btn_local_keyboard">本地输入法</string>
     <string name="quick_btn_controller">手柄</string>
     <string name="quick_btn_perf">性能</string>
     <string name="quick_btn_remote_mouse">远程鼠标</string>
