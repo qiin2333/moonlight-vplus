@@ -615,14 +615,21 @@ class FloatBallManager constructor(
 
             MotionEvent.ACTION_CANCEL -> {
                 tapSequencer.cancelPending()
-                val coordinates = FloatingButtonPlacement.clampCustom(
-                    originalX,
-                    originalY,
-                    currentViewport()
-                )
-                layoutParams.x = coordinates.x
-                layoutParams.y = coordinates.y
-                updateViewPosition()
+                if (isHalfShown) {
+                    // The gesture never resolved, so the ball stays in its half-hidden resting
+                    // state. Re-assert that position and appearance instead of revealing the ball
+                    // for a touch the system took over, such as an edge swipe near the ball.
+                    applyHalfShowPosition()
+                } else {
+                    val coordinates = FloatingButtonPlacement.clampCustom(
+                        originalX,
+                        originalY,
+                        currentViewport()
+                    )
+                    layoutParams.x = coordinates.x
+                    layoutParams.y = coordinates.y
+                    updateViewPosition()
+                }
                 resetTouchState()
                 startAutoHideTimer()
             }
