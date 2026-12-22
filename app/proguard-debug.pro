@@ -173,13 +173,18 @@
     public int setup(int, int, int, int);
     public void start();
     public void prepareForStop();
+    public void pauseProcessing();
+    public void resumeProcessing();
     public void stop();
     public void cleanup();
+    private android.media.MediaCodec videoDecoder;
     private java.util.concurrent.atomic.AtomicInteger codecRecoveryType;
     private com.limelight.binding.video.FramePacingController framePacingController;
+    private static final int CR_RECOVERY_TYPE_NONE;
     private static final int CR_RECOVERY_TYPE_RESET;
     private static final int CR_FLAG_INPUT_THREAD;
-    private boolean doCodecRecoveryIfRequired(int);
+    private boolean requestCodecRecovery(java.util.concurrent.atomic.AtomicInteger, int);
+    private boolean doCodecRecoveryIfRequired(int, java.util.concurrent.atomic.AtomicInteger);
 }
 -keep class com.limelight.binding.video.FramePacingController {
     public void prepareForStop();
