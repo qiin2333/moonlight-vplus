@@ -1456,23 +1456,25 @@ class MediaCodecDecoderRenderer(
         //  2. color-mode vendor key alone.
         //  3. Plain Annex-B (approach 1): decodes, but devices that need the
         //     signaling above present the compatibility BL as HDR10.
-        // The dvcC payload describes exactly what our RPU carries: profile 8,
-        // level 30, rpu_present=1, el_present=0, bl_present=1. The base-layer
-        // compatibility id follows the negotiated profile — 1 (HDR10/PQ) for
-        // 8.1, 4 (HLG) for 8.4 — because telling the DV display engine an HLG
-        // base is PQ-compatible maps it with the wrong EOTF.
-        val dv84Negotiated =
-            MoonBridge.getNegotiatedDynamicHdrFormat() == MoonBridge.NEGOTIATED_DYNAMIC_HDR_DOLBY_VISION_PROFILE_84
-        val dvcC = ByteBuffer.wrap(
-            byteArrayOf(0x01, 0x00, 0x10, 0xF5.toByte(), if (dv84Negotiated) 0x40 else 0x10))
-        val attempts: List<Pair<String, (MediaFormat) -> Unit>> = listOf(
-            "dvcC+colorMode" to { f ->
-                f.setByteBuffer("csd-0", dvcC)
-                f.setInteger(DV_COLOR_MODE_KEY, 1)
-            },
-            "colorMode" to { f -> f.setInteger(DV_COLOR_MODE_KEY, 1) },
-            "plain" to { },
+        val dvcC = DolbyVisionConfig.build(
+            width = configuration.width,
+            height = configuration.height,
+            fps = if (refreshRate > 0) refreshRate else prefs.fps,
+            bitrateKbps = prefs.bitrate,
+            // Manual changes take effect in dvcC the next time we build the decoder.
+            abrMode = prefs.abrMode.takeIf { prefs.enableAdaptiveBitrate },
+            hlg = MoonBridge.getNegotiatedDynamicHdrFormat() == MoonBridge.NEGOTIATED_DYNAMIC_HDR_DOLBY_VISION_PROFILE_84,
         )
+        val attempts = buildList<Pair<String, (MediaFormat) -> Unit>> {
+            if (dvcC != null) {
+                add("dvcC+colorMode" to { f ->
+                    f.setByteBuffer("csd-0", ByteBuffer.wrap(dvcC))
+                    f.setInteger(DV_COLOR_MODE_KEY, 1)
+                })
+            }
+            add("colorMode" to { f -> f.setInteger(DV_COLOR_MODE_KEY, 1) })
+            add("plain" to { })
+        }
 
         val sizingPlan = inputSizingPlan(dvDecoder, mimeType, configuration)
         for ((sizingIndex, applyInputSizeOverride) in sizingPlan.overrideAttempts.withIndex()) {
