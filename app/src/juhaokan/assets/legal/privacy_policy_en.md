@@ -85,7 +85,7 @@ We do not keep your personal information on our servers. Data kept on this devic
 - Access, correction, and deletion: you can view and change your settings, remove paired computers, and reset all settings in the App. Uninstalling the App deletes the data on this device that belongs to the App.
 - Withdrawing consent: you can turn off permissions as described in section 4, or uninstall the App, to stop using it and withdraw your consent to this Policy.
 - Accounts: the App has no accounts. There is no sign-up or account deletion process, and we hold no information about you in the cloud.
-- Questions and complaints: if you have any question, comment, complaint, or report about this Policy or about how personal information is handled, contact us at [contact email]. We will reply within fifteen working days.
+- Questions and complaints: if you have any question, comment, complaint, or report about this Policy or about how personal information is handled, contact us at lushanclouds@icloud.com. We will reply within fifteen working days.
 
 ## 8. Minors
 
@@ -105,4 +105,4 @@ We may revise this Policy from time to time. A revised Policy is delivered with 
 
 Developer: Chengdu Yaoguang Yunzhi Information Technology Co., Ltd.
 
-Contact email: [contact email]
+Contact email: lushanclouds@icloud.com

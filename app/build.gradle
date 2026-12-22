@@ -190,6 +190,7 @@ android {
         // 与开源版同包名、同代码，差异全部挂在 BuildConfig.STORE_CHANNEL 上。
         // 变体名带 Juhaokan（juhaokanDebug / juhaokanRelease），开源版的变体名不变。
         juhaokan {
+            versionNameSuffix "-hisense.1"
             externalNativeBuild {
                 ndkBuild {
                     arguments "PRODUCT_FLAVOR=nonRoot"

@@ -51,4 +51,4 @@ This Agreement is governed by the laws of the People's Republic of China. Any di
 
 Developer: Chengdu Yaoguang Yunzhi Information Technology Co., Ltd.
 
-Contact email: [contact email]
+Contact email: lushanclouds@icloud.com
