@@ -1618,6 +1618,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     // Computer Manager Methods
 
     private fun startComputerUpdates() {
+        if (manualPairing != null) return
         val binder = managerBinder ?: return
         if (inForeground) {
             pendingAppListRouteFailure?.let {
@@ -2185,9 +2186,40 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
 
     // PC Actions
 
-    private fun doPair(computer: ComputerDetails) = withHostRoute(computer, forPairing = true, onReady = ::pairOnRoute)
+    private class ManualPairing(val hostId: String) {
+        var pin: String? = null
+        var dialog: Dialog? = null
+    }
+
+    private var manualPairing: ManualPairing? = null
+
+    private fun doPair(computer: ComputerDetails) {
+        val attempt = manualPairing
+        if (attempt != null) {
+            if (attempt.hostId == computer.uuid) showPairingPin(attempt)
+            else showToast(getString(R.string.pair_already_in_progress))
+            return
+        }
+        withHostRoute(computer, forPairing = true, onReady = ::pairOnRoute)
+    }
+
+    private fun showPairingPin(attempt: ManualPairing) {
+        if (!inForeground || attempt.dialog?.isShowing() == true) return
+        val pin = attempt.pin
+        if (pin == null) {
+            showToast(getString(R.string.pair_already_in_progress))
+            return
+        }
+        attempt.dialog = Dialog.displayDialog(
+            this, getString(R.string.pair_pairing_title),
+            getString(R.string.pair_pairing_msg) + " " + pin + "\n\n" + getString(R.string.pair_pairing_help),
+            false
+        )
+    }
 
     private fun pairOnRoute(computer: ComputerDetails) {
+        val hostId = computer.uuid ?: return
+        if (manualPairing != null) return
         if (computer.state == ComputerDetails.State.OFFLINE || computer.activeAddress == null) {
             showToast(getString(R.string.pair_pc_offline))
             return
@@ -2196,6 +2228,8 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             showToast(getString(R.string.error_manager_not_running))
             return
         }
+        val attempt = ManualPairing(hostId)
+        manualPairing = attempt
 
         showToast(getString(R.string.pairing))
         uiScope.launch {
@@ -2223,10 +2257,8 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
 
                     val pinStr = PairingManager.generatePinString()
                     withContext(Dispatchers.Main) {
-                        Dialog.displayDialog(this@PcView,
-                                getString(R.string.pair_pairing_title),
-                                getString(R.string.pair_pairing_msg) + " " + pinStr + "\n\n" + getString(R.string.pair_pairing_help),
-                                false)
+                        attempt.pin = pinStr
+                        showPairingPin(attempt)
                     }
 
                     val pairResult = binder.pairComputer(computer, httpConn, pinStr)
@@ -2269,9 +2301,11 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             } catch (e: IOException) {
                 message = e.message
             } finally {
-                Dialog.closeDialogs()
+                attempt.dialog?.dismiss()
+                manualPairing = null
             }
 
+            if (!inForeground || isFinishing || isDestroyed) return@launch
             if (message != null) {
                 showToast(message)
             }
@@ -3493,9 +3527,14 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     private var openingDirectChild = false
 
     private fun openHost(computer: ComputerDetails, action: DirectHostAction, retrySavedRoutes: Boolean = false) {
-        if (!inForeground || directConnectPending || HostRouteLauncher.isRunning(this)) return
-        val binder = managerBinder ?: return
+        if (!inForeground) return
         val uuid = computer.uuid ?: return
+        manualPairing?.takeIf { it.hostId == uuid && action == DirectHostAction.APP_LIST }?.let {
+            showPairingPin(it)
+            return
+        }
+        if (directConnectPending || HostRouteLauncher.isRunning(this)) return
+        val binder = managerBinder ?: return
         val current = binder.getComputerSnapshot(uuid) ?: return
         if (current.preferredRoute == null && !retrySavedRoutes && openPolledLan(current, action)) return
         val recoverSavedRoutes: (() -> Unit)? = if (!retrySavedRoutes) null else {

@@ -185,6 +185,12 @@ class Dialog private constructor(
         runOnDismiss.run()
     }
 
+    internal fun isShowing(): Boolean = ::alert.isInitialized && alert.isShowing
+
+    internal fun dismiss() {
+        if (isShowing()) dismissFromRundown()
+    }
+
     private fun dismissFromRundown() {
         synchronized(rundownDialogs) {
             rundownDialogs.remove(this)
@@ -299,10 +305,12 @@ class Dialog private constructor(
             }
         }
 
-        fun displayDialog(activity: Activity, title: String, message: String, endAfterDismiss: Boolean) {
-            activity.runOnUiThread(Dialog(activity, title, message, Runnable {
+        fun displayDialog(activity: Activity, title: String, message: String, endAfterDismiss: Boolean): Dialog {
+            val dialog = Dialog(activity, title, message, Runnable {
                 if (endAfterDismiss) activity.finish()
-            }))
+            })
+            activity.runOnUiThread(dialog)
+            return dialog
         }
 
         fun displayDetailsDialog(activity: Activity, title: String, message: String, endAfterDismiss: Boolean) {
