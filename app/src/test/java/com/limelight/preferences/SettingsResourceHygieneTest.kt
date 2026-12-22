@@ -396,6 +396,7 @@ class SettingsResourceHygieneTest {
             floatBallKeys.containsAll(setOf(
                 "checkbox_enable_float_ball", "list_float_ball_position", "seekbar_float_ball_auto_hide_delay",
                 "list_float_ball_single_click_action", "list_float_ball_double_click_action",
+                "list_float_ball_triple_click_action",
                 "list_float_ball_long_click_action",
             )))
     }

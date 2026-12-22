@@ -460,6 +460,8 @@
     <string name="summary_float_ball_single_click_action">輕點懸浮球一次時執行的動作</string>
     <string name="title_float_ball_double_click_action">雙擊動作</string>
     <string name="summary_float_ball_double_click_action">雙擊懸浮球時執行的動作</string>
+    <string name="title_float_ball_triple_click_action">三擊動作</string>
+    <string name="summary_float_ball_triple_click_action">三擊懸浮球時執行的動作</string>
     <string name="title_float_ball_long_click_action">長按動作</string>
     <string name="summary_float_ball_long_click_action">長按懸浮球時執行的動作</string>
     <string name="title_float_ball_swipe_up_action">向上滑動動作</string>
@@ -1328,5 +1330,5 @@
     <string name="game_menu_external_mouse_desktop_summary">開啟時滑鼠操作更跟手，玩遊戲轉視角時請關閉。快捷鍵切換：Ctrl+Alt+Shift+M</string>
     <string name="crown_store_card_author">作者：%1$s</string>
     <string name="quick_btn_host_keyboard">主機螢幕鍵盤</string>
-    <string name="quick_btn_local_keyboard">本機鍵盤</string>
+    <string name="quick_btn_local_keyboard">本機輸入法</string>
 </resources>

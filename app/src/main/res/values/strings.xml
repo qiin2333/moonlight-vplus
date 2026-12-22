@@ -620,6 +620,8 @@
     <string name="summary_float_ball_single_click_action">Action performed when the floating ball is tapped once.</string>
     <string name="title_float_ball_double_click_action">Double-tap action</string>
     <string name="summary_float_ball_double_click_action">Action performed when the floating ball is tapped twice.</string>
+    <string name="title_float_ball_triple_click_action">Triple-tap action</string>
+    <string name="summary_float_ball_triple_click_action">Action performed when the floating ball is tapped three times.</string>
     <string name="title_float_ball_long_click_action">Long-press action</string>
     <string name="summary_float_ball_long_click_action">Action performed when the floating ball is held down.</string>
     <string name="title_float_ball_swipe_up_action">Swipe Up Action</string>

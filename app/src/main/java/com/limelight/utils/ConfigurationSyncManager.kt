@@ -3460,6 +3460,7 @@ class ConfigurationSyncManager(private val context: Context) {
             "list_float_ball_swipe_left_action",
             "list_float_ball_swipe_right_action",
             "list_float_ball_swipe_up_action",
+            "list_float_ball_triple_click_action",
             "list_fps",
             "list_framegen_quality_preset",
             "list_game_rumble_mode",
