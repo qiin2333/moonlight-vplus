@@ -1,5 +1,7 @@
 package com.limelight.binding.video
 
+import com.limelight.gamemenu.BitrateCardController
+import com.limelight.nvstream.http.AdaptiveBitrateService
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -33,6 +35,19 @@ class DolbyVisionConfigTest {
         assertEquals(10, level(3840, 2160, 61))
         assertEquals(11, level(4096, 1080, 60))
         assertEquals(13, level(7680, 4320, 120))
+    }
+
+    @Test
+    fun reservesHeadroomForManualChangesAndAbrWithoutRestartingTheDecoder() {
+        val manualMax = BitrateCardController.progressToBitrateKbps(BitrateCardController.MAX_PROGRESS)
+        val ceiling = AdaptiveBitrateService.sessionCeilingKbps(20_000, manualMax)
+        assertEquals(240_000, ceiling)
+        assertEquals(10, level(1920, 1080, 60, ceiling))
+
+        val higherBaseline = AdaptiveBitrateService.sessionCeilingKbps(300_000, manualMax)
+        assertEquals(360_000, higherBaseline)
+        assertEquals(12, level(1920, 1080, 60, higherBaseline))
+        assertEquals(800_000, AdaptiveBitrateService.sessionCeilingKbps(800_000, manualMax))
     }
 
     @Test
