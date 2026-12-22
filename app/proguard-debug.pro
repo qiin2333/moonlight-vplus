@@ -178,13 +178,20 @@
     public void stop();
     public void cleanup();
     private android.media.MediaCodec videoDecoder;
-    private java.util.concurrent.atomic.AtomicInteger codecRecoveryType;
+    private com.limelight.binding.video.MediaCodecDecoderRenderer$CodecGeneration codecGeneration;
+    private android.os.HandlerThread codecCallbackThread;
     private com.limelight.binding.video.FramePacingController framePacingController;
     private static final int CR_RECOVERY_TYPE_NONE;
     private static final int CR_RECOVERY_TYPE_RESET;
     private static final int CR_FLAG_INPUT_THREAD;
-    private boolean requestCodecRecovery(java.util.concurrent.atomic.AtomicInteger, int);
-    private boolean doCodecRecoveryIfRequired(int, java.util.concurrent.atomic.AtomicInteger);
+    private boolean requestCodecRecovery(com.limelight.binding.video.MediaCodecDecoderRenderer$CodecGeneration, int);
+    private boolean doCodecRecoveryIfRequired(int, com.limelight.binding.video.MediaCodecDecoderRenderer$CodecGeneration);
+    private boolean fetchNextInputBuffer(com.limelight.binding.video.MediaCodecDecoderRenderer$CodecGeneration);
+}
+-keep class com.limelight.binding.video.MediaCodecDecoderRenderer$CodecGeneration {
+    private java.util.concurrent.atomic.AtomicInteger recoveryType;
+    private java.util.concurrent.ArrayBlockingQueue availableInputBuffers;
+    private java.nio.ByteBuffer nextInputBuffer;
 }
 -keep class com.limelight.binding.video.FramePacingController {
     public void prepareForStop();
