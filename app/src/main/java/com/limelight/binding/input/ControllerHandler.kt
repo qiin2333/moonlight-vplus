@@ -1621,8 +1621,9 @@ class ControllerHandler(
             return true
         }
 
-        // Classify this device as a remote by name if it has no joystick axes
-        if (!hasJoystickAxes(dev) && devName.lowercase().contains("remote")) {
+        // The Hisense DRF6C6A calls its gamepad-capable HID interface "Keyboard".
+        val isHisenseRemote = dev.vendorId == 0x109b && dev.productId == 0x3831
+        if (!hasJoystickAxes(dev) && (isHisenseRemote || devName.contains("remote", ignoreCase = true))) {
             return true
         }
 

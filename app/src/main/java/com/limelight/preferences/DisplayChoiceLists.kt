@@ -6,6 +6,7 @@ import android.hardware.display.DisplayManager
 import android.os.Build
 import android.util.DisplayMetrics
 import android.view.Display
+import com.limelight.binding.video.TvStreamFrameRateLimit
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -106,6 +107,17 @@ internal object DisplayChoiceLists {
             .distinct()
             .sorted()
             .map(Int::toString)
+    }
+
+    fun streamFrameRateLimit(resolution: String, nativeSize: Pair<Int, Int>?, hostResolutionScale: Int): Int? {
+        val size = if (resolution == PreferenceConfiguration.RES_NATIVE) {
+            nativeSize
+        } else {
+            ResolutionValidator.parseResolution(resolution)?.let { it.width to it.height }
+        }
+        return TvStreamFrameRateLimit.maxFps(
+            size?.first ?: 0, size?.second ?: 0, hostResolutionScale = hostResolutionScale
+        )
     }
 
     /** 自动推荐码率以最终输出面积计算；不会改动运行中的 ABR 策略。 */

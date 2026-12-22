@@ -379,7 +379,16 @@ internal class BitrateCardController(
 
     fun stageResolution(value: String) {
         if (draft.resolution == value || state.resolutions.none { it.value == value && it.enabled }) return
-        draft = draft.copy(resolution = value)
+        val maxFps = DisplayChoiceLists.streamFrameRateLimit(
+            value, cachedNativeSize, game.prefConfig.resolutionScale
+        )
+        val fps = draft.frameRate.toInt()
+        draft = if (maxFps != null && fps > maxFps) {
+            showBitrateToast(game.getString(R.string.display_frame_rate_limited, maxFps))
+            draft.copy(resolution = value, frameRate = maxFps.toString())
+        } else {
+            draft.copy(resolution = value)
+        }
         emitState()
     }
 
@@ -719,6 +728,9 @@ internal class BitrateCardController(
 
     private fun frameRateChoices(selected: String): List<DisplayChoice> {
         val limits = displayChoiceLimits()
+        val maxFps = DisplayChoiceLists.streamFrameRateLimit(
+            draft.resolution, cachedNativeSize, game.prefConfig.resolutionScale
+        )
         val frameRates = DisplayChoiceLists.frameRateValues(
             game.resources.getStringArray(R.array.fps_values).toList(),
             limits.maxRefreshRate,
@@ -726,6 +738,7 @@ internal class BitrateCardController(
         )
         return frameRates.map { value ->
             val emphasized = limits.exceedsRefreshRate(value)
+            val supported = maxFps == null || value.toInt() <= maxFps
             DisplayChoice(
                 value = value,
                 label = if (emphasized) {
@@ -734,7 +747,10 @@ internal class BitrateCardController(
                     value
                 },
                 selected = value == selected,
-                subLabel = game.getString(R.string.fps_suffix_fps),
+                enabled = supported,
+                subLabel = game.getString(
+                    if (supported) R.string.fps_suffix_fps else R.string.display_choice_unavailable
+                ),
                 emphasized = emphasized
             )
         }

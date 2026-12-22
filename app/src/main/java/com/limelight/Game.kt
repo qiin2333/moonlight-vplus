@@ -51,6 +51,7 @@ import com.limelight.gamemenu.BitrateCardController
 import com.limelight.binding.video.MediaCodecHelper
 import com.limelight.binding.video.PerfOverlayListener
 import com.limelight.binding.video.PerformanceInfo
+import com.limelight.binding.video.TvStreamFrameRateLimit
 import com.limelight.nvstream.NvConnection
 import com.limelight.nvstream.StreamConfiguration
 import com.limelight.nvstream.Ds5HapticsPcmFrame
@@ -1162,6 +1163,14 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                 prefConfig.width = if (prefConfig.reverseResolution) height else width
                 prefConfig.height = if (prefConfig.reverseResolution) width else height
             }
+        }
+        val maxFps = TvStreamFrameRateLimit.maxFps(
+            prefConfig.width, prefConfig.height, hostResolutionScale = prefConfig.resolutionScale
+        )
+        if (maxFps != null && prefConfig.fps > maxFps) {
+            LimeLog.info("Limiting ${prefConfig.width}x${prefConfig.height} stream from ${prefConfig.fps} to $maxFps FPS")
+            prefConfig.fps = maxFps
+            Toast.makeText(this, getString(R.string.display_frame_rate_limited, maxFps), Toast.LENGTH_LONG).show()
         }
         val streamConfigResult = buildStreamConfiguration(
             host, port, httpsPort, uniqueId, pairName, pcUseVdd, serverCert, displayName, meteredNetwork

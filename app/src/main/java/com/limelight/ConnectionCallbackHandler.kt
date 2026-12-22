@@ -161,7 +161,7 @@ class ConnectionCallbackHandler(private val game: Game) {
                 MoonBridge.CONN_STATUS_POOR -> if (game.connected && !game.prefConfig.disableWarnings) {
                     game.notificationOverlayManager.show()
                 }
-                MoonBridge.CONN_STATUS_OKAY -> game.notificationOverlayManager.reset()
+                MoonBridge.CONN_STATUS_OKAY -> game.notificationOverlayManager.onConnectionRecovered()
             }
         }
     }

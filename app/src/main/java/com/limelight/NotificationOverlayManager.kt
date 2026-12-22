@@ -10,6 +10,7 @@ class NotificationOverlayManager(
 ) {
     private var poor = false
     private var hidden = false
+    private var warningShown = false
     private val lampPadding = content.paddingStart
     private val expandedPadding = (8 * indicator.resources.displayMetrics.density).roundToInt()
     private val collapse = Runnable { setExpanded(false) }
@@ -24,16 +25,26 @@ class NotificationOverlayManager(
         if (poor) return
         poor = true
         if (hidden) return
-        setExpanded(true)
         indicator.visibility = View.VISIBLE
-        indicator.postDelayed(collapse, 5_000L)
+        if (!warningShown) {
+            warningShown = true
+            setExpanded(true)
+            indicator.postDelayed(collapse, 5_000L)
+        } else {
+            setExpanded(false)
+        }
     }
 
-    fun reset() {
+    fun onConnectionRecovered() {
         poor = false
         indicator.removeCallbacks(collapse)
         setExpanded(false)
         indicator.visibility = View.GONE
+    }
+
+    fun reset() {
+        warningShown = false
+        onConnectionRecovered()
     }
 
     fun setHiding(value: Boolean) {

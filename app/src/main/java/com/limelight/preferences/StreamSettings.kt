@@ -1449,6 +1449,12 @@ class StreamSettings : ThemedAppCompatActivity() {
             val pref = findPreference<DisplayChoicePreference>(PreferenceConfiguration.FPS_PREF_STRING)!!
             val limits = displayLimits()
             val saved = savedSelection(pref, PreferenceConfiguration.DEFAULT_FPS)
+            val resolution = pref.sharedPreferences?.getString(PreferenceConfiguration.RESOLUTION_PREF_STRING, null)
+                ?: PreferenceConfiguration.DEFAULT_RESOLUTION
+            val maxFps = DisplayChoiceLists.streamFrameRateLimit(
+                resolution, DisplayChoiceLists.nativeSize(requireActivity(), getTargetDisplay()),
+                pref.sharedPreferences?.getInt(PreferenceConfiguration.HOST_SCALE_PREF_STRING, 100) ?: 100
+            )
             val choiceValues = DisplayChoiceLists.frameRateValues(
                 resources.getStringArray(R.array.fps_values).toList(),
                 limits.maxRefreshRate,
@@ -1462,7 +1468,8 @@ class StreamSettings : ThemedAppCompatActivity() {
                     } else label
                 },
                 choiceValues,
-                saved
+                saved,
+                enabledValues = choiceValues.filter { maxFps == null || it.toInt() <= maxFps }.toSet()
             )
             pref.setAction(getString(R.string.display_custom_frame_rate_action))
         }
@@ -1507,10 +1514,13 @@ class StreamSettings : ThemedAppCompatActivity() {
             initialActionId: Int? = null,
             openedWithHardwareFocus: Boolean = listView?.isInTouchMode == false
         ) {
+            val displayPref = pref as? DisplayChoicePreference
+            if (displayPref != null && pref.key == PreferenceConfiguration.FPS_PREF_STRING) {
+                replaceSavedFrameRateEntries()
+            }
             val entries = pref.entries ?: return
             val values = pref.entryValues?.map(CharSequence::toString) ?: return
             if (entries.size != values.size) return
-            val displayPref = pref as? DisplayChoicePreference
             val screenDescriptions = if (pref.key == SCREEN_COMBINATION_MODE_PREF_KEY) {
                 resources.getStringArray(R.array.screen_combination_mode_descriptions)
             } else null
@@ -1564,6 +1574,7 @@ class StreamSettings : ThemedAppCompatActivity() {
                                             pref.key == PreferenceConfiguration.RESOLUTION_PREF_STRING) {
                                             // Retire an unsaved current value as soon as another size is selected.
                                             replaceSavedResolutionEntries()
+                                            replaceSavedFrameRateEntries()
                                             visibilityController.refreshSearch()
                                             refreshSearchPresentation()
                                         }
