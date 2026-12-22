@@ -1,0 +1,69 @@
+name: Hisense review package
+
+on:
+  push:
+    branches:
+      - codex/hisense-review-20261222
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      AUDIO_HAPTICS_SDK_REF: b3f97c3bb7500ea7b1985aea568e5c7b40308d3b
+      AUDIO_HAPTICS_SDK_DIR: ${{ github.workspace }}/.deps/moonlight-audio-haptics
+      VERSION_NAME: 12.18.19-rc.4-hisense.1
+      VERSION_CODE: '121531028'
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-android-check
+        with:
+          audio-sdk-ref: ${{ env.AUDIO_HAPTICS_SDK_REF }}
+          cache-scope: release-validation
+
+      - name: Stage pinned EasyTier
+        run: python3 .github/release/strict_easytier.py stage "$RUNNER_TEMP/strict-easytier" "$GITHUB_ENV"
+
+      - name: Build and validate the unsigned channel APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew :app:assembleJuhaokanRelease --no-configuration-cache --stacktrace
+          apk=app/build/outputs/apk/juhaokan/release/app-juhaokan-release-unsigned.apk
+          bash scripts/ci/check-store-apk.sh --minified "$apk"
+
+      - name: Sign, verify, and encrypt the review package
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          signing_dir=$(mktemp -d)
+          trap 'rm -rf "$signing_dir"' EXIT
+          : "${KEYSTORE_BASE64:?}" "${KEYSTORE_PASSWORD:?}" "${KEY_ALIAS:?}" "${KEY_PASSWORD:?}"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$signing_dir/release.jks"
+          unsigned=app/build/outputs/apk/juhaokan/release/app-juhaokan-release-unsigned.apk
+          signed="$signing_dir/Moonlight-VPlus-$VERSION_NAME.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign             --ks "$signing_dir/release.jks" --ks-key-alias "$KEY_ALIAS"             --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD             --out "$signed" "$unsigned"
+          unset KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD
+          rm -f "$signing_dir/release.jks"
+          python3 .github/release/verify-release-apk.py "$signed" "$VERSION_NAME" "$VERSION_CODE"
+          openssl cms -encrypt -binary -aes-256-gcm -in "$signed" -outform DER             -out "$RUNNER_TEMP/hisense-review.apk.cms" .github/release/hisense-delivery-recipient.pem
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hisense-review-encrypted
+          path: ${{ runner.temp }}/hisense-review.apk.cms
+          if-no-files-found: error
+          retention-days: 2
