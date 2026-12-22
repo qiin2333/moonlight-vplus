@@ -1,5 +1,7 @@
 package com.limelight.binding.video
 
+import com.limelight.nvstream.http.AdaptiveBitrateService
+
 internal object DolbyVisionConfig {
     private data class Level(
         val id: Int,
@@ -27,12 +29,21 @@ internal object DolbyVisionConfig {
     )
 
     /** Return null to try the existing signaling modes without dvcC if no level fits. */
-    fun build(width: Int, height: Int, fps: Int, bitrateKbps: Int, hlg: Boolean): ByteArray? {
+    fun build(
+        width: Int,
+        height: Int,
+        fps: Int,
+        bitrateKbps: Int,
+        hlg: Boolean,
+        abrMode: String? = null,
+    ): ByteArray? {
         if (width <= 0 || height <= 0 || fps <= 0) return null
+        val maxBitrateKbps = abrMode?.let { AdaptiveBitrateService.bitrateRange(bitrateKbps, it).last }
+            ?: bitrateKbps
         val pixelsPerFrame = width.toLong() * height
         val level = levels.firstOrNull {
             width <= it.maxWidth && pixelsPerFrame <= it.maxPixelsPerSecond / fps &&
-                bitrateKbps <= it.highTierKbps
+                maxBitrateKbps <= it.highTierKbps
         } ?: return null
 
         // DOVIDecoderConfigurationRecord v1.0, with zero-filled reserved bytes.

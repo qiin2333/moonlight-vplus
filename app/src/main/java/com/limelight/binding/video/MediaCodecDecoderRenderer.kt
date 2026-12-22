@@ -36,7 +36,6 @@ import java.util.concurrent.atomic.AtomicInteger
 class MediaCodecDecoderRenderer(
     activity: Activity,
     private val prefs: PreferenceConfiguration,
-    private val sessionBitrateCeilingKbps: Int,
     private val crashListener: CrashListener,
     private val consecutiveCrashCount: Int,
     meteredData: Boolean,
@@ -1461,8 +1460,9 @@ class MediaCodecDecoderRenderer(
             width = configuration.width,
             height = configuration.height,
             fps = if (refreshRate > 0) refreshRate else prefs.fps,
-            // Live bitrate changes do not reconfigure the Dolby Vision decoder.
-            bitrateKbps = sessionBitrateCeilingKbps,
+            bitrateKbps = prefs.bitrate,
+            // Manual changes take effect in dvcC the next time we build the decoder.
+            abrMode = prefs.abrMode.takeIf { prefs.enableAdaptiveBitrate },
             hlg = MoonBridge.getNegotiatedDynamicHdrFormat() == MoonBridge.NEGOTIATED_DYNAMIC_HDR_DOLBY_VISION_PROFILE_84,
         )
         val attempts = buildList<Pair<String, (MediaFormat) -> Unit>> {

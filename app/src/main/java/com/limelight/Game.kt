@@ -1387,10 +1387,6 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             var rendererForFailure: MediaCodecDecoderRenderer? = null
             val newRenderer = MediaCodecDecoderRenderer(
                 this, prefConfig,
-                AdaptiveBitrateService.sessionCeilingKbps(
-                    prefConfig.bitrate,
-                    BitrateCardController.progressToBitrateKbps(BitrateCardController.MAX_PROGRESS),
-                ),
                 {
                     if (decoderRenderer === rendererForFailure) {
                         onActiveRendererFailure()

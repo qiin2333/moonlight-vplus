@@ -1,7 +1,5 @@
 package com.limelight.binding.video
 
-import com.limelight.gamemenu.BitrateCardController
-import com.limelight.nvstream.http.AdaptiveBitrateService
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -20,9 +18,26 @@ class DolbyVisionConfigTest {
         )
     }
 
-    private fun level(width: Int, height: Int, fps: Int, kbps: Int = 20_000): Int {
-        val record = requireNotNull(DolbyVisionConfig.build(width, height, fps, kbps, hlg = false))
+    private fun level(width: Int, height: Int, fps: Int, kbps: Int = 20_000, mode: String? = null): Int {
+        val record = requireNotNull(DolbyVisionConfig.build(width, height, fps, kbps, hlg = false, abrMode = mode))
         return (record[3].toInt() and 0xff) shr 3
+    }
+
+    @Test
+    fun usesConfiguredBitrateOnEachBuildWithoutReservingTheMenuMaximum() {
+        assertEquals(5, level(1920, 1080, 60, 20_000))
+        assertEquals(6, level(1920, 1080, 60, 80_000))
+    }
+
+    @Test
+    fun reservesOnlyTheSelectedAbrModesUpperBound() {
+        // At 70 Mbps the three upper bounds are 84, 105 and 140 Mbps.
+        assertEquals(5, level(1920, 1080, 60, 70_000))
+        assertEquals(6, level(1920, 1080, 60, 70_000, "lowLatency"))
+        assertEquals(6, level(1920, 1080, 60, 70_000, "quality"))
+        assertEquals(10, level(1920, 1080, 60, 70_000, "balanced"))
+        assertEquals(5, level(1920, 1080, 60, 50_000, "lowLatency"))
+        assertEquals(6, level(1920, 1080, 60, 50_000, "quality"))
     }
 
     @Test
@@ -35,19 +50,6 @@ class DolbyVisionConfigTest {
         assertEquals(10, level(3840, 2160, 61))
         assertEquals(11, level(4096, 1080, 60))
         assertEquals(13, level(7680, 4320, 120))
-    }
-
-    @Test
-    fun reservesHeadroomForManualChangesAndAbrWithoutRestartingTheDecoder() {
-        val manualMax = BitrateCardController.progressToBitrateKbps(BitrateCardController.MAX_PROGRESS)
-        val ceiling = AdaptiveBitrateService.sessionCeilingKbps(20_000, manualMax)
-        assertEquals(240_000, ceiling)
-        assertEquals(10, level(1920, 1080, 60, ceiling))
-
-        val higherBaseline = AdaptiveBitrateService.sessionCeilingKbps(300_000, manualMax)
-        assertEquals(360_000, higherBaseline)
-        assertEquals(12, level(1920, 1080, 60, higherBaseline))
-        assertEquals(800_000, AdaptiveBitrateService.sessionCeilingKbps(800_000, manualMax))
     }
 
     @Test

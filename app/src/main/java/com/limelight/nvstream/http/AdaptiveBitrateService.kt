@@ -303,17 +303,6 @@ class AdaptiveBitrateService(
         const val MODE_BALANCED = "balanced"
         const val MODE_LOW_LATENCY = "lowLatency"
 
-        // Manual changes reset the ABR baseline and modes can change during playback.
-        internal fun sessionCeilingKbps(initialKbps: Int, manualMaxKbps: Int): Int {
-            val baseline = maxOf(initialKbps, manualMaxKbps)
-            return maxOf(
-                baseline,
-                bitrateRange(baseline, MODE_QUALITY).last,
-                bitrateRange(baseline, MODE_BALANCED).last,
-                bitrateRange(baseline, MODE_LOW_LATENCY).last,
-            )
-        }
-
         /** Preset bounds must remain valid and contain the selected starting bitrate. */
         fun bitrateRange(initialBitrate: Int, mode: String): IntRange {
             val baseline = initialBitrate.coerceIn(500, 800_000)
