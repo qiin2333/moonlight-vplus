@@ -1611,7 +1611,6 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     // Computer Manager Methods
 
     private fun startComputerUpdates() {
-        if (manualPairing != null) return
         val binder = managerBinder ?: return
         if (inForeground) {
             pendingAppListRouteFailure?.let {
@@ -1619,6 +1618,8 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 recoverInitialAppListRoute(binder, it)
             }
         }
+        // Pairing pauses polling, but AppView route recovery is independent of it.
+        if (manualPairing != null) return
         if (inForeground && LanDirectRuntime.isFeatureEnabled()) {
             directPreflight.start(binder)
         }
@@ -2566,6 +2567,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
 
             if (isNotPaired) {
                 showToast(getString(R.string.scut_not_paired))
+                startComputerUpdates()
             } else {
                 openAppList(target, newlyPaired, showHiddenGames)
             }
