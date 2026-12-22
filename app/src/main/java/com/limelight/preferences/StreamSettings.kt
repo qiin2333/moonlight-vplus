@@ -89,7 +89,6 @@ import com.limelight.utils.AppTheme
 import com.limelight.LimeLog
 import com.limelight.BuildConfig
 import com.limelight.PcView
-import com.limelight.BuildConfig
 import com.limelight.R
 import com.limelight.distribution.DistributionChannel
 import com.limelight.nvstream.http.AdaptiveBitrateService
