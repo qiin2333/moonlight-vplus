@@ -589,10 +589,12 @@ class FloatBallManager constructor(
                 if (!isDragging && (abs(moveX) > touchSlop || abs(moveY) > touchSlop)) {
                     isDragging = true
                     if (isHalfShown) {
-                        // Reveal where the finger grabbed the ball and keep it under the finger.
+                        // Reveal the ball where it rests. The drag origin becomes that restored
+                        // position, so the movement that crossed the slop is applied as well and a
+                        // cancelled or flung drag returns to it.
                         restoreFullShowPosition()
-                        originalX = layoutParams.x - moveX
-                        originalY = layoutParams.y - moveY
+                        originalX = layoutParams.x.toFloat()
+                        originalY = layoutParams.y.toFloat()
                     }
                 }
                 if (isDragging) {
