@@ -516,6 +516,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         directPreflight.stop()
         super.onDestroy()
 
+        manualPairing?.cancel()
         uiScope.cancel()
         easyTierController?.onDestroy()
         if (managerBinder != null) {
@@ -2189,7 +2190,15 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
 
     private class ManualPairing(val hostId: String) {
         var pin: String? = null
+        var http: NvHTTP? = null
         var dialog: Dialog? = null
+        var cancelled = false
+            private set
+
+        fun cancel() {
+            cancelled = true
+            http?.cancelPairing()
+        }
     }
 
     private var manualPairing: ManualPairing? = null
@@ -2205,16 +2214,16 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     }
 
     private fun showPairingPin(attempt: ManualPairing) {
-        if (!inForeground || attempt.dialog?.isShowing() == true) return
+        if (!inForeground || attempt.cancelled || attempt.dialog?.isShowing() == true) return
         val pin = attempt.pin
         if (pin == null) {
             showToast(getString(R.string.pair_already_in_progress))
             return
         }
-        attempt.dialog = Dialog.displayDialog(
+        attempt.dialog = Dialog.displayCancellableDialog(
             this, getString(R.string.pair_pairing_title),
             getString(R.string.pair_pairing_msg) + " " + pin + "\n\n" + getString(R.string.pair_pairing_help),
-            false
+            onCancel = attempt::cancel
         )
     }
 
@@ -2258,6 +2267,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
 
                     val pinStr = PairingManager.generatePinString()
                     withContext(Dispatchers.Main) {
+                        attempt.http = httpConn
                         attempt.pin = pinStr
                         showPairingPin(attempt)
                     }
@@ -2307,10 +2317,10 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             }
 
             if (!inForeground || isFinishing || isDestroyed) return@launch
-            if (message != null) {
+            if (message != null && !attempt.cancelled) {
                 showToast(message)
             }
-            if (success) {
+            if (success && !attempt.cancelled) {
                 openVerifiedAppList(computer, newlyPaired = true, showHiddenGames = false)
             } else {
                 startComputerUpdates()

@@ -49,6 +49,7 @@ import com.limelight.nvstream.ConnectionContext
 import com.limelight.nvstream.http.PairingManager.PairState
 import com.limelight.nvstream.jni.MoonBridge
 
+import okhttp3.Call
 import okhttp3.ConnectionPool
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -94,6 +95,8 @@ class NvHTTP(
     private lateinit var httpClientLongConnectTimeout: OkHttpClient
     private lateinit var httpClientLongConnectNoReadTimeout: OkHttpClient
     private lateinit var httpClientShortConnectTimeout: OkHttpClient
+    private val activePairingCall = AtomicReference<Call?>()
+    @Volatile private var pairingCancelled = false
     private val activeNetworkProbeCall = AtomicReference<okhttp3.Call?>()
 
     private lateinit var defaultTrustManager: X509TrustManager
@@ -358,11 +361,16 @@ class NvHTTP(
         client: OkHttpClient,
         request: Request,
         deadline: HttpRequestDeadline? = null,
-        followRedirects: Boolean = true
+        followRedirects: Boolean = true,
+        trackPairing: Boolean = false
     ): Response {
         fun executeWith(current: OkHttpClient): Response {
             val requestClient = if (followRedirects) current else current.newBuilder().followRedirects(false).build()
             val call = requestClient.newCall(request)
+            if (trackPairing) {
+                activePairingCall.set(call)
+                if (pairingCancelled) call.cancel()
+            }
             return deadline?.execute(call) ?: call.execute()
         }
 
@@ -565,12 +573,13 @@ class NvHTTP(
         path: String,
         query: String? = null,
         displayName: String? = null,
-        deadline: HttpRequestDeadline? = null
+        deadline: HttpRequestDeadline? = null,
+        trackPairing: Boolean = false
     ): ResponseBody {
         val completeUrl = getCompleteUrl(baseUrl, path, query, displayName)
         val request = Request.Builder().url(completeUrl).get().build()
         val pinnedRoute = serverCert != null && baseUrl.isHttps && (path == "serverinfo" || path == "applist")
-        val response = executeRequest(client, request, deadline, followRedirects = !pinnedRoute)
+        val response = executeRequest(client, request, deadline, followRedirects = !pinnedRoute, trackPairing = trackPairing)
         val body = response.body
 
         if (response.isSuccessful) {
@@ -593,10 +602,11 @@ class NvHTTP(
         path: String,
         query: String? = null,
         displayName: String? = null,
-        deadline: HttpRequestDeadline? = null
+        deadline: HttpRequestDeadline? = null,
+        trackPairing: Boolean = false
     ): String {
         try {
-            val respString = openHttpConnection(client, baseUrl, path, query, displayName, deadline).use { it.string() }
+            val respString = openHttpConnection(client, baseUrl, path, query, displayName, deadline, trackPairing).use { it.string() }
 
             if (verbose && path != "serverinfo") {
                 LimeLog.info("${getCompleteUrl(baseUrl, path, query, displayName)} -> $respString")
@@ -751,7 +761,7 @@ class NvHTTP(
     internal fun executePairingCommand(additionalArguments: String, enableReadTimeout: Boolean): String {
         return openHttpConnectionToString(
             if (enableReadTimeout) httpClientLongConnectTimeout else httpClientLongConnectNoReadTimeout,
-            baseUrlHttp, "pair", "devicename=roth&updateState=1&$additionalArguments"
+            baseUrlHttp, "pair", "devicename=roth&updateState=1&$additionalArguments", trackPairing = true
         )
     }
 
@@ -759,8 +769,14 @@ class NvHTTP(
     internal fun executePairingChallenge(): String {
         return openHttpConnectionToString(
             httpClientLongConnectTimeout, getHttpsUrl(true),
-            "pair", "devicename=roth&updateState=1&phrase=pairchallenge"
+            "pair", "devicename=roth&updateState=1&phrase=pairchallenge", trackPairing = true
         )
+    }
+
+    /** Permanently cancels pairing on this attempt's HTTP client. */
+    internal fun cancelPairing() {
+        pairingCancelled = true
+        activePairingCall.get()?.cancel()
     }
 
     @Throws(IOException::class, InterruptedException::class)
