@@ -166,6 +166,34 @@
 }
 -keep class com.limelight.preferences.PreferenceConfiguration$PerfOverlayOrientation { *; }
 
+# CodecRecoveryStopTest creates the Android renderer and injects recovery requests across APKs.
+-keep class com.limelight.binding.video.MediaCodecDecoderRenderer {
+    public <init>(...);
+    public void setRenderTarget(android.view.SurfaceHolder);
+    public int setup(int, int, int, int);
+    public void start();
+    public void prepareForStop();
+    public void stop();
+    public void cleanup();
+    private java.util.concurrent.atomic.AtomicInteger codecRecoveryType;
+    private com.limelight.binding.video.FramePacingController framePacingController;
+    private static final int CR_RECOVERY_TYPE_RESET;
+    private static final int CR_FLAG_INPUT_THREAD;
+    private boolean doCodecRecoveryIfRequired(int);
+}
+-keep class com.limelight.binding.video.FramePacingController {
+    public void prepareForStop();
+    public void joinThreads();
+}
+-keep class com.limelight.binding.video.CrashListener { *; }
+-keep class com.limelight.binding.video.PerfOverlayListener { *; }
+-keepclassmembers class com.limelight.binding.video.MediaCodecHelper {
+    public static void initialize(android.content.Context, java.lang.String);
+}
+-keepclassmembers class com.limelight.preferences.PreferenceConfiguration {
+    public void setFramePacing(int);
+}
+
 # Feature-page navigation is exercised by instrumentation after R8.
 -keep class com.limelight.preferences.StreamSettings$SettingsFragment {
     public <init>();

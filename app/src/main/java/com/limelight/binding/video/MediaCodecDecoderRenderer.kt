@@ -1813,17 +1813,16 @@ class MediaCodecDecoderRenderer(
 
     // All threads that interact with the MediaCodec instance must call this function regularly!
     private fun doCodecRecoveryIfRequired(quiescenceFlag: Int): Boolean {
-        // NB: We cannot check 'stopping' here because we could end up bailing in a partially
-        // quiesced state that will cause the quiesced threads to never wake up.
-        if (codecRecoveryType.get() == CR_RECOVERY_TYPE_NONE) {
-            // Common case
-            return false
-        }
+        if (stopping || codecRecoveryType.get() == CR_RECOVERY_TYPE_NONE) return false
 
         var recoveryFailure: RendererException? = null
 
         // We need some sort of recovery, so quiesce all threads before starting that
         synchronized(codecRecoveryMonitor) {
+            // Stop or recovery may have completed while this thread waited for the monitor.
+            if (stopping) return false
+            if (codecRecoveryType.get() == CR_RECOVERY_TYPE_NONE) return true
+
             if (!framePacingController.hasActiveTimingThread()) {
                 // If we have no frame pacing thread, mark it as quiesced right now.
                 codecRecoveryThreadQuiescedFlags = codecRecoveryThreadQuiescedFlags or CR_FLAG_CHOREOGRAPHER
@@ -1982,7 +1981,7 @@ class MediaCodecDecoderRenderer(
             } else {
                 // If we haven't quiesced all threads yet, wait to be signalled after recovery.
                 // The final thread to be quiesced will handle the codec recovery.
-                while (codecRecoveryType.get() != CR_RECOVERY_TYPE_NONE) {
+                while (!stopping && codecRecoveryType.get() != CR_RECOVERY_TYPE_NONE) {
                     try {
                         LimeLog.info("Waiting to quiesce decoder threads: $codecRecoveryThreadQuiescedFlags")
                         (codecRecoveryMonitor as Object).wait(1000)
@@ -2445,6 +2444,13 @@ class MediaCodecDecoderRenderer(
         // Let the decoding code know to ignore codec exceptions now
         stopping = true
 
+        // Release waiters before stopping the timing thread that participates in recovery.
+        synchronized(codecRecoveryMonitor) {
+            codecRecoveryType.set(CR_RECOVERY_TYPE_NONE)
+            codecRecoveryThreadQuiescedFlags = 0
+            (codecRecoveryMonitor as Object).notifyAll()
+        }
+
         // Clear timestamp tracking map
         clearTimestampTracking()
 
@@ -2453,12 +2459,6 @@ class MediaCodecDecoderRenderer(
 
         // Stop frame pacing threads (Choreographer, PreciseSync)
         framePacingController.prepareForStop()
-
-        // Stop any active codec recovery operations
-        synchronized(codecRecoveryMonitor) {
-            codecRecoveryType.set(CR_RECOVERY_TYPE_NONE)
-            (codecRecoveryMonitor as Object).notifyAll()
-        }
     }
 
     override fun stop() {
