@@ -3,6 +3,7 @@ package com.limelight.binding.video
 import android.app.Activity
 import android.media.MediaCodec
 import android.os.Build
+import android.os.HandlerThread
 import android.os.SystemClock
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -16,9 +17,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
@@ -40,7 +43,7 @@ class CodecRecoveryStopTest {
                 // or on the order in which Android dispatches its callbacks.
                 recovery.retireTimingThread()
                 assertTrue("Failed to request a reset for the running decoder", recovery.publishReset())
-                val waiter = RecoveryWorker(recovery)
+                val waiter = RecoveryWorker(recovery::runOnInputThread)
                 assertTrue("Input worker never reached the recovery wait", waiter.awaitWaiting())
 
                 renderer.prepareForStop()
@@ -49,7 +52,7 @@ class CodecRecoveryStopTest {
                 assertFalse("A stopped renderer cannot queue a reset", recovery.publishReset())
                 assertFalse(
                     "A late recovery attempt must not quiesce a stopped renderer",
-                    RecoveryWorker(recovery).result(),
+                    RecoveryWorker(recovery::runOnInputThread).result(),
                 )
             }
 
@@ -83,8 +86,41 @@ class CodecRecoveryStopTest {
                 assertFalse("The retired decoder cannot reset the replacement", retired.publishReset())
                 assertTrue("No old reset should remain pending after resume", resumed.hasNoRequest())
                 assertTrue("The replacement decoder can still request a reset", resumed.publishReset())
-                assertFalse("A retired worker cannot join the replacement's recovery", RecoveryWorker(retired).result())
+                assertFalse("A retired worker cannot join the replacement's recovery", RecoveryWorker(retired::runOnInputThread).result())
             }
+            assertNull("Unexpected codec crash", crash.get())
+        }
+    }
+
+    @Test
+    fun extremeResumeDoesNotShareInputQueuesWithRetiredDecoder() {
+        withRendererSurface { activity, holder ->
+            val crash = AtomicReference<Exception>()
+
+            withRunningRenderer(activity, holder, crash) { renderer ->
+                val retired = RecoveryFault(renderer)
+                // Stop feeding the old queue so its input poll stays in flight through resume.
+                retired.retireCallbackThread()
+                val oldInputs = retired.inputQueue()
+                oldInputs.clear()
+                val oldWorker = RecoveryWorker(retired::fetchInput)
+                assertTrue("Input worker never entered the old queue's poll", oldWorker.awaitWaiting())
+
+                renderer.setRenderTarget(null)
+                renderer.pauseProcessing()
+                renderer.setRenderTarget(holder)
+                renderer.resumeProcessing()
+
+                val current = RecoveryFault(renderer)
+                assertNotSame("Resume must use a fresh input queue", oldInputs, current.inputQueue())
+                assertTrue("Replacement decoder did not provide an input buffer", current.fetchInput())
+                val newBuffer = current.cachedInput()
+                assertTrue("Old input poll lost its test index", oldInputs.offer(0))
+                assertFalse("An old input poll must fail after resume", oldWorker.result())
+                assertSame("The retired worker changed the replacement input buffer", newBuffer, current.cachedInput())
+                assertNull("The retired worker cached a buffer after resume", retired.cachedInput())
+            }
+
             assertNull("Unexpected codec crash", crash.get())
         }
     }
@@ -148,15 +184,20 @@ class CodecRecoveryStopTest {
      */
     private class RecoveryFault(private val renderer: MediaCodecDecoderRenderer) {
         // Snapshot the same source that a codec worker would keep across a pause.
-        private val source = field("codecRecoveryType").get(renderer) as AtomicInteger
+        private val source = field("codecGeneration").get(renderer)!!
+        private val type = generationField("recoveryType").get(source) as AtomicInteger
         private val none = field("CR_RECOVERY_TYPE_NONE").getInt(null)
         private val reset = field("CR_RECOVERY_TYPE_RESET").getInt(null)
         private val input = field("CR_FLAG_INPUT_THREAD").getInt(null)
         private val request = renderer.javaClass.getDeclaredMethod(
-            "requestCodecRecovery", AtomicInteger::class.java, Int::class.javaPrimitiveType,
+            "requestCodecRecovery", source.javaClass, Int::class.javaPrimitiveType,
         ).apply { isAccessible = true }
         private val recover = renderer.javaClass.getDeclaredMethod(
-            "doCodecRecoveryIfRequired", Int::class.javaPrimitiveType, AtomicInteger::class.java,
+            "doCodecRecoveryIfRequired", Int::class.javaPrimitiveType, source.javaClass,
+        ).apply { isAccessible = true }
+
+        private val fetch = renderer.javaClass.getDeclaredMethod(
+            "fetchNextInputBuffer", source.javaClass,
         ).apply { isAccessible = true }
 
         fun retireTimingThread() {
@@ -165,21 +206,40 @@ class CodecRecoveryStopTest {
             pacing.joinThreads()
         }
 
+        fun retireCallbackThread() {
+            val callbackThread = field("codecCallbackThread").get(renderer) as HandlerThread
+            assertTrue(callbackThread.quitSafely())
+            callbackThread.join(TimeUnit.SECONDS.toMillis(TIMEOUT_SECONDS))
+            assertFalse(callbackThread.isAlive)
+        }
+
+        @Suppress("UNCHECKED_CAST")
+        fun inputQueue(): ArrayBlockingQueue<Int> =
+            generationField("availableInputBuffers").get(source) as ArrayBlockingQueue<Int>
+
+        fun fetchInput(): Boolean = fetch.invoke(renderer, source) as Boolean
+
+        fun cachedInput(): Any? = generationField("nextInputBuffer").get(source)
+
         fun currentDecoder(): MediaCodec = field("videoDecoder").get(renderer) as MediaCodec
 
         fun publishReset(): Boolean = request.invoke(renderer, source, reset) as Boolean
 
-        fun hasNoRequest(): Boolean = source.get() == none
+        fun hasNoRequest(): Boolean = type.get() == none
 
         fun runOnInputThread(): Boolean = recover.invoke(renderer, input, source) as Boolean
+
+        private fun generationField(name: String) = source.javaClass.getDeclaredField(name).apply {
+            isAccessible = true
+        }
 
         private fun field(name: String) = renderer.javaClass.getDeclaredField(name).apply {
             isAccessible = true
         }
     }
 
-    private class RecoveryWorker(fault: RecoveryFault) {
-        private val task = FutureTask(fault::runOnInputThread)
+    private class RecoveryWorker(action: () -> Boolean) {
+        private val task = FutureTask(action)
         private val thread = Thread(task, "Test codec input worker").apply {
             isDaemon = true
             start()

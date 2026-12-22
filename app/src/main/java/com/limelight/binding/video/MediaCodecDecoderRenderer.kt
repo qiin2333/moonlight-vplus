@@ -99,8 +99,6 @@ class MediaCodecDecoderRenderer(
     private var pyrowaveNegotiatedDynamicHdr = MoonBridge.NEGOTIATED_DYNAMIC_HDR_NONE
     private var hdrDataSpace = 0 // Configured DataSpace for HDR content, re-applied after format changes
 
-    private var nextInputBufferIndex = -1
-    private var nextInputBuffer: ByteBuffer? = null
     @Volatile
     private var requiredInputBufferSize = 0
 
@@ -240,10 +238,19 @@ class MediaCodecDecoderRenderer(
     private var isProcessingPaused = false
     private var needsIdrOnResume = false
 
-    // Each set of decoder workers captures its own request state. Extreme Resume replaces it
-    // before starting the new codec, so a retired worker cannot publish into the next decoder.
+    // Workers keep their generation across blocking calls. Extreme Resume starts a new
+    // generation, so a retired worker cannot consume or cache its input buffers.
+    private class CodecGeneration {
+        val recoveryType = AtomicInteger(CR_RECOVERY_TYPE_NONE)
+        val availableInputBuffers = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            ArrayBlockingQueue<Int>(ASYNC_INPUT_BUFFER_QUEUE_CAPACITY)
+        } else null
+        var nextInputBufferIndex = -1
+        var nextInputBuffer: ByteBuffer? = null
+    }
+
     @Volatile
-    private var codecRecoveryType = AtomicInteger(CR_RECOVERY_TYPE_NONE)
+    private var codecGeneration = CodecGeneration()
     private val codecRecoveryMonitor = Any()
     private var codecRecoveryThreadQuiescedFlags = 0
     private var codecRecoveryAttempts = 0
@@ -301,7 +308,6 @@ class MediaCodecDecoderRenderer(
 
     // Async codec mode (API 30+): eliminates polling overhead for input/output buffers
     private var asyncModeEnabled = false
-    private var availableInputBuffers: ArrayBlockingQueue<Int>? = null
     private var codecCallbackThread: HandlerThread? = null
     private var codecCallbackHandler: Handler? = null
 
@@ -662,7 +668,7 @@ class MediaCodecDecoderRenderer(
         }
     }
 
-    private fun newFramePacingController(recovery: AtomicInteger) =
+    private fun newFramePacingController(recovery: CodecGeneration) =
         FramePacingController(object : FramePacingController.Callbacks {
             override fun onFrameRendered() {
                 activeWindowVideoStats.totalFramesRendered++
@@ -682,7 +688,7 @@ class MediaCodecDecoderRenderer(
         //dumpDecoders()
 
         perfBoostManager = PerformanceBoostManager(activity)
-        framePacingController = newFramePacingController(codecRecoveryType)
+        framePacingController = newFramePacingController(codecGeneration)
 
         avcDecoder = findAvcDecoder()
         if (avcDecoder != null) {
@@ -873,17 +879,12 @@ class MediaCodecDecoderRenderer(
 
         // Extreme Resume does not join the retired worker on the UI thread.
         // Keep its queues, waits and recovery requests with the old decoder.
-        codecRecoveryType = AtomicInteger(CR_RECOVERY_TYPE_NONE)
-        framePacingController = newFramePacingController(codecRecoveryType)
+        codecGeneration = CodecGeneration()
+        framePacingController = newFramePacingController(codecGeneration)
         stopping = false
-
-        // 重置输入缓冲区索引，避免使用已释放解码器的旧索引
-        nextInputBufferIndex = -1
-        nextInputBuffer = null
 
         // 重新创建异步回调线程（如果需要）
         if (asyncModeEnabled && codecCallbackThread == null) {
-            availableInputBuffers = ArrayBlockingQueue(ASYNC_INPUT_BUFFER_QUEUE_CAPACITY)
             codecCallbackThread = HandlerThread("Video - Codec", Process.THREAD_PRIORITY_DISPLAY)
             codecCallbackThread!!.start()
             codecCallbackHandler = Handler(codecCallbackThread!!.looper)
@@ -1809,7 +1810,6 @@ class MediaCodecDecoderRenderer(
         // Async codec mode (API 30+)
         this.asyncModeEnabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
         if (asyncModeEnabled) {
-            availableInputBuffers = ArrayBlockingQueue(ASYNC_INPUT_BUFFER_QUEUE_CAPACITY)
             codecCallbackThread = HandlerThread("Video - Codec", Process.THREAD_PRIORITY_DISPLAY)
             codecCallbackThread!!.start()
             codecCallbackHandler = Handler(codecCallbackThread!!.looper)
@@ -1819,23 +1819,25 @@ class MediaCodecDecoderRenderer(
         return initializeDecoder(false)
     }
 
-    private fun isCodecRecoveryActive(recovery: AtomicInteger): Boolean =
-        !stopping && recovery === codecRecoveryType
+    private fun isCodecRecoveryActive(recovery: CodecGeneration): Boolean =
+        !stopping && recovery === codecGeneration
 
-    private fun requestCodecRecovery(recovery: AtomicInteger, type: Int): Boolean {
+    private fun requestCodecRecovery(recovery: CodecGeneration, type: Int): Boolean {
+        val recoveryType = recovery.recoveryType
         while (isCodecRecoveryActive(recovery)) {
-            val pending = recovery.get()
+            val pending = recoveryType.get()
             // Requests only promote existing work. STOPPED also defeats a CAS from a thread that
             // observed an active decoder just before prepareForStop() retired its request state.
             if (pending >= type) return false
-            if (recovery.compareAndSet(pending, type)) return true
+            if (recoveryType.compareAndSet(pending, type)) return true
         }
         return false
     }
 
     // All threads that interact with the MediaCodec instance must call this function regularly!
-    private fun doCodecRecoveryIfRequired(quiescenceFlag: Int, recovery: AtomicInteger): Boolean {
-        if (!isCodecRecoveryActive(recovery) || recovery.get() == CR_RECOVERY_TYPE_NONE) return false
+    private fun doCodecRecoveryIfRequired(quiescenceFlag: Int, recovery: CodecGeneration): Boolean {
+        val recoveryType = recovery.recoveryType
+        if (!isCodecRecoveryActive(recovery) || recoveryType.get() == CR_RECOVERY_TYPE_NONE) return false
 
         var recoveryFailure: RendererException? = null
 
@@ -1843,7 +1845,7 @@ class MediaCodecDecoderRenderer(
         synchronized(codecRecoveryMonitor) {
             // Stop or recovery may have completed while this thread waited for the monitor.
             if (!isCodecRecoveryActive(recovery)) return false
-            if (recovery.get() == CR_RECOVERY_TYPE_NONE) return true
+            if (recoveryType.get() == CR_RECOVERY_TYPE_NONE) return true
 
             if (!framePacingController.hasActiveTimingThread()) {
                 // If we have no frame pacing thread, mark it as quiesced right now.
@@ -1872,75 +1874,73 @@ class MediaCodecDecoderRenderer(
                     recoveryPasses++
 
                     // Input and output buffers are invalidated by stop() and reset().
-                    nextInputBuffer = null
-                    nextInputBufferIndex = -1
+                    recovery.nextInputBuffer = null
+                    recovery.nextInputBufferIndex = -1
                     framePacingController.clearBuffers()
-                    if (asyncModeEnabled && availableInputBuffers != null) {
-                        availableInputBuffers!!.clear()
-                    }
+                    recovery.availableInputBuffers?.clear()
 
                     // If we just need a flush, do so now with all threads quiesced.
-                    if (recovery.get() == CR_RECOVERY_TYPE_FLUSH) {
+                    if (recoveryType.get() == CR_RECOVERY_TYPE_FLUSH) {
                         LimeLog.warning("Flushing decoder")
                         try {
                             videoDecoder!!.flush()
                             if (asyncModeEnabled) {
                                 videoDecoder!!.start() // Resume async callbacks after flush
                             }
-                            recovery.set(CR_RECOVERY_TYPE_NONE)
+                            recoveryType.set(CR_RECOVERY_TYPE_NONE)
                         } catch (e: IllegalStateException) {
                             e.printStackTrace()
 
                             // Something went wrong during the restart, let's use a bigger hammer
                             // and try a reset instead.
-                            recovery.set(CR_RECOVERY_TYPE_RESTART)
+                            recoveryType.set(CR_RECOVERY_TYPE_RESTART)
                         }
                     }
 
                     // We don't count flushes as codec recovery attempts
-                    if (recovery.get() != CR_RECOVERY_TYPE_NONE) {
+                    if (recoveryType.get() != CR_RECOVERY_TYPE_NONE) {
                         codecRecoveryAttempts++
                         LimeLog.info("Codec recovery attempt: $codecRecoveryAttempts")
                     }
 
                     // For "recoverable" exceptions, we can just stop, reconfigure, and restart.
-                    if (!decoderConfigurationDirty && recovery.get() == CR_RECOVERY_TYPE_RESTART) {
+                    if (!decoderConfigurationDirty && recoveryType.get() == CR_RECOVERY_TYPE_RESTART) {
                         LimeLog.warning("Trying to restart decoder after CodecException")
                         try {
                             videoDecoder!!.stop()
                             setupAsyncCallback() // Re-set callback after stop() for reliable async mode
                             configureAndStartDecoder(configuredFormat!!)
-                            recovery.set(CR_RECOVERY_TYPE_NONE)
+                            recoveryType.set(CR_RECOVERY_TYPE_NONE)
                         } catch (e: IllegalArgumentException) {
                             e.printStackTrace()
 
                             // Our Surface is probably invalid, so just stop
                             stopping = true
-                            recovery.set(CR_RECOVERY_TYPE_NONE)
+                            recoveryType.set(CR_RECOVERY_TYPE_NONE)
                         } catch (e: IllegalStateException) {
                             e.printStackTrace()
 
                             // Something went wrong during the restart, let's use a bigger hammer
                             // and try a reset instead.
-                            recovery.set(CR_RECOVERY_TYPE_RESET)
+                            recoveryType.set(CR_RECOVERY_TYPE_RESET)
                         }
                     }
 
                     // For "non-recoverable" exceptions on L+, we can call reset() to recover
                     // without having to recreate the entire decoder again.
-                    if (!decoderConfigurationDirty && recovery.get() == CR_RECOVERY_TYPE_RESET) {
+                    if (!decoderConfigurationDirty && recoveryType.get() == CR_RECOVERY_TYPE_RESET) {
                         LimeLog.warning("Trying to reset decoder after CodecException")
                         try {
                             videoDecoder!!.reset()
                             setupAsyncCallback() // reset() clears callback, must re-set before configure
                             configureAndStartDecoder(configuredFormat!!)
-                            recovery.set(CR_RECOVERY_TYPE_NONE)
+                            recoveryType.set(CR_RECOVERY_TYPE_NONE)
                         } catch (e: IllegalArgumentException) {
                             e.printStackTrace()
 
                             // Our Surface is probably invalid, so just stop
                             stopping = true
-                            recovery.set(CR_RECOVERY_TYPE_NONE)
+                            recoveryType.set(CR_RECOVERY_TYPE_NONE)
                         } catch (e: IllegalStateException) {
                             e.printStackTrace()
 
@@ -1951,7 +1951,7 @@ class MediaCodecDecoderRenderer(
 
                     // If we _still_ haven't managed to recover, go for the nuclear option and just
                     // throw away the old decoder and reinitialize a new one from scratch.
-                    if (decoderConfigurationDirty || recovery.get() == CR_RECOVERY_TYPE_RESET) {
+                    if (decoderConfigurationDirty || recoveryType.get() == CR_RECOVERY_TYPE_RESET) {
                         LimeLog.warning(
                             if (decoderConfigurationDirty) {
                                 "Recreating decoder for updated stream dimensions"
@@ -1966,13 +1966,13 @@ class MediaCodecDecoderRenderer(
                             if (err != 0) {
                                 throw IllegalStateException("Decoder reset failed: $err")
                             }
-                            recovery.set(CR_RECOVERY_TYPE_NONE)
+                            recoveryType.set(CR_RECOVERY_TYPE_NONE)
                         } catch (e: IllegalArgumentException) {
                             e.printStackTrace()
 
                             // Our Surface is probably invalid, so just stop
                             stopping = true
-                            recovery.set(CR_RECOVERY_TYPE_NONE)
+                            recoveryType.set(CR_RECOVERY_TYPE_NONE)
                         } catch (e: IllegalStateException) {
                             // End the stream and let the existing recovery cleanup wake waiters.
                             stopping = true
@@ -1985,14 +1985,14 @@ class MediaCodecDecoderRenderer(
                     // been configured and the quiescence state can be released atomically with it.
                     synchronized(decoderConfigurationLock) {
                         if (decoderConfigurationDirty && !stopping) {
-                            if (recovery.get() == CR_RECOVERY_TYPE_NONE) {
-                                recovery.set(CR_RECOVERY_TYPE_RESTART)
+                            if (recoveryType.get() == CR_RECOVERY_TYPE_NONE) {
+                                recoveryType.set(CR_RECOVERY_TYPE_RESTART)
                             }
                         } else {
                             if (stopping) {
                                 decoderConfigurationDirty = false
                             }
-                            recovery.set(CR_RECOVERY_TYPE_NONE)
+                            recoveryType.set(CR_RECOVERY_TYPE_NONE)
                             videoDecoder?.let(framePacingController::updateDecoder)
                             codecRecoveryThreadQuiescedFlags = 0
                             (codecRecoveryMonitor as Object).notifyAll()
@@ -2003,7 +2003,7 @@ class MediaCodecDecoderRenderer(
             } else {
                 // If we haven't quiesced all threads yet, wait to be signalled after recovery.
                 // The final thread to be quiesced will handle the codec recovery.
-                while (isCodecRecoveryActive(recovery) && recovery.get() != CR_RECOVERY_TYPE_NONE) {
+                while (isCodecRecoveryActive(recovery) && recoveryType.get() != CR_RECOVERY_TYPE_NONE) {
                     try {
                         LimeLog.info("Waiting to quiesce decoder threads: $codecRecoveryThreadQuiescedFlags")
                         (codecRecoveryMonitor as Object).wait(1000)
@@ -2038,7 +2038,7 @@ class MediaCodecDecoderRenderer(
         }
     }
 
-    private fun handleDecoderException(e: IllegalStateException, recovery: AtomicInteger): Boolean {
+    private fun handleDecoderException(e: IllegalStateException, recovery: CodecGeneration): Boolean {
         if (!isCodecRecoveryActive(recovery)) return false
 
         if (e is CodecException) {
@@ -2062,7 +2062,7 @@ class MediaCodecDecoderRenderer(
         }
 
         // Only throw if we're not in the middle of codec recovery
-        if (isCodecRecoveryActive(recovery) && recovery.get() == CR_RECOVERY_TYPE_NONE) {
+        if (isCodecRecoveryActive(recovery) && recovery.recoveryType.get() == CR_RECOVERY_TYPE_NONE) {
             //
             // There seems to be a race condition with decoder/surface teardown causing some
             // decoders to to throw IllegalStateExceptions even before 'stopping' is set.
@@ -2099,7 +2099,7 @@ class MediaCodecDecoderRenderer(
      * not go through this method.
      */
     private fun deliverDecodedFrame(
-        pacing: FramePacingController, codec: MediaCodec, recovery: AtomicInteger,
+        pacing: FramePacingController, codec: MediaCodec, recovery: CodecGeneration,
         bufferIndex: Int, senderPtsUs: Long, pacingPtsUs: Long,
     ) {
         if (prefs.framePacing == PreferenceConfiguration.FRAME_PACING_BALANCED ||
@@ -2148,11 +2148,10 @@ class MediaCodecDecoderRenderer(
     private fun setupAsyncCallback() {
         if (!asyncModeEnabled || videoDecoder == null) return
 
-        val inputs = availableInputBuffers!!
-        inputs.clear()
-
         val pacing = framePacingController
-        val recovery = codecRecoveryType
+        val recovery = codecGeneration
+        val inputs = recovery.availableInputBuffers!!
+        inputs.clear()
         videoDecoder!!.setCallback(object : MediaCodec.Callback() {
             private fun active(codec: MediaCodec) =
                 isCodecRecoveryActive(recovery) && pacing === framePacingController && codec === videoDecoder
@@ -2220,7 +2219,7 @@ class MediaCodecDecoderRenderer(
         }
 
         val pacing = framePacingController
-        val recovery = codecRecoveryType
+        val recovery = codecGeneration
         rendererThread = object : Thread() {
             override fun run() {
                 // Create PerformanceHint session for this thread
@@ -2313,12 +2312,12 @@ class MediaCodecDecoderRenderer(
         rendererThread!!.start()
     }
 
-    private fun fetchNextInputBuffer(recovery: AtomicInteger): Boolean {
+    private fun fetchNextInputBuffer(recovery: CodecGeneration): Boolean {
         if (!isCodecRecoveryActive(recovery)) return false
         val startTime: Long
         val codecRecovered: Boolean
 
-        if (nextInputBuffer != null) {
+        if (recovery.nextInputBuffer != null) {
             // We already have an input buffer
             return true
         }
@@ -2328,17 +2327,19 @@ class MediaCodecDecoderRenderer(
         // A failed codec reset/reconfiguration leaves videoDecoder null. Use one snapshot so a
         // concurrent release surfaces as a handled IllegalStateException rather than an NPE.
         val decoder = videoDecoder ?: return false
+        if (!isCodecRecoveryActive(recovery)) return false
 
         try {
             // If we don't have an input buffer index yet, fetch one now
             if (asyncModeEnabled) {
                 // Async mode: input buffers arrive via onInputBufferAvailable callback
-                while (nextInputBufferIndex < 0 && isCodecRecoveryActive(recovery)) {
+                val inputs = recovery.availableInputBuffers!!
+                while (recovery.nextInputBufferIndex < 0 && isCodecRecoveryActive(recovery)) {
                     try {
-                        val index = availableInputBuffers!!.poll(1, TimeUnit.SECONDS)
+                        val index = inputs.poll(1, TimeUnit.SECONDS)
                         if (!isCodecRecoveryActive(recovery)) return false
                         if (index != null) {
-                            nextInputBufferIndex = index
+                            recovery.nextInputBufferIndex = index
                         }
                     } catch (e: InterruptedException) {
                         Thread.currentThread().interrupt()
@@ -2347,23 +2348,24 @@ class MediaCodecDecoderRenderer(
                 }
             } else {
                 // Sync mode: poll the decoder directly
-                while (nextInputBufferIndex < 0 && isCodecRecoveryActive(recovery)) {
+                while (recovery.nextInputBufferIndex < 0 && isCodecRecoveryActive(recovery)) {
                     val index = decoder.dequeueInputBuffer(5000)
                     if (!isCodecRecoveryActive(recovery)) return false
-                    nextInputBufferIndex = index
+                    recovery.nextInputBufferIndex = index
                 }
             }
 
             // Get the backing ByteBuffer for the input buffer index
-            if (nextInputBufferIndex >= 0) {
+            if (!isCodecRecoveryActive(recovery)) return false
+            if (recovery.nextInputBufferIndex >= 0) {
                 // Using the new getInputBuffer() API on Lollipop allows
                 // the framework to do some performance optimizations for us
-                nextInputBuffer = decoder.getInputBuffer(nextInputBufferIndex)
-                if (nextInputBuffer == null) {
+                recovery.nextInputBuffer = decoder.getInputBuffer(recovery.nextInputBufferIndex)
+                if (recovery.nextInputBuffer == null) {
                     // According to the Android docs, getInputBuffer() can return null "if the
                     // index is not a dequeued input buffer". I don't think this ever should
                     // happen but if it does, let's try to get a new input buffer next time.
-                    nextInputBufferIndex = -1
+                    recovery.nextInputBufferIndex = -1
                 }
             }
         } catch (e: IllegalStateException) {
@@ -2393,7 +2395,7 @@ class MediaCodecDecoderRenderer(
             LimeLog.warning("Dequeue input buffer ran long: $deltaMs ms")
         }
 
-        if (nextInputBuffer == null) {
+        if (recovery.nextInputBuffer == null) {
             // We've been hung for 5 seconds and no other exception was reported,
             // so generate a decoder hung exception
             if (deltaMs >= 5000 && initialException == null) {
@@ -2428,7 +2430,7 @@ class MediaCodecDecoderRenderer(
 
         // Release waiters before stopping the timing thread that participates in recovery.
         synchronized(codecRecoveryMonitor) {
-            codecRecoveryType.set(CR_RECOVERY_TYPE_STOPPED)
+            codecGeneration.recoveryType.set(CR_RECOVERY_TYPE_STOPPED)
             codecRecoveryThreadQuiescedFlags = 0
             (codecRecoveryMonitor as Object).notifyAll()
         }
@@ -2548,7 +2550,7 @@ class MediaCodecDecoderRenderer(
             codecRecoveryAttempts = 0
 
             // Host metadata applies to the current decoder, even across a pause/resume.
-            requestCodecRecovery(codecRecoveryType, CR_RECOVERY_TYPE_RESTART)
+            requestCodecRecovery(codecGeneration, CR_RECOVERY_TYPE_RESTART)
         }
     }
 
@@ -2595,7 +2597,7 @@ class MediaCodecDecoderRenderer(
     }
 
     private fun updateMediaCodecResolution(
-        width: Int, height: Int, recovery: AtomicInteger? = null,
+        width: Int, height: Int, recovery: CodecGeneration? = null,
     ): Boolean {
         val (previousWidth, previousHeight, needsRestart) = synchronized(decoderConfigurationLock) {
             // An old SPS belongs to its input worker. Host notifications update the current
@@ -2617,7 +2619,7 @@ class MediaCodecDecoderRenderer(
 
                 // Promote to restart: None->Restart or Flush->Restart. An in-progress full
                 // rebuild observes the newer tracker generation and performs another pass.
-                requestCodecRecovery(recovery ?: codecRecoveryType, CR_RECOVERY_TYPE_RESTART)
+                requestCodecRecovery(recovery ?: codecGeneration, CR_RECOVERY_TYPE_RESTART)
             }
             Triple(oldWidth, oldHeight, restartRequired)
         }
@@ -2708,15 +2710,15 @@ class MediaCodecDecoderRenderer(
     }
 
     private fun queueNextInputBuffer(
-        recovery: AtomicInteger,
+        recovery: CodecGeneration,
         timestampUs: Long,
         codecFlags: Int,
         hostPresentationTimeUs: Long = -1L,
         hasSenderTimestamp: Boolean = false,
     ): Boolean {
-        if (!isCodecRecoveryActive(recovery)) return false
         val codecRecovered: Boolean
         val decoder = videoDecoder ?: return false
+        if (!isCodecRecoveryActive(recovery)) return false
 
         try {
             // Record the enqueue time for this timestamp
@@ -2725,16 +2727,16 @@ class MediaCodecDecoderRenderer(
             if (linearBlockEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 // Modern QueueRequest API with LinearBlock for potential copy-free path
                 try {
-                    val dataSize = nextInputBuffer!!.position()
+                    val dataSize = recovery.nextInputBuffer!!.position()
                     val block = MediaCodec.LinearBlock.obtain(
                         Math.max(dataSize, 4096), codecNameArray!!
                     )!!
                     try {
                         val mapped = block.map()
-                        nextInputBuffer!!.flip()
-                        mapped.put(nextInputBuffer!!)
+                        recovery.nextInputBuffer!!.flip()
+                        mapped.put(recovery.nextInputBuffer!!)
 
-                        decoder.getQueueRequest(nextInputBufferIndex)
+                        decoder.getQueueRequest(recovery.nextInputBufferIndex)
                             .setLinearBlock(block, 0, dataSize)
                             .setPresentationTimeUs(timestampUs)
                             .setFlags(codecFlags)
@@ -2746,34 +2748,34 @@ class MediaCodecDecoderRenderer(
                     // Fall back to standard path on any failure
                     LimeLog.warning("LinearBlock failed, falling back: " + e.message)
                     linearBlockEnabled = false
-                    nextInputBuffer!!.flip()
+                    recovery.nextInputBuffer!!.flip()
                     decoder.queueInputBuffer(
-                        nextInputBufferIndex,
-                        0, nextInputBuffer!!.limit(), timestampUs, codecFlags
+                        recovery.nextInputBufferIndex,
+                        0, recovery.nextInputBuffer!!.limit(), timestampUs, codecFlags
                     )
                 }
             } else {
                 decoder.queueInputBuffer(
-                    nextInputBufferIndex,
-                    0, nextInputBuffer!!.position(),
+                    recovery.nextInputBufferIndex,
+                    0, recovery.nextInputBuffer!!.position(),
                     timestampUs, codecFlags
                 )
             }
 
             // We need a new buffer now
-            nextInputBufferIndex = -1
-            nextInputBuffer = null
+            recovery.nextInputBufferIndex = -1
+            recovery.nextInputBuffer = null
         } catch (e: IllegalStateException) {
             if (handleDecoderException(e, recovery)) {
                 // We encountered a transient error. In this case, just hold onto the buffer
                 // (to avoid leaking it), clear it, and keep it for the next frame. We'll return
                 // false to trigger an IDR frame to recover.
-                nextInputBuffer!!.clear()
+                recovery.nextInputBuffer!!.clear()
             } else {
                 // We encountered a non-transient error. In this case, we will simply leak the
                 // buffer because we cannot be sure we will ever succeed in queuing it.
-                nextInputBufferIndex = -1
-                nextInputBuffer = null
+                recovery.nextInputBufferIndex = -1
+                recovery.nextInputBuffer = null
             }
             return false
         } finally {
@@ -2849,9 +2851,9 @@ class MediaCodecDecoderRenderer(
             spsBuffers.sumOf { it.size.toLong() } + ppsBuffers.sumOf { it.size.toLong() }
 
     /** Returns false when reconfiguration invalidated the current frame and a new IDR is needed. */
-    private fun ensureInputBufferCapacity(recovery: AtomicInteger, additionalBytes: Long): Boolean {
+    private fun ensureInputBufferCapacity(recovery: CodecGeneration, additionalBytes: Long): Boolean {
         if (!isCodecRecoveryActive(recovery)) return false
-        val buffer = nextInputBuffer!!
+        val buffer = recovery.nextInputBuffer!!
         if (additionalBytes <= buffer.remaining()) return true
 
         val requiredSize = buffer.position().toLong() + additionalBytes
@@ -2887,7 +2889,7 @@ class MediaCodecDecoderRenderer(
         locallyDiscardedFrames: Int,
         hasSenderTimestamp: Boolean,
     ): Int {
-        val recovery = codecRecoveryType
+        val recovery = codecGeneration
         if (!isCodecRecoveryActive(recovery) || isProcessingPaused) {
             // Don't bother if we're stopping or paused
             return MoonBridge.DR_OK
@@ -3159,13 +3161,13 @@ class MediaCodecDecoderRenderer(
 
                     // Submit all CSD when we receive the first non-CSD blob in an IDR frame
                     for (vpsBuffer in vpsBuffers) {
-                        nextInputBuffer!!.put(vpsBuffer)
+                        recovery.nextInputBuffer!!.put(vpsBuffer)
                     }
                     for (spsBuffer in spsBuffers) {
-                        nextInputBuffer!!.put(spsBuffer)
+                        recovery.nextInputBuffer!!.put(spsBuffer)
                     }
                     for (ppsBuffer in ppsBuffers) {
-                        nextInputBuffer!!.put(ppsBuffer)
+                        recovery.nextInputBuffer!!.put(ppsBuffer)
                     }
 
                     if (!queueNextInputBuffer(recovery, 0, MediaCodec.BUFFER_FLAG_CODEC_CONFIG)) {
@@ -3232,13 +3234,13 @@ class MediaCodecDecoderRenderer(
             // If we are using fused IDR frames, submit the CSD with each IDR frame
             if (fusedIdrFrame && !csdSubmittedForThisFrame) {
                 for (vpsBuffer in vpsBuffers) {
-                    nextInputBuffer!!.put(vpsBuffer)
+                    recovery.nextInputBuffer!!.put(vpsBuffer)
                 }
                 for (spsBuffer in spsBuffers) {
-                    nextInputBuffer!!.put(spsBuffer)
+                    recovery.nextInputBuffer!!.put(spsBuffer)
                 }
                 for (ppsBuffer in ppsBuffers) {
-                    nextInputBuffer!!.put(ppsBuffer)
+                    recovery.nextInputBuffer!!.put(ppsBuffer)
                 }
             }
         }
@@ -3254,7 +3256,7 @@ class MediaCodecDecoderRenderer(
         numFramesIn++
 
         // Copy data from our buffer list into the input buffer
-        nextInputBuffer!!.put(decodeUnitData, 0, decodeUnitLength)
+        recovery.nextInputBuffer!!.put(decodeUnitData, 0, decodeUnitLength)
 
         if (!queueNextInputBuffer(recovery, timestampUs, codecFlags, hostPresentationTimeUs, hasSenderTimestamp)) {
             return MoonBridge.DR_NEED_IDR
@@ -3263,7 +3265,7 @@ class MediaCodecDecoderRenderer(
         return MoonBridge.DR_OK
     }
 
-    private fun replaySps(recovery: AtomicInteger): Boolean {
+    private fun replaySps(recovery: CodecGeneration): Boolean {
         if (!fetchNextInputBuffer(recovery)) {
             return false
         }
@@ -3272,7 +3274,7 @@ class MediaCodecDecoderRenderer(
         if (!ensureInputBufferCapacity(recovery, replayNalu.size.toLong())) {
             return false
         }
-        nextInputBuffer!!.put(replayNalu)
+        recovery.nextInputBuffer!!.put(replayNalu)
 
         // Queue the new SPS
         if (!queueNextInputBuffer(recovery, 0, MediaCodec.BUFFER_FLAG_CODEC_CONFIG)) {
