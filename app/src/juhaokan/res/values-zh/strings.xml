@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- 首次启动与更新后首次启动的同意弹窗 -->
+    <string name="legal_consent_title">用户协议与隐私政策</string>
+    <string name="legal_consent_message">使用 Moonlight V+ 前，请阅读并同意《用户协议》和《隐私政策》。选择下方标题可查看全文。</string>
+    <string name="legal_consent_agree">同意</string>
+    <string name="legal_consent_decline">不同意并退出</string>
+    <string name="legal_user_agreement">《用户协议》</string>
+    <string name="legal_privacy_policy">《隐私政策》</string>
+
+    <!-- 设置首页的法律入口 -->
+    <string name="legal_category_title">隐私与法律</string>
+
+    <!-- 阅读页标题 -->
+    <string name="legal_doc_user_agreement">Moonlight V+ 用户协议</string>
+    <string name="legal_doc_privacy_policy">Moonlight V+ 隐私政策</string>
+</resources>

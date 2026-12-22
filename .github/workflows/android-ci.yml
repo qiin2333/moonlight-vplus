@@ -108,7 +108,16 @@ jobs:
         # 仓库没配这个 secret 时为空，Gradle 视为未设置，退回本机 keystore，只是不复用。
         env:
           GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-        run: ./gradlew :app:lintNonRootDebug --stacktrace
+        run: ./gradlew :app:lintNonRootDebug :app:lintJuhaokanDebug --stacktrace
+
+      # Gradle 只打印第一个 lint 错误；失败时把完整报告留下来，否则要本地重跑才能看到其余的。
+      - name: Upload lint report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lint-report-${{ github.run_attempt }}
+          path: app/build/reports/lint-results-*.xml
+          if-no-files-found: ignore
 
       - name: Save Gradle caches
         if: github.ref == 'refs/heads/master'
@@ -139,22 +148,30 @@ jobs:
           GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
         run: >-
           ./gradlew :app:testNonRootDebugUnitTest :app:compileNonRootDebugAndroidTestKotlin
-          :app:assembleNonRootDebug --continue --stacktrace
+          :app:assembleNonRootDebug
+          :app:testJuhaokanDebugUnitTest :app:compileJuhaokanDebugAndroidTestKotlin
+          :app:assembleJuhaokanDebug --continue --stacktrace
 
-      - name: Verify native libraries in the Debug APK
+      - name: Verify native libraries in the Debug APKs
         shell: bash
         run: |
-          apk=$(find app/build/outputs/apk/nonRoot/debug -maxdepth 1 -type f -name '*.apk' -print -quit)
-          test -n "$apk"
-          entries=$(unzip -Z1 "$apk")
-          for abi in arm64-v8a armeabi-v7a; do
-            for library in libpyrowave-shared.so libmoonlight_usbip.so libc++_shared.so; do
-              if ! grep -Fxq "lib/$abi/$library" <<< "$entries"; then
-                echo "::error::Missing lib/$abi/$library in $apk"
-                exit 1
-              fi
+          for flavor in nonRoot juhaokan; do
+            apk=$(find "app/build/outputs/apk/$flavor/debug" -maxdepth 1 -type f -name '*.apk' -print -quit)
+            test -n "$apk"
+            entries=$(unzip -Z1 "$apk")
+            for abi in arm64-v8a armeabi-v7a; do
+              for library in libpyrowave-shared.so libmoonlight_usbip.so libc++_shared.so; do
+                if ! grep -Fxq "lib/$abi/$library" <<< "$entries"; then
+                  echo "::error::Missing lib/$abi/$library in $apk"
+                  exit 1
+                fi
+              done
             done
           done
+
+      - name: Check the store channel Debug APK
+        shell: bash
+        run: bash scripts/ci/check-store-apk.sh app/build/outputs/apk/juhaokan/debug/*.apk
 
       - name: Upload APK artifact
         if: always()
@@ -165,6 +182,16 @@ jobs:
           compression-level: 0
           path: |
             app/build/outputs/apk/nonRoot/debug/*.apk
+
+      - name: Upload store channel APK artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-juhaokan-debug-apk
+          overwrite: true
+          compression-level: 0
+          path: |
+            app/build/outputs/apk/juhaokan/debug/*.apk
 
       - name: Test release versioning
         run: bash .github/release/test.sh
@@ -202,6 +229,26 @@ jobs:
 
       - name: Check packaged strict EasyTier JNI
         run: python3 .github/release/strict_easytier.py verify app/build/outputs/apk/nonRoot/release/*.apk
+
+      - name: Build Store channel Release validation APK
+        env:
+          GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+        # 必须单独一次 Gradle 调用，而且这次调用里只能有渠道包的 release 任务：app/build.gradle 据此跳过
+        # Google Services / Crashlytics 插件，渠道包不集成 Firebase（见 app/src/juhaokan/README.md）。
+        run: ./gradlew :app:assembleJuhaokanRelease --stacktrace
+
+      - name: Check packaged strict EasyTier JNI (store channel)
+        run: python3 .github/release/strict_easytier.py verify app/build/outputs/apk/juhaokan/release/*.apk
+
+      - name: Check the store channel Release APK
+        run: bash scripts/ci/check-store-apk.sh --minified app/build/outputs/apk/juhaokan/release/*.apk
+
+      - name: Upload Store channel Release validation APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-juhaokan-release-validation-apk
+          compression-level: 0
+          path: app/build/outputs/apk/juhaokan/release/*.apk
 
       - name: Upload Release validation APK
         uses: actions/upload-artifact@v4

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import androidx.preference.PreferenceManager
+import com.limelight.BuildConfig
 import java.io.File
 import java.util.UUID
 
@@ -50,8 +51,10 @@ sealed class BackgroundSource(val prefValue: String) {
 
     /** Animé (Pipw API). Preserved for users who want the legacy look. */
     data object Pipw : BackgroundSource("pipw") {
-        override fun resolveTarget(ctx: Context, orientation: Int): String =
-            if (orientation == Configuration.ORIENTATION_PORTRAIT)
+        override fun resolveTarget(ctx: Context, orientation: Int): String? =
+            // 渠道包不会读到这里（见 fromPrefValue），常量分支让接口地址不进渠道包。
+            if (BuildConfig.STORE_CHANNEL) null
+            else if (orientation == Configuration.ORIENTATION_PORTRAIT)
                 "https://img-api.pipw.top/?phone=true"
             else
                 "https://img-api.pipw.top"
@@ -59,7 +62,9 @@ sealed class BackgroundSource(val prefValue: String) {
 
     /** Lorem Picsum photography. */
     data object Picsum : BackgroundSource("picsum") {
-        override fun resolveTarget(ctx: Context, orientation: Int): String {
+        override fun resolveTarget(ctx: Context, orientation: Int): String? {
+            // 渠道包不会读到这里（见 fromPrefValue），常量分支让接口地址不进渠道包。
+            if (BuildConfig.STORE_CHANNEL) return null
             // Picsum returns the same image for the same URL; append a timestamp
             // so each request actually rotates.
             val ts = System.currentTimeMillis()
@@ -118,8 +123,15 @@ sealed class BackgroundSource(val prefValue: String) {
         private var resolvedTargetOrientation: Int? = null
         private var resolvedTargetExtra: String? = null
 
+        /**
+         * 渠道包不提供要访问境外图片接口的来源；旧安装里选过的那些在读到这里时退回 [Auto]，
+         * 所以任何调用方都拿不到会联网的来源。
+         */
         fun fromPrefValue(value: String?): BackgroundSource =
-            ALL.firstOrNull { it.prefValue == value } ?: Auto
+            ALL.firstOrNull { it.prefValue == value && it.isAvailableInThisBuild() } ?: Auto
+
+        private fun BackgroundSource.isAvailableInThisBuild(): Boolean =
+            !BuildConfig.STORE_CHANNEL || (this !== Pipw && this !== Picsum)
 
         /** Read the currently active source, running a one-shot legacy migration. */
         fun current(ctx: Context): BackgroundSource {

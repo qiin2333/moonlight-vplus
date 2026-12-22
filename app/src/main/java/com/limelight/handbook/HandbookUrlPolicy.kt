@@ -1,5 +1,6 @@
 package com.limelight.handbook
 
+import com.limelight.BuildConfig
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
@@ -19,6 +20,10 @@ object HandbookUrlPolicy {
 
     private const val DOCS_ROOT = "/docs/"
     private val allowedHosts = setOf(PRIMARY_HOST, FALLBACK_HOST)
+
+    /** 渠道包只从境内站点取手册，开源版保持国际线路优先。 */
+    private val originHosts =
+        if (BuildConfig.STORE_CHANNEL) listOf(FALLBACK_HOST) else listOf(PRIMARY_HOST, FALLBACK_HOST)
 
     val index: HandbookPageRef = HandbookPageRef(DOCS_ROOT)
 
@@ -47,14 +52,12 @@ object HandbookUrlPolicy {
 
     fun originCandidates(page: HandbookPageRef): List<HttpUrl> {
         require(isValidPageRef(page)) { "Invalid handbook page reference" }
-        return listOf(PRIMARY_HOST, FALLBACK_HOST).map { host ->
-            buildUrl(host, page, includeFragment = false)
-        }
+        return originHosts.map { host -> buildUrl(host, page, includeFragment = false) }
     }
 
     fun canonicalUrl(page: HandbookPageRef): String {
         require(isValidPageRef(page)) { "Invalid handbook page reference" }
-        return buildUrl(PRIMARY_HOST, page, includeFragment = true).toString()
+        return buildUrl(originHosts.first(), page, includeFragment = true).toString()
     }
 
     fun isExternalHttps(url: String?): Boolean {

@@ -132,6 +132,7 @@ import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import com.limelight.ui.ThemedAppCompatActivity
 import com.limelight.ui.gamepadFocusOutline
+import com.limelight.BuildConfig
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.config.PageConfigController
 import com.limelight.binding.input.advance_setting.share.CrownProfileShareManager
@@ -195,8 +196,10 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
 
     private data class CrownTabItem(val tab: CrownTab, val labelRes: Int, val iconRes: Int)
 
-    private val crownTabItems = listOf(
-        CrownTabItem(CrownTab.STORE, R.string.crown_store_tab_store, R.drawable.phc_crown),
+    // 渠道包没有 GitHub 登录，依赖它的王冠 Store（在线配置市场和投稿）不提供，只剩“我的”。
+    private val crownTabItems = listOfNotNull(
+        if (BuildConfig.STORE_CHANNEL) null
+        else CrownTabItem(CrownTab.STORE, R.string.crown_store_tab_store, R.drawable.phc_crown),
         CrownTabItem(CrownTab.MINE, R.string.crown_store_tab_mine, R.drawable.phc_list)
     )
 
@@ -244,7 +247,7 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
             }
             CrownStoreScreen(composeUiState.value)
         }
-        selectTab(if (openMyCrowns) CrownTab.MINE else CrownTab.STORE)
+        selectTab(if (openMyCrowns || BuildConfig.STORE_CHANNEL) CrownTab.MINE else CrownTab.STORE)
         if (openImportPackage) {
             mainHandler.post { openCrownShareDocument() }
         }
@@ -565,8 +568,8 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
                         .coerceIn(SIDEBAR_MIN_WIDTH_DP.dp, SIDEBAR_MAX_WIDTH_DP.dp)
                     CrownStoreScaffold(
                         state = state,
-                        showTabBar = !useLandscapeSidebar,
-                        sidebar = if (useLandscapeSidebar) {
+                        showTabBar = !useLandscapeSidebar && crownTabItems.size > 1,
+                        sidebar = if (useLandscapeSidebar && crownTabItems.size > 1) {
                             { bottomBarHeight ->
                                 CrownStoreSidebar(state.selectedTab, sidebarWidth, bottomBarHeight)
                             }
@@ -1572,16 +1575,18 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
                                 onLocalProfilesChanged()
                             }
                         )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.crown_store_action_publish_profile)) },
-                            leadingIcon = {
-                                Icon(painterResource(R.drawable.phc_action_check), contentDescription = null)
-                            },
-                            onClick = {
-                                menuExpanded = false
-                                showCrownStorePublishMetadataDialog(profile.id, profile.name)
-                            }
-                        )
+                        if (!BuildConfig.STORE_CHANNEL) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.crown_store_action_publish_profile)) },
+                                leadingIcon = {
+                                    Icon(painterResource(R.drawable.phc_action_check), contentDescription = null)
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    showCrownStorePublishMetadataDialog(profile.id, profile.name)
+                                }
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.crown_store_action_export_share)) },
                             leadingIcon = {

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 渠道包没有王冠 Store，也就没有投稿：页面说明里不再提投稿 -->
+    <string name="crown_store_my_summary">管理配置、导入分享包。</string>
+</resources>

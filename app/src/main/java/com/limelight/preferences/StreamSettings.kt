@@ -89,7 +89,9 @@ import com.limelight.utils.AppTheme
 import com.limelight.LimeLog
 import com.limelight.BuildConfig
 import com.limelight.PcView
+import com.limelight.BuildConfig
 import com.limelight.R
+import com.limelight.distribution.DistributionChannel
 import com.limelight.nvstream.http.AdaptiveBitrateService
 import com.limelight.ExternalDisplayManager
 import com.limelight.TargetDisplayResolver
@@ -224,6 +226,8 @@ class StreamSettings : ThemedAppCompatActivity() {
                 "category_advanced_features" -> R.drawable.phc_lightning   // 性能与流畅度
                 "category_framegen_settings" -> R.drawable.phc_video_camera
                 "category_help" -> R.drawable.phc_info
+                // 只在应用商店渠道里存在，见 StoreSettingsPolicy
+                "category_legal" -> R.drawable.ic_lock
                 else -> R.drawable.phc_list
             }
         }
@@ -3755,6 +3759,12 @@ class StreamSettings : ThemedAppCompatActivity() {
                     }
 
             refreshSettingsPresentation()
+            // 渠道包的设置页调整放在最后：上面按 key 取设置项时，它们都还在。
+            // 调整会增删顶层分类，之后要按调整后的设置树重建一次侧栏分类列表。
+            if (BuildConfig.STORE_CHANNEL) {
+                DistributionChannel.applySettingsPolicy(screen)
+                rebuildCategoryList()
+            }
         }
 
         private fun showEnableExternalSyncConfirmation() {
@@ -3918,6 +3928,8 @@ class StreamSettings : ThemedAppCompatActivity() {
         }
 
         private fun setupFramegenPreferences() {
+            // 渠道包没有 GitHub 登录，插帧功能依赖它，整个分类都不提供（见 StoreSettingsPolicy）。
+            if (BuildConfig.STORE_CHANNEL) return
             val prefs = PreferenceManager.getDefaultSharedPreferences(requireContext())
             DeveloperUnlockSettings.migrateLegacyPrefs(prefs)
             FramegenSettings.migrateLegacyCustomScale(prefs, getSelectedStreamWidth(prefs))
@@ -4815,6 +4827,8 @@ class StreamSettings : ThemedAppCompatActivity() {
         }
 
         private fun resumeDeveloperUnlockVerificationIfPending() {
+            // 开源版可能留下一个等待确认的 GitHub 登录请求，渠道包不能再去轮询它。
+            if (BuildConfig.STORE_CHANNEL) return
             pollDeveloperPendingDeviceCode(showPendingToast = false)
         }
 
@@ -5162,7 +5176,7 @@ class StreamSettings : ThemedAppCompatActivity() {
         )
         if (!backgroundIsCurrent(generation)) return
         val target = resolved.target
-        val guarded = PipwImages.handles(resolved)
+        val guarded = !BuildConfig.STORE_CHANNEL && PipwImages.handles(resolved)
         if (!guarded || pipwBackgroundLease?.key != resolved.cacheKey) {
             pipwBackgroundLease?.close()
             pipwBackgroundLease = null
