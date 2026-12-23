@@ -15,12 +15,17 @@ import com.limelight.LimeLog
 @TargetApi(Build.VERSION_CODES.O)
 open class AndroidNativePointerCaptureProvider(
     activity: Activity,
-    protected val targetView: View
+    protected val targetView: View,
+    private val useAbsoluteTouchpadInput: () -> Boolean = { false }
 ) : AndroidPointerIconCaptureProvider(activity, targetView), InputManager.InputDeviceListener {
 
     private val inputManager: InputManager = activity.getSystemService(InputManager::class.java)
 
     companion object {
+        private const val ANDROID_17_API_LEVEL = 37
+        private const val POINTER_CAPTURE_MODE_ABSOLUTE_FIELD = "POINTER_CAPTURE_MODE_ABSOLUTE"
+        private const val POINTER_CAPTURE_MODE_RELATIVE_FIELD = "POINTER_CAPTURE_MODE_RELATIVE"
+
         fun isCaptureProviderSupported(): Boolean {
             return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
         }
@@ -55,8 +60,33 @@ open class AndroidNativePointerCaptureProvider(
     override fun hideCursor() {
         prepareCapture()
         if (hasCaptureCompatibleInputDevice() && targetView.hasWindowFocus()) {
-            targetView.requestPointerCapture()
+            requestPointerCaptureForTouchpadMode(targetView)
         }
+    }
+
+    /** Select raw contacts only when V+ is configured to forward touchpad contacts. */
+    protected fun requestPointerCaptureForTouchpadMode(view: View) {
+        if (Build.VERSION.SDK_INT >= ANDROID_17_API_LEVEL) {
+            try {
+                val modeField = if (useAbsoluteTouchpadInput()) {
+                    POINTER_CAPTURE_MODE_ABSOLUTE_FIELD
+                } else {
+                    POINTER_CAPTURE_MODE_RELATIVE_FIELD
+                }
+                val mode = View::class.java
+                    .getField(modeField)
+                    .getInt(null)
+                View::class.java
+                    .getMethod("requestPointerCapture", Int::class.javaPrimitiveType)
+                    .invoke(view, mode)
+                return
+            } catch (e: ReflectiveOperationException) {
+                LimeLog.warning("Android 17 pointer capture mode unavailable; using the platform default: " + e.message)
+            } catch (e: SecurityException) {
+                LimeLog.warning("Android 17 pointer capture mode access denied; using the platform default: " + e.message)
+            }
+        }
+        view.requestPointerCapture()
     }
 
     /** Prepare native capture without requesting it on this provider's default target. */
@@ -72,7 +102,7 @@ open class AndroidNativePointerCaptureProvider(
 
         Handler(Looper.getMainLooper()).postDelayed({
             if (isCapturing && !isCursorVisible && targetView.hasWindowFocus() && hasCaptureCompatibleInputDevice()) {
-                targetView.requestPointerCapture()
+                requestPointerCaptureForTouchpadMode(targetView)
             }
         }, 500)
     }
@@ -112,7 +142,7 @@ open class AndroidNativePointerCaptureProvider(
 
     override fun onInputDeviceAdded(deviceId: Int) {
         if (!targetView.hasPointerCapture() && hasCaptureCompatibleInputDevice()) {
-            targetView.requestPointerCapture()
+            requestPointerCaptureForTouchpadMode(targetView)
         }
     }
 
@@ -137,8 +167,9 @@ open class AndroidNativePointerCaptureProvider(
 class AndroidExternalPointerCaptureProvider(
     activity: Activity,
     captureHost: View,
-    private val externalStreamView: View
-) : AndroidNativePointerCaptureProvider(activity, captureHost) {
+    private val externalStreamView: View,
+    useAbsoluteTouchpadInput: () -> Boolean = { false }
+) : AndroidNativePointerCaptureProvider(activity, captureHost, useAbsoluteTouchpadInput) {
 
     private val captureTargets = listOf(targetView, externalStreamView)
     private val captureHandler = Handler(Looper.getMainLooper())
@@ -201,7 +232,7 @@ class AndroidExternalPointerCaptureProvider(
 
         focusedTargets.forEach { target ->
             if (!target.hasPointerCapture()) {
-                target.requestPointerCapture()
+                requestPointerCaptureForTouchpadMode(target)
             }
         }
         LimeLog.info("External mouse capture requested ($reason); ${captureTargetState()}")

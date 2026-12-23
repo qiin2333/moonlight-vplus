@@ -14,7 +14,8 @@ object InputCaptureManager {
     fun getInputCaptureProvider(
         activity: Activity,
         rootListener: EvdevListener,
-        targetView: View = activity.findViewById(R.id.surfaceView)
+        targetView: View = activity.findViewById(R.id.surfaceView),
+        useAbsoluteTouchpadInput: () -> Boolean = { false }
     ): InputCaptureProvider {
         return when {
             EvdevCaptureProviderShim.isCaptureProviderSupported() -> {
@@ -23,7 +24,7 @@ object InputCaptureManager {
             }
             AndroidNativePointerCaptureProvider.isCaptureProviderSupported() -> {
                 LimeLog.info("Using Android O+ native mouse capture")
-                AndroidNativePointerCaptureProvider(activity, targetView)
+                AndroidNativePointerCaptureProvider(activity, targetView, useAbsoluteTouchpadInput)
             }
             // LineageOS implemented broken NVIDIA capture extensions, so avoid using them on root builds.
             !BuildConfig.ROOT_BUILD && ShieldCaptureProvider.isCaptureProviderSupported() -> {
@@ -51,7 +52,8 @@ object InputCaptureManager {
         activity: Activity,
         rootListener: EvdevListener,
         captureHostView: View,
-        externalStreamView: View? = null
+        externalStreamView: View? = null,
+        useAbsoluteTouchpadInput: () -> Boolean = { false }
     ): InputCaptureProvider {
         // 外接显示器模式下，优先使用Evdev捕获，因为它对多显示器支持更好
         return if (EvdevCaptureProviderShim.isCaptureProviderSupported()) {
@@ -61,11 +63,13 @@ object InputCaptureManager {
             // 如果Evdev不可用，回退到标准方式
             LimeLog.info("Falling back to standard capture provider for external display")
             if (!AndroidNativePointerCaptureProvider.isCaptureProviderSupported()) {
-                getInputCaptureProvider(activity, rootListener, captureHostView)
+                getInputCaptureProvider(activity, rootListener, captureHostView, useAbsoluteTouchpadInput)
             } else if (externalStreamView != null) {
-                AndroidExternalPointerCaptureProvider(activity, captureHostView, externalStreamView)
+                AndroidExternalPointerCaptureProvider(
+                    activity, captureHostView, externalStreamView, useAbsoluteTouchpadInput
+                )
             } else {
-                AndroidNativePointerCaptureProvider(activity, captureHostView)
+                AndroidNativePointerCaptureProvider(activity, captureHostView, useAbsoluteTouchpadInput)
             }
         }
     }

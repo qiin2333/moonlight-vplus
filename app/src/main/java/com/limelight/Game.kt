@@ -652,7 +652,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         jitterMonitorManager = JitterMonitorManager(this, prefConfig)
         jitterMonitorManager?.initialize()
 
-        inputCaptureProvider = InputCaptureManager.getInputCaptureProvider(this, this)
+        inputCaptureProvider = InputCaptureManager.getInputCaptureProvider(
+            this, this, useAbsoluteTouchpadInput = { prefConfig.optimizeHardwareTouchpad }
+        )
         streamView.captureChanged = ::onDesktopCaptureChanged
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -938,7 +940,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                     this@Game,
                     this@Game,
                     findViewById(R.id.backgroundTouchView),
-                    externalStreamView
+                    externalStreamView,
+                    useAbsoluteTouchpadInput = { prefConfig.optimizeHardwareTouchpad }
                 )
                 externalCaptureProviderReady = true
                 cursorServiceManager.setExternalDisplayActive(true)
@@ -952,7 +955,10 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                 retargetTouchContexts(this@Game.streamView)
                 inputCaptureProvider.disableCapture()
                 inputCaptureProvider.destroy()
-                inputCaptureProvider = InputCaptureManager.getInputCaptureProvider(this@Game, this@Game)
+                inputCaptureProvider = InputCaptureManager.getInputCaptureProvider(
+                    this@Game, this@Game,
+                    useAbsoluteTouchpadInput = { prefConfig.optimizeHardwareTouchpad }
+                )
                 releaseExternalCaptureHost()
                 setInputGrabState(grabbedInput)
                 cursorServiceManager.setExternalDisplayActive(false)
@@ -973,7 +979,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                     this@Game,
                     this@Game,
                     findViewById(R.id.backgroundTouchView),
-                    streamView
+                    streamView,
+                    useAbsoluteTouchpadInput = { prefConfig.optimizeHardwareTouchpad }
                 )
                 externalCaptureProviderReady = true
                 setInputGrabState(grabbedInput)
