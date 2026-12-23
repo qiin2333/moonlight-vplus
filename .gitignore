@@ -53,6 +53,7 @@ docs/*
 !docs/USER_GUIDE.md
 !docs/USER_GUIDE_EN.md
 !docs/COMPATIBILITY.md
+!docs/SDR_10BIT.md
 !docs/COMPATIBILITY_EN.md
 !docs/GETTING_STARTED.md
 !docs/GETTING_STARTED_EN.md

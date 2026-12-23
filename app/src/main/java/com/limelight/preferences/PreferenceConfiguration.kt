@@ -176,6 +176,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
     @JvmField var onlyL3R3 = false
     @JvmField var showGuideButton = false
     @JvmField var halfHeightOscPortrait = false
+    var enable10BitEncoding = false
     var enableHdr = false
     var enableHdrHighBrightness = false
     var hdrBrightnessOverride = false
@@ -379,6 +380,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
                 .putInt(METERED_BITRATE_PREF_STRING, persistedMeteredBitrate)
                 .putString(VIDEO_FORMAT_PREF_STRING, getVideoFormatPreferenceString(videoFormat))
                 .putString(DECODER_INPUT_BUFFER_MODE_PREF_STRING, decoderInputBufferMode.preferenceValue)
+                .putBoolean(ENABLE_10BIT_PREF_STRING, enable10BitEncoding)
                 .putBoolean(ENABLE_HDR_PREF_STRING, enableHdr)
                 .putBoolean(ENABLE_HDR_HIGH_BRIGHTNESS_PREF_STRING, enableHdrHighBrightness)
                 .putBoolean(HDR_BRIGHTNESS_OVERRIDE_PREF_STRING, hdrBrightnessOverride)
@@ -574,6 +576,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
                 .putBoolean(UNLOCK_FPS_STRING, unlockFps)
                 .putBoolean(REDUCE_REFRESH_RATE_PREF_STRING, reduceRefreshRate)
                 .putBoolean(FULL_RANGE_PREF_STRING, fullRange)
+                .putBoolean(ENABLE_10BIT_PREF_STRING, enable10BitEncoding)
                 .putBoolean(ENABLE_HDR_PREF_STRING, enableHdr)
                 .putBoolean(ENABLE_HDR_HIGH_BRIGHTNESS_PREF_STRING, enableHdrHighBrightness)
                 .putBoolean(HDR_BRIGHTNESS_OVERRIDE_PREF_STRING, hdrBrightnessOverride)
@@ -619,6 +622,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         copy.unlockFps = this.unlockFps
         copy.reduceRefreshRate = this.reduceRefreshRate
         copy.fullRange = this.fullRange
+        copy.enable10BitEncoding = this.enable10BitEncoding
         copy.enableHdr = this.enableHdr
         copy.enableHdrHighBrightness = this.enableHdrHighBrightness
         copy.hdrBrightnessOverride = this.hdrBrightnessOverride
@@ -727,6 +731,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         private const val SHOW_GUIDE_BUTTON_PREF_STRING = "checkbox_show_guide_button"
         private const val HALF_HEIGHT_OSC_PORTRAIT_PREF_STRING = "checkbox_half_height_osc_portrait"
         private const val LEGACY_DISABLE_FRAME_DROP_PREF_STRING = "checkbox_disable_frame_drop"
+        private const val ENABLE_10BIT_PREF_STRING = "checkbox_enable_10bit"
         private const val ENABLE_HDR_PREF_STRING = "checkbox_enable_hdr"
         private const val ENABLE_HDR_HIGH_BRIGHTNESS_PREF_STRING = "checkbox_enable_hdr_high_brightness"
         private const val HDR_BRIGHTNESS_OVERRIDE_PREF_STRING = "checkbox_hdr_brightness_override"
@@ -1443,6 +1448,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
                 .remove(FPS_PREF_STRING)
                 .remove(VIDEO_FORMAT_PREF_STRING)
                 .remove(DECODER_INPUT_BUFFER_MODE_PREF_STRING)
+                .remove(ENABLE_10BIT_PREF_STRING)
                 .remove(ENABLE_HDR_PREF_STRING)
                 .remove(ENABLE_HDR_HIGH_BRIGHTNESS_PREF_STRING)
                 .remove(HDR_BRIGHTNESS_OVERRIDE_PREF_STRING)
@@ -1725,6 +1731,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
             config.onlyL3R3 = prefs.getBoolean(ONLY_L3_R3_PREF_STRING, ONLY_L3_R3_DEFAULT)
             config.showGuideButton = prefs.getBoolean(SHOW_GUIDE_BUTTON_PREF_STRING, SHOW_GUIDE_BUTTON_DEFAULT)
             config.halfHeightOscPortrait = prefs.getBoolean(HALF_HEIGHT_OSC_PORTRAIT_PREF_STRING, HALF_HEIGHT_OSC_PORTRAIT_DEFAULT)
+            config.enable10BitEncoding = prefs.getBoolean(ENABLE_10BIT_PREF_STRING, false)
             config.enableHdr = prefs.getBoolean(ENABLE_HDR_PREF_STRING, DEFAULT_ENABLE_HDR) && !isShieldAtvFirmwareWithBrokenHdr()
             config.enableHdrHighBrightness = prefs.getBoolean(ENABLE_HDR_HIGH_BRIGHTNESS_PREF_STRING, DEFAULT_ENABLE_HDR_HIGH_BRIGHTNESS)
             config.hdrBrightnessOverride = prefs.getBoolean(HDR_BRIGHTNESS_OVERRIDE_PREF_STRING, DEFAULT_HDR_BRIGHTNESS_OVERRIDE)

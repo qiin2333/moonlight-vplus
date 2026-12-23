@@ -1887,6 +1887,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             val unlockFps: Boolean,
             val reduceRefreshRate: Boolean,
             val fullRange: Boolean,
+            val enable10BitEncoding: Boolean,
             val enableHdr: Boolean,
             val enableHdrHighBrightness: Boolean,
             val hdrMode: Int,
@@ -1913,6 +1914,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             prefs.unlockFps = unlockFps
             prefs.reduceRefreshRate = reduceRefreshRate
             prefs.fullRange = fullRange
+            prefs.enable10BitEncoding = enable10BitEncoding
             prefs.enableHdr = enableHdr
             prefs.enableHdrHighBrightness = enableHdrHighBrightness
             prefs.hdrMode = hdrMode
@@ -1942,6 +1944,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 put("unlockFps", unlockFps)
                 put("reduceRefreshRate", reduceRefreshRate)
                 put("fullRange", fullRange)
+                put("enable10BitEncoding", enable10BitEncoding)
                 put("enableHdr", enableHdr)
                 put("enableHdrHighBrightness", enableHdrHighBrightness)
                 put("hdrMode", hdrMode)
@@ -1972,6 +1975,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                         unlockFps = prefs.unlockFps,
                         reduceRefreshRate = prefs.reduceRefreshRate,
                         fullRange = prefs.fullRange,
+                        enable10BitEncoding = prefs.enable10BitEncoding,
                         enableHdr = prefs.enableHdr,
                         enableHdrHighBrightness = prefs.enableHdrHighBrightness,
                         hdrMode = prefs.hdrMode,
@@ -2008,6 +2012,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                         unlockFps = json.optBoolean("unlockFps", fallback.unlockFps),
                         reduceRefreshRate = json.optBoolean("reduceRefreshRate", fallback.reduceRefreshRate),
                         fullRange = json.optBoolean("fullRange", fallback.fullRange),
+                        enable10BitEncoding = json.optBoolean("enable10BitEncoding", fallback.enable10BitEncoding),
                         enableHdr = json.optBoolean("enableHdr", fallback.enableHdr),
                         enableHdrHighBrightness = json.optBoolean("enableHdrHighBrightness", fallback.enableHdrHighBrightness),
                         hdrMode = json.optInt("hdrMode", fallback.hdrMode),

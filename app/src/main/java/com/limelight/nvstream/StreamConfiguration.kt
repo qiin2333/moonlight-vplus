@@ -36,6 +36,8 @@ class StreamConfiguration private constructor() {
         private set
     var audioConfiguration: MoonBridge.AudioConfiguration = MoonBridge.AUDIO_CONFIGURATION_STEREO
         private set
+    var requestSdr10: Boolean = false
+        private set
     var supportedVideoFormats: Int = MoonBridge.VIDEO_FORMAT_H264
         private set
     var attachedGamepadMask: Int = 0
@@ -119,6 +121,7 @@ class StreamConfiguration private constructor() {
         fun setPersistGamepadsAfterDisconnect(value: Boolean): Builder = apply { config.persistGamepadsAfterDisconnect = value }
         fun setClientRefreshRateX100(refreshRateX100: Int): Builder = apply { config.clientRefreshRateX100 = refreshRateX100 }
         fun setAudioConfiguration(audioConfig: MoonBridge.AudioConfiguration): Builder = apply { config.audioConfiguration = audioConfig }
+        fun setRequestSdr10(enabled: Boolean): Builder = apply { config.requestSdr10 = enabled }
         fun setSupportedVideoFormats(supportedVideoFormats: Int): Builder = apply { config.supportedVideoFormats = supportedVideoFormats }
         fun setColorRange(colorRange: Int): Builder = apply { config.colorRange = colorRange }
         fun setColorSpace(colorSpace: Int): Builder = apply { config.colorSpace = colorSpace }

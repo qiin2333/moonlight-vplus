@@ -454,6 +454,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private var framegenInputHdrEnabled = false
     /** Final HDR decision after display and decoder capability negotiation. */
     private var negotiatedHdrEnabled = false
+    private var requestSdr10 = false
     private var framegenEnabledToastShown = false
     private var pyrowaveFallbackDialogShown = false
     private var reportedCrash = false
@@ -1510,6 +1511,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             Toast.makeText(this, this.getString(R.string.error_no_av1_decoder), Toast.LENGTH_LONG).show()
         }
 
+        requestSdr10 = prefConfig.enable10BitEncoding && !willStreamHdr && !pyrowaveSelected &&
+            prefConfig.videoFormat != PreferenceConfiguration.FormatOption.FORCE_H264 &&
+            !intent.getBooleanExtra("sdr10RetryAs8Bit", false)
         var supportedVideoFormats = MoonBridge.VIDEO_FORMAT_H264
         // PyroWave is opt-in. Auto mode must keep the legacy codec negotiation
         // unchanged; only the explicit codec selection below adds this format.
@@ -1531,13 +1535,13 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         }
         if (decoderRenderer?.isHevcSupported() == true) {
             supportedVideoFormats = supportedVideoFormats or MoonBridge.VIDEO_FORMAT_H265
-            if (willStreamHdr && hevcHdrSupported) {
+            if ((willStreamHdr && hevcHdrSupported) || (requestSdr10 && decoderRenderer?.isHevcMain10Supported() == true)) {
                 supportedVideoFormats = supportedVideoFormats or MoonBridge.VIDEO_FORMAT_H265_MAIN10
             }
         }
         if (decoderRenderer?.isAv1Supported() == true) {
             supportedVideoFormats = supportedVideoFormats or MoonBridge.VIDEO_FORMAT_AV1_MAIN8
-            if (willStreamHdr && av1HdrSupported) {
+            if ((willStreamHdr && av1HdrSupported) || (requestSdr10 && decoderRenderer?.isAv1Main10Supported() == true)) {
                 supportedVideoFormats = supportedVideoFormats or MoonBridge.VIDEO_FORMAT_AV1_MAIN10
             }
         }
@@ -1620,6 +1624,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             .setMaxPacketSize(1392)
             .setRemoteConfiguration(StreamConfiguration.STREAM_CFG_AUTO)
             .setSupportedVideoFormats(supportedVideoFormats)
+            .setRequestSdr10(requestSdr10)
             .setAttachedGamepadMask(gamepadMask)
             .setClientRefreshRateX100(clientRefreshRateX100)
             .setAudioConfiguration(prefConfig.audioConfiguration)
@@ -2713,7 +2718,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             else -> "UNKNOWN"
         }
         if ((videoFormat and MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0) {
-            label += " HDR"
+            label += if (requestSdr10) " 10-bit SDR" else " HDR"
         }
         return label
     }
@@ -3022,6 +3027,13 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             if (!streamSession.hasAttemptedConnection || destroying || isFinishing) return@runOnUiThread
             val connection = conn ?: return@runOnUiThread
             stopConnection(StreamStopReason.CONNECTION_TERMINATED)
+            // The host may already have accepted ANNOUNCE. Retry with a new launch ticket.
+            if (errorCode == -6410 && requestSdr10 && !intent.getBooleanExtra("sdr10RetryAs8Bit", false)) {
+                intent.putExtra("sdr10RetryAs8Bit", true)
+                Toast.makeText(this, R.string.sdr10_fallback, Toast.LENGTH_LONG).show()
+                recreateAfterResolutionChange()
+                return@runOnUiThread
+            }
             Thread { connectionCallbackHandler.stageFailed(stage, portFlags, errorCode, connection) }.start()
         }
     }
@@ -3341,7 +3353,11 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         )
     }
 
+    internal fun shouldNotifySdr10Fallback(): Boolean =
+        requestSdr10 && ((decoderRenderer?.getActiveVideoFormat() ?: 0) and MoonBridge.VIDEO_FORMAT_MASK_10BIT) == 0
+
     override fun setHdrMode(enabled: Boolean, hdrMetadata: ByteArray?) {
+        if (requestSdr10) return
         LimeLog.info("Display HDR mode: ${if (enabled) "enabled" else "disabled"}")
         applyHdrOutputState(enabled)
         decoderRenderer?.setHdrMode(enabled, hdrMetadata)

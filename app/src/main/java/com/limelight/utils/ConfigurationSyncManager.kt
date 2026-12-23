@@ -3371,6 +3371,7 @@ class ConfigurationSyncManager(private val context: Context) {
             "checkbox_enable_enhanced_touch",
             "checkbox_enable_esc_menu",
             "checkbox_enable_float_ball",
+            "checkbox_enable_10bit",
             "checkbox_enable_hdr",
             "checkbox_enable_hdr_high_brightness",
             "checkbox_hdr_brightness_override",

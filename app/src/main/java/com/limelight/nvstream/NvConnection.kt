@@ -339,6 +339,7 @@ open class NvConnection(
             context.streamConfig.colorSpace,
             context.streamConfig.colorRange,
             context.streamConfig.hdrMode,
+            context.streamConfig.requestSdr10,
             context.streamConfig.getEnableMic(),
             context.streamConfig.getControlOnly(),
             context.streamConfig.audioCodec,
@@ -378,7 +379,7 @@ open class NvConnection(
             (streamConfig.supportedVideoFormats and MoonBridge.VIDEO_FORMAT_PYROWAVE) != 0 &&
                 streamConfig.hdrMode != MoonBridge.HDR_MODE_SDR
         context.negotiatedHdr =
-            (streamConfig.supportedVideoFormats and MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0 ||
+            (!streamConfig.requestSdr10 && (streamConfig.supportedVideoFormats and MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0) ||
                 pyrowaveHdrRequested
         if ((context.serverCodecModeSupport and 0x20200) == 0 && context.negotiatedHdr && !pyrowaveHdrRequested) {
             connListener.displayTransientMessage(appContext.getString(R.string.connection_hdr_unsupported))

@@ -1,0 +1,5 @@
+<resources>
+    <string name="title_enable_10bit">Enable 10-bit video encoding</string>
+    <string name="summary_enable_10bit">Reduce color banding in SDR with HEVC or AV1. Requires a compatible host and decoder. HDR uses 10-bit automatically.</string>
+    <string name="sdr10_fallback">10-bit SDR unavailable. Using 8-bit SDR.</string>
+</resources>
