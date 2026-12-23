@@ -272,7 +272,7 @@ class MediaCodecDecoderRenderer(
     private val activeWindowVideoStats = VideoStats()
     private val lastWindowVideoStats = VideoStats()
     private val globalVideoStats = VideoStats()
-    private val frameIntervalTracker = FrameIntervalTracker(600)
+    private val frameIntervalTracker = FrameIntervalTracker()
 
     private var lastTimestampUs: Long = 0
     private var lastFrameNumber = 0
@@ -672,9 +672,13 @@ class MediaCodecDecoderRenderer(
 
     private fun newFramePacingController(recovery: CodecGeneration) =
         FramePacingController(object : FramePacingController.Callbacks {
-            override fun onFrameRendered() {
+            override fun onFrameRendered(targetNs: Long) {
                 activeWindowVideoStats.totalFramesRendered++
-                frameIntervalTracker.recordFrame()
+                if (targetNs > 0L) {
+                    frameIntervalTracker.recordTarget(targetNs)
+                } else {
+                    frameIntervalTracker.recordFrame()
+                }
             }
 
             override fun onDecoderException(e: IllegalStateException): Boolean {
@@ -1755,7 +1759,11 @@ class MediaCodecDecoderRenderer(
         linearBlockEnabled = false
 
         if (USE_FRAME_RENDER_TIME && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            frameIntervalTracker.clear()
             videoDecoder!!.setOnFrameRenderedListener({ codec, presentationTimeUs, renderTimeNanos ->
+                if (codec === videoDecoder && framePacingController.isHostCadencePreciseSyncActive()) {
+                    frameIntervalTracker.recordRendered(renderTimeNanos)
+                }
                 resolutionFramePresented(codec, presentationTimeUs)
                 // 首帧实际显示到 surface 的时刻（最准的"画面已上屏"时机）
                 if (!firstFrameDelivered) {
