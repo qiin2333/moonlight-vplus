@@ -14,11 +14,14 @@ class FrameIntervalTracker(private val capacity: Int = 600) {
     }
 
     @Synchronized
-    fun recordFrame() = submitted.append(SystemClock.uptimeMillis() * 1_000_000L)
+    fun recordFrame(uptimeMs: Long = SystemClock.uptimeMillis()) {
+        // A burst can submit several frames in one uptime tick. Count each one.
+        submitted.append(uptimeMs * 1_000_000L)
+    }
 
     @Synchronized
     fun recordTarget(targetNs: Long, nowNs: Long = System.nanoTime()) {
-        submitted.append(targetNs)
+        if (targetNs > submitted.last) submitted.append(targetNs)
         val last = rendered?.last ?: return
         if (last != 0L && nowNs - last > FEEDBACK_TIMEOUT_NS) invalidateFeedback()
     }
@@ -56,13 +59,6 @@ class FrameIntervalTracker(private val capacity: Int = 600) {
         return if (p99 > 0f) 1000f / p99 else 0f
     }
 
-    @Synchronized
-    fun clear() {
-        submitted.clear()
-        rendered?.clear()
-        recovering = false
-    }
-
     private class Window(capacity: Int) {
         val intervals = FloatArray(capacity)
         var count = 0
@@ -70,7 +66,6 @@ class FrameIntervalTracker(private val capacity: Int = 600) {
         private var index = 0
 
         fun append(now: Long) {
-            if (now <= last) return
             if (last != 0L) {
                 intervals[index] = (now - last) / 1_000_000f
                 index = (index + 1) % intervals.size
