@@ -61,7 +61,10 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         FORCE_PYROWAVE,
         FORCE_AV1,
         FORCE_HEVC,
-        FORCE_H264
+        FORCE_H264;
+
+        val supportsSdr10: Boolean
+            get() = this == AUTO || this == FORCE_HEVC || this == FORCE_AV1
     }
 
     enum class AnalogStickForScrolling {
@@ -724,15 +727,15 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
             "checkbox_dualsense_wireless_bridge"
         const val DUALSENSE_DIRECT_BLUETOOTH_PREF_STRING =
             "checkbox_dualsense_direct_bluetooth"
-        private const val VIDEO_FORMAT_PREF_STRING = "video_format"
+        internal const val VIDEO_FORMAT_PREF_STRING = "video_format"
         private const val DECODER_INPUT_BUFFER_MODE_PREF_STRING = "decoder_input_buffer_mode"
         private const val ONSCREEN_KEYBOARD_PREF_STRING = "checkbox_show_onscreen_keyboard"
         private const val ONLY_L3_R3_PREF_STRING = "checkbox_only_show_L3R3"
         private const val SHOW_GUIDE_BUTTON_PREF_STRING = "checkbox_show_guide_button"
         private const val HALF_HEIGHT_OSC_PORTRAIT_PREF_STRING = "checkbox_half_height_osc_portrait"
         private const val LEGACY_DISABLE_FRAME_DROP_PREF_STRING = "checkbox_disable_frame_drop"
-        private const val ENABLE_10BIT_PREF_STRING = "checkbox_enable_10bit"
-        private const val ENABLE_HDR_PREF_STRING = "checkbox_enable_hdr"
+        internal const val ENABLE_10BIT_PREF_STRING = "checkbox_enable_10bit"
+        internal const val ENABLE_HDR_PREF_STRING = "checkbox_enable_hdr"
         private const val ENABLE_HDR_HIGH_BRIGHTNESS_PREF_STRING = "checkbox_enable_hdr_high_brightness"
         private const val HDR_BRIGHTNESS_OVERRIDE_PREF_STRING = "checkbox_hdr_brightness_override"
         private const val HDR_PEAK_BRIGHTNESS_NITS_PREF_STRING = "seekbar_hdr_peak_brightness_nits"
@@ -1292,9 +1295,8 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
             return (normalBitrate / 2).coerceIn(MIN_BITRATE_KBPS, MAX_BITRATE_KBPS)
         }
 
-        private fun getVideoFormatValue(context: Context): FormatOption {
-            val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-            return when (prefs.getString(VIDEO_FORMAT_PREF_STRING, VIDEO_FORMAT_AUTO)) {
+        internal fun getVideoFormatValue(prefs: SharedPreferences?): FormatOption {
+            return when (prefs?.getString(VIDEO_FORMAT_PREF_STRING, VIDEO_FORMAT_AUTO)) {
                 VIDEO_FORMAT_PYROWAVE -> FormatOption.FORCE_PYROWAVE
                 VIDEO_FORMAT_AV1 -> FormatOption.FORCE_AV1
                 VIDEO_FORMAT_HEVC -> FormatOption.FORCE_HEVC
@@ -1669,7 +1671,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
                 else -> 16 * 1024
             }
 
-            config.videoFormat = getVideoFormatValue(context)
+            config.videoFormat = getVideoFormatValue(prefs)
             config.decoderInputBufferMode = DecoderInputBufferMode.fromPreferenceValue(
                 prefs.getString(DECODER_INPUT_BUFFER_MODE_PREF_STRING, DecoderInputBufferMode.AUTO.preferenceValue)
             )

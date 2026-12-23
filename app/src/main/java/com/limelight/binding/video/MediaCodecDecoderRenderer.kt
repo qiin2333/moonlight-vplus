@@ -1823,6 +1823,9 @@ class MediaCodecDecoderRenderer(
             return 0
         }
 
+        val negotiatedBitDepth = if ((format and MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0) 10 else 8
+        LimeLog.info("Decoder setup: videoFormat=0x${format.toString(16)} negotiatedBitDepth=$negotiatedBitDepth")
+
         // Async codec mode (API 30+)
         this.asyncModeEnabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
         if (asyncModeEnabled) {
@@ -3085,7 +3088,7 @@ class MediaCodecDecoderRenderer(
             performanceInfo.decoder = decoder
             performanceInfo.sdr10ColorSpace = if (!requestedHdr &&
                 (videoFormat and MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0) {
-                if (getPreferredColorSpace() == MoonBridge.COLORSPACE_REC_709) "BT.709" else "BT.601"
+                ColorRangePolicy.colorSpaceName(getPreferredColorSpace())
             } else null
             performanceInfo.totalFps = fps.totalFps
             performanceInfo.receivedFps = fps.receivedFps

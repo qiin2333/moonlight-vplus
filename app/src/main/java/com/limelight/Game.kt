@@ -1511,8 +1511,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             Toast.makeText(this, this.getString(R.string.error_no_av1_decoder), Toast.LENGTH_LONG).show()
         }
 
-        requestSdr10 = prefConfig.enable10BitEncoding && !willStreamHdr && !pyrowaveSelected &&
-            prefConfig.videoFormat != PreferenceConfiguration.FormatOption.FORCE_H264 &&
+        requestSdr10 = prefConfig.enable10BitEncoding && !willStreamHdr && prefConfig.videoFormat.supportsSdr10 &&
             !intent.getBooleanExtra("sdr10RetryAs8Bit", false)
         var supportedVideoFormats = MoonBridge.VIDEO_FORMAT_H264
         // PyroWave is opt-in. Auto mode must keep the legacy codec negotiation
@@ -1699,14 +1698,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         LimeLog.info(
             "Stream config: hdr=$willStreamHdr hdrMode=${prefConfig.hdrMode} " +
                 "protocolHdrMode=${config.hdrMode} " +
-                "colorspace=${when (config.colorSpace) {
-                    MoonBridge.COLORSPACE_REC_709 -> "BT.709"
-                    MoonBridge.COLORSPACE_REC_2020 -> "BT.2020"
-                    MoonBridge.COLORSPACE_REC_601 -> "BT.601"
-                    else -> "unknown"
-                }} " +
+                "colorspace=${ColorRangePolicy.colorSpaceName(config.colorSpace)} " +
                 "range=${if (ColorRangePolicy.isFullRange(config.colorRange)) "full" else "limited"} " +
-                "bitDepth=${if (config.hdrMode == MoonBridge.HDR_MODE_SDR) 8 else 10} " +
+                "requestedBitDepth=${if (config.requestSdr10 || config.hdrMode != MoonBridge.HDR_MODE_SDR) 10 else 8} " +
                 "videoFormats=0x${config.supportedVideoFormats.toString(16)}"
         )
 

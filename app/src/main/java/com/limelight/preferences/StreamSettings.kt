@@ -4177,14 +4177,14 @@ class StreamSettings : ThemedAppCompatActivity() {
 
         /** Reapplies preference presentation derived from the changed stored value. */
         private fun refreshSettingsPresentation(changedKey: String? = null) {
-            if (changedKey == null || changedKey == "video_format" ||
-                changedKey == "checkbox_enable_hdr" || changedKey == "checkbox_enable_10bit") {
+            if (changedKey == null || changedKey == PreferenceConfiguration.VIDEO_FORMAT_PREF_STRING ||
+                changedKey == PreferenceConfiguration.ENABLE_HDR_PREF_STRING ||
+                changedKey == PreferenceConfiguration.ENABLE_10BIT_PREF_STRING) {
                 val prefs = preferenceManager.sharedPreferences
-                val format = prefs?.getString("video_format", "auto")
-                val supported = format != "neverh265" && format != "pyrowave"
-                val hdr = prefs?.getBoolean("checkbox_enable_hdr", false) == true &&
-                    findPreference<Preference>("checkbox_enable_hdr") != null
-                findPreference<CheckBoxPreference>("checkbox_enable_10bit")?.apply {
+                val supported = PreferenceConfiguration.getVideoFormatValue(prefs).supportsSdr10
+                val hdr = prefs?.getBoolean(PreferenceConfiguration.ENABLE_HDR_PREF_STRING, false) == true &&
+                    findPreference<Preference>(PreferenceConfiguration.ENABLE_HDR_PREF_STRING) != null
+                findPreference<CheckBoxPreference>(PreferenceConfiguration.ENABLE_10BIT_PREF_STRING)?.apply {
                     // Display the effective value without replacing the stored SDR preference.
                     isPersistent = false
                     isChecked = supported && (hdr || prefs?.getBoolean(key, false) == true)
