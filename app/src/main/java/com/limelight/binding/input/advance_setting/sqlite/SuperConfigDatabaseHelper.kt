@@ -526,7 +526,11 @@ class SuperConfigDatabaseHelper(context: Context?) :
             return false
         }
         if (!writableDataBase.inTransaction()) {
-            notifyConfigSyncChanged()
+            try {
+                notifyConfigSyncChanged()
+            } catch (error: Exception) {
+                Log.w("CrownConfig", "Config sync notification failed after commit", error)
+            }
         }
         return true
     }

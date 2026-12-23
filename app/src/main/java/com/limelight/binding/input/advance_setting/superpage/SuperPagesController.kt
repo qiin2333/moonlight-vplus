@@ -138,7 +138,13 @@ class SuperPagesController(
         if (openingPage != null || closingPage != null) return
         pendingEdgeDockedInsets = null
         if (pageNow.parent !== superPagesBox || !pageNow.edgeDocked) return
-        applyEdgeDockedHorizontalGeometry(pageNow, insets)
+        val snapshot = captureWindowGeometry(insets)
+        val geometry = resolveEdgeDockedGeometry(pageNow, snapshot)
+        if (geometry != null) applyEdgeDockedGeometry(pageNow, geometry)
+        (pageNow.layoutParams as? FrameLayout.LayoutParams)?.let { params ->
+            applySafeVerticalBounds(params, pageNow, snapshot)
+            pageNow.layoutParams = params
+        }
         pageNow.x = getVisiblePosition(pageNow).toFloat()
     }
 
