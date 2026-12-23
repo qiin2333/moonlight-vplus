@@ -61,7 +61,8 @@ open class NvConnection(
     forceLaunchCurrentSession: Boolean = false,
     hostRestartFailed: Boolean = false,
     private val resumeIfRunning: Boolean = false,
-    private val sdr8RetryAppId: Int = StreamConfiguration.INVALID_APP_ID
+    private val sdr8RetryAppId: Int = StreamConfiguration.INVALID_APP_ID,
+    private val sdr8RetryInstance: Long = 0L
 ) {
     private val clientName: String =
         pairName.ifEmpty {
@@ -76,6 +77,7 @@ open class NvConnection(
     private var stopped = false
     @Volatile private var crownAiHost: NvHTTP? = null
     @Volatile private var confirmedLaunchItem = false
+    internal val startedInstance: Long get() = context.appInstance
     @Volatile internal var startedAppId = StreamConfiguration.INVALID_APP_ID
         private set
     @Volatile internal var resumedAppId: Int? = null
@@ -435,7 +437,7 @@ open class NvConnection(
         // A codec retry can only resume the app selected by the first HTTP request.
         // Never select a different app, quit it, or relaunch an app that has since closed.
         val retryingSdr8 = sdr8RetryAppId != StreamConfiguration.INVALID_APP_ID
-        if (retryingSdr8 && currentGameId != sdr8RetryAppId) {
+        if (retryingSdr8 && (currentGameId != sdr8RetryAppId || sdr8RetryInstance <= 0)) {
             connListener.displayMessage(appContext.getString(R.string.connection_resume_failed))
             return false
         }
@@ -480,7 +482,7 @@ open class NvConnection(
         }
 
         try {
-            if (!h.launchApp(context, "resume", appId, context.negotiatedHdr)) {
+            if (!h.launchApp(context, "resume", appId, context.negotiatedHdr, sdr8RetryInstance)) {
                 connListener.displayMessage(appContext.getString(R.string.connection_resume_failed))
                 return false
             }

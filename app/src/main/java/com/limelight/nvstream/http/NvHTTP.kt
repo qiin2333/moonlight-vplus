@@ -941,7 +941,7 @@ class NvHTTP(
     }
 
     @Throws(IOException::class, XmlPullParserException::class, InterruptedException::class)
-    fun launchApp(context: ConnectionContext, verb: String, appId: Int, enableHdr: Boolean): Boolean {
+    fun launchApp(context: ConnectionContext, verb: String, appId: Int, enableHdr: Boolean, resumeInstance: Long = 0L): Boolean {
         if (appId == NvApp.DESKTOP_APP_ID && !context.supportsDesktopSpecialApp) {
             LimeLog.warning("Refusing Desktop special app launch without DesktopSpecialAppSupport")
             return false
@@ -993,6 +993,7 @@ class NvHTTP(
         if (!context.isNvidiaServerSoftware) {
             streamConfig.hostGamepad?.let { queryParams += "&gamepad=$it" }
         }
+        if (resumeInstance > 0) queryParams += "&resumeInstance=$resumeInstance"
         queryParams += MoonBridge.getLaunchUrlQueryParameters()
 
         val xmlStr = openHttpConnectionToString(
@@ -1005,6 +1006,8 @@ class NvHTTP(
         return if ((verb == "launch" && getXmlString(xmlStr, "gamesession", true) != "0") ||
             (verb == "resume" && getXmlString(xmlStr, "resume", true) != "0")
         ) {
+            context.appInstance = getXmlString(xmlStr, "appInstance", false)?.toLongOrNull() ?: 0L
+            if (resumeInstance > 0 && context.appInstance != resumeInstance) return false
             context.rtspSessionUrl = getXmlString(xmlStr, "sessionUrl0", false)
             true
         } else {

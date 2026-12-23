@@ -1181,7 +1181,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             forceLaunchCurrentSession = forceLaunchCurrentSession,
             hostRestartFailed = hostRestartFailed,
             resumeIfRunning = intent.getBooleanExtra(EXTRA_RESUME_IF_RUNNING, false),
-            sdr8RetryAppId = intent.getIntExtra(EXTRA_SDR8_RETRY_APP_ID, StreamConfiguration.INVALID_APP_ID)
+            sdr8RetryAppId = intent.getIntExtra(EXTRA_SDR8_RETRY_APP_ID, StreamConfiguration.INVALID_APP_ID),
+            sdr8RetryInstance = intent.getLongExtra(EXTRA_SDR8_RETRY_INSTANCE, 0L)
         )
         val connection = conn!!
         if (::streamConnectionListener.isInitialized) {
@@ -1285,7 +1286,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             LimeLog.info("PyroWave selected: frame generation is disabled for this stream")
         }
         val displayHdrMode = if (pyrowaveSelected) HdrModePolicy.toProtocolMode(prefConfig.hdrMode) else prefConfig.hdrMode
-        val acceptableHdrTypes = if (prefConfig.enableHdr &&
+        val retryingSdr8 = intent.hasExtra(EXTRA_SDR8_RETRY_APP_ID)
+        val allowHdr = prefConfig.enableHdr && !retryingSdr8
+        val acceptableHdrTypes = if (allowHdr &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE
         ) {
             when (displayHdrMode) {
@@ -1314,7 +1317,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         )
 
         var willStreamHdr = false
-        if (prefConfig.enableHdr) {
+        if (allowHdr) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 willStreamHdr = when (displayHdrMode) {
                     MoonBridge.HDR_MODE_HLG -> hdrTypeSupport.hasHlg
@@ -1513,7 +1516,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         }
 
         requestSdr10 = prefConfig.enable10BitEncoding && !willStreamHdr && prefConfig.videoFormat.supportsSdr10 &&
-            !intent.hasExtra(EXTRA_SDR8_RETRY_APP_ID)
+            !retryingSdr8
         var supportedVideoFormats = MoonBridge.VIDEO_FORMAT_H264
         // PyroWave is opt-in. Auto mode must keep the legacy codec negotiation
         // unchanged; only the explicit codec selection below adds this format.
@@ -3023,13 +3026,15 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             val connection = conn ?: return@runOnUiThread
             if (isChangingResolution) return@runOnUiThread
             val retryAppId = connection.startedAppId
-            val retrySdr8 = errorCode == -6410 && requestSdr10 &&
+            val instance = connection.startedInstance
+            val retrySdr8 = instance > 0 && errorCode == -6410 && requestSdr10 &&
                 retryAppId != StreamConfiguration.INVALID_APP_ID && !intent.hasExtra(EXTRA_SDR8_RETRY_APP_ID)
             if (retrySdr8) {
                 // Enter the existing recreation path before teardown so the retained
                 // LanDirect owner survives the one-shot retry with a fresh launch ticket.
                 isChangingResolution = true
                 intent.putExtra(EXTRA_SDR8_RETRY_APP_ID, retryAppId)
+                intent.putExtra(EXTRA_SDR8_RETRY_INSTANCE, instance)
             }
             stopConnection(StreamStopReason.CONNECTION_TERMINATED)
             if (retrySdr8) {
@@ -3065,6 +3070,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private fun onConnectionEstablished(): Boolean {
         if (!streamSession.markConnectionEstablished()) return false
         intent.removeExtra(EXTRA_SDR8_RETRY_APP_ID)
+        intent.removeExtra(EXTRA_SDR8_RETRY_INSTANCE)
         conn?.let(::adoptResumedApp)
         refreshMetaKeyCaptureState()
         orientationManager.connected = true
@@ -4833,6 +4839,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         val EXTRA_SCREEN_COMBINATION_MODE = "Screen combination mode"
         val EXTRA_FORCE_RESUME_CURRENT_SESSION = "ForceResumeCurrentSession"
         internal const val EXTRA_RESUME_IF_RUNNING = "ResumeIfRunning"
+        private const val EXTRA_SDR8_RETRY_INSTANCE = "Sdr8RetryInstance"
         private const val EXTRA_SDR8_RETRY_APP_ID = "Sdr8RetryAppId"
         val EXTRA_FORCE_LAUNCH_CURRENT_APP = "ForceLaunchCurrentApp"
         val EXTRA_HOST_RESTART_FAILED = "HostRestartFailed"
