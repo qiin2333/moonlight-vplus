@@ -362,6 +362,12 @@ class CrownSurfaceRenderer {
         theme: CrownMaterialTheme?
     ) {
         if (outerRadius <= 2f) return
+        if (Color.alpha(normalColor) == 0 &&
+            Color.alpha(pressedColor) == 0 &&
+            Color.alpha(backgroundColor) == 0
+        ) {
+            return
+        }
         val stroke = min(normalizeStroke(thickPx, density), outerRadius * 0.12f)
 
         // Backdrop disc
@@ -404,15 +410,16 @@ class CrownSurfaceRenderer {
 
         // Directional SweepGradient glow arc when actively pushed
         val magnitude = hypot(knobOffsetX, knobOffsetY)
-        if (theme != null && pressProgress > 0.05f && magnitude > stroke * 1.2f) {
+        val pressedAlphaScale = Color.alpha(pressedColor) / 255f
+        if (theme != null && pressProgress > 0.05f && magnitude > stroke * 1.2f && pressedAlphaScale > 0f) {
             val angleDeg = Math.toDegrees(atan2(knobOffsetY.toDouble(), knobOffsetX.toDouble())).toFloat()
             val strength = (magnitude / outerRadius.coerceAtLeast(1f)).coerceIn(0.15f, 1f)
-            val rgb = pressedColor and 0x00FFFFFF
-            if (cachedSweepGradient == null || cachedSweepRgb != rgb) {
-                cachedSweepRgb = rgb
+            if (cachedSweepGradient == null || cachedSweepRgb != pressedColor) {
+                cachedSweepRgb = pressedColor
+                val arcAlpha = (0xCC * pressedAlphaScale).toInt()
                 cachedSweepGradient = SweepGradient(
                     0f, 0f,
-                    intArrayOf(withAlpha(pressedColor, 0xCC), 0x00000000, 0x00000000, withAlpha(pressedColor, 0xCC)),
+                    intArrayOf(withAlpha(pressedColor, arcAlpha), 0x00000000, 0x00000000, withAlpha(pressedColor, arcAlpha)),
                     floatArrayOf(0f, 0.14f, 0.86f, 1f)
                 )
             }
@@ -422,10 +429,10 @@ class CrownSurfaceRenderer {
             arcRect.set(-outerRadius, -outerRadius, outerRadius, outerRadius)
             strokePaint.shader = cachedSweepGradient
             strokePaint.strokeWidth = stroke * 3.2f
-            strokePaint.color = withAlpha(pressedColor, (80 * strength).toInt())
+            strokePaint.color = withAlpha(pressedColor, (80 * strength * pressedAlphaScale).toInt())
             canvas.drawArc(arcRect, -42f, 84f, false, strokePaint)
             strokePaint.strokeWidth = stroke * 1.5f
-            strokePaint.color = withAlpha(pressedColor, (220 * strength).toInt())
+            strokePaint.color = withAlpha(pressedColor, (220 * strength * pressedAlphaScale).toInt())
             canvas.drawArc(arcRect, -42f, 84f, false, strokePaint)
             strokePaint.shader = null
             canvas.restoreToCount(save)
@@ -512,6 +519,8 @@ class CrownSurfaceRenderer {
         if (capRadius <= 2f) return
         val stroke = min(normalizeStroke(thickPx, density), capRadius * 0.15f)
         val activeColor = CrownMaterialTheme.mixColor(normalColor, pressedColor, pressProgress)
+        val alphaScale = Color.alpha(activeColor) / 255f
+        if (alphaScale <= 0f) return
 
         val checkpoint = canvas.save()
         canvas.translate(cx, cy)
@@ -522,8 +531,8 @@ class CrownSurfaceRenderer {
         // Cap body fill
         fillPaint.shader = null
         fillPaint.color = CrownMaterialTheme.mixColor(
-            withAlpha(0xFF1A2232.toInt(), 0xCC),
-            withAlpha(pressedColor, 0x66),
+            withAlpha(0xFF1A2232.toInt(), (0xCC * alphaScale).toInt()),
+            withAlpha(pressedColor, (0x66 * alphaScale).toInt()),
             pressProgress
         )
         canvas.drawPath(clipPath, fillPaint)
@@ -543,7 +552,7 @@ class CrownSurfaceRenderer {
                 }
                 if (strength > 0.002f) {
                     val rgb = if (pos < 0.42f) 0xFFFFFF else 0x05080E
-                    fillPaint.color = ((210 * strength).toInt().coerceIn(0, 255) shl 24) or rgb
+                    fillPaint.color = ((210 * strength * alphaScale).toInt().coerceIn(0, 255) shl 24) or rgb
                     canvas.drawRect(-capRadius, -capRadius + i * bandH, capRadius, -capRadius + (i + 1) * bandH + 0.5f, fillPaint)
                 }
             }
@@ -560,7 +569,7 @@ class CrownSurfaceRenderer {
         // Inner thumb-grip ring
         val innerR = (capRadius - stroke * 1.8f).coerceAtLeast(1f)
         strokePaint.strokeWidth = maxOf(0.8f * density, 1f)
-        strokePaint.color = withAlpha(0xFFFFFF, (42 + 48 * pressProgress).toInt())
+        strokePaint.color = withAlpha(0xFFFFFF, ((42 + 48 * pressProgress) * alphaScale).toInt())
         canvas.drawCircle(0f, 0f, innerR, strokePaint)
 
         canvas.restoreToCount(checkpoint)
