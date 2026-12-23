@@ -243,6 +243,8 @@ class MediaCodecDecoderRenderer(
     // Workers keep their generation across blocking calls. Extreme Resume starts a new
     // generation, so a retired worker cannot consume or cache its input buffers.
     private class CodecGeneration {
+        // Retired pacing workers keep writing to their own generation after Extreme Resume.
+        @Volatile var intervals = FrameIntervalTracker()
         val recoveryType = AtomicInteger(CR_RECOVERY_TYPE_NONE)
         val availableInputBuffers = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             ArrayBlockingQueue<Int>(ASYNC_INPUT_BUFFER_QUEUE_CAPACITY)
@@ -272,7 +274,6 @@ class MediaCodecDecoderRenderer(
     private val activeWindowVideoStats = VideoStats()
     private val lastWindowVideoStats = VideoStats()
     private val globalVideoStats = VideoStats()
-    private val frameIntervalTracker = FrameIntervalTracker(600)
 
     private var lastTimestampUs: Long = 0
     private var lastFrameNumber = 0
@@ -672,9 +673,13 @@ class MediaCodecDecoderRenderer(
 
     private fun newFramePacingController(recovery: CodecGeneration) =
         FramePacingController(object : FramePacingController.Callbacks {
-            override fun onFrameRendered() {
+            override fun onFrameRendered(targetNs: Long) {
                 activeWindowVideoStats.totalFramesRendered++
-                frameIntervalTracker.recordFrame()
+                if (targetNs > 0L) {
+                    recovery.intervals.recordTarget(targetNs)
+                } else {
+                    recovery.intervals.recordFrame()
+                }
             }
 
             override fun onDecoderException(e: IllegalStateException): Boolean {
@@ -1060,6 +1065,7 @@ class MediaCodecDecoderRenderer(
     }
 
     private fun configureAndStartDecoder(format: MediaFormat) {
+        setupAsyncCallback()
         hdr10PlusOutputObserver.restartCodecConfiguration()
         stableOutputFormatTracker.reset()
 
@@ -1194,8 +1200,11 @@ class MediaCodecDecoderRenderer(
 
         videoDecoder!!.setVideoScalingMode(MediaCodec.VIDEO_SCALING_MODE_SCALE_TO_FIT)
 
-        // Start the decoder
+        // stop/reset can reuse the codec. Give each configuration its own callback window.
+        val intervals = FrameIntervalTracker()
+        codecGeneration.intervals = intervals
         videoDecoder!!.start()
+        setupFrameRenderedListener(intervals)
         hdr10PlusOutputObserver.onCodecStarted()
         if (framegenOutputSwitchPending && framegenOutputSwitchReady.get()) {
             requestFramegenOutputSurfaceSwitch("decoder started after framegen prewarm")
@@ -1371,9 +1380,6 @@ class MediaCodecDecoderRenderer(
             val codec = MediaCodec.createByCodecName(selectedDecoderInfo.name)
             videoDecoder = codec
             onCodecCreated?.invoke(codec)
-
-            // Async callback must be set before configure()
-            setupAsyncCallback()
 
             configureAndStartDecoder(format)
             dolbyVisionInputTrimActive = isDolbyVisionMime(mimeType)
@@ -1754,8 +1760,15 @@ class MediaCodecDecoderRenderer(
         // Disabled: Many vendor HEVC/HDR decoders have LinearBlock bugs causing crashes
         linearBlockEnabled = false
 
+        return 0
+    }
+
+    private fun setupFrameRenderedListener(intervals: FrameIntervalTracker) {
         if (USE_FRAME_RENDER_TIME && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             videoDecoder!!.setOnFrameRenderedListener({ codec, presentationTimeUs, renderTimeNanos ->
+                if (codec === videoDecoder && framePacingController.isHostCadencePreciseSyncActive()) {
+                    intervals.recordRendered(renderTimeNanos)
+                }
                 resolutionFramePresented(codec, presentationTimeUs)
                 // 首帧实际显示到 surface 的时刻（最准的"画面已上屏"时机）
                 if (!firstFrameDelivered) {
@@ -1779,8 +1792,6 @@ class MediaCodecDecoderRenderer(
                 }
             }, null)
         }
-
-        return 0
     }
 
     override fun setup(format: Int, width: Int, height: Int, redrawRate: Int): Int {
@@ -1913,7 +1924,6 @@ class MediaCodecDecoderRenderer(
                         LimeLog.warning("Trying to restart decoder after CodecException")
                         try {
                             videoDecoder!!.stop()
-                            setupAsyncCallback() // Re-set callback after stop() for reliable async mode
                             configureAndStartDecoder(configuredFormat!!)
                             recoveryType.set(CR_RECOVERY_TYPE_NONE)
                         } catch (e: IllegalArgumentException) {
@@ -1937,7 +1947,6 @@ class MediaCodecDecoderRenderer(
                         LimeLog.warning("Trying to reset decoder after CodecException")
                         try {
                             videoDecoder!!.reset()
-                            setupAsyncCallback() // reset() clears callback, must re-set before configure
                             configureAndStartDecoder(configuredFormat!!)
                             recoveryType.set(CR_RECOVERY_TYPE_NONE)
                         } catch (e: IllegalArgumentException) {
@@ -2132,7 +2141,7 @@ class MediaCodecDecoderRenderer(
                     codec.releaseOutputBuffer(bufferIndex, System.nanoTime())
                 }
                 activeWindowVideoStats.totalFramesRendered++
-                frameIntervalTracker.recordFrame()
+                recovery.intervals.recordFrame()
                 // 兜底首帧通知（API < 23 没有 OnFrameRenderedListener，buffered 模式也走这里之外的路径）
                 // 这里 release 已发出，SurfaceFlinger 会在下一次 vsync 合成；UI 层 dismiss 时再延一帧能避开缝隙。
                 if (!firstFrameDelivered) {
@@ -2275,7 +2284,7 @@ class MediaCodecDecoderRenderer(
                                 }
 
                                 activeWindowVideoStats.totalFramesRendered++
-                                frameIntervalTracker.recordFrame()
+                                recovery.intervals.recordFrame()
                             } else {
                                 // Buffered modes: deliver to frame pacing controller
                                 recordResolutionOutput(codec, lastIndex, presentationTimeUs)
@@ -2705,7 +2714,7 @@ class MediaCodecDecoderRenderer(
         performanceInfo.pyrowaveTimingFrames = pyrowaveTimingFrames
         performanceInfo.renderingLatencyMs = maxOf(0f, aveTotalProcessingTimeMs - decoderTimeMs)
         performanceInfo.totalTimeMs = aveTotalProcessingTimeMs
-        performanceInfo.onePercentLowFps = frameIntervalTracker.getOnePercentLowFps()
+        performanceInfo.onePercentLowFps = codecGeneration.intervals.getOnePercentLowFps()
 
         perfListener.onPerfUpdateV(performanceInfo)
         perfListener.onPerfUpdateWG(performanceInfo)
@@ -2969,7 +2978,7 @@ class MediaCodecDecoderRenderer(
                 activeWindowVideoStats.pyrowavePresentTimeUs += pyrowaveTimings.presentTimeUs
                 activeWindowVideoStats.pyrowaveTimingFrames++
             }
-            frameIntervalTracker.recordFrame()
+            recovery.intervals.recordFrame()
             val decodeTimeMs = (SystemClock.elapsedRealtimeNanos() - decodeStartNs) / 1_000_000L
             activeWindowVideoStats.decoderTimeMs += decodeTimeMs
             activeWindowVideoStats.totalTimeMs += decodeTimeMs
@@ -3104,7 +3113,7 @@ class MediaCodecDecoderRenderer(
             performanceInfo.decodeTimeMs = decodeTimeMs
             performanceInfo.renderingLatencyMs = avePureRenderingLatencyMs
             performanceInfo.totalTimeMs = aveTotalProcessingTimeMs
-            performanceInfo.onePercentLowFps = frameIntervalTracker.getOnePercentLowFps()
+            performanceInfo.onePercentLowFps = codecGeneration.intervals.getOnePercentLowFps()
 
             perfListener.onPerfUpdateV(performanceInfo)
             perfListener.onPerfUpdateWG(performanceInfo)
