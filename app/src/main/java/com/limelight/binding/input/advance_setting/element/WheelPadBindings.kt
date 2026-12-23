@@ -71,18 +71,29 @@ internal object WheelPadBindings {
     private fun isValidLayerAttachment(head: String, attachment: String): Boolean =
         CrownContexts.parseLayerAction("$head|$attachment") != null
 
-    private fun parseLayerPart(token: String, start: Int, part: String): Pair<String, String?> {
+    private data class ParsedItem(val raw: String, val normalized: String)
+    private data class ParsedLayerPart(val raw: String, val normalized: String, val nameSuffix: String?)
+    private data class ParsedSector(val items: List<ParsedItem>, val nameSuffix: String) {
+        val normalizedValue: String get() = items.joinToString("+") { it.normalized }
+        val inlineName: String get() = if (nameSuffix.startsWith("|")) nameSuffix.substring(1) else ""
+    }
+
+    private fun parseLayerPart(token: String, start: Int, part: String): ParsedLayerPart {
         val pipe = part.indexOf('|')
         val slash = part.indexOf('/')
-        if (pipe < 0 && slash < 0) return part to null
+        if (pipe < 0 && slash < 0) return ParsedLayerPart(part, part, null)
         if (slash >= 0 && (pipe < 0 || slash < pipe)) {
             val head = part.substring(0, slash)
             val tail = part.substring(slash + 1)
             val namePipe = tail.indexOf('|')
             val rawAttachment = if (namePipe >= 0) tail.substring(0, namePipe) else tail
             val value = head + "|" + decodeEscapes(rawAttachment)
-            val inlineName = if (namePipe >= 0) token.substring(start + slash + 1 + namePipe + 1) else null
-            return value to inlineName
+            if (namePipe >= 0) {
+                val nameStart = start + slash + 1 + namePipe
+                val raw = part.substring(0, slash + 1 + namePipe)
+                return ParsedLayerPart(raw, value, token.substring(nameStart))
+            }
+            return ParsedLayerPart(part, value, null)
         }
         // Legacy unescaped layer attachment: decide between attachment and inline name once.
         val head = part.substring(0, pipe)
@@ -92,15 +103,20 @@ internal object WheelPadBindings {
         val candidate = decodeEscapes(candidateRaw)
         if (candidateRaw.isNotEmpty() && isValidLayerAttachment(head, candidate)) {
             val value = head + "|" + candidate
-            val inlineName = if (namePipe >= 0) token.substring(start + pipe + 1 + namePipe + 1) else null
-            return value to inlineName
+            if (namePipe >= 0) {
+                val nameStart = start + pipe + 1 + namePipe
+                val raw = part.substring(0, pipe + 1 + namePipe)
+                return ParsedLayerPart(raw, value, token.substring(nameStart))
+            }
+            return ParsedLayerPart(part, value, null)
         }
-        return head to token.substring(start + pipe + 1)
+        val nameStart = start + pipe
+        return ParsedLayerPart(head, head, token.substring(nameStart))
     }
 
-    private fun splitSectorToken(token: String): Pair<String, String> {
-        if (token.isEmpty()) return "" to ""
-        val parts = ArrayList<String>()
+    private fun parseSector(token: String): ParsedSector {
+        if (token.isEmpty()) return ParsedSector(emptyList(), "")
+        val items = ArrayList<ParsedItem>()
         var start = 0
         while (true) {
             val plus = token.indexOf('+', start)
@@ -111,32 +127,46 @@ internal object WheelPadBindings {
                 trimmed.startsWith(CrownBindingActions.MACRO_PREFIX) -> {
                     val pipe = part.indexOf('|')
                     if (pipe >= 0) {
-                        parts.add(decodeEscapes(part.substring(0, pipe)))
-                        return parts.joinToString("+") to token.substring(start + pipe + 1)
+                        val raw = part.substring(0, pipe)
+                        items.add(ParsedItem(raw, decodeEscapes(raw)))
+                        return ParsedSector(items, token.substring(start + pipe))
                     }
-                    parts.add(decodeEscapes(part))
+                    items.add(ParsedItem(part, decodeEscapes(part)))
                 }
                 isLayerActionTag(trimmed) -> {
-                    val (value, inlineName) = parseLayerPart(token, start, part)
-                    parts.add(value)
-                    if (inlineName != null) return parts.joinToString("+") to inlineName
+                    val parsed = parseLayerPart(token, start, part)
+                    items.add(ParsedItem(parsed.raw, parsed.normalized))
+                    val nameSuffix = parsed.nameSuffix
+                    if (nameSuffix != null) return ParsedSector(items, nameSuffix)
                 }
                 else -> {
                     val pipe = part.indexOf('|')
                     if (pipe >= 0) {
-                        parts.add(part.substring(0, pipe))
-                        return parts.joinToString("+") to token.substring(start + pipe + 1)
+                        val raw = part.substring(0, pipe)
+                        items.add(ParsedItem(raw, raw))
+                        return ParsedSector(items, token.substring(start + pipe))
                     }
-                    parts.add(part)
+                    items.add(ParsedItem(part, part))
                 }
             }
             if (plus < 0) break
             start = plus + 1
         }
-        return parts.joinToString("+") to ""
+        return ParsedSector(items, "")
     }
 
     fun serialize(values: List<String>): String = values.joinToString(",") { encodeSector(it) }
+
+    /** Applies [transform] to each executable stored action item, leaving names and separators raw. */
+    fun mapStoredActions(value: String, transform: (String) -> String): String {
+        if (value.isEmpty()) return value
+        return value.split(',').joinToString(",") { token ->
+            val sector = parseSector(token)
+            sector.items.joinToString("+") { item ->
+                if (item.raw.trim().isEmpty()) item.raw else transform(item.raw)
+            } + sector.nameSuffix
+        }
+    }
 
     private fun popupMacro(tag: String): String? {
         val macro = CrownBindingActions.parseMacro(tag)
@@ -183,9 +213,9 @@ internal object WheelPadBindings {
                 loadedNames.add(if (names != null) names.getOrElse(i) { "" } else "")
                 continue
             }
-            val (rawValue, inlineName) = splitSectorToken(token)
-            values.add(rawValue)
-            loadedNames.add(if (names != null) names.getOrElse(i) { "" } else inlineName)
+            val sector = parseSector(token)
+            values.add(sector.normalizedValue)
+            loadedNames.add(if (names != null) names.getOrElse(i) { "" } else sector.inlineName)
         }
         return Loaded(values, loadedNames)
     }

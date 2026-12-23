@@ -831,13 +831,16 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
     protected open fun isSelfHidden(): Boolean = false
 
     internal fun refreshEffectiveVisibility() {
-        val hidden = groupHidden || layerHidden || isSelfHidden()
-        val target = if (hidden) View.INVISIBLE else View.VISIBLE
+        fun targetVisibility(): Int =
+            if (groupHidden || layerHidden || isSelfHidden()) View.INVISIBLE else View.VISIBLE
+        val target = targetVisibility()
+        var finalTarget = target
         if (visibility == View.VISIBLE && target == View.INVISIBLE &&
             !elementController.isPreservedDuringLayerVisibility(this)) {
             releaseLatchedInput()
+            finalTarget = targetVisibility()
         }
-        if (visibility != target) visibility = target
+        if (visibility != finalTarget) visibility = finalTarget
     }
 
     private fun beginTap(event: MotionEvent) {

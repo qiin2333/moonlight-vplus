@@ -21,6 +21,7 @@ import com.limelight.binding.input.advance_setting.ai.CrownAiProfileMemory
 import com.limelight.binding.input.advance_setting.config.PageConfigController
 import com.limelight.binding.input.advance_setting.element.CrownContexts
 import com.limelight.binding.input.advance_setting.element.Element
+import com.limelight.binding.input.advance_setting.element.WheelPadBindings
 import com.limelight.binding.input.advance_setting.element.mergeCrownContextRows
 import com.limelight.binding.input.advance_setting.element.remapLayerActionTag
 import com.limelight.binding.input.advance_setting.share.CrownCompatibleBindings
@@ -568,7 +569,9 @@ class SuperConfigDatabaseHelper(context: Context?) :
             val updates = ContentValues()
             for (field in DirectConfigTransfer.FIELDS) {
                 val current = element.get(field) as? String ?: continue
-                val remapped = remapCrownBindingValue(current, mergeResult.remappedLayerIds)
+                val remapped = WheelPadBindings.mapStoredActions(current) { action ->
+                    remapCrownBindingAction(action, mergeResult.remappedLayerIds)
+                }
                 if (remapped != current) updates.put(field, remapped)
             }
             if (updates.size() == 0) continue
@@ -610,70 +613,32 @@ class SuperConfigDatabaseHelper(context: Context?) :
         return JSON_GSON.toJson(root)
     }
 
-    private fun remapCrownBindingValue(
-        value: String,
+    private fun remapCrownBindingAction(
+        action: String,
         remappedLayerIds: Map<String, String>
     ): String {
-        if (value.isEmpty()) return value
-        if (!value.contains("@hold:") &&
-            !value.contains("@toggle:") &&
-            !value.contains("@switch:")
+        val trimmed = action.trim()
+        if (trimmed.isEmpty()) return action
+        if (!trimmed.startsWith("@hold:") &&
+            !trimmed.startsWith("@toggle:") &&
+            !trimmed.startsWith("@switch:")
         ) {
-            return value
+            return action
         }
-        return value.split(',').joinToString(",") { segment ->
-            remapCrownBindingSegment(segment, remappedLayerIds)
+        val pipe = trimmed.indexOf('|')
+        val slash = trimmed.indexOf('/')
+        val attachment = when {
+            slash >= 0 && (pipe < 0 || slash < pipe) -> slash
+            pipe >= 0 -> pipe
+            else -> -1
         }
-    }
-
-    private fun remapCrownBindingSegment(
-        segment: String,
-        remappedLayerIds: Map<String, String>
-    ): String {
-        if (segment.isEmpty()) return segment
-        val direct = remapLayerActionTag(segment, remappedLayerIds) ?: segment
-        if (direct != segment) return direct
-        val separator = segment.indexOf('|')
-        val head = if (separator >= 0) segment.substring(0, separator) else segment
-        val tail = if (separator >= 0) segment.substring(separator) else ""
-        val remappedHead = remapCrownBindingHead(head, remappedLayerIds)
-        return if (remappedHead == head) segment else remappedHead + tail
-    }
-
-    private fun remapCrownBindingHead(
-        head: String,
-        remappedLayerIds: Map<String, String>
-    ): String {
-        if (!head.contains('+')) return remapCrownBindingPart(head, remappedLayerIds)
-        return head.split('+').joinToString("+") { part ->
-            remapCrownBindingPart(part, remappedLayerIds)
-        }
-    }
-
-    private fun remapCrownBindingPart(
-        part: String,
-        remappedLayerIds: Map<String, String>
-    ): String {
-        val exact = remapCrownBindingPartExact(part, remappedLayerIds)
-        if (exact != part) return exact
-        val trimmed = part.trim()
-        if (trimmed.isEmpty() || trimmed == part) return part
-        val trimmedMapped = remapCrownBindingPartExact(trimmed, remappedLayerIds)
-        return if (trimmedMapped != trimmed) part.replace(trimmed, trimmedMapped) else part
-    }
-
-    private fun remapCrownBindingPartExact(
-        part: String,
-        remappedLayerIds: Map<String, String>
-    ): String {
-        val slash = part.indexOf('/')
-        if (slash >= 0) {
-            val action = part.substring(0, slash)
-            val suffix = part.substring(slash)
-            val mapped = remapLayerActionTag(action, remappedLayerIds) ?: action
-            if (mapped != action) return mapped + suffix
-        }
-        return remapLayerActionTag(part, remappedLayerIds) ?: part
+        val head = if (attachment >= 0) trimmed.substring(0, attachment) else trimmed
+        val suffix = if (attachment >= 0) trimmed.substring(attachment) else ""
+        val mappedHead = remapLayerActionTag(head, remappedLayerIds) ?: head
+        if (mappedHead == head) return action
+        val start = action.indexOf(trimmed)
+        return action.substring(0, start) + mappedHead + suffix +
+            action.substring(start + trimmed.length)
     }
 
     private fun insertImportedElements(configId: Long, elements: Array<ContentValues>) {

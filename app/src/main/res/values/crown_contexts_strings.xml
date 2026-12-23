@@ -34,6 +34,8 @@
     <string name="crown_ctx_save_fail_db_unavailable">Database unavailable</string>
     <string name="crown_ctx_save_fail_no_controls">Add a control first</string>
     <string name="crown_ctx_save_fail_not_written">Layer changes were not saved</string>
+    <string name="crown_ctx_save_fail_partial_saved">Partially saved; undo is available</string>
+    <string name="crown_ctx_save_fail_unconfirmed">Could not confirm save or record undo</string>
     <string name="crown_ctx_save_failed_fmt">Save failed: %1$s</string>
     <string name="crown_ctx_inspector_title">Current Layer Override</string>
     <string name="crown_ctx_inspector_current_layer_fmt">Current layer: %1$s</string>

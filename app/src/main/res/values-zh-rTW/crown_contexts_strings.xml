@@ -34,6 +34,8 @@
     <string name="crown_ctx_save_fail_db_unavailable">資料庫無法使用</string>
     <string name="crown_ctx_save_fail_no_controls">請先新增控制項</string>
     <string name="crown_ctx_save_fail_not_written">按鍵層修改未寫入</string>
+    <string name="crown_ctx_save_fail_partial_saved">已部分儲存，可復原</string>
+    <string name="crown_ctx_save_fail_unconfirmed">無法確認儲存狀態或記錄復原</string>
     <string name="crown_ctx_save_failed_fmt">儲存失敗：%1$s</string>
     <string name="crown_ctx_inspector_title">目前按鍵層覆寫</string>
     <string name="crown_ctx_inspector_current_layer_fmt">目前按鍵層：%1$s</string>

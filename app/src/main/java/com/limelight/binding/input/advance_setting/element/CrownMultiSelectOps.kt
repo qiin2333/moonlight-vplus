@@ -9,6 +9,18 @@ import com.limelight.R
 import com.limelight.binding.input.advance_setting.ControllerManager
 import kotlin.math.roundToInt
 
+internal fun readCrownSnapshotOrNull(capture: () -> List<ContentValues>): List<ContentValues>? {
+    return try {
+        capture()
+    } catch (error: Exception) {
+        LimeLog.warning(
+            "CrownMultiSelectOps: failed to capture config snapshot: " +
+                "${error.javaClass.simpleName}: ${error.message}"
+        )
+        null
+    }
+}
+
 internal class CrownMultiSelectOps(
     private val context: Context,
     private val controllerManager: ControllerManager,
@@ -570,12 +582,22 @@ internal class CrownMultiSelectOps(
         val configId = currentConfigIdProvider()
         val selectedElementId = selectedElementProvider()?.elementId
         val selectedIds = multiSelection.mapNotNull { it.elementId }.toSet()
-        val before = historyManager.captureConfigSnapshot(db, configId)
+        val before = readCrownSnapshotOrNull {
+            historyManager.captureConfigSnapshot(db, configId)
+        }
+        if (before == null) {
+            showQuickFillNotSaved()
+            return
+        }
         var count = 0
         var failed = false
+        var saveAborted = false
         try {
             if (updated != model) {
-                if (!session.saveWithoutHistory(updated)) return
+                if (!session.saveWithoutHistory(updated)) {
+                    saveAborted = true
+                    return
+                }
                 count += overrideTargets.size
             }
             for ((id, tag, label) in rawTargets) {
@@ -594,27 +616,63 @@ internal class CrownMultiSelectOps(
             failed = true
             throw error
         } finally {
-            if (failed) {
-                elementController.restoreAfterRolledBackEdit(
-                    configId, layerId, selectedElementId, selectedIds
-                )
+            if (!saveAborted) {
+                if (failed) {
+                    try {
+                        elementController.restoreAfterRolledBackEdit(
+                            configId, layerId, selectedElementId, selectedIds
+                        )
+                    } catch (error: Exception) {
+                        LimeLog.warning(
+                            "CrownMultiSelectOps: failed to reload after failed quick fill: " +
+                                "${error.javaClass.simpleName}: ${error.message}"
+                        )
+                    }
+                }
+                val after = readCrownSnapshotOrNull {
+                    historyManager.captureConfigSnapshot(db, configId)
+                }
+                when {
+                    after == null -> {
+                        failed = true
+                        elementController.showToast(
+                            context.getString(R.string.crown_ctx_save_fail_unconfirmed)
+                        )
+                    }
+                    failed -> {
+                        if (historyManager.configSnapshotsEqual(before, after)) {
+                            showQuickFillNotSaved()
+                        } else {
+                            historyManager.commitFullConfig(
+                                before, after, selectedElementProvider()?.elementId
+                            )
+                            elementController.showToast(
+                                context.getString(R.string.crown_ctx_save_fail_partial_saved)
+                            )
+                        }
+                    }
+                    else -> {
+                        historyManager.commitFullConfig(
+                            before, after, selectedElementProvider()?.elementId
+                        )
+                    }
+                }
             }
-            val after = historyManager.captureConfigSnapshot(db, configId)
-            historyManager.commitFullConfig(before, after, selectedElementProvider()?.elementId)
             refreshToolbar()
         }
-        if (failed) {
-            elementController.showToast(
-                context.getString(
-                    R.string.crown_ctx_save_failed_fmt,
-                    context.getString(R.string.crown_ctx_save_fail_not_written)
-                )
-            )
-            return
-        }
+        if (failed) return
         if (count > 0) {
             elementController.showToast(context.getString(R.string.crown_multi_fill_applied, count))
         }
+    }
+
+    private fun showQuickFillNotSaved() {
+        elementController.showToast(
+            context.getString(
+                R.string.crown_ctx_save_failed_fmt,
+                context.getString(R.string.crown_ctx_save_fail_not_written)
+            )
+        )
     }
 
     fun layoutMultiSelectionAsRow() = layoutMultiSelection(LayoutMode.ROW)

@@ -74,6 +74,7 @@ class SuperPagesController(
 
     private var openingPage: SuperPageLayout? = null
     private var closingPage: SuperPageLayout? = null
+    private var pendingEdgeDockedInsets: WindowInsetsCompat? = null
     private val originalHorizontalPaddings = WeakHashMap<View, IntArray>()
 
     private var chromeVisibilityBeforeGesture = android.view.View.VISIBLE
@@ -126,13 +127,19 @@ class SuperPagesController(
             }
         }
         ViewCompat.setOnApplyWindowInsetsListener(superPagesBox) { _, insets ->
-            if (pageNow.parent === superPagesBox && pageNow.edgeDocked &&
-                openingPage == null && closingPage == null) {
-                applyEdgeDockedHorizontalGeometry(pageNow, insets)
-                pageNow.x = getVisiblePosition(pageNow).toFloat()
-            }
+            pendingEdgeDockedInsets = insets
+            flushPendingEdgeDockedInsets()
             insets
         }
+    }
+
+    private fun flushPendingEdgeDockedInsets() {
+        val insets = pendingEdgeDockedInsets ?: return
+        if (openingPage != null || closingPage != null) return
+        pendingEdgeDockedInsets = null
+        if (pageNow.parent !== superPagesBox || !pageNow.edgeDocked) return
+        applyEdgeDockedHorizontalGeometry(pageNow, insets)
+        pageNow.x = getVisiblePosition(pageNow).toFloat()
     }
 
     fun setPosition(position: BoxPosition) {
@@ -152,6 +159,7 @@ class SuperPagesController(
                 val doubleFingerSwipeListener = if (boxPosition == BoxPosition.Right) rightListener else leftListener
                 pageNow.setDoubleFingerSwipeListener(doubleFingerSwipeListener)
                 openingPage = null
+                flushPendingEdgeDockedInsets()
             }
         })
     }
@@ -188,6 +196,7 @@ class SuperPagesController(
                 closingPage!!.x = closingPageNextPosition.toFloat()
                 superPagesBox.removeView(closingPage)
                 closingPage = null
+                flushPendingEdgeDockedInsets()
             }
         })
 
@@ -223,6 +232,7 @@ class SuperPagesController(
             override fun onAnimationEnd(animation: Animator) {
                 openingPage!!.x = nextPosition.toFloat()
                 openingPage = null
+                flushPendingEdgeDockedInsets()
             }
         })
 

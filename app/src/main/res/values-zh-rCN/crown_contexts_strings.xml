@@ -34,6 +34,8 @@
     <string name="crown_ctx_save_fail_db_unavailable">数据库不可用</string>
     <string name="crown_ctx_save_fail_no_controls">请先添加控件</string>
     <string name="crown_ctx_save_fail_not_written">按键层修改未写入</string>
+    <string name="crown_ctx_save_fail_partial_saved">已部分保存，可撤销</string>
+    <string name="crown_ctx_save_fail_unconfirmed">无法确认保存状态或记录撤销</string>
     <string name="crown_ctx_save_failed_fmt">保存失败：%1$s</string>
     <string name="crown_ctx_inspector_title">当前按键层重写</string>
     <string name="crown_ctx_inspector_current_layer_fmt">当前按键层：%1$s</string>

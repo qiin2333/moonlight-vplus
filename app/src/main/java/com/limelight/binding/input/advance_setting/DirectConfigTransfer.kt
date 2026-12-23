@@ -1,5 +1,6 @@
 package com.limelight.binding.input.advance_setting
 
+import com.limelight.binding.input.advance_setting.element.WheelPadBindings
 import com.limelight.binding.input.advance_setting.share.CrownCompatibleBindings
 import com.limelight.utils.MathUtils
 import org.json.JSONArray
@@ -17,13 +18,9 @@ object DirectConfigTransfer {
         "element_down_value", "element_left_value", "element_right_value")
 
     private fun mapValue(value: String, action: (String) -> String): String =
-        value.split(',').joinToString(",") { segment ->
-            val separator = segment.indexOf('|')
-            val keys = if (separator < 0) segment else segment.substring(0, separator)
-            val label = if (separator < 0) "" else segment.substring(separator)
-            keys.split('+').joinToString("+") { key ->
-                if (key.trim().startsWith(DirectConfigAction.PREFIX)) action(key.trim()) else key
-            } + label
+        WheelPadBindings.mapStoredActions(value) { item ->
+            val key = item.trim()
+            if (key.startsWith(DirectConfigAction.PREFIX)) action(key) else item
         }
 
     @JvmStatic

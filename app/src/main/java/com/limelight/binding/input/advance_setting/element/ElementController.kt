@@ -1993,11 +1993,14 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     fun deleteElementWithHistory(element: Element) {
-        if (layerEditPolicy.deleteAction(element) == CrownLayerEditPolicy.DeleteAction.HIDE_IN_LAYER) {
-            hideBaseElementInEditingLayer(element)
-            return
+        when (layerEditPolicy.deleteAction(element)) {
+            CrownLayerEditPolicy.DeleteAction.SKIP_OTHER_LAYER -> return
+            CrownLayerEditPolicy.DeleteAction.HIDE_IN_LAYER -> {
+                hideBaseElementInEditingLayer(element)
+                return
+            }
+            CrownLayerEditPolicy.DeleteAction.DELETE -> deleteWithHistory(element, emptyList())
         }
-        deleteWithHistory(element, emptyList())
     }
 
     private fun hideBaseElementInEditingLayer(element: Element): Boolean {
@@ -2028,11 +2031,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     private fun deleteInspectorElement(page: SuperPageLayout) {
         val element = page.getTag(R.id.crown_auto_color_owner) as? Element ?: return
-        if (layerEditPolicy.deleteAction(element) == CrownLayerEditPolicy.DeleteAction.HIDE_IN_LAYER) {
-            hideBaseElementInEditingLayer(element)
-            return
-        }
-        deleteWithHistory(element, emptyList())
+        deleteElementWithHistory(element)
     }
 
     internal fun deleteActionLayer(layerId: String): Boolean {
@@ -2217,19 +2216,26 @@ class ElementController(private val controllerManager: ControllerManager, layout
         el.updatePage()
     }
 
+    private fun isBatchAppearanceTarget(element: Element): Boolean =
+        layerEditPolicy.canEditAppearance(element) &&
+            layerEditPolicy.deleteAction(element) != CrownLayerEditPolicy.DeleteAction.SKIP_OTHER_LAYER
+
     fun applyMaterialThemeToAll(theme: CrownMaterialTheme) {
         val previousTheme = materialTheme
         materialTheme = theme
         CrownMaterialTheme.setCurrent(context, theme)
         val db = controllerManager.superConfigDatabaseHelper
         val before = db?.let { historyManager.captureConfigSnapshot(it, currentConfigId) }
-        elementList.forEach { applyThemeToElement(it, theme) }
+        val targets = elementList.filter {
+            isBatchAppearanceTarget(it) && theme.supports(it.elementType)
+        }
+        targets.forEach { applyThemeToElement(it, theme) }
         if (db != null && before != null) {
             val after = historyManager.captureConfigSnapshot(db, currentConfigId)
             historyManager.commitFullConfig(before, after, state.selectedElement?.elementId, previousTheme.id, theme.id)
         }
         floatingToolbarController.refresh()
-        showThemeFeedback(theme, before.orEmpty(), elementList)
+        showThemeFeedback(theme, before.orEmpty(), targets)
     }
 
     fun hasClassicElements(): Boolean = elementList.any { it.crownMaterialPresetId() == null }
@@ -2237,7 +2243,11 @@ class ElementController(private val controllerManager: ControllerManager, layout
     fun upgradeClassicElements() {
         val db = controllerManager.superConfigDatabaseHelper ?: return
         val before = historyManager.captureConfigSnapshot(db, currentConfigId)
-        val classic = elementList.filter { it.crownMaterialPresetId() == null && materialTheme.supports(it.elementType) }
+        val classic = elementList.filter {
+            it.crownMaterialPresetId() == null &&
+                materialTheme.supports(it.elementType) &&
+                isBatchAppearanceTarget(it)
+        }
         classic.forEach { applyThemeToElement(it, materialTheme) }
         val after = historyManager.captureConfigSnapshot(db, currentConfigId)
         historyManager.commitFullConfig(before, after, state.selectedElement?.elementId)
@@ -2255,6 +2265,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         val before = db?.let { historyManager.captureConfigSnapshot(it, currentConfigId) }
         var count = 0
         for (el in elementList) {
+            if (!isBatchAppearanceTarget(el)) continue
             if (sameTypeOnly && el::class.java != source::class.java) continue
             el.applyCrownStyle(style)
             el.updatePage()
