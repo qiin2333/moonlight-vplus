@@ -434,8 +434,8 @@ class MediaCodecDecoderRenderer(
                     LimeLog.info("Forcing HEVC enabled despite non-whitelisted decoder")
                 }
                 // HDR implies HEVC forced on, since HEVCMain10HDR10 is required for HDR.
-                else if (requestedHdr || (prefs.enable10BitEncoding && hdrProfileSelector.supportsHevcMain10(hevcDecoderInfo))) {
-                    LimeLog.info("Enabling HEVC for 10-bit streaming")
+                else if (requestedHdr) {
+                    LimeLog.info("Forcing HEVC enabled for HDR streaming")
                 }
                 // > 4K streaming also requires HEVC, so force it on there too.
                 else if (prefs.width > 4096 || prefs.height > 4096) {
