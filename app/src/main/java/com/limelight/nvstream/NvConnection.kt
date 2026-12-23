@@ -60,7 +60,8 @@ open class NvConnection(
     forceResumeCurrentSession: Boolean = false,
     forceLaunchCurrentSession: Boolean = false,
     hostRestartFailed: Boolean = false,
-    private val resumeIfRunning: Boolean = false
+    private val resumeIfRunning: Boolean = false,
+    private val sdr8RetryAppId: Int = StreamConfiguration.INVALID_APP_ID
 ) {
     private val clientName: String =
         pairName.ifEmpty {
@@ -75,6 +76,8 @@ open class NvConnection(
     private var stopped = false
     @Volatile private var crownAiHost: NvHTTP? = null
     @Volatile private var confirmedLaunchItem = false
+    @Volatile internal var startedAppId = StreamConfiguration.INVALID_APP_ID
+        private set
     @Volatile internal var resumedAppId: Int? = null
         private set
     private val connectionSlotOwned = AtomicBoolean(false)
@@ -429,10 +432,18 @@ open class NvConnection(
         }
 
         val currentGameId = h.getCurrentGame(serverInfo)
+        // A codec retry can only resume the app selected by the first HTTP request.
+        // Never select a different app, quit it, or relaunch an app that has since closed.
+        val retryingSdr8 = sdr8RetryAppId != StreamConfiguration.INVALID_APP_ID
+        if (retryingSdr8 && currentGameId != sdr8RetryAppId) {
+            connListener.displayMessage(appContext.getString(R.string.connection_resume_failed))
+            return false
+        }
         val resumeAnyGame = context.forceResumeCurrentSession || (resumeIfRunning && currentGameId != 0)
         val resumeAppId = if (currentGameId != 0) currentGameId else app.appId
 
         val started = when {
+            retryingSdr8 -> timeConnectionStep("resume SDR retry") { resumeExistingSession(h, context, sdr8RetryAppId) }
             context.forceLaunchCurrentSession && currentGameId != 0 -> {
                 if (context.hostRestartFailed) {
                     LimeLog.warning("Screen-mode restart failed to confirm host idle; quitting before launch")
@@ -491,6 +502,7 @@ open class NvConnection(
             }
         }
 
+        startedAppId = appId
         LimeLog.info("Resumed existing game session")
         return true
     }
@@ -534,6 +546,7 @@ open class NvConnection(
             return false
         }
 
+        startedAppId = context.streamConfig.app.appId
         LimeLog.info("Launched new game session")
         return true
     }

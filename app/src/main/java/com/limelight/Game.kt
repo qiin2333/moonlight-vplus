@@ -1180,7 +1180,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             forceResumeCurrentSession = forceResumeCurrentSession,
             forceLaunchCurrentSession = forceLaunchCurrentSession,
             hostRestartFailed = hostRestartFailed,
-            resumeIfRunning = intent.getBooleanExtra(EXTRA_RESUME_IF_RUNNING, false)
+            resumeIfRunning = intent.getBooleanExtra(EXTRA_RESUME_IF_RUNNING, false),
+            sdr8RetryAppId = intent.getIntExtra(EXTRA_SDR8_RETRY_APP_ID, StreamConfiguration.INVALID_APP_ID)
         )
         val connection = conn!!
         if (::streamConnectionListener.isInitialized) {
@@ -1512,7 +1513,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         }
 
         requestSdr10 = prefConfig.enable10BitEncoding && !willStreamHdr && prefConfig.videoFormat.supportsSdr10 &&
-            !intent.getBooleanExtra("sdr10RetryAs8Bit", false)
+            !intent.hasExtra(EXTRA_SDR8_RETRY_APP_ID)
         var supportedVideoFormats = MoonBridge.VIDEO_FORMAT_H264
         // PyroWave is opt-in. Auto mode must keep the legacy codec negotiation
         // unchanged; only the explicit codec selection below adds this format.
@@ -3021,13 +3022,14 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             if (!streamSession.hasAttemptedConnection || destroying || isFinishing) return@runOnUiThread
             val connection = conn ?: return@runOnUiThread
             if (isChangingResolution) return@runOnUiThread
+            val retryAppId = connection.startedAppId
             val retrySdr8 = errorCode == -6410 && requestSdr10 &&
-                !intent.getBooleanExtra("sdr10RetryAs8Bit", false)
+                retryAppId != StreamConfiguration.INVALID_APP_ID && !intent.hasExtra(EXTRA_SDR8_RETRY_APP_ID)
             if (retrySdr8) {
                 // Enter the existing recreation path before teardown so the retained
                 // LanDirect owner survives the one-shot retry with a fresh launch ticket.
                 isChangingResolution = true
-                intent.putExtra("sdr10RetryAs8Bit", true)
+                intent.putExtra(EXTRA_SDR8_RETRY_APP_ID, retryAppId)
             }
             stopConnection(StreamStopReason.CONNECTION_TERMINATED)
             if (retrySdr8) {
@@ -3062,6 +3064,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     /** Accepted on the UI thread, together with connection resources and PiP state. */
     private fun onConnectionEstablished(): Boolean {
         if (!streamSession.markConnectionEstablished()) return false
+        intent.removeExtra(EXTRA_SDR8_RETRY_APP_ID)
         conn?.let(::adoptResumedApp)
         refreshMetaKeyCaptureState()
         orientationManager.connected = true
@@ -4830,6 +4833,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         val EXTRA_SCREEN_COMBINATION_MODE = "Screen combination mode"
         val EXTRA_FORCE_RESUME_CURRENT_SESSION = "ForceResumeCurrentSession"
         internal const val EXTRA_RESUME_IF_RUNNING = "ResumeIfRunning"
+        private const val EXTRA_SDR8_RETRY_APP_ID = "Sdr8RetryAppId"
         val EXTRA_FORCE_LAUNCH_CURRENT_APP = "ForceLaunchCurrentApp"
         val EXTRA_HOST_RESTART_FAILED = "HostRestartFailed"
 
