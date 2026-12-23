@@ -687,9 +687,9 @@ class PerformanceOverlayManager(
 
     private fun buildDecoderInfo(performanceInfo: PerformanceInfo): String {
         val decoderTypeInfo = getDecoderTypeInfo(performanceInfo.decoder)
-        if (performanceInfo.sdr10ColorSpace != null) return "${decoderTypeInfo.shortName} 10-bit SDR"
+        val label = if (performanceInfo.sdr10ColorSpace != null) "10-bit SDR" else performanceInfo.hdrFormat.displayName
         // NBSP (\u00A0) keeps the codec and dynamic-range format on one line.
-        return "${decoderTypeInfo.shortName}\u00A0${performanceInfo.hdrFormat.displayName}"
+        return "${decoderTypeInfo.shortName}\u00A0$label"
     }
 
     private fun getCurrentMoonPhaseIcon(): String {
@@ -2237,7 +2237,7 @@ class PerformanceOverlayManager(
             width = info.initialWidth,
             height = info.initialHeight,
             targetFps = prefConfig.fps,
-            codec = getDecoderTypeInfo(info.decoder).shortName,
+            codec = if (info.sdr10ColorSpace != null) buildDecoderInfo(info) else getDecoderTypeInfo(info.decoder).shortName,
             hdrLabel = info.hdrFormat.takeIf { info.isHdrActive }?.displayName,
             decoderName = info.decoder ?: "",
             renderedFps = info.renderedFps,

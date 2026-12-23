@@ -3020,10 +3020,17 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         runOnUiThread {
             if (!streamSession.hasAttemptedConnection || destroying || isFinishing) return@runOnUiThread
             val connection = conn ?: return@runOnUiThread
-            stopConnection(StreamStopReason.CONNECTION_TERMINATED)
-            // The host may already have accepted ANNOUNCE. Retry with a new launch ticket.
-            if (errorCode == -6410 && requestSdr10 && !intent.getBooleanExtra("sdr10RetryAs8Bit", false)) {
+            if (isChangingResolution) return@runOnUiThread
+            val retrySdr8 = errorCode == -6410 && requestSdr10 &&
+                !intent.getBooleanExtra("sdr10RetryAs8Bit", false)
+            if (retrySdr8) {
+                // Enter the existing recreation path before teardown so the retained
+                // LanDirect owner survives the one-shot retry with a fresh launch ticket.
+                isChangingResolution = true
                 intent.putExtra("sdr10RetryAs8Bit", true)
+            }
+            stopConnection(StreamStopReason.CONNECTION_TERMINATED)
+            if (retrySdr8) {
                 Toast.makeText(this, R.string.sdr10_fallback, Toast.LENGTH_LONG).show()
                 recreateAfterResolutionChange()
                 return@runOnUiThread
