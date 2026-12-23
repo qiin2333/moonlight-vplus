@@ -446,4 +446,6 @@
     <string name="quick_btn_host_keyboard">&#xd638;&#xc2a4;&#xd2b8; &#xd654;&#xba74; &#xd0a4;&#xbcf4;&#xb4dc;</string>
     <string name="quick_btn_local_keyboard">로컬 키보드</string>
     <string name="float_ball_action_open_keyboard">V+ &#xd654;&#xba74; &#xd0a4;&#xbcf4;&#xb4dc;</string>
+    <string name="title_float_ball_triple_click_action">세 번 탭 동작</string>
+    <string name="summary_float_ball_triple_click_action">플로팅 볼을 연속으로 세 번 탭할 때 실행할 동작을 선택합니다.</string>
 </resources>
