@@ -6,16 +6,18 @@ import com.limelight.preferences.TouchpadInputPreferences
 import java.util.UUID
 import kotlin.math.roundToInt
 
-internal enum class TouchpadPresetField(val key: String, val max: Int, val label: Int) {
+internal enum class TouchpadPresetField(val key: String, val max: Int, val label: Int, val min: Int = 1) {
     SENSITIVITY(TouchpadInputPreferences.SENSITIVITY, 1000, R.string.game_menu_touchpad_sensitivity),
-    SCROLL_SPEED(TouchpadInputPreferences.SCROLL_SPEED, 500, R.string.game_menu_touchpad_scroll_speed);
+    SCROLL_SPEED(TouchpadInputPreferences.SCROLL_SPEED, 500, R.string.game_menu_touchpad_scroll_speed),
+    MOTION_SMOOTHING(TouchpadInputPreferences.MOTION_SMOOTHING, 100, R.string.game_menu_touchpad_motion_smoothing, 0);
 
-    fun normalize(value: String): Int? = value.toIntOrNull()?.coerceIn(1, max)
+    fun normalize(value: String): Int? = value.toIntOrNull()?.coerceIn(min, max)
 }
 
 internal data class TouchpadSensitivityState(
     val pointer: TouchPointerSensitivityState = TouchPointerSensitivityState(100, false, emptyList(), null),
-    val scrollPercent: Int = 100
+    val scrollPercent: Int = 100,
+    val smoothingPercent: Int = 0
 )
 
 internal class TouchpadSensitivityController(private val game: Game) {
@@ -40,7 +42,8 @@ internal class TouchpadSensitivityController(private val game: Game) {
                 presets,
                 activeId
             ),
-            current.scrollSpeed
+            current.scrollSpeed,
+            current.motionSmoothing
         )
     }
 
@@ -56,12 +59,13 @@ internal class TouchpadSensitivityController(private val game: Game) {
     }
 
     fun preview(field: TouchpadPresetField, value: Float): Boolean {
-        val percent = value.roundToInt().coerceIn(1, field.max)
+        val percent = value.roundToInt().coerceIn(field.min, field.max)
         val previous = current(field)
         if (percent == previous) return false
         when (field) {
             TouchpadPresetField.SENSITIVITY -> game.touchpadInputSettings.setSensitivity(percent, false)
             TouchpadPresetField.SCROLL_SPEED -> game.touchpadInputSettings.setScrollSpeed(percent, false)
+            TouchpadPresetField.MOTION_SMOOTHING -> game.touchpadInputSettings.setMotionSmoothing(percent, false)
         }
         pending = true
         refresh()
@@ -150,6 +154,7 @@ internal class TouchpadSensitivityController(private val game: Game) {
     private fun current(field: TouchpadPresetField): Int = when (field) {
         TouchpadPresetField.SENSITIVITY -> game.touchpadInputSettings.values.sensitivity
         TouchpadPresetField.SCROLL_SPEED -> game.touchpadInputSettings.values.scrollSpeed
+        TouchpadPresetField.MOTION_SMOOTHING -> game.touchpadInputSettings.values.motionSmoothing
     }
 
     private fun matchesCurrent(preset: TouchPointerSensitivityPreset): Boolean {

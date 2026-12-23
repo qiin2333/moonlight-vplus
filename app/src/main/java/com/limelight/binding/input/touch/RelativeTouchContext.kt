@@ -4,6 +4,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.view.View
+import android.view.ViewConfiguration
 
 import com.limelight.Game
 import com.limelight.nvstream.NvConnection
@@ -33,8 +34,19 @@ class RelativeTouchContext(
     private var scrollSpeedPercent = 100
     private var gestureScrollSpeedPercent = 100
     private val scrollScaler = TouchpadScrollScaler()
+    private val motionSmoothing = TouchpadMotionSmoothing()
+    private var smoothingPercent = 0
+    private var gestureSmoothingPercent = 0
+    private var gestureTouchSlop = 0.0
+
     private var pointerCount = 0
     private var maxPointerCountInGesture = 0
+
+    private fun resetMotionSmoothing(x: Int, y: Int) {
+        if (gestureSmoothingPercent > 0) {
+            motionSmoothing.reset(x, y, gestureTouchSlop, gestureSmoothingPercent)
+        }
+    }
 
     private var lastTapUpTime: Long = 0
     /** 记录上一次成功单击的结束位置X */
@@ -217,8 +229,13 @@ class RelativeTouchContext(
         lastTouchY = eventY
 
         if (isNewFinger) {
+            gestureSmoothingPercent = smoothingPercent
+            gestureTouchSlop = if (gestureSmoothingPercent > 0) {
+                ViewConfiguration.get(targetView.context).scaledTouchSlop.toDouble()
+            } else 0.0
             scrollScaler.reset()
             gestureScrollSpeedPercent = scrollSpeedPercent
+            resetMotionSmoothing(eventX, eventY)
             // 新手势开始时，取消可能存在的未确认延迟单击
             cancelPendingSingleTap()
             //  新手势开始，丢弃上一手势尚未发出的排队拖拽按下
@@ -267,6 +284,8 @@ class RelativeTouchContext(
                 // Start the timer for engaging a drag
                 startDragTimer()
             }
+        } else {
+            resetMotionSmoothing(eventX, eventY)
         }
 
         return true
@@ -380,6 +399,19 @@ class RelativeTouchContext(
             checkForConfirmedScroll()
 
             if (actionIndex == 0) {
+                if (TouchpadMotionSmoothing.appliesTo(
+                        gestureSmoothingPercent, pointerCount, maxPointerCountInGesture,
+                        confirmedMove, confirmedDrag, isDoubleClickDrag, isPotentialDoubleClick
+                    )
+                ) {
+                    motionSmoothing.move(eventX, eventY, xFactor, yFactor)?.let {
+                        sendDragMove(it.dx, it.dy)
+                    }
+                    lastTouchX = eventX
+                    lastTouchY = eventY
+                    return true
+                }
+
                 var deltaX = eventX - lastTouchX
                 var deltaY = eventY - lastTouchY
                 deltaX = Math.round(Math.abs(deltaX) * xFactor * if (eventX < lastTouchX) -1 else 1).toInt()
@@ -410,6 +442,7 @@ class RelativeTouchContext(
                 if (deltaY != 0) {
                     lastTouchY = eventY
                 }
+                resetMotionSmoothing(lastTouchX, lastTouchY)
             } else {
                 lastTouchX = eventX
                 lastTouchY = eventY
@@ -684,6 +717,10 @@ class RelativeTouchContext(
 
     fun adjustMsense(sense: Double) {
         this.sense = sense
+    }
+
+    fun adjustMotionSmoothing(percent: Int) {
+        smoothingPercent = percent.coerceIn(0, 100)
     }
 
     fun adjustScrollSpeed(percent: Int) {

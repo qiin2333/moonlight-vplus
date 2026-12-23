@@ -1973,7 +1973,7 @@ class GameMenu(
                         field, getString(field.label),
                         touchpadSensitivityController.fieldValue(field, preset),
                         preset == null || field.key in preset.values,
-                        TouchPointerPresetEditor.NumericSpec(1, field.max, 10,
+                        TouchPointerPresetEditor.NumericSpec(field.min, field.max, 10,
                             R.string.game_menu_touch_pointer_speed_value)
                     )
                 },

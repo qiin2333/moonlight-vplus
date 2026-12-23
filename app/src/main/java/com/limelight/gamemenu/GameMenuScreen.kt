@@ -960,9 +960,12 @@ private fun TouchModeSensitivityControl(
     val parameters = if (touchpad) TouchpadPresetField.entries.map { field ->
         SensitivityParameter(
             field.label,
-            if (field == TouchpadPresetField.SENSITIVITY) state.touchpadSensitivity.pointer.percent
-                else state.touchpadSensitivity.scrollPercent,
-            1, field.max, { callbacks.onTouchpadSensitivity(field, it) },
+            when (field) {
+                TouchpadPresetField.SENSITIVITY -> state.touchpadSensitivity.pointer.percent
+                TouchpadPresetField.SCROLL_SPEED -> state.touchpadSensitivity.scrollPercent
+                TouchpadPresetField.MOTION_SMOOTHING -> state.touchpadSensitivity.smoothingPercent
+            },
+            field.min, field.max, { callbacks.onTouchpadSensitivity(field, it) },
             callbacks.onTouchpadSensitivityFinished, "touchpad:${field.key}"
         )
     } else null
