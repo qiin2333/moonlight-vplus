@@ -220,6 +220,7 @@ class DigitalStick(attributesMap: Map<String, Any>,
     private val tapTracker = CrownStickTapTracker()
     private var middleHeld = false
     private var middlePulseStartedAt = 0L
+    private var middlePressHandler: ElementController.SendEventHandler? = null
     private val directions = CrownStickDirections()
 
     init {
@@ -278,7 +279,8 @@ class DigitalStick(attributesMap: Map<String, Any>,
 
         listener = object : DigitalStickListener {
             override fun onMovement(x: Float, y: Float) {
-                directions.update(x, y, deadZoneRadius, leftValueSendHandler, rightValueSendHandler,
+                directions.update(elementController, x, y, deadZoneRadius,
+                    leftValueSendHandler, rightValueSendHandler,
                     downValueSendHandler, upValueSendHandler)
             }
 
@@ -287,30 +289,39 @@ class DigitalStick(attributesMap: Map<String, Any>,
             }
 
             override fun onDoubleClick() {
-                middleValueSendHandler!!.sendEvent(true)
+                val handler = middleValueSendHandler
+                if (handler != null) {
+                    middlePressHandler = handler
+                    middleHeld = true
+                    middlePulseStartedAt = SystemClock.uptimeMillis()
+                    invalidate()
+                    handler.sendEvent(true)
+                }
                 elementController.buttonVibrator()
-                middleHeld = true
-                middlePulseStartedAt = SystemClock.uptimeMillis()
-                invalidate()
             }
 
             override fun onRevoke() {
-                middleValueSendHandler!!.sendEvent(false)
-                if (middleHeld) {
-                    middleHeld = false
-                    invalidate()
-                }
+                val handler = middlePressHandler ?: return
+                middlePressHandler = null
+                middleHeld = false
+                invalidate()
+                handler.sendEvent(false)
             }
         }
     }
 
     override fun releaseLatchedInput() {
+        releaseGesture(resetTapTracker = true)
+    }
+
+    private fun releaseGesture(resetTapTracker: Boolean) {
         isPressed = false
         middleHeld = false
         middlePulseStartedAt = 0L
-        tapTracker.reset()
-        directions.reset()
+        if (resetTapTracker) tapTracker.reset()
         stick_state = STICK_STATE.NO_MOVEMENT
+        listener!!.onRevoke()
+        directions.reset()
         invalidate()
     }
 
@@ -327,11 +338,6 @@ class DigitalStick(attributesMap: Map<String, Any>,
     private fun notifyOnDoubleClick() {
         // notify listeners
         listener!!.onDoubleClick()
-    }
-
-    private fun notifyOnRevoke() {
-        // notify listeners
-        listener!!.onRevoke()
     }
 
     override fun onElementDraw(canvas: Canvas) {
@@ -469,20 +475,14 @@ class DigitalStick(attributesMap: Map<String, Any>,
             }
             // up event (revoke touch)
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> {
-                if (event.actionMasked == MotionEvent.ACTION_CANCEL) tapTracker.reset()
-                isPressed = false
+                releaseGesture(resetTapTracker = event.actionMasked == MotionEvent.ACTION_CANCEL)
+                return true
             }
         }
 
         if (isPressed) {
             // when is pressed calculate new positions (will trigger movement if necessary)
             updatePosition(event.eventTime)
-        } else {
-            stick_state = DigitalStick.STICK_STATE.NO_MOVEMENT
-            notifyOnRevoke()
-
-            // not longer pressed reset analog stick
-            notifyOnMovement(0f, 0f)
         }
         // refresh view
         invalidate()

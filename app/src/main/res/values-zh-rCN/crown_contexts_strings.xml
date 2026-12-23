@@ -47,9 +47,9 @@
     <string name="crown_ctx_action_restore_inherit">恢复继承</string>
     <string name="crown_ctx_action_restore_inherit_slot_fmt">%1$s · 恢复继承</string>
     <string name="crown_ctx_toast_disabled_in_layer">已在本层禁用</string>
-    <string name="crown_ctx_toast_restored_inherit">已恢复继承基础层</string>
-    <string name="crown_ctx_status_inherit">本层状态：继承基础层</string>
-    <string name="crown_ctx_status_inherit_fmt">本层状态：继承基础层（当前生效：%1$s）</string>
+    <string name="crown_ctx_toast_restored_inherit">已恢复继承</string>
+    <string name="crown_ctx_status_inherit">本层状态：继承</string>
+    <string name="crown_ctx_status_inherit_fmt">本层状态：继承（当前生效：%1$s）</string>
     <string name="crown_ctx_status_disabled">本层状态：已禁用（阻断下层）</string>
     <string name="crown_ctx_status_overridden_fmt">本层状态：已重写为 %1$s</string>
     <string name="crown_ctx_toast_slot_changed">控件或槽位已变化，请重新选择</string>

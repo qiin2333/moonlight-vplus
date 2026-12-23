@@ -36,8 +36,6 @@ class SuperConfigDatabaseHelper(context: Context?) :
     private val appContext = requireNotNull(context).applicationContext
     private val writableDataBase = writableDatabase
     private val readableDataBase = readableDatabase
-    private var activeTransactionDepth = 0
-    private var pendingSyncNotify = false
 
     private class ExportFile(
         @SerializedName("version") var version: Int,
@@ -385,10 +383,7 @@ class SuperConfigDatabaseHelper(context: Context?) :
     }
 
     private fun notifyConfigSyncChanged() {
-        if (activeTransactionDepth > 0 || writableDataBase.inTransaction()) {
-            pendingSyncNotify = true
-            return
-        }
+        if (writableDataBase.inTransaction()) return
         ConfigurationSyncScheduler.requestSyncSoon(appContext)
     }
 
@@ -517,26 +512,19 @@ class SuperConfigDatabaseHelper(context: Context?) :
 
     /** Notify sync only after the complete profile write commits. */
     private inline fun writeConfigTransaction(write: () -> Unit): Boolean {
-        activeTransactionDepth++
-        var committed = false
         try {
             writableDataBase.beginTransaction()
             try {
                 write()
                 writableDataBase.setTransactionSuccessful()
-                committed = true
             } finally {
                 writableDataBase.endTransaction()
             }
         } catch (error: Exception) {
             Log.e("CrownConfig", "Failed to write Crown configuration", error)
             return false
-        } finally {
-            activeTransactionDepth--
-            if (!committed) pendingSyncNotify = false
         }
-        if (committed && activeTransactionDepth == 0 && !writableDataBase.inTransaction()) {
-            pendingSyncNotify = false
+        if (!writableDataBase.inTransaction()) {
             notifyConfigSyncChanged()
         }
         return true
@@ -656,17 +644,36 @@ class SuperConfigDatabaseHelper(context: Context?) :
         head: String,
         remappedLayerIds: Map<String, String>
     ): String {
-        if (!head.contains('+')) return remapLayerActionTag(head, remappedLayerIds) ?: head
+        if (!head.contains('+')) return remapCrownBindingPart(head, remappedLayerIds)
         return head.split('+').joinToString("+") { part ->
-            val mapped = remapLayerActionTag(part, remappedLayerIds) ?: part
-            if (mapped != part) {
-                mapped
-            } else {
-                val trimmed = part.trim()
-                val trimmedMapped = remapLayerActionTag(trimmed, remappedLayerIds) ?: trimmed
-                if (trimmedMapped != trimmed) part.replace(trimmed, trimmedMapped) else part
-            }
+            remapCrownBindingPart(part, remappedLayerIds)
         }
+    }
+
+    private fun remapCrownBindingPart(
+        part: String,
+        remappedLayerIds: Map<String, String>
+    ): String {
+        val exact = remapCrownBindingPartExact(part, remappedLayerIds)
+        if (exact != part) return exact
+        val trimmed = part.trim()
+        if (trimmed.isEmpty() || trimmed == part) return part
+        val trimmedMapped = remapCrownBindingPartExact(trimmed, remappedLayerIds)
+        return if (trimmedMapped != trimmed) part.replace(trimmed, trimmedMapped) else part
+    }
+
+    private fun remapCrownBindingPartExact(
+        part: String,
+        remappedLayerIds: Map<String, String>
+    ): String {
+        val slash = part.indexOf('/')
+        if (slash >= 0) {
+            val action = part.substring(0, slash)
+            val suffix = part.substring(slash)
+            val mapped = remapLayerActionTag(action, remappedLayerIds) ?: action
+            if (mapped != action) return mapped + suffix
+        }
+        return remapLayerActionTag(part, remappedLayerIds) ?: part
     }
 
     private fun insertImportedElements(configId: Long, elements: Array<ContentValues>) {

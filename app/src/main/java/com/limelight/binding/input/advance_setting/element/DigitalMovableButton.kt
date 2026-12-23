@@ -106,6 +106,7 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
 
     private var listener: DigitalMovableButtonListener? = null
     private var valueSendHandler: ElementController.SendEventHandler? = null
+    private var heldSendHandler: ElementController.SendEventHandler? = null
     private var text: String?
     private var value: String?
     private var radius: Int
@@ -264,14 +265,14 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         }
         listener = object : DigitalMovableButtonListener {
             override fun onClick() {
-                valueSendHandler!!.sendEvent(true)
+                sendHeldKeyDown()
             }
 
             override fun onLongClick() {
             }
 
             override fun onRelease() {
-                valueSendHandler!!.sendEvent(false)
+                sendHeldKeyUp()
             }
         }
 
@@ -329,6 +330,19 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
             elementController.getMode() === ElementController.Mode.Normal)
     }
 
+    private fun sendHeldKeyDown() {
+        if (heldSendHandler != null) return
+        val handler = valueSendHandler ?: return
+        heldSendHandler = handler
+        handler.sendEvent(true)
+    }
+
+    private fun sendHeldKeyUp() {
+        val handler = heldSendHandler ?: return
+        heldSendHandler = null
+        handler.sendEvent(false)
+    }
+
     private fun onLongClickCallback() {
         // notify listeners
         listener!!.onLongClick()
@@ -362,6 +376,7 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         confirmedDrag = false
         isPressed = false
         cancelJoystickTouch()
+        sendHeldKeyUp()
         invalidate()
     }
 
@@ -400,6 +415,7 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> {
                 handler.removeCallbacks(dragTimerRunnable)
                 if (confirmedDrag) {
+                    confirmedDrag = false
                     listener!!.onRelease()
                 } else if (!confirmedMove && action == MotionEvent.ACTION_UP) {
                     elementController.buttonVibrator()

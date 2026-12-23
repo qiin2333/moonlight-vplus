@@ -156,6 +156,19 @@ internal class CrownContextSession(
         }
     }
 
+    /** Clears an existing toggle lock for switch cleanup without opening a closed layer. */
+    fun releaseToggle(id: String) {
+        if (!isCurrentLayer(id)) return
+        val wasPreviewing = previewingInEditMode
+        if (controller.isContextEditing()) previewingInEditMode = true
+        val beforeActive = layerStack.active.toList()
+        layerStack.unlock(id, currentModel.descendantsOf(currentSetId, id))
+        if (!wasPreviewing || layerStack.active != beforeActive) {
+            updateCanvas()
+            refresh()
+        }
+    }
+
     fun clearPreview() {
         val wasPreviewing = previewingInEditMode
         previewingInEditMode = false

@@ -1259,29 +1259,32 @@ class ElementController(private val controllerManager: ControllerManager, layout
         val actualDy = element.getElementCentralY() - oldY
         if (actualDx == 0 && actualDy == 0) return false
         val deferPersist = !recordHistory && activeNudgeSession != null
-        if (deferPersist) {
-            activeNudgeSession?.dirtyElements?.add(element)
-        } else {
-            element.updatePage()
-            element.save()
-            element.persistCrownLayoutExtras()
+        fun persistMove(el: Element) {
+            if (deferPersist) {
+                activeNudgeSession?.dirtyElements?.add(el)
+            } else {
+                el.updatePage()
+                el.save()
+                el.persistCrownLayoutExtras()
+            }
         }
-        if (element is GroupButton) {
-            for (child in element.positionFollowers()) {
+        persistMove(element)
+        val visited = HashSet<Element>()
+        visited.add(element)
+        fun moveFollowers(owner: Element) {
+            if (owner !is GroupButton) return
+            for (child in owner.positionFollowers()) {
                 if (!layerEditPolicy.canEditGeometry(child)) continue
+                if (!visited.add(child)) continue
                 child.applySnappedCentralPosition(
                     child.getElementCentralX() + actualDx,
                     child.getElementCentralY() + actualDy
                 )
-                if (deferPersist) {
-                    activeNudgeSession?.dirtyElements?.add(child)
-                } else {
-                    child.updatePage()
-                    child.save()
-                    child.persistCrownLayoutExtras()
-                }
+                persistMove(child)
+                moveFollowers(child)
             }
         }
+        moveFollowers(element)
         if (recordHistory) {
             if (element is GroupButton) {
                 if (db != null && beforeFull != null) {

@@ -222,6 +222,8 @@ class AnalogStick(attributesMap: Map<String, Any>,
     private val tapTracker = CrownStickTapTracker()
     private var middleHeld = false
     private var middlePulseStartedAt = 0L
+    private var middlePressHandler: ElementController.SendEventHandler? = null
+    private var axisOutputHandler: ElementController.SendEventHandler? = null
 
     init {
         // reset stick position
@@ -278,7 +280,9 @@ class AnalogStick(attributesMap: Map<String, Any>,
 
         listener = object : AnalogStickListener {
             override fun onMovement(x: Float, y: Float) {
-                valueSendHandler!!.sendEvent((x * 0x7FFE).toInt(), (y * 0x7FFE).toInt())
+                val handler = axisOutputHandler ?: valueSendHandler ?: return
+                axisOutputHandler = handler
+                handler.sendEvent((x * 0x7FFE).toInt(), (y * 0x7FFE).toInt())
             }
 
             override fun onClick() {
@@ -286,19 +290,25 @@ class AnalogStick(attributesMap: Map<String, Any>,
             }
 
             override fun onDoubleClick() {
-                middleValueSendHandler!!.sendEvent(true)
+                val handler = middleValueSendHandler
+                if (handler != null) {
+                    middlePressHandler = handler
+                    middleHeld = true
+                    middlePulseStartedAt = SystemClock.uptimeMillis()
+                    invalidate()
+                    handler.sendEvent(true)
+                }
                 elementController.buttonVibrator()
-                middleHeld = true
-                middlePulseStartedAt = SystemClock.uptimeMillis()
-                invalidate()
             }
 
             override fun onRevoke() {
-                middleValueSendHandler!!.sendEvent(false)
+                val handler = middlePressHandler ?: return
+                middlePressHandler = null
                 if (middleHeld) {
                     middleHeld = false
                     invalidate()
                 }
+                handler.sendEvent(false)
             }
         }
     }
@@ -316,11 +326,6 @@ class AnalogStick(attributesMap: Map<String, Any>,
     private fun notifyOnDoubleClick() {
         // notify listeners
         listener!!.onDoubleClick()
-    }
-
-    private fun notifyOnRevoke() {
-        // notify listeners
-        listener!!.onRevoke()
     }
 
     override fun onElementDraw(canvas: Canvas) {
@@ -418,14 +423,22 @@ class AnalogStick(attributesMap: Map<String, Any>,
     }
 
     override fun releaseLatchedInput() {
+        releaseGesture(resetTapTracker = true)
+    }
+
+    private fun releaseGesture(resetTapTracker: Boolean) {
+        val axisHandler = axisOutputHandler
+        axisOutputHandler = null
         isPressed = false
         isFirstTouch = true
         FirstTouchX = 0f
         FirstTouchY = 0f
         middleHeld = false
         middlePulseStartedAt = 0L
-        tapTracker.reset()
+        if (resetTapTracker) tapTracker.reset()
         stick_state = STICK_STATE.NO_MOVEMENT
+        listener!!.onRevoke()
+        axisHandler?.sendEvent(0, 0)
         invalidate()
     }
 
@@ -483,23 +496,14 @@ class AnalogStick(attributesMap: Map<String, Any>,
             }
             // up event (revoke touch)
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> {
-                if (event.actionMasked == MotionEvent.ACTION_CANCEL) tapTracker.reset()
-                isPressed = false
-                FirstTouchX = 0f
-                FirstTouchY = 0f
-                isFirstTouch = true
+                releaseGesture(resetTapTracker = event.actionMasked == MotionEvent.ACTION_CANCEL)
+                return true
             }
         }
 
         if (isPressed) {
             // when is pressed calculate new positions (will trigger movement if necessary)
             updatePosition(event.eventTime)
-        } else {
-            stick_state = AnalogStick.STICK_STATE.NO_MOVEMENT
-            notifyOnRevoke()
-
-            // not longer pressed reset analog stick
-            notifyOnMovement(0f, 0f)
         }
         // refresh view
         invalidate()

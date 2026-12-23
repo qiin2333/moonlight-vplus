@@ -476,15 +476,23 @@ internal class CrownLayerStack {
         if (id.isEmpty()) return
         val activeDescendants = descendants.filter { it in locked }
         if (id in locked || activeDescendants.isNotEmpty()) {
-            locked.remove(id)
-            if (id !in owners) order.remove(id)
-            for (childId in activeDescendants) {
-                locked.remove(childId)
-                if (childId !in owners) order.remove(childId)
-            }
+            unlock(id, descendants)
         } else {
             locked.add(id)
             if (id !in order) order.add(id)
+        }
+    }
+
+    /** Releases existing toggle locks without ever opening a closed layer or touching holds. */
+    fun unlock(id: String, descendants: Set<String> = emptySet()) {
+        if (id.isEmpty()) return
+        val activeDescendants = descendants.filter { it in locked }
+        if (id !in locked && activeDescendants.isEmpty()) return
+        locked.remove(id)
+        if (id !in owners) order.remove(id)
+        for (childId in activeDescendants) {
+            locked.remove(childId)
+            if (childId !in owners) order.remove(childId)
         }
     }
 

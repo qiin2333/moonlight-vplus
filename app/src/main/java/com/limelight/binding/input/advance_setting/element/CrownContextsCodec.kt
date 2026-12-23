@@ -345,8 +345,15 @@ internal fun mergeCrownContextRows(
         val usedIds = targetLayers.mapTo(HashSet()) { it.id }
         val usedNames = targetLayers.mapTo(HashSet()) { it.name }
         if (importedSet != null && importedSet.layers.isNotEmpty()) {
-            for (layer in crownTopologicalLayers(importedSet.layers)) {
-                if (targetLayers.size >= CrownContexts.MAX_LAYERS) break
+            val importedLayers = crownTopologicalLayers(importedSet.layers)
+            if (targetLayers.size + importedLayers.size > CrownContexts.MAX_LAYERS) {
+                throw CrownContextValidationException(
+                    CrownContextValidationException.Code.MAX_LAYERS_EXCEEDED,
+                    limit = CrownContexts.MAX_LAYERS,
+                    message = "最多只能有 ${CrownContexts.MAX_LAYERS} 个按键层"
+                )
+            }
+            for (layer in importedLayers) {
                 val newId = if (layer.id !in usedIds) layer.id else crownNextLayerId(usedIds)
                 val newName = crownUniqueLayerName(layer.name, usedNames)
                 val newParentId = if (layer.parentLayerId.isEmpty()) {

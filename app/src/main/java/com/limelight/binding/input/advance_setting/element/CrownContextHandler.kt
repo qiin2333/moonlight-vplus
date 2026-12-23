@@ -271,9 +271,12 @@ private class CrownContextSlotHandler(
             }
             ROUTE_TOGGLE -> {
                 if (target != null) releaseTarget(target, cleanup, switchRelease)
-                // Both a second tap and a local CANCEL clear the switch latch.
-                // Global cleanup already returned above on the epoch change.
-                if (switchRelease && id != null) controller.contexts.toggle(id)
+                // An explicit second tap toggles the layer; switch cleanup only clears
+                // an existing latch so it cannot reopen a layer that is already closed.
+                if (switchRelease && id != null) {
+                    if (cleanup) controller.contexts.releaseToggle(id)
+                    else controller.contexts.toggle(id)
+                }
             }
             ROUTE_SWITCH -> {
                 if (target != null) releaseTarget(target, cleanup, switchRelease)

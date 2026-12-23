@@ -101,7 +101,7 @@
     <string name="crown_inspector_apply_same_type">Apply Style to Same Type</string>
     <string name="crown_style_applied_count">Applied style to %1$d controls</string>
 
-    <string name="crown_add_panel_hint">Tap to add or drag sideways onto the canvas to place</string>
+    <string name="crown_add_panel_hint">Tap any item to add; drag a single control sideways onto the canvas to place</string>
 
     <!-- Unified action picker (Stage 4 / S3) -->
     <string name="crown_picker_title">Bind Action</string>

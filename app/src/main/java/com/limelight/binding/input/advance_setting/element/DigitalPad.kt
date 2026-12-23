@@ -33,6 +33,10 @@ class DigitalPad(attributesMap: Map<String, Any>,
         const val DIGITAL_PAD_DIRECTION_RIGHT = 4
         const val DIGITAL_PAD_DIRECTION_DOWN = 8
         private const val DPAD_MARGIN = 5
+        private val DIRECTION_ORDER = intArrayOf(
+            DIGITAL_PAD_DIRECTION_LEFT, DIGITAL_PAD_DIRECTION_RIGHT,
+            DIGITAL_PAD_DIRECTION_UP, DIGITAL_PAD_DIRECTION_DOWN
+        )
 
         @JvmStatic
         fun getInitialInfo(): ContentValues {
@@ -81,6 +85,8 @@ class DigitalPad(attributesMap: Map<String, Any>,
 
     //加上这个防止一些无用的按键多次触发，发送大量数据，导致卡顿
     private var lastDirection = 0
+    private val pressedHandlers = LinkedHashMap<Int, ElementController.SendEventHandler>()
+    private var transitionGeneration = 0
     private val paintBorder = Paint()
     private val paintBackground = Paint()
     private val pathBackground = Path()
@@ -132,24 +138,7 @@ class DigitalPad(attributesMap: Map<String, Any>,
         )
         listener = object : DigitalPadListener {
             override fun onDirectionChange(direction: Int) {
-                val directionChange = lastDirection xor direction
-                // A direction may enter edit mode synchronously, clearing the whole pad.
-                lastDirection = direction
-                if ((directionChange and DIGITAL_PAD_DIRECTION_LEFT) != 0) {
-                    leftValueSenderHandler!!.sendEvent((direction and DIGITAL_PAD_DIRECTION_LEFT) != 0)
-                    if (lastDirection != direction) return
-                }
-                if ((directionChange and DIGITAL_PAD_DIRECTION_RIGHT) != 0) {
-                    rightValueSenderHandler!!.sendEvent((direction and DIGITAL_PAD_DIRECTION_RIGHT) != 0)
-                    if (lastDirection != direction) return
-                }
-                if ((directionChange and DIGITAL_PAD_DIRECTION_UP) != 0) {
-                    upValueSenderHandler!!.sendEvent((direction and DIGITAL_PAD_DIRECTION_UP) != 0)
-                    if (lastDirection != direction) return
-                }
-                if ((directionChange and DIGITAL_PAD_DIRECTION_DOWN) != 0) {
-                    downValueSenderHandler!!.sendEvent((direction and DIGITAL_PAD_DIRECTION_DOWN) != 0)
-                }
+                applyDirection(direction)
             }
         }
     }
@@ -185,9 +174,47 @@ class DigitalPad(attributesMap: Map<String, Any>,
     }
 
     override fun releaseLatchedInput() {
+        transitionGeneration++
+        val releases = ArrayList<ElementController.SendEventHandler>(pressedHandlers.size)
+        for (bit in DIRECTION_ORDER) {
+            pressedHandlers.remove(bit)?.let { releases.add(it) }
+        }
+        pressedHandlers.clear()
         direction = DIGITAL_PAD_DIRECTION_NO_DIRECTION
-        lastDirection = direction
+        lastDirection = DIGITAL_PAD_DIRECTION_NO_DIRECTION
         invalidate()
+        for (handler in releases) handler.sendEvent(false)
+    }
+
+    private fun handlerForDirection(bit: Int): ElementController.SendEventHandler? = when (bit) {
+        DIGITAL_PAD_DIRECTION_LEFT -> leftValueSenderHandler
+        DIGITAL_PAD_DIRECTION_RIGHT -> rightValueSenderHandler
+        DIGITAL_PAD_DIRECTION_UP -> upValueSenderHandler
+        DIGITAL_PAD_DIRECTION_DOWN -> downValueSenderHandler
+        else -> null
+    }
+
+    private fun applyDirection(next: Int) {
+        val changed = lastDirection xor next
+        if (changed == 0) return
+        transitionGeneration++
+        val token = transitionGeneration
+        val epoch = elementController.contextEpoch
+        for (bit in DIRECTION_ORDER) {
+            if (changed and bit == 0) continue
+            // A reentrant release or layer switch ends the remaining transitions.
+            if (token != transitionGeneration || epoch != elementController.contextEpoch) return
+            if (next and bit != 0) {
+                lastDirection = lastDirection or bit
+                val handler = handlerForDirection(bit)
+                if (handler != null) pressedHandlers[bit] = handler
+                handler?.sendEvent(true)
+            } else {
+                val handler = pressedHandlers.remove(bit)
+                lastDirection = lastDirection and bit.inv()
+                handler?.sendEvent(false)
+            }
+        }
     }
 
     private fun newDirectionCallback(direction: Int) {
@@ -469,28 +496,28 @@ class DigitalPad(attributesMap: Map<String, Any>,
                 if (event.actionMasked == MotionEvent.ACTION_DOWN) {
                     elementController.buttonVibrator()
                 }
-                direction = 0
-
+                var next = 0
                 if (event.x < getPercent(width.toFloat(), 33f)) {
-                    direction = direction or DIGITAL_PAD_DIRECTION_LEFT
+                    next = next or DIGITAL_PAD_DIRECTION_LEFT
                 }
                 if (event.x > getPercent(width.toFloat(), 66f)) {
-                    direction = direction or DIGITAL_PAD_DIRECTION_RIGHT
+                    next = next or DIGITAL_PAD_DIRECTION_RIGHT
                 }
                 if (event.y > getPercent(height.toFloat(), 66f)) {
-                    direction = direction or DIGITAL_PAD_DIRECTION_DOWN
+                    next = next or DIGITAL_PAD_DIRECTION_DOWN
                 }
                 if (event.y < getPercent(height.toFloat(), 33f)) {
-                    direction = direction or DIGITAL_PAD_DIRECTION_UP
+                    next = next or DIGITAL_PAD_DIRECTION_UP
                 }
-                newDirectionCallback(direction)
+                direction = next
+                newDirectionCallback(next)
                 invalidate()
 
                 return true
             }
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> {
-                direction = 0
-                newDirectionCallback(direction)
+                direction = DIGITAL_PAD_DIRECTION_NO_DIRECTION
+                newDirectionCallback(DIGITAL_PAD_DIRECTION_NO_DIRECTION)
                 invalidate()
 
                 return true

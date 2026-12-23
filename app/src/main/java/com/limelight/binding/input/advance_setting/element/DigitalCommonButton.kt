@@ -211,14 +211,24 @@ class DigitalCommonButton(attributesMap: Map<String, Any>,
         }
         val delta = slideTargets.update(slideHits)
         slideHits.clear()
+        // Release every stale slide target even if a callback ends the direct touch.
         for (target in delta.left) {
             target.setSlideSource(this, false)
+        }
+        if (!isDirectTouchHeld()) {
+            clearOutgoingSlides()
+            return
+        }
+        for (target in delta.entered) {
             if (!isDirectTouchHeld()) {
                 clearOutgoingSlides()
                 return
             }
-        }
-        for (target in delta.entered) {
+            // Earlier slide-in presses may switch layers or hide later targets.
+            if (target.visibility != VISIBLE) {
+                slideTargets.update(slideTargets.activeTargets.filter { it !== target })
+                continue
+            }
             target.setSlideSource(this, true)
             if (!isDirectTouchHeld()) {
                 clearOutgoingSlides()

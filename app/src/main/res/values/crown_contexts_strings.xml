@@ -47,9 +47,9 @@
     <string name="crown_ctx_action_restore_inherit">Restore</string>
     <string name="crown_ctx_action_restore_inherit_slot_fmt">%1$s · Restore</string>
     <string name="crown_ctx_toast_disabled_in_layer">Disabled in this layer</string>
-    <string name="crown_ctx_toast_restored_inherit">Restored base layer inheritance</string>
-    <string name="crown_ctx_status_inherit">Layer status: Inheriting Base Layer</string>
-    <string name="crown_ctx_status_inherit_fmt">Layer status: Inheriting Base Layer (active: %1$s)</string>
+    <string name="crown_ctx_toast_restored_inherit">Restored inherited binding</string>
+    <string name="crown_ctx_status_inherit">Layer status: Inheriting</string>
+    <string name="crown_ctx_status_inherit_fmt">Layer status: Inheriting (active: %1$s)</string>
     <string name="crown_ctx_status_disabled">Layer status: Disabled (blocks lower layers)</string>
     <string name="crown_ctx_status_overridden_fmt">Layer status: Overridden as %1$s</string>
     <string name="crown_ctx_toast_slot_changed">Control or slot changed, please reselect</string>

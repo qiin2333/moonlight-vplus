@@ -101,7 +101,7 @@
     <string name="crown_inspector_apply_same_type">套用樣式至同類按鍵</string>
     <string name="crown_style_applied_count">已將樣式套用至 %1$d 個控制項</string>
 
-    <string name="crown_add_panel_hint">輕點新增，或直接橫向拖曳到畫布上放置</string>
+    <string name="crown_add_panel_hint">輕點任意項目新增；單一控制項可橫向拖曳到畫布上放置</string>
 
     <!-- 統一動作選擇器（Stage 4 / S3） -->
     <string name="crown_picker_title">綁定動作</string>

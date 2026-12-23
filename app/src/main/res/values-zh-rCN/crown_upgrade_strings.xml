@@ -101,7 +101,7 @@
     <string name="crown_inspector_apply_same_type">应用样式到同类按键</string>
     <string name="crown_style_applied_count">已将样式应用到 %1$d 个控件</string>
 
-    <string name="crown_add_panel_hint">轻点添加，或直接横向拖到画布上放置</string>
+    <string name="crown_add_panel_hint">轻点任意项添加；单个控件可横向拖到画布上放置</string>
 
     <!-- 统一动作选择器（Stage 4 / S3） -->
     <string name="crown_picker_title">绑定动作</string>

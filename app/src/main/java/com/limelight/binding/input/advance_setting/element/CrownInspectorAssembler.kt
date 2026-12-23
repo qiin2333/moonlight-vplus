@@ -817,6 +817,10 @@ internal class CrownInspectorAssembler(
     }
 
     fun applyCrownAutoColors(element: Element?, page: SuperPageLayout) {
+        val target = element ?: return
+        if (!elementController.layerEditPolicy.canEditAppearance(target)) {
+            return
+        }
         if (context !is Game) {
             Toast.makeText(context, R.string.crown_auto_color_no_frame, Toast.LENGTH_SHORT).show()
             return
@@ -824,7 +828,7 @@ internal class CrownInspectorAssembler(
 
         CrownScreenColorSampler.sample(context as Game, object : CrownScreenColorSampler.Callback {
             override fun onPalette(palette: CrownAutoColorPalette) {
-                if (element!!.applyCrownAutoColors(palette, page)) {
+                if (target.applyCrownAutoColors(palette, page)) {
                     Toast.makeText(context, R.string.crown_auto_color_done, Toast.LENGTH_SHORT).show()
                 } else {
                     Toast.makeText(context, R.string.crown_auto_color_failed, Toast.LENGTH_SHORT).show()
@@ -848,6 +852,9 @@ internal class CrownInspectorAssembler(
                 var appliedCount = 0
                 for (element in elementListProvider()) {
                     if (!element.supportsCrownAutoColors()) {
+                        continue
+                    }
+                    if (!elementController.layerEditPolicy.canEditAppearance(element)) {
                         continue
                     }
                     if (element.applyCrownAutoColors(palette, null)) {

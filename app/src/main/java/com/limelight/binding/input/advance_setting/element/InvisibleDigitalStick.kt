@@ -217,6 +217,7 @@ class InvisibleDigitalStick(attributesMap: Map<String, Any>,
 
     private var listener: InvisibleDigitalStickListener? = null
     private val tapTracker = CrownStickTapTracker()
+    private var middlePressHandler: ElementController.SendEventHandler? = null
     private val directions = CrownStickDirections()
 
     init {
@@ -274,7 +275,8 @@ class InvisibleDigitalStick(attributesMap: Map<String, Any>,
 
         listener = object : InvisibleDigitalStickListener {
             override fun onMovement(x: Float, y: Float) {
-                directions.update(x, y, deadZoneRadius, leftValueSendHandler, rightValueSendHandler,
+                directions.update(elementController, x, y, deadZoneRadius,
+                    leftValueSendHandler, rightValueSendHandler,
                     downValueSendHandler, upValueSendHandler) { elementController.buttonVibrator() }
             }
 
@@ -283,12 +285,20 @@ class InvisibleDigitalStick(attributesMap: Map<String, Any>,
             }
 
             override fun onDoubleClick() {
+                val handler = middleValueSendHandler
+                if (handler != null) {
+                    middlePressHandler = handler
+                    invalidate()
+                    handler.sendEvent(true)
+                }
                 elementController.buttonVibrator()
-                middleValueSendHandler!!.sendEvent(true)
             }
 
             override fun onRevoke() {
-                middleValueSendHandler!!.sendEvent(false)
+                val handler = middlePressHandler ?: return
+                middlePressHandler = null
+                invalidate()
+                handler.sendEvent(false)
             }
         }
 
@@ -296,10 +306,15 @@ class InvisibleDigitalStick(attributesMap: Map<String, Any>,
     }
 
     override fun releaseLatchedInput() {
+        releaseGesture(resetTapTracker = true)
+    }
+
+    private fun releaseGesture(resetTapTracker: Boolean) {
         isPressed = false
-        tapTracker.reset()
-        directions.reset()
+        if (resetTapTracker) tapTracker.reset()
         stick_state = STICK_STATE.NO_MOVEMENT
+        listener!!.onRevoke()
+        directions.reset()
         invalidate()
     }
 
@@ -316,11 +331,6 @@ class InvisibleDigitalStick(attributesMap: Map<String, Any>,
     private fun notifyOnDoubleClick() {
         // notify listeners
         listener!!.onDoubleClick()
-    }
-
-    private fun notifyOnRevoke() {
-        // notify listeners
-        listener!!.onRevoke()
     }
 
     override fun getCrownInspectorTitle(): String {
@@ -691,20 +701,14 @@ class InvisibleDigitalStick(attributesMap: Map<String, Any>,
             }
             // up event (revoke touch)
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> {
-                if (event.actionMasked == MotionEvent.ACTION_CANCEL) tapTracker.reset()
-                isPressed = false
+                releaseGesture(resetTapTracker = event.actionMasked == MotionEvent.ACTION_CANCEL)
+                return true
             }
         }
 
         if (isPressed) {
             // when is pressed calculate new positions (will trigger movement if necessary)
             updatePosition(event.eventTime)
-        } else {
-            stick_state = InvisibleDigitalStick.STICK_STATE.NO_MOVEMENT
-            notifyOnRevoke()
-
-            // not longer pressed reset analog stick
-            notifyOnMovement(0f, 0f)
         }
         // refresh view
         invalidate()

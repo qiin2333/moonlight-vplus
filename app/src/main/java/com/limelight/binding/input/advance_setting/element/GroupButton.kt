@@ -385,7 +385,11 @@ class GroupButton(attributesMap: Map<String, Any>,
                 }
                 updatePage()
             }
-            MotionEvent.ACTION_CANCEL -> releaseLatchedInput()
+            MotionEvent.ACTION_CANCEL -> {
+                val wasMovable = movable
+                releaseLatchedInput()
+                if (wasMovable) save()
+            }
             MotionEvent.ACTION_UP -> {
                 if (!isPressed) return true
                 isPressed = false

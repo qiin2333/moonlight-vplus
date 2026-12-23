@@ -2,6 +2,7 @@ package com.limelight.binding.input.advance_setting.element
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.SQLException
 import android.widget.FrameLayout
 import com.limelight.LimeLog
 import com.limelight.R
@@ -212,9 +213,10 @@ internal class CrownMultiSelectOps(
     fun duplicateMultiSelection() {
         val multiSelection = multiSelectionProvider()
         if (multiSelection.isEmpty()) return
+        val sources = multiSelection.filter { elementController.layerEditPolicy.canDuplicate(it) }
+        if (sources.isEmpty()) return
         val db = controllerManager.superConfigDatabaseHelper ?: return
         val before = historyManager.captureConfigSnapshot(db, currentConfigIdProvider())
-        val sources = multiSelection.toList()
         val created = ArrayList<Element>()
         val canvasW = elementsLayout.width.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels
         val canvasH = elementsLayout.height.takeIf { it > 0 } ?: context.resources.displayMetrics.heightPixels
@@ -543,40 +545,72 @@ internal class CrownMultiSelectOps(
         }
         val overrideTargets = targets.filter { needsOverride(it.first) }
         val rawTargets = targets.filterNot { needsOverride(it.first) }
-        var count = 0
-        if (overrideTargets.isNotEmpty() ||
-            (layerId.isNotEmpty() && rawTargets.any { model.get(it.first, set, layerId, slot) != null })) {
-            var updated = model
+        val needsContextUpdate = overrideTargets.isNotEmpty() ||
+            (layerId.isNotEmpty() && rawTargets.any { model.get(it.first, set, layerId, slot) != null })
+        val updated = if (needsContextUpdate) {
+            var next = model
             try {
                 for ((id, _, _) in rawTargets) {
-                    if (layerId.isNotEmpty() && updated.get(id, set, layerId, slot) != null) {
-                        updated = updated.bind(id, set, layerId, slot, null)
+                    if (layerId.isNotEmpty() && next.get(id, set, layerId, slot) != null) {
+                        next = next.bind(id, set, layerId, slot, null)
                     }
                 }
                 for ((id, tag, label) in overrideTargets) {
                     val storedLabel = if (CrownContexts.parseLayerAction(tag) != null) "" else label
-                    updated = updated.bind(id, set, layerId, slot, CrownOverride(tag, storedLabel))
+                    next = next.bind(id, set, layerId, slot, CrownOverride(tag, storedLabel))
                 }
             } catch (error: IllegalArgumentException) {
                 elementController.showToast(formatContextError(context, error))
                 return
             }
-            if (updated != model && !session.save(updated)) return
-            count += overrideTargets.size
+            next
+        } else {
+            model
         }
-        if (rawTargets.isNotEmpty()) {
-            val rawBefore = historyManager.captureConfigSnapshot(db, currentConfigIdProvider())
+        val configId = currentConfigIdProvider()
+        val selectedElementId = selectedElementProvider()?.elementId
+        val selectedIds = multiSelection.mapNotNull { it.elementId }.toSet()
+        val before = historyManager.captureConfigSnapshot(db, configId)
+        var count = 0
+        var failed = false
+        try {
+            if (updated != model) {
+                if (!session.saveWithoutHistory(updated)) return
+                count += overrideTargets.size
+            }
             for ((id, tag, label) in rawTargets) {
                 val el = byId[id] ?: continue
                 el.bindPrimaryKey(tag, label)
                 applySmartBindIcon(el, tag, label)
-                el.updatePage()
-                el.save()
                 count++
             }
-            val rawAfter = historyManager.captureConfigSnapshot(db, currentConfigIdProvider())
-            historyManager.commitFullConfig(rawBefore, rawAfter, selectedElementProvider()?.elementId)
+        } catch (error: SQLException) {
+            failed = true
+            LimeLog.warning(
+                "CrownMultiSelectOps: quick fill body update failed: " +
+                    "${error.javaClass.simpleName}: ${error.message}"
+            )
+        } catch (error: Exception) {
+            failed = true
+            throw error
+        } finally {
+            if (failed) {
+                elementController.restoreAfterRolledBackEdit(
+                    configId, layerId, selectedElementId, selectedIds
+                )
+            }
+            val after = historyManager.captureConfigSnapshot(db, configId)
+            historyManager.commitFullConfig(before, after, selectedElementProvider()?.elementId)
             refreshToolbar()
+        }
+        if (failed) {
+            elementController.showToast(
+                context.getString(
+                    R.string.crown_ctx_save_failed_fmt,
+                    context.getString(R.string.crown_ctx_save_fail_not_written)
+                )
+            )
+            return
         }
         if (count > 0) {
             elementController.showToast(context.getString(R.string.crown_multi_fill_applied, count))

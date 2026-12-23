@@ -23,7 +23,7 @@ Audio vibration can target the device, controller, or both. If it does not work,
 ## Crown on-screen buttons
 
 - To **hide the ∞ badge**, open the combination button settings and turn off **Show combine badge** on the **Normal** tab. This keeps the label, colors and assigned actions.
-- To **show only labels**, choose **Plain Text · No Effects**. This applies to regular, combination, movable, switch and group buttons. An empty label makes the button transparent while its touch area stays active. Use matching normal and pressed text colors to keep the label unchanged when pressed.
+- To **show only labels**, choose **Plain Text · No Effects**. This applies to regular, combination, movable, switch and group buttons. An empty label makes the button transparent without disabling touch. If the active layer overrides the binding, the button may still show that binding’s caption. Use matching normal and pressed text colors to keep the label unchanged when pressed.
 - To **hold Shift and W together**, open the macro editor. Tap **Once** to switch to **Loop**, then tap again for **Hold**. Select **Press**, add Shift and W in order, then tap **Bind**. Lifting your finger releases W, then Shift. For a switch button, tap again to release. For a wheel, use a persistent wheel and slide out of the sector to release. Popup wheels trigger on release and run looping macros once.
 
 ## Backups and profile sharing
