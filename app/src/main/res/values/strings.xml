@@ -1673,6 +1673,18 @@ Tap again to replace it.</string>
     <string name="title_special_key_map">Moonlight keyboard shortcuts</string>
     <string name="summary_special_key_map">Maps Home to Esc, Esc+number/symbol to F1-F12, Esc+Q to stream menu, Android screenshot to Windows screenshot, Android prev/play-pause/next to F5/F10/F11.</string>
 
+    <!-- Xiaomi Focus Pen Pro stylus gesture mapping -->
+    <string name="title_xiaomi_stylus_gesture_map">Xiaomi Focus Pen Pro slide mapping</string>
+    <string name="summary_xiaomi_stylus_gesture_map">Registers with the HyperOS Pencil Engine while streaming so pen-body slide up/down gestures are delivered and sent to the host as keyboard keys.</string>
+    <string name="title_xiaomi_stylus_slide_up_key">Slide up key</string>
+    <string name="summary_xiaomi_stylus_slide_up_key">Key sent to the host when sliding up on the pen body.</string>
+    <string name="title_xiaomi_stylus_slide_down_key">Slide down key</string>
+    <string name="summary_xiaomi_stylus_slide_down_key">Key sent to the host when sliding down on the pen body.</string>
+    <string name="stylus_key_current_summary">Current key: %1$s</string>
+    <string name="stylus_key_picker_current">Current: %1$s</string>
+    <string name="stylus_key_picker_title_up">Select slide up key</string>
+    <string name="stylus_key_picker_title_down">Select slide down key</string>
+
     <!-- Fix mouse middle button -->
     <string name="title_fix_mouse_middle">Fix mouse middle button</string>
     <string name="summary_fix_mouse_middle">On some devices the mouse middle button may be recognized as the back key. Enable this to try to fix the issue.</string>

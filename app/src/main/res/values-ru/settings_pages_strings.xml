@@ -23,6 +23,7 @@
     <string name="settings_section_input_touch">Касания</string>
     <string name="settings_section_input_mouse">Мышь</string>
     <string name="settings_section_input_keyboard">Клавиатура</string>
+    <string name="settings_section_input_stylus">Жесты стилуса</string>
     <string name="settings_section_gamepad_controls">Управление</string>
     <string name="settings_section_gamepad_players">Игроки</string>
     <string name="settings_section_gamepad_motion">Датчики движения</string>

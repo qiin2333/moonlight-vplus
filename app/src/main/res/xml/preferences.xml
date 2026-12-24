@@ -938,6 +938,28 @@
                     android:title="@string/title_shizuku_keyboard_authorization"
                     android:persistent="false" />
             </PreferenceCategory>
+            <PreferenceCategory
+                android:key="category_settings_input_stylus"
+                android:title="@string/settings_section_input_stylus"
+                android:layout="@layout/preference_category_material">
+                <CheckBoxPreference
+                    android:key="checkbox_xiaomi_stylus_gesture_map"
+                    android:title="@string/title_xiaomi_stylus_gesture_map"
+                    android:summary="@string/summary_xiaomi_stylus_gesture_map"
+                    android:defaultValue="false" />
+                <Preference
+                    android:key="pref_xiaomi_stylus_slide_up_key"
+                    android:dependency="checkbox_xiaomi_stylus_gesture_map"
+                    android:title="@string/title_xiaomi_stylus_slide_up_key"
+                    android:summary="@string/summary_xiaomi_stylus_slide_up_key"
+                    android:persistent="false" />
+                <Preference
+                    android:key="pref_xiaomi_stylus_slide_down_key"
+                    android:dependency="checkbox_xiaomi_stylus_gesture_map"
+                    android:title="@string/title_xiaomi_stylus_slide_down_key"
+                    android:summary="@string/summary_xiaomi_stylus_slide_down_key"
+                    android:persistent="false" />
+            </PreferenceCategory>
         </PreferenceScreen>
     </PreferenceCategory>
     <PreferenceCategory android:title="@string/category_on_screen_controls_settings"

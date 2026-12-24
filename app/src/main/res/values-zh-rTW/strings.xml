@@ -1329,6 +1329,16 @@
     <string name="absolute_mouse_lock_failed">滑鼠擷取失敗，已恢復系統指標。</string>
     <string name="game_menu_external_mouse_desktop_summary">開啟時滑鼠操作更跟手，玩遊戲轉視角時請關閉。快捷鍵切換：Ctrl+Alt+Shift+M</string>
     <string name="crown_store_card_author">作者：%1$s</string>
+    <string name="title_xiaomi_stylus_gesture_map">啟用小米焦點觸控筆 Pro 側滑映射</string>
+    <string name="summary_xiaomi_stylus_gesture_map">串流時註冊 HyperOS 手寫筆引擎，接收筆身上滑/下滑手勢並映射為鍵盤按鍵傳送到主機。</string>
+    <string name="title_xiaomi_stylus_slide_up_key">筆身上滑映射按鍵</string>
+    <string name="summary_xiaomi_stylus_slide_up_key">筆身上滑時傳送到主機的按鍵。</string>
+    <string name="title_xiaomi_stylus_slide_down_key">筆身下滑映射按鍵</string>
+    <string name="summary_xiaomi_stylus_slide_down_key">筆身下滑時傳送到主機的按鍵。</string>
+    <string name="stylus_key_current_summary">目前按鍵：%1$s</string>
+    <string name="stylus_key_picker_current">目前：%1$s</string>
+    <string name="stylus_key_picker_title_up">選擇筆身上滑按鍵</string>
+    <string name="stylus_key_picker_title_down">選擇筆身下滑按鍵</string>
     <string name="quick_btn_host_keyboard">主機螢幕鍵盤</string>
     <string name="quick_btn_local_keyboard">本機輸入法</string>
 </resources>

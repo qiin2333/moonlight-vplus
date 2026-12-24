@@ -2292,6 +2292,16 @@
     <string name="game_menu_enable_three_finger_pan_zoom">Перемещение и масштабирование тремя пальцами</string>
     <string name="toast_three_finger_pan_zoom_disabled">Перемещение/масштабирование тремя пальцами отключено</string>
     <string name="toast_three_finger_pan_zoom_enabled">Перемещение/масштабирование тремя пальцами включено</string>
+    <string name="title_xiaomi_stylus_gesture_map">Сопоставление жестов Xiaomi Focus Pen Pro</string>
+    <string name="summary_xiaomi_stylus_gesture_map">Регистрирует HyperOS Pencil Engine во время трансляции, чтобы жесты скольжения вверх/вниз по корпусу пера передавались на хост как клавиши клавиатуры.</string>
+    <string name="title_xiaomi_stylus_slide_up_key">Клавиша скольжения вверх</string>
+    <string name="summary_xiaomi_stylus_slide_up_key">Клавиша, отправляемая на хост при скольжении вверх по корпусу пера.</string>
+    <string name="title_xiaomi_stylus_slide_down_key">Клавиша скольжения вниз</string>
+    <string name="summary_xiaomi_stylus_slide_down_key">Клавиша, отправляемая на хост при скольжении вниз по корпусу пера.</string>
+    <string name="stylus_key_current_summary">Текущая клавиша: %1$s</string>
+    <string name="stylus_key_picker_current">Текущая: %1$s</string>
+    <string name="stylus_key_picker_title_up">Выберите клавишу скольжения вверх</string>
+    <string name="stylus_key_picker_title_down">Выберите клавишу скольжения вниз</string>
     <string name="game_menu_pan_zoom_reset">Сбросить перемещение и масштабирование</string>
     <string name="quick_btn_host_keyboard">Экранная клавиатура ПК</string>
 </resources>

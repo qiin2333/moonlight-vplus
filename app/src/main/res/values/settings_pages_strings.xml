@@ -24,6 +24,7 @@
     <string name="settings_section_input_touch">Touch</string>
     <string name="settings_section_input_mouse">Mouse</string>
     <string name="settings_section_input_keyboard">Keyboard</string>
+    <string name="settings_section_input_stylus">Stylus gestures</string>
     <string name="settings_section_gamepad_controls">Controls</string>
     <string name="settings_section_gamepad_players">Players</string>
     <string name="settings_section_gamepad_motion">Motion controls</string>
