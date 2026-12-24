@@ -11,49 +11,6 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 
 import com.limelight.R
-import java.util.WeakHashMap
-
-internal data class EdgeDockedHorizontalGeometry(
-    val pageWidth: Int,
-    val contentPaddingLeft: Int,
-    val contentPaddingRight: Int
-)
-
-internal fun resolveEdgeDockedHorizontalGeometry(
-    requestedWidth: Int,
-    containerWidth: Int,
-    dockedLeft: Boolean,
-    containerLeftInWindow: Int,
-    rootLeftInWindow: Int,
-    rootWidth: Int,
-    safeLeft: Int,
-    safeRight: Int
-): EdgeDockedHorizontalGeometry {
-    if (containerWidth <= 0 || rootWidth <= 0) {
-        return EdgeDockedHorizontalGeometry(requestedWidth.coerceAtLeast(1), 0, 0)
-    }
-
-    val containerInsetLeft = (rootLeftInWindow + safeLeft - containerLeftInWindow)
-        .coerceIn(0, containerWidth)
-    val containerInsetRight = ((containerLeftInWindow + containerWidth) -
-        (rootLeftInWindow + rootWidth - safeRight)).coerceIn(0, containerWidth)
-    val requested = requestedWidth.coerceIn(1, containerWidth)
-    val pageWidth = requested
-    val pageLeft = if (dockedLeft) 0 else containerWidth - pageWidth
-
-    val leftOverlap = (containerInsetLeft - pageLeft).coerceIn(0, pageWidth)
-    val rightOverlap = (pageLeft + pageWidth - (containerWidth - containerInsetRight))
-        .coerceIn(0, pageWidth)
-    val maxPadding = (pageWidth - 1).coerceAtLeast(0)
-    var leftPadding = leftOverlap
-    var rightPadding = rightOverlap
-    if (leftPadding + rightPadding > maxPadding) {
-        val total = leftPadding + rightPadding
-        leftPadding = (leftPadding.toLong() * maxPadding / total).toInt()
-        rightPadding = maxPadding - leftPadding
-    }
-    return EdgeDockedHorizontalGeometry(pageWidth, leftPadding, rightPadding)
-}
 
 class SuperPagesController(
     private val superPagesBox: FrameLayout,
@@ -74,7 +31,6 @@ class SuperPagesController(
     private var openingPage: SuperPageLayout? = null
     private var closingPage: SuperPageLayout? = null
     private var pendingEdgeDockedInsets: WindowInsetsCompat? = null
-    private val originalHorizontalPaddings = WeakHashMap<View, IntArray>()
 
     private var chromeVisibilityBeforeGesture = android.view.View.VISIBLE
     private var chromeSuspended = false
@@ -114,14 +70,12 @@ class SuperPagesController(
                 closingPage?.endAnimator()
                 val edgeDocked = pageNow.edgeDocked
                 val windowGeometry = if (edgeDocked) captureWindowGeometry() else null
-                val edgeGeometry = windowGeometry?.let { resolveEdgeDockedGeometry(pageNow, it) }
                 pageNow.layoutParams = pageNow.layoutParams.apply {
-                    width = resolvePageWidth(pageNow, pageNow.fitToViewport, edgeGeometry)
+                    width = resolvePageWidth(pageNow, pageNow.fitToViewport)
                     if (edgeDocked) {
                         applySafeVerticalBounds(this as FrameLayout.LayoutParams, pageNow, windowGeometry!!)
                     }
                 }
-                if (edgeGeometry != null) applyEdgeDockedGeometry(pageNow, edgeGeometry)
                 pageNow.x = getVisiblePosition(pageNow).toFloat()
             }
         }
@@ -138,8 +92,6 @@ class SuperPagesController(
         pendingEdgeDockedInsets = null
         if (pageNow.parent !== superPagesBox || !pageNow.edgeDocked) return
         val snapshot = captureWindowGeometry(insets)
-        val geometry = resolveEdgeDockedGeometry(pageNow, snapshot)
-        if (geometry != null) applyEdgeDockedGeometry(pageNow, geometry)
         (pageNow.layoutParams as? FrameLayout.LayoutParams)?.let { params ->
             applySafeVerticalBounds(params, pageNow, snapshot)
             pageNow.layoutParams = params
@@ -153,9 +105,6 @@ class SuperPagesController(
 
         val previousPosition = getVisiblePosition(pageNow)
         boxPosition = position
-        if (pageNow.parent === superPagesBox && pageNow.edgeDocked) {
-            applyEdgeDockedHorizontalGeometry(pageNow)
-        }
         val nextPosition = getVisiblePosition(pageNow)
         openingPage = pageNow
         pageNow.startAnimator(previousPosition.toFloat(), nextPosition.toFloat(), object : AnimatorListenerAdapter() {
@@ -212,9 +161,8 @@ class SuperPagesController(
         pageNew.fitToViewport = fitToViewport
         val edgeDocked = pageNew.edgeDocked
         val windowGeometry = if (edgeDocked) captureWindowGeometry() else null
-        val edgeGeometry = windowGeometry?.let { resolveEdgeDockedGeometry(pageNew, it) }
         val layoutParams = FrameLayout.LayoutParams(
-            resolvePageWidth(pageNew, fitToViewport, edgeGeometry),
+            resolvePageWidth(pageNew, fitToViewport),
             ViewGroup.LayoutParams.MATCH_PARENT
         ).apply {
             if (edgeDocked) {
@@ -227,7 +175,6 @@ class SuperPagesController(
             }
         }
         superPagesBox.addView(openingPage, layoutParams)
-        if (edgeGeometry != null) applyEdgeDockedGeometry(openingPage!!, edgeGeometry)
         openingPage!!.setDoubleFingerSwipeListener(if (boxPosition == BoxPosition.Right) rightListener else leftListener)
         val previousPosition = getHidePosition(openingPage!!)
         val nextPosition = getVisiblePosition(openingPage!!)
@@ -296,58 +243,6 @@ class SuperPagesController(
             (snapshot.rootTop + superPagesBox.rootView.height - (safe?.bottom ?: 0))).coerceAtLeast(0)
     }
 
-    private fun resolveEdgeDockedGeometry(
-        page: SuperPageLayout,
-        snapshot: WindowGeometrySnapshot
-    ): EdgeDockedHorizontalGeometry? {
-        if (!page.edgeDocked) return null
-        val containerWidth = superPagesBox.width
-        val root = superPagesBox.rootView
-        if (containerWidth <= 0 || root.width <= 0) return null
-        val safe = snapshot.insets?.getInsets(WindowInsetsCompat.Type.displayCutout())
-        return resolveEdgeDockedHorizontalGeometry(
-            requestedWidth = requestedPageWidth(page),
-            containerWidth = containerWidth,
-            dockedLeft = boxPosition == BoxPosition.Left,
-            containerLeftInWindow = snapshot.containerLeft,
-            rootLeftInWindow = snapshot.rootLeft,
-            rootWidth = root.width,
-            safeLeft = safe?.left ?: 0,
-            safeRight = safe?.right ?: 0
-        )
-    }
-
-    private fun applyEdgeDockedGeometry(
-        page: SuperPageLayout,
-        geometry: EdgeDockedHorizontalGeometry
-    ) {
-        val params = page.layoutParams as? FrameLayout.LayoutParams ?: return
-        if (params.width != geometry.pageWidth) {
-            params.width = geometry.pageWidth
-            page.layoutParams = params
-        }
-        for (index in 0 until page.childCount) {
-            val child = page.getChildAt(index)
-            val original = originalHorizontalPaddings.getOrPut(child) {
-                intArrayOf(child.paddingLeft, child.paddingRight)
-            }
-            val targetLeft = original[0] + geometry.contentPaddingLeft
-            val targetRight = original[1] + geometry.contentPaddingRight
-            if (child.paddingLeft != targetLeft || child.paddingRight != targetRight) {
-                child.setPadding(targetLeft, child.paddingTop, targetRight, child.paddingBottom)
-            }
-        }
-    }
-
-    private fun applyEdgeDockedHorizontalGeometry(
-        page: SuperPageLayout,
-        insets: WindowInsetsCompat? = null
-    ) {
-        if (!page.edgeDocked) return
-        val geometry = resolveEdgeDockedGeometry(page, captureWindowGeometry(insets)) ?: return
-        applyEdgeDockedGeometry(page, geometry)
-    }
-
     private fun getVisiblePosition(page: SuperPageLayout): Int {
         return if (boxPosition == BoxPosition.Right) {
             if (page.edgeDocked) superPagesBox.width - pageWidth(page)
@@ -361,8 +256,7 @@ class SuperPagesController(
 
     private fun resolvePageWidth(
         page: SuperPageLayout,
-        fitToViewport: Boolean,
-        edgeGeometry: EdgeDockedHorizontalGeometry? = null
+        fitToViewport: Boolean
     ): Int {
         if (superPagesBox.width <= 0) return requestedPageWidth(page)
         if (page.fillWidth) {
@@ -371,8 +265,7 @@ class SuperPagesController(
         }
         val requestedWidth = requestedPageWidth(page)
         if (page.edgeDocked) {
-            return edgeGeometry?.pageWidth
-                ?: requestedWidth.coerceAtMost(superPagesBox.width).coerceAtLeast(1)
+            return requestedWidth.coerceAtMost(superPagesBox.width).coerceAtLeast(1)
         }
         if (!fitToViewport) return requestedWidth
 
