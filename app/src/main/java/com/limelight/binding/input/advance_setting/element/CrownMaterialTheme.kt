@@ -156,7 +156,8 @@ enum class CrownMaterialTheme(
 
         @JvmStatic
         fun isThemeableElementType(elementType: Int): Boolean =
-            elementType in Element.ELEMENT_TYPE_DIGITAL_COMMON_BUTTON..Element.ELEMENT_TYPE_GROUP_BUTTON ||
+            elementType == Element.ELEMENT_TYPE_DIGITAL_PAD ||
+                elementType in Element.ELEMENT_TYPE_DIGITAL_COMMON_BUTTON..Element.ELEMENT_TYPE_GROUP_BUTTON ||
                 elementType in Element.ELEMENT_TYPE_ANALOG_STICK..Element.ELEMENT_TYPE_INVISIBLE_DIGITAL_STICK
 
         @JvmStatic

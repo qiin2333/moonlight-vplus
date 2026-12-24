@@ -600,6 +600,13 @@ class CrownSurfaceRenderer {
         material: CrownMaterialParams = CrownMaterialParams.default()
     ) {
         if (width <= 8f || height <= 8f) return
+        if (theme == CrownMaterialTheme.PLAIN_TEXT) {
+            drawPlainDpad(
+                canvas, width, height, density, directionMask,
+                leftMask, upMask, rightMask, downMask, normalColor, pressedColor
+            )
+            return
+        }
         val checkpoint = canvas.save()
         val scale = CrownMaterialParams.scaleFor(pressProgress, material.pressScale)
         canvas.scale(scale, scale, width * .5f, height * .5f)
@@ -670,6 +677,75 @@ class CrownSurfaceRenderer {
         strokePaint.color = withAlpha(if (directionMask != 0) pressedColor else normalColor, 0x66)
         canvas.drawCircle(width * 0.5f, height * 0.5f, centerR, strokePaint)
         canvas.restoreToCount(checkpoint)
+    }
+
+    private fun drawPlainDpad(
+        canvas: Canvas,
+        width: Float,
+        height: Float,
+        density: Float,
+        directionMask: Int,
+        leftMask: Int,
+        upMask: Int,
+        rightMask: Int,
+        downMask: Int,
+        normalColor: Int,
+        pressedColor: Int
+    ) {
+        if (Color.alpha(normalColor) == 0 && Color.alpha(pressedColor) == 0) return
+        val safeDensity = if (density.isFinite() && density > 0f) density else 1f
+        val pad = 2f * safeDensity
+        val w = width - pad * 2f
+        val h = height - pad * 2f
+        if (w <= 0f || h <= 0f) return
+
+        drawPlainDpadArrow(
+            canvas, pad + w * 0.03f, pad + h * 0.37f, pad + w * 0.33f, pad + h * 0.63f,
+            (directionMask and leftMask) != 0, normalColor, pressedColor, 180f
+        )
+        drawPlainDpadArrow(
+            canvas, pad + w * 0.37f, pad + h * 0.03f, pad + w * 0.63f, pad + h * 0.33f,
+            (directionMask and upMask) != 0, normalColor, pressedColor, -90f
+        )
+        drawPlainDpadArrow(
+            canvas, pad + w * 0.67f, pad + h * 0.37f, pad + w * 0.97f, pad + h * 0.63f,
+            (directionMask and rightMask) != 0, normalColor, pressedColor, 0f
+        )
+        drawPlainDpadArrow(
+            canvas, pad + w * 0.37f, pad + h * 0.67f, pad + w * 0.63f, pad + h * 0.97f,
+            (directionMask and downMask) != 0, normalColor, pressedColor, 90f
+        )
+    }
+
+    private fun drawPlainDpadArrow(
+        canvas: Canvas,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        active: Boolean,
+        normalColor: Int,
+        pressedColor: Int,
+        angleDeg: Float
+    ) {
+        val color = if (active) pressedColor else normalColor
+        if (Color.alpha(color) == 0) return
+        val cx = (left + right) * 0.5f
+        val cy = (top + bottom) * 0.5f
+        val triR = min(right - left, bottom - top) * 0.24f
+        val save = canvas.save()
+        canvas.translate(cx, cy)
+        canvas.rotate(angleDeg)
+        iconPath.reset()
+        iconPath.moveTo(triR, 0f)
+        iconPath.lineTo(-triR * 0.75f, -triR * 0.78f)
+        iconPath.lineTo(-triR * 0.75f, triR * 0.78f)
+        iconPath.close()
+        fillPaint.shader = null
+        fillPaint.style = Paint.Style.FILL
+        fillPaint.color = color
+        canvas.drawPath(iconPath, fillPaint)
+        canvas.restoreToCount(save)
     }
 
     private fun drawClassicDpad(
