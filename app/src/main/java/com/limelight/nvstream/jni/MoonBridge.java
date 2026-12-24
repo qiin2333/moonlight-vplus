@@ -661,7 +661,7 @@ public class MoonBridge {
                                               int clientRefreshRateX100,
                                               byte[] riAesKey, byte[] riAesIv,
                                               int videoCapabilities,
-                                              int colorSpace, int colorRange, int hdrMode,
+                                              int colorSpace, int colorRange, int hdrMode, boolean requestSdr10,
                                               boolean enableMic, boolean controlOnly,
                                               int audioCodec, int audioBitrate, boolean authoredPcmHaptics, int fecPercentage);
 

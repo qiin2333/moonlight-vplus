@@ -8,6 +8,14 @@ import org.junit.Test
 
 class ColorRangePolicyTest {
     @Test
+    fun colorSpaceNamesMatchStreamDiagnostics() {
+        assertEquals("BT.601", ColorRangePolicy.colorSpaceName(MoonBridge.COLORSPACE_REC_601))
+        assertEquals("BT.709", ColorRangePolicy.colorSpaceName(MoonBridge.COLORSPACE_REC_709))
+        assertEquals("BT.2020", ColorRangePolicy.colorSpaceName(MoonBridge.COLORSPACE_REC_2020))
+        assertEquals("unknown", ColorRangePolicy.colorSpaceName(-1))
+    }
+
+    @Test
     fun defaultPreferenceKeepsEveryTransferModeLimited() {
         val colorRange = ColorRangePolicy.fromPreference(fullRange = false)
 

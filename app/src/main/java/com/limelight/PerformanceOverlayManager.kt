@@ -687,8 +687,9 @@ class PerformanceOverlayManager(
 
     private fun buildDecoderInfo(performanceInfo: PerformanceInfo): String {
         val decoderTypeInfo = getDecoderTypeInfo(performanceInfo.decoder)
+        val label = if (performanceInfo.sdr10ColorSpace != null) "10-bit SDR" else performanceInfo.hdrFormat.displayName
         // NBSP (\u00A0) keeps the codec and dynamic-range format on one line.
-        return "${decoderTypeInfo.shortName}\u00A0${performanceInfo.hdrFormat.displayName}"
+        return "${decoderTypeInfo.shortName}\u00A0$label"
     }
 
     private fun getCurrentMoonPhaseIcon(): String {
@@ -1510,6 +1511,7 @@ class PerformanceOverlayManager(
             decoderInfo.append(activity.getString(R.string.perf_codec_label)).append(perfInfo.decoder).append("\n\n")
             val decoderTypeInfo = getDecoderTypeInfo(perfInfo.decoder)
             decoderInfo.append(activity.getString(R.string.perf_type_label)).append(decoderTypeInfo.fullName).append("\n")
+            perfInfo.sdr10ColorSpace?.let { decoderInfo.append("10-bit · $it\n") }
             decoderInfo.append(activity.getString(R.string.perf_dynamic_range)).append(when (perfInfo.hdrFormat) {
                 com.limelight.binding.video.StreamHdrFormat.HDR10_PLUS -> activity.getString(R.string.hdr_diagnostic_hdr10_plus)
                 com.limelight.binding.video.StreamHdrFormat.DOLBY_VISION -> activity.getString(R.string.hdr_diagnostic_dolby)
@@ -2235,7 +2237,7 @@ class PerformanceOverlayManager(
             width = info.initialWidth,
             height = info.initialHeight,
             targetFps = prefConfig.fps,
-            codec = getDecoderTypeInfo(info.decoder).shortName,
+            codec = if (info.sdr10ColorSpace != null) buildDecoderInfo(info) else getDecoderTypeInfo(info.decoder).shortName,
             hdrLabel = info.hdrFormat.takeIf { info.isHdrActive }?.displayName,
             decoderName = info.decoder ?: "",
             renderedFps = info.renderedFps,

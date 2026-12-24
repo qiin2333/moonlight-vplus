@@ -31,6 +31,7 @@ class PerformanceInfo {
     var pyrowaveTimingFrames: Int = 0
     var totalTimeMs: Float = 0f
     var bandWidth: String? = null
+    var sdr10ColorSpace: String? = null
     var hdrFormat: StreamHdrFormat = StreamHdrFormat.SDR
     /** Compatibility view for consumers that only distinguish SDR from HDR. */
     var isHdrActive: Boolean

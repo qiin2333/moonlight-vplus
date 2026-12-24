@@ -1003,7 +1003,7 @@ class MediaCodecDecoderRenderer(
                 if (useFullRange) MediaFormat.COLOR_RANGE_FULL else MediaFormat.COLOR_RANGE_LIMITED
             )
 
-            if ((getActiveVideoFormat() and MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0) {
+            if (requestedHdr && (getActiveVideoFormat() and MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0) {
                 // HDR 10-bit: set BT.2020 color standard and transfer function.
                 // Many decoders fail to auto-detect from VUI/SEI, causing dark/crushed colors.
                 videoFormat.setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT2020)
@@ -1059,7 +1059,7 @@ class MediaCodecDecoderRenderer(
             mimeType = mimeType,
             decoderInfo = selectedDecoderInfo,
             isTenBit = (getActiveVideoFormat() and MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0,
-            isPqHdr = HdrModePolicy.isPqMode(prefs.hdrMode),
+            isPqHdr = requestedHdr && HdrModePolicy.isPqMode(prefs.hdrMode),
             hdr10PlusEligible = activeHdr10PlusEligible,
         )
     }
@@ -1101,7 +1101,7 @@ class MediaCodecDecoderRenderer(
 
                 hdrStaticInfo.rewind()
                 format.setByteBuffer(MediaFormat.KEY_HDR_STATIC_INFO, hdrStaticInfo)
-            } else if ((getActiveVideoFormat() and MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0) {
+            } else if (requestedHdr && (getActiveVideoFormat() and MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0) {
                 // HLG streams from Sunshine typically have no SMPTE 2086 static metadata.
                 // Without metadata, the display pipeline doesn't know the content's target
                 // luminance range, causing conservative tone mapping that makes HDR look dark.
@@ -1175,7 +1175,7 @@ class MediaCodecDecoderRenderer(
         // Set DataSpace on the output Surface for HDR content.
         // Equivalent to HarmonyOS OH_NativeWindow_SetColorSpace().
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
-            (getActiveVideoFormat() and MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0
+            requestedHdr && (getActiveVideoFormat() and MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0
         ) {
             hdrDataSpace = ColorRangePolicy.hdrDataSpace(
                 prefs.hdrMode,
@@ -1822,6 +1822,9 @@ class MediaCodecDecoderRenderer(
             LimeLog.info("PyroWave decoder initialized for ${width}x$height gpu=${pyrowaveDecoder.isGpu}")
             return 0
         }
+
+        val negotiatedBitDepth = if ((format and MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0) 10 else 8
+        LimeLog.info("Decoder setup: videoFormat=0x${format.toString(16)} negotiatedBitDepth=$negotiatedBitDepth")
 
         // Async codec mode (API 30+)
         this.asyncModeEnabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
@@ -3083,6 +3086,10 @@ class MediaCodecDecoderRenderer(
             performanceInfo.initialWidth = initialWidth
             performanceInfo.initialHeight = initialHeight
             performanceInfo.decoder = decoder
+            performanceInfo.sdr10ColorSpace = if (!requestedHdr &&
+                (videoFormat and MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0) {
+                ColorRangePolicy.colorSpaceName(getPreferredColorSpace())
+            } else null
             performanceInfo.totalFps = fps.totalFps
             performanceInfo.receivedFps = fps.receivedFps
             performanceInfo.renderedFps = fps.renderedFps
@@ -3095,7 +3102,7 @@ class MediaCodecDecoderRenderer(
                 hdrEnabled = hdr10PlusRuntime.streamState == HdrStreamState.ENABLED,
                 hdrStateKnown = hdr10PlusRuntime.streamState != HdrStreamState.UNKNOWN,
                 isTenBitStream = (videoFormat and MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0,
-                isPqHdr = HdrModePolicy.isPqMode(prefs.hdrMode),
+                isPqHdr = requestedHdr && HdrModePolicy.isPqMode(prefs.hdrMode),
                 // An 8.4 selection whose negotiation fell through still rides
                 // an HLG base layer — classify it as HLG, never SDR.
                 isHlg = prefs.hdrMode == MoonBridge.HDR_MODE_HLG ||
