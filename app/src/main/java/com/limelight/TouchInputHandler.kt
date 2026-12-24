@@ -538,6 +538,7 @@ class TouchInputHandler(private val game: Game) {
         }
 
         if (eventSource and InputDevice.SOURCE_CLASS_JOYSTICK != 0) {
+            game.recoverControllerWindowFocus()
             return game.controllerHandler.handleMotionEvent(event)
         } else if (deviceSources and InputDevice.SOURCE_CLASS_JOYSTICK != 0 && game.controllerHandler.tryHandleTouchpadEvent(event)
         ) {
