@@ -230,6 +230,7 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix ".vplus_debug"
+            versionNameSuffix "-focus1092"
             resValue "string", "app_label", audioHapticsAppLabel
             resValue "string", "app_label_root", audioHapticsAppLabel
 

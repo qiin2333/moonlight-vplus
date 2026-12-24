@@ -2430,7 +2430,10 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             foreground = streamInForeground,
             windowFocused = { hasWindowFocus() || externalStreamView?.hasWindowFocus() == true },
             overlayVisible = ::hasLocalInputOverlay,
-            sync = { updateControllerWindowFocus() }
+            sync = {
+                android.util.Log.i("ML1092", "recovering controller focus")
+                updateControllerWindowFocus()
+            }
         )
     }
 
@@ -2438,6 +2441,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         if (!::controllerHandler.isInitialized) return
         val focusedExternalView = externalStreamView?.takeIf { it.hasWindowFocus() }
         val focused = streamInForeground && (hasWindowFocus() || focusedExternalView != null)
+        android.util.Log.i("ML1092", "focused=$focused foreground=$streamInForeground overlay=$overlayVisible")
         controllerHandler.onControllerWindowFocusChanged(focused, overlayVisible)
         // A menu may have owned focus when the guide was requested. If input returns to the
         // presentation, deliver the confirmation there instead of waiting for the phone window.
