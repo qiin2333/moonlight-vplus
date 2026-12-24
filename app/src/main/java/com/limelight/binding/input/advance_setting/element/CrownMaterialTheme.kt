@@ -128,7 +128,7 @@ enum class CrownMaterialTheme(
 
     fun supports(elementType: Int): Boolean {
         if (this != PLAIN_TEXT) return true
-        return elementType in 0..4 || elementType in 30..33
+        return isThemeableElementType(elementType)
     }
 
     fun applyColorsToContentValues(values: ContentValues) {
@@ -153,6 +153,11 @@ enum class CrownMaterialTheme(
         private const val PREF_CROWN_MATERIAL_THEME = "crown_material_theme_v2"
         private const val PREF_CROWN_IDLE_FADE_ENABLED = "crown_idle_fade_enabled"
         private const val PREF_CROWN_SAFE_AREA_ENABLED = "crown_safe_area_enabled"
+
+        @JvmStatic
+        fun isThemeableElementType(elementType: Int): Boolean =
+            elementType in Element.ELEMENT_TYPE_DIGITAL_COMMON_BUTTON..Element.ELEMENT_TYPE_GROUP_BUTTON ||
+                elementType in Element.ELEMENT_TYPE_ANALOG_STICK..Element.ELEMENT_TYPE_INVISIBLE_DIGITAL_STICK
 
         @JvmStatic
         fun fromId(id: String?): CrownMaterialTheme {

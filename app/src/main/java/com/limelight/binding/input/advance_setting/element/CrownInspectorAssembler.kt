@@ -295,7 +295,7 @@ internal class CrownInspectorAssembler(
     }
 
     private fun addCrownThemeRow(quickCard: LinearLayout, owner: Element, page: SuperPageLayout) {
-        if (owner.elementType !in Element.ELEMENT_TYPE_DIGITAL_COMMON_BUTTON..Element.ELEMENT_TYPE_GROUP_BUTTON) {
+        if (!CrownMaterialTheme.isThemeableElementType(owner.elementType)) {
             return
         }
         if (quickCard.findViewWithTag<View>(CrownInspectorTabsClassifier.TAG_THEME_ROW) != null) return
