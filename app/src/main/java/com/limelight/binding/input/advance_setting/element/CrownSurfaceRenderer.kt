@@ -509,6 +509,28 @@ class CrownSurfaceRenderer {
         canvas.restoreToCount(save)
     }
 
+    fun drawStickPlainTextContent(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        radius: Float,
+        density: Float,
+        text: String?,
+        textSizePercent: Int,
+        normalColor: Int,
+        pressedColor: Int,
+        pressProgress: Float
+    ) {
+        if (radius <= 2f || text.isNullOrEmpty()) return
+        val save = canvas.save()
+        canvas.translate(cx - radius, cy - radius)
+        drawPlainTextContent(
+            canvas, radius * 2f, radius * 2f, density, text,
+            textSizePercent, normalColor, pressedColor, pressProgress
+        )
+        canvas.restoreToCount(save)
+    }
+
     fun drawStickCap(
         canvas: Canvas,
         cx: Float,

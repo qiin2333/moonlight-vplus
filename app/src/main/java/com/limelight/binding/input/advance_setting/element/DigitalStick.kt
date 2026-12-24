@@ -380,14 +380,23 @@ class DigitalStick(attributesMap: Map<String, Any>,
             canvas, knobX, knobY, capRadius,
             thick.toFloat(), density, normalColor, pressedColor, activeProgress, currentMaterialTheme
         )
-        val material = getMaterialParams()
-        surfaceRenderer.drawStickKnobContent(
-            canvas, knobX, knobY, capRadius, density,
-            text?.takeIf { it.isNotEmpty() }, crownIconId(), crownContentMode(), 38,
-            0xF2FFFFFF.toInt(), activeProgress,
-            pressScale = material.pressScale,
-            pressSinkDp = material.pressSinkDp
-        )
+        if (plainText) {
+            surfaceRenderer.drawStickPlainTextContent(
+                canvas, knobX, knobY, capRadius, density,
+                text?.takeIf { it.isNotEmpty() }, 38,
+                normalColor, pressedColor,
+                resolvePressVisualProgress(if (isPressed) 1f else 0f)
+            )
+        } else {
+            val material = getMaterialParams()
+            surfaceRenderer.drawStickKnobContent(
+                canvas, knobX, knobY, capRadius, density,
+                text?.takeIf { it.isNotEmpty() }, crownIconId(), crownContentMode(), 38,
+                0xF2FFFFFF.toInt(), activeProgress,
+                pressScale = material.pressScale,
+                pressSinkDp = material.pressSinkDp
+            )
+        }
 
         val mode = drawMode()
         if (mode === ElementController.Mode.Select ||
