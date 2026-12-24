@@ -426,4 +426,7 @@
     <string name="toast_three_finger_pan_zoom_disabled">Drei-Finger-Verschieben/Zoomen deaktiviert</string>
     <string name="toast_three_finger_pan_zoom_enabled">Drei-Finger-Verschieben/Zoomen aktiviert</string>
     <string name="game_menu_pan_zoom_reset">Verschieben und Zoomen zurücksetzen</string>
+    <string name="quick_btn_host_keyboard">Host-Tastatur</string>
+    <string name="quick_btn_local_keyboard">Lokale Tastatur</string>
+    <string name="float_ball_action_open_keyboard">V+-Bildschirmtastatur</string>
 </resources>

@@ -34,6 +34,7 @@ class FloatBallHandler(private val game: Game, private val prefConfig: Preferenc
             enableEdgeSnap,
             FloatBallPreferences(game).presetPosition()
         )
+        mgr.enableTripleClickDetection = isActionAssigned(prefConfig.floatBallTripleClickAction)
 
         mgr.setOnFloatBallInteractListener(object : FloatBallManager.OnFloatBallInteractListener {
             override fun onSingleClick() {
@@ -44,6 +45,11 @@ class FloatBallHandler(private val game: Game, private val prefConfig: Preferenc
             override fun onDoubleClick() {
                 executeAction(prefConfig.floatBallDoubleClickAction)
                 LimeLog.info("FloatBall: 双击被触发，执行动作: ${prefConfig.floatBallDoubleClickAction}")
+            }
+
+            override fun onTripleClick() {
+                executeAction(prefConfig.floatBallTripleClickAction)
+                LimeLog.info("FloatBall: 三击被触发，执行动作: ${prefConfig.floatBallTripleClickAction}")
             }
 
             override fun onLongClick() {
@@ -105,10 +111,13 @@ class FloatBallHandler(private val game: Game, private val prefConfig: Preferenc
     }
 
     private fun executeAction(actionType: String?) {
-        if (actionType.isNullOrEmpty() || actionType == "none") return
+        if (!isActionAssigned(actionType)) return
 
         if (!actionExecutor.execute(actionType)) {
             LimeLog.warning("Unknown float ball action: $actionType")
         }
     }
+
+    private fun isActionAssigned(actionType: String?): Boolean =
+        !actionType.isNullOrEmpty() && actionType != "none"
 }

@@ -6,13 +6,25 @@ import org.junit.Test
 
 class QuickActionRegistryTest {
     @Test
-    fun onlyLocalKeyboardRunsWithGameFocus() {
+    fun keyboardActionsRunWithGameFocus() {
         val focusedActionIds = QuickActionRegistry.getAllActions(null)
             .values
             .filter(StreamAction::isWithGameFocus)
             .map(StreamAction::id)
 
-        assertEquals(listOf("toggle_keyboard"), focusedActionIds)
+        assertEquals(listOf("toggle_keyboard", "toggle_host_keyboard"), focusedActionIds)
+    }
+
+    @Test
+    fun keyboardActionsAreAvailableFromTheSharedRegistry() {
+        val actions = QuickActionRegistry.getAllActions(null)
+
+        assertTrue(actions.keys.containsAll(setOf(
+            "open_keyboard",
+            "toggle_keyboard",
+            "toggle_host_keyboard"
+        )))
+        assertEquals(R.string.quick_btn_host_keyboard, actions.getValue("toggle_host_keyboard").labelRes)
     }
 
     @Test

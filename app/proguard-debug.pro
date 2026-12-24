@@ -166,6 +166,46 @@
 }
 -keep class com.limelight.preferences.PreferenceConfiguration$PerfOverlayOrientation { *; }
 
+# CodecRecoveryStopTest creates the Android renderer and injects recovery requests across APKs.
+-keep class com.limelight.binding.video.MediaCodecDecoderRenderer {
+    public <init>(...);
+    public void setRenderTarget(android.view.SurfaceHolder);
+    public int setup(int, int, int, int);
+    public void start();
+    public void prepareForStop();
+    public void pauseProcessing();
+    public void resumeProcessing();
+    public void stop();
+    public void cleanup();
+    private android.media.MediaCodec videoDecoder;
+    private com.limelight.binding.video.MediaCodecDecoderRenderer$CodecGeneration codecGeneration;
+    private android.os.HandlerThread codecCallbackThread;
+    private com.limelight.binding.video.FramePacingController framePacingController;
+    private static final int CR_RECOVERY_TYPE_NONE;
+    private static final int CR_RECOVERY_TYPE_RESET;
+    private static final int CR_FLAG_INPUT_THREAD;
+    private boolean requestCodecRecovery(com.limelight.binding.video.MediaCodecDecoderRenderer$CodecGeneration, int);
+    private boolean doCodecRecoveryIfRequired(int, com.limelight.binding.video.MediaCodecDecoderRenderer$CodecGeneration);
+    private boolean fetchNextInputBuffer(com.limelight.binding.video.MediaCodecDecoderRenderer$CodecGeneration);
+}
+-keep class com.limelight.binding.video.MediaCodecDecoderRenderer$CodecGeneration {
+    private java.util.concurrent.atomic.AtomicInteger recoveryType;
+    private java.util.concurrent.ArrayBlockingQueue availableInputBuffers;
+    private java.nio.ByteBuffer nextInputBuffer;
+}
+-keep class com.limelight.binding.video.FramePacingController {
+    public void prepareForStop();
+    public void joinThreads();
+}
+-keep class com.limelight.binding.video.CrashListener { *; }
+-keep class com.limelight.binding.video.PerfOverlayListener { *; }
+-keepclassmembers class com.limelight.binding.video.MediaCodecHelper {
+    public static void initialize(android.content.Context, java.lang.String);
+}
+-keepclassmembers class com.limelight.preferences.PreferenceConfiguration {
+    public void setFramePacing(int);
+}
+
 # Feature-page navigation is exercised by instrumentation after R8.
 -keep class com.limelight.preferences.StreamSettings$SettingsFragment {
     public <init>();

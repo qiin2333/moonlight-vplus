@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pointer control mode panel. Option labels and descriptions are shared with the in-game "Control method" menu. -->
+<resources>
+    <string name="title_list_native_mouse_mode_preset">Tryb sterowania kursorem</string>
+    <string name="summary_list_native_mouse_mode_preset">Wybierz, jak dotyk lub mysz steruje kursorem komputera.</string>
+    <string name="native_mouse_mode_preset_custom">Niestandardowe (przywrócone stare ustawienia)</string>
+
+    <string name="game_menu_touch_mode_enhanced">Dotyk bezpośredni</string>
+    <string name="game_menu_touch_mode_classic">Mysz jednym palcem</string>
+    <string name="game_menu_touch_mode_trackpad">Gładzik</string>
+    <string name="game_menu_touch_mode_native_mouse">Mysz zewnętrzna</string>
+    <string name="game_menu_touch_mode_enhanced_short">Dotyk</string>
+    <string name="game_menu_touch_mode_classic_short">Mysz</string>
+    <string name="game_menu_touch_mode_trackpad_short">Gładzik</string>
+    <string name="game_menu_touch_mode_native_mouse_short">Zewn.</string>
+    <string name="game_menu_touch_mode_enhanced_summary">Dotykaj bezpośrednio ekranu komputera; obsługuje wielodotyk</string>
+    <string name="game_menu_touch_mode_classic_summary">Miejsce dotyku bezpośrednio steruje myszą</string>
+    <string name="game_menu_touch_mode_trackpad_summary">Przesuwaj jak na gładziku laptopa; domyślnie używa zgodnego kursora komputera</string>
+    <string name="game_menu_touch_mode_native_mouse_summary">Dla myszy Bluetooth i USB oraz gładzików klawiatur</string>
+
+    <!-- In-game "Control method" page: title, group headers and the DS5 touchpad option. -->
+    <string name="game_menu_switch_touch_mode">Metoda sterowania</string>
+    <string name="game_menu_control">Sterowanie</string>
+    <string name="game_menu_touch_mode_primary_group">Podstawowy tryb wejścia (wybierz jeden)</string>
+    <string name="game_menu_touch_mode_compatible_group">Zgodne opcje</string>
+    <string name="game_menu_touch_mode_ds5">Gładzik DS5</string>
+    <string name="game_menu_touch_mode_ds5_short">DS5</string>
+    <string name="game_menu_touch_mode_ds5_summary">Strefa działa jako pad DualSense, a reszta obsługuje wielodotyk. Stuknij dwukrotnie, aby kliknąć; przytrzymaj drugie stuknięcie, aby przytrzymać przycisk. Mocne naciśnięcie również klika; przeciągaj krawędzie, aby zmienić rozmiar.</string>
+    <string name="toast_ds5_touchpad_unsupported">Komputer nie obsługuje gładzika DS5; dotyki wracają do poprzedniego trybu</string>
+</resources>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pointer control mode panel. Option labels and descriptions are shared with the in-game "Control method" menu. -->
+<resources>
+    <string name="title_list_native_mouse_mode_preset">Läge för pekarstyrning</string>
+    <string name="summary_list_native_mouse_mode_preset">Välj hur beröring eller mus styr datorns pekare.</string>
+    <string name="native_mouse_mode_preset_custom">Anpassat (gamla inställningar återställda)</string>
+
+    <string name="game_menu_touch_mode_enhanced">Direkt beröring</string>
+    <string name="game_menu_touch_mode_classic">Mus med ett finger</string>
+    <string name="game_menu_touch_mode_trackpad">Styrplatta</string>
+    <string name="game_menu_touch_mode_native_mouse">Extern mus</string>
+    <string name="game_menu_touch_mode_enhanced_short">Beröring</string>
+    <string name="game_menu_touch_mode_classic_short">Mus</string>
+    <string name="game_menu_touch_mode_trackpad_short">Platta</string>
+    <string name="game_menu_touch_mode_native_mouse_short">Ext.</string>
+    <string name="game_menu_touch_mode_enhanced_summary">Rör vid datorns skärm direkt; stöder multitouch</string>
+    <string name="game_menu_touch_mode_classic_summary">Beröringspunkten styr musen direkt</string>
+    <string name="game_menu_touch_mode_trackpad_summary">Svep som på en bärbar dators styrplatta; använder som standard datorns kompatibla pekare</string>
+    <string name="game_menu_touch_mode_native_mouse_summary">För Bluetooth- och USB-möss och tangentbordets styrplattor</string>
+
+    <!-- In-game "Control method" page: title, group headers and the DS5 touchpad option. -->
+    <string name="game_menu_switch_touch_mode">Styrmetod</string>
+    <string name="game_menu_control">Styrning</string>
+    <string name="game_menu_touch_mode_primary_group">Primärt inmatningsläge (välj ett)</string>
+    <string name="game_menu_touch_mode_compatible_group">Kompatibla alternativ</string>
+    <string name="game_menu_touch_mode_ds5">DS5-styrplatta</string>
+    <string name="game_menu_touch_mode_ds5_short">DS5</string>
+    <string name="game_menu_touch_mode_ds5_summary">En zon fungerar som DualSense-plattan medan resten förblir multitouch. Dubbeltryck för att klicka; håll kvar andra tryckningen för att hålla knappen nedtryckt. Ett fast tryck klickar också; dra i kanterna för att ändra storleken.</string>
+    <string name="toast_ds5_touchpad_unsupported">Datorn har inte stöd för DS5-styrplattan; beröringar återgår till föregående läge</string>
+</resources>

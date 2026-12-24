@@ -27,6 +27,8 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -629,7 +631,7 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
     @Composable
     private fun CrownStoreTopBar(state: CrownStoreUiState) {
         val selectedProfile = state.selectedStoreProfile
-        val title = if (selectedProfile != null) stringResource(R.string.crown_store_tab_store) else when (state.selectedTab) {
+        val title = if (selectedProfile != null) stringResource(R.string.title_details) else when (state.selectedTab) {
             CrownTab.STORE -> stringResource(R.string.crown_store_tab_store)
             CrownTab.MINE -> stringResource(R.string.crown_store_tab_mine)
         }
@@ -665,7 +667,7 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
                 text = title,
                 modifier = Modifier.weight(1f),
                 color = textColor,
-                fontSize = 16.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
                 maxLines = 1,
@@ -920,16 +922,23 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
                             val searchHint = stringResource(R.string.crown_store_search_hint)
                             val searchTextColor = MaterialTheme.colorScheme.onSurface
                             val searchHintColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            val searchInteractionSource = remember { MutableInteractionSource() }
+                            val searchFocused by searchInteractionSource.collectIsFocusedAsState()
                             BasicTextField(
                                 value = query,
                                 onValueChange = onQueryChange,
                                 singleLine = true,
+                                interactionSource = searchInteractionSource,
                                 textStyle = TextStyle(color = searchTextColor, fontSize = 13.sp, lineHeight = 20.sp),
                                 cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 48.dp)
-                                    .border(1.dp, searchHintColor.copy(alpha = 0.55f), AppShapes.medium)
+                                    .border(
+                                        width = if (searchFocused) 2.dp else 1.dp,
+                                        color = if (searchFocused) MaterialTheme.colorScheme.primary else searchHintColor.copy(alpha = 0.55f),
+                                        shape = AppShapes.medium
+                                    )
                                     .padding(horizontal = 12.dp),
                                 decorationBox = { innerTextField ->
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -948,7 +957,7 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
                                             innerTextField()
                                         }
                                         if (query.isNotEmpty()) {
-                                            IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(40.dp)) {
+                                            IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(48.dp)) {
                                                 Icon(
                                                     painterResource(R.drawable.ic_close_stylish),
                                                     contentDescription = stringResource(R.string.crown_store_clear_search),
@@ -1148,7 +1157,7 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
                         Text(
                             text = stringResource(R.string.crown_store_profile_unit),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 9.5.sp
+                            fontSize = 12.sp
                         )
                     }
                 }
@@ -1224,7 +1233,7 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
                 Text(
                     text = countText,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     modifier = Modifier
                         .background(
                             color = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -1769,7 +1778,7 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
                     Text(
                         text = stringResource(R.string.crown_store_preview_failed),
                         color = Color.White.copy(alpha = 0.80f),
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center
@@ -1777,7 +1786,7 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
                     Text(
                         text = stringResource(R.string.crown_store_preview_retry),
                         color = Color.White,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -1789,7 +1798,7 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
                     text = stringResource(R.string.crown_store_preview_empty),
                     modifier = Modifier.align(Alignment.Center),
                     color = Color.White.copy(alpha = 0.80f),
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center
@@ -1809,7 +1818,7 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
                     Text(
                         text = stringResource(R.string.crown_store_preview_loading),
                         color = Color.White.copy(alpha = 0.80f),
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center
@@ -1827,14 +1836,14 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
     ) {
         Card(
             modifier = modifier.fillMaxWidth(),
-            shape = AppShapes.large,
+            shape = AppShapes.overlay,
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceVariant
             ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
             border = BorderStroke(
-                width = 0.75.dp,
-                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.58f)
+                width = 0.5.dp,
+                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
             )
         ) {
             Column(
@@ -1932,7 +1941,7 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
         Text(
             text = text,
             color = if (strong) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             fontWeight = if (strong) FontWeight.Bold else FontWeight.Normal,
             maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,
@@ -1945,7 +1954,7 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
         Text(
             text = text,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
@@ -1976,7 +1985,7 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
                 Text(
                     text = value,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1990,7 +1999,7 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
         Text(
             text = text,
             color = Color.White.copy(alpha = 0.85f),
-            fontSize = 9.5.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.Medium,
             modifier = Modifier
                 .background(Color.Black.copy(alpha = 0.45f), AppShapes.small)
@@ -2013,7 +2022,7 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
             Text(
                 text = text,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -2040,7 +2049,7 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
             Text(
                 text = text,
                 color = MaterialTheme.colorScheme.primary,
-                fontSize = 9.5.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -2061,7 +2070,7 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
         ComposeButton(
             onClick = onClick,
             enabled = enabled,
-            modifier = modifier.heightIn(min = if (compact) 40.dp else 48.dp),
+            modifier = modifier.heightIn(min = 48.dp),
             shape = AppShapes.medium,
             colors = ButtonDefaults.buttonColors(
                 containerColor = container,
@@ -2090,7 +2099,7 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
             Spacer(modifier = Modifier.width(if (compact) 4.dp else 6.dp))
             Text(
                 text = text,
-                fontSize = if (compact) 11.sp else 13.sp,
+                fontSize = if (compact) 12.sp else 13.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis

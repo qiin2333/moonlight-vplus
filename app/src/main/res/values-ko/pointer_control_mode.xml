@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pointer control mode panel. Option labels and descriptions are shared with the in-game "Control method" menu. -->
+<resources>
+    <string name="title_list_native_mouse_mode_preset">포인터 조작 모드</string>
+    <string name="summary_list_native_mouse_mode_preset">터치 또는 마우스로 PC 포인터를 조작하는 방법을 선택합니다.</string>
+    <string name="native_mouse_mode_preset_custom">사용자 지정(이전 설정에서 복원됨)</string>
+
+    <string name="game_menu_touch_mode_enhanced">직접 터치</string>
+    <string name="game_menu_touch_mode_classic">한 손가락 마우스</string>
+    <string name="game_menu_touch_mode_trackpad">트랙 패드</string>
+    <string name="game_menu_touch_mode_native_mouse">외부 마우스</string>
+    <string name="game_menu_touch_mode_enhanced_short">터치</string>
+    <string name="game_menu_touch_mode_classic_short">마우스</string>
+    <string name="game_menu_touch_mode_trackpad_short">패드</string>
+    <string name="game_menu_touch_mode_native_mouse_short">외부</string>
+    <string name="game_menu_touch_mode_enhanced_summary">PC 화면을 직접 터치합니다. 멀티터치 지원</string>
+    <string name="game_menu_touch_mode_classic_summary">터치한 위치가 마우스를 직접 조작합니다</string>
+    <string name="game_menu_touch_mode_trackpad_summary">노트북 트랙 패드처럼 스와이프합니다. 기본적으로 호환 커서를 사용합니다</string>
+    <string name="game_menu_touch_mode_native_mouse_summary">블루투스·USB 마우스 및 키보드 트랙 패드용</string>
+
+    <!-- In-game "Control method" page: title, group headers and the DS5 touchpad option. -->
+    <string name="game_menu_switch_touch_mode">조작 방식</string>
+    <string name="game_menu_control">조작</string>
+    <string name="game_menu_touch_mode_primary_group">기본 입력 모드(하나 선택)</string>
+    <string name="game_menu_touch_mode_compatible_group">함께 사용 가능한 옵션</string>
+    <string name="game_menu_touch_mode_ds5">DS5 트랙 패드</string>
+    <string name="game_menu_touch_mode_ds5_short">DS5</string>
+    <string name="game_menu_touch_mode_ds5_summary">한 영역이 DualSense 패드로 동작하고 나머지는 멀티터치로 유지됩니다. 두 번 탭하여 클릭하고, 두 번째 탭을 길게 눌러 버튼을 유지합니다. 세게 눌러도 클릭되며, 가장자리를 드래그하여 크기를 조절합니다.</string>
+    <string name="toast_ds5_touchpad_unsupported">PC가 DS5 트랙 패드를 지원하지 않아 터치는 이전 모드로 처리됩니다</string>
+</resources>

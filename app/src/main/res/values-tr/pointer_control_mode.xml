@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pointer control mode panel. Option labels and descriptions are shared with the in-game "Control method" menu. -->
+<resources>
+    <string name="title_list_native_mouse_mode_preset">İşaretçi kontrol modu</string>
+    <string name="summary_list_native_mouse_mode_preset">Dokunma veya farenin bilgisayarın işaretçisini nasıl kontrol edeceğini seçin.</string>
+    <string name="native_mouse_mode_preset_custom">Özel (eski ayarlar geri yüklendi)</string>
+
+    <string name="game_menu_touch_mode_enhanced">Doğrudan dokunma</string>
+    <string name="game_menu_touch_mode_classic">Tek parmak fare</string>
+    <string name="game_menu_touch_mode_trackpad">Trackpad</string>
+    <string name="game_menu_touch_mode_native_mouse">Harici fare</string>
+    <string name="game_menu_touch_mode_enhanced_short">Dokunma</string>
+    <string name="game_menu_touch_mode_classic_short">Fare</string>
+    <string name="game_menu_touch_mode_trackpad_short">Pad</string>
+    <string name="game_menu_touch_mode_native_mouse_short">Harici</string>
+    <string name="game_menu_touch_mode_enhanced_summary">Bilgisayar ekranına doğrudan dokunun; çoklu dokunmayı destekler</string>
+    <string name="game_menu_touch_mode_classic_summary">Dokunulan konum fareyi doğrudan kontrol eder</string>
+    <string name="game_menu_touch_mode_trackpad_summary">Dizüstü bilgisayar trackpad\'i gibi kaydırın; varsayılan olarak bilgisayarın uyumlu imleci kullanılır</string>
+    <string name="game_menu_touch_mode_native_mouse_summary">Bluetooth ve USB fareler ile klavye trackpad\'leri için</string>
+
+    <!-- In-game "Control method" page: title, group headers and the DS5 touchpad option. -->
+    <string name="game_menu_switch_touch_mode">Kontrol yöntemi</string>
+    <string name="game_menu_control">Kontrol</string>
+    <string name="game_menu_touch_mode_primary_group">Birincil giriş modu (birini seçin)</string>
+    <string name="game_menu_touch_mode_compatible_group">Uyumlu seçenekler</string>
+    <string name="game_menu_touch_mode_ds5">DS5 trackpad\'i</string>
+    <string name="game_menu_touch_mode_ds5_short">DS5</string>
+    <string name="game_menu_touch_mode_ds5_summary">Bir bölge DualSense pad olarak çalışır, geri kalanı çoklu dokunma olarak kalır. Tıklamak için iki kez dokunun; düğmeyi basılı tutmak için ikinci dokunuşu basılı tutun. Sert basmak da tıklar; boyutlandırmak için kenarları sürükleyin.</string>
+    <string name="toast_ds5_touchpad_unsupported">Bilgisayar DS5 trackpad\'ini desteklemiyor; dokunuşlar önceki moda geri döner</string>
+</resources>

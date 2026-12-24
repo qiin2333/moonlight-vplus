@@ -353,4 +353,7 @@
     <string name="toast_three_finger_pan_zoom_disabled">Flytting/zoom med tre fingre er slått av</string>
     <string name="toast_three_finger_pan_zoom_enabled">Flytting/zoom med tre fingre er slått på</string>
     <string name="game_menu_pan_zoom_reset">Tilbakestill panorering og zoom</string>
+    <string name="quick_btn_host_keyboard">Vertens tastatur</string>
+    <string name="quick_btn_local_keyboard">Lokalt tastatur</string>
+    <string name="float_ball_action_open_keyboard">V+ skjermtastatur</string>
 </resources>

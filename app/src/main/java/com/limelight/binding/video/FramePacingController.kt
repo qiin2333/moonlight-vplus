@@ -36,7 +36,7 @@ internal class FramePacingController(
     }
 
     interface Callbacks {
-        fun onFrameRendered()
+        fun onFrameRendered(targetNs: Long = 0L)
         fun onDecoderException(e: IllegalStateException): Boolean
         fun onCodecRecoveryCheck(flag: Int): Boolean
     }
@@ -69,6 +69,8 @@ internal class FramePacingController(
     private var lastSubmitNs = 0L
     @Volatile private var lastSubmittedPtsUs = -1L
     @Volatile private var timeline: PreciseSyncTimeline? = null
+    // A legacy submission invalidates reservations, but not the stream's drop cooldown.
+    private val backlogCooldown = PreciseSyncTimeline.BacklogCooldown()
     private var lastHostCadenceInvalidLogNs = 0L
 
     private val presentStats = if (BuildConfig.DEBUG) PresentStats() else null
@@ -177,7 +179,7 @@ internal class FramePacingController(
                 if (targetNs != Long.MIN_VALUE) {
                     hostTargetByIndex.put(bufferIndex, targetNs)
                     if (Build.VERSION.SDK_INT >= 33 && senderPtsUs >= 0 &&
-                        (refreshRate == 60 || refreshRate == 120)
+                        PreciseSyncTimeline.supportsInput(refreshRate)
                     ) {
                         senderPtsByIndex.put(bufferIndex, senderPtsUs)
                         if (!observingTimelines) {
@@ -381,7 +383,7 @@ internal class FramePacingController(
             try {
                 val currentTime = System.nanoTime()
                 val times = frameTimelines.snapshot()
-                val period = PreciseSyncTimeline.periodNs(times, currentTime)
+                val period = PreciseSyncTimeline.periodNs(times, currentTime, refreshRate)
                 val useTimeline = period > 0 && synchronized(outputBufferQueue) {
                     outputBufferQueue.isEmpty() || senderPtsByIndex.get(outputBufferQueue.first, -1L) >= 0
                 }
@@ -503,7 +505,7 @@ internal class FramePacingController(
         if (nextOutputBuffer < 0) return // shutdown sentinel
         try {
             val planner = if (period > 0L && ptsUs >= 0 && hostTargetNs > 0L) {
-                timeline ?: PreciseSyncTimeline(refreshRate).also { timeline = it }
+                timeline ?: PreciseSyncTimeline(refreshRate, backlogCooldown).also { timeline = it }
             } else null
             val slot = planner?.choose(times, period, hostTargetNs, ptsUs, alone,
                 System.nanoTime(), ::waitUntil) ?: PreciseSyncTimeline.FALLBACK
@@ -538,18 +540,15 @@ internal class FramePacingController(
             } else if (timeline != null) {
                 timeline = null
             }
-            if (presentStats != null || JitterMonitor.enabled) {
-                // presentationTimeNs==0 表示立即呈现 → 用 currentTime snap 近似 SurfaceFlinger 落点
-                val effectivePresentNs = when {
-                    slot > 0L -> slot
-                    presentationTimeNs > 0L -> presentationTimeNs
-                    else -> snapUpToVsync(submitTime, vsyncOffsetNs)
-                }
-                presentStats?.record(effectivePresentNs)
-                JitterMonitor.recordPresent(effectivePresentNs)
+            val effectivePresentNs = when {
+                slot > 0L -> slot
+                presentationTimeNs > 0L -> presentationTimeNs
+                else -> snapUpToVsync(submitTime, vsyncOffsetNs)
             }
+            presentStats?.record(effectivePresentNs)
+            JitterMonitor.recordPresent(effectivePresentNs)
             pacingStats.submitted(slot, period, refreshRate)
-            updateTimingStats(currentTime)
+            updateTimingStats(currentTime, effectivePresentNs)
         } catch (e: IllegalStateException) {
             if (!isCurrentWorker() || decoder !== videoDecoder) return
             LimeLog.warning("精确同步模式渲染异常: ${e.message}")
@@ -628,14 +627,14 @@ internal class FramePacingController(
     }
 
     @SuppressLint("DefaultLocale")
-    private fun updateTimingStats(currentTime: Long) {
+    private fun updateTimingStats(currentTime: Long, targetNs: Long) {
         val actualInterval = currentTime - surfaceFlingerLastFrameTime
         if (actualInterval > 0) {
             surfaceFlingerTimingError += (actualInterval - surfaceFlingerFrameInterval)
         }
         surfaceFlingerLastFrameTime = currentTime
         val surfaceFlingerFrameCount = pacingStats.submitted
-        callbacks.onFrameRendered()
+        callbacks.onFrameRendered(targetNs)
 
         if (BuildConfig.DEBUG && surfaceFlingerFrameCount % 12000 == 0) {
             val avgError = surfaceFlingerTimingError / 1_000_000.0f / surfaceFlingerFrameCount

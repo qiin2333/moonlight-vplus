@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Panel del modo de control del puntero. Los nombres y descripciones de las opciones se comparten con el menú del juego. -->
+<resources>
+    <string name="title_list_native_mouse_mode_preset">Modo de control del puntero</string>
+    <string name="summary_list_native_mouse_mode_preset">Elige cómo el tacto o el ratón controlan el puntero del equipo.</string>
+    <string name="native_mouse_mode_preset_custom">Personalizado (ajustes antiguos restaurados)</string>
+
+    <!-- In-game "Control method" page: group headers and the DS5 touchpad option. -->
+    <string name="game_menu_touch_mode_primary_group">Modo de entrada principal (elige uno)</string>
+    <string name="game_menu_touch_mode_compatible_group">Opciones compatibles</string>
+    <string name="game_menu_touch_mode_ds5">Panel táctil DS5</string>
+    <string name="game_menu_touch_mode_ds5_summary">Una zona actúa como el panel de DualSense mientras el resto sigue siendo multitoque. Toca dos veces para hacer clic; mantén el segundo toque para mantener el botón. Pulsar con fuerza también hace clic; arrastra los bordes para cambiar el tamaño.</string>
+    <string name="toast_ds5_touchpad_unsupported">El equipo no admite el panel táctil DS5; los toques vuelven al modo anterior</string>
+</resources>

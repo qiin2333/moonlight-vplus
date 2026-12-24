@@ -358,4 +358,7 @@
     <string name="toast_three_finger_pan_zoom_disabled">Η μετακίνηση/ζουμ με τρία δάχτυλα απενεργοποιήθηκε</string>
     <string name="toast_three_finger_pan_zoom_enabled">Η μετακίνηση/ζουμ με τρία δάχτυλα ενεργοποιήθηκε</string>
     <string name="game_menu_pan_zoom_reset">Επαναφορά μετακίνησης και ζουμ</string>
+    <string name="quick_btn_host_keyboard">&#x3a0;&#x3bb;&#x3b7;&#x3ba;&#x3c4;&#x3c1;&#x3bf;&#x3bb;&#x3cc;&#x3b3;&#x3b9;&#x3bf; &#x3c5;&#x3c0;&#x3bf;&#x3bb;&#x3bf;&#x3b3;&#x3b9;&#x3c3;&#x3c4;&#x3ae;</string>
+    <string name="quick_btn_local_keyboard">&#x3a4;&#x3bf;&#x3c0;&#x3b9;&#x3ba;&#x3cc; &#x3c0;&#x3bb;&#x3b7;&#x3ba;&#x3c4;&#x3c1;&#x3bf;&#x3bb;&#x3cc;&#x3b3;&#x3b9;&#x3bf;</string>
+    <string name="float_ball_action_open_keyboard">&#x3a0;&#x3bb;&#x3b7;&#x3ba;&#x3c4;&#x3c1;&#x3bf;&#x3bb;&#x3cc;&#x3b3;&#x3b9;&#x3bf; &#x3bf;&#x3b8;&#x3cc;&#x3bd;&#x3b7;&#x3c2; V+</string>
 </resources>
