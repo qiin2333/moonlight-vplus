@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pointer control mode panel. Option labels and descriptions are shared with the in-game "Control method" menu. -->
+<resources>
+    <string name="title_list_native_mouse_mode_preset">Chế độ điều khiển con trỏ</string>
+    <string name="summary_list_native_mouse_mode_preset">Chọn cách cảm ứng hoặc chuột điều khiển con trỏ trên máy tính.</string>
+    <string name="native_mouse_mode_preset_custom">Tùy chỉnh (khôi phục cài đặt cũ)</string>
+
+    <string name="game_menu_touch_mode_enhanced">Chạm trực tiếp</string>
+    <string name="game_menu_touch_mode_classic">Chuột một ngón tay</string>
+    <string name="game_menu_touch_mode_trackpad">Trackpad</string>
+    <string name="game_menu_touch_mode_native_mouse">Chuột ngoài</string>
+    <string name="game_menu_touch_mode_enhanced_short">Chạm</string>
+    <string name="game_menu_touch_mode_classic_short">Chuột</string>
+    <string name="game_menu_touch_mode_trackpad_short">Pad</string>
+    <string name="game_menu_touch_mode_native_mouse_short">Ngoài</string>
+    <string name="game_menu_touch_mode_enhanced_summary">Chạm trực tiếp vào màn hình máy tính; hỗ trợ đa điểm</string>
+    <string name="game_menu_touch_mode_classic_summary">Vị trí chạm điều khiển trực tiếp chuột</string>
+    <string name="game_menu_touch_mode_trackpad_summary">Vuốt như trên trackpad laptop; mặc định dùng con trỏ tương thích của máy tính</string>
+    <string name="game_menu_touch_mode_native_mouse_summary">Dành cho chuột Bluetooth, USB và trackpad bàn phím</string>
+
+    <!-- In-game "Control method" page: title, group headers and the DS5 touchpad option. -->
+    <string name="game_menu_switch_touch_mode">Phương thức điều khiển</string>
+    <string name="game_menu_control">Điều khiển</string>
+    <string name="game_menu_touch_mode_primary_group">Chế độ nhập chính (chọn một)</string>
+    <string name="game_menu_touch_mode_compatible_group">Tùy chọn tương thích</string>
+    <string name="game_menu_touch_mode_ds5">Trackpad DS5</string>
+    <string name="game_menu_touch_mode_ds5_short">DS5</string>
+    <string name="game_menu_touch_mode_ds5_summary">Một vùng hoạt động như bàn di chuột DualSense trong khi phần còn lại vẫn đa điểm. Chạm hai lần để nhấp; giữ lần chạm thứ hai để giữ nút. Bấm mạnh cũng nhấp; kéo các cạnh để đổi kích thước.</string>
+    <string name="toast_ds5_touchpad_unsupported">Máy tính không hỗ trợ trackpad DS5; cảm ứng quay về chế độ trước</string>
+</resources>

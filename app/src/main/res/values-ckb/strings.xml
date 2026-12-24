@@ -165,4 +165,7 @@
     <string name="toast_three_finger_pan_zoom_disabled">شێوەگۆڕین/گەورەکردن بە سێ پەنجە ناکارا کرا</string>
     <string name="toast_three_finger_pan_zoom_enabled">شێوەگۆڕین/گەورەکردن بە سێ پەنجە کارا کرا</string>
     <string name="game_menu_pan_zoom_reset">ڕێکخستنەوەی گواستنەوە و گەورەکردن</string>
+    <string name="quick_btn_host_keyboard">کیبۆردی کۆمپیوتەری ڕاژە</string>
+    <string name="quick_btn_local_keyboard">کیبۆردی ناوخۆیی</string>
+    <string name="float_ball_action_open_keyboard">کیبۆردی سەرشاشەی V+</string>
 </resources>

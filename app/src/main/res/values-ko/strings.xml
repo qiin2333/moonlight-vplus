@@ -443,4 +443,7 @@
     <string name="toast_three_finger_pan_zoom_disabled">세 손가락 이동/확대 축소 꺼짐</string>
     <string name="toast_three_finger_pan_zoom_enabled">세 손가락 이동/확대 축소 켜짐</string>
     <string name="game_menu_pan_zoom_reset">이동 및 확대/축소 초기화</string>
+    <string name="quick_btn_host_keyboard">&#xd638;&#xc2a4;&#xd2b8; &#xd654;&#xba74; &#xd0a4;&#xbcf4;&#xb4dc;</string>
+    <string name="quick_btn_local_keyboard">로컬 키보드</string>
+    <string name="float_ball_action_open_keyboard">V+ &#xd654;&#xba74; &#xd0a4;&#xbcf4;&#xb4dc;</string>
 </resources>

@@ -490,12 +490,13 @@
         <item>solid_white</item>
     </string-array>
 
-    <!-- Native mouse mode preset options -->
+    <!-- Native mouse mode preset options.
+         Shares the in-game "Control method" labels so both surfaces always use the same names. -->
     <string-array name="native_mouse_mode_preset_names">
-        <item>@string/native_mouse_mode_preset_enhanced</item>
-        <item>@string/native_mouse_mode_preset_classic</item>
-        <item>@string/native_mouse_mode_preset_trackpad</item>
-        <item>@string/native_mouse_mode_preset_native</item>
+        <item>@string/game_menu_touch_mode_enhanced</item>
+        <item>@string/game_menu_touch_mode_classic</item>
+        <item>@string/game_menu_touch_mode_trackpad</item>
+        <item>@string/game_menu_touch_mode_native_mouse</item>
     </string-array>
     <string-array name="native_mouse_mode_preset_values" translatable="false">
         <item>enhanced</item>
@@ -613,6 +614,8 @@
     <string-array name="float_ball_action_names">
         <item>@string/float_ball_action_none</item>
         <item>@string/float_ball_action_open_keyboard</item>
+        <item>@string/quick_btn_local_keyboard</item>
+        <item>@string/quick_btn_host_keyboard</item>
         <item>@string/float_ball_action_open_menu</item>
         <item>@string/float_ball_action_toggle_visibility</item>
         <item>@string/float_ball_action_show_perf_overlay</item>
@@ -621,6 +624,8 @@
     <string-array name="float_ball_action_values" translatable="false">
         <item>none</item>
         <item>open_keyboard</item>
+        <item>toggle_keyboard</item>
+        <item>toggle_host_keyboard</item>
         <item>open_menu</item>
         <item>toggle_visibility</item>
         <item>show_perf_overlay</item>

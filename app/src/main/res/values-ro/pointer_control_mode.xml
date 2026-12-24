@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pointer control mode panel. Option labels and descriptions are shared with the in-game "Control method" menu. -->
+<resources>
+    <string name="title_list_native_mouse_mode_preset">Mod de control al cursorului</string>
+    <string name="summary_list_native_mouse_mode_preset">Alege cum atingerea sau mouse-ul controlează cursorul calculatorului.</string>
+    <string name="native_mouse_mode_preset_custom">Particularizat (setări vechi restaurate)</string>
+
+    <string name="game_menu_touch_mode_enhanced">Atingere directă</string>
+    <string name="game_menu_touch_mode_classic">Mouse cu un deget</string>
+    <string name="game_menu_touch_mode_trackpad">Touchpad</string>
+    <string name="game_menu_touch_mode_native_mouse">Mouse extern</string>
+    <string name="game_menu_touch_mode_enhanced_short">Atingere</string>
+    <string name="game_menu_touch_mode_classic_short">Mouse</string>
+    <string name="game_menu_touch_mode_trackpad_short">Pad</string>
+    <string name="game_menu_touch_mode_native_mouse_short">Ext.</string>
+    <string name="game_menu_touch_mode_enhanced_summary">Atinge direct ecranul calculatorului; acceptă multi-atingere</string>
+    <string name="game_menu_touch_mode_classic_summary">Poziția atinsă controlează direct mouse-ul</string>
+    <string name="game_menu_touch_mode_trackpad_summary">Glisează ca pe touchpad-ul unui laptop; folosește implicit cursorul compatibil al calculatorului</string>
+    <string name="game_menu_touch_mode_native_mouse_summary">Pentru mouse-uri Bluetooth și USB și touchpad-uri de tastaturi</string>
+
+    <!-- In-game "Control method" page: title, group headers and the DS5 touchpad option. -->
+    <string name="game_menu_switch_touch_mode">Metodă de control</string>
+    <string name="game_menu_control">Control</string>
+    <string name="game_menu_touch_mode_primary_group">Mod de introducere principal (alegeți unul)</string>
+    <string name="game_menu_touch_mode_compatible_group">Opțiuni compatibile</string>
+    <string name="game_menu_touch_mode_ds5">Touchpad DS5</string>
+    <string name="game_menu_touch_mode_ds5_short">DS5</string>
+    <string name="game_menu_touch_mode_ds5_summary">O zonă funcționează ca pad DualSense, iar restul rămâne multi-atingere. Atingeți de două ori pentru a da clic; țineți a doua atingere pentru a ține apăsat butonul. O apăsare fermă dă și ea clic; trageți de margini pentru a redimensiona.</string>
+    <string name="toast_ds5_touchpad_unsupported">Calculatorul nu acceptă touchpad-ul DS5; atingerile revin la modul anterior</string>
+</resources>

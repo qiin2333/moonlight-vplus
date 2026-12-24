@@ -201,6 +201,48 @@ class SettingsResourceHygieneTest {
     }
 
     @Test
+    fun pointerControlModeStringsCoverEveryExistingLocale() {
+        val keys = listOf(
+            "title_list_native_mouse_mode_preset",
+            "summary_list_native_mouse_mode_preset",
+            "native_mouse_mode_preset_custom",
+            // Shared with the in-game "Control method" menu so both surfaces use the same names.
+            "game_menu_touch_mode_enhanced",
+            "game_menu_touch_mode_classic",
+            "game_menu_touch_mode_trackpad",
+            "game_menu_touch_mode_native_mouse",
+            "game_menu_touch_mode_enhanced_short",
+            "game_menu_touch_mode_classic_short",
+            "game_menu_touch_mode_trackpad_short",
+            "game_menu_touch_mode_native_mouse_short",
+            "game_menu_touch_mode_enhanced_summary",
+            "game_menu_touch_mode_classic_summary",
+            "game_menu_touch_mode_trackpad_summary",
+            "game_menu_touch_mode_native_mouse_summary",
+            // The rest of the in-game "Control method" page so it is not left half-translated.
+            "game_menu_switch_touch_mode",
+            "game_menu_control",
+            "game_menu_touch_mode_primary_group",
+            "game_menu_touch_mode_compatible_group",
+            "game_menu_touch_mode_ds5",
+            "game_menu_touch_mode_ds5_short",
+            "game_menu_touch_mode_ds5_summary",
+            "toast_ds5_touchpad_unsupported",
+        )
+
+        resourceDir.listFiles().orEmpty()
+            .filter { it.isDirectory && it.name.startsWith("values-") && File(it, "strings.xml").isFile }
+            .forEach { directory ->
+                val entries = stringValues(directory.name)
+                keys.forEach { key ->
+                    val value = entries[key]
+                    assertNotNull("${directory.name}: missing $key", value)
+                    assertTrue("${directory.name}: blank $key", value!!.isNotBlank())
+                }
+            }
+    }
+
+    @Test
     fun userFacingSettingsArraysUseStringResources() {
         val arrays = parse(File(resourceDir, "values/arrays.xml"))
         val localizedArrays = setOf(
@@ -260,6 +302,32 @@ class SettingsResourceHygieneTest {
             localizedLabelNames.forEach { name ->
                 assertTrue("$directory is missing settings list label $name", name in localizedValues)
             }
+        }
+    }
+
+    @Test
+    fun localizedFloatBallActionsMatchPersistedActionCount() {
+        val defaultArrays = parse(File(resourceDir, "values/arrays.xml"))
+        val actionValues = defaultArrays.documentElement
+            .getElementsByTagName("string-array")
+            .asElementSequence()
+            .single { it.getAttribute("name") == "float_ball_action_values" }
+            .childNodes.asElementSequence()
+            .filter { it.tagName == "item" }
+            .map { it.textContent.trim() }
+            .toList()
+
+        listOf("values", "values-zh-rCN", "values-zh-rTW").forEach { directory ->
+            val arrays = parse(File(resourceDir, "$directory/arrays.xml"))
+            val actionNames = arrays.documentElement
+                .getElementsByTagName("string-array")
+                .asElementSequence()
+                .single { it.getAttribute("name") == "float_ball_action_names" }
+                .childNodes.asElementSequence()
+                .filter { it.tagName == "item" }
+                .toList()
+
+            assertEquals("$directory float-ball picker actions", actionValues.size, actionNames.size)
         }
     }
 
@@ -328,6 +396,7 @@ class SettingsResourceHygieneTest {
             floatBallKeys.containsAll(setOf(
                 "checkbox_enable_float_ball", "list_float_ball_position", "seekbar_float_ball_auto_hide_delay",
                 "list_float_ball_single_click_action", "list_float_ball_double_click_action",
+                "list_float_ball_triple_click_action",
                 "list_float_ball_long_click_action",
             )))
     }

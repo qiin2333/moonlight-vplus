@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pointer control mode panel. Option labels and descriptions are shared with the in-game "Control method" menu. -->
+<resources>
+    <string name="title_list_native_mouse_mode_preset">حالت کنترل نشانگر</string>
+    <string name="summary_list_native_mouse_mode_preset">انتخاب کنید لمس یا ماوس چه‌طور نشانگر رایانه را کنترل کند.</string>
+    <string name="native_mouse_mode_preset_custom">سفارشی (بازیابی تنظیمات قدیمی)</string>
+
+    <string name="game_menu_touch_mode_enhanced">لمس مستقیم</string>
+    <string name="game_menu_touch_mode_classic">ماوس تک‌انگشتی</string>
+    <string name="game_menu_touch_mode_trackpad">ترک‌پد</string>
+    <string name="game_menu_touch_mode_native_mouse">ماوس خارجی</string>
+    <string name="game_menu_touch_mode_enhanced_short">لمس</string>
+    <string name="game_menu_touch_mode_classic_short">ماوس</string>
+    <string name="game_menu_touch_mode_trackpad_short">ترک‌پد</string>
+    <string name="game_menu_touch_mode_native_mouse_short">خارجی</string>
+    <string name="game_menu_touch_mode_enhanced_summary">صفحه رایانه را مستقیم لمس کنید؛ از مالتی‌تاچ پشتیبانی می‌کند</string>
+    <string name="game_menu_touch_mode_classic_summary">محل لمس مستقیماً ماوس را کنترل می‌کند</string>
+    <string name="game_menu_touch_mode_trackpad_summary">مثل ترک‌پد لپ‌تاپ بکشید؛ به‌طور پیش‌فرض از نشانگر سازگار رایانه استفاده می‌شود</string>
+    <string name="game_menu_touch_mode_native_mouse_summary">برای ماوس‌های بلوتوث و USB و ترک‌پد صفحه‌کلید</string>
+
+    <!-- In-game "Control method" page: title, group headers and the DS5 touchpad option. -->
+    <string name="game_menu_switch_touch_mode">روش کنترل</string>
+    <string name="game_menu_control">کنترل</string>
+    <string name="game_menu_touch_mode_primary_group">حالت اصلی ورودی (یکی را انتخاب کنید)</string>
+    <string name="game_menu_touch_mode_compatible_group">گزینه‌های سازگار</string>
+    <string name="game_menu_touch_mode_ds5">ترک‌پد DS5</string>
+    <string name="game_menu_touch_mode_ds5_short">DS5</string>
+    <string name="game_menu_touch_mode_ds5_summary">یک ناحیه مانند پد DualSense کار می‌کند و بقیه صفحه مالتی‌تاچ می‌ماند. برای کلیک دو بار لمس کنید؛ برای نگه‌داشتن دکمه، لمس دوم را نگه دارید. فشردن محکم هم کلیک می‌کند؛ برای تغییر اندازه لبه‌ها را بکشید.</string>
+    <string name="toast_ds5_touchpad_unsupported">رایانه از ترک‌پد DS5 پشتیبانی نمی‌کند؛ لمس‌ها به حالت قبلی برمی‌گردند</string>
+</resources>

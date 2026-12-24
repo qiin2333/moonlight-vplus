@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pointer control mode panel. Option labels and descriptions are shared with the in-game "Control method" menu. -->
+<resources>
+    <string name="title_list_native_mouse_mode_preset">Режим керування вказівником</string>
+    <string name="summary_list_native_mouse_mode_preset">Виберіть, як дотик або миша керує вказівником комп’ютера.</string>
+    <string name="native_mouse_mode_preset_custom">Користувацький (відновлені старі налаштування)</string>
+
+    <string name="game_menu_touch_mode_enhanced">Прямий дотик</string>
+    <string name="game_menu_touch_mode_classic">Миша одним пальцем</string>
+    <string name="game_menu_touch_mode_trackpad">Тачпад</string>
+    <string name="game_menu_touch_mode_native_mouse">Зовнішня миша</string>
+    <string name="game_menu_touch_mode_enhanced_short">Дотик</string>
+    <string name="game_menu_touch_mode_classic_short">Миша</string>
+    <string name="game_menu_touch_mode_trackpad_short">Тачпад</string>
+    <string name="game_menu_touch_mode_native_mouse_short">Зовн.</string>
+    <string name="game_menu_touch_mode_enhanced_summary">Торкайтеся екрана комп’ютера безпосередньо; підтримує мультитач</string>
+    <string name="game_menu_touch_mode_classic_summary">Місце дотику безпосередньо керує мишею</string>
+    <string name="game_menu_touch_mode_trackpad_summary">Проведіть, як на тачпаді ноутбука; типово використовується сумісний вказівник комп’ютера</string>
+    <string name="game_menu_touch_mode_native_mouse_summary">Для Bluetooth- і USB-мишей та тачпадів клавіатур</string>
+
+    <!-- In-game "Control method" page: title, group headers and the DS5 touchpad option. -->
+    <string name="game_menu_switch_touch_mode">Спосіб керування</string>
+    <string name="game_menu_control">Керування</string>
+    <string name="game_menu_touch_mode_primary_group">Основний режим введення (виберіть один)</string>
+    <string name="game_menu_touch_mode_compatible_group">Сумісні параметри</string>
+    <string name="game_menu_touch_mode_ds5">Тачпад DS5</string>
+    <string name="game_menu_touch_mode_ds5_short">DS5</string>
+    <string name="game_menu_touch_mode_ds5_summary">Зона працює як пад DualSense, а решта екрана підтримує мультитач. Подвійний дотик — клік; утримуйте другий дотик, щоб затиснути кнопку. Сильний натиск також клікає; перетягуйте краї, щоб змінити розмір.</string>
+    <string name="toast_ds5_touchpad_unsupported">Комп’ютер не підтримує тачпад DS5; дотики повертаються до попереднього режиму</string>
+</resources>

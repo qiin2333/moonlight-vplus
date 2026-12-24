@@ -471,6 +471,8 @@
     <string name="summary_float_ball_single_click_action">点击悬浮球一次时执行的动作。</string>
     <string name="title_float_ball_double_click_action">双击动作</string>
     <string name="summary_float_ball_double_click_action">双击悬浮球时执行的动作。</string>
+    <string name="title_float_ball_triple_click_action">三击动作</string>
+    <string name="summary_float_ball_triple_click_action">三击悬浮球时执行的动作。</string>
     <string name="title_float_ball_long_click_action">长按动作</string>
     <string name="summary_float_ball_long_click_action">长按悬浮球时执行的动作。</string>
     <string name="title_float_ball_swipe_up_action">向上滑动动作</string>
@@ -1103,13 +1105,7 @@
     <string name="game_menu_option_disabled">已关闭</string>
     <string name="game_menu_toggle_remote_mouse_summary">显示或隐藏主机侧远程鼠标</string>
 
-    <!-- 本地鼠标模式预设 -->
-    <string name="title_list_native_mouse_mode_preset">主机指针操作模式</string>
-    <string name="summary_list_native_mouse_mode_preset">选择分区触控与指针、触点直接定位、触控板相对移动或捕获外接鼠标。</string>
-    <string name="native_mouse_mode_preset_enhanced">分区直接触控（触控区 + 指针区）</string>
-    <string name="native_mouse_mode_preset_classic">触点直接定位指针</string>
-    <string name="native_mouse_mode_preset_trackpad">触控板（相对移动）</string>
-    <string name="native_mouse_mode_preset_native">外接鼠标（捕获指针）</string>
+    <!-- 本地鼠标模式预设。选项名称与说明复用上方「操作方式」的 game_menu_touch_mode_* 字串，见 pointer_control_mode.xml -->
     <string name="toast_preset_applied">预设已应用: %s</string>
 
     <!-- 自定义特殊按键 -->
@@ -1772,7 +1768,7 @@
     <string name="quick_btn_alt_tab">Alt+Tab</string>
     <string name="quick_btn_alt_f4">Alt+F4</string>
     <string name="quick_btn_pc_keys">电脑按键</string>
-    <string name="quick_btn_local_keyboard">本地键盘</string>
+    <string name="quick_btn_local_keyboard">本地输入法</string>
     <string name="quick_btn_controller">手柄</string>
     <string name="quick_btn_perf">性能</string>
     <string name="quick_btn_remote_mouse">远程鼠标</string>
@@ -1851,7 +1847,7 @@
     <!-- 王冠配置分享与 Store -->
     <string name="crown_config_action_import_legacy">导入旧版 .mdat</string>
     <string name="title_crown_store_view">王冠超市</string>
-    <string name="crown_store_tab_store">超市王冠</string>
+    <string name="crown_store_tab_store">王冠超市</string>
     <string name="crown_store_tab_mine">我的王冠</string>
     <string name="crown_store_my_summary">管理配置、导入分享包、投稿喜欢的布局。</string>
     <string name="crown_store_my_workspace_title">你的王冠空间</string>
@@ -2285,7 +2281,6 @@
     <string name="mic_volume_processing_mode_gain">固定增益</string>
     <string name="mic_volume_processing_mode_balance">音量平衡</string>
     <string name="mic_volume_processing_mode_legacy">仅启用处理（从旧版设置恢复）</string>
-    <string name="native_mouse_mode_preset_custom">自定义（从旧版设置恢复）</string>
     <string name="title_enable_external_config_sync">启用自动设置同步？</string>
     <string name="message_enable_external_config_sync">Moonlight 会与这个文件夹双向合并设置：当前设备上的较新设置会保存到文件夹，文件夹中属于同一设备的较新设置也可能被自动应用。</string>
     <string name="config_sync_action_enable">启用同步</string>
@@ -2584,4 +2579,5 @@
     <string name="absolute_mouse_lock">本地鼠标捕获优化</string>
     <string name="absolute_mouse_lock_summary">鼠标不会误触返回手势和通知栏。Ctrl+Alt+Shift+L 切换</string>
     <string name="absolute_mouse_lock_failed">鼠标捕获失败，已恢复系统指针。</string>
+    <string name="quick_btn_host_keyboard">主机屏幕键盘</string>
 </resources>

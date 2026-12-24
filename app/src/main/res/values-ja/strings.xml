@@ -326,4 +326,7 @@
     <string name="toast_three_finger_pan_zoom_disabled">3 本指の移動/ズームをオフにしました</string>
     <string name="toast_three_finger_pan_zoom_enabled">3 本指の移動/ズームをオンにしました</string>
     <string name="game_menu_pan_zoom_reset">パンとズームをリセット</string>
+    <string name="quick_btn_host_keyboard">&#x30db;&#x30b9;&#x30c8;&#x306e;&#x30ad;&#x30fc;&#x30dc;&#x30fc;&#x30c9;</string>
+    <string name="quick_btn_local_keyboard">&#x30ed;&#x30fc;&#x30ab;&#x30eb;&#x30ad;&#x30fc;&#x30dc;&#x30fc;&#x30c9;</string>
+    <string name="float_ball_action_open_keyboard">V+ &#x753b;&#x9762;&#x30ad;&#x30fc;&#x30dc;&#x30fc;&#x30c9;</string>
 </resources>

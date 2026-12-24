@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pointer control mode panel. Option labels and descriptions are shared with the in-game "Control method" menu. -->
+<resources>
+    <string name="title_list_native_mouse_mode_preset">Режим на управление на курсора</string>
+    <string name="summary_list_native_mouse_mode_preset">Изберете как докосването или мишката управлява курсора на компютъра.</string>
+    <string name="native_mouse_mode_preset_custom">Потребителски (възстановени стари настройки)</string>
+
+    <string name="game_menu_touch_mode_enhanced">Директно докосване</string>
+    <string name="game_menu_touch_mode_classic">Мишка с един пръст</string>
+    <string name="game_menu_touch_mode_trackpad">Тракпад</string>
+    <string name="game_menu_touch_mode_native_mouse">Външна мишка</string>
+    <string name="game_menu_touch_mode_enhanced_short">Докосване</string>
+    <string name="game_menu_touch_mode_classic_short">Мишка</string>
+    <string name="game_menu_touch_mode_trackpad_short">Тракпад</string>
+    <string name="game_menu_touch_mode_native_mouse_short">Външ.</string>
+    <string name="game_menu_touch_mode_enhanced_summary">Докосвате екрана на компютъра директно; поддържа мултитач</string>
+    <string name="game_menu_touch_mode_classic_summary">Мястото на докосването директно контролира мишката</string>
+    <string name="game_menu_touch_mode_trackpad_summary">Плъзгайте като на тракпад на лаптоп; по подразбиране се използва съвместимият курсор на компютъра</string>
+    <string name="game_menu_touch_mode_native_mouse_summary">За Bluetooth и USB мишки и тракпади на клавиатури</string>
+
+    <!-- In-game "Control method" page: title, group headers and the DS5 touchpad option. -->
+    <string name="game_menu_switch_touch_mode">Начин на управление</string>
+    <string name="game_menu_control">Управление</string>
+    <string name="game_menu_touch_mode_primary_group">Основен режим на входа (изберете един)</string>
+    <string name="game_menu_touch_mode_compatible_group">Съвместими опции</string>
+    <string name="game_menu_touch_mode_ds5">Тракпад на DS5</string>
+    <string name="game_menu_touch_mode_ds5_short">DS5</string>
+    <string name="game_menu_touch_mode_ds5_summary">Зоната действа като пад на DualSense, а останалата част запазва мултитача. Докоснете двукратно за клик; задръжте второто докосване, за да задържите бутона. Силното натискане също кликва; плъзгайте ръбовете за промяна на размера.</string>
+    <string name="toast_ds5_touchpad_unsupported">Компютърът не поддържа тракпад на DS5; докосванията се връщат към предишния режим</string>
+</resources>

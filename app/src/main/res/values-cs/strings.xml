@@ -402,4 +402,7 @@
     <string name="toast_three_finger_pan_zoom_disabled">Posouvání/přiblížení třemi prsty vypnuto</string>
     <string name="toast_three_finger_pan_zoom_enabled">Posouvání/přiblížení třemi prsty zapnuto</string>
     <string name="game_menu_pan_zoom_reset">Obnovit posun a přiblížení</string>
+    <string name="quick_btn_host_keyboard">Kl&#xE1;vesnice hostitele</string>
+    <string name="quick_btn_local_keyboard">M&#xED;stn&#xED; kl&#xE1;vesnice</string>
+    <string name="float_ball_action_open_keyboard">Kl&#xE1;vesnice V+ na obrazovce</string>
 </resources>

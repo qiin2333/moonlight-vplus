@@ -20,7 +20,8 @@ class Dialog private constructor(
     private val title: String,
     private val message: String,
     private val runOnDismiss: Runnable,
-    private val isDetailsDialog: Boolean = false
+    private val isDetailsDialog: Boolean = false,
+    private val onCancel: (() -> Unit)? = null
 ) : Runnable {
 
     private lateinit var alert: AlertDialog
@@ -51,6 +52,12 @@ class Dialog private constructor(
         alert.setButton(AlertDialog.BUTTON_NEUTRAL, activity.resources.getText(R.string.help)) { dialog, _ ->
             dismissFromUser()
             HelpLauncher.launchTroubleshooting(activity)
+        }
+        onCancel?.let { cancel ->
+            alert.setButton(AlertDialog.BUTTON_NEGATIVE, activity.resources.getText(android.R.string.cancel)) { _, _ ->
+                dismissFromRundown()
+                cancel()
+            }
         }
         alert.setOnShowListener {
             val button = alert.getButton(AlertDialog.BUTTON_POSITIVE)
@@ -185,6 +192,12 @@ class Dialog private constructor(
         runOnDismiss.run()
     }
 
+    internal fun isShowing(): Boolean = ::alert.isInitialized && alert.isShowing
+
+    internal fun dismiss() {
+        if (isShowing()) dismissFromRundown()
+    }
+
     private fun dismissFromRundown() {
         synchronized(rundownDialogs) {
             rundownDialogs.remove(this)
@@ -299,10 +312,20 @@ class Dialog private constructor(
             }
         }
 
-        fun displayDialog(activity: Activity, title: String, message: String, endAfterDismiss: Boolean) {
-            activity.runOnUiThread(Dialog(activity, title, message, Runnable {
+        fun displayDialog(activity: Activity, title: String, message: String, endAfterDismiss: Boolean): Dialog {
+            val dialog = Dialog(activity, title, message, Runnable {
                 if (endAfterDismiss) activity.finish()
-            }))
+            })
+            activity.runOnUiThread(dialog)
+            return dialog
+        }
+
+        internal fun displayCancellableDialog(
+            activity: Activity, title: String, message: String, onCancel: () -> Unit
+        ): Dialog {
+            val dialog = Dialog(activity, title, message, Runnable {}, onCancel = onCancel)
+            activity.runOnUiThread(dialog)
+            return dialog
         }
 
         fun displayDetailsDialog(activity: Activity, title: String, message: String, endAfterDismiss: Boolean) {

@@ -320,4 +320,7 @@
     <string name="toast_three_finger_pan_zoom_disabled">Плъзгането/мащабирането с три пръста е изключено</string>
     <string name="toast_three_finger_pan_zoom_enabled">Плъзгането/мащабирането с три пръста е включено</string>
     <string name="game_menu_pan_zoom_reset">Нулиране на преместването и мащаба</string>
+    <string name="quick_btn_host_keyboard">&#x41a;&#x43b;&#x430;&#x432;&#x438;&#x430;&#x442;&#x443;&#x440;&#x430; &#x43d;&#x430; &#x445;&#x43e;&#x441;&#x442;&#x430;</string>
+    <string name="quick_btn_local_keyboard">&#x41b;&#x43e;&#x43a;&#x430;&#x43b;&#x43d;&#x430; &#x43a;&#x43b;&#x430;&#x432;&#x438;&#x430;&#x442;&#x443;&#x440;&#x430;</string>
+    <string name="float_ball_action_open_keyboard">&#x415;&#x43a;&#x440;&#x430;&#x43d;&#x43d;&#x430; &#x43a;&#x43b;&#x430;&#x432;&#x438;&#x430;&#x442;&#x443;&#x440;&#x430; V+</string>
 </resources>

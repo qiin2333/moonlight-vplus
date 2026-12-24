@@ -525,13 +525,7 @@
     <string name="toast_local_cursor_enabled">Cursor local de baixa latência ativado</string>
     <string name="toast_local_cursor_disabled">Cursor local de baixa latência desativado</string>
     
-    <!-- Mouse mode preset -->
-    <string name="title_list_native_mouse_mode_preset">Predefinição do método de controle</string>
-    <string name="summary_list_native_mouse_mode_preset">Escolha como pretende controlar o anfitrião</string>
-    <string name="native_mouse_mode_preset_enhanced">Toque direto</string>
-    <string name="native_mouse_mode_preset_classic">Rato com um dedo</string>
-    <string name="native_mouse_mode_preset_trackpad">Touchpad</string>
-    <string name="native_mouse_mode_preset_native">Rato externo</string>
+    <!-- Predefinição do método de controle. Os nomes e descrições das opções são partilhados com o menu do jogo, ver pointer_control_mode.xml -->
     <string name="toast_preset_applied">Predefinição aplicada: %s</string>
     
     <!-- Custom special keys -->
@@ -799,4 +793,7 @@
     <string name="toast_three_finger_pan_zoom_disabled">Mover/ampliar com três dedos desativado</string>
     <string name="toast_three_finger_pan_zoom_enabled">Mover/ampliar com três dedos ativado</string>
     <string name="game_menu_pan_zoom_reset">Repor deslocamento e zoom</string>
+    <string name="quick_btn_host_keyboard">Teclado do anfitri&#xE3;o</string>
+    <string name="float_ball_action_open_keyboard">Teclado virtual V+</string>
+    <string name="quick_btn_local_keyboard">Teclado local</string>
 </resources>

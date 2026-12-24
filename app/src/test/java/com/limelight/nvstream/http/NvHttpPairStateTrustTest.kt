@@ -7,6 +7,7 @@ import java.net.Socket
 import java.security.PrivateKey
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
+import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import javax.net.SocketFactory
@@ -131,6 +132,37 @@ class NvHttpPairStateTrustTest {
                 }
                 assertEquals(0, plain.requestCount)
             }
+        }
+    }
+
+    @Test(timeout = 10_000)
+    fun cancellingPairingStopsThePendingPinWaitAndAllowsAFreshAttempt() {
+        MockWebServer().use { server ->
+            server.start()
+            server.enqueue(MockResponse.Builder().onResponseStart(SocketEffect.Stall).build())
+            val attempt = client(server, pinned = null)
+            val pending = FutureTask {
+                assertThrows(IOException::class.java) {
+                    attempt.executePairingCommand("phrase=getservercert", enableReadTimeout = false)
+                }
+            }
+            Thread(pending).apply { isDaemon = true }.start()
+            try {
+                assertEquals("/pair", server.takeRequest(3, TimeUnit.SECONDS)?.url?.encodedPath)
+                assertFalse(pending.isDone)
+            } finally {
+                attempt.cancelPairing()
+            }
+            pending.get(2, TimeUnit.SECONDS)
+            assertThrows(IOException::class.java) {
+                attempt.executePairingCommand("phrase=getservercert", enableReadTimeout = false)
+            }
+            assertEquals(1, server.requestCount)
+
+            server.enqueue(MockResponse.Builder().body("fresh response").build())
+            assertEquals("fresh response", client(server, pinned = null)
+                .executePairingCommand("phrase=getservercert", enableReadTimeout = false))
+            assertEquals(2, server.requestCount)
         }
     }
 

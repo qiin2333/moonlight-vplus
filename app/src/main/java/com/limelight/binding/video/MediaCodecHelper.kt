@@ -87,6 +87,12 @@ object MediaCodecHelper {
         "vendor.mtk.vdec.decode-immediately",
     )
 
+    // Checked only for `c2.xring.*.decoder` so non-XRing Xiaomi HyperOS devices
+    // keep relying on their own SoC keys during RFI capability probing.
+    private val xringVendorLowLatencyOptions = listOf(
+        "vendor.xiaomi-hyperos.codec.boost.value",
+    )
+
     // ==================== Runtime State ====================
 
     @JvmField
@@ -307,13 +313,19 @@ object MediaCodecHelper {
 
     // ==================== Low Latency Capability Probing ====================
 
-    private fun decoderSupportsAndroidRLowLatency(decoderInfo: MediaCodecInfo, mimeType: String): Boolean {
+    internal fun decoderSupportsAndroidRLowLatency(
+        decoderInfo: MediaCodecInfo,
+        mimeType: String,
+        logIfSupported: Boolean = true,
+    ): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             try {
                 if (decoderInfo.getCapabilitiesForType(mimeType)
                         .isFeatureSupported(CodecCapabilities.FEATURE_LowLatency)
                 ) {
-                    LimeLog.info("Low latency decoding mode supported (FEATURE_LowLatency)")
+                    if (logIfSupported) {
+                        LimeLog.info("Low latency decoding mode supported (FEATURE_LowLatency)")
+                    }
                     return true
                 }
             } catch (e: Exception) {
@@ -337,8 +349,13 @@ object MediaCodecHelper {
                 }
 
                 // Match against known low-latency options
+                val candidateVendorOptions = if (StandardLowLatencyPolicy.isXringDecoder(decoderName)) {
+                    knownVendorLowLatencyOptions + xringVendorLowLatencyOptions
+                } else {
+                    knownVendorLowLatencyOptions
+                }
                 for (supportedOption in supportedParams) {
-                    for (knownOption in knownVendorLowLatencyOptions) {
+                    for (knownOption in candidateVendorOptions) {
                         if (supportedOption.equals(knownOption, ignoreCase = true)) {
                             LimeLog.info("$decoderName supports known low latency option: $supportedOption")
                             return true
@@ -354,7 +371,7 @@ object MediaCodecHelper {
         return false
     }
 
-    private fun decoderSupportsMaxOperatingRate(decoderName: String): Boolean {
+    internal fun decoderSupportsMaxOperatingRate(decoderName: String): Boolean {
         // Operate at maximum rate to lower latency on Qualcomm platforms.
         // Crashes on Snapdragon 765G (Adreno 620) and non-Qualcomm devices.
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
@@ -518,6 +535,13 @@ object MediaCodecHelper {
         }
     }
 
+    private fun applyXringVendorParams(videoFormat: MediaFormat) {
+        // Real Codec2 vendor keys exposed by c2.xring.*.decoder (Issue #580)
+        videoFormat.setInteger("vendor.xiaomi-hyperos.codec.boost.value", 1)
+        videoFormat.setInteger("vendor.x.vdec.idr-output-immediately.value", 1)
+        videoFormat.setInteger("vendor.x.ext.vdec.vpp.disabled.value", 1)
+    }
+
     // ==================== Main Low Latency Configuration ====================
 
     @JvmStatic
@@ -631,6 +655,13 @@ object MediaCodecHelper {
                 }
                 isDecoderInList(tegraDecoderPrefixes, decoderName) -> if (tryNumber < 4) {
                     applyTegraVendorParams(videoFormat)
+                    setNewOption = true
+                }
+                StandardLowLatencyPolicy.isXringDecoder(decoderName) &&
+                    mimeType?.equals("video/dolby-vision", ignoreCase = true) != true &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> if (tryNumber < 4) {
+                    videoFormat.setFloat(MediaFormat.KEY_OPERATING_RATE, Short.MAX_VALUE.toFloat())
+                    applyXringVendorParams(videoFormat)
                     setNewOption = true
                 }
             }

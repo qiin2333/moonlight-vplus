@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Painel do modo de controlo do ponteiro. Os nomes e descrições das opções são partilhados com o menu do jogo. -->
+<resources>
+    <string name="title_list_native_mouse_mode_preset">Predefinição do método de controle</string>
+    <string name="summary_list_native_mouse_mode_preset">Escolha como pretende controlar o anfitrião</string>
+    <string name="native_mouse_mode_preset_custom">Personalizado (definições antigas restauradas)</string>
+
+    <!-- In-game "Control method" page: group headers and the DS5 touchpad option. -->
+    <string name="game_menu_touch_mode_primary_group">Modo de entrada principal (escolha um)</string>
+    <string name="game_menu_touch_mode_compatible_group">Opções compatíveis</string>
+    <string name="game_menu_touch_mode_ds5">Touchpad DS5</string>
+    <string name="game_menu_touch_mode_ds5_summary">Uma zona funciona como o painel do DualSense enquanto o resto mantém o multitoque. Toque duas vezes para clicar; mantenha o segundo toque para manter o botão premido. Premir com força também clica; arraste as bordas para redimensionar.</string>
+    <string name="toast_ds5_touchpad_unsupported">O anfitrião não suporta o touchpad DS5; os toques voltam ao modo anterior</string>
+</resources>

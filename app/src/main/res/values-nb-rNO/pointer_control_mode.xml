@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pointer control mode panel. Option labels and descriptions are shared with the in-game "Control method" menu. -->
+<resources>
+    <string name="title_list_native_mouse_mode_preset">Modus for pekerstyring</string>
+    <string name="summary_list_native_mouse_mode_preset">Velg hvordan berøring eller mus styrer pekeren på datamaskinen.</string>
+    <string name="native_mouse_mode_preset_custom">Egendefinert (gamle innstillinger gjenopprettet)</string>
+
+    <string name="game_menu_touch_mode_enhanced">Direkte berøring</string>
+    <string name="game_menu_touch_mode_classic">Mus med én finger</string>
+    <string name="game_menu_touch_mode_trackpad">Pekeflate</string>
+    <string name="game_menu_touch_mode_native_mouse">Ekstern mus</string>
+    <string name="game_menu_touch_mode_enhanced_short">Berøring</string>
+    <string name="game_menu_touch_mode_classic_short">Mus</string>
+    <string name="game_menu_touch_mode_trackpad_short">Flate</string>
+    <string name="game_menu_touch_mode_native_mouse_short">Ekst.</string>
+    <string name="game_menu_touch_mode_enhanced_summary">Berør skjermen på datamaskinen direkte; støtter flerdoble berøringer</string>
+    <string name="game_menu_touch_mode_classic_summary">Berøringspunktet styrer musen direkte</string>
+    <string name="game_menu_touch_mode_trackpad_summary">Sveip som på en pekeflate på bærbar datamaskin; bruker kompatibel peker fra datamaskinen som standard</string>
+    <string name="game_menu_touch_mode_native_mouse_summary">For Bluetooth- og USB-mus og pekeflater på tastatur</string>
+
+    <!-- In-game "Control method" page: title, group headers and the DS5 touchpad option. -->
+    <string name="game_menu_switch_touch_mode">Styringsmetode</string>
+    <string name="game_menu_control">Styring</string>
+    <string name="game_menu_touch_mode_primary_group">Primær inndatamodus (velg én)</string>
+    <string name="game_menu_touch_mode_compatible_group">Kompatible alternativer</string>
+    <string name="game_menu_touch_mode_ds5">DS5-pekeflate</string>
+    <string name="game_menu_touch_mode_ds5_short">DS5</string>
+    <string name="game_menu_touch_mode_ds5_summary">Et område fungerer som DualSense-paden, mens resten fortsatt er flerdoble berøringer. Dobbelttrykk for å klikke; hold det andre trykket for å holde knappen. Fast trykk klikker også; dra kantene for å endre størrelsen.</string>
+    <string name="toast_ds5_touchpad_unsupported">Datamaskinen støtter ikke DS5-pekeflaten; berøringer går tilbake til forrige modus</string>
+</resources>

@@ -357,4 +357,7 @@
     <string name="toast_three_finger_pan_zoom_disabled">Geser/zoom tiga jari dinonaktifkan</string>
     <string name="toast_three_finger_pan_zoom_enabled">Geser/zoom tiga jari diaktifkan</string>
     <string name="game_menu_pan_zoom_reset">Atur ulang geser dan zoom</string>
+    <string name="quick_btn_host_keyboard">Keyboard host</string>
+    <string name="quick_btn_local_keyboard">Keyboard lokal</string>
+    <string name="float_ball_action_open_keyboard">Keyboard layar V+</string>
 </resources>

@@ -3,26 +3,52 @@ package com.limelight.binding.video
 import kotlin.math.abs
 
 /** One pacing thread owns the plan. All times except sender PTS are monotonic nanoseconds. */
-internal class PreciseSyncTimeline(private val fps: Int) {
+internal class PreciseSyncTimeline(
+    private val fps: Int,
+    private val backlogCooldown: BacklogCooldown = BacklogCooldown(),
+) {
     companion object {
         const val DROP = -1L
         const val FALLBACK = 0L
         const val SUBMIT_MARGIN_NS = 2_000_000L
         // Bound how far ahead the pacing thread can reserve a slot.
         private const val WINDOW_NS = 40_000_000L
+        private const val DROP_COOLDOWN_NS = 250_000_000L
 
-        fun supported(period: Long) = period in 7_500_000L..9_000_000L
+        fun supportsInput(fps: Int) = fps == 60 || fps in 120..240
+
+        fun supported(period: Long) = period in 4_100_000L..9_000_000L
 
         // Snapshots contain alternating deadline / expected presentation pairs.
-        fun periodNs(times: LongArray, now: Long): Long {
+        fun periodNs(times: LongArray, now: Long, fps: Int): Long {
             if (times.size < 4 || times.size % 2 != 0) return 0
             val period = times[3] - times[1]
-            // Only use the validated 120 Hz range. Reject stale UI callbacks and mode switches.
-            if (!supported(period) || abs(now - times[1]) >= period * 10) return 0
+            if (!supportsInput(fps) || !supported(period) || abs(now - times[1]) >= period * 10) return 0
+            // Preserve the existing 60/120 and 120/120 paths. Faster streams need
+            // one refresh per source frame, allowing 1% for fractional display rates.
+            if (fps <= 120) {
+                if (period < 7_500_000L) return 0
+            } else if (abs(period * fps - 1_000_000_000L) > 10_000_000L) return 0
             return period
         }
     }
 
+    class BacklogCooldown {
+        private var lastDrop = -DROP_COOLDOWN_NS
+
+        fun tryAcquire(now: Long): Boolean {
+            if (now - lastDrop < DROP_COOLDOWN_NS) return false
+            lastDrop = now
+            return true
+        }
+    }
+
+    // Preserve the 120 Hz budgets in refresh units. Real deadlines and the 40 ms
+    // safety ceiling remain independent of the display rate.
+    private fun budget(msAt120: Long) = msAt120 * 120_000_000L / maxOf(fps, 120)
+    private val minLead = budget(14)
+    private val sendLead = budget(18)
+    private val maxWait = budget(8)
     private val sampler = SourceSampler()
     private var plannedSlot = 0L
     private var lastSubmittedSlot = 0L
@@ -51,7 +77,18 @@ internal class PreciseSyncTimeline(private val fps: Int) {
         val index = select(times, period, checkAt, recoveryLimit)
         if (index < 0) return FALLBACK
         val slot = times[index + 1]
-        val sendAt = minOf(times[index] - 3_000_000L, slot - 18_000_000L, now + 8_000_000L)
+        // At matched rates, only give back a refresh if the preceding slot
+        // would still be usable without the reservation.
+        if (!dual && index >= 2 && slot - host > period * 7 / 2 &&
+            slot - lastSubmittedSlot < period * 3 / 2 &&
+            times[index - 1] >= now + minLead &&
+            times[index - 2] >= now + SUBMIT_MARGIN_NS &&
+            backlogCooldown.tryAcquire(now)
+        ) {
+            pendingSlot = 0L
+            return DROP
+        }
+        val sendAt = minOf(times[index] - 3_000_000L, slot - sendLead, now + maxWait)
         if (sendAt > checkAt && waitUntil(sendAt) > times[index] - SUBMIT_MARGIN_NS) {
             pendingSlot = 0L
             return FALLBACK
@@ -90,20 +127,23 @@ internal class PreciseSyncTimeline(private val fps: Int) {
             abs(regular - host) < period * 85 / 100) regular else snap(host)
         previousHost = host
 
+        // At matched rates the reservation already enforces a one-refresh stride.
+        minimum = plannedSlot + period
+        if (!dual) {
+            goal = plan
+            return 0L
+        }
+
         val delta = pts - previousPts
         previousPts = pts
-        val keep = snap(plannedSlot) + stride * period
+        val keep = snap(plannedSlot) + 2 * period
         val phase = keep - host
         val strict = capped && plannedSlot > 0L
         val continuous = plannedSlot > 0L && delta in 1L..99_999L
-        val regularPair = dual && continuous && delta in 12_000L..21_000L
+        val regularPair = continuous && delta in 12_000L..21_000L
         paired = strict || (regularPair && phase in 14_000_000L..38_000_000L)
-        minimum = if (strict) keep else plannedSlot + period
-        goal = when {
-            strict -> minimum
-            paired || (continuous && phase in 16_000_000L..36_000_000L) -> keep
-            else -> plan
-        }
+        if (strict) minimum = keep
+        goal = if (paired || (continuous && phase in 16_000_000L..36_000_000L)) keep else plan
         // Allow two source intervals (four refreshes) per step, with the usual slot tolerance.
         return if (regularPair && !capped && recovering)
             snap(lastSubmittedSlot) + 4 * period + period / 3 else 0L
@@ -117,7 +157,7 @@ internal class PreciseSyncTimeline(private val fps: Int) {
         for (i in ts.indices step 2) {
             val slot = ts[i + 1]
             val lead = if (paired && abs(slot - goal) < period / 3)
-                10_000_000L else 14_000_000L
+                10_000_000L else minLead
             if (slot <= minimum - period / 2 || slot < now + lead ||
                 slot > now + WINDOW_NS || ts[i] < now + SUBMIT_MARGIN_NS) continue
             if (slot >= goal - period / 3) {

@@ -2004,9 +2004,24 @@ class StreamSettings : ThemedAppCompatActivity() {
                     child is DisplayChoicePreference -> applyHighlightedSummary(child, valueText, disabledAccent) {
                         it.currentLabel
                     }
-                    child is ListPreference -> applyHighlightedSummary(child, valueText, disabledAccent) {
-                        val entry = it.entry?.toString()
-                        if (entry.isNullOrBlank()) "—" else entry
+                    child is ListPreference -> {
+                        val originalSummary = child.summary?.toString()?.takeIf { it.isNotBlank() }
+                        applyHighlightedSummary(
+                            child,
+                            valueText,
+                            disabledAccent,
+                            { preference ->
+                                val entry = preference.entry?.toString()
+                                if (entry.isNullOrBlank()) "—" else entry
+                            },
+                        ) { preference ->
+                            // 主机指针操作模式的第二行改为当前模式的说明，与游戏内「操作方式」共用文案。
+                            if (preference.key == PreferenceConfiguration.NATIVE_MOUSE_MODE_PRESET_PREF_STRING) {
+                                touchModeDescription(preference.value)
+                            } else {
+                                originalSummary
+                            }
+                        }
                     }
                     child is SeekBarPreference -> applyHighlightedSummary(child, valueText, disabledAccent) {
                         val display = it.formatDisplayValue(it.currentValue)
@@ -2019,6 +2034,20 @@ class StreamSettings : ThemedAppCompatActivity() {
                 }
             }
         }
+
+        /**
+         * 「主机指针操作模式」第二行说明：当前选中模式的说明。
+         * 文案与游戏内「操作方式」共用，保证两处对同一种模式的描述一致。
+         */
+        private fun touchModeDescription(value: String?): CharSequence? =
+            when (TouchModePreset.fromPreferenceValue(value)) {
+                TouchModePreset.ENHANCED -> getString(R.string.game_menu_touch_mode_enhanced_summary)
+                TouchModePreset.CLASSIC -> getString(R.string.game_menu_touch_mode_classic_summary)
+                TouchModePreset.TRACKPAD -> getString(R.string.game_menu_touch_mode_trackpad_summary)
+                TouchModePreset.NATIVE -> getString(R.string.game_menu_touch_mode_native_mouse_summary)
+                // 旧版遗留的自定义组合没有单一模式可描述，退回面板的通用说明。
+                null -> getString(R.string.summary_list_native_mouse_mode_preset)
+            }
 
         /**
          * 给 Preference 装上一个 SummaryProvider：

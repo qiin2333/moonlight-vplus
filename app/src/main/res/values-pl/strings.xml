@@ -424,4 +424,7 @@
     <string name="toast_three_finger_pan_zoom_disabled">Przesuwanie/powiększanie trzema palcami wyłączone</string>
     <string name="toast_three_finger_pan_zoom_enabled">Przesuwanie/powiększanie trzema palcami włączone</string>
     <string name="game_menu_pan_zoom_reset">Resetuj przesuwanie i powiększanie</string>
+    <string name="quick_btn_host_keyboard">Klawiatura hosta</string>
+    <string name="quick_btn_local_keyboard">Klawiatura lokalna</string>
+    <string name="float_ball_action_open_keyboard">Klawiatura ekranowa V+</string>
 </resources>
