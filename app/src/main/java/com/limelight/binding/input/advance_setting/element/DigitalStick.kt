@@ -362,11 +362,12 @@ class DigitalStick(attributesMap: Map<String, Any>,
             normalColor, pressedColor, backgroundColor, activeProgress,
             showDeadZone, knobX - cx, knobY - cy, currentMaterialTheme
         )
-        val pulseT = middlePulseProgress()
-        if (pulseT >= 0f) {
+        val plainText = currentMaterialTheme == CrownMaterialTheme.PLAIN_TEXT
+        val pulseT = if (plainText) -1f else middlePulseProgress()
+        if (!plainText && pulseT >= 0f) {
             surfaceRenderer.drawStickMiddlePulse(canvas, cx, cy, outerR, density, pressedColor, pulseT)
         }
-        if (middleHeld) {
+        if (!plainText && middleHeld) {
             surfaceRenderer.drawStickMiddleHeldRing(canvas, cx, cy, outerR, density, pressedColor)
         }
         val baseCapRadius = maxOf(radius_analog_stick, outerR * 0.27f)

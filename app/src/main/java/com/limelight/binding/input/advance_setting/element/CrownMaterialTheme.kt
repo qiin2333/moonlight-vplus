@@ -128,7 +128,7 @@ enum class CrownMaterialTheme(
 
     fun supports(elementType: Int): Boolean {
         if (this != PLAIN_TEXT) return true
-        return elementType in 0..4
+        return elementType in 0..4 || elementType in 30..33
     }
 
     fun applyColorsToContentValues(values: ContentValues) {

@@ -38,8 +38,7 @@ internal fun resolveEdgeDockedHorizontalGeometry(
     val containerInsetRight = ((containerLeftInWindow + containerWidth) -
         (rootLeftInWindow + rootWidth - safeRight)).coerceIn(0, containerWidth)
     val requested = requestedWidth.coerceIn(1, containerWidth)
-    val dockedInset = if (dockedLeft) containerInsetLeft else containerInsetRight
-    val pageWidth = (requested + dockedInset).coerceIn(1, containerWidth)
+    val pageWidth = requested
     val pageLeft = if (dockedLeft) 0 else containerWidth - pageWidth
 
     val leftOverlap = (containerInsetLeft - pageLeft).coerceIn(0, pageWidth)

@@ -361,6 +361,7 @@ class CrownSurfaceRenderer {
         knobOffsetY: Float,
         theme: CrownMaterialTheme?
     ) {
+        if (theme == CrownMaterialTheme.PLAIN_TEXT) return
         if (outerRadius <= 2f) return
         if (Color.alpha(normalColor) == 0 &&
             Color.alpha(pressedColor) == 0 &&
@@ -448,11 +449,13 @@ class CrownSurfaceRenderer {
         pressedColor: Int
     ) {
         if (baseRadius <= 2f) return
+        val alphaScale = Color.alpha(pressedColor) / 255f
+        if (alphaScale <= 0f) return
         val ringWidth = maxOf(1.6f * density, 2f)
         strokePaint.shader = null
         strokePaint.style = Paint.Style.STROKE
         strokePaint.strokeWidth = ringWidth
-        strokePaint.color = withAlpha(pressedColor, 205)
+        strokePaint.color = withAlpha(pressedColor, (205 * alphaScale).toInt())
         canvas.drawCircle(cx, cy, baseRadius + ringWidth * 1.4f, strokePaint)
     }
 
@@ -466,6 +469,8 @@ class CrownSurfaceRenderer {
         progress: Float
     ) {
         if (baseRadius <= 2f) return
+        val alphaScale = Color.alpha(pressedColor) / 255f
+        if (alphaScale <= 0f) return
         val eased = 1f - (1f - progress) * (1f - progress)
         val ringRadius = (baseRadius - (2f + 4f * eased) * density).coerceAtLeast(1f)
         strokePaint.shader = null
@@ -473,7 +478,7 @@ class CrownSurfaceRenderer {
         strokePaint.strokeWidth = maxOf(2f * density, 2.5f)
         strokePaint.color = withAlpha(
             CrownMaterialTheme.mixColor(pressedColor, 0xFFFFFFFF.toInt(), 0.35f),
-            ((1f - progress) * 235f).toInt().coerceIn(0, 235)
+            ((1f - progress) * 235f * alphaScale).toInt().coerceIn(0, 235)
         )
         canvas.drawCircle(cx, cy, ringRadius, strokePaint)
     }
@@ -516,6 +521,7 @@ class CrownSurfaceRenderer {
         pressProgress: Float,
         theme: CrownMaterialTheme?
     ) {
+        if (theme == CrownMaterialTheme.PLAIN_TEXT) return
         if (capRadius <= 2f) return
         val stroke = min(normalizeStroke(thickPx, density), capRadius * 0.15f)
         val activeColor = CrownMaterialTheme.mixColor(normalColor, pressedColor, pressProgress)
