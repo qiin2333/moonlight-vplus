@@ -433,6 +433,8 @@
     <string name="absolute_mouse_lock">로컬 마우스 캡처 개선</string>
     <string name="absolute_mouse_lock_summary">마우스로 뒤로 가기 제스처나 알림을 실수로 실행하지 않습니다. Ctrl+Alt+Shift+L 전환</string>
     <string name="absolute_mouse_lock_failed">마우스를 고정할 수 없어 시스템 포인터를 사용합니다.</string>
+    <string name="title_hardware_touchpad_axis_correction">터치패드 스와이프 방향 보정</string>
+    <string name="summary_hardware_touchpad_axis_correction">오른쪽으로 밀 때 포인터가 아래로 움직이거나, 위로 밀 때 오른쪽으로 움직이면 켜세요.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">멀티핑거 키보드 단축키</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">스트림 화면을 여러 손가락으로 동시에 탭하여 Android 화상 키보드를 표시하거나 숨깁니다. 직접 터치 및 터치패드 모드에서 모두 작동합니다.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">키보드 제스처 손가락 수</string>
