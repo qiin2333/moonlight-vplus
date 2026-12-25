@@ -34,6 +34,9 @@ class AndroidAudioRenderer(
 
     // 保存当前的静音状态
     private var isMuted = false
+    // 系统音频焦点暂时占用期间的静音状态。与用户静音分开保存。
+    @Volatile
+    private var focusMuted = false
     // 保存目标音量增益。默认 1.0f (100%)
     private var mTargetVolume = 1.0f
     // 标记是否处于暂停丢包状态
@@ -45,8 +48,12 @@ class AndroidAudioRenderer(
     private var savedSampleRate = 0
     private var savedSamplesPerFrame = 0
     private var savedChannelCount = 0
+    private var trackAudioAttributes: AudioAttributes? = null
     private var decodedStreamFramePosition = 0L
     private var trackStreamFrameOffset = 0L
+
+    override val focusAudioAttributes: AudioAttributes?
+        get() = trackAudioAttributes
 
     private fun createAudioTrack(channelConfig: Int, sampleRate: Int, bufferSize: Int, lowLatency: Boolean): AudioTrack {
         val attributesBuilder = AudioAttributes.Builder()
@@ -72,10 +79,13 @@ class AndroidAudioRenderer(
             }
         }
 
+        val attributes = attributesBuilder.build()
+        trackAudioAttributes = attributes
+
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val trackBuilder = AudioTrack.Builder()
                 .setAudioFormat(format)
-                .setAudioAttributes(attributesBuilder.build())
+                .setAudioAttributes(attributes)
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .setBufferSizeInBytes(bufferSize)
 
@@ -87,7 +97,7 @@ class AndroidAudioRenderer(
             trackBuilder.build()
         } else {
             AudioTrack(
-                attributesBuilder.build(),
+                attributes,
                 format,
                 bufferSize,
                 AudioTrack.MODE_STREAM,
@@ -101,6 +111,7 @@ class AndroidAudioRenderer(
         sampleRate: Int,
         samplesPerFrame: Int
     ): Int {
+        trackAudioAttributes = null
         // AudioTrack frame positions restart from zero whenever the track is
         // rebuilt. Keep them in the native IR stream's cumulative time origin.
         trackStreamFrameOffset = decodedStreamFramePosition
@@ -160,6 +171,7 @@ class AndroidAudioRenderer(
                 track = createAudioTrack(channelConfig, sampleRate, bufferSize, lowLatency)
                 systemAudioHaptics.attach(track!!)
                 track!!.play()
+                applyTrackVolume(track!!)
 
                 // Successfully created working AudioTrack. We're done here.
                 LimeLog.info("Audio track configuration: ${bufferSize} lowLatency=${lowLatency} spatializer=${enableSpatializer}")
@@ -299,13 +311,7 @@ class AndroidAudioRenderer(
             try {
                 currentTrack.play()
 
-                val vol = if (isMuted) 0.0f else mTargetVolume
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    currentTrack.setVolume(vol)
-                } else {
-                    @Suppress("DEPRECATION")
-                    currentTrack.setStereoVolume(vol, vol)
-                }
+                applyTrackVolume(currentTrack)
             } catch (e: Exception) {
                 LimeLog.warning("Error restoring audio state: " + e.message)
             }
@@ -388,6 +394,7 @@ class AndroidAudioRenderer(
             it.release()
         }
         track = null
+        trackAudioAttributes = null
     }
 
     private fun clearAudioPresentationClock() {
@@ -406,15 +413,33 @@ class AndroidAudioRenderer(
         val currentTrack = track ?: return
 
         try {
-            val vol = if (muted) 0.0f else mTargetVolume
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                currentTrack.setVolume(vol)
-            } else {
-                @Suppress("DEPRECATION")
-                currentTrack.setStereoVolume(vol, vol)
-            }
+            applyTrackVolume(currentTrack)
         } catch (e: Exception) {
             LimeLog.warning("Failed to set volume: " + e.message)
+        }
+    }
+
+    override fun setFocusMuted(muted: Boolean) {
+        if (focusMuted == muted) return
+        focusMuted = muted
+
+        if (isProcessingPaused) return
+        val currentTrack = track ?: return
+
+        try {
+            applyTrackVolume(currentTrack)
+        } catch (e: Exception) {
+            LimeLog.warning("Failed to apply audio focus mute: " + e.message)
+        }
+    }
+
+    private fun applyTrackVolume(currentTrack: AudioTrack) {
+        val volume = if (isMuted || focusMuted) 0.0f else mTargetVolume
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            currentTrack.setVolume(volume)
+        } else {
+            @Suppress("DEPRECATION")
+            currentTrack.setStereoVolume(volume, volume)
         }
     }
 }
