@@ -79,6 +79,15 @@ class AbsoluteTouchContext(
         this.targetView = view
     }
 
+    fun hasPendingTapPulse(): Boolean = pendingLeftButtonUp != null
+
+    /** Release a pending tap pulse now and cancel its delayed left-button-up runnable. */
+    fun flushPendingTapPulse() {
+        val runnable = pendingLeftButtonUp ?: return
+        clearPendingLeftButtonUp()
+        runnable.run()
+    }
+
     private fun pressTouchButton(button: Byte): Long {
         val token = buttonPressOwnership.press(button)
         conn.sendMouseButtonDown(button)

@@ -1067,6 +1067,14 @@
     <string name="game_menu_touch_mode_ds5_summary">分区内为 DualSense 触控板，其余区域正常多点触控。双击点击，第二下按住可长按；也可用力按压点击，拖动边缘调整大小。</string>
     <string name="game_menu_touch_mode_primary_group">主要输入模式（单选）</string>
     <string name="game_menu_touch_mode_compatible_group">辅助选项（可共存）</string>
+    <string name="game_menu_stylus_mapping_mode">触控笔模式</string>
+    <string name="game_menu_stylus_mapping_current">当前：%1$s</string>
+    <string name="stylus_mapping_mode_native">原生</string>
+    <string name="stylus_mapping_mode_native_summary">使用 Moonlight V+ 原有的触控笔行为</string>
+    <string name="stylus_mapping_mode_mouse">鼠标</string>
+    <string name="stylus_mapping_mode_mouse_summary">悬停控制光标，单击左键，拖动，长按右键</string>
+    <string name="stylus_mapping_mode_touch">触控</string>
+    <string name="stylus_mapping_mode_touch_summary">将触控笔当作手指直接在主机屏幕上触控</string>
     <string name="game_menu_touch_pointer_speed">指针区速度</string>
     <string name="game_menu_touch_pointer_speed_value">%1$d%%</string>
     <string name="game_menu_touch_pointer_pixels_value">%1$d 像素</string>
