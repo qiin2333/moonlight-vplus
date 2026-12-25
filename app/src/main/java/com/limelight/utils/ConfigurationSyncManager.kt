@@ -3412,6 +3412,7 @@ class ConfigurationSyncManager(private val context: Context) {
             "checkbox_only_show_L3R3",
             "checkbox_optimize_hardware_touchpad",
             "list_osc_layout",
+            "list_osc_settings_style",
             "checkbox_reduce_refresh_rate",
             "checkbox_reverse_resolution",
             "checkbox_resume_stream",

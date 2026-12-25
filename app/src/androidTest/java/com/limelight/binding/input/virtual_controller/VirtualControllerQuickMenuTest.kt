@@ -52,7 +52,7 @@ class VirtualControllerQuickMenuTest {
     private var savedPreferences: Map<String, *> = emptyMap<String, Any>()
     private var savedProfiles: Map<String, *> = emptyMap<String, Any>()
     private var savedButtonPreferences: Map<String, *> = emptyMap<String, Any>()
-    private val keys = listOf("list_osc_layout", "checkbox_only_show_L3R3", "checkbox_half_height_osc_portrait",
+    private val keys = listOf("list_osc_layout", "list_osc_settings_style", "checkbox_only_show_L3R3", "checkbox_half_height_osc_portrait",
         "seekbar_osc_opacity")
 
     @Before fun setup() {
@@ -65,6 +65,7 @@ class VirtualControllerQuickMenuTest {
             savedPreferences = preferences.all.filterKeys { it in keys }
             savedProfiles = profiles.all
             preferences.edit().putString("list_osc_layout", "xbox")
+                .remove("list_osc_settings_style")
                 .putBoolean("checkbox_only_show_L3R3", false).putBoolean("checkbox_half_height_osc_portrait", true)
                 .putInt("seekbar_osc_opacity", 40).commit()
             profiles.edit().clear().commit()
@@ -320,7 +321,7 @@ class VirtualControllerQuickMenuTest {
         compose.onNodeWithText("Xbox").assertIsFocused()
         key(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.ACTION_UP)
         compose.onNodeWithText("Xbox").assertExists()
-        repeat(9) { key(KeyEvent.KEYCODE_DPAD_DOWN) }
+        repeat(12) { key(KeyEvent.KEYCODE_DPAD_DOWN) }
         val label = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.osc_allow_drag_settings_button)
         compose.onNodeWithText(label).assertIsFocused()
         key(KeyEvent.KEYCODE_BUTTON_A)
@@ -371,10 +372,10 @@ class VirtualControllerQuickMenuTest {
     @Test fun menuSwitchesImmediatelyAndPersistsSelection() {
         activityRule.scenario.onActivity {
             val button = frame.children.filterIsInstance<ImageButton>().single()
-            assertEquals(button.width / 8, button.paddingLeft)
-            assertEquals(button.width / 8, button.paddingRight)
+            assertTrue(button.paddingLeft >= button.width / 6)
+            assertEquals(button.paddingLeft, button.paddingRight)
             assertEquals(0.4f, button.alpha, 0f)
-            assertNotNull(button.background)
+            assertNull(button.background)
         }
         openMenu()
         compose.onNodeWithText("DualSense (DS)").performScrollTo().performClick()
@@ -413,17 +414,46 @@ class VirtualControllerQuickMenuTest {
                                 minOf(guideSize, frame.width, frame.height), button.width)
                         }
                     }
-                    assertTrue(button.left >= 0)
-                    assertTrue(button.top >= 0)
-                    assertTrue(button.right <= frame.width)
-                    assertTrue(button.bottom <= frame.height)
-                    val buttonBounds = Rect(button.left, button.top, button.right, button.bottom)
+                    // Placement uses View.x/y, so layout bounds alone omit the translation.
+                    val buttonBounds = Rect().also(button::getHitRect)
+                    assertTrue(Rect(0, 0, frame.width, frame.height).contains(buttonBounds))
                     controller.elements.forEach { element ->
-                        assertFalse("Configure button must not block element ${element.elementId} in $preset",
-                            Rect.intersects(buttonBounds, Rect(element.left, element.top, element.right, element.bottom)))
+                        val bounds = Rect().also(element::getHitRect)
+                        assertFalse("Configure $buttonBounds overlaps ${element.elementId} $bounds in $preset at ${width}x$height",
+                            Rect.intersects(buttonBounds, bounds))
                     }
                 }
             }
+        }
+    }
+
+    @Test fun entryStylesSharePreferencesAndPreserveTheTouchTarget() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        var size = 0
+        activityRule.scenario.onActivity {
+            size = frame.children.filterIsInstance<ImageButton>().single().width
+        }
+        for ((label, style) in listOf(R.string.osc_settings_bar to "bar",
+            R.string.osc_settings_gear to "gear", R.string.osc_settings_adaptive to "adaptive")) {
+            openMenu()
+            compose.onNodeWithText(context.getString(label)).performScrollTo().performClick()
+            idle()
+            activityRule.scenario.onActivity {
+                assertEquals(style, preferences.getString("list_osc_settings_style", null))
+                val button = frame.children.filterIsInstance<ImageButton>().single()
+                assertEquals(size, button.width)
+                controller.onControlTouched()
+            }
+            Thread.sleep(500)
+            activityRule.scenario.onActivity {
+                val button = frame.children.filterIsInstance<ImageButton>().single()
+                if (style == "gear") assertEquals(180, button.imageAlpha)
+                else assertTrue(button.imageAlpha < 180)
+            }
+        }
+        activityRule.scenario.onActivity {
+            controller.startEditing(VirtualController.ControllerMode.MoveButtons)
+            assertEquals(255, frame.children.filterIsInstance<ImageButton>().single().imageAlpha)
         }
     }
 
@@ -471,13 +501,14 @@ class VirtualControllerQuickMenuTest {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         compose.onNodeWithText(context.getString(R.string.osc_action_move)).performScrollTo().performClick()
         idle()
-        var savedX = 0
+        var savedRightOffset = 0f
         activityRule.scenario.onActivity {
             assertEquals(VirtualController.ControllerMode.MoveButtons, controller.controllerMode)
             val element = controller.elements.first { it.elementId == 6 }
             val params = element.layoutParams as FrameLayout.LayoutParams
             params.leftMargin -= (2 * controller.profileScale).toInt()
-            savedX = params.leftMargin
+            // The dialog can hide system bars and resize the host. Profiles anchor A to the right.
+            savedRightOffset = (controller.profileWidth - params.leftMargin) / controller.profileScale
             element.requestLayout()
             controller.controllerInputContext.leftStickX = 123
         }
@@ -494,7 +525,8 @@ class VirtualControllerQuickMenuTest {
         idle()
         activityRule.scenario.onActivity {
             val restored = controller.elements.first { it.elementId == 6 }.layoutParams as FrameLayout.LayoutParams
-            assertTrue(kotlin.math.abs(savedX - restored.leftMargin) <= controller.profileScale)
+            val expectedX = controller.profileWidth - savedRightOffset * controller.profileScale
+            assertEquals(expectedX, restored.leftMargin.toFloat(), 1f)
         }
     }
 }

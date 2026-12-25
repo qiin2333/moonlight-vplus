@@ -71,7 +71,10 @@ abstract class VirtualControllerElement(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_DOWN) pointerId = event.getPointerId(0)
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            pointerId = event.getPointerId(0)
+            virtualController.onControlTouched()
+        }
         if (event.actionMasked == MotionEvent.ACTION_CANCEL) {
             releaseTouch()
             return true

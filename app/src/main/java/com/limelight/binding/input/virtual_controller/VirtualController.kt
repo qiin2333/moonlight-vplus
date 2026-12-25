@@ -3,10 +3,6 @@ package com.limelight.binding.input.virtual_controller
 
 import android.app.Activity
 import android.content.Context
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.InsetDrawable
-import android.graphics.drawable.StateListDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -16,8 +12,6 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
-import android.widget.ImageButton
-import android.widget.ImageView
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.core.view.OneShotPreDrawListener
@@ -48,7 +42,10 @@ class VirtualController(
     private val frameLayout = requireNotNull(layout)
     val handler = Handler(Looper.getMainLooper())
     var controllerMode = ControllerMode.Active
-        private set
+        private set(value) {
+            field = value
+            buttonConfigure.setEditing(value != ControllerMode.Active)
+        }
     var controllerInputContext = ControllerInputContext()
         private set
     var layoutStyle = VirtualControllerLayout.XBOX
@@ -89,25 +86,7 @@ class VirtualController(
     private val delayedRetransmit = Runnable { sendControllerInputContextInternal() }
     private var optionsDialog: VirtualControllerOptionsDialog? = null
     private val defaultPreferences = PreferenceManager.getDefaultSharedPreferences(context)
-    private val buttonConfigure = ImageButton(context).apply {
-        isFocusable = false
-        contentDescription = context.getString(R.string.osc_quick_menu)
-        val density = resources.displayMetrics.density
-        fun surface(color: Int) = GradientDrawable().apply {
-            setColor(color)
-            cornerRadius = 10 * density
-            setStroke(density.toInt().coerceAtLeast(1), 0xCCE1E6ED.toInt())
-        }
-        background = InsetDrawable(StateListDrawable().apply {
-            addState(intArrayOf(android.R.attr.state_pressed), surface(0xF03F5C80.toInt()))
-            addState(intArrayOf(), surface(0xD91A2330.toInt()))
-        }, (6 * density).toInt())
-        setImageResource(R.drawable.phc_settings)
-        setColorFilter(Color.WHITE)
-        scaleType = ImageView.ScaleType.FIT_CENTER
-        // The backplate keeps the gear readable over both bright and dark game scenes.
-        val padding = (12 * density).toInt()
-        setPadding(padding, padding, padding, padding)
+    private val buttonConfigure = OscSettingsButton(context).apply {
         setOnClickListener { showOptions() }
     }
     private val settingsButtonStore = OscSettingsButtonStore(context)
@@ -117,6 +96,12 @@ class VirtualController(
         settingsButtonStore,
         ::defaultSettingsButtonPosition
     )
+
+    private var settingsStyle: String
+        get() = defaultPreferences.getString("list_osc_settings_style", "adaptive") ?: "adaptive"
+        set(value) { defaultPreferences.edit().putString("list_osc_settings_style", value).apply() }
+
+    internal fun onControlTouched() = buttonConfigure.fadeForPlay()
 
     private fun showOptions() {
         if (optionsDialog?.isShowing == true) return
@@ -149,6 +134,12 @@ class VirtualController(
         actions += AppActionSheet.Action(101, context.getString(R.string.osc_action_resize))
         if (controllerMode != ControllerMode.Active) {
             actions += AppActionSheet.Action(102, context.getString(R.string.osc_action_done))
+        }
+        val styles = context.resources.getStringArray(R.array.osc_settings_style_values)
+        val currentStyle = styles.indexOf(settingsStyle).coerceAtLeast(0)
+        val firstStyle = VirtualControllerOptionsDialog.ACTION_STYLE_BASE
+        context.resources.getStringArray(R.array.osc_settings_style_names).forEachIndexed { index, title ->
+            actions += AppActionSheet.Action(firstStyle + index, title, checked = index == currentStyle)
         }
         actions += AppActionSheet.Action(VirtualControllerOptionsDialog.ACTION_DRAG,
             context.getString(R.string.osc_allow_drag_settings_button),
@@ -194,6 +185,10 @@ class VirtualController(
             onAction = { id ->
                 when (id) {
                     in VirtualControllerLayout.entries.indices -> switchLayout(VirtualControllerLayout.entries[id])
+                    in firstStyle until firstStyle + styles.size -> {
+                        settingsStyle = styles[id - firstStyle]
+                        refreshSettingsButtonLayout()
+                    }
                     100 -> startEditing(ControllerMode.MoveButtons)
                     101 -> startEditing(ControllerMode.ResizeButtons)
                     102 -> finishEditing()
@@ -276,12 +271,14 @@ class VirtualController(
         hidden = true
         elements.forEach { it.visibility = View.INVISIBLE }
         buttonConfigure.visibility = View.INVISIBLE
+        buttonConfigure.suspendEffects()
     }
 
     fun show() {
         hidden = false
         elements.forEach { it.visibility = View.VISIBLE }
         buttonConfigure.visibility = View.VISIBLE
+        buttonConfigure.reveal()
     }
 
     /** Replaces the stream-scoped input sink after an automatic reconnect. */
@@ -304,6 +301,7 @@ class VirtualController(
         releaseInputs()
         elements.forEach { frameLayout.removeView(it) }
         elements.clear()
+        buttonConfigure.suspendEffects()
         frameLayout.removeView(buttonConfigure)
     }
 
@@ -354,14 +352,10 @@ class VirtualController(
             (48 * density).toInt(),
             (frameLayout.height * 0.06f).toInt().coerceAtLeast(1)
         )
-        val size = (baseSize * settingsButtonStore.sizeScale).toInt()
+        val sizeScale = settingsButtonStore.sizeScale
+        val size = (baseSize * sizeScale).toInt()
             .coerceIn(1, minOf(frameLayout.width, frameLayout.height))
         val edgeMargin = minOf((8 * density).toInt(), size / 4)
-        val inset = size / 8
-        (buttonConfigure.background as? InsetDrawable)?.let { currentBackground ->
-            buttonConfigure.background = InsetDrawable(currentBackground.drawable, inset)
-        }
-        buttonConfigure.setPadding(inset, inset, inset, inset)
         val horizontalGravity = if (frameLayout.layoutDirection == View.LAYOUT_DIRECTION_RTL) Gravity.END else Gravity.START
         val params = FrameLayout.LayoutParams(size, size, Gravity.TOP or horizontalGravity).apply {
             leftMargin = edgeMargin.coerceAtMost(frameLayout.width - size)
@@ -370,6 +364,7 @@ class VirtualController(
         if (buttonConfigure.parent == frameLayout) frameLayout.updateViewLayout(buttonConfigure, params)
         else frameLayout.addView(buttonConfigure, params)
         buttonConfigure.visibility = if (hidden) View.INVISIBLE else View.VISIBLE
+        buttonConfigure.configure(settingsStyle, size, sizeScale)
         settingsButtonPosition.requestPlacement()
     }
 
@@ -406,6 +401,7 @@ class VirtualController(
         if (controllerMode != ControllerMode.Active) finishEditing()
         optionsDialog?.dismiss()
         settingsButtonPosition.dispose()
+        buttonConfigure.suspendEffects()
         pendingLayoutRefresh?.removeListener()
         pendingLayoutRefresh = null
         releaseInputs()

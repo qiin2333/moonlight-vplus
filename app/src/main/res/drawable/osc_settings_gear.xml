@@ -1,0 +1,8 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="#38000000" />
+        </shape>
+    </item>
+    <item android:drawable="@drawable/phc_settings" />
+</layer-list>

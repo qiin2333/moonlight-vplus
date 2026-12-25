@@ -3,4 +3,8 @@
     <string name="osc_allow_drag_settings_button">允许拖动设置按钮</string>
     <string name="osc_reset_settings_button_position">恢复设置按钮初始位置</string>
     <string name="osc_settings_button_size">设置按钮大小</string>
+    <string name="osc_settings_style">设置入口样式</string>
+    <string name="osc_settings_adaptive">自适应淡化</string>
+    <string name="osc_settings_gear">常驻齿轮</string>
+    <string name="osc_settings_bar">极简横条</string>
 </resources>
