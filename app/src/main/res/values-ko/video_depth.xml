@@ -1,0 +1,5 @@
+<resources>
+    <string name="title_enable_10bit">10비트 비디오 인코딩 사용</string>
+    <string name="summary_enable_10bit">HEVC 또는 AV1 사용 시 SDR 영상의 그라데이션에 생기는 색 띠를 줄입니다. 호스트와 디코더가 모두 지원해야 합니다. HDR에서는 10비트가 자동으로 적용됩니다.</string>
+    <string name="sdr10_fallback">10비트 SDR을 사용할 수 없어 8비트 SDR을 사용합니다.</string>
+</resources>
