@@ -17,6 +17,7 @@ import com.limelight.nvstream.http.NvApp
 import com.limelight.nvstream.http.NvHTTP
 import com.limelight.nvstream.http.PairingManager
 import com.limelight.nvstream.wol.WakeOnLanSender
+import com.limelight.nvstream.wol.WolMacStore
 import com.limelight.utils.CacheHelper
 import com.limelight.utils.HostCacheKey
 import com.limelight.utils.Dialog
@@ -102,14 +103,15 @@ class ShortcutTrampoline : ThemedActivity() {
 
     private fun handleDetails(details: ComputerDetails) {
         if (handlingLaunch) return
-        if (details.state == ComputerDetails.State.OFFLINE && details.macAddress != null && --wakeHostTries >= 0) {
+        val mac = if (details.state == ComputerDetails.State.OFFLINE) WolMacStore.resolve(this, details) else null
+        if (mac != null && --wakeHostTries >= 0) {
             val comp = computer ?: return
             // WoL 必须在 IO 线程发送 UDP，handleDetails 由 uiScope (Main) collect 调用，
             // 直接调 sendWolPacket 会触发 NetworkOnMainThreadException。
             uiScope.launch {
                 try {
                     withContext(Dispatchers.IO) {
-                        WakeOnLanSender.sendWolPacket(comp)
+                        WakeOnLanSender.sendWolPacket(comp, mac)
                     }
                     managerBinder?.invalidateStateForComputer(comp.uuid!!)
                 } catch (e: IOException) {
