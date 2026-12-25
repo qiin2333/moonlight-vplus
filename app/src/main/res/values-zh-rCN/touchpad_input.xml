@@ -2,4 +2,5 @@
 <resources>
     <string name="game_menu_touchpad_sensitivity">触控板灵敏度</string>
     <string name="game_menu_touchpad_scroll_speed">双指滚动速度</string>
+    <string name="game_menu_touchpad_motion_smoothing">触控板移动平滑（0 为关闭）</string>
 </resources>
