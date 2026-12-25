@@ -15,8 +15,8 @@ jobs:
     env:
       AUDIO_HAPTICS_SDK_REF: b3f97c3bb7500ea7b1985aea568e5c7b40308d3b
       AUDIO_HAPTICS_SDK_DIR: ${{ github.workspace }}/.deps/moonlight-audio-haptics
-      VERSION_NAME: 12.18.19-rc.4-hisense.1
-      VERSION_CODE: '121531028'
+      VERSION_NAME: 12.19.0-hisense.1
+      VERSION_CODE: '121531030'
     steps:
       - uses: actions/checkout@v5
         with:

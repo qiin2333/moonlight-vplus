@@ -108,6 +108,8 @@ class MediaCodecDecoderRenderer(
     private var videoDecoder: MediaCodec? = null
     @Volatile
     private var dolbyVisionRoutingActive = false
+    @Volatile
+    private var dolbyVisionInputTrimActive = false
     private val loggedVendorParamsKeys = HashSet<String>()
     private var rendererThread: Thread? = null
     private var needsSpsBitstreamFixup = false
@@ -241,6 +243,8 @@ class MediaCodecDecoderRenderer(
     // Workers keep their generation across blocking calls. Extreme Resume starts a new
     // generation, so a retired worker cannot consume or cache its input buffers.
     private class CodecGeneration {
+        // Retired pacing workers keep writing to their own generation after Extreme Resume.
+        @Volatile var intervals = FrameIntervalTracker()
         val recoveryType = AtomicInteger(CR_RECOVERY_TYPE_NONE)
         val availableInputBuffers = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             ArrayBlockingQueue<Int>(ASYNC_INPUT_BUFFER_QUEUE_CAPACITY)
@@ -270,7 +274,6 @@ class MediaCodecDecoderRenderer(
     private val activeWindowVideoStats = VideoStats()
     private val lastWindowVideoStats = VideoStats()
     private val globalVideoStats = VideoStats()
-    private val frameIntervalTracker = FrameIntervalTracker(600)
 
     private var lastTimestampUs: Long = 0
     private var lastFrameNumber = 0
@@ -670,9 +673,13 @@ class MediaCodecDecoderRenderer(
 
     private fun newFramePacingController(recovery: CodecGeneration) =
         FramePacingController(object : FramePacingController.Callbacks {
-            override fun onFrameRendered() {
+            override fun onFrameRendered(targetNs: Long) {
                 activeWindowVideoStats.totalFramesRendered++
-                frameIntervalTracker.recordFrame()
+                if (targetNs > 0L) {
+                    recovery.intervals.recordTarget(targetNs)
+                } else {
+                    recovery.intervals.recordFrame()
+                }
             }
 
             override fun onDecoderException(e: IllegalStateException): Boolean {
@@ -996,7 +1003,7 @@ class MediaCodecDecoderRenderer(
                 if (useFullRange) MediaFormat.COLOR_RANGE_FULL else MediaFormat.COLOR_RANGE_LIMITED
             )
 
-            if ((getActiveVideoFormat() and MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0) {
+            if (requestedHdr && (getActiveVideoFormat() and MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0) {
                 // HDR 10-bit: set BT.2020 color standard and transfer function.
                 // Many decoders fail to auto-detect from VUI/SEI, causing dark/crushed colors.
                 videoFormat.setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT2020)
@@ -1052,12 +1059,13 @@ class MediaCodecDecoderRenderer(
             mimeType = mimeType,
             decoderInfo = selectedDecoderInfo,
             isTenBit = (getActiveVideoFormat() and MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0,
-            isPqHdr = HdrModePolicy.isPqMode(prefs.hdrMode),
+            isPqHdr = requestedHdr && HdrModePolicy.isPqMode(prefs.hdrMode),
             hdr10PlusEligible = activeHdr10PlusEligible,
         )
     }
 
     private fun configureAndStartDecoder(format: MediaFormat) {
+        setupAsyncCallback()
         hdr10PlusOutputObserver.restartCodecConfiguration()
         stableOutputFormatTracker.reset()
 
@@ -1093,7 +1101,7 @@ class MediaCodecDecoderRenderer(
 
                 hdrStaticInfo.rewind()
                 format.setByteBuffer(MediaFormat.KEY_HDR_STATIC_INFO, hdrStaticInfo)
-            } else if ((getActiveVideoFormat() and MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0) {
+            } else if (requestedHdr && (getActiveVideoFormat() and MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0) {
                 // HLG streams from Sunshine typically have no SMPTE 2086 static metadata.
                 // Without metadata, the display pipeline doesn't know the content's target
                 // luminance range, causing conservative tone mapping that makes HDR look dark.
@@ -1167,7 +1175,7 @@ class MediaCodecDecoderRenderer(
         // Set DataSpace on the output Surface for HDR content.
         // Equivalent to HarmonyOS OH_NativeWindow_SetColorSpace().
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
-            (getActiveVideoFormat() and MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0
+            requestedHdr && (getActiveVideoFormat() and MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0
         ) {
             hdrDataSpace = ColorRangePolicy.hdrDataSpace(
                 prefs.hdrMode,
@@ -1192,8 +1200,11 @@ class MediaCodecDecoderRenderer(
 
         videoDecoder!!.setVideoScalingMode(MediaCodec.VIDEO_SCALING_MODE_SCALE_TO_FIT)
 
-        // Start the decoder
+        // stop/reset can reuse the codec. Give each configuration its own callback window.
+        val intervals = FrameIntervalTracker()
+        codecGeneration.intervals = intervals
         videoDecoder!!.start()
+        setupFrameRenderedListener(intervals)
         hdr10PlusOutputObserver.onCodecStarted()
         if (framegenOutputSwitchPending && framegenOutputSwitchReady.get()) {
             requestFramegenOutputSurfaceSwitch("decoder started after framegen prewarm")
@@ -1363,18 +1374,17 @@ class MediaCodecDecoderRenderer(
     ): Boolean {
         var configured = false
         dolbyVisionRoutingActive = false
+        dolbyVisionInputTrimActive = false
         val mimeType = format.getString(MediaFormat.KEY_MIME)
         try {
             val codec = MediaCodec.createByCodecName(selectedDecoderInfo.name)
             videoDecoder = codec
             onCodecCreated?.invoke(codec)
 
-            // Async callback must be set before configure()
-            setupAsyncCallback()
-
             configureAndStartDecoder(format)
+            dolbyVisionInputTrimActive = isDolbyVisionMime(mimeType)
             dolbyVisionRoutingActive =
-                isDolbyVisionMime(mimeType) &&
+                dolbyVisionInputTrimActive &&
                     format.containsKey(DV_COLOR_MODE_KEY) &&
                     format.getInteger(DV_COLOR_MODE_KEY) == 1
             LimeLog.info(
@@ -1550,6 +1560,7 @@ class MediaCodecDecoderRenderer(
         val mimeType: String
         val selectedDecoderInfo: MediaCodecInfo
         dolbyVisionRoutingActive = false
+        dolbyVisionInputTrimActive = false
 
         if ((videoFormat and MoonBridge.VIDEO_FORMAT_MASK_H264) != 0) {
             mimeType = "video/avc"
@@ -1749,8 +1760,15 @@ class MediaCodecDecoderRenderer(
         // Disabled: Many vendor HEVC/HDR decoders have LinearBlock bugs causing crashes
         linearBlockEnabled = false
 
+        return 0
+    }
+
+    private fun setupFrameRenderedListener(intervals: FrameIntervalTracker) {
         if (USE_FRAME_RENDER_TIME && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             videoDecoder!!.setOnFrameRenderedListener({ codec, presentationTimeUs, renderTimeNanos ->
+                if (codec === videoDecoder && framePacingController.isHostCadencePreciseSyncActive()) {
+                    intervals.recordRendered(renderTimeNanos)
+                }
                 resolutionFramePresented(codec, presentationTimeUs)
                 // 首帧实际显示到 surface 的时刻（最准的"画面已上屏"时机）
                 if (!firstFrameDelivered) {
@@ -1774,8 +1792,6 @@ class MediaCodecDecoderRenderer(
                 }
             }, null)
         }
-
-        return 0
     }
 
     override fun setup(format: Int, width: Int, height: Int, redrawRate: Int): Int {
@@ -1806,6 +1822,9 @@ class MediaCodecDecoderRenderer(
             LimeLog.info("PyroWave decoder initialized for ${width}x$height gpu=${pyrowaveDecoder.isGpu}")
             return 0
         }
+
+        val negotiatedBitDepth = if ((format and MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0) 10 else 8
+        LimeLog.info("Decoder setup: videoFormat=0x${format.toString(16)} negotiatedBitDepth=$negotiatedBitDepth")
 
         // Async codec mode (API 30+)
         this.asyncModeEnabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
@@ -1908,7 +1927,6 @@ class MediaCodecDecoderRenderer(
                         LimeLog.warning("Trying to restart decoder after CodecException")
                         try {
                             videoDecoder!!.stop()
-                            setupAsyncCallback() // Re-set callback after stop() for reliable async mode
                             configureAndStartDecoder(configuredFormat!!)
                             recoveryType.set(CR_RECOVERY_TYPE_NONE)
                         } catch (e: IllegalArgumentException) {
@@ -1932,7 +1950,6 @@ class MediaCodecDecoderRenderer(
                         LimeLog.warning("Trying to reset decoder after CodecException")
                         try {
                             videoDecoder!!.reset()
-                            setupAsyncCallback() // reset() clears callback, must re-set before configure
                             configureAndStartDecoder(configuredFormat!!)
                             recoveryType.set(CR_RECOVERY_TYPE_NONE)
                         } catch (e: IllegalArgumentException) {
@@ -2127,7 +2144,7 @@ class MediaCodecDecoderRenderer(
                     codec.releaseOutputBuffer(bufferIndex, System.nanoTime())
                 }
                 activeWindowVideoStats.totalFramesRendered++
-                frameIntervalTracker.recordFrame()
+                recovery.intervals.recordFrame()
                 // 兜底首帧通知（API < 23 没有 OnFrameRenderedListener，buffered 模式也走这里之外的路径）
                 // 这里 release 已发出，SurfaceFlinger 会在下一次 vsync 合成；UI 层 dismiss 时再延一帧能避开缝隙。
                 if (!firstFrameDelivered) {
@@ -2270,7 +2287,7 @@ class MediaCodecDecoderRenderer(
                                 }
 
                                 activeWindowVideoStats.totalFramesRendered++
-                                frameIntervalTracker.recordFrame()
+                                recovery.intervals.recordFrame()
                             } else {
                                 // Buffered modes: deliver to frame pacing controller
                                 recordResolutionOutput(codec, lastIndex, presentationTimeUs)
@@ -2475,6 +2492,7 @@ class MediaCodecDecoderRenderer(
         destroyPyrowaveDecoder()
         currentHdrMetadata = null
         dolbyVisionRoutingActive = false
+        dolbyVisionInputTrimActive = false
         if (videoDecoder != null) {
             try {
                 videoDecoder!!.release()
@@ -2699,7 +2717,7 @@ class MediaCodecDecoderRenderer(
         performanceInfo.pyrowaveTimingFrames = pyrowaveTimingFrames
         performanceInfo.renderingLatencyMs = maxOf(0f, aveTotalProcessingTimeMs - decoderTimeMs)
         performanceInfo.totalTimeMs = aveTotalProcessingTimeMs
-        performanceInfo.onePercentLowFps = frameIntervalTracker.getOnePercentLowFps()
+        performanceInfo.onePercentLowFps = codecGeneration.intervals.getOnePercentLowFps()
 
         perfListener.onPerfUpdateV(performanceInfo)
         perfListener.onPerfUpdateWG(performanceInfo)
@@ -2724,20 +2742,33 @@ class MediaCodecDecoderRenderer(
             // Record the enqueue time for this timestamp
             recordQueuedTimestamp(timestampUs, codecFlags, hostPresentationTimeUs, hasSenderTimestamp)
 
+            val inputBuffer = recovery.nextInputBuffer!!
+            val origSize = inputBuffer.position()
+            val submitSize = if (dolbyVisionInputTrimActive) {
+                DolbyVisionRpuTrimmer.trimmedLength(
+                    inputBuffer,
+                    offset = 0,
+                    length = origSize,
+                    isCodecConfig = (codecFlags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0,
+                )
+            } else {
+                origSize
+            }
+
             if (linearBlockEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 // Modern QueueRequest API with LinearBlock for potential copy-free path
                 try {
-                    val dataSize = recovery.nextInputBuffer!!.position()
                     val block = MediaCodec.LinearBlock.obtain(
-                        Math.max(dataSize, 4096), codecNameArray!!
+                        Math.max(submitSize, 4096), codecNameArray!!
                     )!!
                     try {
                         val mapped = block.map()
-                        recovery.nextInputBuffer!!.flip()
-                        mapped.put(recovery.nextInputBuffer!!)
+                        inputBuffer.flip()
+                        inputBuffer.limit(submitSize)
+                        mapped.put(inputBuffer)
 
                         decoder.getQueueRequest(recovery.nextInputBufferIndex)
-                            .setLinearBlock(block, 0, dataSize)
+                            .setLinearBlock(block, 0, submitSize)
                             .setPresentationTimeUs(timestampUs)
                             .setFlags(codecFlags)
                             .queue()
@@ -2748,16 +2779,17 @@ class MediaCodecDecoderRenderer(
                     // Fall back to standard path on any failure
                     LimeLog.warning("LinearBlock failed, falling back: " + e.message)
                     linearBlockEnabled = false
-                    recovery.nextInputBuffer!!.flip()
+                    inputBuffer.limit(submitSize)
+                    inputBuffer.position(0)
                     decoder.queueInputBuffer(
                         recovery.nextInputBufferIndex,
-                        0, recovery.nextInputBuffer!!.limit(), timestampUs, codecFlags
+                        0, submitSize, timestampUs, codecFlags
                     )
                 }
             } else {
                 decoder.queueInputBuffer(
                     recovery.nextInputBufferIndex,
-                    0, recovery.nextInputBuffer!!.position(),
+                    0, submitSize,
                     timestampUs, codecFlags
                 )
             }
@@ -2949,7 +2981,7 @@ class MediaCodecDecoderRenderer(
                 activeWindowVideoStats.pyrowavePresentTimeUs += pyrowaveTimings.presentTimeUs
                 activeWindowVideoStats.pyrowaveTimingFrames++
             }
-            frameIntervalTracker.recordFrame()
+            recovery.intervals.recordFrame()
             val decodeTimeMs = (SystemClock.elapsedRealtimeNanos() - decodeStartNs) / 1_000_000L
             activeWindowVideoStats.decoderTimeMs += decodeTimeMs
             activeWindowVideoStats.totalTimeMs += decodeTimeMs
@@ -3054,6 +3086,10 @@ class MediaCodecDecoderRenderer(
             performanceInfo.initialWidth = initialWidth
             performanceInfo.initialHeight = initialHeight
             performanceInfo.decoder = decoder
+            performanceInfo.sdr10ColorSpace = if (!requestedHdr &&
+                (videoFormat and MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0) {
+                ColorRangePolicy.colorSpaceName(getPreferredColorSpace())
+            } else null
             performanceInfo.totalFps = fps.totalFps
             performanceInfo.receivedFps = fps.receivedFps
             performanceInfo.renderedFps = fps.renderedFps
@@ -3066,7 +3102,7 @@ class MediaCodecDecoderRenderer(
                 hdrEnabled = hdr10PlusRuntime.streamState == HdrStreamState.ENABLED,
                 hdrStateKnown = hdr10PlusRuntime.streamState != HdrStreamState.UNKNOWN,
                 isTenBitStream = (videoFormat and MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0,
-                isPqHdr = HdrModePolicy.isPqMode(prefs.hdrMode),
+                isPqHdr = requestedHdr && HdrModePolicy.isPqMode(prefs.hdrMode),
                 // An 8.4 selection whose negotiation fell through still rides
                 // an HLG base layer — classify it as HLG, never SDR.
                 isHlg = prefs.hdrMode == MoonBridge.HDR_MODE_HLG ||
@@ -3084,7 +3120,7 @@ class MediaCodecDecoderRenderer(
             performanceInfo.decodeTimeMs = decodeTimeMs
             performanceInfo.renderingLatencyMs = avePureRenderingLatencyMs
             performanceInfo.totalTimeMs = aveTotalProcessingTimeMs
-            performanceInfo.onePercentLowFps = frameIntervalTracker.getOnePercentLowFps()
+            performanceInfo.onePercentLowFps = codecGeneration.intervals.getOnePercentLowFps()
 
             perfListener.onPerfUpdateV(performanceInfo)
             perfListener.onPerfUpdateWG(performanceInfo)

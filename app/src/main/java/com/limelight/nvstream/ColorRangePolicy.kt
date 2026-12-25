@@ -8,6 +8,13 @@ import com.limelight.nvstream.jni.MoonBridge
  * HLG and PQ both follow the user's explicit full-range preference.
  */
 internal object ColorRangePolicy {
+    fun colorSpaceName(colorSpace: Int): String = when (colorSpace) {
+        MoonBridge.COLORSPACE_REC_601 -> "BT.601"
+        MoonBridge.COLORSPACE_REC_709 -> "BT.709"
+        MoonBridge.COLORSPACE_REC_2020 -> "BT.2020"
+        else -> "unknown"
+    }
+
     fun fromPreference(fullRange: Boolean): Int =
         if (fullRange) MoonBridge.COLOR_RANGE_FULL else MoonBridge.COLOR_RANGE_LIMITED
 

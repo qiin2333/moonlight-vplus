@@ -1,5 +1,7 @@
 package com.limelight.nvstream.av.audio
 
+import android.media.AudioAttributes
+
 import com.limelight.nvstream.jni.MoonBridge
 
 interface AudioRenderer {
@@ -15,6 +17,22 @@ interface AudioRenderer {
     fun start()
     fun stop()
     fun playDecodedAudio(audioData: ShortArray)
+
+    /**
+     * Mutes audio while the app temporarily loses Android audio focus.
+     *
+     * This is kept separate from the user's mute setting so restoring focus
+     * cannot accidentally unmute audio that the user muted themselves.
+     */
+    fun setFocusMuted(muted: Boolean) {}
+
+    /**
+     * Audio attributes used by the renderer's actual output track. The audio
+     * focus controller uses these when requesting focus. Renderers that have
+     * not been set up yet may return null.
+     */
+    val focusAudioAttributes: AudioAttributes?
+        get() = null
 
     /**
      * Delivers raw encoded audio frames (AC3 / E-AC3) when [codec][setup] is

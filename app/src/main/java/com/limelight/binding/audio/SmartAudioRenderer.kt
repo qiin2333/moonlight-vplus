@@ -11,8 +11,7 @@ import com.limelight.nvstream.jni.MoonBridge
  * and [Ac3PassthroughRenderer] (AC3 / E-AC3 bit-perfect) based on the
  * negotiated codec reported by the native layer in [setup].
  *
- * The non-chosen child is never initialized, so this is essentially a free
- * dispatcher with no behavioral overhead vs. the legacy direct usage.
+ * Owns the audio focus request for whichever output is active.
  */
 class SmartAudioRenderer(
     private val context: Context,
@@ -26,6 +25,7 @@ class SmartAudioRenderer(
 ) : AudioRenderer {
 
     private var delegate: AudioRenderer? = null
+    private val audioFocus = StreamingAudioFocus(context)
 
     override fun setup(
         audioConfiguration: MoonBridge.AudioConfiguration,
@@ -96,10 +96,13 @@ class SmartAudioRenderer(
     }
 
     override fun start() {
-        delegate?.start()
+        val current = delegate ?: return
+        current.focusAudioAttributes?.let { audioFocus.start(it, current::setFocusMuted) }
+        current.start()
     }
 
     override fun stop() {
+        audioFocus.stop()
         onAudioPresentationClock(-1L, -1L, 0)
         delegate?.stop()
     }
@@ -113,6 +116,7 @@ class SmartAudioRenderer(
     }
 
     override fun cleanup() {
+        audioFocus.stop()
         onAudioPresentationClock(-1L, -1L, 0)
         delegate?.cleanup()
         delegate = null
