@@ -29,10 +29,14 @@ class PcmPassthroughRenderer(
 ) : AudioRenderer {
 
     private var track: AudioTrack? = null
+    private var trackAudioAttributes: AudioAttributes? = null
     private val systemAudioHaptics = SystemAudioHapticsSession(
         enableSystemAudioHaptics,
         onSystemAudioHapticsActiveChanged
     )
+
+    override val focusAudioAttributes: AudioAttributes?
+        get() = trackAudioAttributes
 
     override fun setup(
         audioConfiguration: MoonBridge.AudioConfiguration,
@@ -44,6 +48,8 @@ class PcmPassthroughRenderer(
         if (codec != MoonBridge.AUDIO_CODEC_PCM_S16) {
             return -1
         }
+
+        trackAudioAttributes = null
 
         val channelMask = when (audioConfiguration.channelCount) {
             2 -> AudioFormat.CHANNEL_OUT_STEREO
@@ -59,6 +65,7 @@ class PcmPassthroughRenderer(
             .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
             .also { systemAudioHaptics.configureAudioAttributes(it) }
             .build()
+        trackAudioAttributes = attributes
 
         val format = AudioFormat.Builder()
             .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
@@ -161,6 +168,16 @@ class PcmPassthroughRenderer(
         }
     }
 
+    override fun setFocusMuted(muted: Boolean) {
+        val currentTrack = track ?: return
+        try {
+            val result = currentTrack.setVolume(if (muted) 0f else 1f)
+            if (result != AudioTrack.SUCCESS) LimeLog.warning("PCM audio focus volume failed: $result")
+        } catch (e: Exception) {
+            LimeLog.warning("PcmPassthroughRenderer: failed to apply audio focus mute: ${e.message}")
+        }
+    }
+
     override fun cleanup() {
         try {
             systemAudioHaptics.close()
@@ -168,5 +185,6 @@ class PcmPassthroughRenderer(
             track?.release()
         } catch (_: Exception) {}
         track = null
+        trackAudioAttributes = null
     }
 }
