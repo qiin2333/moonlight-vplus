@@ -1,5 +1,6 @@
 package com.limelight.binding.input.virtual_controller
 
+import android.graphics.Rect
 import android.view.MotionEvent
 import android.os.Build
 import android.view.View
@@ -144,13 +145,14 @@ internal class OscSettingsButtonPositionController(
         val saved = store.position()
         val bounds = viewport()
         val point = if (saved == null) {
-            defaultPosition()?.let { coordinates ->
+            val preferred = defaultPosition()?.let { coordinates ->
                 FloatingButtonPlacement.clampCustom(coordinates.x.toFloat(), coordinates.y.toFloat(), bounds)
             } ?: FloatingButtonPlacement.resolve(
                 FloatingButtonPlacement.POSITION_TOP_LEFT,
                 FloatingButtonNormalizedPosition(0f, 0f),
                 bounds
             )
+            avoidControls(preferred, bounds)
         } else {
             FloatingButtonPlacement.resolve(
                 FloatingButtonPlacement.POSITION_CUSTOM,
@@ -160,6 +162,41 @@ internal class OscSettingsButtonPositionController(
         }
         button.x = point.x.toFloat()
         button.y = point.y.toFloat()
+    }
+
+    // Only move the default target. A saved position is an explicit user choice.
+    private fun avoidControls(preferred: FloatingButtonCoordinates, viewport: FloatingButtonViewport): FloatingButtonCoordinates {
+        val controls = (0 until container.childCount).mapNotNull { index ->
+            val control = container.getChildAt(index) as? VirtualControllerElement ?: return@mapNotNull null
+            Rect().also(control::getHitRect)
+        }
+        fun fits(x: Int, y: Int) = controls.none {
+            it.intersects(x, y, x + button.width, y + button.height)
+        }
+        if (fits(preferred.x, preferred.y)) return preferred
+
+        // The nearest free rectangle starts at the preferred coordinate or a control edge on each axis.
+        val xs = mutableSetOf(preferred.x)
+        val ys = mutableSetOf(preferred.y)
+        for (rect in controls) {
+            xs.add(rect.left - button.width)
+            xs.add(rect.right)
+            ys.add(rect.top - button.height)
+            ys.add(rect.bottom)
+        }
+        var best = preferred
+        var distance = Int.MAX_VALUE
+        for (x in xs) for (y in ys) {
+            val dx = x - preferred.x
+            val dy = y - preferred.y
+            val squared = dx * dx + dy * dy
+            if (squared >= distance || !fits(x, y)) continue
+            val point = FloatingButtonPlacement.clampCustom(x.toFloat(), y.toFloat(), viewport)
+            if (point.x != x || point.y != y) continue
+            best = point
+            distance = squared
+        }
+        return best
     }
 
     private fun viewport() = FloatingButtonViewport(container.width, container.height,

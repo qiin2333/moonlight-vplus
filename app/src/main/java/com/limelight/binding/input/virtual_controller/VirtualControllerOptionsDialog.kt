@@ -248,6 +248,14 @@ internal class VirtualControllerOptionsDialog(
                                             )
                                         } else {
                                             actions.forEachIndexed { index, action ->
+                                                if (action.id == ACTION_STYLE_BASE) {
+                                                    Text(
+                                                        context.getString(R.string.osc_settings_style),
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp)
+                                                    )
+                                                }
                                                 val row = action.copy(checked = if (action.toggle) {
                                                     toggleStates[action.id] == true
                                                 } else {
@@ -530,6 +538,7 @@ internal class VirtualControllerOptionsDialog(
     }
 
     companion object {
+        const val ACTION_STYLE_BASE = 200
         const val ACTION_DRAG = 103
         const val ACTION_RESET = 104
         const val ACTION_ONLY_L3_R3 = 105
