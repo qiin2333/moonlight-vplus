@@ -31,6 +31,14 @@ open class SuperPageLayout : FrameLayout {
     private var animator: ObjectAnimator? = null
     var lastPage: SuperPageLayout? = null
     internal var fitToViewport = false
+    /** When true the page draws edge-to-edge without floating margins. */
+    internal var edgeDocked = false
+    /** When true opening the page switches the box to the left edge. */
+    internal var preferLeftEdge = false
+    /** When true the page fills available width up to [maxWidthDp]. */
+    internal var fillWidth = false
+    internal var maxWidthDp = 420
+    internal var edgeTopInsetDp = 0
 
     constructor(context: Context) : super(context)
     constructor(context: Context, attrs: AttributeSet?) : super(context, attrs)

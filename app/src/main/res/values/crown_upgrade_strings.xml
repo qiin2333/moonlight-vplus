@@ -4,6 +4,8 @@
     <string name="crown_theme_stealth">Stealth Outline</string>
     <string name="crown_theme_cyber">Cyber Glow</string>
     <string name="crown_theme_tactile">Tactile Cap</string>
+    <string name="crown_theme_liquid">Liquid Glass</string>
+    <string name="crown_theme_matte">Console Matte</string>
     <string name="crown_theme_section">Material Theme</string>
     <string name="crown_theme_applied">Applied %1$s theme</string>
     <string name="crown_idle_fade_switch">Idle auto-fade</string>
@@ -23,12 +25,16 @@
     <string name="crown_toolbar_done">Done</string>
 
     <string name="crown_ctx_bind">Key</string>
+    <string name="crown_ctx_nudge">Move</string>
     <string name="crown_ctx_size">Size</string>
     <string name="crown_ctx_brush">Brush</string>
     <string name="crown_ctx_copy">Copy</string>
     <string name="crown_ctx_delete">Delete</string>
     <string name="crown_ctx_more">More</string>
     <string name="crown_back">‹ Back</string>
+    <string name="crown_nudge_selected_count">Selected %1$d</string>
+    <string name="crown_move_done">Done</string>
+    <string name="crown_move_active_prefix">Moving</string>
 
     <string name="crown_brush_armed">Style copied — tap any control to apply</string>
     <string name="crown_brush_applied">Style applied</string>
@@ -71,7 +77,6 @@
     <string name="crown_multi_mirrored">Mirrored %1$d controls</string>
 
     <string name="crown_bind_hint">Tap a canvas button, then tap a key below</string>
-    <string name="crown_bind_full_keyboard">All Keys…</string>
     <string name="crown_bind_applied">Bound to %1$s</string>
     <string name="crown_bind_unsupported">This control does not support quick binding</string>
 
@@ -92,8 +97,156 @@
     <string name="crown_multi_align_right">Align R</string>
     <string name="crown_multi_align_top">Align T</string>
 
-    <string name="crown_inspector_advanced">Advanced Appearance &amp; Coords</string>
     <string name="crown_inspector_apply_all">Apply Style to All</string>
     <string name="crown_inspector_apply_same_type">Apply Style to Same Type</string>
     <string name="crown_style_applied_count">Applied style to %1$d controls</string>
+
+    <string name="crown_add_panel_hint">Tap any item to add; drag a single control sideways onto the canvas to place</string>
+
+    <!-- Unified action picker (Stage 4 / S3) -->
+    <string name="crown_picker_title">Bind Action</string>
+    <string name="crown_picker_search_hint">Search keys, gamepad buttons, macros…</string>
+    <string name="crown_picker_tab_gamepad">Gamepad</string>
+    <string name="crown_picker_tab_macro">Macros</string>
+    <string name="crown_picker_tab_system">System</string>
+    <string name="crown_picker_tap_bind">Tap-to-bind</string>
+    <string name="crown_picker_bind">Bind</string>
+    <string name="crown_picker_close">Close action picker</string>
+    <string name="crown_picker_key_esc">Esc</string>
+    <string name="crown_picker_key_tab">Tab</string>
+    <string name="crown_picker_key_backtick">`</string>
+    <string name="crown_picker_key_1">1</string>
+    <string name="crown_picker_key_2">2</string>
+    <string name="crown_picker_key_3">3</string>
+    <string name="crown_picker_key_4">4</string>
+    <string name="crown_picker_key_5">5</string>
+    <string name="crown_picker_key_q">Q</string>
+    <string name="crown_picker_key_w">W</string>
+    <string name="crown_picker_key_e">E</string>
+    <string name="crown_picker_key_r">R</string>
+    <string name="crown_picker_key_t">T</string>
+    <string name="crown_picker_key_a">A</string>
+    <string name="crown_picker_key_s">S</string>
+    <string name="crown_picker_key_d">D</string>
+    <string name="crown_picker_key_f">F</string>
+    <string name="crown_picker_key_g">G</string>
+    <string name="crown_picker_key_z">Z</string>
+    <string name="crown_picker_key_x">X</string>
+    <string name="crown_picker_key_c">C</string>
+    <string name="crown_picker_key_v">V</string>
+    <string name="crown_picker_key_b">B</string>
+    <string name="crown_picker_key_shift">Shift</string>
+    <string name="crown_picker_key_ctrl">Ctrl</string>
+    <string name="crown_picker_key_alt">Alt</string>
+    <string name="crown_picker_key_space">Space</string>
+    <string name="crown_picker_key_enter">Enter</string>
+    <string name="crown_picker_key_backspace">Backspace</string>
+    <string name="crown_picker_mouse_left">Left</string>
+    <string name="crown_picker_mouse_right">Right</string>
+    <string name="crown_picker_mouse_middle">Middle</string>
+    <string name="crown_picker_mouse_side1">Side 1</string>
+    <string name="crown_picker_mouse_side2">Side 2</string>
+    <string name="crown_picker_wheel_up">Wheel ↑</string>
+    <string name="crown_picker_wheel_down">Wheel ↓</string>
+    <string name="crown_picker_gamepad_a">A</string>
+    <string name="crown_picker_gamepad_b">B</string>
+    <string name="crown_picker_gamepad_x">X</string>
+    <string name="crown_picker_gamepad_y">Y</string>
+    <string name="crown_picker_gamepad_lb">LB</string>
+    <string name="crown_picker_gamepad_rb">RB</string>
+    <string name="crown_picker_gamepad_lt">LT</string>
+    <string name="crown_picker_gamepad_rt">RT</string>
+    <string name="crown_picker_gamepad_up">↑</string>
+    <string name="crown_picker_gamepad_down">↓</string>
+    <string name="crown_picker_gamepad_left">←</string>
+    <string name="crown_picker_gamepad_right">→</string>
+    <string name="crown_picker_gamepad_ls">LS</string>
+    <string name="crown_picker_gamepad_rs">RS</string>
+    <string name="crown_picker_gamepad_view">View</string>
+    <string name="crown_picker_gamepad_menu">Menu</string>
+    <string name="crown_toolbar_playtest">Playtest</string>
+    <string name="crown_playtest_active">Playtesting</string>
+    <string name="crown_playtest_exit">Exit playtest</string>
+    <string name="crown_playtest_no_write">Playtest never writes layout config</string>
+
+    <!-- Button labels, plain-text mode & preview -->
+    <string name="crown_show_combine_badge">Show combine badge</string>
+    <string name="crown_plain_text_empty_label">Buttons without labels are invisible in text-only mode. Add a label in button settings.</string>
+    <string name="crown_theme_plain_text">Plain Text · No Effects</string>
+    <string name="crown_preview_v3_hold">Hold to preview</string>
+
+    <!-- Group management & inspector tabs -->
+    <string name="crown_group_cannot_add_cycle">Cannot add: this control would create a group loop</string>
+    <string name="crown_group_cannot_add_duplicate">This control is already a child of the group</string>
+    <string name="crown_group_cannot_add_invalid">Cannot add an invalid control to the group</string>
+    <string name="crown_group_delete_title">Delete Group Button</string>
+    <string name="crown_group_delete_message">This group contains %1$d child controls. Deleting only the group restores any hidden children.</string>
+    <string name="crown_group_delete_only_group">Group Only</string>
+    <string name="crown_group_delete_with_children">With %1$d Children</string>
+    <string name="crown_inspector_delete_group_only">Delete group only</string>
+    <string name="crown_wheel_edit_macro">Edit macro</string>
+    <string name="crown_inspector_tab_normal">Normal</string>
+    <string name="crown_inspector_tab_advanced">Advanced &amp; Tweaks</string>
+    <string name="crown_inspector_section_tweaks">Other fine-tuning</string>
+
+    <!-- Binding editor macro validation -->
+    <string name="crown_binding_wait">Wait</string>
+    <string name="crown_binding_wait_ms">Wait (ms)</string>
+    <string name="crown_binding_add">Add</string>
+    <string name="crown_binding_clear">Clear</string>
+    <string name="crown_binding_move_up">Up</string>
+    <string name="crown_binding_move_down">Down</string>
+    <string name="crown_binding_delete">Delete</string>
+    <string name="crown_binding_total">%1$d / 64 steps · %2$d / 30000 ms</string>
+    <string name="crown_binding_valid">Ready to bind</string>
+    <string name="crown_binding_invalid_json">Invalid macro data. Clear it or add steps to rebuild.</string>
+    <string name="crown_binding_empty_macro">Add at least one press and release pair.</string>
+    <string name="crown_binding_too_many">A macro may contain at most 64 steps.</string>
+    <string name="crown_binding_invalid_input">Only keyboard and mouse actions are allowed in a macro.</string>
+    <string name="crown_binding_invalid_wait">Wait must be an integer from 1 to 30000 ms.</string>
+    <string name="crown_binding_too_long">Total wait time must not exceed 30 seconds.</string>
+    <string name="crown_binding_duplicate_press">This input is already pressed. Release it first.</string>
+    <string name="crown_binding_unmatched_release">This input must be pressed before it is released.</string>
+    <string name="crown_binding_unreleased">Release all pressed inputs before binding.</string>
+    <string name="crown_binding_no_input">A macro must include a keyboard or mouse action.</string>
+    <string name="crown_binding_step_error">Step %1$d: %2$s</string>
+    <string name="crown_binding_macro_label">Macro · %1$d steps</string>
+
+    <!-- Hold macro & popup wheel hints -->
+    <string name="crown_hold_macro_mode">Hold</string>
+    <string name="crown_hold_macro_summary">Held until you release the button · %1$s</string>
+    <string name="crown_hold_macro_none_held">None</string>
+    <string name="crown_hold_macro_nothing_held">Hold mode needs at least one key still pressed at the end.</string>
+    <string name="crown_popup_macro_hint">Popup wheels trigger on release, and looping macros run only one round. Use a persistent wheel for hold macros.</string>
+
+    <!-- Action picker macro timeline -->
+    <string name="crown_picker_tab_keyboard">Keyboard</string>
+    <string name="crown_picker_tab_mouse">Mouse</string>
+    <string name="crown_picker_macro_click">Click</string>
+    <string name="crown_picker_macro_press">Press</string>
+    <string name="crown_picker_macro_release">Release</string>
+    <string name="crown_picker_macro_add_wait">Add wait</string>
+    <string name="crown_picker_macro_wait_edit">Wait duration in milliseconds</string>
+    <string name="crown_picker_macro_helper">Tap a key to insert a click. Each press must have a release.</string>
+    <string name="crown_picker_macro_empty_timeline">No steps yet. Tap a key below to add one.</string>
+    <string name="crown_picker_macro_bind_desc">Bind macro</string>
+    <string name="crown_picker_macro_step_index">%1$d.</string>
+    <string name="crown_picker_macro_mode_once">Once</string>
+    <string name="crown_picker_macro_mode_loop">Loop</string>
+
+    <!-- Quick bind paging controls -->
+    <string name="crown_quick_bind_group_keyboard">Keyboard</string>
+    <string name="crown_quick_bind_group_mouse">Mouse</string>
+    <string name="crown_quick_bind_group_gamepad">Gamepad</string>
+    <string name="crown_quick_bind_all">All</string>
+    <string name="crown_quick_bind_exit">Exit</string>
+    <string name="crown_quick_bind_prev">Previous page</string>
+    <string name="crown_quick_bind_next">Next page</string>
+    <string name="crown_quick_bind_page">%1$d/%2$d</string>
+
+    <!-- Share compatibility dialog -->
+    <string name="crown_share_compat_dialog_title">Older versions cannot run some bindings</string>
+    <string name="crown_share_compat_dialog_message">Older versions leave these bindings empty. New versions restore them from this file.\n\n%1$s\n\nKeep the original file. Exporting again from an older version loses these actions.</string>
+    <string name="crown_share_compat_action_continue">Continue</string>
+
 </resources>

@@ -81,14 +81,68 @@ enum class CrownMaterialTheme(
         innerRimAlpha = 0x42,
         pressFillAlpha = 0x58,
         glowAlpha = 0x22
+    ),
+    LIQUID_GLASS(
+        id = "liquid_glass",
+        labelRes = R.string.crown_theme_liquid,
+        defaultNormalColor = 0xD9D8ECFF.toInt(),
+        defaultPressedColor = 0xFFFF8FA3.toInt(),
+        defaultBackgroundColor = 0x3A0E1420,
+        defaultNormalTextColor = 0xF5FFFFFF.toInt(),
+        defaultPressedTextColor = 0xFFFFFFFF.toInt(),
+        glossStrength = 0.30f,
+        backdropFallbackAlpha = 0x40,
+        // innerRimAlpha is intentionally unused: approved visual keeps a single rim ring.
+        innerRimAlpha = 0x00,
+        pressFillAlpha = 0x52,
+        glowAlpha = 0x2E
+    ),
+    CONSOLE_MATTE(
+        id = "console_matte",
+        labelRes = R.string.crown_theme_matte,
+        defaultNormalColor = 0xCC8D939E.toInt(),
+        defaultPressedColor = 0xFFB0B7C3.toInt(),
+        defaultBackgroundColor = 0x8A23262D.toInt(),
+        defaultNormalTextColor = 0xFFF1F2F5.toInt(),
+        defaultPressedTextColor = 0xFFFFFFFF.toInt(),
+        glossStrength = 0.04f,
+        backdropFallbackAlpha = 0x6A,
+        innerRimAlpha = 0x00,
+        pressFillAlpha = 0x3C,
+        glowAlpha = 0x10
+    ),
+    PLAIN_TEXT(
+        id = "plain_text",
+        labelRes = R.string.crown_theme_plain_text,
+        defaultNormalColor = 0xFFFFFFFF.toInt(),
+        defaultPressedColor = 0xFFFFFFFF.toInt(),
+        defaultBackgroundColor = 0x00000000,
+        defaultNormalTextColor = 0xFFFFFFFF.toInt(),
+        defaultPressedTextColor = 0xFFFFFFFF.toInt(),
+        glossStrength = 0f,
+        backdropFallbackAlpha = 0x00,
+        innerRimAlpha = 0x00,
+        pressFillAlpha = 0x00,
+        glowAlpha = 0x00
     );
 
+    fun supports(elementType: Int): Boolean {
+        if (this != PLAIN_TEXT) return true
+        return isThemeableElementType(elementType)
+    }
+
     fun applyColorsToContentValues(values: ContentValues) {
-        values.put(Element.COLUMN_INT_ELEMENT_NORMAL_COLOR, defaultNormalColor)
-        values.put(Element.COLUMN_INT_ELEMENT_PRESSED_COLOR, defaultPressedColor)
-        values.put(Element.COLUMN_INT_ELEMENT_BACKGROUND_COLOR, defaultBackgroundColor)
-        values.put(Element.COLUMN_INT_ELEMENT_NORMAL_TEXT_COLOR, defaultNormalTextColor)
-        values.put(Element.COLUMN_INT_ELEMENT_PRESSED_TEXT_COLOR, defaultPressedTextColor)
+        val elementType = values.getAsInteger(Element.COLUMN_INT_ELEMENT_TYPE)
+        val target = if (elementType == null || supports(elementType)) {
+            this
+        } else {
+            CrownMaterialTheme.FROSTED_GLASS
+        }
+        values.put(Element.COLUMN_INT_ELEMENT_NORMAL_COLOR, target.defaultNormalColor)
+        values.put(Element.COLUMN_INT_ELEMENT_PRESSED_COLOR, target.defaultPressedColor)
+        values.put(Element.COLUMN_INT_ELEMENT_BACKGROUND_COLOR, target.defaultBackgroundColor)
+        values.put(Element.COLUMN_INT_ELEMENT_NORMAL_TEXT_COLOR, target.defaultNormalTextColor)
+        values.put(Element.COLUMN_INT_ELEMENT_PRESSED_TEXT_COLOR, target.defaultPressedTextColor)
     }
 
     fun scaleColorAlpha(color: Int, targetAlpha: Int): Int {
@@ -101,9 +155,15 @@ enum class CrownMaterialTheme(
         private const val PREF_CROWN_SAFE_AREA_ENABLED = "crown_safe_area_enabled"
 
         @JvmStatic
+        fun isThemeableElementType(elementType: Int): Boolean =
+            elementType == Element.ELEMENT_TYPE_DIGITAL_PAD ||
+                elementType in Element.ELEMENT_TYPE_DIGITAL_COMMON_BUTTON..Element.ELEMENT_TYPE_GROUP_BUTTON ||
+                elementType in Element.ELEMENT_TYPE_ANALOG_STICK..Element.ELEMENT_TYPE_INVISIBLE_DIGITAL_STICK
+
+        @JvmStatic
         fun fromId(id: String?): CrownMaterialTheme {
             if (id == null) return FROSTED_GLASS
-            return values().firstOrNull { it.id == id } ?: FROSTED_GLASS
+            return entries.firstOrNull { it.id == id } ?: FROSTED_GLASS
         }
 
         @JvmStatic

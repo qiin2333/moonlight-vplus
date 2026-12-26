@@ -134,6 +134,7 @@ import com.limelight.ui.ThemedAppCompatActivity
 import com.limelight.ui.gamepadFocusOutline
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.config.PageConfigController
+import com.limelight.binding.input.advance_setting.share.CrownCompatibleBindings
 import com.limelight.binding.input.advance_setting.share.CrownProfileShareManager
 import com.limelight.binding.input.advance_setting.share.GitHubCrownProfileStorePublisher
 import com.limelight.binding.input.advance_setting.sqlite.SuperConfigDatabaseHelper
@@ -2176,6 +2177,21 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
     private fun exportCrownSharePackage(configId: String, profileName: String) {
         try {
             val payload = helper.exportConfig(configId.toLong())
+            val affectedLabels = CrownCompatibleBindings.affectedLabels(payload)
+            if (affectedLabels.isNotEmpty()) {
+                showCrownCompatibilityDialog(affectedLabels) {
+                    writeCrownSharePackage(profileName, payload)
+                }
+            } else {
+                writeCrownSharePackage(profileName, payload)
+            }
+        } catch (e: Exception) {
+            onCrownShareExportFailed(e)
+        }
+    }
+
+    private fun writeCrownSharePackage(profileName: String, payload: String) {
+        try {
             pendingCrownShareExportString = CrownProfileShareManager.createBundle(
                 profileName = profileName,
                 payload = payload,
@@ -2183,14 +2199,58 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
             )
             createCrownShareDocument(profileName)
         } catch (e: Exception) {
-            Log.e("CrownShare", "Failed to export Crown share package", e)
-            Toast.makeText(this, R.string.toast_crown_share_export_failed, Toast.LENGTH_LONG).show()
+            onCrownShareExportFailed(e)
         }
     }
 
+    private fun onCrownShareExportFailed(e: Exception) {
+        Log.e("CrownShare", "Failed to export Crown share package", e)
+        Toast.makeText(this, R.string.toast_crown_share_export_failed, Toast.LENGTH_LONG).show()
+    }
+
     private fun exportLegacyConfig(configId: String, profileName: String) {
-        exportConfigString = helper.exportConfig(configId.toLong())
-        createConfigDocument(profileName)
+        try {
+            val payload = helper.exportConfig(configId.toLong())
+            val affectedLabels = CrownCompatibleBindings.affectedLabels(payload)
+            if (affectedLabels.isEmpty()) {
+                exportConfigString = payload
+                createConfigDocument(profileName)
+                return
+            }
+            showCrownCompatibilityDialog(affectedLabels) {
+                try {
+                    exportConfigString = CrownCompatibleBindings.encode(payload)
+                    createConfigDocument(profileName)
+                } catch (e: Exception) {
+                    onLegacyConfigExportFailed(e)
+                }
+            }
+        } catch (e: Exception) {
+            onLegacyConfigExportFailed(e)
+        }
+    }
+
+    private fun onLegacyConfigExportFailed(e: Exception) {
+        Log.e("CrownShare", "Failed to export legacy Crown config", e)
+        Toast.makeText(this, R.string.toast_crown_config_export_failed, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun showCrownCompatibilityDialog(
+        affectedLabels: List<String>,
+        onContinue: () -> Unit
+    ) {
+        val labels = affectedLabels
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .joinToString("\n")
+        AlertDialog.Builder(this, R.style.AppDialogStyle)
+            .setTitle(R.string.crown_share_compat_dialog_title)
+            .setMessage(getString(R.string.crown_share_compat_dialog_message, labels))
+            .setPositiveButton(R.string.crown_share_compat_action_continue) { _, _ -> onContinue() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+            .also { AppDialogStyler.installDismissKeys(it) }
     }
 
     private fun openLegacyMergeDocument(configId: String) {
@@ -2332,36 +2392,11 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
 
                 try {
                     val payload = helper.exportConfig(configId.toLong())
-                    val bundle = CrownProfileShareManager.createBundle(
-                        profileName = profileName,
-                        payload = payload,
-                        metadata = currentCrownShareExportMetadata(),
-                        displayMetadata = CrownProfileShareManager.BundleDisplayMetadata(
-                            summary = summary,
-                            authorName = author,
-                            gameName = game,
-                            tags = tags
-                        )
-                    )
-                    validateCrownStoreBundleForPublishing(bundle)?.let { reason ->
-                        Toast.makeText(
-                            this,
-                            getString(R.string.toast_crown_store_publish_invalid_metadata, reason),
-                            Toast.LENGTH_LONG
-                        ).show()
-                        return@setOnClickListener
+                    val affectedLabels = CrownCompatibleBindings.affectedLabels(payload)
+                    val submit = {
+                        submitCrownStoreProfile(dialog, profileName, payload, summary, author, game, tags)
                     }
-                    dialog.dismiss()
-                    publishCrownStoreProfile(
-                        GitHubCrownProfileStorePublisher.PublishRequest(
-                            profileName = profileName,
-                            summary = summary,
-                            author = author,
-                            game = game,
-                            tags = tags,
-                            bundleJson = bundle
-                        )
-                    )
+                    if (affectedLabels.isEmpty()) submit() else showCrownCompatibilityDialog(affectedLabels, submit)
                 } catch (e: Exception) {
                     Log.e("CrownStore", "Failed to prepare Crown Store profile", e)
                     Toast.makeText(this, R.string.toast_crown_store_publish_failed, Toast.LENGTH_LONG).show()
@@ -2370,6 +2405,52 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
         }
         dialog.show()
         AppDialogStyler.installDismissKeys(dialog)
+    }
+
+    private fun submitCrownStoreProfile(
+        dialog: AlertDialog,
+        profileName: String,
+        payload: String,
+        summary: String,
+        author: String,
+        game: String,
+        tags: List<String>
+    ) {
+        try {
+            val bundle = CrownProfileShareManager.createBundle(
+                profileName = profileName,
+                payload = payload,
+                metadata = currentCrownShareExportMetadata(),
+                displayMetadata = CrownProfileShareManager.BundleDisplayMetadata(
+                    summary = summary,
+                    authorName = author,
+                    gameName = game,
+                    tags = tags
+                )
+            )
+            validateCrownStoreBundleForPublishing(bundle)?.let { reason ->
+                Toast.makeText(
+                    this,
+                    getString(R.string.toast_crown_store_publish_invalid_metadata, reason),
+                    Toast.LENGTH_LONG
+                ).show()
+                return
+            }
+            dialog.dismiss()
+            publishCrownStoreProfile(
+                GitHubCrownProfileStorePublisher.PublishRequest(
+                    profileName = profileName,
+                    summary = summary,
+                    author = author,
+                    game = game,
+                    tags = tags,
+                    bundleJson = bundle
+                )
+            )
+        } catch (e: Exception) {
+            Log.e("CrownStore", "Failed to prepare Crown Store profile", e)
+            Toast.makeText(this, R.string.toast_crown_store_publish_failed, Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun validateCrownStoreSubmission(
@@ -3204,13 +3285,16 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
     private fun handleLegacyImportResult(data: Intent?) {
         val uri = data?.data ?: return
         try {
-            val fileContent = readDocumentText(uri)
+            val fileContent = readValidatedLegacyConfig(uri)
             val errorCode = helper.importConfig(fileContent)
             if (errorCode == 0) {
                 onLocalProfilesChanged()
             }
             showLegacyResultToast(errorCode, R.string.toast_crown_config_import_success)
         } catch (e: IOException) {
+            Toast.makeText(this, R.string.toast_crown_config_import_failed, Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Log.w("CrownShare", "Rejected invalid legacy Crown config", e)
             Toast.makeText(this, R.string.toast_crown_config_import_failed, Toast.LENGTH_SHORT).show()
         }
     }
@@ -3219,7 +3303,7 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
         val uri = data?.data ?: return
         val targetId = mergeTargetConfigId ?: return
         try {
-            val fileContent = readDocumentText(uri)
+            val fileContent = readValidatedLegacyConfig(uri)
             val errorCode = helper.mergeConfig(fileContent, targetId.toLong())
             if (errorCode == 0) {
                 invalidateLocalProfilePreview(targetId)
@@ -3228,9 +3312,20 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
             showLegacyResultToast(errorCode, R.string.toast_crown_config_merge_success)
         } catch (e: IOException) {
             Toast.makeText(this, R.string.toast_crown_config_import_failed, Toast.LENGTH_SHORT).show()
+        } catch (e: Exception) {
+            Log.w("CrownShare", "Rejected invalid legacy Crown config", e)
+            Toast.makeText(this, R.string.toast_crown_config_import_failed, Toast.LENGTH_SHORT).show()
         } finally {
             mergeTargetConfigId = null
         }
+    }
+
+    private fun readValidatedLegacyConfig(uri: Uri): String {
+        val fileContent = readDocumentText(uri)
+        // Keep the database's legacy upgrade and detailed error codes for ordinary files.
+        if (!JSONObject(fileContent).has(CrownCompatibleBindings.EXTENSION_KEY)) return fileContent
+        CrownProfileShareManager.validatePayload(fileContent)
+        return CrownCompatibleBindings.decode(fileContent)
     }
 
     private fun showLegacyResultToast(errorCode: Int, successRes: Int) {

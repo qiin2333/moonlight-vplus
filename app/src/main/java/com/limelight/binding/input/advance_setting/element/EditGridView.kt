@@ -56,6 +56,11 @@ class EditGridView(context: Context) : View(context) {
     private var marqueeEndX = 0f
     private var marqueeEndY = 0f
     private var marqueeListener: ((Float, Float, Float, Float) -> Unit)? = null
+    private var marqueeActivityListener: ((Boolean) -> Unit)? = null
+
+    fun setMarqueeActivityListener(listener: (Boolean) -> Unit) {
+        marqueeActivityListener = listener
+    }
     private val marqueeFillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0x3364B5F6
         style = Paint.Style.FILL
@@ -99,6 +104,7 @@ class EditGridView(context: Context) : View(context) {
                 marqueeEndX = event.x
                 marqueeEndY = event.y
                 marqueeActive = true
+                marqueeActivityListener?.invoke(true)
                 invalidate()
                 return true
             }
@@ -124,10 +130,12 @@ class EditGridView(context: Context) : View(context) {
                 } else {
                     marqueeListener?.invoke(left, top, right, bottom)
                 }
+                marqueeActivityListener?.invoke(false)
                 return true
             }
             MotionEvent.ACTION_CANCEL -> {
                 marqueeActive = false
+                marqueeActivityListener?.invoke(false)
                 invalidate()
                 return true
             }
@@ -287,6 +295,7 @@ class EditGridView(context: Context) : View(context) {
     fun setMarqueeEnabled(enabled: Boolean) {
         if (marqueeEnabled != enabled) {
             marqueeEnabled = enabled
+            if (marqueeActive) marqueeActivityListener?.invoke(false)
             marqueeActive = false
             invalidate()
         }
