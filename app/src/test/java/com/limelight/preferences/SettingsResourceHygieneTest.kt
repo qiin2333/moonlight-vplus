@@ -476,7 +476,7 @@ class SettingsResourceHygieneTest {
             "list_framegen_quality_preset", "pref_framegen_selftest", "checkbox_enable_hdr",
             "seekbar_output_buffer_queue_limit", "checkbox_force_mtk_max_operating_rate", "list_hevc_low_latency_mode",
             "background_source", "background_image_url", "local_image_picker", "reset_background_image",
-            "checkbox_show_onscreen_controls", "list_osc_layout", "list_osc_settings_style", "checkbox_only_show_L3R3",
+            "checkbox_show_onscreen_controls", "list_osc_layout", "checkbox_only_show_L3R3",
             "checkbox_show_guide_button", "checkbox_half_height_osc_portrait", "seekbar_osc_opacity", "reset_osc",
             "config_sync_export", "config_sync_import", "config_sync_select_directory",
             "checkbox_config_sync_background_sync", "config_sync_import_external_snapshot",

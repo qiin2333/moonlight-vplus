@@ -7,14 +7,4 @@
     <string name="osc_settings_adaptive">Auto-fading gear</string>
     <string name="osc_settings_gear">Always visible gear</string>
     <string name="osc_settings_bar">Minimal bar</string>
-    <string-array name="osc_settings_style_names">
-        <item>@string/osc_settings_adaptive</item>
-        <item>@string/osc_settings_gear</item>
-        <item>@string/osc_settings_bar</item>
-    </string-array>
-    <string-array name="osc_settings_style_values" translatable="false">
-        <item>adaptive</item>
-        <item>gear</item>
-        <item>bar</item>
-    </string-array>
 </resources>

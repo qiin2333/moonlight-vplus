@@ -135,11 +135,16 @@ class VirtualController(
         if (controllerMode != ControllerMode.Active) {
             actions += AppActionSheet.Action(102, context.getString(R.string.osc_action_done))
         }
-        val styles = context.resources.getStringArray(R.array.osc_settings_style_values)
-        val currentStyle = styles.indexOf(settingsStyle).coerceAtLeast(0)
+        val styles = listOf(
+            OscSettingsButtonStore.DEFAULT_STYLE to R.string.osc_settings_adaptive,
+            "gear" to R.string.osc_settings_gear,
+            "bar" to R.string.osc_settings_bar
+        )
+        val selectedStyle = settingsStyle
+        val currentStyle = styles.indexOfFirst { it.first == selectedStyle }.coerceAtLeast(0)
         val firstStyle = VirtualControllerOptionsDialog.ACTION_STYLE_BASE
-        context.resources.getStringArray(R.array.osc_settings_style_names).forEachIndexed { index, title ->
-            actions += AppActionSheet.Action(firstStyle + index, title, checked = index == currentStyle)
+        styles.forEachIndexed { index, (_, title) ->
+            actions += AppActionSheet.Action(firstStyle + index, context.getString(title), checked = index == currentStyle)
         }
         actions += AppActionSheet.Action(VirtualControllerOptionsDialog.ACTION_DRAG,
             context.getString(R.string.osc_allow_drag_settings_button),
@@ -186,7 +191,7 @@ class VirtualController(
                 when (id) {
                     in VirtualControllerLayout.entries.indices -> switchLayout(VirtualControllerLayout.entries[id])
                     in firstStyle until firstStyle + styles.size -> {
-                        settingsStyle = styles[id - firstStyle]
+                        settingsStyle = styles[id - firstStyle].first
                         refreshSettingsButtonLayout()
                     }
                     100 -> startEditing(ControllerMode.MoveButtons)

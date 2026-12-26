@@ -128,6 +128,7 @@ internal object SettingsResetManager {
     private val EXTRA_DEFAULT_KEYS = setOf(
         BackgroundSource.KEY_SOURCE,
         BackgroundSource.KEY_API_URL,
+        OscSettingsButtonStore.STYLE_KEY,
         "background_image_type",
         "current_config_id",
         "crown_alignment_snap_enabled"
