@@ -1169,6 +1169,15 @@ class ConfigurationSyncManager(private val context: Context) {
             }
         }
 
+        // Restore an untouched default without making it a new edit or tracking it as a deletion.
+        val styleKey = OscSettingsButtonStore.STYLE_KEY
+        if (sectionName == SECTION_DEFAULT_PREFERENCES && styleKey !in keys &&
+            (allowedKeys == null || styleKey in allowedKeys)) {
+            output.put(styleKey, typedValue(TYPE_STRING, OscSettingsButtonStore.DEFAULT_STYLE)
+                .put(KEY_UPDATED_AT, 0L)
+                .put(KEY_UPDATED_BY, localDeviceId))
+        }
+
         for (key in keys) {
             if (allowedKeys != null && key !in allowedKeys) continue
 
@@ -3412,6 +3421,7 @@ class ConfigurationSyncManager(private val context: Context) {
             "checkbox_only_show_L3R3",
             "checkbox_optimize_hardware_touchpad",
             "list_osc_layout",
+            OscSettingsButtonStore.STYLE_KEY,
             "checkbox_reduce_refresh_rate",
             "checkbox_reverse_resolution",
             "checkbox_resume_stream",
