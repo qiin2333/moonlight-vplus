@@ -98,8 +98,8 @@ class VirtualController(
     )
 
     private var settingsStyle: String
-        get() = defaultPreferences.getString("list_osc_settings_style", "adaptive") ?: "adaptive"
-        set(value) { defaultPreferences.edit().putString("list_osc_settings_style", value).apply() }
+        get() = defaultPreferences.getString(OscSettingsButtonStore.STYLE_KEY, null) ?: OscSettingsButtonStore.DEFAULT_STYLE
+        set(value) { defaultPreferences.edit().putString(OscSettingsButtonStore.STYLE_KEY, value).apply() }
 
     internal fun onControlTouched() = buttonConfigure.fadeForPlay()
 

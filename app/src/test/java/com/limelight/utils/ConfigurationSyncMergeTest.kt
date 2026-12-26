@@ -50,6 +50,22 @@ class ConfigurationSyncMergeTest {
     }
 
     @Test
+    fun implicitOscStyleNeverOverridesAnExplicitChoiceInEitherMergeOrder() {
+        val key = "list_osc_settings_style"
+        fun backup(device: String, style: String, time: Long) = syncPackage(
+            device, defaultValues = values(key to typedValue("string", JsonPrimitive(style), time, device))
+        )
+        val untouched = backup("device-z", "adaptive", 0L)
+        val configured = backup("device-a", "gear", 1000L)
+        for (packages in listOf(listOf(untouched, configured), listOf(configured, untouched))) {
+            val merged = ConfigurationSyncManager.mergeSyncPackagesForTest(packages)
+            val style = preferenceValues(merged, "defaultPreferences")[key].asJsonObject
+            assertEquals("gear", style["value"].asString)
+            assertEquals(1000L, style["updatedAt"].asLong)
+        }
+    }
+
+    @Test
     fun mergePreservesMouseAxisCorrectionWhenAnotherPackageHasNoSetting() {
         for (correction in MouseAxisCorrection.entries) {
             val configured = syncPackage(

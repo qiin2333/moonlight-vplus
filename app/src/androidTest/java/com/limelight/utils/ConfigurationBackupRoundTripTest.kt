@@ -90,6 +90,33 @@ class ConfigurationBackupRoundTripTest {
     }
 
     @Test
+    fun untouchedOscStyleRestoresDefaultWithoutCreatingALocalEdit() {
+        val key = "list_osc_settings_style"
+        val manager = ConfigurationSyncManager(context)
+        fun style(backup: String) = JSONObject(backup).getJSONObject("sections")
+            .getJSONObject("defaultPreferences").getJSONObject("values").getJSONObject(key)
+
+        assertTrue(preferences.edit().remove(key).commit())
+        assertTrue(valueStatePreferences.edit().clear().commit())
+        val backup = manager.exportSyncPackage()
+        assertEquals("adaptive", style(backup).getString("value"))
+        assertEquals(0L, style(backup).getLong("updatedAt"))
+        assertFalse(preferences.contains(key))
+        assertFalse(key in valueStatePreferences.getStringSet("defaultPreferences.trackedKeys", null).orEmpty())
+
+        assertTrue(preferences.edit().putString(key, "bar").commit())
+        assertTrue(style(manager.exportSyncPackage()).getLong("updatedAt") > 0L)
+        manager.importSyncPackage(backup)
+        assertEquals("adaptive", preferences.getString(key, null))
+        assertEquals(0L, style(manager.exportSyncPackage()).getLong("updatedAt"))
+
+        assertTrue(preferences.edit().remove(key).commit())
+        val deleted = style(manager.exportSyncPackage())
+        assertEquals("deleted", deleted.getString("type"))
+        assertTrue(deleted.getLong("updatedAt") > 0L)
+    }
+
+    @Test
     fun firstBackupAndExplicitlyEmptyResolutionListBothSurviveRestore() {
         assertTrue(preferences.edit().remove(PreferenceConfiguration.SHOW_LOW_RESOLUTION_PRESETS_PREF_STRING).commit())
         val defaults = listOf(Resolution(1280, 720), Resolution(1920, 1080),

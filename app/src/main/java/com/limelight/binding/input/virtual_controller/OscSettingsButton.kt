@@ -3,11 +3,11 @@ package com.limelight.binding.input.virtual_controller
 import android.animation.ObjectAnimator
 import android.content.Context
 import android.view.MotionEvent
-import android.widget.ImageButton
+import androidx.appcompat.widget.AppCompatImageButton
 import com.limelight.R
 
 /** Keep the hit target and user opacity independent of the icon animation. */
-internal class OscSettingsButton(context: Context) : ImageButton(context) {
+internal class OscSettingsButton(context: Context) : AppCompatImageButton(context) {
     private companion object {
         const val NORMAL_ALPHA = 180
         const val FADED_ALPHA = 42

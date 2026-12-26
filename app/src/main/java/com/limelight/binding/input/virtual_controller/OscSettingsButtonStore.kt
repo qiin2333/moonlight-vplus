@@ -37,6 +37,10 @@ internal class OscSettingsButtonStore(context: Context) {
     }
 
     companion object {
+        // Style is shared with the app's ListPreference in default preferences.
+        const val STYLE_KEY = "list_osc_settings_style"
+        const val DEFAULT_STYLE = "adaptive"
+
         const val PREFERENCES_NAME = "osc_settings_button"
         const val DRAG_ENABLED_KEY = "drag_enabled"
         const val POSITION_X_KEY = "x"
