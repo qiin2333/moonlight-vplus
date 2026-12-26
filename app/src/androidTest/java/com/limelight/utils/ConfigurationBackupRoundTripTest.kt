@@ -6,7 +6,9 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.content.SharedPreferences
 import android.os.IBinder
+import androidx.preference.ListPreference
 import androidx.preference.PreferenceManager
+import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -15,6 +17,7 @@ import com.limelight.computers.ComputerManagerService
 import com.limelight.nvstream.http.RouteEndpoint
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.Resolution
+import com.limelight.preferences.StreamSettings
 import com.limelight.preferences.TouchpadInputPreferences
 import com.limelight.preferences.TouchpadInputValues
 import com.limelight.preferences.TouchPointerPresetPreferences
@@ -98,7 +101,17 @@ class ConfigurationBackupRoundTripTest {
 
         assertTrue(preferences.edit().remove(key).commit())
         assertTrue(valueStatePreferences.edit().clear().commit())
-        val backup = manager.exportSyncPackage()
+        ActivityScenario.launch(StreamSettings::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val fragment = activity.supportFragmentManager.fragments
+                    .filterIsInstance<StreamSettings.SettingsFragment>().single()
+                val pref = requireNotNull(fragment.findPreference<ListPreference>(key))
+                assertEquals("adaptive", pref.value)
+                assertEquals(pref.entries.first(), pref.entry)
+                assertFalse(preferences.contains(key))
+            }
+        }
+        val backup = exportOnlyDefaultValues(setOf(key))
         assertEquals("adaptive", style(backup).getString("value"))
         assertEquals(0L, style(backup).getLong("updatedAt"))
         assertFalse(preferences.contains(key))

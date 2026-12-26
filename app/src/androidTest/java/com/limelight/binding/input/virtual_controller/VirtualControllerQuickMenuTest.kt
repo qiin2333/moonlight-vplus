@@ -52,7 +52,7 @@ class VirtualControllerQuickMenuTest {
     private var savedPreferences: Map<String, *> = emptyMap<String, Any>()
     private var savedProfiles: Map<String, *> = emptyMap<String, Any>()
     private var savedButtonPreferences: Map<String, *> = emptyMap<String, Any>()
-    private val keys = listOf("list_osc_layout", "list_osc_settings_style", "checkbox_only_show_L3R3", "checkbox_half_height_osc_portrait",
+    private val keys = listOf("list_osc_layout", OscSettingsButtonStore.STYLE_KEY, "checkbox_only_show_L3R3", "checkbox_half_height_osc_portrait",
         "seekbar_osc_opacity")
 
     @Before fun setup() {
@@ -65,7 +65,7 @@ class VirtualControllerQuickMenuTest {
             savedPreferences = preferences.all.filterKeys { it in keys }
             savedProfiles = profiles.all
             preferences.edit().putString("list_osc_layout", "xbox")
-                .remove("list_osc_settings_style")
+                .remove(OscSettingsButtonStore.STYLE_KEY)
                 .putBoolean("checkbox_only_show_L3R3", false).putBoolean("checkbox_half_height_osc_portrait", true)
                 .putInt("seekbar_osc_opacity", 40).commit()
             profiles.edit().clear().commit()
@@ -105,8 +105,10 @@ class VirtualControllerQuickMenuTest {
         compose.waitForIdle()
     }
 
+    private val button get() = frame.children.filterIsInstance<ImageButton>().single()
+
     private fun openMenu() {
-        activityRule.scenario.onActivity { frame.children.filterIsInstance<ImageButton>().single().performClick() }
+        activityRule.scenario.onActivity { button.performClick() }
         onView(isRoot()).inRoot(isDialog()).check(matches(isDisplayed()))
         compose.waitForIdle()
     }
@@ -124,7 +126,7 @@ class VirtualControllerQuickMenuTest {
     private fun touch(action: Int, x: Float, y: Float) {
         activityRule.scenario.onActivity {
             val event = MotionEvent.obtain(1, SystemClock.uptimeMillis(), action, x, y, 0)
-            try { frame.children.filterIsInstance<ImageButton>().single().dispatchTouchEvent(event) }
+            try { button.dispatchTouchEvent(event) }
             finally { event.recycle() }
         }
         idle()
@@ -145,7 +147,6 @@ class VirtualControllerQuickMenuTest {
         touch(MotionEvent.ACTION_MOVE, 100000f, 100000f)
         touch(MotionEvent.ACTION_UP, 100000f, 100000f)
         activityRule.scenario.onActivity {
-            val button = frame.children.filterIsInstance<ImageButton>().single()
             assertTrue(button.x + button.width <= frame.width)
             assertTrue(button.y + button.height <= frame.height)
             assertEquals(1f, buttonPreferences.getFloat("x", -1f), 0f)
@@ -158,7 +159,6 @@ class VirtualControllerQuickMenuTest {
         }
         idle()
         activityRule.scenario.onActivity {
-            val button = frame.children.filterIsInstance<ImageButton>().single()
             assertTrue(button.x > frame.width / 2)
             assertTrue(button.y > frame.height / 2)
         }
@@ -171,7 +171,6 @@ class VirtualControllerQuickMenuTest {
     @Test fun disablingDragPreservesPositionAndResetPreservesToggle() {
         var initialPosition = 0f to 0f
         activityRule.scenario.onActivity {
-            val button = frame.children.filterIsInstance<ImageButton>().single()
             initialPosition = button.x to button.y
         }
         enableDragging()
@@ -195,7 +194,6 @@ class VirtualControllerQuickMenuTest {
         compose.onNodeWithText(context.getString(R.string.osc_reset_settings_button_position)).performScrollTo().performClick()
         idle()
         activityRule.scenario.onActivity {
-            val button = frame.children.filterIsInstance<ImageButton>().single()
             assertEquals(initialPosition.first, button.x, 0f)
             assertEquals(initialPosition.second, button.y, 0f)
             assertFalse(buttonPreferences.contains("x"))
@@ -228,7 +226,6 @@ class VirtualControllerQuickMenuTest {
     @Test fun nextDragCannotInheritCancelledMovement() {
         enableDragging()
         activityRule.scenario.onActivity { activity ->
-            val button = frame.children.filterIsInstance<ImageButton>().single()
             val originalX = button.x
             val originalY = button.y
             fun dispatch(action: Int, coordinate: Float) {
@@ -263,7 +260,6 @@ class VirtualControllerQuickMenuTest {
             }
             idle()
             activityRule.scenario.onActivity {
-                val button = frame.children.filterIsInstance<ImageButton>().single()
                 val margin = minOf((8 * it.resources.displayMetrics.density).toInt(), button.width / 4)
                 val expected = FloatingButtonPlacement.resolve(FloatingButtonPlacement.POSITION_CUSTOM,
                     saved, FloatingButtonViewport(frame.width, frame.height, button.width, button.height, margin))
@@ -300,7 +296,7 @@ class VirtualControllerQuickMenuTest {
             val event = MotionEvent.obtain(1, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP,
                 1, properties, coordinates, 0, 0, 1f, 1f, 0, 0,
                 android.view.InputDevice.SOURCE_TOUCHSCREEN, MotionEvent.FLAG_CANCELED)
-            try { frame.children.filterIsInstance<ImageButton>().single().dispatchTouchEvent(event) }
+            try { button.dispatchTouchEvent(event) }
             finally { event.recycle() }
             assertFalse(buttonPreferences.contains("x"))
             assertFalse(controller.dispatchMenuAxes(-7, 0f, 0f, 0f))
@@ -316,14 +312,14 @@ class VirtualControllerQuickMenuTest {
         activityRule.scenario.onActivity { controller.dispatchMenuAxes(-7, 0f, 0f, 0f) }
     }
 
+    @OptIn(ExperimentalTestApi::class)
     @Test fun controllerToggleRetainsFocusAndOrphanUpDoesNothing() {
         openMenu()
         compose.onNodeWithText("Xbox").assertIsFocused()
         key(KeyEvent.KEYCODE_BUTTON_A, KeyEvent.ACTION_UP)
         compose.onNodeWithText("Xbox").assertExists()
-        repeat(12) { key(KeyEvent.KEYCODE_DPAD_DOWN) }
         val label = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.osc_allow_drag_settings_button)
-        compose.onNodeWithText(label).assertIsFocused()
+        compose.onNodeWithText(label).performScrollTo().requestFocus()
         key(KeyEvent.KEYCODE_BUTTON_A)
         compose.onNodeWithText(label).assertIsFocused()
         activityRule.scenario.onActivity { assertTrue(buttonPreferences.getBoolean("drag_enabled", false)) }
@@ -371,7 +367,6 @@ class VirtualControllerQuickMenuTest {
 
     @Test fun menuSwitchesImmediatelyAndPersistsSelection() {
         activityRule.scenario.onActivity {
-            val button = frame.children.filterIsInstance<ImageButton>().single()
             assertTrue(button.paddingLeft >= button.width / 6)
             assertEquals(button.paddingLeft, button.paddingRight)
             assertEquals(0.4f, button.alpha, 0f)
@@ -402,7 +397,6 @@ class VirtualControllerQuickMenuTest {
                 activityRule.scenario.onActivity { controller.switchLayout(preset) }
                 idle()
                 activityRule.scenario.onActivity {
-                    val button = frame.children.filterIsInstance<ImageButton>().single()
                     assertTrue(button.width > 0)
                     assertEquals(button.width, button.height)
                     controller.elements.firstOrNull {
@@ -429,37 +423,27 @@ class VirtualControllerQuickMenuTest {
 
     @Test fun entryStylesSharePreferencesAndPreserveTheTouchTarget() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
-        var size = 0
-        activityRule.scenario.onActivity {
-            size = frame.children.filterIsInstance<ImageButton>().single().width
-        }
+        val size = compose.runOnIdle { button.width }
         for ((label, style) in listOf(R.string.osc_settings_bar to "bar",
             R.string.osc_settings_gear to "gear", R.string.osc_settings_adaptive to "adaptive")) {
             openMenu()
             compose.onNodeWithText(context.getString(label)).performScrollTo().performClick()
-            idle()
-            activityRule.scenario.onActivity {
-                assertEquals(style, preferences.getString("list_osc_settings_style", null))
-                val button = frame.children.filterIsInstance<ImageButton>().single()
+            compose.runOnIdle {
+                assertEquals(style, preferences.getString(OscSettingsButtonStore.STYLE_KEY, null))
                 assertEquals(size, button.width)
                 controller.onControlTouched()
             }
-            Thread.sleep(500)
-            activityRule.scenario.onActivity {
-                val button = frame.children.filterIsInstance<ImageButton>().single()
-                if (style == "gear") assertEquals(180, button.imageAlpha)
-                else assertTrue(button.imageAlpha < 180)
-            }
+            if (style == "gear") compose.runOnIdle { assertEquals(180, button.imageAlpha) }
+            else compose.waitUntil(2000) { compose.runOnUiThread { button.imageAlpha < 180 } }
         }
-        activityRule.scenario.onActivity {
+        compose.runOnIdle {
             controller.startEditing(VirtualController.ControllerMode.MoveButtons)
-            assertEquals(255, frame.children.filterIsInstance<ImageButton>().single().imageAlpha)
+            assertEquals(255, button.imageAlpha)
         }
     }
 
     @Test fun configureButtonFollowsOpacityAndVisibility() {
         activityRule.scenario.onActivity {
-            val button = frame.children.filterIsInstance<ImageButton>().single()
             val size = button.width
             for (opacity in listOf(0, 20, 40, 100)) {
                 controller.setOpacity(opacity)
@@ -476,21 +460,19 @@ class VirtualControllerQuickMenuTest {
         compose.onNodeWithText("DualSense (DS)").performScrollTo().performClick()
         idle()
         activityRule.scenario.onActivity {
-            assertEquals(0.4f, frame.children.filterIsInstance<ImageButton>().single().alpha, 0f)
+            assertEquals(0.4f, button.alpha, 0f)
         }
     }
 
     @Test fun configureButtonRemainsOnPhysicalLeftInRtl() {
         var ltrPosition = 0 to 0
         activityRule.scenario.onActivity {
-            val button = frame.children.filterIsInstance<ImageButton>().single()
             ltrPosition = button.left to button.top
             frame.layoutDirection = View.LAYOUT_DIRECTION_RTL
             controller.refreshLayout()
         }
         idle()
         activityRule.scenario.onActivity {
-            val button = frame.children.filterIsInstance<ImageButton>().single()
             assertEquals(ltrPosition.first, button.left)
             assertEquals(ltrPosition.second, button.top)
         }

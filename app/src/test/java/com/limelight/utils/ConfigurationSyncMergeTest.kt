@@ -50,22 +50,6 @@ class ConfigurationSyncMergeTest {
     }
 
     @Test
-    fun implicitOscStyleNeverOverridesAnExplicitChoiceInEitherMergeOrder() {
-        val key = "list_osc_settings_style"
-        fun backup(device: String, style: String, time: Long) = syncPackage(
-            device, defaultValues = values(key to typedValue("string", JsonPrimitive(style), time, device))
-        )
-        val untouched = backup("device-z", "adaptive", 0L)
-        val configured = backup("device-a", "gear", 1000L)
-        for (packages in listOf(listOf(untouched, configured), listOf(configured, untouched))) {
-            val merged = ConfigurationSyncManager.mergeSyncPackagesForTest(packages)
-            val style = preferenceValues(merged, "defaultPreferences")[key].asJsonObject
-            assertEquals("gear", style["value"].asString)
-            assertEquals(1000L, style["updatedAt"].asLong)
-        }
-    }
-
-    @Test
     fun mergePreservesMouseAxisCorrectionWhenAnotherPackageHasNoSetting() {
         for (correction in MouseAxisCorrection.entries) {
             val configured = syncPackage(
@@ -223,6 +207,7 @@ class ConfigurationSyncMergeTest {
         val deviceA = syncPackage(
             deviceId = "device-a",
             defaultValues = values(
+                "list_osc_settings_style" to typedValue("string", JsonPrimitive("gear"), 1000L, "device-a"),
                 "list_resolution" to typedValue("string", JsonPrimitive("1280x720"), 1000L, "device-a"),
                 "perf_overlay_display_items" to typedValue(
                     "stringSet",
@@ -235,6 +220,7 @@ class ConfigurationSyncMergeTest {
         val deviceB = syncPackage(
             deviceId = "device-b",
             defaultValues = values(
+                "list_osc_settings_style" to typedValue("string", JsonPrimitive("adaptive"), 0L, "device-b"),
                 "list_resolution" to typedValue("string", JsonPrimitive("1920x1080"), 2000L, "device-b"),
                 "perf_overlay_display_items" to typedValue(
                     "stringSet",
@@ -245,11 +231,15 @@ class ConfigurationSyncMergeTest {
             )
         )
 
-        val mergedValues = preferenceValues(
-            ConfigurationSyncManager.mergeSyncPackagesForTest(listOf(deviceA, deviceB)),
-            "defaultPreferences"
+        fun merge(first: String, second: String) = preferenceValues(
+            ConfigurationSyncManager.mergeSyncPackagesForTest(listOf(first, second)), "defaultPreferences"
         )
-
+        val mergedValues = merge(deviceA, deviceB)
+        for (merged in listOf(mergedValues, merge(deviceB, deviceA))) {
+            val style = merged["list_osc_settings_style"].asJsonObject
+            assertEquals("gear", style["value"].asString)
+            assertEquals(1000L, style["updatedAt"].asLong)
+        }
         assertEquals("1920x1080", mergedValues["list_resolution"].asJsonObject["value"].asString)
         assertEquals(
             listOf("decode_latency", "network_latency"),
