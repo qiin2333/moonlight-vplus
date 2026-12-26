@@ -115,6 +115,7 @@ object DisplayModeManager {
                         acceptableHdrTypes.isNotEmpty()
                 if (requiresExactHdrMode ||
                     Build.VERSION.SDK_INT < Build.VERSION_CODES.S || UiHelper.isColorOS() ||
+                    UiHelper.isHonorDevice() ||
                     display.mode.physicalWidth != bestMode.physicalWidth ||
                     display.mode.physicalHeight != bestMode.physicalHeight
                 ) {

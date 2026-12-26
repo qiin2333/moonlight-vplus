@@ -371,6 +371,12 @@ object UiHelper {
         }
     }
 
+    fun isHonorDevice(): Boolean {
+        return arrayOf(Build.MANUFACTURER, Build.BRAND).any { name ->
+            name.equals("honor", ignoreCase = true) || name.equals("hihonor", ignoreCase = true)
+        }
+    }
+
     fun getDeviceRefreshRate(activity: Activity): Float {
         return try {
             @Suppress("DEPRECATION")
