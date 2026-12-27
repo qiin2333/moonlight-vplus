@@ -364,9 +364,11 @@ internal class ScreenNativeTouchpadController(
         input.slop = screenTouchpadTouchSlop
         input.historySize = 0
 
-        // Only sample coordinates for the Nth-finger candidate or while a tap is pending;
+        // Only sample coordinates for the Nth-finger candidate, while a tap is pending,
+        // or while swallowing a candidate so remaining-finger drags can revoke the toggle;
         // other fingers are forwarded/handled without copying their samples.
         val needsPointerData = screenTouchpadGate.isPending ||
+            screenTouchpadGate.isSwallowing ||
             (!fullControl && !panZoomEnabled &&
                 keyboardFingers in SCREEN_TOUCHPAD_MIN_KEYBOARD_FINGERS..SCREEN_TOUCHPAD_MAX_KEYBOARD_FINGERS &&
                 action == ScreenTouchpadGateAction.POINTER_DOWN && count == keyboardFingers)
@@ -378,7 +380,8 @@ internal class ScreenNativeTouchpadController(
                 input.y[i] = event.getY(i)
             }
         }
-        val needsHistory = screenTouchpadGate.isPending && event.historySize > 0 &&
+        val needsHistory = (screenTouchpadGate.isPending || screenTouchpadGate.isSwallowing) &&
+            event.historySize > 0 &&
             (actionMasked == MotionEvent.ACTION_MOVE ||
                 actionMasked == MotionEvent.ACTION_POINTER_UP ||
                 actionMasked == MotionEvent.ACTION_UP)

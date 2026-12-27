@@ -884,6 +884,94 @@ class ScreenNativeTouchpadHandlerTest {
         assertTrue("distance was $distanceMm mm", distanceMm <= 36.5f)
     }
 
+    @Test
+    fun handlerThreeFingerHandoffKeepsSurvivorsFixedAndTranslatesOneToOne() {
+        val transport = RecordingTransport()
+        val handler = ScreenNativeTouchpadHandler()
+        val a = TouchSample(1, 0.5f, 0.5f, 1f)
+        val b = TouchSample(2, 0.1f, 0.5f, 1f)
+        val c = TouchSample(3, 0.9f, 0.5f, 1f)
+        assertTrue(
+            handler.handleFrame(
+                TouchFrameAction.DOWN,
+                listOf(a),
+                padWidth,
+                padHeight,
+                transport,
+                actionPointerId = 1
+            )
+        )
+        assertTrue(
+            handler.handleFrame(
+                TouchFrameAction.DOWN,
+                listOf(a, b),
+                padWidth,
+                padHeight,
+                transport,
+                actionPointerId = 2
+            )
+        )
+        assertTrue(
+            handler.handleFrame(
+                TouchFrameAction.DOWN,
+                listOf(a, b, c),
+                padWidth,
+                padHeight,
+                transport,
+                actionPointerId = 3
+            )
+        )
+        val beforeLift = transport.frames.last().contacts.associateBy { it.pointerId }
+        val beforeB = beforeLift.getValue(2)
+        val beforeC = beforeLift.getValue(3)
+        assertClose(72f, abs(beforeC.x - beforeB.x) * padWidth, 0.5f)
+        transport.frames.clear()
+
+        assertTrue(
+            handler.handleFrame(
+                TouchFrameAction.UP,
+                listOf(a, b, c),
+                padWidth,
+                padHeight,
+                transport,
+                actionPointerId = 1
+            )
+        )
+        val liftFrame = transport.frames.single().contacts.associateBy { it.pointerId }
+        assertEquals(MoonBridge.LI_TOUCH_EVENT_UP, liftFrame.getValue(1).eventType)
+        assertClose(beforeB.x, liftFrame.getValue(2).x)
+        assertClose(beforeC.x, liftFrame.getValue(3).x)
+        transport.frames.clear()
+
+        assertTrue(
+            handler.handleFrame(
+                TouchFrameAction.MOVE,
+                listOf(b, c),
+                padWidth,
+                padHeight,
+                transport
+            )
+        )
+        val idleFrame = transport.frames.single().contacts.associateBy { it.pointerId }
+        assertClose(beforeB.x, idleFrame.getValue(2).x)
+        assertClose(beforeC.x, idleFrame.getValue(3).x)
+        transport.frames.clear()
+
+        val shift = 0.05f
+        assertTrue(
+            handler.handleFrame(
+                TouchFrameAction.MOVE,
+                listOf(b.copy(x = b.x + shift), c.copy(x = c.x + shift)),
+                padWidth,
+                padHeight,
+                transport
+            )
+        )
+        val movedFrame = transport.frames.single().contacts.associateBy { it.pointerId }
+        assertClose(shift, movedFrame.getValue(2).x - beforeB.x)
+        assertClose(shift, movedFrame.getValue(3).x - beforeC.x)
+    }
+
     private fun compactWidePair(compactor: ScreenTouchpadCompactor): List<Contact> {
         val first = compactor.compact(
             listOf(Contact(MoonBridge.LI_TOUCH_EVENT_DOWN, 1, 0.1f, 0.5f, 1f)),

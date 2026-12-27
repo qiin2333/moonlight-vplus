@@ -168,6 +168,9 @@ internal class ScreenTouchpadGestureGate(
                 }
 
                 ScreenTouchpadGateAction.UP -> {
+                    if (toggleKeyboardOnUp && remainingContactExceedsExtreme(input)) {
+                        toggleKeyboardOnUp = false
+                    }
                     val toggle = toggleKeyboardOnUp && !canceledFlag &&
                         isWithinTapWindow(input.eventTime)
                     reset()
@@ -182,6 +185,12 @@ internal class ScreenTouchpadGestureGate(
                     if (canceledFlag ||
                         action == ScreenTouchpadGateAction.POINTER_DOWN ||
                         action == ScreenTouchpadGateAction.DOWN
+                    ) {
+                        toggleKeyboardOnUp = false
+                    } else if (toggleKeyboardOnUp &&
+                        (action == ScreenTouchpadGateAction.MOVE ||
+                            action == ScreenTouchpadGateAction.POINTER_UP) &&
+                        remainingContactExceedsExtreme(input)
                     ) {
                         toggleKeyboardOnUp = false
                     }
@@ -360,7 +369,9 @@ internal class ScreenTouchpadGestureGate(
     private fun swallowPending(toggle: Boolean) {
         state = State.SWALLOW
         pendingFrames = 0
-        startCount = 0
+        if (!toggle) {
+            startCount = 0
+        }
         toggleKeyboardOnUp = toggle
     }
 
@@ -410,6 +421,55 @@ internal class ScreenTouchpadGestureGate(
             if (!found) return false
         }
         return true
+    }
+
+    /**
+     * Checks the still-active pointers during SWALLOW against their original N-finger
+     * down positions by pointerId. Any remaining pointer beyond the extreme threshold
+     * (> 3 * slop) revokes the pending keyboard toggle.
+     */
+    private fun remainingContactExceedsExtreme(input: ScreenTouchpadGateInput): Boolean {
+        val count = input.pointerCount
+        if (count <= 0) return false
+        if (startCount <= 0 || !hasPointerData(input, count)) return true
+        val history = input.historySize
+        if (history < 0) return true
+        val slop = if (input.slop.isFinite() && input.slop > 0f) input.slop else 0f
+        val tripleSlopSq = slop * slop * 9f
+        for (i in 0 until count) {
+            val id = input.pointerIds[i]
+            var startIndex = -1
+            for (s in 0 until startCount) {
+                if (startIds[s] == id) {
+                    startIndex = s
+                    break
+                }
+            }
+            if (startIndex < 0) return true
+            val x = input.x[i]
+            val y = input.y[i]
+            if (!x.isFinite() || !y.isFinite()) return true
+            val dx = x - startX[startIndex]
+            val dy = y - startY[startIndex]
+            val distSq = dx * dx + dy * dy
+            if (!distSq.isFinite() || distSq > tripleSlopSq) return true
+            if (history > 0) {
+                if (i >= input.historyX.size || i >= input.historyY.size) return true
+                if (input.historyX[i].size < history || input.historyY[i].size < history) {
+                    return true
+                }
+                for (h in 0 until history) {
+                    val hx = input.historyX[i][h]
+                    val hy = input.historyY[i][h]
+                    if (!hx.isFinite() || !hy.isFinite()) return true
+                    val hDx = hx - startX[startIndex]
+                    val hDy = hy - startY[startIndex]
+                    val hDistSq = hDx * hDx + hDy * hDy
+                    if (!hDistSq.isFinite() || hDistSq > tripleSlopSq) return true
+                }
+            }
+        }
+        return false
     }
 
     /**

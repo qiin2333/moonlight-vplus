@@ -66,7 +66,8 @@ class ScreenTouchpadCompactor(
         var rawX: Float,
         var rawY: Float,
         var virtualX: Float,
-        var virtualY: Float
+        var virtualY: Float,
+        var distanceLimitMm: Float
     )
 
     private val states = LinkedHashMap<Int, ContactState>()
@@ -107,7 +108,7 @@ class ScreenTouchpadCompactor(
                 MoonBridge.LI_TOUCH_EVENT_DOWN -> {
                     if (existing == null) {
                         if (states.size < MAX_TRACKED_CONTACTS) {
-                            states[contact.pointerId] = ContactState(rawX, rawY, rawX, rawY)
+                            states[contact.pointerId] = ContactState(rawX, rawY, rawX, rawY, maxDistanceMm)
                             if (anchorId == null) {
                                 anchorId = contact.pointerId
                             }
@@ -149,7 +150,11 @@ class ScreenTouchpadCompactor(
 
         val currentAnchor = anchorId
         if (currentAnchor == null || !states.containsKey(currentAnchor)) {
-            anchorId = states.keys.firstOrNull()
+            val nextAnchor = states.keys.firstOrNull()
+            anchorId = nextAnchor
+            if (currentAnchor != null && nextAnchor != null) {
+                preserveHandoffSpacing()
+            }
         }
 
         if (states.isEmpty()) {
@@ -196,15 +201,32 @@ class ScreenTouchpadCompactor(
         state.virtualY += deltaY
     }
 
+    private fun preserveHandoffSpacing() {
+        val anchor = states[anchorId] ?: return
+        for ((id, state) in states) {
+            if (id == anchorId) continue
+            val distance = kotlin.math.hypot(
+                state.virtualX - anchor.virtualX,
+                state.virtualY - anchor.virtualY
+            )
+            state.distanceLimitMm = if (distance.isFinite()) {
+                max(maxDistanceMm, distance)
+            } else {
+                maxDistanceMm
+            }
+        }
+    }
+
     private fun compactFollowers() {
         val anchor = states[anchorId] ?: return
         for ((id, state) in states) {
             if (id == anchorId) continue
+            val limitMm = state.distanceLimitMm
             var dx = state.virtualX - anchor.virtualX
             var dy = state.virtualY - anchor.virtualY
             val distance = kotlin.math.hypot(dx, dy)
-            if (distance > maxDistanceMm) {
-                val scale = maxDistanceMm / distance
+            if (distance > limitMm) {
+                val scale = limitMm / distance
                 dx *= scale
                 dy *= scale
                 state.virtualX = anchor.virtualX + dx
@@ -219,7 +241,7 @@ class ScreenTouchpadCompactor(
                 if (alignment <= 0f) {
                     // The physical fingers still keep this order, so do not let their
                     // virtual positions cross while pinching past the compacted spacing.
-                    val separation = min(maxDistanceMm, min(MIN_SEPARATION_MM, rawDistance))
+                    val separation = min(limitMm, min(MIN_SEPARATION_MM, rawDistance))
                     val ux = rawDx / rawDistance
                     val uy = rawDy / rawDistance
                     state.virtualX = anchor.virtualX + ux * separation

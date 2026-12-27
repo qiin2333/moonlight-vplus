@@ -1302,6 +1302,125 @@ class ScreenTouchpadGestureGateTest {
     }
 
     @Test
+    fun swallowRemainingFingerDragBeyondExtremeRevokesToggleForMovePointerUpAndUp() {
+        for (action in listOf(
+            ScreenTouchpadGateAction.MOVE,
+            ScreenTouchpadGateAction.POINTER_UP,
+            ScreenTouchpadGateAction.UP
+        )) {
+            val harness = Harness(keyboardFingers = 3, slop = 10f)
+            harness.send("d1", ScreenTouchpadGateAction.DOWN, 1000L, ids(1), xs(1), ys(1))
+            harness.send("d2", ScreenTouchpadGateAction.POINTER_DOWN, 1005L, ids(2), xs(2), ys(2))
+            harness.send("d3", ScreenTouchpadGateAction.POINTER_DOWN, 1010L, ids3, xs3, ys3)
+            assertEquals(
+                ScreenTouchpadGateCommand.CANCEL_AND_SWALLOW,
+                harness.send("lift1", ScreenTouchpadGateAction.POINTER_UP, 1060L, ids3, xs3, ys3)
+            )
+            assertTrue(harness.gate.isSwallowing)
+            when (action) {
+                ScreenTouchpadGateAction.MOVE -> {
+                    assertEquals(
+                        ScreenTouchpadGateCommand.CONSUME,
+                        harness.send(
+                            "drag",
+                            ScreenTouchpadGateAction.MOVE,
+                            1080L,
+                            ids(2),
+                            floatArrayOf(135f, 140f),
+                            ys(2)
+                        )
+                    )
+                    assertEquals(
+                        ScreenTouchpadGateCommand.CONSUME,
+                        harness.send(
+                            "up2",
+                            ScreenTouchpadGateAction.POINTER_UP,
+                            1085L,
+                            ids(2),
+                            xs(2),
+                            ys(2)
+                        )
+                    )
+                    assertEquals(
+                        ScreenTouchpadGateCommand.CONSUME,
+                        harness.send("up1", ScreenTouchpadGateAction.UP, 1090L, ids(1), xs(1), ys(1))
+                    )
+                }
+
+                ScreenTouchpadGateAction.POINTER_UP -> {
+                    assertEquals(
+                        ScreenTouchpadGateCommand.CONSUME,
+                        harness.send(
+                            "dragUp",
+                            ScreenTouchpadGateAction.POINTER_UP,
+                            1080L,
+                            ids(2),
+                            floatArrayOf(135f, 140f),
+                            ys(2)
+                        )
+                    )
+                    assertEquals(
+                        ScreenTouchpadGateCommand.CONSUME,
+                        harness.send("up1", ScreenTouchpadGateAction.UP, 1085L, ids(1), xs(1), ys(1))
+                    )
+                }
+
+                ScreenTouchpadGateAction.UP -> {
+                    assertEquals(
+                        ScreenTouchpadGateCommand.CONSUME,
+                        harness.send(
+                            "dragFinal",
+                            ScreenTouchpadGateAction.UP,
+                            1080L,
+                            ids(1),
+                            floatArrayOf(135f),
+                            floatArrayOf(100f)
+                        )
+                    )
+                }
+
+                else -> error("unexpected action $action")
+            }
+            assertEquals("action=$action", 0, harness.toggleCount)
+            assertEquals("action=$action", 1, harness.cancelCount)
+            assertEquals("action=$action", listOf("d1", "d2"), harness.forwarded)
+            assertFalse("action=$action", harness.gate.isSwallowing)
+        }
+    }
+
+    @Test
+    fun swallowStationaryRemainingFingersStillTogglesKeyboardOnce() {
+        val harness = Harness(keyboardFingers = 3, slop = 10f)
+        harness.send("d1", ScreenTouchpadGateAction.DOWN, 1000L, ids(1), xs(1), ys(1))
+        harness.send("d2", ScreenTouchpadGateAction.POINTER_DOWN, 1005L, ids(2), xs(2), ys(2))
+        harness.send("d3", ScreenTouchpadGateAction.POINTER_DOWN, 1010L, ids3, xs3, ys3)
+        assertEquals(
+            ScreenTouchpadGateCommand.CANCEL_AND_SWALLOW,
+            harness.send("lift1", ScreenTouchpadGateAction.POINTER_UP, 1050L, ids3, xs3, ys3)
+        )
+        assertEquals(
+            ScreenTouchpadGateCommand.CONSUME,
+            harness.send("m2", ScreenTouchpadGateAction.MOVE, 1070L, ids(2), xs(2), ys(2))
+        )
+        assertEquals(
+            ScreenTouchpadGateCommand.CONSUME,
+            harness.send("up2", ScreenTouchpadGateAction.POINTER_UP, 1085L, ids(2), xs(2), ys(2))
+        )
+        assertEquals(
+            ScreenTouchpadGateCommand.CONSUME,
+            harness.send("m1", ScreenTouchpadGateAction.MOVE, 1090L, ids(1), xs(1), ys(1))
+        )
+        assertEquals(
+            ScreenTouchpadGateCommand.CONSUME_TOGGLE_KEYBOARD,
+            harness.send("up1", ScreenTouchpadGateAction.UP, 1100L, ids(1), xs(1), ys(1))
+        )
+        assertEquals(1, harness.toggleCount)
+        assertEquals(1, harness.cancelCount)
+        assertEquals(listOf("d1", "d2"), harness.forwarded)
+        assertFalse(harness.gate.isSwallowing)
+    }
+
+    @Test
     fun fullControlRouteHelperBypassesTouchOverrideOnlyWhenEnabled() {
         assertTrue(screenTouchpadRouteAllowed(fullControl = true, touchOverrideEnabled = true))
         assertTrue(screenTouchpadRouteAllowed(fullControl = true, touchOverrideEnabled = false))

@@ -464,6 +464,99 @@ class ScreenTouchpadKeyboardFramesTest {
         assertEquals(0, router.keyboardToggles)
     }
 
+    @Test
+    fun swallowedTapRevokesKeyboardWhenRemainingFingersDragBeyondExtreme() {
+        val router = FrameRouter()
+        assertEquals(
+            ScreenTouchpadGateCommand.PASS_THROUGH,
+            router.send(
+                ScreenTouchpadGateAction.DOWN,
+                1,
+                1000L,
+                intArrayOf(1),
+                floatArrayOf(100f),
+                floatArrayOf(500f)
+            )
+        )
+        assertEquals(
+            ScreenTouchpadGateCommand.PASS_THROUGH,
+            router.send(
+                ScreenTouchpadGateAction.POINTER_DOWN,
+                2,
+                1005L,
+                intArrayOf(1, 2),
+                floatArrayOf(100f, 140f),
+                floatArrayOf(500f, 500f)
+            )
+        )
+        assertEquals(
+            ScreenTouchpadGateCommand.PENDING,
+            router.send(
+                ScreenTouchpadGateAction.POINTER_DOWN,
+                3,
+                1010L,
+                intArrayOf(1, 2, 3),
+                floatArrayOf(100f, 140f, 180f),
+                floatArrayOf(500f, 500f, 500f)
+            )
+        )
+        assertEquals(
+            ScreenTouchpadGateCommand.CANCEL_AND_SWALLOW,
+            router.send(
+                ScreenTouchpadGateAction.POINTER_UP,
+                3,
+                1060L,
+                intArrayOf(1, 2, 3),
+                floatArrayOf(100f, 140f, 180f),
+                floatArrayOf(500f, 500f, 500f)
+            )
+        )
+        assertEquals(
+            ScreenTouchpadGateCommand.CONSUME,
+            router.send(
+                ScreenTouchpadGateAction.MOVE,
+                -1,
+                1080L,
+                intArrayOf(1, 2),
+                floatArrayOf(135f, 140f),
+                floatArrayOf(500f, 500f)
+            )
+        )
+        assertEquals(
+            ScreenTouchpadGateCommand.CONSUME,
+            router.send(
+                ScreenTouchpadGateAction.POINTER_UP,
+                2,
+                1085L,
+                intArrayOf(1, 2),
+                floatArrayOf(100f, 140f),
+                floatArrayOf(500f, 500f)
+            )
+        )
+        assertEquals(
+            ScreenTouchpadGateCommand.CONSUME,
+            router.send(
+                ScreenTouchpadGateAction.UP,
+                1,
+                1090L,
+                intArrayOf(1),
+                floatArrayOf(100f),
+                floatArrayOf(500f)
+            )
+        )
+
+        assertEquals(
+            listOf(
+                "send:[1:DOWN]",
+                "send:[2:DOWN,1:MOVE]",
+                "cancel"
+            ),
+            router.timeline
+        )
+        assertEquals(1, router.transport.cancelAllCalls)
+        assertEquals(0, router.keyboardToggles)
+    }
+
     companion object {
         private fun eventName(type: Byte): String = when (type.toInt()) {
             MoonBridge.LI_TOUCH_EVENT_DOWN.toInt() -> "DOWN"
