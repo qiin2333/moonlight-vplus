@@ -238,7 +238,7 @@ class ScreenTouchpadCompactor(
             val rawDistance = kotlin.math.hypot(rawDx, rawDy)
             if (rawDistance > MIN_RAW_DISTANCE_MM) {
                 val alignment = dx * rawDx + dy * rawDy
-                if (alignment <= 0f) {
+                if (alignment < 0f) {
                     // The physical fingers still keep this order, so do not let their
                     // virtual positions cross while pinching past the compacted spacing.
                     val separation = min(limitMm, min(MIN_SEPARATION_MM, rawDistance))

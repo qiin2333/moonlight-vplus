@@ -310,6 +310,54 @@ class ScreenNativeTouchpadHandlerTest {
     }
 
     @Test
+    fun compactorThreeFingerHandoffWithCoincidentFollowerDoesNotMoveSurvivors() {
+        val compactor = ScreenTouchpadCompactor()
+        val a = Contact(MoonBridge.LI_TOUCH_EVENT_DOWN, 1, 0.5f, 0.5f, 1f)
+        val b = Contact(MoonBridge.LI_TOUCH_EVENT_DOWN, 2, 0.9f, 0.5f, 1f)
+        val c = Contact(MoonBridge.LI_TOUCH_EVENT_DOWN, 3, 0.95f, 0.5f, 1f)
+        compactor.compact(listOf(a), padWidth, padHeight)
+        compactor.compact(listOf(a.copy(eventType = MoonBridge.LI_TOUCH_EVENT_MOVE), b), padWidth, padHeight)
+        val compacted = compactor.compact(
+            listOf(
+                a.copy(eventType = MoonBridge.LI_TOUCH_EVENT_MOVE),
+                b.copy(eventType = MoonBridge.LI_TOUCH_EVENT_MOVE),
+                c
+            ),
+            padWidth,
+            padHeight
+        ).associateBy { it.pointerId }
+        val beforeB = compacted.getValue(2)
+        val beforeC = compacted.getValue(3)
+        assertClose(108.5f / padWidth, beforeB.x)
+        assertClose(108.5f / padWidth, beforeC.x)
+
+        val liftA = compactor.compact(
+            listOf(
+                a.copy(eventType = MoonBridge.LI_TOUCH_EVENT_UP),
+                b.copy(eventType = MoonBridge.LI_TOUCH_EVENT_MOVE),
+                c.copy(eventType = MoonBridge.LI_TOUCH_EVENT_MOVE)
+            ),
+            padWidth,
+            padHeight
+        ).associateBy { it.pointerId }
+        assertEquals(beforeB.x, liftA.getValue(2).x, 0f)
+        assertEquals(beforeB.y, liftA.getValue(2).y, 0f)
+        assertEquals(beforeC.x, liftA.getValue(3).x, 0f)
+        assertEquals(beforeC.y, liftA.getValue(3).y, 0f)
+
+        val idle = compactor.compact(
+            listOf(
+                b.copy(eventType = MoonBridge.LI_TOUCH_EVENT_MOVE),
+                c.copy(eventType = MoonBridge.LI_TOUCH_EVENT_MOVE)
+            ),
+            padWidth,
+            padHeight
+        ).associateBy { it.pointerId }
+        assertEquals(beforeB.x, idle.getValue(2).x, 0f)
+        assertEquals(beforeC.x, idle.getValue(3).x, 0f)
+    }
+
+    @Test
     fun compactorClampsOutputsToUnitRange() {
         val compactor = ScreenTouchpadCompactor()
         val down = compactor.compact(
