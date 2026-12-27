@@ -57,6 +57,8 @@ class ConfigurationSyncSchemaTest {
             "checkbox_show_display_settings_card",
             PreferenceConfiguration.HARDWARE_TOUCHPAD_AXIS_CORRECTION_PREF_STRING,
             "checkbox_optimize_hardware_touchpad",
+            PreferenceConfiguration.SCREEN_NATIVE_TOUCHPAD_PREF_STRING,
+            PreferenceConfiguration.SCREEN_NATIVE_TOUCHPAD_FULL_CONTROL_PREF_STRING,
         ).forEach { key ->
             assertTrue("Expected portable key: $key", ConfigurationSyncManager.isPortableDefaultPreferenceKey(key))
         }

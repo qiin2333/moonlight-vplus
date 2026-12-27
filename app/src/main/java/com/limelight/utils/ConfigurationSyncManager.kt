@@ -3415,6 +3415,8 @@ class ConfigurationSyncManager(private val context: Context) {
             "checkbox_reverse_resolution",
             "checkbox_resume_stream",
             "checkbox_rotable_screen",
+            PreferenceConfiguration.SCREEN_NATIVE_TOUCHPAD_PREF_STRING,
+            PreferenceConfiguration.SCREEN_NATIVE_TOUCHPAD_FULL_CONTROL_PREF_STRING,
             "checkbox_show_QuickKeyCard",
             "checkbox_show_audio_haptics_card",
             "checkbox_show_bitrate_card",

@@ -36,7 +36,8 @@ internal class TouchpadSensitivityController(private val game: Game) {
         return TouchpadSensitivityState(
             TouchPointerSensitivityState(
                 current.sensitivity,
-                prefs.touchscreenTrackpad && !prefs.enableNativeMousePointer && !prefs.screenDs5Touchpad && !prefs.screenNativeTouchpad,
+                prefs.touchscreenTrackpad && !prefs.enableNativeMousePointer && !prefs.screenDs5Touchpad &&
+                    !game.touchInputHandler.isScreenNativeTouchpadActive(),
                 presets,
                 activeId
             ),

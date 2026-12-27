@@ -250,6 +250,7 @@ class ScreenNativeTouchpadHandler(
 ) {
     private val compactor = ScreenTouchpadCompactor(compactWideTwoThumb, targetMaxDistanceMm)
     private val active = LinkedHashMap<Int, TouchSample>()
+    private var releaseFailure = false
 
     fun handleMotionEvent(
         event: MotionEvent,
@@ -346,6 +347,13 @@ class ScreenNativeTouchpadHandler(
     fun reset() {
         active.clear()
         compactor.reset()
+        releaseFailure = false
+    }
+
+    internal fun consumeReleaseFailure(): Boolean {
+        val result = releaseFailure
+        releaseFailure = false
+        return result
     }
 
     private fun handleDownSamples(
@@ -450,7 +458,14 @@ class ScreenNativeTouchpadHandler(
 
         val handled = sendContacts(contacts, widthMm, heightMm, buttonState, transport)
         if (lifted != null) {
-            active.remove(actionPointerId)
+            if (handled) {
+                active.remove(actionPointerId)
+            } else {
+                // A failed release frame ends this sequence: drop all local contacts so no
+                // residual MOVE/UP frames are emitted while the pending cleanup is retried.
+                reset()
+                releaseFailure = true
+            }
         }
         return handled
     }

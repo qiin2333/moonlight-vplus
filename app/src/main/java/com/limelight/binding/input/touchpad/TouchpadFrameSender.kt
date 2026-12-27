@@ -25,11 +25,29 @@ internal object TouchpadFrameSender {
 
     fun sendCancelAll(
         conn: NvConnection,
-        widthMm: Short = 120.toShort(),
-        heightMm: Short = 70.toShort()
+        widthMm: Short = SCREEN_TOUCHPAD_CANCEL_WIDTH_MM,
+        heightMm: Short = SCREEN_TOUCHPAD_CANCEL_HEIGHT_MM
     ): Int = sendFrame(
         conn,
         listOf(Contact(MoonBridge.LI_TOUCH_EVENT_CANCEL_ALL, 0, 0f, 0f, 0f)),
+        widthMm,
+        heightMm,
+        0.toByte()
+    )
+
+    fun sendLegacyCancelAll(
+        conn: NvConnection,
+        widthMm: Short = SCREEN_TOUCHPAD_CANCEL_WIDTH_MM,
+        heightMm: Short = SCREEN_TOUCHPAD_CANCEL_HEIGHT_MM
+    ): Int = conn.sendTouchpadEvent(
+        MoonBridge.LI_TOUCH_EVENT_CANCEL_ALL,
+        0,
+        0f,
+        0f,
+        0f,
+        0f,
+        0f,
+        MoonBridge.LI_ROT_UNKNOWN,
         widthMm,
         heightMm,
         0.toByte()

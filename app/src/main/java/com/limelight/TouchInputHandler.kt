@@ -2134,6 +2134,9 @@ class TouchInputHandler(private val game: Game) {
         cancelThreeFingerPanZoom()
     }
 
+    internal fun isScreenNativeTouchpadActive(): Boolean =
+        screenNativeTouchpadController.isScreenNativeTouchpadActive()
+
     fun cancelScreenNativeTouchpad() {
         screenNativeTouchpadController.cancel()
     }

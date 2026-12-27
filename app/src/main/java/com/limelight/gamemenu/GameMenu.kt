@@ -743,7 +743,7 @@ class GameMenu(
         val isTrackpadMode = game.prefConfig.touchscreenTrackpad &&
             !game.prefConfig.enableNativeMousePointer &&
             !game.prefConfig.screenDs5Touchpad
-        val isLegacyTrackpad = isTrackpadMode && !game.prefConfig.screenNativeTouchpad
+        val isLegacyTrackpad = isTrackpadMode && !game.touchInputHandler.isScreenNativeTouchpadActive()
         val touchModeOptionsList = buildTouchModeSegments().mapTo(mutableListOf()) { segment ->
             MenuOption(
                 label = segment.label,

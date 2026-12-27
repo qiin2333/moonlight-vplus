@@ -7,6 +7,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import com.limelight.BuildConfig
 import com.limelight.Game
+import com.limelight.nvstream.NvConnection
 import com.limelight.nvstream.jni.MoonBridge
 import java.util.ArrayDeque
 
@@ -58,6 +59,41 @@ internal class ScreenNativeTouchpadController(
             }
         }
     }
+    private val screenTouchpadCleanupScheduler = ScreenTouchpadSerialScheduler(
+        postDelayed = { task, delayMs ->
+            screenTouchpadTimeoutHandler.postDelayed(task, delayMs)
+        },
+        removeCallbacks = { task ->
+            screenTouchpadTimeoutHandler.removeCallbacks(task)
+        }
+    )
+    private val screenTouchpadTransportPolicy = ScreenNativeTouchpadTransportPolicy<NvConnection>(
+        scheduler = screenTouchpadCleanupScheduler,
+        currentConnection = {
+            activeScreenTouchpadConnection(game.connected, game.conn)
+        },
+        hostFeatureFlags = { MoonBridge.getHostFeatureFlags() },
+        sendFrame = { conn, contacts, widthMm, heightMm, buttonState ->
+            TouchpadFrameSender.sendFrame(conn, contacts, widthMm, heightMm, buttonState)
+        },
+        sendLegacyCancel = { conn, widthMm, heightMm ->
+            val res = TouchpadFrameSender.sendLegacyCancelAll(conn, widthMm, heightMm)
+            logScreenPadGesture {
+                "tx_cancel path=legacy rc=$res ok=${res == 0}"
+            }
+            res
+        },
+        sendFrameCancel = { conn, widthMm, heightMm ->
+            val res = TouchpadFrameSender.sendCancelAll(conn, widthMm, heightMm)
+            logScreenPadGesture {
+                "tx_cancel path=frame rc=$res ok=${res == 0}"
+            }
+            if (res == MoonBridge.LI_ERR_UNSUPPORTED) {
+                screenNativeTouchpadSunshineUnsupported = true
+            }
+            res
+        }
+    )
     private val screenNativeTouchpadTransport = object : ScreenTouchpadTransport {
         override fun sendFrame(
             contacts: List<Contact>,
@@ -67,7 +103,7 @@ internal class ScreenNativeTouchpadController(
         ): Boolean {
             if (contacts.isEmpty()) return true
             val hasDown = contacts.any { it.eventType == MoonBridge.LI_TOUCH_EVENT_DOWN }
-            val conn = game.conn
+            val conn = activeScreenTouchpadConnection(game.connected, game.conn)
             if (conn == null || !isHostNativeTouchpadSupported()) {
                 if (hasDown) {
                     logScreenPadGesture {
@@ -76,7 +112,7 @@ internal class ScreenNativeTouchpadController(
                 }
                 return false
             }
-            val res = TouchpadFrameSender.sendFrame(
+            val res = screenTouchpadTransportPolicy.sendFrame(
                 conn,
                 contacts,
                 widthMm,
@@ -96,20 +132,19 @@ internal class ScreenNativeTouchpadController(
         }
 
         override fun cancelAll(): Boolean {
-            val conn = game.conn
-            if (conn == null || !isHostNativeTouchpadSupported()) {
+            val conn = activeScreenTouchpadConnection(game.connected, game.conn)
+            screenTouchpadTransportPolicy.syncConnection()
+            if (conn == null) {
                 logScreenPadGesture { "tx_cancel path=sunshine unavailable" }
                 return true
             }
-            val res = TouchpadFrameSender.sendCancelAll(conn)
-            logScreenPadGesture {
-                "tx_cancel path=sunshine rc=$res ok=${res == 0}"
+            if (!isHostNativeTouchpadSupported() &&
+                !screenTouchpadTransportPolicy.hasPendingCleanup
+            ) {
+                logScreenPadGesture { "tx_cancel path=sunshine unavailable" }
+                return true
             }
-            if (res == MoonBridge.LI_ERR_UNSUPPORTED) {
-                screenNativeTouchpadSunshineUnsupported = true
-                return false
-            }
-            return res == 0
+            return screenTouchpadTransportPolicy.cancelNow()
         }
     }
 
@@ -119,15 +154,23 @@ internal class ScreenNativeTouchpadController(
      */
     fun handleTouchEvent(view: View?, event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-            screenTouchpadSwallowTail = false
             resetScreenTouchpadGateState()
+            screenTouchpadTransportPolicy.syncConnection()
             val fullControl = game.prefConfig.screenNativeTouchpadFullControl
             screenTouchpadGestureFullControl = fullControl
-            screenNativeTouchpadRouteActive = isScreenNativeTouchpadActive() &&
+            val nativeRouteAllowed = isScreenNativeTouchpadActive() &&
                 screenTouchpadRouteAllowed(
                     fullControl = fullControl,
                     touchOverrideEnabled = game.getisTouchOverrideEnabled()
                 )
+            screenTouchpadSwallowTail = false
+            screenNativeTouchpadRouteActive = nativeRouteAllowed
+            if (nativeRouteAllowed && !screenTouchpadTransportPolicy.handleNewNativeDown()) {
+                logScreenPadGesture { "native_down blocked_by_pending_cleanup" }
+                screenNativeTouchpadRouteActive = false
+                screenTouchpadSwallowTail = true
+                return true
+            }
             if (screenNativeTouchpadRouteActive) {
                 screenTouchpadGestureKeyboardFingers =
                     game.prefConfig.nativeTouchFingersToToggleKeyboard
@@ -176,6 +219,7 @@ internal class ScreenNativeTouchpadController(
     }
 
     fun cancel() {
+        screenTouchpadTransportPolicy.syncConnection()
         val hadGesture = screenNativeTouchpadRouteActive ||
             screenTouchpadGate.isPending ||
             screenTouchpadPendingEvents.isNotEmpty()
@@ -208,6 +252,7 @@ internal class ScreenNativeTouchpadController(
         screenTouchpadGestureKeyboardFingers = 0
         screenTouchpadGesturePanZoomEnabled = false
         screenNativeTouchpadSunshineUnsupported = false
+        screenTouchpadTransportPolicy.resetForNewConnection()
         screenNativeTouchpadHandler.reset()
     }
 
@@ -239,16 +284,42 @@ internal class ScreenNativeTouchpadController(
         while (!screenTouchpadPendingEvents.isEmpty()) {
             val pending = screenTouchpadPendingEvents.removeFirst()
             try {
-                screenNativeTouchpadHandler.handleMotionEvent(
-                    pending,
-                    width,
-                    height,
-                    xdpi,
-                    ydpi,
-                    screenNativeTouchpadTransport
-                )
+                handleNativeTouchpadMotionEvent(pending, width, height, xdpi, ydpi)
             } finally {
                 pending.recycle()
+            }
+            if (!screenNativeTouchpadRouteActive) {
+                break
+            }
+        }
+    }
+
+    private fun handleNativeTouchpadMotionEvent(
+        event: MotionEvent,
+        width: Int,
+        height: Int,
+        xdpi: Float,
+        ydpi: Float
+    ) {
+        screenNativeTouchpadHandler.handleMotionEvent(
+            event,
+            width,
+            height,
+            xdpi,
+            ydpi,
+            screenNativeTouchpadTransport
+        )
+        if (screenNativeTouchpadHandler.consumeReleaseFailure()) {
+            val actionMasked = event.actionMasked
+            logScreenPadGesture {
+                "release_failure action=$actionMasked"
+            }
+            resetScreenTouchpadGateState()
+            screenNativeTouchpadRouteActive = false
+            if (actionMasked != MotionEvent.ACTION_UP &&
+                actionMasked != MotionEvent.ACTION_CANCEL
+            ) {
+                screenTouchpadSwallowTail = true
             }
         }
     }
@@ -334,10 +405,11 @@ internal class ScreenNativeTouchpadController(
                             "full=$fullControl panzoom=$panZoomEnabled"
                     }
                     replayScreenTouchpadPendingEvents()
+                    if (!screenNativeTouchpadRouteActive) {
+                        return true
+                    }
                 }
-                screenNativeTouchpadHandler.handleMotionEvent(
-                    event, targetW, targetH, dm.xdpi, dm.ydpi, screenNativeTouchpadTransport
-                )
+                handleNativeTouchpadMotionEvent(event, targetW, targetH, dm.xdpi, dm.ydpi)
                 if (actionMasked == MotionEvent.ACTION_UP || actionMasked == MotionEvent.ACTION_CANCEL) {
                     resetScreenTouchpadGateState()
                     screenNativeTouchpadRouteActive = false
@@ -374,9 +446,7 @@ internal class ScreenNativeTouchpadController(
                 if (started) {
                     return true
                 }
-                screenNativeTouchpadHandler.handleMotionEvent(
-                    event, targetW, targetH, dm.xdpi, dm.ydpi, screenNativeTouchpadTransport
-                )
+                handleNativeTouchpadMotionEvent(event, targetW, targetH, dm.xdpi, dm.ydpi)
             }
 
             ScreenTouchpadGateCommand.CANCEL -> {
@@ -418,15 +488,24 @@ internal class ScreenNativeTouchpadController(
         return true
     }
 
-    private fun isHostNativeTouchpadSupported(): Boolean =
-        game.conn != null &&
-            !screenNativeTouchpadSunshineUnsupported &&
-            (MoonBridge.getHostFeatureFlags() and MoonBridge.LI_FF_TOUCHPAD_FRAME_EVENTS) != 0
+    private fun isHostNativeTouchpadSupported(): Boolean {
+        if (activeScreenTouchpadConnection(game.connected, game.conn) == null) {
+            return false
+        }
+        return isHostScreenNativeTouchpadSupported(
+            hasConnection = true,
+            frameEventsAdvertised =
+                (MoonBridge.getHostFeatureFlags() and MoonBridge.LI_FF_TOUCHPAD_FRAME_EVENTS) != 0,
+            runtimeUnsupported = screenNativeTouchpadSunshineUnsupported
+        )
+    }
 
-    private fun isScreenNativeTouchpadActive(): Boolean =
-        isHostNativeTouchpadSupported() &&
-            game.prefConfig.screenNativeTouchpad &&
-            game.prefConfig.touchscreenTrackpad &&
-            !game.prefConfig.enableNativeMousePointer &&
-            !game.prefConfig.screenDs5Touchpad
+    internal fun isScreenNativeTouchpadActive(): Boolean =
+        isScreenNativeTouchpadActiveForPreferences(
+            hostSupported = isHostNativeTouchpadSupported(),
+            screenNativeTouchpad = game.prefConfig.screenNativeTouchpad,
+            touchscreenTrackpad = game.prefConfig.touchscreenTrackpad,
+            nativeMousePointer = game.prefConfig.enableNativeMousePointer,
+            screenDs5Touchpad = game.prefConfig.screenDs5Touchpad
+        )
 }
