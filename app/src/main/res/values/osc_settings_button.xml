@@ -3,4 +3,8 @@
     <string name="osc_allow_drag_settings_button">Allow dragging the settings button</string>
     <string name="osc_reset_settings_button_position">Restore initial settings button position</string>
     <string name="osc_settings_button_size">Settings button size</string>
+    <string name="osc_settings_style">Settings button style</string>
+    <string name="osc_settings_adaptive">Auto-fading gear</string>
+    <string name="osc_settings_gear">Always visible gear</string>
+    <string name="osc_settings_bar">Minimal bar</string>
 </resources>

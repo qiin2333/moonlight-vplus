@@ -1,0 +1,5 @@
+<resources>
+    <string name="title_enable_10bit">啟用 10 位元視訊編碼</string>
+    <string name="summary_enable_10bit">使用 HEVC 或 AV1 減少 SDR 畫面的漸層色帶。需要主機和裝置支援。開啟 HDR 時自動啟用。</string>
+    <string name="sdr10_fallback">無法使用 10 位元 SDR，已改用 8 位元 SDR。</string>
+</resources>

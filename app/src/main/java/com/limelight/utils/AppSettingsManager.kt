@@ -243,6 +243,7 @@ class AppSettingsManager(private val context: Context) {
             put("bitrate", settings.bitrate)
             put("resolutionScale", settings.resolutionScale)
             put("videoFormat", getVideoFormatPreferenceString(settings.videoFormat))
+            put("enable10BitEncoding", settings.enable10BitEncoding)
             put("enableHdr", settings.enableHdr)
             put("enableHdrHighBrightness", settings.enableHdrHighBrightness)
             put("enableMic", settings.enableMic)
@@ -299,6 +300,7 @@ class AppSettingsManager(private val context: Context) {
         settings.resolutionScale = settingsJson.optInt("resolutionScale", 100)
         settings.videoFormat = parseVideoFormat(settingsJson.optString("videoFormat", "auto"))
 
+        settings.enable10BitEncoding = settingsJson.optBoolean("enable10BitEncoding", false)
         settings.enableHdr = settingsJson.optBoolean("enableHdr", false)
         settings.enableHdrHighBrightness = settingsJson.optBoolean("enableHdrHighBrightness", false)
         settings.enableMic = settingsJson.optBoolean("enableMic", false)
@@ -398,6 +400,7 @@ class AppSettingsManager(private val context: Context) {
             prefConfig.fps = intent.getIntExtra(INTENT_LAST_SETTINGS_FPS, prefConfig.fps)
             prefConfig.bitrate = intent.getIntExtra(INTENT_LAST_SETTINGS_BITRATE, prefConfig.bitrate)
             prefConfig.resolutionScale = intent.getIntExtra(INTENT_LAST_SETTINGS_RESOLUTION_SCALE, prefConfig.resolutionScale)
+            prefConfig.enable10BitEncoding = intent.getBooleanExtra(INTENT_LAST_SETTINGS_ENABLE_10BIT, prefConfig.enable10BitEncoding)
             prefConfig.enableHdr = intent.getBooleanExtra(INTENT_LAST_SETTINGS_ENABLE_HDR, prefConfig.enableHdr)
             prefConfig.enableHdrHighBrightness = intent.getBooleanExtra(INTENT_LAST_SETTINGS_ENABLE_HDR_HIGH_BRIGHTNESS, prefConfig.enableHdrHighBrightness)
             prefConfig.enableMic = intent.getBooleanExtra(INTENT_LAST_SETTINGS_ENABLE_MIC, prefConfig.enableMic)
@@ -461,6 +464,7 @@ class AppSettingsManager(private val context: Context) {
         private const val INTENT_LAST_SETTINGS_BITRATE = "LastSettingsBitrate"
         private const val INTENT_LAST_SETTINGS_RESOLUTION_SCALE = "LastSettingsResolutionScale"
         private const val INTENT_LAST_SETTINGS_VIDEO_FORMAT = "LastSettingsVideoFormat"
+        private const val INTENT_LAST_SETTINGS_ENABLE_10BIT = "LastSettingsEnable10Bit"
         private const val INTENT_LAST_SETTINGS_ENABLE_HDR = "LastSettingsEnableHdr"
         private const val INTENT_LAST_SETTINGS_ENABLE_HDR_HIGH_BRIGHTNESS = "LastSettingsEnableHdrHighBrightness"
         private const val INTENT_LAST_SETTINGS_ENABLE_MIC = "LastSettingsEnableMic"
@@ -498,6 +502,7 @@ class AppSettingsManager(private val context: Context) {
             intent.putExtra(INTENT_LAST_SETTINGS_BITRATE, lastSettings.bitrate)
             intent.putExtra(INTENT_LAST_SETTINGS_RESOLUTION_SCALE, lastSettings.resolutionScale)
             intent.putExtra(INTENT_LAST_SETTINGS_VIDEO_FORMAT, lastSettings.videoFormat.toString())
+            intent.putExtra(INTENT_LAST_SETTINGS_ENABLE_10BIT, lastSettings.enable10BitEncoding)
             intent.putExtra(INTENT_LAST_SETTINGS_ENABLE_HDR, lastSettings.enableHdr)
             intent.putExtra(INTENT_LAST_SETTINGS_ENABLE_HDR_HIGH_BRIGHTNESS, lastSettings.enableHdrHighBrightness)
             intent.putExtra(INTENT_LAST_SETTINGS_ENABLE_MIC, lastSettings.enableMic)

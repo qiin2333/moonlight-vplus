@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.hardware.display.DisplayManager
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.Display
 import android.view.WindowManager
@@ -220,6 +221,19 @@ object HdrCapabilityHelper {
         }
     }
 
+    fun getSystemBrightnessMaximum(): Int {
+        // Some OEM frameworks, notably MIUI, replace the platform's 255-step scale.
+        // Read the runtime framework field instead of inlining the SDK constant.
+        return try {
+            PowerManager::class.java.getDeclaredField("BRIGHTNESS_ON").let { field ->
+                field.isAccessible = true
+                field.getInt(null).takeIf { it > 0 } ?: DEFAULT_SYSTEM_BRIGHTNESS_MAXIMUM
+            }
+        } catch (_: Exception) {
+            DEFAULT_SYSTEM_BRIGHTNESS_MAXIMUM
+        }
+    }
+
     fun isAutoBrightnessEnabled(context: Context): Boolean {
         return try {
             val mode = Settings.System.getInt(context.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, -1)
@@ -245,4 +259,6 @@ object HdrCapabilityHelper {
             null
         }
     }
+
+    private const val DEFAULT_SYSTEM_BRIGHTNESS_MAXIMUM = 255
 }

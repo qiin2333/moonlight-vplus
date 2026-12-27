@@ -964,7 +964,7 @@ Java_com_limelight_nvstream_jni_MoonBridge_startConnection(JNIEnv *env, jclass c
                                                            jint clientRefreshRateX100,
                                                            jbyteArray riAesKey, jbyteArray riAesIv,
                                                            jint videoCapabilities,
-                                                           jint colorSpace, jint colorRange, jint hdrMode,
+                                                           jint colorSpace, jint colorRange, jint hdrMode, jboolean requestSdr10,
                                                            jboolean enableMic, jboolean controlOnly,
                                                            jint audioCodec, jint audioBitrate, jboolean authoredPcmHaptics, jint fecPercentage) {
     SERVER_INFORMATION serverInfo = {
@@ -988,6 +988,7 @@ Java_com_limelight_nvstream_jni_MoonBridge_startConnection(JNIEnv *env, jclass c
             .encryptionFlags = ENCFLG_AUDIO | ENCFLG_MICROPHONE,
             .colorSpace = colorSpace,
             .colorRange = colorRange,
+            .requestSdr10 = requestSdr10 && hdrMode == 0,
             .hdrMode = hdrMode,  // 0=SDR, 1=HDR10/PQ, 2=HLG
             .enableMic = enableMic,
             .controlOnly = controlOnly,

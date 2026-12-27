@@ -22,6 +22,7 @@ class ConnectionContext {
     var supportsDesktopSpecialApp: Boolean = false
 
     // This is the sessionUrl0 tag from /resume and /launch
+    @Volatile var appInstance: Long = 0L
     var rtspSessionUrl: String? = null
 
     var negotiatedWidth: Int = 0

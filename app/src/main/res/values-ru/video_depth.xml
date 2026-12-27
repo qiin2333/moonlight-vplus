@@ -1,0 +1,5 @@
+<resources>
+    <string name="title_enable_10bit">Включить 10-битное кодирование видео</string>
+    <string name="summary_enable_10bit">Уменьшает полосы на градиентах в SDR с HEVC или AV1. Требуется поддержка хоста и декодера. Для HDR включается автоматически.</string>
+    <string name="sdr10_fallback">10-битный SDR недоступен. Используется 8-битный SDR.</string>
+</resources>
