@@ -11,9 +11,8 @@
     <string name="easytier_secure_mode_help_button">?</string>
     <string name="easytier_secure_mode_help_button_description">Acerca del modo seguro</string>
     <string name="easytier_secure_mode_help">El modo seguro crea y guarda una clave de identidad permanente para este dispositivo. Entrega la clave pública a quien administre el otro peer para fijar este dispositivo en su configuración. Esto no configura la confianza en el otro extremo. «Desactivar cifrado» controla el cifrado de transporte y es independiente del modo seguro. Al desactivar el modo seguro se conserva la identidad del dispositivo.</string>
-    <string name="easytier_secure_mode_peer_config_help">Configura este valor como peer_public_key en la entrada [peer] correspondiente del otro extremo.</string>
+    <string name="easytier_secure_mode_peer_config_help">Configura este valor como peer_public_key en la entrada [[peer]] correspondiente del otro extremo.</string>
     <string name="easytier_secure_mode_qr_failed">No se pudo crear el código QR. Copia la clave pública en su lugar.</string>
     <string name="easytier_secure_mode_peer_public_keys">Claves públicas de los peers</string>
-    <string name="easytier_secure_mode_peer_public_keys_hint">Introduce una clave por línea y en el mismo orden que las direcciones. Deja la línea vacía si no hay ninguna clave.</string>
     <string name="easytier_secure_mode_save_failed">No se pudo guardar la identidad del modo seguro. Inténtalo de nuevo antes de compartir la clave.</string>
 </resources>

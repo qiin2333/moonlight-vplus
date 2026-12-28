@@ -11,9 +11,8 @@
     <string name="easytier_secure_mode_help_button">?</string>
     <string name="easytier_secure_mode_help_button_description">Tentang mode aman</string>
     <string name="easytier_secure_mode_help">Mode aman membuat dan menyimpan kunci identitas tetap untuk perangkat ini. Berikan kunci publik kepada administrator peer lain agar perangkat ini dipatok dalam konfigurasi mereka. Ini tidak mengatur kepercayaan di sisi lain. “Nonaktifkan enkripsi” adalah pengaturan enkripsi transport yang terpisah. Menonaktifkan mode aman tetap menyimpan identitas perangkat.</string>
-    <string name="easytier_secure_mode_peer_config_help">Atur nilai ini sebagai peer_public_key pada entri [peer] yang sesuai di perangkat lain.</string>
+    <string name="easytier_secure_mode_peer_config_help">Atur nilai ini sebagai peer_public_key pada entri [[peer]] yang sesuai di perangkat lain.</string>
     <string name="easytier_secure_mode_qr_failed">Kode QR tidak dapat dibuat. Salin kunci publik sebagai gantinya.</string>
     <string name="easytier_secure_mode_peer_public_keys">Kunci publik peer</string>
-    <string name="easytier_secure_mode_peer_public_keys_hint">Masukkan satu kunci per baris dengan urutan yang sama seperti alamat peer. Kosongkan baris jika tidak ada kunci.</string>
     <string name="easytier_secure_mode_save_failed">Identitas mode aman tidak dapat disimpan. Coba lagi sebelum membagikan kunci.</string>
 </resources>

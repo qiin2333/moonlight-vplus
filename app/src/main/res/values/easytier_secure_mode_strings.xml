@@ -11,9 +11,8 @@
     <string name="easytier_secure_mode_help_button">?</string>
     <string name="easytier_secure_mode_help_button_description">About secure mode</string>
     <string name="easytier_secure_mode_help">Secure mode creates and stores a persistent identity key for this device. Give the public key to the other peer administrator to pin this device in their peer configuration. This does not configure trust on the other side. “Disable encryption” is a separate transport encryption setting. Turning secure mode off keeps this device identity.</string>
-    <string name="easytier_secure_mode_peer_config_help">Set this value as peer_public_key in the matching [peer] entry on the other peer.</string>
+    <string name="easytier_secure_mode_peer_config_help">Set this value as peer_public_key in the matching [[peer]] entry on the other peer.</string>
     <string name="easytier_secure_mode_qr_failed">QR code could not be created. Copy the public key instead.</string>
     <string name="easytier_secure_mode_peer_public_keys">Peer public keys</string>
-    <string name="easytier_secure_mode_peer_public_keys_hint">Enter one key per line in the same order as the peer addresses. Leave a line empty when no key is set.</string>
     <string name="easytier_secure_mode_save_failed">Could not save the secure-mode identity. Try again before sharing the key.</string>
 </resources>

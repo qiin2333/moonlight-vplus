@@ -110,15 +110,105 @@ class EasyTierTomlCodecTest {
     }
 
     @Test
-    fun peerPublicKeysStayAlignedWithPeerUrisAndRoundTrip() {
+    fun peerTablesKeepTheirOwnKeysAcrossWhitespaceQuotesAndOtherSections() {
+        val toml = """
+            [[ peer ]]
+            peer_public_key='first='
+            uri="tcp://one#fragment" # comment
+            [["peer"]]
+            uri = "tcp://two"
+            [other]
+            uri = "ignored"
+            peer_public_key = "ignored"
+            [[peer]]
+            peer_public_key = "orphan"
+            [['peer']]
+            uri = 'tcp://three'
+            peer_public_key  = "third="
+        """.trimIndent()
+        val parsed = EasyTierTomlCodec.parseConfig(toml)
+        assertEquals("tcp://one#fragment\ntcp://two\ntcp://three", parsed.peers)
+        assertEquals(mapOf(PeerAddress("tcp://one#fragment") to "first=",
+                PeerAddress("tcp://three") to "third="), parsed.peerPublicKeys)
+        assertEquals(parsed.peerPublicKeys, EasyTierTomlCodec.parseConfig(EasyTierTomlCodec.build(parsed)).peerPublicKeys)
+    }
+
+    @Test
+    fun removingAndReorderingPeersWhileDisabledKeepsPinsOnTheirOwnAddresses() {
         val original = EasyTierConfigUiState(
-                peers = "tcp://peer-one:11010\ntcp://peer-two:11010",
-                peerPublicKeys = "public-key-one\n"
+                peers = "one\ntwo\nthree",
+                peerPublicKeys = mapOf(PeerAddress("one") to "a", PeerAddress("two") to "b", PeerAddress("three") to "c")
         )
+        val edited = original.copy(peers = "three\n\nnew\n two ").withoutRemovedPeers()
+        assertFalse(edited.peerPublicKeys.containsKey(PeerAddress("one")))
+        val parsed = EasyTierTomlCodec.parseConfig(EasyTierTomlCodec.build(edited))
+        assertEquals("three\nnew\ntwo", parsed.peers)
+        assertEquals(mapOf(PeerAddress("three") to "c", PeerAddress("two") to "b"), parsed.peerPublicKeys)
+    }
 
-        val parsed = EasyTierTomlCodec.parseConfig(EasyTierTomlCodec.build(original))
+    @Test
+    fun closingWithoutSavingKeepsIdentityButDoesNotEnableSecureMode() {
+        val key = EasyTierSecureModeConfig().withEnabled(true)
+        val original = "hostname = \"custom\"\n[flags]\n"
+        val stored = EasyTierTomlCodec.restoreSecurity(original, "", key.localPrivateKey)
+        val reopened = EasyTierTomlCodec.parseConfig(stored)
+        assertEquals(key.withEnabled(false), reopened.secureMode)
+        assertEquals(key, reopened.secureMode.withEnabled(true))
+        assertTrue(stored.startsWith(original))
+        assertEquals(stored, EasyTierTomlCodec.restoreSecurity(stored, EasyTierTomlCodec.securityBackup(reopened)))
+    }
 
-        assertEquals(original.peers, parsed.peers)
-        assertEquals(original.peerPublicKeys, parsed.peerPublicKeys)
+    @Test
+    fun rollbackRecoversSavedModeAndPinsOnlyForMatchingPeersBeforeServiceStarts() {
+        val saved = EasyTierConfigUiState(
+                peers = "one\ntwo\nthree",
+                peerPublicKeys = mapOf(PeerAddress("one") to "a", PeerAddress("two") to "b", PeerAddress("three") to "c"),
+                secureMode = EasyTierSecureModeConfig().withEnabled(true)
+        )
+        val backup = EasyTierTomlCodec.securityBackup(saved)
+        val older = """
+            hostname = "custom"
+            [[peer]]
+            uri="three"
+            [[peer]]
+            uri = "new"
+            [[peer]]
+            uri = "two"
+            [flags]
+            custom = true
+        """.trimIndent()
+        val restored = EasyTierTomlCodec.restoreSecurity(older, backup)
+        val config = EasyTierTomlCodec.parseConfig(restored)
+        assertEquals(saved.secureMode, config.secureMode)
+        assertEquals(mapOf(PeerAddress("three") to "c", PeerAddress("two") to "b"), config.peerPublicKeys)
+        assertTrue(restored.contains("custom = true"))
+        assertEquals(restored, EasyTierTomlCodec.restoreSecurity(restored, backup))
+    }
+
+    @Test
+    fun explicitDisabledSectionAndClearedPinOverrideOldBackup() {
+        val saved = EasyTierConfigUiState(peers = "one", peerPublicKeys = mapOf(PeerAddress("one") to "a"),
+                secureMode = EasyTierSecureModeConfig().withEnabled(true))
+        val updated = EasyTierTomlCodec.build(saved.copy(secureMode = saved.secureMode.withEnabled(false),
+                peerPublicKeys = emptyMap()))
+        assertEquals(updated, EasyTierTomlCodec.restoreSecurity(updated, EasyTierTomlCodec.securityBackup(saved)))
+    }
+
+    @Test
+    fun repeatedUriKeepsItsOwnOptionalPinAfterRoundTrip() {
+        val config = EasyTierConfigUiState(peers = "same\nother\nsame",
+                peerPublicKeys = mapOf(PeerAddress("same", 1) to "second"))
+        val parsed = EasyTierTomlCodec.parseConfig(EasyTierTomlCodec.build(config))
+        assertEquals(config.peerPublicKeys, parsed.peerPublicKeys)
+    }
+
+    @Test
+    fun runtimeRepairsPublicKeyWithoutRewritingUnrelatedOptions() {
+        val mode = EasyTierSecureModeConfig().withEnabled(true)
+        val toml = "[ secure_mode ]\nenabled=true\nlocal_private_key='" + mode.localPrivateKey +
+                "'\nlocal_public_key='wrong'\n[flags]\ncustom = true"
+        val restored = EasyTierTomlCodec.restoreSecurity(toml, "")
+        assertEquals(mode, EasyTierTomlCodec.parseConfig(restored).secureMode)
+        assertTrue(restored.endsWith("[flags]\ncustom = true"))
     }
 }

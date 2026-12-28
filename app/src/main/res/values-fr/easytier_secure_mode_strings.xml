@@ -11,9 +11,8 @@
     <string name="easytier_secure_mode_help_button">?</string>
     <string name="easytier_secure_mode_help_button_description">À propos du mode sécurisé</string>
     <string name="easytier_secure_mode_help">Le mode sécurisé crée et conserve une clé d’identité durable pour cet appareil. Transmettez la clé publique à l’administrateur de l’autre pair afin qu’il épingle cet appareil dans sa configuration. Cela ne configure pas la confiance de l’autre côté. « Désactiver le chiffrement » contrôle le chiffrement du transport et reste indépendant du mode sécurisé. Désactiver le mode sécurisé conserve l’identité de cet appareil.</string>
-    <string name="easytier_secure_mode_peer_config_help">Configurez cette valeur comme peer_public_key dans l’entrée [peer] correspondante sur l’autre pair.</string>
+    <string name="easytier_secure_mode_peer_config_help">Configurez cette valeur comme peer_public_key dans l’entrée [[peer]] correspondante sur l’autre pair.</string>
     <string name="easytier_secure_mode_qr_failed">Impossible de créer le code QR. Copiez plutôt la clé publique.</string>
     <string name="easytier_secure_mode_peer_public_keys">Clés publiques des pairs</string>
-    <string name="easytier_secure_mode_peer_public_keys_hint">Saisissez une clé par ligne, dans le même ordre que les adresses. Laissez la ligne vide si aucune clé n’est définie.</string>
     <string name="easytier_secure_mode_save_failed">Impossible d’enregistrer l’identité du mode sécurisé. Réessayez avant de partager la clé.</string>
 </resources>

@@ -4,8 +4,9 @@ import android.app.Activity
 import android.app.Dialog
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.Context
 import android.content.ComponentName
+import android.content.Context
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.os.Build
@@ -45,6 +46,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.collectAsState
@@ -119,7 +121,7 @@ class EasyTierController(
 
     private data class EasyTierDialogUiState(
             val selectedTab: EasyTierTab = EasyTierTab.STATUS,
-            val config: EasyTierConfigUiState = EasyTierConfigUiState(),
+            val config: EasyTierConfigUiState?,
             val advancedExpanded: Boolean = false
     )
 
@@ -248,14 +250,16 @@ class EasyTierController(
                         currentDialog?.dismiss()
                     }
                 } else {
-                    saveConfiguration(state.config, showToast = false)
+                    val config = state.config?.withoutRemovedPeers() ?: return
+                    if (!saveConfiguration(config, showToast = false)) return
                     vpnCallback.requestVpnPermission()
                     currentDialog?.dismiss()
                 }
             }
             EasyTierDialogAction.SaveConfig -> {
-                saveConfiguration(state.config, showToast = true)
-                updateState(state.copy(config = state.config.copy(quickTile = tileEnabled(activity))))
+                val config = state.config?.withoutRemovedPeers() ?: return
+                if (!saveConfiguration(config, showToast = true)) return
+                updateState(state.copy(config = config.copy(quickTile = tileEnabled(activity))))
             }
             EasyTierDialogAction.Close -> currentDialog?.dismiss()
         }
@@ -365,7 +369,9 @@ class EasyTierController(
                                         stopFailed = requested != null && requested == failedStop,
                                         onRefresh = { onAction(EasyTierDialogAction.RefreshStatus) }
                                 )
-                                EasyTierTab.CONFIG -> EasyTierConfigTab(
+                                EasyTierTab.CONFIG -> if (state.config == null) {
+                                    Text(stringResource(R.string.easytier_secure_mode_save_failed))
+                                } else EasyTierConfigTab(
                                         config = state.config,
                                         advancedExpanded = state.advancedExpanded,
                                         onConfigChange = { onAction(EasyTierDialogAction.UpdateConfig(it)) },
@@ -392,6 +398,7 @@ class EasyTierController(
                             }
                             ComposeButton(
                                     onClick = { onAction(EasyTierDialogAction.SaveConfig) },
+                                    enabled = state.config != null,
                                     modifier = Modifier
                                         .weight(1.25f)
                                         .handleGamepadConfirm { onAction(EasyTierDialogAction.SaveConfig) },
@@ -406,6 +413,7 @@ class EasyTierController(
                             }
                             ComposeButton(
                                     onClick = { onAction(EasyTierDialogAction.ToggleService) },
+                                    enabled = requested != null || state.config != null,
                                     modifier = Modifier
                                         .weight(1.25f)
                                         .handleGamepadConfirm { onAction(EasyTierDialogAction.ToggleService) },
@@ -534,7 +542,22 @@ class EasyTierController(
             onConfigChange: (EasyTierConfigUiState) -> Unit,
             onAdvancedExpandedChange: (Boolean) -> Unit
     ) {
-        var showSecureModeQr by remember(config.secureMode.localPublicKey) { mutableStateOf(false) }
+        val onSecureModeChange: (Boolean) -> Unit = { enabled ->
+            val mode = try {
+                val candidate = config.secureMode.withEnabled(enabled)
+                if (enabled && config.secureMode.localPrivateKey.isBlank()) {
+                    // Commit only the identity. The switch and all form edits remain pending until Save or Start.
+                    val stored = readConfig(activity, candidate.localPrivateKey)
+                    EasyTierTomlCodec.parseConfig(stored).secureMode.copy(enabled = true)
+                } else candidate
+            } catch (_: Exception) {
+                null
+            } catch (_: LinkageError) {
+                null
+            }
+            if (mode == null) showSecurityError() else onConfigChange(config.copy(secureMode = mode))
+        }
+        var showSecureModeQr by remember(config.secureMode) { mutableStateOf(false) }
         var showSecureModeHelp by remember { mutableStateOf(false) }
         val secureModeHelpButtonDescription = stringResource(R.string.easytier_secure_mode_help_button_description)
         Column(
@@ -575,13 +598,21 @@ class EasyTierController(
                     minLines = 2
             )
             if (config.secureMode.enabled) {
-                EasyTierTextField(
-                        label = stringResource(R.string.easytier_secure_mode_peer_public_keys),
-                        value = config.peerPublicKeys,
-                        onValueChange = { onConfigChange(config.copy(peerPublicKeys = it)) },
-                        placeholder = stringResource(R.string.easytier_secure_mode_peer_public_keys_hint),
-                        minLines = 2
-                )
+                for (address in config.peers.peerAddresses()) {
+                    key(address) {
+                        Text(address.uri, color = colorResource(R.color.easytier_text_secondary), fontSize = 12.sp)
+                        EasyTierTextField(
+                                label = stringResource(R.string.easytier_secure_mode_peer_public_keys),
+                                value = config.peerPublicKeys[address].orEmpty(),
+                                singleLine = true,
+                                onValueChange = { value ->
+                                    val keys = if (value.isBlank()) config.peerPublicKeys - address
+                                            else config.peerPublicKeys + (address to value.trim())
+                                    onConfigChange(config.copy(peerPublicKeys = keys))
+                                }
+                        )
+                    }
+                }
             }
 
             TextButton(
@@ -644,22 +675,8 @@ class EasyTierController(
                     }
                     AppSwitch(
                             checked = config.secureMode.enabled,
-                            onCheckedChange = { enabled ->
-                                val secureMode = config.secureMode.withEnabled(enabled)
-                                if (persistSecureMode(secureMode)) {
-                                    onConfigChange(config.copy(secureMode = secureMode))
-                                } else {
-                                    Toast.makeText(activity, R.string.easytier_secure_mode_save_failed, Toast.LENGTH_LONG).show()
-                                }
-                            },
-                            modifier = Modifier.handleGamepadConfirm {
-                                val secureMode = config.secureMode.withEnabled(!config.secureMode.enabled)
-                                if (persistSecureMode(secureMode)) {
-                                    onConfigChange(config.copy(secureMode = secureMode))
-                                } else {
-                                    Toast.makeText(activity, R.string.easytier_secure_mode_save_failed, Toast.LENGTH_LONG).show()
-                                }
-                            }
+                            onCheckedChange = onSecureModeChange,
+                            modifier = Modifier.handleGamepadConfirm { onSecureModeChange(!config.secureMode.enabled) }
                     )
                 }
                 if (showSecureModeHelp) {
@@ -834,7 +851,8 @@ class EasyTierController(
             value: String,
             onValueChange: (String) -> Unit,
             placeholder: String = "",
-            minLines: Int = 1
+            minLines: Int = 1,
+            singleLine: Boolean = false
     ) {
         OutlinedTextField(
                 value = value,
@@ -846,6 +864,7 @@ class EasyTierController(
                     }
                 },
                 minLines = minLines,
+                singleLine = singleLine,
                 modifier = Modifier.fillMaxWidth(),
                 shape = AppShapes.small
         )
@@ -888,38 +907,20 @@ class EasyTierController(
 
     // ==================== 配置管理 ====================
 
-    private fun getEasyTierConfig() = readConfig(activity)
-
-    private fun loadConfigurationState(): EasyTierConfigUiState {
-        val parsed = EasyTierTomlCodec.parseConfig(getEasyTierConfig())
-        val savedPrivateKey = prefs.getString(KEY_SECURE_MODE_PRIVATE_KEY, null)
-        val savedPublicKey = prefs.getString(KEY_SECURE_MODE_PUBLIC_KEY, null)
-        val savedEnabled = prefs.getBoolean(KEY_SECURE_MODE_ENABLED, parsed.secureMode.enabled)
-        val secureMode = if (!savedPrivateKey.isNullOrBlank() || !savedPublicKey.isNullOrBlank()) {
-            parsed.secureMode.copy(
-                    enabled = savedEnabled,
-                    localPrivateKey = savedPrivateKey.orEmpty(),
-                    localPublicKey = savedPublicKey.orEmpty()
-            ).withEnabled(savedEnabled)
-        } else {
-            parsed.secureMode.withEnabled(savedEnabled)
-        }
-        val persistedSecureMode = if (persistSecureMode(secureMode)) {
-            secureMode
-        } else {
-            Toast.makeText(activity, R.string.easytier_secure_mode_save_failed, Toast.LENGTH_LONG).show()
-            secureMode.copy(enabled = false, localPrivateKey = "", localPublicKey = "")
-        }
-        return parsed.copy(
-                secureMode = persistedSecureMode,
+    private fun loadConfigurationState(): EasyTierConfigUiState? = try {
+        EasyTierTomlCodec.parseConfig(readConfig(activity)).copy(
                 autoStart = prefs.getBoolean(KEY_AUTO_START, false), quickTile = tileEnabled(activity))
+    } catch (_: Exception) {
+        showSecurityError()
+        null
+    } catch (_: LinkageError) {
+        showSecurityError()
+        null
     }
 
-    private fun persistSecureMode(secureMode: EasyTierSecureModeConfig): Boolean = prefs.edit()
-            .putBoolean(KEY_SECURE_MODE_ENABLED, secureMode.enabled)
-            .putString(KEY_SECURE_MODE_PRIVATE_KEY, secureMode.localPrivateKey)
-            .putString(KEY_SECURE_MODE_PUBLIC_KEY, secureMode.localPublicKey)
-            .commit()
+    private fun showSecurityError() {
+        Toast.makeText(activity, R.string.easytier_secure_mode_save_failed, Toast.LENGTH_LONG).show()
+    }
 
     private fun copySecureModePublicKey(publicKey: String) {
         val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
@@ -945,16 +946,18 @@ class EasyTierController(
                 "[flags]\n"
     }
 
-    private fun saveConfiguration(config: EasyTierConfigUiState, showToast: Boolean) {
-        val editor = prefs.edit()
+    private fun saveConfiguration(config: EasyTierConfigUiState, showToast: Boolean): Boolean {
+        val previous = prefs.getString(KEY_TOML_CONFIG, null) ?: Defaults.defaultConfig
         val networkConfig = config.copy(autoStart = false, quickTile = false)
-        if (networkConfig != EasyTierTomlCodec.parseConfig(getEasyTierConfig())) {
-            editor.putString(KEY_TOML_CONFIG, EasyTierTomlCodec.build(networkConfig))
+        if (networkConfig != EasyTierTomlCodec.parseConfig(previous)) {
+            val toml = EasyTierTomlCodec.build(networkConfig)
+            if (!storeConfig(prefs, toml, EasyTierTomlCodec.securityBackup(networkConfig))) {
+                showSecurityError()
+                return false
+            }
             EasyTierVpnService.stop()
         }
-        editor
-                .putBoolean(KEY_AUTO_START, config.autoStart)
-                .apply()
+        prefs.edit().putBoolean(KEY_AUTO_START, config.autoStart).apply()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && config.quickTile != tileEnabled(activity)) {
             try {
                 activity.packageManager.setComponentEnabledSetting(tileComponent(activity),
@@ -963,7 +966,7 @@ class EasyTierController(
             } catch (failure: RuntimeException) {
                 LimeLog.warning("Unable to change the EasyTier tile setting: " + failure.javaClass.simpleName)
                 Toast.makeText(activity, R.string.easytier_tile_unavailable, Toast.LENGTH_LONG).show()
-                return
+                return true
             }
             prefs.edit().putBoolean(KEY_TILE_OFFER_PENDING, config.quickTile).apply()
         }
@@ -976,6 +979,7 @@ class EasyTierController(
         if (showToast) {
             Toast.makeText(activity, R.string.easytier_config_saved, Toast.LENGTH_LONG).show()
         }
+        return true
     }
 
     // ==================== 状态管理 ====================
@@ -1244,8 +1248,37 @@ class EasyTierController(
     companion object {
         private const val KEY_AUTO_START = "auto_start_on_app_launch"
         private const val KEY_TILE_OFFER_PENDING = "pending_tile_offer"
-        internal fun readConfig(context: Context): String = context.getSharedPreferences(EASYTIER_PREFS, Context.MODE_PRIVATE)
-                .getString(KEY_TOML_CONFIG, Defaults.defaultConfig) ?: Defaults.defaultConfig
+
+        internal fun readConfig(context: Context, newPrivateKey: String = ""): String {
+            val prefs = context.getSharedPreferences(EASYTIER_PREFS, Context.MODE_PRIVATE)
+            val toml = prefs.getString(KEY_TOML_CONFIG, null) ?: Defaults.defaultConfig
+            val backup = prefs.getString(KEY_SECURITY_BACKUP, null).orEmpty()
+            val legacyKey = prefs.getString(KEY_SECURE_MODE_PRIVATE_KEY, null).orEmpty()
+            val restored = EasyTierTomlCodec.restoreSecurity(toml, backup, legacyKey.ifBlank { newPrivateKey })
+            val updatedBackup = EasyTierTomlCodec.securityBackup(EasyTierTomlCodec.parseConfig(restored))
+            if (restored != toml || backup != updatedBackup) {
+                check(storeConfig(prefs, restored, updatedBackup))
+            }
+            return restored
+        }
+
+        private fun storeConfig(prefs: SharedPreferences, toml: String, backup: String): Boolean {
+            val oldToml = prefs.getString(KEY_TOML_CONFIG, null)
+            val oldBackup = prefs.getString(KEY_SECURITY_BACKUP, null)
+            val success = prefs.edit()
+                    .putString(KEY_TOML_CONFIG, toml)
+                    .putString(KEY_SECURITY_BACKUP, backup)
+                    .commit()
+            if (!success) {
+                // SharedPreferences updates its in-memory map even if the disk write fails.
+                prefs.edit().putString(KEY_TOML_CONFIG, oldToml).putString(KEY_SECURITY_BACKUP, oldBackup).apply()
+            } else if (prefs.contains(KEY_SECURE_MODE_PRIVATE_KEY)) {
+                prefs.edit().remove(KEY_SECURE_MODE_PRIVATE_KEY).remove("secure_mode_public_key")
+                        .remove("secure_mode_enabled").apply()
+            }
+            return success
+        }
+
         private val runningManager get() = EasyTierVpnService.manager
 
         internal fun tileComponent(context: Context) = ComponentName(context, "com.limelight.utils.easytier.EasyTierTileService")
@@ -1263,9 +1296,8 @@ class EasyTierController(
         private const val TAG = "EasyTierController"
         private const val EASYTIER_PREFS = "easytier_preferences"
         private const val KEY_TOML_CONFIG = "toml_config_string"
-        private const val KEY_SECURE_MODE_ENABLED = "secure_mode_enabled"
+        private const val KEY_SECURITY_BACKUP = "saved_security_toml"
         private const val KEY_SECURE_MODE_PRIVATE_KEY = "secure_mode_private_key"
-        private const val KEY_SECURE_MODE_PUBLIC_KEY = "secure_mode_public_key"
     }
 }
 
