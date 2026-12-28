@@ -85,4 +85,40 @@ class EasyTierTomlCodecTest {
                 EasyTierConfigUiState(secureMode = disabled)
         )).secureMode)
     }
+
+    @Test
+    fun secureModeDerivesMissingPublicKeyFromValidPrivateKey() {
+        val generated = EasyTierSecureModeConfig().withEnabled(true)
+        val privateOnly = EasyTierSecureModeConfig(
+                enabled = true,
+                localPrivateKey = generated.localPrivateKey
+        ).withEnabled(true)
+
+        assertEquals(generated.localPublicKey, privateOnly.localPublicKey)
+        assertEquals(generated.localPrivateKey, privateOnly.localPrivateKey)
+    }
+
+    @Test
+    fun secureModeParsesWhitespaceAndLiteralStringKeyAssignments() {
+        val generated = EasyTierSecureModeConfig().withEnabled(true)
+        val toml = "[secure_mode]\n" +
+                "enabled=true\n" +
+                "local_private_key   = '" + generated.localPrivateKey + "'\n" +
+                "local_public_key=\"" + generated.localPublicKey + "\"\n"
+
+        assertEquals(generated, EasyTierTomlCodec.parseConfig(toml).secureMode)
+    }
+
+    @Test
+    fun peerPublicKeysStayAlignedWithPeerUrisAndRoundTrip() {
+        val original = EasyTierConfigUiState(
+                peers = "tcp://peer-one:11010\ntcp://peer-two:11010",
+                peerPublicKeys = "public-key-one\n"
+        )
+
+        val parsed = EasyTierTomlCodec.parseConfig(EasyTierTomlCodec.build(original))
+
+        assertEquals(original.peers, parsed.peers)
+        assertEquals(original.peerPublicKeys, parsed.peerPublicKeys)
+    }
 }

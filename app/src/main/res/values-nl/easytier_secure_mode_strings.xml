@@ -11,4 +11,9 @@
     <string name="easytier_secure_mode_help_button">?</string>
     <string name="easytier_secure_mode_help_button_description">Over beveiligde modus</string>
     <string name="easytier_secure_mode_help">Beveiligde modus maakt en bewaart een blijvende identiteitssleutel voor dit apparaat. Geef de publieke sleutel aan de beheerder van de andere peer zodat die dit apparaat in de configuratie kan vastzetten. Dit stelt het vertrouwen aan de andere kant niet in. ‘Versleuteling uitschakelen’ is een aparte instelling voor transportversleuteling. Als je beveiligde modus uitschakelt, blijft de apparaatidentiteit bewaard.</string>
+    <string name="easytier_secure_mode_peer_config_help">Stel deze waarde in als peer_public_key in het bijbehorende [peer]-item aan de andere kant.</string>
+    <string name="easytier_secure_mode_qr_failed">De QR-code kon niet worden gemaakt. Kopieer in plaats daarvan de publieke sleutel.</string>
+    <string name="easytier_secure_mode_peer_public_keys">Publieke peersleutels</string>
+    <string name="easytier_secure_mode_peer_public_keys_hint">Voer één sleutel per regel in, in dezelfde volgorde als de adressen. Laat de regel leeg als er geen sleutel is ingesteld.</string>
+    <string name="easytier_secure_mode_save_failed">De identiteit voor de beveiligde modus kon niet worden opgeslagen. Probeer het opnieuw voordat je de sleutel deelt.</string>
 </resources>

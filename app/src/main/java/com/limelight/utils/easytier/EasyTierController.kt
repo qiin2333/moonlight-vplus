@@ -574,6 +574,15 @@ class EasyTierController(
                     placeholder = stringResource(R.string.layout_dlg_easytier_panel_hint_eabff),
                     minLines = 2
             )
+            if (config.secureMode.enabled) {
+                EasyTierTextField(
+                        label = stringResource(R.string.easytier_secure_mode_peer_public_keys),
+                        value = config.peerPublicKeys,
+                        onValueChange = { onConfigChange(config.copy(peerPublicKeys = it)) },
+                        placeholder = stringResource(R.string.easytier_secure_mode_peer_public_keys_hint),
+                        minLines = 2
+                )
+            }
 
             TextButton(
                     onClick = { onAdvancedExpandedChange(!advancedExpanded) },
@@ -636,10 +645,20 @@ class EasyTierController(
                     AppSwitch(
                             checked = config.secureMode.enabled,
                             onCheckedChange = { enabled ->
-                                onConfigChange(config.copy(secureMode = config.secureMode.withEnabled(enabled)))
+                                val secureMode = config.secureMode.withEnabled(enabled)
+                                if (persistSecureMode(secureMode)) {
+                                    onConfigChange(config.copy(secureMode = secureMode))
+                                } else {
+                                    Toast.makeText(activity, R.string.easytier_secure_mode_save_failed, Toast.LENGTH_LONG).show()
+                                }
                             },
                             modifier = Modifier.handleGamepadConfirm {
-                                onConfigChange(config.copy(secureMode = config.secureMode.withEnabled(!config.secureMode.enabled)))
+                                val secureMode = config.secureMode.withEnabled(!config.secureMode.enabled)
+                                if (persistSecureMode(secureMode)) {
+                                    onConfigChange(config.copy(secureMode = secureMode))
+                                } else {
+                                    Toast.makeText(activity, R.string.easytier_secure_mode_save_failed, Toast.LENGTH_LONG).show()
+                                }
                             }
                     )
                 }
@@ -668,6 +687,12 @@ class EasyTierController(
                         )
                         Text(
                                 text = stringResource(R.string.easytier_secure_mode_public_key_help),
+                                color = colorResource(R.color.easytier_text_secondary),
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(top = 6.dp)
+                        )
+                        Text(
+                                text = stringResource(R.string.easytier_secure_mode_peer_config_help),
                                 color = colorResource(R.color.easytier_text_secondary),
                                 fontSize = 12.sp,
                                 modifier = Modifier.padding(top = 6.dp)
@@ -703,7 +728,12 @@ class EasyTierController(
                                                 .width(220.dp)
                                                 .height(220.dp)
                                 )
-                            }
+                            } ?: Text(
+                                    text = stringResource(R.string.easytier_secure_mode_qr_failed),
+                                    color = colorResource(R.color.easytier_text_secondary),
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(top = 8.dp)
+                            )
                         }
                     }
                 }
@@ -862,10 +892,34 @@ class EasyTierController(
 
     private fun loadConfigurationState(): EasyTierConfigUiState {
         val parsed = EasyTierTomlCodec.parseConfig(getEasyTierConfig())
+        val savedPrivateKey = prefs.getString(KEY_SECURE_MODE_PRIVATE_KEY, null)
+        val savedPublicKey = prefs.getString(KEY_SECURE_MODE_PUBLIC_KEY, null)
+        val savedEnabled = prefs.getBoolean(KEY_SECURE_MODE_ENABLED, parsed.secureMode.enabled)
+        val secureMode = if (!savedPrivateKey.isNullOrBlank() || !savedPublicKey.isNullOrBlank()) {
+            parsed.secureMode.copy(
+                    enabled = savedEnabled,
+                    localPrivateKey = savedPrivateKey.orEmpty(),
+                    localPublicKey = savedPublicKey.orEmpty()
+            ).withEnabled(savedEnabled)
+        } else {
+            parsed.secureMode.withEnabled(savedEnabled)
+        }
+        val persistedSecureMode = if (persistSecureMode(secureMode)) {
+            secureMode
+        } else {
+            Toast.makeText(activity, R.string.easytier_secure_mode_save_failed, Toast.LENGTH_LONG).show()
+            secureMode.copy(enabled = false, localPrivateKey = "", localPublicKey = "")
+        }
         return parsed.copy(
-                secureMode = parsed.secureMode.withEnabled(parsed.secureMode.enabled),
+                secureMode = persistedSecureMode,
                 autoStart = prefs.getBoolean(KEY_AUTO_START, false), quickTile = tileEnabled(activity))
     }
+
+    private fun persistSecureMode(secureMode: EasyTierSecureModeConfig): Boolean = prefs.edit()
+            .putBoolean(KEY_SECURE_MODE_ENABLED, secureMode.enabled)
+            .putString(KEY_SECURE_MODE_PRIVATE_KEY, secureMode.localPrivateKey)
+            .putString(KEY_SECURE_MODE_PUBLIC_KEY, secureMode.localPublicKey)
+            .commit()
 
     private fun copySecureModePublicKey(publicKey: String) {
         val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
@@ -1209,6 +1263,9 @@ class EasyTierController(
         private const val TAG = "EasyTierController"
         private const val EASYTIER_PREFS = "easytier_preferences"
         private const val KEY_TOML_CONFIG = "toml_config_string"
+        private const val KEY_SECURE_MODE_ENABLED = "secure_mode_enabled"
+        private const val KEY_SECURE_MODE_PRIVATE_KEY = "secure_mode_private_key"
+        private const val KEY_SECURE_MODE_PUBLIC_KEY = "secure_mode_public_key"
     }
 }
 

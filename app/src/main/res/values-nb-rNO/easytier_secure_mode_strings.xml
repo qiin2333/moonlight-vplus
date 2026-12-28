@@ -11,4 +11,9 @@
     <string name="easytier_secure_mode_help_button">?</string>
     <string name="easytier_secure_mode_help_button_description">Om sikker modus</string>
     <string name="easytier_secure_mode_help">Sikker modus oppretter og lagrer en varig identitetsnøkkel for denne enheten. Gi den offentlige nøkkelen til administratoren for den andre peer-en, slik at de kan feste denne enheten i konfigurasjonen sin. Dette konfigurerer ikke tillit på den andre siden. «Deaktiver kryptering» er en separat innstilling for transportkryptering. Når sikker modus slås av, beholdes enhetens identitet.</string>
+    <string name="easytier_secure_mode_peer_config_help">Angi denne verdien som peer_public_key i den tilsvarende [peer]-oppføringen på den andre siden.</string>
+    <string name="easytier_secure_mode_qr_failed">QR-koden kunne ikke opprettes. Kopier den offentlige nøkkelen i stedet.</string>
+    <string name="easytier_secure_mode_peer_public_keys">Offentlige peer-nøkler</string>
+    <string name="easytier_secure_mode_peer_public_keys_hint">Skriv inn én nøkkel per linje i samme rekkefølge som peer-adressene. La linjen stå tom hvis ingen nøkkel er angitt.</string>
+    <string name="easytier_secure_mode_save_failed">Kunne ikke lagre identiteten for sikker modus. Prøv igjen før du deler nøkkelen.</string>
 </resources>

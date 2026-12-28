@@ -11,4 +11,9 @@
     <string name="easytier_secure_mode_help_button">?</string>
     <string name="easytier_secure_mode_help_button_description">Despre modul securizat</string>
     <string name="easytier_secure_mode_help">Modul securizat creează și salvează o cheie de identitate permanentă pentru acest dispozitiv. Oferă cheia publică administratorului celuilalt peer pentru a fixa acest dispozitiv în configurația sa. Acest lucru nu configurează încrederea pe partea cealaltă. „Dezactivează criptarea” este o setare separată pentru criptarea transportului. Dezactivarea modului securizat păstrează identitatea dispozitivului.</string>
+    <string name="easytier_secure_mode_peer_config_help">Setează această valoare ca peer_public_key în intrarea [peer] corespunzătoare de pe celălalt dispozitiv.</string>
+    <string name="easytier_secure_mode_qr_failed">Codul QR nu a putut fi creat. Copiază cheia publică.</string>
+    <string name="easytier_secure_mode_peer_public_keys">Chei publice peer</string>
+    <string name="easytier_secure_mode_peer_public_keys_hint">Introdu o cheie pe rând, în aceeași ordine ca adresele. Lasă rândul gol dacă nu există o cheie setată.</string>
+    <string name="easytier_secure_mode_save_failed">Identitatea modului securizat nu a putut fi salvată. Încearcă din nou înainte de a partaja cheia.</string>
 </resources>

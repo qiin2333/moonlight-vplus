@@ -26,6 +26,11 @@ internal object EasyTierDeviceKey {
         } finally { publicKey.fill(0) }
     }
 
+    fun derivePublicKey(privateKey: ByteArray): ByteArray {
+        require(privateKey.size == KEY_BYTES)
+        return ByteArray(KEY_BYTES).also { X25519.generatePublicKey(privateKey, 0, it, 0) }
+    }
+
     fun generate(random: SecureRandom = SecureRandom()): KeyPair {
         val privateKey = ByteArray(KEY_BYTES)
         val publicKey = ByteArray(KEY_BYTES)

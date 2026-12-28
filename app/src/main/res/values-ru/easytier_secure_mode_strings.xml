@@ -11,4 +11,9 @@
     <string name="easytier_secure_mode_help_button">?</string>
     <string name="easytier_secure_mode_help_button_description">О безопасном режиме</string>
     <string name="easytier_secure_mode_help">Безопасный режим создаёт и сохраняет постоянный ключ идентификации этого устройства. Передайте открытый ключ администратору другого узла, чтобы он закрепил это устройство в своей конфигурации. Это не настраивает доверие на другой стороне. «Отключить шифрование» — отдельная настройка шифрования трафика. При отключении безопасного режима идентификатор устройства сохраняется.</string>
+    <string name="easytier_secure_mode_peer_config_help">Укажите это значение как peer_public_key в соответствующей записи [peer] на другой стороне.</string>
+    <string name="easytier_secure_mode_qr_failed">Не удалось создать QR-код. Вместо этого скопируйте открытый ключ.</string>
+    <string name="easytier_secure_mode_peer_public_keys">Открытые ключи узлов</string>
+    <string name="easytier_secure_mode_peer_public_keys_hint">Введите по одному ключу в строке в том же порядке, что и адреса. Если ключ не задан, оставьте строку пустой.</string>
+    <string name="easytier_secure_mode_save_failed">Не удалось сохранить идентификатор безопасного режима. Повторите попытку перед передачей ключа.</string>
 </resources>

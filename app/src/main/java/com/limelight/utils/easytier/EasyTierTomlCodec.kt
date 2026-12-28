@@ -8,6 +8,7 @@ internal data class EasyTierConfigUiState(
         val ipv4: String = "",
         val listeners: String = "",
         val peers: String = "",
+        val peerPublicKeys: String = "",
         val useSmoltcp: Boolean = false,
         val latencyFirst: Boolean = false,
         val disableP2p: Boolean = false,
@@ -35,7 +36,31 @@ internal data class EasyTierSecureModeConfig(
             "EasyTierSecureModeConfig(enabled=$enabled, localPrivateKey=<redacted>, localPublicKey=$localPublicKey)"
 
     fun withEnabled(enabled: Boolean): EasyTierSecureModeConfig {
-        if (!enabled || hasValidIdentity()) return copy(enabled = enabled)
+        if (!enabled) return copy(enabled = false)
+
+        val privateKey = runCatching { Base64.decode(localPrivateKey) }.getOrNull()
+        if (privateKey?.size == EasyTierDeviceKey.KEY_BYTES) {
+            try {
+                val derivedPublicKey = EasyTierDeviceKey.derivePublicKey(privateKey)
+                val expectedPublicKey = runCatching { Base64.decode(localPublicKey) }.getOrNull()
+                try {
+                    if (expectedPublicKey == null || !EasyTierDeviceKey.matches(privateKey, expectedPublicKey)) {
+                        return copy(
+                                enabled = true,
+                                localPrivateKey = Base64.toBase64String(privateKey),
+                                localPublicKey = Base64.toBase64String(derivedPublicKey)
+                        )
+                    }
+                } finally {
+                    expectedPublicKey?.fill(0)
+                    derivedPublicKey.fill(0)
+                }
+                return copy(enabled = true)
+            } finally {
+                privateKey.fill(0)
+            }
+        }
+        privateKey?.fill(0)
 
         return EasyTierDeviceKey.generate().use { keyPair ->
             copy(
@@ -46,22 +71,6 @@ internal data class EasyTierSecureModeConfig(
         }
     }
 
-    private fun hasValidIdentity(): Boolean {
-        if (localPrivateKey.isBlank() || localPublicKey.isBlank()) return false
-
-        return try {
-            val privateKey = Base64.decode(localPrivateKey)
-            val publicKey = Base64.decode(localPublicKey)
-            try {
-                EasyTierDeviceKey.matches(privateKey, publicKey)
-            } finally {
-                privateKey.fill(0)
-                publicKey.fill(0)
-            }
-        } catch (_: Exception) {
-            false
-        }
-    }
 }
 
 internal object EasyTierTomlCodec {
@@ -84,6 +93,7 @@ internal object EasyTierTomlCodec {
                 ipv4 = ipv4,
                 listeners = extractListAsString(toml, "listeners"),
                 peers = extractListAsString(toml, "uri"),
+                peerPublicKeys = extractPeerPublicKeys(toml),
                 useSmoltcp = extractValue(toml, "use_smoltcp", "false").toBoolean(),
                 latencyFirst = extractValue(toml, "latency_first", "false").toBoolean(),
                 disableP2p = extractValue(toml, "disable_p2p", "false").toBoolean(),
@@ -120,8 +130,10 @@ internal object EasyTierTomlCodec {
         appendTomlString(sb, "network_name", config.networkName)
         appendTomlString(sb, "network_secret", config.networkSecret, writeEmpty = true)
 
-        for (peer in nonBlankLines(config.peers)) {
-            appendTomlPeer(sb, peer)
+        val peers = nonBlankLines(config.peers)
+        val publicKeys = config.peerPublicKeys.split("\n").map { it.trim() }
+        peers.forEachIndexed { index, peer ->
+            appendTomlPeer(sb, peer, publicKeys.getOrElse(index) { "" })
         }
 
         sb.append("\n[flags]\n")
@@ -172,8 +184,9 @@ internal object EasyTierTomlCodec {
                 inSection = line == "[$section]"
                 continue
             }
-            if (inSection && line.startsWith("$key =")) {
-                return runCatching { tomlUnquoted(line.substringAfter('=').trim()) }
+            val assignment = line.split("=", limit = 2)
+            if (inSection && assignment.size == 2 && assignment[0].trim() == key) {
+                return runCatching { tomlUnquoted(assignment[1].trim()) }
                         .getOrDefault(defaultValue)
             }
         }
@@ -212,6 +225,27 @@ internal object EasyTierTomlCodec {
         }
     }
 
+    private fun extractPeerPublicKeys(toml: String): String {
+        val values = ArrayList<String>()
+        var currentPeerKey = ""
+        var inPeer = false
+        for (rawLine in toml.split("\n")) {
+            val line = rawLine.substringBefore('#').trim()
+            if (line.startsWith("[[") && line.endsWith("]]")) {
+                if (inPeer) values.add(currentPeerKey)
+                inPeer = line == "[[peer]]"
+                currentPeerKey = ""
+            } else if (inPeer) {
+                val assignment = line.split("=", limit = 2)
+                if (assignment.size == 2 && assignment[0].trim() == "peer_public_key") {
+                    currentPeerKey = runCatching { tomlUnquoted(assignment[1].trim()) }.getOrDefault("")
+                }
+            }
+        }
+        if (inPeer) values.add(currentPeerKey)
+        return values.joinToString("\n")
+    }
+
     private fun appendTomlString(
             sb: StringBuilder,
             key: String,
@@ -232,9 +266,10 @@ internal object EasyTierTomlCodec {
         }
     }
 
-    private fun appendTomlPeer(sb: StringBuilder, uri: String) {
+    private fun appendTomlPeer(sb: StringBuilder, uri: String, peerPublicKey: String) {
         sb.append("\n[[peer]]\n")
         appendTomlString(sb, "uri", uri)
+        appendTomlString(sb, "peer_public_key", peerPublicKey)
     }
 
     private fun nonBlankLines(value: String): List<String> {
@@ -268,10 +303,16 @@ internal object EasyTierTomlCodec {
 
     private fun tomlUnquoted(value: String): String {
         val trimmed = value.trim()
-        if (trimmed.length < 2 || trimmed.first() != '"' || trimmed.last() != '"') {
+        if (trimmed.length < 2) {
             return trimmed
         }
-        return unescapeTomlString(trimmed.substring(1, trimmed.length - 1))
+        return when {
+            trimmed.first() == '"' && trimmed.last() == '"' ->
+                unescapeTomlString(trimmed.substring(1, trimmed.length - 1))
+            trimmed.first() == '\'' && trimmed.last() == '\'' ->
+                trimmed.substring(1, trimmed.length - 1)
+            else -> trimmed
+        }
     }
 
     private fun splitTomlStringArray(value: String): List<String> {
