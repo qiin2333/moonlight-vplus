@@ -208,6 +208,16 @@ internal object EasyTierTomlCodec {
         if (section == null && backup.isEmpty() && privateKey.isEmpty()) return toml
 
         val lines = toml.lines().toMutableList()
+        if (section?.inlineFields != null) {
+            val fields = section.inlineFields
+                    .filter { tomlUnquoted(it.substringBefore('=')) !in setOf("local_public_key", "local_private_key") }
+                    .toMutableList()
+            fields.add("local_private_key = " + tomlQuoted(mode.localPrivateKey))
+            if (mode.localPublicKey.isNotEmpty()) fields.add("local_public_key = " + tomlQuoted(mode.localPublicKey))
+            for (index in section.keyLines.asReversed()) lines.removeAt(index)
+            lines[section.headerLine] = fields.joinToString(", ", "secure_mode = { ", " }")
+            return lines.joinToString("\n")
+        }
         if (section != null) {
             val start = section.headerLine + 1
             for (index in section.keyLines.asReversed()) lines.removeAt(index)
@@ -255,7 +265,7 @@ internal object EasyTierTomlCodec {
         return defaultValue
     }
 
-    private class Table(val name: String, val headerLine: Int) {
+    private class Table(val name: String, val headerLine: Int, val inlineFields: List<String>? = null) {
         val values = mutableMapOf<String, String>()
         val keyLines = mutableListOf<Int>()
     }
@@ -304,8 +314,8 @@ internal object EasyTierTomlCodec {
                             i += 2
                         } else quote = char
                     }
-                    char == '[' -> depth++
-                    char == ']' && depth > 0 -> depth--
+                    char == '[' || char == '{' -> depth++
+                    (char == ']' || char == '}') && depth > 0 -> depth--
                 }
                 i++
             }
@@ -321,17 +331,31 @@ internal object EasyTierTomlCodec {
 
     private fun parseTables(statements: List<IndexedValue<String>>): List<Table> {
         val tables = mutableListOf<Table>()
+        var current: Table? = null
         for ((index, line) in statements) {
             if (line.startsWith("[")) {
                 val header = line.substringBefore('#').trimEnd()
                 val array = header.startsWith("[[") && header.endsWith("]]")
                 val name = if (array) header.removeSurrounding("[[", "]]") else header.removeSurrounding("[", "]")
                 val table = tomlUnquoted(name)
-                tables.add(Table(if (array) "[$table]" else table, index))
-            } else if (tables.isNotEmpty() && !line.startsWith('#') && '=' in line) {
+                current = Table(if (array) "[$table]" else table, index)
+                tables.add(current)
+            } else if (!line.startsWith('#') && '=' in line) {
                 val key = tomlUnquoted(line.substringBefore('='))
-                val table = tables.last()
-                table.values[key] = tomlUnquoted(line.substringAfter('='))
+                val value = line.substringAfter('=').trim()
+                if (current == null && key == "secure_mode") {
+                    val fields = splitTomlItems(value, '}')
+                    val inline = Table(key, index, fields)
+                    val lastLine = index + line.count { it == '\n' }
+                    inline.keyLines.addAll((index + 1)..lastLine)
+                    for (field in fields) {
+                        inline.values[tomlUnquoted(field.substringBefore('='))] = tomlUnquoted(field.substringAfter('='))
+                    }
+                    tables.add(inline)
+                    continue
+                }
+                val table = current ?: continue
+                table.values[key] = tomlUnquoted(value)
                 if (key == "local_private_key" || key == "local_public_key") {
                     val lastLine = index + line.count { it == '\n' }
                     table.keyLines.addAll(index..lastLine)
@@ -344,12 +368,7 @@ internal object EasyTierTomlCodec {
     private fun extractListAsString(statements: List<IndexedValue<String>>, key: String): String {
         for ((_, line) in statements) {
             if (line.substringBefore('=').trim() == key) {
-                try {
-                    val list = line.substring(line.indexOf('[') + 1, line.lastIndexOf(']'))
-                    return splitTomlStringArray(list).joinToString("\n")
-                } catch (e: Exception) {
-                    // Fall through to an empty list.
-                }
+                return splitTomlItems(line.substringAfter('=').trim(), ']').joinToString("\n") { tomlUnquoted(it) }
             }
         }
         return ""
@@ -422,48 +441,58 @@ internal object EasyTierTomlCodec {
         val trimmed = value.trim()
         val quote = trimmed.firstOrNull()
         if (quote != '"' && quote != '\'') return trimmed.substringBefore('#').trimEnd()
-        val multiline = trimmed.getOrNull(1) == quote && trimmed.getOrNull(2) == quote
-        val delimiter = trimmed.take(if (multiline) 3 else 1)
-        var index = delimiter.length
-        while (index < trimmed.length) {
-            if (trimmed.startsWith(delimiter, index)) {
-                if (multiline) {
-                    while (trimmed.getOrNull(index + 3) == quote) index++
-                }
-                val text = trimmed.substring(delimiter.length, index).removePrefix("\n")
-                return if (quote == '\'') text else unescapeTomlString(text)
-            }
-            index += if (quote == '"' && trimmed[index] == '\\') 2 else 1
-        }
-        return trimmed
+        val end = stringEnd(trimmed, 0)
+        val width = if (end >= 6 && trimmed[1] == quote && trimmed[2] == quote) 3 else 1
+        val text = trimmed.substring(width, end - width).removePrefix("\n")
+        return if (quote == '\'') text else unescapeTomlString(text)
     }
 
-    private fun splitTomlStringArray(value: String): List<String> {
-        val items = ArrayList<String>()
-        val current = StringBuilder()
-        var inString = false
-        var escaping = false
+    private fun stringEnd(value: String, start: Int): Int {
+        val quote = value[start]
+        val triple = value.getOrNull(start + 1) == quote && value.getOrNull(start + 2) == quote
+        val width = if (triple) 3 else 1
+        val delimiter = value.substring(start, start + width)
+        var index = start + delimiter.length
+        while (index < value.length) {
+            if (value.startsWith(delimiter, index)) {
+                index += delimiter.length
+                if (triple) while (value.getOrNull(index) == quote) index++
+                return index
+            }
+            index += if (quote == '"' && value[index] == '\\') 2 else 1
+        }
+        error("Incomplete TOML string")
+    }
 
-        for (char in value) {
-            when {
-                !inString && char == '"' -> {
-                    current.setLength(0)
-                    inString = true
+    private fun splitTomlItems(value: String, closing: Char): List<String> {
+        require(value.startsWith(if (closing == ']') '[' else '{'))
+        val items = mutableListOf<String>()
+        val item = StringBuilder()
+        var index = 1
+        var depth = 0
+        while (index < value.length) {
+            when (val char = value[index]) {
+                '"', '\'' -> {
+                    val end = stringEnd(value, index)
+                    item.append(value, index, end)
+                    index = end
                 }
-                inString && escaping -> {
-                    current.append('\\').append(char)
-                    escaping = false
+                '#' -> while (index < value.length && value[index] != '\n') index++
+                else -> {
+                    if (depth == 0 && (char == ',' || char == closing)) {
+                        if (item.isNotBlank()) items.add(item.toString().trim())
+                        if (char == closing) return items
+                        item.setLength(0)
+                    } else {
+                        if (char == '[' || char == '{') depth++
+                        if (char == ']' || char == '}') depth--
+                        item.append(char)
+                    }
+                    index++
                 }
-                inString && char == '\\' -> escaping = true
-                inString && char == '"' -> {
-                    items.add(unescapeTomlString(current.toString()))
-                    inString = false
-                }
-                inString -> current.append(char)
             }
         }
-
-        return items
+        error("Incomplete TOML collection")
     }
 
     private fun unescapeTomlString(value: String): String {

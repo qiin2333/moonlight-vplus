@@ -973,8 +973,8 @@ class EasyTierController(
         val networkConfig = config.copy(autoStart = false, quickTile = false)
         val changed = networkConfig != EasyTierTomlCodec.parseConfig(previous)
         val backup = EasyTierTomlCodec.securityBackup(networkConfig)
-        if (changed || backup != prefs.getString(KEY_SECURITY_BACKUP, "").orEmpty()) {
-            val toml = if (changed) EasyTierTomlCodec.build(networkConfig) else previous
+        if (changed) {
+            val toml = EasyTierTomlCodec.build(networkConfig)
             if (!storeConfig(prefs, toml, backup)) {
                 showSecurityError()
                 return false
@@ -1301,7 +1301,9 @@ class EasyTierController(
             if (config.pinsToConfirm.isNotEmpty() || config.secureMode.hasInvalidPrivateKey()) return result
             val updatedBackup = EasyTierTomlCodec.securityBackup(config)
             if (restored != toml || backup != updatedBackup) {
-                check(storeConfig(prefs, restored, updatedBackup))
+                val saved = storeConfig(prefs, restored, updatedBackup)
+                // A missing recovery copy must not block an already durable configuration.
+                check(saved || restored == toml)
             }
             return result
         }

@@ -303,4 +303,36 @@ class EasyTierTomlCodecTest {
         assertFalse(org.tomlj.Toml.parse(restored).hasErrors())
         assertTrue(restored.endsWith("[flags]\nlatency_first=true"))
     }
+
+    @Test
+    fun mixedListenerQuotesAndCommentsRoundTrip() {
+        val toml = """
+            listeners = [
+                'tcp://one/#literal', # "not a listener"
+                "udp://two/a,b", # 'ignored'
+                'wg://three/path\literal'
+            ] # "another example" ]
+        """.trimIndent()
+        val config = EasyTierTomlCodec.parseConfig(toml)
+        assertEquals("tcp://one/#literal\nudp://two/a,b\nwg://three/path\\literal", config.listeners)
+        val edited = EasyTierTomlCodec.build(config.copy(latencyFirst = true))
+        assertEquals(config.listeners, EasyTierTomlCodec.parseConfig(edited).listeners)
+    }
+
+    @Test
+    fun inlineIdentityOverridesBackupAndDoesNotCreateDuplicateTable() {
+        val mode = EasyTierSecureModeConfig().withEnabled(true)
+        val backup = EasyTierTomlCodec.securityBackup(EasyTierConfigUiState(
+                secureMode = EasyTierSecureModeConfig().withEnabled(true)))
+        val toml = "secure_mode = { enabled = true, local_private_key = '" + mode.localPrivateKey +
+                "', local_public_key = '" + mode.localPublicKey + "' }\nhostname = 'custom'"
+        val (restored, config) = EasyTierTomlCodec.recoverConfig(toml, backup, "")
+        assertEquals(toml, restored)
+        assertEquals(mode, config.secureMode)
+        val partial = toml.replace(", local_public_key = '" + mode.localPublicKey + "'", "")
+        val repaired = EasyTierTomlCodec.restoreSecurity(partial, backup)
+        assertFalse(org.tomlj.Toml.parse(repaired).hasErrors())
+        assertEquals(mode, EasyTierTomlCodec.parseConfig(repaired).secureMode)
+        assertTrue(repaired.endsWith("hostname = 'custom'"))
+    }
 }
