@@ -1,13 +1,10 @@
 name: XR checks
 
 on:
+  push:
+    branches: [xr]
   pull_request:
-    branches: [master]
-    paths:
-      - 'xr/**'
-      - 'app/src/xr/**'
-      - 'app/src/xrPreview/**'
-      - '.github/workflows/xr.yml'
+    branches: [xr]
   workflow_dispatch:
 
 permissions:

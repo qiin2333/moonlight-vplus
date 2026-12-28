@@ -1,6 +1,6 @@
 # Moonlight V+ XR
 
-XR 目前提供两种独立的 ARM64 调试包，要求 Android 10 及以上。默认 Android 构建仍从 API 22 起，不加载 XR 模块。手机预览支持在平面屏上检查布局、触控射线、立体重投影和副屏。头显跟踪、透视质量、实际双流与端到端时延仍需设备联测。
+XR 功能在独立的 `xr` 分支上维护。目前提供两种独立的 ARM64 调试包，要求 Android 10 及以上。默认 Android 构建仍从 API 22 起，不加载 XR 模块。手机预览支持在平面屏上检查布局、触控射线、立体重投影和副屏。头显跟踪、透视质量、实际双流与端到端时延仍需设备联测。
 
 [手机操作](P6.md) · [双流验收](P7.md) · [性能采样](P5.md) · [头显工具栏](P1.md)
 
@@ -20,7 +20,7 @@ python3 xr/verify.py --preview
 | `headset` | `output/xr/Moonlight-VPlus-XR-debug.apk` | 由支持头部追踪的设备启动 OpenXR 会话 |
 | `all` | 上述两份安装包 | 依次构建，两种包各用自己的配对数据 |
 
-只验证渲染逻辑时可执行 `python3 xr/verify.py --renderer-only --openxr-include /path/to/include`，路径下应有 `openxr/openxr.h`。完整验证会额外检查清单、DEX、JNI、模型摘要、许可证和普通版隔离。XR 检查工作流只对相关路径的 PR 和手动运行生效。
+只验证渲染逻辑时可执行 `python3 xr/verify.py --renderer-only --openxr-include /path/to/include`，路径下应有 `openxr/openxr.h`。完整验证会额外检查清单、DEX、JNI、模型摘要、许可证和普通版隔离。XR 检查工作流在推送到 `xr`、向 `xr` 提交 PR 或手动运行时执行。
 
 ## 工程边界
 
