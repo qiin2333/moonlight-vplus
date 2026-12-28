@@ -4,6 +4,10 @@ XR 功能在独立的 `xr` 分支上维护。目前提供两种独立的 ARM64 �
 
 [手机操作](P6.md) · [双流验收](P7.md) · [性能采样](P5.md) · [头显工具栏](P1.md)
 
+## 下载验收包
+
+登录 GitHub，打开 [XR 分支构建记录](https://github.com/qiin2333/moonlight-vplus/actions?query=workflow%3A%22XR+checks%22+branch%3Axr+event%3Apush)，选择最近一次成功的运行。在 Summary 中点击「头显版 APK」或「手机预览版 APK」。两份调试包分别上传，保留 14 天。普通 Android 包只参与隔离检查。
+
 ## 构建和验证
 
 使用仓库现有的 JDK 17、Android SDK、NDK 28.2.13676358、CMake 3.22.1、子模块和音频触觉 SDK。未在 local.properties 配置音频 SDK 时，先导出环境变量 `AUDIO_HAPTICS_SDK_DIR`。主机测试还需要 Python 3、C++17 编译器和 glslangValidator。

@@ -37,3 +37,34 @@ jobs:
         run: bash gradlew :app:assembleNonRootDebug
       - name: Test renderer and verify APK isolation
         run: python3 xr/verify.py --preview
+      - name: Upload headset APK
+        id: headset
+        uses: actions/upload-artifact@v7
+        with:
+          path: output/xr/Moonlight-VPlus-XR-debug.apk
+          archive: false
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
+      - name: Upload phone preview APK
+        id: preview
+        uses: actions/upload-artifact@v7
+        with:
+          path: output/xr/Moonlight-VPlus-XR-Preview-debug.apk
+          archive: false
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
+      - name: Link XR downloads
+        env:
+          HEADSET_URL: ${{ steps.headset.outputs.artifact-url }}
+          PREVIEW_URL: ${{ steps.preview.outputs.artifact-url }}
+        run: |
+          {
+            echo "## V+ XR 验收包"
+            echo
+            echo "ARM64 调试版，Android 10 及以上。登录 GitHub 后可直接下载，保留 14 天。"
+            echo
+            echo "- [头显版 APK]($HEADSET_URL)"
+            echo "- [手机预览版 APK]($PREVIEW_URL)"
+          } >> "$GITHUB_STEP_SUMMARY"
