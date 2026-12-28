@@ -115,6 +115,10 @@
     "v12.19.0": {
       "commit": "f27e0bb186c43b8ed25dbeee0e09806e626f3dda",
       "versionCode": 121531030
+    },
+    "v12.19.1-rc.1": {
+      "commit": "f7bb3d95fe8c22bf0f35120b9c655a9caf6ee5f1",
+      "versionCode": 121531031
     }
   },
   "schema": 1
