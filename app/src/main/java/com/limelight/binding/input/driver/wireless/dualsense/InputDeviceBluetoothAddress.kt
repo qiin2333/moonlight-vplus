@@ -21,7 +21,8 @@ import java.util.Locale
  * and comparing it with the InputDevice's descriptor tells which paired device it is.
  */
 internal object InputDeviceBluetoothAddress {
-    /** The descriptors a controller's nodes are given: the gamepad's first, then its siblings'. */
+    // Try the three nodes observed on DualSense (gamepad, motion sensor, touchpad).
+    // Android itself does not limit the nonce to this range.
     private const val NONCES = 3
 
     /** The descriptor Android gives an input device of these numbers and this address. */

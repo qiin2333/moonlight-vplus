@@ -147,8 +147,10 @@ internal class DirectDualSenseBluetoothOutput(
         /** Passive discovery must not bind the hidden HID service. Permission is checked by caller. */
         fun hasWaveformCandidate(context: Context): Boolean {
             val devices = connectedGamepads().filter(::supports)
+            if (devices.size <= 1) return devices.isNotEmpty()
+
             val paired = InputDeviceBluetoothAddress.pairedAddresses(context)
-            return devices.any { bluetoothAddressOf(it, paired) != null || devices.size == 1 }
+            return devices.any { bluetoothAddressOf(it, paired) != null }
         }
 
         private const val SONY_VENDOR_ID = 0x054C
