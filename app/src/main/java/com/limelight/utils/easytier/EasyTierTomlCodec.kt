@@ -281,9 +281,9 @@ internal object EasyTierTomlCodec {
         val result = mutableListOf<IndexedValue<String>>()
         var multiline: String? = null
         var depth = 0
-        for ((index, raw) in toml.lineSequence().withIndex()) {
-            val line = raw.trim()
-            val start = multiline == null && depth == 0
+        val lines = toml.lines()
+        var start = 0
+        for ((index, line) in lines.withIndex()) {
             var quote: Char? = null
             var i = 0
             while (i < line.length) {
@@ -309,8 +309,13 @@ internal object EasyTierTomlCodec {
                 }
                 i++
             }
-            if (start && multiline == null && depth == 0) result.add(IndexedValue(index, line))
+            if (multiline == null && depth == 0) {
+                val statement = if (start == index) line else lines.subList(start, index + 1).joinToString("\n")
+                result.add(IndexedValue(start, statement.trim()))
+                start = index + 1
+            }
         }
+        require(start == lines.size) { "Incomplete TOML value" }
         return result
     }
 
@@ -327,7 +332,10 @@ internal object EasyTierTomlCodec {
                 val key = tomlUnquoted(line.substringBefore('='))
                 val table = tables.last()
                 table.values[key] = tomlUnquoted(line.substringAfter('='))
-                if (key == "local_private_key" || key == "local_public_key") table.keyLines.add(index)
+                if (key == "local_private_key" || key == "local_public_key") {
+                    val lastLine = index + line.count { it == '\n' }
+                    table.keyLines.addAll(index..lastLine)
+                }
             }
         }
         return tables
@@ -377,7 +385,7 @@ internal object EasyTierTomlCodec {
         for (address in config.peers.peerAddresses()) {
             sb.append("\n[[peer]]\n")
             appendTomlString(sb, "uri", address.uri)
-            appendTomlString(sb, "peer_public_key", config.peerPublicKeys[address].orEmpty().trim())
+            appendTomlString(sb, "peer_public_key", config.peerPublicKeys[address].orEmpty())
         }
     }
 
@@ -414,14 +422,18 @@ internal object EasyTierTomlCodec {
         val trimmed = value.trim()
         val quote = trimmed.firstOrNull()
         if (quote != '"' && quote != '\'') return trimmed.substringBefore('#').trimEnd()
-        var index = 1
+        val multiline = trimmed.getOrNull(1) == quote && trimmed.getOrNull(2) == quote
+        val delimiter = trimmed.take(if (multiline) 3 else 1)
+        var index = delimiter.length
         while (index < trimmed.length) {
-            val char = trimmed[index]
-            if (char == quote) {
-                val text = trimmed.substring(1, index)
+            if (trimmed.startsWith(delimiter, index)) {
+                if (multiline) {
+                    while (trimmed.getOrNull(index + 3) == quote) index++
+                }
+                val text = trimmed.substring(delimiter.length, index).removePrefix("\n")
                 return if (quote == '\'') text else unescapeTomlString(text)
             }
-            index += if (quote == '"' && char == '\\') 2 else 1
+            index += if (quote == '"' && trimmed[index] == '\\') 2 else 1
         }
         return trimmed
     }
@@ -466,6 +478,15 @@ internal object EasyTierTomlCodec {
             }
 
             val escaped = value[index + 1]
+            if (escaped == '\n' || escaped == ' ' || escaped == '\t') {
+                var next = index + 1
+                while (value.getOrNull(next) == ' ' || value.getOrNull(next) == '\t') next++
+                if (value.getOrNull(next) == '\n') {
+                    while (next < value.length && value[next].isWhitespace()) next++
+                    index = next
+                    continue
+                }
+            }
             when (escaped) {
                 'b' -> unescaped.append('\b')
                 't' -> unescaped.append('\t')

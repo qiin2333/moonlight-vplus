@@ -270,4 +270,37 @@ class EasyTierTomlCodecTest {
         assertTrue(restored.contains(text))
         assertEquals(mode, EasyTierTomlCodec.parseConfig(restored).secureMode)
     }
+
+    @Test
+    fun tripleQuotedIdentityAndPinSurviveRecoveryAndUnrelatedEdits() {
+        val mode = EasyTierSecureModeConfig().withEnabled(true)
+        for (quote in listOf("'''", "\"\"\"")) {
+            val toml = "[[peer]]\nuri='one'\npeer_public_key=$quote\n" + mode.localPublicKey + quote +
+                    " # key\n[secure_mode]\nenabled=true\nlocal_private_key=$quote" +
+                    mode.localPrivateKey + quote + "\nlocal_public_key=$quote\n" + mode.localPublicKey + quote
+            val (restored, config) = EasyTierTomlCodec.recoverConfig(toml, "", "")
+            assertEquals(toml, restored)
+            assertEquals(mode, config.secureMode)
+            assertEquals(mode.localPublicKey, config.peerPublicKeys[PeerAddress("one")])
+            val edited = EasyTierTomlCodec.build(config.copy(latencyFirst = true))
+            val backup = EasyTierTomlCodec.securityBackup(config)
+            for (saved in listOf(edited, backup)) {
+                val parsed = EasyTierTomlCodec.parseConfig(saved)
+                assertEquals(mode, parsed.secureMode)
+                assertEquals(config.peerPublicKeys, parsed.peerPublicKeys)
+            }
+        }
+    }
+
+    @Test
+    fun repairReplacesCompleteMultilineKeyAssignmentsAndFoldsEscapedNewlines() {
+        val mode = EasyTierSecureModeConfig().withEnabled(true)
+        val wrapped = mode.localPrivateKey.chunked(16).joinToString("\\\n    ")
+        val toml = "[secure_mode]\nenabled=true\nlocal_private_key=\"\"\"\n" + wrapped +
+                "\"\"\"\nlocal_public_key='''\nwrong'''\n[flags]\nlatency_first=true"
+        val restored = EasyTierTomlCodec.restoreSecurity(toml, "")
+        assertEquals(mode, EasyTierTomlCodec.parseConfig(restored).secureMode)
+        assertFalse(org.tomlj.Toml.parse(restored).hasErrors())
+        assertTrue(restored.endsWith("[flags]\nlatency_first=true"))
+    }
 }

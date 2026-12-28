@@ -979,7 +979,9 @@ class EasyTierController(
                 showSecurityError()
                 return false
             }
-            if (changed) EasyTierVpnService.stop()
+        }
+        if ((changed || EasyTierVpnService.failedStop.value != null) && !EasyTierVpnService.stop()) {
+            return false
         }
         prefs.edit().putBoolean(KEY_AUTO_START, config.autoStart).apply()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && config.quickTile != tileEnabled(activity)) {
