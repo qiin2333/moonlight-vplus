@@ -379,4 +379,91 @@ class EasyTierTomlCodecTest {
         assertTrue(mode.localPublicKey.isNotBlank())
         assertEquals("keep", org.tomlj.Toml.parse(updated).getString("secure_mode.\"note=tag\""))
     }
+
+    @Test
+    fun settingsAreReadOnlyFromTheirOwningTables() {
+        val toml = """
+            ipv4 = "10.0.0.5/24"
+            [metadata]
+            "network_name" = "wrong"
+            network_secret = "wrong"
+            enable_encryption = false
+            listeners = ["wrong"]
+            [network_identity]
+            network_name = "actual"
+            network_secret = "original"
+            [flags]
+            enable_encryption = true
+        """.trimIndent()
+        val config = EasyTierTomlCodec.parseConfig(toml)
+        assertEquals("actual", config.networkName)
+        assertEquals("original", config.networkSecret)
+        assertFalse(config.disableEncryption)
+        assertEquals("", config.listeners)
+        val edited = EasyTierTomlCodec.build(config.copy(latencyFirst = true))
+        assertEquals("actual", org.tomlj.Toml.parse(edited).getString("network_identity.network_name"))
+    }
+
+    @Test
+    fun dottedKeysKeepTheirPathsDuringRepairAndRotation() {
+        val mode = EasyTierSecureModeConfig().withEnabled(true)
+        val original = """
+            "secure_mode" . enabled = false
+            secure_mode.'local_private_key' = '__PRIVATE__'
+            "secure_mode.enabled" = true
+            network_identity."network_name" = "actual"
+            flags.enable_encryption = false
+        """.trimIndent().replace("__PRIVATE__", mode.localPrivateKey)
+        val parsed = EasyTierTomlCodec.parseConfig(original)
+        assertFalse(parsed.secureMode.enabled)
+        assertEquals(mode, parsed.secureMode.withEnabled(true))
+        assertTrue(parsed.disableEncryption)
+        assertEquals("actual", parsed.networkName)
+        val repaired = EasyTierTomlCodec.restoreSecurity(original.replace("enabled = false", "enabled = true"), "")
+        assertEquals(mode, EasyTierTomlCodec.parseConfig(repaired).secureMode)
+        val rotated = EasyTierTomlCodec.rotateIdentity(original)
+        val check = org.tomlj.Toml.parse(rotated)
+        assertFalse(check.hasErrors())
+        assertEquals(false, check.getBoolean("secure_mode.enabled"))
+        assertEquals(true, check.getBoolean("\"secure_mode.enabled\""))
+        assertFalse(mode.localPrivateKey == check.getString("secure_mode.local_private_key"))
+        assertTrue(check.getString("secure_mode.local_public_key")!!.isNotEmpty())
+    }
+
+    @Test
+    fun nestedTablesCannotImpersonateSecurityOrPeers() {
+        val toml = """
+            ["secure_mode".metadata]
+            enabled = false
+            local_private_key = 'untouched'
+            [secure_mode]
+            enabled = true
+            [["peer".x]]
+            uri = 'phantom'
+            [[peer]]
+            uri = 'actual'
+            "peer_public_key".metadata = 'ignored'
+        """.trimIndent()
+        val config = EasyTierTomlCodec.parseConfig(toml)
+        assertTrue(config.secureMode.enabled)
+        assertTrue(config.secureMode.localPrivateKey.isEmpty())
+        assertEquals("actual", config.peers)
+        assertTrue(config.peerPublicKeys.isEmpty())
+        val rotated = EasyTierTomlCodec.rotateIdentity(toml)
+        assertTrue(rotated.contains("local_private_key = 'untouched'"))
+        assertTrue(EasyTierTomlCodec.parseConfig(rotated).secureMode.localPrivateKey.isNotEmpty())
+    }
+
+    @Test
+    fun failedBackupWriteCannotLoseExplicitPinConfirmationOnStart() {
+        val oldPolicy = EasyTierConfigUiState(peers = "same\nsame",
+                peerPublicKeys = mapOf(PeerAddress("same") to "first", PeerAddress("same", 1) to "last"))
+        val backup = EasyTierTomlCodec.securityBackup(oldPolicy)
+        val toml = EasyTierTomlCodec.build(EasyTierConfigUiState(peers = "same"))
+        val confirmed = EasyTierTomlCodec.parseConfig(toml)
+        assertFalse(EasyTierTomlCodec.canStartFromStorage(toml, backup, confirmed))
+        assertTrue(EasyTierTomlCodec.canStartFromStorage(toml, "", confirmed))
+        val durable = confirmed.copy(secureMode = EasyTierSecureModeConfig().withEnabled(true))
+        assertTrue(EasyTierTomlCodec.canStartFromStorage(EasyTierTomlCodec.build(durable), "", durable))
+    }
 }

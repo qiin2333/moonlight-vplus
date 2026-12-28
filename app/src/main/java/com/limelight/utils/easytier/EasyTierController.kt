@@ -1117,14 +1117,19 @@ class EasyTierController(
         val networkConfig = config.copy(autoStart = false, quickTile = false)
         val changed = networkConfig != EasyTierTomlCodec.parseConfig(previous)
         val backup = EasyTierTomlCodec.securityBackup(networkConfig)
-        val backupChanged = backup != prefs.getString(KEY_SECURITY_BACKUP, null).orEmpty()
+        val previousBackup = prefs.getString(KEY_SECURITY_BACKUP, null).orEmpty()
+        val backupChanged = backup != previousBackup
         val launchChanged = config.autoStart != prefs.getBoolean(KEY_AUTO_START, false)
         if (changed || launchChanged || backupChanged) {
             val toml = if (changed) EasyTierTomlCodec.build(networkConfig) else previous
             val saved = storeConfig(prefs, toml, backup, config.autoStart)
-            if (!saved && (showToast || changed || launchChanged)) {
-                showSecurityError()
-                return false
+            if (!saved) {
+                val canStart = !showToast && !changed && !launchChanged &&
+                        EasyTierTomlCodec.canStartFromStorage(previous, previousBackup, networkConfig)
+                if (!canStart) {
+                    showSecurityError()
+                    return false
+                }
             }
         }
         val stopRequired = changed || EasyTierVpnService.failedStop.value != null

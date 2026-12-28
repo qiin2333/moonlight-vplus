@@ -108,42 +108,38 @@ internal object EasyTierTomlCodec {
     private const val DEFAULT_IPV4 = "10.0.0.1"
 
     fun parseConfig(toml: String): EasyTierConfigUiState {
-        val statements = statements(toml)
-        val ipv4Full = extractValue(statements, "ipv4", "")
-        val ipv4 = if (ipv4Full.contains("/")) {
-            ipv4Full.split("/")[0]
-        } else {
-            ipv4Full
-        }
-        val isIpv6Enabled = extractValue(statements, "enable_ipv6", "true").toBoolean()
-        val isEncryptionEnabled = extractValue(statements, "enable_encryption", "true").toBoolean()
-        val tables = parseTables(statements)
+        val tables = parseTables(statements(toml))
+        val root = tables.first().values
+        val network = tables.firstOrNull { it.kind == Kind.NETWORK }?.values.orEmpty()
+        val flags = tables.firstOrNull { it.kind == Kind.FLAGS }?.values.orEmpty()
         val peers = tables.peerTables()
         val peerKeys = peers.mapNotNull { (address, table) ->
             table.values["peer_public_key"]?.takeIf { it.isNotBlank() }?.let { address to it }
         }.toMap()
 
         return EasyTierConfigUiState(
-                networkName = extractValue(statements, "network_name", ""),
-                networkSecret = extractValue(statements, "network_secret", ""),
-                ipv4 = ipv4,
-                listeners = extractListAsString(statements, "listeners"),
+                networkName = network["network_name"].orEmpty(),
+                networkSecret = network["network_secret"].orEmpty(),
+                ipv4 = root["ipv4"].orEmpty().substringBefore('/'),
+                listeners = root["listeners"]?.let { list ->
+                    splitTomlItems(list, ']').joinToString("\n") { tomlUnquoted(it) }
+                }.orEmpty(),
                 peers = peers.joinToString("\n") { it.first.uri },
                 peerPublicKeys = peerKeys,
-                useSmoltcp = extractValue(statements, "use_smoltcp", "false").toBoolean(),
-                latencyFirst = extractValue(statements, "latency_first", "false").toBoolean(),
-                disableP2p = extractValue(statements, "disable_p2p", "false").toBoolean(),
-                privateMode = extractValue(statements, "private_mode", "false").toBoolean(),
-                disableIpv6 = !isIpv6Enabled,
-                enableKcpProxy = extractValue(statements, "enable_kcp_proxy", "false").toBoolean(),
-                disableKcpInput = extractValue(statements, "disable_kcp_input", "false").toBoolean(),
-                enableQuicProxy = extractValue(statements, "enable_quic_proxy", "false").toBoolean(),
-                disableQuicInput = extractValue(statements, "disable_quic_input", "false").toBoolean(),
-                proxyForwardBySystem = extractValue(statements, "proxy_forward_by_system", "false").toBoolean(),
-                disableEncryption = !isEncryptionEnabled,
+                useSmoltcp = flags["use_smoltcp"].toBoolean(),
+                latencyFirst = flags["latency_first"].toBoolean(),
+                disableP2p = flags["disable_p2p"].toBoolean(),
+                privateMode = flags["private_mode"].toBoolean(),
+                disableIpv6 = flags["enable_ipv6"]?.toBoolean() == false,
+                enableKcpProxy = flags["enable_kcp_proxy"].toBoolean(),
+                disableKcpInput = flags["disable_kcp_input"].toBoolean(),
+                enableQuicProxy = flags["enable_quic_proxy"].toBoolean(),
+                disableQuicInput = flags["disable_quic_input"].toBoolean(),
+                proxyForwardBySystem = flags["proxy_forward_by_system"].toBoolean(),
+                disableEncryption = flags["enable_encryption"]?.toBoolean() == false,
                 secureMode = tables.secureMode(),
-                disableUdpHolePunching = extractValue(statements, "disable_udp_hole_punching", "false").toBoolean(),
-                disableSymHolePunching = extractValue(statements, "disable_sym_hole_punching", "false").toBoolean()
+                disableUdpHolePunching = flags["disable_udp_hole_punching"].toBoolean(),
+                disableSymHolePunching = flags["disable_sym_hole_punching"].toBoolean()
         )
     }
 
@@ -191,7 +187,7 @@ internal object EasyTierTomlCodec {
     // Older panels rebuild the network TOML without the security section or peer pins.
     fun restoreSecurity(toml: String, backup: String, fallbackPrivateKey: String = ""): String {
         val tables = parseTables(statements(toml))
-        val section = tables.firstOrNull { it.name == "secure_mode" }
+        val section = tables.firstOrNull { it.kind == Kind.SECURITY }
         val current = tables.secureMode()
         val saved = parseTables(statements(backup))
         val savedMode = saved.secureMode()
@@ -225,7 +221,7 @@ internal object EasyTierTomlCodec {
     }
 
     fun rotateIdentity(toml: String): String {
-        val section = parseTables(statements(toml)).firstOrNull { it.name == "secure_mode" }
+        val section = parseTables(statements(toml)).firstOrNull { it.kind == Kind.SECURITY }
         val replacement = EasyTierSecureModeConfig().withEnabled(true)
         if (section == null) {
             return toml + buildString { appendSecureMode(this, replacement.withEnabled(false)) }
@@ -236,7 +232,7 @@ internal object EasyTierTomlCodec {
     private fun replaceIdentity(lines: MutableList<String>, section: Table, mode: EasyTierSecureModeConfig): String {
         if (section.inlineFields != null) {
             val fields = section.inlineFields
-                    .filter { it.assignment()?.first !in setOf("local_public_key", "local_private_key") }
+                    .filter { it.assignment()?.first?.singleOrNull() !in identityKeys }
                     .toMutableList()
             fields.add("local_private_key = " + tomlQuoted(mode.localPrivateKey))
             if (mode.localPublicKey.isNotEmpty()) fields.add("local_public_key = " + tomlQuoted(mode.localPublicKey))
@@ -245,18 +241,24 @@ internal object EasyTierTomlCodec {
             return lines.joinToString("\n")
         }
         val start = section.headerLine + 1
+        val prefix = if (section.headerLine < 0) "secure_mode." else ""
         for (index in section.keyLines.asReversed()) lines.removeAt(index)
-        if (mode.localPublicKey.isNotEmpty()) lines.add(start, "local_public_key = " + tomlQuoted(mode.localPublicKey))
-        lines.add(start, "local_private_key = " + tomlQuoted(mode.localPrivateKey))
+        if (mode.localPublicKey.isNotEmpty()) lines.add(start, prefix + "local_public_key = " + tomlQuoted(mode.localPublicKey))
+        lines.add(start, prefix + "local_private_key = " + tomlQuoted(mode.localPrivateKey))
         return lines.joinToString("\n")
     }
 
     fun recoverConfig(toml: String, backup: String, fallbackPrivateKey: String): Pair<String, EasyTierConfigUiState> {
         val restored = restoreSecurity(toml, backup, fallbackPrivateKey)
         val config = parseConfig(restored)
-        if (backup.isEmpty() || parseTables(statements(toml)).any { it.name == "secure_mode" }) return restored to config
+        if (backup.isEmpty() || parseTables(statements(toml)).any { it.kind == Kind.SECURITY }) return restored to config
         val pending = parseConfig(backup).withPeers(config.peers).withoutRemovedPeers().pinsToConfirm
         return restored to config.copy(pinsToConfirm = pending)
+    }
+
+    fun canStartFromStorage(toml: String, backup: String, expected: EasyTierConfigUiState): Boolean {
+        val (restored, config) = recoverConfig(toml, backup, "")
+        return restored == toml && config.pinsToConfirm.isEmpty() && config == expected
     }
 
     private fun appendSecureMode(sb: StringBuilder, mode: EasyTierSecureModeConfig) {
@@ -267,21 +269,28 @@ internal object EasyTierTomlCodec {
         appendTomlString(sb, "local_public_key", mode.localPublicKey)
     }
 
-    private fun extractValue(statements: List<IndexedValue<String>>, key: String, defaultValue: String): String {
-        for ((_, line) in statements) {
-            val (name, value) = line.assignment() ?: continue
-            if (name == key) return tomlUnquoted(value)
+    private val identityKeys = setOf("local_private_key", "local_public_key")
+
+    private enum class Kind { ROOT, NETWORK, FLAGS, SECURITY, PEER, OTHER }
+
+    private fun tableKind(path: List<String>, array: Boolean = false): Kind {
+        val name = path.singleOrNull() ?: return Kind.OTHER
+        if (array) return if (name == "peer") Kind.PEER else Kind.OTHER
+        return when (name) {
+            "network_identity" -> Kind.NETWORK
+            "flags" -> Kind.FLAGS
+            "secure_mode" -> Kind.SECURITY
+            else -> Kind.OTHER
         }
-        return defaultValue
     }
 
-    private class Table(val name: String, val headerLine: Int, val inlineFields: List<String>? = null) {
+    private class Table(val kind: Kind, val headerLine: Int, val inlineFields: List<String>? = null) {
         val values = mutableMapOf<String, String>()
         val keyLines = mutableListOf<Int>()
     }
 
     private fun List<Table>.secureMode(): EasyTierSecureModeConfig {
-        val values = firstOrNull { it.name == "secure_mode" }?.values.orEmpty()
+        val values = firstOrNull { it.kind == Kind.SECURITY }?.values.orEmpty()
         return EasyTierSecureModeConfig(
                 enabled = values["enabled"].toBoolean(),
                 localPrivateKey = values["local_private_key"].orEmpty(),
@@ -290,7 +299,7 @@ internal object EasyTierTomlCodec {
     }
 
     private fun List<Table>.peerTables(): List<Pair<PeerAddress, Table>> {
-        val peers = filter { it.name == "[peer]" && !it.values["uri"].isNullOrBlank() }
+        val peers = filter { it.kind == Kind.PEER && !it.values["uri"].isNullOrBlank() }
         val addresses = peers.map { it.values.getValue("uri").trim() }
         require(addresses.none { '\r' in it || '\n' in it })
         return peerAddresses(addresses).zip(peers)
@@ -352,56 +361,77 @@ internal object EasyTierTomlCodec {
         return -1
     }
 
-    private fun String.assignment(): Pair<String, String>? {
-        if (startsWith('[')) return null
+    private fun String.keyPath(): List<String> {
+        val parts = mutableListOf<String>()
+        var remaining = this
+        while (true) {
+            val dot = remaining.unquotedIndexOf('.')
+            if (dot < 0) {
+                parts.add(tomlUnquoted(remaining))
+                return parts
+            }
+            parts.add(tomlUnquoted(remaining.take(dot)))
+            remaining = remaining.drop(dot + 1)
+        }
+    }
+
+    private fun String.assignment(): Pair<List<String>, String>? {
         val separator = unquotedIndexOf('=')
         if (separator < 0) return null
-        return tomlUnquoted(substring(0, separator)) to substring(separator + 1).trim()
+        return substring(0, separator).keyPath() to substring(separator + 1).trim()
     }
 
     private fun parseTables(statements: List<IndexedValue<String>>): List<Table> {
-        val tables = mutableListOf<Table>()
-        var current: Table? = null
+        var current = Table(Kind.ROOT, -1)
+        val tables = mutableListOf(current)
         for ((index, line) in statements) {
             if (line.startsWith("[")) {
                 val comment = line.unquotedIndexOf('#')
                 val header = if (comment < 0) line else line.take(comment).trimEnd()
                 val array = header.startsWith("[[") && header.endsWith("]]")
                 val name = if (array) header.removeSurrounding("[[", "]]") else header.removeSurrounding("[", "]")
-                val table = tomlUnquoted(name)
-                current = Table(if (array) "[$table]" else table, index)
+                current = Table(tableKind(name.keyPath(), array), index)
                 tables.add(current)
-            } else {
-                val (key, value) = line.assignment() ?: continue
-                if (current == null && key == "secure_mode") {
-                    val fields = splitTomlItems(value, '}')
-                    val inline = Table(key, index, fields)
-                    val lastLine = index + line.count { it == '\n' }
-                    inline.keyLines.addAll((index + 1)..lastLine)
-                    for (field in fields) {
-                        val (fieldName, fieldValue) = requireNotNull(field.assignment())
-                        inline.values[fieldName] = tomlUnquoted(fieldValue)
-                    }
-                    tables.add(inline)
-                    continue
+                continue
+            }
+            if (current.kind == Kind.OTHER) continue
+            val (path, value) = line.assignment() ?: continue
+            val lastLine = index + line.count { it == '\n' }
+            val table = when {
+                current.kind != Kind.ROOT -> {
+                    if (path.size != 1) continue
+                    current
                 }
-                val table = current ?: continue
-                table.values[key] = tomlUnquoted(value)
-                if (key == "local_private_key" || key == "local_public_key") {
-                    val lastLine = index + line.count { it == '\n' }
-                    table.keyLines.addAll(index..lastLine)
+                path.size == 1 -> {
+                    val kind = tableKind(path)
+                    if (kind != Kind.OTHER && value.startsWith('{')) {
+                        val fields = splitTomlItems(value, '}')
+                        val inline = Table(kind, index, fields)
+                        inline.keyLines.addAll((index + 1)..lastLine)
+                        for (field in fields) {
+                            val (fieldPath, fieldValue) = requireNotNull(field.assignment())
+                            val name = fieldPath.singleOrNull() ?: continue
+                            inline.values[name] = tomlUnquoted(fieldValue)
+                        }
+                        tables.add(inline)
+                        continue
+                    }
+                    current
+                }
+                else -> {
+                    val kind = tableKind(path.take(1))
+                    if (kind == Kind.OTHER) continue
+                    val dotted = tables.firstOrNull { it.kind == kind }
+                            ?: Table(kind, -1).also { tables.add(it) }
+                    if (path.size != 2) continue
+                    dotted
                 }
             }
+            val key = path.last()
+            table.values[key] = if (table.kind == Kind.ROOT && key == "listeners") value else tomlUnquoted(value)
+            if (table.kind == Kind.SECURITY && key in identityKeys) table.keyLines.addAll(index..lastLine)
         }
         return tables
-    }
-
-    private fun extractListAsString(statements: List<IndexedValue<String>>, key: String): String {
-        for ((_, line) in statements) {
-            val (name, value) = line.assignment() ?: continue
-            if (name == key) return splitTomlItems(value, ']').joinToString("\n") { tomlUnquoted(it) }
-        }
-        return ""
     }
 
     private fun appendFlagIfNotDefault(sb: StringBuilder, key: String, value: Boolean, defaultValue: Boolean) {
