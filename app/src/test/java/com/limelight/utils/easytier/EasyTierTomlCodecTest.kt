@@ -466,4 +466,26 @@ class EasyTierTomlCodecTest {
         val durable = confirmed.copy(secureMode = EasyTierSecureModeConfig().withEnabled(true))
         assertTrue(EasyTierTomlCodec.canStartFromStorage(EasyTierTomlCodec.build(durable), "", durable))
     }
+
+    @Test
+    fun metadataAloneDoesNotSuppressSecurityRecoveryOrRedefineItsTable() {
+        val mode = EasyTierSecureModeConfig().withEnabled(true)
+        val original = EasyTierConfigUiState(peers = "one", secureMode = mode,
+                peerPublicKeys = mapOf(PeerAddress("one") to "pin"))
+        val backup = EasyTierTomlCodec.securityBackup(original)
+        for (metadata in listOf("secure_mode.metadata.value = 1", "\"secure_mode\".metadata = { value = 1 }",
+                "[secure_mode.metadata]\nvalue = 1")) {
+            val toml = metadata + "\n[[peer]]\nuri = 'one'"
+            val (restored, config) = EasyTierTomlCodec.recoverConfig(toml, backup, "")
+            assertEquals(mode, config.secureMode)
+            assertEquals(original.peerPublicKeys, config.peerPublicKeys)
+            assertEquals(restored, EasyTierTomlCodec.restoreSecurity(restored, backup))
+            for (document in listOf(restored, EasyTierTomlCodec.rotateIdentity(toml))) {
+                val parsed = org.tomlj.Toml.parse(document)
+                assertFalse(parsed.hasErrors())
+                assertEquals(1L, parsed.getLong("secure_mode.metadata.value"))
+                assertTrue(parsed.getString("secure_mode.local_public_key")!!.isNotEmpty())
+            }
+        }
+    }
 }

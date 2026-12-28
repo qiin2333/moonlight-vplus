@@ -217,14 +217,15 @@ internal object EasyTierTomlCodec {
                 lines.add(table.headerLine + 1, "peer_public_key = " + tomlQuoted(key))
             }
         }
-        return lines.joinToString("\n") + buildString { appendSecureMode(this, mode) }
+        return addSecurity(lines.joinToString("\n"), mode, tables.first())
     }
 
     fun rotateIdentity(toml: String): String {
-        val section = parseTables(statements(toml)).firstOrNull { it.kind == Kind.SECURITY }
+        val tables = parseTables(statements(toml))
+        val section = tables.firstOrNull { it.kind == Kind.SECURITY }
         val replacement = EasyTierSecureModeConfig().withEnabled(true)
         if (section == null) {
-            return toml + buildString { appendSecureMode(this, replacement.withEnabled(false)) }
+            return addSecurity(toml, replacement.withEnabled(false), tables.first())
         }
         return replaceIdentity(toml.lines().toMutableList(), section, replacement)
     }
@@ -261,15 +262,23 @@ internal object EasyTierTomlCodec {
         return restored == toml && config.pinsToConfirm.isEmpty() && config == expected
     }
 
-    private fun appendSecureMode(sb: StringBuilder, mode: EasyTierSecureModeConfig) {
+    private fun addSecurity(toml: String, mode: EasyTierSecureModeConfig, root: Table): String {
+        // A dotted key already defines its parent table. A later [secure_mode] would redefine it.
+        val fields = buildString { appendSecureMode(this, mode, root.hasDottedSecurityChildren) }
+        return if (root.hasDottedSecurityChildren) fields + toml else toml + fields
+    }
+
+    private fun appendSecureMode(sb: StringBuilder, mode: EasyTierSecureModeConfig, dotted: Boolean = false) {
         if (!mode.enabled && mode.localPrivateKey.isEmpty() && mode.localPublicKey.isEmpty()) return
-        sb.append("\n[secure_mode]\n")
-        sb.append("enabled = ").append(mode.enabled).append("\n")
-        appendTomlString(sb, "local_private_key", mode.localPrivateKey)
-        appendTomlString(sb, "local_public_key", mode.localPublicKey)
+        val prefix = if (dotted) "secure_mode." else ""
+        if (!dotted) sb.append("\n[secure_mode]\n")
+        sb.append(prefix).append("enabled = ").append(mode.enabled).append("\n")
+        appendTomlString(sb, prefix + "local_private_key", mode.localPrivateKey)
+        appendTomlString(sb, prefix + "local_public_key", mode.localPublicKey)
     }
 
     private val identityKeys = setOf("local_private_key", "local_public_key")
+    private val securityFields = identityKeys + "enabled"
 
     private enum class Kind { ROOT, NETWORK, FLAGS, SECURITY, PEER, OTHER }
 
@@ -287,6 +296,7 @@ internal object EasyTierTomlCodec {
     private class Table(val kind: Kind, val headerLine: Int, val inlineFields: List<String>? = null) {
         val values = mutableMapOf<String, String>()
         val keyLines = mutableListOf<Int>()
+        var hasDottedSecurityChildren = false
     }
 
     private fun List<Table>.secureMode(): EasyTierSecureModeConfig {
@@ -420,11 +430,12 @@ internal object EasyTierTomlCodec {
                 }
                 else -> {
                     val kind = tableKind(path.take(1))
-                    if (kind == Kind.OTHER) continue
-                    val dotted = tables.firstOrNull { it.kind == kind }
-                            ?: Table(kind, -1).also { tables.add(it) }
-                    if (path.size != 2) continue
-                    dotted
+                    if (kind == Kind.SECURITY && (path.size != 2 || path.last() !in securityFields)) {
+                        current.hasDottedSecurityChildren = true
+                        continue
+                    }
+                    if (path.size != 2 || kind == Kind.OTHER) continue
+                    tables.firstOrNull { it.kind == kind } ?: Table(kind, -1).also { tables.add(it) }
                 }
             }
             val key = path.last()
