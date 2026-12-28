@@ -1,0 +1,12 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.vplus.xrprobe.p5">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="33" />
+    <application android:debuggable="true" android:label="V+ XR Phone Probe">
+        <activity android:name=".Probe" android:exported="true" android:launchMode="singleTask" android:screenOrientation="landscape"
+            android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

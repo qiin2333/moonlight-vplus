@@ -1,0 +1,42 @@
+name: XR checks
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'xr/**'
+      - 'app/src/xr/**'
+      - 'app/src/xrPreview/**'
+      - '.github/workflows/xr.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: xr-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  xr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      AUDIO_HAPTICS_SDK_DIR: ${{ github.workspace }}/.deps/moonlight-audio-haptics
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/setup-android-check
+        with:
+          audio-sdk-ref: b3f97c3bb7500ea7b1985aea568e5c7b40308d3b
+          cache-scope: test
+      - name: Install GLSL validator
+        run: sudo apt-get update && sudo apt-get install -y glslang-tools
+      - name: Assemble phone preview and headset
+        run: bash xr/build.sh all
+      - name: Assemble ordinary Android after XR
+        run: bash gradlew :app:assembleNonRootDebug
+      - name: Test renderer and verify APK isolation
+        run: python3 xr/verify.py --preview
