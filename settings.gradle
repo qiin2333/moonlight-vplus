@@ -48,3 +48,7 @@ include ':pyrowave-runtime'
 include ':usbip-backend'
 include ':moonlight-haptics-android'
 project(':moonlight-haptics-android').projectDir = audioHapticsAndroidDir
+
+if (providers.gradleProperty("vplusXr").orNull == "true") {
+    include ':xr'
+}

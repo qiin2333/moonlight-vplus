@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.22)
+project(vplus_xr LANGUAGES CXX)
+find_package(OpenXR REQUIRED CONFIG)
+add_library(vplus_xr SHARED Screen.cpp)
+target_compile_features(vplus_xr PRIVATE cxx_std_17)
+target_compile_definitions(vplus_xr PRIVATE XR_USE_PLATFORM_ANDROID XR_USE_GRAPHICS_API_OPENGL_ES)
+target_compile_options(vplus_xr PRIVATE -Wall -Wextra -Wno-missing-field-initializers)
+target_link_libraries(vplus_xr PRIVATE OpenXR::openxr_loader android jnigraphics log EGL GLESv3)
