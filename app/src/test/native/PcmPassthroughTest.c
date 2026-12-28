@@ -25,6 +25,7 @@ static void checkFormat(OPUS_MULTISTREAM_CONFIGURATION config) {
     assert(pcmFrame(&state, &config, (unsigned char*)raw, bytes) == (unsigned char*)raw);
     for (int i = 0; i < 4; i++) assert(!pcmFrame(&state, &config, packet, len));
     assert(state.mode == PCM_RAW);
+    assert(!pcmFrame(&state, &config, NULL, 0));
     resetPcmPassthrough(&state);
 
     OpusMSDecoder* reference = opus_multistream_decoder_create(48000, config.channelCount,
@@ -34,8 +35,11 @@ static void checkFormat(OPUS_MULTISTREAM_CONFIGURATION config) {
         opus_int16 expected[240 * 6];
         len = opus_multistream_encode(encoder, raw, 240, packet, sizeof(packet));
         assert(len > 0 && len < bytes);
-        assert(opus_multistream_decode(reference, packet, len, expected, 240, 0) == 240);
-        const unsigned char* output = pcmFrame(&state, &config, packet, len);
+        // Drop one packet after selection. Compare both PLC and subsequent frames.
+        const unsigned char* input = i == 5 ? NULL : packet;
+        if (!input) len = 0;
+        assert(opus_multistream_decode(reference, input, len, expected, 240, 0) == 240);
+        const unsigned char* output = pcmFrame(&state, &config, input, len);
         if (i < 2) assert(!output);
         else assert(output && !memcmp(output, expected, bytes));
     }

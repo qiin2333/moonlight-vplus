@@ -27,7 +27,10 @@ static const unsigned char* pcmFrame(PcmPassthrough* state,
         (config->channelCount != 2 && config->channelCount != 6)) return NULL;
 
     const int frameBytes = config->channelCount * config->samplesPerFrame * sizeof(opus_int16);
-    if (!packet || length <= 0) {
+    // AudioStream signals packet loss with (NULL, 0). Only a selected Opus
+    // decoder can conceal the loss and advance its state by one frame.
+    const bool concealLoss = state->mode == PCM_DECODE_OPUS && !packet && length == 0;
+    if ((!packet || length <= 0) && !concealLoss) {
         state->consecutiveOpus = 0;
         return NULL;
     }
