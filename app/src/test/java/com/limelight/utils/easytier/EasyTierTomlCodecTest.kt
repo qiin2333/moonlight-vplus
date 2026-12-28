@@ -335,4 +335,48 @@ class EasyTierTomlCodecTest {
         assertEquals(mode, EasyTierTomlCodec.parseConfig(repaired).secureMode)
         assertTrue(repaired.endsWith("hostname = 'custom'"))
     }
+
+    @Test
+    fun quotedSeparatorsInTableNamesAndKeysDoNotHideTheIdentity() {
+        val mode = EasyTierSecureModeConfig().withEnabled(true)
+        val toml = "\"note=tag\" = \"hello\"\n[\"a#b\"] # comment\n'key=1' = 'value'\n" +
+                "[secure_mode]\n'enabled'=true\n\"local_private_key\"='" + mode.localPrivateKey + "'"
+        val restored = EasyTierTomlCodec.restoreSecurity(toml, "")
+        assertEquals(mode, EasyTierTomlCodec.parseConfig(restored).secureMode)
+        assertEquals("value", org.tomlj.Toml.parse(restored).getString("\"a#b\".\"key=1\""))
+    }
+
+    @Test
+    fun replacementChangesOnlyLocalIdentityAndSurvivesRecovery() {
+        val mode = EasyTierSecureModeConfig().withEnabled(true)
+        for (enabled in listOf(true, false)) {
+            val original = EasyTierConfigUiState(
+                    secureMode = mode.withEnabled(enabled), networkName = "custom", peers = "one",
+                    peerPublicKeys = mapOf(PeerAddress("one") to "pin"))
+            val toml = EasyTierTomlCodec.build(original) + "custom_setting = 'retain'\n"
+            val updated = EasyTierTomlCodec.rotateIdentity(toml)
+            val parsed = EasyTierTomlCodec.parseConfig(updated)
+            assertEquals(enabled, parsed.secureMode.enabled)
+            assertFalse(parsed.secureMode.localPrivateKey == mode.localPrivateKey)
+            assertFalse(parsed.secureMode.localPublicKey == mode.localPublicKey)
+            assertFalse(updated.contains(mode.localPrivateKey))
+            assertEquals("retain", org.tomlj.Toml.parse(updated).getString("secure_mode.custom_setting"))
+            assertEquals(parsed.secureMode, parsed.secureMode.withEnabled(true).withEnabled(enabled))
+            assertEquals(original.peerPublicKeys, parsed.peerPublicKeys)
+            val backup = EasyTierTomlCodec.securityBackup(parsed)
+            val restored = EasyTierTomlCodec.restoreSecurity("[[peer]]\nuri='one'", backup)
+            assertEquals(parsed.secureMode, EasyTierTomlCodec.parseConfig(restored).secureMode)
+        }
+    }
+
+    @Test
+    fun replacingInvalidInlineIdentityKeepsQuotedFieldsAndDisabledMode() {
+        val toml = "secure_mode = {enabled=false, 'note=tag'='keep', local_private_key='!!!'}"
+        val updated = EasyTierTomlCodec.rotateIdentity(toml)
+        val mode = EasyTierTomlCodec.parseConfig(updated).secureMode
+        assertFalse(mode.enabled)
+        assertFalse(mode.hasInvalidPrivateKey())
+        assertTrue(mode.localPublicKey.isNotBlank())
+        assertEquals("keep", org.tomlj.Toml.parse(updated).getString("secure_mode.\"note=tag\""))
+    }
 }

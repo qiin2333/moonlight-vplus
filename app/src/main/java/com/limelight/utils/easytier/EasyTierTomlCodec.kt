@@ -208,23 +208,7 @@ internal object EasyTierTomlCodec {
         if (section == null && backup.isEmpty() && privateKey.isEmpty()) return toml
 
         val lines = toml.lines().toMutableList()
-        if (section?.inlineFields != null) {
-            val fields = section.inlineFields
-                    .filter { tomlUnquoted(it.substringBefore('=')) !in setOf("local_public_key", "local_private_key") }
-                    .toMutableList()
-            fields.add("local_private_key = " + tomlQuoted(mode.localPrivateKey))
-            if (mode.localPublicKey.isNotEmpty()) fields.add("local_public_key = " + tomlQuoted(mode.localPublicKey))
-            for (index in section.keyLines.asReversed()) lines.removeAt(index)
-            lines[section.headerLine] = fields.joinToString(", ", "secure_mode = { ", " }")
-            return lines.joinToString("\n")
-        }
-        if (section != null) {
-            val start = section.headerLine + 1
-            for (index in section.keyLines.asReversed()) lines.removeAt(index)
-            if (mode.localPublicKey.isNotEmpty()) lines.add(start, "local_public_key = " + tomlQuoted(mode.localPublicKey))
-            lines.add(start, "local_private_key = " + tomlQuoted(mode.localPrivateKey))
-            return lines.joinToString("\n")
-        }
+        if (section != null) return replaceIdentity(lines, section, mode)
 
         val savedPeers = saved.peerTables().toMap()
         val peers = tables.peerTables()
@@ -238,6 +222,33 @@ internal object EasyTierTomlCodec {
             }
         }
         return lines.joinToString("\n") + buildString { appendSecureMode(this, mode) }
+    }
+
+    fun rotateIdentity(toml: String): String {
+        val section = parseTables(statements(toml)).firstOrNull { it.name == "secure_mode" }
+        val replacement = EasyTierSecureModeConfig().withEnabled(true)
+        if (section == null) {
+            return toml + buildString { appendSecureMode(this, replacement.withEnabled(false)) }
+        }
+        return replaceIdentity(toml.lines().toMutableList(), section, replacement)
+    }
+
+    private fun replaceIdentity(lines: MutableList<String>, section: Table, mode: EasyTierSecureModeConfig): String {
+        if (section.inlineFields != null) {
+            val fields = section.inlineFields
+                    .filter { it.assignment()?.first !in setOf("local_public_key", "local_private_key") }
+                    .toMutableList()
+            fields.add("local_private_key = " + tomlQuoted(mode.localPrivateKey))
+            if (mode.localPublicKey.isNotEmpty()) fields.add("local_public_key = " + tomlQuoted(mode.localPublicKey))
+            for (index in section.keyLines.asReversed()) lines.removeAt(index)
+            lines[section.headerLine] = fields.joinToString(", ", "secure_mode = { ", " }")
+            return lines.joinToString("\n")
+        }
+        val start = section.headerLine + 1
+        for (index in section.keyLines.asReversed()) lines.removeAt(index)
+        if (mode.localPublicKey.isNotEmpty()) lines.add(start, "local_public_key = " + tomlQuoted(mode.localPublicKey))
+        lines.add(start, "local_private_key = " + tomlQuoted(mode.localPrivateKey))
+        return lines.joinToString("\n")
     }
 
     fun recoverConfig(toml: String, backup: String, fallbackPrivateKey: String): Pair<String, EasyTierConfigUiState> {
@@ -258,9 +269,8 @@ internal object EasyTierTomlCodec {
 
     private fun extractValue(statements: List<IndexedValue<String>>, key: String, defaultValue: String): String {
         for ((_, line) in statements) {
-            if ('=' in line && line.substringBefore('=').trim() == key) {
-                return tomlUnquoted(line.substringAfter('='))
-            }
+            val (name, value) = line.assignment() ?: continue
+            if (name == key) return tomlUnquoted(value)
         }
         return defaultValue
     }
@@ -329,27 +339,48 @@ internal object EasyTierTomlCodec {
         return result
     }
 
+    private fun String.unquotedIndexOf(separator: Char): Int {
+        var index = 0
+        while (index < length) {
+            when (this[index]) {
+                '"', '\'' -> index = stringEnd(this, index)
+                separator -> return index
+                '#' -> return -1
+                else -> index++
+            }
+        }
+        return -1
+    }
+
+    private fun String.assignment(): Pair<String, String>? {
+        if (startsWith('[')) return null
+        val separator = unquotedIndexOf('=')
+        if (separator < 0) return null
+        return tomlUnquoted(substring(0, separator)) to substring(separator + 1).trim()
+    }
+
     private fun parseTables(statements: List<IndexedValue<String>>): List<Table> {
         val tables = mutableListOf<Table>()
         var current: Table? = null
         for ((index, line) in statements) {
             if (line.startsWith("[")) {
-                val header = line.substringBefore('#').trimEnd()
+                val comment = line.unquotedIndexOf('#')
+                val header = if (comment < 0) line else line.take(comment).trimEnd()
                 val array = header.startsWith("[[") && header.endsWith("]]")
                 val name = if (array) header.removeSurrounding("[[", "]]") else header.removeSurrounding("[", "]")
                 val table = tomlUnquoted(name)
                 current = Table(if (array) "[$table]" else table, index)
                 tables.add(current)
-            } else if (!line.startsWith('#') && '=' in line) {
-                val key = tomlUnquoted(line.substringBefore('='))
-                val value = line.substringAfter('=').trim()
+            } else {
+                val (key, value) = line.assignment() ?: continue
                 if (current == null && key == "secure_mode") {
                     val fields = splitTomlItems(value, '}')
                     val inline = Table(key, index, fields)
                     val lastLine = index + line.count { it == '\n' }
                     inline.keyLines.addAll((index + 1)..lastLine)
                     for (field in fields) {
-                        inline.values[tomlUnquoted(field.substringBefore('='))] = tomlUnquoted(field.substringAfter('='))
+                        val (fieldName, fieldValue) = requireNotNull(field.assignment())
+                        inline.values[fieldName] = tomlUnquoted(fieldValue)
                     }
                     tables.add(inline)
                     continue
@@ -367,9 +398,8 @@ internal object EasyTierTomlCodec {
 
     private fun extractListAsString(statements: List<IndexedValue<String>>, key: String): String {
         for ((_, line) in statements) {
-            if (line.substringBefore('=').trim() == key) {
-                return splitTomlItems(line.substringAfter('=').trim(), ']').joinToString("\n") { tomlUnquoted(it) }
-            }
+            val (name, value) = line.assignment() ?: continue
+            if (name == key) return splitTomlItems(value, ']').joinToString("\n") { tomlUnquoted(it) }
         }
         return ""
     }

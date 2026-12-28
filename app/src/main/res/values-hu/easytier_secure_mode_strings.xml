@@ -1,12 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="easytier_secure_mode">Biztonságos mód bekapcsolása</string>
-    <string name="easytier_secure_mode_public_key">Az eszköz biztonságos módjának nyilvános kulcsa</string>
+    <string name="easytier_secure_mode_public_key">Helyi nyilvános kulcs</string>
     <string name="easytier_secure_mode_copy_public_key">Nyilvános kulcs másolása</string>
     <string name="easytier_secure_mode_public_key_copied">Nyilvános kulcs másolva</string>
-    <string name="easytier_secure_mode_public_key_help">Add át ezt a kulcsot a távoli peer rendszergazdájának, hogy rögzíthesse ezt az eszközt a peer beállításaiban. A másolás önmagában nem állítja be a másik oldali bizalmat.</string>
-    <string name="easytier_secure_mode_show_qr">QR-kód megjelenítése</string>
-    <string name="easytier_secure_mode_hide_qr">QR-kód elrejtése</string>
     <string name="easytier_secure_mode_qr_description">A biztonságos mód nyilvános kulcsának QR-kódja</string>
     <string name="easytier_secure_mode_help_button">?</string>
     <string name="easytier_secure_mode_help_button_description">A biztonságos módról</string>
@@ -17,4 +14,8 @@
     <string name="easytier_secure_mode_save_failed">Nem sikerült menteni a biztonságos mód identitását. Próbáld újra a kulcs megosztása előtt.</string>
     <string name="easytier_secure_mode_invalid_key">A helyi privát kulcs érvénytelen. Állítsd vissza vagy kapcsold ki a biztonságos módot.</string>
     <string name="easytier_secure_mode_verify_pins">Ismétlődő cím %1$s. Ellenőrizd és erősítsd meg a kulcsokat. Az üres mezők kikapcsolják az ellenőrzést.</string>
+    <string name="easytier_secure_mode_replace">Kulcsok cseréje</string>
+    <string name="easytier_secure_mode_replace_warning">Mindkét kulcs azonnal és véglegesen megváltozik. Az eszközt ellenőrző partnereknek frissíteniük kell a nyilvános kulcsát.</string>
+    <string name="easytier_secure_mode_stop_first">Előbb állítsd le az EasyTiert.</string>
+    <string name="easytier_secure_mode_copy_failed">A másolás sikertelen. Jelöld ki a kulcsot vagy olvasd be a QR-kódot.</string>
 </resources>

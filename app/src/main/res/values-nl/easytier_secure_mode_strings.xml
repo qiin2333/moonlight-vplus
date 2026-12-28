@@ -1,12 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="easytier_secure_mode">Beveiligde modus inschakelen</string>
-    <string name="easytier_secure_mode_public_key">Publieke sleutel van de beveiligde modus op dit apparaat</string>
+    <string name="easytier_secure_mode_public_key">Lokale publieke sleutel</string>
     <string name="easytier_secure_mode_copy_public_key">Publieke sleutel kopiëren</string>
     <string name="easytier_secure_mode_public_key_copied">Publieke sleutel gekopieerd</string>
-    <string name="easytier_secure_mode_public_key_help">Geef deze sleutel aan de beheerder van de andere peer, zodat die dit apparaat in de peerconfiguratie kan vastzetten. Kopiëren stelt het vertrouwen aan de andere kant niet in.</string>
-    <string name="easytier_secure_mode_show_qr">QR-code tonen</string>
-    <string name="easytier_secure_mode_hide_qr">QR-code verbergen</string>
     <string name="easytier_secure_mode_qr_description">QR-code van de publieke sleutel voor beveiligde modus</string>
     <string name="easytier_secure_mode_help_button">?</string>
     <string name="easytier_secure_mode_help_button_description">Over beveiligde modus</string>
@@ -17,4 +14,8 @@
     <string name="easytier_secure_mode_save_failed">De identiteit voor de beveiligde modus kon niet worden opgeslagen. Probeer het opnieuw voordat je de sleutel deelt.</string>
     <string name="easytier_secure_mode_invalid_key">De lokale privésleutel is ongeldig. Herstel de sleutel of schakel de beveiligde modus uit.</string>
     <string name="easytier_secure_mode_verify_pins">Dubbel adres %1$s. Controleer en bevestig de sleutels. Lege velden schakelen de verificatie uit.</string>
+    <string name="easytier_secure_mode_replace">Sleutels vervangen</string>
+    <string name="easytier_secure_mode_replace_warning">Beide sleutels worden direct en definitief vervangen. Peers die dit apparaat verifiëren moeten de publieke sleutel ervan bijwerken.</string>
+    <string name="easytier_secure_mode_stop_first">Stop eerst EasyTier.</string>
+    <string name="easytier_secure_mode_copy_failed">Kopiëren mislukt. Selecteer de sleutel of scan de QR-code.</string>
 </resources>

@@ -1,12 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="easytier_secure_mode">Ativar modo seguro</string>
-    <string name="easytier_secure_mode_public_key">Chave pública do modo seguro deste dispositivo</string>
+    <string name="easytier_secure_mode_public_key">Chave pública local</string>
     <string name="easytier_secure_mode_copy_public_key">Copiar chave pública</string>
     <string name="easytier_secure_mode_public_key_copied">Chave pública copiada</string>
-    <string name="easytier_secure_mode_public_key_help">Forneça esta chave ao administrador do peer remoto para fixar este dispositivo na configuração de peers dele. Copiar a chave não configura a confiança no outro lado.</string>
-    <string name="easytier_secure_mode_show_qr">Mostrar código QR</string>
-    <string name="easytier_secure_mode_hide_qr">Ocultar código QR</string>
     <string name="easytier_secure_mode_qr_description">Código QR da chave pública do modo seguro</string>
     <string name="easytier_secure_mode_help_button">?</string>
     <string name="easytier_secure_mode_help_button_description">Sobre o modo seguro</string>
@@ -17,4 +14,8 @@
     <string name="easytier_secure_mode_save_failed">Não foi possível guardar a identidade do modo seguro. Tente novamente antes de partilhar a chave.</string>
     <string name="easytier_secure_mode_invalid_key">A chave privada local é inválida. Restaure-a ou desative o modo seguro.</string>
     <string name="easytier_secure_mode_verify_pins">Endereço repetido %1$s. Verifique as chaves e confirme. Os campos vazios desativam a verificação.</string>
+    <string name="easytier_secure_mode_replace">Substituir chaves</string>
+    <string name="easytier_secure_mode_replace_warning">As duas chaves serão substituídas de imediato e de forma irreversível. Os pares que verificam este dispositivo terão de atualizar a respetiva chave pública.</string>
+    <string name="easytier_secure_mode_stop_first">Pare o EasyTier primeiro.</string>
+    <string name="easytier_secure_mode_copy_failed">Falha ao copiar. Selecione a chave ou leia o código QR.</string>
 </resources>

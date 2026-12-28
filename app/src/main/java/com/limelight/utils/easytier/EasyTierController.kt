@@ -14,8 +14,9 @@ import android.view.KeyEvent
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentDialog
-import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,18 +27,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button as ComposeButton
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
-import com.limelight.utils.AppSwitch
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
@@ -45,11 +50,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,6 +62,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -64,30 +70,41 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog as ComposeDialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.view.doOnLayout
 import com.easytier.jni.EasyTierJNI
 import com.easytier.jni.EasyTierVpnService
-import com.limelight.LimeLog
-import com.limelight.R
-import com.limelight.ui.theme.AppShapes
-import com.limelight.utils.AppDialogStyler
-import dalvik.system.BaseDexClassLoader
-
-import org.json.JSONArray
-import org.json.JSONObject
-import com.limelight.utils.appAccentColor
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
+import com.journeyapps.barcodescanner.BarcodeEncoder
+import com.limelight.LimeLog
+import com.limelight.R
+import com.limelight.ui.UiDismissKeyHandler
+import com.limelight.ui.theme.AppShapes
+import com.limelight.utils.AppDialogStyler
+import com.limelight.utils.AppSwitch
+import com.limelight.utils.appAccentColor
+import dalvik.system.BaseDexClassLoader
+import org.json.JSONArray
+import org.json.JSONObject
 
 private fun Modifier.handleGamepadConfirm(onClick: () -> Unit): Modifier =
         onPreviewKeyEvent { event ->
@@ -563,9 +580,7 @@ class EasyTierController(
             }
             if (mode == null) showSecurityError() else onConfigChange(config.copy(secureMode = mode))
         }
-        var showSecureModeQr by remember(config.secureMode) { mutableStateOf(false) }
-        var showSecureModeHelp by remember { mutableStateOf(false) }
-        val secureModeHelpButtonDescription = stringResource(R.string.easytier_secure_mode_help_button_description)
+
         Column(
                 modifier = Modifier
                         .fillMaxWidth()
@@ -603,31 +618,8 @@ class EasyTierController(
                     placeholder = stringResource(R.string.layout_dlg_easytier_panel_hint_eabff),
                     minLines = 2
             )
-            val pending = config.withoutRemovedPeers().pinsToConfirm
-            if (config.secureMode.enabled || pending.isNotEmpty()) {
-                for (address in config.peers.peerAddresses()) {
-                    if (!config.secureMode.enabled && address.uri !in pending) continue
-                    key(address) {
-                        Text(address.uri, color = colorResource(R.color.easytier_text_secondary), fontSize = 12.sp)
-                        EasyTierTextField(
-                                label = stringResource(R.string.easytier_secure_mode_peer_public_keys),
-                                value = config.peerPublicKeys[address].orEmpty(),
-                                singleLine = true,
-                                onValueChange = { value ->
-                                    val keys = if (value.isBlank()) config.peerPublicKeys - address
-                                            else config.peerPublicKeys + (address to value.trim())
-                                    onConfigChange(config.copy(peerPublicKeys = keys))
-                                }
-                        )
-                    }
-                }
-                if (pending.isNotEmpty()) {
-                    val confirmPins = { onConfigChange(config.copy(pinsToConfirm = config.pinsToConfirm - pending)) }
-                    Text(stringResource(R.string.easytier_secure_mode_verify_pins, pending.joinToString(", ")))
-                    TextButton(onClick = confirmPins, modifier = Modifier.handleGamepadConfirm(confirmPins)) {
-                        Text(stringResource(R.string.dialog_button_ok))
-                    }
-                }
+            if (!advancedExpanded && config.pinsToConfirm.isNotEmpty()) {
+                PeerPublicKeyFields(config, onConfigChange)
             }
 
             TextButton(
@@ -665,117 +657,242 @@ class EasyTierController(
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                     EasyTierSwitchRow(stringResource(R.string.easytier_quick_tile), config.quickTile) { onConfigChange(config.copy(quickTile = it)) }
                 }
-                Row(
-                        modifier = Modifier
-                                .fillMaxWidth()
-                                .background(colorResource(R.color.easytier_section_background), AppShapes.small)
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                            text = stringResource(R.string.easytier_secure_mode),
-                            color = colorResource(R.color.easytier_text_primary),
-                            fontSize = 13.sp,
-                            modifier = Modifier.weight(1f)
-                    )
-                    TextButton(
-                            onClick = { showSecureModeHelp = !showSecureModeHelp },
-                            modifier = Modifier
-                                    .semantics {
-                                        contentDescription = secureModeHelpButtonDescription
-                                    }
-                                    .handleGamepadConfirm { showSecureModeHelp = !showSecureModeHelp }
-                    ) {
-                        Text(stringResource(R.string.easytier_secure_mode_help_button))
-                    }
-                    AppSwitch(
-                            checked = config.secureMode.enabled,
-                            onCheckedChange = onSecureModeChange,
-                            modifier = Modifier.handleGamepadConfirm { onSecureModeChange(!config.secureMode.enabled) }
-                    )
+                SecureModeSettings(config.secureMode, invalidKey, onSecureModeChange) { replacement ->
+                    onConfigChange(config.copy(secureMode = replacement))
                 }
-                if (showSecureModeHelp) {
-                    EasyTierInfoCard {
-                        Text(
-                                text = stringResource(R.string.easytier_secure_mode_help),
-                                color = colorResource(R.color.easytier_text_secondary),
-                                fontSize = 12.sp
-                        )
-                    }
-                }
-                if (invalidKey) {
-                    Text(stringResource(R.string.easytier_secure_mode_invalid_key))
-                } else if (config.secureMode.enabled && config.secureMode.localPublicKey.isNotBlank()) {
-                    EasyTierInfoCard {
-                        Text(
-                                text = stringResource(R.string.easytier_secure_mode_public_key),
-                                color = colorResource(R.color.easytier_text_primary),
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                                text = config.secureMode.localPublicKey,
-                                color = colorResource(R.color.easytier_text_secondary),
-                                fontSize = 12.sp,
-                                modifier = Modifier.padding(top = 6.dp)
-                        )
-                        Text(
-                                text = stringResource(R.string.easytier_secure_mode_public_key_help),
-                                color = colorResource(R.color.easytier_text_secondary),
-                                fontSize = 12.sp,
-                                modifier = Modifier.padding(top = 6.dp)
-                        )
-                        Text(
-                                text = stringResource(R.string.easytier_secure_mode_peer_config_help),
-                                color = colorResource(R.color.easytier_text_secondary),
-                                fontSize = 12.sp,
-                                modifier = Modifier.padding(top = 6.dp)
-                        )
-                        TextButton(
-                                onClick = { copySecureModePublicKey(config.secureMode.localPublicKey) },
-                                modifier = Modifier.handleGamepadConfirm {
-                                    copySecureModePublicKey(config.secureMode.localPublicKey)
-                                }
-                        ) {
-                            Text(stringResource(R.string.easytier_secure_mode_copy_public_key))
-                        }
-                        TextButton(
-                                onClick = { showSecureModeQr = !showSecureModeQr },
-                                modifier = Modifier.handleGamepadConfirm { showSecureModeQr = !showSecureModeQr }
-                        ) {
-                            Text(stringResource(
-                                    if (showSecureModeQr) R.string.easytier_secure_mode_hide_qr
-                                    else R.string.easytier_secure_mode_show_qr
-                            ))
-                        }
-                        if (showSecureModeQr) {
-                            val qrBitmap = remember(config.secureMode.localPublicKey) {
-                                createSecureModeQrBitmap(config.secureMode.localPublicKey)
-                            }
-                            qrBitmap?.let { bitmap ->
-                                Image(
-                                        bitmap = bitmap.asImageBitmap(),
-                                        contentDescription = stringResource(R.string.easytier_secure_mode_qr_description),
-                                        modifier = Modifier
-                                                .align(Alignment.CenterHorizontally)
-                                                .padding(top = 8.dp)
-                                                .width(220.dp)
-                                                .height(220.dp)
-                                )
-                            } ?: Text(
-                                    text = stringResource(R.string.easytier_secure_mode_qr_failed),
-                                    color = colorResource(R.color.easytier_text_secondary),
-                                    fontSize = 12.sp,
-                                    modifier = Modifier.padding(top = 8.dp)
-                            )
-                        }
-                    }
-                }
+                PeerPublicKeyFields(config, onConfigChange)
                 EasyTierSwitchRow(stringResource(R.string.layout_dlg_easytier_panel_text_e7fa3), config.disableEncryption) { onConfigChange(config.copy(disableEncryption = it)) }
                 EasyTierSwitchRow(stringResource(R.string.layout_dlg_easytier_panel_text_c5d9c), config.disableUdpHolePunching) { onConfigChange(config.copy(disableUdpHolePunching = it)) }
                 EasyTierSwitchRow(stringResource(R.string.layout_dlg_easytier_panel_text_8ccac), config.disableSymHolePunching) { onConfigChange(config.copy(disableSymHolePunching = it)) }
             }
         }
+    }
+
+    @Composable
+    private fun PeerPublicKeyFields(config: EasyTierConfigUiState, onConfigChange: (EasyTierConfigUiState) -> Unit) {
+        val pending = config.withoutRemovedPeers().pinsToConfirm
+        if (config.secureMode.enabled || pending.isNotEmpty()) {
+            for (address in config.peers.peerAddresses()) {
+                if (!config.secureMode.enabled && address.uri !in pending) continue
+                key(address) {
+                    Text(address.uri, color = colorResource(R.color.easytier_text_secondary), fontSize = 12.sp)
+                    EasyTierTextField(
+                            label = stringResource(R.string.easytier_secure_mode_peer_public_keys),
+                            value = config.peerPublicKeys[address].orEmpty(),
+                            singleLine = true,
+                            onValueChange = { value ->
+                                val keys = if (value.isBlank()) config.peerPublicKeys - address
+                                        else config.peerPublicKeys + (address to value.trim())
+                                onConfigChange(config.copy(peerPublicKeys = keys))
+                            }
+                    )
+                }
+            }
+            if (pending.isNotEmpty()) {
+                val confirmPins = { onConfigChange(config.copy(pinsToConfirm = config.pinsToConfirm - pending)) }
+                Text(stringResource(R.string.easytier_secure_mode_verify_pins, pending.joinToString(", ")))
+                TextButton(onClick = confirmPins, modifier = Modifier.handleGamepadConfirm(confirmPins)) {
+                    Text(stringResource(R.string.dialog_button_ok))
+                }
+            }
+        }
+    }
+
+    private enum class SecurityPage { HELP, KEY, REPLACE }
+
+    @Composable
+    private fun SecureModeSettings(
+            mode: EasyTierSecureModeConfig,
+            invalidKey: Boolean,
+            onToggle: (Boolean) -> Unit,
+            onReplace: (EasyTierSecureModeConfig) -> Unit
+    ) {
+        var page by remember { mutableStateOf<SecurityPage?>(null) }
+        val helpFocus = remember { FocusRequester() }
+        val keyFocus = remember { FocusRequester() }
+        val helpLabel = stringResource(R.string.easytier_secure_mode_help_button_description)
+        val primary = MaterialTheme.colorScheme.primary
+        val openHelp = { page = SecurityPage.HELP }
+        val openKey = { page = SecurityPage.KEY }
+        Column(Modifier.fillMaxWidth().background(colorResource(R.color.easytier_section_background), AppShapes.small)) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.easytier_secure_mode), fontSize = 13.sp,
+                            color = colorResource(R.color.easytier_text_primary), modifier = Modifier.weight(1f, fill = false))
+                    IconButton(onClick = openHelp, modifier = Modifier.focusRequester(helpFocus)
+                            .semantics { contentDescription = helpLabel }.handleGamepadConfirm(openHelp)) {
+                        Box(Modifier.size(21.dp).border(1.5.dp, primary, CircleShape), contentAlignment = Alignment.Center) {
+                            Text(stringResource(R.string.easytier_secure_mode_help_button), color = primary,
+                                    fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 16.sp)
+                        }
+                    }
+                }
+                AppSwitch(checked = mode.enabled, onCheckedChange = onToggle,
+                        modifier = Modifier.handleGamepadConfirm { onToggle(!mode.enabled) })
+            }
+            if (mode.enabled || invalidKey) {
+                TextButton(onClick = openKey, shape = AppShapes.small,
+                        modifier = Modifier.fillMaxWidth().focusRequester(keyFocus).handleGamepadConfirm(openKey),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) {
+                    Text(stringResource(R.string.easytier_secure_mode_public_key), modifier = Modifier.weight(1f))
+                    Icon(painterResource(R.drawable.ic_chevron_right), contentDescription = null)
+                }
+            }
+        }
+        val visible = page ?: return
+        val dismiss: () -> Unit = {
+            if (visible == SecurityPage.REPLACE) {
+                openKey()
+            } else {
+                page = null
+                if (visible == SecurityPage.HELP || !mode.enabled && !invalidKey) helpFocus.requestFocus()
+                else keyFocus.requestFocus()
+            }
+        }
+        ComposeDialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+            val screen = LocalConfiguration.current
+            val compact = screen.screenHeightDp < 470 && screen.screenWidthDp >= 480
+            val firstFocus = remember(visible) { FocusRequester() }
+            var ready by remember(visible) { mutableStateOf(false) }
+            val inputMode = LocalInputModeManager.current
+            LaunchedEffect(ready, visible) {
+                if (ready) {
+                    inputMode.requestInputMode(InputMode.Keyboard)
+                    firstFocus.requestFocus()
+                }
+            }
+            val initial = Modifier.focusRequester(firstFocus).onGloballyPositioned { ready = true }
+            val title = when (visible) {
+                SecurityPage.HELP -> helpLabel
+                SecurityPage.KEY -> stringResource(R.string.easytier_secure_mode_public_key)
+                SecurityPage.REPLACE -> stringResource(R.string.easytier_secure_mode_replace)
+            }
+            Surface(
+                    color = colorResource(R.color.easytier_panel_background).copy(alpha = 1f),
+                    contentColor = colorResource(R.color.easytier_text_primary),
+                    shape = AppShapes.overlay,
+                    modifier = Modifier.padding(16.dp).widthIn(max = if (compact && visible == SecurityPage.KEY) 560.dp else 380.dp)
+                            .fillMaxWidth().onPreviewKeyEvent {
+                                val event = it.nativeKeyEvent
+                                UiDismissKeyHandler.handle(event.action, event.keyCode, dismiss)
+                            }
+            ) {
+                key(visible) {
+                    Column(Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(title, fontSize = 18.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f))
+                            if (visible == SecurityPage.KEY) {
+                                IconButton(onClick = dismiss, modifier = Modifier.handleGamepadConfirm(dismiss)) {
+                                    Icon(painterResource(R.drawable.ic_about_close),
+                                            contentDescription = stringResource(R.string.dialog_button_close))
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        when (visible) {
+                            SecurityPage.HELP -> {
+                                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                                    Text(stringResource(R.string.easytier_secure_mode_help), fontSize = 14.sp, lineHeight = 21.sp)
+                                    Spacer(Modifier.height(12.dp))
+                                    Text(stringResource(R.string.easytier_secure_mode_peer_config_help),
+                                            fontSize = 13.sp, lineHeight = 19.sp, color = colorResource(R.color.easytier_text_secondary))
+                                }
+                                TextButton(onClick = dismiss, modifier = initial.align(Alignment.End).handleGamepadConfirm(dismiss)) {
+                                    Text(stringResource(R.string.dialog_button_ok))
+                                }
+                            }
+                            SecurityPage.KEY -> PublicKeyDetails(
+                                    publicKey = if (invalidKey) null else mode.localPublicKey,
+                                    compact = compact,
+                                    initial = initial,
+                                    replace = { page = SecurityPage.REPLACE }
+                            )
+                            SecurityPage.REPLACE -> {
+                                val active by EasyTierVpnService.requested.collectAsState()
+                                Text(stringResource(if (active != null) R.string.easytier_secure_mode_stop_first
+                                        else R.string.easytier_secure_mode_replace_warning),
+                                        fontSize = 14.sp, lineHeight = 21.sp,
+                                        modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()))
+                                val replace: () -> Unit = {
+                                    if (page == SecurityPage.REPLACE) {
+                                        rotateSecureModeIdentity(mode)?.let {
+                                            onReplace(it)
+                                            openKey()
+                                        }
+                                    }
+                                }
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    TextButton(onClick = dismiss, modifier = initial.handleGamepadConfirm(dismiss)) {
+                                        Text(stringResource(R.string.dialog_button_cancel))
+                                    }
+                                    Spacer(Modifier.weight(1f))
+                                    if (active == null) {
+                                        TextButton(onClick = replace, modifier = Modifier.handleGamepadConfirm(replace)) {
+                                            Text(stringResource(R.string.easytier_secure_mode_replace),
+                                                    color = colorResource(R.color.easytier_warning))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun PublicKeyDetails(
+            publicKey: String?,
+            compact: Boolean,
+            initial: Modifier,
+            replace: () -> Unit
+    ) {
+        val primary = MaterialTheme.colorScheme.primary
+        val qr = remember(publicKey) { publicKey?.let { createSecureModeQrBitmap(it) } }
+        val size = if (compact) (LocalConfiguration.current.screenHeightDp - 132).coerceIn(96, 200).dp else 202.dp
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (compact && qr != null) PublicKeyQr(qr, size)
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (publicKey == null) {
+                    Text(stringResource(R.string.easytier_secure_mode_invalid_key), fontSize = 14.sp)
+                } else {
+                    if (qr == null) {
+                        Text(stringResource(R.string.easytier_secure_mode_qr_failed))
+                    } else if (!compact) {
+                        PublicKeyQr(qr, size)
+                    }
+                    SelectionContainer {
+                        Text(publicKey, fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                        textDirection = TextDirection.Ltr, lineBreak = LineBreak.Heading),
+                                fontSize = 13.sp, lineHeight = 18.sp)
+                    }
+                    val copyKey = { copySecureModePublicKey(publicKey) }
+                    ComposeButton(onClick = copyKey, shape = AppShapes.medium,
+                            colors = ButtonDefaults.buttonColors(containerColor = primary,
+                                    contentColor = if (primary.luminance() > 0.18f) Color.Black else Color.White),
+                            modifier = initial.fillMaxWidth().handleGamepadConfirm(copyKey)) {
+                        Text(stringResource(R.string.easytier_secure_mode_copy_public_key))
+                    }
+                }
+                TextButton(onClick = replace, modifier = (if (publicKey == null) initial else Modifier)
+                        .handleGamepadConfirm(replace)) {
+                    Text(stringResource(R.string.easytier_secure_mode_replace),
+                            color = colorResource(R.color.easytier_text_secondary))
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun PublicKeyQr(bitmap: Bitmap, size: Dp) {
+        Image(bitmap = bitmap.asImageBitmap(), filterQuality = FilterQuality.None,
+                contentDescription = stringResource(R.string.easytier_secure_mode_qr_description),
+                modifier = Modifier.size(size).background(Color.White, AppShapes.medium).padding(4.dp))
     }
 
     @Composable
@@ -939,10 +1056,37 @@ class EasyTierController(
         Toast.makeText(activity, R.string.easytier_secure_mode_save_failed, Toast.LENGTH_LONG).show()
     }
 
+    private fun rotateSecureModeIdentity(current: EasyTierSecureModeConfig): EasyTierSecureModeConfig? {
+        if (EasyTierVpnService.isRequested) return null
+        return try {
+            val (original, saved) = loadConfig(activity)
+            if (saved.pinsToConfirm.isNotEmpty()) {
+                Toast.makeText(activity, saved.startError(activity), Toast.LENGTH_LONG).show()
+                return null
+            }
+            check(saved.secureMode.localPrivateKey == current.localPrivateKey)
+            val updated = EasyTierTomlCodec.rotateIdentity(original)
+            val config = EasyTierTomlCodec.parseConfig(updated)
+            check(storeConfig(prefs, updated, EasyTierTomlCodec.securityBackup(config)))
+            config.secureMode.copy(enabled = current.enabled)
+        } catch (_: Exception) {
+            showSecurityError()
+            null
+        } catch (_: LinkageError) {
+            showSecurityError()
+            null
+        }
+    }
+
     private fun copySecureModePublicKey(publicKey: String) {
-        val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-        clipboard.setPrimaryClip(ClipData.newPlainText("EasyTier secure-mode public key", publicKey))
-        Toast.makeText(activity, R.string.easytier_secure_mode_public_key_copied, Toast.LENGTH_SHORT).show()
+        val message = try {
+            val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("EasyTier public key", publicKey))
+            R.string.easytier_secure_mode_public_key_copied
+        } catch (_: RuntimeException) {
+            R.string.easytier_secure_mode_copy_failed
+        }
+        Toast.makeText(activity, message, Toast.LENGTH_SHORT).show()
     }
 
     private object Defaults {
@@ -973,17 +1117,18 @@ class EasyTierController(
         val networkConfig = config.copy(autoStart = false, quickTile = false)
         val changed = networkConfig != EasyTierTomlCodec.parseConfig(previous)
         val backup = EasyTierTomlCodec.securityBackup(networkConfig)
-        if (changed) {
-            val toml = EasyTierTomlCodec.build(networkConfig)
-            if (!storeConfig(prefs, toml, backup)) {
+        val backupChanged = backup != prefs.getString(KEY_SECURITY_BACKUP, null).orEmpty()
+        val launchChanged = config.autoStart != prefs.getBoolean(KEY_AUTO_START, false)
+        if (changed || launchChanged || backupChanged) {
+            val toml = if (changed) EasyTierTomlCodec.build(networkConfig) else previous
+            val saved = storeConfig(prefs, toml, backup, config.autoStart)
+            if (!saved && (showToast || changed || launchChanged)) {
                 showSecurityError()
                 return false
             }
         }
-        if ((changed || EasyTierVpnService.failedStop.value != null) && !EasyTierVpnService.stop()) {
-            return false
-        }
-        prefs.edit().putBoolean(KEY_AUTO_START, config.autoStart).apply()
+        val stopRequired = changed || EasyTierVpnService.failedStop.value != null
+        val stopped = !stopRequired || EasyTierVpnService.stop()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && config.quickTile != tileEnabled(activity)) {
             try {
                 activity.packageManager.setComponentEnabledSetting(tileComponent(activity),
@@ -992,10 +1137,11 @@ class EasyTierController(
             } catch (failure: RuntimeException) {
                 LimeLog.warning("Unable to change the EasyTier tile setting: " + failure.javaClass.simpleName)
                 Toast.makeText(activity, R.string.easytier_tile_unavailable, Toast.LENGTH_LONG).show()
-                return true
+                return stopped
             }
             prefs.edit().putBoolean(KEY_TILE_OFFER_PENDING, config.quickTile).apply()
         }
+        if (!stopped) return false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && config.quickTile && showToast &&
                 prefs.getBoolean(KEY_TILE_OFFER_PENDING, false)) {
             prefs.edit().remove(KEY_TILE_OFFER_PENDING).apply()
@@ -1308,16 +1454,20 @@ class EasyTierController(
             return result
         }
 
-        private fun storeConfig(prefs: SharedPreferences, toml: String, backup: String): Boolean {
+        private fun storeConfig(prefs: SharedPreferences, toml: String, backup: String,
+                                autoStart: Boolean = prefs.getBoolean(KEY_AUTO_START, false)): Boolean {
             val oldToml = prefs.getString(KEY_TOML_CONFIG, null)
             val oldBackup = prefs.getString(KEY_SECURITY_BACKUP, null)
+            val oldAutoStart = prefs.getBoolean(KEY_AUTO_START, false)
             val success = prefs.edit()
+                    .putBoolean(KEY_AUTO_START, autoStart)
                     .putString(KEY_TOML_CONFIG, toml)
                     .putString(KEY_SECURITY_BACKUP, backup)
                     .commit()
             if (!success) {
                 // SharedPreferences updates its in-memory map even if the disk write fails.
-                prefs.edit().putString(KEY_TOML_CONFIG, oldToml).putString(KEY_SECURITY_BACKUP, oldBackup).apply()
+                prefs.edit().putBoolean(KEY_AUTO_START, oldAutoStart)
+                        .putString(KEY_TOML_CONFIG, oldToml).putString(KEY_SECURITY_BACKUP, oldBackup).apply()
             } else if (prefs.contains(KEY_SECURE_MODE_PRIVATE_KEY)) {
                 prefs.edit().remove(KEY_SECURE_MODE_PRIVATE_KEY).remove("secure_mode_public_key")
                         .remove("secure_mode_enabled").apply()
@@ -1348,12 +1498,6 @@ class EasyTierController(
 }
 
 private fun createSecureModeQrBitmap(publicKey: String): Bitmap? = runCatching {
-    val matrix = QRCodeWriter().encode(publicKey, BarcodeFormat.QR_CODE, 512, 512)
-    Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888).apply {
-        for (y in 0 until 512) {
-            for (x in 0 until 512) {
-                setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
-            }
-        }
-    }
+    val matrix = QRCodeWriter().encode(publicKey, BarcodeFormat.QR_CODE, 360, 360)
+    BarcodeEncoder().createBitmap(matrix)
 }.getOrNull()

@@ -1,12 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="easytier_secure_mode">فعال‌سازی حالت امن</string>
-    <string name="easytier_secure_mode_public_key">کلید عمومی حالت امن این دستگاه</string>
+    <string name="easytier_secure_mode_public_key">کلید عمومی این دستگاه</string>
     <string name="easytier_secure_mode_copy_public_key">کپی کلید عمومی</string>
     <string name="easytier_secure_mode_public_key_copied">کلید عمومی کپی شد</string>
-    <string name="easytier_secure_mode_public_key_help">این کلید را به مدیر peer مقابل بدهید تا این دستگاه را در پیکربندی peer خود ثبت کند. کپی کردن به‌تنهایی اعتماد را در سمت مقابل تنظیم نمی‌کند.</string>
-    <string name="easytier_secure_mode_show_qr">نمایش کد QR</string>
-    <string name="easytier_secure_mode_hide_qr">پنهان کردن کد QR</string>
     <string name="easytier_secure_mode_qr_description">کد QR کلید عمومی حالت امن</string>
     <string name="easytier_secure_mode_help_button">?</string>
     <string name="easytier_secure_mode_help_button_description">درباره حالت امن</string>
@@ -17,4 +14,8 @@
     <string name="easytier_secure_mode_save_failed">ذخیره هویت حالت امن انجام نشد. پیش از اشتراک‌گذاری کلید دوباره تلاش کنید.</string>
     <string name="easytier_secure_mode_invalid_key">کلید خصوصی محلی نامعتبر است. آن را بازیابی یا حالت امن را خاموش کنید.</string>
     <string name="easytier_secure_mode_verify_pins">نشانی تکراری %1$s. کلیدها را بررسی و تأیید کنید. فیلد خالی بررسی کلید را غیرفعال می‌کند.</string>
+    <string name="easytier_secure_mode_replace">تعویض کلیدها</string>
+    <string name="easytier_secure_mode_replace_warning">هر دو کلید فوراً و بدون امکان بازگشت تعویض می‌شوند. دستگاه‌هایی که این دستگاه را تأیید می‌کنند باید کلید عمومی آن را به‌روزرسانی کنند.</string>
+    <string name="easytier_secure_mode_stop_first">ابتدا EasyTier را متوقف کنید.</string>
+    <string name="easytier_secure_mode_copy_failed">کپی انجام نشد. کلید را انتخاب یا کد QR را اسکن کنید.</string>
 </resources>

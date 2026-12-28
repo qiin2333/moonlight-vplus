@@ -1,12 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="easytier_secure_mode">보안 모드 사용</string>
-    <string name="easytier_secure_mode_public_key">이 기기의 보안 모드 공개 키</string>
+    <string name="easytier_secure_mode_public_key">이 기기의 공개 키</string>
     <string name="easytier_secure_mode_copy_public_key">공개 키 복사</string>
     <string name="easytier_secure_mode_public_key_copied">공개 키를 복사했어요</string>
-    <string name="easytier_secure_mode_public_key_help">상대편 관리자에게 이 공개 키를 전달해 상대편 peer 설정에서 이 기기를 고정하도록 하세요. 복사만으로는 상대편 신뢰 설정이 바뀌지 않습니다.</string>
-    <string name="easytier_secure_mode_show_qr">QR 코드 표시</string>
-    <string name="easytier_secure_mode_hide_qr">QR 코드 숨기기</string>
     <string name="easytier_secure_mode_qr_description">보안 모드 공개 키 QR 코드</string>
     <string name="easytier_secure_mode_help_button">?</string>
     <string name="easytier_secure_mode_help_button_description">보안 모드 안내</string>
@@ -17,4 +14,8 @@
     <string name="easytier_secure_mode_save_failed">보안 모드 ID를 저장하지 못했습니다. 키를 공유하기 전에 다시 시도하세요.</string>
     <string name="easytier_secure_mode_invalid_key">이 기기의 개인 키가 유효하지 않습니다. 키를 복원하거나 보안 모드를 끄세요.</string>
     <string name="easytier_secure_mode_verify_pins">중복 주소 %1$s. 키를 검토한 후 확인하세요. 빈칸으로 두면 키 검증이 해제됩니다.</string>
+    <string name="easytier_secure_mode_replace">키 변경</string>
+    <string name="easytier_secure_mode_replace_warning">공개 키와 개인 키가 즉시 변경되며 되돌릴 수 없습니다. 이 기기를 확인하는 피어에서도 공개 키를 업데이트해야 합니다.</string>
+    <string name="easytier_secure_mode_stop_first">먼저 EasyTier를 중지하세요.</string>
+    <string name="easytier_secure_mode_copy_failed">복사할 수 없습니다. 키를 선택하거나 QR 코드를 스캔하세요.</string>
 </resources>
