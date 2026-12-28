@@ -595,16 +595,18 @@ internal object EasyTierTomlCodec {
                 'r' -> unescaped.append('\r')
                 '"' -> unescaped.append('"')
                 '\\' -> unescaped.append('\\')
-                'u' -> {
-                    if (index + 5 < value.length) {
-                        val code = value.substring(index + 2, index + 6).toIntOrNull(16)
-                        if (code != null) {
-                            unescaped.append(code.toChar())
-                            index += 6
-                            continue
-                        }
+                'u', 'U' -> {
+                    val end = index + if (escaped == 'u') 6 else 10
+                    require(end <= value.length) { "Incomplete TOML Unicode escape" }
+                    val digits = value.substring(index + 2, end)
+                    val code = digits.toIntOrNull(16)
+                    require(code != null && code in 0..0x10FFFF && code !in 0xD800..0xDFFF &&
+                            digits.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) {
+                        "Invalid TOML Unicode scalar"
                     }
-                    unescaped.append(escaped)
+                    unescaped.appendCodePoint(code)
+                    index = end
+                    continue
                 }
                 else -> unescaped.append(escaped)
             }

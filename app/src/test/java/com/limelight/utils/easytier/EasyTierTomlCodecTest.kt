@@ -488,4 +488,33 @@ class EasyTierTomlCodecTest {
             }
         }
     }
+
+    @Test
+    fun unicodeEscapesRoundTripWithoutDecodingLiteralStrings() {
+        val toml = """
+            listeners = ["tcp://\U00000061"]
+            [network_identity]
+            network_name = "a\U0001F600b"
+            network_secret = '\U0001F600'
+            [[peer]]
+            uri = "tcp://host/\u00E9\U0001F600"
+        """.trimIndent()
+        val config = EasyTierTomlCodec.parseConfig(toml)
+        assertEquals("a😀b", config.networkName)
+        assertEquals("\\U0001F600", config.networkSecret)
+        assertEquals("tcp://a", config.listeners)
+        assertEquals("tcp://host/é😀", config.peers)
+        val saved = EasyTierTomlCodec.build(config.copy(latencyFirst = true))
+        assertEquals("a😀b", org.tomlj.Toml.parse(saved).getString("network_identity.network_name"))
+        assertEquals(config.peers, EasyTierTomlCodec.parseConfig(saved).peers)
+    }
+
+    @Test
+    fun unicodeEscapesRejectSurrogatesOutOfRangeAndMalformedDigits() {
+        for (escape in listOf("\\U0000D800", "\\uDFFF", "\\U00110000", "\\UFFFFFFFF",
+                "\\U0001F60", "\\U+0000001", "\\U0000000Z")) {
+            val result = runCatching { EasyTierTomlCodec.parseConfig("[network_identity]\nnetwork_name = \"$escape\"") }
+            assertTrue(result.exceptionOrNull() is IllegalArgumentException)
+        }
+    }
 }
