@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="easytier_secure_mode">セキュアモードを有効にする</string>
+    <string name="easytier_secure_mode_public_key">この端末のセキュアモード公開鍵</string>
+    <string name="easytier_secure_mode_copy_public_key">公開鍵をコピー</string>
+    <string name="easytier_secure_mode_public_key_copied">公開鍵をコピーしました</string>
+    <string name="easytier_secure_mode_public_key_help">相手側の管理者にこの公開鍵を渡し、相手の peer 設定でこの端末を固定してもらいます。コピーだけでは相手側の信頼設定は変更されません。</string>
+    <string name="easytier_secure_mode_show_qr">QRコードを表示</string>
+    <string name="easytier_secure_mode_hide_qr">QRコードを隠す</string>
+    <string name="easytier_secure_mode_qr_description">セキュアモード公開鍵のQRコード</string>
+    <string name="easytier_secure_mode_help_button">?</string>
+    <string name="easytier_secure_mode_help_button_description">セキュアモードについて</string>
+    <string name="easytier_secure_mode_help">セキュアモードを有効にすると、この端末の永続的なID鍵を生成して保存します。公開鍵を相手側の管理者に渡すと、相手のpeer設定でこの端末を固定できます。これだけでは相手側の信頼設定は行われません。「暗号化を無効にする」は別の通信暗号化設定です。セキュアモードを無効にしても端末のIDは保持されます。</string>
+</resources>

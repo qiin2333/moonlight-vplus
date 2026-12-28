@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="easytier_secure_mode">Povolit bezpečný režim</string>
+    <string name="easytier_secure_mode_public_key">Veřejný klíč zabezpečeného režimu tohoto zařízení</string>
+    <string name="easytier_secure_mode_copy_public_key">Kopírovat veřejný klíč</string>
+    <string name="easytier_secure_mode_public_key_copied">Veřejný klíč byl zkopírován</string>
+    <string name="easytier_secure_mode_public_key_help">Předejte tento klíč správci protistrany, aby mohl toto zařízení připnout ve své konfiguraci peerů. Samotné zkopírování důvěru na druhé straně nenastaví.</string>
+    <string name="easytier_secure_mode_show_qr">Zobrazit QR kód</string>
+    <string name="easytier_secure_mode_hide_qr">Skrýt QR kód</string>
+    <string name="easytier_secure_mode_qr_description">QR kód veřejného klíče zabezpečeného režimu</string>
+    <string name="easytier_secure_mode_help_button">?</string>
+    <string name="easytier_secure_mode_help_button_description">O bezpečném režimu</string>
+    <string name="easytier_secure_mode_help">Bezpečný režim vytvoří a uloží trvalý identifikační klíč tohoto zařízení. Předejte veřejný klíč správci druhého peeru, aby toto zařízení připnul ve své konfiguraci. Tím se důvěra na druhé straně nenastaví. „Zakázat šifrování“ je samostatné nastavení šifrování přenosu. Vypnutí bezpečného režimu identitu zařízení zachová.</string>
+</resources>

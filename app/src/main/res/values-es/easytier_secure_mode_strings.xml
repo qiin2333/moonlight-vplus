@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="easytier_secure_mode">Activar el modo seguro</string>
+    <string name="easytier_secure_mode_public_key">Clave pública del modo seguro de este dispositivo</string>
+    <string name="easytier_secure_mode_copy_public_key">Copiar clave pública</string>
+    <string name="easytier_secure_mode_public_key_copied">Clave pública copiada</string>
+    <string name="easytier_secure_mode_public_key_help">Entrega esta clave a quien administre el peer remoto para fijar este dispositivo en su configuración. Copiarla no configura la confianza en el otro extremo.</string>
+    <string name="easytier_secure_mode_show_qr">Mostrar código QR</string>
+    <string name="easytier_secure_mode_hide_qr">Ocultar código QR</string>
+    <string name="easytier_secure_mode_qr_description">Código QR de la clave pública del modo seguro</string>
+    <string name="easytier_secure_mode_help_button">?</string>
+    <string name="easytier_secure_mode_help_button_description">Acerca del modo seguro</string>
+    <string name="easytier_secure_mode_help">El modo seguro crea y guarda una clave de identidad permanente para este dispositivo. Entrega la clave pública a quien administre el otro peer para fijar este dispositivo en su configuración. Esto no configura la confianza en el otro extremo. «Desactivar cifrado» es un ajuste independiente del cifrado de transporte. Al desactivar el modo seguro se conserva la identidad del dispositivo.</string>
+</resources>

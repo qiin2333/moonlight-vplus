@@ -1,6 +1,7 @@
 package com.limelight.utils.easytier
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -47,5 +48,41 @@ class EasyTierTomlCodecTest {
         val parsed = EasyTierTomlCodec.parseConfig(EasyTierTomlCodec.build(original))
 
         assertEquals(original.listeners, parsed.listeners)
+    }
+
+    @Test
+    fun secureModeIsOmittedFromDefaultConfig() {
+        val toml = EasyTierTomlCodec.build(EasyTierConfigUiState())
+
+        assertFalse(toml.contains("[secure_mode]"))
+    }
+
+    @Test
+    fun secureModeIdentityRoundTripsAndPrivateKeyIsRedactedFromToString() {
+        val secureMode = EasyTierSecureModeConfig().withEnabled(true)
+        val original = EasyTierConfigUiState(secureMode = secureMode)
+
+        val toml = EasyTierTomlCodec.build(original)
+        val parsed = EasyTierTomlCodec.parseConfig(toml)
+
+        assertTrue(toml.contains("[secure_mode]"))
+        assertEquals(secureMode, parsed.secureMode)
+        assertTrue(secureMode.localPrivateKey.isNotBlank())
+        assertTrue(secureMode.localPublicKey.isNotBlank())
+        assertEquals(secureMode, secureMode.withEnabled(true))
+        assertFalse(secureMode.toString().contains(secureMode.localPrivateKey))
+    }
+
+    @Test
+    fun disablingSecureModeKeepsTheGeneratedIdentity() {
+        val enabled = EasyTierSecureModeConfig().withEnabled(true)
+        val disabled = enabled.withEnabled(false)
+
+        assertFalse(disabled.enabled)
+        assertEquals(enabled.localPrivateKey, disabled.localPrivateKey)
+        assertEquals(enabled.localPublicKey, disabled.localPublicKey)
+        assertEquals(disabled, EasyTierTomlCodec.parseConfig(EasyTierTomlCodec.build(
+                EasyTierConfigUiState(secureMode = disabled)
+        )).secureMode)
     }
 }

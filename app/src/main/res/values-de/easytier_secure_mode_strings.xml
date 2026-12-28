@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="easytier_secure_mode">Sicheren Modus aktivieren</string>
+    <string name="easytier_secure_mode_public_key">Öffentlicher Schlüssel des sicheren Modus auf diesem Gerät</string>
+    <string name="easytier_secure_mode_copy_public_key">Öffentlichen Schlüssel kopieren</string>
+    <string name="easytier_secure_mode_public_key_copied">Öffentlicher Schlüssel kopiert</string>
+    <string name="easytier_secure_mode_public_key_help">Gib diesen Schlüssel an die Administration der Gegenstelle weiter, damit dieses Gerät dort in der Peer-Konfiguration festgelegt werden kann. Das Kopieren richtet das Vertrauen auf der Gegenseite nicht ein.</string>
+    <string name="easytier_secure_mode_show_qr">QR-Code anzeigen</string>
+    <string name="easytier_secure_mode_hide_qr">QR-Code ausblenden</string>
+    <string name="easytier_secure_mode_qr_description">QR-Code des öffentlichen Schlüssels für den sicheren Modus</string>
+    <string name="easytier_secure_mode_help_button">?</string>
+    <string name="easytier_secure_mode_help_button_description">Zum sicheren Modus</string>
+    <string name="easytier_secure_mode_help">Der sichere Modus erstellt und speichert einen dauerhaften Identitätsschlüssel für dieses Gerät. Gib den öffentlichen Schlüssel an die Administration des anderen Peers weiter, damit dieses Gerät dort festgelegt werden kann. Das Vertrauen auf der Gegenseite wird dadurch nicht eingerichtet. „Verschlüsselung deaktivieren“ ist eine separate Einstellung für die Transportverschlüsselung. Beim Ausschalten des sicheren Modus bleibt die Geräteidentität erhalten.</string>
+</resources>

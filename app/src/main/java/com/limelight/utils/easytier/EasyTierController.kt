@@ -2,15 +2,19 @@ package com.limelight.utils.easytier
 
 import android.app.Activity
 import android.app.Dialog
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.ComponentName
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.os.Build
 import android.view.KeyEvent
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentDialog
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.InputMode
@@ -61,6 +66,8 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -77,6 +84,8 @@ import dalvik.system.BaseDexClassLoader
 import org.json.JSONArray
 import org.json.JSONObject
 import com.limelight.utils.appAccentColor
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
 
 private fun Modifier.handleGamepadConfirm(onClick: () -> Unit): Modifier =
         onPreviewKeyEvent { event ->
@@ -525,6 +534,9 @@ class EasyTierController(
             onConfigChange: (EasyTierConfigUiState) -> Unit,
             onAdvancedExpandedChange: (Boolean) -> Unit
     ) {
+        var showSecureModeQr by remember(config.secureMode.localPublicKey) { mutableStateOf(false) }
+        var showSecureModeHelp by remember { mutableStateOf(false) }
+        val secureModeHelpButtonDescription = stringResource(R.string.easytier_secure_mode_help_button_description)
         Column(
                 modifier = Modifier
                         .fillMaxWidth()
@@ -597,6 +609,103 @@ class EasyTierController(
                 EasyTierSwitchRow(stringResource(R.string.easytier_auto_start), config.autoStart) { onConfigChange(config.copy(autoStart = it)) }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                     EasyTierSwitchRow(stringResource(R.string.easytier_quick_tile), config.quickTile) { onConfigChange(config.copy(quickTile = it)) }
+                }
+                Row(
+                        modifier = Modifier
+                                .fillMaxWidth()
+                                .background(colorResource(R.color.easytier_section_background), AppShapes.small)
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                            text = stringResource(R.string.easytier_secure_mode),
+                            color = colorResource(R.color.easytier_text_primary),
+                            fontSize = 13.sp,
+                            modifier = Modifier.weight(1f)
+                    )
+                    TextButton(
+                            onClick = { showSecureModeHelp = !showSecureModeHelp },
+                            modifier = Modifier
+                                    .semantics {
+                                        contentDescription = secureModeHelpButtonDescription
+                                    }
+                                    .handleGamepadConfirm { showSecureModeHelp = !showSecureModeHelp }
+                    ) {
+                        Text(stringResource(R.string.easytier_secure_mode_help_button))
+                    }
+                    AppSwitch(
+                            checked = config.secureMode.enabled,
+                            onCheckedChange = { enabled ->
+                                onConfigChange(config.copy(secureMode = config.secureMode.withEnabled(enabled)))
+                            },
+                            modifier = Modifier.handleGamepadConfirm {
+                                onConfigChange(config.copy(secureMode = config.secureMode.withEnabled(!config.secureMode.enabled)))
+                            }
+                    )
+                }
+                if (showSecureModeHelp) {
+                    EasyTierInfoCard {
+                        Text(
+                                text = stringResource(R.string.easytier_secure_mode_help),
+                                color = colorResource(R.color.easytier_text_secondary),
+                                fontSize = 12.sp
+                        )
+                    }
+                }
+                if (config.secureMode.enabled && config.secureMode.localPublicKey.isNotBlank()) {
+                    EasyTierInfoCard {
+                        Text(
+                                text = stringResource(R.string.easytier_secure_mode_public_key),
+                                color = colorResource(R.color.easytier_text_primary),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                                text = config.secureMode.localPublicKey,
+                                color = colorResource(R.color.easytier_text_secondary),
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(top = 6.dp)
+                        )
+                        Text(
+                                text = stringResource(R.string.easytier_secure_mode_public_key_help),
+                                color = colorResource(R.color.easytier_text_secondary),
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(top = 6.dp)
+                        )
+                        TextButton(
+                                onClick = { copySecureModePublicKey(config.secureMode.localPublicKey) },
+                                modifier = Modifier.handleGamepadConfirm {
+                                    copySecureModePublicKey(config.secureMode.localPublicKey)
+                                }
+                        ) {
+                            Text(stringResource(R.string.easytier_secure_mode_copy_public_key))
+                        }
+                        TextButton(
+                                onClick = { showSecureModeQr = !showSecureModeQr },
+                                modifier = Modifier.handleGamepadConfirm { showSecureModeQr = !showSecureModeQr }
+                        ) {
+                            Text(stringResource(
+                                    if (showSecureModeQr) R.string.easytier_secure_mode_hide_qr
+                                    else R.string.easytier_secure_mode_show_qr
+                            ))
+                        }
+                        if (showSecureModeQr) {
+                            val qrBitmap = remember(config.secureMode.localPublicKey) {
+                                createSecureModeQrBitmap(config.secureMode.localPublicKey)
+                            }
+                            qrBitmap?.let { bitmap ->
+                                Image(
+                                        bitmap = bitmap.asImageBitmap(),
+                                        contentDescription = stringResource(R.string.easytier_secure_mode_qr_description),
+                                        modifier = Modifier
+                                                .align(Alignment.CenterHorizontally)
+                                                .padding(top = 8.dp)
+                                                .width(220.dp)
+                                                .height(220.dp)
+                                )
+                            }
+                        }
+                    }
                 }
                 EasyTierSwitchRow(stringResource(R.string.layout_dlg_easytier_panel_text_e7fa3), config.disableEncryption) { onConfigChange(config.copy(disableEncryption = it)) }
                 EasyTierSwitchRow(stringResource(R.string.layout_dlg_easytier_panel_text_c5d9c), config.disableUdpHolePunching) { onConfigChange(config.copy(disableUdpHolePunching = it)) }
@@ -752,8 +861,16 @@ class EasyTierController(
     private fun getEasyTierConfig() = readConfig(activity)
 
     private fun loadConfigurationState(): EasyTierConfigUiState {
-        return EasyTierTomlCodec.parseConfig(getEasyTierConfig()).copy(
+        val parsed = EasyTierTomlCodec.parseConfig(getEasyTierConfig())
+        return parsed.copy(
+                secureMode = parsed.secureMode.withEnabled(parsed.secureMode.enabled),
                 autoStart = prefs.getBoolean(KEY_AUTO_START, false), quickTile = tileEnabled(activity))
+    }
+
+    private fun copySecureModePublicKey(publicKey: String) {
+        val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        clipboard.setPrimaryClip(ClipData.newPlainText("EasyTier secure-mode public key", publicKey))
+        Toast.makeText(activity, R.string.easytier_secure_mode_public_key_copied, Toast.LENGTH_SHORT).show()
     }
 
     private object Defaults {
@@ -1094,3 +1211,14 @@ class EasyTierController(
         private const val KEY_TOML_CONFIG = "toml_config_string"
     }
 }
+
+private fun createSecureModeQrBitmap(publicKey: String): Bitmap? = runCatching {
+    val matrix = QRCodeWriter().encode(publicKey, BarcodeFormat.QR_CODE, 512, 512)
+    Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888).apply {
+        for (y in 0 until 512) {
+            for (x in 0 until 512) {
+                setPixel(x, y, if (matrix[x, y]) android.graphics.Color.BLACK else android.graphics.Color.WHITE)
+            }
+        }
+    }
+}.getOrNull()

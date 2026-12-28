@@ -1,5 +1,7 @@
 package com.limelight.utils.easytier
 
+import org.bouncycastle.util.encoders.Base64
+
 internal data class EasyTierConfigUiState(
         val networkName: String = "",
         val networkSecret: String = "",
@@ -17,11 +19,50 @@ internal data class EasyTierConfigUiState(
         val disableQuicInput: Boolean = false,
         val proxyForwardBySystem: Boolean = false,
         val disableEncryption: Boolean = false,
+        val secureMode: EasyTierSecureModeConfig = EasyTierSecureModeConfig(),
         val disableUdpHolePunching: Boolean = false,
         val disableSymHolePunching: Boolean = false,
         val autoStart: Boolean = false,
         val quickTile: Boolean = false
 )
+
+internal data class EasyTierSecureModeConfig(
+        val enabled: Boolean = false,
+        val localPrivateKey: String = "",
+        val localPublicKey: String = ""
+) {
+    override fun toString(): String =
+            "EasyTierSecureModeConfig(enabled=$enabled, localPrivateKey=<redacted>, localPublicKey=$localPublicKey)"
+
+    fun withEnabled(enabled: Boolean): EasyTierSecureModeConfig {
+        if (!enabled || hasValidIdentity()) return copy(enabled = enabled)
+
+        return EasyTierDeviceKey.generate().use { keyPair ->
+            copy(
+                    enabled = true,
+                    localPrivateKey = Base64.toBase64String(keyPair.privateKey),
+                    localPublicKey = Base64.toBase64String(keyPair.publicKey)
+            )
+        }
+    }
+
+    private fun hasValidIdentity(): Boolean {
+        if (localPrivateKey.isBlank() || localPublicKey.isBlank()) return false
+
+        return try {
+            val privateKey = Base64.decode(localPrivateKey)
+            val publicKey = Base64.decode(localPublicKey)
+            try {
+                EasyTierDeviceKey.matches(privateKey, publicKey)
+            } finally {
+                privateKey.fill(0)
+                publicKey.fill(0)
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+}
 
 internal object EasyTierTomlCodec {
     private const val DEFAULT_IPV4 = "10.0.0.1"
@@ -35,6 +76,7 @@ internal object EasyTierTomlCodec {
         }
         val isIpv6Enabled = extractValue(toml, "enable_ipv6", "true").toBoolean()
         val isEncryptionEnabled = extractValue(toml, "enable_encryption", "true").toBoolean()
+        val secureModeEnabled = extractSectionValue(toml, "secure_mode", "enabled", "false").toBoolean()
 
         return EasyTierConfigUiState(
                 networkName = extractValue(toml, "network_name", ""),
@@ -53,6 +95,11 @@ internal object EasyTierTomlCodec {
                 disableQuicInput = extractValue(toml, "disable_quic_input", "false").toBoolean(),
                 proxyForwardBySystem = extractValue(toml, "proxy_forward_by_system", "false").toBoolean(),
                 disableEncryption = !isEncryptionEnabled,
+                secureMode = EasyTierSecureModeConfig(
+                        enabled = secureModeEnabled,
+                        localPrivateKey = extractSectionValue(toml, "secure_mode", "local_private_key", ""),
+                        localPublicKey = extractSectionValue(toml, "secure_mode", "local_public_key", "")
+                ),
                 disableUdpHolePunching = extractValue(toml, "disable_udp_hole_punching", "false").toBoolean(),
                 disableSymHolePunching = extractValue(toml, "disable_sym_hole_punching", "false").toBoolean()
         )
@@ -92,6 +139,14 @@ internal object EasyTierTomlCodec {
         appendFlagIfNotDefault(sb, "disable_udp_hole_punching", config.disableUdpHolePunching, false)
         appendFlagIfNotDefault(sb, "disable_sym_hole_punching", config.disableSymHolePunching, false)
 
+        if (config.secureMode.enabled || config.secureMode.localPrivateKey.isNotEmpty() ||
+                config.secureMode.localPublicKey.isNotEmpty()) {
+            sb.append("\n[secure_mode]\n")
+            sb.append("enabled = ").append(config.secureMode.enabled).append("\n")
+            appendTomlString(sb, "local_private_key", config.secureMode.localPrivateKey)
+            appendTomlString(sb, "local_public_key", config.secureMode.localPublicKey)
+        }
+
         return sb.toString()
     }
 
@@ -104,6 +159,22 @@ internal object EasyTierTomlCodec {
                 } catch (e: Exception) {
                     // Fall through to the default.
                 }
+            }
+        }
+        return defaultValue
+    }
+
+    private fun extractSectionValue(toml: String, section: String, key: String, defaultValue: String): String {
+        var inSection = false
+        for (rawLine in toml.split("\n")) {
+            val line = rawLine.substringBefore('#').trim()
+            if (line.startsWith("[") && line.endsWith("]")) {
+                inSection = line == "[$section]"
+                continue
+            }
+            if (inSection && line.startsWith("$key =")) {
+                return runCatching { tomlUnquoted(line.substringAfter('=').trim()) }
+                        .getOrDefault(defaultValue)
             }
         }
         return defaultValue
