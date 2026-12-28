@@ -15,4 +15,6 @@
     <string name="easytier_secure_mode_qr_failed">Không thể tạo mã QR. Hãy sao chép khóa công khai thay thế.</string>
     <string name="easytier_secure_mode_peer_public_keys">Khóa công khai của peer</string>
     <string name="easytier_secure_mode_save_failed">Không thể lưu danh tính chế độ bảo mật. Hãy thử lại trước khi chia sẻ khóa.</string>
+    <string name="easytier_secure_mode_invalid_key">Khóa riêng của thiết bị không hợp lệ. Hãy khôi phục khóa hoặc tắt chế độ bảo mật.</string>
+    <string name="easytier_secure_mode_verify_pins">Địa chỉ trùng lặp %1$s. Kiểm tra các khóa và xác nhận. Ô trống sẽ tắt xác minh khóa.</string>
 </resources>

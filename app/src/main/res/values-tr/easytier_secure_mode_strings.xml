@@ -15,4 +15,6 @@
     <string name="easytier_secure_mode_qr_failed">QR kodu oluşturulamadı. Bunun yerine genel anahtarı kopyalayın.</string>
     <string name="easytier_secure_mode_peer_public_keys">Eşlerin genel anahtarları</string>
     <string name="easytier_secure_mode_save_failed">Güvenli mod kimliği kaydedilemedi. Anahtarı paylaşmadan önce tekrar deneyin.</string>
+    <string name="easytier_secure_mode_invalid_key">Yerel özel anahtar geçersiz. Anahtarı geri yükleyin veya güvenli modu kapatın.</string>
+    <string name="easytier_secure_mode_verify_pins">Yinelenen adres %1$s. Anahtarları kontrol edip onaylayın. Boş alanlar doğrulamayı kapatır.</string>
 </resources>

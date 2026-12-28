@@ -15,4 +15,6 @@
     <string name="easytier_secure_mode_qr_failed">Codul QR nu a putut fi creat. Copiază cheia publică.</string>
     <string name="easytier_secure_mode_peer_public_keys">Chei publice peer</string>
     <string name="easytier_secure_mode_save_failed">Identitatea modului securizat nu a putut fi salvată. Încearcă din nou înainte de a partaja cheia.</string>
+    <string name="easytier_secure_mode_invalid_key">Cheia privată locală nu este validă. Restaurează cheia sau dezactivează modul securizat.</string>
+    <string name="easytier_secure_mode_verify_pins">Adresă duplicată %1$s. Verifică și confirmă cheile. Câmpurile goale dezactivează verificarea.</string>
 </resources>

@@ -15,4 +15,6 @@
     <string name="easytier_secure_mode_qr_failed">二维码生成失败，请改为复制公钥。</string>
     <string name="easytier_secure_mode_peer_public_keys">对端公钥</string>
     <string name="easytier_secure_mode_save_failed">安全模式身份保存失败，请重试后再分享公钥。</string>
+    <string name="easytier_secure_mode_invalid_key">本机私钥无效，请恢复原私钥或关闭安全模式。</string>
+    <string name="easytier_secure_mode_verify_pins">地址 %1$s 有重复记录，请核对公钥后确认。留空会取消对该节点的公钥校验。</string>
 </resources>

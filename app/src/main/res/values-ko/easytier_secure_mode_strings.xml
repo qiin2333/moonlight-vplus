@@ -15,4 +15,6 @@
     <string name="easytier_secure_mode_qr_failed">QR 코드를 만들 수 없습니다. 대신 공개 키를 복사하세요.</string>
     <string name="easytier_secure_mode_peer_public_keys">피어 공개 키</string>
     <string name="easytier_secure_mode_save_failed">보안 모드 ID를 저장하지 못했습니다. 키를 공유하기 전에 다시 시도하세요.</string>
+    <string name="easytier_secure_mode_invalid_key">이 기기의 개인 키가 유효하지 않습니다. 키를 복원하거나 보안 모드를 끄세요.</string>
+    <string name="easytier_secure_mode_verify_pins">중복 주소 %1$s. 키를 검토한 후 확인하세요. 빈칸으로 두면 키 검증이 해제됩니다.</string>
 </resources>

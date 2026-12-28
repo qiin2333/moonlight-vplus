@@ -15,4 +15,6 @@
     <string name="easytier_secure_mode_qr_failed">QR kód se nepodařilo vytvořit. Místo toho zkopírujte veřejný klíč.</string>
     <string name="easytier_secure_mode_peer_public_keys">Veřejné klíče protějšků</string>
     <string name="easytier_secure_mode_save_failed">Identitu zabezpečeného režimu se nepodařilo uložit. Před sdílením klíče to zkuste znovu.</string>
+    <string name="easytier_secure_mode_invalid_key">Místní soukromý klíč je neplatný. Obnovte jej nebo vypněte zabezpečený režim.</string>
+    <string name="easytier_secure_mode_verify_pins">Opakovaná adresa %1$s. Zkontrolujte a potvrďte klíče. Prázdná pole vypnou ověřování.</string>
 </resources>

@@ -15,4 +15,6 @@
     <string name="easytier_secure_mode_qr_failed">Kode QR tidak dapat dibuat. Salin kunci publik sebagai gantinya.</string>
     <string name="easytier_secure_mode_peer_public_keys">Kunci publik peer</string>
     <string name="easytier_secure_mode_save_failed">Identitas mode aman tidak dapat disimpan. Coba lagi sebelum membagikan kunci.</string>
+    <string name="easytier_secure_mode_invalid_key">Kunci privat lokal tidak valid. Pulihkan kunci atau matikan mode aman.</string>
+    <string name="easytier_secure_mode_verify_pins">Alamat berulang %1$s. Periksa kunci dan konfirmasi. Kolom kosong menonaktifkan verifikasi.</string>
 </resources>

@@ -211,4 +211,63 @@ class EasyTierTomlCodecTest {
         assertEquals(mode, EasyTierTomlCodec.parseConfig(restored).secureMode)
         assertTrue(restored.endsWith("[flags]\ncustom = true"))
     }
+
+    @Test
+    fun duplicateCountChangeRequiresReviewInEditorAndRollback() {
+        val original = EasyTierConfigUiState(
+                peers = "same\nother\nsame",
+                peerPublicKeys = mapOf(PeerAddress("same") to "first", PeerAddress("other") to "keep",
+                        PeerAddress("same", 1) to "last"),
+                secureMode = EasyTierSecureModeConfig().withEnabled(true))
+        val edited = original.withPeers("other\nsame")
+        val oldToml = EasyTierTomlCodec.build(EasyTierConfigUiState(peers = edited.peers))
+        val (_, restored) = EasyTierTomlCodec.recoverConfig(oldToml, EasyTierTomlCodec.securityBackup(original), "")
+        for (config in listOf(edited, restored)) {
+            assertEquals(setOf("same"), config.pinsToConfirm)
+            assertEquals(mapOf(PeerAddress("other") to "keep"), config.peerPublicKeys)
+            assertTrue(config.withPeers("other").withoutRemovedPeers().pinsToConfirm.isEmpty())
+        }
+    }
+
+    @Test
+    fun invalidPrivateKeyIsPreservedAndCanBeDisabled() {
+        for (key in listOf("!!!", "YQ==")) {
+            val toml = "[secure_mode]\nenabled=true\nlocal_private_key='$key'\n"
+            val (restored, config) = EasyTierTomlCodec.recoverConfig(toml, "", "")
+            assertEquals(toml, restored)
+            assertTrue(config.secureMode.hasInvalidPrivateKey())
+            assertTrue(config.secureMode.enabled)
+            val disabled = config.secureMode.withEnabled(false)
+            assertFalse(disabled.enabled)
+            assertEquals(key, disabled.localPrivateKey)
+        }
+    }
+
+    @Test
+    fun recoveryIgnoresApparentTablesAndAssignmentsInMultilineValues() {
+        val backup = EasyTierTomlCodec.securityBackup(EasyTierConfigUiState(
+                peers = "real", peerPublicKeys = mapOf(PeerAddress("real") to "pin"),
+                secureMode = EasyTierSecureModeConfig().withEnabled(true)))
+        for (delimiter in listOf("'''", "\"\"\"")) {
+            val text = "note = $delimiter\n[secure_mode]\nenabled = true\n[[peer]]\nuri='real'\n$delimiter\n" +
+                    "groups = [\n ['peer'],\n ['secure_mode']\n]\n"
+            val toml = text + "[[peer]]\nuri='real'\n"
+            val restored = EasyTierTomlCodec.restoreSecurity(toml, backup)
+            assertTrue(restored.startsWith(text))
+            val parsed = EasyTierTomlCodec.parseConfig(restored)
+            assertEquals("real", parsed.peers)
+            assertEquals("pin", parsed.peerPublicKeys[PeerAddress("real")])
+            assertTrue(parsed.secureMode.enabled)
+        }
+    }
+
+    @Test
+    fun repairingIdentityKeepsKeyLikeLinesInsideMultilineStrings() {
+        val mode = EasyTierSecureModeConfig().withEnabled(true)
+        val text = "note = '''\nlocal_private_key = 'example'\nlocal_public_key = 'example'\n'''\n"
+        val toml = "[secure_mode]\nenabled=true\n" + text + "local_private_key='" + mode.localPrivateKey + "'\n"
+        val restored = EasyTierTomlCodec.restoreSecurity(toml, "")
+        assertTrue(restored.contains(text))
+        assertEquals(mode, EasyTierTomlCodec.parseConfig(restored).secureMode)
+    }
 }

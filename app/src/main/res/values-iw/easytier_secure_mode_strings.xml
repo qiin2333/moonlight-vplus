@@ -15,4 +15,6 @@
     <string name="easytier_secure_mode_qr_failed">לא ניתן ליצור קוד QR. יש להעתיק במקום זאת את המפתח הציבורי.</string>
     <string name="easytier_secure_mode_peer_public_keys">מפתחות ציבוריים של עמיתים</string>
     <string name="easytier_secure_mode_save_failed">לא ניתן לשמור את זהות המצב המאובטח. יש לנסות שוב לפני שיתוף המפתח.</string>
+    <string name="easytier_secure_mode_invalid_key">המפתח הפרטי המקומי אינו תקין. יש לשחזר אותו או לכבות את המצב המאובטח.</string>
+    <string name="easytier_secure_mode_verify_pins">כתובת כפולה %1$s. יש לבדוק ולאשר את המפתחות. שדות ריקים מבטלים את האימות.</string>
 </resources>

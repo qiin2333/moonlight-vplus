@@ -15,4 +15,6 @@
     <string name="easytier_secure_mode_qr_failed">De QR-code kon niet worden gemaakt. Kopieer in plaats daarvan de publieke sleutel.</string>
     <string name="easytier_secure_mode_peer_public_keys">Publieke peersleutels</string>
     <string name="easytier_secure_mode_save_failed">De identiteit voor de beveiligde modus kon niet worden opgeslagen. Probeer het opnieuw voordat je de sleutel deelt.</string>
+    <string name="easytier_secure_mode_invalid_key">De lokale privésleutel is ongeldig. Herstel de sleutel of schakel de beveiligde modus uit.</string>
+    <string name="easytier_secure_mode_verify_pins">Dubbel adres %1$s. Controleer en bevestig de sleutels. Lege velden schakelen de verificatie uit.</string>
 </resources>

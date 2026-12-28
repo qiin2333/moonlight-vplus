@@ -15,4 +15,6 @@
     <string name="easytier_secure_mode_qr_failed">QR code could not be created. Copy the public key instead.</string>
     <string name="easytier_secure_mode_peer_public_keys">Peer public keys</string>
     <string name="easytier_secure_mode_save_failed">Could not save the secure-mode identity. Try again before sharing the key.</string>
+    <string name="easytier_secure_mode_invalid_key">The local private key is invalid. Restore it or turn off secure mode.</string>
+    <string name="easytier_secure_mode_verify_pins">Repeated address %1$s. Check the keys and confirm. Blank fields remove verification.</string>
 </resources>

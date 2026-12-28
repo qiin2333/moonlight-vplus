@@ -15,4 +15,6 @@
     <string name="easytier_secure_mode_qr_failed">無法產生 QR 碼，請改為複製公開金鑰。</string>
     <string name="easytier_secure_mode_peer_public_keys">對端公開金鑰</string>
     <string name="easytier_secure_mode_save_failed">安全模式身分儲存失敗，請重試後再分享公開金鑰。</string>
+    <string name="easytier_secure_mode_invalid_key">本機私密金鑰無效，請還原原本的私密金鑰或關閉安全模式。</string>
+    <string name="easytier_secure_mode_verify_pins">位址 %1$s 有重複記錄，請核對公開金鑰後確認。留空會取消對該節點的公開金鑰驗證。</string>
 </resources>

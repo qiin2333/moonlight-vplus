@@ -15,4 +15,6 @@
     <string name="easytier_secure_mode_qr_failed">Det gick inte att skapa QR-koden. Kopiera den offentliga nyckeln i stället.</string>
     <string name="easytier_secure_mode_peer_public_keys">Offentliga peer-nycklar</string>
     <string name="easytier_secure_mode_save_failed">Det gick inte att spara identiteten för säkert läge. Försök igen innan du delar nyckeln.</string>
+    <string name="easytier_secure_mode_invalid_key">Den lokala privata nyckeln är ogiltig. Återställ den eller stäng av säkert läge.</string>
+    <string name="easytier_secure_mode_verify_pins">Upprepad adress %1$s. Kontrollera och bekräfta nycklarna. Tomma fält stänger av verifieringen.</string>
 </resources>

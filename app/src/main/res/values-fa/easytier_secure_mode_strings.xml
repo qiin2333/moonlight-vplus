@@ -15,4 +15,6 @@
     <string name="easytier_secure_mode_qr_failed">ساخت کد QR ممکن نشد. به‌جای آن کلید عمومی را کپی کنید.</string>
     <string name="easytier_secure_mode_peer_public_keys">کلیدهای عمومی peer</string>
     <string name="easytier_secure_mode_save_failed">ذخیره هویت حالت امن انجام نشد. پیش از اشتراک‌گذاری کلید دوباره تلاش کنید.</string>
+    <string name="easytier_secure_mode_invalid_key">کلید خصوصی محلی نامعتبر است. آن را بازیابی یا حالت امن را خاموش کنید.</string>
+    <string name="easytier_secure_mode_verify_pins">نشانی تکراری %1$s. کلیدها را بررسی و تأیید کنید. فیلد خالی بررسی کلید را غیرفعال می‌کند.</string>
 </resources>

@@ -15,4 +15,6 @@
     <string name="easytier_secure_mode_qr_failed">دروستکردنی کۆدی QR سەرکەوتوو نەبوو. لەبری ئەوە کلیلە گشتییەکە کۆپی بکە.</string>
     <string name="easytier_secure_mode_peer_public_keys">کلیلە گشتییەکانی peer</string>
     <string name="easytier_secure_mode_save_failed">هەڵگرتنی ناسنامەی دۆخی پارێزراو سەرکەوتوو نەبوو. پێش بڵاوکردنەوەی کلیلەکە دووبارە هەوڵ بدەرەوە.</string>
+    <string name="easytier_secure_mode_invalid_key">کلیلی تایبەتی ناوخۆیی نادروستە. بیگەڕێنەوە یان دۆخی پارێزراو بکوژێنەوە.</string>
+    <string name="easytier_secure_mode_verify_pins">ناونیشانی دووبارە %1$s. کلیلەکان بپشکنە و پشتڕاستی بکەرەوە. خانەی بەتاڵ پشکنین لادەبات.</string>
 </resources>

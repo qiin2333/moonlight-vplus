@@ -15,4 +15,6 @@
     <string name="easytier_secure_mode_qr_failed">QRコードを作成できませんでした。代わりに公開鍵をコピーしてください。</string>
     <string name="easytier_secure_mode_peer_public_keys">peerの公開鍵</string>
     <string name="easytier_secure_mode_save_failed">セキュアモードのIDを保存できませんでした。鍵を共有する前にもう一度お試しください。</string>
+    <string name="easytier_secure_mode_invalid_key">この端末の秘密鍵が無効です。鍵を復元するか、セキュアモードをオフにしてください。</string>
+    <string name="easytier_secure_mode_verify_pins">アドレス %1$s が重複しています。鍵を確認して確定してください。空欄にすると鍵の検証が解除されます。</string>
 </resources>

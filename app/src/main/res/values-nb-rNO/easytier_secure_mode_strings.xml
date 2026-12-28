@@ -15,4 +15,6 @@
     <string name="easytier_secure_mode_qr_failed">QR-koden kunne ikke opprettes. Kopier den offentlige nøkkelen i stedet.</string>
     <string name="easytier_secure_mode_peer_public_keys">Offentlige peer-nøkler</string>
     <string name="easytier_secure_mode_save_failed">Kunne ikke lagre identiteten for sikker modus. Prøv igjen før du deler nøkkelen.</string>
+    <string name="easytier_secure_mode_invalid_key">Den lokale private nøkkelen er ugyldig. Gjenopprett den eller slå av sikker modus.</string>
+    <string name="easytier_secure_mode_verify_pins">Gjentatt adresse %1$s. Sjekk nøklene og bekreft. Tomme felt slår av verifiseringen.</string>
 </resources>

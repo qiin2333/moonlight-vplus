@@ -15,4 +15,6 @@
     <string name="easytier_secure_mode_qr_failed">Nie udało się utworzyć kodu QR. Skopiuj klucz publiczny.</string>
     <string name="easytier_secure_mode_peer_public_keys">Klucze publiczne peerów</string>
     <string name="easytier_secure_mode_save_failed">Nie udało się zapisać tożsamości trybu bezpiecznego. Spróbuj ponownie przed udostępnieniem klucza.</string>
+    <string name="easytier_secure_mode_invalid_key">Lokalny klucz prywatny jest nieprawidłowy. Przywróć go lub wyłącz tryb bezpieczny.</string>
+    <string name="easytier_secure_mode_verify_pins">Powtórzony adres %1$s. Sprawdź klucze i potwierdź. Puste pola wyłączają weryfikację.</string>
 </resources>

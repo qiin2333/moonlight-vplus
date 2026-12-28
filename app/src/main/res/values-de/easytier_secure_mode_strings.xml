@@ -15,4 +15,6 @@
     <string name="easytier_secure_mode_qr_failed">Der QR-Code konnte nicht erstellt werden. Kopiere stattdessen den öffentlichen Schlüssel.</string>
     <string name="easytier_secure_mode_peer_public_keys">Öffentliche Peer-Schlüssel</string>
     <string name="easytier_secure_mode_save_failed">Die Identität für den sicheren Modus konnte nicht gespeichert werden. Versuche es erneut, bevor du den Schlüssel teilst.</string>
+    <string name="easytier_secure_mode_invalid_key">Der lokale private Schlüssel ist ungültig. Stelle ihn wieder her oder deaktiviere den sicheren Modus.</string>
+    <string name="easytier_secure_mode_verify_pins">Mehrfache Adresse %1$s. Prüfe und bestätige die Schlüssel. Leere Felder deaktivieren die Prüfung.</string>
 </resources>

@@ -15,4 +15,6 @@
     <string name="easytier_secure_mode_qr_failed">Nem sikerült létrehozni a QR-kódot. Másold ki helyette a nyilvános kulcsot.</string>
     <string name="easytier_secure_mode_peer_public_keys">Peerek nyilvános kulcsai</string>
     <string name="easytier_secure_mode_save_failed">Nem sikerült menteni a biztonságos mód identitását. Próbáld újra a kulcs megosztása előtt.</string>
+    <string name="easytier_secure_mode_invalid_key">A helyi privát kulcs érvénytelen. Állítsd vissza vagy kapcsold ki a biztonságos módot.</string>
+    <string name="easytier_secure_mode_verify_pins">Ismétlődő cím %1$s. Ellenőrizd és erősítsd meg a kulcsokat. Az üres mezők kikapcsolják az ellenőrzést.</string>
 </resources>

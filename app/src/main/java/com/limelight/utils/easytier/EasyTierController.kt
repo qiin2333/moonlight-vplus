@@ -542,13 +542,19 @@ class EasyTierController(
             onConfigChange: (EasyTierConfigUiState) -> Unit,
             onAdvancedExpandedChange: (Boolean) -> Unit
     ) {
-        val onSecureModeChange: (Boolean) -> Unit = { enabled ->
+        val invalidKey = remember(config.secureMode) { config.secureMode.hasInvalidPrivateKey() }
+        val onSecureModeChange: (Boolean) -> Unit = toggle@{ enabled ->
+            if (enabled && invalidKey) {
+                Toast.makeText(activity, R.string.easytier_secure_mode_invalid_key, Toast.LENGTH_LONG).show()
+                return@toggle
+            }
             val mode = try {
                 val candidate = config.secureMode.withEnabled(enabled)
                 if (enabled && config.secureMode.localPrivateKey.isBlank()) {
                     // Commit only the identity. The switch and all form edits remain pending until Save or Start.
-                    val stored = readConfig(activity, candidate.localPrivateKey)
-                    EasyTierTomlCodec.parseConfig(stored).secureMode.copy(enabled = true)
+                    val (_, stored) = loadConfig(activity, candidate.localPrivateKey)
+                    check(stored.pinsToConfirm.isEmpty() && !stored.secureMode.hasInvalidPrivateKey())
+                    stored.secureMode.copy(enabled = true)
                 } else candidate
             } catch (_: Exception) {
                 null
@@ -593,12 +599,14 @@ class EasyTierController(
             EasyTierTextField(
                     label = stringResource(R.string.layout_dlg_easytier_panel_text_89168),
                     value = config.peers,
-                    onValueChange = { onConfigChange(config.copy(peers = it)) },
+                    onValueChange = { onConfigChange(config.withPeers(it)) },
                     placeholder = stringResource(R.string.layout_dlg_easytier_panel_hint_eabff),
                     minLines = 2
             )
-            if (config.secureMode.enabled) {
+            val pending = config.withoutRemovedPeers().pinsToConfirm
+            if (config.secureMode.enabled || pending.isNotEmpty()) {
                 for (address in config.peers.peerAddresses()) {
+                    if (!config.secureMode.enabled && address.uri !in pending) continue
                     key(address) {
                         Text(address.uri, color = colorResource(R.color.easytier_text_secondary), fontSize = 12.sp)
                         EasyTierTextField(
@@ -611,6 +619,13 @@ class EasyTierController(
                                     onConfigChange(config.copy(peerPublicKeys = keys))
                                 }
                         )
+                    }
+                }
+                if (pending.isNotEmpty()) {
+                    val confirmPins = { onConfigChange(config.copy(pinsToConfirm = config.pinsToConfirm - pending)) }
+                    Text(stringResource(R.string.easytier_secure_mode_verify_pins, pending.joinToString(", ")))
+                    TextButton(onClick = confirmPins, modifier = Modifier.handleGamepadConfirm(confirmPins)) {
+                        Text(stringResource(R.string.dialog_button_ok))
                     }
                 }
             }
@@ -688,7 +703,9 @@ class EasyTierController(
                         )
                     }
                 }
-                if (config.secureMode.enabled && config.secureMode.localPublicKey.isNotBlank()) {
+                if (invalidKey) {
+                    Text(stringResource(R.string.easytier_secure_mode_invalid_key))
+                } else if (config.secureMode.enabled && config.secureMode.localPublicKey.isNotBlank()) {
                     EasyTierInfoCard {
                         Text(
                                 text = stringResource(R.string.easytier_secure_mode_public_key),
@@ -908,7 +925,7 @@ class EasyTierController(
     // ==================== 配置管理 ====================
 
     private fun loadConfigurationState(): EasyTierConfigUiState? = try {
-        EasyTierTomlCodec.parseConfig(readConfig(activity)).copy(
+        loadConfig(activity).second.copy(
                 autoStart = prefs.getBoolean(KEY_AUTO_START, false), quickTile = tileEnabled(activity))
     } catch (_: Exception) {
         showSecurityError()
@@ -947,15 +964,22 @@ class EasyTierController(
     }
 
     private fun saveConfiguration(config: EasyTierConfigUiState, showToast: Boolean): Boolean {
+        val error = config.startError(activity)
+        if (error != null) {
+            Toast.makeText(activity, error, Toast.LENGTH_LONG).show()
+            return false
+        }
         val previous = prefs.getString(KEY_TOML_CONFIG, null) ?: Defaults.defaultConfig
         val networkConfig = config.copy(autoStart = false, quickTile = false)
-        if (networkConfig != EasyTierTomlCodec.parseConfig(previous)) {
-            val toml = EasyTierTomlCodec.build(networkConfig)
-            if (!storeConfig(prefs, toml, EasyTierTomlCodec.securityBackup(networkConfig))) {
+        val changed = networkConfig != EasyTierTomlCodec.parseConfig(previous)
+        val backup = EasyTierTomlCodec.securityBackup(networkConfig)
+        if (changed || backup != prefs.getString(KEY_SECURITY_BACKUP, "").orEmpty()) {
+            val toml = if (changed) EasyTierTomlCodec.build(networkConfig) else previous
+            if (!storeConfig(prefs, toml, backup)) {
                 showSecurityError()
                 return false
             }
-            EasyTierVpnService.stop()
+            if (changed) EasyTierVpnService.stop()
         }
         prefs.edit().putBoolean(KEY_AUTO_START, config.autoStart).apply()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && config.quickTile != tileEnabled(activity)) {
@@ -1245,21 +1269,39 @@ class EasyTierController(
 
     private val prefs get() = activity.getSharedPreferences(EASYTIER_PREFS, Context.MODE_PRIVATE)
 
+    internal class ConfigException(val userMessage: String) : IllegalStateException("Invalid EasyTier configuration")
+
     companion object {
         private const val KEY_AUTO_START = "auto_start_on_app_launch"
         private const val KEY_TILE_OFFER_PENDING = "pending_tile_offer"
 
-        internal fun readConfig(context: Context, newPrivateKey: String = ""): String {
+        private fun EasyTierConfigUiState.startError(context: Context): String? = when {
+            pinsToConfirm.isNotEmpty() -> context.getString(R.string.easytier_secure_mode_verify_pins,
+                    pinsToConfirm.joinToString(", "))
+            secureMode.enabled && secureMode.hasInvalidPrivateKey() -> context.getString(R.string.easytier_secure_mode_invalid_key)
+            else -> null
+        }
+
+        internal fun readConfig(context: Context): String {
+            val (toml, config) = loadConfig(context)
+            val error = config.startError(context)
+            if (error != null) throw ConfigException(error)
+            return toml
+        }
+
+        private fun loadConfig(context: Context, newPrivateKey: String = ""): Pair<String, EasyTierConfigUiState> {
             val prefs = context.getSharedPreferences(EASYTIER_PREFS, Context.MODE_PRIVATE)
             val toml = prefs.getString(KEY_TOML_CONFIG, null) ?: Defaults.defaultConfig
             val backup = prefs.getString(KEY_SECURITY_BACKUP, null).orEmpty()
             val legacyKey = prefs.getString(KEY_SECURE_MODE_PRIVATE_KEY, null).orEmpty()
-            val restored = EasyTierTomlCodec.restoreSecurity(toml, backup, legacyKey.ifBlank { newPrivateKey })
-            val updatedBackup = EasyTierTomlCodec.securityBackup(EasyTierTomlCodec.parseConfig(restored))
+            val result = EasyTierTomlCodec.recoverConfig(toml, backup, legacyKey.ifBlank { newPrivateKey })
+            val (restored, config) = result
+            if (config.pinsToConfirm.isNotEmpty() || config.secureMode.hasInvalidPrivateKey()) return result
+            val updatedBackup = EasyTierTomlCodec.securityBackup(config)
             if (restored != toml || backup != updatedBackup) {
                 check(storeConfig(prefs, restored, updatedBackup))
             }
-            return restored
+            return result
         }
 
         private fun storeConfig(prefs: SharedPreferences, toml: String, backup: String): Boolean {

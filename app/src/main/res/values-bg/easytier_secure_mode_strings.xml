@@ -15,4 +15,6 @@
     <string name="easytier_secure_mode_qr_failed">QR кодът не можа да бъде създаден. Вместо това копирайте публичния ключ.</string>
     <string name="easytier_secure_mode_peer_public_keys">Публични ключове на участниците</string>
     <string name="easytier_secure_mode_save_failed">Идентичността за защитен режим не можа да бъде запазена. Опитайте отново, преди да споделите ключа.</string>
+    <string name="easytier_secure_mode_invalid_key">Локалният частен ключ е невалиден. Възстановете го или изключете защитения режим.</string>
+    <string name="easytier_secure_mode_verify_pins">Повторен адрес %1$s. Проверете ключовете и потвърдете. Празните полета премахват проверката.</string>
 </resources>

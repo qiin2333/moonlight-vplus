@@ -15,4 +15,6 @@
     <string name="easytier_secure_mode_qr_failed">Δεν ήταν δυνατή η δημιουργία του κωδικού QR. Αντέγραψε το δημόσιο κλειδί.</string>
     <string name="easytier_secure_mode_peer_public_keys">Δημόσια κλειδιά peer</string>
     <string name="easytier_secure_mode_save_failed">Δεν ήταν δυνατή η αποθήκευση της ταυτότητας ασφαλούς λειτουργίας. Δοκίμασε ξανά πριν κοινοποιήσεις το κλειδί.</string>
+    <string name="easytier_secure_mode_invalid_key">Το τοπικό ιδιωτικό κλειδί δεν είναι έγκυρο. Επανέφερέ το ή απενεργοποίησε την ασφαλή λειτουργία.</string>
+    <string name="easytier_secure_mode_verify_pins">Διπλή διεύθυνση %1$s. Έλεγξε και επιβεβαίωσε τα κλειδιά. Τα κενά πεδία καταργούν την επαλήθευση.</string>
 </resources>

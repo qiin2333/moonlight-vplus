@@ -15,4 +15,6 @@
     <string name="easytier_secure_mode_qr_failed">Не вдалося створити QR-код. Натомість скопіюйте відкритий ключ.</string>
     <string name="easytier_secure_mode_peer_public_keys">Відкриті ключі вузлів</string>
     <string name="easytier_secure_mode_save_failed">Не вдалося зберегти ідентифікатор безпечного режиму. Спробуйте ще раз, перш ніж передавати ключ.</string>
+    <string name="easytier_secure_mode_invalid_key">Локальний закритий ключ недійсний. Відновіть його або вимкніть безпечний режим.</string>
+    <string name="easytier_secure_mode_verify_pins">Адреса %1$s повторюється. Перевірте й підтвердьте ключі. Порожні поля вимикають перевірку.</string>
 </resources>

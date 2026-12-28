@@ -15,4 +15,6 @@
     <string name="easytier_secure_mode_qr_failed">Impossible de créer le code QR. Copiez plutôt la clé publique.</string>
     <string name="easytier_secure_mode_peer_public_keys">Clés publiques des pairs</string>
     <string name="easytier_secure_mode_save_failed">Impossible d’enregistrer l’identité du mode sécurisé. Réessayez avant de partager la clé.</string>
+    <string name="easytier_secure_mode_invalid_key">La clé privée locale est invalide. Restaurez-la ou désactivez le mode sécurisé.</string>
+    <string name="easytier_secure_mode_verify_pins">Adresse répétée %1$s. Vérifiez les clés et confirmez. Les champs vides désactivent la vérification.</string>
 </resources>
