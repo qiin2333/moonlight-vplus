@@ -12,5 +12,5 @@ internal object WaveformHapticsDevices {
         UsbWaveformBackends.hasEligibleController(
             context.getSystemService(Context.USB_SERVICE) as? UsbManager, allowExperimental) ||
             (allowExperimental && directBluetooth && AndroidBluetoothHidHostTransport.isAvailable(context) &&
-                DirectDualSenseBluetoothOutput.hasWaveformCandidate())
+                DirectDualSenseBluetoothOutput.hasWaveformCandidate(context))
 }
