@@ -65,6 +65,10 @@ object ServerHelper {
         val direct = if (LanDirectRuntime.isFeatureEnabled())
             LanDirectRuntime.activeAddress(computer)?.takeIf { it == selected } else null
         return Intent(parent, Game::class.java).apply {
+            if (com.limelight.BuildConfig.XR_PREVIEW || (com.limelight.BuildConfig.XR_BUILD &&
+                parent.packageManager.hasSystemFeature("android.hardware.vr.headtracking"))) {
+                setClassName(parent, "com.limelight.SpatialGame")
+            }
             putExtra(Game.EXTRA_HOST, selected.address)
             putExtra(Game.EXTRA_PORT, selected.port)
             putExtra(Game.EXTRA_HTTPS_PORT, direct?.let { it.port + LanDirectConfig.HTTPS_OFFSET } ?: computer.httpsPort)

@@ -209,6 +209,13 @@ class MediaCodecDecoderRenderer(
     private var initialHeight = 0
     private var videoFormat = 0
     private var renderTarget: SurfaceHolder? = null
+    @Volatile private var spatialTarget: Surface? = null
+
+    // Set once before connection.start(). Codec recovery must reuse the same consumer.
+    internal fun setSpatialTarget(surface: Surface) {
+        check(renderTarget == null && spatialTarget == null)
+        spatialTarget = surface
+    }
     private val pyrowaveDecoder = PyrowaveDecoderSession(
         gpuNative = FramegenPyrowaveNativeApi,
         onFatalFailure = { reason -> failPyrowaveSession(reason) },
@@ -527,6 +534,7 @@ class MediaCodecDecoderRenderer(
     }
 
     override fun setRenderTarget(renderTarget: SurfaceHolder?) {
+        spatialTarget = null
         this.renderTarget = renderTarget
         pyrowaveDecoder.setSurface(renderTarget?.surface)
     }
@@ -1145,7 +1153,7 @@ class MediaCodecDecoderRenderer(
         // stream stop). Fail with the exception type every configureAndStartDecoder caller
         // already treats as an invalid surface instead of crashing on a null dereference.
         fun directOutputSurface(): Surface =
-            renderTarget?.surface
+            spatialTarget ?: renderTarget?.surface
                 ?: throw IllegalArgumentException("Render target was released before decoder configuration")
         val outSurface = if (framegenOutputSwitchPending) {
             LimeLog.info(

@@ -166,7 +166,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 
-class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
+open class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     OnGenericMotionListener, OnTouchListener, NvConnectionListener, EvdevListener,
     OnSystemUiVisibilityChangeListener, GameGestures, GameMenuAxisSourceLifecycle,
     StreamView.InputCallbacks,
@@ -303,6 +303,23 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private var pipOverlayRestoreGeneration = 0L
     private var autoEnterPip = false
     private var surfaceCreated = false
+
+    // The optional spatial Activity owns its decoder Surface independently of the window.
+    protected open val spatialOutput: Boolean get() = false
+    protected open fun configureSpatialStream() = Unit
+    protected open fun prepareSpatialOutput() = Unit
+    protected open fun onSpatialDecoderStopped() = Unit
+
+    protected fun attachSpatialOutput(surface: Surface): Boolean {
+        check(spatialOutput)
+        if (destroying || isFinishing || !surface.isValid || !streamSession.canStartConnection) return false
+        val renderer = decoderRenderer ?: return false
+        if (conn == null) return false
+        renderer.setSpatialTarget(surface)
+        startOrResumeOutput()
+        return true
+    }
+
     var analyticsManager: AnalyticsManager? = null
     var streamStartTime: Long = 0
     var accumulatedStreamTime: Long = 0
@@ -546,7 +563,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
         targetDisplayResolver = TargetDisplayResolver(this)
         val initialTargetDisplay = targetDisplayResolver.resolve(
-            PreferenceConfiguration.isExternalDisplayEnabled(this)
+            !spatialOutput && PreferenceConfiguration.isExternalDisplayEnabled(this)
         )
         prefConfig = PreferenceConfiguration.readPreferences(this, initialTargetDisplay)
         val committedDisplaySettings = if (displaySettingsCommitted) DisplayReconnectSettings.capture(prefConfig) else null
@@ -578,6 +595,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         // Launch overrides are still useful for other per-app settings. Display
         // choices saved during this session must win when its Activity reconnects.
         committedDisplaySettings?.applyTo(prefConfig)
+        if (spatialOutput) configureSpatialStream()
         NativeTouchContext.INTIAL_ZONE_PIXELS = prefConfig.longPressflatRegionPixels.toFloat()
         NativeTouchContext.ENABLE_ENHANCED_TOUCH = prefConfig.enableEnhancedTouch
         NativeTouchContext.ENHANCED_TOUCH_ON_RIGHT = if (prefConfig.enhancedTouchOnWhichSide) -1 else 1
@@ -811,7 +829,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             return
         }
 
-        streamView.holder.addCallback(this)
+        if (!spatialOutput) streamView.holder.addCallback(this)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             window.attributes.layoutInDisplayCutoutMode =
@@ -825,6 +843,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
         connectionCallbackHandler = ConnectionCallbackHandler(this)
         bindExternalDisplay()
+        if (spatialOutput) prepareSpatialOutput()
     }
 
     private fun getOrCreateKeyboardUIController(): KeyboardUIController? {
@@ -881,7 +900,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         view.setOnKeyListener(this)
         view.setInputCallbacks(this)
         view.rootView.findViewById<View>(R.id.backgroundTouchView)?.setOnTouchListener(this)
-        view.holder.addCallback(this)
+        if (!spatialOutput) view.holder.addCallback(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             view.setOnCapturedPointerListener { _, event ->
                 usbForwarding?.consumes(event.device) == true ||
@@ -1056,15 +1075,15 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     /** Whether the resume-stream preference is enabled. */
     private val isResumeStreamEnabled: Boolean
-        get() = PreferenceManager.getDefaultSharedPreferences(this)
+        get() = !spatialOutput && PreferenceManager.getDefaultSharedPreferences(this)
             .getBoolean("checkbox_resume_stream", false)
 
     private fun shouldUseFramegen(prefs: SharedPreferences = defaultPreferences()): Boolean =
-        prefConfig.videoFormat != PreferenceConfiguration.FormatOption.FORCE_PYROWAVE &&
+        !spatialOutput && prefConfig.videoFormat != PreferenceConfiguration.FormatOption.FORCE_PYROWAVE &&
             FramegenRuntimePlanner.shouldUse(prefs, prefConfig.width, prefConfig.height, prefConfig.fps)
 
     private fun framegenPresentationFps(prefs: SharedPreferences = defaultPreferences()): Int =
-        FramegenRuntimePlanner.presentationFps(prefs, prefConfig.fps)
+        if (spatialOutput) prefConfig.fps else FramegenRuntimePlanner.presentationFps(prefs, prefConfig.fps)
 
     private fun defaultPreferences(): SharedPreferences =
         PreferenceManager.getDefaultSharedPreferences(this)
@@ -1283,7 +1302,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         // extension is available; no dynamic format is reduced to its static
         // base layer.
         val pyrowaveSelected = forcePyrowave
-        val framegenRequestedByPreference = FramegenRuntimePlanner.shouldUse(
+        val framegenRequestedByPreference = !spatialOutput && FramegenRuntimePlanner.shouldUse(
             defaultPreferences(),
             prefConfig.width,
             prefConfig.height,
@@ -2527,7 +2546,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     /** The draft is already saved, so either path can recover the exact requested settings. */
     internal fun applyDisplaySettings(previous: DisplayReconnectSettings) {
-        if (isApplyingDisplaySettings || destroying || isFinishing) return
+        if (spatialOutput || isApplyingDisplaySettings || destroying || isFinishing) return
         val connection = conn
         val renderer = decoderRenderer
         val requested = DisplayReconnectSettings.capture(prefConfig)
@@ -3164,7 +3183,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                 } else {
                     prefConfig
                 }
-                appSettingsManager?.saveAppLastSettings(uuid, app, settingsForApp)
+                if (!spatialOutput) appSettingsManager?.saveAppLastSettings(uuid, app, settingsForApp)
             }
 
             // Restore host-composited cursor mode before native control-stream teardown.
@@ -3180,6 +3199,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                 try {
                     connection.stop()
                 } finally {
+                    if (spatialOutput) onSpatialDecoderStopped()
                     directUse?.close()
                 }
             }.start()
@@ -3688,6 +3708,10 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             configureFramegenOutputSurface(holder.surface)
         }
 
+        startOrResumeOutput()
+    }
+
+    private fun startOrResumeOutput() {
         if (streamSession.markConnectionAttempted()) {
             UiHelper.notifyStreamConnecting(this)
 

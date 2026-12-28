@@ -1,0 +1,31 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-feature android:name="android.hardware.vr.headtracking" android:version="1" android:required="true" />
+    <uses-feature android:name="com.oculus.feature.PASSTHROUGH" android:required="false" />
+    <uses-feature android:name="oculus.software.handtracking" android:required="false" />
+    <uses-feature android:name="pvr.software.handtracking" android:required="false" />
+    <uses-permission android:name="com.oculus.permission.HAND_TRACKING" />
+    <application>
+        <service android:name=".xr.stream.SpatialStreamService" android:exported="false" android:process=":xr_screen" />
+        <meta-data android:name="com.oculus.supportedDevices" android:value="quest3|quest3s" />
+        <meta-data android:name="pvr.app.type" android:value="vr" />
+        <activity android:name=".PcView">
+            <meta-data android:name="pvr.app.type" android:value="2d" />
+        </activity>
+        <activity android:name=".AppView">
+            <meta-data android:name="pvr.app.type" android:value="2d" />
+        </activity>
+        <activity android:name=".Game">
+            <meta-data android:name="pvr.app.type" android:value="2d" />
+        </activity>
+        <activity android:name=".SpatialGame" android:exported="false"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|screenLayout|smallestScreenSize|uiMode|density|navigation"
+            android:theme="@style/StreamTheme" android:launchMode="singleTask"
+            android:screenOrientation="landscape" android:enableOnBackInvokedCallback="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="com.oculus.intent.category.VR" />
+            </intent-filter>
+            <meta-data android:name="pvr.app.type" android:value="vr" />
+        </activity>
+    </application>
+</manifest>

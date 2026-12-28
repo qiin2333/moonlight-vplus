@@ -26,8 +26,11 @@ def githubOAuthClientId = (
 def escapeBuildConfigString = { value ->
     value.replace("\\", "\\\\").replace("\"", "\\\"")
 }
+def xrBuild = providers.gradleProperty("vplusXr").orNull == "true"
+def xrPreview = xrBuild && providers.gradleProperty("vplusXrPreview").orNull == "true"
+if (xrBuild) layout.buildDirectory.set(rootProject.layout.buildDirectory.dir(xrPreview ? "xr-preview-app" : "xr-app"))
 def enableX86TestAbi = (project.findProperty("enableX86TestAbi") ?: "false").toString().toBoolean()
-def audioHapticsAppLabel = "Moonlight V+"
+def audioHapticsAppLabel = xrPreview ? "V+ XR Preview" : xrBuild ? "Moonlight V+ XR" : "Moonlight V+"
 def audioHapticsSdkDir = (
         project.findProperty("audioHapticsSdkDir")
                 ?: localProperties.getProperty("audioHapticsSdkDir")
@@ -93,8 +96,10 @@ android {
     namespace 'com.limelight'
 
     defaultConfig {
-        minSdk 22
+        minSdk (xrBuild ? 29 : 22)
         targetSdk 35
+        buildConfigField "boolean", "XR_BUILD", xrBuild.toString()
+        buildConfigField "boolean", "XR_PREVIEW", xrPreview.toString()
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
         // minSdk 22 ≥ 21：系统原生支持 VectorDrawable，禁用为 API<21 设备生成位图
@@ -127,7 +132,7 @@ android {
             if (enableX86TestAbi) {
                 supportedAbis += 'x86'
             }
-            abiFilters(*supportedAbis)
+            abiFilters(*(xrBuild ? ["arm64-v8a"] : supportedAbis))
         }
     }
 
@@ -145,6 +150,13 @@ android {
         sourceSets.main.assets.srcDir(new File(strictEasyTierStage, "assets"))
     } else {
         sourceSets.main.jniLibs.srcDir("src/legacyEasyTier/jniLibs")
+    }
+
+    if (xrBuild) {
+        androidResources.noCompress += "tflite"
+        sourceSets.main.java.srcDir("src/xr/java")
+        sourceSets.main.res.srcDir("src/xr/res")
+        sourceSets.maybeCreate("nonRootDebug").manifest.srcFile(xrPreview ? "src/xrPreview/AndroidManifest.xml" : "src/xr/AndroidManifest.xml")
     }
 
     productFlavors {
@@ -171,7 +183,7 @@ android {
                 }
             }
 
-            applicationId "com.limelight"
+            applicationId (xrPreview ? "com.limelight.xrpreview" : xrBuild ? "com.limelight.xr" : "com.limelight")
             dimension "root"
             buildConfigField "boolean", "ROOT_BUILD", "false"
         }
@@ -349,7 +361,16 @@ androidComponents.onVariants(androidComponents.selector().all()) { variant ->
             { params -> kotlin.Unit.INSTANCE } as kotlin.jvm.functions.Function1)
 }
 
+if (xrBuild) {
+    androidComponents.beforeVariants(androidComponents.selector().all()) { variant ->
+        variant.enable = variant.name == "nonRootDebug"
+    }
+}
+
 dependencies {
+    if (xrBuild) {
+        implementation project(':xr')
+    }
     implementation project(':pyrowave-runtime')
     implementation project(':usbip-backend')
     // Desugaring 支持，用于在旧版 Android 上使用 Java 8+ API

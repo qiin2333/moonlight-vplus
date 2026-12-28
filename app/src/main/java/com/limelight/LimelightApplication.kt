@@ -28,6 +28,10 @@ class LimelightApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // The auxiliary decoder shares storage with the foreground process. Never start
+        // a second configuration sync or analytics client for this private XR service.
+        if (BuildConfig.XR_BUILD && android.os.Build.VERSION.SDK_INT >= 28 &&
+            Application.getProcessName() == "$packageName:xr_screen") return
         AppTheme.applyStoredAppTheme(this)
         initializeFirebaseSafely()
         CrashReporter.install(this)
