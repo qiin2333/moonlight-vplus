@@ -50,6 +50,7 @@ app/google-services.json
 
 # AI analysis docs & dev notes
 docs/*
+!docs/xr/
 !docs/USER_GUIDE.md
 !docs/USER_GUIDE_EN.md
 !docs/COMPATIBILITY.md

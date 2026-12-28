@@ -1,0 +1,6 @@
+c2.goldfish.h264.decoder Android Emulator OpenGL ES Translator (ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (LLVM 10.0.0) (0x0000C0DE)), SwiftShader driver-5.0.0))
+height=1080 latch_fps=49 gpu_samples=0 gpu_p95_us=-1 queue_to_output_avg_us=46635 notify_avg_us=360
+height=864 latch_fps=62 gpu_samples=0 gpu_p95_us=-1 queue_to_output_avg_us=36830 notify_avg_us=427
+height=864 latch_fps=54 gpu_samples=0 gpu_p95_us=-1 queue_to_output_avg_us=43068 notify_avg_us=370
+height=1080 latch_fps=44 gpu_samples=0 gpu_p95_us=-1 queue_to_output_avg_us=50350 notify_avg_us=666
+PASS 400 frames

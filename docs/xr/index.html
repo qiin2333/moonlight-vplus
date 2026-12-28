@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Moonlight V+ · XR 空间串流</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#050910;color:#f5faff;font:15px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;--a:#88ecff;--s:1;--x:0px;--y:0px;overflow:hidden}
+#space,#stars,main{position:absolute;inset:0;width:100%;height:100%}
+#space{background:radial-gradient(ellipse at 50% 55%,#263858,#0c1425 55%,#030710);overflow:hidden;perspective:700px}
+#floor{position:absolute;inset:78% -100% -70%;transform:rotateX(72deg);transform-origin:50% 0;background:linear-gradient(#7cb6ff24 1px,transparent 1px),linear-gradient(90deg,#7cb6ff21 1px,transparent 1px);background-size:110px 58px;mask-image:linear-gradient(transparent,#000 55%)}
+body.black #space{background:black}body.black #space *{display:none}
+header,footer,nav,.row,button,.line{display:flex;align-items:center;gap:10px}header,footer{position:absolute;left:3%;right:3%;justify-content:space-between;z-index:3}header{top:22px}footer{bottom:18px;color:#adbed4;font-size:13px}
+img{width:38px;border-radius:12px}strong{font-size:19px;letter-spacing:-.4px}b,button{font-weight:550}small,.muted,p{color:#adbed4;font-size:13px;line-height:1.7}em{color:var(--a);font:600 12px monospace;letter-spacing:1px;background:#86dfff18;padding:5px 9px;border-radius:7px}
+button,.glass,nav{color:inherit;border:1px solid #caebff28;background:#142033e8;border-radius:24px;backdrop-filter:blur(26px);box-shadow:0 10px 36px #0003}button{font:inherit;min-height:46px;padding:0 17px;justify-content:center;cursor:pointer;transition:.18s;white-space:nowrap;box-shadow:none}
+button:hover,button:focus-visible,input:focus-visible{outline:2px solid var(--a);outline-offset:2px;background:#28435d}button.active,.primary{background:var(--a);color:#052331;font-weight:600}svg{width:21px;height:21px;flex:none}
+main{display:grid;place-items:center;padding:80px 0 162px;transition:.4s;pointer-events:none}
+#screen{width:min(76vw,calc((100dvh - 254px)*1.7778));position:relative;aspect-ratio:16/9;transform:translate(var(--x),var(--y)) scale(var(--s));transition:transform .28s,width .38s;pointer-events:auto;touch-action:none;cursor:grab}
+#screen:active{cursor:grabbing}canvas{display:block;width:100%;height:100%}#land{border-radius:15px;box-shadow:0 0 0 1px #def8ff77,0 24px 70px #0008,0 0 110px #56cfff36}
+#halo{position:absolute;inset:15% 1% -12%;background:linear-gradient(110deg,#1d9fff,#f5964f 55%,#268fca);filter:blur(65px);opacity:.34;z-index:-1}
+#handle{position:absolute;bottom:-19px;left:42%;width:16%;height:5px;border-radius:10px;background:#d3e8ff80}
+nav{position:absolute;bottom:61px;left:50%;transform:translateX(-50%);padding:9px;gap:4px;border-radius:32px;background:#101c30e8;z-index:4}
+nav button{background:none;border-color:transparent;backdrop-filter:none;min-height:58px;border-radius:23px;gap:9px}
+.div{height:28px;width:1px;background:#ffffff26;margin:0 5px}
+#panel{display:none;position:absolute;right:3%;top:calc(50% - 40px);transform:translateY(-50%);width:335px;padding:22px;max-height:calc(100dvh - 242px);overflow:auto;z-index:5;background:#101c30f7}
+.open #panel{display:block}.open main{padding-right:390px}.open #screen{width:min(calc(88vw - 390px),calc((100dvh - 260px)*1.7778))}
+h2{font-size:21px;margin:0}h3{font-size:15px;margin:20px 0 10px}.line{justify-content:space-between}.line+.line{margin-top:15px}
+.close{padding:0;width:40px;min-height:40px}#panel .row{gap:6px;margin:10px 0}#panel .row button{flex:1;padding:0 9px;border-radius:14px}#panel>button{width:100%;margin-top:12px}
+input{width:100%;accent-color:var(--a);height:30px}output{color:var(--a);font-variant-numeric:tabular-nums}
+#status{font-size:14px;font-variant-numeric:tabular-nums}i{width:8px;height:8px;background:#6ff7ba;border-radius:50%;box-shadow:0 0 10px #6ff7ba}
+#toast{position:absolute;bottom:155px;left:50%;transform:translateX(-50%);padding:13px 22px;z-index:6;pointer-events:none;white-space:nowrap}
+[hidden],.focus header,.focus footer,.focus nav,.focus #handle,.focus #panel,.library nav,.library main,.library #status,.library footer{display:none!important}
+.focus main{padding:0}.focus #screen{width:min(90vw,150dvh);cursor:pointer}
+#home{position:absolute;inset:0;display:grid;place-items:center;padding:84px 16px 25px;overflow:auto}
+#card{width:min(810px,95vw);overflow:hidden}#banner{height:min(34vh,300px);background-size:cover;background-position:center}
+#info{padding:26px}h1{margin:8px 0;font-size:30px}#info button{margin-top:14px}#info .primary{flex:1}
+kbd{border:1px solid #ffffff36;border-radius:6px;padding:3px 7px;font:12px inherit}
+@media(max-width:960px),(max-height:620px){
+header{top:12px}footer{bottom:9px;justify-content:center}.extra,nav .div,#status span{display:none}
+nav{bottom:39px;padding:5px;gap:0}nav button{flex-direction:column;padding:5px;width:15vw;max-width:86px;font-size:12px;gap:4px}
+.open main,main{padding:80px 0 125px}.open #screen,#screen{width:min(92vw,calc((100dvh - 215px)*1.7778))}
+#panel{top:auto;bottom:116px;transform:none;max-height:calc(100dvh - 190px);width:min(94%,350px)}
+#toast{bottom:120px;font-size:13px}strong{font-size:16px}#status{padding:0 10px;font-size:12px}
+}
+@media(max-height:500px){footer,header{display:none}nav{bottom:6px}main,.open main{padding:10px 0 96px}#screen,.open #screen{width:min(85vw,calc((100dvh - 115px)*1.7778))}#panel{bottom:82px;max-height:calc(100dvh - 90px)}#home{padding:8px}#banner{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+#back,.flat header,.flat nav,.flat footer,.flat #handle,.flat #halo,.flat #space{display:none}
+.flat #back{display:flex;position:absolute;z-index:7;top:12px;left:12px}
+.flat main{padding:0;background:#000}.flat #screen{width:min(100vw,177.77dvh);transform:none;pointer-events:none}.flat #land{border-radius:0}
+@media(max-width:480px){#info{padding:16px}#info button{padding:0 10px;font-size:14px}}
+</style>
+<div id="space"><canvas id="stars"></canvas><div id="floor"></div></div>
+<header><div class="row"><img src="../../app/src/main/res/drawable/vplus.webp" alt=""><strong>Moonlight V+</strong><em>XR</em><small class="extra">交互原型</small></div><button id="status" data-tab="stats"><i></i><span>ORION-PC　 ·　</span>60 FPS　12 ms <small>模拟</small></button></header>
+<button id="back" onclick="home()">普通串流预览　·　返回游戏库</button><main><div id="screen"><div id="halo"></div><canvas id="land" width="1920" height="1080" aria-label="模拟串流，暮星山谷"></canvas><div id="handle"></div></div></main>
+<nav aria-label="空间工具栏"></nav>
+<aside id="panel" class="glass"></aside>
+<footer><span class="extra">ORION-PC　 /　 暮星远征</span><span>拖动画面移动　 <kbd>R</kbd> 回正　 <kbd>Esc</kbd> 收起 / 唤出</span><span class="extra" id="mode"></span></footer>
+<div id="toast" class="glass" role="status" hidden></div>
+<div id="home" hidden><section class="glass" id="card"><div id="banner"></div><div id="info">
+<div class="row"><i></i> ORION-PC　<small>游戏库 / 启动预览</small></div><h1>暮星远征</h1>
+<p id="check"></p><div class="row"><button id="device"></button><button class="primary" id="launch"></button></div>
+<p>模拟设备检测和启动。普通模式沿用 V+ 现有串流界面。</p></div></section></div>
+<script>
+const $=s=>document.querySelector(s), body=document.body, screenEl=$('#screen'), panel=$('#panel')
+let seed=76
+function rand(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
+const c=$('#land').getContext('2d'),sky=$('#stars').getContext('2d')
+function dot(ctx,x,y,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
+function field(){sky.canvas.width=innerWidth;sky.canvas.height=innerHeight
+for(let i=0;i<innerWidth*.6;i++)dot(sky,rand()*innerWidth,rand()*innerHeight,rand()**4*1.35+.22,'rgba(181,220,255,'+rand()*.57+')')}
+field();onresize=field
+function grad(g,...colors){colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g}
+function rect(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
+function line(x,y,a,b,col,w=1){c.beginPath();c.moveTo(x,y);c.lineTo(a,b);c.strokeStyle=col;c.lineWidth=w;c.stroke()}
+function glow(x,y,r,color){rect(x-r,y-r,2*r,2*r,grad(c.createRadialGradient(x,y,0,x,y,r),color,'transparent'))}
+rect(0,0,1920,800,grad(c.createLinearGradient(0,0,0,750),'#081c38','#285378','#84b1be','#ffd095','#ff843a'))
+for(let i=0;i<2100;i++)dot(c,rand()*1920,rand()*460,rand()*1.65,'rgba(255,255,255,'+rand()*.7+')')
+glow(1160,585,620,'#ff9d43')
+c.save();c.translate(730,337);c.rotate(-.32)
+function rings(a,b){for(let j=0;j<340;j++){let r=370+rand()*240;c.beginPath();c.ellipse(0,0,r,r*.115,0,a,b);c.strokeStyle='rgba(255,224,187,'+(r>532?.06:r>492?.002:rand()*.19)+')';c.lineWidth=rand()*2;c.stroke()}}
+rings(Math.PI,Math.PI*2)
+dot(c,0,0,276,grad(c.createRadialGradient(-95,-127,12,-70,-65,366),'#0a223f','#153452','#375975','#999698','#ffcf94'))
+c.save();c.clip();for(let j=0;j<1200;j++)rect(-300,rand()*560-280,600,rand()*4,'#fff4e604');c.restore()
+rings(0,Math.PI);c.restore()
+for(let j=0;j<600;j++){let x=rand()*1920,y=330+rand()*300+30*Math.sin(x/170);rect(x,y,rand()*260,rand()*3,'#ffe7c31a')}
+glow(1150,618,325,'#fff899');dot(c,1150,618,72,'#fffddd')
+function ridge(base,amp,color,edge,trees){
+let points=[0,0];for(let n=0;n<11;n++){let out=[];for(let j=1;j<points.length;j++)out.push(points[j-1],(points[j-1]+points[j])/2+(rand()-.5)*amp);out.push(0);points=out;amp*=.57}
+for(let x=0;x<1920;x++){let t=Math.abs(x-1130)/1050,y=base+(points[x]-t*edge)*(.13+t)
+rect(x,y,1,1100,color)
+if(trees&&rand()<.32){let h=rand()**3*trees*t;for(let a=0;a<h;a+=2){let w=a*(.03+rand()*.14);rect(x-w,y-h+a,w*2+1,4,color)}}
+else if(!trees&&x<1090&&points[x+1]>points[x])line(x,y,x-50*rand(),y+rand()*100,'#ffdeaa22',2)
+}}
+ridge(728,650,'#aa7970',255);ridge(739,530,'#605777',335);ridge(750,315,'#24425b',320,65);ridge(760,240,'#102d45',215,95)
+for(let y=760;y<1080;y++){let d=y-760;c.drawImage(c.canvas,0,Math.max(0,756-d*1.37-rand()*14),1920,1,rand()*d*.12-d*.06,y,1920,1);rect(0,y,1920,1,'rgba(4,25,49,'+(.22+d/530)+')')
+for(let k=0;k<12;k++)rect(1150+(rand()-.5)*(d+55),y,rand()*45,1,'#ffd89c66')}
+ridge(1130,280,'#071728',330,148)
+for(let x of [372,397,414]){let h=x===397?394:280;rect(x,930-h,5,h,'#081628');line(x,930-h,402,912,'#081628',6);glow(x,930-h,23,'#ff4d19');dot(c,x,930-h,4,'#fff6b1')}
+for(let k=0;k<360;k++)dot(c,rand()*1920,870+rand()*220,rand()*2,'#feac5870')
+let pixels=c.getImageData(0,0,1920,1080);for(let j=0;j<pixels.data.length;j+=4){let n=rand()*12-6;for(let k=0;k<3;k++)pixels.data[j+k]+=n}c.putImageData(pixels,0,0)
+c.fillStyle='white';c.font='600 26px sans-serif';c.fillText('01    /    暮 星 山 谷',74,98)
+c.font='21px monospace';c.fillText('REACH THE RELAY',75,140);rect(75,163,220,3,'#ffffff66');rect(75,163,98,3,'#8ffaff')
+c.strokeStyle='#fff';c.lineWidth=3;c.strokeRect(0,0,0,0);c.save();c.translate(397,470);c.rotate(.785);c.strokeRect(-12,-12,24,24);c.restore();c.fillText('425 m',365,431)
+for(let j=0;j<12;j++)rect(76+j*22,992,18,10,j<9?'#aaffed':'#ffffff55')
+$('#banner').style.backgroundImage='url('+c.canvas.toDataURL('image/jpeg',.88)+')'
+const icons={
+display:'M2 4h20v14H2z M8 21h8 M12 18v3',
+env:'M2 19l7-12 6 9 3-5 5 8z M16 5a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
+depth:'M12 2l10 5v10l-10 5-10-5V7z M2 7l10 5 10-5 M12 12v10',
+input:'M7 6h10q3 0 4 5l1 6q0 5-6-1H8q-6 6-6 1l1-6q1-5 4-5z M6 11h4 M8 9v4 M16 12h.4 M18 10h.4',
+reset:'M12 1v6m0 10v6M1 12h6m10 0h6M3 12a9 9 0 1 0 18 0 9 9 0 1 0-18 0',
+hide:'M8 3v5H3m13-5v5h5M8 21v-5H3m13 5v-5h5',
+exit:'M10 3H3v18h7m-2-9h14m-5-5 5 5-5 5',x:'M6 6l12 12M18 6 6 18'}
+const icon=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[k]+'"/></svg>'
+const tabs={display:'屏幕',env:'环境',depth:'立体',input:'输入',reset:'回正',hide:'收起',exit:'退出'}
+$('nav').innerHTML=Object.entries(tabs).map(([k,v])=>(k==='reset'?'<div class="div"></div>':'')+'<button data-tab="'+k+'">'+icon(k)+v+'</button>').join('')
+let tab='',timer,drag,device=0,ready=true,settings={size:100,distance:2,env:0,depth:0,input:0,light:35,level:25,x:0,y:0}
+const s=settings,devices=['Quest 3','Pico 4 Ultra','普通手机','运行时异常']
+function toast(msg){clearTimeout(timer);$('#toast').textContent=msg;$('#toast').hidden=false;timer=setTimeout(()=>$('#toast').hidden=true,2100)}
+function apply(){
+body.classList.toggle('black',!!s.env)
+$('#halo').style.opacity=s.light/100
+body.style.setProperty('--s',Math.min(1.28,Math.max(.55,s.size/100*2/s.distance)))
+for(let k of ['x','y'])body.style.setProperty('--'+k,s[k]+'px')
+$('#mode').textContent=(s.depth?'模拟立体 · '+s.level+'%':'2D 大屏')+'　/　'+(s.input?'手柄':'指针')+'模式'
+}
+function range(k,label,min,max,step,unit){return '<h3 class="line"><label for="'+k+'">'+label+'</label><output>'+s[k]+unit+'</output></h3><input type="range" id="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+s[k]+'" data-unit="'+unit+'">'}
+function choose(k,...names){return '<div class="row">'+names.map((v,i)=>'<button data-key="'+k+'" data-v="'+i+'" aria-pressed="'+(s[k]===i)+'" class="'+(s[k]===i?'active':'')+'">'+v+'</button>').join('')+'</div>'}
+const btn=(k,v,cls='')=>'<button class="'+cls+'" data-tab="'+k+'">'+v+'</button>'
+function show(k=''){
+tab=k;body.classList.toggle('open',!!tab)
+document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab))
+panel.innerHTML=''
+if(!tab)return
+let content={
+display:range('size','屏幕宽度',65,135,5,'%')+range('distance','距离',1.5,3,.1,' m')+'<p>拖动画面调整位置。预览缩放限制在 55% 至 128%。</p>'+btn('default','恢复默认布局'),
+env:choose('env','星空','纯黑')+range('light','屏幕背光',0,100,5,'%')+'<p>纯黑可隐藏星空和地面参考线。背光只影响屏幕周围。</p>',
+depth:'<p>实验功能 · 单目视频估算深度，快速转身时边缘可能拖影。网页仅演示设置状态。</p>'+choose('depth','2D 大屏','实时转 3D')+(s.depth?range('level','立体强度',5,50,5,'%')+btn('drop','模拟性能不足'):'<p>关闭时停止深度推理，保留空间屏幕。</p>'),
+input:choose('input','射线指针','游戏手柄')+'<p>'+(s.input?'双控制器映射为一只手柄。按住左菜单键和左握把返回指针。':'扳机左键，握把右键。指向工具栏时，点击仅在本地生效。')+'</p><h3>实体手柄</h3><p>长按 Start 打开 V+ 轮盘，选择空间菜单。打开菜单不会暂停主机游戏。</p>'+btn('lost','模拟追踪丢失'),
+stats:'<p>'+devices[device]+' · 模拟数据</p>'+[['视频流','1920 × 1080'],['接收帧率','60 FPS'],['显示刷新率','120 Hz'],['网络往返','12 ms'],['解码耗时','4.1 ms'],['深度更新',s.depth?'20 次 / 秒':'已关闭']].map(a=>'<div class="line"><small>'+a[0]+'</small><b>'+a[1]+'</b></div>').join('')+btn('failure','模拟 XR 会话中断'),
+exit:'<p>断开本机串流并返回游戏库。主机上的游戏会继续运行。</p>'+btn('home','断开并返回游戏库','primary')+btn('close','取消'),
+resume:'<p>已释放按键并暂停输入。恢复追踪后，请松开扳机和摇杆，再继续。</p>'+btn('continue','已回中，恢复输入','primary')+btn('exit','断开并返回游戏库')
+}
+panel.innerHTML='<div class="line"><h2>'+({stats:'串流状态',resume:'追踪已丢失',exit:'退出空间串流？'}[k]||tabs[k])+'</h2>'+(k==='resume'?'':'<button class="close" aria-label="关闭" data-tab="close">'+icon('x')+'</button>')+'</div>'+content[k]
+panel.scrollTop=0
+}
+function check(){
+ready=device<2
+$('#check').textContent=ready?'OpenXR 可用 · 1080p / 60 FPS · 2D 空间大屏':device===2?'未检测到头显，已切换至普通串流。':'XR 会话不可用，可切换普通串流或切换模拟设备重试。'
+$('#device').textContent=devices[device]+' ⇄'
+$('#launch').textContent=ready?'进入空间串流':'普通串流预览'
+}
+function home(){show();body.className='library';$('#home').hidden=false;check()}
+$('#device').onclick=()=>{device=(device+1)%4;check()}
+$('#launch').onclick=()=>{if(!ready){body.className='flat';$('#home').hidden=true;return}
+$('#home').hidden=true;body.className='';s.depth=s.input=s.x=s.y=0;apply();toast('已连接 · 拖动屏幕调整位置')}
+function action(k){
+if(tab==='resume'&&!['continue','exit'].includes(k))return toast('请先恢复输入')
+switch(k){
+case 'default':s.size=100;s.distance=2;show('display');s.x=s.y=0;break
+case 'reset':s.x=s.y=0;toast('屏幕已回正');break
+case 'hide':show();body.classList.toggle('focus');break
+case 'close':show();break
+case 'home':home();return
+case 'failure':device=3;home();return
+case 'drop':s.depth=0;show('depth');toast('性能不足 · 已恢复 2D');break
+case 'lost':show('resume');break
+case 'continue':show('input');toast('输入已恢复');break
+case 'exit':if(tab==='resume'){home();return}
+default:show(tab===k?'':k)
+}apply()}
+document.addEventListener('click',e=>{
+let b=e.target.closest('button');if(!b)return
+let d=b.dataset
+if(d.tab)action(d.tab)
+if(d.key){s[d.key]=+d.v;apply();show(tab);panel.querySelector('[data-v="'+d.v+'"]').focus();if(d.key==='input')toast('已释放旧模式按键')}
+})
+panel.oninput=e=>{let t=e.target;s[t.id]=+t.value;t.previousElementSibling.lastElementChild.textContent=t.value+t.dataset.unit;apply()}
+screenEl.onpointerdown=e=>{if(tab==='resume')return;screenEl.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY,s.x,s.y];screenEl.style.transition='none'}
+screenEl.onpointermove=e=>{if(!drag)return;for(let i=0;i<2;i++){let lim=i?innerHeight*.15:innerWidth*.19;s[i?'y':'x']=Math.max(-lim,Math.min(lim,drag[i+2]+(i?e.clientY:e.clientX)-drag[i]))}apply()}
+screenEl.onpointercancel=()=>{drag=null;screenEl.style.transition=''}
+screenEl.onpointerup=e=>{if(drag&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<5){if(body.classList.contains('focus'))action('hide');else if(tab)action('close')}drag=null;screenEl.style.transition=''}
+onkeydown=e=>{if(body.classList.contains('flat')){if(e.key==='Escape')home();return}if(body.classList.contains('library')||e.repeat)return
+if(e.key==='Escape')action(tab?'close':'hide')
+if(e.key.toLowerCase()==='r')action('reset')}
+apply()
+</script></html>
