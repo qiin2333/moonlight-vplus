@@ -19,6 +19,7 @@ import com.limelight.nvstream.http.NvApp
 import com.limelight.nvstream.http.NvHTTP
 import com.limelight.nvstream.http.PairingManager
 import com.limelight.nvstream.wol.WakeOnLanSender
+import com.limelight.nvstream.wol.WolMacStore
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.ui.AdapterRecyclerBridge
 import com.limelight.utils.CacheHelper
@@ -182,7 +183,8 @@ class AppSelectionActivity : ThemedActivity() {
 
                         if (comp.state == ComputerDetails.State.OFFLINE) {
                             try {
-                                WakeOnLanSender.sendWolPacket(comp)
+                                val mac = WolMacStore.resolve(this@AppSelectionActivity, comp) ?: return@withContext
+                                WakeOnLanSender.sendWolPacket(comp, mac)
                                 binder.invalidateStateForComputer(pcUuid!!)
                             } catch (e: IOException) {
                                 LimeLog.warning("Failed to send WoL packet:$e")
