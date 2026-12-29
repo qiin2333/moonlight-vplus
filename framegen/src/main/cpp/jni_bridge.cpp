@@ -100,7 +100,7 @@ extern "C" JNIEXPORT jlong JNICALL
 Java_com_limelight_framegen_FramegenInterceptor_nativeOnFrameAvailable(
         JNIEnv *env, jclass /* clazz */,
         jobject jHwBuffer, jint width, jint height, jint format,
-        jlong timestampNs, jfloat observedInputFps) {
+        jlong timestampNs, jfloat observedInputFps, jlong sourceIntervalNs) {
     if (jHwBuffer == nullptr) {
         LOGW("nativeOnFrameAvailable: null HardwareBuffer");
         return 0;
@@ -119,7 +119,8 @@ Java_com_limelight_framegen_FramegenInterceptor_nativeOnFrameAvailable(
     (void)FramegenPipeline::probeImportDecoderAhb(
         ahb,
         static_cast<int64_t>(timestampNs),
-        static_cast<float>(observedInputFps));
+        static_cast<float>(observedInputFps),
+        static_cast<int64_t>(sourceIntervalNs));
 
     if (n == 1 || (n % 300) == 0) {
         AHardwareBuffer_Desc desc{};

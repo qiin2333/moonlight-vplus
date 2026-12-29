@@ -174,7 +174,7 @@ class FramegenInterceptor {
             if (!isAvailable()) return
             try {
                 nativeSetTuningConfig(
-                    internalWidth.coerceIn(0, 1920),
+                    internalWidth.coerceIn(0, 3840),
                     if (presentMode == 1) 1 else 0,
                     slowLsfgThresholdMs.coerceIn(0, 100),
                     presentQueueMax.coerceIn(1, 12),
@@ -307,7 +307,8 @@ class FramegenInterceptor {
             height: Int,
             format: Int,
             timestampNs: Long,
-            observedInputFps: Float
+            observedInputFps: Float,
+            sourceIntervalNs: Long
         ): Long
 
         @JvmStatic

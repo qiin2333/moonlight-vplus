@@ -2,6 +2,7 @@
 
 #include <android/data_space.h>
 #include <android/log.h>
+#include <sys/system_properties.h>
 #include <volk.h>
 #include <vulkan/vulkan_core.h>
 
@@ -20,6 +21,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <chrono>
 #include <condition_variable>
 #include <cstdlib>
@@ -128,6 +130,12 @@ struct VulkanContext {
     bool computeFullSubgroupsEnabled{false};
     bool maintenance4Supported{false};
     bool maintenance4Enabled{false};
+    bool surfaceExtensionsEnabled{false};
+    bool swapchainExtensionEnabled{false};
+    bool colorSpaceExtensionEnabled{false};
+    bool displayTimingEnabled{false};
+    bool timestampQueriesSupported{false};
+    float timestampPeriodNs{0.0F};
 
     ~VulkanContext() {
         if (device != VK_NULL_HANDLE) {
@@ -233,7 +241,22 @@ struct ContextResources {
     VkFence zerofgFence{VK_NULL_HANDLE};
     bool zerofgOutputInitialized{false};
     uint32_t zerofgFrameContextIndex{0};
-    static constexpr uint32_t kZeroFgFrameContextCount = 5;
+    // ZeroFG hard-caps create_info.frame_context_count at 8 (zerofg.cc:25);
+    // 8 slots still satisfies >= maxInFlight(6) + 2 for MAILBOX minImageCount+6.
+    static constexpr uint32_t kZeroFgFrameContextCount = 8;
+    static_assert(kZeroFgFrameContextCount <= 8, "ZeroFG requires frame_context_count <= 8");
+    struct GpuSubmitSlot {
+        VkCommandBuffer cmd{VK_NULL_HANDLE};
+        VkFence inFlightFence{VK_NULL_HANDLE};
+        VkSemaphore acquireSem{VK_NULL_HANDLE};
+        bool submitted{false};
+        bool queryPending{false};
+        bool isInterp{false};
+    };
+    GpuSubmitSlot submitSlots[kZeroFgFrameContextCount]{};
+    uint32_t submitSlotIndex{0};
+    VkQueryPool gpuQueryPool{VK_NULL_HANDLE};
+    double lastGpuInterpMs{-1.0};
     VkCommandBuffer dispatchCmd{VK_NULL_HANDLE};
     VkFence dispatchFence{VK_NULL_HANDLE};
     std::vector<DecoderAhbImport> decoderImports;
@@ -262,6 +285,23 @@ struct ContextResources {
         }
         if (zerofgFence != VK_NULL_HANDLE) {
             vkDestroyFence(ownerDevice, zerofgFence, nullptr);
+        }
+        if (gpuQueryPool != VK_NULL_HANDLE) {
+            vkDestroyQueryPool(ownerDevice, gpuQueryPool, nullptr);
+        }
+        for (auto& slot : submitSlots) {
+            if (slot.inFlightFence != VK_NULL_HANDLE) {
+                vkDestroyFence(ownerDevice, slot.inFlightFence, nullptr);
+                slot.inFlightFence = VK_NULL_HANDLE;
+            }
+            if (slot.acquireSem != VK_NULL_HANDLE) {
+                vkDestroySemaphore(ownerDevice, slot.acquireSem, nullptr);
+                slot.acquireSem = VK_NULL_HANDLE;
+            }
+            if (slot.cmd != VK_NULL_HANDLE && ownerCmdPool != VK_NULL_HANDLE) {
+                vkFreeCommandBuffers(ownerDevice, ownerCmdPool, 1, &slot.cmd);
+                slot.cmd = VK_NULL_HANDLE;
+            }
         }
         if (zerofgCmd != VK_NULL_HANDLE && ownerCmdPool != VK_NULL_HANDLE) {
             vkFreeCommandBuffers(ownerDevice, ownerCmdPool, 1, &zerofgCmd);
@@ -389,6 +429,7 @@ std::atomic<bool> g_hdrEnabled{false};
 std::atomic<int32_t> g_hdrMode{kHdrModeSdr};
 std::atomic<bool> g_hdrFullRange{false};
 std::mutex g_contextMutex;
+std::mutex g_vkQueueMutex; // Leaf lock: serializes vkQueueSubmit and vkQueuePresentKHR on g_vk->queue.
 std::unique_ptr<VulkanContext> g_vk;
 std::unique_ptr<ContextResources> g_context;
 
@@ -402,6 +443,61 @@ int32_t g_outputWindowConfiguredDataspace = 0;
 int32_t g_outputWindowHintedFps = 0;
 bool g_outputWindowBuffersRequested = false;
 std::atomic<uint64_t> g_presentCount{0};
+
+struct SwapchainState {
+    uint64_t epoch{0};
+    ANativeWindow* window{nullptr};
+    VkSurfaceKHR surface{VK_NULL_HANDLE};
+    VkSwapchainKHR swapchain{VK_NULL_HANDLE};
+    VkFormat format{VK_FORMAT_UNDEFINED};
+    VkColorSpaceKHR colorSpace{VK_COLOR_SPACE_SRGB_NONLINEAR_KHR};
+    VkExtent2D extent{};
+    uint32_t windowWidth{0};
+    uint32_t windowHeight{0};
+    VkSurfaceTransformFlagBitsKHR preTransform{VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR};
+    VkSurfaceTransformFlagBitsKHR currentTransform{VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR};
+    bool suboptimalFromPreTransform{false};
+    VkCompositeAlphaFlagBitsKHR compositeAlpha{VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR};
+    VkPresentModeKHR presentMode{VK_PRESENT_MODE_FIFO_KHR};
+    bool supportsStorage{false};
+    bool supportsTransferDst{false};
+    bool needsRecreate{false};
+    bool failedForWindow{false};
+    uint32_t minImageCount{0};
+    std::vector<VkImage> images;
+    std::vector<VkImageView> views;
+    std::vector<VkSemaphore> renderDoneSems;
+    VkDescriptorPool rcasDsPool{VK_NULL_HANDLE};
+    std::vector<VkDescriptorSet> rcasDsSets;
+    std::chrono::steady_clock::time_point lastRecreateAttempt{};
+};
+
+SwapchainState g_swapchain;
+std::atomic<uint64_t> g_activeSwapchainEpoch{0};
+std::atomic<bool> g_swapchainNeedsRecreate{false};
+std::atomic<bool> g_swapchainIgnoreSuboptimal{false};
+std::atomic<uint64_t> g_swapchainAcquireTimeouts{0};
+std::atomic<uint64_t> g_tuningEpoch{0};
+std::atomic<uint64_t> g_appliedTuningEpoch{0};
+std::atomic<uint32_t> g_swapchainMaxInFlight{2};
+std::atomic<int64_t> g_lastDispatchAcqWaitMs{0};
+std::atomic<int64_t> g_lastAcquireUs{0};
+std::atomic<int64_t> g_lastSubmitUs{0};
+std::atomic<int64_t> g_lastPresentUs{0};
+
+struct VkPresentToken {
+    VkQueue queue{VK_NULL_HANDLE};
+    VkSwapchainKHR swapchain{VK_NULL_HANDLE};
+    uint64_t epoch{0};
+    uint32_t imageIndex{0};
+    VkSemaphore waitSem{VK_NULL_HANDLE};
+    VkPresentModeKHR presentMode{VK_PRESENT_MODE_FIFO_KHR};
+    uint64_t sourceFrame{0};
+    uint32_t sourceOrder{0};
+    std::chrono::nanoseconds pacedInterval{0};
+    std::string tag;
+    std::chrono::steady_clock::time_point enqueuedAt{};
+};
 
 struct PresentFrame {
     ANativeWindow* window{nullptr};
@@ -432,7 +528,10 @@ struct LastPresentedFrame {
 
 std::mutex g_presentMutex;
 std::condition_variable g_presentCv;
+std::condition_variable g_presentSlotCv;
 std::deque<PresentFrame> g_presentQueue;
+std::deque<VkPresentToken> g_vkPresentQueue;
+uint32_t g_inFlightAcquired{0};
 std::thread g_presentThread;
 bool g_presentStop = false;
 uint64_t g_presentEnqueued = 0;
@@ -608,23 +707,57 @@ std::chrono::nanoseconds computeZeroPacerSlotInterval(int32_t totalFramesInBatch
     return std::chrono::nanoseconds(std::clamp(rawSlotNs, minSlotNs, maxSlotNs));
 }
 
-void recordPresentedFrame(const PresentFrame& frame, int64_t totalMs) {
+void recordPresentedStats(const std::string& tag, int64_t totalMs) {
     g_statsLastBlitMs.store(static_cast<int32_t>(std::clamp<int64_t>(totalMs, 0, 60'000)),
                             std::memory_order_release);
-    if (frame.tag.rfind("interp", 0) == 0) {
+    if (tag.rfind("interp", 0) == 0) {
         g_statsInterpolatedFrames.fetch_add(1, std::memory_order_relaxed);
-    } else if (frame.tag == "real-bypass") {
+    } else if (tag == "real-bypass") {
         g_statsBypassFrames.fetch_add(1, std::memory_order_relaxed);
-    } else if (frame.tag == "real-fallback") {
+    } else if (tag == "real-fallback") {
         g_statsFallbackFrames.fetch_add(1, std::memory_order_relaxed);
-    } else if (frame.tag == "real") {
+    } else if (tag == "real") {
         g_statsRealOnlyFrames.fetch_add(1, std::memory_order_relaxed);
         g_statsRealFrames.fetch_add(1, std::memory_order_relaxed);
-    } else if (frame.tag == "real-pair") {
+    } else if (tag == "real-pair") {
         g_statsRealFrames.fetch_add(1, std::memory_order_relaxed);
     } else {
         g_statsRealFrames.fetch_add(1, std::memory_order_relaxed);
     }
+}
+
+void recordPresentedFrame(const PresentFrame& frame, int64_t totalMs) {
+    recordPresentedStats(frame.tag, totalMs);
+}
+
+const char* presentModeName(VkPresentModeKHR mode) {
+    switch (mode) {
+        case VK_PRESENT_MODE_IMMEDIATE_KHR: return "IMMEDIATE";
+        case VK_PRESENT_MODE_MAILBOX_KHR: return "MAILBOX";
+        case VK_PRESENT_MODE_FIFO_KHR: return "FIFO";
+        case VK_PRESENT_MODE_FIFO_RELAXED_KHR: return "FIFO_RELAXED";
+        case VK_PRESENT_MODE_SHARED_DEMAND_REFRESH_KHR: return "SHARED_DEMAND";
+        case VK_PRESENT_MODE_SHARED_CONTINUOUS_REFRESH_KHR: return "SHARED_CONTINUOUS";
+        default: return "UNKNOWN";
+    }
+}
+
+bool hasInstanceExtension(const char* extName) {
+    uint32_t extCount = 0;
+    if (vkEnumerateInstanceExtensionProperties(nullptr, &extCount, nullptr) != VK_SUCCESS) {
+        return false;
+    }
+    std::vector<VkExtensionProperties> exts(extCount);
+    if (extCount > 0 &&
+        vkEnumerateInstanceExtensionProperties(nullptr, &extCount, exts.data()) != VK_SUCCESS) {
+        return false;
+    }
+    for (const auto& ext : exts) {
+        if (std::strcmp(ext.extensionName, extName) == 0) {
+            return true;
+        }
+    }
+    return false;
 }
 
 void resetStats() {
@@ -655,21 +788,21 @@ void applyOutputWindowHintsLocked(bool requestBuffers) {
     const int32_t targetFps = g_outputFrameRate.load(std::memory_order_acquire);
     if (targetFps > 0 && targetFps != g_outputWindowHintedFps &&
         setFrameRateWithChangeStrategy != nullptr) {
-        constexpr int8_t kFrameRateCompatibilityDefault = 0;
+        constexpr int8_t kFrameRateCompatibilityFixedSource = 1;
         constexpr int8_t kChangeFrameRateAlways = 1;
         const int32_t rc = setFrameRateWithChangeStrategy(
             g_outputWindow,
             static_cast<float>(targetFps),
-            kFrameRateCompatibilityDefault,
+            kFrameRateCompatibilityFixedSource,
             kChangeFrameRateAlways);
-        LOGI("stage3.3c: native window frame-rate hint fps=%d rc=%d",
+        LOGI("stage3.3c: native window frame-rate hint fps=%d compat=FIXED_SOURCE rc=%d",
              targetFps, rc);
         if (rc == 0) {
             g_outputWindowHintedFps = targetFps;
         }
     }
 
-    if (!requestBuffers || g_outputWindowBuffersRequested) {
+    if (!requestBuffers || g_outputWindowBuffersRequested || g_swapchain.swapchain != VK_NULL_HANDLE) {
         return;
     }
     using TryAllocateBuffersFn = void (*)(ANativeWindow*);
@@ -821,15 +954,21 @@ uint64_t clearPresenterQueue(const char* reason) {
     uint64_t cleared = 0;
     {
         std::lock_guard<std::mutex> lock(g_presentMutex);
-        cleared = static_cast<uint64_t>(g_presentQueue.size());
+        cleared = static_cast<uint64_t>(g_presentQueue.size() + g_vkPresentQueue.size());
         for (auto& frame : g_presentQueue) {
             releasePresentFrame(frame);
         }
         g_presentQueue.clear();
+        // Do not drop already-acquired VkPresentTokens here on cadence breaks —
+        // skipping vkQueuePresentKHR would leave their swapchain images leased.
+        // Only stopPresenterThread() discards them during full swapchain teardown.
+        const uint64_t cpuCleared = cleared - static_cast<uint64_t>(g_vkPresentQueue.size());
+        cleared = cpuCleared;
         releaseLastPresentedFrameLocked();
         g_presentDropped += cleared;
         g_statsPresenterDrops.fetch_add(cleared, std::memory_order_relaxed);
-        g_statsQueueDepth.store(0, std::memory_order_release);
+        g_statsQueueDepth.store(static_cast<int32_t>(g_vkPresentQueue.size()),
+                                std::memory_order_release);
     }
     if (cleared > 0) {
         LOGW("stage3.3c: presenter queue clear reason=%s cleared=%llu",
@@ -959,24 +1098,119 @@ void presentFrameToWindow(PresentFrame frame, int64_t desiredTimestampNs) {
     }
 }
 
+void presentVkToken(VkPresentToken token, int64_t desiredTimestampNs, size_t remainingQueue) {
+    auto releaseInFlightSlot = []() {
+        {
+            std::lock_guard<std::mutex> lock(g_presentMutex);
+            if (g_inFlightAcquired > 0) {
+                g_inFlightAcquired -= 1;
+            }
+        }
+        g_presentSlotCv.notify_one();
+    };
+
+    if (token.swapchain == VK_NULL_HANDLE || token.queue == VK_NULL_HANDLE) {
+        releaseInFlightSlot();
+        return;
+    }
+    if (token.epoch != g_activeSwapchainEpoch.load(std::memory_order_acquire)) {
+        releaseInFlightSlot();
+        return;
+    }
+
+    const auto presentStart = std::chrono::steady_clock::now();
+    VkPresentInfoKHR presentInfo{
+        .sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
+        .pNext = nullptr,
+        .waitSemaphoreCount = token.waitSem != VK_NULL_HANDLE ? 1U : 0U,
+        .pWaitSemaphores = token.waitSem != VK_NULL_HANDLE ? &token.waitSem : nullptr,
+        .swapchainCount = 1,
+        .pSwapchains = &token.swapchain,
+        .pImageIndices = &token.imageIndex,
+        .pResults = nullptr,
+    };
+
+    VkResult res = VK_ERROR_SURFACE_LOST_KHR;
+    {
+        std::lock_guard<std::mutex> qLock(g_vkQueueMutex);
+        if (token.epoch != g_activeSwapchainEpoch.load(std::memory_order_acquire)) {
+            releaseInFlightSlot();
+            return;
+        }
+        res = vkQueuePresentKHR(token.queue, &presentInfo);
+    }
+    releaseInFlightSlot();
+    const auto presentEnd = std::chrono::steady_clock::now();
+    const int64_t presentUs = std::chrono::duration_cast<std::chrono::microseconds>(
+        presentEnd - presentStart).count();
+    const int64_t totalMs = elapsedMs(token.enqueuedAt, presentEnd);
+    g_lastPresentUs.store(presentUs, std::memory_order_release);
+
+    if (res == VK_ERROR_OUT_OF_DATE_KHR) {
+        g_swapchainNeedsRecreate.store(true, std::memory_order_release);
+        LOGW("stage3.3c: vkQueuePresentKHR OUT_OF_DATE epoch=%llu tag=%s",
+             static_cast<unsigned long long>(token.epoch), token.tag.c_str());
+    } else if (res == VK_SUBOPTIMAL_KHR) {
+        if (!g_swapchainIgnoreSuboptimal.load(std::memory_order_acquire)) {
+            g_swapchainNeedsRecreate.store(true, std::memory_order_release);
+        }
+    } else if (res != VK_SUCCESS) {
+        LOGE("stage3.3c: vkQueuePresentKHR failed res=%d epoch=%llu tag=%s",
+             static_cast<int>(res),
+             static_cast<unsigned long long>(token.epoch),
+             token.tag.c_str());
+        g_swapchainNeedsRecreate.store(true, std::memory_order_release);
+    }
+
+    if (res == VK_SUCCESS || res == VK_SUBOPTIMAL_KHR) {
+        recordPresentedStats(token.tag, totalMs);
+    }
+
+    const uint64_t presentCount = g_presentCount.fetch_add(1, std::memory_order_relaxed) + 1;
+    const bool logSample = (presentCount == 1 || (presentCount % 120) == 0);
+    const int64_t activeMult = std::max<int64_t>(
+        1, static_cast<int64_t>(g_activeMultiplier.load(std::memory_order_acquire)));
+    const int64_t expectedBatchSpanMs =
+        (token.pacedInterval.count() * activeMult) / 1'000'000LL;
+    const int64_t slowPresentThresholdMs = std::max<int64_t>(24, expectedBatchSpanMs + 12);
+    if (logSample || totalMs >= slowPresentThresholdMs || presentUs >= 8000) {
+        LOGI("stage3.3c: vk-present timing tag=%s count=%llu src=%llu/%u mode=%s "
+             "tsNs=%lld total=%lldms present=%lldus q=%zu rc=%d",
+             token.tag.c_str(),
+             static_cast<unsigned long long>(presentCount),
+             static_cast<unsigned long long>(token.sourceFrame),
+             token.sourceOrder,
+             presentModeName(token.presentMode),
+             static_cast<long long>(desiredTimestampNs),
+             static_cast<long long>(totalMs),
+             static_cast<long long>(presentUs),
+             remainingQueue,
+             static_cast<int>(res));
+    }
+}
+
 void presenterLoop() {
     std::chrono::steady_clock::time_point nextPresentAt{};
     for (;;) {
         PresentFrame frame;
+        VkPresentToken vkToken{};
+        bool hasVkToken = false;
         size_t remainingQueue = 0;
         {
             std::unique_lock<std::mutex> lock(g_presentMutex);
-            while (g_presentQueue.empty() && !g_presentStop && frame.window == nullptr) {
+            while (g_presentQueue.empty() && g_vkPresentQueue.empty() &&
+                   !g_presentStop && frame.window == nullptr) {
                 const int32_t targetFps = g_outputFrameRate.load(std::memory_order_acquire);
                 const auto interval = presenterIntervalForTarget(targetFps);
                 const bool useZeroFg =
                     g_backend.load(std::memory_order_acquire) == static_cast<int32_t>(Backend::kZeroFg);
-                if (useZeroFg || interval <= std::chrono::nanoseconds::zero()) {
+                const bool vkActive = g_activeSwapchainEpoch.load(std::memory_order_acquire) != 0;
+                if (useZeroFg || vkActive || interval <= std::chrono::nanoseconds::zero()) {
                     if (interval <= std::chrono::nanoseconds::zero()) {
                         nextPresentAt = {};
                     }
                     g_presentCv.wait(lock, [] {
-                        return g_presentStop || !g_presentQueue.empty();
+                        return g_presentStop || !g_presentQueue.empty() || !g_vkPresentQueue.empty();
                     });
                     continue;
                 }
@@ -990,17 +1224,14 @@ void presenterLoop() {
                         break;
                     }
                     g_presentCv.wait_for(lock, std::chrono::milliseconds(1), [] {
-                        return g_presentStop || !g_presentQueue.empty();
+                        return g_presentStop || !g_presentQueue.empty() || !g_vkPresentQueue.empty();
                     });
                     continue;
                 }
                 g_presentCv.wait_until(lock, nextPresentAt, [] {
-                    return g_presentStop || !g_presentQueue.empty();
+                    return g_presentStop || !g_presentQueue.empty() || !g_vkPresentQueue.empty();
                 });
-                if (!g_presentQueue.empty()) {
-                    break;
-                }
-                if (g_presentStop) {
+                if (!g_presentQueue.empty() || !g_vkPresentQueue.empty() || g_presentStop) {
                     break;
                 }
                 if (std::chrono::steady_clock::now() >= nextPresentAt &&
@@ -1011,10 +1242,18 @@ void presenterLoop() {
                     nextPresentAt = std::chrono::steady_clock::now();
                 }
             }
-            if (g_presentStop && g_presentQueue.empty() && frame.window == nullptr) {
+            if (g_presentStop && g_presentQueue.empty() && g_vkPresentQueue.empty() &&
+                frame.window == nullptr) {
                 break;
             }
-            if (frame.window == nullptr) {
+            if (!g_vkPresentQueue.empty()) {
+                vkToken = std::move(g_vkPresentQueue.front());
+                g_vkPresentQueue.pop_front();
+                hasVkToken = true;
+                remainingQueue = g_vkPresentQueue.size() + g_presentQueue.size();
+                g_statsQueueDepth.store(static_cast<int32_t>(remainingQueue),
+                                        std::memory_order_release);
+            } else if (frame.window == nullptr && !g_presentQueue.empty()) {
                 frame = std::move(g_presentQueue.front());
                 g_presentQueue.pop_front();
                 remainingQueue = g_presentQueue.size();
@@ -1024,22 +1263,39 @@ void presenterLoop() {
         }
         const int32_t targetFps = g_outputFrameRate.load(std::memory_order_acquire);
         const bool pacerOn = g_zeroPacerEnabled.load(std::memory_order_acquire);
+        const auto tokenInterval = hasVkToken ? vkToken.pacedInterval : frame.pacedInterval;
         std::chrono::nanoseconds interval = std::chrono::nanoseconds::zero();
         if (pacerOn) {
-            interval = frame.pacedInterval > std::chrono::nanoseconds::zero()
-                ? frame.pacedInterval
+            interval = tokenInterval > std::chrono::nanoseconds::zero()
+                ? tokenInterval
                 : presenterIntervalForTarget(targetFps);
             const size_t activeMult = static_cast<size_t>(
                 std::max(1, g_activeMultiplier.load(std::memory_order_acquire)));
-            if (interval > std::chrono::nanoseconds::zero() && remainingQueue > activeMult + 1U) {
-                // Mild catch-up pull-in so latency never piles up when frames burst.
-                interval = std::chrono::nanoseconds((interval.count() * 85) / 100);
+            const size_t maxInFlight = static_cast<size_t>(
+                std::max<uint32_t>(2U, g_swapchainMaxInFlight.load(std::memory_order_acquire)));
+            // Use queued count BEFORE pop_front() so 4x (where remainingQueue <= maxInFlight - 1)
+            // never suffers from an off-by-1 unreachable threshold.
+            const size_t queuedBeforePop = remainingQueue + 1U;
+            if (interval > std::chrono::nanoseconds::zero()) {
+                if (queuedBeforePop >= maxInFlight || queuedBeforePop >= activeMult + 2U) {
+                    // Strong catch-up when queue approaches swapchain headroom so ZeroPacer
+                    // converges back to q=0..1 instead of locking into acquire backpressure.
+                    interval = std::chrono::nanoseconds((interval.count() * 75) / 100);
+                } else if (queuedBeforePop >= activeMult + 1U) {
+                    // Mild catch-up only when a next batch overlaps into the queue;
+                    // a normal single batch (queuedBeforePop == activeMult) runs unperturbed.
+                    interval = std::chrono::nanoseconds((interval.count() * 88) / 100);
+                }
             }
         }
         const int64_t desiredTsNs = pacerOn
             ? pacePresenterFrame(nextPresentAt, interval)
             : (nextPresentAt = {}, 0);
-        presentFrameToWindow(std::move(frame), desiredTsNs);
+        if (hasVkToken) {
+            presentVkToken(std::move(vkToken), desiredTsNs, remainingQueue);
+        } else {
+            presentFrameToWindow(std::move(frame), desiredTsNs);
+        }
     }
 }
 
@@ -1061,11 +1317,14 @@ void stopPresenterThread() {
             releasePresentFrame(frame);
         }
         g_presentQueue.clear();
+        g_vkPresentQueue.clear();
+        g_inFlightAcquired = 0;
         releaseLastPresentedFrameLocked();
         g_statsQueueDepth.store(0, std::memory_order_release);
         presenter = std::move(g_presentThread);
     }
     g_presentCv.notify_all();
+    g_presentSlotCv.notify_all();
     if (presenter.joinable()) {
         presenter.join();
         LOGI("stage3.3c: presenter thread stopped");
@@ -1095,18 +1354,24 @@ VkExtent2D chooseFramegenExtent(uint32_t streamWidth,
         decoderHeight != 0 ? decoderHeight : streamHeight,
     };
 
-    const int32_t targetFps = g_outputFrameRate.load(std::memory_order_acquire);
-    if (targetFps < 100 || streamWidth == 0 || streamHeight == 0) {
+    if (streamWidth == 0 || streamHeight == 0) {
         return extent;
     }
 
-    // 60->120 is currently bound by LSFG shader cost, not by our YUV dispatch.
-    // Keep decode/presentation full-size, but feed LSFG a configurable internal
-    // surface. The final real/interpolated frames are written back at stream size.
+    // Apply configured internal framegen width across all target frame rates
+    // (60 / 90 / 120 / 144fps) so 2x/3x/4x quality presets take effect uniformly.
+    // Upper cap raised to 3840 so native 1440p / 2656p / 4K ZeroFG can run at 100%
+    // and skip FSR1 (fg == present).
     constexpr uint32_t kExtentAlignment = 2;
     const int32_t configured = g_internalFramegenWidth.load(std::memory_order_acquire);
+    if (configured <= 0) {
+        return VkExtent2D{streamWidth, streamHeight};
+    }
     const uint32_t configuredWidth = static_cast<uint32_t>(
-        std::clamp(configured > 0 ? configured : 864, 320, 1920));
+        std::clamp(configured, 320, 3840));
+    if (configuredWidth >= streamWidth) {
+        return VkExtent2D{streamWidth, streamHeight};
+    }
     const uint32_t internalWidth = alignDown(configuredWidth, kExtentAlignment);
     if (internalWidth >= kExtentAlignment &&
         streamWidth > internalWidth) {
@@ -1470,6 +1735,18 @@ std::unique_ptr<VulkanContext> buildVulkanContext() {
         .engineVersion = 1,
         .apiVersion = requestedApiVersion,
     };
+    std::vector<const char*> instanceExts;
+    if (hasInstanceExtension(VK_KHR_SURFACE_EXTENSION_NAME) &&
+        hasInstanceExtension(VK_KHR_ANDROID_SURFACE_EXTENSION_NAME)) {
+        instanceExts.push_back(VK_KHR_SURFACE_EXTENSION_NAME);
+        instanceExts.push_back(VK_KHR_ANDROID_SURFACE_EXTENSION_NAME);
+        ctx->surfaceExtensionsEnabled = true;
+        if (hasInstanceExtension(VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME)) {
+            instanceExts.push_back(VK_EXT_SWAPCHAIN_COLOR_SPACE_EXTENSION_NAME);
+            ctx->colorSpaceExtensionEnabled = true;
+        }
+    }
+
     const VkInstanceCreateInfo instanceCi{
         .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
         .pNext = nullptr,
@@ -1477,8 +1754,8 @@ std::unique_ptr<VulkanContext> buildVulkanContext() {
         .pApplicationInfo = &appInfo,
         .enabledLayerCount = 0,
         .ppEnabledLayerNames = nullptr,
-        .enabledExtensionCount = 0,
-        .ppEnabledExtensionNames = nullptr,
+        .enabledExtensionCount = static_cast<uint32_t>(instanceExts.size()),
+        .ppEnabledExtensionNames = instanceExts.empty() ? nullptr : instanceExts.data(),
     };
     if (vkCreateInstance(&instanceCi, nullptr, &ctx->instance) != VK_SUCCESS) {
         throw std::runtime_error("vkCreateInstance (long-lived) failed");
@@ -1643,6 +1920,18 @@ std::unique_ptr<VulkanContext> buildVulkanContext() {
     ctx->subgroupProps = subgroupProps;
     ctx->subgroupSizeControlProps = subgroupSizeCtrlProps;
 
+    std::vector<const char*> enabledDeviceExts(
+        std::begin(kRequiredExts), std::end(kRequiredExts));
+    if (ctx->surfaceExtensionsEnabled &&
+        hasDeviceExtension(ctx->physicalDevice, VK_KHR_SWAPCHAIN_EXTENSION_NAME)) {
+        enabledDeviceExts.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
+        ctx->swapchainExtensionEnabled = true;
+    }
+    if (hasDeviceExtension(ctx->physicalDevice, VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME)) {
+        enabledDeviceExts.push_back(VK_GOOGLE_DISPLAY_TIMING_EXTENSION_NAME);
+        ctx->displayTimingEnabled = true;
+    }
+
     const VkDeviceCreateInfo deviceCi{
         .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
         .pNext = pNextTail,
@@ -1651,8 +1940,8 @@ std::unique_ptr<VulkanContext> buildVulkanContext() {
         .pQueueCreateInfos = &queueCi,
         .enabledLayerCount = 0,
         .ppEnabledLayerNames = nullptr,
-        .enabledExtensionCount = static_cast<uint32_t>(std::size(kRequiredExts)),
-        .ppEnabledExtensionNames = kRequiredExts,
+        .enabledExtensionCount = static_cast<uint32_t>(enabledDeviceExts.size()),
+        .ppEnabledExtensionNames = enabledDeviceExts.data(),
         .pEnabledFeatures = &enabledCoreFeatures,
     };
     if (vkCreateDevice(ctx->physicalDevice, &deviceCi, nullptr, &ctx->device) != VK_SUCCESS) {
@@ -1676,8 +1965,13 @@ std::unique_ptr<VulkanContext> buildVulkanContext() {
 
     VkPhysicalDeviceProperties props{};
     vkGetPhysicalDeviceProperties(ctx->physicalDevice, &props);
+    if (qfProps[ctx->queueFamilyIndex].timestampValidBits > 0 &&
+        props.limits.timestampPeriod > 0.0F) {
+        ctx->timestampQueriesSupported = true;
+        ctx->timestampPeriodNs = props.limits.timestampPeriod;
+    }
     LOGI("stage3.3a: long-lived VkDevice ready gpu=\"%s\" qf=%u driver=0x%x apiVer=%u.%u.%u effVer=%u.%u.%u "
-         "sync2=%d extFmt=%d fp16=%d subgroup=%u(ops=0x%x)",
+         "sync2=%d extFmt=%d fp16=%d subgroup=%u(ops=0x%x) surfaceExt=%d swapchainExt=%d colorSpaceExt=%d displayTiming=%d tsQuery=%d",
          props.deviceName, ctx->queueFamilyIndex, props.driverVersion,
          VK_VERSION_MAJOR(props.apiVersion),
          VK_VERSION_MINOR(props.apiVersion),
@@ -1689,7 +1983,12 @@ std::unique_ptr<VulkanContext> buildVulkanContext() {
          static_cast<int>(ctx->shaderStorageImageExtendedFormatsEnabled),
          static_cast<int>(ctx->shaderFloat16Enabled),
          ctx->subgroupProps.subgroupSize,
-         ctx->subgroupProps.supportedOperations);
+         ctx->subgroupProps.supportedOperations,
+         static_cast<int>(ctx->surfaceExtensionsEnabled),
+         static_cast<int>(ctx->swapchainExtensionEnabled),
+         static_cast<int>(ctx->colorSpaceExtensionEnabled),
+         static_cast<int>(ctx->displayTimingEnabled),
+         static_cast<int>(ctx->timestampQueriesSupported));
 
     return ctx;
 }
@@ -1786,6 +2085,8 @@ std::unique_ptr<zerofg::Interpolator> createZeroFgInterpolator(
 
 } // namespace
 
+void destroySwapchainResourcesLocked(VkDevice device);
+
 bool ensureVulkanAhbReady(AHardwareBuffer* ahb, int width, int height, int format) {
     if (ahb == nullptr) {
         return false;
@@ -1817,7 +2118,9 @@ bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int heigh
     }
 
     const ContextBootState state = g_contextBootState.load(std::memory_order_acquire);
-    if (state == ContextBootState::kReady) {
+    const uint64_t currentTuningEpoch = g_tuningEpoch.load(std::memory_order_acquire);
+    if (state == ContextBootState::kReady &&
+        currentTuningEpoch == g_appliedTuningEpoch.load(std::memory_order_acquire)) {
         return true;
     }
     if (state == ContextBootState::kFailed) {
@@ -1826,27 +2129,66 @@ bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int heigh
 
     std::lock_guard<std::mutex> lock(g_contextMutex);
     const ContextBootState stateAfterLock = g_contextBootState.load(std::memory_order_acquire);
-    if (stateAfterLock == ContextBootState::kReady) {
-        return true;
-    }
+    const uint64_t tuningEpochLocked = g_tuningEpoch.load(std::memory_order_acquire);
     if (stateAfterLock == ContextBootState::kFailed) {
         return false;
     }
 
+    AHardwareBuffer_Desc decoderDesc{};
+    AHardwareBuffer_describe(decoderAhb, &decoderDesc);
+    const uint32_t streamWidth = width > 0
+        ? static_cast<uint32_t>(width)
+        : decoderDesc.width;
+    const uint32_t streamHeight = height > 0
+        ? static_cast<uint32_t>(height)
+        : decoderDesc.height;
+    const VkExtent2D desiredFgExtent = chooseFramegenExtent(
+        streamWidth,
+        streamHeight,
+        decoderDesc.width,
+        decoderDesc.height);
+
+    if (stateAfterLock == ContextBootState::kReady) {
+        if (g_context != nullptr &&
+            g_context->width == desiredFgExtent.width &&
+            g_context->height == desiredFgExtent.height &&
+            g_context->presentWidth == streamWidth &&
+            g_context->presentHeight == streamHeight) {
+            g_appliedTuningEpoch.store(tuningEpochLocked, std::memory_order_release);
+            return true;
+        }
+        LOGI("stage3.2 hot-rebuild: fgExtent %ux%u -> %ux%u present=%ux%u -> %ux%u "
+             "internalWidth=%d targetFps=%d",
+             g_context != nullptr ? g_context->width : 0U,
+             g_context != nullptr ? g_context->height : 0U,
+             desiredFgExtent.width, desiredFgExtent.height,
+             g_context != nullptr ? g_context->presentWidth : 0U,
+             g_context != nullptr ? g_context->presentHeight : 0U,
+             streamWidth, streamHeight,
+             g_internalFramegenWidth.load(std::memory_order_acquire),
+             g_outputFrameRate.load(std::memory_order_acquire));
+
+        g_activeSwapchainEpoch.store(0, std::memory_order_release);
+        stopPresenterThread();
+        const bool hadLsfg = g_context != nullptr && !g_context->usingZeroFg;
+        if (g_vk != nullptr && g_vk->device != VK_NULL_HANDLE) {
+            std::lock_guard<std::mutex> qLock(g_vkQueueMutex);
+            vkDeviceWaitIdle(g_vk->device);
+            destroySwapchainResourcesLocked(g_vk->device);
+        } else {
+            destroySwapchainResourcesLocked(VK_NULL_HANDLE);
+        }
+        if (hadLsfg) {
+            LSFG_3_1::finalize();
+        }
+        g_context.reset();
+        g_adaptive.realIntervalEmaNs = 0.0;
+        g_adaptive.lastArrivalSteady = {};
+        g_contextBootState.store(ContextBootState::kUninitialized, std::memory_order_release);
+    }
+
     try {
-        AHardwareBuffer_Desc decoderDesc{};
-        AHardwareBuffer_describe(decoderAhb, &decoderDesc);
-        const uint32_t streamWidth = width > 0
-            ? static_cast<uint32_t>(width)
-            : decoderDesc.width;
-        const uint32_t streamHeight = height > 0
-            ? static_cast<uint32_t>(height)
-            : decoderDesc.height;
-        const VkExtent2D fgExtent = chooseFramegenExtent(
-            streamWidth,
-            streamHeight,
-            decoderDesc.width,
-            decoderDesc.height);
+        const VkExtent2D fgExtent = desiredFgExtent;
         const uint32_t ctxWidth = fgExtent.width;
         const uint32_t ctxHeight = fgExtent.height;
         const auto bootStart = std::chrono::steady_clock::now();
@@ -2159,6 +2501,7 @@ bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int heigh
              g_context->contextId,
              g_context->outputs.size());
 
+        g_appliedTuningEpoch.store(tuningEpochLocked, std::memory_order_release);
         g_contextBootState.store(ContextBootState::kReady, std::memory_order_release);
         return true;
     } catch (const std::exception& e) {
@@ -2245,9 +2588,578 @@ StatsSnapshot getStatsSnapshot() {
     return snapshot;
 }
 
+void destroySwapchainResourcesLocked(VkDevice device) {
+    if (device != VK_NULL_HANDLE) {
+        if (g_swapchain.rcasDsPool != VK_NULL_HANDLE) {
+            vkDestroyDescriptorPool(device, g_swapchain.rcasDsPool, nullptr);
+            g_swapchain.rcasDsPool = VK_NULL_HANDLE;
+        }
+        g_swapchain.rcasDsSets.clear();
+        for (auto sem : g_swapchain.renderDoneSems) {
+            if (sem != VK_NULL_HANDLE) {
+                vkDestroySemaphore(device, sem, nullptr);
+            }
+        }
+        g_swapchain.renderDoneSems.clear();
+        for (auto view : g_swapchain.views) {
+            if (view != VK_NULL_HANDLE) {
+                vkDestroyImageView(device, view, nullptr);
+            }
+        }
+        g_swapchain.views.clear();
+        if (g_swapchain.swapchain != VK_NULL_HANDLE) {
+            vkDestroySwapchainKHR(device, g_swapchain.swapchain, nullptr);
+            g_swapchain.swapchain = VK_NULL_HANDLE;
+        }
+    }
+    g_swapchain.images.clear();
+    g_swapchain.format = VK_FORMAT_UNDEFINED;
+    g_swapchain.extent = {};
+    g_swapchain.windowWidth = 0;
+    g_swapchain.windowHeight = 0;
+    g_swapchain.supportsStorage = false;
+    g_swapchain.supportsTransferDst = false;
+    g_swapchain.needsRecreate = false;
+}
+
+void destroySwapchainLocked(bool clearFailedFlag) {
+    g_activeSwapchainEpoch.store(0, std::memory_order_release);
+    g_swapchainNeedsRecreate.store(false, std::memory_order_release);
+    {
+        std::lock_guard<std::mutex> pLock(g_presentMutex);
+        g_inFlightAcquired = 0;
+    }
+    g_presentSlotCv.notify_all();
+    if (g_vk != nullptr && g_vk->device != VK_NULL_HANDLE) {
+        std::lock_guard<std::mutex> qLock(g_vkQueueMutex);
+        vkDeviceWaitIdle(g_vk->device);
+        if (g_context != nullptr) {
+            for (auto& slot : g_context->submitSlots) {
+                slot.submitted = false;
+                slot.queryPending = false;
+            }
+        }
+        destroySwapchainResourcesLocked(g_vk->device);
+    } else {
+        destroySwapchainResourcesLocked(VK_NULL_HANDLE);
+    }
+    if (g_vk != nullptr && g_vk->instance != VK_NULL_HANDLE &&
+        g_swapchain.surface != VK_NULL_HANDLE) {
+        vkDestroySurfaceKHR(g_vk->instance, g_swapchain.surface, nullptr);
+    }
+    g_swapchain.surface = VK_NULL_HANDLE;
+    g_swapchain.window = nullptr;
+    if (clearFailedFlag) {
+        g_swapchain.failedForWindow = false;
+    }
+}
+
+void ensureSwapchainRcasDescriptorsLocked() {
+    if (g_vk == nullptr || g_context == nullptr ||
+        g_swapchain.swapchain == VK_NULL_HANDLE ||
+        !g_swapchain.supportsStorage ||
+        g_context->upscaleDsLayout == VK_NULL_HANDLE ||
+        g_context->fsrIntermediateView == VK_NULL_HANDLE ||
+        g_context->rgbaSampler == VK_NULL_HANDLE ||
+        g_swapchain.format != g_context->presentVkFormat ||
+        g_swapchain.extent.width != g_context->presentWidth ||
+        g_swapchain.extent.height != g_context->presentHeight ||
+        g_swapchain.views.empty() ||
+        !g_swapchain.rcasDsSets.empty()) {
+        return;
+    }
+
+    VkDevice device = g_vk->device;
+    const uint32_t count = static_cast<uint32_t>(g_swapchain.views.size());
+    VkDescriptorPoolSize poolSizes[2]{
+        {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, count},
+        {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, count},
+    };
+    VkDescriptorPoolCreateInfo dpCi{
+        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = 0,
+        .maxSets = count,
+        .poolSizeCount = 2,
+        .pPoolSizes = poolSizes,
+    };
+    if (vkCreateDescriptorPool(device, &dpCi, nullptr, &g_swapchain.rcasDsPool) != VK_SUCCESS) {
+        LOGW("stage3.3c: swapchain RCAS descriptor pool failed; falling back to blit");
+        return;
+    }
+    std::vector<VkDescriptorSetLayout> layouts(count, g_context->upscaleDsLayout);
+    g_swapchain.rcasDsSets.resize(count, VK_NULL_HANDLE);
+    VkDescriptorSetAllocateInfo dsAi{
+        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
+        .pNext = nullptr,
+        .descriptorPool = g_swapchain.rcasDsPool,
+        .descriptorSetCount = count,
+        .pSetLayouts = layouts.data(),
+    };
+    if (vkAllocateDescriptorSets(device, &dsAi, g_swapchain.rcasDsSets.data()) != VK_SUCCESS) {
+        LOGW("stage3.3c: swapchain RCAS descriptor alloc failed; falling back to blit");
+        vkDestroyDescriptorPool(device, g_swapchain.rcasDsPool, nullptr);
+        g_swapchain.rcasDsPool = VK_NULL_HANDLE;
+        g_swapchain.rcasDsSets.clear();
+        return;
+    }
+    const VkDescriptorImageInfo srcInfo{
+        g_context->rgbaSampler,
+        g_context->fsrIntermediateView,
+        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+    };
+    for (uint32_t i = 0; i < count; ++i) {
+        const VkDescriptorImageInfo dstInfo{
+            VK_NULL_HANDLE,
+            g_swapchain.views[i],
+            VK_IMAGE_LAYOUT_GENERAL,
+        };
+        VkWriteDescriptorSet writes[2]{};
+        writes[0].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        writes[0].dstSet = g_swapchain.rcasDsSets[i];
+        writes[0].dstBinding = 0;
+        writes[0].descriptorCount = 1;
+        writes[0].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+        writes[0].pImageInfo = &srcInfo;
+        writes[1].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        writes[1].dstSet = g_swapchain.rcasDsSets[i];
+        writes[1].dstBinding = 1;
+        writes[1].descriptorCount = 1;
+        writes[1].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
+        writes[1].pImageInfo = &dstInfo;
+        vkUpdateDescriptorSets(device, 2, writes, 0, nullptr);
+    }
+}
+
+std::string readPresentModePreference() {
+    char propValue[PROP_VALUE_MAX]{};
+    const int len = __system_property_get("debug.moonlight.fg_present_mode", propValue);
+    if (len > 0) {
+        std::string v(propValue, static_cast<size_t>(len));
+        std::transform(v.begin(), v.end(), v.begin(), [](unsigned char c) {
+            return static_cast<char>(std::tolower(c));
+        });
+        return v;
+    }
+    return "auto";
+}
+
+bool ensureSwapchainLocked() {
+    if (g_vk == nullptr || g_context == nullptr || g_outputWindow == nullptr) {
+        return false;
+    }
+    if (!g_vk->surfaceExtensionsEnabled || !g_vk->swapchainExtensionEnabled) {
+        return false;
+    }
+    // Check if swapchain needs teardown/recreate (window pointer change, size change, or OUT_OF_DATE/SUBOPTIMAL).
+    const int32_t curWinW = ANativeWindow_getWidth(g_outputWindow);
+    const int32_t curWinH = ANativeWindow_getHeight(g_outputWindow);
+    const bool windowChanged = (g_swapchain.window != g_outputWindow);
+    const bool sizeChanged = (g_swapchain.swapchain != VK_NULL_HANDLE &&
+                              curWinW > 0 && curWinH > 0 &&
+                              (static_cast<uint32_t>(curWinW) != g_swapchain.windowWidth ||
+                               static_cast<uint32_t>(curWinH) != g_swapchain.windowHeight));
+    const bool flagRecreate = g_swapchainNeedsRecreate.load(std::memory_order_acquire) ||
+                              g_swapchain.needsRecreate;
+
+    if (g_swapchain.swapchain != VK_NULL_HANDLE && !windowChanged && !sizeChanged && !flagRecreate) {
+        ensureSwapchainRcasDescriptorsLocked();
+        return true;
+    }
+    if (g_swapchain.failedForWindow && !windowChanged) {
+        return false;
+    }
+    if (curWinW <= 0 || curWinH <= 0) {
+        return false;
+    }
+    const auto now = std::chrono::steady_clock::now();
+    if (flagRecreate && !isUnsetTimePoint(g_swapchain.lastRecreateAttempt) &&
+        now - g_swapchain.lastRecreateAttempt < std::chrono::milliseconds(150)) {
+        return g_swapchain.swapchain != VK_NULL_HANDLE;
+    }
+
+    // Stop presenter thread FIRST so no in-flight vkQueuePresentKHR touches old swapchain/surface.
+    if (g_swapchain.swapchain != VK_NULL_HANDLE || g_swapchain.surface != VK_NULL_HANDLE) {
+        g_activeSwapchainEpoch.store(0, std::memory_order_release);
+        stopPresenterThread();
+        if (windowChanged) {
+            destroySwapchainLocked(true);
+        } else {
+            g_swapchainNeedsRecreate.store(false, std::memory_order_release);
+            std::lock_guard<std::mutex> qLock(g_vkQueueMutex);
+            vkDeviceWaitIdle(g_vk->device);
+            for (auto& slot : g_context->submitSlots) {
+                slot.submitted = false;
+                slot.queryPending = false;
+            }
+            destroySwapchainResourcesLocked(g_vk->device);
+        }
+    }
+
+    g_swapchain.lastRecreateAttempt = now;
+    g_swapchain.window = g_outputWindow;
+
+    if (g_swapchain.surface == VK_NULL_HANDLE) {
+        VkAndroidSurfaceCreateInfoKHR surfaceCi{
+            .sType = VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR,
+            .pNext = nullptr,
+            .flags = 0,
+            .window = g_outputWindow,
+        };
+        const VkResult sRes = vkCreateAndroidSurfaceKHR(
+            g_vk->instance, &surfaceCi, nullptr, &g_swapchain.surface);
+        if (sRes != VK_SUCCESS) {
+            LOGW("stage3.3c: vkCreateAndroidSurfaceKHR failed res=%d; falling back to ANativeWindow_lock",
+                 static_cast<int>(sRes));
+            g_swapchain.failedForWindow = true;
+            return false;
+        }
+    }
+
+    VkBool32 presentSupported = VK_FALSE;
+    if (vkGetPhysicalDeviceSurfaceSupportKHR(
+            g_vk->physicalDevice, g_vk->queueFamilyIndex, g_swapchain.surface, &presentSupported) != VK_SUCCESS ||
+        presentSupported != VK_TRUE) {
+        LOGW("stage3.3c: queue family %u lacks surface present support; falling back",
+             g_vk->queueFamilyIndex);
+        destroySwapchainLocked(false);
+        g_swapchain.failedForWindow = true;
+        return false;
+    }
+
+    // Enumerate formats.
+    uint32_t fmtCount = 0;
+    if (vkGetPhysicalDeviceSurfaceFormatsKHR(g_vk->physicalDevice, g_swapchain.surface, &fmtCount, nullptr) != VK_SUCCESS ||
+        fmtCount == 0) {
+        LOGW("stage3.3c: surface exposes no formats; falling back");
+        destroySwapchainLocked(false);
+        g_swapchain.failedForWindow = true;
+        return false;
+    }
+    std::vector<VkSurfaceFormatKHR> formats(fmtCount);
+    vkGetPhysicalDeviceSurfaceFormatsKHR(g_vk->physicalDevice, g_swapchain.surface, &fmtCount, formats.data());
+
+    VkSurfaceFormatKHR selected{};
+    bool foundFmt = false;
+    if (g_context->hdrPassthrough) {
+        if (!g_vk->colorSpaceExtensionEnabled) {
+            LOGW("stage3.3c: HDR swapchain skipped (VK_EXT_swapchain_colorspace unavailable); falling back");
+            destroySwapchainLocked(false);
+            g_swapchain.failedForWindow = true;
+            return false;
+        }
+        const VkColorSpaceKHR targetSpace = g_context->hdrMode == kHdrModeHlg
+            ? VK_COLOR_SPACE_HDR10_HLG_EXT
+            : VK_COLOR_SPACE_HDR10_ST2084_EXT;
+        for (const auto& f : formats) {
+            if (f.format == VK_FORMAT_A2B10G10R10_UNORM_PACK32 && f.colorSpace == targetSpace) {
+                selected = f;
+                foundFmt = true;
+                break;
+            }
+        }
+    } else {
+        for (const auto& f : formats) {
+            if (f.format == VK_FORMAT_R8G8B8A8_UNORM &&
+                f.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) {
+                selected = f;
+                foundFmt = true;
+                break;
+            }
+        }
+        if (!foundFmt) {
+            for (const auto& f : formats) {
+                if (f.format == VK_FORMAT_B8G8R8A8_UNORM &&
+                    f.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) {
+                    selected = f;
+                    foundFmt = true;
+                    break;
+                }
+            }
+        }
+    }
+    if (!foundFmt) {
+        LOGW("stage3.3c: no compatible swapchain surface format (hdr=%d, count=%u); falling back",
+             static_cast<int>(g_context->hdrPassthrough), fmtCount);
+        destroySwapchainLocked(false);
+        g_swapchain.failedForWindow = true;
+        return false;
+    }
+
+    VkFormatProperties fmtProps{};
+    vkGetPhysicalDeviceFormatProperties(g_vk->physicalDevice, selected.format, &fmtProps);
+    VkSurfaceCapabilitiesKHR caps{};
+    if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(g_vk->physicalDevice, g_swapchain.surface, &caps) != VK_SUCCESS) {
+        LOGW("stage3.3c: vkGetPhysicalDeviceSurfaceCapabilitiesKHR failed; falling back");
+        destroySwapchainLocked(false);
+        g_swapchain.failedForWindow = true;
+        return false;
+    }
+
+    const bool supportsStorage =
+        (caps.supportedUsageFlags & VK_IMAGE_USAGE_STORAGE_BIT) != 0 &&
+        (fmtProps.optimalTilingFeatures & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT) != 0;
+    const bool supportsTransferDst =
+        (caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT) != 0 &&
+        (fmtProps.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_DST_BIT) != 0;
+    if (!supportsStorage && !supportsTransferDst) {
+        LOGW("stage3.3c: swapchain format %d lacks STORAGE and BLIT_DST; falling back",
+             static_cast<int>(selected.format));
+        destroySwapchainLocked(false);
+        g_swapchain.failedForWindow = true;
+        return false;
+    }
+    VkImageUsageFlags imageUsage = 0;
+    if (supportsStorage) imageUsage |= VK_IMAGE_USAGE_STORAGE_BIT;
+    if (supportsTransferDst) imageUsage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+
+    // Enumerate present modes.
+    uint32_t pmCount = 0;
+    std::vector<VkPresentModeKHR> presentModes;
+    if (vkGetPhysicalDeviceSurfacePresentModesKHR(
+            g_vk->physicalDevice, g_swapchain.surface, &pmCount, nullptr) == VK_SUCCESS && pmCount > 0) {
+        presentModes.resize(pmCount);
+        vkGetPhysicalDeviceSurfacePresentModesKHR(
+            g_vk->physicalDevice, g_swapchain.surface, &pmCount, presentModes.data());
+    }
+    auto hasMode = [&](VkPresentModeKHR m) {
+        return std::find(presentModes.begin(), presentModes.end(), m) != presentModes.end();
+    };
+    std::string availModesStr;
+    for (size_t i = 0; i < presentModes.size(); ++i) {
+        if (i > 0) availModesStr += ",";
+        const char* pmName = presentModeName(presentModes[i]);
+        if (std::strcmp(pmName, "UNKNOWN") == 0) {
+            availModesStr += std::to_string(static_cast<int>(presentModes[i]));
+        } else {
+            availModesStr += pmName;
+        }
+    }
+
+    const std::string modePref = readPresentModePreference();
+    VkPresentModeKHR chosenPresentMode = VK_PRESENT_MODE_FIFO_KHR;
+    if (modePref == "fifo") {
+        chosenPresentMode = VK_PRESENT_MODE_FIFO_KHR;
+    } else if (modePref == "immediate") {
+        if (hasMode(VK_PRESENT_MODE_IMMEDIATE_KHR)) chosenPresentMode = VK_PRESENT_MODE_IMMEDIATE_KHR;
+        else if (hasMode(VK_PRESENT_MODE_MAILBOX_KHR)) chosenPresentMode = VK_PRESENT_MODE_MAILBOX_KHR;
+    } else if (modePref == "mailbox" || modePref == "auto") {
+        if (hasMode(VK_PRESENT_MODE_MAILBOX_KHR)) chosenPresentMode = VK_PRESENT_MODE_MAILBOX_KHR;
+        else chosenPresentMode = VK_PRESENT_MODE_FIFO_KHR;
+    }
+
+    VkExtent2D extent = caps.currentExtent;
+    if (extent.width == UINT32_MAX || extent.height == UINT32_MAX) {
+        extent.width = std::clamp<uint32_t>(
+            static_cast<uint32_t>(curWinW), caps.minImageExtent.width, caps.maxImageExtent.width);
+        extent.height = std::clamp<uint32_t>(
+            static_cast<uint32_t>(curWinH), caps.minImageExtent.height, caps.maxImageExtent.height);
+    }
+
+    // For MAILBOX, allocate minImageCount + 6 images (e.g. 10 on phone, 11 on tablet,
+    // well below max=64) so 4x ZeroPacer batches have ample headroom above activeMult
+    // without hitting VK_TIMEOUT (MAILBOX overwrites pending frames, adding no FIFO lag).
+    // For FIFO, keep tighter headroom (+2) and enforce latency via maxInFlight.
+    const uint32_t desiredImages = (chosenPresentMode == VK_PRESENT_MODE_MAILBOX_KHR)
+        ? (caps.minImageCount + 6U)
+        : (g_context->usingZeroFg ? (caps.minImageCount + 2U) : std::max<uint32_t>(2U, caps.minImageCount));
+    uint32_t imageCount = desiredImages;
+    if (caps.maxImageCount != 0) {
+        imageCount = std::min(imageCount, caps.maxImageCount);
+    }
+
+    // Prefer IDENTITY so SurfaceFlinger rotates the overlay cleanly (matches pyrowave_vulkan_decoder.cpp).
+    VkSurfaceTransformFlagBitsKHR preTransform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
+    if ((caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR) == 0) {
+        preTransform = caps.currentTransform;
+        LOGW("stage3.3c: identity preTransform unavailable (cur=0x%x); presentation may rotate",
+             static_cast<unsigned>(preTransform));
+    }
+
+    const VkCompositeAlphaFlagBitsKHR compositeAlpha =
+        (caps.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR)
+            ? VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR
+            : (caps.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR)
+                ? VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR
+                : (caps.supportedCompositeAlpha & VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR)
+                    ? VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR
+                    : VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR;
+
+    VkSwapchainCreateInfoKHR scCi{
+        .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR,
+        .pNext = nullptr,
+        .flags = 0,
+        .surface = g_swapchain.surface,
+        .minImageCount = imageCount,
+        .imageFormat = selected.format,
+        .imageColorSpace = selected.colorSpace,
+        .imageExtent = extent,
+        .imageArrayLayers = 1,
+        .imageUsage = imageUsage,
+        .imageSharingMode = VK_SHARING_MODE_EXCLUSIVE,
+        .queueFamilyIndexCount = 0,
+        .pQueueFamilyIndices = nullptr,
+        .preTransform = preTransform,
+        .compositeAlpha = compositeAlpha,
+        .presentMode = chosenPresentMode,
+        .clipped = VK_TRUE,
+        .oldSwapchain = VK_NULL_HANDLE,
+    };
+    const VkResult scRes = vkCreateSwapchainKHR(
+        g_vk->device, &scCi, nullptr, &g_swapchain.swapchain);
+    if (scRes != VK_SUCCESS) {
+        LOGW("stage3.3c: vkCreateSwapchainKHR failed res=%d; falling back", static_cast<int>(scRes));
+        destroySwapchainLocked(false);
+        g_swapchain.failedForWindow = true;
+        return false;
+    }
+
+    uint32_t actualCount = 0;
+    vkGetSwapchainImagesKHR(g_vk->device, g_swapchain.swapchain, &actualCount, nullptr);
+    if (actualCount == 0) {
+        LOGW("stage3.3c: swapchain returned 0 images; falling back");
+        destroySwapchainLocked(false);
+        g_swapchain.failedForWindow = true;
+        return false;
+    }
+    g_swapchain.images.resize(actualCount);
+    vkGetSwapchainImagesKHR(g_vk->device, g_swapchain.swapchain, &actualCount, g_swapchain.images.data());
+    g_swapchain.views.resize(actualCount, VK_NULL_HANDLE);
+    g_swapchain.renderDoneSems.resize(actualCount, VK_NULL_HANDLE);
+
+    VkSemaphoreCreateInfo semCi{.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+    for (uint32_t i = 0; i < actualCount; ++i) {
+        VkImageViewCreateInfo viewCi{
+            .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+            .pNext = nullptr,
+            .flags = 0,
+            .image = g_swapchain.images[i],
+            .viewType = VK_IMAGE_VIEW_TYPE_2D,
+            .format = selected.format,
+            .components = {VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY,
+                           VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY},
+            .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1},
+        };
+        if (vkCreateImageView(g_vk->device, &viewCi, nullptr, &g_swapchain.views[i]) != VK_SUCCESS ||
+            vkCreateSemaphore(g_vk->device, &semCi, nullptr, &g_swapchain.renderDoneSems[i]) != VK_SUCCESS) {
+            LOGW("stage3.3c: swapchain view/sem creation failed at idx=%u; falling back", i);
+            destroySwapchainLocked(false);
+            g_swapchain.failedForWindow = true;
+            return false;
+        }
+    }
+
+    g_swapchain.epoch += 1;
+    g_swapchain.format = selected.format;
+    g_swapchain.colorSpace = selected.colorSpace;
+    g_swapchain.extent = extent;
+    g_swapchain.windowWidth = static_cast<uint32_t>(curWinW);
+    g_swapchain.windowHeight = static_cast<uint32_t>(curWinH);
+    g_swapchain.preTransform = preTransform;
+    g_swapchain.currentTransform = caps.currentTransform;
+    // On Android, choosing IDENTITY preTransform while the compositor is rotated
+    // causes every acquire/present to return VK_SUBOPTIMAL_KHR even though the
+    // image presents cleanly via HWC rotation. Never churn-recreate for that.
+    g_swapchain.suboptimalFromPreTransform =
+        (preTransform == VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR &&
+         caps.currentTransform != VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR);
+    g_swapchainIgnoreSuboptimal.store(g_swapchain.suboptimalFromPreTransform,
+                                      std::memory_order_release);
+    g_swapchain.compositeAlpha = compositeAlpha;
+    g_swapchain.presentMode = chosenPresentMode;
+    g_swapchain.supportsStorage = supportsStorage;
+    g_swapchain.supportsTransferDst = supportsTransferDst;
+    g_swapchain.needsRecreate = false;
+    g_swapchain.failedForWindow = false;
+    g_swapchain.minImageCount = caps.minImageCount;
+    g_activeSwapchainEpoch.store(g_swapchain.epoch, std::memory_order_release);
+    g_swapchainNeedsRecreate.store(false, std::memory_order_release);
+    g_outputWindowHintedFps = 0;
+    applyOutputWindowHintsLocked(false);
+    ensureSwapchainRcasDescriptorsLocked();
+
+    LOGI("stage3.3c: swapchain ready epoch=%llu fmt=%d cs=%d extent=%ux%u win=%ux%u "
+         "imgs=%u(min=%u,max=%u) mode=%s(pref=%s,avail=[%s]) preTransform=0x%x(cur=0x%x) "
+         "alpha=0x%x storage=%d transferDst=%d displayTiming=%d rcasDirect=%d",
+         static_cast<unsigned long long>(g_swapchain.epoch),
+         static_cast<int>(selected.format),
+         static_cast<int>(selected.colorSpace),
+         extent.width, extent.height,
+         g_swapchain.windowWidth, g_swapchain.windowHeight,
+         actualCount, caps.minImageCount, caps.maxImageCount,
+         presentModeName(chosenPresentMode),
+         modePref.c_str(),
+         availModesStr.c_str(),
+         static_cast<unsigned>(preTransform),
+         static_cast<unsigned>(caps.currentTransform),
+         static_cast<unsigned>(compositeAlpha),
+         static_cast<int>(supportsStorage),
+         static_cast<int>(supportsTransferDst),
+         static_cast<int>(g_vk->displayTimingEnabled),
+         static_cast<int>(!g_swapchain.rcasDsSets.empty()));
+    return true;
+}
+
+bool ensureSubmitSlotsLocked() {
+    if (g_context == nullptr || g_vk == nullptr || g_vk->device == VK_NULL_HANDLE) {
+        return false;
+    }
+    VkDevice device = g_vk->device;
+    if (g_context->ownerCmdPool == VK_NULL_HANDLE) {
+        g_context->ownerCmdPool = g_vk->cmdPool;
+    }
+    for (uint32_t i = 0; i < ContextResources::kZeroFgFrameContextCount; ++i) {
+        auto& slot = g_context->submitSlots[i];
+        if (slot.cmd == VK_NULL_HANDLE) {
+            VkCommandBufferAllocateInfo cmdAi{
+                .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+                .pNext = nullptr,
+                .commandPool = g_vk->cmdPool,
+                .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
+                .commandBufferCount = 1,
+            };
+            if (vkAllocateCommandBuffers(device, &cmdAi, &slot.cmd) != VK_SUCCESS) {
+                LOGE("stage3.3c: submitSlot[%u] cmd alloc failed", i);
+                return false;
+            }
+        }
+        if (slot.inFlightFence == VK_NULL_HANDLE) {
+            VkFenceCreateInfo fci{.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
+            if (vkCreateFence(device, &fci, nullptr, &slot.inFlightFence) != VK_SUCCESS) {
+                LOGE("stage3.3c: submitSlot[%u] fence alloc failed", i);
+                return false;
+            }
+        }
+        if (slot.acquireSem == VK_NULL_HANDLE) {
+            VkSemaphoreCreateInfo sci{.sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+            if (vkCreateSemaphore(device, &sci, nullptr, &slot.acquireSem) != VK_SUCCESS) {
+                LOGE("stage3.3c: submitSlot[%u] sem alloc failed", i);
+                return false;
+            }
+        }
+    }
+    if (g_vk->timestampQueriesSupported && g_context->gpuQueryPool == VK_NULL_HANDLE) {
+        VkQueryPoolCreateInfo qpCi{
+            .sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO,
+            .pNext = nullptr,
+            .flags = 0,
+            .queryType = VK_QUERY_TYPE_TIMESTAMP,
+            .queryCount = ContextResources::kZeroFgFrameContextCount * 2U,
+            .pipelineStatistics = 0,
+        };
+        if (vkCreateQueryPool(device, &qpCi, nullptr, &g_context->gpuQueryPool) != VK_SUCCESS) {
+            g_context->gpuQueryPool = VK_NULL_HANDLE;
+            g_vk->timestampQueriesSupported = false;
+        }
+    }
+    return true;
+}
+
 void reset() {
     std::lock_guard<std::mutex> lock(g_contextMutex);
+    g_activeSwapchainEpoch.store(0, std::memory_order_release);
     stopPresenterThread();
+    destroySwapchainLocked(true);
     resetStats();
     const bool hadLsfg = g_context != nullptr && !g_context->usingZeroFg;
     if (g_context != nullptr) {
@@ -2256,6 +3168,7 @@ void reset() {
              g_context->contextId);
     }
     if (g_vk != nullptr && g_vk->device != VK_NULL_HANDLE) {
+        std::lock_guard<std::mutex> qLock(g_vkQueueMutex);
         vkDeviceWaitIdle(g_vk->device);
     }
     if (hadLsfg) {
@@ -2265,6 +3178,7 @@ void reset() {
     g_vk.reset();
     g_probeState.store(ProbeState::kUninitialized, std::memory_order_release);
     g_contextBootState.store(ContextBootState::kUninitialized, std::memory_order_release);
+    g_swapchainAcquireTimeouts.store(0, std::memory_order_relaxed);
     g_adaptive = AdaptiveFramegenState{};
     if (g_outputWindow != nullptr) {
         ANativeWindow_release(g_outputWindow);
@@ -2384,6 +3298,7 @@ void setOutputFrameRate(int32_t fps) {
     const int32_t prev = g_outputFrameRate.exchange(clampedFps, std::memory_order_acq_rel);
     g_adaptive = AdaptiveFramegenState{};
     if (prev != clampedFps) {
+        g_tuningEpoch.fetch_add(1, std::memory_order_release);
         LOGI("stage3.3d: output target fps %d -> %d; adaptive state reset",
              prev, clampedFps);
         g_outputWindowHintedFps = 0;
@@ -2396,7 +3311,7 @@ void setTuningConfig(int32_t internalWidth,
                      int32_t slowLsfgThresholdMs,
                      int32_t presentQueueMax,
                      bool allowHighInputBypass) {
-    const int32_t clampedWidth = std::clamp(internalWidth, 0, 1920);
+    const int32_t clampedWidth = std::clamp(internalWidth, 0, 3840);
     const int32_t clampedPresentMode = presentMode == 1 ? 1 : 0;
     const int32_t clampedSlowThreshold = std::clamp(slowLsfgThresholdMs, 0, 100);
     const int32_t clampedQueueMax = std::clamp(presentQueueMax, 1, 12);
@@ -2408,6 +3323,9 @@ void setTuningConfig(int32_t internalWidth,
     const int32_t prevQueue = g_presentQueueMax.exchange(clampedQueueMax, std::memory_order_acq_rel);
     const bool prevAllowHighInputBypass =
         g_allowHighInputBypass.exchange(allowHighInputBypass, std::memory_order_acq_rel);
+    if (prevWidth != clampedWidth) {
+        g_tuningEpoch.fetch_add(1, std::memory_order_release);
+    }
     if (prevWidth != clampedWidth ||
         prevMode != clampedPresentMode ||
         prevSlow != clampedSlowThreshold ||
@@ -2427,7 +3345,9 @@ void setOutputWindow(ANativeWindow* nativeWindow) {
     if (g_outputWindow == nativeWindow) {
         return;
     }
+    g_activeSwapchainEpoch.store(0, std::memory_order_release);
     stopPresenterThread();
+    destroySwapchainLocked(true);
     if (g_outputWindow != nullptr) {
         ANativeWindow_release(g_outputWindow);
     }
@@ -2438,6 +3358,8 @@ void setOutputWindow(ANativeWindow* nativeWindow) {
     g_outputWindowConfiguredDataspace = 0;
     g_outputWindowHintedFps = 0;
     g_outputWindowBuffersRequested = false;
+    g_adaptive.realIntervalEmaNs = 0.0;
+    g_adaptive.lastArrivalSteady = {};
     g_presentCount.store(0, std::memory_order_relaxed);
     LOGI("stage3.3c: setOutputWindow window=%p", nativeWindow);
     applyOutputWindowHintsLocked(false);
@@ -3267,7 +4189,11 @@ bool upscaleInterpLocked(bool logThisFrame, int64_t* outWaitMs) {
         .signalSemaphoreCount = 0,
         .pSignalSemaphores = nullptr,
     };
-    VkResult sres = vkQueueSubmit(g_vk->queue, 1, &si, fence);
+    VkResult sres = VK_SUCCESS;
+    {
+        std::lock_guard<std::mutex> qLock(g_vkQueueMutex);
+        sres = vkQueueSubmit(g_vk->queue, 1, &si, fence);
+    }
     if (sres != VK_SUCCESS) {
         LOGE("stage3.3u: vkQueueSubmit failed res=%d", sres);
         return false;
@@ -3282,6 +4208,7 @@ bool upscaleInterpLocked(bool logThisFrame, int64_t* outWaitMs) {
     }
     if (wres != VK_SUCCESS) {
         LOGE("stage3.3u: vkWaitForFences res=%d", wres);
+        std::lock_guard<std::mutex> qLock(g_vkQueueMutex);
         vkQueueWaitIdle(g_vk->queue);
         return false;
     }
@@ -3630,10 +4557,717 @@ DecoderAhbImport* createDecoderImportLocked(
     return &cached;
 }
 
+enum class SwapchainFrameKind : uint8_t {
+    kReal = 0,
+    kZeroFgInterp = 1,
+    kLsfgInterp = 2,
+};
+
+void recordCopyOrBlitToSwapchain(VkCommandBuffer cmd,
+                                 VkImage srcImage,
+                                 VkImageLayout srcOldLayout,
+                                 uint32_t srcW,
+                                 uint32_t srcH,
+                                 VkFormat srcFmt,
+                                 bool srcFromExternal,
+                                 uint32_t localQueueFamily,
+                                 VkImage dstImage,
+                                 uint32_t dstW,
+                                 uint32_t dstH,
+                                 VkFormat dstFmt) {
+    VkImageMemoryBarrier pre[2]{};
+    pre[0].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    pre[0].srcAccessMask = srcFromExternal ? 0 : (VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT);
+    pre[0].dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+    pre[0].oldLayout = srcOldLayout;
+    pre[0].newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    pre[0].srcQueueFamilyIndex = srcFromExternal ? VK_QUEUE_FAMILY_EXTERNAL : VK_QUEUE_FAMILY_IGNORED;
+    pre[0].dstQueueFamilyIndex = srcFromExternal ? localQueueFamily : VK_QUEUE_FAMILY_IGNORED;
+    pre[0].image = srcImage;
+    pre[0].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+
+    pre[1].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    pre[1].srcAccessMask = 0;
+    pre[1].dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    pre[1].oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+    pre[1].newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    pre[1].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    pre[1].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    pre[1].image = dstImage;
+    pre[1].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+
+    vkCmdPipelineBarrier(
+        cmd,
+        srcFromExternal ? VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT
+                        : (VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT),
+        VK_PIPELINE_STAGE_TRANSFER_BIT,
+        0, 0, nullptr, 0, nullptr, 2, pre);
+
+    if (srcW == dstW && srcH == dstH && srcFmt == dstFmt) {
+        VkImageCopy copyRegion{};
+        copyRegion.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        copyRegion.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        copyRegion.extent = {dstW, dstH, 1};
+        vkCmdCopyImage(cmd,
+                       srcImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                       dstImage, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                       1, &copyRegion);
+    } else {
+        VkImageBlit blitRegion{};
+        blitRegion.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        blitRegion.srcOffsets[0] = {0, 0, 0};
+        blitRegion.srcOffsets[1] = {static_cast<int32_t>(srcW), static_cast<int32_t>(srcH), 1};
+        blitRegion.dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1};
+        blitRegion.dstOffsets[0] = {0, 0, 0};
+        blitRegion.dstOffsets[1] = {static_cast<int32_t>(dstW), static_cast<int32_t>(dstH), 1};
+        vkCmdBlitImage(cmd,
+                       srcImage, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                       dstImage, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                       1, &blitRegion,
+                       VK_FILTER_LINEAR);
+    }
+
+    VkImageMemoryBarrier post[2]{};
+    post[0].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    post[0].srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT;
+    post[0].dstAccessMask = srcFromExternal ? 0 : (VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT);
+    post[0].oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL;
+    post[0].newLayout = VK_IMAGE_LAYOUT_GENERAL;
+    post[0].srcQueueFamilyIndex = srcFromExternal ? localQueueFamily : VK_QUEUE_FAMILY_IGNORED;
+    post[0].dstQueueFamilyIndex = srcFromExternal ? VK_QUEUE_FAMILY_EXTERNAL : VK_QUEUE_FAMILY_IGNORED;
+    post[0].image = srcImage;
+    post[0].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+
+    post[1].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+    post[1].srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT;
+    post[1].dstAccessMask = 0;
+    post[1].oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL;
+    post[1].newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+    post[1].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    post[1].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    post[1].image = dstImage;
+    post[1].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+
+    vkCmdPipelineBarrier(
+        cmd,
+        VK_PIPELINE_STAGE_TRANSFER_BIT,
+        srcFromExternal ? VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT
+                        : (VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT),
+        0, 0, nullptr, 0, nullptr, 2, post);
+}
+
+bool submitGpuFrameToSwapchainLocked(SwapchainFrameKind kind,
+                                     uint32_t curSlot,
+                                     uint32_t prevSlot,
+                                     float phase,
+                                     bool needFsr,
+                                     uint64_t sourceFrame,
+                                     uint32_t sourceOrder,
+                                     std::chrono::nanoseconds pacedInterval,
+                                     const char* tag,
+                                     bool logThisFrame,
+                                     int64_t* outAcquireUs,
+                                     int64_t* outSubmitUs,
+                                     int64_t* outRingWaitMs,
+                                     int64_t* outAcqBackpressureMs = nullptr,
+                                     std::vector<VkPresentToken>* outDeferredTokens = nullptr) {
+    if (g_vk == nullptr || g_context == nullptr || g_swapchain.swapchain == VK_NULL_HANDLE) {
+        return false;
+    }
+    if (!ensureSubmitSlotsLocked()) {
+        return false;
+    }
+
+    VkDevice device = g_vk->device;
+    const uint32_t slotIdx = g_context->submitSlotIndex % ContextResources::kZeroFgFrameContextCount;
+    auto& slot = g_context->submitSlots[slotIdx];
+    const uint32_t queryBase = slotIdx * 2U;
+
+    if (slot.submitted) {
+        const auto w0 = std::chrono::steady_clock::now();
+        const VkResult wres = vkWaitForFences(device, 1, &slot.inFlightFence, VK_TRUE, 1'000'000'000ULL);
+        const int64_t ringWaitMs = elapsedMs(w0, std::chrono::steady_clock::now());
+        if (outRingWaitMs != nullptr) {
+            *outRingWaitMs = ringWaitMs;
+        }
+        if (wres != VK_SUCCESS) {
+            LOGE("stage3.3c: submitSlot[%u] inFlightFence wait failed res=%d",
+                 slotIdx, static_cast<int>(wres));
+            std::lock_guard<std::mutex> qLock(g_vkQueueMutex);
+            vkQueueWaitIdle(g_vk->queue);
+        }
+        slot.submitted = false;
+        if (slot.queryPending && g_context->gpuQueryPool != VK_NULL_HANDLE) {
+            uint64_t timestamps[2]{0, 0};
+            if (vkGetQueryPoolResults(
+                    device, g_context->gpuQueryPool, queryBase, 2,
+                    sizeof(timestamps), timestamps, sizeof(uint64_t),
+                    VK_QUERY_RESULT_64_BIT) == VK_SUCCESS &&
+                timestamps[1] >= timestamps[0]) {
+                const double gpuMs =
+                    static_cast<double>(timestamps[1] - timestamps[0]) *
+                    static_cast<double>(g_vk->timestampPeriodNs) / 1'000'000.0;
+                if (slot.isInterp && gpuMs >= 0.0 && gpuMs < 500.0) {
+                    g_context->lastGpuInterpMs = gpuMs;
+                    recordLsfgCostLocked(static_cast<int64_t>(std::llround(gpuMs)), false);
+                }
+            }
+            slot.queryPending = false;
+        }
+    }
+
+    // Backpressure gate: wait briefly for presenterLoop to return a swapchain image
+    // when in-flight acquired images reach safe headroom instead of slamming VK_TIMEOUT.
+    const uint32_t actualImgs = static_cast<uint32_t>(g_swapchain.images.size());
+    const uint32_t rawHeadroom = (actualImgs > g_swapchain.minImageCount)
+        ? (actualImgs - g_swapchain.minImageCount)
+        : 1U;
+    uint32_t maxInFlight = std::max<uint32_t>(2U, rawHeadroom);
+    if (g_swapchain.presentMode == VK_PRESENT_MODE_FIFO_KHR) {
+        const uint32_t activeMult = static_cast<uint32_t>(
+            std::max(1, g_activeMultiplier.load(std::memory_order_acquire)));
+        maxInFlight = std::min<uint32_t>(maxInFlight, std::max<uint32_t>(2U, activeMult));
+    }
+    g_swapchainMaxInFlight.store(maxInFlight, std::memory_order_release);
+    int64_t acqBackpressureMs = 0;
+    {
+        std::unique_lock<std::mutex> pLock(g_presentMutex);
+        if (g_inFlightAcquired >= maxInFlight) {
+            const auto bpStart = std::chrono::steady_clock::now();
+            const uint64_t waitEpoch = g_swapchain.epoch;
+            g_presentSlotCv.wait_for(pLock, std::chrono::milliseconds(35), [&] {
+                return g_inFlightAcquired < maxInFlight ||
+                       g_presentStop ||
+                       g_activeSwapchainEpoch.load(std::memory_order_acquire) != waitEpoch;
+            });
+            acqBackpressureMs = elapsedMs(bpStart, std::chrono::steady_clock::now());
+        }
+    }
+    if (outAcqBackpressureMs != nullptr) {
+        *outAcqBackpressureMs = acqBackpressureMs;
+    }
+
+    uint32_t imgIdx = 0;
+    const auto acqStart = std::chrono::steady_clock::now();
+    const VkResult acqRes = vkAcquireNextImageKHR(
+        device, g_swapchain.swapchain, 100'000'000ULL,
+        slot.acquireSem, VK_NULL_HANDLE, &imgIdx);
+    const int64_t acquireUs = std::chrono::duration_cast<std::chrono::microseconds>(
+        std::chrono::steady_clock::now() - acqStart).count();
+    if (outAcquireUs != nullptr) {
+        *outAcquireUs = acquireUs;
+    }
+    g_lastAcquireUs.store(acquireUs, std::memory_order_release);
+
+    if (acqRes == VK_ERROR_OUT_OF_DATE_KHR) {
+        g_swapchainNeedsRecreate.store(true, std::memory_order_release);
+        LOGW("stage3.3c: vkAcquireNextImageKHR OUT_OF_DATE");
+        return false;
+    }
+    if (acqRes == VK_TIMEOUT || acqRes == VK_NOT_READY) {
+        const uint64_t t = g_swapchainAcquireTimeouts.fetch_add(1, std::memory_order_relaxed) + 1;
+        if (t == 1 || (t % 60) == 0) {
+            uint32_t curInFlight = 0;
+            size_t curQ = 0;
+            {
+                std::lock_guard<std::mutex> pLock(g_presentMutex);
+                curInFlight = g_inFlightAcquired;
+                curQ = g_vkPresentQueue.size() + g_presentQueue.size();
+            }
+            LOGW("stage3.3c: vkAcquireNextImageKHR timeout count=%llu res=%d inFlight=%u q=%zu imgs=%u min=%u mode=%s",
+                 static_cast<unsigned long long>(t),
+                 static_cast<int>(acqRes),
+                 curInFlight,
+                 curQ,
+                 actualImgs,
+                 g_swapchain.minImageCount,
+                 presentModeName(g_swapchain.presentMode));
+        }
+        return false;
+    }
+    if (acqRes == VK_SUBOPTIMAL_KHR) {
+        if (!g_swapchain.suboptimalFromPreTransform) {
+            g_swapchainNeedsRecreate.store(true, std::memory_order_release);
+        }
+    } else if (acqRes != VK_SUCCESS) {
+        LOGE("stage3.3c: vkAcquireNextImageKHR failed res=%d", static_cast<int>(acqRes));
+        g_swapchainNeedsRecreate.store(true, std::memory_order_release);
+        return false;
+    }
+
+    {
+        std::lock_guard<std::mutex> pLock(g_presentMutex);
+        g_inFlightAcquired += 1;
+    }
+    auto abortAcquiredImage = [&]() {
+        g_swapchainNeedsRecreate.store(true, std::memory_order_release);
+        {
+            std::lock_guard<std::mutex> pLock(g_presentMutex);
+            if (g_inFlightAcquired > 0) {
+                g_inFlightAcquired -= 1;
+            }
+        }
+        g_presentSlotCv.notify_one();
+    };
+
+    if (imgIdx >= g_swapchain.images.size() || imgIdx >= g_swapchain.renderDoneSems.size()) {
+        abortAcquiredImage();
+        return false;
+    }
+
+    VkCommandBuffer cmd = slot.cmd;
+    VkFence fence = slot.inFlightFence;
+    vkResetCommandBuffer(cmd, 0);
+    vkResetFences(device, 1, &fence);
+
+    VkCommandBufferBeginInfo beginInfo{
+        .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
+        .pNext = nullptr,
+        .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT,
+        .pInheritanceInfo = nullptr,
+    };
+    if (vkBeginCommandBuffer(cmd, &beginInfo) != VK_SUCCESS) {
+        abortAcquiredImage();
+        return false;
+    }
+
+    const bool useQuery = (g_context->gpuQueryPool != VK_NULL_HANDLE);
+    if (useQuery) {
+        vkCmdResetQueryPool(cmd, g_context->gpuQueryPool, queryBase, 2);
+        vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, g_context->gpuQueryPool, queryBase);
+    }
+
+    VkImage dstImage = g_swapchain.images[imgIdx];
+    const uint32_t dstW = g_swapchain.extent.width;
+    const uint32_t dstH = g_swapchain.extent.height;
+    const VkFormat dstFmt = g_swapchain.format;
+    const char* effectiveTag = tag != nullptr ? tag : "frame";
+
+    if (kind == SwapchainFrameKind::kReal) {
+        const VkImage realSrc = !needFsr
+            ? ((curSlot == 0) ? g_context->input0Image : g_context->input1Image)
+            : g_context->realOutputImage;
+        const uint32_t srcW = !needFsr ? g_context->width : g_context->presentWidth;
+        const uint32_t srcH = !needFsr ? g_context->height : g_context->presentHeight;
+        const VkFormat srcFmt = !needFsr ? g_context->vkFormat : g_context->presentVkFormat;
+        recordCopyOrBlitToSwapchain(
+            cmd, realSrc, VK_IMAGE_LAYOUT_GENERAL, srcW, srcH, srcFmt,
+            false, g_vk->queueFamilyIndex, dstImage, dstW, dstH, dstFmt);
+    } else if (kind == SwapchainFrameKind::kZeroFgInterp) {
+        const VkImageUsageFlags inputUsage =
+            VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+        const VkImageUsageFlags outputUsage = inputUsage | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+
+        zerofg::Image prevImg{};
+        prevImg.image = (prevSlot == 0) ? g_context->input0Image : g_context->input1Image;
+        prevImg.view = (prevSlot == 0) ? g_context->input0View : g_context->input1View;
+        prevImg.layout = VK_IMAGE_LAYOUT_GENERAL;
+        prevImg.format = g_context->vkFormat;
+        prevImg.width = g_context->width;
+        prevImg.height = g_context->height;
+        prevImg.usage = inputUsage;
+        prevImg.tiling = VK_IMAGE_TILING_OPTIMAL;
+        prevImg.creation_facts_known = true;
+        prevImg.sequence = g_context->inputSequence[prevSlot];
+
+        zerofg::Image curImg{};
+        curImg.image = (curSlot == 0) ? g_context->input0Image : g_context->input1Image;
+        curImg.view = (curSlot == 0) ? g_context->input0View : g_context->input1View;
+        curImg.layout = VK_IMAGE_LAYOUT_GENERAL;
+        curImg.format = g_context->vkFormat;
+        curImg.width = g_context->width;
+        curImg.height = g_context->height;
+        curImg.usage = inputUsage;
+        curImg.tiling = VK_IMAGE_TILING_OPTIMAL;
+        curImg.creation_facts_known = true;
+        curImg.sequence = g_context->inputSequence[curSlot];
+
+        // GPU-only visibility barrier from preceding yuv_to_rgba dispatch on the same queue.
+        VkImageMemoryBarrier inBarriers[2]{};
+        inBarriers[0].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+        inBarriers[0].srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+        inBarriers[0].dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT;
+        inBarriers[0].oldLayout = VK_IMAGE_LAYOUT_GENERAL;
+        inBarriers[0].newLayout = VK_IMAGE_LAYOUT_GENERAL;
+        inBarriers[0].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        inBarriers[0].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        inBarriers[0].image = prevImg.image;
+        inBarriers[0].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+        inBarriers[1] = inBarriers[0];
+        inBarriers[1].image = curImg.image;
+        vkCmdPipelineBarrier(
+            cmd,
+            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+            0, 0, nullptr, 0, nullptr, 2, inBarriers);
+
+        const bool directZeroFgToSwapchain =
+            !needFsr &&
+            g_swapchain.supportsStorage &&
+            dstFmt == g_context->vkFormat &&
+            dstW == g_context->width &&
+            dstH == g_context->height;
+
+        if (directZeroFgToSwapchain) {
+            VkImageMemoryBarrier dstPre{
+                .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                .pNext = nullptr,
+                .srcAccessMask = 0,
+                .dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT,
+                .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+                .newLayout = VK_IMAGE_LAYOUT_GENERAL,
+                .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .image = dstImage,
+                .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1},
+            };
+            vkCmdPipelineBarrier(
+                cmd,
+                VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+                0, 0, nullptr, 0, nullptr, 1, &dstPre);
+
+            zerofg::Image swImg{};
+            swImg.image = dstImage;
+            swImg.view = g_swapchain.views[imgIdx];
+            swImg.layout = VK_IMAGE_LAYOUT_GENERAL;
+            swImg.format = dstFmt;
+            swImg.width = dstW;
+            swImg.height = dstH;
+            swImg.usage = (g_swapchain.supportsStorage ? VK_IMAGE_USAGE_STORAGE_BIT : 0U) |
+                          (g_swapchain.supportsTransferDst ? VK_IMAGE_USAGE_TRANSFER_DST_BIT : 0U);
+            swImg.tiling = VK_IMAGE_TILING_OPTIMAL;
+            swImg.creation_facts_known = true;
+
+            const zerofg::Status zStatus = g_context->zerofgInterpolator->Interpolate(
+                cmd, slotIdx, prevImg, curImg, phase, swImg);
+            if (zStatus != zerofg::Status::kSuccess) {
+                LOGW("zerofg: direct Interpolate failed phase=%.2f status=%s; scheduling swapchain recreate",
+                     phase, zeroFgStatusName(zStatus));
+                vkEndCommandBuffer(cmd);
+                abortAcquiredImage();
+                return false;
+            }
+            VkImageMemoryBarrier dstPost{
+                .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                .pNext = nullptr,
+                .srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT,
+                .dstAccessMask = 0,
+                .oldLayout = VK_IMAGE_LAYOUT_GENERAL,
+                .newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+                .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .image = dstImage,
+                .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1},
+            };
+            vkCmdPipelineBarrier(
+                cmd,
+                VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+                VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+                0, 0, nullptr, 0, nullptr, 1, &dstPost);
+            effectiveTag = "interp";
+        } else {
+            const VkAccessFlags prevSharedAccess =
+                VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT |
+                VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
+            VkImageMemoryBarrier outPre{
+                .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                .pNext = nullptr,
+                .srcAccessMask = g_context->zerofgOutputInitialized ? prevSharedAccess : 0U,
+                .dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT,
+                .oldLayout = g_context->zerofgOutputInitialized
+                    ? VK_IMAGE_LAYOUT_GENERAL
+                    : VK_IMAGE_LAYOUT_UNDEFINED,
+                .newLayout = VK_IMAGE_LAYOUT_GENERAL,
+                .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .image = g_context->lsfgOutputImage,
+                .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1},
+            };
+            vkCmdPipelineBarrier(
+                cmd,
+                g_context->zerofgOutputInitialized
+                    ? (VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT)
+                    : VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+                0, 0, nullptr, 0, nullptr, 1, &outPre);
+
+            zerofg::Image outImg{};
+            outImg.image = g_context->lsfgOutputImage;
+            outImg.view = g_context->lsfgOutputView;
+            outImg.layout = VK_IMAGE_LAYOUT_GENERAL;
+            outImg.format = g_context->vkFormat;
+            outImg.width = g_context->width;
+            outImg.height = g_context->height;
+            outImg.usage = outputUsage;
+            outImg.tiling = VK_IMAGE_TILING_OPTIMAL;
+            outImg.creation_facts_known = true;
+
+            const zerofg::Status zStatus = g_context->zerofgInterpolator->Interpolate(
+                cmd, slotIdx, prevImg, curImg, phase, outImg);
+            if (zStatus != zerofg::Status::kSuccess) {
+                LOGW("zerofg: Interpolate failed phase=%.2f status=%s; scheduling swapchain recreate",
+                     phase, zeroFgStatusName(zStatus));
+                vkEndCommandBuffer(cmd);
+                abortAcquiredImage();
+                return false;
+            }
+            g_context->zerofgOutputInitialized = true;
+
+            if (!needFsr) {
+                recordCopyOrBlitToSwapchain(
+                    cmd, g_context->lsfgOutputImage, VK_IMAGE_LAYOUT_GENERAL,
+                    g_context->width, g_context->height, g_context->vkFormat,
+                    false, g_vk->queueFamilyIndex, dstImage, dstW, dstH, dstFmt);
+                effectiveTag = "interp";
+            } else if (g_context->upscalePipeline != VK_NULL_HANDLE &&
+                       g_context->upscaleRcasPipeline != VK_NULL_HANDLE) {
+                const bool rcasDirect = imgIdx < g_swapchain.rcasDsSets.size();
+                VkImage rcasDstImg = rcasDirect ? dstImage : g_context->interpOutputImage;
+                VkDescriptorSet rcasSet = rcasDirect
+                    ? g_swapchain.rcasDsSets[imgIdx]
+                    : g_context->upscaleRcasDsSet;
+
+                VkImageMemoryBarrier fsrPre[3]{};
+                fsrPre[0].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+                fsrPre[0].srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
+                fsrPre[0].dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+                fsrPre[0].oldLayout = VK_IMAGE_LAYOUT_GENERAL;
+                fsrPre[0].newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+                fsrPre[0].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+                fsrPre[0].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+                fsrPre[0].image = g_context->lsfgOutputImage;
+                fsrPre[0].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+
+                fsrPre[1].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+                fsrPre[1].srcAccessMask = prevSharedAccess;
+                fsrPre[1].dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+                fsrPre[1].oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+                fsrPre[1].newLayout = VK_IMAGE_LAYOUT_GENERAL;
+                fsrPre[1].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+                fsrPre[1].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+                fsrPre[1].image = g_context->fsrIntermediateImage;
+                fsrPre[1].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+
+                fsrPre[2].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+                fsrPre[2].srcAccessMask = rcasDirect ? 0U : prevSharedAccess;
+                fsrPre[2].dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+                fsrPre[2].oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+                fsrPre[2].newLayout = VK_IMAGE_LAYOUT_GENERAL;
+                fsrPre[2].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+                fsrPre[2].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+                fsrPre[2].image = rcasDstImg;
+                fsrPre[2].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+
+                vkCmdPipelineBarrier(
+                    cmd,
+                    VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+                    VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                    0, 0, nullptr, 0, nullptr, 3, fsrPre);
+
+                const FsrUpscaler::EasuPushConstants easuConstants = FsrUpscaler::buildEasuConstants(
+                    g_context->width, g_context->height,
+                    g_context->presentWidth, g_context->presentHeight);
+                vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, g_context->upscalePipeline);
+                vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE,
+                                        g_context->upscalePipelineLayout, 0, 1,
+                                        &g_context->upscaleDsSet, 0, nullptr);
+                vkCmdPushConstants(cmd, g_context->upscalePipelineLayout,
+                                   VK_SHADER_STAGE_COMPUTE_BIT, 0,
+                                   sizeof(easuConstants), &easuConstants);
+                const uint32_t gx = FsrUpscaler::dispatchGroupCount(g_context->presentWidth);
+                const uint32_t gy = FsrUpscaler::dispatchGroupCount(g_context->presentHeight);
+                vkCmdDispatch(cmd, gx, gy, 1);
+
+                VkImageMemoryBarrier rcasBarrier{
+                    .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                    .pNext = nullptr,
+                    .srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT,
+                    .dstAccessMask = VK_ACCESS_SHADER_READ_BIT,
+                    .oldLayout = VK_IMAGE_LAYOUT_GENERAL,
+                    .newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                    .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                    .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                    .image = g_context->fsrIntermediateImage,
+                    .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1},
+                };
+                vkCmdPipelineBarrier(
+                    cmd,
+                    VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                    VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                    0, 0, nullptr, 0, nullptr, 1, &rcasBarrier);
+
+                const FsrUpscaler::RcasPushConstants rcasConstants = FsrUpscaler::buildRcasConstants();
+                vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, g_context->upscaleRcasPipeline);
+                vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE,
+                                        g_context->upscalePipelineLayout, 0, 1,
+                                        &rcasSet, 0, nullptr);
+                vkCmdPushConstants(cmd, g_context->upscalePipelineLayout,
+                                   VK_SHADER_STAGE_COMPUTE_BIT, 0,
+                                   sizeof(rcasConstants), &rcasConstants);
+                vkCmdDispatch(cmd, gx, gy, 1);
+
+                VkImageMemoryBarrier restoreSrc{
+                    .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                    .pNext = nullptr,
+                    .srcAccessMask = VK_ACCESS_SHADER_READ_BIT,
+                    .dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT,
+                    .oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                    .newLayout = VK_IMAGE_LAYOUT_GENERAL,
+                    .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                    .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                    .image = g_context->lsfgOutputImage,
+                    .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1},
+                };
+                vkCmdPipelineBarrier(
+                    cmd,
+                    VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                    VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+                    0, 0, nullptr, 0, nullptr, 1, &restoreSrc);
+
+                if (rcasDirect) {
+                    VkImageMemoryBarrier dstPost{
+                        .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                        .pNext = nullptr,
+                        .srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT,
+                        .dstAccessMask = 0,
+                        .oldLayout = VK_IMAGE_LAYOUT_GENERAL,
+                        .newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+                        .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                        .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                        .image = dstImage,
+                        .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1},
+                    };
+                    vkCmdPipelineBarrier(
+                        cmd,
+                        VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                        VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+                        0, 0, nullptr, 0, nullptr, 1, &dstPost);
+                } else {
+                    recordCopyOrBlitToSwapchain(
+                        cmd, g_context->interpOutputImage, VK_IMAGE_LAYOUT_GENERAL,
+                        g_context->presentWidth, g_context->presentHeight, g_context->presentVkFormat,
+                        false, g_vk->queueFamilyIndex, dstImage, dstW, dstH, dstFmt);
+                }
+                effectiveTag = "interp-up";
+            } else {
+                recordCopyOrBlitToSwapchain(
+                    cmd, g_context->lsfgOutputImage, VK_IMAGE_LAYOUT_GENERAL,
+                    g_context->width, g_context->height, g_context->vkFormat,
+                    false, g_vk->queueFamilyIndex, dstImage, dstW, dstH, dstFmt);
+                effectiveTag = "interp";
+            }
+        }
+    } else {
+        // LSFG path: lsfgOutputImage already completed via LSFG_3_1::waitIdle().
+        if (needFsr && g_context->interpOutputImage != VK_NULL_HANDLE) {
+            recordCopyOrBlitToSwapchain(
+                cmd, g_context->interpOutputImage, VK_IMAGE_LAYOUT_GENERAL,
+                g_context->presentWidth, g_context->presentHeight, g_context->presentVkFormat,
+                false, g_vk->queueFamilyIndex, dstImage, dstW, dstH, dstFmt);
+            effectiveTag = "interp-up";
+        } else {
+            recordCopyOrBlitToSwapchain(
+                cmd, g_context->lsfgOutputImage, VK_IMAGE_LAYOUT_GENERAL,
+                g_context->width, g_context->height, g_context->vkFormat,
+                true, g_vk->queueFamilyIndex, dstImage, dstW, dstH, dstFmt);
+            effectiveTag = "interp";
+        }
+    }
+
+    if (useQuery) {
+        vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+                            g_context->gpuQueryPool, queryBase + 1U);
+    }
+
+    if (vkEndCommandBuffer(cmd) != VK_SUCCESS) {
+        abortAcquiredImage();
+        return false;
+    }
+
+    const VkPipelineStageFlags waitStage =
+        VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT;
+    VkSemaphore renderDoneSem = g_swapchain.renderDoneSems[imgIdx];
+    VkSubmitInfo submitInfo{
+        .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
+        .pNext = nullptr,
+        .waitSemaphoreCount = 1,
+        .pWaitSemaphores = &slot.acquireSem,
+        .pWaitDstStageMask = &waitStage,
+        .commandBufferCount = 1,
+        .pCommandBuffers = &cmd,
+        .signalSemaphoreCount = 1,
+        .pSignalSemaphores = &renderDoneSem,
+    };
+
+    const auto subStart = std::chrono::steady_clock::now();
+    VkResult subRes = VK_SUCCESS;
+    {
+        std::lock_guard<std::mutex> qLock(g_vkQueueMutex);
+        subRes = vkQueueSubmit(g_vk->queue, 1, &submitInfo, fence);
+    }
+    const int64_t submitUs = std::chrono::duration_cast<std::chrono::microseconds>(
+        std::chrono::steady_clock::now() - subStart).count();
+    if (outSubmitUs != nullptr) {
+        *outSubmitUs = submitUs;
+    }
+    g_lastSubmitUs.store(submitUs, std::memory_order_release);
+    if (subRes != VK_SUCCESS) {
+        LOGE("stage3.3c: submitGpuFrameToSwapchain vkQueueSubmit failed res=%d", static_cast<int>(subRes));
+        abortAcquiredImage();
+        return false;
+    }
+
+    slot.submitted = true;
+    slot.queryPending = useQuery;
+    slot.isInterp = (kind != SwapchainFrameKind::kReal);
+    g_context->submitSlotIndex = (slotIdx + 1U) % ContextResources::kZeroFgFrameContextCount;
+
+    VkPresentToken token{};
+    token.queue = g_vk->queue;
+    token.swapchain = g_swapchain.swapchain;
+    token.epoch = g_swapchain.epoch;
+    token.imageIndex = imgIdx;
+    token.waitSem = renderDoneSem;
+    token.presentMode = g_swapchain.presentMode;
+    token.sourceFrame = sourceFrame;
+    token.sourceOrder = sourceOrder;
+    token.pacedInterval = pacedInterval;
+    token.tag = effectiveTag;
+    token.enqueuedAt = std::chrono::steady_clock::now();
+
+    size_t qDepth = 0;
+    if (outDeferredTokens != nullptr) {
+        outDeferredTokens->emplace_back(std::move(token));
+        qDepth = outDeferredTokens->size();
+    } else {
+        ensurePresenterThreadLocked();
+        {
+            std::lock_guard<std::mutex> lock(g_presentMutex);
+            g_vkPresentQueue.emplace_back(std::move(token));
+            qDepth = g_vkPresentQueue.size() + g_presentQueue.size();
+            g_statsQueueDepth.store(static_cast<int32_t>(qDepth), std::memory_order_release);
+        }
+        g_presentCv.notify_one();
+    }
+
+    if (logThisFrame) {
+        LOGI("stage3.3c: vk-submit tag=%s slot=%u img=%u mode=%s acq=%lldus sub=%lldus gpuMs=%.2f q=%zu",
+             effectiveTag, slotIdx, imgIdx, presentModeName(g_swapchain.presentMode),
+             static_cast<long long>(acquireUs),
+             static_cast<long long>(submitUs),
+             g_context->lastGpuInterpMs,
+             qDepth);
+    }
+    return true;
+}
+
 // Per-frame decoder AHB import target: convert YUV to the LSFG shared RGBA input,
 // then either bypass to the real frame or invoke LSFG for one interpolated output.
 bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
-                             int64_t timestampNs, float observedInputFps) {
+                             int64_t timestampNs,
+                             float observedInputFps,
+                             int64_t sourceIntervalNs) {
     if (g_context == nullptr || g_vk == nullptr) {
         return false;
     }
@@ -3651,21 +5285,12 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
     const uint64_t nextDispatchCount = g_context->dispatchCount + 1;
     const bool logThisFrame = (nextDispatchCount == 1 || (nextDispatchCount % 60) == 0);
     const int64_t prevTimestampNs = g_adaptive.lastTimestampNs;
-    const auto arrivalSteady = std::chrono::steady_clock::now();
-    if (!isUnsetTimePoint(g_adaptive.lastArrivalSteady)) {
-        const double arrivalDeltaNs = static_cast<double>(
-            std::chrono::duration_cast<std::chrono::nanoseconds>(
-                arrivalSteady - g_adaptive.lastArrivalSteady).count());
-        if (arrivalDeltaNs >= 4'000'000.0 && arrivalDeltaNs <= 150'000'000.0) {
-            if (g_adaptive.realIntervalEmaNs <= 0.0) {
-                g_adaptive.realIntervalEmaNs = arrivalDeltaNs;
-            } else {
-                g_adaptive.realIntervalEmaNs =
-                    (g_adaptive.realIntervalEmaNs * 0.85) + (arrivalDeltaNs * 0.15);
-            }
-        }
+    // Use the non-blocking callback-thread arrival EMA instead of worker-thread
+    // wall-clock deltas, breaking the acqWait -> slower dtReal -> deeper acqWait
+    // positive-feedback self-lock.
+    if (sourceIntervalNs >= 4'000'000LL && sourceIntervalNs <= 150'000'000LL) {
+        g_adaptive.realIntervalEmaNs = static_cast<double>(sourceIntervalNs);
     }
-    g_adaptive.lastArrivalSteady = arrivalSteady;
     const bool bypassFramegen = shouldBypassFramegenLocked(timestampNs, observedInputFps, logThisFrame);
     double inputGapMs = 0.0;
     bool cadenceBreak = false;
@@ -3674,13 +5299,16 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
         const int32_t targetFps = g_outputFrameRate.load(std::memory_order_acquire);
         if (targetFps >= 100) {
             const bool allowHighInputBypass = g_allowHighInputBypass.load(std::memory_order_acquire);
+            const int32_t activeMult = std::max(1, g_activeMultiplier.load(std::memory_order_acquire));
             const double expectedSourceFps = allowHighInputBypass
                 ? static_cast<double>(targetFps)
-                : std::max(30.0, static_cast<double>(targetFps) * 0.5);
+                : std::max(24.0, static_cast<double>(targetFps) / static_cast<double>(activeMult));
             const double expectedGapMs = 1000.0 / expectedSourceFps;
             const double breakGapMs = allowHighInputBypass
                 ? std::max(90.0, expectedGapMs * 10.0)
-                : std::max(60.0, expectedGapMs * 3.5);
+                : (activeMult >= 3
+                    ? std::max(60.0, expectedGapMs * 2.6)
+                    : std::max(60.0, expectedGapMs * 3.5));
             cadenceBreak = inputGapMs > breakGapMs;
         }
     }
@@ -3721,6 +5349,10 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
     const VkImageView decoderView = decoderImport.view;
     const VkImage inputImage = (slot == 0) ? g_context->input0Image : g_context->input1Image;
     const VkImage realOutputImage = g_context->realOutputImage;
+    const bool swapchainActive = ensureSwapchainLocked();
+    const bool needFsr = (g_context->width != g_context->presentWidth ||
+                          g_context->height != g_context->presentHeight);
+    const bool skipRealOutputPass = swapchainActive && !needFsr;
 
     // 1. 用本帧 decoder view 覆写 binding 0（immutable sampler 由 layout 提供，sampler 字段忽略）。
     VkDescriptorImageInfo srcInfo{
@@ -3743,7 +5375,7 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
     };
     writeSrc[1] = writeSrc[0];
     writeSrc[1].dstSet = g_context->dsSets[2];
-    vkUpdateDescriptorSets(device, 2, writeSrc, 0, nullptr);
+    vkUpdateDescriptorSets(device, skipRealOutputPass ? 1U : 2U, writeSrc, 0, nullptr);
 
     if (!ensureDispatchObjectsLocked()) {
         return false;
@@ -3811,7 +5443,7 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
                          0,
                          0, nullptr,
                          0, nullptr,
-                         3, barriers);
+                         skipRealOutputPass ? 2U : 3U, barriers);
 
     // 4. dispatch。
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, g_context->pipeline);
@@ -3832,16 +5464,18 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
     const uint32_t gy = (g_context->height + 7U) / 8U;
     vkCmdDispatch(cmd, gx, gy, 1);
 
-    if (g_context->presentPipeline != VK_NULL_HANDLE) {
-        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE,
-                          g_context->presentPipeline);
-    }
-    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE,
-                            g_context->pipelineLayout, 0, 1, &g_context->dsSets[2],
-                            0, nullptr);
     const uint32_t presentGx = (g_context->presentWidth + 7U) / 8U;
     const uint32_t presentGy = (g_context->presentHeight + 7U) / 8U;
-    vkCmdDispatch(cmd, presentGx, presentGy, 1);
+    if (!skipRealOutputPass) {
+        if (g_context->presentPipeline != VK_NULL_HANDLE) {
+            vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE,
+                              g_context->presentPipeline);
+        }
+        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE,
+                                g_context->pipelineLayout, 0, 1, &g_context->dsSets[2],
+                                0, nullptr);
+        vkCmdDispatch(cmd, presentGx, presentGy, 1);
+    }
 
     VkImageMemoryBarrier releaseBarriers[2]{};
     releaseBarriers[0].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
@@ -3893,19 +5527,25 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
         .signalSemaphoreCount = 0,
         .pSignalSemaphores = nullptr,
     };
-    VkResult sres = vkQueueSubmit(g_vk->queue, 1, &si, fence);
+    VkResult sres = VK_SUCCESS;
+    {
+        std::lock_guard<std::mutex> qLock(g_vkQueueMutex);
+        sres = vkQueueSubmit(g_vk->queue, 1, &si, fence);
+    }
     if (sres != VK_SUCCESS) {
         LOGE("stage3.3a-iii.b.2: vkQueueSubmit failed res=%d", sres);
         return false;
     }
 
     // 1s 上限，足够覆盖 4K dispatch；超时算失败。
+    // Wait once here to protect MediaCodec's Image.close() from reusing decoderImage mid-read.
     const auto t0 = std::chrono::steady_clock::now();
     VkResult wres = vkWaitForFences(device, 1, &fence, VK_TRUE, 1'000'000'000ULL);
     const auto t1 = std::chrono::steady_clock::now();
     waitFenceMs = elapsedMs(t0, t1);
     if (wres != VK_SUCCESS) {
         LOGE("stage3.3a-iii.b.2: vkWaitForFences res=%d", wres);
+        std::lock_guard<std::mutex> qLock(g_vkQueueMutex);
         vkQueueWaitIdle(g_vk->queue);
         return false;
     }
@@ -3934,18 +5574,27 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
         // output after recovery so it can re-prime on consecutive fresh inputs.
         g_adaptive.interpSuppressFrames = std::max(g_adaptive.interpSuppressFrames, 1U);
         const auto b0 = std::chrono::steady_clock::now();
-        enqueueAhbToPresenterLocked(realAhb, "real-bypass", g_context->dispatchCount, 0);
+        if (swapchainActive) {
+            submitGpuFrameToSwapchainLocked(
+                SwapchainFrameKind::kReal, slot, slot ^ 1U, 0.0F, needFsr,
+                g_context->dispatchCount, 0, std::chrono::nanoseconds::zero(),
+                "real-bypass", logThisFrame, nullptr, nullptr, nullptr);
+        } else {
+            enqueueAhbToPresenterLocked(realAhb, "real-bypass", g_context->dispatchCount, 0);
+        }
         const auto b1 = std::chrono::steady_clock::now();
         const int64_t enqueueMs = elapsedMs(b0, b1);
         const int64_t totalMs = elapsedMs(frameStart, b1);
         if (logThisFrame) {
-            LOGI("stage3.3c: enqueue tag=real-bypass elapsed=%lldms",
+            LOGI("stage3.3c: enqueue tag=real-bypass path=%s elapsed=%lldms",
+                 swapchainActive ? "vk-swapchain" : "ahb-cpu",
                  static_cast<long long>(enqueueMs));
         }
         if (logThisFrame || totalMs >= kSlowFrameMs) {
-            LOGI("stage3.3e: dispatch total count=%llu bypass=1 total=%lldms "
+            LOGI("stage3.3e: dispatch total count=%llu bypass=1 path=%s total=%lldms "
                  "fence=%lldms enqueue=%lldms inputEma=%.1f",
                  static_cast<unsigned long long>(g_context->dispatchCount),
+                 swapchainActive ? "vk-swapchain" : "ahb-cpu",
                  static_cast<long long>(totalMs),
                  static_cast<long long>(waitFenceMs),
                  static_cast<long long>(enqueueMs),
@@ -3959,6 +5608,7 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
     int32_t zeroFgGeneratedCount = 0;
     int32_t zeroFgRequestedGen = 0;
     int64_t zeroFgUpscaleTotalMs = -1;
+    int64_t dispatchAcqWaitMs = 0;
     std::chrono::nanoseconds batchSlotInterval{0};
     if (g_context->usingZeroFg) {
         const int32_t targetFps = g_outputFrameRate.load(std::memory_order_acquire);
@@ -3981,7 +5631,116 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
             canRunZeroFg ? (desiredGenCount + 1) : 1,
             targetFps);
 
-        if (canRunZeroFg && ensureZeroFgObjectsLocked()) {
+        if (swapchainActive && canRunZeroFg && ensureSubmitSlotsLocked()) {
+            // Fast fused GPU zero-copy path:
+            //   - 0 CPU copies (bypasses AHardwareBuffer_lock + ANativeWindow_lock)
+            //   - 0 extra vkWaitForFences between ZeroFG / FSR1 / Present
+            //   - Skips FSR1 EASU+RCAS entirely when fgExtent == presentExtent
+            //   - Submits the entire batch before pushing tokens to g_vkPresentQueue
+            //     so presenterLoop never contends with worker on g_vkQueueMutex mid-batch.
+            std::vector<VkPresentToken> batchTokens;
+            batchTokens.reserve(static_cast<size_t>(desiredGenCount) + 1U);
+
+            int64_t totalSubmitUs = 0;
+            int64_t totalAcquireUs = 0;
+            int64_t totalRingWaitMs = 0;
+            int64_t totalAcqBackpressureMs = 0;
+            if (presentMode == 1) {
+                int64_t realBpMs = 0;
+                submitGpuFrameToSwapchainLocked(
+                    SwapchainFrameKind::kReal, slot, prevSlot, 0.0F, needFsr,
+                    g_context->dispatchCount, 0, batchSlotInterval,
+                    "real-pair", false, nullptr, nullptr, nullptr, &realBpMs, &batchTokens);
+                totalAcqBackpressureMs += realBpMs;
+            }
+
+            const auto batchStart = std::chrono::steady_clock::now();
+            for (int32_t i = 0; i < desiredGenCount; ++i) {
+                const float phase =
+                    static_cast<float>(i + 1) / static_cast<float>(desiredGenCount + 1);
+                const uint32_t order = static_cast<uint32_t>(presentMode == 1 ? (i + 1) : i);
+                int64_t acqUs = 0;
+                int64_t subUs = 0;
+                int64_t ringWaitMs = 0;
+                int64_t acqBpMs = 0;
+                const bool ok = submitGpuFrameToSwapchainLocked(
+                    SwapchainFrameKind::kZeroFgInterp, slot, prevSlot, phase, needFsr,
+                    g_context->dispatchCount, order, batchSlotInterval,
+                    needFsr ? "interp-up" : "interp",
+                    logThisFrame && i == 0,
+                    &acqUs, &subUs, &ringWaitMs, &acqBpMs, &batchTokens);
+                totalAcquireUs += acqUs;
+                totalSubmitUs += subUs;
+                totalRingWaitMs += ringWaitMs;
+                totalAcqBackpressureMs += acqBpMs;
+                if (!ok) {
+                    break;
+                }
+                g_context->lsfgPresentCount += 1;
+                zeroFgGeneratedCount += 1;
+            }
+            const auto batchEnd = std::chrono::steady_clock::now();
+
+            if (presentMode != 1) {
+                int64_t realBpMs = 0;
+                submitGpuFrameToSwapchainLocked(
+                    SwapchainFrameKind::kReal, slot, prevSlot, 0.0F, needFsr,
+                    g_context->dispatchCount, static_cast<uint32_t>(zeroFgGeneratedCount),
+                    batchSlotInterval,
+                    zeroFgGeneratedCount > 0 ? "real-pair" : "real",
+                    false, nullptr, nullptr, nullptr, &realBpMs, &batchTokens);
+                totalAcqBackpressureMs += realBpMs;
+            }
+
+            if (!batchTokens.empty()) {
+                ensurePresenterThreadLocked();
+                {
+                    std::lock_guard<std::mutex> lock(g_presentMutex);
+                    for (auto& tok : batchTokens) {
+                        g_vkPresentQueue.emplace_back(std::move(tok));
+                    }
+                    const size_t qDepth = g_vkPresentQueue.size() + g_presentQueue.size();
+                    g_statsQueueDepth.store(static_cast<int32_t>(qDepth), std::memory_order_release);
+                }
+                g_presentCv.notify_one();
+            }
+
+            zeroFgEnqueuedInline = true;
+            hasValidInterp = zeroFgGeneratedCount > 0;
+            lsfgPresentMs = elapsedMs(batchStart, batchEnd);
+            lsfgWaitIdleMs = totalRingWaitMs;
+            dispatchAcqWaitMs = totalAcqBackpressureMs;
+            if (logThisFrame) {
+                LOGI("zerofg: batch mult=%dx gen=%d/%d zeropacer=%d path=vk-swapchain(%s) fg=%ux%u fsr=%d "
+                     "dtRealMs=%.2f slotMs=%.2f record=%lldms ringWait=%lldms acqWait=%lldms gpuMs=%.2f "
+                     "acq=%lldus sub=%lldus q=%d drop=%llu timeout=%llu",
+                     desiredGenCount + 1,
+                     zeroFgGeneratedCount,
+                     desiredGenCount,
+                     static_cast<int>(g_zeroPacerEnabled.load(std::memory_order_acquire)),
+                     presentModeName(g_swapchain.presentMode),
+                     g_context->width,
+                     g_context->height,
+                     static_cast<int>(needFsr),
+                     g_adaptive.realIntervalEmaNs / 1'000'000.0,
+                     static_cast<double>(batchSlotInterval.count()) / 1'000'000.0,
+                     static_cast<long long>(lsfgPresentMs),
+                     static_cast<long long>(totalRingWaitMs),
+                     static_cast<long long>(totalAcqBackpressureMs),
+                     g_context->lastGpuInterpMs,
+                     static_cast<long long>(totalAcquireUs),
+                     static_cast<long long>(totalSubmitUs),
+                     g_statsQueueDepth.load(std::memory_order_acquire),
+                     static_cast<unsigned long long>(g_statsPresenterDrops.load(std::memory_order_acquire)),
+                     static_cast<unsigned long long>(g_swapchainAcquireTimeouts.load(std::memory_order_relaxed)));
+            }
+        } else if (swapchainActive && !canRunZeroFg && ensureSubmitSlotsLocked()) {
+            submitGpuFrameToSwapchainLocked(
+                SwapchainFrameKind::kReal, slot, prevSlot, 0.0F, needFsr,
+                g_context->dispatchCount, 0, batchSlotInterval,
+                "real", logThisFrame, nullptr, nullptr, nullptr);
+            zeroFgEnqueuedInline = true;
+        } else if (canRunZeroFg && ensureZeroFgObjectsLocked()) {
             const uint32_t baseCtxIdx = g_context->zerofgFrameContextIndex;
             const VkImageUsageFlags inputUsage =
                 VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
@@ -4198,11 +5957,39 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
     if (!zeroFgEnqueuedInline) {
         AHardwareBuffer* interpAhb = !g_context->outputs.empty() ? g_context->outputs[0].get() : nullptr;
         bool interpUpscaled = false;
-        if (showInterp && upscaleInterpLocked(logThisFrame, &upscaleWaitMs)) {
+        if (showInterp && (!swapchainActive || needFsr) && upscaleInterpLocked(logThisFrame, &upscaleWaitMs)) {
             interpAhb = g_context->interpOutput.get();
             interpUpscaled = true;
         }
-        if (showInterp) {
+        if (swapchainActive) {
+            if (showInterp) {
+                const int32_t presentMode = g_presentMode.load(std::memory_order_acquire);
+                if (presentMode == 1) {
+                    submitGpuFrameToSwapchainLocked(
+                        SwapchainFrameKind::kReal, slot, slot ^ 1U, 0.0F, needFsr,
+                        g_context->dispatchCount, 0, batchSlotInterval,
+                        "real-pair", false, nullptr, nullptr, nullptr);
+                    submitGpuFrameToSwapchainLocked(
+                        SwapchainFrameKind::kLsfgInterp, slot, slot ^ 1U, 0.5F, needFsr && interpUpscaled,
+                        g_context->dispatchCount, 1, batchSlotInterval,
+                        interpUpscaled ? "interp-up" : "interp", logThisFrame, nullptr, nullptr, nullptr);
+                } else {
+                    submitGpuFrameToSwapchainLocked(
+                        SwapchainFrameKind::kLsfgInterp, slot, slot ^ 1U, 0.5F, needFsr && interpUpscaled,
+                        g_context->dispatchCount, 0, batchSlotInterval,
+                        interpUpscaled ? "interp-up" : "interp", logThisFrame, nullptr, nullptr, nullptr);
+                    submitGpuFrameToSwapchainLocked(
+                        SwapchainFrameKind::kReal, slot, slot ^ 1U, 0.0F, needFsr,
+                        g_context->dispatchCount, 1, batchSlotInterval,
+                        "real-pair", false, nullptr, nullptr, nullptr);
+                }
+            } else {
+                submitGpuFrameToSwapchainLocked(
+                    SwapchainFrameKind::kReal, slot, slot ^ 1U, 0.0F, needFsr,
+                    g_context->dispatchCount, 0, batchSlotInterval,
+                    "real", logThisFrame, nullptr, nullptr, nullptr);
+            }
+        } else if (showInterp) {
             const int32_t presentMode = g_presentMode.load(std::memory_order_acquire);
             if (presentMode == 1) {
                 enqueueAhbToPresenterLocked(realAhb, "real-pair", g_context->dispatchCount, 0, batchSlotInterval);
@@ -4218,6 +6005,7 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
     const auto b1 = std::chrono::steady_clock::now();
     const int64_t enqueueMs = elapsedMs(b0, b1);
     const int64_t totalMs = elapsedMs(frameStart, b1);
+    g_lastDispatchAcqWaitMs.store(dispatchAcqWaitMs, std::memory_order_release);
     if (logThisFrame) {
         const char* enqueueTag = "real";
         if (showInterp) {
@@ -4228,19 +6016,22 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
         } else if (hasValidInterp && suppressInterp) {
             enqueueTag = cadenceBreak ? "real-cadence" : "real-recover";
         }
-        LOGI("stage3.3c: enqueue tag=%s elapsed=%lldms",
+        LOGI("stage3.3c: enqueue tag=%s path=%s elapsed=%lldms",
              enqueueTag,
+             swapchainActive ? "vk-swapchain" : "ahb-cpu",
              static_cast<long long>(enqueueMs));
     }
-    if (logThisFrame || totalMs >= kSlowFrameMs) {
+    if (logThisFrame || (totalMs - dispatchAcqWaitMs) >= kSlowFrameMs) {
         LOGI("stage3.3e: dispatch total count=%llu bypass=0 validInterp=%d showInterp=%d cadenceBreak=%d "
-             "interpSuppress=%u total=%lldms "
+             "interpSuppress=%u path=%s fsr=%d total=%lldms "
              "fence=%lldms lsfgPresent=%lldms lsfgWaitIdle=%lldms upscale=%lldms enqueue=%lldms inputEma=%.1f",
              static_cast<unsigned long long>(g_context->dispatchCount),
              static_cast<int>(hasValidInterp),
              static_cast<int>(showInterp),
              static_cast<int>(cadenceBreak),
              interpSuppressBefore,
+             swapchainActive ? "vk-swapchain" : "ahb-cpu",
+             static_cast<int>(needFsr),
              static_cast<long long>(totalMs),
              static_cast<long long>(waitFenceMs),
              static_cast<long long>(lsfgPresentMs),
@@ -4252,7 +6043,10 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
     return true;
 }
 
-bool probeImportDecoderAhb(AHardwareBuffer* decoderAhb, int64_t timestampNs, float observedInputFps) {
+bool probeImportDecoderAhb(AHardwareBuffer* decoderAhb,
+                           int64_t timestampNs,
+                           float observedInputFps,
+                           int64_t sourceIntervalNs) {
     if (decoderAhb == nullptr) {
         return false;
     }
@@ -4280,9 +6074,11 @@ bool probeImportDecoderAhb(AHardwareBuffer* decoderAhb, int64_t timestampNs, flo
         const bool dispatchOk = dispatchYuvToRgbaLocked(
             *cachedImport,
             timestampNs,
-            observedInputFps);
+            observedInputFps,
+            sourceIntervalNs);
         const int64_t totalMs = elapsedMs(probeStart, std::chrono::steady_clock::now());
-        if (logImport || totalMs >= kSlowFrameMs) {
+        const int64_t acqWaitMs = g_lastDispatchAcqWaitMs.load(std::memory_order_acquire);
+        if (logImport || (totalMs - acqWaitMs) >= kSlowFrameMs) {
             LOGI("stage3.3e: pipeline total source=cache-hit count=%llu total=%lldms dispatchOk=%d cache=%zu",
                  static_cast<unsigned long long>(s_importCount),
                  static_cast<long long>(totalMs),
@@ -4335,7 +6131,8 @@ bool probeImportDecoderAhb(AHardwareBuffer* decoderAhb, int64_t timestampNs, flo
     const bool dispatchOk = dispatchYuvToRgbaLocked(
         *cachedImport,
         timestampNs,
-        observedInputFps);
+        observedInputFps,
+        sourceIntervalNs);
     const int64_t totalMs = elapsedMs(probeStart, std::chrono::steady_clock::now());
     if (logImport || totalMs >= kSlowFrameMs) {
         LOGI("stage3.3e: pipeline total source=cache-miss count=%llu total=%lldms import=%lldms dispatchOk=%d cache=%zu",
@@ -4504,7 +6301,7 @@ bool probeImportDecoderAhbLegacy(AHardwareBuffer* decoderAhb, int64_t timestampN
             DecoderAhbImport transientImport{};
             transientImport.image = image;
             transientImport.view = decoderView;
-            dispatchOk = dispatchYuvToRgbaLocked(transientImport, timestampNs, observedInputFps);
+            dispatchOk = dispatchYuvToRgbaLocked(transientImport, timestampNs, observedInputFps, 0);
             vkDestroyImageView(g_vk->device, decoderView, nullptr);
         }
     }

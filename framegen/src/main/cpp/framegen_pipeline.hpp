@@ -37,7 +37,10 @@ struct StatsSnapshot {
 
 bool ensureVulkanAhbReady(AHardwareBuffer* ahb, int width, int height, int format);
 bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int height, int format);
-bool probeImportDecoderAhb(AHardwareBuffer* decoderAhb, int64_t timestampNs, float observedInputFps);
+bool probeImportDecoderAhb(AHardwareBuffer* decoderAhb,
+                           int64_t timestampNs,
+                           float observedInputFps,
+                           int64_t sourceIntervalNs = 0);
 bool prewarmContext(int width, int height);
 StatsSnapshot getStatsSnapshot();
 std::string probeZeroFgSelfTest();

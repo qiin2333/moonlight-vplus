@@ -39,10 +39,11 @@ object FramegenSettings {
     const val DEFAULT_INTERNAL_WIDTH = 864
     const val DEFAULT_SLOW_THRESHOLD_MS = 18
     const val DEFAULT_PRESENT_QUEUE_MAX = 2
-    const val MAX_CAPTURE_PIXELS = 2560 * 2560
+    const val MAX_CAPTURE_PIXELS = 3840 * 2160
 
     private const val MIN_INTERNAL_WIDTH = 320
-    private const val MAX_INTERNAL_WIDTH = 1920
+    private const val MAX_INTERNAL_WIDTH_LSFG = 1920
+    private const val MAX_INTERNAL_WIDTH_ZEROFG = 3840
     private const val PERFORMANCE_SCALE = 0.25f
     private const val BALANCED_SCALE = 0.50f
     private const val CLARITY_SCALE = 0.75f
@@ -154,15 +155,17 @@ object FramegenSettings {
             )
             else -> scaledInternalWidth(streamWidth, if (useZeroFg) CLARITY_SCALE else PERFORMANCE_SCALE)
         }
-        return width.coerceIn(MIN_INTERNAL_WIDTH, MAX_INTERNAL_WIDTH)
+        val maxWidth = if (useZeroFg) MAX_INTERNAL_WIDTH_ZEROFG else MAX_INTERNAL_WIDTH_LSFG
+        return width.coerceIn(MIN_INTERNAL_WIDTH, maxWidth)
     }
 
     fun resolveInternalWidth(prefs: SharedPreferences, streamWidth: Int): Int {
         val useZeroFg = isZeroFgBackend(prefs)
         val preset = prefs.getString(PREF_QUALITY_PRESET, null)
         if (preset == QUALITY_CUSTOM) {
+            val maxWidth = if (useZeroFg) MAX_INTERNAL_WIDTH_ZEROFG else MAX_INTERNAL_WIDTH_LSFG
             return scaledInternalWidth(streamWidth, resolveCustomScale(prefs, streamWidth))
-                .coerceIn(MIN_INTERNAL_WIDTH, MAX_INTERNAL_WIDTH)
+                .coerceIn(MIN_INTERNAL_WIDTH, maxWidth)
         }
         return resolveInternalWidthForPreset(preset, useZeroFg, streamWidth)
     }
@@ -182,6 +185,9 @@ object FramegenSettings {
     private fun scaledInternalWidth(streamWidth: Int, scale: Float): Int {
         if (streamWidth <= 0) {
             return DEFAULT_INTERNAL_WIDTH
+        }
+        if (scale >= 1.0f) {
+            return streamWidth
         }
         return ((streamWidth * scale).toInt() / 16) * 16
     }
