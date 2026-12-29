@@ -499,10 +499,10 @@ class InputDeviceContext internal constructor(
             val descriptor = inputDevice?.descriptor
             if (descriptor != null && descriptor == oldContext.inputDevice?.descriptor &&
                 id == oldContext.id && vendorId == oldContext.vendorId && productId == oldContext.productId) {
+                oldContext.startGesture.copyMenuSticksTo(startGesture)
                 if (descriptor.isNotBlank()) {
                     ScreenInputSnapshot(oldContext).restore(this)
                     emulatingButtonFlags = oldContext.emulatingButtonFlags
-                    oldContext.startGesture.copyMenuSticksTo(startGesture)
                 }
                 if (oldContext.attachedTouchpadId != null) {
                     attachedTouchpadId = oldContext.attachedTouchpadId
