@@ -16,7 +16,8 @@ class RelativeTouchContext(
     private val actionIndex: Int,
     private var targetView: View,
     private val prefConfig: PreferenceConfiguration,
-    private val beginRightTap: () -> Runnable?
+    private val beginRightTap: () -> Runnable?,
+    private val sendButton: (Byte, Boolean) -> Unit
 ) : TouchContext {
     private var lastTouchX = 0
     private var lastTouchY = 0
@@ -71,12 +72,12 @@ class RelativeTouchContext(
     private fun sendMouseButtonDownProxy(button: Byte) {
         if (isMouseMoveOnlyEnabled) return
         forwardedButtonsDown += button
-        conn.sendMouseButtonDown(button)
+        sendButton(button, true)
     }
 
     private fun sendMouseButtonUpProxy(button: Byte) {
         if (!forwardedButtonsDown.remove(button)) return
-        conn.sendMouseButtonUp(button)
+        sendButton(button, false)
     }
 
     private val releaseLeftTap = Runnable { sendMouseButtonUpProxy(MouseButtonPacket.BUTTON_LEFT) }

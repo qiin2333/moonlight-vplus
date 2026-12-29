@@ -496,7 +496,9 @@ class InputDeviceContext internal constructor(
                 setMouseEmulation(oldContext.mouseEmulationActive)
             }
 
-            if (inputDevice?.descriptor == oldContext.inputDevice?.descriptor) {
+            val descriptor = inputDevice?.descriptor
+            if (!descriptor.isNullOrBlank() && descriptor == oldContext.inputDevice?.descriptor) {
+                ScreenInputSnapshot(oldContext).restore(this)
                 attachedTouchpadId = oldContext.attachedTouchpadId
                 oldContext.startGesture.copyMenuSticksTo(startGesture)
             }

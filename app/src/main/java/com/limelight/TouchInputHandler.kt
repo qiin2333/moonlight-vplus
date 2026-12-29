@@ -54,9 +54,10 @@ internal inline fun pointerZeroIsStylus(pointerCount: Int, toolTypeAt: (Int) -> 
 
 internal const val CURRENT_MOTION_SAMPLE = -1
 
-internal class PointerRightButton(private val send: (Boolean) -> Unit) {
+internal class PointerButton(private val send: (Boolean) -> Unit) {
     private val pointers = mutableSetOf<Int>()
-    private val erasers = mutableSetOf<Int>()
+    private val toolTips = mutableSetOf<Int>()
+    private val touches = mutableSetOf<Any>()
     private var touchpad = false
     private var pendingTap: Runnable? = null
     private var down = false
@@ -86,21 +87,29 @@ internal class PointerRightButton(private val send: (Boolean) -> Unit) {
         sync()
     }
 
-    fun updatePointer(deviceId: Int, held: Boolean, eraser: Boolean? = null) {
+    fun isPointerHeld(deviceId: Int) = deviceId in pointers
+
+    fun updatePointer(deviceId: Int, held: Boolean, tip: Boolean? = null) {
         if (held) pointers.add(deviceId) else pointers.remove(deviceId)
-        if (eraser == true) erasers.add(deviceId) else if (eraser == false) erasers.remove(deviceId)
+        if (tip == true) toolTips.add(deviceId) else if (tip == false) toolTips.remove(deviceId)
+        sync()
+    }
+
+    fun updateTouch(source: Any, held: Boolean) {
+        if (held) touches.add(source) else touches.remove(source)
         sync()
     }
 
     fun releasePointers() {
         pointers.clear()
-        erasers.clear()
+        toolTips.clear()
+        touches.clear()
         pendingTap = null
         sync()
     }
 
     private fun sync() {
-        val held = touchpad || pendingTap != null || pointers.isNotEmpty() || erasers.isNotEmpty()
+        val held = touchpad || pendingTap != null || pointers.isNotEmpty() || toolTips.isNotEmpty() || touches.isNotEmpty()
         if (held == down) return
         down = held
         send(held)
@@ -332,9 +341,9 @@ class TouchInputHandler(private val game: Game) {
     val relativeTouchContextMap = arrayOfNulls<TouchContext>(TOUCH_CONTEXT_LENGTH)
 
     // ---- 触控私有状态 ----
-    // Mouse-only baseline. Pen packets carry their full button state independently.
-    private var lastButtonState = 0
-    private val rightButton = PointerRightButton { sendMouseButton(MouseButtonPacket.BUTTON_RIGHT, it) }
+    private val leftButton = PointerButton { sendMouseButton(MouseButtonPacket.BUTTON_LEFT, it) }
+    private val rightButton = PointerButton { sendMouseButton(MouseButtonPacket.BUTTON_RIGHT, it) }
+    private val middleButton = PointerButton { sendMouseButton(MouseButtonPacket.BUTTON_MIDDLE, it) }
     private var desktopMousePosition = DesktopMousePosition()
     private val navigationButtons = MouseNavigationButtons(::sendMouseButton)
     private var keyboardGestureDownTime: Long? = null
@@ -602,7 +611,9 @@ class TouchInputHandler(private val game: Game) {
                     buttonState = when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> buttonState or MotionEvent.BUTTON_PRIMARY
                         MotionEvent.ACTION_UP -> buttonState and MotionEvent.BUTTON_PRIMARY.inv()
-                        else -> buttonState or (lastButtonState and MotionEvent.BUTTON_PRIMARY)
+                        else -> if (leftButton.isPointerHeld(event.deviceId)) {
+                            buttonState or MotionEvent.BUTTON_PRIMARY
+                        } else buttonState
                     }
                 }
 
@@ -670,19 +681,16 @@ class TouchInputHandler(private val game: Game) {
                 )
                 navigationButtons.update(buttonState, allowNewPresses = game.prefConfig.mouseNavButtons)
                 if (hasStylusTool && event.pointerCount == 1 && event.actionIndex == 0) {
-                    val penTip = event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
                             lastAbsTouchDownTime = event.eventTime
                             lastAbsTouchDownX = event.x
                             lastAbsTouchDownY = event.y
-                            if (penTip) sendMouseButton(MouseButtonPacket.BUTTON_LEFT, true)
                         }
                         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                             lastAbsTouchUpTime = event.eventTime
                             lastAbsTouchUpX = event.x
                             lastAbsTouchUpY = event.y
-                            if (penTip) sendMouseButton(MouseButtonPacket.BUTTON_LEFT, false)
                         }
                     }
                 }
@@ -2066,7 +2074,7 @@ class TouchInputHandler(private val game: Game) {
     }
 
     internal fun onPointerDeviceRemoved(deviceId: Int) {
-        rightButton.updatePointer(deviceId, held = false, eraser = false)
+        releasePointerButtons(deviceId)
         if (::hardwareTouchpadGesture.isInitialized && hardwareTouchpadGesture.ownsDevice(deviceId)) {
             cancelNonRootTouchpad()
         }
@@ -2118,34 +2126,37 @@ class TouchInputHandler(private val game: Game) {
         right: Int = MotionEvent.BUTTON_SECONDARY,
         middle: Int = MotionEvent.BUTTON_TERTIARY
     ) {
-        val eraser = when {
-            event.actionMasked == MotionEvent.ACTION_CANCEL -> false
-            event.pointerCount != 1 || event.getToolType(0) != MotionEvent.TOOL_TYPE_ERASER -> null
-            event.actionMasked == MotionEvent.ACTION_DOWN -> true
-            event.actionMasked == MotionEvent.ACTION_UP -> false
+        if (event.actionMasked == MotionEvent.ACTION_CANCEL) {
+            releasePointerButtons(event.deviceId)
+            return
+        }
+        val tool = if (event.pointerCount == 1) event.getToolType(0) else MotionEvent.TOOL_TYPE_UNKNOWN
+        val tip = when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> true
+            MotionEvent.ACTION_UP -> false
             else -> null
         }
-        rightButton.updatePointer(event.deviceId,
-            event.actionMasked != MotionEvent.ACTION_CANCEL && buttonState and right != 0, eraser)
-        updateLeftAndMiddleButtons(buttonState, middle)
+        leftButton.updatePointer(event.deviceId, buttonState and MotionEvent.BUTTON_PRIMARY != 0,
+            if (tool == MotionEvent.TOOL_TYPE_STYLUS) tip else null)
+        rightButton.updatePointer(event.deviceId, buttonState and right != 0,
+            if (tool == MotionEvent.TOOL_TYPE_ERASER) tip else null)
+        middleButton.updatePointer(event.deviceId, buttonState and middle != 0)
     }
 
-    private fun updateLeftAndMiddleButtons(buttonState: Int, middle: Int) {
-        val changed = buttonState xor lastButtonState
-        if (changed == 0) return
-        lastButtonState = buttonState
-        if (changed and MotionEvent.BUTTON_PRIMARY != 0) {
-            sendMouseButton(MouseButtonPacket.BUTTON_LEFT, buttonState and MotionEvent.BUTTON_PRIMARY != 0)
-        }
-        if (changed and middle != 0) {
-            sendMouseButton(MouseButtonPacket.BUTTON_MIDDLE, buttonState and middle != 0)
+    private fun releasePointerButtons(deviceId: Int?) {
+        if (deviceId == null) {
+            leftButton.releasePointers()
+            rightButton.releasePointers()
+            middleButton.releasePointers()
+        } else {
+            leftButton.updatePointer(deviceId, held = false, tip = false)
+            rightButton.updatePointer(deviceId, held = false, tip = false)
+            middleButton.updatePointer(deviceId, held = false)
         }
     }
 
     internal fun releaseDesktopMouseButtons(deviceId: Int? = null) {
-        updateLeftAndMiddleButtons(0, MotionEvent.BUTTON_TERTIARY or MotionEvent.BUTTON_STYLUS_SECONDARY)
-        if (deviceId == null) rightButton.releasePointers()
-        else rightButton.updatePointer(deviceId, held = false, eraser = false)
+        releasePointerButtons(deviceId)
         navigationButtons.releaseAll()
     }
 
@@ -2191,9 +2202,22 @@ class TouchInputHandler(private val game: Game) {
         )
         systemScrollX.reset()
         systemScrollY.reset()
+        fun touchButtonSender(): (Byte, Boolean) -> Unit {
+            val source = Any()
+            return { button, down ->
+                if (game.conn === conn) {
+                    when (button) {
+                        MouseButtonPacket.BUTTON_LEFT -> leftButton.updateTouch(source, down)
+                        MouseButtonPacket.BUTTON_RIGHT -> rightButton.updateTouch(source, down)
+                    }
+                }
+            }
+        }
         for (i in 0 until TOUCH_CONTEXT_LENGTH) {
-            absoluteTouchContextMap[i] = AbsoluteTouchContext(conn, i, streamView)
-            relativeTouchContextMap[i] = RelativeTouchContext(conn, i, streamView, prefConfig, rightButton::beginTimedTap)
+            absoluteTouchContextMap[i] = AbsoluteTouchContext(conn, i, streamView, touchButtonSender())
+            relativeTouchContextMap[i] = RelativeTouchContext(
+                conn, i, streamView, prefConfig, rightButton::beginTimedTap, touchButtonSender()
+            )
         }
         touchContextMap = if (!prefConfig.touchscreenTrackpad) absoluteTouchContextMap else relativeTouchContextMap
         game.touchpadInputSettings.apply()
