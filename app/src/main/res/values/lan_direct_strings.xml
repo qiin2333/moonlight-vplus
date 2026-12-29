@@ -1,5 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="remote_invite_paste">Enter or paste remote invitation</string>
+    <string name="remote_invite_link">Sunshine invitation link</string>
+    <string name="remote_invite_empty">Clipboard has no invitation text.</string>
+    <string name="remote_invite_invalid">Invalid invitation. Copy the entire link from Sunshine.</string>
+    <string name="remote_invite_expired">Invitation expired. Request a new one on the host.</string>
+    <string name="remote_invite_registering">Setting up remote access… Keep Moonlight open.</string>
+    <string name="remote_invite_retry">Pairing is saved. Retry remote access setup with this invitation?</string>
+    <string name="remote_invite_source">Only use an invitation from a trusted Sunshine host.</string>
+    <string name="remote_invite_select">Select the invited host</string>
+    <string name="remote_invite_approve">Check code %1$s in Sunshine Control Panel on the host and approve this device. Keep Moonlight open.</string>
+    <string name="remote_invite_unsupported">This build or device does not support remote invitations.</string>
+    <string name="remote_invite_failed">Remote pairing failed. Check the connection and request a new invitation.</string>
+    <string name="remote_invite_enrollment_failed">Paired, but remote access was not set up. Request a new invitation to retry.</string>
     <string name="pc_p2p_badge" translatable="false">P2P</string>
     <string name="lan_direct_connect_title">Connecting</string>
     <string name="lan_direct_connect_message">Establishing a direct connection…</string>
@@ -13,13 +26,13 @@
     <string name="lan_direct_probe_ready">Direct connection ready</string>
     <string name="lan_direct_active_route">Remote direct connection</string>
     <string name="lan_direct_status_ready">Remote direct streaming is enabled</string>
-    <string name="lan_direct_status_unavailable">Remote direct streaming is not set up. On the same local network, open this host in V+ to finish setup.</string>
+    <string name="lan_direct_status_unavailable">Remote direct streaming is not set up. On the same local network, open this host in Moonlight to finish setup.</string>
     <string name="lan_pair_direct_ready">Remote access is set up. When away, tap the host to try a direct connection.</string>
     <string name="lan_pair_direct_pending">Paired. Remote direct streaming still needs approval in Sunshine.</string>
     <string name="lan_pair_local_available">Paired. You can stream on this network. Remote direct streaming is not yet enabled.</string>
     <string name="easytier_remote_streaming_tip">For supported hosts, pair on the same network and approve remote access once if prompted. When away, tap the host to try a direct connection. No manual setup or VPN is needed.</string>
     <string name="lan_enrollment_approval_title">Allow remote direct access</string>
-    <string name="lan_enrollment_approval">Approve this device once in Sunshine. Compare code %1$s and stay on the same local network until setup is complete.</string>
+    <string name="lan_enrollment_approval">Approve this device once in Sunshine Control Panel on the host. Compare code %1$s and stay on the same local network until setup is complete.</string>
     <string name="lan_enrollment_expired">Approval timed out. On the same local network, reopen this host to request approval again.</string>
     <string name="lan_enrollment_later">Later</string>
 </resources>

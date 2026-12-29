@@ -8,6 +8,7 @@ import androidx.core.util.AtomicFile
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -45,12 +46,12 @@ class LanEnrollmentStoreRecoveryDeviceTest {
 
         val configuration = fixture.config(listOf("tcp://discovery.example.invalid:11010"))
         val enrolled = LanEnrollmentStore.activate(fixture.context, pending, configuration, expected = null)
-        assertEquals(configuration.discoveryBackupPeers, enrolled.discoveryBackupPeers)
+        assertEquals(configuration.discoveryPeers, enrolled.discoveryPeers)
         fixture.file.startWrite().use { it.write(byteArrayOf(4, 5, 6)) }
         assertEquals(enrolled, LanEnrollmentStore.read(fixture.context, fixture.hostUuid, fixture.cert, fixture.cert))
         assertEquals(pending, fixture.prepare())
         LanEnrollmentStore.withPrivateKey(fixture.context, enrolled) { key ->
-            assertTrue(EasyTierDeviceKey.matches(key, LanEnrollmentProof.decodeHex(pending.clientPublicKeyHex)))
+            assertTrue(EasyTierDeviceKey.matches(key, LanEnrollmentProof.decodeHex(configuration.clientPublicKeyHex)))
         }
 
         val saved = fixture.file.baseFile.readBytes()
@@ -86,8 +87,12 @@ class LanEnrollmentStoreRecoveryDeviceTest {
 
                 val identity = fixture.prepare()
                 assertEquals(id, identity.legacyKeyRecordId)
-                val record = LanEnrollmentStore.activate(fixture.context, identity, fixture.config(), expected = null)
-                assertTrue(record.discoveryBackupPeers.isEmpty())
+                val legacyConfiguration = fixture.config().copy(
+                    clientPublicKeyHex = LanEnrollmentProof.encodeHex(pair.publicKey),
+                    clientPrivateKeyHex = "",
+                )
+                val record = LanEnrollmentStore.activate(fixture.context, identity, legacyConfiguration, expected = null)
+                assertEquals(listOf("udp://discovery.example.invalid:11010"), record.discoveryPeers)
                 LanEnrollmentStore.withPrivateKey(fixture.context, record) { key ->
                     assertArrayEquals(pair.privateKey, key)
                 }
@@ -144,17 +149,22 @@ class LanEnrollmentStoreRecoveryDeviceTest {
 
         fun prepare() = LanEnrollmentStore.prepare(context, hostUuid, cert, cert)
 
-        fun config(backupPeers: List<String> = emptyList()) = EasyTierDeviceKey.generate().use { host ->
-            val body = JSONObject()
-                .put("version", 1)
-                .put("network_name", "review-test")
-                .put("host_public_key", LanEnrollmentProof.encodeHex(host.publicKey))
-                .put("host_virtual_ipv4", "100.110.0.1")
-                .put("client_virtual_ipv4", "100.110.0.2")
-                .put("discovery_peer", "udp://discovery.example.invalid:11010")
-                .put("http_port", 47989)
-            LanEnrollmentProtocol.configuration(body.toString(), backupPeers)
-        }
+        fun config(discoveryPeers: List<String> = listOf("udp://discovery.example.invalid:11010")) =
+            EasyTierDeviceKey.generate().use { host ->
+                EasyTierDeviceKey.generate().use { client ->
+                    val body = JSONObject()
+                        .put("version", 1)
+                        .put("network_name", "review-test")
+                        .put("host_public_key", LanEnrollmentProof.encodeHex(host.publicKey))
+                        .put("client_public_key", LanEnrollmentProof.encodeHex(client.publicKey))
+                        .put("client_private_key", LanEnrollmentProof.encodeHex(client.privateKey))
+                        .put("host_virtual_ipv4", "100.110.0.1")
+                        .put("client_virtual_ipv4", "100.110.0.2")
+                        .put("discovery_peers", JSONArray(discoveryPeers))
+                        .put("http_port", 47989)
+                    LanEnrollmentProtocol.configuration(body.toString())
+                }
+            }
 
         private fun digest(bytes: ByteArray) = LanEnrollmentProof.encodeHex(MessageDigest.getInstance("SHA-256").digest(bytes))
     }

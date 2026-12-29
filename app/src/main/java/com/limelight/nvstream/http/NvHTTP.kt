@@ -81,9 +81,10 @@ class NvHTTP(
     serverCert: X509Certificate?,
     private val cryptoProvider: LimelightCryptoProvider,
     private val timeoutConfig: TimeoutConfig = TimeoutConfig.DEFAULT,
-    private val socketFactory: SocketFactory? = null
+    private val socketFactory: SocketFactory? = null,
+    private val invitationOnly: Boolean = false
 ) {
-    private val uniqueId: String = "0123456789ABCDEF"
+    private val uniqueId = if (invitationOnly) uniqueId else "0123456789ABCDEF"
     val pairingManager: PairingManager
     private var clientName: String? = null
 
@@ -311,6 +312,8 @@ class NvHTTP(
             .readTimeout(timeoutConfig.readTimeoutMs.toLong(), TimeUnit.MILLISECONDS)
             .connectTimeout(timeoutConfig.connectTimeoutMs.toLong(), TimeUnit.MILLISECONDS)
             .proxy(Proxy.NO_PROXY)
+            .followRedirects(!invitationOnly)
+            .followSslRedirects(!invitationOnly)
             .build()
 
         httpClientShortConnectTimeout = httpClientLongConnectTimeout.newBuilder()
@@ -378,7 +381,7 @@ class NvHTTP(
             executeWith(client)
         } catch (e: SSLHandshakeException) {
             if (!shouldRetryTlsHandshake(e)) throw e
-            LimeLog.warning("${request.url} -> TLS handshake failed; rebuilding HTTP client and retrying once")
+            if (!invitationOnly) LimeLog.warning("${request.url} -> TLS handshake failed; rebuilding HTTP client and retrying once")
             executeWith(rebuildHttpClientsAfterTlsFailure(client))
         }
     }
@@ -614,13 +617,13 @@ class NvHTTP(
         try {
             val respString = openHttpConnection(client, baseUrl, path, query, displayName, deadline, requestUid = requestUid).use { it.string() }
 
-            if (verbose && path != "serverinfo") {
+            if (verbose && !invitationOnly && path != "serverinfo") {
                 LimeLog.info("${getCompleteUrl(baseUrl, path, query, displayName, requestUid)} -> $respString")
             }
 
             return respString
         } catch (e: IOException) {
-            if (verbose && path != "serverinfo") {
+            if (verbose && !invitationOnly && path != "serverinfo") {
                 LimeLog.warning("${getCompleteUrl(baseUrl, path, query, displayName, requestUid)} -> ${e.message}")
                 e.printStackTrace()
             }
@@ -766,7 +769,7 @@ class NvHTTP(
     // Sunshine keys pending PIN requests and later handshake steps by uniqueid.
     // Keep the legacy identity for other hosts and for requests outside this attempt.
     internal fun beginPairing(serverInfo: String): PairingAttempt {
-        val uid = if (getSunshineVersion(serverInfo).isNullOrBlank()) {
+        val uid = if (!invitationOnly && getSunshineVersion(serverInfo).isNullOrBlank()) {
             uniqueId
         } else {
             UUID.randomUUID().toString().replace("-", "").take(16)

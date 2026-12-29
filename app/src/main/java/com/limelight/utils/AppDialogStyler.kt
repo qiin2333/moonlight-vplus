@@ -29,6 +29,27 @@ object AppDialogStyler {
         }
     }
 
+    /** Waiting for a PIN or a network operation must not make Cancel
+     * the default action when the user presses a second confirmation. */
+    fun focusWaitingMessage(dialog: android.app.AlertDialog, message: View?) {
+        val cancel = dialog.getButton(DialogInterface.BUTTON_NEGATIVE)
+        if (message == null || cancel == null) return
+        message.isFocusableInTouchMode = true
+        message.isFocusable = true
+        message.requestFocus()
+        dialog.setOnKeyListener { _, key, event ->
+            if (UiDismissKeyHandler.handle(event.action, key, dialog::cancel)) return@setOnKeyListener true
+            val action = when {
+                key == KeyEvent.KEYCODE_DPAD_UP -> message
+                key == KeyEvent.KEYCODE_DPAD_DOWN -> cancel
+                dialog.currentFocus !== cancel && com.limelight.ui.isMenuConfirmKey(key) -> return@setOnKeyListener true
+                else -> return@setOnKeyListener false
+            }
+            if (event.action == KeyEvent.ACTION_DOWN) action.requestFocus()
+            true
+        }
+    }
+
     fun apply(dialog: Dialog, context: Context) {
         installDismissKeys(dialog)
         dialog.window?.setBackgroundDrawableResource(R.drawable.app_dialog_bg_cute)
