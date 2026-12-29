@@ -11,8 +11,8 @@ class ImeAvoidanceSession {
         private set
     var target: RemoteTextContext? = null
         private set
-    val handoffTarget: RemoteTextContext?
-        get() = latest.takeIf { visible && !virtualVisible && !userControlled }
+    val imeField: RemoteTextContext?
+        get() = latest.takeIf { visible && !virtualVisible }
 
     fun offer(context: RemoteTextContext, now: Long) {
         latest = context

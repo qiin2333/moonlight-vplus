@@ -381,7 +381,10 @@ class RemoteImeAvoidanceTest {
         assertTrue("IME visible=$visible", reached)
     }
 
-    private fun attachController(autoShowEnabled: Boolean): Triple<android.app.Activity, StreamView, RemoteImeController> {
+    private fun attachController(
+        autoShowEnabled: Boolean,
+        onPanReady: (PanZoomHandler) -> Unit = {},
+    ): Triple<android.app.Activity, StreamView, RemoteImeController> {
         lateinit var activity: android.app.Activity
         lateinit var stream: StreamView
         lateinit var controller: RemoteImeController
@@ -404,6 +407,7 @@ class RemoteImeAvoidanceTest {
             controller = RemoteImeController(
                 it, stream, pan, autoShowEnabled = autoShowEnabled, getVirtualKeyboard = { keyboard },
             )
+            onPanReady(pan)
         }
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         return Triple(activity, stream, controller)
@@ -442,6 +446,38 @@ class RemoteImeAvoidanceTest {
                     controller.toggleVirtualKeyboard()
                     assertEquals(0f, stream.y, 0.1f)
                 }
+            }
+        } finally {
+            rule.scenario.onActivity { controller.dispose() }
+        }
+    }
+
+    @Test
+    fun menuSwitchAfterManualPanRemembersKeyboardWithoutRestoringOffset() {
+        lateinit var pan: PanZoomHandler
+        val (activity, stream, controller) = attachController(autoShowEnabled = true) { pan = it }
+        val field = context().copy(anchorX = 960)
+        lateinit var switch: () -> Unit
+        try {
+            rule.scenario.onActivity { controller.handle(field) }
+            awaitIme(stream, visible = true)
+            rule.scenario.onActivity {
+                pan.onUserTransform!!.invoke()
+                switch = controller.virtualKeyboardMenuAction()
+                (activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+                    .hideSoftInputFromWindow(stream.windowToken, 0)
+            }
+            awaitIme(stream, visible = false)
+            rule.scenario.onActivity { switch() }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            rule.scenario.onActivity {
+                val dock = activity.findViewById<View>(R.id.keyboard_content)
+                assertTrue(dock.isShown)
+                assertEquals(0f, stream.y, 0.1f)
+                controller.toggleVirtualKeyboard()
+                assertFalse(dock.isShown)
+                controller.handle(field.copy(revision = 2, activationId = 9))
+                assertTrue(dock.isShown)
             }
         } finally {
             rule.scenario.onActivity { controller.dispose() }

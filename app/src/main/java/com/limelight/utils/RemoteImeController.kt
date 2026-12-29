@@ -142,26 +142,31 @@ class RemoteImeController(
     /** A focusable menu can dismiss the IME before its keyboard shortcut is selected. */
     internal fun virtualKeyboardMenuAction(): () -> Unit {
         val activationAtOpen = activationGeneration
-        val field = avoidanceSession.handoffTarget
+        val field = avoidanceSession.imeField
+        val restorePosition = !avoidanceSession.userControlled
         val wasAutomatic = autoOwned
         return {
             val current = latestContext
-            if (!disposed && field != null && !avoidanceSession.visible &&
-                activationGeneration == activationAtOpen && current?.activationId == field.activationId
-            ) {
-                // Only this menu's explicit switch can resume its interrupted field.
-                avoidanceSession.offer(current, SystemClock.elapsedRealtime())
+            val sameEdit = field != null && current != null && activationGeneration == activationAtOpen &&
+                current.activationId == field.activationId
+            if (!disposed && sameEdit && !avoidanceSession.visible) {
+                // A manual pan opts out of repositioning, not the user's keyboard choice.
+                if (restorePosition) {
+                    avoidanceSession.offer(current, SystemClock.elapsedRealtime())
+                } else {
+                    avoidanceSession.invalidateTarget()
+                }
                 autoOwned = wasAutomatic
             }
-            toggleVirtualKeyboard()
+            toggleVirtualKeyboard(resumingEdit = sameEdit)
         }
     }
 
-    fun toggleVirtualKeyboard() {
+    fun toggleVirtualKeyboard(resumingEdit: Boolean = false) {
         if (disposed) return
         if (virtualKeyboard != null) {
             dismissKeyboard()
-        } else if (showVirtualKeyboard() && avoidanceSession.target != null) {
+        } else if (showVirtualKeyboard() && (resumingEdit || avoidanceSession.target != null)) {
             preferVirtual = true
         }
     }
