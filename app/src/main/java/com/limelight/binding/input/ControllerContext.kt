@@ -497,10 +497,19 @@ class InputDeviceContext internal constructor(
             }
 
             val descriptor = inputDevice?.descriptor
-            if (!descriptor.isNullOrBlank() && descriptor == oldContext.inputDevice?.descriptor) {
-                ScreenInputSnapshot(oldContext).restore(this)
-                attachedTouchpadId = oldContext.attachedTouchpadId
-                oldContext.startGesture.copyMenuSticksTo(startGesture)
+            if (descriptor != null && descriptor == oldContext.inputDevice?.descriptor &&
+                id == oldContext.id && vendorId == oldContext.vendorId && productId == oldContext.productId) {
+                if (descriptor.isNotBlank()) {
+                    ScreenInputSnapshot(oldContext).restore(this)
+                    emulatingButtonFlags = oldContext.emulatingButtonFlags
+                    oldContext.startGesture.copyMenuSticksTo(startGesture)
+                }
+                if (oldContext.attachedTouchpadId != null) {
+                    attachedTouchpadId = oldContext.attachedTouchpadId
+                    touchpadXRange = oldContext.touchpadXRange
+                    touchpadYRange = oldContext.touchpadYRange
+                    touchpadPressureRange = oldContext.touchpadPressureRange
+                }
             }
 
             // Don't release the controller number, because we will carry it over if it is present.
