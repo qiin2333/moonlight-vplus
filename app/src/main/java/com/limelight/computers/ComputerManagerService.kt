@@ -359,6 +359,50 @@ class ComputerManagerService : Service() {
             this@ComputerManagerService.markComputerNotPaired(computer, source)
         }
 
+        internal fun pairInvited(route: LanDirectRuntime.InviteRoute, http: NvHTTP, pin: String): PairingManager.PairResult {
+            val failed = PairingManager.PairResult(PairingManager.PairState.FAILED, null)
+            val uuid = route.uuid
+            val started = synchronized(hostWrites) { removalSerial }
+            route.requireCurrent()
+            val info = http.getServerInfo(true)
+            val host = http.getComputerDetails(info)
+            val prior = http.serverCert
+            if (host.uuid != uuid || host.httpsPort != route.httpsPort ||
+                !PairStateTrust.invitationNeedsPin(host, prior != null)) return failed
+            val manager = http.pairingManager
+            val result = manager.pair(info, pin)
+            if (result.state != PairingManager.PairState.PAIRED) return result
+            val certificate = manager.pairedCert ?: return failed
+            // Re-read the identity over paired TLS before making a durable host.
+            val verified = http.getComputerDetails(true)
+            if (verified.uuid != uuid || !verified.serverInfoTrustedByCert || verified.pairState != PairingManager.PairState.PAIRED) return failed
+            route.requireCurrent()
+            if (!getLocalDatabaseReference()) return failed
+            try {
+                synchronized(hostWrites) {
+                    if ((lastRemoval[uuid] ?: 0L) > started || Thread.currentThread().isInterrupted) return failed
+                    val previous = dbManager.getComputerByUUID(uuid)
+                    // Keep the original pin throughout re-pairing. A failed PIN must
+                    // leave the saved host and its routes untouched.
+                    if (previous?.serverCert != prior || getComputerSnapshot(uuid)?.serverCert != prior ||
+                        (prior != null && certificate != prior)) return failed
+                    // Neither the loopback forward nor addresses advertised by the remote PC
+                    // belong in the saved LAN route list.
+                    val saved = previous ?: ComputerDetails().apply {
+                        this.uuid = uuid
+                        name = verified.name
+                    }
+                    saved.serverCert = certificate
+                    saved.pairState = PairingManager.PairState.PAIRED
+                    if (!dbManager.updateComputer(saved, allowInsert = true)) return failed
+                    publishSavedHost(saved)
+                }
+            } finally {
+                releaseLocalDatabaseReference()
+            }
+            return result
+        }
+
         fun pairComputer(computer: ComputerDetails, http: NvHTTP, pin: String): PairingManager.PairResult =
             this@ComputerManagerService.pairComputer(computer, http, pin)
 

@@ -39,6 +39,13 @@ internal object PairStateTrust {
                 details.pairStateTrusted
     }
 
+    /** A saved pin authenticates the host, but the host may have removed this device. */
+    fun invitationNeedsPin(host: ComputerDetails, hasSavedCertificate: Boolean): Boolean {
+        if (!hasSavedCertificate || isTrustedNotPaired(host)) return true
+        check(host.serverInfoTrustedByCert && host.pairStateTrusted && host.pairState == PairingManager.PairState.PAIRED)
+        return false
+    }
+
     fun resolvePairState(
         reportedState: PairingManager.PairState,
         serverInfoTrustedByCert: Boolean,

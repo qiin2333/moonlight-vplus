@@ -1,5 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="remote_invite_paste">輸入或貼上遠端邀請</string>
+    <string name="remote_invite_link">Sunshine 邀請連結</string>
+    <string name="remote_invite_empty">剪貼簿中沒有邀請文字。</string>
+    <string name="remote_invite_invalid">邀請無效，請從 Sunshine 複製完整連結。</string>
+    <string name="remote_invite_expired">邀請已過期，請在主機上重新產生。</string>
+    <string name="remote_invite_registering">正在設定遠端連線，請保持 Moonlight 在前景。</string>
+    <string name="remote_invite_retry">已保留配對。是否用目前的邀請重試設定遠端連線？</string>
+    <string name="remote_invite_source">僅使用信任的 Sunshine 主機傳來的邀請。</string>
+    <string name="remote_invite_select">點選要連線的主機</string>
+    <string name="remote_invite_approve">請在主機的 Sunshine 控制面板核對 %1$s 並允許此裝置。請保持 Moonlight 在前景。</string>
+    <string name="remote_invite_unsupported">目前版本或裝置不支援遠端邀請。</string>
+    <string name="remote_invite_failed">遠端配對失敗，請檢查連線並重新取得邀請。</string>
+    <string name="remote_invite_enrollment_failed">已配對，但尚未啟用遠端連線。請重新取得邀請後再試。</string>
     <string name="lan_direct_connect_title">正在連線</string>
     <string name="lan_direct_connect_message">正在建立直連…</string>
     <string name="lan_direct_connect_failed">目前無法連到這台主機</string>
@@ -12,13 +25,13 @@
     <string name="lan_direct_probe_ready">直連已就緒</string>
     <string name="lan_direct_active_route">遠端直連</string>
     <string name="lan_direct_status_ready">遠端直連已啟用</string>
-    <string name="lan_direct_status_unavailable">遠端直連尚未啟用。請回到同一區域網路，在 V+ 開啟這台主機完成設定。</string>
+    <string name="lan_direct_status_unavailable">遠端直連尚未啟用。請回到同一區域網路，在 Moonlight 中開啟這台主機完成設定。</string>
     <string name="lan_pair_direct_ready">遠端直連已啟用。之後在外點選主機即可嘗試直連。</string>
     <string name="lan_pair_direct_pending">已配對，正在等待 Sunshine 確認遠端直連。</string>
     <string name="lan_pair_local_available">已配對，可繼續在同一網路串流。遠端直連尚未啟用。</string>
     <string name="easytier_remote_streaming_tip">主機支援遠端直連時，在同一網路配對並依提示授權一次。之後在外點選主機即可嘗試直連，無需手動組網或開啟 VPN。</string>
     <string name="lan_enrollment_approval_title">允許此裝置遠端直連</string>
-    <string name="lan_enrollment_approval">請在 Sunshine 確認一次，核對碼 %1$s。設定完成前請保持在同一區域網路。</string>
+    <string name="lan_enrollment_approval">請在主機上的 Sunshine 控制面板確認一次，核對碼 %1$s。設定完成前請保持在同一區域網路。</string>
     <string name="lan_enrollment_expired">等待確認逾時。請回到同一區域網路，重新開啟這台主機以提出確認請求。</string>
     <string name="lan_enrollment_later">稍後</string>
 </resources>

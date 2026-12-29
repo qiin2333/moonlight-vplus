@@ -103,6 +103,7 @@ internal object LanDirectRuntime {
     private val opening = mutableSetOf<OpenAttempt>()
     @Volatile private var active: Active? = null
     @Volatile private var warmed: Active? = null
+    private var invitation: InviteRoute? = null
     private val publishedInstance = MutableStateFlow<String?>(null)
     val activeInstance = publishedInstance.asStateFlow()
 
@@ -225,6 +226,7 @@ internal object LanDirectRuntime {
 
     @WorkerThread
     fun connect(context: Context, attempt: OpenAttempt, onColdStart: () -> Unit = {}): Result = synchronized(lock) {
+        if (invitation != null) return@synchronized Result.Busy
         if (attempt.shouldStop()) return@synchronized Result.Failed
         if (!isFeatureEnabled()) return@synchronized Result.Failed
         // A probe or another host must never preempt a user's live route.
@@ -275,16 +277,7 @@ internal object LanDirectRuntime {
                 val path = Active(record, hostCert, instance, file, attemptNetwork, tls.context.socketFactory)
                 var startAttempted = false
                 try {
-                    val publicKey = Base64.toBase64String(LanEnrollmentProof.decodeHex(record.hostPublicKeyHex))
-                    val credentials = LanDirectConfig.trustedHostsFile(publicKey, System.currentTimeMillis() / 1000)
-                    val output = file.startWrite()
-                    try {
-                        output.write(credentials.toByteArray(Charsets.UTF_8))
-                        file.finishWrite(output)
-                    } catch (e: Exception) {
-                        file.failWrite(output)
-                        throw e
-                    }
+                    writeTrustedHost(file, record.hostPublicKeyHex)
                     val started = LanEnrollmentStore.withPrivateKey(application, record) { privateKey ->
                         val config = LanDirectConfig.render(instance, record, privateKey, file.baseFile.absolutePath)
                         if (attempt.shouldStop()) return@withPrivateKey false
@@ -338,6 +331,7 @@ internal object LanDirectRuntime {
 
     @WorkerThread
     fun recoverManualProbeSlot(): ProbeSlot = synchronized(lock) {
+        if (invitation != null) return@synchronized ProbeSlot.BUSY
         val current = active ?: return@synchronized ProbeSlot.AVAILABLE
         if (!current.retired) return@synchronized ProbeSlot.BUSY
         if (stopLocked()) ProbeSlot.AVAILABLE else ProbeSlot.CLEANUP_FAILED
@@ -425,6 +419,109 @@ internal object LanDirectRuntime {
         current.credentialFile.delete()
         setActive(null)
         return true
+    }
+
+    private fun writeTrustedHost(file: AtomicFile, hostPublicKeyHex: String) {
+        val publicKey = Base64.toBase64String(LanEnrollmentProof.decodeHex(hostPublicKeyHex))
+        val credentials = LanDirectConfig.trustedHostsFile(publicKey, System.currentTimeMillis() / 1000)
+        val output = file.startWrite()
+        try {
+            output.write(credentials.toByteArray(Charsets.UTF_8))
+            file.finishWrite(output)
+        } catch (e: Exception) {
+            file.failWrite(output)
+            throw e
+        }
+    }
+
+    class InviteRoute internal constructor(
+        val uuid: String, val config: LanEnrollmentProtocol.Configuration,
+        internal val instance: String, internal val file: AtomicFile,
+        internal val connectivity: ConnectivityManager, internal val network: Network,
+        internal val expiresAt: Long,
+    ) {
+        val address = ComputerDetails.AddressTuple(LanDirectConfig.LOOPBACK, config.httpPort)
+        val httpsPort = config.httpPort + LanDirectConfig.HTTPS_OFFSET
+
+        internal fun isConnected(): Boolean = synchronized(lock) {
+            check(invitation === this && System.currentTimeMillis() / 1000 < expiresAt &&
+                LanEnrollmentNetwork.activeNetwork(connectivity) == network &&
+                hasNonOverlappingNetwork(connectivity, network, config.clientVirtualIpv4))
+            val raw = StrictEasyTierJNI.collectNetworkInfos(256) ?: return@synchronized false
+            val info = JSONObject(raw).optJSONObject("map")?.optJSONObject(instance)
+            observeRoute(info, config.hostVirtualIpv4).directHostRoute
+        }
+
+        fun requireCurrent() = check(isConnected())
+
+        fun verifyGrant(grant: LanEnrollmentProtocol.Configuration) {
+            requireCurrent()
+            require(grant.networkName == config.networkName && grant.hostPublicKeyHex == config.hostPublicKeyHex &&
+                grant.hostVirtualIpv4 == config.hostVirtualIpv4 && grant.httpPort == config.httpPort &&
+                grant.clientPublicKeyHex != config.clientPublicKeyHex && grant.clientPrivateKeyHex.isNotEmpty())
+        }
+    }
+
+    // The caller owns the route until registration finishes or the UI is dismissed.
+    // It is never published as an app-list or stream route.
+    @WorkerThread
+    fun startInvitation(context: Context, invite: LanEnrollmentProtocol.Invitation): InviteRoute = synchronized(lock) {
+        val app = context.applicationContext
+        val connectivity = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = requireNotNull(LanEnrollmentNetwork.activeNetwork(connectivity))
+        check(isFeatureEnabled() && invitation == null && active?.retired != false &&
+            isVerifiedNativeRuntime(app) && hasNonOverlappingNetwork(connectivity, network, invite.config.clientVirtualIpv4) &&
+            stopWarmedLocked() && stopLocked())
+        val instance = "vplus-lan-${UUID.randomUUID()}"
+        val file = AtomicFile(File(app.noBackupFilesDir, "$instance-public-host.json"))
+        val route = InviteRoute(invite.uuid, invite.config.copy(clientPrivateKeyHex = ""), instance, file,
+            connectivity, network, invite.expiresAt)
+        var attempted = false
+        try {
+            writeTrustedHost(file, invite.config.hostPublicKeyHex)
+            val toml = LanDirectConfig.renderInvitation(instance, invite.config, file.baseFile.absolutePath)
+            check(System.currentTimeMillis() / 1000 < invite.expiresAt)
+            attempted = true
+            check(StrictEasyTierJNI.runNetworkInstance(toml) == 0)
+            invitation = route
+            route
+        } finally {
+            if (invitation !== route) {
+                if (attempted) {
+                    invitation = route
+                    finishInvitation(route)
+                } else file.delete()
+            }
+        }
+    }
+
+    @WorkerThread
+    fun awaitInvitation(route: InviteRoute) {
+        val until = SystemClock.elapsedRealtime() + CONNECT_TIMEOUT_MS
+        while (!route.isConnected()) {
+            check(SystemClock.elapsedRealtime() < until)
+            Thread.sleep(ROUTE_POLL_INTERVAL_MS)
+        }
+    }
+
+    private fun stopInvitation(route: InviteRoute): Boolean = synchronized(lock) {
+        if (invitation !== route) return@synchronized true
+        if (!deleteNativeInstance(route.instance)) return@synchronized false
+        invitation = null
+        route.file.delete()
+        true
+    }
+
+    @WorkerThread
+    fun finishInvitation(route: InviteRoute) {
+        if (stopInvitation(route)) return
+        cleanupScope.launch {
+            var interval = 1000L
+            while (!stopInvitation(route)) {
+                delay(interval)
+                interval = (interval * 2).coerceAtMost(30_000L)
+            }
+        }
     }
 
     private fun deleteNativeInstance(instance: String): Boolean =

@@ -24,7 +24,7 @@ internal object LanDirectConfig {
         require(hostKey.size == 32 && LanEnrollmentProof.isUsablePublicKey(hostKey))
         val entry = JSONObject().put("pubkey", hostPublicKey).put("groups", JSONArray())
             .put("allow_relay", false).put("allowed_proxy_cidrs", JSONArray())
-            .put("reusable", true).put("expiry_unix", 4102444800L).put("created_at_unix", nowUnixSeconds)
+            .put("reusable", false).put("expiry_unix", 4102444800L).put("created_at_unix", nowUnixSeconds)
         return JSONObject().put(LanEnrollmentProof.encodeHex(hostKey), entry).toString(2)
     }
 
@@ -33,6 +33,26 @@ internal object LanDirectConfig {
         enrollment: LanEnrollmentRecord,
         privateKey: ByteArray,
         trustedHostsFile: String,
+    ): String = render(instance, LanEnrollmentProtocol.Configuration(
+        enrollment.networkName, enrollment.hostPublicKeyHex, enrollment.easytierPublicKeyHex, "",
+        enrollment.hostVirtualIpv4, enrollment.clientVirtualIpv4, enrollment.discoveryPeers, enrollment.httpPort
+    ), privateKey, trustedHostsFile, pairingOnly = false)
+
+    fun renderInvitation(instance: String, config: LanEnrollmentProtocol.Configuration, file: String): String {
+        val key = LanEnrollmentProof.decodeHex(config.clientPrivateKeyHex)
+        return try {
+            render(instance, config, key, file, pairingOnly = true)
+        } finally {
+            key.fill(0)
+        }
+    }
+
+    private fun render(
+        instance: String,
+        enrollment: LanEnrollmentProtocol.Configuration,
+        privateKey: ByteArray,
+        trustedHostsFile: String,
+        pairingOnly: Boolean,
     ): String {
         require(instancePattern.matches(instance))
         require(privateKey.size == 32 && privateKey.any { it != 0.toByte() })
@@ -61,11 +81,12 @@ internal object LanDirectConfig {
             field("local_public_key", Base64.toBase64String(client))
             // This is a discovery peer. The host key is checked by the
             // secured data connection, not by the peer's discovery address.
-            for (peer in listOf(enrollment.discoveryPeer) + enrollment.discoveryBackupPeers) {
+            for (peer in enrollment.discoveryPeers) {
                 appendLine("[[peer]]")
                 field("uri", peer)
             }
-            val ports = listOf("tcp" to listOf(HTTPS_OFFSET, 0, 21), "udp" to listOf(9, 10, 11, 12))
+            val ports = if (pairingOnly) listOf("tcp" to listOf(HTTPS_OFFSET, 0))
+                else listOf("tcp" to listOf(HTTPS_OFFSET, 0, 21), "udp" to listOf(9, 10, 11, 12))
             for ((protocol, offsets) in ports) {
                 for (offset in offsets) {
                     val port = base + offset

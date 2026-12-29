@@ -48,6 +48,7 @@ import com.limelight.nvstream.http.NvApp
 import com.limelight.nvstream.http.NvHTTP
 import com.limelight.nvstream.http.PairingManager
 import com.limelight.nvstream.http.PairingManager.PairState
+import com.limelight.nvstream.http.PairStateTrust
 import com.limelight.nvstream.http.RouteEndpoint
 import com.limelight.nvstream.wol.WakeOnLanSender
 import com.limelight.perfhud.PerfHudDensity
@@ -87,6 +88,7 @@ import com.limelight.utils.easytier.LanDirectPreflight
 import com.limelight.utils.easytier.LanDirectRuntime
 import com.limelight.utils.easytier.LanEnrollmentClient
 import com.limelight.utils.easytier.LanEnrollmentFlow
+import com.limelight.utils.easytier.LanEnrollmentProtocol
 import com.limelight.utils.easytier.LanEnrolledHostRoute
 import com.limelight.utils.HelpLauncher
 import com.limelight.utils.Iperf3Tester
@@ -99,6 +101,9 @@ import com.limelight.utils.UpdateManager
 import com.squareup.seismic.ShakeDetector
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -166,7 +171,12 @@ import android.view.animation.AnimationUtils
 import android.view.animation.LayoutAnimationController
 import android.widget.AbsListView
 import android.widget.AdapterView
+import android.widget.EditText
 import android.widget.GridView
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.text.InputType
+import android.text.InputFilter
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -254,6 +264,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         private const val NETWORK_QUALITY_ID = 18
         private const val ADD_PC_MANUALLY_ID = 19
         private const val ADD_PC_QR_SCAN_ID = 20
+        private const val ADD_PC_INVITE_ID = 30
         private const val AUTO_UNLOCK_ID = 21
         private const val CONNECTION_ROUTES_ID = 22
         private const val RETRY_DIRECT_PROBE_ID = 23
@@ -486,6 +497,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         exitGate.cancel()
         inForeground = false
         lanEnrollment.dismissConfirmation()
+        invitationJob?.cancel()
         remoteConnectJob?.cancel()
         appListRecoveryJob?.cancel()
         directPreflight.stop(keepOpened = openingDirectChild)
@@ -512,6 +524,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         directPreflight.stop()
         super.onDestroy()
 
+        invitationInput?.dismiss()
         manualPairing?.cancel()
         uiScope.cancel()
         easyTierController?.onDestroy()
@@ -1620,7 +1633,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             }
         }
         // Pairing pauses polling, but AppView route recovery is independent of it.
-        if (manualPairing != null) return
+        if (manualPairing != null || invitationJob != null) return
         if (inForeground && LanDirectRuntime.isFeatureEnabled()) {
             directPreflight.start(binder)
         }
@@ -2200,6 +2213,8 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     }
 
     private var manualPairing: ManualPairing? = null
+    private var invitationJob: Job? = null
+    private var invitationInput: AlertDialog? = null
 
     private fun doPair(computer: ComputerDetails) {
         val attempt = manualPairing
@@ -2227,7 +2242,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
 
     private fun pairOnRoute(computer: ComputerDetails) {
         val hostId = computer.uuid ?: return
-        if (manualPairing != null) return
+        if (manualPairing != null || invitationJob != null) return
         if (computer.state == ComputerDetails.State.OFFLINE || computer.activeAddress == null) {
             showToast(getString(R.string.pair_pc_offline))
             return
@@ -2344,6 +2359,13 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                     description = getString(R.string.qr_scan_prompt),
                     iconRes = R.drawable.ic_add_host_scan,
                     opensSubmenu = true
+                ),
+                AppActionSheet.Action(
+                    id = ADD_PC_INVITE_ID,
+                    title = getString(R.string.remote_invite_paste),
+                    description = getString(R.string.remote_invite_source),
+                    iconRes = R.drawable.ic_add_host_address,
+                    opensSubmenu = true
                 )
             ),
             onAction = { action ->
@@ -2354,9 +2376,123 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                         ADD_COMPUTER_REQUEST_CODE
                     )
                     ADD_PC_QR_SCAN_ID -> startQrScan()
+                    ADD_PC_INVITE_ID -> showInvitationInput()
                 }
             }
         )
+    }
+
+    private fun showInvitationInput() {
+        if (!LanDirectRuntime.isFeatureEnabled()) {
+            showToast(getString(R.string.remote_invite_unsupported))
+            return
+        }
+        if (invitationInput != null || directConnectPending) return
+        val input = EditText(this).apply {
+            hint = getString(R.string.remote_invite_link)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine()
+            isSaveEnabled = false
+            isFocusableInTouchMode = true
+            showSoftInputOnFocus = false
+            imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+            filters = arrayOf(InputFilter.LengthFilter(LanEnrollmentProtocol.MAX_INVITE_LENGTH + 1))
+            AppDialogStyler.styleTextInput(this)
+        }
+        val dialog = AlertDialog.Builder(this, R.style.AppDialogStyle)
+            .setTitle(R.string.remote_invite_paste)
+            .setMessage(R.string.remote_invite_source)
+            .setView(input)
+            .setNeutralButton(android.R.string.paste, null)
+            .setPositiveButton(android.R.string.ok, null)
+            .setNegativeButton(android.R.string.cancel, null)
+            .create()
+        invitationInput = dialog
+        dialog.setOnDismissListener {
+            input.text.clear()
+            if (invitationInput === dialog) invitationInput = null
+        }
+        dialog.show()
+        dialog.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        AppDialogStyler.apply(dialog, this)
+        val next = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+        val paste = dialog.getButton(AlertDialog.BUTTON_NEUTRAL)
+        val cancel = dialog.getButton(AlertDialog.BUTTON_NEGATIVE)
+        val ime = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+        var editing = false
+        fun leaveEditor() {
+            editing = false
+            input.showSoftInputOnFocus = false
+            ime.hideSoftInputFromWindow(input.windowToken, 0)
+            input.requestFocus()
+        }
+        fun submit() {
+            val link = input.text.toString().trim()
+            if (!link.startsWith(LanEnrollmentProtocol.INVITE_PREFIX) || link.length > LanEnrollmentProtocol.MAX_INVITE_LENGTH) {
+                input.error = getString(R.string.remote_invite_invalid)
+                input.requestFocus()
+                return
+            }
+            dialog.dismiss()
+            openInvitation(link)
+        }
+        next.setOnClickListener { submit() }
+        paste.setOnClickListener {
+            val clip = (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip
+            val link = if (clip?.itemCount == 1) clip.getItemAt(0).text?.toString()?.trim() else null
+            when {
+                link.isNullOrEmpty() -> input.error = getString(R.string.remote_invite_empty)
+                !link.startsWith(LanEnrollmentProtocol.INVITE_PREFIX) || link.length > LanEnrollmentProtocol.MAX_INVITE_LENGTH ->
+                    input.error = getString(R.string.remote_invite_invalid)
+                else -> {
+                    input.setText(link)
+                    leaveEditor()
+                    next.requestFocus()
+                }
+            }
+        }
+        input.setOnClickListener {
+            editing = true
+            input.showSoftInputOnFocus = true
+            ime.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+        }
+        input.setOnFocusChangeListener { _, focused ->
+            if (!focused) {
+                editing = false
+                input.showSoftInputOnFocus = false
+                ime.hideSoftInputFromWindow(input.windowToken, 0)
+            }
+        }
+        input.setOnEditorActionListener { _, action, _ ->
+            if (action == EditorInfo.IME_ACTION_DONE) { submit(); true } else false
+        }
+        dialog.setOnKeyListener { _, key, event ->
+            if (UiDismissKeyHandler.handle(event.action, key, {
+                    if (editing) leaveEditor() else dialog.cancel()
+                })) return@setOnKeyListener true
+            val focus = dialog.currentFocus
+            if (focus === input && com.limelight.ui.isMenuConfirmKey(key)) {
+                if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) {
+                    if (editing || input.text.isNotEmpty()) submit() else input.performClick()
+                }
+                return@setOnKeyListener true
+            }
+            if (editing && focus === input) return@setOnKeyListener false
+            val destination = when (key) {
+                KeyEvent.KEYCODE_DPAD_DOWN -> if (focus === input) paste else null
+                KeyEvent.KEYCODE_DPAD_UP -> if (focus !== input) input else null
+                KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_LEFT -> {
+                    // System button order varies with the theme, locale and window width.
+                    val buttons = listOf(paste, next, cancel).sortedBy { it.left }
+                    val index = buttons.indexOf(focus)
+                    if (index < 0) null else buttons.getOrNull(index + if (key == KeyEvent.KEYCODE_DPAD_RIGHT) 1 else -1)
+                }
+                else -> null
+            } ?: return@setOnKeyListener false
+            if (event.action == KeyEvent.ACTION_DOWN) destination.requestFocus()
+            true
+        }
+        input.requestFocus()
     }
 
     private fun startQrScan() {
@@ -2368,7 +2504,210 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         integrator.initiateScan()
     }
 
+    private suspend fun selectInvitedHost(host: ComputerDetails, paired: Boolean) {
+        val selection = CompletableDeferred<Boolean>()
+        val sheet = AppActionSheet.show(
+            context = this,
+            title = getString(R.string.remote_invite_select),
+            actions = listOf(AppActionSheet.Action(
+                id = ADD_PC_INVITE_ID, title = host.name.orEmpty(),
+                description = getString(if (paired) R.string.lan_enrollment_approval_title else R.string.pcview_menu_pair_pc),
+                iconRes = R.drawable.ic_add_host_address
+            )),
+            onAction = { selection.complete(true) },
+            onDismiss = { selection.complete(it != null) }
+        )
+        try {
+            if (!selection.await()) throw CancellationException()
+        } finally {
+            sheet.dismiss()
+        }
+    }
+
+    private fun invitationPrompt(title: Int, message: String, owner: Job): AlertDialog {
+        val dialog = AlertDialog.Builder(this, R.style.AppDialogStyle)
+            .setTitle(title)
+            .setMessage(message)
+            .setNegativeButton(android.R.string.cancel) { _, _ -> owner.cancel() }
+            .setOnCancelListener { owner.cancel() }
+            .show()
+        dialog.setCanceledOnTouchOutside(false)
+        AppDialogStyler.apply(dialog, this)
+        AppDialogStyler.installDismissKeys(dialog, dismissOnBack = true)
+        dialog.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        AppDialogStyler.focusWaitingMessage(dialog, dialog.findViewById(android.R.id.message))
+        return dialog
+    }
+
+    private suspend fun retryRegistration(): Boolean {
+        val decision = CompletableDeferred<Boolean>()
+        val dialog = AlertDialog.Builder(this, R.style.AppDialogStyle)
+            .setTitle(R.string.lan_enrollment_approval_title)
+            .setMessage(R.string.remote_invite_retry)
+            .setPositiveButton(R.string.lan_direct_retry_action) { _, _ -> decision.complete(true) }
+            .setNegativeButton(android.R.string.cancel) { _, _ -> decision.complete(false) }
+            .setOnCancelListener { decision.complete(false) }
+            .show()
+        AppDialogStyler.apply(dialog, this)
+        AppDialogStyler.installDismissKeys(dialog, dismissOnBack = true)
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).requestFocus()
+        return try { decision.await() } finally { dialog.dismiss() }
+    }
+
+    private suspend fun registerInvitation(route: LanDirectRuntime.InviteRoute,
+                                           cert: java.security.cert.X509Certificate, newlyPaired: Boolean) {
+        val crypto = PlatformBinding.getCryptoProvider(this)
+        var approval: AlertDialog? = null
+        var progress: SpinnerDialog? = null
+        var code: String? = null
+        val owner = requireNotNull(kotlin.coroutines.coroutineContext[Job])
+        try {
+            while (true) {
+                if (approval == null) {
+                    progress = SpinnerDialog.displayDialog(this, getString(R.string.lan_enrollment_approval_title),
+                        getString(R.string.remote_invite_registering), showCancelButton = true) { owner.cancel() }
+                }
+                try {
+                    check(runInterruptible(Dispatchers.IO) {
+                        LanEnrollmentClient.registerInvited(applicationContext, route, cert, crypto, newlyPaired)
+                    })
+                    return
+                } catch (request: LanEnrollmentClient.ApprovalRequired) {
+                    progress?.dismiss()
+                    progress = null
+                    if (code != request.code) {
+                        approval?.dismiss()
+                        code = request.code
+                        approval = invitationPrompt(R.string.lan_enrollment_approval_title,
+                            getString(R.string.remote_invite_approve, request.code), owner)
+                    }
+                    delay(5000)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    approval?.dismiss()
+                    approval = null
+                    code = null
+                    progress?.dismiss()
+                    progress = null
+                    // Retry the authenticated registration only, never the GameStream PIN.
+                    runInterruptible(Dispatchers.IO) { route.requireCurrent() }
+                    if (!retryRegistration()) throw CancellationException()
+                }
+            }
+        } finally {
+            progress?.dismiss()
+            approval?.dismiss()
+        }
+    }
+
+    private fun openInvitation(link: String) {
+        if (!LanDirectRuntime.isFeatureEnabled()) {
+            showToast(getString(R.string.remote_invite_unsupported))
+            return
+        }
+        if (manualPairing != null || directConnectPending || HostRouteLauncher.isRunning(this)) {
+            showToast(getString(R.string.lan_direct_busy))
+            return
+        }
+        val binder = managerBinder ?: return showToast(getString(R.string.error_manager_not_running))
+        val job = uiScope.launch(start = CoroutineStart.LAZY) {
+            val owner = requireNotNull(coroutineContext[Job])
+            val progress = HostConnectionProgress(owner)
+            var owned: LanDirectRuntime.InviteRoute? = null
+            var ready: ComputerDetails? = null
+            var failure = R.string.remote_invite_invalid
+            try {
+                val invitation = withContext(Dispatchers.Default) {
+                    LanEnrollmentProtocol.invitation(link, System.currentTimeMillis() / 1000)
+                }
+                failure = R.string.remote_invite_failed
+                withTimeout(invitation.expiresAt * 1000 - System.currentTimeMillis()) {
+                    directPreflight.stop()
+                    stopComputerUpdatesAndWait()
+                    progress.show(R.string.lan_direct_connect_message)
+                    val existing = binder.getComputerSnapshot(invitation.uuid)?.serverCert
+                    val crypto = PlatformBinding.getCryptoProvider(this@PcView)
+                    val (route, http, host) = runInterruptible(Dispatchers.IO) {
+                        val path = LanDirectRuntime.startInvitation(applicationContext, invitation)
+                        owned = path
+                        LanDirectRuntime.awaitInvitation(path)
+                        val connection = NvHTTP(path.address, path.httpsPort, binder.getUniqueId(), clientName, existing, crypto,
+                            invitationOnly = true)
+                        val details = connection.getComputerDetails(true)
+                        check(details.uuid == path.uuid && details.httpsPort == path.httpsPort)
+                        path.requireCurrent()
+                        Triple(path, connection, details)
+                    }
+                    progress.dismiss(owner)
+                    check(inForeground && managerBinder === binder)
+                    val needsPin = PairStateTrust.invitationNeedsPin(host, existing != null)
+                    selectInvitedHost(host, !needsPin)
+                    val certificate = if (needsPin) {
+                        val pin = PairingManager.generatePinString()
+                        val prompt = invitationPrompt(R.string.pair_pairing_title,
+                            getString(R.string.pair_pairing_msg) + " " + pin + "\n\n" + getString(R.string.pair_pairing_help), owner)
+                        // The PIN request intentionally has no read timeout. Closing the
+                        // activity or losing the invitation must also cancel its OkHttp call.
+                        val monitor = launch(start = CoroutineStart.UNDISPATCHED) {
+                            try {
+                                while (isActive) {
+                                    delay(2000)
+                                    runInterruptible(Dispatchers.IO) { route.requireCurrent() }
+                                }
+                            } finally {
+                                http.cancelPairing()
+                            }
+                        }
+                        val result = try {
+                            runInterruptible(Dispatchers.IO) { binder.pairInvited(route, http, pin) }
+                        } finally {
+                            monitor.cancel()
+                            prompt.dismiss()
+                        }
+                        if (result.state == PairState.PIN_WRONG) failure = R.string.pair_incorrect_pin
+                        check(result.state == PairState.PAIRED)
+                        getSharedPreferences("pair_name_map", MODE_PRIVATE).edit { putString(route.uuid, result.pairName) }
+                        requireNotNull(http.pairingManager.pairedCert)
+                    } else requireNotNull(existing)
+                    failure = R.string.remote_invite_enrollment_failed
+                    registerInvitation(route, certificate, needsPin)
+                    ready = requireNotNull(binder.getComputerSnapshot(route.uuid)?.takeIf { it.serverCert == certificate })
+                }
+            } catch (_: LanEnrollmentProtocol.ExpiredInvitation) {
+                showToast(getString(R.string.remote_invite_expired))
+            } catch (_: TimeoutCancellationException) {
+                showToast(getString(R.string.remote_invite_expired))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (inForeground) showToast(getString(failure))
+            } catch (_: LinkageError) {
+                showToast(getString(R.string.remote_invite_unsupported))
+            } finally {
+                progress.dismiss(owner)
+                try {
+                    owned?.let { withContext(NonCancellable + Dispatchers.IO) { LanDirectRuntime.finishInvitation(it) } }
+                } finally {
+                    // Returning from IO can resume a cancelled job. Always release the UI gate.
+                    invitationJob = null
+                    if (inForeground) startComputerUpdates()
+                }
+            }
+            if (isActive && inForeground && managerBinder === binder) ready?.let {
+                updateComputer(it)
+                openRemoteHost(it, DirectHostAction.APP_LIST, directOnly = true)
+            }
+        }
+        invitationJob = job
+        job.start()
+    }
+
     private fun handleQrPairResult(url: String) {
+        if (url.startsWith(LanEnrollmentProtocol.INVITE_PREFIX)) {
+            openInvitation(url)
+            return
+        }
         val uri = url.toUri()
         if ("moonlight" != uri.scheme || "pair" != uri.host) {
             showToast(getString(R.string.qr_invalid_code))
@@ -3532,7 +3871,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
 
     // Block duplicate taps while selecting a route without cancelling a matching preflight.
     private val directConnectPending: Boolean
-        get() = remoteConnectJob != null || appListRecoveryJob != null || foregroundDirectOpen.value
+        get() = invitationJob != null || remoteConnectJob != null || appListRecoveryJob != null || foregroundDirectOpen.value
     private var remoteConnectJob: Job? = null
     private var openingDirectChild = false
 

@@ -26,16 +26,17 @@ internal data class LanEnrollmentRecord internal constructor(
     val hostUuid: String,
     val hostCertificateSha256: String,
     val clientCertificateSha256: String,
-    val clientPublicKeyHex: String,
+    val enrollmentPublicKeyHex: String,
+    val easytierPublicKeyHex: String,
     val networkName: String,
     val hostPublicKeyHex: String,
     val hostVirtualIpv4: String,
     val clientVirtualIpv4: String,
-    val discoveryPeer: String,
+    /** The bound discovery peers in the host's order. */
+    val discoveryPeers: List<String>,
     val httpPort: Int,
     internal val storageId: String,
     internal val legacyKeyRecordId: String?,
-    val discoveryBackupPeers: List<String> = emptyList()
 )
 
 /** A key wrapped and durably recorded before it is submitted for approval. */
@@ -133,19 +134,14 @@ internal object LanEnrollmentStore {
                 require(expected.identity == identity && previous == expected.activeRecord) { "Enrollment changed during refresh" }
             }
             // Reparse the exact public configuration before it becomes trusted state.
-            val config = LanEnrollmentProtocol.configuration(configurationJson(configuration).toString(),
-                configuration.discoveryBackupPeers)
+            val config = LanEnrollmentProtocol.configuration(configurationJson(configuration).toString())
             stored.put("state", "active").put("configuration", configurationJson(config))
-            if (config.discoveryBackupPeers.isEmpty()) {
-                stored.remove(DISCOVERY_PEERS)
-            } else {
-                stored.put(DISCOVERY_PEERS, JSONArray(listOf(config.discoveryPeer) + config.discoveryBackupPeers))
-            }
+            stored.remove(DISCOVERY_PEERS)
             val expectedRecord = requireNotNull(record(stored))
             if (previous == expectedRecord) return@withStored previous
             writeStored(context, binding, stored, privateKey)
             val result = requireNotNull(record(requireNotNull(readStored(context, binding))))
-            require(result.clientPublicKeyHex == identity.clientPublicKeyHex) { "Enrollment identity changed" }
+            require(result.enrollmentPublicKeyHex == identity.clientPublicKeyHex) { "Enrollment identity changed" }
             require(result == expectedRecord) { "Enrollment configuration was not committed" }
             if (result != previous) {
                 val revisions = _activeRevisions.value
@@ -159,7 +155,17 @@ internal object LanEnrollmentStore {
         requireSupported()
         withStored(context, binding(record)) { stored, privateKey ->
             require(this.record(stored) == record) { "Enrollment changed" }
-            return@synchronized action(privateKey)
+            val configured = storedConfiguration(stored).clientPrivateKeyHex
+            val runtimeKey = if (configured.isEmpty()) {
+                privateKey
+            } else {
+                LanEnrollmentProof.decodeHex(configured)
+            }
+            try {
+                return@synchronized action(runtimeKey)
+            } finally {
+                if (runtimeKey !== privateKey) runtimeKey.fill(0)
+            }
         }
         throw IllegalStateException("Enrollment unavailable")
     }
@@ -216,26 +222,43 @@ internal object LanEnrollmentStore {
             else -> throw IllegalArgumentException("Invalid enrollment state")
         }
         val id = identity(json)
-        val configuration = json.getJSONObject("configuration")
-        val backups = if (json.has(DISCOVERY_PEERS)) {
-            val peers = json.getJSONArray(DISCOVERY_PEERS)
-            require(peers.length() in 2..(1 + LanEnrollmentProtocol.MAX_BACKUP_PEERS)) { "Invalid stored discovery peers" }
-            val endpoints = List(peers.length()) { index ->
-                requireNotNull(peers.get(index) as? String) { "Invalid stored discovery peer" }
-            }
-            // A previous app version can still read and refresh the v1 configuration.
-            endpoints.drop(1).takeIf { endpoints.first() == configuration.getString("discovery_peer") }.orEmpty()
-        } else emptyList()
-        val config = LanEnrollmentProtocol.configuration(configuration.toString(), backups)
+        val config = storedConfiguration(json)
         return LanEnrollmentRecord(id.hostUuid, id.hostCertificateSha256, id.clientCertificateSha256, id.clientPublicKeyHex,
+            config.clientPublicKeyHex,
             config.networkName, config.hostPublicKeyHex, config.hostVirtualIpv4, config.clientVirtualIpv4,
-            config.discoveryPeer, config.httpPort, id.storageId, id.legacyKeyRecordId, config.discoveryBackupPeers)
+            config.discoveryPeers, config.httpPort, id.storageId, id.legacyKeyRecordId)
+    }
+
+    /** The saved configuration in the list format. An earlier version kept the first peer in the configuration and the whole list beside it. */
+    internal fun storedConfiguration(record: JSONObject): LanEnrollmentProtocol.Configuration {
+        val configuration = record.getJSONObject("configuration")
+        if (!configuration.has("client_public_key")) {
+            configuration.put("client_public_key", identity(record).clientPublicKeyHex)
+                .put("client_private_key", "")
+        }
+        if (configuration.has("discovery_peer")) {
+            require(!configuration.has("discovery_peers")) { "Invalid stored discovery peers" }
+            val primary = configuration.getString("discovery_peer")
+            val peers = if (record.has(DISCOVERY_PEERS)) {
+                val saved = record.getJSONArray(DISCOVERY_PEERS)
+                require(saved.length() in 2..LanEnrollmentProtocol.MAX_DISCOVERY_PEERS) { "Invalid stored discovery peers" }
+                val endpoints = List(saved.length()) { index ->
+                    requireNotNull(saved.get(index) as? String) { "Invalid stored discovery peer" }
+                }
+                // A list that does not start with the configured peer was never used.
+                endpoints.takeIf { it.first() == primary } ?: listOf(primary)
+            } else listOf(primary)
+            configuration.remove("discovery_peer")
+            configuration.put("discovery_peers", JSONArray(peers))
+        }
+        return LanEnrollmentProtocol.configuration(configuration.toString())
     }
 
     private fun configurationJson(config: LanEnrollmentProtocol.Configuration) = JSONObject()
         .put("version", 1).put("network_name", config.networkName).put("host_public_key", config.hostPublicKeyHex)
+        .put("client_public_key", config.clientPublicKeyHex).put("client_private_key", config.clientPrivateKeyHex)
         .put("host_virtual_ipv4", config.hostVirtualIpv4).put("client_virtual_ipv4", config.clientVirtualIpv4)
-        .put("discovery_peer", config.discoveryPeer).put("http_port", config.httpPort)
+        .put("discovery_peers", JSONArray(config.discoveryPeers)).put("http_port", config.httpPort)
 
     private fun readStored(context: Context, binding: Binding): JSONObject? =
         withStored(context, binding) { json, _ -> json }

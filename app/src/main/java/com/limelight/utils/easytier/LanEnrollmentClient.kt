@@ -19,13 +19,12 @@ import java.security.MessageDigest
 import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
 
-/** LAN-only enrollment authenticated by an existing GameStream pairing. */
+/** Enrollment over a verified LAN or an owned invitation route, authenticated by GameStream mTLS. */
 internal object LanEnrollmentClient {
     class ApprovalRequired(val code: String) : Exception()
 
     private const val APPROVAL_VERSION_HEADER = "X-EasyTier-Enrollment-Approval"
     private const val APPROVAL_CODE_HEADER = "X-EasyTier-Approval-Code"
-    private const val BACKUP_PEER_HEADER = "X-EasyTier-Discovery-Peer"
     private val mediaType = "application/json; charset=utf-8".toMediaType()
     private val enrollmentLock = Any()
 
@@ -69,6 +68,13 @@ internal object LanEnrollmentClient {
         return false
     }
 
+    fun registerInvited(context: Context, route: LanDirectRuntime.InviteRoute, certificate: X509Certificate,
+                        crypto: LimelightCryptoProvider, newlyPaired: Boolean): Boolean = synchronized(enrollmentLock) {
+        route.requireCurrent()
+        register(context, route.uuid, LanDirectConfig.LOOPBACK, route.httpsPort, certificate, crypto,
+            lease = null, allowHostKeyChange = newlyPaired, invitation = route)
+    }
+
     private fun register(
         context: Context,
         hostUuid: String,
@@ -76,9 +82,14 @@ internal object LanEnrollmentClient {
         httpsPort: Int,
         pairedCertificate: X509Certificate,
         crypto: LimelightCryptoProvider,
-        lease: LanEnrollmentNetwork.Lease,
-        allowHostKeyChange: Boolean = false
+        lease: LanEnrollmentNetwork.Lease?,
+        allowHostKeyChange: Boolean = false,
+        invitation: LanDirectRuntime.InviteRoute? = null
     ): Boolean {
+        require((lease == null) != (invitation == null))
+        fun requireRoute() {
+            if (lease != null) lease.requireCurrent() else requireNotNull(invitation).requireCurrent()
+        }
         require(httpsPort in 1..65535) { "Invalid paired HTTPS port" }
         val pinned = MessageDigest.getInstance("SHA-256").digest(pairedCertificate.encoded)
         val database = ComputerDatabaseManager(context.applicationContext)
@@ -94,7 +105,7 @@ internal object LanEnrollmentClient {
         val existing = LanEnrollmentStore.existing(context, hostUuid, pairedCertificate, clientCert)
         val tls = EnrollmentTlsTrust.create(pinned, arrayOf(EnrollmentTlsTrust.clientKeyManager(crypto)))
         val client = OkHttpClient.Builder()
-            .socketFactory(lease.network.socketFactory)
+            .apply { if (lease != null) socketFactory(lease.network.socketFactory) }
             .sslSocketFactory(tls.context.socketFactory, tls.trustManager)
             .hostnameVerifier { _, session ->
                 val leaf = session.peerCertificates.firstOrNull() as? X509Certificate
@@ -109,7 +120,7 @@ internal object LanEnrollmentClient {
             .build()
         try {
             val base = HttpUrl.Builder().scheme("https").host(lanHostIpv4).port(httpsPort).build()
-            lease.requireCurrent()
+            requireRoute()
             val challenge = post(client, base, "challenge", "{}") { body, headers ->
                 // An older Sunshine accepts new keys immediately. Keep its
                 // enrollment endpoint out of the old-pairing upgrade path.
@@ -119,7 +130,7 @@ internal object LanEnrollmentClient {
                     LanEnrollmentProtocol.challenge(body)
                 }
             } ?: return false
-            lease.requireCurrent()
+            requireRoute()
             // Sunshine accepts this challenge only from a currently authorized LAN client.
             val identity = existing?.identity ?: LanEnrollmentStore.prepare(context, hostUuid, pairedCertificate, clientCert)
             val proof = LanEnrollmentStore.withIdentityPrivateKey(context, identity) { privateKey ->
@@ -128,16 +139,17 @@ internal object LanEnrollmentClient {
             }
             val request = JSONObject().put("version", 1).put("challenge", challenge.challenge)
                 .put("client_public_key", identity.clientPublicKeyHex).put("proof", proof).toString()
-            lease.requireCurrent()
-            val configuration = post(client, base, "complete", request) { body, headers ->
-                LanEnrollmentProtocol.configuration(body, headers.values(BACKUP_PEER_HEADER))
+            requireRoute()
+            val configuration = post(client, base, "complete", request) { body, _ ->
+                LanEnrollmentProtocol.configuration(body)
             }
             existing?.activeRecord?.let { prior ->
                 check(allowHostKeyChange || configuration.hostPublicKeyHex == prior.hostPublicKeyHex) {
                     "Host EasyTier identity changed"
                 }
             }
-            lease.requireNoVirtualSubnetConflict(configuration.clientVirtualIpv4)
+            if (lease != null) lease.requireNoVirtualSubnetConflict(configuration.clientVirtualIpv4)
+            else requireNotNull(invitation).verifyGrant(configuration)
             // Pairing and both certificates must still be the same after the
             // exchange. Re-read the persisted server identity before committing.
             val currentDatabase = ComputerDatabaseManager(context.applicationContext)

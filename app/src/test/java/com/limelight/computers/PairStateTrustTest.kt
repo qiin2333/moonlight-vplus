@@ -7,6 +7,7 @@ import okhttp3.tls.HeldCertificate
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class PairStateTrustTest {
@@ -88,6 +89,21 @@ class PairStateTrustTest {
         assertEquals(true, PairStateTrust.isTrustedNotPaired(trusted))
         assertEquals(false, PairStateTrust.isTrustedNotPaired(untrusted))
         assertEquals(true, PairStateTrust.isTrustedNotPaired(authenticated401))
+    }
+
+    @Test
+    fun invitationOnlySkipsPinForAnAuthenticatedCurrentPairing() {
+        val paired = pairedComputer(hasServerCert = false).apply {
+            serverInfoTrustedByCert = true
+            pairStateTrusted = true
+        }
+        assertEquals(false, PairStateTrust.invitationNeedsPin(paired, hasSavedCertificate = true))
+        assertEquals(true, PairStateTrust.invitationNeedsPin(paired, hasSavedCertificate = false))
+        val removed = notPairedPoll(trustedByCert = false).apply { pairStateTrusted = true }
+        assertEquals(true, PairStateTrust.invitationNeedsPin(removed, hasSavedCertificate = true))
+        assertThrows(IllegalStateException::class.java) {
+            PairStateTrust.invitationNeedsPin(notPairedPoll(trustedByCert = false), hasSavedCertificate = true)
+        }
     }
 
     @Test
