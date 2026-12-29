@@ -43,6 +43,8 @@ class RemoteImeController(
     private val location = IntArray(2)
     @Volatile private var disposed = false
     private var generation = 0L
+    // Unlike generation, this remains stable across revisions of the same active field.
+    private var activationGeneration = 0L
     private val avoidanceSession = ImeAvoidanceSession()
     private val canAutoShow = RemoteImeAutoShowPolicy.isSupported(Build.VERSION.SDK_INT)
     // Records the activation that already received its automatic show chance, so
@@ -88,6 +90,9 @@ class RemoteImeController(
                 return@runOnUiThread
             }
             if (!RemoteTextContextPolicy.isTrustedActivation(context)) return@runOnUiThread
+            if (latestContext?.activationId != context.activationId) {
+                activationGeneration++
+            }
             latestRevision = revision
             generation++
             val acceptedGeneration = generation
@@ -136,16 +141,16 @@ class RemoteImeController(
 
     /** A focusable menu can dismiss the IME before its keyboard shortcut is selected. */
     internal fun virtualKeyboardMenuAction(): () -> Unit {
-        val contextAtOpen = latestContext
-        val field = avoidanceSession.target?.takeIf {
-            virtualKeyboard == null && !avoidanceSession.userControlled &&
-                it.activationId == contextAtOpen?.activationId
-        }
+        val activationAtOpen = activationGeneration
+        val field = avoidanceSession.handoffTarget
         val wasAutomatic = autoOwned
         return {
-            if (!disposed && field != null && !avoidanceSession.visible && latestContext === contextAtOpen) {
+            val current = latestContext
+            if (!disposed && field != null && !avoidanceSession.visible &&
+                activationGeneration == activationAtOpen && current?.activationId == field.activationId
+            ) {
                 // Only this menu's explicit switch can resume its interrupted field.
-                avoidanceSession.offer(field, SystemClock.elapsedRealtime())
+                avoidanceSession.offer(current, SystemClock.elapsedRealtime())
                 autoOwned = wasAutomatic
             }
             toggleVirtualKeyboard()
@@ -294,7 +299,7 @@ class RemoteImeController(
         val imeOffset = visibleBottom?.let {
             RemoteTextContextPolicy.viewportOffset(focusY, it, margin)
         } ?: 0f
-        val dockOffset = if (keyboard != null) {
+        val offset = if (keyboard != null) {
             // Preserve the previous offset while the new surface is being measured.
             if (keyboard.width == 0 || keyboard.height == 0) return
             val focusX = location[0] + streamView.x +
@@ -303,10 +308,10 @@ class RemoteImeController(
             RemoteTextContextPolicy.virtualKeyboardOffset(
                 focusX, focusY, rootTop, margin,
                 location[0], location[1], location[0] + keyboard.width, location[1] + keyboard.height,
+                imeOffset = imeOffset,
             )
-        } else 0f
-        // During the IME animation both can be visible. Never add two offsets.
-        panZoomHandler.setImeOffsetY(minOf(imeOffset, dockOffset))
+        } else imeOffset
+        panZoomHandler.setImeOffsetY(offset)
     }
 
     fun dispose() {

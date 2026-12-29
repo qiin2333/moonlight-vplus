@@ -40,6 +40,39 @@ class ImeAvoidanceSessionTest {
         assertNull(s.target)
     }
 
+    @Test fun imeKeepsItsPositionButTheDockUsesTheLatestAcceptedField() {
+        val s = ImeAvoidanceSession()
+        val first = context()
+        val second = context(3).copy(anchorY = 400)
+        s.offer(first, 100)
+        s.updateVisibility(true, 200)
+        s.offer(second, 300)
+        s.updateVisibility(true, 400)
+        assertEquals(first, s.target)
+        assertEquals(second, s.handoffTarget)
+        s.updateVisibility(imeVisible = true, now = 10_000, virtualVisible = true)
+        assertEquals(second, s.target)
+        s.updateVisibility(imeVisible = false, now = 10_100, virtualVisible = true)
+        assertEquals(second, s.target)
+    }
+
+    @Test fun switchingToDockAfterManualPanDoesNotRetargetOrLeakToNextOpening() {
+        val s = ImeAvoidanceSession()
+        val first = context()
+        s.offer(first, 100)
+        s.updateVisibility(true, 200)
+        s.takeControl()
+        s.offer(context(3), 300)
+        assertNull(s.handoffTarget)
+        s.updateVisibility(false, 400, virtualVisible = true)
+        assertEquals(first, s.target)
+        assertTrue(s.userControlled)
+        s.updateVisibility(false, 500)
+        s.updateVisibility(true, 600)
+        s.updateVisibility(false, 700, virtualVisible = true)
+        assertNull(s.target)
+    }
+
     @Test fun openDockAcceptsNewFieldsButDoesNotChaseRevisionsOfOneField() {
         val s = ImeAvoidanceSession()
         s.updateVisibility(imeVisible = false, now = 100, virtualVisible = true)

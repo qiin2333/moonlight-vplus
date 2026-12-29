@@ -132,6 +132,19 @@ class RemoteTextContextPolicyTest {
     }
 
     @Test
+    fun `dock checks the position after the IME has lifted the caret`() {
+        fun offset(x: Float, imeOffset: Float) = RemoteTextContextPolicy.virtualKeyboardOffset(
+            x, 1000f, windowTop = 0f, margin = 24f,
+            left = 500, top = 500, right = 880, bottom = 702, imeOffset = imeOffset,
+        )
+        val ime = RemoteTextContextPolicy.viewportOffset(1000f, 650f, 24f)
+        assertEquals(-524f, offset(700f, ime), 0f)
+        assertEquals(ime, offset(300f, ime), 0f)
+        assertEquals(-600f, offset(700f, -600f), 0f)
+        assertEquals(0f, offset(700f, 0f), 0f)
+    }
+
+    @Test
     fun `viewport offset only moves content upward`() {
         assertEquals(0f, RemoteTextContextPolicy.viewportOffset(500f, 900f, 24f), 0f)
         assertEquals(-124f, RemoteTextContextPolicy.viewportOffset(1000f, 900f, 24f), 0f)

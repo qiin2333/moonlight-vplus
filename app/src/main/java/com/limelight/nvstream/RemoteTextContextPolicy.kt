@@ -80,15 +80,18 @@ object RemoteTextContextPolicy {
     fun virtualKeyboardOffset(
         focusX: Float, focusY: Float, windowTop: Float, margin: Float,
         left: Int, top: Int, right: Int, bottom: Int,
+        imeOffset: Float = 0f,
     ): Float {
+        // During handoff the IME can lift an otherwise unobstructed caret into the dock.
+        val adjustedY = focusY + imeOffset
         if (right <= left || bottom <= top || focusX < left || focusX >= right ||
-            focusY >= bottom + margin || top <= windowTop + margin
+            adjustedY >= bottom + margin || top <= windowTop + margin
         ) {
-            return 0f
+            return imeOffset
         }
         // Keep the caret on screen when the user drags the keyboard near the top.
         val target = maxOf(windowTop + margin, top - margin)
-        return minOf(0f, target - focusY)
+        return imeOffset + minOf(0f, target - adjustedY)
     }
 
     fun imeVisibleBottom(rootTop: Float, rootHeight: Int, imeBottomInset: Int): Float? {

@@ -417,19 +417,21 @@ class RemoteImeAvoidanceTest {
             for (deactivate in listOf(false, true)) {
                 lateinit var selectVirtualKeyboard: () -> Unit
                 rule.scenario.onActivity {
-                    controller.handle(field.copy(revision = if (deactivate) 2 else 1))
+                    controller.handle(field.copy(revision = if (deactivate) 3 else 1))
                     controller.toggleLocalKeyboard()
                 }
                 awaitIme(stream, visible = true)
                 rule.scenario.onActivity {
                     selectVirtualKeyboard = controller.virtualKeyboardMenuAction()
+                    // A fresh revision can arrive before the menu hides the IME.
+                    controller.handle(field.copy(revision = if (deactivate) 4 else 2))
                     (activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
                         .hideSoftInputFromWindow(stream.windowToken, 0)
                 }
                 awaitIme(stream, visible = false)
                 rule.scenario.onActivity {
                     if (deactivate) {
-                        controller.handle(deactivationContext(activationId = 2, revision = 3))
+                        controller.handle(deactivationContext(activationId = 2, revision = 5))
                     }
                     selectVirtualKeyboard()
                 }
