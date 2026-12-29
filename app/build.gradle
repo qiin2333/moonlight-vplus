@@ -27,6 +27,8 @@ def escapeBuildConfigString = { value ->
     value.replace("\\", "\\\\").replace("\"", "\\\"")
 }
 def xrBuild = providers.gradleProperty("vplusXr").orNull == "true"
+def xrNumber = xrBuild ? rootProject.file("xr/preview-number.txt").text.trim().toInteger() : 0
+if (xrBuild && (xrNumber < 2 || xrNumber > 999999)) throw new GradleException("Invalid XR preview number")
 def xrPreview = xrBuild && providers.gradleProperty("vplusXrPreview").orNull == "true"
 if (xrBuild) layout.buildDirectory.set(rootProject.layout.buildDirectory.dir(xrPreview ? "xr-preview-app" : "xr-app"))
 def enableX86TestAbi = (project.findProperty("enableX86TestAbi") ?: "false").toString().toBoolean()
@@ -111,6 +113,10 @@ android {
         // （见 .github/release/version-code.sh）。
         versionName "12.19.1-rc.2"
         versionCode = 121531032
+        if (xrBuild) {
+            versionName = "xr-preview.${xrNumber}"
+            versionCode = 130000000 + xrNumber
+        }
 
         // Optional GitHub OAuth App client ID. Enable Device Flow on the OAuth app,
         // then set githubOAuthClientId in local.properties, pass -PgithubOAuthClientId=...,
@@ -155,6 +161,7 @@ android {
     if (xrBuild) {
         androidResources.noCompress += "tflite"
         sourceSets.main.java.srcDir("src/xr/java")
+        sourceSets.test.java.srcDir("src/xrTest/java")
         sourceSets.main.res.srcDir("src/xr/res")
         sourceSets.maybeCreate("nonRootDebug").manifest.srcFile(xrPreview ? "src/xrPreview/AndroidManifest.xml" : "src/xr/AndroidManifest.xml")
     }

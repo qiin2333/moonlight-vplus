@@ -1,6 +1,7 @@
 @file:Suppress("DEPRECATION")
 package com.limelight.utils
 
+import com.limelight.BuildConfig
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
@@ -428,11 +429,13 @@ object UpdateManager {
     // ------------------------------------------------------------------
 
     private fun fetchUpdateInfo(context: Context): UpdateInfo? {
-        val metadata = if (isChineseLocale(context)) {
+        val metadata = (if (BuildConfig.XR_BUILD) {
+            UpdateMetadataClient.fetchXr(BuildConfig.XR_PREVIEW)
+        } else if (isChineseLocale(context)) {
             UpdateMetadataClient.fetchForChinese()
         } else {
             UpdateMetadataClient.fetchForGithub()
-        } ?: return null
+        }) ?: return null
 
         return UpdateInfo(
             version = metadata.version,
@@ -518,7 +521,8 @@ object UpdateManager {
                 }
                 showUpdateDialog(context, updateInfo)
             } else if (showToast) {
-                showLatestVersionDialog(context, currentVersion, updateInfo.releaseNotes, updateInfo.releasePageUrl)
+                val notes = updateInfo.releaseNotes.takeIf { !BuildConfig.XR_BUILD || currentVersion == updateInfo.version }
+                showLatestVersionDialog(context, currentVersion, notes, updateInfo.releasePageUrl)
             }
         }
     }
@@ -546,7 +550,7 @@ object UpdateManager {
             val view = LayoutInflater.from(context).inflate(R.layout.dialog_update, null)
 
             val version = view.findViewById<TextView>(R.id.update_version)
-            version.text = "v$currentVersion"
+            version.text = if (BuildConfig.XR_BUILD) currentVersion else "v$currentVersion"
 
             if (releaseNotes != null && releaseNotes.trim().isNotEmpty()) {
                 val accentColor = UiHelper.accentColor(context)
@@ -584,7 +588,7 @@ object UpdateManager {
 
             val curVer = getCurrentVersion(context)
             val version = view.findViewById<TextView>(R.id.update_version)
-            version.text = "v$curVer → v${updateInfo.version}"
+            version.text = if (BuildConfig.XR_BUILD) "$curVer → ${updateInfo.version}" else "v$curVer → v${updateInfo.version}"
 
             if (!updateInfo.releaseNotes.isNullOrEmpty()) {
                 val accentColor = UiHelper.accentColor(context)
@@ -616,7 +620,8 @@ object UpdateManager {
             builder.setPositiveButton(context.getString(R.string.update_btn_browser_download)) { _, _ ->
                 val intent = Intent(
                     Intent.ACTION_VIEW,
-                    UpdateMetadataClient.GITHUB_RELEASE_PAGE_URL.toUri()
+                    (if (BuildConfig.XR_BUILD) updateInfo.downloadUrls.single()
+                     else UpdateMetadataClient.GITHUB_RELEASE_PAGE_URL).toUri()
                 )
                 context.startActivity(intent)
             }
@@ -968,6 +973,7 @@ object UpdateManager {
     }
 
     private fun isNewVersionAvailable(currentVersion: String, latestVersion: String): Boolean {
+        if (BuildConfig.XR_BUILD) return XrUpdates.newer(currentVersion, latestVersion)
         try {
             return compareVersions(latestVersion, currentVersion) > 0
         } catch (e: Exception) {
@@ -1414,6 +1420,9 @@ object UpdateManager {
             expectedSize: Long,
             expectedSha256: String?
     ): String? {
+        if (BuildConfig.XR_BUILD && (expectedSize <= 0 || expectedSha256.isNullOrBlank())) {
+            return "missing XR integrity metadata"
+        }
         if (!hasZipHeader(context, uri)) {
             return "missing APK ZIP header"
         }
@@ -1432,6 +1441,9 @@ object UpdateManager {
             }
         }
 
+        if (BuildConfig.XR_BUILD && !XrUpdates.acceptsApk(context, uri)) {
+            return "XR package, version or signer mismatch"
+        }
         return null
     }
 

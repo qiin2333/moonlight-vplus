@@ -18,6 +18,7 @@ concurrency:
 jobs:
   xr:
     runs-on: ubuntu-latest
+    environment: ${{ github.ref == 'refs/heads/xr' && github.event_name != 'pull_request' && 'xr-signing' || 'xr-checks' }}
     timeout-minutes: 60
     env:
       AUDIO_HAPTICS_SDK_DIR: ${{ github.workspace }}/.deps/moonlight-audio-haptics
@@ -33,29 +34,43 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y glslang-tools
       - name: Assemble phone preview and headset
         run: bash xr/build.sh all
-      - name: Assemble ordinary Android after XR
-        run: bash gradlew :app:assembleNonRootDebug
+      - name: Check recovery and update routing
+        run: |
+          bash gradlew --project-cache-dir .gradle/xr-preview -PvplusXr=true -PvplusXrPreview=true \
+            :app:testNonRootDebugUnitTest --tests '*SpatialRecoveryTest' --tests '*XrUpdatesTest'
+      - name: Assemble and test ordinary Android after XR
+        run: bash gradlew :app:assembleNonRootDebug :app:testNonRootDebugUnitTest
       - name: Test renderer and verify APK isolation
         run: python3 xr/verify.py --preview
+      - name: Sign and check both XR packages
+        id: sign
+        if: github.ref == 'refs/heads/xr' && github.event_name != 'pull_request'
+        env:
+          XR_KEYSTORE_BASE64: ${{ secrets.XR_KEYSTORE_BASE64 }}
+          XR_SIGNING_PASSWORD: ${{ secrets.XR_SIGNING_PASSWORD }}
+        run: bash xr/sign.sh
       - name: Upload headset APK
         id: headset
+        if: steps.sign.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
-          path: output/xr/Moonlight-VPlus-XR-debug.apk
+          path: ${{ steps.sign.outputs.headset }}
           archive: false
           if-no-files-found: error
           overwrite: true
           retention-days: 14
       - name: Upload phone preview APK
         id: preview
+        if: steps.sign.outcome == 'success'
         uses: actions/upload-artifact@v7
         with:
-          path: output/xr/Moonlight-VPlus-XR-Preview-debug.apk
+          path: ${{ steps.sign.outputs.phone }}
           archive: false
           if-no-files-found: error
           overwrite: true
           retention-days: 14
       - name: Link XR downloads
+        if: steps.sign.outcome == 'success'
         env:
           HEADSET_URL: ${{ steps.headset.outputs.artifact-url }}
           PREVIEW_URL: ${{ steps.preview.outputs.artifact-url }}
@@ -63,7 +78,7 @@ jobs:
           {
             echo "## V+ XR 验收包"
             echo
-            echo "ARM64 调试版，Android 10 及以上。登录 GitHub 后可直接下载，保留 14 天。"
+            echo "XR 独立签名 ARM64 调试版，Android 10 及以上。登录 GitHub 后可直接下载，保留 14 天。"
             echo
             echo "- [头显版 APK]($HEADSET_URL)"
             echo "- [手机预览版 APK]($PREVIEW_URL)"

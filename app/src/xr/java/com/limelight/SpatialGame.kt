@@ -31,8 +31,12 @@ class SpatialGame : Game() {
     private val decoderStopped = CountDownLatch(1)
     @Volatile private var resumed = false
     private var phone: PhonePreview? = null
+    private var recoveryPending = false
+    private var released = false
+    private var restarting = false
     private var prepared = false
     private var started = false
+    @Volatile private var offeredToDecoder = false
 
     private var streamWidth = 1920
     private var streamHeight = 1080
@@ -73,8 +77,9 @@ class SpatialGame : Game() {
         prepared = true
         if (BuildConfig.XR_PREVIEW) {
             phone = PhonePreview(this, ::startRenderer) {
+                if (!resumed) requestRecovery(background = true)
                 closing.set(true)
-                if (!isFinishing) finish()
+                if (!recoveryPending && !isFinishing) finish()
             }.also { it.attach() }
         }
     }
@@ -101,6 +106,10 @@ class SpatialGame : Game() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        if (recoveryPending) {
+            resumeWhenReleased()
+            return
+        }
         phone?.resume(true)
         startRenderer()
     }
@@ -168,7 +177,7 @@ class SpatialGame : Game() {
     private val merged = AtomicInteger()
     private val transform = FloatArray(16)
     private var video: SurfaceTexture? = null
-    private var receivedFrame = false
+    @Volatile private var receivedFrame = false
     private var waitNs = 0L
     private var latches = 0
 
@@ -236,10 +245,39 @@ class SpatialGame : Game() {
         super.onPause()
     }
 
+    // Main thread only. A replacement Activity must not compete with the previous
+    // OpenXR session or decoder for the same native resources.
+    private fun requestRecovery(background: Boolean): Boolean {
+        if (recoveryPending) return true
+        if (closing.get() || !receivedFrame || isFinishing || isDestroyed) return false
+        val now = SystemClock.elapsedRealtime()
+        val last = intent.getLongExtra("xr.lastRecovery", -1)
+        if (!SpatialRecovery.allowed(background, last, now)) return false
+        spatialMouse(-1, -1, 0)
+        if (!prepareSpatialResume()) return false
+        recoveryPending = true
+        if (!background) intent.putExtra("xr.lastRecovery", now)
+        closing.set(true)
+        return true
+    }
+
+    private fun resumeWhenReleased() {
+        if (!resumed || !released || !recoveryPending || restarting || isFinishing || isDestroyed) return
+        restarting = true
+        Toast.makeText(this, R.string.xr_reconnecting, Toast.LENGTH_SHORT).show()
+        recreate()
+    }
+
+    override fun recoverSpatialStream(errorCode: Int): Boolean {
+        if (!SpatialRecovery.transient(errorCode)) return false
+        return requestRecovery(background = false)
+    }
+
     override fun onStop() {
+        requestRecovery(background = true)
         closing.set(true)
         spatialMouse(-1, -1, 0)
-        if (!isFinishing) finish()
+        if (!recoveryPending && !isFinishing) finish()
         super.onStop()
     }
 
@@ -252,7 +290,6 @@ class SpatialGame : Game() {
         var handle = 0L
         val frames = HandlerThread("VPlus-FrameReady")
         var surface: Surface? = null
-        var offered = false
         val prefs = getSharedPreferences("xr_layout", MODE_PRIVATE)
         val source = listOf(intent.getStringExtra(Game.EXTRA_PC_UUID), intent.getIntExtra(Game.EXTRA_APP_ID, -1),
             intent.getBooleanExtra(Game.EXTRA_PC_USEVDD, false), intent.getStringExtra(Game.EXTRA_DISPLAY_NAME),
@@ -281,9 +318,10 @@ class SpatialGame : Game() {
             while (!closing.get()) {
                 if (resumed) phone?.awaitFrame()
                 val state = submit(handle, resumed)
+                if (state == -2) error("OpenXR runtime lost")
                 if (state < 0) break
-                if (!offered && state == 1) {
-                    offered = true
+                if (!offeredToDecoder && state == 1) {
+                    offeredToDecoder = true
                     firstFrameDeadline = android.os.SystemClock.elapsedRealtime() + 45000
                     runOnUiThread {
                         // The Activity may already have stopped while this offer was queued.
@@ -291,7 +329,7 @@ class SpatialGame : Game() {
                         if (closing.get() || !attachSpatialOutput(output)) onSpatialDecoderStopped()
                     }
                 }
-                if (!offered && android.os.SystemClock.elapsedRealtime() > deadline) {
+                if (!offeredToDecoder && android.os.SystemClock.elapsedRealtime() > deadline) {
                     error("OpenXR session did not become visible")
                 }
                 if (!receivedFrame && android.os.SystemClock.elapsedRealtime() > firstFrameDeadline) {
@@ -304,12 +342,14 @@ class SpatialGame : Game() {
         } catch (e: LinkageError) {
             if (!closing.get()) fail(e)
         } finally {
-            closing.set(true)
             spatialMouse(-1, -1, 0)
-            runOnUiThread { if (!isFinishing && !isDestroyed) finish() }
+            runOnUiThread {
+                closing.set(true)
+                if (!recoveryPending && !isFinishing && !isDestroyed) finish()
+            }
             // Game.stopConnection() runs asynchronously. Keep the consumer alive through codec stop.
             sideFrame(0, 0)
-            if (offered) decoderStopped.await()
+            if (offeredToDecoder) decoderStopped.await()
             video?.setOnFrameAvailableListener(null)
             frames.quitSafely()
             surface?.release()
@@ -323,13 +363,24 @@ class SpatialGame : Game() {
                     for (i in keys.indices) putInt(keys[i], options[i])
                 }.apply()
             }
+            runOnUiThread {
+                released = true
+                resumeWhenReleased()
+            }
         }
     }
 
     private fun fail(error: Throwable) {
         Log.e("VPlusXR", "Spatial output failed", error)
         runOnUiThread {
-            if (!isFinishing) Toast.makeText(this, R.string.xr_output_failed, Toast.LENGTH_LONG).show()
+            if (isFinishing || isDestroyed || requestRecovery(background = false)) return@runOnUiThread
+            val message = when {
+                error is LinkageError -> R.string.xr_output_failed
+                !BuildConfig.XR_PREVIEW && !offeredToDecoder -> R.string.xr_runtime_failed
+                !receivedFrame -> R.string.xr_video_failed
+                else -> R.string.xr_output_failed
+            }
+            Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         }
     }
 

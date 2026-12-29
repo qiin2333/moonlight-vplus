@@ -1,1 +1,6 @@
-<resources><string name="xr_output_failed">XR 画面不可用，请查看 VPlusXR 日志。</string></resources>
+<resources>
+    <string name="xr_output_failed">画面输出中断，请重新连接或降低分辨率。</string>
+    <string name="xr_runtime_failed">无法启动 OpenXR，请确认头显支持并将应用切回前台。</string>
+    <string name="xr_video_failed">未收到画面，请检查主机显示器和网络后重新连接。</string>
+    <string name="xr_reconnecting">正在恢复空间串流…</string>
+</resources>

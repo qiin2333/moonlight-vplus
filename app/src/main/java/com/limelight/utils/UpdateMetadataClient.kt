@@ -78,6 +78,10 @@ internal object UpdateMetadataClient {
         return fetchGithubRelease()
     }
 
+    fun fetchXr(phone: Boolean): UpdateMetadata? = XrUpdates.fetch(phone) { page ->
+        executeText("xr", "https://api.github.com/repos/qiin2333/moonlight-vplus/releases?per_page=20&page=$page")
+    }
+
     fun fetchForGithub(): UpdateMetadata? = fetchGithubRelease()
 
     private fun fetchOfficialMetadata(): UpdateMetadata? {

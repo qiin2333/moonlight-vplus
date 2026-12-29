@@ -404,6 +404,7 @@ struct Screen {
         dirty = false;
     }
 
+    bool runtimeLost{};
     bool poll() {
         for (;;) {
             XrEventDataBuffer event{XR_TYPE_EVENT_DATA_BUFFER};
@@ -422,8 +423,10 @@ struct Screen {
                         ui.canRoom = false;
                 }
             }
-            if (event.type == XR_TYPE_EVENT_DATA_INSTANCE_LOSS_PENDING)
+            if (event.type == XR_TYPE_EVENT_DATA_INSTANCE_LOSS_PENDING) {
+                runtimeLost = true;
                 return false;
+            }
             if (event.type == XR_TYPE_EVENT_DATA_REFERENCE_SPACE_CHANGE_PENDING) {
                 auto &change = reinterpret_cast<XrEventDataReferenceSpaceChangePending &>(event);
                 if (change.referenceSpaceType == XR_REFERENCE_SPACE_TYPE_LOCAL)
@@ -442,8 +445,12 @@ struct Screen {
                 if (running)
                     CHECK_XR(xrEndSession(session));
                 running = false;
-                return false;
+                // STOPPING can be followed by READY after the headset is worn again.
+                ui.suspend();
+                syncMouse();
+                recenter = true;
             } else if (state == XR_SESSION_STATE_EXITING || state == XR_SESSION_STATE_LOSS_PENDING) {
+                runtimeLost = state == XR_SESSION_STATE_LOSS_PENDING;
                 return false;
             }
         }
@@ -516,6 +523,10 @@ struct Screen {
             motion = {};
             ui.suspend();
         }
+        syncMouse();
+    }
+
+    void syncMouse() {
         if (lastX != ui.mx || lastY != ui.my || lastButtons != ui.remote) {
             env->CallVoidMethod(activity, mouse, ui.mx, ui.my, ui.remote);
             require(!env->ExceptionCheck(), "Spatial mouse");
@@ -529,7 +540,7 @@ struct Screen {
         if (phone.window && !resumed)
             return 0;
         if (!phone.window && !poll())
-            return -1;
+            return runtimeLost ? -2 : -1;
         if (!running)
             return 0;
         XrFrameWaitInfo wait{XR_TYPE_FRAME_WAIT_INFO};

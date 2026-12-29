@@ -309,6 +309,20 @@ open class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     protected open fun configureSpatialStream() = Unit
     protected open fun prepareSpatialOutput() = Unit
     protected open fun onSpatialDecoderStopped() = Unit
+    protected open fun recoverSpatialStream(errorCode: Int): Boolean = false
+
+    // Claim the same guarded resume used for codec recovery. Never replay a launch
+    // or quit a host app if a different instance started while the client was away.
+    protected fun prepareSpatialResume(): Boolean {
+        val connection = conn ?: return false
+        if (!spatialOutput || !connected || destroying || isFinishing || isChangingResolution ||
+            connection.startedAppId <= 0 || connection.startedInstance <= 0) return false
+        intent.putExtra(EXTRA_SDR8_RETRY_APP_ID, connection.startedAppId)
+        intent.putExtra(EXTRA_SDR8_RETRY_INSTANCE, connection.startedInstance)
+        isChangingResolution = true
+        stopConnection(StreamStopReason.CONNECTION_TERMINATED)
+        return true
+    }
 
     protected fun attachSpatialOutput(surface: Surface): Boolean {
         check(spatialOutput)
@@ -3078,6 +3092,7 @@ open class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             if (destroying || isFinishing || !streamSession.hasAttemptedConnection || isChangingResolution ||
                 resolutionSwitchController.connectionTerminated(errorCode)) return@runOnUiThread
             val connection = conn ?: return@runOnUiThread
+            if (spatialOutput && recoverSpatialStream(errorCode)) return@runOnUiThread
             stopConnection(StreamStopReason.CONNECTION_TERMINATED)
             if (::remoteImeController.isInitialized) {
                 remoteImeController.resetSession()

@@ -2,9 +2,11 @@
 
 XR 功能在独立的 `xr` 分支上维护。目前提供两种独立的 ARM64 调试包，要求 Android 10 及以上。默认 Android 构建仍从 API 22 起，不加载 XR 模块。手机预览支持在平面屏上检查布局、触控射线、立体重投影和副屏。头显跟踪、透视质量、实际双流与端到端时延仍需设备联测。
 
-[手机操作](P6.md) · [双流验收](P7.md) · [性能采样](P5.md) · [头显工具栏](P1.md)
+[升级与恢复](P8.md) · [手机操作](P6.md) · [双流验收](P7.md) · [性能采样](P5.md) · [头显工具栏](P1.md)
 
 ## 下载验收包
+
+Preview 1 用户请先阅读[迁移说明](P8.md#安装与迁移)。从 Preview 2 起，CI 使用持久 XR 签名。本地构建默认使用开发机调试证书。
 
 登录 GitHub，打开 [XR 分支构建记录](https://github.com/qiin2333/moonlight-vplus/actions?query=workflow%3A%22XR+checks%22+branch%3Axr+event%3Apush)，选择最近一次成功的运行。在 Summary 中点击「头显版 APK」或「手机预览版 APK」。两份调试包分别上传，保留 14 天。普通 Android 包只参与隔离检查。
 
