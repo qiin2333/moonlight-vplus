@@ -58,7 +58,28 @@ internal class PointerRightButton(private val send: (Boolean) -> Unit) {
     private val pointers = mutableSetOf<Int>()
     private val erasers = mutableSetOf<Int>()
     private var touchpad = false
+    private var pendingTap: Runnable? = null
     private var down = false
+
+    fun tap() {
+        if (down) return
+        send(true)
+        send(false)
+    }
+
+    fun beginTimedTap(): Runnable? {
+        if (down) return null
+        val release = object : Runnable {
+            override fun run() {
+                if (pendingTap !== this) return
+                pendingTap = null
+                sync()
+            }
+        }
+        pendingTap = release
+        sync()
+        return release
+    }
 
     fun updateTouchpad(held: Boolean) {
         touchpad = held
@@ -74,11 +95,12 @@ internal class PointerRightButton(private val send: (Boolean) -> Unit) {
     fun releasePointers() {
         pointers.clear()
         erasers.clear()
+        pendingTap = null
         sync()
     }
 
     private fun sync() {
-        val held = touchpad || pointers.isNotEmpty() || erasers.isNotEmpty()
+        val held = touchpad || pendingTap != null || pointers.isNotEmpty() || erasers.isNotEmpty()
         if (held == down) return
         down = held
         send(held)
@@ -839,10 +861,7 @@ class TouchInputHandler(private val game: Game) {
 
                         if (event.pointerCount == 2 && !twoFingerMoved && game.prefConfig.touchscreenTrackpad) {
                             if (event.eventTime - twoFingerDownTime < TWO_FINGER_TAP_THRESHOLD) {
-                                if (!game.isMouseMoveOnlyEnabled) {
-                                    game.conn?.sendMouseButtonDown(MouseButtonPacket.BUTTON_RIGHT)
-                                    game.conn?.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT)
-                                }
+                                if (!game.isMouseMoveOnlyEnabled) rightButton.tap()
                                 twoFingerTapPending = false
                                 twoFingerMoved = true
                                 context.cancelTouch()
@@ -860,10 +879,7 @@ class TouchInputHandler(private val game: Game) {
                         ) {
                             if (twoFingerTapPending && !twoFingerMoved && game.prefConfig.touchscreenTrackpad) {
                                 if (event.eventTime - firstFingerUpTime < TWO_FINGER_TAP_THRESHOLD) {
-                                    if (!game.isMouseMoveOnlyEnabled) {
-                                        game.conn?.sendMouseButtonDown(MouseButtonPacket.BUTTON_RIGHT)
-                                        game.conn?.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT)
-                                    }
+                                    if (!game.isMouseMoveOnlyEnabled) rightButton.tap()
                                     twoFingerTapPending = false
                                     for (tc in touchContextMap) {
                                         tc?.cancelTouch()
@@ -2177,7 +2193,7 @@ class TouchInputHandler(private val game: Game) {
         systemScrollY.reset()
         for (i in 0 until TOUCH_CONTEXT_LENGTH) {
             absoluteTouchContextMap[i] = AbsoluteTouchContext(conn, i, streamView)
-            relativeTouchContextMap[i] = RelativeTouchContext(conn, i, streamView, prefConfig)
+            relativeTouchContextMap[i] = RelativeTouchContext(conn, i, streamView, prefConfig, rightButton::beginTimedTap)
         }
         touchContextMap = if (!prefConfig.touchscreenTrackpad) absoluteTouchContextMap else relativeTouchContextMap
         game.touchpadInputSettings.apply()

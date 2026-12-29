@@ -15,7 +15,8 @@ class RelativeTouchContext(
     private val conn: NvConnection,
     private val actionIndex: Int,
     private var targetView: View,
-    private val prefConfig: PreferenceConfiguration
+    private val prefConfig: PreferenceConfiguration,
+    private val beginRightTap: () -> Runnable?
 ) : TouchContext {
     private var lastTouchX = 0
     private var lastTouchY = 0
@@ -78,14 +79,7 @@ class RelativeTouchContext(
         conn.sendMouseButtonUp(button)
     }
 
-    // 使用代理方法替换原有的 conn 发送
-    private val buttonUpRunnables: Array<Runnable> = arrayOf(
-        Runnable { sendMouseButtonUpProxy(MouseButtonPacket.BUTTON_LEFT) },
-        Runnable { sendMouseButtonUpProxy(MouseButtonPacket.BUTTON_MIDDLE) },
-        Runnable { sendMouseButtonUpProxy(MouseButtonPacket.BUTTON_RIGHT) },
-        Runnable { sendMouseButtonUpProxy(MouseButtonPacket.BUTTON_X1) },
-        Runnable { sendMouseButtonUpProxy(MouseButtonPacket.BUTTON_X2) }
-    )
+    private val releaseLeftTap = Runnable { sendMouseButtonUpProxy(MouseButtonPacket.BUTTON_LEFT) }
 
     //  用于处理"双击并按住"的计时器
     private var doubleTapHoldRunnable: Runnable? = null
@@ -321,8 +315,12 @@ class RelativeTouchContext(
             // 拖动结束后重置点击时间，避免影响后续的双指右键
             lastTapUpTime = 0
         } else if (isTap(eventTime)) {
-            // 只有在双击拖拽功能开启时，才需要延迟单击以判断是否为双击
-            if (prefConfig.enableDoubleClickDrag && buttonIndex == MouseButtonPacket.BUTTON_LEFT) {
+            if (buttonIndex == MouseButtonPacket.BUTTON_RIGHT) {
+                lastTapUpTime = 0
+                if (isMouseMoveOnlyEnabled) return
+                val release = beginRightTap() ?: return
+                if (!handler.postDelayed(release, SYNTHETIC_CLICK_HOLD_MS)) release.run()
+            } else if (prefConfig.enableDoubleClickDrag) {
                 // 记录时间和位置，用于下一次的touchDown判断
                 lastTapUpTime = eventTime
                 lastTapUpX = eventX
@@ -331,16 +329,10 @@ class RelativeTouchContext(
                 // 延迟单击入队；若后续确认为双击（仅双击或双击按住）则被取消或征用，不发给主机
                 scheduleLeftClick(eventTime + DOUBLE_TAP_TIME_THRESHOLD, true)
             } else {
-                // 如果功能关闭，或者不是左键单击（如右键），则立即发送，不延迟
-                lastTapUpTime = 0 // 清除非左键单击的记录
-
-                sendMouseButtonDownProxy(buttonIndex) 
-
-                // Release the mouse button in 100ms to allow for apps that use polling
-                // to detect mouse button presses.
-                val buttonUpRunnable = buttonUpRunnables[buttonIndex - 1]
-                handler.removeCallbacks(buttonUpRunnable)
-                handler.postDelayed(buttonUpRunnable, 100)
+                lastTapUpTime = 0
+                sendMouseButtonDownProxy(MouseButtonPacket.BUTTON_LEFT)
+                handler.removeCallbacks(releaseLeftTap)
+                handler.postDelayed(releaseLeftTap, SYNTHETIC_CLICK_HOLD_MS)
             }
         } else {
             // 无效点击，重置

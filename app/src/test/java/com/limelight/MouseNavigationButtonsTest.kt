@@ -4,11 +4,51 @@ import android.view.MotionEvent
 import com.limelight.nvstream.input.MouseButtonPacket.BUTTON_X1
 import com.limelight.nvstream.input.MouseButtonPacket.BUTTON_X2
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class PointerRightButtonTest {
     private val events = mutableListOf<Boolean>()
     private val button = PointerRightButton { events.add(it) }
+
+    @Test fun touchscreenTapDoesNotInterruptTouchpadDrag() {
+        button.updateTouchpad(true)
+        button.tap()
+        assertNull(button.beginTimedTap())
+        assertEquals(listOf(true), events)
+        button.updateTouchpad(false)
+        button.tap()
+        assertEquals(listOf(true, false, true, false), events)
+    }
+
+    @Test fun delayedTapReleaseDoesNotEndANewerTouchpadDrag() {
+        val release = checkNotNull(button.beginTimedTap())
+        button.updateTouchpad(true)
+        release.run()
+        assertEquals(listOf(true), events)
+        button.updateTouchpad(false)
+        assertEquals(listOf(true, false), events)
+    }
+
+    @Test fun staleReleaseAfterFocusLossDoesNotEndTheNextTap() {
+        val stale = checkNotNull(button.beginTimedTap())
+        button.releasePointers()
+        val current = checkNotNull(button.beginTimedTap())
+        stale.run()
+        assertEquals(listOf(true, false, true), events)
+        current.run()
+        assertEquals(listOf(true, false, true, false), events)
+    }
+
+    @Test fun touchscreenTapsAreDiscardedWhileMouseOrEraserHoldsRight() {
+        button.updatePointer(1, held = true)
+        button.tap()
+        button.updatePointer(2, held = false, eraser = true)
+        button.updatePointer(1, held = false)
+        button.tap()
+        button.updatePointer(2, held = false, eraser = false)
+        assertEquals(listOf(true, false), events)
+    }
 
     @Test fun eraserLiftDoesNotEndTouchpadDragAndViceVersa() {
         button.updateTouchpad(true)
