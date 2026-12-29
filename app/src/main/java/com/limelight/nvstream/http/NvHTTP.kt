@@ -83,7 +83,7 @@ class NvHTTP(
     private val timeoutConfig: TimeoutConfig = TimeoutConfig.DEFAULT,
     private val socketFactory: SocketFactory? = null
 ) {
-    private var uniqueId: String = "0123456789ABCDEF"
+    private val uniqueId: String = "0123456789ABCDEF"
     val pairingManager: PairingManager
     private var clientName: String? = null
 
@@ -551,7 +551,13 @@ class NvHTTP(
         }
     }
 
-    private fun getCompleteUrl(baseUrl: HttpUrl, path: String, query: String?, displayName: String? = null): HttpUrl {
+    private fun getCompleteUrl(
+        baseUrl: HttpUrl,
+        path: String,
+        query: String?,
+        displayName: String? = null,
+        requestUid: String = uniqueId
+    ): HttpUrl {
         return baseUrl.newBuilder()
             .addPathSegment(path)
             .query(query)
@@ -560,7 +566,7 @@ class NvHTTP(
                     addQueryParameter("display_name", it)
                 }
             }
-            .addQueryParameter("uniqueid", uniqueId)
+            .addQueryParameter("uniqueid", requestUid)
             .addQueryParameter("clientname", clientName)
             .addQueryParameter("uuid", UUID.randomUUID().toString())
             .build()
@@ -574,12 +580,12 @@ class NvHTTP(
         query: String? = null,
         displayName: String? = null,
         deadline: HttpRequestDeadline? = null,
-        trackPairing: Boolean = false
+        requestUid: String = uniqueId
     ): ResponseBody {
-        val completeUrl = getCompleteUrl(baseUrl, path, query, displayName)
+        val completeUrl = getCompleteUrl(baseUrl, path, query, displayName, requestUid)
         val request = Request.Builder().url(completeUrl).get().build()
         val pinnedRoute = serverCert != null && baseUrl.isHttps && (path == "serverinfo" || path == "applist")
-        val response = executeRequest(client, request, deadline, followRedirects = !pinnedRoute, trackPairing = trackPairing)
+        val response = executeRequest(client, request, deadline, followRedirects = !pinnedRoute, trackPairing = path == "pair")
         val body = response.body
 
         if (response.isSuccessful) {
@@ -603,19 +609,19 @@ class NvHTTP(
         query: String? = null,
         displayName: String? = null,
         deadline: HttpRequestDeadline? = null,
-        trackPairing: Boolean = false
+        requestUid: String = uniqueId
     ): String {
         try {
-            val respString = openHttpConnection(client, baseUrl, path, query, displayName, deadline, trackPairing).use { it.string() }
+            val respString = openHttpConnection(client, baseUrl, path, query, displayName, deadline, requestUid = requestUid).use { it.string() }
 
             if (verbose && path != "serverinfo") {
-                LimeLog.info("${getCompleteUrl(baseUrl, path, query, displayName)} -> $respString")
+                LimeLog.info("${getCompleteUrl(baseUrl, path, query, displayName, requestUid)} -> $respString")
             }
 
             return respString
         } catch (e: IOException) {
             if (verbose && path != "serverinfo") {
-                LimeLog.warning("${getCompleteUrl(baseUrl, path, query, displayName)} -> ${e.message}")
+                LimeLog.warning("${getCompleteUrl(baseUrl, path, query, displayName, requestUid)} -> ${e.message}")
                 e.printStackTrace()
             }
             throw e
@@ -757,20 +763,35 @@ class NvHTTP(
         }
     }
 
-    @Throws(HostHttpResponseException::class, IOException::class, InterruptedException::class)
-    internal fun executePairingCommand(additionalArguments: String, enableReadTimeout: Boolean): String {
-        return openHttpConnectionToString(
-            if (enableReadTimeout) httpClientLongConnectTimeout else httpClientLongConnectNoReadTimeout,
-            baseUrlHttp, "pair", "devicename=roth&updateState=1&$additionalArguments", trackPairing = true
-        )
+    // Sunshine keys pending PIN requests and later handshake steps by uniqueid.
+    // Keep the legacy identity for other hosts and for requests outside this attempt.
+    internal fun beginPairing(serverInfo: String): PairingAttempt {
+        val uid = if (getSunshineVersion(serverInfo).isNullOrBlank()) {
+            uniqueId
+        } else {
+            UUID.randomUUID().toString().replace("-", "").take(16)
+        }
+        return PairingAttempt(uid)
     }
 
-    @Throws(HostHttpResponseException::class, IOException::class, InterruptedException::class)
-    internal fun executePairingChallenge(): String {
-        return openHttpConnectionToString(
-            httpClientLongConnectTimeout, getHttpsUrl(true),
-            "pair", "devicename=roth&updateState=1&phrase=pairchallenge", trackPairing = true
-        )
+    internal inner class PairingAttempt(private val uid: String) {
+        fun command(additionalArguments: String, enableReadTimeout: Boolean): String {
+            return openHttpConnectionToString(
+                if (enableReadTimeout) httpClientLongConnectTimeout else httpClientLongConnectNoReadTimeout,
+                baseUrlHttp, "pair", "devicename=roth&updateState=1&$additionalArguments", requestUid = uid
+            )
+        }
+
+        fun challenge(): String {
+            return openHttpConnectionToString(
+                httpClientLongConnectTimeout, getHttpsUrl(true),
+                "pair", "devicename=roth&updateState=1&phrase=pairchallenge", requestUid = uid
+            )
+        }
+
+        fun unpair() {
+            openHttpConnectionToString(httpClientLongConnectTimeout, baseUrlHttp, "unpair", requestUid = uid)
+        }
     }
 
     /** Permanently cancels pairing on this attempt's HTTP client. */

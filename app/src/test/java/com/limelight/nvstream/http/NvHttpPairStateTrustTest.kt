@@ -28,6 +28,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NvHttpPairStateTrustTest {
+    private val sunshineInfo = """<root status_code="200"><appversion>7.1.0.0</appversion><SunshineVersion>Sunshine</SunshineVersion></root>"""
+    private val legacyInfo = """<root status_code="200"><appversion>7.1.0.0</appversion></root>"""
+
     @Test(timeout = 10_000)
     fun serverInfoUsesTheSelectedSocketFactory() {
         val pin = certificate("host")
@@ -140,29 +143,34 @@ class NvHttpPairStateTrustTest {
         MockWebServer().use { server ->
             server.start()
             server.enqueue(MockResponse.Builder().onResponseStart(SocketEffect.Stall).build())
-            val attempt = client(server, pinned = null)
+            val http = client(server, pinned = null)
+            val attempt = http.beginPairing(sunshineInfo)
             val pending = FutureTask {
                 assertThrows(IOException::class.java) {
-                    attempt.executePairingCommand("phrase=getservercert", enableReadTimeout = false)
+                    attempt.command("phrase=getservercert", enableReadTimeout = false)
                 }
             }
             Thread(pending).apply { isDaemon = true }.start()
+            val initialUid: String
             try {
-                assertEquals("/pair", server.takeRequest(3, TimeUnit.SECONDS)?.url?.encodedPath)
+                val url = requireNotNull(server.takeRequest(3, TimeUnit.SECONDS)).url
+                assertEquals("/pair", url.encodedPath)
+                initialUid = requireNotNull(url.queryParameter("uniqueid"))
                 assertFalse(pending.isDone)
             } finally {
-                attempt.cancelPairing()
+                http.cancelPairing()
             }
             pending.get(2, TimeUnit.SECONDS)
             assertThrows(IOException::class.java) {
-                attempt.executePairingCommand("phrase=getservercert", enableReadTimeout = false)
+                attempt.command("phrase=getservercert", enableReadTimeout = false)
             }
             assertEquals(1, server.requestCount)
 
             server.enqueue(MockResponse.Builder().body("fresh response").build())
             assertEquals("fresh response", client(server, pinned = null)
-                .executePairingCommand("phrase=getservercert", enableReadTimeout = false))
+                .beginPairing(sunshineInfo).command("phrase=getservercert", enableReadTimeout = false))
             assertEquals(2, server.requestCount)
+            assertFalse(initialUid == server.takeRequest().url.queryParameter("uniqueid"))
         }
     }
 
@@ -221,6 +229,80 @@ class NvHttpPairStateTrustTest {
             val info = """<root status_code="200"><appversion>99.99.99</appversion></root>"""
             assertEquals(PairingManager.PairState.FAILED, http.pairingManager.pair(info, "1234").state)
             assertEquals(0, server.requestCount)
+        }
+    }
+
+    @Test(timeout = 10_000)
+    fun sunshinePairingUsesAFreshUidForEachClientAndRetry() {
+        MockWebServer().use { server ->
+            server.start()
+            val a = client(server, pinned = null)
+            val b = client(server, pinned = null)
+            fun start(http: NvHTTP, info: String): String {
+                server.enqueue(MockResponse.Builder().body("""<root status_code="409"><paired>0</paired></root>""").build())
+                assertEquals(PairingManager.PairState.FAILED, http.pairingManager.pair(info, "1234").state)
+                val url = server.takeRequest().url
+                assertEquals("getservercert", url.queryParameter("phrase"))
+                return url.queryParameterValues("uniqueid").single()!!
+            }
+            val ids = listOf(start(a, sunshineInfo), start(b, sunshineInfo), start(a, sunshineInfo))
+            assertTrue(ids.all { it.matches(Regex("[a-f0-9]{16}")) })
+            assertEquals(3, ids.toSet().size)
+            assertEquals("0123456789ABCDEF", start(a, legacyInfo))
+        }
+    }
+
+    @Test(timeout = 10_000)
+    fun failedPairingCleansUpOnlyItsOwnAttempt() {
+        MockWebServer().use { server ->
+            server.start()
+            val http = client(server, pinned = null)
+            server.enqueue(MockResponse.Builder().body("""<root status_code="200"><paired>1</paired></root>""").build())
+            server.enqueue(MockResponse.Builder().body("ok").build())
+            val result = http.pairingManager.pair(sunshineInfo, "1234")
+            assertEquals(PairingManager.PairState.ALREADY_IN_PROGRESS, result.state)
+            val start = server.takeRequest().url
+            val cleanup = server.takeRequest().url
+            assertEquals("/unpair", cleanup.encodedPath)
+            assertEquals(requireNotNull(start.queryParameter("uniqueid")), cleanup.queryParameter("uniqueid"))
+        }
+    }
+
+    @Test(timeout = 10_000)
+    fun pairingUidStaysWithTheAttemptThroughHttpsAndCleanup() {
+        val pin = certificate("host")
+        MockWebServer().use { plain ->
+            MockWebServer().use { tls ->
+                configureHttps(tls, pin)
+                plain.start()
+                tls.start()
+                val http = client(plain, tls, pinned = pin)
+                val first = http.beginPairing(sunshineInfo)
+                plain.enqueue(MockResponse.Builder().body("ok").build())
+                first.command("phrase=getservercert", false)
+                val uid = plain.takeRequest().url.queryParameterValues("uniqueid").single()!!
+                val second = http.beginPairing(sunshineInfo)
+                plain.enqueue(MockResponse.Builder().body("ok").build())
+                second.command("phrase=getservercert", false)
+                assertFalse(uid == plain.takeRequest().url.queryParameter("uniqueid"))
+                plain.enqueue(MockResponse.Builder().body("ok").build())
+                first.command("clientchallenge=00", true)
+                assertEquals(uid, plain.takeRequest().url.queryParameter("uniqueid"))
+                tls.enqueue(MockResponse.Builder().body("ok").build())
+                first.challenge()
+                val challenge = tls.takeRequest().url
+                assertEquals("pairchallenge", challenge.queryParameter("phrase"))
+                assertEquals(uid, challenge.queryParameter("uniqueid"))
+                plain.enqueue(MockResponse.Builder().body("ok").build())
+                first.unpair()
+                assertEquals(uid, plain.takeRequest().url.queryParameter("uniqueid"))
+                plain.enqueue(MockResponse.Builder().body("ok").build())
+                http.unpair()
+                assertEquals("0123456789ABCDEF", plain.takeRequest().url.queryParameter("uniqueid"))
+                tls.enqueue(serverInfoResponse(tls.port, pairStatus = 1))
+                http.getServerInfo(true)
+                assertEquals("0123456789ABCDEF", tls.takeRequest().url.queryParameter("uniqueid"))
+            }
         }
     }
 
