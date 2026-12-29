@@ -41,8 +41,13 @@ class Ac3PassthroughRenderer(
 ) : AudioRenderer {
 
     private var track: AudioTrack? = null
+    private var trackAudioAttributes: AudioAttributes? = null
+    private var audioFocus: PassthroughAudioFocus? = null
     private var encoding: Int = 0
     private var codecName: String = ""
+
+    override val focusAudioAttributes: AudioAttributes?
+        get() = trackAudioAttributes
 
     override fun setup(
         audioConfiguration: MoonBridge.AudioConfiguration,
@@ -55,6 +60,8 @@ class Ac3PassthroughRenderer(
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || codec == MoonBridge.AUDIO_CODEC_OPUS) {
             return -1
         }
+
+        trackAudioAttributes = null
 
         encoding = when (codec) {
             MoonBridge.AUDIO_CODEC_AC3 -> {
@@ -87,6 +94,7 @@ class Ac3PassthroughRenderer(
             .setUsage(AudioAttributes.USAGE_MEDIA)
             .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
             .build()
+        trackAudioAttributes = attributes
 
         val format = AudioFormat.Builder()
             .setEncoding(encoding)
@@ -152,9 +160,14 @@ class Ac3PassthroughRenderer(
             // Match Kodi's idle-then-play sequencing: pause+flush before
             // play() makes some TV firmwares more willing to accept the
             // first frame without a startup glitch.
-            track!!.pause()
-            track!!.flush()
-            track!!.play()
+            val output = track!!
+            output.pause()
+            output.flush()
+            output.play()
+            audioFocus = PassthroughAudioFocus(
+                pauseAndFlush = { output.pause(); output.flush() },
+                resumeAtPacketBoundary = { output.flush(); output.play() }
+            )
 
             val bufferMs = if (frameBytes > 0) bufferSize.toLong() * 32 / frameBytes else 0
             LimeLog.info("Ac3PassthroughRenderer: $codecName initialized @${sampleRate} Hz, ${audioConfiguration.channelCount}ch (mask=STEREO for raw PT), bitrate=$bitrate bps, buffer=${bufferSize}B (~${bufferMs} ms, min=$minBuffer, frame=$frameBytes)")
@@ -174,10 +187,7 @@ class Ac3PassthroughRenderer(
     }
 
     override fun stop() {
-        try {
-            track?.pause()
-            track?.flush()
-        } catch (_: Exception) {}
+        setFocusMuted(true)
     }
 
     override fun playDecodedAudio(audioData: ShortArray) {
@@ -186,15 +196,18 @@ class Ac3PassthroughRenderer(
 
     override fun playEncodedAudio(audioData: ByteArray, length: Int) {
         val t = track ?: return
+        val focus = audioFocus ?: return
         if (length <= 0) return
         try {
+            if (!focus.prepareWrite()) return
             // AC3 is frame-aligned (sync word 0x0B77 marks frame start). A short
             // write would desync the receiver / AVR. Loop with WRITE_BLOCKING
             // semantics until the entire frame is committed (or the track
             // returns an error).
             var offset = 0
-            while (offset < length) {
+            while (offset < length && focus.canWrite()) {
                 val written = t.write(audioData, offset, length - offset, AudioTrack.WRITE_BLOCKING)
+                if (!focus.canWrite()) return
                 if (written <= 0) {
                     LimeLog.warning("Ac3PassthroughRenderer.write returned $written, dropping rest of frame")
                     break
@@ -206,11 +219,21 @@ class Ac3PassthroughRenderer(
         }
     }
 
+    override fun setFocusMuted(muted: Boolean) {
+        try {
+            audioFocus?.setMuted(muted)
+        } catch (e: Exception) {
+            LimeLog.warning("Ac3PassthroughRenderer: failed to apply audio focus mute: ${e.message}")
+        }
+    }
+
     override fun cleanup() {
         try {
             track?.stop()
             track?.release()
         } catch (_: Exception) {}
         track = null
+        audioFocus = null
+        trackAudioAttributes = null
     }
 }
