@@ -597,6 +597,28 @@
         <item>2</item>
     </string-array>
 
+    <string-array name="framegen_backend_names">
+        <item>@string/framegen_backend_zerofg</item>
+        <item>@string/framegen_backend_lsfg</item>
+    </string-array>
+    <string-array name="framegen_backend_values" translatable="false">
+        <item>zerofg</item>
+        <item>lsfg</item>
+    </string-array>
+
+    <string-array name="framegen_multiplier_mode_names">
+        <item>@string/framegen_multiplier_2x</item>
+        <item>@string/framegen_multiplier_3x</item>
+        <item>@string/framegen_multiplier_4x</item>
+        <item>@string/framegen_multiplier_adaptive</item>
+    </string-array>
+    <string-array name="framegen_multiplier_mode_values" translatable="false">
+        <item>2x</item>
+        <item>3x</item>
+        <item>4x</item>
+        <item>adaptive</item>
+    </string-array>
+
     <string-array name="framegen_quality_preset_names">
         <item>@string/framegen_quality_performance</item>
         <item>@string/framegen_quality_balanced</item>

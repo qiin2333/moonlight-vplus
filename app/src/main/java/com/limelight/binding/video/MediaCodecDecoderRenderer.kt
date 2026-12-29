@@ -589,6 +589,81 @@ class MediaCodecDecoderRenderer(
         }
     }
 
+    /**
+     * Arms a live switch from the direct SurfaceView onto [captureSurface] once
+     * [setFramegenCaptureSwitchReady] is called with true.
+     */
+    fun armLiveFramegenCaptureSwitch(captureSurface: Surface) {
+        framegenSurface = captureSurface
+        framegenOutputSwitchReady.set(false)
+        framegenOutputSwitchRequested.set(false)
+        framegenOutputSwitchRetryCount.set(0)
+        framegenOutputSwitchPending = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+    }
+
+    /**
+     * Immediately switches the running decoder back to the direct SurfaceView so
+     * the caller can safely release FramegenCapture without leaking images or crashing.
+     */
+    fun switchToDirectOutputSurfaceLive(): Boolean {
+        framegenOutputSwitchPending = false
+        framegenOutputSwitchRequested.set(false)
+        framegenOutputSwitchReady.set(false)
+        framegenOutputSwitchRetryCount.set(0)
+        framegenSurface = null
+
+        val decoder = videoDecoder
+        if (decoder == null || stopping) {
+            return true
+        }
+        val directSurface = renderTarget?.surface
+        if (directSurface == null || !directSurface.isValid) {
+            LimeLog.warning("Framegen live disable: direct surface unavailable")
+            return false
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            return false
+        }
+
+        val handler = codecCallbackHandler
+        if (handler == null || handler.looper == android.os.Looper.myLooper()) {
+            return try {
+                applyHdrDataSpace(directSurface, "framegen live disable")
+                decoder.setOutputSurface(directSurface)
+                LimeLog.info("Framegen live disabled: switched back to direct SurfaceView")
+                true
+            } catch (t: Throwable) {
+                LimeLog.warning("Framegen live disable failed: ${t.javaClass.simpleName}: ${t.message}")
+                false
+            }
+        }
+
+        val latch = java.util.concurrent.CountDownLatch(1)
+        val ok = java.util.concurrent.atomic.AtomicBoolean(false)
+        handler.post {
+            try {
+                val activeDecoder = videoDecoder
+                val target = renderTarget?.surface
+                if (activeDecoder != null && !stopping && target != null && target.isValid) {
+                    applyHdrDataSpace(target, "framegen live disable")
+                    activeDecoder.setOutputSurface(target)
+                }
+                ok.set(true)
+                LimeLog.info("Framegen live disabled: switched back to direct SurfaceView")
+            } catch (t: Throwable) {
+                LimeLog.warning("Framegen live disable failed: ${t.javaClass.simpleName}: ${t.message}")
+            } finally {
+                latch.countDown()
+            }
+        }
+        return try {
+            latch.await(300L, java.util.concurrent.TimeUnit.MILLISECONDS) && ok.get()
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        }
+    }
+
     private fun requestFramegenOutputSurfaceSwitch(reason: String) {
         if (!framegenOutputSwitchPending || stopping) {
             return
