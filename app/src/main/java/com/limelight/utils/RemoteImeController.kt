@@ -159,6 +159,10 @@ class RemoteImeController(
                 autoOwned = wasAutomatic
             }
             toggleVirtualKeyboard(resumingEdit = sameEdit)
+            // The menu can end the IME cycle. Restore manual control once the dock is visible.
+            if (sameEdit && !restorePosition && virtualKeyboard != null) {
+                avoidanceSession.takeControl()
+            }
         }
     }
 

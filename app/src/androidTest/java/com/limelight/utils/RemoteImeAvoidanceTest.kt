@@ -462,22 +462,52 @@ class RemoteImeAvoidanceTest {
             rule.scenario.onActivity { controller.handle(field) }
             awaitIme(stream, visible = true)
             rule.scenario.onActivity {
-                pan.onUserTransform!!.invoke()
+                val start = SystemClock.uptimeMillis()
+                fun drag(action: Int, elapsed: Long, delta: Float) {
+                    val event = MotionEvent.obtain(
+                        start, start + elapsed, action,
+                        stream.width * 0.5f + delta, stream.height * 0.5f - delta, 0,
+                    )
+                    try {
+                        pan.handleTouchEvent(event)
+                    } finally {
+                        event.recycle()
+                    }
+                }
+                drag(MotionEvent.ACTION_DOWN, 0, 0f)
+                drag(MotionEvent.ACTION_MOVE, 30, 60f)
+                drag(MotionEvent.ACTION_UP, 60, 60f)
                 switch = controller.virtualKeyboardMenuAction()
                 (activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
                     .hideSoftInputFromWindow(stream.windowToken, 0)
             }
             awaitIme(stream, visible = false)
-            rule.scenario.onActivity { switch() }
+            var pannedX = 0f
+            var pannedY = 0f
+            rule.scenario.onActivity {
+                // The temporary IME offset has gone, leaving just the user's drag.
+                pannedX = stream.x
+                pannedY = stream.y
+                assertTrue(pannedX > 0f && pannedY < 0f)
+                switch()
+            }
             InstrumentationRegistry.getInstrumentation().waitForIdleSync()
             rule.scenario.onActivity {
                 val dock = activity.findViewById<View>(R.id.keyboard_content)
                 assertTrue(dock.isShown)
-                assertEquals(0f, stream.y, 0.1f)
+                assertEquals(pannedX, stream.x, 0.1f)
+                assertEquals(pannedY, stream.y, 0.1f)
+                controller.handle(field.copy(revision = 2))
+                controller.onGlobalLayout()
+                assertEquals(pannedX, stream.x, 0.1f)
+                assertEquals(pannedY, stream.y, 0.1f)
                 controller.toggleVirtualKeyboard()
                 assertFalse(dock.isShown)
-                controller.handle(field.copy(revision = 2, activationId = 9))
+                assertEquals(pannedX, stream.x, 0.1f)
+                assertEquals(pannedY, stream.y, 0.1f)
+                controller.handle(field.copy(revision = 3, activationId = 9))
                 assertTrue(dock.isShown)
+                assertTrue(stream.y < pannedY)
             }
         } finally {
             rule.scenario.onActivity { controller.dispose() }
