@@ -3,16 +3,42 @@ package com.limelight.binding.input.touchpad
 import android.view.MotionEvent
 
 /** Raw contacts and Android's synthesized scroll can describe the same gesture. */
-internal class HardwareTouchpadGesture {
+internal class HardwareTouchpadGesture(private val sendRightButton: (Boolean) -> Unit) {
+    private enum class Primary { UP, LEFT, RIGHT }
+
     private var owner: Int? = null
     private var contactsDown = false
     private var cancelPending = false
+    private var primary = Primary.UP
+    private var cancelTapOnLift = false
+    private var multiFinger = false
+    var rightDown = false
+        private set
 
-    fun ownsContacts(deviceId: Int): Boolean = owner == deviceId && contactsDown
+    fun ownsDevice(deviceId: Int): Boolean = owner == deviceId
+
+    fun ownsContacts(deviceId: Int): Boolean = ownsDevice(deviceId) && contactsDown
+
+    fun ownsMultiFingerGesture(deviceId: Int): Boolean = ownsContacts(deviceId) && multiFinger
+
+    fun mouseButtons(deviceId: Int, buttons: Int): Int =
+        if (ownsDevice(deviceId) && primary == Primary.RIGHT) buttons and MotionEvent.BUTTON_PRIMARY.inv()
+        else buttons
+
+    private fun setRightButton(down: Boolean) {
+        if (rightDown == down) return
+        rightDown = down
+        sendRightButton(down)
+    }
 
     fun cancel(sendCancel: () -> Boolean) {
         if (owner == null) return
-        cancelPending = !sendCancel()
+        val onlyMouseButton = rightDown && !contactsDown && primary != Primary.LEFT
+        setRightButton(false)
+        primary = Primary.UP
+        cancelTapOnLift = false
+        multiFinger = false
+        cancelPending = !onlyMouseButton && !sendCancel()
         if (!cancelPending) {
             owner = null
             contactsDown = false
@@ -21,14 +47,17 @@ internal class HardwareTouchpadGesture {
 
     fun dispatch(
         deviceId: Int, action: Int, systemPointer: Boolean, captureActive: Boolean,
-        primaryButtonDown: Boolean, sendContacts: () -> Boolean, sendScroll: () -> Unit,
+        buttonState: Int, pointerCount: Int, isRightCorner: () -> Boolean,
+        sendContacts: (primaryDown: Boolean) -> Boolean, sendScroll: () -> Unit,
         sendCancel: () -> Boolean
     ) {
-        if (cancelPending || (!systemPointer && !captureActive)) {
+        val captureLost = !systemPointer && !captureActive
+        if (cancelPending || captureLost) {
             cancel(sendCancel)
-            if (cancelPending || (!systemPointer && !captureActive)) return
+            if (cancelPending || captureLost) return
         }
-        val allowContactContinuation = !systemPointer && captureActive
+        val allowContactContinuation = !systemPointer
+        var buttonOnly = false
         val contactsAfter = when (action) {
             MotionEvent.ACTION_DOWN -> {
                 if (contactsDown || (owner != null && owner != deviceId)) cancel(sendCancel)
@@ -39,12 +68,14 @@ internal class HardwareTouchpadGesture {
             MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP -> {
                 // Captured devices can start reporting mid-gesture. A missing or failed
                 // first frame must not block subsequent contacts from the same device.
-                if (!ownsContacts(deviceId) &&
-                    (!allowContactContinuation || (owner != null && owner != deviceId))) return
+                if (owner != null && owner != deviceId) return
+                val releasingRight = action == MotionEvent.ACTION_UP && rightDown
+                if (!contactsDown && !allowContactContinuation && !releasingRight) return
                 action != MotionEvent.ACTION_UP
             }
             MotionEvent.ACTION_BUTTON_PRESS, MotionEvent.ACTION_BUTTON_RELEASE -> {
                 if (owner != null && owner != deviceId) return
+                buttonOnly = true
                 contactsDown
             }
             MotionEvent.ACTION_CANCEL -> {
@@ -57,13 +88,43 @@ internal class HardwareTouchpadGesture {
             }
             else -> return
         }
-        if (sendContacts()) {
+        // Keep the original button assignment when dragging across the corner.
+        val secondary = buttonState and MotionEvent.BUTTON_SECONDARY != 0
+        val wasLeft = primary == Primary.LEFT
+        if (buttonState and MotionEvent.BUTTON_PRIMARY == 0) {
+            primary = Primary.UP
+        } else if (primary == Primary.UP) {
+            primary = if (secondary || (!multiFinger && pointerCount == 1 && isRightCorner())) {
+                Primary.RIGHT
+            } else Primary.LEFT
+        }
+        val wasRight = rightDown
+        val lifting = action == MotionEvent.ACTION_UP
+        setRightButton(!lifting && (secondary || primary == Primary.RIGHT))
+        if (rightDown && contactsAfter) cancelTapOnLift = true
+
+        val left = primary == Primary.LEFT
+        val sent = when {
+            // The native touchpad protocol has no right button. End that contact without a tap.
+            lifting && cancelTapOnLift -> sendCancel()
+            lifting && wasRight && !contactsDown -> true
+            buttonOnly && (wasRight || rightDown) && !wasLeft && !left -> true
+            else -> sendContacts(left)
+        }
+        if (sent) {
             contactsDown = contactsAfter
-            // Every raw frame carries the current physical button state, even the final UP.
-            owner = if (contactsDown || primaryButtonDown) deviceId else null
-        } else if (owner == deviceId && (!allowContactContinuation ||
-                action == MotionEvent.ACTION_POINTER_UP || action == MotionEvent.ACTION_UP ||
-                action == MotionEvent.ACTION_BUTTON_RELEASE)) {
+            multiFinger = contactsDown && (multiFinger || pointerCount > 1)
+            if (!contactsDown) {
+                cancelTapOnLift = false
+                if (lifting && primary == Primary.RIGHT) primary = Primary.UP
+            }
+            owner = if (contactsDown || left || rightDown) deviceId else null
+        } else if (owner == null) {
+            if (rightDown) owner = deviceId
+            else primary = Primary.UP
+            cancelTapOnLift = false
+        } else if (!allowContactContinuation || lifting || action == MotionEvent.ACTION_POINTER_UP ||
+            action == MotionEvent.ACTION_BUTTON_RELEASE) {
             cancel(sendCancel)
         }
     }

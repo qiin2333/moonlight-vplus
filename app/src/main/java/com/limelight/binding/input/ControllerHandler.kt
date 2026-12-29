@@ -39,6 +39,8 @@ import com.limelight.binding.input.driver.wireless.dualsense.AndroidBluetoothHid
 import com.limelight.binding.input.driver.wireless.dualsense.DirectDualSenseBluetoothOutput
 import com.limelight.binding.input.haptics.ControllerHapticsCoordinator
 import com.limelight.binding.input.haptics.DualSenseNativeHapticsSink
+import com.limelight.binding.input.touchpad.TouchpadRole
+import com.limelight.binding.input.touchpad.selectTouchpadParent
 import com.limelight.nvstream.Ds5HapticsPcmFrame
 import com.limelight.nvstream.Ds5HapticsState
 import com.limelight.nvstream.NvConnection
@@ -905,6 +907,7 @@ class ControllerHandler(
     }
 
     override fun onInputDeviceRemoved(deviceId: Int) {
+        detachTouchpad(deviceId)
         removeInitialControllerSource(inputSource(deviceId))
         systemWaveformRoutes.entries.filter { it.value.inputId == deviceId }.forEach {
             invalidateSystemWaveformRoute(it.key, it.value)
@@ -947,6 +950,13 @@ class ControllerHandler(
     override fun onInputDeviceChanged(deviceId: Int) {
         val device = InputDevice.getDevice(deviceId) ?: return
         if (isUsbForwarded(device)) return
+        // Android 17 can change capture mode without sending ACTION_CANCEL.
+        if (Build.VERSION.SDK_INT >= 37 && device.getMotionRange(MotionEvent.AXIS_X, InputDevice.SOURCE_TOUCHPAD) == null) {
+            val owner = inputDeviceContextSnapshot.firstOrNull {
+                (it.attachedTouchpadId ?: it.id) == deviceId && it.touchpadXRange != null
+            }
+            if (owner != null) clearTouchpadInput(owner)
+        }
 
         // If we don't have a context for this device, we don't need to update anything
         val existingContext = inputDeviceContexts.get(deviceId) ?: return
@@ -2025,12 +2035,9 @@ class ControllerHandler(
         } else if (event.deviceId == 0) {
             // Unknown devices use the default context
             return defaultContext
-        } else if (event.device == null) {
-            // During device removal, sometimes we can get events after the
-            // input device has been destroyed. In this case we'll see a
-            // != 0 device ID but no device attached.
-            return null
         }
+        // An event can outlive its input device during removal.
+        val device = event.device ?: return null
 
         // HACK for https://issuetracker.google.com/issues/163120692
         if (Build.VERSION.SDK_INT == Build.VERSION_CODES.R) {
@@ -2039,17 +2046,13 @@ class ControllerHandler(
             }
         }
 
-        // Return the existing context if it exists
-        var context = inputDeviceContexts.get(event.deviceId)
-        if (context != null) {
-            return context
+        return getOrCreateDeviceContext(device)
+    }
+
+    private fun getOrCreateDeviceContext(device: InputDevice): InputDeviceContext {
+        return inputDeviceContexts.get(device.id) ?: createInputDeviceContextForDevice(device).also {
+            updateInputDeviceContext(device.id, it)
         }
-
-        // Otherwise create a new context
-        context = createInputDeviceContextForDevice(event.device)
-        updateInputDeviceContext(event.deviceId, context)
-
-        return context
     }
 
     internal fun existingContextForEvent(event: InputEvent): InputDeviceContext? {
@@ -2697,6 +2700,29 @@ class ControllerHandler(
 
     // ========== Touchpad Handling ==========
 
+    private fun detachTouchpad(deviceId: Int) {
+        val context = inputDeviceContextSnapshot.firstOrNull { it.attachedTouchpadId == deviceId } ?: return
+        context.attachedTouchpadId = null
+        clearTouchpadInput(context)
+        if (isContextUsable(context) && context.assignedControllerNumber && context.controllerArrival.isReported) {
+            refreshControllerArrival(context)
+        }
+    }
+
+    private fun clearTouchpadInput(context: InputDeviceContext) {
+        context.touchpadXRange = null
+        context.touchpadYRange = null
+        context.touchpadPressureRange = null
+        if (!isContextUsable(context) || !context.assignedControllerNumber) return
+        conn.sendControllerTouchEvent(
+            context.controllerNumber.toByte(), MoonBridge.LI_TOUCH_EVENT_CANCEL_ALL, 0, 0f, 0f, 0f
+        )
+        if (context.inputMap and ControllerPacket.TOUCHPAD_FLAG != 0) {
+            context.inputMap = context.inputMap and ControllerPacket.TOUCHPAD_FLAG.inv()
+            sendControllerInputPacket(context)
+        }
+    }
+
     private fun sendTouchpadEventForPointer(context: InputDeviceContext, event: MotionEvent, touchType: Byte, pointerIndex: Int): Boolean {
         val normalizedX = normalizeRawValueWithRange(event.getX(pointerIndex), context.touchpadXRange!!)
         val normalizedY = normalizeRawValueWithRange(event.getY(pointerIndex), context.touchpadYRange!!)
@@ -2711,38 +2737,55 @@ class ControllerHandler(
         ) != MoonBridge.LI_ERR_UNSUPPORTED
     }
 
+    private fun controllerForTouchpad(device: InputDevice, rawTouchpad: Boolean): InputDeviceContext? {
+        if (stopped || isUsbForwarded(device)) return null
+        if (TouchpadRole.of(device, rawTouchpad) != TouchpadRole.CONTROLLER) {
+            return inputDeviceContexts.get(device.id)
+        }
+        if (hasJoystickAxes(device) || hasGamepadButtons(device)) {
+            return getOrCreateDeviceContext(device)
+        }
+
+        // A separate PlayStation touchpad can arrive before the first button or stick event.
+        inputDeviceContextSnapshot.firstOrNull { it.attachedTouchpadId == device.id }?.let { return it }
+        val candidates = inputManager.inputDeviceIds.asSequence().mapNotNull { id ->
+            val parent = inputManager.getInputDevice(id) ?: return@mapNotNull null
+            if (parent.id == device.id || parent.vendorId != device.vendorId ||
+                parent.productId != device.productId || (!hasJoystickAxes(parent) && !hasGamepadButtons(parent))) {
+                return@mapNotNull null
+            }
+            parent
+        }.toList()
+        val parent = selectTouchpadParent(device.descriptor, candidates) { it.descriptor } ?: return null
+        val context = getOrCreateDeviceContext(parent)
+        if (context.attachedTouchpadId != null) return null
+        context.attachedTouchpadId = device.id
+        if (context.assignedControllerNumber && context.controllerArrival.isReported) {
+            refreshControllerArrival(context)
+        }
+        return context
+    }
+
     fun tryHandleTouchpadEvent(event: MotionEvent): Boolean {
-        val eventDevice = event.device
-        val remappedDualSenseTouchpad = eventDevice != null &&
+        val eventDevice = event.device ?: return false
+        val remappedDualSenseTouchpad =
             DirectDualSenseBluetoothOutput.isDualSenseProduct(
                 eventDevice.vendorId,
                 eventDevice.productId
             ) &&
-            eventDevice.sources and InputDevice.SOURCE_TOUCHPAD == InputDevice.SOURCE_TOUCHPAD
-        val isTouchpad = event.source and InputDevice.SOURCE_TOUCHPAD ==
-            InputDevice.SOURCE_TOUCHPAD || remappedDualSenseTouchpad
-        val isMouse = event.source and InputDevice.SOURCE_MOUSE == InputDevice.SOURCE_MOUSE
+            eventDevice.supportsSource(InputDevice.SOURCE_TOUCHPAD) &&
+            eventDevice.getMotionRange(MotionEvent.AXIS_X, InputDevice.SOURCE_TOUCHPAD) != null &&
+            eventDevice.getMotionRange(MotionEvent.AXIS_Y, InputDevice.SOURCE_TOUCHPAD) != null
+        val isTouchpad = event.isFromSource(InputDevice.SOURCE_TOUCHPAD) || remappedDualSenseTouchpad
+        val isMouse = event.isFromSource(InputDevice.SOURCE_MOUSE)
         if (!isTouchpad && !isMouse) {
             return false
         }
 
-        // Only get a context if one already exists. We want to ensure we don't report non-gamepads.
-        var context = inputDeviceContexts.get(event.deviceId)
-        if (context == null && isTouchpad && eventDevice?.vendorId == 0x054C) {
-            val directCandidates = ArrayList<InputDeviceContext>()
-            for (index in 0 until inputDeviceContexts.size()) {
-                val candidate = inputDeviceContexts.valueAt(index)
-                if (candidate.directDualSenseBluetoothOutput != null) {
-                    directCandidates.add(candidate)
-                }
-            }
-            context = directCandidates.firstOrNull {
-                it.inputDevice?.descriptor == eventDevice.descriptor
-            } ?: directCandidates.singleOrNull()
-        }
-        context ?: return false
+        val context = controllerForTouchpad(eventDevice, isTouchpad) ?: return false
+        if (!isContextUsable(context)) return true
         if (context.isLocalInputCaptureActive()) return true
-        if (isTouchpad && eventDevice != null) {
+        if (isTouchpad) {
             context.touchpadXRange = context.touchpadXRange ?: eventDevice.getMotionRange(
                 MotionEvent.AXIS_X,
                 InputDevice.SOURCE_TOUCHPAD

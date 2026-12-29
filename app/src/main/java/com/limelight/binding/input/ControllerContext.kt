@@ -221,6 +221,7 @@ class InputDeviceContext internal constructor(
     var hatXAxisUsed: Boolean = false
     var hatYAxisUsed: Boolean = false
 
+    internal var attachedTouchpadId: Int? = null
     var touchpadXRange: InputDevice.MotionRange? = null
     var touchpadYRange: InputDevice.MotionRange? = null
     var touchpadPressureRange: InputDevice.MotionRange? = null
@@ -437,11 +438,11 @@ class InputDeviceContext internal constructor(
             capabilities = (capabilities.toInt() or MoonBridge.LI_CCAP_RUMBLE.toInt() or MoonBridge.LI_CCAP_BATTERY_STATE.toInt()).toShort()
         }
 
-        if ((inputDev.sources and InputDevice.SOURCE_TOUCHPAD) == InputDevice.SOURCE_TOUCHPAD) {
+        if (attachedTouchpadId != null || inputDev.supportsSource(InputDevice.SOURCE_TOUCHPAD)) {
             capabilities = (capabilities.toInt() or MoonBridge.LI_CCAP_TOUCHPAD.toInt()).toShort()
 
             // Use the platform API or internal heuristics to determine if this has a clickpad
-            if (ControllerHandler.hasButtonUnderTouchpad(inputDev, type)) {
+            if (attachedTouchpadId != null || ControllerHandler.hasButtonUnderTouchpad(inputDev, type)) {
                 supportedButtonFlags = supportedButtonFlags or ControllerPacket.TOUCHPAD_FLAG
             }
         }
@@ -496,6 +497,7 @@ class InputDeviceContext internal constructor(
             }
 
             if (inputDevice?.descriptor == oldContext.inputDevice?.descriptor) {
+                attachedTouchpadId = oldContext.attachedTouchpadId
                 oldContext.startGesture.copyMenuSticksTo(startGesture)
             }
 

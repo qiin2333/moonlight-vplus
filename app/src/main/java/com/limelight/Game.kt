@@ -32,6 +32,7 @@ import com.limelight.binding.input.capture.InputCaptureProvider
 import com.limelight.binding.input.touch.AbsoluteTouchContext
 import com.limelight.binding.input.touchpad.ScreenDs5Touchpad
 import com.limelight.binding.input.touchpad.TouchpadPointerSpeed
+import com.limelight.binding.input.touchpad.TouchpadRole
 import com.limelight.binding.input.touch.NativeTouchContext
 import com.limelight.binding.input.touch.RelativeTouchContext
 import com.limelight.binding.input.touch.TouchContext
@@ -329,7 +330,10 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private val pointerCaptureDeviceListener = object : InputManager.InputDeviceListener {
         override fun onInputDeviceAdded(deviceId: Int) = reconcileAbsoluteMouseLock()
 
-        override fun onInputDeviceRemoved(deviceId: Int) = reconcileAbsoluteMouseLock()
+        override fun onInputDeviceRemoved(deviceId: Int) {
+            if (::touchInputHandler.isInitialized) touchInputHandler.onTouchpadRemoved(deviceId)
+            reconcileAbsoluteMouseLock()
+        }
 
         override fun onInputDeviceChanged(deviceId: Int) = reconcileAbsoluteMouseLock()
     }
@@ -350,6 +354,18 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     private fun wantsPointerLock() =
         absoluteMouseLockEnabled || (streamDisplayRotated() && hasMouseInputDevice())
+
+    private fun needsRawTouchpadCapture(): Boolean {
+        val roles = sequence {
+            for (id in InputDevice.getDeviceIds()) {
+                val device = InputDevice.getDevice(id) ?: continue
+                yield(TouchpadRole.of(device))
+            }
+        }
+        return TouchpadRole.needsRawCapture(
+            prefConfig.optimizeHardwareTouchpad, prefConfig.gamepadTouchpadAsMouse, roles
+        )
+    }
 
     private fun streamDisplayRotated(): Boolean =
         currentTargetDisplay.rotation != Surface.ROTATION_0
@@ -401,6 +417,10 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     }
 
     private fun onDesktopCaptureChanged(captured: Boolean) {
+        if (!captured && ::touchInputHandler.isInitialized &&
+            ::inputCaptureProvider.isInitialized && !inputCaptureProvider.isCapturingActive()) {
+            touchInputHandler.cancelNonRootTouchpad()
+        }
         if (!lockCaptureRequested) return
         if (captured && wantsLockCapture()) {
             streamView.removeCallbacks(lockCaptureTimeout)
@@ -654,7 +674,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         jitterMonitorManager?.initialize()
 
         inputCaptureProvider = InputCaptureManager.getInputCaptureProvider(
-            this, this, useAbsoluteTouchpadInput = { prefConfig.optimizeHardwareTouchpad }
+            this, this, useAbsoluteTouchpadInput = ::needsRawTouchpadCapture
         )
         streamView.captureChanged = ::onDesktopCaptureChanged
 
@@ -877,6 +897,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     /** Wire listeners on an arbitrary StreamView (main or external). */
     private fun setupStreamViewListeners(view: StreamView) {
+        view.captureChanged = ::onDesktopCaptureChanged
         view.setOnGenericMotionListener(this)
         view.setOnKeyListener(this)
         view.setInputCallbacks(this)
@@ -942,7 +963,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                     this@Game,
                     findViewById(R.id.backgroundTouchView),
                     externalStreamView,
-                    useAbsoluteTouchpadInput = { prefConfig.optimizeHardwareTouchpad }
+                    useAbsoluteTouchpadInput = ::needsRawTouchpadCapture
                 )
                 externalCaptureProviderReady = true
                 cursorServiceManager.setExternalDisplayActive(true)
@@ -958,7 +979,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                 inputCaptureProvider.destroy()
                 inputCaptureProvider = InputCaptureManager.getInputCaptureProvider(
                     this@Game, this@Game,
-                    useAbsoluteTouchpadInput = { prefConfig.optimizeHardwareTouchpad }
+                    useAbsoluteTouchpadInput = ::needsRawTouchpadCapture
                 )
                 releaseExternalCaptureHost()
                 setInputGrabState(grabbedInput)
@@ -981,7 +1002,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                     this@Game,
                     findViewById(R.id.backgroundTouchView),
                     streamView,
-                    useAbsoluteTouchpadInput = { prefConfig.optimizeHardwareTouchpad }
+                    useAbsoluteTouchpadInput = ::needsRawTouchpadCapture
                 )
                 externalCaptureProviderReady = true
                 setInputGrabState(grabbedInput)
@@ -2216,6 +2237,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         super.onWindowFocusChanged(hasFocus)
         updateControllerWindowFocus()
         if (::controllerMouseHud.isInitialized) controllerMouseHud.onWindowFocusChanged(hasFocus)
+        if (!hasFocus && externalStreamView == null && ::touchInputHandler.isInitialized) {
+            touchInputHandler.cancelNonRootTouchpad()
+        }
         resetVirtualKeyboardInput()
         reconcileAbsoluteMouseLock()
         inputCaptureProvider.onWindowFocusChanged(hasFocus)
