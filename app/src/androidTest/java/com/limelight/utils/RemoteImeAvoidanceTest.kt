@@ -21,6 +21,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.filters.SdkSuppress
 import com.limelight.Game
 import com.limelight.HelpActivity
+import com.limelight.R
+import com.limelight.binding.input.advance_setting.KeyboardUIController
 import com.limelight.nvstream.RemoteTextContext
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.ui.StreamView
@@ -391,10 +393,128 @@ class RemoteImeAvoidanceTest {
             root.addView(stream, FrameLayout.LayoutParams(-1, -1))
             it.setContentView(root)
             val pan = PanZoomHandler(it, stream, View(it)) {}
-            controller = RemoteImeController(it, stream, pan, autoShowEnabled = autoShowEnabled)
+            val keyboard by lazy {
+                val container = FrameLayout(activity)
+                root.addView(container, FrameLayout.LayoutParams(-1, -1))
+                KeyboardUIController(container, object : KeyboardUIController.OnKeyboardEventListener {
+                    override fun sendKeyEvent(down: Boolean, keyCode: Short) = Unit
+                    override fun rumbleSingleVibrator(lowFreq: Short, highFreq: Short, duration: Int) = Unit
+                }, activity)
+            }
+            controller = RemoteImeController(
+                it, stream, pan, autoShowEnabled = autoShowEnabled, getVirtualKeyboard = { keyboard },
+            )
         }
         InstrumentationRegistry.getInstrumentation().waitForIdleSync()
         return Triple(activity, stream, controller)
+    }
+
+    @Test
+    fun menuSwitchResumesOnlyTheFieldThatWasEditingWhenItOpened() {
+        val (activity, stream, controller) = attachController(autoShowEnabled = false)
+        val field = context().copy(anchorX = 960)
+        try {
+            for (deactivate in listOf(false, true)) {
+                lateinit var selectVirtualKeyboard: () -> Unit
+                rule.scenario.onActivity {
+                    controller.handle(field.copy(revision = if (deactivate) 2 else 1))
+                    controller.toggleLocalKeyboard()
+                }
+                awaitIme(stream, visible = true)
+                rule.scenario.onActivity {
+                    selectVirtualKeyboard = controller.virtualKeyboardMenuAction()
+                    (activity.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+                        .hideSoftInputFromWindow(stream.windowToken, 0)
+                }
+                awaitIme(stream, visible = false)
+                rule.scenario.onActivity {
+                    if (deactivate) {
+                        controller.handle(deactivationContext(activationId = 2, revision = 3))
+                    }
+                    selectVirtualKeyboard()
+                }
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+                rule.scenario.onActivity {
+                    assertTrue(activity.findViewById<View>(R.id.keyboard_content).isShown)
+                    assertEquals(!deactivate, stream.y < 0f)
+                    controller.toggleVirtualKeyboard()
+                    assertEquals(0f, stream.y, 0.1f)
+                }
+            }
+        } finally {
+            rule.scenario.onActivity { controller.dispose() }
+        }
+    }
+
+    @Test
+    fun closingTheDockCancelsBothPendingImeOpens() {
+        val (activity, stream, controller) = attachController(autoShowEnabled = true)
+        try {
+            rule.scenario.onActivity {
+                controller.handle(context())
+                assertTrue(stream.isTextInputEnabled())
+                controller.toggleVirtualKeyboard()
+                controller.toggleLocalKeyboard()
+                activity.findViewById<View>(R.id.btn_keyboard_hide).performClick()
+                assertFalse(stream.isTextInputEnabled())
+                controller.handle(context().copy(revision = 2))
+            }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            rule.scenario.onActivity {
+                assertFalse(activity.findViewById<View>(R.id.keyboard_content).isShown)
+                assertFalse(stream.isTextInputEnabled())
+                assertFalse(ViewCompat.getRootWindowInsets(stream)?.isVisible(WindowInsetsCompat.Type.ime()) == true)
+                assertEquals(0f, stream.y, 0.1f)
+            }
+        } finally {
+            rule.scenario.onActivity { controller.dispose() }
+        }
+    }
+
+    @Test
+    fun localAndVirtualKeyboardShareTheEditorUntilTheDockIsDismissed() {
+        val (activity, stream, controller) = attachController(autoShowEnabled = true)
+        val field = context().copy(anchorX = 960)
+        try {
+            rule.scenario.onActivity { controller.handle(field) }
+            awaitIme(stream, visible = true)
+            rule.scenario.onActivity { controller.toggleVirtualKeyboard() }
+            awaitIme(stream, visible = false)
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+            rule.scenario.onActivity {
+                val dock = activity.findViewById<View>(R.id.keyboard_content)
+                val dockOrigin = IntArray(2)
+                val streamOrigin = IntArray(2)
+                dock.getLocationOnScreen(dockOrigin)
+                stream.getLocationOnScreen(streamOrigin)
+                assertTrue(dock.isShown)
+                assertTrue(stream.isTextInputEnabled())
+                assertTrue(stream.y < 0f)
+                assertTrue(streamOrigin[1] + stream.height * 1000f / 1080f <= dockOrigin[1] + 1f)
+                controller.toggleLocalKeyboard()
+            }
+            awaitIme(stream, visible = true)
+            rule.scenario.onActivity {
+                assertFalse(activity.findViewById<View>(R.id.keyboard_content).isShown)
+                assertTrue(stream.y < 0f)
+                controller.toggleVirtualKeyboard()
+            }
+            awaitIme(stream, visible = false)
+            rule.scenario.onActivity {
+                activity.findViewById<View>(R.id.btn_keyboard_hide).performClick()
+                assertEquals(0f, stream.y, 0.1f)
+                assertFalse(stream.isTextInputEnabled())
+                controller.handle(field.copy(revision = 2))
+                assertFalse(activity.findViewById<View>(R.id.keyboard_content).isShown)
+                controller.handle(field.copy(revision = 3, activationId = 9))
+                assertTrue(activity.findViewById<View>(R.id.keyboard_content).isShown)
+                controller.handle(deactivationContext(activationId = 9, revision = 4))
+                assertFalse(activity.findViewById<View>(R.id.keyboard_content).isShown)
+                assertEquals(0f, stream.y, 0.1f)
+            }
+        } finally {
+            rule.scenario.onActivity { controller.dispose() }
+        }
     }
 
     @Test

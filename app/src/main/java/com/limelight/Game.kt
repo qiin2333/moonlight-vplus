@@ -138,7 +138,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnPreDraw
 import android.view.WindowManager
 import android.widget.FrameLayout
-import android.view.inputmethod.InputMethodManager
 import android.widget.ImageButton
 import android.widget.Toast
 import androidx.core.app.NotificationManagerCompat
@@ -195,7 +194,6 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private var carriedCrownConfig: LongArray? = null
     private var crownAiPreviousConfig: Pair<Long, Long>? = null
     private var standaloneKeyboardUI: KeyboardUIController? = null
-    private var pendingImeShow: Runnable? = null
     private val performanceInfoDisplays = ArrayList<PerformanceInfoDisplay>()
 
     var microphoneManager: MicrophoneManager? = null
@@ -619,8 +617,11 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         screenDs5Touchpad.attachIfEnabled(streamView.parent as FrameLayout)
         val cursorOverlayView = findViewById<CursorView>(R.id.cursorOverlay)
         panZoomHandler = PanZoomHandler(this, streamView, cursorOverlayView, ::updatePipAutoEnter)
-        remoteImeController = RemoteImeController(this, streamView, panZoomHandler,
-            autoShowEnabled = prefConfig.remoteImeAutoShow)
+        remoteImeController = RemoteImeController(
+            this, streamView, panZoomHandler,
+            autoShowEnabled = prefConfig.remoteImeAutoShow,
+            getVirtualKeyboard = ::getOrCreateKeyboardUIController,
+        )
 
         val backgroundTouchView = findViewById<View>(R.id.backgroundTouchView)
         backgroundTouchView.setOnTouchListener(this)
@@ -842,19 +843,10 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     }
 
     fun toggleVirtualKeyboard() {
-        val controller = getOrCreateKeyboardUIController() ?: return
-        controller.toggle()
-        if (controller.isVisible) {
-            hideLocalSoftKeyboard()
-        }
+        remoteImeController.toggleVirtualKeyboard()
     }
 
-    private fun hideLocalSoftKeyboard() {
-        pendingImeShow?.let { streamView.removeCallbacks(it) }
-        pendingImeShow = null
-        val inputManager = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
-        inputManager.hideSoftInputFromWindow(streamView.windowToken, 0)
-    }
+    internal fun virtualKeyboardMenuAction() = remoteImeController.virtualKeyboardMenuAction()
 
     // region ---- Extracted helpers to reduce duplication ----
 
@@ -2916,29 +2908,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     }
 
     override fun toggleKeyboard() {
-        LimeLog.info("Toggling keyboard overlay")
-        val imeVisible = ViewCompat.getRootWindowInsets(streamView)
-            ?.isVisible(WindowInsetsCompat.Type.ime()) == true
-        if (imeVisible) {
-            hideLocalSoftKeyboard()
-            return
-        }
-
-        // The virtual on-screen keyboard and the local soft keyboard are mutually exclusive.
-        standaloneKeyboardUI?.takeIf { it.isVisible }?.hide()
-        streamView.setTextInputEnabled(true)
-        streamView.isFocusableInTouchMode = true
-        streamView.requestFocus()
-        pendingImeShow?.let { streamView.removeCallbacks(it) }
-        val showIme = Runnable {
-            pendingImeShow = null
-            if (!isFinishing && !isDestroyed) {
-                val inputManager = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
-                inputManager.showSoftInput(streamView, InputMethodManager.SHOW_IMPLICIT)
-            }
-        }
-        pendingImeShow = showIme
-        streamView.post(showIme)
+        remoteImeController.toggleLocalKeyboard()
     }
 
     override fun onRemoteTextContext(context: RemoteTextContext) {

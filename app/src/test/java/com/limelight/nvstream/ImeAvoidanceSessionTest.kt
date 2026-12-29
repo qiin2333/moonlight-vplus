@@ -20,6 +20,44 @@ class ImeAvoidanceSessionTest {
         assertNull(s.target)
     }
 
+    @Test fun switchingKeyboardsDoesNotConsumeTheAnchorAgainOrResetUserPan() {
+        val s = ImeAvoidanceSession()
+        val field = context()
+        s.offer(field, 100)
+        s.updateVisibility(imeVisible = true, now = 150)
+        // The user spent longer than the freshness window typing on the phone.
+        s.updateVisibility(imeVisible = true, now = 30_000, virtualVisible = true)
+        s.updateVisibility(imeVisible = false, now = 30_100, virtualVisible = true)
+        assertEquals(field, s.target)
+        s.takeControl()
+        s.offer(context(9), 30_200)
+        s.updateVisibility(imeVisible = true, now = 30_300)
+        assertTrue(s.userControlled)
+        assertEquals(field, s.target)
+        s.updateVisibility(false, 30_400)
+        assertFalse(s.userControlled)
+        s.updateVisibility(imeVisible = false, now = 30_500, virtualVisible = true)
+        assertNull(s.target)
+    }
+
+    @Test fun openDockAcceptsNewFieldsButDoesNotChaseRevisionsOfOneField() {
+        val s = ImeAvoidanceSession()
+        s.updateVisibility(imeVisible = false, now = 100, virtualVisible = true)
+        assertNull(s.target)
+        val field = context()
+        s.offer(field, 200)
+        s.offer(field.copy(revision = 2, anchorY = 50), 300)
+        assertEquals(field, s.target)
+        val next = context(3).copy(anchorX = 100)
+        s.offer(next, 400)
+        assertEquals(next, s.target)
+        s.invalidateTarget()
+        assertNull(s.target)
+        assertTrue(s.visible)
+        s.reset()
+        assertFalse(s.visible)
+    }
+
     @Test fun rejectsExpiredAndFutureReceiptTimes() {
         for (now in listOf(99L, 5101L)) {
             val s = ImeAvoidanceSession()

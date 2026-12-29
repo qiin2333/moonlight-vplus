@@ -134,7 +134,13 @@ object StreamActionRegistry {
     )
 
     val BUILTIN = linkedMapOf(
-        "open_keyboard" to StreamAction("open_keyboard", "PC Keys", R.drawable.ic_send_keys_cute, 0, R.string.quick_btn_pc_keys),
+        "open_keyboard" to StreamAction(
+            "open_keyboard",
+            "PC Keys",
+            R.drawable.ic_send_keys_cute,
+            labelRes = R.string.quick_btn_pc_keys,
+            isWithGameFocus = true
+        ),
         "open_menu" to StreamAction("open_menu", "Menu", R.drawable.ic_menu_item_default, labelRes = R.string.menu),
         "toggle_visibility" to StreamAction("toggle_visibility", "Hide", R.drawable.ic_btn_quit, labelRes = R.string.float_ball_action_toggle_visibility, tintableIcon = true),
         "send_win" to StreamAction("send_win", "Win", R.drawable.ic_btn_win, labelRes = R.string.quick_btn_win, tintableIcon = true),
@@ -212,14 +218,15 @@ object StreamActionRegistry {
 class StreamActionExecutor(
     private val game: Game,
     private val connProvider: () -> NvConnection?,
-    private val handler: Handler = Handler(Looper.getMainLooper())
+    private val handler: Handler = Handler(Looper.getMainLooper()),
+    private val toggleVirtualKeyboard: () -> Unit = game::toggleVirtualKeyboard,
 ) {
     fun execute(actionId: String?): Boolean {
         if (actionId.isNullOrEmpty() || actionId == "none") return false
 
         return when (actionId) {
             "open_keyboard" -> {
-                game.toggleVirtualKeyboard()
+                toggleVirtualKeyboard()
                 true
             }
             "open_menu" -> {

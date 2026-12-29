@@ -1,9 +1,10 @@
 package com.limelight.nvstream
 
-/** Local keyboard cycle; receipt freshness is not a claim about host snapshot age. */
+/** A local IME and the V+ keyboard can share one remote editing cycle. */
 class ImeAvoidanceSession {
     private var pending: RemoteTextContext? = null
     private var receivedAt = 0L
+    private var virtualVisible = false
     var visible = false
         private set
     var userControlled = false
@@ -12,13 +13,21 @@ class ImeAvoidanceSession {
         private set
 
     fun offer(context: RemoteTextContext, now: Long) {
-        // Do not change targets or queue a stale target for the next opening.
-        if (visible) return
+        if (visible) {
+            // A manually opened dock can predate the first click in a remote field.
+            // Keep the anchor stable across revisions and respect an explicit pan.
+            if (virtualVisible && !userControlled && target?.activationId != context.activationId) {
+                target = context
+            }
+            return
+        }
         pending = context
         receivedAt = now
     }
 
-    fun updateVisibility(isVisible: Boolean, now: Long) {
+    fun updateVisibility(imeVisible: Boolean, now: Long, virtualVisible: Boolean = false) {
+        this.virtualVisible = virtualVisible
+        val isVisible = imeVisible || virtualVisible
         if (visible == isVisible) return
         visible = isVisible
         userControlled = false
@@ -38,6 +47,7 @@ class ImeAvoidanceSession {
     fun reset() {
         invalidateTarget()
         visible = false
+        virtualVisible = false
         userControlled = false
     }
 
