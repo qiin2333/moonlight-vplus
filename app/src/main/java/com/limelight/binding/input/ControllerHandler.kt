@@ -1567,12 +1567,12 @@ class ControllerHandler(
     private fun slotOrder(context: GenericControllerContext): List<Int> =
         initialControllerSlots.allocationOrder(source(context))
 
-    /** Recompute capabilities after a paired half disappears, even if arrival was reported. */
-    private fun refreshControllerArrival(context: InputDeviceContext) {
+    private fun refreshControllerArrival(context: InputDeviceContext): Boolean =
         synchronized(context.controllerArrival) {
-            recordControllerArrivalAttempt(context, context.sendControllerArrival())
+            val result = context.sendControllerArrival()
+            recordControllerArrivalAttempt(context, result)
+            result == 0
         }
-    }
 
     internal fun retryPendingControllerArrivals(afterRetry: (() -> Unit)? = null) {
         mainThreadHandler.post {
@@ -2704,9 +2704,13 @@ class ControllerHandler(
         val context = inputDeviceContextSnapshot.firstOrNull { it.attachedTouchpadId == deviceId } ?: return
         context.attachedTouchpadId = null
         clearTouchpadInput(context)
-        if (isContextUsable(context) && context.assignedControllerNumber && context.controllerArrival.isReported) {
-            refreshControllerArrival(context)
-        }
+        refreshTouchpadCapabilities(context)
+    }
+
+    private fun refreshTouchpadCapabilities(context: InputDeviceContext) {
+        if (!isContextUsable(context) || !context.assignedControllerNumber || !context.controllerArrival.isReported) return
+        // Changing capabilities can recreate the host slot with all buttons and axes neutral.
+        if (refreshControllerArrival(context)) sendControllerInputPacket(context)
     }
 
     private fun clearTouchpadInput(context: InputDeviceContext) {
@@ -2760,9 +2764,7 @@ class ControllerHandler(
         val context = getOrCreateDeviceContext(parent)
         if (context.attachedTouchpadId != null) return null
         context.attachedTouchpadId = device.id
-        if (context.assignedControllerNumber && context.controllerArrival.isReported) {
-            refreshControllerArrival(context)
-        }
+        refreshTouchpadCapabilities(context)
         return context
     }
 

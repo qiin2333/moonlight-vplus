@@ -298,6 +298,69 @@ class HardwareTouchpadGestureTest {
     }
 
     @Test
+    fun lastFingerUpPreservesCornerPressUntilReleaseOrCancel() {
+        for (end in listOf(ACTION_BUTTON_RELEASE, ACTION_CANCEL)) {
+            right.clear()
+            event(ACTION_DOWN)
+            event(ACTION_BUTTON_PRESS, buttonDown = true, corner = true)
+            event(ACTION_UP, buttonDown = true)
+            assertEquals(listOf(true), right)
+            assertFalse(gesture.ownsContacts(1))
+            assertTrue(gesture.ownsDevice(1))
+            assertEquals(0, gesture.mouseButtons(1, BUTTON_PRIMARY))
+            event(end)
+            assertEquals(listOf(true, false), right)
+            assertFalse(gesture.ownsDevice(1))
+        }
+        assertEquals(2, cancels)
+        assertTrue(left.none { it })
+    }
+
+    @Test
+    fun cornerDragCanResumeOutsideCornerWhileButtonRemainsHeld() {
+        event(ACTION_DOWN)
+        event(ACTION_BUTTON_PRESS, buttonDown = true, corner = true)
+        event(ACTION_UP, buttonDown = true)
+        event(ACTION_DOWN, buttonDown = true)
+        event(ACTION_MOVE, buttonDown = true)
+        event(ACTION_BUTTON_RELEASE)
+        event(ACTION_UP)
+        assertEquals(listOf(true, false), right)
+        assertTrue(left.none { it })
+        assertEquals(2, cancels)
+    }
+
+    @Test
+    fun liftingAfterSecondaryClickKeepsNativeLeftHeld() {
+        event(ACTION_DOWN)
+        event(ACTION_BUTTON_PRESS, buttonDown = true)
+        event(ACTION_BUTTON_PRESS, buttonDown = true, secondary = true)
+        event(ACTION_BUTTON_RELEASE, buttonDown = true)
+        event(ACTION_UP, buttonDown = true)
+        assertTrue(gesture.ownsDevice(1))
+        assertTrue(left.last())
+        assertEquals(ACTION_UP, forwarded.last())
+        event(ACTION_BUTTON_RELEASE)
+        assertFalse(gesture.ownsDevice(1))
+        assertFalse(left.last())
+        assertEquals(0, cancels)
+    }
+
+    @Test
+    fun rejectedNativeReleaseWithSecondaryHeldRetriesCancellation() {
+        event(ACTION_BUTTON_PRESS, buttonDown = true)
+        event(ACTION_BUTTON_PRESS, buttonDown = true, secondary = true)
+        event(ACTION_BUTTON_RELEASE, secondary = true, accepted = false, cancelAccepted = false)
+        assertEquals(listOf(true, false), right)
+        assertEquals(1, cancels)
+        assertTrue(gesture.ownsDevice(1))
+        event(ACTION_DOWN)
+        assertEquals(2, cancels)
+        assertTrue(gesture.ownsContacts(1))
+        assertEquals(listOf(true, true, false, false), left)
+    }
+
+    @Test
     fun failedReleaseRetriesCancelBeforeStartingAnotherGesture() {
         event(ACTION_BUTTON_PRESS, buttonDown = true)
         event(ACTION_BUTTON_RELEASE, accepted = false, cancelAccepted = false)

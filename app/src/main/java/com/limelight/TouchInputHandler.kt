@@ -364,7 +364,8 @@ class TouchInputHandler(private val game: Game) {
         val padRole = if (!hasStylusTool && (rawTouchpad || relativeMouse || event.isFromSource(InputDevice.SOURCE_MOUSE))) {
             event.device?.let { TouchpadRole.of(it, rawTouchpad) } ?: TouchpadRole.NONE
         } else TouchpadRole.NONE
-        val controllerHandled = padRole.routeControllerInput(game.prefConfig.gamepadTouchpadAsMouse, relativeMouse) {
+        val gamepadAsMouse = game.prefConfig.gamepadTouchpadAsMouse
+        val controllerHandled = padRole.routeControllerInput(gamepadAsMouse, relativeMouse) {
             game.controllerHandler.tryHandleTouchpadEvent(event)
         }
         if (controllerHandled) return true
@@ -524,6 +525,7 @@ class TouchInputHandler(private val game: Game) {
         if (eventSource and InputDevice.SOURCE_CLASS_JOYSTICK != 0) {
             return game.controllerHandler.handleMotionEvent(event)
         } else if (!relativeMouse && padRole != TouchpadRole.TABLET &&
+            (padRole != TouchpadRole.CONTROLLER || gamepadAsMouse) &&
             deviceSources and InputDevice.SOURCE_CLASS_JOYSTICK != 0 && game.controllerHandler.tryHandleTouchpadEvent(event)
         ) {
             return true

@@ -15,11 +15,10 @@ internal inline fun <T> selectTouchpadParent(
 internal enum class TouchpadRole {
     NONE, TABLET, CONTROLLER, UNKNOWN;
 
-    inline fun routeControllerInput(asMouse: Boolean, relativeMouse: Boolean, forward: () -> Unit): Boolean {
+    inline fun routeControllerInput(asMouse: Boolean, relativeMouse: Boolean, forward: () -> Boolean): Boolean {
         if (this != CONTROLLER || asMouse) return false
         // Relative mouse buttons may be synthetic taps. Never turn these into clickpad presses.
-        if (!relativeMouse) forward()
-        return true
+        return relativeMouse || forward()
     }
 
     companion object {

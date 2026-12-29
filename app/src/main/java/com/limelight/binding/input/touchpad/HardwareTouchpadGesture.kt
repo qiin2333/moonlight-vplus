@@ -10,6 +10,7 @@ internal class HardwareTouchpadGesture(private val sendRightButton: (Boolean) ->
     private var contactsDown = false
     private var cancelPending = false
     private var primary = Primary.UP
+    private var nativeLeftDown = false
     private var cancelTapOnLift = false
     private var multiFinger = false
     var rightDown = false
@@ -33,13 +34,14 @@ internal class HardwareTouchpadGesture(private val sendRightButton: (Boolean) ->
 
     fun cancel(sendCancel: () -> Boolean) {
         if (owner == null) return
-        val onlyMouseButton = rightDown && !contactsDown && primary != Primary.LEFT
+        val onlyMouseButton = rightDown && !contactsDown && !nativeLeftDown
         setRightButton(false)
         primary = Primary.UP
         cancelTapOnLift = false
         multiFinger = false
         cancelPending = !onlyMouseButton && !sendCancel()
         if (!cancelPending) {
+            nativeLeftDown = false
             owner = null
             contactsDown = false
         }
@@ -90,7 +92,6 @@ internal class HardwareTouchpadGesture(private val sendRightButton: (Boolean) ->
         }
         // Keep the original button assignment when dragging across the corner.
         val secondary = buttonState and MotionEvent.BUTTON_SECONDARY != 0
-        val wasLeft = primary == Primary.LEFT
         if (buttonState and MotionEvent.BUTTON_PRIMARY == 0) {
             primary = Primary.UP
         } else if (primary == Primary.UP) {
@@ -100,24 +101,22 @@ internal class HardwareTouchpadGesture(private val sendRightButton: (Boolean) ->
         }
         val wasRight = rightDown
         val lifting = action == MotionEvent.ACTION_UP
-        setRightButton(!lifting && (secondary || primary == Primary.RIGHT))
+        setRightButton(primary == Primary.RIGHT || (!lifting && secondary))
         if (rightDown && contactsAfter) cancelTapOnLift = true
 
         val left = primary == Primary.LEFT
         val sent = when {
             // The native touchpad protocol has no right button. End that contact without a tap.
-            lifting && cancelTapOnLift -> sendCancel()
-            lifting && wasRight && !contactsDown -> true
-            buttonOnly && (wasRight || rightDown) && !wasLeft && !left -> true
+            lifting && cancelTapOnLift && !left -> sendCancel()
+            lifting && wasRight && !contactsDown && !nativeLeftDown && !left -> true
+            buttonOnly && (wasRight || rightDown) && !nativeLeftDown && !left -> true
             else -> sendContacts(left)
         }
         if (sent) {
+            nativeLeftDown = left
             contactsDown = contactsAfter
             multiFinger = contactsDown && (multiFinger || pointerCount > 1)
-            if (!contactsDown) {
-                cancelTapOnLift = false
-                if (lifting && primary == Primary.RIGHT) primary = Primary.UP
-            }
+            if (!contactsDown) cancelTapOnLift = false
             owner = if (contactsDown || left || rightDown) deviceId else null
         } else if (owner == null) {
             if (rightDown) owner = deviceId

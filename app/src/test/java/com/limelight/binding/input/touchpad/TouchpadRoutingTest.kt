@@ -87,14 +87,19 @@ class TouchpadRoutingTest {
     }
 
     @Test
-    fun controllerContactsAreExclusiveAndRelativeTapsCannotPressTheClickpad() {
+    fun unhandledControllerContactsFallBackButRelativeTapsCannotPressTheClickpad() {
         var forwarded = 0
-        assertTrue(CONTROLLER.routeControllerInput(asMouse = false, relativeMouse = false) { forwarded++ })
-        assertTrue(CONTROLLER.routeControllerInput(asMouse = false, relativeMouse = true) { forwarded++ })
-        assertFalse(CONTROLLER.routeControllerInput(asMouse = true, relativeMouse = true) { forwarded++ })
-        assertFalse(TABLET.routeControllerInput(asMouse = false, relativeMouse = true) { forwarded++ })
-        assertFalse(NONE.routeControllerInput(asMouse = false, relativeMouse = false) { forwarded++ })
-        assertEquals(1, forwarded)
+        fun forward(handled: Boolean): Boolean {
+            forwarded++
+            return handled
+        }
+        assertTrue(CONTROLLER.routeControllerInput(asMouse = false, relativeMouse = false) { forward(true) })
+        assertFalse(CONTROLLER.routeControllerInput(asMouse = false, relativeMouse = false) { forward(false) })
+        assertTrue(CONTROLLER.routeControllerInput(asMouse = false, relativeMouse = true) { forward(false) })
+        assertFalse(CONTROLLER.routeControllerInput(asMouse = true, relativeMouse = true) { forward(true) })
+        assertFalse(TABLET.routeControllerInput(asMouse = false, relativeMouse = true) { forward(true) })
+        assertFalse(NONE.routeControllerInput(asMouse = false, relativeMouse = false) { forward(true) })
+        assertEquals(2, forwarded)
     }
 
     @Test
