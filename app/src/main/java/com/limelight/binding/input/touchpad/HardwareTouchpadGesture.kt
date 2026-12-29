@@ -10,7 +10,7 @@ internal class HardwareTouchpadGesture(private val sendRightButton: (Boolean) ->
     private var contactsDown = false
     private var cancelPending = false
     private var primary = Primary.UP
-    private var nativeLeftDown = false
+    private var nativeLeftMayBeDown = false
     private var cancelTapOnLift = false
     private var multiFinger = false
     var rightDown = false
@@ -34,14 +34,14 @@ internal class HardwareTouchpadGesture(private val sendRightButton: (Boolean) ->
 
     fun cancel(sendCancel: () -> Boolean) {
         if (owner == null) return
-        val onlyMouseButton = rightDown && !contactsDown && !nativeLeftDown
+        val onlyMouseButton = rightDown && !contactsDown && !nativeLeftMayBeDown
         setRightButton(false)
         primary = Primary.UP
         cancelTapOnLift = false
         multiFinger = false
         cancelPending = !onlyMouseButton && !sendCancel()
         if (!cancelPending) {
-            nativeLeftDown = false
+            nativeLeftMayBeDown = false
             owner = null
             contactsDown = false
         }
@@ -101,27 +101,30 @@ internal class HardwareTouchpadGesture(private val sendRightButton: (Boolean) ->
         }
         val wasRight = rightDown
         val lifting = action == MotionEvent.ACTION_UP
-        setRightButton(primary == Primary.RIGHT || (!lifting && secondary))
+        setRightButton(primary == Primary.RIGHT || secondary)
         if (rightDown && contactsAfter) cancelTapOnLift = true
 
         val left = primary == Primary.LEFT
         val sent = when {
             // The native touchpad protocol has no right button. End that contact without a tap.
             lifting && cancelTapOnLift && !left -> sendCancel()
-            lifting && wasRight && !contactsDown && !nativeLeftDown && !left -> true
-            buttonOnly && (wasRight || rightDown) && !nativeLeftDown && !left -> true
+            lifting && wasRight && !contactsDown && !nativeLeftMayBeDown && !left -> true
+            buttonOnly && (wasRight || rightDown) && !nativeLeftMayBeDown && !left -> true
             else -> sendContacts(left)
         }
+        // A failed batch can still have delivered an earlier historical sample.
+        if (sent) nativeLeftMayBeDown = left
+        else if (left && (action == MotionEvent.ACTION_MOVE || pointerCount > 1)) nativeLeftMayBeDown = true
         if (sent) {
-            nativeLeftDown = left
             contactsDown = contactsAfter
             multiFinger = contactsDown && (multiFinger || pointerCount > 1)
             if (!contactsDown) cancelTapOnLift = false
             owner = if (contactsDown || left || rightDown) deviceId else null
         } else if (owner == null) {
-            if (rightDown) owner = deviceId
+            if (rightDown || nativeLeftMayBeDown) owner = deviceId
             else primary = Primary.UP
             cancelTapOnLift = false
+            if (nativeLeftMayBeDown) cancel(sendCancel)
         } else if (!allowContactContinuation || lifting || action == MotionEvent.ACTION_POINTER_UP ||
             action == MotionEvent.ACTION_BUTTON_RELEASE) {
             cancel(sendCancel)

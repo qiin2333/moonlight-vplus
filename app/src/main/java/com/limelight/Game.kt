@@ -331,7 +331,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         override fun onInputDeviceAdded(deviceId: Int) = reconcileAbsoluteMouseLock()
 
         override fun onInputDeviceRemoved(deviceId: Int) {
-            if (::touchInputHandler.isInitialized) touchInputHandler.onTouchpadRemoved(deviceId)
+            if (::touchInputHandler.isInitialized) touchInputHandler.onPointerDeviceRemoved(deviceId)
             reconcileAbsoluteMouseLock()
         }
 
@@ -419,7 +419,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private fun onDesktopCaptureChanged(captured: Boolean) {
         if (!captured && ::touchInputHandler.isInitialized &&
             ::inputCaptureProvider.isInitialized && !inputCaptureProvider.isCapturingActive()) {
-            touchInputHandler.cancelNonRootTouchpad()
+            touchInputHandler.releasePointerInput()
         }
         if (!lockCaptureRequested) return
         if (captured && wantsLockCapture()) {
@@ -1014,6 +1014,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
             override fun onExternalDisplayWindowFocusChanged(hasFocus: Boolean) {
                 if (externalStreamView != null) {
+                    if (!hasFocus && !hasWindowFocus() && ::touchInputHandler.isInitialized) {
+                        touchInputHandler.releasePointerInput()
+                    }
                     updateControllerWindowFocus()
                     inputCaptureProvider.onWindowFocusChanged(hasFocus)
                 }
@@ -2237,8 +2240,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         super.onWindowFocusChanged(hasFocus)
         updateControllerWindowFocus()
         if (::controllerMouseHud.isInitialized) controllerMouseHud.onWindowFocusChanged(hasFocus)
-        if (!hasFocus && externalStreamView == null && ::touchInputHandler.isInitialized) {
-            touchInputHandler.cancelNonRootTouchpad()
+        if (!hasFocus && externalStreamView?.hasWindowFocus() != true && ::touchInputHandler.isInitialized) {
+            touchInputHandler.releasePointerInput()
         }
         resetVirtualKeyboardInput()
         reconcileAbsoluteMouseLock()
@@ -2824,12 +2827,11 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     fun setInputGrabState(grab: Boolean) {
         if (lockCaptureRequested && (!grab || !prefConfig.usesSystemMousePointer)) suspendAbsoluteMouseLock()
         val capturePointer = grab && !prefConfig.usesSystemMousePointer
-        if (::touchInputHandler.isInitialized && (!grab || capturePointer != inputCaptureProvider.isCapturingEnabled())) {
-            touchInputHandler.cancelNonRootTouchpad()
-        }
         if (!grab && ::touchInputHandler.isInitialized) {
-            touchInputHandler.releaseMouseNavigationButtons()
+            touchInputHandler.releasePointerInput()
             touchInputHandler.cancelThreeFingerPanZoom()
+        } else if (::touchInputHandler.isInitialized && capturePointer != inputCaptureProvider.isCapturingEnabled()) {
+            touchInputHandler.cancelNonRootTouchpad()
         }
         if (!grab && grabbedInput && ::keyboardInputHandler.isInitialized) {
             resetVirtualKeyboardInput()
@@ -3133,8 +3135,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         suspendAbsoluteMouseLock()
         if (::notificationOverlayManager.isInitialized) notificationOverlayManager.reset()
         if (::touchInputHandler.isInitialized) {
-            touchInputHandler.cancelNonRootTouchpad()
-            touchInputHandler.releaseMouseNavigationButtons()
+            touchInputHandler.releasePointerInput()
         }
         if (::keyboardInputHandler.isInitialized) {
             resetVirtualKeyboardInput()

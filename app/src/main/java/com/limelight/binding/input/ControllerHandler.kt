@@ -681,9 +681,7 @@ class ControllerHandler(
                     }
                     if (isControllerSlotEnabled(number)) {
                         if (survivor != null) {
-                            synchronized(survivor.controllerArrival) {
-                                recordControllerArrivalAttempt(survivor, survivor.sendControllerArrival())
-                            }
+                            recordControllerArrivalAttempt(survivor, survivor.sendControllerArrival())
                             sendControllerInputPacketLocked(survivor)
                         } else if (number.toInt() == 0 &&
                             (prefConfig.onscreenController || prefConfig.enableCrownFeatures || prefConfig.screenDs5Touchpad)) {
@@ -1535,13 +1533,16 @@ class ControllerHandler(
     }
 
     private fun reportControllerArrival(context: GenericControllerContext): Boolean =
-        synchronized(context.controllerArrival) {
+        synchronized(arrivalMetadataLock) {
             if (!isContextUsable(context)) return@synchronized false
+            if (context is InputDeviceContext && context.controllerArrival.refreshPending) {
+                return@synchronized refreshControllerArrival(context)
+            }
             if (context.controllerArrival.isReported) {
                 return@synchronized true
             }
 
-            val result = if (context === defaultContext) synchronized(arrivalMetadataLock) {
+            val result = if (context === defaultContext) {
                 if (!isControllerSlotEnabled(0)) -2 else sendControllerArrivalMetadataLocked(
                     0, controllerArrivalMetadata[0] ?: ControllerArrivalMetadata(
                         MoonBridge.LI_CTYPE_XBOX, STANDARD_GAMEPAD_BUTTON_FLAGS, 0))
@@ -1553,7 +1554,7 @@ class ControllerHandler(
             }
         }
 
-    // All callers hold the context's arrival lock. Queue the initial battery read
+    // All callers hold the arrival metadata lock. Queue the initial battery read
     // only after the first successful arrival is visible to the background worker.
     private fun recordControllerArrivalAttempt(context: GenericControllerContext, result: Int): Boolean {
         val wasReported = context.controllerArrival.isReported
@@ -1568,10 +1569,10 @@ class ControllerHandler(
         initialControllerSlots.allocationOrder(source(context))
 
     private fun refreshControllerArrival(context: InputDeviceContext): Boolean =
-        synchronized(context.controllerArrival) {
+        synchronized(arrivalMetadataLock) {
             val result = context.sendControllerArrival()
-            recordControllerArrivalAttempt(context, result)
-            result == 0
+            val slot = context.controllerNumber.toInt()
+            context.controllerArrival.recordRefresh(result, sentControllerArrivalMetadata.getOrNull(slot) != null)
         }
 
     internal fun retryPendingControllerArrivals(afterRetry: (() -> Unit)? = null) {
@@ -1588,7 +1589,7 @@ class ControllerHandler(
                     assignControllerNumberIfNeeded(context)
                 }
                 if (context.assignedControllerNumber &&
-                    !context.controllerArrival.isReported &&
+                    context.controllerArrival.needsReport &&
                     reportControllerArrival(context)
                 ) {
                     sendControllerInputPacket(context)
@@ -2274,7 +2275,7 @@ class ControllerHandler(
         if (!isContextUsable(originalContext)) return
         if (originalContext === defaultContext && !isControllerSlotEnabled(0)) return
         val newlyAssigned = assignControllerNumberIfNeeded(originalContext)
-        if (!originalContext.controllerArrival.isReported) {
+        if (originalContext.controllerArrival.needsReport) {
             // assignControllerNumberIfNeeded() already made the first attempt. If
             // the input stream wasn't ready yet, keep the input state but don't let
             // a legacy controller packet create an Xbox device before our metadata.
@@ -2708,9 +2709,29 @@ class ControllerHandler(
     }
 
     private fun refreshTouchpadCapabilities(context: InputDeviceContext) {
-        if (!isContextUsable(context) || !context.assignedControllerNumber || !context.controllerArrival.isReported) return
+        if (!isContextUsable(context) || !context.assignedControllerNumber) return
+        if (!context.controllerArrival.isReported && !context.controllerArrival.refreshPending) return
         // Changing capabilities can recreate the host slot with all buttons and axes neutral.
-        if (refreshControllerArrival(context)) sendControllerInputPacket(context)
+        if (refreshControllerArrival(context)) {
+            sendControllerInputPacket(context)
+        } else {
+            // Retry even when the held controls generate no further input.
+            retryTouchpadRefresh(context.id, 100L)
+        }
+    }
+
+    private fun retryTouchpadRefresh(deviceId: Int, delayMs: Long) {
+        mainThreadHandler.postDelayed({
+            if (stopped) return@postDelayed
+            val context = inputDeviceContexts.get(deviceId) ?: return@postDelayed
+            if (!context.assignedControllerNumber || !context.controllerArrival.refreshPending ||
+                !isContextUsable(context)) return@postDelayed
+            if (reportControllerArrival(context)) {
+                sendControllerInputPacket(context)
+            } else if (delayMs < 800L) {
+                retryTouchpadRefresh(deviceId, delayMs * 2)
+            }
+        }, delayMs)
     }
 
     private fun clearTouchpadInput(context: InputDeviceContext) {
@@ -2883,6 +2904,12 @@ class ControllerHandler(
         // If we don't have X and Y ranges, we can't process this event
         if (context.touchpadXRange == null || context.touchpadYRange == null) {
             return false
+        }
+
+        // Button changes above update inputMap even while a replacement is pending.
+        if (context.controllerArrival.refreshPending) {
+            if (!reportControllerArrival(context)) return true
+            sendControllerInputPacket(context)
         }
 
         if (event.actionMasked == MotionEvent.ACTION_MOVE) {

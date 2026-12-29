@@ -117,10 +117,14 @@ class HardwareTouchpadGestureTest {
     }
 
     @Test
-    fun secondaryFromButtonStateIsReleasedOnLastUpOrLossOfCapture() {
+    fun heldSecondarySurvivesLastLiftUntilReleaseOrLossOfCapture() {
         event(ACTION_DOWN, secondary = true)
         event(ACTION_MOVE, secondary = true)
         event(ACTION_UP, secondary = true)
+        assertEquals(listOf(true), right)
+        assertFalse(gesture.ownsContacts(1))
+        event(ACTION_BUTTON_RELEASE)
+        assertEquals(listOf(true, false), right)
         event(ACTION_BUTTON_PRESS, secondary = true)
         event(ACTION_CANCEL, device = 2)
         assertTrue(gesture.rightDown)
@@ -344,6 +348,30 @@ class HardwareTouchpadGestureTest {
         assertFalse(gesture.ownsDevice(1))
         assertFalse(left.last())
         assertEquals(0, cancels)
+    }
+
+    @Test
+    fun rejectedSingleButtonPacketDoesNotBlockTheNextGesture() {
+        event(ACTION_BUTTON_PRESS, buttonDown = true, accepted = false, cancelAccepted = false)
+        assertFalse(gesture.ownsDevice(1))
+        event(ACTION_DOWN, device = 2)
+        assertTrue(gesture.ownsContacts(2))
+        assertEquals(0, cancels)
+    }
+
+    @Test
+    fun partialHistoricalMoveWithLeftHeldStillForwardsReleaseWhileRightIsHeld() {
+        event(ACTION_DOWN, desktop = false, captured = true)
+        event(ACTION_BUTTON_PRESS, desktop = false, captured = true, buttonDown = true, accepted = false)
+        event(ACTION_MOVE, desktop = false, captured = true, buttonDown = true, secondary = true, accepted = false)
+        event(ACTION_BUTTON_RELEASE, desktop = false, captured = true, secondary = true)
+        assertEquals(listOf(false, true, true, false), left)
+        assertEquals(ACTION_BUTTON_RELEASE, forwarded.last())
+        assertTrue(gesture.rightDown)
+        event(ACTION_BUTTON_RELEASE, desktop = false, captured = true)
+        event(ACTION_UP, desktop = false, captured = true)
+        assertEquals(listOf(true, false), right)
+        assertFalse(gesture.ownsDevice(1))
     }
 
     @Test

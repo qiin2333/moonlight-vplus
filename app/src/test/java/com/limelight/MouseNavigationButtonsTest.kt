@@ -6,6 +6,46 @@ import com.limelight.nvstream.input.MouseButtonPacket.BUTTON_X2
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
+class PointerRightButtonTest {
+    private val events = mutableListOf<Boolean>()
+    private val button = PointerRightButton { events.add(it) }
+
+    @Test fun eraserLiftDoesNotEndTouchpadDragAndViceVersa() {
+        button.updateTouchpad(true)
+        button.updatePointer(1, held = false, eraser = true)
+        button.updatePointer(1, held = false, eraser = false)
+        assertEquals(listOf(true), events)
+        button.updatePointer(1, held = false, eraser = true)
+        button.updateTouchpad(false)
+        assertEquals(listOf(true), events)
+        button.updatePointer(1, held = false, eraser = false)
+        assertEquals(listOf(true, false), events)
+    }
+
+    @Test fun mouseAndEraserReleaseIndependently() {
+        button.updatePointer(2, held = true)
+        button.updatePointer(1, held = false, eraser = true)
+        button.updatePointer(1, held = false, eraser = false)
+        assertEquals(listOf(true), events)
+        button.updatePointer(2, held = false)
+        assertEquals(listOf(true, false), events)
+    }
+
+    @Test fun deviceCancelOnlyDropsItsOwnButtonsAndFocusLossClearsTheRest() {
+        button.updateTouchpad(true)
+        button.updatePointer(1, held = true, eraser = true)
+        button.updatePointer(2, held = true)
+        button.updateTouchpad(false)
+        button.updatePointer(1, held = false, eraser = false)
+        assertEquals(listOf(true), events)
+        button.releasePointers()
+        button.releasePointers()
+        button.updateTouchpad(true)
+        button.updateTouchpad(false)
+        assertEquals(listOf(true, false, true, false), events)
+    }
+}
+
 class MouseNavigationButtonsTest {
     private val events = mutableListOf<Pair<Byte, Boolean>>()
     private val buttons = MouseNavigationButtons { button, down -> events.add(button to down) }

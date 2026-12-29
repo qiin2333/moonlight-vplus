@@ -54,6 +54,37 @@ internal inline fun pointerZeroIsStylus(pointerCount: Int, toolTypeAt: (Int) -> 
 
 internal const val CURRENT_MOTION_SAMPLE = -1
 
+internal class PointerRightButton(private val send: (Boolean) -> Unit) {
+    private val pointers = mutableSetOf<Int>()
+    private val erasers = mutableSetOf<Int>()
+    private var touchpad = false
+    private var down = false
+
+    fun updateTouchpad(held: Boolean) {
+        touchpad = held
+        sync()
+    }
+
+    fun updatePointer(deviceId: Int, held: Boolean, eraser: Boolean? = null) {
+        if (held) pointers.add(deviceId) else pointers.remove(deviceId)
+        if (eraser == true) erasers.add(deviceId) else if (eraser == false) erasers.remove(deviceId)
+        sync()
+    }
+
+    fun releasePointers() {
+        pointers.clear()
+        erasers.clear()
+        sync()
+    }
+
+    private fun sync() {
+        val held = touchpad || pointers.isNotEmpty() || erasers.isNotEmpty()
+        if (held == down) return
+        down = held
+        send(held)
+    }
+}
+
 /** Track downs delivered to the host independently of Android's last button snapshot. */
 internal class MouseNavigationButtons(private val send: (Byte, Boolean) -> Unit) {
     private var observed = 0
@@ -281,6 +312,7 @@ class TouchInputHandler(private val game: Game) {
     // ---- 触控私有状态 ----
     // Mouse-only baseline. Pen packets carry their full button state independently.
     private var lastButtonState = 0
+    private val rightButton = PointerRightButton { sendMouseButton(MouseButtonPacket.BUTTON_RIGHT, it) }
     private var desktopMousePosition = DesktopMousePosition()
     private val navigationButtons = MouseNavigationButtons(::sendMouseButton)
     private var keyboardGestureDownTime: Long? = null
@@ -500,7 +532,7 @@ class TouchInputHandler(private val game: Game) {
 
             if (isActualMouse || capturedDesktopMouse) {
                 if (capturedDesktopMouse && event.actionMasked == MotionEvent.ACTION_CANCEL) {
-                    releaseDesktopMouseButtons()
+                    releaseDesktopMouseButtons(event.deviceId)
                     return true
                 }
                 // Some touchpads also report mouse events while the host is processing their contacts.
@@ -511,7 +543,7 @@ class TouchInputHandler(private val game: Game) {
                 }
 
                 val buttonState = hardwareTouchpadGesture.mouseButtons(event.deviceId, event.buttonState)
-                updateMouseButtons(buttonState)
+                updateMouseButtons(event, buttonState)
                 if (!touchpadOwnsMotion && event.actionMasked == MotionEvent.ACTION_SCROLL) {
                     sendMouseScroll(event)
                 }
@@ -610,27 +642,25 @@ class TouchInputHandler(private val game: Game) {
                 }
 
                 updateMouseButtons(
-                    buttonState,
+                    event, buttonState,
                     right = MotionEvent.BUTTON_SECONDARY or MotionEvent.BUTTON_STYLUS_PRIMARY,
                     middle = MotionEvent.BUTTON_TERTIARY or MotionEvent.BUTTON_STYLUS_SECONDARY
                 )
                 navigationButtons.update(buttonState, allowNewPresses = game.prefConfig.mouseNavButtons)
                 if (hasStylusTool && event.pointerCount == 1 && event.actionIndex == 0) {
-                    val button = if (event.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER) {
-                        MouseButtonPacket.BUTTON_RIGHT
-                    } else MouseButtonPacket.BUTTON_LEFT
+                    val penTip = event.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
                             lastAbsTouchDownTime = event.eventTime
                             lastAbsTouchDownX = event.x
                             lastAbsTouchDownY = event.y
-                            sendMouseButton(button, true)
+                            if (penTip) sendMouseButton(MouseButtonPacket.BUTTON_LEFT, true)
                         }
                         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                             lastAbsTouchUpTime = event.eventTime
                             lastAbsTouchUpX = event.x
                             lastAbsTouchUpY = event.y
-                            sendMouseButton(button, false)
+                            if (penTip) sendMouseButton(MouseButtonPacket.BUTTON_LEFT, false)
                         }
                     }
                 }
@@ -2019,7 +2049,8 @@ class TouchInputHandler(private val game: Game) {
         game.conn?.sendMouseHighResHScroll((event.getAxisValue(MotionEvent.AXIS_HSCROLL) * 120).toInt().toShort())
     }
 
-    internal fun onTouchpadRemoved(deviceId: Int) {
+    internal fun onPointerDeviceRemoved(deviceId: Int) {
+        rightButton.updatePointer(deviceId, held = false, eraser = false)
         if (::hardwareTouchpadGesture.isInitialized && hardwareTouchpadGesture.ownsDevice(deviceId)) {
             cancelNonRootTouchpad()
         }
@@ -2066,31 +2097,45 @@ class TouchInputHandler(private val game: Game) {
     }
 
     private fun updateMouseButtons(
+        event: MotionEvent,
         buttonState: Int,
         right: Int = MotionEvent.BUTTON_SECONDARY,
         middle: Int = MotionEvent.BUTTON_TERTIARY
     ) {
+        val eraser = when {
+            event.actionMasked == MotionEvent.ACTION_CANCEL -> false
+            event.pointerCount != 1 || event.getToolType(0) != MotionEvent.TOOL_TYPE_ERASER -> null
+            event.actionMasked == MotionEvent.ACTION_DOWN -> true
+            event.actionMasked == MotionEvent.ACTION_UP -> false
+            else -> null
+        }
+        rightButton.updatePointer(event.deviceId,
+            event.actionMasked != MotionEvent.ACTION_CANCEL && buttonState and right != 0, eraser)
+        updateLeftAndMiddleButtons(buttonState, middle)
+    }
+
+    private fun updateLeftAndMiddleButtons(buttonState: Int, middle: Int) {
         val changed = buttonState xor lastButtonState
         if (changed == 0) return
         lastButtonState = buttonState
         if (changed and MotionEvent.BUTTON_PRIMARY != 0) {
             sendMouseButton(MouseButtonPacket.BUTTON_LEFT, buttonState and MotionEvent.BUTTON_PRIMARY != 0)
         }
-        if (changed and right != 0 && !hardwareTouchpadGesture.rightDown) {
-            sendMouseButton(MouseButtonPacket.BUTTON_RIGHT, buttonState and right != 0)
-        }
         if (changed and middle != 0) {
             sendMouseButton(MouseButtonPacket.BUTTON_MIDDLE, buttonState and middle != 0)
         }
     }
 
-    internal fun releaseDesktopMouseButtons() {
-        updateMouseButtons(0)
+    internal fun releaseDesktopMouseButtons(deviceId: Int? = null) {
+        updateLeftAndMiddleButtons(0, MotionEvent.BUTTON_TERTIARY or MotionEvent.BUTTON_STYLUS_SECONDARY)
+        if (deviceId == null) rightButton.releasePointers()
+        else rightButton.updatePointer(deviceId, held = false, eraser = false)
         navigationButtons.releaseAll()
     }
 
-    fun releaseMouseNavigationButtons() {
-        navigationButtons.releaseAll()
+    fun releasePointerInput() {
+        cancelNonRootTouchpad()
+        releaseDesktopMouseButtons()
     }
 
     fun cancelThreeFingerPanZoom() {
@@ -2122,11 +2167,8 @@ class TouchInputHandler(private val game: Game) {
         desktopMousePosition = DesktopMousePosition()
         keyboardGestureDownTime = null
         // Contact ownership and the negotiated touchpad protocol belong to this connection.
-        hardwareTouchpadGesture = HardwareTouchpadGesture { down ->
-            if (lastButtonState and (MotionEvent.BUTTON_SECONDARY or MotionEvent.BUTTON_STYLUS_PRIMARY) == 0) {
-                sendMouseButton(MouseButtonPacket.BUTTON_RIGHT, down)
-            }
-        }
+        releasePointerInput()
+        hardwareTouchpadGesture = HardwareTouchpadGesture(rightButton::updateTouchpad)
         nonRootTouchpadHandler = NonRootTouchpadHandler(
             pointerSpeedPercent = { game.prefConfig.hardwareTouchpadPointerSpeedPercent },
             swapAxes = prefConfig.hardwareTouchpadAxisCorrection

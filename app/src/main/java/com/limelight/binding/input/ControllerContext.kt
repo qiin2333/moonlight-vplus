@@ -457,7 +457,7 @@ class InputDeviceContext internal constructor(
         }
 
         // Metadata refreshes must not repeat first-arrival side effects.
-        if (controllerArrival.isReported) {
+        if (controllerArrival.isReported || controllerArrival.refreshPending) {
             return result
         }
 
@@ -510,9 +510,7 @@ class InputDeviceContext internal constructor(
         // Copy over existing controller number state
         this.assignedControllerNumber = oldContext.assignedControllerNumber
         this.reservedControllerNumber = oldContext.reservedControllerNumber
-        if (oldContext.controllerArrival.isReported) {
-            this.controllerArrival.markReported()
-        }
+        controllerArrival.copyFrom(oldContext.controllerArrival)
         this.controllerNumber = oldContext.controllerNumber
         this.controllerGyroRoutingParticipated = oldContext.controllerGyroRoutingParticipated
         this.gyroHoldActive = oldContext.gyroHoldActive

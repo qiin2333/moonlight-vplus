@@ -5,9 +5,21 @@ internal class ControllerArrivalTracker(initiallyReported: Boolean = false) {
         const val SUCCESS = 0
     }
 
-    @Volatile
-    var isReported: Boolean = initiallyReported
-        private set
+    private enum class State { NEW, REPORTED, REFRESH_PENDING, WITHDRAWN }
+
+    @Volatile private var state = if (initiallyReported) State.REPORTED else State.NEW
+    val isReported: Boolean get() = state == State.REPORTED || state == State.REFRESH_PENDING
+    val needsReport: Boolean get() = state != State.REPORTED
+    val refreshPending: Boolean get() = state == State.REFRESH_PENDING || state == State.WITHDRAWN
+
+    fun recordRefresh(result: Int, slotPresent: Boolean): Boolean {
+        state = when {
+            result == SUCCESS -> State.REPORTED
+            slotPresent -> State.REFRESH_PENDING
+            else -> State.WITHDRAWN
+        }
+        return result == SUCCESS
+    }
 
     fun recordAttempt(result: Int): Boolean {
         if (result == SUCCESS) {
@@ -17,8 +29,10 @@ internal class ControllerArrivalTracker(initiallyReported: Boolean = false) {
     }
 
     fun markReported() {
-        isReported = true
+        state = State.REPORTED
     }
 
-    fun reset() { isReported = false }
+    fun copyFrom(other: ControllerArrivalTracker) { state = other.state }
+
+    fun reset() { state = State.NEW }
 }
