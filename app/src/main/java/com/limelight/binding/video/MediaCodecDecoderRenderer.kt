@@ -640,7 +640,13 @@ class MediaCodecDecoderRenderer(
 
         val latch = java.util.concurrent.CountDownLatch(1)
         val ok = java.util.concurrent.atomic.AtomicBoolean(false)
-        handler.post {
+        // 0 = PENDING, 1 = RUNNING, 2 = CANCELLED
+        val state = java.util.concurrent.atomic.AtomicInteger(0)
+        val switchRunnable = Runnable {
+            if (!state.compareAndSet(0, 1)) {
+                latch.countDown()
+                return@Runnable
+            }
             try {
                 val activeDecoder = videoDecoder
                 val target = renderTarget?.surface
@@ -656,10 +662,24 @@ class MediaCodecDecoderRenderer(
                 latch.countDown()
             }
         }
+        handler.post(switchRunnable)
         return try {
-            latch.await(300L, java.util.concurrent.TimeUnit.MILLISECONDS) && ok.get()
+            if (latch.await(300L, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                ok.get()
+            } else if (state.compareAndSet(0, 2)) {
+                handler.removeCallbacks(switchRunnable)
+                LimeLog.warning("Framegen live disable timed out before execution; cancelled switch")
+                false
+            } else {
+                // Runnable already entered RUNNING; wait briefly for its real result so we
+                // never report failure while the decoder silently switched to direct SurfaceView.
+                latch.await(500L, java.util.concurrent.TimeUnit.MILLISECONDS) && ok.get()
+            }
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
+            if (state.compareAndSet(0, 2)) {
+                handler.removeCallbacks(switchRunnable)
+            }
             false
         }
     }

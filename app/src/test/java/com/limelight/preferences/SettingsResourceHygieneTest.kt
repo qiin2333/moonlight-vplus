@@ -549,15 +549,24 @@ class SettingsResourceHygieneTest {
         val localeDirs = resourceDir.listFiles().orEmpty()
             .filter { it.isDirectory && it.name.startsWith("values") }
             .sortedBy { it.name }
-        val barePercentRegex = Regex("""%(?!%|\d+\$[sd]|[sd])""")
+        val barePercentRegex = Regex("""%(?!\d+\$[sd]|[sd])""")
+        assertTrue(
+            "Escaped '%%' must pass bare-percent hygiene check",
+            !barePercentRegex.containsMatchIn("100%%".replace("%%", "")),
+        )
+        assertTrue(
+            "Unescaped '%' must be rejected by bare-percent hygiene check",
+            barePercentRegex.containsMatchIn("100%）".replace("%%", "")),
+        )
 
         localeDirs.forEach { dir ->
             val localeStrings = baseStrings + stringValues(dir.name)
             listSummaryNames.forEach { name ->
                 val value = localeStrings[name] ?: return@forEach
+                val withoutEscapedPercent = value.replace("%%", "")
                 assertTrue(
                     "ListPreference summary $name in ${dir.name} contains unescaped '%': $value",
-                    !barePercentRegex.containsMatchIn(value),
+                    !barePercentRegex.containsMatchIn(withoutEscapedPercent),
                 )
                 String.format(value, "sample")
             }

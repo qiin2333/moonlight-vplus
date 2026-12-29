@@ -10,8 +10,8 @@ class PanZoomHandler(
     context: Context,
     private val streamView: View,
     private val cursorOverlay: View,
-    private val onScaleEnd: () -> Unit,
-    private val mirrorStreamView: View? = null
+    private val mirrorStreamView: View? = null,
+    private val onScaleEnd: () -> Unit
 ) {
     private val scaleGestureDetector: ScaleGestureDetector
     private val gestureDetector: GestureDetector

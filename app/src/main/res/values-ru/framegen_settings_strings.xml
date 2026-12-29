@@ -28,5 +28,6 @@
     <string name="game_menu_framegen_unavailable_pyrowave">Недоступно с декодером PyroWave</string>
     <string name="game_menu_framegen_unavailable_resolution">Недоступно: разрешение превышает лимит</string>
     <string name="game_menu_framegen_unavailable_dll">Недоступно: требуется Lossless.dll и разблокировка</string>
+    <string name="game_menu_framegen_unavailable_unlock">Недоступно: требуется разблокировка для разработчиков</string>
     <string name="toast_framegen_live_switch_failed">Не удалось переключить генерацию кадров</string>
 </resources>

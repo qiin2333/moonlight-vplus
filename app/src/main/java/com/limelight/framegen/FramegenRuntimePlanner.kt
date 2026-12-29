@@ -71,6 +71,9 @@ object FramegenRuntimePlanner {
         if (!useZeroFg) {
             return inputFps * 2
         }
+        if (inputFps >= FramegenSettings.MAX_PRESENTATION_FPS) {
+            return inputFps
+        }
         val cap = maxDisplayFps.coerceIn(inputFps, FramegenSettings.MAX_PRESENTATION_FPS)
         val raw = when (multiplierMode) {
             FramegenSettings.MULTIPLIER_3X -> inputFps * 3

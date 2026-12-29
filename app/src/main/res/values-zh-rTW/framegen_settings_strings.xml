@@ -28,5 +28,6 @@
     <string name="game_menu_framegen_unavailable_pyrowave">無法使用：PyroWave 解碼器暫不支援</string>
     <string name="game_menu_framegen_unavailable_resolution">無法使用：目前解析度超過擷取上限</string>
     <string name="game_menu_framegen_unavailable_dll">無法使用：需開發者解鎖並選擇 Lossless.dll</string>
+    <string name="game_menu_framegen_unavailable_unlock">無法使用：需先開啟開發者解鎖</string>
     <string name="toast_framegen_live_switch_failed">即時切換幀生成失敗</string>
 </resources>

@@ -972,7 +972,9 @@ void presenterLoop() {
                 const bool useZeroFg =
                     g_backend.load(std::memory_order_acquire) == static_cast<int32_t>(Backend::kZeroFg);
                 if (useZeroFg || interval <= std::chrono::nanoseconds::zero()) {
-                    nextPresentAt = {};
+                    if (interval <= std::chrono::nanoseconds::zero()) {
+                        nextPresentAt = {};
+                    }
                     g_presentCv.wait(lock, [] {
                         return g_presentStop || !g_presentQueue.empty();
                     });
@@ -1444,6 +1446,9 @@ bool probeVulkanAhbSupport() {
 // will own per-frame AHB-import work for stage 3.3. This is created lazily
 // inside bootstrapContext() so we never pay for it if framegen is off.
 std::unique_ptr<VulkanContext> buildVulkanContext() {
+    if (volkInitialize() != VK_SUCCESS) {
+        throw std::runtime_error("volkInitialize failed");
+    }
     auto ctx = std::make_unique<VulkanContext>();
 
     uint32_t instanceVersion = VK_API_VERSION_1_1;
@@ -2325,6 +2330,9 @@ void setZeroPacerEnabled(bool enabled) {
 
 std::string probeZeroFgSelfTest() {
     try {
+        if (volkInitialize() != VK_SUCCESS) {
+            return "volk-init-failed";
+        }
         auto vk = buildVulkanContext();
         zerofg::Backend chosenBackend = zerofg::Backend::kAuto;
         zerofg::Status status = zerofg::Status::kSuccess;

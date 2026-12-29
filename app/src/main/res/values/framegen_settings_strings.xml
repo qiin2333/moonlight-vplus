@@ -28,5 +28,6 @@
     <string name="game_menu_framegen_unavailable_pyrowave">Unavailable with PyroWave decoder</string>
     <string name="game_menu_framegen_unavailable_resolution">Unavailable: resolution exceeds capture limit</string>
     <string name="game_menu_framegen_unavailable_dll">Unavailable: Lossless.dll or unlock required</string>
+    <string name="game_menu_framegen_unavailable_unlock">Unavailable: developer unlock required</string>
     <string name="toast_framegen_live_switch_failed">Failed to switch frame generation live</string>
 </resources>
