@@ -253,6 +253,9 @@ internal class AndroidBluetoothHidHostTransport(
         false
     }
 
+    /** The addresses of the paired Bluetooth devices, for telling which a controller is. */
+    fun pairedAddresses(): List<String> = InputDeviceBluetoothAddress.pairedAddresses(appContext)
+
     private fun hasOutputMethod(): Boolean =
         sendDataRaw != null || sendDataHex != null || setReportRaw != null || setReportHex != null
 

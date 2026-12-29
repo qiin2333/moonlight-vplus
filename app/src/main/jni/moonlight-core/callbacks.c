@@ -16,10 +16,13 @@
 #endif
 
 #include "audio_haptics_android_adapter_bridge.h"
+#include "pcm_passthrough.h"
 
 #define AUDIO_BACKLOG_DROP_THRESHOLD_MS 40
 
 static OpusMSDecoder* Decoder;
+static PcmPassthrough PcmState;
+static bool PcmRequested;
 static OPUS_MULTISTREAM_CONFIGURATION OpusConfig;
 
 static JavaVM *JVM;
@@ -294,6 +297,7 @@ int BridgeArInit(int audioConfiguration, POPUS_MULTISTREAM_CONFIGURATION opusCon
     }
     if (err == 0) {
         memcpy(&OpusConfig, opusConfig, sizeof(*opusConfig));
+        PcmRequested = negotiatedCodec == AUDIO_CODEC_PCM_S16;
 
         if (negotiatedCodec == AUDIO_CODEC_OPUS) {
             // PCM path: create the Opus decoder + short-array sink.
@@ -342,6 +346,8 @@ void BridgeArCleanup() {
     JNIEnv* env = GetThreadEnv();
 
     audio_haptics_android_adapter_cleanup();
+    resetPcmPassthrough(&PcmState);
+    PcmRequested = false;
 
     if (Decoder != NULL) {
         opus_multistream_decoder_destroy(Decoder);
@@ -364,17 +370,28 @@ void BridgeArCleanup() {
 void BridgeArDecodeAndPlaySample(char* sampleData, int sampleLength) {
     JNIEnv* env = GetThreadEnv();
 
-    // Encoded passthrough path (AC3 / E-AC3): hand the raw bitstream to Java
-    // verbatim, no Opus decode. Drop oversized frames to avoid buffer overrun.
+    // PCM and Dolby use the byte[] sink. Only PCM needs a format check:
+    // an AudioTrack configured for S16 will play compressed bytes as noise.
     if (Decoder == NULL) {
-        if (sampleLength <= 0 || sampleLength > ENCODED_AUDIO_BUFFER_SIZE) {
+        if (sampleLength > ENCODED_AUDIO_BUFFER_SIZE) {
             __android_log_print(ANDROID_LOG_WARN, "moonlight-jni",
                                 "BridgeArDecodeAndPlaySample: dropping oversized encoded frame (%d bytes)", sampleLength);
             return;
         }
-        (*env)->SetByteArrayRegion(env, EncodedAudioBuffer, 0, sampleLength, (const jbyte*)sampleData);
-        // Java side reads the leading sampleLength bytes (first 2 bytes of an AC3
-        // frame are the sync word 0x0B77, length is encoded inside the bitstream).
+        const unsigned char* output = (const unsigned char*)sampleData;
+        if (PcmRequested) {
+            bool probing = PcmState.mode == PCM_PROBING;
+            output = pcmFrame(&PcmState, &OpusConfig, output, sampleLength);
+            if (!output) return;
+            if (probing && PcmState.mode == PCM_DECODE_OPUS) {
+                __android_log_print(ANDROID_LOG_INFO, "moonlight-jni",
+                                    "Host sent Opus instead of PCM; decoding locally");
+            }
+            sampleLength = OpusConfig.channelCount * OpusConfig.samplesPerFrame * sizeof(opus_int16);
+        } else if (sampleLength <= 0) {
+            return;
+        }
+        (*env)->SetByteArrayRegion(env, EncodedAudioBuffer, 0, sampleLength, (const jbyte*)output);
         (*env)->CallStaticVoidMethod(env, GlobalBridgeClass, BridgeArPlayEncodedSampleMethod, EncodedAudioBuffer, (jint) sampleLength);
         if ((*env)->ExceptionCheck(env)) {
             (*JVM)->DetachCurrentThread(JVM);

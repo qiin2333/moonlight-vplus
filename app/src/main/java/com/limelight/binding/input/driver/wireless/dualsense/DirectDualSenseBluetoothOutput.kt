@@ -1,5 +1,6 @@
 package com.limelight.binding.input.driver.wireless.dualsense
 
+import android.content.Context
 import android.view.InputDevice
 import com.limelight.binding.input.driver.DualSenseAdaptiveTriggerEffect
 import com.limelight.binding.input.haptics.ControllerHapticsCapability
@@ -16,7 +17,7 @@ internal class DirectDualSenseBluetoothOutput(
     private val transport: AndroidBluetoothHidHostTransport,
     onSendFailure: () -> Unit = {}
 ) : Closeable {
-    private val bluetoothAddress = extractBluetoothAddress(inputDevice)
+    private val bluetoothAddress = bluetoothAddressOf(inputDevice, transport.pairedAddresses())
     private val writer = DualSenseBluetoothOutputWriter(
         sendReport = { transport.send(bluetoothAddress, it) },
         onSendFailure = onSendFailure
@@ -125,6 +126,15 @@ internal class DirectDualSenseBluetoothOutput(
         internal fun isDualSenseProduct(vendorId: Int, productId: Int): Boolean =
             vendorId == SONY_VENDOR_ID && productId in DUALSENSE_PRODUCT_IDS
 
+        /**
+         * The controller's Bluetooth address: the one Android shows, or else the paired device
+         * whose address gives the InputDevice its descriptor (see [InputDeviceBluetoothAddress]).
+         */
+        fun bluetoothAddressOf(inputDevice: InputDevice, pairedAddresses: Collection<String>): String? =
+            extractBluetoothAddress(inputDevice) ?: InputDeviceBluetoothAddress.matching(
+                inputDevice.descriptor, inputDevice.vendorId, inputDevice.productId, pairedAddresses
+            )
+
         private fun extractBluetoothAddress(inputDevice: InputDevice): String? =
             BLUETOOTH_ADDRESS.find(runCatching { inputDevice.toString() }.getOrDefault(""))
                 ?.groupValues?.getOrNull(1) ?: Regex("(?i)bluetooth:([0-9a-f:]{17})")
@@ -135,9 +145,12 @@ internal class DirectDualSenseBluetoothOutput(
             .toList()
 
         /** Passive discovery must not bind the hidden HID service. Permission is checked by caller. */
-        fun hasWaveformCandidate(): Boolean {
+        fun hasWaveformCandidate(context: Context): Boolean {
             val devices = connectedGamepads().filter(::supports)
-            return devices.any { extractBluetoothAddress(it) != null || devices.size == 1 }
+            if (devices.size <= 1) return devices.isNotEmpty()
+
+            val paired = InputDeviceBluetoothAddress.pairedAddresses(context)
+            return devices.any { bluetoothAddressOf(it, paired) != null }
         }
 
         private const val SONY_VENDOR_ID = 0x054C

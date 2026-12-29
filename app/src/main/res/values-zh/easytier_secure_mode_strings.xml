@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="easytier_secure_mode">启用安全模式</string>
+    <string name="easytier_secure_mode_public_key">本机公钥</string>
+    <string name="easytier_secure_mode_copy_public_key">复制公钥</string>
+    <string name="easytier_secure_mode_public_key_copied">公钥已复制</string>
+    <string name="easytier_secure_mode_qr_description">安全模式公钥二维码</string>
+    <string name="easytier_secure_mode_help_button">?</string>
+    <string name="easytier_secure_mode_help_button_description">关于安全模式</string>
+    <string name="easytier_secure_mode_help">安全模式让其他设备用公钥认出这台设备。\n\n开启后，点「本机公钥」，让对方扫码或把公钥发给对方。对方还要在 EasyTier 里绑定它。\n\n关闭安全模式会保留密钥。传输加密由「禁用加密」单独控制。</string>
+    <string name="easytier_secure_mode_peer_config_help">手动配置时，把本机公钥填入对方 [[peer]] 下的 peer_public_key。</string>
+    <string name="easytier_secure_mode_qr_failed">二维码生成失败，请改为复制公钥。</string>
+    <string name="easytier_secure_mode_peer_public_keys">对端公钥</string>
+    <string name="easytier_secure_mode_save_failed">安全模式身份保存失败，请重试后再分享公钥。</string>
+    <string name="easytier_secure_mode_invalid_key">本机私钥无效，可以更换密钥或关闭安全模式。</string>
+    <string name="easytier_secure_mode_verify_pins">地址 %1$s 有重复记录，请核对公钥后确认。留空会取消对该节点的公钥校验。</string>
+    <string name="easytier_secure_mode_replace">更换本机密钥</string>
+    <string name="easytier_secure_mode_replace_warning">确认后会立即更换本机的公钥和私钥，无法撤销。已绑定本机的设备需要更新公钥，否则可能无法连接。</string>
+    <string name="easytier_secure_mode_stop_first">请先停止组网，再更换本机密钥。</string>
+    <string name="easytier_secure_mode_copy_failed">复制失败，请长按选择公钥或扫描二维码。</string>
+</resources>
