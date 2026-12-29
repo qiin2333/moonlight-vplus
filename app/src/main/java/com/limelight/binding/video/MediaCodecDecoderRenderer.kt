@@ -606,6 +606,19 @@ class MediaCodecDecoderRenderer(
      * the caller can safely release FramegenCapture without leaking images or crashing.
      */
     fun switchToDirectOutputSurfaceLive(): Boolean {
+        val prevSurface = framegenSurface
+        val prevPending = framegenOutputSwitchPending
+        val prevRequested = framegenOutputSwitchRequested.get()
+        val prevReady = framegenOutputSwitchReady.get()
+        val prevRetry = framegenOutputSwitchRetryCount.get()
+        val restoreFramegenState = {
+            framegenSurface = prevSurface
+            framegenOutputSwitchRequested.set(prevRequested)
+            framegenOutputSwitchReady.set(prevReady)
+            framegenOutputSwitchRetryCount.set(prevRetry)
+            framegenOutputSwitchPending = prevPending
+        }
+
         framegenOutputSwitchPending = false
         framegenOutputSwitchRequested.set(false)
         framegenOutputSwitchReady.set(false)
@@ -618,10 +631,12 @@ class MediaCodecDecoderRenderer(
         }
         val directSurface = renderTarget?.surface
         if (directSurface == null || !directSurface.isValid) {
+            restoreFramegenState()
             LimeLog.warning("Framegen live disable: direct surface unavailable")
             return false
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            restoreFramegenState()
             return false
         }
 
@@ -633,6 +648,7 @@ class MediaCodecDecoderRenderer(
                 LimeLog.info("Framegen live disabled: switched back to direct SurfaceView")
                 true
             } catch (t: Throwable) {
+                restoreFramegenState()
                 LimeLog.warning("Framegen live disable failed: ${t.javaClass.simpleName}: ${t.message}")
                 false
             }
@@ -657,6 +673,7 @@ class MediaCodecDecoderRenderer(
                 ok.set(true)
                 LimeLog.info("Framegen live disabled: switched back to direct SurfaceView")
             } catch (t: Throwable) {
+                restoreFramegenState()
                 LimeLog.warning("Framegen live disable failed: ${t.javaClass.simpleName}: ${t.message}")
             } finally {
                 latch.countDown()
@@ -668,6 +685,7 @@ class MediaCodecDecoderRenderer(
                 ok.get()
             } else if (state.compareAndSet(0, 2)) {
                 handler.removeCallbacks(switchRunnable)
+                restoreFramegenState()
                 LimeLog.warning("Framegen live disable timed out before execution; cancelled switch")
                 false
             } else {
@@ -679,6 +697,7 @@ class MediaCodecDecoderRenderer(
             Thread.currentThread().interrupt()
             if (state.compareAndSet(0, 2)) {
                 handler.removeCallbacks(switchRunnable)
+                restoreFramegenState()
             }
             false
         }

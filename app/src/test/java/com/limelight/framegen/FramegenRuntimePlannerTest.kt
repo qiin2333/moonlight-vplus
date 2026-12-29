@@ -1,7 +1,10 @@
 package com.limelight.framegen
 
+import android.content.SharedPreferences
 import com.limelight.preferences.FramegenSettings
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FramegenRuntimePlannerTest {
@@ -84,4 +87,77 @@ class FramegenRuntimePlannerTest {
             )
         )
     }
+
+    @Test
+    fun shouldUse_excludesZeroFgForHdrStreams() {
+        val prefs = inMemoryPrefs(
+            mapOf(
+                FramegenSettings.PREF_ENABLED to true,
+                FramegenSettings.PREF_BACKEND to FramegenSettings.BACKEND_ZEROFG
+            )
+        )
+        assertFalse(
+            FramegenRuntimePlanner.shouldUseForEvaluation(
+                prefs = prefs,
+                width = 1920,
+                height = 1080,
+                inputFps = 60,
+                inputHdrEnabled = true,
+                isReady = true
+            )
+        )
+        assertTrue(
+            FramegenRuntimePlanner.shouldUseForEvaluation(
+                prefs = prefs,
+                width = 1920,
+                height = 1080,
+                inputFps = 60,
+                inputHdrEnabled = false,
+                isReady = true
+            )
+        )
+    }
+
+    @Test
+    fun shouldUse_keepsLsfgEnabledForHdrStreams() {
+        val prefs = inMemoryPrefs(
+            mapOf(
+                FramegenSettings.PREF_ENABLED to true,
+                FramegenSettings.PREF_BACKEND to FramegenSettings.BACKEND_LSFG
+            )
+        )
+        assertTrue(
+            FramegenRuntimePlanner.shouldUseForEvaluation(
+                prefs = prefs,
+                width = 1920,
+                height = 1080,
+                inputFps = 60,
+                inputHdrEnabled = true,
+                isReady = true
+            )
+        )
+    }
+
+    private fun inMemoryPrefs(initial: Map<String, Any?>): SharedPreferences =
+        object : SharedPreferences {
+            private val values = initial.toMutableMap()
+            override fun getAll(): MutableMap<String, *> = values.toMutableMap()
+            override fun getString(key: String?, defValue: String?): String? =
+                values[key] as? String ?: defValue
+            @Suppress("UNCHECKED_CAST")
+            override fun getStringSet(key: String?, defValues: MutableSet<String>?): MutableSet<String>? =
+                values[key] as? MutableSet<String> ?: defValues
+            override fun getInt(key: String?, defValue: Int): Int =
+                values[key] as? Int ?: defValue
+            override fun getLong(key: String?, defValue: Long): Long =
+                values[key] as? Long ?: defValue
+            override fun getFloat(key: String?, defValue: Float): Float =
+                values[key] as? Float ?: defValue
+            override fun getBoolean(key: String?, defValue: Boolean): Boolean =
+                values[key] as? Boolean ?: defValue
+            override fun contains(key: String?): Boolean = values.containsKey(key)
+            override fun edit(): SharedPreferences.Editor = throw UnsupportedOperationException()
+            override fun registerOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
+            override fun unregisterOnSharedPreferenceChangeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener?) = Unit
+        }
 }

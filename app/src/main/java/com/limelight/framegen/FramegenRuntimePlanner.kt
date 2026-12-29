@@ -33,9 +33,29 @@ object FramegenRuntimePlanner {
         prefs: SharedPreferences,
         width: Int,
         height: Int,
-        inputFps: Int
+        inputFps: Int,
+        inputHdrEnabled: Boolean = false
+    ): Boolean = shouldUseForEvaluation(
+        prefs = prefs,
+        width = width,
+        height = height,
+        inputFps = inputFps,
+        inputHdrEnabled = inputHdrEnabled,
+        isReady = ready(prefs)
+    )
+
+    internal fun shouldUseForEvaluation(
+        prefs: SharedPreferences,
+        width: Int,
+        height: Int,
+        inputFps: Int,
+        inputHdrEnabled: Boolean = false,
+        isReady: Boolean
     ): Boolean {
-        if (!ready(prefs)) {
+        if (!isReady) {
+            return false
+        }
+        if (inputHdrEnabled && FramegenSettings.isZeroFgBackend(prefs)) {
             return false
         }
 

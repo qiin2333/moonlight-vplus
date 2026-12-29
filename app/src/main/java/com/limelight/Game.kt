@@ -1124,7 +1124,13 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private fun shouldUseFramegen(prefs: SharedPreferences = defaultPreferences()): Boolean =
         !framegenLiveDisabledInSession &&
             prefConfig.videoFormat != PreferenceConfiguration.FormatOption.FORCE_PYROWAVE &&
-            FramegenRuntimePlanner.shouldUse(prefs, prefConfig.width, prefConfig.height, prefConfig.fps)
+            FramegenRuntimePlanner.shouldUse(
+                prefs,
+                prefConfig.width,
+                prefConfig.height,
+                prefConfig.fps,
+                inputHdrEnabled = framegenInputHdrEnabled
+            )
 
     private fun maxDisplayRefreshRateFps(): Int {
         val maxHz = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -1433,7 +1439,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
         // HDR10+ metadata cannot survive the ImageReader/frame-generation path yet. Keep that
         // path on static HDR10 until frame generation explicitly supports dynamic metadata.
-        val framegenRequested = framegenRequestedByPreference && !pyrowaveSelected
+        val framegenRequested = framegenRequestedByPreference &&
+            !pyrowaveSelected &&
+            (!willStreamHdr || !FramegenSettings.isZeroFgBackend(defaultPreferences()))
         val hdr10PlusRequested = !pyrowaveSelected && HdrModePolicy.shouldRequestHdr10Plus(
             hdrEnabled = willStreamHdr,
             hdrMode = prefConfig.hdrMode,
