@@ -10,6 +10,7 @@ class PanZoomHandler(
     context: Context,
     private val streamView: View,
     private val cursorOverlay: View,
+    private val mirrorStreamView: View? = null,
     private val onScaleEnd: () -> Unit
 ) {
     private val scaleGestureDetector: ScaleGestureDetector
@@ -33,8 +34,17 @@ class PanZoomHandler(
         // Everything gets easier with 0,0 as the pivot point
         streamView.pivotX = 0f
         streamView.pivotY = 0f
+        mirrorStreamView?.pivotX = 0f
+        mirrorStreamView?.pivotY = 0f
         cursorOverlay.pivotX = 0f
         cursorOverlay.pivotY = 0f
+        mirrorStreamView?.addOnLayoutChangeListener { mirror, _, _, _, _, _, _, _, _ ->
+            if (childWidth == 0f || childHeight == 0f || parent == null) return@addOnLayoutChangeListener
+            mirror.scaleX = scaleFactor
+            mirror.scaleY = scaleFactor
+            mirror.x = childX
+            mirror.y = childY + imeOffsetY
+        }
     }
 
     fun handleTouchEvent(motionEvent: MotionEvent) {
@@ -110,6 +120,13 @@ class PanZoomHandler(
         streamView.scaleY = scaleFactor
         streamView.x = childX
         streamView.y = childY + imeOffsetY
+
+        mirrorStreamView?.let { mirror ->
+            mirror.scaleX = scaleFactor
+            mirror.scaleY = scaleFactor
+            mirror.x = childX
+            mirror.y = childY + imeOffsetY
+        }
 
         cursorOverlay.scaleX = scaleFactor
         cursorOverlay.scaleY = scaleFactor

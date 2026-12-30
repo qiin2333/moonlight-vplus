@@ -10,3 +10,6 @@
 	path = third-party/pyrowave
 	url = https://github.com/AlkaidLab/pyrowave.git
 	branch = master
+[submodule "framegen/src/main/cpp/zerofg"]
+	path = framegen/src/main/cpp/zerofg
+	url = https://github.com/ZeroFGLabs/ZeroFG.git

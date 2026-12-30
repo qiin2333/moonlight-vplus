@@ -23,6 +23,20 @@
         <requestFocus />
     </com.limelight.ui.StreamView>
 
+    <!-- Dedicated overlay SurfaceView for Framegen (NATIVE_WINDOW_API_CPU). Keeps the
+         primary surfaceView exclusively owned by MediaCodec (NATIVE_WINDOW_API_MEDIA)
+         so live disable can never hit BufferQueueProducer already connected (cur=2 req=3). -->
+    <com.limelight.ui.StreamView
+        android:id="@+id/framegenView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_gravity="center"
+        android:visibility="gone"
+        android:clickable="false"
+        android:focusable="false"
+        android:focusableInTouchMode="false"
+        android:importantForAccessibility="no" />
+
     <com.limelight.ui.CursorView
         android:id="@+id/cursorOverlay"
         android:layout_width="match_parent"
