@@ -123,6 +123,10 @@
     "v12.19.1-rc.2": {
       "commit": "c9c0a17955df9d0a0c3f48a41dffb98968da2f57",
       "versionCode": 121531032
+    },
+    "v12.19.1-rc.3": {
+      "commit": "81cd586c97a518cd7ec30ab5fda7c997e3c3cae0",
+      "versionCode": 121531033
     }
   },
   "schema": 1
