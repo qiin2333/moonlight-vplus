@@ -8,6 +8,7 @@ import com.limelight.binding.PlatformBinding
 import com.limelight.computers.ComputerManagerService
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.PairingManager.PairState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -64,7 +65,33 @@ internal class LanDirectPreflight(
 
         internal fun probeOrder(hosts: Map<String, X509Certificate>, preferred: String?) =
             hosts.entries.sortedByDescending { it.key == preferred }
+
+        internal fun checkEnrollments(
+            hosts: Map<String, X509Certificate>,
+            read: (String, X509Certificate) -> Boolean
+        ): EnrollmentCheck {
+            var complete = true
+            val enrolled = hosts.filter { (uuid, certificate) ->
+                try {
+                    read(uuid, certificate)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    complete = false
+                    false
+                } catch (_: LinkageError) {
+                    complete = false
+                    false
+                }
+            }
+            return EnrollmentCheck(enrolled, if (complete) hosts else null)
+        }
     }
+
+    internal data class EnrollmentCheck(
+        val enrolled: Map<String, X509Certificate>,
+        val checked: Map<String, X509Certificate>?
+    )
 
     enum class ManualResult { READY, FAILED, BUSY }
 
@@ -230,8 +257,7 @@ internal class LanDirectPreflight(
         val attempted = mutableMapOf<String, X509Certificate>()
         var network: Network? = null
         var enrollmentRevisions = emptyMap<String, Long>()
-        var checked = emptyMap<String, X509Certificate>()
-        var enrolled = emptyMap<String, X509Certificate>()
+        var enrollments = EnrollmentCheck(emptyMap(), null)
         var warm: LanDirectRuntime.Result.Connected? = null
         var warmVisible = false
 
@@ -291,13 +317,12 @@ internal class LanDirectPreflight(
                     enrollmentRevisions[uuid] != revision
                 }.keys
                 val paired = inputs.candidates.mapValues { it.value.certificate }
-                if (paired != checked || changedEnrollments.isNotEmpty()) {
-                    enrolled = withContext(Dispatchers.IO) { enrolledHosts(paired) }
-                    checked = paired
-                    onEnrolled(enrolled)
+                if (paired != enrollments.checked || changedEnrollments.isNotEmpty()) {
+                    enrollments = withContext(Dispatchers.IO) { enrolledHosts(paired) }
+                    onEnrolled(enrollments.enrolled)
                 }
                 enrollmentRevisions = inputs.enrollmentRevisions
-                eligible = enrolled.filterKeys { inputs.candidates[it]?.needsProbe == true }
+                eligible = enrollments.enrolled.filterKeys { inputs.candidates[it]?.needsProbe == true }
                 attempted.keys.removeAll(changedEnrollments)
                 attempted.keys.retainAll(eligible.keys)
                 val ready = warm?.details
@@ -427,23 +452,19 @@ internal class LanDirectPreflight(
         withContext(NonCancellable + Dispatchers.IO) { LanDirectRuntime.releasePreflight(connection) }
     }
 
-    private fun enrolledHosts(hosts: Map<String, X509Certificate>): Map<String, X509Certificate> {
-        if (hosts.isEmpty()) return emptyMap()
+    private fun enrolledHosts(hosts: Map<String, X509Certificate>): EnrollmentCheck {
+        if (hosts.isEmpty()) return EnrollmentCheck(emptyMap(), hosts)
         val clientCert = try {
             PlatformBinding.getCryptoProvider(app).getClientCertificate()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
-            return emptyMap()
+            return EnrollmentCheck(emptyMap(), null)
         } catch (_: LinkageError) {
-            return emptyMap()
+            return EnrollmentCheck(emptyMap(), null)
         }
-        return hosts.filter { (uuid, certificate) ->
-            try {
-                LanEnrollmentStore.read(app, uuid, certificate, clientCert) != null
-            } catch (_: Exception) {
-                false
-            } catch (_: LinkageError) {
-                false
-            }
+        return checkEnrollments(hosts) { uuid, certificate ->
+            LanEnrollmentStore.read(app, uuid, certificate, clientCert) != null
         }
     }
 }

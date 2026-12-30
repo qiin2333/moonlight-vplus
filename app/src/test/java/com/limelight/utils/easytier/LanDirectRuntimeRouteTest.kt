@@ -17,6 +17,22 @@ import org.junit.Test
 
 class LanDirectRuntimeRouteTest {
     @Test
+    fun failedEnrollmentCanRecoverWithoutChangingThePairedCertificates() {
+        val cert = HeldCertificate.Builder().build().certificate
+        val hosts = mapOf("ready" to cert, "missing" to cert, "locked" to cert)
+        val partial = LanDirectPreflight.checkEnrollments(hosts) { id, _ ->
+            if (id == "locked") throw java.io.IOException()
+            id == "ready"
+        }
+        assertEquals(setOf("ready"), partial.enrolled.keys)
+        assertNull(partial.checked)
+
+        val recovered = LanDirectPreflight.checkEnrollments(hosts) { id, _ -> id != "missing" }
+        assertEquals(setOf("ready", "locked"), recovered.enrolled.keys)
+        assertEquals(hosts, recovered.checked)
+    }
+
+    @Test
     fun lateBackgroundHandshakeMayFinishWithoutExtendingForegroundTimeout() {
         val probe = newProbe()
         try {
