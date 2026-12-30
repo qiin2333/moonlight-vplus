@@ -37,6 +37,7 @@ import com.limelight.utils.ServerHelper
 import com.limelight.utils.easytier.LanDirectConfig
 import com.limelight.utils.easytier.isTemporaryDirectEndpoint
 import com.limelight.utils.easytier.LanDirectRuntime
+import com.limelight.utils.easytier.LanDirectPreflight
 import com.limelight.utils.easytier.LanEnrolledHostRoute
 import com.limelight.utils.easytier.LanEnrollmentNetwork
 import com.limelight.utils.easytier.LanEnrollmentStore
@@ -523,21 +524,17 @@ class ComputerManagerService : Service() {
             val uuid = attempt.uuid
             val tuple = synchronized(pollingTuples) { pollingTuples.firstOrNull { it.computer.uuid == uuid } }
                 ?: return false
-            synchronized(tuple.networkLock) {
+            // Serialize with the poll commit, not its socket wait. The new epoch rejects late replies.
+            synchronized(hostWrites) {
                 synchronized(pollingTuples) {
                     if (attempt.retired || Thread.currentThread().isInterrupted || tuple !in pollingTuples) return false
+                    if (attempt.host.routeNetworkGeneration != networkGeneration.get()) return false
                     val current = tuple.computer
                     val direct = LanDirectRuntime.activeAddress(current, connection.instance) ?: return false
                     if (current.serverCert == null || current.serverCert != verified.serverCert ||
                         verified.uuid != uuid || verified.state != ComputerDetails.State.ONLINE ||
                         verified.activeAddress != direct) return false
-                    tuple.pairStateEpoch++
-                    current.state = ComputerDetails.State.ONLINE
-                    current.activeAddress = direct
-                    current.httpsPort = direct.port + LanDirectConfig.HTTPS_OFFSET
-                    tuple.directSelection = DirectSelection(connection.instance, direct)
-                    tuple.lastSuccessfulPollMs = SystemClock.elapsedRealtime()
-                    tuple.refreshRoutePortVersions()
+                    tuple.publishVerifiedDirect(DirectSelection(connection.instance, direct), SystemClock.elapsedRealtime())
                 }
                 recentPollResults.keys.removeAll { it.uuid == uuid }
                 endpointProbes.invalidate { it.uuid == uuid }
@@ -1607,13 +1604,17 @@ class ComputerManagerService : Service() {
                     var client: NvHTTP? = null
                     try {
                         runInterruptible {
-                            val appList = synchronized(request.tuple.networkLock) {
+                            val direct = request.tuple.selectionForAppList(route.endpoint)
+                            val started = SystemClock.elapsedRealtime()
+                            val appList = synchronized(direct ?: request.tuple.networkLock) {
                                 if (!isCurrent(request)) return@runInterruptible
+                                if (direct != null && !direct.isCurrentFor(request.host)) return@runInterruptible
                                 getHttpClient(request, route).also { client = it }.getAppListRaw()
                             }
                             val list: List<NvApp> = NvHTTP.getAppListByReader(StringReader(appList))
                             synchronized(hostWrites) {
                                 if (!isCurrent(request)) return@runInterruptible
+                                if (direct != null && !direct.isCurrentFor(request.host)) return@runInterruptible
                                 if (list.isEmpty()) {
                                     LimeLog.warning("Empty app list received from $uuid")
                                     emptyAppListResponses++
@@ -1621,6 +1622,10 @@ class ComputerManagerService : Service() {
                                 if (appList.isNotEmpty() && (list.isNotEmpty() || emptyAppListResponses >= EMPTY_LIST_THRESHOLD)) {
                                     if (list.isNotEmpty()) emptyAppListResponses = 0
                                     // Publishing can make AppView replace this poller. Queue success first.
+                                    if (!receivedAppList && direct != null) {
+                                        LanDirectPreflight.rememberConnectedHost(applicationContext, uuid)
+                                        LimeLog.info("Remote app list loaded in ${SystemClock.elapsedRealtime() - started} ms")
+                                    }
                                     if (!receivedAppList && onInitialRead != null) {
                                         request.host.serverCert?.let { onInitialRead(InitialAppListRead.Loaded(it)) }
                                     }
@@ -1825,6 +1830,20 @@ class PollingTuple(
     var job: kotlinx.coroutines.Job?
 ) {
     @Volatile internal var directSelection: DirectSelection? = null
+    internal fun selectionForAppList(endpoint: RouteEndpoint) =
+        directSelection?.takeIf { it.address == endpoint.asTuple() }
+
+    // Called under hostWrites and pollingTuples after the runtime and host identity checks.
+    internal fun publishVerifiedDirect(selection: DirectSelection, nowMs: Long) {
+        pairStateEpoch++
+        computer.state = ComputerDetails.State.ONLINE
+        computer.activeAddress = selection.address
+        computer.httpsPort = selection.address.port + LanDirectConfig.HTTPS_OFFSET
+        directSelection = selection
+        lastSuccessfulPollMs = nowMs
+        refreshRoutePortVersions()
+    }
+
     internal var publishedPorts: Map<RouteEndpoint, Int> = emptyMap()
         private set
 

@@ -332,9 +332,10 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     private var appListRecoveryJob: Job? = null
     private val foregroundDirectOpen = MutableStateFlow(false)
     private val directPreflight by lazy {
-        LanDirectPreflight(applicationContext, uiScope, foregroundDirectOpen, ::showDirectProbeResult) { host ->
-            pcGridAdapter.setVerifiedDirectHost(host)
-        }
+        LanDirectPreflight(applicationContext, uiScope, foregroundDirectOpen, ::showDirectProbeResult,
+            onEnrolled = { pcGridAdapter.setEnrolledHosts(it) },
+            onProbing = { pcGridAdapter.setProbingHost(it) },
+            onReady = { pcGridAdapter.setVerifiedDirectHost(it) })
     }
 
     lateinit var clientName: String
@@ -517,7 +518,11 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         }
         opening?.cancel()
         appListRecoveryJob?.cancel()
-        directPreflight.stop(keepOpened = openingDirectChild)
+        if (openingDirectChild || isFinishing || isChangingConfigurations) {
+            directPreflight.stop(keepOpened = openingDirectChild && !isFinishing)
+        } else {
+            directPreflight.pause()
+        }
         openingDirectChild = false
         HostRouteLauncher.cancel(this)
         currentAddressDialog?.dismiss()
@@ -4003,6 +4008,8 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                                  recoverSavedRoutes: (() -> Unit)?) {
         val uuid = snapshot.uuid ?: return
         if (snapshot.serverCert == null) return
+        val warm = pcGridAdapter.hasVerifiedDirectHost(snapshot)
+        if (!warm) directPreflight.prioritize(snapshot)
         val job = uiScope.launch(start = CoroutineStart.LAZY) {
             val owner = requireNotNull(coroutineContext[Job])
             val progress = HostConnectionProgress(owner)
@@ -4010,14 +4017,17 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             try {
                 var probeResult: com.limelight.computers.RouteProbeResult? = null
                 suspend fun decideLan() = withContext(Dispatchers.IO) {
-                    LanEnrolledHostRoute.decide(applicationContext, snapshot, action.opensAppList || action == DirectHostAction.QUICK_START) { lan ->
+                    LanEnrolledHostRoute.decide(applicationContext, snapshot, action.opensAppList || action == DirectHostAction.QUICK_START,
+                        warmAppList = warm && action.opensAppList) { lan ->
                         probeResult = if (action.opensAppList) null else binder.probeRoute(uuid, lan)
                         probeResult?.reachable == true
                     }
                 }
                 val route = try {
                     progress.show(R.string.route_launch_checking)
+                    val started = SystemClock.elapsedRealtime()
                     decideLan()
+                        .also { LimeLog.info("Remote route selection took ${SystemClock.elapsedRealtime() - started} ms (warm=$warm)") }
                 } finally {
                     if (remoteConnectJob === owner) remoteConnectJob = null
                 }
@@ -4188,9 +4198,13 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             var joinedProbe: LanDirectPreflight.PendingProbe? = null
             var feedbackConsumed = false
             try {
+                val waitStarted = SystemClock.elapsedRealtime()
                 val joined = directPreflight.awaitMatchingProbe(computer) { probe ->
                     joinedProbe = probe
                     feedback.show(stage)
+                }
+                if (joinedProbe != null) {
+                    LimeLog.info("Remote probe join took ${SystemClock.elapsedRealtime() - waitStarted} ms (ready=$joined)")
                 }
                 val latest = currentHost() ?: return@launch
                 val routeChanged = latest.routeNetworkGeneration != computer.routeNetworkGeneration ||
@@ -4219,6 +4233,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 }
                 opening = admitted
                 foregroundDirectOpen.value = true
+                val connectStarted = SystemClock.elapsedRealtime()
                 val result = runInterruptible(Dispatchers.IO) {
                     LanDirectRuntime.connect(applicationContext, admitted) { coldStart.value = true }.also {
                         // Capture ownership even if cancellation prevents delivery to the UI.
@@ -4235,7 +4250,9 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                         }
                     }
                     is LanDirectRuntime.Result.Connected -> {
+                        val connectedAt = SystemClock.elapsedRealtime()
                         val adopted = runInterruptible(Dispatchers.IO) { binder.adoptVerifiedDirect(result, admitted) }
+                        LimeLog.info("Remote connection took ${connectedAt - connectStarted} ms, adoption ${SystemClock.elapsedRealtime() - connectedAt} ms (cold=${coldStart.value})")
                         if (admitted.retired || !isCurrent()) return@launch
                         if (!adopted) {
                             failed = true
