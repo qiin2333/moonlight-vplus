@@ -38,7 +38,8 @@ android {
                 arguments "-DANDROID_STL=c++_shared",
                           "-DANDROID_ARM_NEON=ON",
                           "-DCMAKE_BUILD_TYPE=Release",
-                          "-DMOONLIGHT_NATIVE_INCLUDE_DIR=${moonlightNativeIncludeDir}"
+                          "-DMOONLIGHT_NATIVE_INCLUDE_DIR=${moonlightNativeIncludeDir}",
+                          "-DZEROFG_PREBUILT_SHADERS=ON"
                 cppFlags "-std=c++20", "-fexceptions", "-frtti"
             }
         }

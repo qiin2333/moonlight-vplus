@@ -517,6 +517,19 @@ class MediaCodecDecoderRenderer(
         if (peakNits.isFinite() && peakNits in 1f..10000f) pyrowaveTargetPeakNits = peakNits
     }
 
+    fun setPyrowaveFramegenEnabled(enabled: Boolean): Boolean =
+        pyrowaveDecoder.setFramegenEnabled(enabled)
+
+    fun isPyrowaveActive(): Boolean = pyrowaveDecoderActive
+
+    fun isPyrowaveNativeVividActive(): Boolean {
+        val hdr = pyrowaveHdrMode()
+        return hdr != 0 && PyrowaveDynamicHdrPolicy.formatForSelection(prefs.hdrMode).let {
+            it == MoonBridge.NEGOTIATED_DYNAMIC_HDR_VIVID_PQ ||
+                it == MoonBridge.NEGOTIATED_DYNAMIC_HDR_VIVID_HLG
+        }
+    }
+
     // The stream builder uses this same preference for StreamConfig.colorRange;
     // keep the decoder contract aligned without rewriting the saved setting.
     private fun pyrowaveFullRange(): Boolean =
@@ -586,6 +599,194 @@ class MediaCodecDecoderRenderer(
         framegenOutputSwitchReady.set(ready)
         if (ready) {
             requestFramegenOutputSurfaceSwitch("framegen prewarm ready")
+        }
+    }
+
+    /**
+     * Arms a live switch from the direct SurfaceView onto [captureSurface] once
+     * [setFramegenCaptureSwitchReady] is called with true.
+     */
+    fun armLiveFramegenCaptureSwitch(captureSurface: Surface) {
+        framegenSurface = captureSurface
+        framegenOutputSwitchReady.set(false)
+        framegenOutputSwitchRequested.set(false)
+        framegenOutputSwitchRetryCount.set(0)
+        framegenOutputSwitchPending = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+    }
+
+    fun isDolbyVisionActive(): Boolean = dolbyVisionRoutingActive || dolbyVisionInputTrimActive
+
+    private val liveDisableInFlight = AtomicBoolean(false)
+
+    fun isLiveDisableInFlight(): Boolean = liveDisableInFlight.get()
+
+    /**
+     * Immediately switches the running decoder back to the direct SurfaceView so
+     * the caller can safely release FramegenCapture without leaking images or crashing.
+     *
+     * If the switch runnable has already started running and outlives the wait window
+     * (or the caller is interrupted while it is running), this returns `false` and
+     * delegates the final outcome to [onLateComplete] exactly once via [LiveDisableHandoff].
+     * The callback receives an idempotent `releaseInFlight` action that keeps
+     * [isLiveDisableInFlight] true until late teardown finishes (or fails to dispatch).
+     */
+    fun switchToDirectOutputSurfaceLive(
+        onLateComplete: ((succeeded: Boolean, releaseInFlight: () -> Unit) -> Unit)? = null
+    ): Boolean {
+        if (!liveDisableInFlight.compareAndSet(false, true)) {
+            LimeLog.warning("Framegen live disable already in flight; ignoring overlapping request")
+            return false
+        }
+
+        val prevSurface = framegenSurface
+        val prevPending = framegenOutputSwitchPending
+        val prevRequested = framegenOutputSwitchRequested.get()
+        val prevReady = framegenOutputSwitchReady.get()
+        val prevRetry = framegenOutputSwitchRetryCount.get()
+        val restoreFramegenState = {
+            framegenSurface = prevSurface
+            framegenOutputSwitchRequested.set(prevRequested)
+            framegenOutputSwitchReady.set(prevReady)
+            framegenOutputSwitchRetryCount.set(prevRetry)
+            framegenOutputSwitchPending = prevPending
+        }
+
+        framegenOutputSwitchPending = false
+        framegenOutputSwitchRequested.set(false)
+        framegenOutputSwitchReady.set(false)
+        framegenOutputSwitchRetryCount.set(0)
+        framegenSurface = null
+
+        val decoder = videoDecoder
+        if (decoder == null || stopping) {
+            liveDisableInFlight.set(false)
+            return true
+        }
+        val directSurface = renderTarget?.surface
+        if (directSurface == null || !directSurface.isValid) {
+            restoreFramegenState()
+            liveDisableInFlight.set(false)
+            LimeLog.warning("Framegen live disable: direct surface unavailable")
+            return false
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+            restoreFramegenState()
+            liveDisableInFlight.set(false)
+            return false
+        }
+
+        val handler = codecCallbackHandler
+        if (handler == null || handler.looper == android.os.Looper.myLooper()) {
+            return try {
+                applyHdrDataSpace(directSurface, "framegen live disable")
+                decoder.setOutputSurface(directSurface)
+                LimeLog.info("Framegen live disabled: switched back to direct SurfaceView")
+                true
+            } catch (t: Throwable) {
+                restoreFramegenState()
+                LimeLog.warning("Framegen live disable failed: ${t.javaClass.simpleName}: ${t.message}")
+                false
+            } finally {
+                liveDisableInFlight.set(false)
+            }
+        }
+
+        val latch = java.util.concurrent.CountDownLatch(1)
+        val handoff = LiveDisableHandoff()
+        val switchRunnable = Runnable {
+            if (!handoff.tryStartRunnable()) {
+                latch.countDown()
+                return@Runnable
+            }
+            var result = false
+            try {
+                val activeDecoder = videoDecoder
+                val target = renderTarget?.surface
+                if (activeDecoder == null || stopping) {
+                    result = true
+                    LimeLog.info("Framegen live disable: decoder already stopping or null")
+                } else if (target == null || !target.isValid) {
+                    restoreFramegenState()
+                    LimeLog.warning("Framegen live disable failed: direct SurfaceView unavailable or invalid")
+                } else {
+                    applyHdrDataSpace(target, "framegen live disable")
+                    activeDecoder.setOutputSurface(target)
+                    result = true
+                    LimeLog.info("Framegen live disabled: switched back to direct SurfaceView")
+                }
+            } catch (t: Throwable) {
+                restoreFramegenState()
+                LimeLog.warning("Framegen live disable failed: ${t.javaClass.simpleName}: ${t.message}")
+            } finally {
+                val shouldNotifyLate = handoff.finishRunnable(result)
+                val shouldDelegateClear = shouldNotifyLate && onLateComplete != null
+                if (!shouldDelegateClear) {
+                    liveDisableInFlight.set(false)
+                }
+                latch.countDown()
+                if (shouldDelegateClear) {
+                    val released = AtomicBoolean(false)
+                    val releaseInFlight = {
+                        if (released.compareAndSet(false, true)) {
+                            liveDisableInFlight.set(false)
+                        }
+                    }
+                    try {
+                        onLateComplete.invoke(result, releaseInFlight)
+                    } catch (t: Throwable) {
+                        LimeLog.warning(
+                            "Framegen live disable late callback threw: ${t.javaClass.simpleName}: ${t.message}"
+                        )
+                        releaseInFlight()
+                    }
+                }
+            }
+        }
+        try {
+            if (!handler.post(switchRunnable)) {
+                restoreFramegenState()
+                liveDisableInFlight.set(false)
+                LimeLog.warning("Framegen live disable: failed to post switch runnable")
+                return false
+            }
+        } catch (t: Throwable) {
+            restoreFramegenState()
+            liveDisableInFlight.set(false)
+            LimeLog.warning("Framegen live disable post failed: ${t.javaClass.simpleName}: ${t.message}")
+            return false
+        }
+        return try {
+            if (latch.await(300L, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                handoff.didSucceed()
+            } else if (handoff.tryCancelPending()) {
+                handler.removeCallbacks(switchRunnable)
+                restoreFramegenState()
+                liveDisableInFlight.set(false)
+                LimeLog.warning("Framegen live disable timed out before execution; cancelled switch")
+                false
+            } else if (latch.await(500L, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                handoff.didSucceed()
+            } else {
+                // Runnable is still RUNNING past the wait budget; hand completion off atomically
+                // so a late success triggers teardown rather than silently freezing framegenView.
+                val settledResult = handoff.delegateOrTakeResult()
+                if (settledResult != null) {
+                    settledResult
+                } else {
+                    LimeLog.warning("Framegen live disable still running after timeout; delegating late completion")
+                    false
+                }
+            }
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            if (handoff.tryCancelPending()) {
+                handler.removeCallbacks(switchRunnable)
+                restoreFramegenState()
+                liveDisableInFlight.set(false)
+                false
+            } else {
+                handoff.delegateOrTakeResult() ?: false
+            }
         }
     }
 

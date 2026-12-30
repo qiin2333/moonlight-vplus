@@ -3,9 +3,23 @@
 #include <android/hardware_buffer.h>
 #include <android/native_window.h>
 
+#include <cstddef>
 #include <cstdint>
+#include <string>
 
 namespace FramegenPipeline {
+
+enum class Backend : int32_t {
+    kLsfg = 0,
+    kZeroFg = 1,
+};
+
+enum class MultiplierMode : int32_t {
+    k2x = 0,
+    k3x = 1,
+    k4x = 2,
+    kAdaptive = 3,
+};
 
 struct StatsSnapshot {
     uint64_t realFrames{0};
@@ -24,12 +38,22 @@ struct StatsSnapshot {
 
 bool ensureVulkanAhbReady(AHardwareBuffer* ahb, int width, int height, int format);
 bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int height, int format);
-bool probeImportDecoderAhb(AHardwareBuffer* decoderAhb, int64_t timestampNs, float observedInputFps);
+bool probeImportDecoderAhb(AHardwareBuffer* decoderAhb,
+                           int64_t timestampNs,
+                           float observedInputFps,
+                           int64_t sourceIntervalNs = 0);
 bool prewarmContext(int width, int height);
 StatsSnapshot getStatsSnapshot();
+std::string probeZeroFgSelfTest();
 
 void reset();
+void setBackend(int32_t backend);
+int32_t getBackend();
+void setMultiplierMode(int32_t mode);
+void setZeroPacerEnabled(bool enabled);
+void setSwapchainPresentModes(int32_t sdrMode, int32_t hdrMode);
 void setHdrMode(int32_t mode, bool fullRange);
+void setHdrMetadata(const uint8_t* bytes, size_t size);
 void setOutputFrameRate(int32_t fps);
 void setTuningConfig(int32_t internalWidth,
                      int32_t presentMode,

@@ -25,6 +25,7 @@ public:
     bool setSurface(ANativeWindow* window);
     bool setHdrMetadata(bool enabled, const std::uint8_t* data, std::size_t length);
     bool setDynamicHdr(int format, float targetPeakNits);
+    bool setFramegenEnabled(bool enabled);
     int submit(const std::uint8_t* data, std::size_t length,
                const std::uint8_t* frameMetadata = nullptr, std::size_t metadataLength = 0);
     std::uint64_t getLastTimingsPacked();
