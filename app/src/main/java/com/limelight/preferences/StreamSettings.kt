@@ -1510,6 +1510,14 @@ class StreamSettings : ThemedAppCompatActivity() {
             val screenDescriptions = if (pref.key == SCREEN_COMBINATION_MODE_PREF_KEY) {
                 resources.getStringArray(R.array.screen_combination_mode_descriptions)
             } else null
+            val effectiveValue = if (pref.key == FramegenSettings.PREF_QUALITY_PRESET &&
+                pref.value.isNullOrBlank()
+            ) {
+                val prefs = PreferenceManager.getDefaultSharedPreferences(requireContext())
+                FramegenSettings.defaultQualityPreset(FramegenSettings.isZeroFgBackend(prefs))
+            } else {
+                pref.value
+            }
             val actions = values.mapIndexed { index, value ->
                 val enabled = displayPref == null || value in displayPref.enabledValues
                 val description = listOfNotNull(
@@ -1521,7 +1529,7 @@ class StreamSettings : ThemedAppCompatActivity() {
                     title = entries[index],
                     description = description,
                     enabled = enabled,
-                    checked = value == pref.value,
+                    checked = value == effectiveValue,
                     emphasized = pref.key == PreferenceConfiguration.FPS_PREF_STRING &&
                         displayLimits().exceedsRefreshRate(value),
                     iconRes = (pref as? IconListPreference)?.entryIcons?.getOrNull(index)?.takeIf { it != 0 }
@@ -1543,7 +1551,7 @@ class StreamSettings : ThemedAppCompatActivity() {
                     requireContext(),
                     title = pref.title ?: "",
                     actions = actions,
-                    initialActionId = initialActionId ?: values.indexOf(pref.value).takeIf { it >= 0 },
+                    initialActionId = initialActionId ?: values.indexOf(effectiveValue).takeIf { it >= 0 },
                     singleChoice = true,
                     onAction = { action ->
                         if (!settingsChoiceViewDestroyed) {

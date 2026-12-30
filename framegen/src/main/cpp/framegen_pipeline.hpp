@@ -3,6 +3,7 @@
 #include <android/hardware_buffer.h>
 #include <android/native_window.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -50,7 +51,9 @@ void setBackend(int32_t backend);
 int32_t getBackend();
 void setMultiplierMode(int32_t mode);
 void setZeroPacerEnabled(bool enabled);
+void setSwapchainPresentModes(int32_t sdrMode, int32_t hdrMode);
 void setHdrMode(int32_t mode, bool fullRange);
+void setHdrMetadata(const uint8_t* bytes, size_t size);
 void setOutputFrameRate(int32_t fps);
 void setTuningConfig(int32_t internalWidth,
                      int32_t presentMode,

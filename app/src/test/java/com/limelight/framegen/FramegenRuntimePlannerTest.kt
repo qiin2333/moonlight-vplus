@@ -1,9 +1,11 @@
 package com.limelight.framegen
 
 import android.content.SharedPreferences
+import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.preferences.FramegenSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -113,14 +115,14 @@ class FramegenRuntimePlannerTest {
     }
 
     @Test
-    fun shouldUse_excludesZeroFgForHdrStreams() {
+    fun shouldUse_allowsZeroFgForHdrStreams() {
         val prefs = inMemoryPrefs(
             mapOf(
                 FramegenSettings.PREF_ENABLED to true,
                 FramegenSettings.PREF_BACKEND to FramegenSettings.BACKEND_ZEROFG
             )
         )
-        assertFalse(
+        assertTrue(
             FramegenRuntimePlanner.shouldUseForEvaluation(
                 prefs = prefs,
                 width = 1920,
@@ -158,6 +160,191 @@ class FramegenRuntimePlannerTest {
                 inputFps = 60,
                 inputHdrEnabled = true,
                 isReady = true
+            )
+        )
+    }
+
+    @Test
+    fun buildConfigForStream_allowsZeroFgForHdr10AndHlg() {
+        val prefs = inMemoryPrefs(
+            mapOf(
+                FramegenSettings.PREF_ENABLED to true,
+                FramegenSettings.PREF_BACKEND to FramegenSettings.BACKEND_ZEROFG,
+                FramegenSettings.PREF_MULTIPLIER_MODE to FramegenSettings.MULTIPLIER_4X
+            )
+        )
+
+        val hdr10Config = FramegenRuntimePlanner.buildConfigForStream(
+            prefs = prefs,
+            width = 2560,
+            height = 1440,
+            inputFps = 30,
+            inputHdrEnabled = true,
+            inputHdrMode = MoonBridge.HDR_MODE_HDR10,
+            inputHdrFullRange = true,
+            maxDisplayFps = 120,
+            isReady = true
+        )
+        assertNotNull(hdr10Config)
+        assertTrue(hdr10Config!!.inputHdrEnabled)
+        assertEquals(MoonBridge.HDR_MODE_HDR10, hdr10Config.inputHdrMode)
+        assertTrue(hdr10Config.inputHdrFullRange)
+        assertEquals(120, hdr10Config.presentationFps)
+
+        val hlgConfig = FramegenRuntimePlanner.buildConfigForStream(
+            prefs = prefs,
+            width = 2560,
+            height = 1440,
+            inputFps = 30,
+            inputHdrEnabled = true,
+            inputHdrMode = MoonBridge.HDR_MODE_HLG,
+            inputHdrFullRange = false,
+            maxDisplayFps = 120,
+            isReady = true
+        )
+        assertNotNull(hlgConfig)
+        assertTrue(hlgConfig!!.inputHdrEnabled)
+        assertEquals(MoonBridge.HDR_MODE_HLG, hlgConfig.inputHdrMode)
+        assertFalse(hlgConfig.inputHdrFullRange)
+        assertEquals(120, hlgConfig.presentationFps)
+
+        val sdrConfig = FramegenRuntimePlanner.buildConfigForStream(
+            prefs = prefs,
+            width = 2560,
+            height = 1440,
+            inputFps = 30,
+            inputHdrEnabled = false,
+            inputHdrMode = MoonBridge.HDR_MODE_HDR10,
+            inputHdrFullRange = true,
+            maxDisplayFps = 120,
+            isReady = true
+        )
+        assertNotNull(sdrConfig)
+        assertFalse(sdrConfig!!.inputHdrEnabled)
+        assertEquals(MoonBridge.HDR_MODE_SDR, sdrConfig.inputHdrMode)
+        assertFalse(sdrConfig.inputHdrFullRange)
+        assertEquals(FramegenSettings.SWAPCHAIN_MODE_CODE_MAILBOX, sdrConfig.sdrPresentModeCode)
+        assertEquals(FramegenSettings.SWAPCHAIN_MODE_CODE_MAILBOX, sdrConfig.hdrPresentModeCode)
+    }
+
+    @Test
+    fun swapchainPresentModes_defaultAndOverrides() {
+        val emptyPrefs = inMemoryPrefs(emptyMap())
+        assertEquals(FramegenSettings.SWAPCHAIN_MODE_MAILBOX, FramegenSettings.sdrPresentMode(emptyPrefs))
+        assertEquals(FramegenSettings.SWAPCHAIN_MODE_CODE_MAILBOX, FramegenSettings.sdrPresentModeCode(emptyPrefs))
+        assertEquals(FramegenSettings.SWAPCHAIN_MODE_MAILBOX, FramegenSettings.hdrPresentMode(emptyPrefs))
+        assertEquals(FramegenSettings.SWAPCHAIN_MODE_CODE_MAILBOX, FramegenSettings.hdrPresentModeCode(emptyPrefs))
+
+        val overridePrefs = inMemoryPrefs(
+            mapOf(
+                FramegenSettings.PREF_ENABLED to true,
+                FramegenSettings.PREF_BACKEND to FramegenSettings.BACKEND_ZEROFG,
+                FramegenSettings.PREF_SDR_PRESENT_MODE to FramegenSettings.SWAPCHAIN_MODE_FIFO,
+                FramegenSettings.PREF_HDR_PRESENT_MODE to FramegenSettings.SWAPCHAIN_MODE_FIFO
+            )
+        )
+        assertEquals(FramegenSettings.SWAPCHAIN_MODE_FIFO, FramegenSettings.sdrPresentMode(overridePrefs))
+        assertEquals(FramegenSettings.SWAPCHAIN_MODE_FIFO, FramegenSettings.hdrPresentMode(overridePrefs))
+
+        val cfg = FramegenRuntimePlanner.buildConfigForStream(
+            prefs = overridePrefs,
+            width = 2560,
+            height = 1440,
+            inputFps = 60,
+            inputHdrEnabled = true,
+            inputHdrMode = MoonBridge.HDR_MODE_HDR10,
+            inputHdrFullRange = true,
+            maxDisplayFps = 120,
+            isReady = true
+        )
+        assertNotNull(cfg)
+        assertEquals(FramegenSettings.SWAPCHAIN_MODE_CODE_FIFO, cfg!!.sdrPresentModeCode)
+        assertEquals(FramegenSettings.SWAPCHAIN_MODE_CODE_FIFO, cfg.hdrPresentModeCode)
+
+        val unknownPrefs = inMemoryPrefs(
+            mapOf(
+                FramegenSettings.PREF_SDR_PRESENT_MODE to "invalid",
+                FramegenSettings.PREF_HDR_PRESENT_MODE to "invalid"
+            )
+        )
+        assertEquals(FramegenSettings.SWAPCHAIN_MODE_MAILBOX, FramegenSettings.sdrPresentMode(unknownPrefs))
+        assertEquals(FramegenSettings.SWAPCHAIN_MODE_MAILBOX, FramegenSettings.hdrPresentMode(unknownPrefs))
+    }
+
+    @Test
+    fun swapchainPresentModes_asymmetricSdrAndHdrOverrides() {
+        val fifoMailboxPrefs = inMemoryPrefs(
+            mapOf(
+                FramegenSettings.PREF_ENABLED to true,
+                FramegenSettings.PREF_BACKEND to FramegenSettings.BACKEND_ZEROFG,
+                FramegenSettings.PREF_SDR_PRESENT_MODE to FramegenSettings.SWAPCHAIN_MODE_FIFO,
+                FramegenSettings.PREF_HDR_PRESENT_MODE to FramegenSettings.SWAPCHAIN_MODE_MAILBOX
+            )
+        )
+        val cfg1 = FramegenRuntimePlanner.buildConfigForStream(
+            prefs = fifoMailboxPrefs,
+            width = 2560,
+            height = 1440,
+            inputFps = 60,
+            inputHdrEnabled = true,
+            inputHdrMode = MoonBridge.HDR_MODE_HDR10,
+            inputHdrFullRange = true,
+            maxDisplayFps = 120,
+            isReady = true
+        )
+        assertNotNull(cfg1)
+        assertEquals(FramegenSettings.SWAPCHAIN_MODE_CODE_FIFO, cfg1!!.sdrPresentModeCode)
+        assertEquals(FramegenSettings.SWAPCHAIN_MODE_CODE_MAILBOX, cfg1.hdrPresentModeCode)
+
+        val mailboxFifoPrefs = inMemoryPrefs(
+            mapOf(
+                FramegenSettings.PREF_ENABLED to true,
+                FramegenSettings.PREF_BACKEND to FramegenSettings.BACKEND_ZEROFG,
+                FramegenSettings.PREF_SDR_PRESENT_MODE to FramegenSettings.SWAPCHAIN_MODE_MAILBOX,
+                FramegenSettings.PREF_HDR_PRESENT_MODE to FramegenSettings.SWAPCHAIN_MODE_FIFO
+            )
+        )
+        val cfg2 = FramegenRuntimePlanner.buildConfigForStream(
+            prefs = mailboxFifoPrefs,
+            width = 2560,
+            height = 1440,
+            inputFps = 60,
+            inputHdrEnabled = true,
+            inputHdrMode = MoonBridge.HDR_MODE_HDR10,
+            inputHdrFullRange = true,
+            maxDisplayFps = 120,
+            isReady = true
+        )
+        assertNotNull(cfg2)
+        assertEquals(FramegenSettings.SWAPCHAIN_MODE_CODE_MAILBOX, cfg2!!.sdrPresentModeCode)
+        assertEquals(FramegenSettings.SWAPCHAIN_MODE_CODE_FIFO, cfg2.hdrPresentModeCode)
+    }
+
+    @Test
+    fun menuModesForBackend_andAdaptiveCap() {
+        assertEquals(
+            listOf(FramegenRuntimePlanner.MODE_OFF, FramegenSettings.MULTIPLIER_2X),
+            FramegenRuntimePlanner.menuModesForBackend(useZeroFg = false)
+        )
+        assertEquals(
+            FramegenSettings.MULTIPLIER_2X,
+            FramegenRuntimePlanner.activeMenuMode(
+                captureActive = true,
+                multiplierMode = FramegenSettings.MULTIPLIER_4X,
+                useZeroFg = false
+            )
+        )
+        assertEquals(
+            FramegenRuntimePlanner.MENU_MODES,
+            FramegenRuntimePlanner.menuModesForBackend(useZeroFg = true)
+        )
+        assertEquals(
+            120,
+            FramegenRuntimePlanner.computePresentationFps(
+                inputFps = 30,
+                useZeroFg = true,
+                multiplierMode = FramegenSettings.MULTIPLIER_ADAPTIVE,
+                maxDisplayFps = 144
             )
         )
     }

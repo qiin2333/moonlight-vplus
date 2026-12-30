@@ -349,6 +349,20 @@
                 android:title="@string/title_framegen_present_real_first"
                 android:summary="@string/summary_framegen_present_real_first"
                 android:defaultValue="false" />
+            <ListPreference
+                android:key="list_framegen_sdr_present_mode"
+                android:title="@string/title_framegen_sdr_present_mode"
+                android:summary="@string/summary_framegen_sdr_present_mode"
+                android:entries="@array/framegen_swapchain_present_mode_names"
+                android:entryValues="@array/framegen_swapchain_present_mode_values"
+                android:defaultValue="mailbox" />
+            <ListPreference
+                android:key="list_framegen_hdr_present_mode"
+                android:title="@string/title_framegen_hdr_present_mode"
+                android:summary="@string/summary_framegen_hdr_present_mode"
+                android:entries="@array/framegen_swapchain_present_mode_names"
+                android:entryValues="@array/framegen_swapchain_present_mode_values"
+                android:defaultValue="mailbox" />
         </PreferenceScreen>
         <Preference
             android:key="pref_framegen_selftest"

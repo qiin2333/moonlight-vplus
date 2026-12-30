@@ -601,6 +601,8 @@ class MediaCodecDecoderRenderer(
         framegenOutputSwitchPending = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
     }
 
+    fun isDolbyVisionActive(): Boolean = dolbyVisionRoutingActive || dolbyVisionInputTrimActive
+
     private val liveDisableInFlight = AtomicBoolean(false)
 
     fun isLiveDisableInFlight(): Boolean = liveDisableInFlight.get()

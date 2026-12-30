@@ -8,6 +8,8 @@ object FramegenSettings {
     const val PREF_BACKEND = "list_framegen_backend"
     const val PREF_MULTIPLIER_MODE = "list_framegen_multiplier_mode"
     const val PREF_ZEROPACER_ENABLED = "checkbox_framegen_zeropacer_enabled"
+    const val PREF_SDR_PRESENT_MODE = "list_framegen_sdr_present_mode"
+    const val PREF_HDR_PRESENT_MODE = "list_framegen_hdr_present_mode"
     const val PREF_ENABLED = "checkbox_framegen_enabled"
     const val PREF_ADAPTIVE_ENABLED = "checkbox_framegen_adaptive_enabled"
     const val PREF_QUALITY_PRESET = "list_framegen_quality_preset"
@@ -29,6 +31,10 @@ object FramegenSettings {
     const val MULTIPLIER_CODE_3X = 1
     const val MULTIPLIER_CODE_4X = 2
     const val MULTIPLIER_CODE_ADAPTIVE = 3
+    const val SWAPCHAIN_MODE_MAILBOX = "mailbox"
+    const val SWAPCHAIN_MODE_FIFO = "fifo"
+    const val SWAPCHAIN_MODE_CODE_MAILBOX = 0
+    const val SWAPCHAIN_MODE_CODE_FIFO = 1
     const val MAX_PRESENTATION_FPS = 144
 
     const val QUALITY_PERFORMANCE = "performance"
@@ -103,6 +109,27 @@ object FramegenSettings {
 
     fun isZeroPacerEnabled(prefs: SharedPreferences): Boolean =
         prefs.getBoolean(PREF_ZEROPACER_ENABLED, true)
+
+    fun sdrPresentMode(prefs: SharedPreferences): String =
+        when (prefs.getString(PREF_SDR_PRESENT_MODE, SWAPCHAIN_MODE_MAILBOX)) {
+            SWAPCHAIN_MODE_FIFO -> SWAPCHAIN_MODE_FIFO
+            else -> SWAPCHAIN_MODE_MAILBOX
+        }
+
+    fun hdrPresentMode(prefs: SharedPreferences): String =
+        when (prefs.getString(PREF_HDR_PRESENT_MODE, SWAPCHAIN_MODE_MAILBOX)) {
+            SWAPCHAIN_MODE_FIFO -> SWAPCHAIN_MODE_FIFO
+            else -> SWAPCHAIN_MODE_MAILBOX
+        }
+
+    fun swapchainPresentModeCode(mode: String): Int =
+        if (mode == SWAPCHAIN_MODE_FIFO) SWAPCHAIN_MODE_CODE_FIFO else SWAPCHAIN_MODE_CODE_MAILBOX
+
+    fun sdrPresentModeCode(prefs: SharedPreferences): Int =
+        swapchainPresentModeCode(sdrPresentMode(prefs))
+
+    fun hdrPresentModeCode(prefs: SharedPreferences): Int =
+        swapchainPresentModeCode(hdrPresentMode(prefs))
 
     fun isUserEnabled(prefs: SharedPreferences): Boolean =
         prefs.getBoolean(PREF_ENABLED, false)

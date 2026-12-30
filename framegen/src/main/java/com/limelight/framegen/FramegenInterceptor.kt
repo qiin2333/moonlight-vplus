@@ -134,6 +134,19 @@ class FramegenInterceptor {
         }
 
         @JvmStatic
+        fun configureSwapchainPresentModes(sdrMode: Int, hdrMode: Int) {
+            if (!isAvailable()) return
+            try {
+                nativeSetSwapchainPresentModes(
+                    if (sdrMode == 1) 1 else 0,
+                    if (hdrMode == 1) 1 else 0
+                )
+            } catch (t: Throwable) {
+                Log.w(TAG, "failed to configure framegen swapchain present modes", t)
+            }
+        }
+
+        @JvmStatic
         fun configureLosslessDllPath(dllPath: String?) {
             if (!isAvailable() || dllPath.isNullOrBlank()) return
             try {
@@ -150,6 +163,16 @@ class FramegenInterceptor {
                 nativeSetHdrMode(mode.coerceIn(0, 2), fullRange)
             } catch (t: Throwable) {
                 Log.w(TAG, "failed to configure framegen HDR mode", t)
+            }
+        }
+
+        @JvmStatic
+        fun configureHdrMetadata(metadata: ByteArray?) {
+            if (!isAvailable()) return
+            try {
+                nativeSetHdrMetadata(metadata)
+            } catch (t: Throwable) {
+                Log.w(TAG, "failed to configure framegen HDR metadata", t)
             }
         }
 
@@ -341,10 +364,16 @@ class FramegenInterceptor {
         private external fun nativeSetZeroPacerEnabled(enabled: Boolean)
 
         @JvmStatic
+        private external fun nativeSetSwapchainPresentModes(sdrMode: Int, hdrMode: Int)
+
+        @JvmStatic
         private external fun nativeSetLosslessDllPath(dllPath: String)
 
         @JvmStatic
         private external fun nativeSetHdrMode(mode: Int, fullRange: Boolean)
+
+        @JvmStatic
+        private external fun nativeSetHdrMetadata(metadata: ByteArray?)
 
         @JvmStatic
         private external fun nativeSetOutputFrameRate(fps: Int)

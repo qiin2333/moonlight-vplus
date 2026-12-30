@@ -200,6 +200,14 @@ Java_com_limelight_framegen_FramegenInterceptor_nativeSetZeroPacerEnabled(
 }
 
 extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_framegen_FramegenInterceptor_nativeSetSwapchainPresentModes(
+        JNIEnv * /* env */, jclass /* clazz */, jint sdrMode, jint hdrMode) {
+    FramegenPipeline::setSwapchainPresentModes(
+        static_cast<int32_t>(sdrMode),
+        static_cast<int32_t>(hdrMode));
+}
+
+extern "C" JNIEXPORT void JNICALL
 Java_com_limelight_framegen_FramegenInterceptor_nativeSetLosslessDllPath(
         JNIEnv *env, jclass /* clazz */, jstring jDllPath) {
     if (jDllPath == nullptr) {
@@ -224,6 +232,29 @@ Java_com_limelight_framegen_FramegenInterceptor_nativeSetHdrMode(
     FramegenPipeline::setHdrMode(
         static_cast<int32_t>(mode),
         fullRange == JNI_TRUE);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_framegen_FramegenInterceptor_nativeSetHdrMetadata(
+        JNIEnv *env, jclass /* clazz */, jbyteArray jMetadata) {
+    if (jMetadata == nullptr) {
+        FramegenPipeline::setHdrMetadata(nullptr, 0);
+        return;
+    }
+    const jsize len = env->GetArrayLength(jMetadata);
+    if (len <= 0) {
+        FramegenPipeline::setHdrMetadata(nullptr, 0);
+        return;
+    }
+    jbyte* bytes = env->GetByteArrayElements(jMetadata, nullptr);
+    if (bytes == nullptr) {
+        LOGW("nativeSetHdrMetadata: GetByteArrayElements failed");
+        return;
+    }
+    FramegenPipeline::setHdrMetadata(
+        reinterpret_cast<const uint8_t*>(bytes),
+        static_cast<size_t>(len));
+    env->ReleaseByteArrayElements(jMetadata, bytes, JNI_ABORT);
 }
 
 extern "C" JNIEXPORT void JNICALL

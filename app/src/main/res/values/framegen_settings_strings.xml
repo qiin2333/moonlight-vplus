@@ -4,10 +4,10 @@
     <string name="error_framegen_dll_open_failed">Unable to open the selected DLL file</string>
     <string name="error_framegen_dll_empty">The selected DLL file is empty</string>
     <string name="title_framegen_backend">Frame generation backend</string>
-    <string name="summary_framegen_backend">Choose between ZeroFG (built-in, SDR 2×–4× experimental) and Lossless Scaling (requires Lossless.dll)</string>
-    <string name="framegen_backend_zerofg">ZeroFG (built-in, SDR 2×–4×)</string>
+    <string name="summary_framegen_backend">Choose between ZeroFG (built-in, SDR/HDR10/HLG 2×–4× experimental) and Lossless Scaling (requires Lossless.dll)</string>
+    <string name="framegen_backend_zerofg">ZeroFG (built-in, SDR/HDR10/HLG 2×–4×)</string>
     <string name="framegen_backend_lsfg">LSFG (Lossless.dll)</string>
-    <string name="summary_framegen_enabled_zerofg">ZeroFG built-in backend enabled (SDR, no Lossless.dll required)</string>
+    <string name="summary_framegen_enabled_zerofg">ZeroFG built-in backend enabled (SDR/HDR10/HLG 2×–4×, no Lossless.dll required)</string>
     <string name="title_framegen_multiplier_mode">Frame generation multiplier</string>
     <string name="summary_framegen_multiplier_mode">Fixed 2×/3×/4× interpolation or adaptive multiplier based on input FPS and display refresh rate</string>
     <string name="framegen_multiplier_2x">2× (fixed, +1 frame)</string>
@@ -24,10 +24,16 @@
     <string name="game_menu_framegen_4x">4×</string>
     <string name="game_menu_framegen_adaptive">Adaptive</string>
     <string name="game_menu_framegen_unavailable_generic">Unavailable on this device</string>
-    <string name="game_menu_framegen_unavailable_hdr">Unavailable for HDR/DV streams (ZeroFG SDR only)</string>
+    <string name="game_menu_framegen_unavailable_hdr">Dolby Vision passthrough cannot enable frame generation mid-stream; switch to HDR10/HLG or enable frame generation before connecting</string>
     <string name="game_menu_framegen_unavailable_pyrowave">Unavailable with PyroWave decoder</string>
     <string name="game_menu_framegen_unavailable_resolution">Unavailable: resolution exceeds capture limit</string>
     <string name="game_menu_framegen_unavailable_dll">Unavailable: Lossless.dll or unlock required</string>
     <string name="game_menu_framegen_unavailable_unlock">Unavailable: developer unlock required</string>
     <string name="toast_framegen_live_switch_failed">Failed to switch frame generation live</string>
+    <string name="title_framegen_sdr_present_mode">SDR Vulkan present mode</string>
+    <string name="summary_framegen_sdr_present_mode">Swapchain present mode for SDR frame generation. MAILBOX minimizes latency; FIFO locks cleanly to VSync.</string>
+    <string name="title_framegen_hdr_present_mode">HDR Vulkan present mode</string>
+    <string name="summary_framegen_hdr_present_mode">Swapchain present mode for HDR frame generation. Defaults to MAILBOX for lowest latency; switch to FIFO if you see stutter, drops, or an 80 fps cap on some tablets.</string>
+    <string name="framegen_swapchain_mode_mailbox">MAILBOX (low latency)</string>
+    <string name="framegen_swapchain_mode_fifo">FIFO (VSync paced)</string>
 </resources>

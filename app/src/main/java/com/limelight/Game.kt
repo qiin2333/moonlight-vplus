@@ -512,6 +512,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     }
     private val framegenSurfaceGeneration = AtomicInteger(0)
     private var framegenInputHdrEnabled = false
+    private var dolbyVisionRequestedForSession = false
     /** Final HDR decision after display and decoder capability negotiation. */
     private var negotiatedHdrEnabled = false
     private var requestSdr10 = false
@@ -1455,8 +1456,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         // path on static HDR10 until frame generation explicitly supports dynamic metadata.
         val framegenRequested = framegenRequestedByPreference &&
             !pyrowaveSelected &&
-            !isExternalDisplayActive() &&
-            (!willStreamHdr || !FramegenSettings.isZeroFgBackend(defaultPreferences()))
+            !isExternalDisplayActive()
         val hdr10PlusRequested = !pyrowaveSelected && HdrModePolicy.shouldRequestHdr10Plus(
             hdrEnabled = willStreamHdr,
             hdrMode = prefConfig.hdrMode,
@@ -1716,6 +1716,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
         negotiatedHdrEnabled = willStreamHdr && prefConfig.hdrMode != MoonBridge.HDR_MODE_SDR
         framegenInputHdrEnabled = negotiatedHdrEnabled
+        dolbyVisionRequestedForSession = willStreamHdr && dolbyVisionRequested
 
         val waveformController = WaveformHapticsDevices.hasEligibleController(
             this, prefConfig.allowExperimentalHaptics, prefConfig.dualSenseDirectBluetooth)
@@ -3192,6 +3193,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
      * 后台恢复保留保活服务，Surface 销毁和 onStop 的先后顺序不影响该决定。
      */
     private fun stopConnection(reason: StreamStopReason) {
+        dolbyVisionRequestedForSession = false
+        FramegenInterceptor.configureHdrMetadata(null)
         suspendAbsoluteMouseLock()
         if (::notificationOverlayManager.isInitialized) notificationOverlayManager.reset()
         if (::touchInputHandler.isInitialized) {
@@ -3462,6 +3465,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         if (requestSdr10) return
         LimeLog.info("Display HDR mode: ${if (enabled) "enabled" else "disabled"}")
         applyHdrOutputState(enabled)
+        FramegenInterceptor.configureHdrMetadata(if (enabled) hdrMetadata else null)
         decoderRenderer?.setHdrMode(enabled, hdrMetadata)
     }
 
@@ -3741,6 +3745,10 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         FramegenInterceptor.configureBackend(config.backendCode)
         FramegenInterceptor.configureMultiplierMode(config.multiplierModeCode)
         FramegenInterceptor.configureZeroPacer(config.zeroPacerEnabled)
+        FramegenInterceptor.configureSwapchainPresentModes(
+            config.sdrPresentModeCode,
+            config.hdrPresentModeCode
+        )
         if (config.losslessDllPath.isNotBlank()) {
             FramegenInterceptor.configureLosslessDllPath(config.losslessDllPath)
         }
@@ -3895,7 +3903,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         ) {
             return R.string.game_menu_framegen_unavailable_generic
         }
-        if (FramegenSettings.isZeroFgBackend(prefs) && framegenInputHdrEnabled) {
+        if (decoderRenderer?.isDolbyVisionActive() == true ||
+            (dolbyVisionRequestedForSession && framegenCapture == null)) {
             return R.string.game_menu_framegen_unavailable_hdr
         }
         if (!FramegenSettings.isReadyForUser(prefs)) {
@@ -4040,6 +4049,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             useZeroFg
         )
         val zeroPacerEnabled = FramegenSettings.isZeroPacerEnabled(prefs)
+        val sdrPresentModeCode = FramegenSettings.sdrPresentModeCode(prefs)
+        val hdrPresentModeCode = FramegenSettings.hdrPresentModeCode(prefs)
         val internalWidth = FramegenSettings.resolveInternalWidth(prefs, prefConfig.width)
         val presentMode = if (prefs.getBoolean(FramegenSettings.PREF_PRESENT_REAL_FIRST, false)) 1 else 0
         val slowThresholdMs = prefs.getInt(
@@ -4061,6 +4072,10 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                 if (framegenSurfaceGeneration.get() == gen) {
                     FramegenInterceptor.configureMultiplierMode(modeCode)
                     FramegenInterceptor.configureZeroPacer(zeroPacerEnabled)
+                    FramegenInterceptor.configureSwapchainPresentModes(
+                        sdrPresentModeCode,
+                        hdrPresentModeCode
+                    )
                     FramegenInterceptor.configureOutputFrameRate(targetFps)
                     FramegenInterceptor.configureTuning(
                         internalWidth,

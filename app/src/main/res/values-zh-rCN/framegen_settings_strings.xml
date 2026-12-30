@@ -4,10 +4,10 @@
     <string name="error_framegen_dll_open_failed">无法打开所选 DLL 文件</string>
     <string name="error_framegen_dll_empty">所选 DLL 文件为空</string>
     <string name="title_framegen_backend">插帧后端</string>
-    <string name="summary_framegen_backend">选择 ZeroFG（内置开源引擎，SDR 2×–4× 实验版）或 Lossless Scaling（需要 Lossless.dll）</string>
-    <string name="framegen_backend_zerofg">ZeroFG（内置，SDR 2×–4×）</string>
+    <string name="summary_framegen_backend">选择 ZeroFG（内置开源引擎，SDR/HDR10/HLG 2×–4× 实验版）或 Lossless Scaling（需要 Lossless.dll）</string>
+    <string name="framegen_backend_zerofg">ZeroFG（内置，SDR/HDR10/HLG 2×–4×）</string>
     <string name="framegen_backend_lsfg">LSFG（Lossless.dll）</string>
-    <string name="summary_framegen_enabled_zerofg">已选用 ZeroFG 内置后端（SDR，无需 Lossless.dll）</string>
+    <string name="summary_framegen_enabled_zerofg">已选用 ZeroFG 内置后端（SDR/HDR10/HLG 2×–4×，无需 Lossless.dll）</string>
     <string name="title_framegen_multiplier_mode">帧生成倍率模式</string>
     <string name="summary_framegen_multiplier_mode">固定 2×/3×/4× 真插帧，或根据实时输入帧率与屏幕刷新率自动调整倍率</string>
     <string name="framegen_multiplier_2x">2×（固定，每对插 1 帧）</string>
@@ -24,10 +24,16 @@
     <string name="game_menu_framegen_4x">4×</string>
     <string name="game_menu_framegen_adaptive">自适应</string>
     <string name="game_menu_framegen_unavailable_generic">当前设备不支持帧生成</string>
-    <string name="game_menu_framegen_unavailable_hdr">不可用：ZeroFG 暂仅支持 SDR 串流</string>
+    <string name="game_menu_framegen_unavailable_hdr">杜比视界直出暂不支持中途开启帧生成，请切至 HDR10/HLG 或先开启帧生成后重连</string>
     <string name="game_menu_framegen_unavailable_pyrowave">不可用：PyroWave 解码器暂不支持</string>
     <string name="game_menu_framegen_unavailable_resolution">不可用：当前分辨率超过捕获上限</string>
     <string name="game_menu_framegen_unavailable_dll">不可用：需开发者解锁并选择 Lossless.dll</string>
     <string name="game_menu_framegen_unavailable_unlock">不可用：需先开启开发者解锁</string>
     <string name="toast_framegen_live_switch_failed">实时切换帧生成失败</string>
+    <string name="title_framegen_sdr_present_mode">SDR Vulkan 呈递模式</string>
+    <string name="summary_framegen_sdr_present_mode">SDR 帧生成时的交换链呈递模式。MAILBOX 延迟最低，FIFO 严格对齐 VSync。</string>
+    <string name="title_framegen_hdr_present_mode">HDR Vulkan 呈递模式</string>
+    <string name="summary_framegen_hdr_present_mode">HDR 帧生成时的交换链呈递模式。默认使用 MAILBOX 低延迟；如部分平板出现卡顿、掉帧或异常锁 80 帧，可切换为 FIFO。</string>
+    <string name="framegen_swapchain_mode_mailbox">MAILBOX（低延迟）</string>
+    <string name="framegen_swapchain_mode_fifo">FIFO（VSync 稳帧）</string>
 </resources>
