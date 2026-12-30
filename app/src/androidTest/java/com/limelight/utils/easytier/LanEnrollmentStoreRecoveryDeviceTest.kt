@@ -119,6 +119,17 @@ class LanEnrollmentStoreRecoveryDeviceTest {
     }
 
     @Test
+    fun persistedUnpairIsFinishedBeforeReenrollmentWithoutThePreviousCertificate() = withFixture { fixture ->
+        val original = fixture.prepare()
+        fixture.unpairMarker.writeText(fixture.storageId)
+        val replacement = fixture.prepare()
+        assertFalse(fixture.unpairMarker.exists())
+        assertTrue(original.clientPublicKeyHex != replacement.clientPublicKeyHex)
+        assertTrue(LanEnrollmentStore.retryUnpair(fixture.context, fixture.hostUuid))
+        assertEquals(replacement, fixture.prepare())
+    }
+
+    @Test
     fun interruptedFirstCommitCanReuseExistingAlias() = withFixture { fixture ->
         val (iv, encrypted) = seal(fixture.key, byteArrayOf(82))
         fixture.file.startWrite().use { it.write(byteArrayOf(1, 2, 3)) }
@@ -230,6 +241,10 @@ class LanEnrollmentStoreRecoveryDeviceTest {
                     assertFalse(LanEnrollmentStore.removeHost(fixture.context, fixture.hostUuid) {
                         throw AssertionError("Must retain the host while its legacy key needs cleanup")
                     })
+                    LanEnrollmentStore.pairingLost(fixture.context, fixture.hostUuid, fixture.cert) { fixture.cert }
+                    assertFalse(LanEnrollmentStore.retryUnpair(fixture.context, fixture.hostUuid))
+                    assertTrue(fixture.unpairMarker.isFile)
+                    assertTrue(runCatching { fixture.prepare() }.isFailure)
                     assertTrue(fixture.file.baseFile.exists())
                     assertTrue(fixture.store.containsAlias(fixture.alias))
                 } finally {
@@ -237,11 +252,15 @@ class LanEnrollmentStoreRecoveryDeviceTest {
                     keyFile.delete()
                 }
                 keyFile.writeBytes(byteArrayOf(0))
-                assertTrue(LanEnrollmentStore.removeHost(fixture.context, fixture.hostUuid))
+                assertTrue(LanEnrollmentStore.retryUnpair(fixture.context, fixture.hostUuid))
+                assertFalse(fixture.unpairMarker.exists())
                 assertFalse(fixture.file.baseFile.exists())
                 assertFalse(fixture.store.containsAlias(fixture.alias))
                 assertFalse(fixture.store.containsAlias(alias))
                 assertFalse(keyFile.exists())
+                val replacement = fixture.prepare()
+                assertTrue(LanEnrollmentStore.retryUnpair(fixture.context, fixture.hostUuid))
+                assertEquals(replacement, fixture.prepare())
             } finally {
                 keyFile.delete()
                 if (fixture.store.containsAlias(alias)) fixture.store.deleteEntry(alias)
@@ -260,6 +279,7 @@ class LanEnrollmentStoreRecoveryDeviceTest {
             action(fixture)
         } finally {
             val baseFile = fixture.file.baseFile
+            fixture.unpairMarker.delete()
             baseFile.delete()
             File(baseFile.path + ".new").delete()
             File(baseFile.path + ".bak").delete()
@@ -293,6 +313,7 @@ class LanEnrollmentStoreRecoveryDeviceTest {
         private val directory = File(context.noBackupFilesDir, "lan-enrollment-v1").also { check(it.isDirectory || it.mkdirs()) }
         val keyDir = File(directory, "keys")
         val file = AtomicFile(File(directory, "$storageId.bin"))
+        val unpairMarker = File(directory, digest(hostUuid.toByteArray(Charsets.UTF_8)) + ".unpair")
         val store: KeyStore get() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         val key: SecretKey get() = store.getKey(alias, null) as SecretKey
 

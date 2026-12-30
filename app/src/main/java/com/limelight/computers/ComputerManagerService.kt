@@ -185,6 +185,7 @@ class ComputerManagerService : Service() {
                         if (!isCurrent(existing)) return false
                     } else if (findPollingTuple(details) != null) return false
                 } else if (findPollingTuple(details)?.computer !== details) return false
+                LanEnrollmentStore.retryUnpair(applicationContext, uuid)
                 if (reply == null) {
                     if (newPc || offlineCount < tries) return false
                     details.state = ComputerDetails.State.OFFLINE
@@ -208,7 +209,7 @@ class ComputerManagerService : Service() {
                     // Keep the host pin for re-pairing, but discard the previous remote grant.
                     if (PairStateTrust.lostPairing(live, updated)) {
                         LanDirectRuntime.retire(uuid, null, serviceScope)
-                        removeRemoteCredentials(uuid, live.serverCert)
+                        clearLostPairing(uuid, live.serverCert)
                     }
                     synchronized(pollingTuples) {
                         details.update(updated)
@@ -855,6 +856,12 @@ class ComputerManagerService : Service() {
         }
     }
 
+    private fun clearLostPairing(uuid: String, hostCert: X509Certificate?) {
+        LanEnrollmentStore.pairingLost(applicationContext, uuid, hostCert) {
+            PlatformBinding.getCryptoProvider(this).getClientCertificate()
+        }
+    }
+
     // Called with hostWrites held, outside pollingTuples, before another pairing can commit.
     private fun removeRemoteCredentials(uuid: String, hostCert: X509Certificate?,
                                         deleteHost: () -> Boolean = { true }): Boolean {
@@ -974,7 +981,7 @@ class ComputerManagerService : Service() {
                         releaseLocalDatabaseReference()
                     }
                 }
-                removeRemoteCredentials(uuid, inspection.host.serverCert)
+                clearLostPairing(uuid, inspection.host.serverCert)
                 emitComputerUpdate(canonical)
                 return true
             }

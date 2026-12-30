@@ -91,13 +91,58 @@ internal object LanEnrollmentStore {
         true
     }
 
+    // The old certificate may be gone on the next poll. Keep only its binding ID, never a key.
+    private val pendingUnpairs = mutableMapOf<String, String>()
+
+    private fun unpairMarker(context: Context, hostUuid: String) =
+        File(File(context.applicationContext.noBackupFilesDir, DIRECTORY), hostHash(hostUuid) + ".unpair")
+
+    fun pairingLost(context: Context, hostUuid: String, hostCert: X509Certificate?,
+                    clientCert: () -> X509Certificate): Unit = synchronized(lock) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return@synchronized
+        pendingUnpairs.getOrPut(hostUuid) { "" }
+        try {
+            if (hostCert != null) pendingUnpairs[hostUuid] = binding(hostUuid, hostCert, clientCert()).storageId
+        } catch (_: Exception) {
+            LimeLog.warning("Could not identify the previous pairing certificate")
+        }
+        if (!retryUnpair(context, hostUuid)) LimeLog.warning("Remote credential cleanup pending")
+    }
+
+    fun retryUnpair(context: Context, hostUuid: String): Boolean = synchronized(lock) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return@synchronized true
+        try {
+            val marker = unpairMarker(context, hostUuid)
+            if (hostUuid !in pendingUnpairs && !marker.exists()) return@synchronized true
+            val known = pendingUnpairs[hostUuid]?.takeIf { it.isNotEmpty() }
+                ?: marker.takeIf { it.isFile }?.readText()?.takeIf { it.matches(Regex("[0-9a-f]{64}")) }
+            if (!marker.exists()) {
+                directory(context)
+                marker.writeText(known.orEmpty())
+            }
+            if (!clearBindings(context, hostUuid, known)) return@synchronized false
+            if (marker.exists() && !marker.delete()) return@synchronized false
+            pendingUnpairs.remove(hostUuid)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     /** Explicit host deletion also covers old bindings whose pairing certificate was cleared. */
     fun removeHost(context: Context, hostUuid: String, hostCert: X509Certificate? = null,
                    clientCert: X509Certificate? = null, deleteHost: () -> Boolean = { true }): Boolean = synchronized(lock) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return@synchronized deleteHost()
-        val dir = directory(context)
-        val names = dir.list() ?: return@synchronized false
+        if (!retryUnpair(context, hostUuid)) return@synchronized false
         val known = if (hostCert != null && clientCert != null) binding(hostUuid, hostCert, clientCert).storageId else null
+        // Exclude prepare() until the database row is gone. On failure keep the host for retry.
+        clearBindings(context, hostUuid, known) && deleteHost()
+    }
+
+    @RequiresApi(Build.VERSION_CODES.M)
+    private fun clearBindings(context: Context, hostUuid: String, known: String?): Boolean {
+        val dir = directory(context)
+        val names = dir.list() ?: return false
         val suffix = deletionSuffix(hostUuid)
         val parent = Regex("([0-9a-f]{64})(?:[.]bin(?:[.]bak)?|" + Regex.escape(suffix) + ")")
         val ids = names.mapNotNullTo(mutableSetOf()) { parent.matchEntire(it)?.groupValues?.get(1) }
@@ -129,8 +174,7 @@ internal object LanEnrollmentStore {
                 if (matches) complete = false else LimeLog.warning("Could not identify a saved remote credential")
             }
         }
-        // Exclude prepare() until the database row is gone. On failure keep the host for retry.
-        complete && deleteHost()
+        return complete
     }
 
     private class MissingEnrollmentKey : IllegalStateException("Enrollment key missing")
@@ -145,10 +189,12 @@ internal object LanEnrollmentStore {
         deleteParent(dir, id.hostUuid, id.storageId)
     }
 
-    private fun deletionSuffix(hostUuid: String): String {
+    private fun hostHash(hostUuid: String): String {
         val hash = MessageDigest.getInstance("SHA-256").digest(hostUuid.toByteArray(Charsets.UTF_8))
-        return "." + LanEnrollmentProof.encodeHex(hash) + ".delete"
+        return LanEnrollmentProof.encodeHex(hash)
     }
+
+    private fun deletionSuffix(hostUuid: String) = "." + hostHash(hostUuid) + ".delete"
 
     private fun deleteParent(dir: File, hostUuid: String, storageId: String) {
         // This empty marker survives a failed unlink. No key or plaintext host ID is stored.
@@ -355,8 +401,10 @@ internal object LanEnrollmentStore {
     private fun readStored(context: Context, binding: Binding): JSONObject? =
         withStored(context, binding) { json, _ -> json }
 
-    private inline fun <T> withStored(context: Context, binding: Binding, action: (JSONObject, ByteArray) -> T): T? =
-        withParent(context, binding.hostUuid, binding.storageId) { json, actual, plain ->
+    private inline fun <T> withStored(context: Context, binding: Binding, action: (JSONObject, ByteArray) -> T): T? {
+        // Finish the previous unpair before a new invitation can read or replace this host's keys.
+        check(retryUnpair(context, binding.hostUuid)) { "Remote credential cleanup pending" }
+        return withParent(context, binding.hostUuid, binding.storageId) { json, actual, plain ->
             require(binding(actual) == binding) { "Enrollment identity mismatch" }
             val publicKey = LanEnrollmentProof.decodeHex(actual.clientPublicKeyHex)
             val keyRecordId = actual.legacyKeyRecordId
@@ -373,6 +421,7 @@ internal object LanEnrollmentStore {
                 action(json, privateKey)
             } finally { privateKey.fill(0) }
         }
+    }
 
     private inline fun <T> withParent(context: Context, hostUuid: String, storageId: String,
                                      action: (JSONObject, LanEnrollmentIdentity, ByteArray) -> T): T? {
