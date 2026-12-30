@@ -39,6 +39,8 @@ import com.limelight.networkquality.StreamNetworkQualityStore
 import com.limelight.networkquality.StreamNetworkRecommendation
 import com.limelight.networkquality.StreamNetworkTestResult
 import com.limelight.networkquality.supportsNetworkQualityProbe
+import com.limelight.networkquality.canRunNetworkQualityProbe
+import com.limelight.networkquality.matchesProbeHost
 import com.limelight.computers.HostRouteLauncher
 import com.limelight.computers.currentReachableRoutes
 import com.limelight.grid.PcGridAdapter
@@ -53,6 +55,7 @@ import com.limelight.nvstream.http.RouteEndpoint
 import com.limelight.nvstream.wol.WakeOnLanSender
 import com.limelight.perfhud.PerfHudDensity
 import com.limelight.preferences.AddComputerManually
+import com.limelight.preferences.bindAddComputerPage
 import com.limelight.preferences.BackgroundSource
 import com.limelight.preferences.BitrateProfile
 import com.limelight.preferences.BitrateProfileResolver
@@ -533,6 +536,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     }
 
     override fun onStop() {
+        cancelQualityProbe?.invoke()
         super.onStop()
         Dialog.closeDialogs()
     }
@@ -2406,29 +2410,16 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
                 android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN)
         }
-        val page = layoutInflater.inflate(R.layout.activity_add_computer_manually, null)
-        val content = page.findViewById<LinearLayout>(R.id.addPcPageContent)
-        (content.layoutParams as android.widget.FrameLayout.LayoutParams).gravity = Gravity.TOP
-        content.gravity = Gravity.CENTER
-        val baseLeft = page.paddingLeft
-        val baseTop = page.paddingTop
-        val baseRight = page.paddingRight
-        val baseBottom = page.paddingBottom
-        ViewCompat.setOnApplyWindowInsetsListener(page) { view, insets ->
-            val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            view.setPadding(baseLeft + safe.left, maxOf(baseTop, safe.top), baseRight + safe.right, baseBottom + safe.bottom)
-            insets
-        }
-        dialog.setContentView(page)
+        dialog.setContentView(R.layout.activity_add_computer_manually)
+        val page = requireNotNull(dialog.findViewById<View>(R.id.addPcPage))
+        bindAddComputerPage(requireNotNull(dialog.window), page)
         page.findViewById<TextView>(R.id.manuallyAddPcText).setText(R.string.remote_invite_paste)
-        page.findViewById<TextView>(R.id.addPcSubtitle).setText(R.string.remote_invite_source)
-        page.findViewById<View>(R.id.addPcInputLabel).visibility = View.GONE
-        val inputRow = page.findViewById<View>(R.id.addPcInputRow)
-        (inputRow.layoutParams as ViewGroup.MarginLayoutParams).topMargin = 0
+        page.findViewById<TextView>(R.id.addPcSubtitle).setText(R.string.invite_page_subtitle)
+        page.findViewById<TextView>(R.id.addPcInputLabel).setText(R.string.remote_invite_link)
         page.findViewById<View>(R.id.addPcAddressAnnotations).visibility = View.GONE
         page.findViewById<View>(R.id.addPcPortSeparator).visibility = View.GONE
         page.findViewById<View>(R.id.portTextView).visibility = View.GONE
-        page.findViewById<View>(R.id.addPcInputNote).visibility = View.GONE
+        page.findViewById<TextView>(R.id.addPcInputNote).setText(R.string.remote_invite_source)
         val back = page.findViewById<View>(R.id.backButton)
         val paste = page.findViewById<View>(R.id.pasteInviteButton).apply { visibility = View.VISIBLE }
         val next = page.findViewById<View>(R.id.addPcButton).apply {
@@ -2436,11 +2427,10 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             nextFocusLeftId = paste.id
         }
         val input = page.findViewById<EditText>(R.id.hostTextView).apply {
-            hint = getString(R.string.remote_invite_link)
+            hint = "moonlight://…"
             nextFocusForwardId = paste.id
             nextFocusRightId = paste.id
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setSingleLine()
             isSaveEnabled = false
             isFocusableInTouchMode = true
             showSoftInputOnFocus = false
@@ -3340,7 +3330,8 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             opensSubmenu = true
         ))
 
-        if (paired && details.state == ComputerDetails.State.ONLINE && details.supportsNetworkQualityProbe()) {
+        val directReady = directOnline || details.activeAddress?.let { it == LanDirectRuntime.activeAddress(details) } == true
+        if (details.canRunNetworkQualityProbe(directReady)) {
             val endpointIdentity = (details.preferredRoute?.asTuple() ?: details.activeAddress)?.let { "${it.address}:${it.port}" }
             val cached = StreamNetworkQualityStore.load(this@PcView, details.uuid, endpointIdentity)
                 ?.takeIf { it.isFresh() }
@@ -3472,7 +3463,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 true
             }
             NETWORK_QUALITY_ID -> {
-                withHostRoute(details, onReady = ::runNetworkQualityTest)
+                openHost(details, DirectHostAction.NETWORK_QUALITY)
                 true
             }
             IPERF3_TEST_ID -> {
@@ -3531,13 +3522,21 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         AppDialogStyler.apply(dialog, this)
     }
 
+    private var cancelQualityProbe: (() -> Unit)? = null
+
     private fun runNetworkQualityTest(computer: ComputerDetails) {
         val binder = managerBinder
-        if (binder == null || computer.activeAddress == null || computer.uuid.isNullOrBlank()) {
+        val uuid = computer.uuid
+        if (binder == null || computer.activeAddress == null || uuid.isNullOrBlank()) {
             showToast(getString(R.string.error_pc_offline))
             return
         }
+        val direct = LanDirectRuntime.activeAddress(computer) == computer.activeAddress
+        fun stillCurrent(): Boolean =
+            managerBinder === binder && computer.matchesProbeHost(binder.getComputerSnapshot(uuid)) &&
+                (!direct || LanDirectRuntime.activeAddress(computer) == computer.activeAddress)
 
+        cancelQualityProbe?.invoke()
         var testJob: Job? = null
         val activeProbe = AtomicReference<NvHTTP?>()
         val cancelProbe = {
@@ -3551,6 +3550,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             onCancel = cancelProbe
         )
 
+        cancelQualityProbe = cancelProbe
         testJob = uiScope.launch {
             try {
                 val measurement = runInterruptible(Dispatchers.IO) {
@@ -3570,6 +3570,11 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                     }
                 }
                 if (!isActive) return@launch
+                if (!stillCurrent()) {
+                    testingSheet.dismiss()
+                    showToast(getString(R.string.network_quality_test_failed_detail))
+                    return@launch
+                }
 
                 val result = StreamNetworkTestResult(
                     bandwidthMbps = measurement.bandwidthMbps,
@@ -3588,11 +3593,14 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                         result,
                         recommendation,
                         onSaveToSceneOne = {
-                            recommendation?.let(::saveNetworkRecommendationToSceneOne)
+                            if (stillCurrent()) recommendation?.let(::saveNetworkRecommendationToSceneOne)
+                            else showToast(getString(R.string.network_quality_test_failed_detail))
                         },
                         onContinue = {
-                            if (recommendation != null && applyNetworkRecommendation(recommendation)) {
-                                quickStartOnRoute(computer)
+                            if (!stillCurrent()) {
+                                showToast(getString(R.string.network_quality_test_failed_detail))
+                            } else if (recommendation != null && applyNetworkRecommendation(recommendation)) {
+                                openHost(computer, DirectHostAction.QUICK_START)
                             }
                         }
                     )
@@ -3609,6 +3617,8 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                         networkProbeErrorMessage(e)
                     )
                 }
+            } finally {
+                if (cancelQualityProbe === cancelProbe) cancelQualityProbe = null
             }
         }
     }
@@ -3626,8 +3636,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 else -> getString(R.string.network_quality_test_failed_detail)
             }
         }
-        return error.message?.takeIf { it.isNotBlank() }
-            ?: getString(R.string.network_quality_test_failed_detail)
+        return getString(R.string.network_quality_test_failed_detail)
     }
 
     private fun recommendedPreferences(
@@ -3997,6 +4006,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 else openAppList(target, newlyPaired = false, showHiddenGames = showHiddenGames, verifiedLan = verifiedLan)
             }
             DirectHostAction.RESUME -> handleResume(target, verifiedLan)
+            DirectHostAction.NETWORK_QUALITY -> runNetworkQualityTest(target)
             DirectHostAction.QUICK_START, DirectHostAction.SECONDARY_SCREEN ->
                 quickStartOnRoute(target, secondaryScreen = action == DirectHostAction.SECONDARY_SCREEN,
                     verifiedLan = verifiedLan)
@@ -4095,7 +4105,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     }
 
     private enum class DirectHostAction(val opensAppList: Boolean = false) {
-        APP_LIST(true), FULL_APP_LIST(true), QUICK_START, RESUME, SECONDARY_SCREEN
+        APP_LIST(true), FULL_APP_LIST(true), QUICK_START, RESUME, SECONDARY_SCREEN, NETWORK_QUALITY
     }
 
     private fun retryDirectProbe(uuid: String) {
@@ -4261,6 +4271,10 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                         feedbackConsumed = true
                         binder.getComputerSnapshot(uuid)?.let(::updateComputer)
                         when (action) {
+                            DirectHostAction.NETWORK_QUALITY -> {
+                                directPreflight.retainOpened(result.details)
+                                runNetworkQualityTest(result.details)
+                            }
                             DirectHostAction.APP_LIST, DirectHostAction.FULL_APP_LIST -> {
                                 remoteConnectJob = null
                                 openAppList(result.details, newlyPaired = false,
