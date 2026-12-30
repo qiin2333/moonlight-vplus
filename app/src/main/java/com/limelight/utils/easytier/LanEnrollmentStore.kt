@@ -3,6 +3,7 @@ package com.limelight.utils.easytier
 import android.content.Context
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
 import androidx.annotation.RequiresApi
 import androidx.core.util.AtomicFile
@@ -17,6 +18,7 @@ import java.io.IOException
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.security.cert.X509Certificate
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -106,7 +108,15 @@ internal object LanEnrollmentStore {
             var matches = storageId == known || storageId + suffix in names
             try {
                 // Authenticate the parent without opening the possibly damaged v1 key file.
-                val id = withParent(context, hostUuid, storageId) { _, identity, _ -> identity }
+                val id = try {
+                    withParent(context, hostUuid, storageId) { _, identity, _ -> identity }
+                } catch (e: Exception) {
+                    // Only the exact certificate binding can be removed without an authenticated
+                    // parent. Never guess a legacy child ID, or discard a record on transient errors.
+                    if (storageId != known || !permanentReadFailure(e)) throw e
+                    deleteParent(dir, hostUuid, storageId)
+                    continue
+                }
                 if (id != null && id.hostUuid == hostUuid) {
                     matches = true
                     deleteRecord(dir, id)
@@ -122,6 +132,12 @@ internal object LanEnrollmentStore {
         // Exclude prepare() until the database row is gone. On failure keep the host for retry.
         complete && deleteHost()
     }
+
+    private class MissingEnrollmentKey : IllegalStateException("Enrollment key missing")
+
+    @RequiresApi(Build.VERSION_CODES.M)
+    private fun permanentReadFailure(error: Exception): Boolean =
+        error is MissingEnrollmentKey || error is KeyPermanentlyInvalidatedException || error is AEADBadTagException
 
     private fun deleteRecord(dir: File, id: LanEnrollmentIdentity) {
         // The parent holds the only authenticated v1 key ID. Keep it readable until cleanup succeeds.
@@ -445,8 +461,13 @@ internal object LanEnrollmentStore {
 
     private fun requireSupported() { check(Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) { "Secure enrollment requires Android 6 or later" } }
     private fun keyStore() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-    private fun existingKey(alias: String): SecretKey = (keyStore().getKey(alias, null) as? SecretKey)
-        ?.also { check(it.algorithm == "AES" && it.encoded == null) } ?: throw IllegalStateException("Enrollment key unavailable")
+    private fun existingKey(alias: String): SecretKey {
+        val store = keyStore()
+        val key = store.getKey(alias, null)
+        if (key == null && !store.containsAlias(alias)) throw MissingEnrollmentKey()
+        check(key is SecretKey && key.algorithm == "AES" && key.encoded == null) { "Enrollment key unavailable" }
+        return key
+    }
 
     @RequiresApi(Build.VERSION_CODES.M)
     private object Api23 {

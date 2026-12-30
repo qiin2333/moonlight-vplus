@@ -146,6 +146,44 @@ class LanEnrollmentStoreRecoveryDeviceTest {
         assertTrue(runCatching { fixture.prepare() }.isFailure)
         assertFalse(fixture.store.containsAlias(fixture.alias))
         assertArrayEquals(saved, fixture.file.baseFile.readBytes())
+        // A UUID scan alone cannot establish ownership of an unreadable record.
+        LanEnrollmentStore.removeHost(fixture.context, fixture.hostUuid)
+        assertTrue(fixture.file.baseFile.exists())
+        assertTrue(fixture.removeKnown())
+        assertFalse(fixture.file.baseFile.exists())
+        assertTrue(fixture.removeKnown())
+        assertTrue(fixture.prepare().clientPublicKeyHex != pending.clientPublicKeyHex)
+    }
+
+    @Test
+    fun failedReadOfKnownParentKeepsTheHostForRetry() = withFixture { fixture ->
+        val identity = fixture.prepare()
+        val file = fixture.file.baseFile
+        val saved = file.readBytes()
+        assertTrue(file.delete())
+        assertTrue(file.mkdir())
+        try {
+            assertFalse(fixture.removeKnown { throw AssertionError("Host removed after I/O failure") })
+            assertTrue(fixture.store.containsAlias(fixture.alias))
+        } finally {
+            file.delete()
+            file.writeBytes(saved)
+        }
+        assertEquals(identity, fixture.prepare())
+        assertTrue(fixture.removeKnown())
+    }
+
+    @Test
+    fun damagedKnownRecordDoesNotPreventExplicitDeletion() = withFixture { fixture ->
+        fixture.prepare()
+        val file = fixture.file.baseFile
+        val damaged = file.readBytes()
+        damaged[damaged.lastIndex] = (damaged.last().toInt() xor 1).toByte()
+        file.writeBytes(damaged)
+        assertTrue(runCatching { fixture.prepare() }.isFailure)
+        assertTrue(fixture.removeKnown())
+        assertFalse(file.exists())
+        assertFalse(fixture.store.containsAlias(fixture.alias))
     }
 
     @Test

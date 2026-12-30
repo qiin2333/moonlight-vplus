@@ -830,11 +830,12 @@ class ComputerManagerService : Service() {
         if (!getLocalDatabaseReference()) return false
         try {
             synchronized(hostWrites) {
-                val saved = dbManager.getComputerByUUID(uuid) ?: return false
-                // Keep the host available for retry until its remote credentials are gone.
-                if (!removeRemoteCredentials(uuid, saved.serverCert ?: computer.serverCert) {
-                        dbManager.deleteComputer(saved)
-                    }) return false
+                val saved = dbManager.getComputerByUUID(uuid)
+                // Another window may already have removed the row. Still retire the stale card and binding.
+                val removed = removeRemoteCredentials(uuid, saved?.serverCert ?: computer.serverCert) {
+                    saved == null || dbManager.deleteComputer(saved)
+                }
+                if (!removed) return false
                 lastRemoval[uuid] = ++removalSerial
                 synchronized(pollingTuples) {
                     val tuple = pollingTuples.firstOrNull { it.computer.uuid == uuid }
