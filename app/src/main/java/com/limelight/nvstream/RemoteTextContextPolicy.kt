@@ -43,7 +43,9 @@ object RemoteTextContextPolicy {
             !context.hasFlag(RemoteTextContext.FLAG_EDITABLE)
     }
 
-    fun focusY(context: RemoteTextContext): Int? {
+    data class Focus(val x: Int, val y: Int)
+
+    fun focus(context: RemoteTextContext): Focus? {
         if (context.captureWidth <= 0 || context.captureHeight <= 0) return null
         val validCaret = context.hasFlag(RemoteTextContext.FLAG_CARET_RECT) &&
             isValidRect(context.caretLeft, context.caretTop, context.caretRight, context.caretBottom) &&
@@ -52,21 +54,45 @@ object RemoteTextContextPolicy {
             context.hasFlag(RemoteTextContext.FLAG_ELEMENT_RECT) &&
             context.caretLeft >= context.elementLeft && context.caretTop >= context.elementTop &&
             context.caretRight <= context.elementRight && context.caretBottom <= context.elementBottom
-        if (validCaret) return context.caretBottom
-        // Document bounds may cover the whole page; never pan to its bottom.
-        return context.anchorY.takeIf {
-            context.hasFlag(RemoteTextContext.FLAG_INPUT_MATCHED) &&
-                context.hasFlag(RemoteTextContext.FLAG_ANCHOR_POINT) &&
-                context.anchorX in 0 until context.captureWidth &&
-                it in 0 until context.captureHeight
+        if (validCaret) {
+            return Focus(context.caretLeft + (context.caretRight - context.caretLeft) / 2, context.caretBottom)
         }
+        // Document bounds may cover the whole page; never pan to its bottom.
+        if (context.hasFlag(RemoteTextContext.FLAG_INPUT_MATCHED) &&
+            context.hasFlag(RemoteTextContext.FLAG_ANCHOR_POINT) &&
+            context.anchorX in 0 until context.captureWidth &&
+            context.anchorY in 0 until context.captureHeight
+        ) {
+            return Focus(context.anchorX, context.anchorY)
+        }
+        return null
     }
+
+    fun focusY(context: RemoteTextContext): Int? = focus(context)?.y
 
     private fun isValidRect(left: Int, top: Int, right: Int, bottom: Int): Boolean =
         left < right && top < bottom
 
     fun viewportOffset(focusInWindow: Float, visibleBottom: Float, margin: Float): Float =
         minOf(0f, visibleBottom - margin - focusInWindow)
+
+    /** A floating dock only obstructs its own part of the stream. All coordinates are on screen. */
+    fun virtualKeyboardOffset(
+        focusX: Float, focusY: Float, windowTop: Float, margin: Float,
+        left: Int, top: Int, right: Int, bottom: Int,
+        imeOffset: Float = 0f,
+    ): Float {
+        // During handoff the IME can lift an otherwise unobstructed caret into the dock.
+        val adjustedY = focusY + imeOffset
+        if (right <= left || bottom <= top || focusX < left || focusX >= right ||
+            adjustedY >= bottom + margin || top <= windowTop + margin
+        ) {
+            return imeOffset
+        }
+        // Keep the caret on screen when the user drags the keyboard near the top.
+        val target = maxOf(windowTop + margin, top - margin)
+        return imeOffset + minOf(0f, target - adjustedY)
+    }
 
     fun imeVisibleBottom(rootTop: Float, rootHeight: Int, imeBottomInset: Int): Float? {
         if (rootHeight <= 0 || imeBottomInset <= 0) return null
