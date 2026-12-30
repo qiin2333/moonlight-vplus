@@ -97,6 +97,56 @@ class FramegenInterceptor {
         }
 
         @JvmStatic
+        fun configureBackend(backend: Int) {
+            if (!isAvailable()) return
+            try {
+                nativeSetBackend(if (backend == BACKEND_ZEROFG) BACKEND_ZEROFG else BACKEND_LSFG)
+            } catch (t: Throwable) {
+                Log.w(TAG, "failed to configure framegen backend", t)
+            }
+        }
+
+        const val BACKEND_LSFG = 0
+        const val BACKEND_ZEROFG = 1
+        const val MULTIPLIER_2X = 0
+        const val MULTIPLIER_3X = 1
+        const val MULTIPLIER_4X = 2
+        const val MULTIPLIER_ADAPTIVE = 3
+
+        @JvmStatic
+        fun configureMultiplierMode(mode: Int) {
+            if (!isAvailable()) return
+            try {
+                nativeSetMultiplierMode(mode.coerceIn(MULTIPLIER_2X, MULTIPLIER_ADAPTIVE))
+            } catch (t: Throwable) {
+                Log.w(TAG, "failed to configure framegen multiplier mode", t)
+            }
+        }
+
+        @JvmStatic
+        fun configureZeroPacer(enabled: Boolean) {
+            if (!isAvailable()) return
+            try {
+                nativeSetZeroPacerEnabled(enabled)
+            } catch (t: Throwable) {
+                Log.w(TAG, "failed to configure framegen ZeroPacer", t)
+            }
+        }
+
+        @JvmStatic
+        fun configureSwapchainPresentModes(sdrMode: Int, hdrMode: Int) {
+            if (!isAvailable()) return
+            try {
+                nativeSetSwapchainPresentModes(
+                    if (sdrMode == 1) 1 else 0,
+                    if (hdrMode == 1) 1 else 0
+                )
+            } catch (t: Throwable) {
+                Log.w(TAG, "failed to configure framegen swapchain present modes", t)
+            }
+        }
+
+        @JvmStatic
         fun configureLosslessDllPath(dllPath: String?) {
             if (!isAvailable() || dllPath.isNullOrBlank()) return
             try {
@@ -113,6 +163,16 @@ class FramegenInterceptor {
                 nativeSetHdrMode(mode.coerceIn(0, 2), fullRange)
             } catch (t: Throwable) {
                 Log.w(TAG, "failed to configure framegen HDR mode", t)
+            }
+        }
+
+        @JvmStatic
+        fun configureHdrMetadata(metadata: ByteArray?) {
+            if (!isAvailable()) return
+            try {
+                nativeSetHdrMetadata(metadata)
+            } catch (t: Throwable) {
+                Log.w(TAG, "failed to configure framegen HDR metadata", t)
             }
         }
 
@@ -137,7 +197,7 @@ class FramegenInterceptor {
             if (!isAvailable()) return
             try {
                 nativeSetTuningConfig(
-                    internalWidth.coerceIn(0, 1920),
+                    internalWidth.coerceIn(0, 3840),
                     if (presentMode == 1) 1 else 0,
                     slowLsfgThresholdMs.coerceIn(0, 100),
                     presentQueueMax.coerceIn(1, 12),
@@ -270,7 +330,8 @@ class FramegenInterceptor {
             height: Int,
             format: Int,
             timestampNs: Long,
-            observedInputFps: Float
+            observedInputFps: Float,
+            sourceIntervalNs: Long
         ): Long
 
         @JvmStatic
@@ -294,10 +355,25 @@ class FramegenInterceptor {
         private external fun nativeGetStats(): LongArray
 
         @JvmStatic
+        private external fun nativeSetBackend(backend: Int)
+
+        @JvmStatic
+        private external fun nativeSetMultiplierMode(mode: Int)
+
+        @JvmStatic
+        private external fun nativeSetZeroPacerEnabled(enabled: Boolean)
+
+        @JvmStatic
+        private external fun nativeSetSwapchainPresentModes(sdrMode: Int, hdrMode: Int)
+
+        @JvmStatic
         private external fun nativeSetLosslessDllPath(dllPath: String)
 
         @JvmStatic
         private external fun nativeSetHdrMode(mode: Int, fullRange: Boolean)
+
+        @JvmStatic
+        private external fun nativeSetHdrMetadata(metadata: ByteArray?)
 
         @JvmStatic
         private external fun nativeSetOutputFrameRate(fps: Int)

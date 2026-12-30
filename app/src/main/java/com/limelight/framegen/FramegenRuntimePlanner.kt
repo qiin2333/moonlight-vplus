@@ -7,6 +7,13 @@ import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.preferences.FramegenSettings
 
 data class FramegenRuntimeConfig(
+    val backend: String,
+    val backendCode: Int,
+    val multiplierMode: String,
+    val multiplierModeCode: Int,
+    val zeroPacerEnabled: Boolean,
+    val sdrPresentModeCode: Int,
+    val hdrPresentModeCode: Int,
     val losslessDllPath: String,
     val inputFps: Int,
     val presentationFps: Int,
@@ -22,15 +29,32 @@ data class FramegenRuntimeConfig(
 )
 
 object FramegenRuntimePlanner {
-    private const val MAX_DOUBLING_INPUT_FPS = 60
+    internal const val MAX_DOUBLING_INPUT_FPS = 60
 
     fun shouldUse(
         prefs: SharedPreferences,
         width: Int,
         height: Int,
-        inputFps: Int
+        inputFps: Int,
+        inputHdrEnabled: Boolean = false
+    ): Boolean = shouldUseForEvaluation(
+        prefs = prefs,
+        width = width,
+        height = height,
+        inputFps = inputFps,
+        inputHdrEnabled = inputHdrEnabled,
+        isReady = ready(prefs)
+    )
+
+    internal fun shouldUseForEvaluation(
+        prefs: SharedPreferences,
+        width: Int,
+        height: Int,
+        inputFps: Int,
+        inputHdrEnabled: Boolean = false,
+        isReady: Boolean
     ): Boolean {
-        if (!ready(prefs)) {
+        if (!isReady) {
             return false
         }
 
@@ -38,12 +62,46 @@ object FramegenRuntimePlanner {
             FramegenSettings.isCaptureResolutionSupported(width, height)
     }
 
-    fun presentationFps(prefs: SharedPreferences, inputFps: Int): Int =
-        if (regularEnabled(prefs, inputFps)) {
-            inputFps * 2
-        } else {
-            inputFps
+    fun presentationFps(
+        prefs: SharedPreferences,
+        inputFps: Int,
+        maxDisplayFps: Int = FramegenSettings.MAX_PRESENTATION_FPS
+    ): Int {
+        if (!regularEnabled(prefs, inputFps)) {
+            return inputFps
         }
+        return computePresentationFps(
+            inputFps = inputFps,
+            useZeroFg = FramegenSettings.isZeroFgBackend(prefs),
+            multiplierMode = FramegenSettings.multiplierMode(prefs),
+            maxDisplayFps = maxDisplayFps
+        )
+    }
+
+    internal fun computePresentationFps(
+        inputFps: Int,
+        useZeroFg: Boolean,
+        multiplierMode: String,
+        maxDisplayFps: Int = FramegenSettings.MAX_PRESENTATION_FPS
+    ): Int {
+        if (inputFps <= 0) {
+            return inputFps
+        }
+        if (!useZeroFg) {
+            return inputFps * 2
+        }
+        if (inputFps >= FramegenSettings.MAX_PRESENTATION_FPS) {
+            return inputFps
+        }
+        val cap = maxDisplayFps.coerceIn(inputFps, FramegenSettings.MAX_PRESENTATION_FPS)
+        val raw = when (multiplierMode) {
+            FramegenSettings.MULTIPLIER_3X -> inputFps * 3
+            FramegenSettings.MULTIPLIER_4X -> inputFps * 4
+            FramegenSettings.MULTIPLIER_ADAPTIVE -> minOf(maxOf(inputFps * 2, cap), inputFps * 4)
+            else -> inputFps * 2
+        }
+        return raw.coerceIn(inputFps, cap)
+    }
 
     fun configForStream(
         prefs: SharedPreferences,
@@ -52,9 +110,32 @@ object FramegenRuntimePlanner {
         inputFps: Int,
         inputHdrEnabled: Boolean,
         inputHdrMode: Int,
-        inputHdrFullRange: Boolean
+        inputHdrFullRange: Boolean,
+        maxDisplayFps: Int = FramegenSettings.MAX_PRESENTATION_FPS
+    ): FramegenRuntimeConfig? = buildConfigForStream(
+        prefs = prefs,
+        width = width,
+        height = height,
+        inputFps = inputFps,
+        inputHdrEnabled = inputHdrEnabled,
+        inputHdrMode = inputHdrMode,
+        inputHdrFullRange = inputHdrFullRange,
+        maxDisplayFps = maxDisplayFps,
+        isReady = ready(prefs)
+    )
+
+    internal fun buildConfigForStream(
+        prefs: SharedPreferences,
+        width: Int,
+        height: Int,
+        inputFps: Int,
+        inputHdrEnabled: Boolean,
+        inputHdrMode: Int,
+        inputHdrFullRange: Boolean,
+        maxDisplayFps: Int = FramegenSettings.MAX_PRESENTATION_FPS,
+        isReady: Boolean = ready(prefs)
     ): FramegenRuntimeConfig? {
-        if (!ready(prefs)) {
+        if (!isReady) {
             return null
         }
 
@@ -72,12 +153,40 @@ object FramegenRuntimePlanner {
             return null
         }
 
-        val dllPath = FramegenSettings.resolveLosslessDllPath(prefs) ?: return null
+        val useZeroFg = FramegenSettings.isZeroFgBackend(prefs)
+
+        val dllPath = if (useZeroFg) {
+            ""
+        } else {
+            FramegenSettings.resolveLosslessDllPath(prefs) ?: return null
+        }
+
+        val multiplierMode = FramegenSettings.multiplierMode(prefs)
+        val multiplierModeCode = FramegenSettings.multiplierModeCode(multiplierMode)
+        val zeroPacerEnabled = FramegenSettings.isZeroPacerEnabled(prefs)
+        val sdrPresentModeCode = FramegenSettings.sdrPresentModeCode(prefs)
+        val hdrPresentModeCode = FramegenSettings.hdrPresentModeCode(prefs)
 
         return FramegenRuntimeConfig(
+            backend = FramegenSettings.selectedBackend(prefs),
+            backendCode = FramegenSettings.backendCode(prefs),
+            multiplierMode = multiplierMode,
+            multiplierModeCode = multiplierModeCode,
+            zeroPacerEnabled = zeroPacerEnabled,
+            sdrPresentModeCode = sdrPresentModeCode,
+            hdrPresentModeCode = hdrPresentModeCode,
             losslessDllPath = dllPath,
             inputFps = inputFps,
-            presentationFps = presentationFps(prefs, inputFps),
+            presentationFps = if (regularEnabled) {
+                computePresentationFps(
+                    inputFps = inputFps,
+                    useZeroFg = useZeroFg,
+                    multiplierMode = FramegenSettings.multiplierMode(prefs),
+                    maxDisplayFps = maxDisplayFps
+                )
+            } else {
+                inputFps
+            },
             inputHdrEnabled = inputHdrEnabled,
             // Framegen carries static transfer characteristics only. HDR10+ therefore uses
             // the same PQ mode as HDR10 while dynamic metadata remains on the direct path.
@@ -95,9 +204,52 @@ object FramegenRuntimePlanner {
                 FramegenSettings.PREF_SLOW_THRESHOLD_MS,
                 FramegenSettings.DEFAULT_SLOW_THRESHOLD_MS
             ),
-            presentQueueMax = FramegenSettings.DEFAULT_PRESENT_QUEUE_MAX
+            presentQueueMax = FramegenSettings.resolveQueueMax(
+                FramegenSettings.DEFAULT_PRESENT_QUEUE_MAX,
+                multiplierMode,
+                useZeroFg
+            )
         )
     }
+
+    const val MODE_OFF = "off"
+
+    val MENU_MODES = listOf(
+        MODE_OFF,
+        FramegenSettings.MULTIPLIER_2X,
+        FramegenSettings.MULTIPLIER_3X,
+        FramegenSettings.MULTIPLIER_4X,
+        FramegenSettings.MULTIPLIER_ADAPTIVE
+    )
+
+    val LSFG_MENU_MODES = listOf(
+        MODE_OFF,
+        FramegenSettings.MULTIPLIER_2X
+    )
+
+    fun menuModesForBackend(useZeroFg: Boolean): List<String> =
+        if (useZeroFg) MENU_MODES else LSFG_MENU_MODES
+
+    internal fun activeMenuMode(
+        captureActive: Boolean,
+        multiplierMode: String,
+        useZeroFg: Boolean = true
+    ): String =
+        if (!captureActive) {
+            MODE_OFF
+        } else if (!useZeroFg) {
+            FramegenSettings.MULTIPLIER_2X
+        } else {
+            when (multiplierMode) {
+                FramegenSettings.MULTIPLIER_3X -> FramegenSettings.MULTIPLIER_3X
+                FramegenSettings.MULTIPLIER_4X -> FramegenSettings.MULTIPLIER_4X
+                FramegenSettings.MULTIPLIER_ADAPTIVE -> FramegenSettings.MULTIPLIER_ADAPTIVE
+                else -> FramegenSettings.MULTIPLIER_2X
+            }
+        }
+
+    internal fun menuModeIndex(activeMode: String, modes: List<String> = MENU_MODES): Int =
+        modes.indexOf(activeMode).takeIf { it >= 0 } ?: 0
 
     private fun ready(prefs: SharedPreferences): Boolean =
         FramegenInterceptor.isAvailable() && FramegenSettings.isReadyForUser(prefs)

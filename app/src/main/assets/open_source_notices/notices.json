@@ -223,5 +223,14 @@
     "url": "https://github.com/zeux/volk",
     "license": "MIT",
     "licenseFile": "volk-LICENSE.txt"
+  },
+  {
+    "id": "zerofg",
+    "name": "ZeroFG",
+    "version": "v1.3.0 (1e4b887c535d68d94051a9603026d04f60994e0b)",
+    "url": "https://github.com/ZeroFGLabs/ZeroFG",
+    "license": "Apache-2.0",
+    "licenseFile": "zerofg-LICENSE.txt",
+    "credit": "ZeroFG — frame generation for mobile GPUs. Copyright 2026 hy300leosquizz and the ZeroFG contributors. Used under Apache-2.0."
   }
 ]

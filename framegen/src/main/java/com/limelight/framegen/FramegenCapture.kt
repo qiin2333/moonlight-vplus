@@ -81,6 +81,8 @@ class FramegenCapture private constructor(
             var queuedWhileBusy = 0L
             var replacedWhileBusy = 0L
             var lastImageTimestampNs = 0L
+            var lastCallbackArrivalNs = 0L
+            var callbackIntervalEmaNs = 0.0
             var observedInputFps = 0f
             var processedByWorker = 0L
 
@@ -130,7 +132,8 @@ class FramegenCapture private constructor(
                                         current.height,
                                         current.format,
                                         current.timestampNs,
-                                        current.observedInputFps
+                                        current.observedInputFps,
+                                        current.sourceIntervalNs
                                     )
                                     val nativeElapsedMs =
                                         (SystemClock.elapsedRealtimeNanos() - nativeStartNs) / 1_000_000L
@@ -212,15 +215,32 @@ class FramegenCapture private constructor(
                     }
                     return@setOnImageAvailableListener
                 }
-                if (timestampNs > 0L && lastImageTimestampNs > 0L && timestampNs > lastImageTimestampNs) {
-                    val deltaNs = timestampNs - lastImageTimestampNs
-                    if (deltaNs in 1_000_000L..250_000_000L) {
-                        val instantFps = (1_000_000_000.0 / deltaNs).toFloat()
-                        observedInputFps = if (observedInputFps <= 0f) {
-                            instantFps
+                val enqueueNs = SystemClock.elapsedRealtimeNanos()
+                if (lastCallbackArrivalNs > 0L && enqueueNs > lastCallbackArrivalNs) {
+                    val arrivalDeltaNs = enqueueNs - lastCallbackArrivalNs
+                    if (arrivalDeltaNs in 4_000_000L..150_000_000L) {
+                        callbackIntervalEmaNs = if (callbackIntervalEmaNs <= 0.0) {
+                            arrivalDeltaNs.toDouble()
                         } else {
-                            (observedInputFps * 0.88f) + (instantFps * 0.12f)
+                            (callbackIntervalEmaNs * 0.85) + (arrivalDeltaNs.toDouble() * 0.15)
                         }
+                    }
+                }
+                lastCallbackArrivalNs = enqueueNs
+
+                var fpsSampleDeltaNs = 0L
+                if (timestampNs > 0L && lastImageTimestampNs > 0L && timestampNs > lastImageTimestampNs) {
+                    fpsSampleDeltaNs = timestampNs - lastImageTimestampNs
+                } else if (callbackIntervalEmaNs > 0.0) {
+                    // Fallback for decoders (e.g. Qualcomm AV1) that emit image.timestamp == 0.
+                    fpsSampleDeltaNs = callbackIntervalEmaNs.toLong()
+                }
+                if (fpsSampleDeltaNs in 1_000_000L..250_000_000L) {
+                    val instantFps = (1_000_000_000.0 / fpsSampleDeltaNs).toFloat()
+                    observedInputFps = if (observedInputFps <= 0f) {
+                        instantFps
+                    } else {
+                        (observedInputFps * 0.88f) + (instantFps * 0.12f)
                     }
                 }
                 if (timestampNs > 0L) {
@@ -234,7 +254,8 @@ class FramegenCapture private constructor(
                     format = frameFormat,
                     timestampNs = timestampNs,
                     observedInputFps = observedInputFps,
-                    enqueueNs = SystemClock.elapsedRealtimeNanos()
+                    enqueueNs = enqueueNs,
+                    sourceIntervalNs = callbackIntervalEmaNs.toLong()
                 )
 
                 while (!processing.compareAndSet(false, true)) {
@@ -291,6 +312,7 @@ class FramegenCapture private constructor(
             val timestampNs: Long,
             val observedInputFps: Float,
             val enqueueNs: Long,
+            val sourceIntervalNs: Long,
         )
     }
 }

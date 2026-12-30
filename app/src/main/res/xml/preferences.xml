@@ -273,6 +273,25 @@
         android:key="category_framegen_settings"
         android:order="4"
         android:layout="@layout/preference_category_material">
+        <ListPreference
+            android:key="list_framegen_backend"
+            android:title="@string/title_framegen_backend"
+            android:summary="@string/summary_framegen_backend"
+            android:entries="@array/framegen_backend_names"
+            android:entryValues="@array/framegen_backend_values"
+            android:defaultValue="zerofg" />
+        <ListPreference
+            android:key="list_framegen_multiplier_mode"
+            android:title="@string/title_framegen_multiplier_mode"
+            android:summary="@string/summary_framegen_multiplier_mode"
+            android:entries="@array/framegen_multiplier_mode_names"
+            android:entryValues="@array/framegen_multiplier_mode_values"
+            android:defaultValue="2x" />
+        <CheckBoxPreference
+            android:key="checkbox_framegen_zeropacer_enabled"
+            android:title="@string/title_framegen_zeropacer_enabled"
+            android:summary="@string/summary_framegen_zeropacer_enabled"
+            android:defaultValue="true" />
         <Preference
             android:key="pref_framegen_pick_lossless_dll"
             android:title="@string/title_framegen_pick_lossless_dll"
@@ -292,8 +311,7 @@
             android:title="@string/title_framegen_quality_preset"
             android:summary="@string/summary_framegen_quality_preset"
             android:entries="@array/framegen_quality_preset_names"
-            android:entryValues="@array/framegen_quality_preset_values"
-            android:defaultValue="performance" />
+            android:entryValues="@array/framegen_quality_preset_values" />
         <PreferenceScreen
             android:key="settings_frame_generation"
             android:title="@string/settings_page_frame_generation_title"
@@ -331,6 +349,20 @@
                 android:title="@string/title_framegen_present_real_first"
                 android:summary="@string/summary_framegen_present_real_first"
                 android:defaultValue="false" />
+            <ListPreference
+                android:key="list_framegen_sdr_present_mode"
+                android:title="@string/title_framegen_sdr_present_mode"
+                android:summary="@string/summary_framegen_sdr_present_mode"
+                android:entries="@array/framegen_swapchain_present_mode_names"
+                android:entryValues="@array/framegen_swapchain_present_mode_values"
+                android:defaultValue="mailbox" />
+            <ListPreference
+                android:key="list_framegen_hdr_present_mode"
+                android:title="@string/title_framegen_hdr_present_mode"
+                android:summary="@string/summary_framegen_hdr_present_mode"
+                android:entries="@array/framegen_swapchain_present_mode_names"
+                android:entryValues="@array/framegen_swapchain_present_mode_values"
+                android:defaultValue="mailbox" />
         </PreferenceScreen>
         <Preference
             android:key="pref_framegen_selftest"
