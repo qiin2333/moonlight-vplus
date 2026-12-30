@@ -3844,25 +3844,37 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             val genAtAttempt = framegenSurfaceGeneration.get()
             val captureAtAttempt = framegenCapture
             val switchedBack = decoderRenderer?.switchToDirectOutputSurfaceLive(
-                onLateComplete = { succeeded ->
-                    runOnUiThread {
-                        if (!succeeded || isFinishing || destroying) {
-                            LimeLog.warning(
-                                "Framegen live disable late completion ignored " +
-                                    "(succeeded=$succeeded, finishing=$isFinishing, destroying=$destroying)"
-                            )
-                            return@runOnUiThread
+                onLateComplete = { succeeded, releaseInFlight ->
+                    try {
+                        runOnUiThread {
+                            try {
+                                if (!succeeded || isFinishing || destroying) {
+                                    LimeLog.warning(
+                                        "Framegen live disable late completion ignored " +
+                                            "(succeeded=$succeeded, finishing=$isFinishing, destroying=$destroying)"
+                                    )
+                                    return@runOnUiThread
+                                }
+                                if (framegenSurfaceGeneration.get() != genAtAttempt ||
+                                    framegenCapture !== captureAtAttempt
+                                ) {
+                                    LimeLog.warning(
+                                        "Framegen live disable late completion stale; skipping teardown " +
+                                            "(gen=${framegenSurfaceGeneration.get()} expected=$genAtAttempt)"
+                                    )
+                                    return@runOnUiThread
+                                }
+                                completeLiveDisableTeardown(prefs, lateCompletion = true)
+                            } finally {
+                                releaseInFlight()
+                            }
                         }
-                        if (framegenSurfaceGeneration.get() != genAtAttempt ||
-                            framegenCapture !== captureAtAttempt
-                        ) {
-                            LimeLog.warning(
-                                "Framegen live disable late completion stale; skipping teardown " +
-                                    "(gen=${framegenSurfaceGeneration.get()} expected=$genAtAttempt)"
-                            )
-                            return@runOnUiThread
-                        }
-                        completeLiveDisableTeardown(prefs, lateCompletion = true)
+                    } catch (t: Throwable) {
+                        LimeLog.warning(
+                            "Framegen live disable late completion dispatch failed: " +
+                                "${t.javaClass.simpleName}: ${t.message}"
+                        )
+                        releaseInFlight()
                     }
                 }
             ) ?: true

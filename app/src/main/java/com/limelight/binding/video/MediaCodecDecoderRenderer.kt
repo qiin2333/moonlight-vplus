@@ -612,8 +612,12 @@ class MediaCodecDecoderRenderer(
      * If the switch runnable has already started running and outlives the wait window
      * (or the caller is interrupted while it is running), this returns `false` and
      * delegates the final outcome to [onLateComplete] exactly once via [LiveDisableHandoff].
+     * The callback receives an idempotent `releaseInFlight` action that keeps
+     * [isLiveDisableInFlight] true until late teardown finishes (or fails to dispatch).
      */
-    fun switchToDirectOutputSurfaceLive(onLateComplete: ((Boolean) -> Unit)? = null): Boolean {
+    fun switchToDirectOutputSurfaceLive(
+        onLateComplete: ((succeeded: Boolean, releaseInFlight: () -> Unit) -> Unit)? = null
+    ): Boolean {
         if (!liveDisableInFlight.compareAndSet(false, true)) {
             LimeLog.warning("Framegen live disable already in flight; ignoring overlapping request")
             return false
@@ -694,10 +698,26 @@ class MediaCodecDecoderRenderer(
                 LimeLog.warning("Framegen live disable failed: ${t.javaClass.simpleName}: ${t.message}")
             } finally {
                 val shouldNotifyLate = handoff.finishRunnable(result)
-                liveDisableInFlight.set(false)
+                val shouldDelegateClear = shouldNotifyLate && onLateComplete != null
+                if (!shouldDelegateClear) {
+                    liveDisableInFlight.set(false)
+                }
                 latch.countDown()
-                if (shouldNotifyLate) {
-                    onLateComplete?.invoke(result)
+                if (shouldDelegateClear) {
+                    val released = AtomicBoolean(false)
+                    val releaseInFlight = {
+                        if (released.compareAndSet(false, true)) {
+                            liveDisableInFlight.set(false)
+                        }
+                    }
+                    try {
+                        onLateComplete.invoke(result, releaseInFlight)
+                    } catch (t: Throwable) {
+                        LimeLog.warning(
+                            "Framegen live disable late callback threw: ${t.javaClass.simpleName}: ${t.message}"
+                        )
+                        releaseInFlight()
+                    }
                 }
             }
         }
