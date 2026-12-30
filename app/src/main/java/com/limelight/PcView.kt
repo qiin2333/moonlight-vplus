@@ -39,6 +39,7 @@ import com.limelight.networkquality.StreamNetworkQualityStore
 import com.limelight.networkquality.StreamNetworkRecommendation
 import com.limelight.networkquality.StreamNetworkTestResult
 import com.limelight.networkquality.supportsNetworkQualityProbe
+import com.limelight.networkquality.canRunNetworkQualityProbe
 import com.limelight.computers.HostRouteLauncher
 import com.limelight.computers.currentReachableRoutes
 import com.limelight.grid.PcGridAdapter
@@ -3335,7 +3336,8 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             opensSubmenu = true
         ))
 
-        if (paired && details.state == ComputerDetails.State.ONLINE && details.supportsNetworkQualityProbe()) {
+        val directReady = directOnline || details.activeAddress?.let { it == LanDirectRuntime.activeAddress(details) } == true
+        if (details.canRunNetworkQualityProbe(directReady)) {
             val endpointIdentity = (details.preferredRoute?.asTuple() ?: details.activeAddress)?.let { "${it.address}:${it.port}" }
             val cached = StreamNetworkQualityStore.load(this@PcView, details.uuid, endpointIdentity)
                 ?.takeIf { it.isFresh() }
@@ -3467,7 +3469,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 true
             }
             NETWORK_QUALITY_ID -> {
-                withHostRoute(details, onReady = ::runNetworkQualityTest)
+                openHost(details, DirectHostAction.NETWORK_QUALITY)
                 true
             }
             IPERF3_TEST_ID -> {
@@ -3587,7 +3589,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                         },
                         onContinue = {
                             if (recommendation != null && applyNetworkRecommendation(recommendation)) {
-                                quickStartOnRoute(computer)
+                                openHost(computer, DirectHostAction.QUICK_START)
                             }
                         }
                     )
@@ -3621,8 +3623,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 else -> getString(R.string.network_quality_test_failed_detail)
             }
         }
-        return error.message?.takeIf { it.isNotBlank() }
-            ?: getString(R.string.network_quality_test_failed_detail)
+        return getString(R.string.network_quality_test_failed_detail)
     }
 
     private fun recommendedPreferences(
@@ -3992,6 +3993,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 else openAppList(target, newlyPaired = false, showHiddenGames = showHiddenGames, verifiedLan = verifiedLan)
             }
             DirectHostAction.RESUME -> handleResume(target, verifiedLan)
+            DirectHostAction.NETWORK_QUALITY -> runNetworkQualityTest(target)
             DirectHostAction.QUICK_START, DirectHostAction.SECONDARY_SCREEN ->
                 quickStartOnRoute(target, secondaryScreen = action == DirectHostAction.SECONDARY_SCREEN,
                     verifiedLan = verifiedLan)
@@ -4085,7 +4087,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     }
 
     private enum class DirectHostAction(val opensAppList: Boolean = false) {
-        APP_LIST(true), FULL_APP_LIST(true), QUICK_START, RESUME, SECONDARY_SCREEN
+        APP_LIST(true), FULL_APP_LIST(true), QUICK_START, RESUME, SECONDARY_SCREEN, NETWORK_QUALITY
     }
 
     private fun retryDirectProbe(uuid: String) {
@@ -4244,6 +4246,10 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                         feedbackConsumed = true
                         binder.getComputerSnapshot(uuid)?.let(::updateComputer)
                         when (action) {
+                            DirectHostAction.NETWORK_QUALITY -> {
+                                directPreflight.retainOpened(result.details)
+                                runNetworkQualityTest(result.details)
+                            }
                             DirectHostAction.APP_LIST, DirectHostAction.FULL_APP_LIST -> {
                                 remoteConnectJob = null
                                 openAppList(result.details, newlyPaired = false,

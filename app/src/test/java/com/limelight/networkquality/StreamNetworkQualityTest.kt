@@ -1,11 +1,40 @@
 package com.limelight.networkquality
 
+import com.limelight.nvstream.http.ComputerDetails
+import com.limelight.nvstream.http.NvHTTP
+import com.limelight.nvstream.http.PairingManager.PairState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StreamNetworkQualityTest {
+    @Test
+    fun verifiedRemoteDoesNotRequireAPollOrCachedVersion() {
+        val host = ComputerDetails().apply { state = ComputerDetails.State.OFFLINE }
+        assertTrue(host.canRunNetworkQualityProbe(directReady = true))
+        assertFalse(host.canRunNetworkQualityProbe(directReady = false))
+        host.state = ComputerDetails.State.ONLINE
+        host.sunshineVersion = "test-杂鱼"
+        host.pairState = PairState.NOT_PAIRED
+        assertFalse(host.canRunNetworkQualityProbe(false))
+        host.pairState = PairState.PAIRED
+        assertTrue(host.canRunNetworkQualityProbe(false))
+        host.nvidiaServer = true
+        assertFalse(host.canRunNetworkQualityProbe(false))
+    }
+
+    @Test
+    fun probeScalesToOneSecondAndRespectsRequestAndSessionLimits() {
+        val initial = 128L * 1024
+        val limit = 4L * 1024 * 1024
+        val caps = NvHTTP.NetworkProbeCapabilities("/api/network/probe", 65536, limit)
+        assertEquals(initial * 5, caps.followUpBytes(initial, 200_000_000L))
+        assertEquals(0L, caps.followUpBytes(initial, 1_000_000_000L))
+        assertEquals(limit - initial, caps.copy(maxBytes = limit * 2).followUpBytes(initial, 1L))
+        assertEquals(0L, caps.copy(maxBytes = initial + 1).followUpBytes(initial, 1L))
+    }
+
     @Test
     fun recommendationUsesNativeDisplayShapeAndRefreshRate() {
         val result = StreamNetworkTestResult(
