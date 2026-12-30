@@ -3769,14 +3769,16 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 return@displayDeletePcConfirmationDialog
             }
             uiScope.launch {
-                withContext(NonCancellable + Dispatchers.IO) {
-                    binder.removeComputer(details)
+                val deleted = withContext(NonCancellable + Dispatchers.IO) {
+                    if (!binder.removeComputer(details)) return@withContext false
                     HostUnlockCredentialStore.remove(applicationContext, uuid)
                     getSharedPreferences(AppView.HIDDEN_APPS_PREF_FILENAME, MODE_PRIVATE).edit { remove(uuid) }
                     DiskAssetLoader(applicationContext).deleteAssetsForComputer(uuid)
                     shortcutHelper.disableComputerShortcut(details, getString(R.string.scut_deleted_pc))
+                    true
                 }
-                if (!isFinishing && !isDestroyed) removeComputerFromGrid(details)
+                if (isFinishing || isDestroyed) return@launch
+                if (deleted) removeComputerFromGrid(details) else showToast(getString(R.string.delete_pc_failed))
             }
         }, null)
     }

@@ -6,6 +6,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import androidx.annotation.RequiresApi
 import androidx.core.util.AtomicFile
+import com.limelight.LimeLog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
@@ -82,44 +83,71 @@ internal object LanEnrollmentStore {
                expected: ExistingLanEnrollment): Boolean = synchronized(lock) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return@synchronized false
         val key = binding(hostUuid, hostCert, clientCert)
-        val current = withParent(context, key.storageId) { json, id, _ -> ExistingLanEnrollment(id, record(json)) }
+        val current = withParent(context, hostUuid, key.storageId) { json, id, _ -> ExistingLanEnrollment(id, record(json)) }
         if (current != expected) return@synchronized false
         deleteRecord(directory(context), current.identity)
         true
     }
 
     /** Explicit host deletion also covers old bindings whose pairing certificate was cleared. */
-    fun removeHost(context: Context, hostUuid: String): Boolean = synchronized(lock) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return@synchronized true
+    fun removeHost(context: Context, hostUuid: String, hostCert: X509Certificate? = null,
+                   clientCert: X509Certificate? = null, deleteHost: () -> Boolean = { true }): Boolean = synchronized(lock) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return@synchronized deleteHost()
         val dir = directory(context)
         val names = dir.list() ?: return@synchronized false
-        val parent = Regex("([0-9a-f]{64})[.]bin(?:[.]bak)?")
+        val known = if (hostCert != null && clientCert != null) binding(hostUuid, hostCert, clientCert).storageId else null
+        val suffix = deletionSuffix(hostUuid)
+        val parent = Regex("([0-9a-f]{64})(?:[.]bin(?:[.]bak)?|" + Regex.escape(suffix) + ")")
+        val ids = names.mapNotNullTo(mutableSetOf()) { parent.matchEntire(it)?.groupValues?.get(1) }
+        // A crash before the first commit can leave only an alias or a .new file.
+        if (known != null) ids.add(known)
         var complete = true
-        for (storageId in names.mapNotNull { parent.matchEntire(it)?.groupValues?.get(1) }.distinct()) {
+        for (storageId in ids) {
+            var matches = storageId == known || storageId + suffix in names
             try {
                 // Authenticate the parent without opening the possibly damaged v1 key file.
-                val id = withParent(context, storageId) { _, identity, _ -> identity } ?: continue
-                if (id.hostUuid == hostUuid) deleteRecord(dir, id)
+                val id = withParent(context, hostUuid, storageId) { _, identity, _ -> identity }
+                if (id != null && id.hostUuid == hostUuid) {
+                    matches = true
+                    deleteRecord(dir, id)
+                } else if (id == null && storageId == known &&
+                    (File(dir, "$storageId.bin.new").exists() || keyStore().containsAlias(ALIAS_PREFIX + storageId))) {
+                    deleteParent(dir, hostUuid, storageId)
+                }
             } catch (_: Exception) {
-                // Never guess ownership of an unreadable record or skip other matching records.
-                complete = false
+                // An unreadable record of unknown ownership must not block deleting other hosts.
+                if (matches) complete = false else LimeLog.warning("Could not identify a saved remote credential")
             }
         }
-        complete
+        // Exclude prepare() until the database row is gone. On failure keep the host for retry.
+        complete && deleteHost()
     }
 
     private fun deleteRecord(dir: File, id: LanEnrollmentIdentity) {
-        val store = keyStore()
         // The parent holds the only authenticated v1 key ID. Keep it readable until cleanup succeeds.
-        id.legacyKeyRecordId?.let { EnrollmentKeyStoreV1.remove(File(dir, "keys"), it, store) }
-        val alias = ALIAS_PREFIX + id.storageId
+        id.legacyKeyRecordId?.let { EnrollmentKeyStoreV1.remove(File(dir, "keys"), it, keyStore()) }
+        deleteParent(dir, id.hostUuid, id.storageId)
+    }
+
+    private fun deletionSuffix(hostUuid: String): String {
+        val hash = MessageDigest.getInstance("SHA-256").digest(hostUuid.toByteArray(Charsets.UTF_8))
+        return "." + LanEnrollmentProof.encodeHex(hash) + ".delete"
+    }
+
+    private fun deleteParent(dir: File, hostUuid: String, storageId: String) {
+        // This empty marker survives a failed unlink. No key or plaintext host ID is stored.
+        val marker = File(dir, storageId + deletionSuffix(hostUuid))
+        check(marker.createNewFile() || marker.isFile)
+        val store = keyStore()
+        val alias = ALIAS_PREFIX + storageId
         if (store.containsAlias(alias)) store.deleteEntry(alias)
         check(!store.containsAlias(alias))
-        val file = AtomicFile(File(dir, id.storageId + ".bin"))
+        val file = AtomicFile(File(dir, "$storageId.bin"))
         file.delete()
         check(!file.baseFile.exists() && !File(file.baseFile.path + ".bak").exists() && !File(file.baseFile.path + ".new").exists())
+        check(marker.delete())
         val revisions = _activeRevisions.value
-        _activeRevisions.value = revisions + (id.hostUuid to ((revisions[id.hostUuid] ?: 0L) + 1))
+        _activeRevisions.value = revisions + (hostUuid to ((revisions[hostUuid] ?: 0L) + 1))
     }
 
     /** A pending record holds the local identity for an incomplete enrollment. */
@@ -146,8 +174,7 @@ internal object LanEnrollmentStore {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
             throw IllegalStateException("Secure enrollment requires Android 6 or later")
         }
-        // Deletion removes the database row before taking this lock. Either we see it gone,
-        // or removeHost runs after this write and finds the pending record.
+        // removeHost holds this same lock through deletion of the database row.
         checkPairing()
         val binding = binding(hostUuid, trustedServerCert, clientCert)
         val existing = readStored(context, binding)
@@ -313,7 +340,7 @@ internal object LanEnrollmentStore {
         withStored(context, binding) { json, _ -> json }
 
     private inline fun <T> withStored(context: Context, binding: Binding, action: (JSONObject, ByteArray) -> T): T? =
-        withParent(context, binding.storageId) { json, actual, plain ->
+        withParent(context, binding.hostUuid, binding.storageId) { json, actual, plain ->
             require(binding(actual) == binding) { "Enrollment identity mismatch" }
             val publicKey = LanEnrollmentProof.decodeHex(actual.clientPublicKeyHex)
             val keyRecordId = actual.legacyKeyRecordId
@@ -331,9 +358,14 @@ internal object LanEnrollmentStore {
             } finally { privateKey.fill(0) }
         }
 
-    private inline fun <T> withParent(context: Context, storageId: String,
+    private inline fun <T> withParent(context: Context, hostUuid: String, storageId: String,
                                      action: (JSONObject, LanEnrollmentIdentity, ByteArray) -> T): T? {
-        val file = AtomicFile(File(directory(context), storageId + ".bin"))
+        val dir = directory(context)
+        if (File(dir, storageId + deletionSuffix(hostUuid)).isFile) {
+            deleteParent(dir, hostUuid, storageId)
+            return null
+        }
+        val file = AtomicFile(File(dir, "$storageId.bin"))
         val input = try {
             file.openRead()
         } catch (e: FileNotFoundException) {

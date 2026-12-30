@@ -89,11 +89,12 @@ class ComputerDatabaseManager(c: Context) {
         dbHelper.close()
     }
 
-    fun deleteComputer(details: ComputerDetails) {
+    fun deleteComputer(details: ComputerDetails): Boolean {
         val deleted = computerDb.delete(COMPUTER_TABLE_NAME, "$COMPUTER_UUID_COLUMN_NAME=?", arrayOf(details.uuid))
         if (deleted > 0) {
             ConfigurationSyncManager.recordPairingStateChanged(context)
         }
+        return deleted > 0
     }
 
     // Network and pairing updates may originate from a stale snapshot. Read settings inside

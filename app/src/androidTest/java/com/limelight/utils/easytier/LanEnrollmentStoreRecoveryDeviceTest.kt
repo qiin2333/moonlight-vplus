@@ -77,6 +77,48 @@ class LanEnrollmentStoreRecoveryDeviceTest {
     }
 
     @Test
+    fun deletingKnownBindingCleansInterruptedCreationWithoutTouchingAnotherHost() = withFixture { first ->
+        withFixture { other ->
+            first.file.startWrite().use { it.write(1) }
+            assertTrue(first.removeKnown())
+            assertFalse(first.store.containsAlias(first.alias))
+            assertFalse(File(first.file.baseFile.path + ".new").exists())
+            assertTrue(other.store.containsAlias(other.alias))
+            assertTrue(other.removeKnown())
+            assertFalse(other.store.containsAlias(other.alias))
+        }
+    }
+
+    @Test
+    fun failedParentCleanupKeepsHostAndRetryDoesNotNeedTheRemovedKey() = withFixture { fixture ->
+        val original = fixture.prepare()
+        val file = fixture.file.baseFile
+        val encrypted = file.readBytes()
+        val unfinished = File(file.path + ".new")
+        val blocker = File(unfinished, "blocked")
+        var deleted = false
+        try {
+            assertTrue(unfinished.mkdir())
+            assertTrue(blocker.createNewFile())
+            assertFalse(fixture.removeKnown { deleted = true; true })
+            assertFalse(deleted)
+            assertFalse(fixture.store.containsAlias(fixture.alias))
+        } finally {
+            blocker.delete()
+            unfinished.delete()
+        }
+        // Simulate a remaining encrypted parent after its wrapping key was deleted.
+        file.writeBytes(encrypted)
+        assertNull(LanEnrollmentStore.existing(fixture.context, fixture.hostUuid, fixture.cert, fixture.cert))
+        assertFalse(file.exists())
+        val replacement = fixture.prepare()
+        assertTrue(original.clientPublicKeyHex != replacement.clientPublicKeyHex)
+        assertEquals(replacement, fixture.prepare())
+        assertTrue(fixture.removeKnown { deleted = true; true })
+        assertTrue(deleted)
+    }
+
+    @Test
     fun interruptedFirstCommitCanReuseExistingAlias() = withFixture { fixture ->
         val (iv, encrypted) = seal(fixture.key, byteArrayOf(82))
         fixture.file.startWrite().use { it.write(byteArrayOf(1, 2, 3)) }
@@ -147,7 +189,9 @@ class LanEnrollmentStoreRecoveryDeviceTest {
                 val blocker = File(keyFile, "blocked")
                 try {
                     assertTrue(blocker.createNewFile())
-                    assertFalse(LanEnrollmentStore.removeHost(fixture.context, fixture.hostUuid))
+                    assertFalse(LanEnrollmentStore.removeHost(fixture.context, fixture.hostUuid) {
+                        throw AssertionError("Must retain the host while its legacy key needs cleanup")
+                    })
                     assertTrue(fixture.file.baseFile.exists())
                     assertTrue(fixture.store.containsAlias(fixture.alias))
                 } finally {
@@ -181,6 +225,9 @@ class LanEnrollmentStoreRecoveryDeviceTest {
             baseFile.delete()
             File(baseFile.path + ".new").delete()
             File(baseFile.path + ".bak").delete()
+            baseFile.parentFile?.listFiles()?.filter {
+                it.name.startsWith(fixture.storageId + ".") && it.name.endsWith(".delete")
+            }?.forEach { it.delete() }
             if (fixture.store.containsAlias(fixture.alias)) fixture.store.deleteEntry(fixture.alias)
         }
     }
@@ -212,6 +259,9 @@ class LanEnrollmentStoreRecoveryDeviceTest {
         val key: SecretKey get() = store.getKey(alias, null) as SecretKey
 
         fun prepare() = LanEnrollmentStore.prepare(context, hostUuid, cert, cert) { }
+
+        fun removeKnown(deleteHost: () -> Boolean = { true }) =
+            LanEnrollmentStore.removeHost(context, hostUuid, cert, cert, deleteHost)
 
         fun config(discoveryPeers: List<String> = listOf("udp://discovery.example.invalid:11010")) =
             EasyTierDeviceKey.generate().use { host ->

@@ -149,7 +149,8 @@ class HostRouteDatabaseTest {
             assertEquals(3, routes.size)
             assertTrue(reader.setPreferredRoute("pc", null))
             assertNull(reader.getComputerByUUID("pc")!!.preferredRoute)
-            reader.deleteComputer(restored)
+            assertTrue(reader.deleteComputer(restored))
+            assertFalse(reader.deleteComputer(restored))
             assertFalse(reader.updateComputer(restored, allowInsert = false))
             assertTrue(reader.recordObservedRoutes("pc", listOf(RoutePortChange(alias, 48110, 41000))).isEmpty())
         }

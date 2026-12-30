@@ -208,7 +208,7 @@ class ComputerManagerService : Service() {
                     // Keep the host pin for re-pairing, but discard the previous remote grant.
                     if (PairStateTrust.lostPairing(live, updated)) {
                         LanDirectRuntime.retire(uuid, null, serviceScope)
-                        removeRemoteCredentials(uuid)
+                        removeRemoteCredentials(uuid, live.serverCert)
                     }
                     synchronized(pollingTuples) {
                         details.update(updated)
@@ -354,9 +354,8 @@ class ComputerManagerService : Service() {
             return this@ComputerManagerService.addComputerBlocking(fakeDetails)
         }
 
-        fun removeComputer(computer: ComputerDetails) {
+        fun removeComputer(computer: ComputerDetails): Boolean =
             this@ComputerManagerService.removeComputer(computer)
-        }
 
         fun updateComputer(computer: ComputerDetails) {
             this@ComputerManagerService.updateComputer(computer)
@@ -826,13 +825,17 @@ class ComputerManagerService : Service() {
         return true
     }
 
-    fun removeComputer(computer: ComputerDetails) {
-        val uuid = computer.uuid ?: return
-        if (!getLocalDatabaseReference()) return
+    fun removeComputer(computer: ComputerDetails): Boolean {
+        val uuid = computer.uuid ?: return false
+        if (!getLocalDatabaseReference()) return false
         try {
             synchronized(hostWrites) {
+                val saved = dbManager.getComputerByUUID(uuid) ?: return false
+                // Keep the host available for retry until its remote credentials are gone.
+                if (!removeRemoteCredentials(uuid, saved.serverCert ?: computer.serverCert) {
+                        dbManager.deleteComputer(saved)
+                    }) return false
                 lastRemoval[uuid] = ++removalSerial
-                dbManager.deleteComputer(computer)
                 synchronized(pollingTuples) {
                     val tuple = pollingTuples.firstOrNull { it.computer.uuid == uuid }
                     LanDirectRuntime.retire(uuid, null, serviceScope)
@@ -841,22 +844,27 @@ class ComputerManagerService : Service() {
                     recentPollResults.keys.removeAll { it.uuid == uuid }
                     endpointProbes.invalidate { it.uuid == uuid }
                 }
-                removeRemoteCredentials(uuid)
+                return true
             }
+        } catch (_: SQLiteException) {
+            LimeLog.warning("Could not delete saved host")
+            return false
         } finally {
             releaseLocalDatabaseReference()
         }
     }
 
     // Called with hostWrites held, outside pollingTuples, before another pairing can commit.
-    private fun removeRemoteCredentials(uuid: String) {
-        try {
-            if (!LanEnrollmentStore.removeHost(applicationContext, uuid)) {
-                LimeLog.warning("Could not verify cleanup of all saved remote credentials")
-            }
+    private fun removeRemoteCredentials(uuid: String, hostCert: X509Certificate?,
+                                        deleteHost: () -> Boolean = { true }): Boolean {
+        val removed = try {
+            val clientCert = hostCert?.let { PlatformBinding.getCryptoProvider(this).getClientCertificate() }
+            LanEnrollmentStore.removeHost(applicationContext, uuid, hostCert, clientCert, deleteHost)
         } catch (_: Exception) {
-            LimeLog.warning("Could not remove saved remote credentials")
+            false
         }
+        if (!removed) LimeLog.warning("Could not complete remote credential or host removal")
+        return removed
     }
 
     fun updateComputer(computer: ComputerDetails) {
@@ -965,7 +973,7 @@ class ComputerManagerService : Service() {
                         releaseLocalDatabaseReference()
                     }
                 }
-                removeRemoteCredentials(uuid)
+                removeRemoteCredentials(uuid, inspection.host.serverCert)
                 emitComputerUpdate(canonical)
                 return true
             }
