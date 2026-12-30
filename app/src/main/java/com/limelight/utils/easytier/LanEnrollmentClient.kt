@@ -79,15 +79,18 @@ internal object LanEnrollmentClient {
         }
         require(httpsPort in 1..65535) { "Invalid paired HTTPS port" }
         val pinned = MessageDigest.getInstance("SHA-256").digest(pairedCertificate.encoded)
-        val database = ComputerDatabaseManager(context.applicationContext)
-        try {
-            val saved = database.getComputerByUUID(hostUuid)?.serverCert
-            check(saved != null && MessageDigest.isEqual(pinned, MessageDigest.getInstance("SHA-256").digest(saved.encoded))) {
-                "Paired host certificate is not durably stored"
+        fun checkPairing() {
+            val database = ComputerDatabaseManager(context.applicationContext)
+            try {
+                val saved = database.getComputerByUUID(hostUuid)?.serverCert
+                check(saved != null && MessageDigest.isEqual(pinned, MessageDigest.getInstance("SHA-256").digest(saved.encoded))) {
+                    "Paired host certificate changed or was removed"
+                }
+            } finally {
+                database.close()
             }
-        } finally {
-            database.close()
         }
+        checkPairing()
         val clientCert = crypto.getClientCertificate()
         val existing = LanEnrollmentStore.existing(context, hostUuid, pairedCertificate, clientCert)
         // Recheck under enrollmentLock before sending any LAN request.
@@ -120,7 +123,7 @@ internal object LanEnrollmentClient {
                 }
             } ?: return false
             requireRoute()
-            val identity = existing?.identity ?: LanEnrollmentStore.prepare(context, hostUuid, pairedCertificate, clientCert)
+            val identity = existing?.identity ?: LanEnrollmentStore.prepare(context, hostUuid, pairedCertificate, clientCert, ::checkPairing)
             val proof = LanEnrollmentStore.withIdentityPrivateKey(context, identity) { privateKey ->
                 LanEnrollmentProof.create(challenge.challenge, challenge.hostEphemeralPublicKey, privateKey,
                     LanEnrollmentProof.decodeHex(identity.clientPublicKeyHex))
@@ -146,16 +149,8 @@ internal object LanEnrollmentClient {
             else requireNotNull(invitation).verifyGrant(configuration)
             // Pairing and both certificates must still be the same after the
             // exchange. Re-read the persisted server identity before committing.
-            val currentDatabase = ComputerDatabaseManager(context.applicationContext)
-            try {
-                val saved = currentDatabase.getComputerByUUID(hostUuid)?.serverCert
-                check(saved != null && MessageDigest.isEqual(pinned, MessageDigest.getInstance("SHA-256").digest(saved.encoded))) {
-                    "Paired host certificate changed"
-                }
-                check(MessageDigest.isEqual(clientCert.encoded, crypto.getClientCertificate().encoded)) { "Client certificate changed" }
-            } finally {
-                currentDatabase.close()
-            }
+            checkPairing()
+            check(MessageDigest.isEqual(clientCert.encoded, crypto.getClientCertificate().encoded)) { "Client certificate changed" }
             LanEnrollmentStore.activate(context, identity, configuration, existing)
             return true
         } finally {

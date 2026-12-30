@@ -826,23 +826,21 @@ class ComputerManagerService : Service() {
         try {
             synchronized(hostWrites) {
                 lastRemoval[uuid] = ++removalSerial
-                val certificate = dbManager.getComputerByUUID(uuid)?.serverCert ?: computer.serverCert
                 dbManager.deleteComputer(computer)
                 synchronized(pollingTuples) {
                     val tuple = pollingTuples.firstOrNull { it.computer.uuid == uuid }
-                    LanDirectRuntime.retire(uuid, tuple?.computer?.serverCert ?: computer.serverCert, serviceScope)
+                    LanDirectRuntime.retire(uuid, null, serviceScope)
                     tuple?.job?.cancel()
                     pollingTuples.remove(tuple)
                     recentPollResults.keys.removeAll { it.uuid == uuid }
                     endpointProbes.invalidate { it.uuid == uuid }
                 }
-                if (certificate != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    try {
-                        val clientCert = PlatformBinding.getCryptoProvider(this).getClientCertificate()
-                        LanEnrollmentStore.remove(applicationContext, uuid, certificate, clientCert)
-                    } catch (_: Exception) {
-                        LimeLog.warning("Could not remove saved remote credentials")
+                try {
+                    if (!LanEnrollmentStore.removeHost(applicationContext, uuid)) {
+                        LimeLog.warning("Could not verify cleanup of all saved remote credentials")
                     }
+                } catch (_: Exception) {
+                    LimeLog.warning("Could not remove saved remote credentials")
                 }
             }
         } finally {

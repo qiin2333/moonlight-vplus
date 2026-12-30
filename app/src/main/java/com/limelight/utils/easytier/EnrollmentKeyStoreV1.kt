@@ -26,7 +26,9 @@ internal object EnrollmentKeyStoreV1 {
     fun remove(directory: File, id: String, store: KeyStore) {
         require(idPattern.matches(id))
         val file = File(directory, "$id.v1")
-        store.deleteEntry(PREFIX + id)
+        val alias = PREFIX + id
+        if (store.containsAlias(alias)) store.deleteEntry(alias)
+        check(!store.containsAlias(alias))
         check(file.delete() || !file.exists())
     }
 

@@ -77,35 +77,49 @@ internal object LanEnrollmentStore {
         record(stored)
     }
 
+    /** A refresh response may only revoke the exact record sent with that request. */
     fun remove(context: Context, hostUuid: String, hostCert: X509Certificate, clientCert: X509Certificate,
-               expected: ExistingLanEnrollment? = null): Boolean = synchronized(lock) {
+               expected: ExistingLanEnrollment): Boolean = synchronized(lock) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return@synchronized false
         val key = binding(hostUuid, hostCert, clientCert)
-        val dir = directory(context)
-        val file = AtomicFile(File(dir, key.storageId + ".bin"))
-        val current = try {
-            existing(context, hostUuid, hostCert, clientCert)
-        } catch (e: Exception) {
-            if (expected != null) throw e
-            null // An explicit removal can also discard an unreadable local record.
-        }
-        if (expected != null && current != expected) return@synchronized false
-        val store = keyStore()
-        val alias = ALIAS_PREFIX + key.storageId
-        try {
-            current?.identity?.legacyKeyRecordId?.let { id ->
-                EnrollmentKeyStoreV1.remove(File(dir, "keys"), id, store)
-            }
-        } finally {
-            try {
-                if (store.containsAlias(alias)) store.deleteEntry(alias)
-            } finally {
-                file.delete()
-                val revisions = _activeRevisions.value
-                _activeRevisions.value = revisions + (hostUuid to ((revisions[hostUuid] ?: 0L) + 1))
-            }
-        }
+        val current = withParent(context, key.storageId) { json, id, _ -> ExistingLanEnrollment(id, record(json)) }
+        if (current != expected) return@synchronized false
+        deleteRecord(directory(context), current.identity)
         true
+    }
+
+    /** Explicit host deletion also covers old bindings whose pairing certificate was cleared. */
+    fun removeHost(context: Context, hostUuid: String): Boolean = synchronized(lock) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return@synchronized true
+        val dir = directory(context)
+        val names = dir.list() ?: return@synchronized false
+        val parent = Regex("([0-9a-f]{64})[.]bin(?:[.]bak)?")
+        var complete = true
+        for (storageId in names.mapNotNull { parent.matchEntire(it)?.groupValues?.get(1) }.distinct()) {
+            try {
+                // Authenticate the parent without opening the possibly damaged v1 key file.
+                val id = withParent(context, storageId) { _, identity, _ -> identity } ?: continue
+                if (id.hostUuid == hostUuid) deleteRecord(dir, id)
+            } catch (_: Exception) {
+                // Never guess ownership of an unreadable record or skip other matching records.
+                complete = false
+            }
+        }
+        complete
+    }
+
+    private fun deleteRecord(dir: File, id: LanEnrollmentIdentity) {
+        val store = keyStore()
+        // The parent holds the only authenticated v1 key ID. Keep it readable until cleanup succeeds.
+        id.legacyKeyRecordId?.let { EnrollmentKeyStoreV1.remove(File(dir, "keys"), it, store) }
+        val alias = ALIAS_PREFIX + id.storageId
+        if (store.containsAlias(alias)) store.deleteEntry(alias)
+        check(!store.containsAlias(alias))
+        val file = AtomicFile(File(dir, id.storageId + ".bin"))
+        file.delete()
+        check(!file.baseFile.exists() && !File(file.baseFile.path + ".bak").exists() && !File(file.baseFile.path + ".new").exists())
+        val revisions = _activeRevisions.value
+        _activeRevisions.value = revisions + (id.hostUuid to ((revisions[id.hostUuid] ?: 0L) + 1))
     }
 
     /** A pending record holds the local identity for an incomplete enrollment. */
@@ -127,10 +141,14 @@ internal object LanEnrollmentStore {
     }
 
     /** Called after the pinned GameStream host accepts the LAN enrollment challenge. */
-    fun prepare(context: Context, hostUuid: String, trustedServerCert: X509Certificate, clientCert: X509Certificate): LanEnrollmentIdentity = synchronized(lock) {
+    fun prepare(context: Context, hostUuid: String, trustedServerCert: X509Certificate, clientCert: X509Certificate,
+                checkPairing: () -> Unit): LanEnrollmentIdentity = synchronized(lock) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
             throw IllegalStateException("Secure enrollment requires Android 6 or later")
         }
+        // Deletion removes the database row before taking this lock. Either we see it gone,
+        // or removeHost runs after this write and finds the pending record.
+        checkPairing()
         val binding = binding(hostUuid, trustedServerCert, clientCert)
         val existing = readStored(context, binding)
         if (existing != null) return@synchronized identity(existing)
@@ -294,8 +312,28 @@ internal object LanEnrollmentStore {
     private fun readStored(context: Context, binding: Binding): JSONObject? =
         withStored(context, binding) { json, _ -> json }
 
-    private inline fun <T> withStored(context: Context, binding: Binding, action: (JSONObject, ByteArray) -> T): T? {
-        val file = AtomicFile(File(directory(context), binding.storageId + ".bin"))
+    private inline fun <T> withStored(context: Context, binding: Binding, action: (JSONObject, ByteArray) -> T): T? =
+        withParent(context, binding.storageId) { json, actual, plain ->
+            require(binding(actual) == binding) { "Enrollment identity mismatch" }
+            val publicKey = LanEnrollmentProof.decodeHex(actual.clientPublicKeyHex)
+            val keyRecordId = actual.legacyKeyRecordId
+            val privateKey = if (keyRecordId == null) {
+                plain.copyOfRange(0, EasyTierDeviceKey.KEY_BYTES)
+            } else {
+                val keyDir = File(directory(context), "keys")
+                EnrollmentKeyStoreV1.read(context, keyDir, keyRecordId, LanEnrollmentProof.decodeHex(actual.hostCertificateSha256), publicKey)
+            }
+            try {
+                check(keyRecordId != null || EasyTierDeviceKey.matches(privateKey, publicKey)) {
+                    "Enrollment key does not match its public identity"
+                }
+                action(json, privateKey)
+            } finally { privateKey.fill(0) }
+        }
+
+    private inline fun <T> withParent(context: Context, storageId: String,
+                                     action: (JSONObject, LanEnrollmentIdentity, ByteArray) -> T): T? {
+        val file = AtomicFile(File(directory(context), storageId + ".bin"))
         val input = try {
             file.openRead()
         } catch (e: FileNotFoundException) {
@@ -321,8 +359,8 @@ internal object LanEnrollmentStore {
             val legacy = header.contentEquals(legacyMagic)
             require(legacy || header.contentEquals(magic)) { "Invalid enrollment record" }
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE, existingKey(ALIAS_PREFIX + binding.storageId), GCMParameterSpec(128, buffer.copyOfRange(8, 20)))
-            cipher.updateAAD(binding.storageId.toByteArray(Charsets.US_ASCII))
+            cipher.init(Cipher.DECRYPT_MODE, existingKey(ALIAS_PREFIX + storageId), GCMParameterSpec(128, buffer.copyOfRange(8, 20)))
+            cipher.updateAAD(storageId.toByteArray(Charsets.US_ASCII))
             if (!legacy) cipher.updateAAD(magic)
             val plain = cipher.doFinal(buffer, 20, size - 20)
             try {
@@ -330,21 +368,8 @@ internal object LanEnrollmentStore {
                 require(plain.size > keyLength) { "Invalid enrollment record" }
                 val json = JSONObject(String(plain, keyLength, plain.size - keyLength, Charsets.UTF_8))
                 val actual = identity(json)
-                val keyRecordId = actual.legacyKeyRecordId
-                require(binding(actual) == binding && ((keyRecordId != null) == legacy)) { "Enrollment identity mismatch" }
-                val publicKey = LanEnrollmentProof.decodeHex(actual.clientPublicKeyHex)
-                val privateKey = if (keyRecordId == null) {
-                    plain.copyOfRange(0, keyLength)
-                } else {
-                    val keyDir = File(directory(context), "keys")
-                    EnrollmentKeyStoreV1.read(context, keyDir, keyRecordId, LanEnrollmentProof.decodeHex(actual.hostCertificateSha256), publicKey)
-                }
-                try {
-                    check(legacy || EasyTierDeviceKey.matches(privateKey, publicKey)) {
-                        "Enrollment key does not match its public identity"
-                    }
-                    return action(json, privateKey)
-                } finally { privateKey.fill(0) }
+                require(actual.storageId == storageId && (actual.legacyKeyRecordId != null) == legacy) { "Enrollment identity mismatch" }
+                return action(json, actual, plain)
             } finally { plain.fill(0) }
         } finally { buffer.fill(0) }
     }

@@ -1831,22 +1831,11 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         }
     }
 
-    private fun removeComputer(details: ComputerDetails) {
-        if (PcGridAdapter.ADD_COMPUTER_UUID == details.uuid) return
-
-        DiskAssetLoader(this).deleteAssetsForComputer(details.uuid!!)
+    private fun removeComputerFromGrid(details: ComputerDetails) {
         directPreflight.removeHost(details.uuid!!)
-
-        getSharedPreferences(AppView.HIDDEN_APPS_PREF_FILENAME, MODE_PRIVATE)
-                .edit {
-                    remove(details.uuid)
-                }
-        HostUnlockCredentialStore.remove(this, details.uuid)
-
         for (i in 0 until pcGridAdapter.rawCount) {
             val computer = pcGridAdapter.getRawItem(i)
             if (!PcGridAdapter.isAddComputerCard(computer) && details.uuid == computer.details.uuid) {
-                shortcutHelper.disableComputerShortcut(details, getString(R.string.scut_deleted_pc))
                 pcGridAdapter.removeComputer(computer)
                 pcGridAdapter.notifyDataSetChanged()
 
@@ -3767,6 +3756,8 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     }
 
     private fun handleDeletePc(details: ComputerDetails) {
+        val uuid = details.uuid ?: return
+        if (uuid == PcGridAdapter.ADD_COMPUTER_UUID) return
         if (ActivityManager.isUserAMonkey()) {
             LimeLog.info("Ignoring delete PC request from monkey")
             return
@@ -3778,8 +3769,14 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                 return@displayDeletePcConfirmationDialog
             }
             uiScope.launch {
-                withContext(NonCancellable + Dispatchers.IO) { binder.removeComputer(details) }
-                removeComputer(details)
+                withContext(NonCancellable + Dispatchers.IO) {
+                    binder.removeComputer(details)
+                    HostUnlockCredentialStore.remove(applicationContext, uuid)
+                    getSharedPreferences(AppView.HIDDEN_APPS_PREF_FILENAME, MODE_PRIVATE).edit { remove(uuid) }
+                    DiskAssetLoader(applicationContext).deleteAssetsForComputer(uuid)
+                    shortcutHelper.disableComputerShortcut(details, getString(R.string.scut_deleted_pc))
+                }
+                if (!isFinishing && !isDestroyed) removeComputerFromGrid(details)
             }
         }, null)
     }

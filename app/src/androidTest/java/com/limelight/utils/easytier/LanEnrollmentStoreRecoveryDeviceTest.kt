@@ -36,7 +36,7 @@ class LanEnrollmentStoreRecoveryDeviceTest {
         val identity = fixture.prepare()
         val stale = ExistingLanEnrollment(identity, null)
         val active = LanEnrollmentStore.activate(fixture.context, identity, fixture.config(), stale)
-        fun remove(expected: ExistingLanEnrollment?) = LanEnrollmentStore.remove(
+        fun remove(expected: ExistingLanEnrollment) = LanEnrollmentStore.remove(
             fixture.context, fixture.hostUuid, fixture.cert, fixture.cert, expected)
         assertFalse(remove(stale))
         assertEquals(active, LanEnrollmentStore.read(fixture.context, fixture.hostUuid, fixture.cert, fixture.cert))
@@ -45,8 +45,35 @@ class LanEnrollmentStoreRecoveryDeviceTest {
         assertFalse(fixture.file.baseFile.exists())
         assertNull(LanEnrollmentStore.read(fixture.context, fixture.hostUuid, fixture.cert, fixture.cert))
         assertTrue(fixture.prepare().clientPublicKeyHex != identity.clientPublicKeyHex)
-        assertTrue(remove(null))
+        assertTrue(LanEnrollmentStore.removeHost(fixture.context, fixture.hostUuid))
         assertFalse(fixture.store.containsAlias(fixture.alias))
+    }
+
+    @Test
+    fun deletionByUuidRemovesOnlyTheSelectedHostsRecordsEvenWithoutItsCertificate() = withFixture { first ->
+        withFixture { second ->
+            val identity = first.prepare()
+            LanEnrollmentStore.activate(first.context, identity, first.config())
+            val other = second.prepare()
+            assertTrue(LanEnrollmentStore.removeHost(first.context, first.hostUuid))
+            assertFalse(first.file.baseFile.exists())
+            assertFalse(first.store.containsAlias(first.alias))
+            assertEquals(other, second.prepare())
+        }
+    }
+
+    @Test
+    fun deletionDuringChallengeCannotLeaveAPendingKey() = withFixture { fixture ->
+        fixture.prepare()
+        assertTrue(LanEnrollmentStore.removeHost(fixture.context, fixture.hostUuid))
+        val result = runCatching {
+            LanEnrollmentStore.prepare(fixture.context, fixture.hostUuid, fixture.cert, fixture.cert) {
+                error("Pairing removed during challenge")
+            }
+        }
+        assertTrue(result.isFailure)
+        assertFalse(fixture.store.containsAlias(fixture.alias))
+        assertFalse(fixture.file.baseFile.exists())
     }
 
     @Test
@@ -114,7 +141,23 @@ class LanEnrollmentStoreRecoveryDeviceTest {
                 LanEnrollmentStore.withPrivateKey(fixture.context, record) { key ->
                     assertArrayEquals(pair.privateKey, key)
                 }
-                LanEnrollmentStore.remove(fixture.context, fixture.hostUuid, fixture.cert, fixture.cert)
+                // A broken child must not hide its ID. A failed delete must leave the parent for retry.
+                assertTrue(keyFile.delete())
+                assertTrue(keyFile.mkdir())
+                val blocker = File(keyFile, "blocked")
+                try {
+                    assertTrue(blocker.createNewFile())
+                    assertFalse(LanEnrollmentStore.removeHost(fixture.context, fixture.hostUuid))
+                    assertTrue(fixture.file.baseFile.exists())
+                    assertTrue(fixture.store.containsAlias(fixture.alias))
+                } finally {
+                    blocker.delete()
+                    keyFile.delete()
+                }
+                keyFile.writeBytes(byteArrayOf(0))
+                assertTrue(LanEnrollmentStore.removeHost(fixture.context, fixture.hostUuid))
+                assertFalse(fixture.file.baseFile.exists())
+                assertFalse(fixture.store.containsAlias(fixture.alias))
                 assertFalse(fixture.store.containsAlias(alias))
                 assertFalse(keyFile.exists())
             } finally {
@@ -168,7 +211,7 @@ class LanEnrollmentStoreRecoveryDeviceTest {
         val store: KeyStore get() = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         val key: SecretKey get() = store.getKey(alias, null) as SecretKey
 
-        fun prepare() = LanEnrollmentStore.prepare(context, hostUuid, cert, cert)
+        fun prepare() = LanEnrollmentStore.prepare(context, hostUuid, cert, cert) { }
 
         fun config(discoveryPeers: List<String> = listOf("udp://discovery.example.invalid:11010")) =
             EasyTierDeviceKey.generate().use { host ->
