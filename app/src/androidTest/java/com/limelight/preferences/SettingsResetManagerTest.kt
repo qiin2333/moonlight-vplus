@@ -102,6 +102,7 @@ class SettingsResetManagerTest {
             .putString("string_screen_ds5_touchpad_zone_rect", "0.1,0.1,0.3,0.3")
             .putString("background_source", "api").putString("background_image_type", "api")
             .putLong("current_config_id", 82L)
+            .putString("list_osc_settings_style", "bar")
             .putBoolean(ConfigurationSyncManager.PREF_BACKGROUND_SYNC_ENABLED, true)
             .putBoolean(ConfigurationSyncManager.PREF_EXTERNAL_SNAPSHOT_ENABLED, true)
             .putBoolean(ConfigurationSyncManager.PREF_AUTO_SNAPSHOT_ENABLED, true)
@@ -145,7 +146,7 @@ class SettingsResetManagerTest {
             runBlocking { SettingsResetManager.reset(context) {} }
             assertConfigurationEquals(expected, PreferenceConfiguration.readPreferences(context))
             val baselineDefaults = PreferenceManager.getDefaultSharedPreferences(baseline).all
-            listOf("gamepad_motion_sensors_android12_opt_in_migrated",
+            listOf("list_osc_settings_style", "gamepad_motion_sensors_android12_opt_in_migrated",
                 "gamepad_motion_sensors_android12_opt_in_confirmed",
                 "string_screen_ds5_touchpad_zone_rect").forEach {
                 assertEquals("Device default differs for $it", baselineDefaults[it], defaults.all[it])

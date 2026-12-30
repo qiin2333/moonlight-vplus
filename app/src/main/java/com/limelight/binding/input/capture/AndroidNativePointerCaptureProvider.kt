@@ -11,16 +11,23 @@ import android.view.MotionEvent
 import android.view.PointerIcon
 import android.view.View
 import com.limelight.LimeLog
+import com.limelight.binding.input.touchpad.TouchpadRole
 
 @TargetApi(Build.VERSION_CODES.O)
 open class AndroidNativePointerCaptureProvider(
     activity: Activity,
-    protected val targetView: View
+    protected val targetView: View,
+    private val useAbsoluteTouchpadInput: () -> Boolean = { false }
 ) : AndroidPointerIconCaptureProvider(activity, targetView), InputManager.InputDeviceListener {
 
     private val inputManager: InputManager = activity.getSystemService(InputManager::class.java)
+    private var requestedAbsolute: Boolean? = null
 
     companion object {
+        private const val ANDROID_17_API_LEVEL = 37
+        private const val POINTER_CAPTURE_MODE_ABSOLUTE_FIELD = "POINTER_CAPTURE_MODE_ABSOLUTE"
+        private const val POINTER_CAPTURE_MODE_RELATIVE_FIELD = "POINTER_CAPTURE_MODE_RELATIVE"
+
         fun isCaptureProviderSupported(): Boolean {
             return Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
         }
@@ -31,7 +38,8 @@ open class AndroidNativePointerCaptureProvider(
             val device = InputDevice.getDevice(id) ?: continue
 
             if (device.supportsSource(InputDevice.SOURCE_TOUCHSCREEN) &&
-                !targetView.context.packageManager.hasSystemFeature("org.chromium.arc.device_management")
+                !targetView.context.packageManager.hasSystemFeature("org.chromium.arc.device_management") &&
+                !TouchpadRole.isCompositePad(device.sources, TouchpadRole.of(device))
             ) {
                 continue
             }
@@ -48,6 +56,7 @@ open class AndroidNativePointerCaptureProvider(
 
     override fun showCursor() {
         super.showCursor()
+        requestedAbsolute = null
         inputManager.unregisterInputDeviceListener(this)
         targetView.releasePointerCapture()
     }
@@ -55,8 +64,37 @@ open class AndroidNativePointerCaptureProvider(
     override fun hideCursor() {
         prepareCapture()
         if (hasCaptureCompatibleInputDevice() && targetView.hasWindowFocus()) {
-            targetView.requestPointerCapture()
+            requestPointerCaptureForTouchpadMode(targetView)
         }
+    }
+
+    protected fun captureModeChanged(): Boolean =
+        Build.VERSION.SDK_INT >= ANDROID_17_API_LEVEL && requestedAbsolute != useAbsoluteTouchpadInput()
+
+    protected fun requestPointerCaptureForTouchpadMode(view: View) {
+        if (Build.VERSION.SDK_INT >= ANDROID_17_API_LEVEL) {
+            val absolute = useAbsoluteTouchpadInput()
+            requestedAbsolute = absolute
+            try {
+                val modeField = if (absolute) {
+                    POINTER_CAPTURE_MODE_ABSOLUTE_FIELD
+                } else {
+                    POINTER_CAPTURE_MODE_RELATIVE_FIELD
+                }
+                val mode = View::class.java
+                    .getField(modeField)
+                    .getInt(null)
+                View::class.java
+                    .getMethod("requestPointerCapture", Int::class.javaPrimitiveType)
+                    .invoke(view, mode)
+                return
+            } catch (e: ReflectiveOperationException) {
+                LimeLog.warning("Android 17 pointer capture mode unavailable; using the platform default: " + e.message)
+            } catch (e: SecurityException) {
+                LimeLog.warning("Android 17 pointer capture mode access denied; using the platform default: " + e.message)
+            }
+        }
+        view.requestPointerCapture()
     }
 
     /** Prepare native capture without requesting it on this provider's default target. */
@@ -72,7 +110,7 @@ open class AndroidNativePointerCaptureProvider(
 
         Handler(Looper.getMainLooper()).postDelayed({
             if (isCapturing && !isCursorVisible && targetView.hasWindowFocus() && hasCaptureCompatibleInputDevice()) {
-                targetView.requestPointerCapture()
+                requestPointerCaptureForTouchpadMode(targetView)
             }
         }, 500)
     }
@@ -110,22 +148,18 @@ open class AndroidNativePointerCaptureProvider(
     override fun getRelativeAxisY(event: MotionEvent): Float =
         getRelativeAxisSamples(event).fold(0f) { sum, sample -> sum + sample.second }
 
-    override fun onInputDeviceAdded(deviceId: Int) {
-        if (!targetView.hasPointerCapture() && hasCaptureCompatibleInputDevice()) {
-            targetView.requestPointerCapture()
+    protected open fun refreshCaptureDevices() {
+        if (!isCapturing || isCursorVisible) return
+        if (!hasCaptureCompatibleInputDevice()) {
+            if (targetView.hasPointerCapture()) targetView.releasePointerCapture()
+        } else if (targetView.hasWindowFocus() && (!targetView.hasPointerCapture() || captureModeChanged())) {
+            requestPointerCaptureForTouchpadMode(targetView)
         }
     }
 
-    override fun onInputDeviceRemoved(deviceId: Int) {
-        if (targetView.hasPointerCapture() && !hasCaptureCompatibleInputDevice()) {
-            targetView.releasePointerCapture()
-        }
-    }
-
-    override fun onInputDeviceChanged(deviceId: Int) {
-        onInputDeviceRemoved(deviceId)
-        onInputDeviceAdded(deviceId)
-    }
+    override fun onInputDeviceAdded(deviceId: Int) = refreshCaptureDevices()
+    override fun onInputDeviceRemoved(deviceId: Int) = refreshCaptureDevices()
+    override fun onInputDeviceChanged(deviceId: Int) = refreshCaptureDevices()
 }
 
 /**
@@ -137,8 +171,9 @@ open class AndroidNativePointerCaptureProvider(
 class AndroidExternalPointerCaptureProvider(
     activity: Activity,
     captureHost: View,
-    private val externalStreamView: View
-) : AndroidNativePointerCaptureProvider(activity, captureHost) {
+    private val externalStreamView: View,
+    useAbsoluteTouchpadInput: () -> Boolean = { false }
+) : AndroidNativePointerCaptureProvider(activity, captureHost, useAbsoluteTouchpadInput) {
 
     private val captureTargets = listOf(targetView, externalStreamView)
     private val captureHandler = Handler(Looper.getMainLooper())
@@ -188,7 +223,8 @@ class AndroidExternalPointerCaptureProvider(
             return false
         }
 
-        if (focusedTargets.any { it.hasPointerCapture() }) {
+        val changeMode = captureModeChanged()
+        if (!changeMode && focusedTargets.any { it.hasPointerCapture() }) {
             LimeLog.info("External mouse capture active ($reason); ${captureTargetState()}")
             captureHandler.removeCallbacks(captureRecovery)
             return true
@@ -200,8 +236,8 @@ class AndroidExternalPointerCaptureProvider(
         }
 
         focusedTargets.forEach { target ->
-            if (!target.hasPointerCapture()) {
-                target.requestPointerCapture()
+            if (!target.hasPointerCapture() || changeMode) {
+                requestPointerCaptureForTouchpadMode(target)
             }
         }
         LimeLog.info("External mouse capture requested ($reason); ${captureTargetState()}")
@@ -265,16 +301,14 @@ class AndroidExternalPointerCaptureProvider(
         return eventSource == InputDevice.SOURCE_TOUCHPAD && hasActivePointerCapture()
     }
 
-    override fun onInputDeviceAdded(deviceId: Int) {
-        if (!hasActivePointerCapture() && hasCaptureCompatibleInputDevice()) {
-            requestCaptureOnFocusedTargets("input device added")
-            scheduleCaptureRecovery("input device added", resetAttempts = true)
-        }
-    }
-
-    override fun onInputDeviceRemoved(deviceId: Int) {
-        if (hasActivePointerCapture() && !hasCaptureCompatibleInputDevice()) {
+    override fun refreshCaptureDevices() {
+        if (!isCapturing || isCursorVisible) return
+        if (!hasCaptureCompatibleInputDevice()) {
+            captureHandler.removeCallbacks(captureRecovery)
             captureTargets.forEach(View::releasePointerCapture)
+        } else if (!hasActivePointerCapture() || captureModeChanged()) {
+            requestCaptureOnFocusedTargets("input devices changed")
+            scheduleCaptureRecovery("input devices changed", resetAttempts = true)
         }
     }
 

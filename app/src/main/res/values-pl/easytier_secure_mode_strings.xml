@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="easytier_secure_mode">Włącz tryb bezpieczny</string>
+    <string name="easytier_secure_mode_public_key">Lokalny klucz publiczny</string>
+    <string name="easytier_secure_mode_copy_public_key">Kopiuj klucz publiczny</string>
+    <string name="easytier_secure_mode_public_key_copied">Skopiowano klucz publiczny</string>
+    <string name="easytier_secure_mode_qr_description">Kod QR klucza publicznego trybu bezpiecznego</string>
+    <string name="easytier_secure_mode_help_button">?</string>
+    <string name="easytier_secure_mode_help_button_description">O trybie bezpiecznym</string>
+    <string name="easytier_secure_mode_help">Tryb bezpieczny tworzy i zapisuje trwały klucz tożsamości tego urządzenia. Przekaż klucz publiczny administratorowi drugiego peera, aby przypiął to urządzenie w swojej konfiguracji. Samo to nie ustawia zaufania po drugiej stronie. „Wyłącz szyfrowanie” to osobne ustawienie szyfrowania transmisji. Wyłączenie trybu bezpiecznego zachowuje tożsamość urządzenia.</string>
+    <string name="easytier_secure_mode_peer_config_help">Ustaw tę wartość jako peer_public_key w odpowiednim wpisie [[peer]] po drugiej stronie.</string>
+    <string name="easytier_secure_mode_qr_failed">Nie udało się utworzyć kodu QR. Skopiuj klucz publiczny.</string>
+    <string name="easytier_secure_mode_peer_public_keys">Klucze publiczne peerów</string>
+    <string name="easytier_secure_mode_save_failed">Nie udało się zapisać tożsamości trybu bezpiecznego. Spróbuj ponownie przed udostępnieniem klucza.</string>
+    <string name="easytier_secure_mode_invalid_key">Lokalny klucz prywatny jest nieprawidłowy. Przywróć go lub wyłącz tryb bezpieczny.</string>
+    <string name="easytier_secure_mode_verify_pins">Powtórzony adres %1$s. Sprawdź klucze i potwierdź. Puste pola wyłączają weryfikację.</string>
+    <string name="easytier_secure_mode_replace">Zmień klucze</string>
+    <string name="easytier_secure_mode_replace_warning">Oba klucze zostaną natychmiast i nieodwracalnie zmienione. Węzły weryfikujące to urządzenie muszą zaktualizować jego klucz publiczny.</string>
+    <string name="easytier_secure_mode_stop_first">Najpierw zatrzymaj EasyTier.</string>
+    <string name="easytier_secure_mode_copy_failed">Kopiowanie nie powiodło się. Zaznacz klucz lub zeskanuj kod QR.</string>
+</resources>

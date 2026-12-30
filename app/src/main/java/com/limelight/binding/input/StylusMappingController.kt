@@ -435,7 +435,12 @@ class StylusMappingController(
             existing.setTargetView(target)
             return existing
         }
-        return AbsoluteTouchContext(conn, 0, target).also { absoluteFallback = it }
+        return AbsoluteTouchContext(
+            conn,
+            0,
+            target,
+            touchInputHandler.createTouchButtonSender(conn)
+        ).also { absoluteFallback = it }
     }
 
     private fun fallbackDown(view: View?, event: MotionEvent, pointerIndex: Int) {

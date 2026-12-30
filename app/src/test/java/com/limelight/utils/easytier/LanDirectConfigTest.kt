@@ -11,11 +11,11 @@ class LanDirectConfigTest {
     @Test
     fun customGameStreamBasePortKeepsAllForwardsInsideAuthenticatedOverlay() {
         val hostKey = "85".repeat(32)
-        val backupPeers = listOf("tcp://discovery.example:11010", "udp://backup.example:11010")
+        val discoveryPeers = listOf("udp://discovery.example:11010", "tcp://discovery.example:11010", "udp://backup.example:11010")
         val record = LanEnrollmentRecord(
-            "test-host", "01".repeat(32), "02".repeat(32), "25".repeat(32),
+            "test-host", "01".repeat(32), "02".repeat(32), "25".repeat(32), "26".repeat(32),
             "lan-test", hostKey, "100.79.12.1", "100.79.12.3",
-            "udp://discovery.example:11010", 51000, "test-store", "test-key", backupPeers
+            discoveryPeers, 51000, "test-store", "test-key"
         )
         val credentialPath = "/private/test-\"credential\\file.json"
         val toml = Toml.parse(LanDirectConfig.render(
@@ -31,6 +31,7 @@ class LanDirectConfigTest {
         assertTrue(toml.getBoolean("flags.p2p_only") == true)
         assertTrue(toml.getBoolean("flags.disable_relay_data") == true)
         assertTrue(toml.getBoolean("experimental_strict_data.require_v1") == true)
+        assertTrue(toml.getBoolean("experimental_strict_data.advertise_v1") == true)
         assertEquals(listOf("0:$hostKey"), toml.getArray("experimental_strict_data.expected_peer_keys")?.toList())
         assertNull(toml.get("network_identity.network_secret"))
         val discovery = requireNotNull(toml.getArray("peer"))
@@ -39,7 +40,7 @@ class LanDirectConfigTest {
             assertNull(peer.get("peer_public_key"))
             peer.getString("uri")
         }
-        assertEquals(listOf(record.discoveryPeer) + backupPeers, configuredPeers)
+        assertEquals(discoveryPeers, configuredPeers)
         val forwards = requireNotNull(toml.getArray("port_forward"))
         val forwardedPorts = (0 until forwards.size()).map { index ->
             val forward = requireNotNull(forwards.getTable(index))

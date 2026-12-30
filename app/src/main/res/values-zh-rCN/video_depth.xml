@@ -1,0 +1,5 @@
+<resources>
+    <string name="title_enable_10bit">启用 10 位视频编码</string>
+    <string name="summary_enable_10bit">使用 HEVC 或 AV1 减少 SDR 画面的渐变色带。需要主机和设备支持。开启 HDR 时自动启用。</string>
+    <string name="sdr10_fallback">无法使用 10 位 SDR，已回退到 8 位 SDR。</string>
+</resources>

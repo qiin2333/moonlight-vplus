@@ -310,7 +310,9 @@ class GameMenu(
         hasGameFocus = game::hasWindowFocus,
         scheduleRetry = { action -> handler.postDelayed(action, GAME_FOCUS_RETRY_DELAY_MS) }
     )
-    private val actionExecutor = StreamActionExecutor(game, { conn }, handler)
+    private val actionExecutor = StreamActionExecutor(
+        game, { conn }, handler, toggleVirtualKeyboard = game.virtualKeyboardMenuAction(),
+    )
     private val bitrateCardController = game.getBitrateCardController(conn)
     private val audioHapticsCardController = AudioHapticsCardController(game)
     private val waveformHapticsCardController = WaveformHapticsCardController(game)

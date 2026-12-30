@@ -3,4 +3,8 @@
     <string name="osc_allow_drag_settings_button">Разрешить перетаскивание кнопки настроек</string>
     <string name="osc_reset_settings_button_position">Восстановить исходное положение кнопки настроек</string>
     <string name="osc_settings_button_size">Размер кнопки настроек</string>
+    <string name="osc_settings_style">Вид кнопки настроек</string>
+    <string name="osc_settings_adaptive">Автозатухание</string>
+    <string name="osc_settings_gear">Постоянная шестерёнка</string>
+    <string name="osc_settings_bar">Полоска</string>
 </resources>

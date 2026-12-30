@@ -29,6 +29,7 @@ import com.limelight.binding.input.touch.TouchpadScrollScaler
 import com.limelight.binding.input.touchpad.NonRootTouchpadHandler
 import com.limelight.binding.input.touchpad.HardwareTouchpadGesture
 import com.limelight.binding.input.touchpad.TouchpadPointerSpeed
+import com.limelight.binding.input.touchpad.TouchpadRole
 import com.limelight.binding.input.touchpad.ScreenDs5PressureClickDetector
 import com.limelight.binding.input.touchpad.ScreenDs5ClickGestureDetector
 import com.limelight.binding.input.touchpad.TouchpadZoneGeometry
@@ -58,6 +59,68 @@ internal inline fun pointerZeroIsStylus(pointerCount: Int, toolTypeAt: (Int) -> 
     }
 
 internal const val CURRENT_MOTION_SAMPLE = -1
+
+internal class PointerButton(private val send: (Boolean) -> Unit) {
+    private val pointers = mutableSetOf<Int>()
+    private val toolTips = mutableSetOf<Int>()
+    private val touches = mutableSetOf<Any>()
+    private var touchpad = false
+    private var pendingTap: Runnable? = null
+    private var down = false
+
+    fun tap() {
+        if (down) return
+        send(true)
+        send(false)
+    }
+
+    fun beginTimedTap(): Runnable? {
+        if (down) return null
+        val release = object : Runnable {
+            override fun run() {
+                if (pendingTap !== this) return
+                pendingTap = null
+                sync()
+            }
+        }
+        pendingTap = release
+        sync()
+        return release
+    }
+
+    fun updateTouchpad(held: Boolean) {
+        touchpad = held
+        sync()
+    }
+
+    fun isPointerHeld(deviceId: Int) = deviceId in pointers
+
+    fun updatePointer(deviceId: Int, held: Boolean, tip: Boolean? = null) {
+        if (held) pointers.add(deviceId) else pointers.remove(deviceId)
+        if (tip == true) toolTips.add(deviceId) else if (tip == false) toolTips.remove(deviceId)
+        sync()
+    }
+
+    fun updateTouch(source: Any, held: Boolean) {
+        if (held) touches.add(source) else touches.remove(source)
+        sync()
+    }
+
+    fun releasePointers() {
+        pointers.clear()
+        toolTips.clear()
+        touches.clear()
+        pendingTap = null
+        sync()
+    }
+
+    private fun sync() {
+        val held = touchpad || pendingTap != null || pointers.isNotEmpty() || toolTips.isNotEmpty() || touches.isNotEmpty()
+        if (held == down) return
+        down = held
+        send(held)
+    }
+}
 
 /** Track downs delivered to the host independently of Android's last button snapshot. */
 internal class MouseNavigationButtons(private val send: (Byte, Boolean) -> Unit) {
@@ -284,12 +347,11 @@ class TouchInputHandler(private val game: Game) {
     val relativeTouchContextMap = arrayOfNulls<TouchContext>(TOUCH_CONTEXT_LENGTH)
 
     // ---- 触控私有状态 ----
-    // Mouse-only baseline. Pen packets carry their full button state independently.
-    private var lastButtonState = 0
+    private val leftButton = PointerButton { sendMouseButton(MouseButtonPacket.BUTTON_LEFT, it) }
+    private val rightButton = PointerButton { sendMouseButton(MouseButtonPacket.BUTTON_RIGHT, it) }
+    private val middleButton = PointerButton { sendMouseButton(MouseButtonPacket.BUTTON_MIDDLE, it) }
     private var desktopMousePosition = DesktopMousePosition()
-    private val navigationButtons = MouseNavigationButtons { button, down ->
-        if (down) game.conn?.sendMouseButtonDown(button) else game.conn?.sendMouseButtonUp(button)
-    }
+    private val navigationButtons = MouseNavigationButtons(::sendMouseButton)
     private var keyboardGestureDownTime: Long? = null
 
     // 双指右键检测
@@ -409,6 +471,17 @@ class TouchInputHandler(private val game: Game) {
         }
         if (threeFingerPanZoom.isDrainingSequence(event)) return true
 
+        val rawTouchpad = event.isFromSource(InputDevice.SOURCE_TOUCHPAD)
+        val relativeMouse = eventSource == InputDevice.SOURCE_MOUSE_RELATIVE
+        val padRole = if (!hasStylusTool && (rawTouchpad || relativeMouse || event.isFromSource(InputDevice.SOURCE_MOUSE))) {
+            event.device?.let { TouchpadRole.of(it, rawTouchpad) } ?: TouchpadRole.NONE
+        } else TouchpadRole.NONE
+        val gamepadAsMouse = game.prefConfig.gamepadTouchpadAsMouse
+        val controllerHandled = padRole.routeControllerInput(gamepadAsMouse, relativeMouse) {
+            game.controllerHandler.tryHandleTouchpadEvent(event)
+        }
+        if (controllerHandled) return true
+
         if (Build.VERSION.SDK_INT >= 34 && game.prefConfig.usesSystemMousePointer &&
             event.isFromSource(InputDevice.SOURCE_MOUSE) &&
             event.classification == MotionEvent.CLASSIFICATION_TWO_FINGER_SWIPE) {
@@ -417,16 +490,20 @@ class TouchInputHandler(private val game: Game) {
         }
 
         if (!BuildConfig.ROOT_BUILD && game.prefConfig.optimizeHardwareTouchpad &&
-            !hasStylusTool &&
-            NonRootTouchpadHandler.isHardwareTouchpadEvent(event)) {
-            if (game.absoluteMouseLocked && game.inputCaptureProvider.eventHasRelativeMouseAxes(event)) {
-                updateLockedMousePosition(event)
-            }
+            rawTouchpad && padRole == TouchpadRole.TABLET) {
+            val action = event.actionMasked
             hardwareTouchpadGesture.dispatch(
-                event.deviceId, event.actionMasked, game.prefConfig.usesSystemMousePointer && !game.absoluteMouseLocked,
-                game.inputCaptureProvider.isCapturingActive(),
-                primaryButtonDown = event.buttonState and MotionEvent.BUTTON_PRIMARY != 0,
-                sendContacts = { nonRootTouchpadHandler.handleMotionEvent(event, game.conn) },
+                event.deviceId, action, game.prefConfig.usesSystemMousePointer && !game.absoluteMouseLocked,
+                game.inputCaptureProvider.isCapturingActive(), event.buttonState, event.pointerCount,
+                isRightCorner = { nonRootTouchpadHandler.isRightClickCorner(event) },
+                sendContacts = { primaryDown ->
+                    if (game.absoluteMouseLocked && action == MotionEvent.ACTION_MOVE && event.pointerCount == 1 &&
+                        !hardwareTouchpadGesture.ownsMultiFingerGesture(event.deviceId) &&
+                        game.inputCaptureProvider.eventHasRelativeMouseAxes(event)) {
+                        updateLockedMousePosition(event)
+                    }
+                    nonRootTouchpadHandler.handleMotionEvent(event, game.conn, primaryDown)
+                },
                 sendScroll = { sendMouseScroll(event) },
                 sendCancel = { nonRootTouchpadHandler.cancelAll(game.conn) }
             )
@@ -535,14 +612,9 @@ class TouchInputHandler(private val game: Game) {
 
             if (isActualMouse || capturedDesktopMouse) {
                 if (capturedDesktopMouse && event.actionMasked == MotionEvent.ACTION_CANCEL) {
-                    releaseDesktopMouseButtons()
+                    releaseDesktopMouseButtons(event.deviceId)
                     return true
                 }
-                LimeLog.info(
-                    "Native mouse event (processing): ${event.actionMasked}" +
-                        ", source: $eventSource, x: ${event.x}, y: ${event.y}" +
-                        ", buttons: ${event.buttonState}"
-                )
                 // Some touchpads also report mouse events while the host is processing their contacts.
                 val touchpadOwnsMotion = hardwareTouchpadGesture.ownsContacts(event.deviceId)
                 if (!touchpadOwnsMotion) {
@@ -550,37 +622,13 @@ class TouchInputHandler(private val game: Game) {
                     else updateMousePosition(view, event)
                 }
 
-                val buttonState = event.buttonState
-                val changedButtons = buttonState xor lastButtonState
-
-                if (changedButtons and MotionEvent.BUTTON_PRIMARY != 0) {
-                    if (buttonState and MotionEvent.BUTTON_PRIMARY != 0) {
-                        game.conn?.sendMouseButtonDown(MouseButtonPacket.BUTTON_LEFT)
-                    } else {
-                        game.conn?.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT)
-                    }
-                }
-                if (changedButtons and MotionEvent.BUTTON_SECONDARY != 0) {
-                    if (buttonState and MotionEvent.BUTTON_SECONDARY != 0) {
-                        game.conn?.sendMouseButtonDown(MouseButtonPacket.BUTTON_RIGHT)
-                    } else {
-                        game.conn?.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT)
-                    }
-                }
-                if (changedButtons and MotionEvent.BUTTON_TERTIARY != 0) {
-                    if (buttonState and MotionEvent.BUTTON_TERTIARY != 0) {
-                        game.conn?.sendMouseButtonDown(MouseButtonPacket.BUTTON_MIDDLE)
-                    } else {
-                        game.conn?.sendMouseButtonUp(MouseButtonPacket.BUTTON_MIDDLE)
-                    }
-                }
-
+                val buttonState = hardwareTouchpadGesture.mouseButtons(event.deviceId, event.buttonState)
+                updateMouseButtons(event, buttonState)
                 if (!touchpadOwnsMotion && event.actionMasked == MotionEvent.ACTION_SCROLL) {
                     sendMouseScroll(event)
                 }
 
                 navigationButtons.update(buttonState)
-                lastButtonState = buttonState
                 if (!capturedDesktopMouse) game.cursorServiceManager.hideTouchCursor()
                 return true
             }
@@ -588,7 +636,9 @@ class TouchInputHandler(private val game: Game) {
 
         if (eventSource and InputDevice.SOURCE_CLASS_JOYSTICK != 0) {
             return game.controllerHandler.handleMotionEvent(event)
-        } else if (deviceSources and InputDevice.SOURCE_CLASS_JOYSTICK != 0 && game.controllerHandler.tryHandleTouchpadEvent(event)
+        } else if (!relativeMouse && padRole != TouchpadRole.TABLET &&
+            (padRole != TouchpadRole.CONTROLLER || gamepadAsMouse) &&
+            deviceSources and InputDevice.SOURCE_CLASS_JOYSTICK != 0 && game.controllerHandler.tryHandleTouchpadEvent(event)
         ) {
             return true
         } else if ((eventSource and InputDevice.SOURCE_CLASS_POINTER != 0) ||
@@ -604,16 +654,16 @@ class TouchInputHandler(private val game: Game) {
                         event.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER)) ||
                 eventSource == 12290
             ) {
-                var buttonState = event.buttonState
-                var changedButtons = buttonState xor lastButtonState
+                var buttonState = hardwareTouchpadGesture.mouseButtons(event.deviceId, event.buttonState)
 
                 if (eventSource == 12290) {
                     buttonState = when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> buttonState or MotionEvent.BUTTON_PRIMARY
                         MotionEvent.ACTION_UP -> buttonState and MotionEvent.BUTTON_PRIMARY.inv()
-                        else -> buttonState or (lastButtonState and MotionEvent.BUTTON_PRIMARY)
+                        else -> if (leftButton.isPointerHeld(event.deviceId)) {
+                            buttonState or MotionEvent.BUTTON_PRIMARY
+                        } else buttonState
                     }
-                    changedButtons = buttonState xor lastButtonState
                 }
 
                 if (!game.inputCaptureProvider.isCapturingActive()) {
@@ -621,8 +671,9 @@ class TouchInputHandler(private val game: Game) {
                     return true
                 }
 
-                val eventHasRelativeMouseAxes = game.inputCaptureProvider.eventHasRelativeMouseAxes(event)
-                if (eventHasRelativeMouseAxes) {
+                val touchpadOwnsMotion = (relativeMouse || event.isFromSource(InputDevice.SOURCE_MOUSE)) &&
+                    hardwareTouchpadGesture.ownsContacts(event.deviceId)
+                if (!touchpadOwnsMotion && game.inputCaptureProvider.eventHasRelativeMouseAxes(event)) {
                     val rawDeltaX = game.inputCaptureProvider.getRelativeAxisX(event)
                     val rawDeltaY = game.inputCaptureProvider.getRelativeAxisY(event)
                     val (correctedDeltaX, correctedDeltaY) = game.prefConfig.mouseAxisCorrection.apply(
@@ -645,7 +696,8 @@ class TouchInputHandler(private val game: Game) {
                             game.conn?.sendMouseMove(deltaX, deltaY)
                         }
                     }
-                } else if (allowsAbsoluteMouseFallback(game.prefConfig.externalMouseMode, eventSource, event.getToolType(0))) {
+                } else if (!touchpadOwnsMotion &&
+                    allowsAbsoluteMouseFallback(game.prefConfig.externalMouseMode, eventSource, event.getToolType(0))) {
                     if ((eventSource and InputDevice.SOURCE_CLASS_POSITION) != 0) {
                         val device = event.device
                         if (device != null) {
@@ -667,99 +719,30 @@ class TouchInputHandler(private val game: Game) {
                     }
                 }
 
-                if (event.actionMasked == MotionEvent.ACTION_SCROLL) {
+                if (!touchpadOwnsMotion && event.actionMasked == MotionEvent.ACTION_SCROLL) {
                     sendMouseScroll(event)
                 }
 
-                if (changedButtons and MotionEvent.BUTTON_PRIMARY != 0) {
-                    if (buttonState and MotionEvent.BUTTON_PRIMARY != 0) {
-                        game.conn?.sendMouseButtonDown(MouseButtonPacket.BUTTON_LEFT)
-                    } else {
-                        game.conn?.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT)
-                    }
-                }
-
-                if (changedButtons and (MotionEvent.BUTTON_SECONDARY or MotionEvent.BUTTON_STYLUS_PRIMARY) != 0) {
-                    if (buttonState and (MotionEvent.BUTTON_SECONDARY or MotionEvent.BUTTON_STYLUS_PRIMARY) != 0) {
-                        game.conn?.sendMouseButtonDown(MouseButtonPacket.BUTTON_RIGHT)
-                    } else {
-                        game.conn?.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT)
-                    }
-                }
-
-                if (changedButtons and (MotionEvent.BUTTON_TERTIARY or MotionEvent.BUTTON_STYLUS_SECONDARY) != 0) {
-                    if (buttonState and (MotionEvent.BUTTON_TERTIARY or MotionEvent.BUTTON_STYLUS_SECONDARY) != 0) {
-                        game.conn?.sendMouseButtonDown(MouseButtonPacket.BUTTON_MIDDLE)
-                    } else {
-                        game.conn?.sendMouseButtonUp(MouseButtonPacket.BUTTON_MIDDLE)
-                    }
-                }
-
+                updateMouseButtons(
+                    event, buttonState,
+                    right = MotionEvent.BUTTON_SECONDARY or MotionEvent.BUTTON_STYLUS_PRIMARY,
+                    middle = MotionEvent.BUTTON_TERTIARY or MotionEvent.BUTTON_STYLUS_SECONDARY
+                )
                 navigationButtons.update(buttonState, allowNewPresses = game.prefConfig.mouseNavButtons)
-
-                // 触控笔按下/抬起
-                if (event.pointerCount == 1 && event.actionIndex == 0) {
+                if (hasStylusTool && event.pointerCount == 1 && event.actionIndex == 0) {
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
-                            when (event.getToolType(0)) {
-                                MotionEvent.TOOL_TYPE_STYLUS -> {
-                                    lastAbsTouchDownTime = event.eventTime
-                                    lastAbsTouchDownX = event.getX(0)
-                                    lastAbsTouchDownY = event.getY(0)
-                                    game.conn?.sendMouseButtonDown(MouseButtonPacket.BUTTON_LEFT)
-                                }
-                                MotionEvent.TOOL_TYPE_ERASER -> {
-                                    lastAbsTouchDownTime = event.eventTime
-                                    lastAbsTouchDownX = event.getX(0)
-                                    lastAbsTouchDownY = event.getY(0)
-                                    game.conn?.sendMouseButtonDown(MouseButtonPacket.BUTTON_RIGHT)
-                                }
-
-                                MotionEvent.TOOL_TYPE_FINGER -> {
-                                    logIgnoredStylusBranchToolType(event, 0, "down")
-                                }
-
-                                MotionEvent.TOOL_TYPE_MOUSE -> {
-                                    logIgnoredStylusBranchToolType(event, 0, "down")
-                                }
-
-                                MotionEvent.TOOL_TYPE_UNKNOWN -> {
-                                    logIgnoredStylusBranchToolType(event, 0, "down")
-                                }
-                            }
+                            lastAbsTouchDownTime = event.eventTime
+                            lastAbsTouchDownX = event.x
+                            lastAbsTouchDownY = event.y
                         }
                         MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                            when (event.getToolType(0)) {
-                                MotionEvent.TOOL_TYPE_STYLUS -> {
-                                    lastAbsTouchUpTime = event.eventTime
-                                    lastAbsTouchUpX = event.getX(0)
-                                    lastAbsTouchUpY = event.getY(0)
-                                    game.conn?.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT)
-                                }
-                                MotionEvent.TOOL_TYPE_ERASER -> {
-                                    lastAbsTouchUpTime = event.eventTime
-                                    lastAbsTouchUpX = event.getX(0)
-                                    lastAbsTouchUpY = event.getY(0)
-                                    game.conn?.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT)
-                                }
-
-                                MotionEvent.TOOL_TYPE_FINGER -> {
-                                    logIgnoredStylusBranchToolType(event, 0, "up")
-                                }
-
-                                MotionEvent.TOOL_TYPE_MOUSE -> {
-                                    logIgnoredStylusBranchToolType(event, 0, "up")
-                                }
-
-                                MotionEvent.TOOL_TYPE_UNKNOWN -> {
-                                    logIgnoredStylusBranchToolType(event, 0, "up")
-                                }
-                            }
+                            lastAbsTouchUpTime = event.eventTime
+                            lastAbsTouchUpX = event.x
+                            lastAbsTouchUpY = event.y
                         }
                     }
                 }
-
-                lastButtonState = buttonState
             } else {
                 // This case is for fingers
                 if (event.actionMasked == MotionEvent.ACTION_DOWN || event.actionMasked == MotionEvent.ACTION_CANCEL) {
@@ -935,10 +918,7 @@ class TouchInputHandler(private val game: Game) {
 
                         if (event.pointerCount == 2 && !twoFingerMoved && game.prefConfig.touchscreenTrackpad) {
                             if (event.eventTime - twoFingerDownTime < TWO_FINGER_TAP_THRESHOLD) {
-                                if (!game.isMouseMoveOnlyEnabled) {
-                                    game.conn?.sendMouseButtonDown(MouseButtonPacket.BUTTON_RIGHT)
-                                    game.conn?.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT)
-                                }
+                                if (!game.isMouseMoveOnlyEnabled) rightButton.tap()
                                 twoFingerTapPending = false
                                 twoFingerMoved = true
                                 context.cancelTouch()
@@ -956,10 +936,7 @@ class TouchInputHandler(private val game: Game) {
                         ) {
                             if (twoFingerTapPending && !twoFingerMoved && game.prefConfig.touchscreenTrackpad) {
                                 if (event.eventTime - firstFingerUpTime < TWO_FINGER_TAP_THRESHOLD) {
-                                    if (!game.isMouseMoveOnlyEnabled) {
-                                        game.conn?.sendMouseButtonDown(MouseButtonPacket.BUTTON_RIGHT)
-                                        game.conn?.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT)
-                                    }
+                                    if (!game.isMouseMoveOnlyEnabled) rightButton.tap()
                                     twoFingerTapPending = false
                                     for (tc in touchContextMap) {
                                         tc?.cancelTouch()
@@ -2059,15 +2036,6 @@ class TouchInputHandler(private val game: Game) {
         game.cursorServiceManager.showTouchCursorAt(coords[0], coords[1])
     }
 
-    private fun logIgnoredStylusBranchToolType(event: MotionEvent, pointerIndex: Int, phase: String) {
-        LimeLog.warning(
-            "Ignoring non-stylus tool type in stylus branch: phase=$phase" +
-                ", toolType=${event.getToolType(pointerIndex)}" +
-                ", source=${event.source}" +
-                ", action=${event.actionMasked}"
-        )
-    }
-
     private fun eventHasStylusTool(event: MotionEvent): Boolean =
         containsStylusTool(event.pointerCount) { event.getToolType(it) }
 
@@ -2160,7 +2128,15 @@ class TouchInputHandler(private val game: Game) {
         game.conn?.sendMouseHighResHScroll((event.getAxisValue(MotionEvent.AXIS_HSCROLL) * 120).toInt().toShort())
     }
 
+    internal fun onPointerDeviceRemoved(deviceId: Int) {
+        releasePointerButtons(deviceId)
+        if (::hardwareTouchpadGesture.isInitialized && hardwareTouchpadGesture.ownsDevice(deviceId)) {
+            cancelNonRootTouchpad()
+        }
+    }
+
     fun cancelNonRootTouchpad() {
+        if (!::hardwareTouchpadGesture.isInitialized) return
         systemScrollX.reset()
         systemScrollY.reset()
         hardwareTouchpadGesture.cancel { nonRootTouchpadHandler.cancelAll(game.conn) }
@@ -2195,16 +2171,53 @@ class TouchInputHandler(private val game: Game) {
         )
     }
 
-    internal fun releaseDesktopMouseButtons() {
-        if (lastButtonState and MotionEvent.BUTTON_PRIMARY != 0) game.conn?.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT)
-        if (lastButtonState and MotionEvent.BUTTON_SECONDARY != 0) game.conn?.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT)
-        if (lastButtonState and MotionEvent.BUTTON_TERTIARY != 0) game.conn?.sendMouseButtonUp(MouseButtonPacket.BUTTON_MIDDLE)
-        lastButtonState = 0
+    private fun sendMouseButton(button: Byte, down: Boolean) {
+        if (down) game.conn?.sendMouseButtonDown(button) else game.conn?.sendMouseButtonUp(button)
+    }
+
+    private fun updateMouseButtons(
+        event: MotionEvent,
+        buttonState: Int,
+        right: Int = MotionEvent.BUTTON_SECONDARY,
+        middle: Int = MotionEvent.BUTTON_TERTIARY
+    ) {
+        if (event.actionMasked == MotionEvent.ACTION_CANCEL) {
+            releasePointerButtons(event.deviceId)
+            return
+        }
+        val tool = if (event.pointerCount == 1) event.getToolType(0) else MotionEvent.TOOL_TYPE_UNKNOWN
+        val tip = when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> true
+            MotionEvent.ACTION_UP -> false
+            else -> null
+        }
+        leftButton.updatePointer(event.deviceId, buttonState and MotionEvent.BUTTON_PRIMARY != 0,
+            if (tool == MotionEvent.TOOL_TYPE_STYLUS) tip else null)
+        rightButton.updatePointer(event.deviceId, buttonState and right != 0,
+            if (tool == MotionEvent.TOOL_TYPE_ERASER) tip else null)
+        middleButton.updatePointer(event.deviceId, buttonState and middle != 0)
+    }
+
+    private fun releasePointerButtons(deviceId: Int?) {
+        if (deviceId == null) {
+            leftButton.releasePointers()
+            rightButton.releasePointers()
+            middleButton.releasePointers()
+        } else {
+            leftButton.updatePointer(deviceId, held = false, tip = false)
+            rightButton.updatePointer(deviceId, held = false, tip = false)
+            middleButton.updatePointer(deviceId, held = false)
+        }
+    }
+
+    internal fun releaseDesktopMouseButtons(deviceId: Int? = null) {
+        releasePointerButtons(deviceId)
         navigationButtons.releaseAll()
     }
 
-    fun releaseMouseNavigationButtons() {
-        navigationButtons.releaseAll()
+    fun releasePointerInput() {
+        cancelNonRootTouchpad()
+        releaseDesktopMouseButtons()
     }
 
     fun cancelThreeFingerPanZoom() {
@@ -2247,6 +2260,18 @@ class TouchInputHandler(private val game: Game) {
         nativeTouchPointerMap.clear()
     }
 
+    internal fun createTouchButtonSender(conn: NvConnection): (Byte, Boolean) -> Unit {
+        val source = Any()
+        return { button, down ->
+            if (game.conn === conn) {
+                when (button) {
+                    MouseButtonPacket.BUTTON_LEFT -> leftButton.updateTouch(source, down)
+                    MouseButtonPacket.BUTTON_RIGHT -> rightButton.updateTouch(source, down)
+                }
+            }
+        }
+    }
+
     /**
      * 初始化触控上下文（由 Game 在 onCreate / prepareConnection 中调用）
      */
@@ -2254,7 +2279,8 @@ class TouchInputHandler(private val game: Game) {
         desktopMousePosition = DesktopMousePosition()
         keyboardGestureDownTime = null
         // Contact ownership and the negotiated touchpad protocol belong to this connection.
-        hardwareTouchpadGesture = HardwareTouchpadGesture()
+        releasePointerInput()
+        hardwareTouchpadGesture = HardwareTouchpadGesture(rightButton::updateTouchpad)
         nonRootTouchpadHandler = NonRootTouchpadHandler(
             pointerSpeedPercent = { game.prefConfig.hardwareTouchpadPointerSpeedPercent },
             swapAxes = prefConfig.hardwareTouchpadAxisCorrection
@@ -2262,8 +2288,10 @@ class TouchInputHandler(private val game: Game) {
         systemScrollX.reset()
         systemScrollY.reset()
         for (i in 0 until TOUCH_CONTEXT_LENGTH) {
-            absoluteTouchContextMap[i] = AbsoluteTouchContext(conn, i, streamView)
-            relativeTouchContextMap[i] = RelativeTouchContext(conn, i, streamView, prefConfig)
+            absoluteTouchContextMap[i] = AbsoluteTouchContext(conn, i, streamView, createTouchButtonSender(conn))
+            relativeTouchContextMap[i] = RelativeTouchContext(
+                conn, i, streamView, prefConfig, rightButton::beginTimedTap, createTouchButtonSender(conn)
+            )
         }
         touchContextMap = if (!prefConfig.touchscreenTrackpad) absoluteTouchContextMap else relativeTouchContextMap
         game.touchpadInputSettings.apply()

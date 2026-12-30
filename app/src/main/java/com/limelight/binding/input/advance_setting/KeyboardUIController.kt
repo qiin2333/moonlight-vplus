@@ -84,6 +84,7 @@ class KeyboardUIController(
     private var dragStartRawY = 0f
     private var dragStartTransX = 0f
     private var dragStartTransY = 0f
+    private var onDockChanged: ((View?) -> Unit)? = null
 
     private fun activeTransX(): Float = if (isMini) miniTransX else fullTransX
     private fun activeTransY(): Float = if (isMini) miniTransY else fullTransY
@@ -551,6 +552,8 @@ class KeyboardUIController(
                 keyboardContent.translationX = (dragStartTransX + event.rawX - dragStartRawX).coerceIn(minX, maxX)
                 keyboardContent.translationY = (dragStartTransY + event.rawY - dragStartRawY).coerceIn(minY, maxY)
                 positionModifierChips()
+                // Translations do not trigger the global layout callback used for resizing.
+                onDockChanged?.invoke(keyboardContent)
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -596,6 +599,7 @@ class KeyboardUIController(
             keyboardContent.translationY = fullTransY
         }
         positionModifierChips()
+        onDockChanged?.invoke(keyboardContent)
     }
 
     override fun onKeyPress(view: View, keyCode: Int) {
@@ -859,14 +863,12 @@ class KeyboardUIController(
         }
     }
 
-    fun toggle() {
-        if (isVisible) hide() else show()
-    }
-
-    fun show() {
+    fun show(onDockChanged: ((View?) -> Unit)? = null) {
+        this.onDockChanged = onDockChanged
         keyboardLayout.visibility = View.VISIBLE
         parentContainer.visibility = View.VISIBLE
         listener.onKeyboardVisibilityChanged(true)
+        onDockChanged?.invoke(keyboardContent)
         applyOpacity()
         keyboardLayout.post {
             updateLayout()
@@ -878,9 +880,12 @@ class KeyboardUIController(
     fun hide() {
         opacityPopup?.dismiss()
         resizePopup?.dismiss()
+        resetInputState()
         keyboardLayout.visibility = View.GONE
         parentContainer.visibility = View.GONE
         listener.onKeyboardVisibilityChanged(false)
+        onDockChanged?.invoke(null)
+        onDockChanged = null
         keyPopup?.visibility = View.GONE
     }
 
