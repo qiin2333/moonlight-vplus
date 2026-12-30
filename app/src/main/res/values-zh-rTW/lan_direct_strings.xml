@@ -34,4 +34,5 @@
     <string name="lan_direct_status_ready">遠端連線已啟用</string>
     <string name="easytier_remote_streaming_tip">掃描 Sunshine 的遠端邀請或貼上邀請連結。啟用後，點選主機即可嘗試遠端連線。</string>
     <string name="lan_enrollment_approval_title">允許此裝置遠端連線</string>
+    <string name="invite_page_subtitle">貼上主機擁有者分享的邀請連結。</string>
 </resources>

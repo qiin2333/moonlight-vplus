@@ -34,4 +34,5 @@
     <string name="lan_direct_status_ready">远程连接已开通</string>
     <string name="easytier_remote_streaming_tip">扫描 Sunshine 的远程邀请或粘贴邀请链接。开通后，点选主机即可尝试远程连接。</string>
     <string name="lan_enrollment_approval_title">允许此设备远程连接</string>
+    <string name="invite_page_subtitle">粘贴主机所有者分享的邀请链接。</string>
 </resources>

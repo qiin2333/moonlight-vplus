@@ -35,4 +35,5 @@
     <string name="lan_direct_status_ready">Remote access is enabled</string>
     <string name="easytier_remote_streaming_tip">Scan a Sunshine remote invitation or paste its link. Once approved, tap the host to connect remotely.</string>
     <string name="lan_enrollment_approval_title">Allow remote access</string>
+    <string name="invite_page_subtitle">Paste the link shared by the host owner.</string>
 </resources>

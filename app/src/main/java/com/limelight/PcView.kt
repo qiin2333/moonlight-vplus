@@ -54,6 +54,7 @@ import com.limelight.nvstream.http.RouteEndpoint
 import com.limelight.nvstream.wol.WakeOnLanSender
 import com.limelight.perfhud.PerfHudDensity
 import com.limelight.preferences.AddComputerManually
+import com.limelight.preferences.bindAddComputerPage
 import com.limelight.preferences.BackgroundSource
 import com.limelight.preferences.BitrateProfile
 import com.limelight.preferences.BitrateProfileResolver
@@ -2402,29 +2403,16 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or
                 android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN)
         }
-        val page = layoutInflater.inflate(R.layout.activity_add_computer_manually, null)
-        val content = page.findViewById<LinearLayout>(R.id.addPcPageContent)
-        (content.layoutParams as android.widget.FrameLayout.LayoutParams).gravity = Gravity.TOP
-        content.gravity = Gravity.CENTER
-        val baseLeft = page.paddingLeft
-        val baseTop = page.paddingTop
-        val baseRight = page.paddingRight
-        val baseBottom = page.paddingBottom
-        ViewCompat.setOnApplyWindowInsetsListener(page) { view, insets ->
-            val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-            view.setPadding(baseLeft + safe.left, maxOf(baseTop, safe.top), baseRight + safe.right, baseBottom + safe.bottom)
-            insets
-        }
-        dialog.setContentView(page)
+        dialog.setContentView(R.layout.activity_add_computer_manually)
+        val page = requireNotNull(dialog.findViewById<View>(R.id.addPcPage))
+        bindAddComputerPage(requireNotNull(dialog.window), page)
         page.findViewById<TextView>(R.id.manuallyAddPcText).setText(R.string.remote_invite_paste)
-        page.findViewById<TextView>(R.id.addPcSubtitle).setText(R.string.remote_invite_source)
-        page.findViewById<View>(R.id.addPcInputLabel).visibility = View.GONE
-        val inputRow = page.findViewById<View>(R.id.addPcInputRow)
-        (inputRow.layoutParams as ViewGroup.MarginLayoutParams).topMargin = 0
+        page.findViewById<TextView>(R.id.addPcSubtitle).setText(R.string.invite_page_subtitle)
+        page.findViewById<TextView>(R.id.addPcInputLabel).setText(R.string.remote_invite_link)
         page.findViewById<View>(R.id.addPcAddressAnnotations).visibility = View.GONE
         page.findViewById<View>(R.id.addPcPortSeparator).visibility = View.GONE
         page.findViewById<View>(R.id.portTextView).visibility = View.GONE
-        page.findViewById<View>(R.id.addPcInputNote).visibility = View.GONE
+        page.findViewById<TextView>(R.id.addPcInputNote).setText(R.string.remote_invite_source)
         val back = page.findViewById<View>(R.id.backButton)
         val paste = page.findViewById<View>(R.id.pasteInviteButton).apply { visibility = View.VISIBLE }
         val next = page.findViewById<View>(R.id.addPcButton).apply {
@@ -2432,11 +2420,10 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             nextFocusLeftId = paste.id
         }
         val input = page.findViewById<EditText>(R.id.hostTextView).apply {
-            hint = getString(R.string.remote_invite_link)
+            hint = "moonlight://…"
             nextFocusForwardId = paste.id
             nextFocusRightId = paste.id
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setSingleLine()
             isSaveEnabled = false
             isFocusableInTouchMode = true
             showSoftInputOnFocus = false
