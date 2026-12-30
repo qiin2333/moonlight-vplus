@@ -47,6 +47,10 @@ internal object PairStateTrust {
                 details.pairStateTrusted
     }
 
+    fun lostPairing(current: ComputerDetails, polled: ComputerDetails): Boolean =
+        current.serverCert != null && current.uuid != null && current.uuid == polled.uuid &&
+                current.pairState != PairingManager.PairState.NOT_PAIRED && isTrustedNotPaired(polled)
+
     /** A saved pin authenticates the host, but the host may have removed this device. */
     fun invitationNeedsPin(host: ComputerDetails, hasSavedCertificate: Boolean): Boolean {
         if (!hasSavedCertificate || isTrustedNotPaired(host)) return true

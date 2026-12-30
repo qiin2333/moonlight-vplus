@@ -190,8 +190,8 @@ class ComputerManagerService : Service() {
                     details.state = ComputerDetails.State.OFFLINE
                 } else {
                     val stored = dbManager.getComputerByUUID(uuid)
+                    val live = existing?.tuple?.computer ?: details
                     val updated = synchronized(pollingTuples) {
-                        val live = existing?.tuple?.computer ?: details
                         val reconciled = reply.withCurrentPollPorts(key.expectedPorts, live, key.portVersions)
                         ComputerDetails(details).apply { update(PairStateTrust.sanitizePollResult(live, reconciled)) }
                     }
@@ -204,6 +204,12 @@ class ComputerManagerService : Service() {
                         cachedStunAddress(updated)?.let(merged::updateStunRemoteAddress)
                     }
                     if (!dbManager.updateComputer(merged, allowInsert = newPc)) return false
+                    // A background poll can discover an unpair before an app-list request does.
+                    // Keep the host pin for re-pairing, but discard the previous remote grant.
+                    if (PairStateTrust.lostPairing(live, updated)) {
+                        LanDirectRuntime.retire(uuid, null, serviceScope)
+                        removeRemoteCredentials(uuid)
+                    }
                     synchronized(pollingTuples) {
                         details.update(updated)
                         details.remoteAddress = merged.remoteAddress
@@ -835,16 +841,21 @@ class ComputerManagerService : Service() {
                     recentPollResults.keys.removeAll { it.uuid == uuid }
                     endpointProbes.invalidate { it.uuid == uuid }
                 }
-                try {
-                    if (!LanEnrollmentStore.removeHost(applicationContext, uuid)) {
-                        LimeLog.warning("Could not verify cleanup of all saved remote credentials")
-                    }
-                } catch (_: Exception) {
-                    LimeLog.warning("Could not remove saved remote credentials")
-                }
+                removeRemoteCredentials(uuid)
             }
         } finally {
             releaseLocalDatabaseReference()
+        }
+    }
+
+    // Called with hostWrites held, outside pollingTuples, before another pairing can commit.
+    private fun removeRemoteCredentials(uuid: String) {
+        try {
+            if (!LanEnrollmentStore.removeHost(applicationContext, uuid)) {
+                LimeLog.warning("Could not verify cleanup of all saved remote credentials")
+            }
+        } catch (_: Exception) {
+            LimeLog.warning("Could not remove saved remote credentials")
         }
     }
 
@@ -938,7 +949,7 @@ class ComputerManagerService : Service() {
                 synchronized(pollingTuples) {
                     if (!isCurrent(inspection) || responsePort != null && !inspection.acceptsPairResponse(responsePort)) return false
                     inspection.tuple.pairStateEpoch++
-                    LanDirectRuntime.retire(uuid, canonical.serverCert, serviceScope)
+                    LanDirectRuntime.retire(uuid, null, serviceScope)
                     applyNotPairedState(canonical)
                     if (canonical !== computer) applyNotPairedState(computer)
                 }
@@ -954,6 +965,7 @@ class ComputerManagerService : Service() {
                         releaseLocalDatabaseReference()
                     }
                 }
+                removeRemoteCredentials(uuid)
                 emitComputerUpdate(canonical)
                 return true
             }

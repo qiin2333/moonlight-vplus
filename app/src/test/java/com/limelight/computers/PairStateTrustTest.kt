@@ -102,6 +102,28 @@ class PairStateTrustTest {
     }
 
     @Test
+    fun remoteCleanupRequiresANewAuthenticatedUnpairForTheSameHost() {
+        val current = pairedComputer(hasServerCert = true).apply { uuid = "host" }
+        val reply = notPairedPoll(trustedByCert = false).apply { uuid = current.uuid }
+        assertEquals(false, PairStateTrust.lostPairing(current, reply))
+        reply.pairStateTrusted = true // Pinned HTTPS 401 with HTTP metadata.
+        assertEquals(true, PairStateTrust.lostPairing(current, reply))
+        reply.uuid = "another-host"
+        assertEquals(false, PairStateTrust.lostPairing(current, reply))
+        reply.uuid = current.uuid
+        reply.state = ComputerDetails.State.OFFLINE
+        assertEquals(false, PairStateTrust.lostPairing(current, reply))
+        reply.state = ComputerDetails.State.ONLINE
+        reply.serverInfoTrustedByCert = true
+        assertEquals(true, PairStateTrust.lostPairing(current, reply))
+        reply.pairState = PairingManager.PairState.PAIRED
+        assertEquals(false, PairStateTrust.lostPairing(current, reply))
+        reply.pairState = PairingManager.PairState.NOT_PAIRED
+        current.pairState = PairingManager.PairState.NOT_PAIRED
+        assertEquals(false, PairStateTrust.lostPairing(current, reply))
+    }
+
+    @Test
     fun invitationOnlySkipsPinForAnAuthenticatedCurrentPairing() {
         val paired = pairedComputer(hasServerCert = false).apply {
             serverInfoTrustedByCert = true
