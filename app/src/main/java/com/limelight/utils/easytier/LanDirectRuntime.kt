@@ -393,13 +393,13 @@ internal object LanDirectRuntime {
         LimeLog.warning("Could not stop the retired EasyTier direct instance")
     }
 
-    /** Withdraw a removed pairing immediately, and stop only its instance off the caller's thread. */
-    fun retire(hostUuid: String, hostCert: X509Certificate?, scope: CoroutineScope) {
+    /** A null certificate retires all bindings of a deleted host. A refresh targets one binding. */
+    fun retire(hostUuid: String, hostCert: X509Certificate?, scope: CoroutineScope = cleanupScope) {
         val path = synchronized(publicationLock) {
             opening.forEach { attempt ->
-                if (attempt.uuid == hostUuid && attempt.certificate == hostCert) attempt.retired = true
+                if (attempt.uuid == hostUuid && (hostCert == null || attempt.certificate == hostCert)) attempt.retired = true
             }
-            listOfNotNull(active, warmed).filter { it.enrollment.hostUuid == hostUuid && it.hostCert == hostCert }
+            listOfNotNull(active, warmed).filter { it.enrollment.hostUuid == hostUuid && (hostCert == null || it.hostCert == hostCert) }
                 .onEach { it.retired = true }
         }
         if (path.isEmpty()) return

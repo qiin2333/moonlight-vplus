@@ -12,6 +12,14 @@ import org.junit.Test
 
 class LanEnrolledHostRouteTest {
     @Test
+    fun onlyAnInvitationMayStartRegistrationWithoutAnActiveGrant() {
+        assertEquals(false, LanEnrollmentClient.mayRegister(invited = false, hasGrant = false))
+        assertEquals(true, LanEnrollmentClient.mayRegister(invited = false, hasGrant = true))
+        assertEquals(true, LanEnrollmentClient.mayRegister(invited = true, hasGrant = false))
+        assertEquals(true, LanEnrollmentClient.mayRegister(invited = true, hasGrant = true))
+    }
+
+    @Test
     fun remoteAutomaticOpenReusesThePinnedOnlineEndpoint() {
         val endpoint = RouteEndpoint("desk.example", 48989)
         val host = ComputerDetails().apply {

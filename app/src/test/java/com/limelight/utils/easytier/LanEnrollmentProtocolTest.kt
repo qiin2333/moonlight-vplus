@@ -7,6 +7,19 @@ import java.io.IOException
 import java.io.InputStream
 
 class LanEnrollmentProtocolTest {
+    @Test
+    fun onlyExplicitRevocationOnGoneClearsRemoteAccess() {
+        val revoked = """{"error":"enrollment_revoked"}"""
+        assertEquals(true, LanEnrollmentProtocol.isRevokedRefresh(410, revoked))
+        for (status in listOf(200, 401, 403, 404, 409, 500, 503)) {
+            assertEquals(false, LanEnrollmentProtocol.isRevokedRefresh(status, revoked))
+        }
+        for (body in listOf("", "gone", "{}", """{"error":"enrollment_rejected"}""",
+                """{"error":"enrollment_revoked","error":"temporary"}""", revoked + "x")) {
+            assertEquals(false, LanEnrollmentProtocol.isRevokedRefresh(410, body))
+        }
+    }
+
     private val hostKey = "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a"
     private val clientPair = EasyTierDeviceKey.generate()
     private val clientKey = LanEnrollmentProof.encodeHex(clientPair.publicKey)
@@ -28,6 +41,10 @@ class LanEnrollmentProtocolTest {
         assertThrows(LanEnrollmentProtocol.ExpiredInvitation::class.java) {
             LanEnrollmentProtocol.invitation(link(envelope), 1300)
         }
+        assertThrows(LanEnrollmentProtocol.InvitationClockSkew::class.java) {
+            LanEnrollmentProtocol.invitation(link(envelope), 969)
+        }
+        assertEquals(uuid, LanEnrollmentProtocol.invitation(link(envelope), 970).uuid)
         val invite = LanEnrollmentProtocol.invitation(link(envelope), 1000)
         assertEquals(uuid, invite.uuid)
         assertEquals(1300L, invite.expiresAt)

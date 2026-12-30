@@ -143,6 +143,8 @@ class NvHTTP(
         val receivedBytes: Long
     )
 
+    internal class HostCertificateChanged : CertificateException("Certificate mismatch")
+
     class NetworkProbeException(
         val reason: String,
         val retryAfterMs: Long = 0,
@@ -280,7 +282,7 @@ class NvHTTP(
                 val pinnedCert = this@NvHTTP.serverCert
                 if (pinnedCert != null) {
                     if (certs.firstOrNull() != pinnedCert) {
-                        throw CertificateException("Certificate mismatch")
+                        throw HostCertificateChanged()
                     }
                     return
                 }

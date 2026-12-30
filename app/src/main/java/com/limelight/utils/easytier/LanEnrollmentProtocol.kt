@@ -63,7 +63,22 @@ internal object LanEnrollmentProtocol {
         return Challenge(challenge, key)
     }
 
+    fun isRevokedRefresh(status: Int, body: String): Boolean {
+        if (status != 410) return false
+        return try {
+            parseObject(body) { reader ->
+                reader.beginObject()
+                val revoked = reader.nextName() == "error" && reader.nextString() == "enrollment_revoked"
+                reader.endObject()
+                revoked
+            }
+        } catch (_: IllegalArgumentException) {
+            false
+        }
+    }
+
     class ExpiredInvitation : IllegalArgumentException("Invitation expired")
+    class InvitationClockSkew : IllegalArgumentException("Invitation expiry too far in the future")
 
     const val MAX_INVITE_LENGTH = 5600
     const val INVITE_PREFIX = "moonlight://remote-connect#"
@@ -97,7 +112,7 @@ internal object LanEnrollmentProtocol {
                         require(expires == null && reader.peek() == JsonToken.NUMBER)
                         expires = reader.nextString().toLong()
                         if (expires <= nowSeconds) throw ExpiredInvitation()
-                        require(expires <= nowSeconds + 330)
+                        if (expires > nowSeconds + 330) throw InvitationClockSkew()
                     }
                     "config" -> {
                         require(config == null)
@@ -212,6 +227,8 @@ internal object LanEnrollmentProtocol {
             }
         } catch (expired: ExpiredInvitation) {
             throw expired
+        } catch (skew: InvitationClockSkew) {
+            throw skew
         } catch (_: Exception) {
             // Parser diagnostics may contain a fragment of a private key.
             throw IllegalArgumentException("Invalid enrollment response")
