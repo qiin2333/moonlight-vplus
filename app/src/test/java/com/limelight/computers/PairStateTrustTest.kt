@@ -12,6 +12,16 @@ import org.junit.Test
 
 class PairStateTrustTest {
     @Test
+    fun pairingAgainWithSameCertificateClearsOldUnpairedObservation() {
+        val host = notPairedPoll(trustedByCert = true).apply { serverCert = serverCertificate }
+        PairStateTrust.acceptPairing(host, serverCertificate)
+        assertSame(serverCertificate, host.serverCert)
+        assertEquals(PairingManager.PairState.PAIRED, host.pairState)
+        assertEquals(false, host.pairStateTrusted)
+        assertEquals(false, host.serverInfoTrustedByCert)
+    }
+
+    @Test
     fun untrustedNotPairedDoesNotDowngradeLocalPairing() {
         val current = pairedComputer(hasServerCert = false)
         val polled = notPairedPoll(trustedByCert = false)

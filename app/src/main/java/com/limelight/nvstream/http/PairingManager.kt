@@ -33,7 +33,7 @@ class PairingManager(
         ALREADY_IN_PROGRESS
     }
 
-    class PairResult(val state: PairState, pairName: String?) {
+    class PairResult(val state: PairState, pairName: String?, val certificateChanged: Boolean = false) {
         val pairName: String = if (pairName != null && pairName != "unknown") pairName else ""
     }
 
@@ -90,7 +90,7 @@ class PairingManager(
 
         // The initial pairing exchange uses HTTP, even when re-pairing a previously pinned host.
         if (http.serverCert != null && http.serverCert != serverCert) {
-            return PairResult(PairState.FAILED, pairName)
+            return PairResult(PairState.FAILED, pairName, certificateChanged = true)
         }
         pairedCert = serverCert
         http.serverCert = serverCert

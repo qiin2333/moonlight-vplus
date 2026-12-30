@@ -77,6 +77,37 @@ internal object LanEnrollmentStore {
         record(stored)
     }
 
+    fun remove(context: Context, hostUuid: String, hostCert: X509Certificate, clientCert: X509Certificate,
+               expected: ExistingLanEnrollment? = null): Boolean = synchronized(lock) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return@synchronized false
+        val key = binding(hostUuid, hostCert, clientCert)
+        val dir = directory(context)
+        val file = AtomicFile(File(dir, key.storageId + ".bin"))
+        val current = try {
+            existing(context, hostUuid, hostCert, clientCert)
+        } catch (e: Exception) {
+            if (expected != null) throw e
+            null // An explicit removal can also discard an unreadable local record.
+        }
+        if (expected != null && current != expected) return@synchronized false
+        val store = keyStore()
+        val alias = ALIAS_PREFIX + key.storageId
+        try {
+            current?.identity?.legacyKeyRecordId?.let { id ->
+                EnrollmentKeyStoreV1.remove(File(dir, "keys"), id, store)
+            }
+        } finally {
+            try {
+                if (store.containsAlias(alias)) store.deleteEntry(alias)
+            } finally {
+                file.delete()
+                val revisions = _activeRevisions.value
+                _activeRevisions.value = revisions + (hostUuid to ((revisions[hostUuid] ?: 0L) + 1))
+            }
+        }
+        true
+    }
+
     /** A pending record holds the local identity for an incomplete enrollment. */
     internal fun pending(context: Context, hostUuid: String, trustedServerCert: X509Certificate, clientCert: X509Certificate): LanEnrollmentIdentity? = synchronized(lock) {
         requireSupported()

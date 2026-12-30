@@ -394,7 +394,7 @@ internal object LanDirectRuntime {
     }
 
     /** Withdraw a removed pairing immediately, and stop only its instance off the caller's thread. */
-    fun retire(hostUuid: String, hostCert: X509Certificate?, scope: CoroutineScope) {
+    fun retire(hostUuid: String, hostCert: X509Certificate?, scope: CoroutineScope = cleanupScope) {
         val path = synchronized(publicationLock) {
             opening.forEach { attempt ->
                 if (attempt.uuid == hostUuid && attempt.certificate == hostCert) attempt.retired = true

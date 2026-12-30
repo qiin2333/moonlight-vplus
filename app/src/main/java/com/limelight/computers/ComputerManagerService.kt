@@ -39,6 +39,7 @@ import com.limelight.utils.easytier.isTemporaryDirectEndpoint
 import com.limelight.utils.easytier.LanDirectRuntime
 import com.limelight.utils.easytier.LanEnrolledHostRoute
 import com.limelight.utils.easytier.LanEnrollmentNetwork
+import com.limelight.utils.easytier.LanEnrollmentStore
 
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -395,7 +396,7 @@ class ComputerManagerService : Service() {
                     saved.serverCert = certificate
                     saved.pairState = PairingManager.PairState.PAIRED
                     if (!dbManager.updateComputer(saved, allowInsert = true)) return failed
-                    publishSavedHost(saved)
+                    publishSavedHost(saved, invitationPaired = true)
                 }
             } finally {
                 releaseLocalDatabaseReference()
@@ -744,7 +745,7 @@ class ComputerManagerService : Service() {
     }
 
     // Called after a transaction that can replace routes commits, with hostWrites held.
-    private fun publishSavedHost(saved: ComputerDetails) {
+    private fun publishSavedHost(saved: ComputerDetails, invitationPaired: Boolean = false) {
         val uuid = requireNotNull(saved.uuid)
         synchronized(pollingTuples) {
             val tuple = pollingTuples.firstOrNull { it.computer.uuid == uuid }
@@ -755,7 +756,7 @@ class ComputerManagerService : Service() {
             }
             val current = tuple.computer
             val routes = saved.knownRoutes().associateBy { it.endpoint }
-            if (saved.serverCert == current.serverCert && saved.preferredRoute == current.preferredRoute &&
+            if (!invitationPaired && saved.serverCert == current.serverCert && saved.preferredRoute == current.preferredRoute &&
                 saved.ipv6Disabled == current.ipv6Disabled && current.knownRoutes().associateBy { it.endpoint } == routes) {
                 current.routeSettingsUpdatedAt = saved.routeSettingsUpdatedAt
                 return
@@ -770,6 +771,12 @@ class ComputerManagerService : Service() {
                 sendAppListWidgetRefresh(uuid)
                 addTuple(saved)
                 emitComputerUpdate(saved)
+                return
+            }
+
+            if (invitationPaired) {
+                PairStateTrust.acceptPairing(current, requireNotNull(saved.serverCert))
+                emitComputerUpdate(current)
                 return
             }
 
@@ -819,6 +826,7 @@ class ComputerManagerService : Service() {
         try {
             synchronized(hostWrites) {
                 lastRemoval[uuid] = ++removalSerial
+                val certificate = dbManager.getComputerByUUID(uuid)?.serverCert ?: computer.serverCert
                 dbManager.deleteComputer(computer)
                 synchronized(pollingTuples) {
                     val tuple = pollingTuples.firstOrNull { it.computer.uuid == uuid }
@@ -827,6 +835,14 @@ class ComputerManagerService : Service() {
                     pollingTuples.remove(tuple)
                     recentPollResults.keys.removeAll { it.uuid == uuid }
                     endpointProbes.invalidate { it.uuid == uuid }
+                }
+                if (certificate != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    try {
+                        val clientCert = PlatformBinding.getCryptoProvider(this).getClientCertificate()
+                        LanEnrollmentStore.remove(applicationContext, uuid, certificate, clientCert)
+                    } catch (_: Exception) {
+                        LimeLog.warning("Could not remove saved remote credentials")
+                    }
                 }
             }
         } finally {
@@ -893,14 +909,8 @@ class ComputerManagerService : Service() {
                     if (!dbManager.updateComputer(saved, allowInsert = false)) return failed
                     synchronized(pollingTuples) {
                         request.tuple.pairStateEpoch++
-                        fun acceptPairing(host: ComputerDetails) {
-                            host.serverCert = certificate
-                            host.pairState = PairingManager.PairState.PAIRED
-                            host.serverInfoTrustedByCert = false
-                            host.pairStateTrusted = false
-                        }
-                        acceptPairing(canonical)
-                        if (computer !== canonical) acceptPairing(computer)
+                        PairStateTrust.acceptPairing(canonical, certificate)
+                        if (computer !== canonical) PairStateTrust.acceptPairing(computer, certificate)
                     }
                     recentPollResults.keys.removeAll { it.uuid == uuid }
                     endpointProbes.invalidate { it.uuid == uuid }

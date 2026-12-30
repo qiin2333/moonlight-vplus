@@ -23,6 +23,13 @@ internal object EnrollmentKeyStoreV1 {
     private val aadLabel = "VPLUS-ENROLL-KEY-STORE-V1\u0000".toByteArray(Charsets.US_ASCII)
     private val idPattern = Regex("[0-9a-f]{64}")
 
+    fun remove(directory: File, id: String, store: KeyStore) {
+        require(idPattern.matches(id))
+        val file = File(directory, "$id.v1")
+        store.deleteEntry(PREFIX + id)
+        check(file.delete() || !file.exists())
+    }
+
     internal fun requireSupportedSdk(sdk: Int) {
         check(sdk >= Build.VERSION_CODES.M) { "Secure enrollment key storage requires Android 6 or later" }
     }

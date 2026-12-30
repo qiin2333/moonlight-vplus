@@ -1,8 +1,16 @@
 package com.limelight.nvstream.http
 
 import com.limelight.LimeLog
+import java.security.cert.X509Certificate
 
 internal object PairStateTrust {
+    fun acceptPairing(host: ComputerDetails, certificate: X509Certificate) {
+        host.serverCert = certificate
+        host.pairState = PairingManager.PairState.PAIRED
+        host.serverInfoTrustedByCert = false
+        host.pairStateTrusted = false
+    }
+
     fun sanitizePollResult(
         current: ComputerDetails,
         polled: ComputerDetails,

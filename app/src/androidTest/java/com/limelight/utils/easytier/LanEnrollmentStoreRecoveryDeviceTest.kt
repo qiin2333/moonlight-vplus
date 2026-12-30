@@ -32,6 +32,24 @@ import javax.crypto.spec.GCMParameterSpec
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.M)
 class LanEnrollmentStoreRecoveryDeviceTest {
     @Test
+    fun removalIsScopedToTheGrantThatWasRefreshed() = withFixture { fixture ->
+        val identity = fixture.prepare()
+        val stale = ExistingLanEnrollment(identity, null)
+        val active = LanEnrollmentStore.activate(fixture.context, identity, fixture.config(), stale)
+        fun remove(expected: ExistingLanEnrollment?) = LanEnrollmentStore.remove(
+            fixture.context, fixture.hostUuid, fixture.cert, fixture.cert, expected)
+        assertFalse(remove(stale))
+        assertEquals(active, LanEnrollmentStore.read(fixture.context, fixture.hostUuid, fixture.cert, fixture.cert))
+        assertTrue(remove(ExistingLanEnrollment(identity, active)))
+        assertFalse(fixture.store.containsAlias(fixture.alias))
+        assertFalse(fixture.file.baseFile.exists())
+        assertNull(LanEnrollmentStore.read(fixture.context, fixture.hostUuid, fixture.cert, fixture.cert))
+        assertTrue(fixture.prepare().clientPublicKeyHex != identity.clientPublicKeyHex)
+        assertTrue(remove(null))
+        assertFalse(fixture.store.containsAlias(fixture.alias))
+    }
+
+    @Test
     fun interruptedFirstCommitCanReuseExistingAlias() = withFixture { fixture ->
         val (iv, encrypted) = seal(fixture.key, byteArrayOf(82))
         fixture.file.startWrite().use { it.write(byteArrayOf(1, 2, 3)) }
@@ -96,6 +114,9 @@ class LanEnrollmentStoreRecoveryDeviceTest {
                 LanEnrollmentStore.withPrivateKey(fixture.context, record) { key ->
                     assertArrayEquals(pair.privateKey, key)
                 }
+                LanEnrollmentStore.remove(fixture.context, fixture.hostUuid, fixture.cert, fixture.cert)
+                assertFalse(fixture.store.containsAlias(alias))
+                assertFalse(keyFile.exists())
             } finally {
                 keyFile.delete()
                 if (fixture.store.containsAlias(alias)) fixture.store.deleteEntry(alias)
