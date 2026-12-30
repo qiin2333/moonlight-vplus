@@ -28,6 +28,22 @@ import java.net.SocketTimeoutException
 import javax.net.ssl.SSLHandshakeException
 
 class HostRouteProbeTest {
+    @Test fun directSelectionInvalidatesOldPollAndOnlyOwnsItsAppListEndpoint() {
+        val live = hostAt(primary, 4810)
+        val tuple = PollingTuple(live, null)
+        val old = RouteInspection(tuple, ComputerDetails(live), 1, tuple.pairStateEpoch)
+        val oldKey = pollKeyFor(live, tuple, 1)
+        val endpoint = RouteEndpoint(LanDirectConfig.LOOPBACK, 47989)
+        val selection = DirectSelection("warm", endpoint.asTuple())
+        tuple.publishVerifiedDirect(selection, 100L)
+        assertFalse(old.isCurrentIn(listOf(tuple), 1))
+        assertNotEquals(oldKey.pairEpoch, tuple.pairStateEpoch)
+        assertTrue(tuple.selectionForAppList(endpoint) === selection)
+        assertNull(tuple.selectionForAppList(primary))
+        assertEquals(47984, live.httpsPort)
+        assertEquals(100L, tuple.lastSuccessfulPollMs)
+    }
+
     @Test fun onlyTransportErrorsQualifyForAppListRecovery() {
         assertTrue(ConnectException().isAppListTransportFailure())
         assertTrue(IOException(SocketTimeoutException()).isAppListTransportFailure())

@@ -12,12 +12,18 @@ import com.limelight.nvstream.http.PairingManager.PairState
 import com.limelight.nvstream.http.RouteEndpoint
 import com.limelight.nvstream.http.RouteSource
 import java.net.InetSocketAddress
+import java.net.Socket
 import java.security.MessageDigest
 import java.security.cert.X509Certificate
 import javax.net.ssl.SSLSocket
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** A matching private IPv4 prefix alone does not identify the paired LAN. */
 internal object LanEnrolledHostRoute {
@@ -73,7 +79,7 @@ internal object LanEnrolledHostRoute {
     }
 
     /** Call from a worker. Pending and imported records never create a new enrollment. */
-    suspend fun decide(context: Context, host: ComputerDetails, allowHandshake: Boolean,
+    suspend fun decide(context: Context, host: ComputerDetails, allowHandshake: Boolean, warmAppList: Boolean = false,
                        probe: suspend (Result.VerifiedLan) -> Boolean): Result {
         val uuid = host.uuid ?: return Result.NotEnrolled
         val certificate = host.serverCert ?: return Result.NotEnrolled
@@ -96,6 +102,17 @@ internal object LanEnrolledHostRoute {
             }
             var remainingIpv4 = 4
             var tryIpv6 = !host.ipv6Disabled
+            val parallel = mutableListOf<Result.VerifiedLan>()
+            fun verify(lan: Result.VerifiedLan, socket: Socket): Boolean {
+                val address = lan.route.endpoint.host
+                val port = lan.route.httpsPort
+                socket.connect(InetSocketAddress(address, port), 1500)
+                socket.soTimeout = 1500
+                (tls.context.socketFactory.createSocket(socket, address, port, true) as SSLSocket).use {
+                    it.startHandshake()
+                }
+                return lan.isCurrent()
+            }
             for (route in candidates(host, record?.httpPort)) {
                 currentCoroutineContext().ensureActive()
                 if (remainingIpv4 == 0 && !tryIpv6) break
@@ -107,20 +124,19 @@ internal object LanEnrolledHostRoute {
                 val lan = Result.VerifiedLan(route, network) { LanEnrollmentNetwork.routeNetwork(context, address) == network }
                 if (probe(lan) && lan.isCurrent()) return lan
                 if (!allowHandshake) continue
+                if (warmAppList && record != null && LanDirectRuntime.hasWarmRoute(record, network)) {
+                    parallel.add(lan)
+                    continue
+                }
                 currentCoroutineContext().ensureActive()
-                val port = route.httpsPort
                 try {
-                    network.socketFactory.createSocket().use { socket ->
-                        socket.connect(InetSocketAddress(address, port), 1500)
-                        socket.soTimeout = 1500
-                        (tls.context.socketFactory.createSocket(socket, address, port, true) as SSLSocket).use {
-                            it.startHandshake()
-                        }
-                    }
-                    if (lan.isCurrent()) return lan
+                    if (network.socketFactory.createSocket().use { verify(lan, it) }) return lan
                 } catch (_: Exception) {
                     // Another Wi-Fi can have the same subnet and even have another host at this IP.
                 }
+            }
+            if (parallel.isNotEmpty()) {
+                firstVerifiedLan(parallel, ::verify)?.let { return it }
             }
             if (record == null) Result.Failed else Result.Remote
         } catch (cancelled: CancellationException) {
@@ -129,6 +145,32 @@ internal object LanEnrolledHostRoute {
             Result.Failed
         } catch (_: LinkageError) {
             Result.Failed
+        }
+    }
+
+    // With a warm remote fallback, all on-link addresses share a single LAN head start.
+    private suspend fun firstVerifiedLan(routes: List<Result.VerifiedLan>,
+                                         verify: (Result.VerifiedLan, Socket) -> Boolean): Result.VerifiedLan? = coroutineScope {
+        val results = Channel<Result.VerifiedLan?>(routes.size)
+        val sockets = mutableListOf<Socket>()
+        try {
+            for (route in routes) {
+                val socket = try { route.network.socketFactory.createSocket() } catch (_: Exception) { continue }
+                sockets.add(socket)
+                launch(Dispatchers.IO) {
+                    val valid = try { verify(route, socket) } catch (_: Exception) { false }
+                    results.trySend(route.takeIf { valid })
+                }
+            }
+            withTimeoutOrNull(600L) {
+                repeat(sockets.size) {
+                    val route = results.receive()
+                    if (route != null && route.isCurrent()) return@withTimeoutOrNull route
+                }
+                null
+            }
+        } finally {
+            sockets.forEach { runCatching { it.close() } }
         }
     }
 

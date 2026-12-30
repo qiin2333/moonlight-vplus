@@ -41,6 +41,7 @@ import com.limelight.utils.easytier.LanEnrolledHostRoute
 
 import java.io.StringReader
 import java.lang.ref.WeakReference
+import java.security.cert.X509Certificate
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -55,6 +56,27 @@ class PcGridAdapter(
     private val boxArtCache: MutableMap<String, Bitmap> = ConcurrentHashMap()
     private val loadingUuids: MutableSet<String> = Collections.synchronizedSet(HashSet())
     private var verifiedDirectHost: ComputerDetails? = null
+    private var enrolledHosts = emptyMap<String, X509Certificate>()
+    private var probingHost: String? = null
+
+    internal fun setEnrolledHosts(hosts: Map<String, X509Certificate>) {
+        if (hosts == enrolledHosts) return
+        enrolledHosts = hosts
+        notifyDataSetChanged()
+    }
+
+    internal fun setProbingHost(uuid: String?) {
+        if (uuid == probingHost) return
+        probingHost = uuid
+        notifyDataSetChanged()
+    }
+
+    private fun isEnrolled(host: ComputerDetails) =
+        host.pairState != PairingManager.PairState.NOT_PAIRED && host.serverCert != null &&
+            enrolledHosts[host.uuid] == host.serverCert
+
+    private fun isProbing(host: ComputerDetails) = probingHost != null && probingHost == host.uuid &&
+        host.state != ComputerDetails.State.ONLINE && isEnrolled(host) && !hasVerifiedDirectHost(host)
 
     private var showUnpairedDevices: Boolean = sharedPreferences.getBoolean(PREF_SHOW_UNPAIRED_DEVICES, true)
     private val hostRowIds = mutableMapOf<String?, Long>()
@@ -272,7 +294,9 @@ class PcGridAdapter(
 
     private fun updateCardFooter(view: View, computer: PcView.ComputerObject) {
         val routeIcon = view.findViewById<ImageView>(R.id.grid_route_icon)
-        val p2pBadge = view.findViewById<TextView>(R.id.grid_p2p_badge)
+        val badge = view.findViewById<View>(R.id.grid_p2p_badge)
+        val icon = view.findViewById<ImageView>(R.id.grid_remote_icon)
+        val spinner = view.findViewById<View>(R.id.grid_remote_probe)
         val networkQualityView = view.findViewById<LinearLayout>(R.id.grid_network_quality)
         val networkQualityText = view.findViewById<TextView>(R.id.grid_network_quality_text)
         updateNetworkQuality(networkQualityView, networkQualityText, computer)
@@ -283,20 +307,34 @@ class PcGridAdapter(
             (details.state == ComputerDetails.State.ONLINE &&
                 details.pairState != PairingManager.PairState.NOT_PAIRED &&
                 details.activeAddress?.let { it == LanDirectRuntime.activeAddress(details) } == true))
-        p2pBadge.visibility = if (hasP2pRoute) View.VISIBLE else View.GONE
+        val showRemote = hasP2pRoute || (!isAddCard && isEnrolled(details))
+        val probing = showRemote && isProbing(details)
+        badge.visibility = if (showRemote) View.VISIBLE else View.GONE
+        spinner.visibility = if (probing) View.VISIBLE else View.GONE
+        icon.visibility = if (showRemote && !probing) View.VISIBLE else View.GONE
+        if (icon.visibility == View.VISIBLE) {
+            icon.setImageResource(if (hasP2pRoute) R.drawable.ic_host_remote_ready else R.drawable.ic_host_remote)
+            icon.imageTintList = ColorStateList.valueOf(
+                if (hasP2pRoute) UiHelper.accentColor(context) else PcCardDecor.textColor(context, disabled = true)
+            )
+        }
         val hasMultipleRoutes = !isAddCard && details.state == ComputerDetails.State.ONLINE &&
                 details.availableAddresses.size > 1
         routeIcon.visibility = if (hasMultipleRoutes) View.VISIBLE else View.GONE
         val hasNetworkQuality = networkQualityView.visibility == View.VISIBLE
         view.findViewById<View>(R.id.grid_card_footer).visibility =
-            if (hasP2pRoute || hasMultipleRoutes || hasNetworkQuality) View.VISIBLE else View.GONE
+            if (showRemote || hasMultipleRoutes || hasNetworkQuality) View.VISIBLE else View.GONE
 
         // Announce the marker with the card instead of adding a separate accessibility target.
         view.contentDescription = if (isAddCard) null else {
             val title = view.findViewById<TextView>(R.id.grid_text)
             buildList {
                 add(title.contentDescription ?: title.text)
-                if (hasP2pRoute) add(context.getString(R.string.lan_direct_active_route))
+                if (showRemote) add(context.getString(when {
+                    hasP2pRoute -> R.string.lan_direct_probe_ready
+                    probing -> R.string.lan_direct_probe_running
+                    else -> R.string.lan_direct_status_ready
+                }))
                 if (hasMultipleRoutes) add(context.getString(R.string.pc_multiple_addresses_description))
                 if (hasNetworkQuality) add(networkQualityText.text)
             }.joinToString(", ")
@@ -364,10 +402,6 @@ class PcGridAdapter(
             ColorStateList.valueOf(accentColor)
         parentView.findViewById<ImageView>(R.id.grid_route_icon)?.imageTintList =
             ColorStateList.valueOf(ColorUtils.blendARGB(PcCardDecor.textColor(context), accentColor, 0.22f))
-        parentView.findViewById<TextView>(R.id.grid_p2p_badge)?.apply {
-            backgroundTintList = ColorStateList.valueOf(ColorUtils.setAlphaComponent(accentColor, 56))
-            setTextColor(PcCardDecor.textColor(context))
-        }
         // 装饰层按色相桶换装（光晕/图标底；表面渐变在 populate* 里设置）
         parentView.findViewById<View>(R.id.pcIconGlow)?.background = PcCardDecor.glow(context, accentBucket)
         parentView.findViewById<View>(R.id.pcIconBg)?.background = PcCardDecor.iconBg(context, accentBucket)
@@ -411,7 +445,8 @@ class PcGridAdapter(
         parentView.background = PcCardDecor.selector(context, accentBucket)
 
         val isLoadingBoxArt = details.uuid != null && details.uuid in loadingUuids
-        updateSpinner(spinnerView as ImageView, isUnknown || isLoadingBoxArt)
+        val probing = isProbing(details)
+        updateSpinner(spinnerView as ImageView, !probing && (isUnknown || isLoadingBoxArt))
 
         val displayName = SpannableStringBuilder(details.name)
         val hasFoundationBadge = isOnline && details.sunshineVersion?.endsWith("杂鱼") == true
@@ -433,7 +468,7 @@ class PcGridAdapter(
         txtView.alpha = if (isOffline) 0.5f else 1.0f
         txtView.setTextColor(PcCardDecor.textColor(context, disabled = isOffline))
 
-        updateOverlay(overlayView, details, isOnline, isOffline)
+        updateOverlay(overlayView, details, isOnline, isOffline && !probing)
     }
 
     private fun updateSpinner(spinnerView: ImageView, shouldShow: Boolean) {
