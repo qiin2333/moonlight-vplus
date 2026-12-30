@@ -40,6 +40,7 @@ import com.limelight.networkquality.StreamNetworkRecommendation
 import com.limelight.networkquality.StreamNetworkTestResult
 import com.limelight.networkquality.supportsNetworkQualityProbe
 import com.limelight.networkquality.canRunNetworkQualityProbe
+import com.limelight.networkquality.matchesProbeHost
 import com.limelight.computers.HostRouteLauncher
 import com.limelight.computers.currentReachableRoutes
 import com.limelight.grid.PcGridAdapter
@@ -530,6 +531,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     }
 
     override fun onStop() {
+        cancelQualityProbe?.invoke()
         super.onStop()
         Dialog.closeDialogs()
     }
@@ -3515,13 +3517,21 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         AppDialogStyler.apply(dialog, this)
     }
 
+    private var cancelQualityProbe: (() -> Unit)? = null
+
     private fun runNetworkQualityTest(computer: ComputerDetails) {
         val binder = managerBinder
-        if (binder == null || computer.activeAddress == null || computer.uuid.isNullOrBlank()) {
+        val uuid = computer.uuid
+        if (binder == null || computer.activeAddress == null || uuid.isNullOrBlank()) {
             showToast(getString(R.string.error_pc_offline))
             return
         }
+        val direct = LanDirectRuntime.activeAddress(computer) == computer.activeAddress
+        fun stillCurrent(): Boolean =
+            managerBinder === binder && computer.matchesProbeHost(binder.getComputerSnapshot(uuid)) &&
+                (!direct || LanDirectRuntime.activeAddress(computer) == computer.activeAddress)
 
+        cancelQualityProbe?.invoke()
         var testJob: Job? = null
         val activeProbe = AtomicReference<NvHTTP?>()
         val cancelProbe = {
@@ -3535,6 +3545,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             onCancel = cancelProbe
         )
 
+        cancelQualityProbe = cancelProbe
         testJob = uiScope.launch {
             try {
                 val measurement = runInterruptible(Dispatchers.IO) {
@@ -3554,6 +3565,11 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                     }
                 }
                 if (!isActive) return@launch
+                if (!stillCurrent()) {
+                    testingSheet.dismiss()
+                    showToast(getString(R.string.network_quality_test_failed_detail))
+                    return@launch
+                }
 
                 val result = StreamNetworkTestResult(
                     bandwidthMbps = measurement.bandwidthMbps,
@@ -3572,10 +3588,13 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                         result,
                         recommendation,
                         onSaveToSceneOne = {
-                            recommendation?.let(::saveNetworkRecommendationToSceneOne)
+                            if (stillCurrent()) recommendation?.let(::saveNetworkRecommendationToSceneOne)
+                            else showToast(getString(R.string.network_quality_test_failed_detail))
                         },
                         onContinue = {
-                            if (recommendation != null && applyNetworkRecommendation(recommendation)) {
+                            if (!stillCurrent()) {
+                                showToast(getString(R.string.network_quality_test_failed_detail))
+                            } else if (recommendation != null && applyNetworkRecommendation(recommendation)) {
                                 openHost(computer, DirectHostAction.QUICK_START)
                             }
                         }
@@ -3593,6 +3612,8 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
                         networkProbeErrorMessage(e)
                     )
                 }
+            } finally {
+                if (cancelQualityProbe === cancelProbe) cancelQualityProbe = null
             }
         }
     }

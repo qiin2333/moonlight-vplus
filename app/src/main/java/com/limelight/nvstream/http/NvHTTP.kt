@@ -1161,6 +1161,7 @@ class NvHTTP(
             val call = probeClient.newCall(Request.Builder().url(capabilityUrl).get().build())
             activeNetworkProbeCall.set(call)
             try {
+                if (Thread.currentThread().isInterrupted) throw InterruptedException()
                 call.execute().use {
                     val body = it.body.string()
                     if (!it.isSuccessful) {
@@ -1184,7 +1185,6 @@ class NvHTTP(
         val nonce = UUID.randomUUID().toString()
         val endpoint = caps.endpoint.trimStart('/')
         fun sample(sampleBytes: Long, offset: Long, total: Long): Double {
-            if (Thread.currentThread().isInterrupted) throw InterruptedException()
             val probeUrl = getHttpsUrl(true).newBuilder()
                 .addPathSegments(endpoint)
                 .addQueryParameter("bytes", sampleBytes.toString())
@@ -1196,6 +1196,7 @@ class NvHTTP(
             val bodyDurationSeconds: Double
             activeNetworkProbeCall.set(call)
             try {
+                if (Thread.currentThread().isInterrupted) throw InterruptedException()
                 call.execute().use {
                     if (!it.isSuccessful) {
                         throw parseNetworkProbeError(it.code, it.body.string())

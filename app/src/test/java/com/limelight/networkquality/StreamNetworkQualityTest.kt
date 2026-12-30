@@ -3,12 +3,27 @@ package com.limelight.networkquality
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.NvHTTP
 import com.limelight.nvstream.http.PairingManager.PairState
+import okhttp3.tls.HeldCertificate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class StreamNetworkQualityTest {
+    @Test
+    fun aProbeCannotOutliveItsNetworkOrPairing() {
+        val tested = ComputerDetails().apply {
+            uuid = "host"
+            serverCert = HeldCertificate.Builder().build().certificate
+            routeNetworkGeneration = 1
+        }
+        assertTrue(tested.matchesProbeHost(ComputerDetails(tested)))
+        assertFalse(tested.matchesProbeHost(null))
+        assertFalse(tested.matchesProbeHost(ComputerDetails(tested).apply { routeNetworkGeneration++ }))
+        assertFalse(tested.matchesProbeHost(ComputerDetails(tested).apply { serverCert = null }))
+        assertFalse(tested.matchesProbeHost(ComputerDetails(tested).apply { uuid = "other" }))
+    }
+
     @Test
     fun verifiedRemoteDoesNotRequireAPollOrCachedVersion() {
         val host = ComputerDetails().apply { state = ComputerDetails.State.OFFLINE }

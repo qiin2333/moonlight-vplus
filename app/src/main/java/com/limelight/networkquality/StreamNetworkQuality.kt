@@ -28,6 +28,11 @@ internal fun ComputerDetails.canRunNetworkQualityProbe(directReady: Boolean): Bo
     directReady || (state == ComputerDetails.State.ONLINE && pairState == PairState.PAIRED &&
         supportsNetworkQualityProbe())
 
+internal fun ComputerDetails.matchesProbeHost(current: ComputerDetails?): Boolean =
+    current != null && uuid == current.uuid && serverCert != null && serverCert == current.serverCert &&
+        routeNetworkGeneration == current.routeNetworkGeneration && preferredRoute == current.preferredRoute &&
+        !(current.pairStateTrusted && current.pairState == PairState.NOT_PAIRED)
+
 data class StreamNetworkRecommendation(
     val width: Int,
     val height: Int,
