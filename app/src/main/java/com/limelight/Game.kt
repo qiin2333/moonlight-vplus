@@ -1121,8 +1121,12 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         get() = PreferenceManager.getDefaultSharedPreferences(this)
             .getBoolean("checkbox_resume_stream", false)
 
+    private fun isExternalDisplayActive(): Boolean =
+        ::targetDisplayResolver.isInitialized && targetDisplayResolver.isExternalDisplaySelected()
+
     private fun shouldUseFramegen(prefs: SharedPreferences = defaultPreferences()): Boolean =
         !framegenLiveDisabledInSession &&
+            !isExternalDisplayActive() &&
             prefConfig.videoFormat != PreferenceConfiguration.FormatOption.FORCE_PYROWAVE &&
             FramegenRuntimePlanner.shouldUse(
                 prefs,
@@ -1441,6 +1445,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         // path on static HDR10 until frame generation explicitly supports dynamic metadata.
         val framegenRequested = framegenRequestedByPreference &&
             !pyrowaveSelected &&
+            !isExternalDisplayActive() &&
             (!willStreamHdr || !FramegenSettings.isZeroFgBackend(defaultPreferences()))
         val hdr10PlusRequested = !pyrowaveSelected && HdrModePolicy.shouldRequestHdr10Plus(
             hdrEnabled = willStreamHdr,
@@ -3656,6 +3661,15 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private fun prepareFramegenSurface(showEnabledToast: Boolean) {
         releaseFramegenCapture()
 
+        if (isExternalDisplayActive()) {
+            if (::framegenView.isInitialized) {
+                framegenView.visibility = View.GONE
+            }
+            configureFramegenOutputSurface(null)
+            LimeLog.info("Framegen disabled on external display; using direct decoder output")
+            return
+        }
+
         val config = FramegenRuntimePlanner.configForStream(
             defaultPreferences(),
             prefConfig.width,
@@ -3752,6 +3766,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         if (prefConfig.videoFormat == PreferenceConfiguration.FormatOption.FORCE_PYROWAVE) {
             return R.string.game_menu_framegen_unavailable_pyrowave
         }
+        if (isExternalDisplayActive()) {
+            return R.string.game_menu_framegen_unavailable_generic
+        }
         if (!FramegenSettings.isCaptureResolutionSupported(prefConfig.width, prefConfig.height)) {
             return R.string.game_menu_framegen_unavailable_resolution
         }
@@ -3771,8 +3788,43 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         return null
     }
 
+    private fun completeLiveDisableTeardown(prefs: SharedPreferences, lateCompletion: Boolean) {
+        framegenLiveDisabledInSession = true
+        prefs.edit().putBoolean(FramegenSettings.PREF_ENABLED, false).apply()
+        val gen = framegenSurfaceGeneration.incrementAndGet()
+        pendingFramegenSurfaceAction = null
+        val oldCapture = framegenCapture
+        framegenCapture = null
+        framegenAdaptiveController.reset()
+        enqueueFramegenSurfaceTask {
+            if (framegenSurfaceGeneration.get() == gen) {
+                FramegenInterceptor.configureOutputSurface(null)
+                FramegenInterceptor.nativeResetFrameCounter()
+            }
+            runOnUiThread {
+                if (framegenSurfaceGeneration.get() == gen && ::framegenView.isInitialized) {
+                    framegenView.visibility = View.GONE
+                }
+                oldCapture?.release()
+            }
+        }
+        updateWindowRefreshRateHint(prefConfig.fps, restoreStartupMode = true)
+        if (lateCompletion) {
+            LimeLog.info("Framegen live disable completed late; tore down capture (gen=$gen)")
+        } else {
+            LimeLog.info("Framegen live disabled cleanly (gen=$gen)")
+        }
+    }
+
     fun setFramegenLiveMode(enabled: Boolean, multiplierMode: String?): Boolean {
         val prefs = defaultPreferences()
+        if (decoderRenderer?.isLiveDisableInFlight() == true) {
+            LimeLog.warning("Framegen live switch ignored: previous live disable is still running")
+            runOnUiThread {
+                Toast.makeText(this, R.string.toast_framegen_live_switch_failed, Toast.LENGTH_LONG).show()
+            }
+            return false
+        }
         if (!enabled) {
             if (framegenCapture == null) {
                 framegenLiveDisabledInSession = true
@@ -3786,9 +3838,34 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             }
 
             // Switch MediaCodec back to the clean primary streamView FIRST.
-            // If that fails, NEVER release FramegenCapture or hide framegenView,
-            // preventing an abandoned ImageReader 0 FPS freeze.
-            val switchedBack = decoderRenderer?.switchToDirectOutputSurfaceLive() ?: true
+            // If that fails (or times out while still running), NEVER release FramegenCapture
+            // or hide framegenView immediately; instead complete teardown only if the running
+            // switch later reports success for this same generation and capture instance.
+            val genAtAttempt = framegenSurfaceGeneration.get()
+            val captureAtAttempt = framegenCapture
+            val switchedBack = decoderRenderer?.switchToDirectOutputSurfaceLive(
+                onLateComplete = { succeeded ->
+                    runOnUiThread {
+                        if (!succeeded || isFinishing || destroying) {
+                            LimeLog.warning(
+                                "Framegen live disable late completion ignored " +
+                                    "(succeeded=$succeeded, finishing=$isFinishing, destroying=$destroying)"
+                            )
+                            return@runOnUiThread
+                        }
+                        if (framegenSurfaceGeneration.get() != genAtAttempt ||
+                            framegenCapture !== captureAtAttempt
+                        ) {
+                            LimeLog.warning(
+                                "Framegen live disable late completion stale; skipping teardown " +
+                                    "(gen=${framegenSurfaceGeneration.get()} expected=$genAtAttempt)"
+                            )
+                            return@runOnUiThread
+                        }
+                        completeLiveDisableTeardown(prefs, lateCompletion = true)
+                    }
+                }
+            ) ?: true
             if (!switchedBack) {
                 LimeLog.warning("Framegen live disable aborted: codec switch back failed; keeping capture alive")
                 runOnUiThread {
@@ -3797,27 +3874,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                 return false
             }
 
-            framegenLiveDisabledInSession = true
-            prefs.edit().putBoolean(FramegenSettings.PREF_ENABLED, false).apply()
-            val gen = framegenSurfaceGeneration.incrementAndGet()
-            pendingFramegenSurfaceAction = null
-            val oldCapture = framegenCapture
-            framegenCapture = null
-            framegenAdaptiveController.reset()
-            enqueueFramegenSurfaceTask {
-                if (framegenSurfaceGeneration.get() == gen) {
-                    FramegenInterceptor.configureOutputSurface(null)
-                    FramegenInterceptor.nativeResetFrameCounter()
-                }
-                runOnUiThread {
-                    if (framegenSurfaceGeneration.get() == gen && ::framegenView.isInitialized) {
-                        framegenView.visibility = View.GONE
-                    }
-                    oldCapture?.release()
-                }
-            }
-            updateWindowRefreshRateHint(prefConfig.fps, restoreStartupMode = true)
-            LimeLog.info("Framegen live disabled cleanly (gen=$gen)")
+            completeLiveDisableTeardown(prefs, lateCompletion = false)
             return true
         }
 
