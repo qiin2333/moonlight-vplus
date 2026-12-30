@@ -76,6 +76,7 @@ add_subdirectory("${ZEROFG_ROOT}" zerofg_build EXCLUDE_FROM_ALL)
 add_library(moonlight-framegen SHARED
     jni_bridge.cpp
     framegen_pipeline.cpp
+    framegen_zerofg_common.cpp
     pyrowave_vulkan_decoder.cpp
     pyrowave_dynamic_hdr.cpp
     fsr_upscaler.cpp

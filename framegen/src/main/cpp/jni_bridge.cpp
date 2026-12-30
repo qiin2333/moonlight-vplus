@@ -443,6 +443,19 @@ Java_com_limelight_framegen_FramegenInterceptor_nativePyrowaveSetDynamicHdr(
     }
 }
 
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_limelight_framegen_FramegenInterceptor_nativePyrowaveSetFramegenEnabled(
+        JNIEnv *, jclass, jlong handle, jboolean enabled) {
+    auto *decoder = reinterpret_cast<FramegenPipeline::PyrowaveVulkanDecoder *>(handle);
+    if (decoder == nullptr) return JNI_FALSE;
+    try {
+        return decoder->setFramegenEnabled(enabled == JNI_TRUE) ? JNI_TRUE : JNI_FALSE;
+    } catch (...) {
+        LOGW("PyroWave framegen toggle raised an exception");
+        return JNI_FALSE;
+    }
+}
+
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_limelight_framegen_FramegenInterceptor_nativePyrowaveGetLastTimings(
         JNIEnv *, jclass, jlong handle) {

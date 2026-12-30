@@ -42,6 +42,12 @@ internal class PyrowaveDecoderSession(
     }
 
     private val lock = Any()
+    // Guards liveGpuHandle reads/clears so UI-thread setFramegenEnabled() never blocks
+    // behind submit() and never races with destroy() freeing the native handle.
+    private val handlePublishLock = Any()
+    private var liveGpuHandle = 0L
+    @Volatile
+    private var framegenEnabled = false
     private var handle = 0L
     private var width = 0
     private var height = 0
@@ -125,6 +131,7 @@ internal class PyrowaveDecoderSession(
             if (replacement != 0L &&
                 (!safeSetHdrMetadata(replacementNative, replacement, candidateHdrEnabled, candidateHdrMetadata) ||
                  !safeSetDynamicHdr(replacementNative, replacement, dynamicHdrFormat, targetPeakNits) ||
+                 !safeSetFramegenEnabled(replacementNative, replacement, framegenEnabled) ||
                  !safeSetSurface(replacementNative, replacement, target.surface))) {
                 safeDestroy(replacementNative, replacement)
                 replacement = 0L
@@ -156,6 +163,9 @@ internal class PyrowaveDecoderSession(
             requestedDynamicHdrFormat = dynamicHdrFormat
             this.targetPeakNits = targetPeakNits
             handle = replacement
+            synchronized(handlePublishLock) {
+                liveGpuHandle = if (replacementUsesGpu) replacement else 0L
+            }
             dynamicMetadataApplied = false
             usingGpu = replacementUsesGpu
             boundSurfaceGeneration = target.generation
@@ -188,6 +198,24 @@ internal class PyrowaveDecoderSession(
     fun destroy() {
         synchronized(lock) {
             destroyLocked()
+        }
+    }
+
+    /**
+     * Publish the desired ZeroFG toggle without waiting on GPU submit().
+     * The native setter only flips an atomic flag and bumps the shared config epoch.
+     */
+    fun setFramegenEnabled(enabled: Boolean): Boolean {
+        framegenEnabled = enabled
+        synchronized(handlePublishLock) {
+            val h = liveGpuHandle
+            if (h == 0L) return true
+            return try {
+                gpuNative?.setFramegenEnabled(h, enabled) ?: false
+            } catch (error: RuntimeException) {
+                logNativeFailure("setFramegenEnabled", describe(error))
+                false
+            }
         }
     }
 
@@ -309,6 +337,7 @@ internal class PyrowaveDecoderSession(
             if (replacement != 0L &&
                 (!safeSetHdrMetadata(replacementNative, replacement, hdrEnabled, hdrMetadata) ||
                  !safeSetDynamicHdr(replacementNative, replacement, requestedDynamicHdrFormat, targetPeakNits) ||
+                 !safeSetFramegenEnabled(replacementNative, replacement, framegenEnabled) ||
                  !safeSetSurface(replacementNative, replacement, replacementTarget.surface))) {
                 safeDestroy(replacementNative, replacement)
                 replacement = 0L
@@ -325,6 +354,9 @@ internal class PyrowaveDecoderSession(
                      safeSetDynamicHdr(replacementNative, replacement, requestedDynamicHdrFormat, targetPeakNits) &&
                      safeSetSurface(replacementNative, replacement, replacementTarget.surface)))) {
                 handle = replacement
+                synchronized(handlePublishLock) {
+                    liveGpuHandle = if (replacementUsesGpu) replacement else 0L
+                }
                 usingGpu = replacementUsesGpu
                 boundSurfaceGeneration = replacementTarget.generation
                 result = SubmitResult.RECOVERED
@@ -353,11 +385,16 @@ internal class PyrowaveDecoderSession(
     private fun destroyLocked() {
         dynamicMetadataApplied = false
         if (handle != 0L) {
-            safeDestroy(if (usingGpu) gpuNative else native, handle)
+            val toDestroy = handle
+            val destroyNative = if (usingGpu) gpuNative else native
+            synchronized(handlePublishLock) {
+                liveGpuHandle = 0L
+            }
             handle = 0L
             usingGpu = false
             boundSurfaceGeneration = -1L
             lastFrameTimings = PyrowaveFrameTimings(0L, 0L)
+            safeDestroy(destroyNative, toDestroy)
         }
     }
 
@@ -436,6 +473,13 @@ internal class PyrowaveDecoderSession(
         false
     }
 
+    private fun safeSetFramegenEnabled(api: PyrowaveNativeApi?, handle: Long, enabled: Boolean): Boolean = try {
+        api?.setFramegenEnabled(handle, enabled) ?: true
+    } catch (error: RuntimeException) {
+        logNativeFailure("setFramegenEnabled", describe(error))
+        false
+    }
+
     private fun safeSubmit(api: PyrowaveNativeApi?, handle: Long, data: ByteArray, length: Int,
                            frameMetadata: ByteArray?): Int {
         return try {
@@ -490,6 +534,7 @@ internal interface PyrowaveNativeApi {
     fun submitFrame(handle: Long, data: ByteArray, length: Int, metadata: ByteArray?): Int =
         if (metadata == null || metadata.isEmpty()) submit(handle, data, length) else -1
     fun setDynamicHdr(handle: Long, format: Int, targetPeakNits: Float): Boolean = format == 0
+    fun setFramegenEnabled(handle: Long, enabled: Boolean): Boolean = true
     fun getTimings(handle: Long): Long
     fun setHdrMetadata(handle: Long, enabled: Boolean, metadata: ByteArray?): Boolean
     fun destroy(handle: Long)
@@ -536,6 +581,9 @@ internal object FramegenPyrowaveNativeApi : PyrowaveNativeApi {
 
     override fun setDynamicHdr(handle: Long, format: Int, targetPeakNits: Float): Boolean =
         FramegenInterceptor.setPyrowaveDecoderDynamicHdr(handle, format, targetPeakNits)
+
+    override fun setFramegenEnabled(handle: Long, enabled: Boolean): Boolean =
+        FramegenInterceptor.setPyrowaveDecoderFramegenEnabled(handle, enabled)
 
     override fun getTimings(handle: Long): Long =
         FramegenInterceptor.getPyrowaveDecoderTimings(handle)

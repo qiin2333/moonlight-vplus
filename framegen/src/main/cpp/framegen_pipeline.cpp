@@ -1,4 +1,5 @@
 #include "framegen_pipeline.hpp"
+#include "framegen_zerofg_common.hpp"
 
 #include <android/data_space.h>
 #include <android/log.h>
@@ -54,9 +55,6 @@ namespace {
 constexpr int32_t kHdrModeSdr = 0;
 constexpr int32_t kHdrModeHdr10 = 1;
 constexpr int32_t kHdrModeHlg = 2;
-
-constexpr int32_t kSwapchainModeMailbox = 0;
-constexpr int32_t kSwapchainModeFifo = 1;
 
 constexpr int32_t kDataspaceSrgbFull = static_cast<int32_t>(ADATASPACE_SRGB);
 constexpr int32_t kDataspaceBt2020HlgFull = static_cast<int32_t>(ADATASPACE_BT2020_HLG);
@@ -616,12 +614,6 @@ int64_t elapsedMs(std::chrono::steady_clock::time_point start,
     return std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();
 }
 
-int64_t monotonicNowNs() {
-    struct timespec ts{};
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return static_cast<int64_t>(ts.tv_sec) * 1'000'000'000LL + static_cast<int64_t>(ts.tv_nsec);
-}
-
 std::chrono::nanoseconds presenterIntervalForTarget(int32_t targetFps) {
     if (!g_zeroPacerEnabled.load(std::memory_order_acquire)) {
         return std::chrono::nanoseconds::zero();
@@ -642,81 +634,22 @@ bool isUnsetTimePoint(std::chrono::steady_clock::time_point value) {
     return value.time_since_epoch().count() == 0;
 }
 
-int64_t pacePresenterFrame(std::chrono::steady_clock::time_point& nextPresentAt,
-                           std::chrono::nanoseconds interval) {
-    if (interval <= std::chrono::nanoseconds::zero()) {
-        nextPresentAt = {};
-        return 0;
-    }
-
-    const auto maxLag = interval * 2;
-    const auto now = std::chrono::steady_clock::now();
-    if (isUnsetTimePoint(nextPresentAt) || now - nextPresentAt > maxLag) {
-        nextPresentAt = now;
-    }
-    if (now < nextPresentAt) {
-        std::this_thread::sleep_until(nextPresentAt);
-    }
-
-    const auto afterSleep = std::chrono::steady_clock::now();
-    const int64_t monoNow = monotonicNowNs();
-    const int64_t remainingNs = std::max<int64_t>(
-        0,
-        std::chrono::duration_cast<std::chrono::nanoseconds>(nextPresentAt - afterSleep).count());
-    const int64_t targetTimestampNs = monoNow + remainingNs;
-    if (afterSleep - nextPresentAt > maxLag) {
-        nextPresentAt = afterSleep + interval;
-    } else {
-        nextPresentAt += interval;
-    }
-    return targetTimestampNs;
-}
-
 int32_t resolveZeroFgGenCountLocked(int32_t targetFps, double inputFpsEma) {
-    const int32_t mode = g_multiplierMode.load(std::memory_order_acquire);
-    switch (mode) {
-        case static_cast<int32_t>(MultiplierMode::k3x):
-            return 2;
-        case static_cast<int32_t>(MultiplierMode::k4x):
-            return 3;
-        case static_cast<int32_t>(MultiplierMode::kAdaptive): {
-            if (targetFps <= 0 || inputFpsEma <= 1.0) {
-                return 1;
-            }
-            const double ratio = static_cast<double>(targetFps) / inputFpsEma;
-            if (ratio < 1.25) {
-                return 0;
-            }
-            return std::clamp(static_cast<int32_t>(std::lround(ratio)) - 1, 1, 3);
-        }
-        case static_cast<int32_t>(MultiplierMode::k2x):
-        default:
-            return 1;
-    }
+    return resolveZeroFgGenCount(
+        g_multiplierMode.load(std::memory_order_acquire),
+        targetFps,
+        inputFpsEma);
 }
 
 std::chrono::nanoseconds computeZeroPacerSlotInterval(int32_t totalFramesInBatch,
                                                       int32_t targetFps) {
-    if (!g_zeroPacerEnabled.load(std::memory_order_acquire)) {
-        return std::chrono::nanoseconds::zero();
-    }
-    const int32_t safeN = std::max(1, totalFramesInBatch);
-    double dtRealNs = g_adaptive.realIntervalEmaNs;
-    if (dtRealNs <= 0.0) {
-        if (g_adaptive.inputFpsEma > 1.0) {
-            dtRealNs = 1'000'000'000.0 / g_adaptive.inputFpsEma;
-        } else if (targetFps > 0) {
-            const int32_t mult = std::max(1, g_activeMultiplier.load(std::memory_order_acquire));
-            dtRealNs = (1'000'000'000.0 * static_cast<double>(mult)) /
-                       static_cast<double>(std::clamp(targetFps, 1, 240));
-        } else {
-            return std::chrono::nanoseconds::zero();
-        }
-    }
-    const int64_t rawSlotNs = static_cast<int64_t>(dtRealNs / static_cast<double>(safeN));
-    const int64_t minSlotNs = 1'000'000'000LL / 240; // ~4.17ms floor
-    const int64_t maxSlotNs = 50'000'000LL;          // 50ms ceiling
-    return std::chrono::nanoseconds(std::clamp(rawSlotNs, minSlotNs, maxSlotNs));
+    return FramegenPipeline::computeZeroPacerSlotInterval(
+        g_zeroPacerEnabled.load(std::memory_order_acquire),
+        totalFramesInBatch,
+        targetFps,
+        g_activeMultiplier.load(std::memory_order_acquire),
+        g_adaptive.realIntervalEmaNs,
+        g_adaptive.inputFpsEma);
 }
 
 void recordPresentedStats(const std::string& tag, int64_t totalMs) {
@@ -2014,38 +1947,22 @@ std::unique_ptr<VulkanContext> buildVulkanContext() {
     return ctx;
 }
 
-zerofg::Capabilities buildZeroFgCapabilities(const VulkanContext& vk) {
-    zerofg::Capabilities caps{};
-    caps.effective_api_version = vk.effectiveApiVersion;
-    caps.synchronization2_enabled = vk.synchronization2Enabled;
-    caps.shader_storage_image_extended_formats_enabled = vk.shaderStorageImageExtendedFormatsEnabled;
-    caps.shader_float16_supported = vk.shaderFloat16Supported;
-    caps.shader_float16_enabled = vk.shaderFloat16Enabled;
-    caps.subgroup_size = vk.subgroupProps.subgroupSize;
-    caps.subgroup_supported_stages = vk.subgroupProps.supportedStages;
-    caps.subgroup_supported_operations = vk.subgroupProps.supportedOperations;
-    caps.subgroup_size_control_supported = vk.subgroupSizeControlSupported;
-    caps.subgroup_size_control_enabled = vk.subgroupSizeControlEnabled;
-    caps.compute_full_subgroups_supported = vk.computeFullSubgroupsSupported;
-    caps.compute_full_subgroups_enabled = vk.computeFullSubgroupsEnabled;
-    caps.subgroup_min_size = vk.subgroupSizeControlProps.minSubgroupSize;
-    caps.subgroup_max_size = vk.subgroupSizeControlProps.maxSubgroupSize;
-    caps.max_compute_workgroup_subgroups = vk.subgroupSizeControlProps.maxComputeWorkgroupSubgroups;
-    caps.required_subgroup_size_stages = vk.subgroupSizeControlProps.requiredSubgroupSizeStages;
-    caps.maintenance4_supported = vk.maintenance4Supported;
-    caps.maintenance4_enabled = vk.maintenance4Enabled;
+ZeroFgDeviceCaps toZeroFgDeviceCaps(const VulkanContext& vk) {
+    ZeroFgDeviceCaps caps{};
+    caps.effectiveApiVersion = vk.effectiveApiVersion;
+    caps.synchronization2Enabled = vk.synchronization2Enabled;
+    caps.shaderStorageImageExtendedFormatsEnabled = vk.shaderStorageImageExtendedFormatsEnabled;
+    caps.shaderFloat16Supported = vk.shaderFloat16Supported;
+    caps.shaderFloat16Enabled = vk.shaderFloat16Enabled;
+    caps.subgroupProps = vk.subgroupProps;
+    caps.subgroupSizeControlProps = vk.subgroupSizeControlProps;
+    caps.subgroupSizeControlSupported = vk.subgroupSizeControlSupported;
+    caps.subgroupSizeControlEnabled = vk.subgroupSizeControlEnabled;
+    caps.computeFullSubgroupsSupported = vk.computeFullSubgroupsSupported;
+    caps.computeFullSubgroupsEnabled = vk.computeFullSubgroupsEnabled;
+    caps.maintenance4Supported = vk.maintenance4Supported;
+    caps.maintenance4Enabled = vk.maintenance4Enabled;
     return caps;
-}
-
-const char* zeroFgStatusName(zerofg::Status status) {
-    switch (status) {
-        case zerofg::Status::kSuccess: return "kSuccess";
-        case zerofg::Status::kInvalidArgument: return "kInvalidArgument";
-        case zerofg::Status::kUnsupported: return "kUnsupported";
-        case zerofg::Status::kOutOfMemory: return "kOutOfMemory";
-        case zerofg::Status::kVulkanError: return "kVulkanError";
-    }
-    return "kUnknown";
 }
 
 std::unique_ptr<zerofg::Interpolator> createZeroFgInterpolator(
@@ -2056,52 +1973,17 @@ std::unique_ptr<zerofg::Interpolator> createZeroFgInterpolator(
         uint32_t frameContextCount,
         zerofg::Backend* outBackend,
         zerofg::Status* outStatus) {
-    const zerofg::Backend candidates[] = {
-        zerofg::Backend::kAuto,
-        zerofg::Backend::kCompat,
-    };
-    zerofg::Status lastStatus = zerofg::Status::kUnsupported;
-    for (zerofg::Backend candidate : candidates) {
-        zerofg::CreateInfo info{};
-        info.vulkan.instance = vk.instance;
-        info.vulkan.physical_device = vk.physicalDevice;
-        info.vulkan.device = vk.device;
-        info.vulkan.get_instance_proc_addr = vkGetInstanceProcAddr;
-        info.mode = zerofg::Mode::kReallyZero;
-        info.backend = candidate;
-        info.frame_context_count = frameContextCount;
-        info.capabilities = buildZeroFgCapabilities(vk);
-
-        zerofg::Status createStatus = zerofg::Status::kSuccess;
-        auto interp = zerofg::Interpolator::Create(info, &createStatus);
-        if (!interp) {
-            lastStatus = createStatus;
-            LOGW("zerofg: Create(backend=%d) failed: %s",
-                 static_cast<int>(candidate), zeroFgStatusName(createStatus));
-            continue;
-        }
-
-        const zerofg::Status resizeStatus = interp->Resize(width, height, format, format);
-        if (resizeStatus != zerofg::Status::kSuccess) {
-            lastStatus = resizeStatus;
-            LOGW("zerofg: Resize(%ux%u, fmt=%d, backend=%d) failed: %s",
-                 width, height, static_cast<int>(format),
-                 static_cast<int>(candidate), zeroFgStatusName(resizeStatus));
-            continue;
-        }
-
-        if (outBackend != nullptr) {
-            *outBackend = candidate;
-        }
-        if (outStatus != nullptr) {
-            *outStatus = zerofg::Status::kSuccess;
-        }
-        return interp;
-    }
-    if (outStatus != nullptr) {
-        *outStatus = lastStatus;
-    }
-    return nullptr;
+    return FramegenPipeline::createZeroFgInterpolator(
+        vk.instance,
+        vk.physicalDevice,
+        vk.device,
+        toZeroFgDeviceCaps(vk),
+        width,
+        height,
+        format,
+        frameContextCount,
+        outBackend,
+        outStatus);
 }
 
 } // namespace
@@ -2620,6 +2502,10 @@ bool prewarmContext(int width, int height) {
 }
 
 StatsSnapshot getStatsSnapshot() {
+    StatsSnapshot pyrowaveSnapshot{};
+    if (tryReadPyrowaveZeroFgStats(pyrowaveSnapshot)) {
+        return pyrowaveSnapshot;
+    }
     StatsSnapshot snapshot{};
     snapshot.realFrames = g_statsRealFrames.load(std::memory_order_acquire);
     snapshot.interpolatedFrames = g_statsInterpolatedFrames.load(std::memory_order_acquire);
@@ -3319,6 +3205,7 @@ void setBackend(int32_t backend) {
             ? static_cast<int32_t>(Backend::kLsfg)
             : static_cast<int32_t>(Backend::kZeroFg);
     const int32_t prev = g_backend.exchange(clamped, std::memory_order_acq_rel);
+    setSharedBackend(clamped);
     if (prev != clamped) {
         LOGI("setBackend: %s -> %s",
              prev == static_cast<int32_t>(Backend::kZeroFg) ? "zerofg" : "lsfg",
@@ -3340,6 +3227,7 @@ void setMultiplierMode(int32_t mode) {
         static_cast<int32_t>(MultiplierMode::k2x),
         static_cast<int32_t>(MultiplierMode::kAdaptive));
     const int32_t prev = g_multiplierMode.exchange(clamped, std::memory_order_acq_rel);
+    setSharedMultiplierMode(clamped);
     const int32_t activeMult =
         clamped == static_cast<int32_t>(MultiplierMode::k3x) ? 3 :
         (clamped == static_cast<int32_t>(MultiplierMode::k4x) ||
@@ -3356,6 +3244,7 @@ void setMultiplierMode(int32_t mode) {
 
 void setZeroPacerEnabled(bool enabled) {
     const bool prev = g_zeroPacerEnabled.exchange(enabled, std::memory_order_acq_rel);
+    setSharedZeroPacerEnabled(enabled);
     if (prev != enabled) {
         LOGI("setZeroPacerEnabled: %d -> %d",
              static_cast<int>(prev), static_cast<int>(enabled));
@@ -3370,6 +3259,7 @@ void setSwapchainPresentModes(int32_t sdrMode, int32_t hdrMode) {
     std::lock_guard<std::mutex> lock(g_contextMutex);
     const int32_t prevSdr = g_sdrSwapchainMode.exchange(clampedSdr, std::memory_order_acq_rel);
     const int32_t prevHdr = g_hdrSwapchainMode.exchange(clampedHdr, std::memory_order_acq_rel);
+    setSharedSwapchainPresentModes(clampedSdr, clampedHdr);
     if (prevSdr != clampedSdr || prevHdr != clampedHdr) {
         LOGI("setSwapchainPresentModes: sdr=%s->%s hdr=%s->%s",
              prevSdr == kSwapchainModeFifo ? "FIFO" : "MAILBOX",
@@ -3463,6 +3353,7 @@ void setOutputFrameRate(int32_t fps) {
     const int32_t clampedFps = std::max(0, fps);
     std::lock_guard<std::mutex> lock(g_contextMutex);
     const int32_t prev = g_outputFrameRate.exchange(clampedFps, std::memory_order_acq_rel);
+    setSharedOutputFrameRate(clampedFps);
     g_adaptive = AdaptiveFramegenState{};
     if (prev != clampedFps) {
         g_tuningEpoch.fetch_add(1, std::memory_order_release);

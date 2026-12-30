@@ -288,6 +288,17 @@ class FramegenInterceptor {
         }
 
         @JvmStatic
+        fun setPyrowaveDecoderFramegenEnabled(handle: Long, enabled: Boolean): Boolean {
+            if (!isAvailable() || handle == 0L) return false
+            return try {
+                nativePyrowaveSetFramegenEnabled(handle, enabled)
+            } catch (t: Throwable) {
+                Log.w(TAG, "failed to toggle PyroWave ZeroFG", t)
+                false
+            }
+        }
+
+        @JvmStatic
         fun submitPyrowaveDecoder(handle: Long, data: ByteArray, length: Int, metadata: ByteArray? = null): Int {
             if (!isAvailable() || handle == 0L) return -1
             return try {
@@ -405,6 +416,9 @@ class FramegenInterceptor {
 
         @JvmStatic
         private external fun nativePyrowaveSetDynamicHdr(handle: Long, format: Int, targetPeakNits: Float): Boolean
+
+        @JvmStatic
+        private external fun nativePyrowaveSetFramegenEnabled(handle: Long, enabled: Boolean): Boolean
 
         @JvmStatic
         private external fun nativePyrowaveSubmit(handle: Long, data: ByteArray, length: Int, metadata: ByteArray?): Int

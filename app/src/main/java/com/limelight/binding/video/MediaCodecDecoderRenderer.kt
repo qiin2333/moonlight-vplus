@@ -517,6 +517,19 @@ class MediaCodecDecoderRenderer(
         if (peakNits.isFinite() && peakNits in 1f..10000f) pyrowaveTargetPeakNits = peakNits
     }
 
+    fun setPyrowaveFramegenEnabled(enabled: Boolean): Boolean =
+        pyrowaveDecoder.setFramegenEnabled(enabled)
+
+    fun isPyrowaveActive(): Boolean = pyrowaveDecoderActive
+
+    fun isPyrowaveNativeVividActive(): Boolean {
+        val hdr = pyrowaveHdrMode()
+        return hdr != 0 && PyrowaveDynamicHdrPolicy.formatForSelection(prefs.hdrMode).let {
+            it == MoonBridge.NEGOTIATED_DYNAMIC_HDR_VIVID_PQ ||
+                it == MoonBridge.NEGOTIATED_DYNAMIC_HDR_VIVID_HLG
+        }
+    }
+
     // The stream builder uses this same preference for StreamConfig.colorRange;
     // keep the decoder contract aligned without rewriting the saved setting.
     private fun pyrowaveFullRange(): Boolean =

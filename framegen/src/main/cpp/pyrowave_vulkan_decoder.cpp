@@ -1,4 +1,5 @@
 #include "pyrowave_vulkan_decoder.hpp"
+#include "framegen_zerofg_common.hpp"
 
 #include <android/log.h>
 #include <dlfcn.h>
@@ -16,11 +17,15 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <cstring>
+#include <deque>
 #include <limits>
 #include <mutex>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -39,6 +44,7 @@ constexpr std::uint64_t kMaxPixels = 8192ull * 8192ull;
 // PyroWave fails to signal the hand-off semaphore. Teardown still performs the
 // device-level wait needed to destroy Vulkan resources safely.
 constexpr std::uint64_t kGpuWaitTimeoutNs = 5'000'000'000ULL;
+constexpr std::uint64_t kAcquireTimeoutNs = 100'000'000ULL;
 bool valid_dimensions(int width, int height) {
     return width > 0 && height > 0 && (width & 1) == 0 && (height & 1) == 0 &&
            static_cast<std::uint32_t>(width) <= kMaxWidth &&
@@ -208,6 +214,18 @@ struct shader_constants {
     float padding{0.0F};
 };
 
+constexpr std::size_t kRgbRingSize = 4;
+
+const char* present_mode_name(VkPresentModeKHR mode) {
+    switch (mode) {
+        case VK_PRESENT_MODE_IMMEDIATE_KHR: return "IMMEDIATE";
+        case VK_PRESENT_MODE_MAILBOX_KHR: return "MAILBOX";
+        case VK_PRESENT_MODE_FIFO_KHR: return "FIFO";
+        case VK_PRESENT_MODE_FIFO_RELAXED_KHR: return "FIFO_RELAXED";
+        default: return "OTHER";
+    }
+}
+
 bool log_vulkan_failure(const char *stage, VkResult result) {
     LOGW("PyroWave Vulkan setup failed at %s (VkResult=%d)", stage, static_cast<int>(result));
     return false;
@@ -216,7 +234,10 @@ bool log_vulkan_failure(const char *stage, VkResult result) {
 } // namespace
 
 struct PyrowaveVulkanDecoder::impl {
+    // Lock order: mutex -> present_mutex -> queue_mutex (leaf lock).
+    // present_thread NEVER acquires mutex.
     std::mutex mutex;
+    std::mutex queue_mutex;
     api_t api;
     int width{0};
     int height{0};
@@ -225,27 +246,143 @@ struct PyrowaveVulkanDecoder::impl {
     bool fragment_path{false};
     ANativeWindow *window{nullptr};
 
+    static void pyrowave_queue_lock(void *userdata) {
+        static_cast<impl *>(userdata)->queue_mutex.lock();
+    }
+    static void pyrowave_queue_unlock(void *userdata) {
+        static_cast<impl *>(userdata)->queue_mutex.unlock();
+    }
+
     VkInstance instance{VK_NULL_HANDLE};
     VkPhysicalDevice physical_device{VK_NULL_HANDLE};
     VkDevice device{VK_NULL_HANDLE};
     PFN_vkSetHdrMetadataEXT set_hdr_metadata{nullptr};
     bool vivid_native_supported{false};
+    bool ext_fmt_supported{false};
+    bool ext_fmt_enabled{false};
+    ZeroFgDeviceCaps zerofg_caps{};
     VkQueue queue{VK_NULL_HANDLE};
     std::uint32_t queue_family{VK_QUEUE_FAMILY_IGNORED};
+    std::uint32_t queue_timestamp_valid_bits{0};
+    bool timestamp_queries_supported{false};
+    float timestamp_period_ns{0.0F};
+    VkQueryPool convert_query_pool{VK_NULL_HANDLE};
+    VkQueryPool frame_query_pool{VK_NULL_HANDLE};
+    bool convert_query_pending{false};
     VkPhysicalDeviceMemoryProperties memory_properties{};
     VkSurfaceKHR surface{VK_NULL_HANDLE};
     VkSwapchainKHR swapchain{VK_NULL_HANDLE};
     VkFormat swapchain_format{VK_FORMAT_UNDEFINED};
     VkColorSpaceKHR swapchain_color_space{VK_COLOR_SPACE_SRGB_NONLINEAR_KHR};
     VkExtent2D swapchain_extent{};
+    VkPresentModeKHR swapchain_present_mode{VK_PRESENT_MODE_FIFO_KHR};
+    std::uint32_t raw_min_image_count{2};
+    bool swapchain_supports_transfer_dst{false};
+    bool swapchain_hdr_metadata_applied{false};
     std::vector<VkImage> swapchain_images;
     std::vector<VkImageView> swapchain_views;
     VkSemaphore acquire_semaphore{VK_NULL_HANDLE};
     VkSemaphore decode_complete_semaphore{VK_NULL_HANDLE};
     VkCommandPool command_pool{VK_NULL_HANDLE};
     VkCommandBuffer command_buffer{VK_NULL_HANDLE};
+    VkCommandBuffer convert_cmd{VK_NULL_HANDLE};
     VkFence submit_fence{VK_NULL_HANDLE};
+    VkFence convert_done_fence{VK_NULL_HANDLE};
     VkFence drain_fence{VK_NULL_HANDLE};
+    bool convert_submitted{false};
+
+    // ZeroFG session state and offscreen RGB ring.
+    std::atomic<bool> framegen_requested{false};
+    std::atomic<bool> zerofg_active{false};
+    std::atomic<bool> swapchain_needs_recreate{false};
+    std::atomic<uint64_t> active_swapchain_epoch{0};
+    uint64_t applied_config_epoch{0};
+    int32_t applied_sdr_present_mode{kSwapchainModeMailbox};
+    int32_t applied_hdr_present_mode{kSwapchainModeMailbox};
+    int32_t applied_multiplier_mode{static_cast<int32_t>(MultiplierMode::k2x)};
+    const char *zerofg_fallback_reason{"disabled"};
+    std::unique_ptr<zerofg::Interpolator> zerofg_interpolator;
+    zerofg::Backend zerofg_backend{zerofg::Backend::kAuto};
+
+    std::array<image_t, kRgbRingSize> rgb_ring{};
+    std::array<bool, kRgbRingSize> rgb_initialized{};
+    std::vector<VkDescriptorSet> descriptor_sets_rgb;
+    VkDescriptorPool descriptor_pool_rgb{VK_NULL_HANDLE};
+    std::size_t rgb_write_cursor{0};
+    int prev_rgb_index{-1};
+    std::uint64_t frame_sequence{0};
+    std::uint64_t prev_sequence{0};
+    std::chrono::steady_clock::time_point last_arrival_steady{};
+    ArrivalIntervalFilter arrival_filter{};
+
+    struct FrameSlot {
+        VkCommandBuffer cmd{VK_NULL_HANDLE};
+        VkFence fence{VK_NULL_HANDLE};
+        VkSemaphore acquire_sem{VK_NULL_HANDLE};
+        VkSemaphore render_done_sem{VK_NULL_HANDLE};
+        bool submitted{false};
+        bool query_pending{false};
+        bool query_is_interp{false};
+        std::uint32_t query_slot{0};
+        int rgb_ref_a{-1};
+        int rgb_ref_b{-1};
+    };
+    std::array<FrameSlot, kZeroFgFrameContextCount> frame_slots{};
+    std::uint32_t frame_slot_cursor{0};
+
+    struct PresentToken {
+        VkQueue queue{VK_NULL_HANDLE};
+        VkSwapchainKHR swapchain{VK_NULL_HANDLE};
+        std::uint32_t image_index{0};
+        VkSemaphore wait_sem{VK_NULL_HANDLE};
+        std::uint64_t epoch{0};
+        bool is_interp{false};
+        std::chrono::nanoseconds paced_interval{0};
+        std::chrono::steady_clock::time_point enqueued_at{};
+    };
+    std::mutex present_mutex;
+    std::condition_variable present_cv;
+    std::condition_variable present_slot_cv;
+    std::deque<PresentToken> present_queue;
+    std::thread present_thread;
+    bool present_stop{false};
+    std::uint32_t in_flight_acquired{0};
+    std::atomic<std::uint32_t> max_in_flight{2};
+
+    std::atomic<std::uint64_t> fg_real_frames{0};
+    std::atomic<std::uint64_t> fg_interp_frames{0};
+    std::atomic<std::uint64_t> fg_drops{0};
+    std::atomic<std::uint64_t> fg_acquire_timeouts{0};
+    std::atomic<std::uint64_t> fg_present_timeouts{0};
+    std::atomic<std::uint64_t> fg_interp_skipped{0};
+    std::atomic<std::uint64_t> fg_bp_skipped{0};
+    std::atomic<std::int32_t> fg_queue_depth{0};
+    std::atomic<std::int32_t> fg_last_wait_ms{0};
+    std::atomic<std::int32_t> fg_last_blit_ms{0};
+    std::atomic<std::uint64_t> perf_present_us_sum{0};
+    std::atomic<std::uint64_t> perf_q2p_us_sum{0};
+    std::atomic<std::uint64_t> perf_present_samples{0};
+
+    struct PerfWindow {
+        std::uint64_t real_frames{0};
+        double pyro_decode_submit_ms_sum{0.0};
+        double convert_wait_ms_sum{0.0};
+        double convert_submit_ms_sum{0.0};
+        double zerofg_submit_ms_sum{0.0};
+        double acq_wait_ms_sum{0.0};
+        double acq_bp_ms_sum{0.0};
+        double gpu_convert_ms_sum{0.0};
+        std::uint32_t gpu_convert_samples{0};
+        double gpu_interp_ms_sum{0.0};
+        std::uint32_t gpu_interp_samples{0};
+        double gpu_copy_ms_sum{0.0};
+        std::uint32_t gpu_copy_samples{0};
+        std::uint64_t ema_skips{0};
+        void reset() noexcept { *this = PerfWindow{}; }
+    };
+    PerfWindow perf_window{};
+    double last_convert_wait_ms{0.0};
+    std::uint64_t perf_logged_real_frames{0};
 
     VkShaderModule conversion_shader{VK_NULL_HANDLE};
     VkDescriptorSetLayout descriptor_layout{VK_NULL_HANDLE};
@@ -327,7 +464,11 @@ struct PyrowaveVulkanDecoder::impl {
             .signalSemaphoreCount = 0,
             .pSignalSemaphores = nullptr,
         };
-        const auto submit_result = vkQueueSubmit(queue, 1, &submit, drain_fence);
+        VkResult submit_result = VK_ERROR_DEVICE_LOST;
+        {
+            std::lock_guard<std::mutex> q_lock(queue_mutex);
+            submit_result = vkQueueSubmit(queue, 1, &submit, drain_fence);
+        }
         if (submit_result != VK_SUCCESS) {
             LOGW("PyroWave Vulkan could not drain decode completion semaphore at queue submit (VkResult=%d)",
                  static_cast<int>(submit_result));
@@ -449,6 +590,7 @@ struct PyrowaveVulkanDecoder::impl {
                 if (vkGetPhysicalDeviceSurfaceSupportKHR(candidate, i, surface, &present) != VK_SUCCESS || !present) continue;
                 physical_device = candidate;
                 queue_family = i;
+                queue_timestamp_valid_bits = families[i].timestampValidBits;
                 break;
             }
             if (physical_device != VK_NULL_HANDLE) break;
@@ -456,6 +598,25 @@ struct PyrowaveVulkanDecoder::impl {
         if (physical_device == VK_NULL_HANDLE) return false;
 
         vkGetPhysicalDeviceMemoryProperties(physical_device, &memory_properties);
+        VkPhysicalDeviceProperties dev_props{};
+        vkGetPhysicalDeviceProperties(physical_device, &dev_props);
+        if (queue_timestamp_valid_bits > 0 && dev_props.limits.timestampPeriod > 0.0F) {
+            timestamp_queries_supported = true;
+            timestamp_period_ns = dev_props.limits.timestampPeriod;
+        } else {
+            timestamp_queries_supported = false;
+            timestamp_period_ns = 0.0F;
+        }
+        VkPhysicalDeviceSubgroupProperties subgroup_props{};
+        subgroup_props.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES;
+        VkPhysicalDeviceSubgroupSizeControlProperties subgroup_size_props{};
+        subgroup_size_props.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_PROPERTIES;
+        subgroup_props.pNext = &subgroup_size_props;
+        VkPhysicalDeviceProperties2 props2{};
+        props2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
+        props2.pNext = &subgroup_props;
+        vkGetPhysicalDeviceProperties2(physical_device, &props2);
+
         VkPhysicalDeviceFeatures2 supported{};
         supported.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         VkPhysicalDeviceVulkan13Features supported13{};
@@ -482,10 +643,13 @@ struct PyrowaveVulkanDecoder::impl {
             return false;
         }
 
+        ext_fmt_supported = supported.features.shaderStorageImageExtendedFormats == VK_TRUE;
         enabled_features = {};
         enabled_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
         enabled_features.features.shaderInt16 = supported.features.shaderInt16;
         enabled_features.features.shaderStorageImageWriteWithoutFormat = supported.features.shaderStorageImageWriteWithoutFormat;
+        enabled_features.features.shaderStorageImageExtendedFormats = ext_fmt_supported ? VK_TRUE : VK_FALSE;
+        ext_fmt_enabled = enabled_features.features.shaderStorageImageExtendedFormats == VK_TRUE;
         enabled_vulkan12_features = {};
         enabled_vulkan12_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
         enabled_vulkan12_features.storageBuffer8BitAccess = supported12.storageBuffer8BitAccess;
@@ -497,8 +661,28 @@ struct PyrowaveVulkanDecoder::impl {
         enabled_vulkan13_features.subgroupSizeControl = VK_TRUE;
         enabled_vulkan13_features.computeFullSubgroups = supported13.computeFullSubgroups;
         enabled_vulkan13_features.synchronization2 = supported13.synchronization2;
+        enabled_vulkan13_features.maintenance4 = supported13.maintenance4;
         enabled_features.pNext = &enabled_vulkan12_features;
         enabled_vulkan12_features.pNext = &enabled_vulkan13_features;
+
+        zerofg_caps = {};
+        zerofg_caps.effectiveApiVersion = std::min<uint32_t>(dev_props.apiVersion, VK_API_VERSION_1_3);
+        zerofg_caps.synchronization2Enabled = enabled_vulkan13_features.synchronization2 == VK_TRUE;
+        zerofg_caps.shaderStorageImageExtendedFormatsEnabled = ext_fmt_enabled;
+        zerofg_caps.shaderFloat16Supported = supported12.shaderFloat16 == VK_TRUE;
+        zerofg_caps.shaderFloat16Enabled = enabled_vulkan12_features.shaderFloat16 == VK_TRUE;
+        zerofg_caps.subgroupProps = subgroup_props;
+        zerofg_caps.subgroupSizeControlProps = subgroup_size_props;
+        zerofg_caps.subgroupSizeControlSupported = supported13.subgroupSizeControl == VK_TRUE;
+        zerofg_caps.subgroupSizeControlEnabled = enabled_vulkan13_features.subgroupSizeControl == VK_TRUE;
+        zerofg_caps.computeFullSubgroupsSupported = supported13.computeFullSubgroups == VK_TRUE;
+        zerofg_caps.computeFullSubgroupsEnabled = enabled_vulkan13_features.computeFullSubgroups == VK_TRUE;
+        zerofg_caps.maintenance4Supported = supported13.maintenance4 == VK_TRUE;
+        zerofg_caps.maintenance4Enabled = enabled_vulkan13_features.maintenance4 == VK_TRUE;
+
+        if (!ext_fmt_enabled) {
+            LOGW("PyroWave ZeroFG disabled: shaderStorageImageExtendedFormats is unsupported; falling back to direct output");
+        }
         vivid_native_supported = vivid_extension_supported && supported_vivid.hdrVivid;
         enabled_vivid_features = {};
         enabled_vivid_features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_HDR_VIVID_FEATURES_HUAWEI;
@@ -566,9 +750,9 @@ struct PyrowaveVulkanDecoder::impl {
             .device_create_info = &device_create_info,
             .queue_info = &queue_info,
             .queue_info_count = 1,
-            .queue_lock_callback = nullptr,
-            .queue_unlock_callback = nullptr,
-            .userdata = nullptr,
+            .queue_lock_callback = &impl::pyrowave_queue_lock,
+            .queue_unlock_callback = &impl::pyrowave_queue_unlock,
+            .userdata = this,
         };
         const auto pyro_result = api.create_device(&pyro_info, &pyrowave_device_handle);
         const auto queue_result = pyrowave_device_handle == nullptr
@@ -603,12 +787,16 @@ struct PyrowaveVulkanDecoder::impl {
             .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
             .commandBufferCount = 1,
         };
-        const auto command_result = vkAllocateCommandBuffers(device, &allocate_info, &command_buffer);
-        if (command_result != VK_SUCCESS) return log_vulkan_failure("vkAllocateCommandBuffers", command_result);
+        const auto allocate_result = vkAllocateCommandBuffers(device, &allocate_info, &command_buffer);
+        if (allocate_result != VK_SUCCESS) return log_vulkan_failure("vkAllocateCommandBuffers", allocate_result);
+        const auto convert_cmd_result = vkAllocateCommandBuffers(device, &allocate_info, &convert_cmd);
+        if (convert_cmd_result != VK_SUCCESS) return log_vulkan_failure("vkAllocateCommandBuffers(convert)", convert_cmd_result);
         VkFenceCreateInfo fence_info{ .sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
         VkSemaphoreCreateInfo semaphore_info{ .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
         const auto submit_fence_result = vkCreateFence(device, &fence_info, nullptr, &submit_fence);
         if (submit_fence_result != VK_SUCCESS) return log_vulkan_failure("vkCreateFence(submit)", submit_fence_result);
+        const auto convert_fence_result = vkCreateFence(device, &fence_info, nullptr, &convert_done_fence);
+        if (convert_fence_result != VK_SUCCESS) return log_vulkan_failure("vkCreateFence(convert)", convert_fence_result);
         const auto drain_fence_result = vkCreateFence(device, &fence_info, nullptr, &drain_fence);
         if (drain_fence_result != VK_SUCCESS) return log_vulkan_failure("vkCreateFence(drain)", drain_fence_result);
         const auto acquire_semaphore_result = vkCreateSemaphore(device, &semaphore_info, nullptr, &acquire_semaphore);
@@ -616,9 +804,54 @@ struct PyrowaveVulkanDecoder::impl {
             return log_vulkan_failure("vkCreateSemaphore(acquire)", acquire_semaphore_result);
         }
         const auto decode_semaphore_result = vkCreateSemaphore(device, &semaphore_info, nullptr, &decode_complete_semaphore);
-        return decode_semaphore_result == VK_SUCCESS
-            ? true
-            : log_vulkan_failure("vkCreateSemaphore(decode-complete)", decode_semaphore_result);
+        if (decode_semaphore_result != VK_SUCCESS) {
+            return log_vulkan_failure("vkCreateSemaphore(decode-complete)", decode_semaphore_result);
+        }
+        for (std::size_t i = 0; i < frame_slots.size(); ++i) {
+            auto &slot = frame_slots[i];
+            slot = {};
+            slot.query_slot = static_cast<std::uint32_t>(i);
+            if (vkAllocateCommandBuffers(device, &allocate_info, &slot.cmd) != VK_SUCCESS) {
+                return log_vulkan_failure("vkAllocateCommandBuffers(slot)", VK_ERROR_OUT_OF_HOST_MEMORY);
+            }
+            if (vkCreateFence(device, &fence_info, nullptr, &slot.fence) != VK_SUCCESS) {
+                return log_vulkan_failure("vkCreateFence(slot)", VK_ERROR_OUT_OF_HOST_MEMORY);
+            }
+            if (vkCreateSemaphore(device, &semaphore_info, nullptr, &slot.acquire_sem) != VK_SUCCESS) {
+                return log_vulkan_failure("vkCreateSemaphore(slot-acquire)", VK_ERROR_OUT_OF_HOST_MEMORY);
+            }
+            if (vkCreateSemaphore(device, &semaphore_info, nullptr, &slot.render_done_sem) != VK_SUCCESS) {
+                return log_vulkan_failure("vkCreateSemaphore(slot-render-done)", VK_ERROR_OUT_OF_HOST_MEMORY);
+            }
+        }
+        if (timestamp_queries_supported) {
+            VkQueryPoolCreateInfo conv_qp{
+                .sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO,
+                .pNext = nullptr,
+                .flags = 0,
+                .queryType = VK_QUERY_TYPE_TIMESTAMP,
+                .queryCount = 2u,
+                .pipelineStatistics = 0,
+            };
+            if (vkCreateQueryPool(device, &conv_qp, nullptr, &convert_query_pool) != VK_SUCCESS) {
+                convert_query_pool = VK_NULL_HANDLE;
+            }
+            VkQueryPoolCreateInfo frame_qp{
+                .sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO,
+                .pNext = nullptr,
+                .flags = 0,
+                .queryType = VK_QUERY_TYPE_TIMESTAMP,
+                .queryCount = kZeroFgFrameContextCount * 2u,
+                .pipelineStatistics = 0,
+            };
+            if (vkCreateQueryPool(device, &frame_qp, nullptr, &frame_query_pool) != VK_SUCCESS) {
+                frame_query_pool = VK_NULL_HANDLE;
+            }
+            if (convert_query_pool == VK_NULL_HANDLE && frame_query_pool == VK_NULL_HANDLE) {
+                timestamp_queries_supported = false;
+            }
+        }
+        return true;
     }
 
     bool apply_hdr_metadata(const moonlight::pyrowave::dynamic_hdr_payload& vivid = {}) {
@@ -683,6 +916,21 @@ struct PyrowaveVulkanDecoder::impl {
         return applied;
     }
 
+    std::uint32_t compute_max_in_flight(std::uint32_t actual_imgs, std::uint32_t active_mult) const {
+        const std::uint32_t raw_headroom = (actual_imgs > raw_min_image_count)
+            ? (actual_imgs - raw_min_image_count)
+            : 1u;
+        std::uint32_t limit = std::max<std::uint32_t>(2u, raw_headroom);
+        if (swapchain_present_mode == VK_PRESENT_MODE_FIFO_KHR) {
+            limit = std::max<std::uint32_t>(
+                2u,
+                std::min<std::uint32_t>(
+                    raw_headroom,
+                    std::max<std::uint32_t>(4u, active_mult + 2u)));
+        }
+        return limit;
+    }
+
     bool create_swapchain() {
         std::uint32_t format_count = 0;
         const auto format_result = vkGetPhysicalDeviceSurfaceFormatsKHR(physical_device, surface, &format_count, nullptr);
@@ -741,7 +989,52 @@ struct PyrowaveVulkanDecoder::impl {
             extent.height = std::clamp<std::uint32_t>(static_cast<std::uint32_t>(height), caps.minImageExtent.height, caps.maxImageExtent.height);
         }
         std::uint32_t image_count = std::max(2u, caps.minImageCount);
+        raw_min_image_count = caps.minImageCount;
+        const bool hdr_mode_active = hdr_mode != 0;
+        const SharedZeroFgConfig shared = readSharedZeroFgConfig();
+        applied_sdr_present_mode = shared.sdrSwapchainMode;
+        applied_hdr_present_mode = shared.hdrSwapchainMode;
+        applied_multiplier_mode = shared.multiplierMode;
+        applied_config_epoch = getSharedConfigEpoch();
+        const bool zerofg_wanted =
+            framegen_requested.load(std::memory_order_acquire) &&
+            shared.backend == static_cast<int32_t>(Backend::kZeroFg) &&
+            dynamic_presentation != moonlight::pyrowave::dynamic_hdr_presentation::native_vivid;
+        if (zerofg_wanted) {
+            image_count = caps.minImageCount + 6u;
+        }
         if (caps.maxImageCount != 0) image_count = std::min(image_count, caps.maxImageCount);
+
+        VkImageUsageFlags image_usage = VK_IMAGE_USAGE_STORAGE_BIT;
+        swapchain_supports_transfer_dst =
+            (caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT) != 0;
+        if (swapchain_supports_transfer_dst) {
+            image_usage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        } else if (zerofg_wanted) {
+            LOGW("PyroWave ZeroFG: swapchain lacks VK_IMAGE_USAGE_TRANSFER_DST_BIT; falling back to direct output");
+        }
+
+        std::uint32_t present_mode_count = 0;
+        std::vector<VkPresentModeKHR> present_modes;
+        if (vkGetPhysicalDeviceSurfacePresentModesKHR(physical_device, surface, &present_mode_count, nullptr) == VK_SUCCESS &&
+            present_mode_count > 0) {
+            present_modes.resize(present_mode_count);
+            vkGetPhysicalDeviceSurfacePresentModesKHR(physical_device, surface, &present_mode_count, present_modes.data());
+        }
+        auto has_present_mode = [&](VkPresentModeKHR mode) {
+            return std::find(present_modes.begin(), present_modes.end(), mode) != present_modes.end();
+        };
+        const int32_t configured_mode = hdr_mode_active
+            ? shared.hdrSwapchainMode
+            : shared.sdrSwapchainMode;
+        VkPresentModeKHR chosen_present_mode = VK_PRESENT_MODE_FIFO_KHR;
+        if (configured_mode == kSwapchainModeMailbox && has_present_mode(VK_PRESENT_MODE_MAILBOX_KHR)) {
+            chosen_present_mode = VK_PRESENT_MODE_MAILBOX_KHR;
+        } else if (configured_mode == kSwapchainModeMailbox && !has_present_mode(VK_PRESENT_MODE_MAILBOX_KHR)) {
+            LOGI("PyroWave Vulkan: MAILBOX unsupported for %s; falling back to FIFO",
+                 hdr_mode_active ? "HDR" : "SDR");
+        }
+
         VkSurfaceTransformFlagBitsKHR pre_transform = VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR;
         if ((caps.supportedTransforms & VK_SURFACE_TRANSFORM_IDENTITY_BIT_KHR) == 0) {
             // The conversion shader writes upright frames and does not apply
@@ -770,13 +1063,13 @@ struct PyrowaveVulkanDecoder::impl {
             .imageColorSpace = selected.colorSpace,
             .imageExtent = extent,
             .imageArrayLayers = 1,
-            .imageUsage = VK_IMAGE_USAGE_STORAGE_BIT,
+            .imageUsage = image_usage,
             .imageSharingMode = VK_SHARING_MODE_EXCLUSIVE,
             .queueFamilyIndexCount = 0,
             .pQueueFamilyIndices = nullptr,
             .preTransform = pre_transform,
             .compositeAlpha = composite_alpha,
-            .presentMode = VK_PRESENT_MODE_FIFO_KHR,
+            .presentMode = chosen_present_mode,
             .clipped = VK_TRUE,
             .oldSwapchain = VK_NULL_HANDLE,
         };
@@ -785,6 +1078,9 @@ struct PyrowaveVulkanDecoder::impl {
         swapchain_format = selected.format;
         swapchain_color_space = selected.colorSpace;
         swapchain_extent = extent;
+        swapchain_present_mode = chosen_present_mode;
+        swapchain_needs_recreate.store(false, std::memory_order_release);
+        active_swapchain_epoch.fetch_add(1, std::memory_order_acq_rel);
         std::uint32_t count = 0;
         const auto image_count_result = vkGetSwapchainImagesKHR(device, swapchain, &count, nullptr);
         if (image_count_result != VK_SUCCESS) return log_vulkan_failure("swapchain-images", image_count_result);
@@ -811,7 +1107,11 @@ struct PyrowaveVulkanDecoder::impl {
             const auto view_result = vkCreateImageView(device, &view_info, nullptr, &swapchain_views[i]);
             if (view_result != VK_SUCCESS) return log_vulkan_failure("vkCreateImageView(swapchain)", view_result);
         }
-        return apply_hdr_metadata();
+        const std::uint32_t active_mult = static_cast<std::uint32_t>(
+            std::max(1, activeMultiplierForMode(applied_multiplier_mode)));
+        max_in_flight.store(compute_max_in_flight(count, active_mult), std::memory_order_release);
+        swapchain_hdr_metadata_applied = apply_hdr_metadata();
+        return swapchain_hdr_metadata_applied;
     }
 
     bool create_planes() {
@@ -934,7 +1234,10 @@ struct PyrowaveVulkanDecoder::impl {
         if (end_result != VK_SUCCESS) return log_vulkan_failure("vkEndCommandBuffer(planes)", end_result);
         VkSubmitInfo submit{ .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO, .commandBufferCount = 1,
                              .pCommandBuffers = &command_buffer };
-        const auto queue_result = vkQueueSubmit(queue, 1, &submit, submit_fence);
+        const auto queue_result = [&]() {
+            std::lock_guard<std::mutex> q_lock(queue_mutex);
+            return vkQueueSubmit(queue, 1, &submit, submit_fence);
+        }();
         if (queue_result != VK_SUCCESS) return log_vulkan_failure("vkQueueSubmit(planes)", queue_result);
         const auto fence_result = vkWaitForFences(device, 1, &submit_fence, VK_TRUE, kGpuWaitTimeoutNs);
         if (fence_result != VK_SUCCESS) return log_vulkan_failure("vkWaitForFences(planes)", fence_result);
@@ -1098,6 +1401,503 @@ struct PyrowaveVulkanDecoder::impl {
         return true;
     }
 
+    void destroy_rgb_ring() noexcept {
+        for (auto &img : rgb_ring) destroy_image(device, img);
+        rgb_initialized.fill(false);
+        prev_rgb_index = -1;
+        prev_sequence = 0;
+        frame_sequence = 0;
+        rgb_write_cursor = 0;
+        destroy_handle(device, descriptor_pool_rgb, vkDestroyDescriptorPool);
+        descriptor_sets_rgb.clear();
+    }
+
+    bool create_rgb_ring() {
+        destroy_rgb_ring();
+        if (swapchain_extent.width == 0 || swapchain_extent.height == 0 ||
+            swapchain_format == VK_FORMAT_UNDEFINED) {
+            return false;
+        }
+        const VkImageUsageFlags usage =
+            VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT |
+            VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+        for (std::size_t i = 0; i < kRgbRingSize; ++i) {
+            VkImageCreateInfo image_info{
+                .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+                .pNext = nullptr,
+                .flags = 0,
+                .imageType = VK_IMAGE_TYPE_2D,
+                .format = swapchain_format,
+                .extent = { swapchain_extent.width, swapchain_extent.height, 1 },
+                .mipLevels = 1,
+                .arrayLayers = 1,
+                .samples = VK_SAMPLE_COUNT_1_BIT,
+                .tiling = VK_IMAGE_TILING_OPTIMAL,
+                .usage = usage,
+                .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+                .queueFamilyIndexCount = 0,
+                .pQueueFamilyIndices = nullptr,
+                .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+            };
+            if (vkCreateImage(device, &image_info, nullptr, &rgb_ring[i].image) != VK_SUCCESS) {
+                return log_vulkan_failure("vkCreateImage(rgb-ring)", VK_ERROR_OUT_OF_DEVICE_MEMORY);
+            }
+            VkMemoryRequirements req{};
+            vkGetImageMemoryRequirements(device, rgb_ring[i].image, &req);
+            const std::uint32_t mem_type = find_memory_type(
+                memory_properties, req.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
+            if (mem_type == std::numeric_limits<std::uint32_t>::max()) {
+                return false;
+            }
+            VkMemoryAllocateInfo alloc{
+                .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
+                .allocationSize = req.size,
+                .memoryTypeIndex = mem_type,
+            };
+            if (vkAllocateMemory(device, &alloc, nullptr, &rgb_ring[i].memory) != VK_SUCCESS ||
+                vkBindImageMemory(device, rgb_ring[i].image, rgb_ring[i].memory, 0) != VK_SUCCESS) {
+                return log_vulkan_failure("vkAllocateMemory/bind(rgb-ring)", VK_ERROR_OUT_OF_DEVICE_MEMORY);
+            }
+            VkImageViewCreateInfo view_info{
+                .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
+                .image = rgb_ring[i].image,
+                .viewType = VK_IMAGE_VIEW_TYPE_2D,
+                .format = swapchain_format,
+                .components = { VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY,
+                                VK_COMPONENT_SWIZZLE_IDENTITY, VK_COMPONENT_SWIZZLE_IDENTITY },
+                .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
+            };
+            if (vkCreateImageView(device, &view_info, nullptr, &rgb_ring[i].view) != VK_SUCCESS) {
+                return log_vulkan_failure("vkCreateImageView(rgb-ring)", VK_ERROR_OUT_OF_DEVICE_MEMORY);
+            }
+        }
+        const auto set_count = static_cast<std::uint32_t>(kRgbRingSize);
+        VkDescriptorPoolSize sizes[3] = {
+            { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 3 * set_count },
+            { VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, set_count },
+            { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, set_count },
+        };
+        VkDescriptorPoolCreateInfo pool_info{
+            .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
+            .maxSets = set_count,
+            .poolSizeCount = hdr_mode != 0 ? 3U : 2U,
+            .pPoolSizes = sizes,
+        };
+        if (vkCreateDescriptorPool(device, &pool_info, nullptr, &descriptor_pool_rgb) != VK_SUCCESS) {
+            return log_vulkan_failure("vkCreateDescriptorPool(rgb-ring)", VK_ERROR_OUT_OF_HOST_MEMORY);
+        }
+        const std::vector<VkDescriptorSetLayout> layouts(set_count, descriptor_layout);
+        descriptor_sets_rgb.resize(set_count);
+        VkDescriptorSetAllocateInfo alloc{
+            .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
+            .descriptorPool = descriptor_pool_rgb,
+            .descriptorSetCount = set_count,
+            .pSetLayouts = layouts.data(),
+        };
+        if (vkAllocateDescriptorSets(device, &alloc, descriptor_sets_rgb.data()) != VK_SUCCESS) {
+            return log_vulkan_failure("vkAllocateDescriptorSets(rgb-ring)", VK_ERROR_OUT_OF_HOST_MEMORY);
+        }
+        VkDescriptorImageInfo sources[3]{};
+        for (std::size_t i = 0; i < 3; ++i) {
+            sources[i] = { sampler, planes[i].view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+        }
+        const VkDescriptorBufferInfo mapping_info{ mapping_buffer, 0, sizeof(moonlight::pyrowave::dynamic_hdr_mapping) };
+        for (std::size_t i = 0; i < kRgbRingSize; ++i) {
+            const VkDescriptorImageInfo dst{ VK_NULL_HANDLE, rgb_ring[i].view, VK_IMAGE_LAYOUT_GENERAL };
+            VkWriteDescriptorSet writes[5]{};
+            for (std::uint32_t b = 0; b < 3; ++b) {
+                writes[b] = { .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = descriptor_sets_rgb[i],
+                    .dstBinding = b, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+                    .pImageInfo = &sources[b] };
+            }
+            writes[3] = { .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = descriptor_sets_rgb[i],
+                .dstBinding = 3, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
+                .pImageInfo = &dst };
+            writes[4] = { .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = descriptor_sets_rgb[i],
+                .dstBinding = 4, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
+                .pBufferInfo = &mapping_info };
+            vkUpdateDescriptorSets(device, hdr_mode != 0 ? 5U : 4U, writes, 0, nullptr);
+        }
+        return true;
+    }
+
+    void destroy_zerofg_locked() noexcept {
+        zerofg_active.store(false, std::memory_order_release);
+        setPyrowaveZeroFgStatsActive(false);
+        zerofg_interpolator.reset();
+        destroy_rgb_ring();
+        fg_queue_depth.store(0, std::memory_order_release);
+    }
+
+    void wait_slot_fence(FrameSlot &slot) {
+        if (!slot.submitted) return;
+        const VkResult wr = vkWaitForFences(device, 1, &slot.fence, VK_TRUE, kGpuWaitTimeoutNs);
+        if (wr != VK_SUCCESS) {
+            LOGW("PyroWave ZeroFG: wait slot fence failed res=%d", static_cast<int>(wr));
+            std::lock_guard<std::mutex> q_lock(queue_mutex);
+            vkDeviceWaitIdle(device);
+        }
+        if (slot.query_pending && frame_query_pool != VK_NULL_HANDLE && timestamp_period_ns > 0.0F) {
+            std::uint64_t timestamps[2]{0, 0};
+            const std::uint32_t query_base = slot.query_slot * 2u;
+            if (vkGetQueryPoolResults(
+                    device, frame_query_pool, query_base, 2,
+                    sizeof(timestamps), timestamps, sizeof(std::uint64_t),
+                    VK_QUERY_RESULT_64_BIT) == VK_SUCCESS &&
+                timestamps[1] >= timestamps[0]) {
+                const double gpu_ms =
+                    static_cast<double>(timestamps[1] - timestamps[0]) *
+                    static_cast<double>(timestamp_period_ns) / 1'000'000.0;
+                if (gpu_ms >= 0.0 && gpu_ms < 500.0) {
+                    if (slot.query_is_interp) {
+                        perf_window.gpu_interp_ms_sum += gpu_ms;
+                        perf_window.gpu_interp_samples += 1u;
+                    } else {
+                        perf_window.gpu_copy_ms_sum += gpu_ms;
+                        perf_window.gpu_copy_samples += 1u;
+                    }
+                }
+            }
+        }
+        slot.query_pending = false;
+        vkResetFences(device, 1, &slot.fence);
+        slot.submitted = false;
+        slot.rgb_ref_a = -1;
+        slot.rgb_ref_b = -1;
+    }
+
+    void wait_rgb_slot_free(int rgb_index) {
+        for (auto &slot : frame_slots) {
+            if (slot.submitted && (slot.rgb_ref_a == rgb_index || slot.rgb_ref_b == rgb_index)) {
+                wait_slot_fence(slot);
+            }
+        }
+    }
+
+    void wait_convert_fence_if_pending() {
+        last_convert_wait_ms = 0.0;
+        if (!convert_submitted) return;
+        const auto w0 = std::chrono::steady_clock::now();
+        const VkResult wr = vkWaitForFences(device, 1, &convert_done_fence, VK_TRUE, kGpuWaitTimeoutNs);
+        last_convert_wait_ms = static_cast<double>(
+            std::chrono::duration_cast<std::chrono::microseconds>(
+                std::chrono::steady_clock::now() - w0).count()) / 1000.0;
+        if (wr != VK_SUCCESS) {
+            LOGW("PyroWave ZeroFG: wait convert fence failed res=%d", static_cast<int>(wr));
+            std::lock_guard<std::mutex> q_lock(queue_mutex);
+            vkDeviceWaitIdle(device);
+        }
+        if (convert_query_pending && convert_query_pool != VK_NULL_HANDLE && timestamp_period_ns > 0.0F) {
+            std::uint64_t timestamps[2]{0, 0};
+            if (vkGetQueryPoolResults(
+                    device, convert_query_pool, 0, 2,
+                    sizeof(timestamps), timestamps, sizeof(std::uint64_t),
+                    VK_QUERY_RESULT_64_BIT) == VK_SUCCESS &&
+                timestamps[1] >= timestamps[0]) {
+                const double gpu_ms =
+                    static_cast<double>(timestamps[1] - timestamps[0]) *
+                    static_cast<double>(timestamp_period_ns) / 1'000'000.0;
+                if (gpu_ms >= 0.0 && gpu_ms < 500.0) {
+                    perf_window.gpu_convert_ms_sum += gpu_ms;
+                    perf_window.gpu_convert_samples += 1u;
+                }
+            }
+        }
+        convert_query_pending = false;
+        vkResetFences(device, 1, &convert_done_fence);
+        convert_submitted = false;
+    }
+
+    void publish_zerofg_stats() {
+        StatsSnapshot snap{};
+        snap.realFrames = fg_real_frames.load(std::memory_order_acquire);
+        snap.interpolatedFrames = fg_interp_frames.load(std::memory_order_acquire);
+        snap.presenterDrops = fg_drops.load(std::memory_order_acquire);
+        snap.queueDepth = fg_queue_depth.load(std::memory_order_acquire);
+        snap.outputFrameRate = getSharedOutputFrameRate();
+        snap.inputFpsTenths = static_cast<int32_t>(std::lround(arrival_filter.inputFpsEma * 10.0));
+        snap.mode = 0;
+        snap.lastLsfgWaitMs = fg_last_wait_ms.load(std::memory_order_acquire);
+        snap.lastBlitMs = fg_last_blit_ms.load(std::memory_order_acquire);
+        updatePyrowaveZeroFgStats(snap);
+    }
+
+    void present_loop() {
+        std::chrono::steady_clock::time_point next_present_at{};
+        for (;;) {
+            PresentToken token{};
+            std::size_t remaining_queue = 0;
+            {
+                std::unique_lock<std::mutex> lock(present_mutex);
+                present_cv.wait(lock, [this] { return present_stop || !present_queue.empty(); });
+                if (present_stop && present_queue.empty()) break;
+                token = present_queue.front();
+                present_queue.pop_front();
+                remaining_queue = present_queue.size();
+                fg_queue_depth.store(static_cast<int32_t>(remaining_queue), std::memory_order_release);
+            }
+            const bool pacer_on = isSharedZeroPacerEnabled();
+            std::chrono::nanoseconds interval = std::chrono::nanoseconds::zero();
+            if (pacer_on) {
+                interval = token.paced_interval;
+                const std::size_t active_mult = static_cast<std::size_t>(std::max(1, getSharedActiveMultiplier()));
+                const std::size_t max_flight = static_cast<std::size_t>(
+                    std::max<std::uint32_t>(2u, max_in_flight.load(std::memory_order_acquire)));
+                const std::size_t queued_before_pop = remaining_queue + 1u;
+                if (interval > std::chrono::nanoseconds::zero()) {
+                    if (queued_before_pop >= max_flight || queued_before_pop >= active_mult + 2u) {
+                        interval = std::chrono::nanoseconds((interval.count() * 75) / 100);
+                    } else if (queued_before_pop >= active_mult + 1u) {
+                        interval = std::chrono::nanoseconds((interval.count() * 88) / 100);
+                    }
+                }
+            }
+            if (pacer_on && interval > std::chrono::nanoseconds::zero()) {
+                (void)pacePresenterFrame(next_present_at, interval);
+            } else {
+                next_present_at = {};
+            }
+
+            const auto present_t0 = std::chrono::steady_clock::now();
+            VkResult res = VK_ERROR_OUT_OF_DATE_KHR;
+            if (token.swapchain != VK_NULL_HANDLE &&
+                token.queue != VK_NULL_HANDLE &&
+                token.epoch == active_swapchain_epoch.load(std::memory_order_acquire)) {
+                VkPresentInfoKHR present_info{
+                    .sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR,
+                    .pNext = nullptr,
+                    .waitSemaphoreCount = token.wait_sem != VK_NULL_HANDLE ? 1u : 0u,
+                    .pWaitSemaphores = token.wait_sem != VK_NULL_HANDLE ? &token.wait_sem : nullptr,
+                    .swapchainCount = 1,
+                    .pSwapchains = &token.swapchain,
+                    .pImageIndices = &token.image_index,
+                    .pResults = nullptr,
+                };
+                std::lock_guard<std::mutex> q_lock(queue_mutex);
+                if (token.epoch == active_swapchain_epoch.load(std::memory_order_acquire)) {
+                    res = vkQueuePresentKHR(token.queue, &present_info);
+                }
+            }
+            {
+                std::lock_guard<std::mutex> lock(present_mutex);
+                if (in_flight_acquired > 0) in_flight_acquired -= 1;
+            }
+            present_slot_cv.notify_one();
+
+            const auto now = std::chrono::steady_clock::now();
+            const std::int64_t present_us = std::chrono::duration_cast<std::chrono::microseconds>(
+                now - present_t0).count();
+            const std::int64_t q2p_us = std::chrono::duration_cast<std::chrono::microseconds>(
+                now - token.enqueued_at).count();
+            const std::int64_t total_ms = q2p_us / 1000;
+            fg_last_blit_ms.store(static_cast<std::int32_t>(std::clamp<std::int64_t>(total_ms, 0, 60000)),
+                                  std::memory_order_release);
+            if (res == VK_SUCCESS || res == VK_SUBOPTIMAL_KHR) {
+                perf_present_us_sum.fetch_add(static_cast<std::uint64_t>(std::max<std::int64_t>(0, present_us)),
+                                              std::memory_order_relaxed);
+                perf_q2p_us_sum.fetch_add(static_cast<std::uint64_t>(std::max<std::int64_t>(0, q2p_us)),
+                                          std::memory_order_relaxed);
+                perf_present_samples.fetch_add(1, std::memory_order_relaxed);
+                if (token.is_interp) {
+                    fg_interp_frames.fetch_add(1, std::memory_order_relaxed);
+                } else {
+                    fg_real_frames.fetch_add(1, std::memory_order_relaxed);
+                }
+            } else if (res == VK_TIMEOUT || res == VK_NOT_READY) {
+                const std::uint64_t t = fg_present_timeouts.fetch_add(1, std::memory_order_relaxed) + 1;
+                fg_drops.fetch_add(1, std::memory_order_relaxed);
+                if (t == 1 || (t % 60) == 0) {
+                    LOGW("PyroWave ZeroFG: vkQueuePresentKHR timeout count=%llu res=%d epoch=%llu",
+                         static_cast<unsigned long long>(t),
+                         static_cast<int>(res),
+                         static_cast<unsigned long long>(token.epoch));
+                }
+            } else if (res == VK_ERROR_OUT_OF_DATE_KHR) {
+                swapchain_needs_recreate.store(true, std::memory_order_release);
+                fg_drops.fetch_add(1, std::memory_order_relaxed);
+                LOGW("PyroWave ZeroFG: vkQueuePresentKHR OUT_OF_DATE epoch=%llu; scheduling recreate",
+                     static_cast<unsigned long long>(token.epoch));
+            } else {
+                swapchain_needs_recreate.store(true, std::memory_order_release);
+                fg_drops.fetch_add(1, std::memory_order_relaxed);
+                LOGW("PyroWave ZeroFG: vkQueuePresentKHR res=%d epoch=%llu",
+                     static_cast<int>(res), static_cast<unsigned long long>(token.epoch));
+            }
+        }
+    }
+
+    void ensure_present_thread() {
+        std::lock_guard<std::mutex> lock(present_mutex);
+        if (!present_thread.joinable()) {
+            present_stop = false;
+            present_thread = std::thread([this] { present_loop(); });
+        }
+    }
+
+    void stop_present_thread() noexcept {
+        std::thread thread_to_join;
+        {
+            std::lock_guard<std::mutex> lock(present_mutex);
+            present_stop = true;
+            present_queue.clear();
+            in_flight_acquired = 0;
+            fg_queue_depth.store(0, std::memory_order_release);
+            thread_to_join = std::move(present_thread);
+        }
+        present_cv.notify_all();
+        present_slot_cv.notify_all();
+        if (thread_to_join.joinable()) thread_to_join.join();
+        std::lock_guard<std::mutex> lock(present_mutex);
+        present_stop = false;
+    }
+
+    void configure_zerofg_locked() {
+        destroy_zerofg_locked();
+        const SharedZeroFgConfig shared = readSharedZeroFgConfig();
+        const bool wanted = framegen_requested.load(std::memory_order_acquire);
+        if (!wanted) {
+            zerofg_fallback_reason = "disabled";
+        } else if (shared.backend != static_cast<int32_t>(Backend::kZeroFg)) {
+            zerofg_fallback_reason = "backend-not-zerofg";
+        } else if (dynamic_presentation == moonlight::pyrowave::dynamic_hdr_presentation::native_vivid) {
+            zerofg_fallback_reason = "native-vivid-direct";
+        } else if (!ext_fmt_enabled) {
+            zerofg_fallback_reason = "missing-shaderStorageImageExtendedFormats";
+        } else if (!zerofg_caps.synchronization2Enabled) {
+            zerofg_fallback_reason = "missing-synchronization2";
+        } else if (!swapchain_supports_transfer_dst) {
+            zerofg_fallback_reason = "missing-swapchain-transfer-dst";
+        } else if (!create_rgb_ring()) {
+            zerofg_fallback_reason = "rgb-ring-create-failed";
+            destroy_rgb_ring();
+        } else {
+            zerofg::Status status = zerofg::Status::kSuccess;
+            zerofg_interpolator = createZeroFgInterpolator(
+                instance, physical_device, device, zerofg_caps,
+                swapchain_extent.width, swapchain_extent.height,
+                swapchain_format, kZeroFgFrameContextCount,
+                &zerofg_backend, &status);
+            if (!zerofg_interpolator) {
+                zerofg_fallback_reason = zeroFgStatusName(status);
+                destroy_rgb_ring();
+            } else {
+                zerofg_fallback_reason = "none";
+                fg_real_frames.store(0, std::memory_order_relaxed);
+                fg_interp_frames.store(0, std::memory_order_relaxed);
+                fg_drops.store(0, std::memory_order_relaxed);
+                fg_acquire_timeouts.store(0, std::memory_order_relaxed);
+                fg_present_timeouts.store(0, std::memory_order_relaxed);
+                fg_interp_skipped.store(0, std::memory_order_relaxed);
+                fg_bp_skipped.store(0, std::memory_order_relaxed);
+                fg_queue_depth.store(0, std::memory_order_relaxed);
+                perf_present_us_sum.store(0, std::memory_order_relaxed);
+                perf_q2p_us_sum.store(0, std::memory_order_relaxed);
+                perf_present_samples.store(0, std::memory_order_relaxed);
+                perf_window.reset();
+                perf_logged_real_frames = 0;
+                last_arrival_steady = {};
+                arrival_filter.reset();
+                ensure_present_thread();
+                zerofg_active.store(true, std::memory_order_release);
+                setPyrowaveZeroFgStatsActive(true);
+            }
+        }
+        LOGI("PyroWave pipeline ready: %ux%u hdr=%d dynFmt=%d dynPres=%s fmt=%d cs=%d "
+             "presentMode=%s imgCount=%zu min=%u maxInFlight=%u tsQuery=%d transferDst=%d "
+             "extFmtSup=%d extFmtEn=%d sync2=%d zerofg=%s reason=%s hdrMeta=%d",
+             swapchain_extent.width, swapchain_extent.height, hdr_mode, dynamic_hdr_format,
+             dynamic_presentation == moonlight::pyrowave::dynamic_hdr_presentation::native_vivid
+                 ? "native-vivid"
+                 : (dynamic_presentation == moonlight::pyrowave::dynamic_hdr_presentation::application_mapped
+                     ? "application-mapped" : "static-or-pending"),
+             static_cast<int>(swapchain_format), static_cast<int>(swapchain_color_space),
+             present_mode_name(swapchain_present_mode), swapchain_images.size(),
+             raw_min_image_count,
+             max_in_flight.load(std::memory_order_acquire),
+             timestamp_queries_supported ? 1 : 0,
+             swapchain_supports_transfer_dst ? 1 : 0,
+             ext_fmt_supported ? 1 : 0, ext_fmt_enabled ? 1 : 0,
+             zerofg_caps.synchronization2Enabled ? 1 : 0,
+             zerofg_active.load(std::memory_order_acquire)
+                 ? (zerofg_backend == zerofg::Backend::kCompat ? "on(kCompat)" : "on(kAuto)")
+                 : "off",
+             zerofg_fallback_reason, swapchain_hdr_metadata_applied ? 1 : 0);
+    }
+
+    bool recreate_swapchain_and_zerofg_locked(const char *reason) {
+        if (device == VK_NULL_HANDLE || surface == VK_NULL_HANDLE) return false;
+        LOGI("PyroWave recreating swapchain (reason=%s)", reason);
+        active_swapchain_epoch.fetch_add(1, std::memory_order_acq_rel);
+        stop_present_thread();
+        {
+            std::lock_guard<std::mutex> q_lock(queue_mutex);
+            vkDeviceWaitIdle(device);
+        }
+        wait_convert_fence_if_pending();
+        for (auto &slot : frame_slots) wait_slot_fence(slot);
+        destroy_zerofg_locked();
+        destroy_handle(device, descriptor_pool, vkDestroyDescriptorPool);
+        descriptor_sets.clear();
+        for (auto view : swapchain_views) destroy_handle(device, view, vkDestroyImageView);
+        swapchain_views.clear();
+        destroy_handle(device, swapchain, vkDestroySwapchainKHR);
+        swapchain_images.clear();
+        if (!create_swapchain()) {
+            LOGW("PyroWave swapchain recreate failed at create_swapchain");
+            return false;
+        }
+        // Rebuild direct descriptor sets for the new swapchain views.
+        const auto set_count = static_cast<std::uint32_t>(swapchain_views.size());
+        VkDescriptorPoolSize sizes[3] = {
+            { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 3 * set_count },
+            { VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, set_count },
+            { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, set_count },
+        };
+        VkDescriptorPoolCreateInfo pool_info{
+            .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
+            .maxSets = set_count,
+            .poolSizeCount = hdr_mode != 0 ? 3U : 2U,
+            .pPoolSizes = sizes,
+        };
+        if (vkCreateDescriptorPool(device, &pool_info, nullptr, &descriptor_pool) != VK_SUCCESS) {
+            return log_vulkan_failure("vkCreateDescriptorPool(recreate)", VK_ERROR_OUT_OF_HOST_MEMORY);
+        }
+        const std::vector<VkDescriptorSetLayout> layouts(set_count, descriptor_layout);
+        descriptor_sets.resize(set_count);
+        VkDescriptorSetAllocateInfo allocation{
+            .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
+            .descriptorPool = descriptor_pool,
+            .descriptorSetCount = set_count,
+            .pSetLayouts = layouts.data(),
+        };
+        if (vkAllocateDescriptorSets(device, &allocation, descriptor_sets.data()) != VK_SUCCESS) {
+            return log_vulkan_failure("vkAllocateDescriptorSets(recreate)", VK_ERROR_OUT_OF_HOST_MEMORY);
+        }
+        VkDescriptorImageInfo sources[3]{};
+        for (std::size_t i = 0; i < 3; ++i) {
+            sources[i] = { sampler, planes[i].view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+        }
+        const VkDescriptorBufferInfo mapping_info{ mapping_buffer, 0, sizeof(moonlight::pyrowave::dynamic_hdr_mapping) };
+        for (std::size_t image = 0; image < descriptor_sets.size(); ++image) {
+            const VkDescriptorImageInfo destination{ VK_NULL_HANDLE, swapchain_views[image], VK_IMAGE_LAYOUT_GENERAL };
+            VkWriteDescriptorSet writes[5]{};
+            for (std::uint32_t i = 0; i < 3; ++i) {
+                writes[i] = { .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = descriptor_sets[image],
+                    .dstBinding = i, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+                    .pImageInfo = &sources[i] };
+            }
+            writes[3] = { .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = descriptor_sets[image],
+                .dstBinding = 3, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
+                .pImageInfo = &destination };
+            writes[4] = { .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = descriptor_sets[image],
+                .dstBinding = 4, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
+                .pBufferInfo = &mapping_info };
+            vkUpdateDescriptorSets(device, hdr_mode != 0 ? 5U : 4U, writes, 0, nullptr);
+        }
+        configure_zerofg_locked();
+        return true;
+    }
+
     bool ready_for_submit() const {
         return decoder != nullptr && swapchain != VK_NULL_HANDLE && conversion_pipeline != VK_NULL_HANDLE;
     }
@@ -1155,7 +1955,703 @@ struct PyrowaveVulkanDecoder::impl {
             release_locked();
             return false;
         }
+        configure_zerofg_locked();
         return true;
+    }
+
+    bool record_rgb_to_swapchain(VkCommandBuffer cmd, int rgb_index, VkImage dst_image) {
+        VkImageMemoryBarrier pre[2]{};
+        pre[0] = {
+            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+            .srcAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_READ_BIT,
+            .dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT,
+            .oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+            .newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .image = rgb_ring[rgb_index].image,
+            .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
+        };
+        pre[1] = {
+            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+            .srcAccessMask = 0,
+            .dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT,
+            .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+            .newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .image = dst_image,
+            .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
+        };
+        vkCmdPipelineBarrier(cmd,
+                             VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+                             VK_PIPELINE_STAGE_TRANSFER_BIT,
+                             0, 0, nullptr, 0, nullptr, 2, pre);
+        VkImageCopy copy_region{};
+        copy_region.srcSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
+        copy_region.dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
+        copy_region.extent = { swapchain_extent.width, swapchain_extent.height, 1 };
+        vkCmdCopyImage(cmd,
+                       rgb_ring[rgb_index].image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                       dst_image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                       1, &copy_region);
+        VkImageMemoryBarrier post[2]{};
+        post[0] = {
+            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+            .srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT,
+            .dstAccessMask = VK_ACCESS_SHADER_READ_BIT,
+            .oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+            .newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .image = rgb_ring[rgb_index].image,
+            .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
+        };
+        post[1] = {
+            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+            .srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT,
+            .dstAccessMask = 0,
+            .oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+            .newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .image = dst_image,
+            .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
+        };
+        vkCmdPipelineBarrier(cmd,
+                             VK_PIPELINE_STAGE_TRANSFER_BIT,
+                             VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+                             0, 0, nullptr, 0, nullptr, 2, post);
+        return true;
+    }
+
+    bool wait_for_present_slot() {
+        std::unique_lock<std::mutex> lock(present_mutex);
+        return present_slot_cv.wait_for(lock, std::chrono::milliseconds(35), [this] {
+            const std::uint32_t limit = std::max<std::uint32_t>(
+                2u, max_in_flight.load(std::memory_order_acquire));
+            return present_stop ||
+                   swapchain_needs_recreate.load(std::memory_order_acquire) ||
+                   in_flight_acquired < limit;
+        });
+    }
+
+    void sync_live_config_locked() {
+        const uint64_t current_epoch = getSharedConfigEpoch();
+        if (current_epoch == applied_config_epoch && !swapchain_needs_recreate.load(std::memory_order_acquire)) {
+            return;
+        }
+        const SharedZeroFgConfig shared = readSharedZeroFgConfig();
+        const bool present_mode_changed =
+            (hdr_mode != 0 ? shared.hdrSwapchainMode != applied_hdr_present_mode
+                           : shared.sdrSwapchainMode != applied_sdr_present_mode);
+        const bool wanted_zerofg =
+            framegen_requested.load(std::memory_order_acquire) &&
+            shared.backend == static_cast<int32_t>(Backend::kZeroFg) &&
+            dynamic_presentation != moonlight::pyrowave::dynamic_hdr_presentation::native_vivid;
+        const bool active_zerofg = zerofg_active.load(std::memory_order_acquire);
+        const bool need_swapchain_recreate =
+            swapchain_needs_recreate.load(std::memory_order_acquire) ||
+            present_mode_changed ||
+            (wanted_zerofg != active_zerofg);
+        const bool mult_changed = shared.multiplierMode != applied_multiplier_mode;
+
+        if (need_swapchain_recreate) {
+            const char *reason =
+                swapchain_needs_recreate.load(std::memory_order_acquire) ? "out-of-date" :
+                present_mode_changed ? "present-mode-change" :
+                wanted_zerofg ? "zerofg-enable" : "zerofg-disable";
+            (void)recreate_swapchain_and_zerofg_locked(reason);
+        } else if (mult_changed) {
+            applied_multiplier_mode = shared.multiplierMode;
+            applied_config_epoch = current_epoch;
+            const std::uint32_t active_mult = static_cast<std::uint32_t>(
+                std::max(1, activeMultiplierForMode(applied_multiplier_mode)));
+            max_in_flight.store(
+                compute_max_in_flight(static_cast<std::uint32_t>(swapchain_images.size()), active_mult),
+                std::memory_order_release);
+            prev_rgb_index = -1;
+            prev_sequence = 0;
+            arrival_filter.reset();
+            last_arrival_steady = {};
+            LOGI("PyroWave ZeroFG live multiplier mode -> %d (maxInFlight=%u)",
+                 shared.multiplierMode, max_in_flight.load(std::memory_order_acquire));
+        } else {
+            applied_config_epoch = current_epoch;
+        }
+    }
+
+    int submit_locked_zerofg(std::size_t length,
+                             std::size_t metadata_length,
+                             std::chrono::steady_clock::time_point decode_start,
+                             std::chrono::steady_clock::time_point decode_end) {
+        const auto present_start = decode_end;
+        const auto convert_t0 = present_start;
+        // Pick the next offscreen RGB ring slot and guarantee no in-flight ZeroFG
+        // or copy submission is still referencing it.
+        const int curr_rgb = static_cast<int>(rgb_write_cursor % kRgbRingSize);
+        rgb_write_cursor++;
+        wait_rgb_slot_free(curr_rgb);
+
+        // 1. Convert YUV planes[0..2] -> rgb_ring[curr_rgb].
+        if (vkResetCommandBuffer(convert_cmd, 0) != VK_SUCCESS) {
+            return submit_failure_after_decode("reset-convert-cmd", 0, length);
+        }
+        VkCommandBufferBeginInfo begin_info{
+            .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
+            .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT,
+        };
+        if (vkBeginCommandBuffer(convert_cmd, &begin_info) != VK_SUCCESS) {
+            return submit_failure_after_decode("begin-convert-cmd", 0, length);
+        }
+        const bool use_conv_query = (convert_query_pool != VK_NULL_HANDLE);
+        if (use_conv_query) {
+            vkCmdResetQueryPool(convert_cmd, convert_query_pool, 0, 2);
+        }
+        if (dynamic_hdr_format != DYNAMIC_HDR_FORMAT_NONE &&
+            dynamic_presentation == moonlight::pyrowave::dynamic_hdr_presentation::application_mapped) {
+            VkMemoryBarrier metadata_visibility{
+                .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER,
+                .srcAccessMask = VK_ACCESS_HOST_WRITE_BIT,
+                .dstAccessMask = VK_ACCESS_SHADER_READ_BIT,
+            };
+            vkCmdPipelineBarrier(convert_cmd, VK_PIPELINE_STAGE_HOST_BIT,
+                                 VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0,
+                                 1, &metadata_visibility, 0, nullptr, 0, nullptr);
+        }
+        const VkAccessFlags plane_write_access = fragment_path
+            ? VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT
+            : VK_ACCESS_SHADER_WRITE_BIT;
+        const VkPipelineStageFlags plane_write_stage = fragment_path
+            ? VK_PIPELINE_STAGE_COLOR_ATTACHMENT_OUTPUT_BIT
+            : VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
+        std::array<VkImageMemoryBarrier, 4> barriers{};
+        for (std::size_t i = 0; i < 3; ++i) {
+            barriers[i] = {
+                .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                .srcAccessMask = plane_write_access,
+                .dstAccessMask = VK_ACCESS_SHADER_READ_BIT,
+                .oldLayout = VK_IMAGE_LAYOUT_GENERAL,
+                .newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .image = planes[i].image,
+                .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
+            };
+        }
+        barriers[3] = {
+            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+            .srcAccessMask = rgb_initialized[curr_rgb] ? VK_ACCESS_SHADER_READ_BIT : 0u,
+            .dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT,
+            .oldLayout = rgb_initialized[curr_rgb]
+                ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+                : VK_IMAGE_LAYOUT_UNDEFINED,
+            .newLayout = VK_IMAGE_LAYOUT_GENERAL,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .image = rgb_ring[curr_rgb].image,
+            .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
+        };
+        vkCmdPipelineBarrier(convert_cmd, plane_write_stage,
+                             VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0,
+                             0, nullptr, 0, nullptr, 4, barriers.data());
+        vkCmdBindPipeline(convert_cmd, VK_PIPELINE_BIND_POINT_COMPUTE, conversion_pipeline);
+        vkCmdBindDescriptorSets(convert_cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline_layout,
+                                0, 1, &descriptor_sets_rgb[curr_rgb], 0, nullptr);
+        const shader_constants constants{
+            .scale_x = 1.0F,
+            .scale_y = 1.0F,
+            .full_range = full_range ? 1.0F : 0.0F,
+            .reserved = dynamic_hdr_format != DYNAMIC_HDR_FORMAT_NONE &&
+                dynamic_presentation == moonlight::pyrowave::dynamic_hdr_presentation::application_mapped ? 1.0F : 0.0F,
+            .hdr_mode = static_cast<float>(hdr_mode),
+            .source_peak_nits = hdr_mode == 2 ? dynamic_scene.hlg_nominal_peak_nits : 10000.0F,
+            .target_peak_nits = target_peak_nits,
+            .saturation = dynamic_scene.hdr10plus.saturation_weight,
+            .padding = 0.0F,
+        };
+        vkCmdPushConstants(convert_cmd, pipeline_layout, VK_SHADER_STAGE_COMPUTE_BIT,
+                           0, sizeof(constants), &constants);
+        if (use_conv_query) {
+            vkCmdWriteTimestamp(convert_cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, convert_query_pool, 0);
+        }
+        vkCmdDispatch(convert_cmd, (swapchain_extent.width + 7) / 8, (swapchain_extent.height + 7) / 8, 1);
+        if (use_conv_query) {
+            vkCmdWriteTimestamp(convert_cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, convert_query_pool, 1);
+        }
+
+        std::array<VkImageMemoryBarrier, 4> post_convert{};
+        for (std::size_t i = 0; i < 3; ++i) {
+            post_convert[i] = {
+                .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                .srcAccessMask = VK_ACCESS_SHADER_READ_BIT,
+                .dstAccessMask = plane_write_access,
+                .oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                .newLayout = VK_IMAGE_LAYOUT_GENERAL,
+                .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .image = planes[i].image,
+                .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
+            };
+        }
+        post_convert[3] = {
+            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+            .srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT,
+            .dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT,
+            .oldLayout = VK_IMAGE_LAYOUT_GENERAL,
+            .newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .image = rgb_ring[curr_rgb].image,
+            .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
+        };
+        vkCmdPipelineBarrier(convert_cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                             plane_write_stage | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+                             0, 0, nullptr, 0, nullptr, 4, post_convert.data());
+        if (vkEndCommandBuffer(convert_cmd) != VK_SUCCESS) {
+            return submit_failure_after_decode("end-convert-cmd", 0, length);
+        }
+        const VkPipelineStageFlags wait_stage = plane_write_stage | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT;
+        VkSubmitInfo convert_submit{
+            .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
+            .waitSemaphoreCount = 1,
+            .pWaitSemaphores = &decode_complete_semaphore,
+            .pWaitDstStageMask = &wait_stage,
+            .commandBufferCount = 1,
+            .pCommandBuffers = &convert_cmd,
+        };
+        VkResult convert_res = VK_ERROR_DEVICE_LOST;
+        {
+            std::lock_guard<std::mutex> q_lock(queue_mutex);
+            convert_res = vkQueueSubmit(queue, 1, &convert_submit, convert_done_fence);
+        }
+        if (convert_res != VK_SUCCESS) {
+            return submit_failure_after_decode("submit-convert-cmd", convert_res, length);
+        }
+        // Conversion submission owns the decode completion wait; next frame waits
+        // on convert_done_fence before overwriting planes[0..2].
+        decode_signal_pending = false;
+        convert_submitted = true;
+        convert_query_pending = use_conv_query;
+        rgb_initialized[curr_rgb] = true;
+        const auto convert_t1 = std::chrono::steady_clock::now();
+        const double convert_submit_ms = static_cast<double>(
+            std::chrono::duration_cast<std::chrono::microseconds>(convert_t1 - convert_t0).count()) / 1000.0;
+
+        // Track real frame interval EMA for ZeroPacer with jitter/drop outlier rejection.
+        const auto now_arrival = std::chrono::steady_clock::now();
+        if (last_arrival_steady.time_since_epoch().count() != 0) {
+            const double dt_ns = static_cast<double>(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(now_arrival - last_arrival_steady).count());
+            if (!arrival_filter.update(dt_ns)) {
+                perf_window.ema_skips += 1;
+            }
+        }
+        last_arrival_steady = now_arrival;
+
+        // Update strictly increasing sequence counter.
+        const std::uint64_t cur_sequence = ++frame_sequence;
+        const SharedZeroFgConfig shared = readSharedZeroFgConfig();
+        const int32_t gen_count = resolveZeroFgGenCount(
+            shared.multiplierMode, shared.outputFrameRate, arrival_filter.inputFpsEma);
+        const bool can_interp =
+            zerofg_interpolator != nullptr &&
+            prev_rgb_index >= 0 &&
+            prev_sequence != 0 &&
+            cur_sequence == prev_sequence + 1 &&
+            gen_count > 0;
+        const int32_t interp_count = can_interp ? gen_count : 0;
+        const int32_t total_in_batch = interp_count + 1;
+        const auto phases = computeZeroFgPhases(interp_count);
+        const auto batch_interval = computeZeroPacerSlotInterval(
+            shared.zeroPacerEnabled,
+            total_in_batch,
+            shared.outputFrameRate,
+            shared.activeMultiplier,
+            arrival_filter.emaNs,
+            arrival_filter.inputFpsEma);
+        const std::uint64_t epoch = active_swapchain_epoch.load(std::memory_order_acquire);
+
+        const VkImageUsageFlags rgb_usage =
+            VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT |
+            VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+
+        int64_t total_wait_ms = 0;
+        double batch_acq_bp_ms = 0.0;
+        double batch_acq_wait_ms = 0.0;
+        std::vector<PresentToken> batch_tokens;
+        batch_tokens.reserve(static_cast<std::size_t>(std::max(1, total_in_batch)));
+        auto flush_batch_tokens = [&]() {
+            if (batch_tokens.empty()) return;
+            {
+                std::lock_guard<std::mutex> lock(present_mutex);
+                for (auto &tok : batch_tokens) {
+                    present_queue.push_back(std::move(tok));
+                }
+                batch_tokens.clear();
+                fg_queue_depth.store(static_cast<int32_t>(present_queue.size()), std::memory_order_release);
+            }
+            present_cv.notify_one();
+        };
+        const auto zfg_t0 = std::chrono::steady_clock::now();
+        auto submit_swapchain_frame = [&](bool is_interp, float phase) -> bool {
+            if (swapchain_needs_recreate.load(std::memory_order_acquire)) {
+                return false;
+            }
+            // Anti-deadlock safeguard: if in-flight images hit max_in_flight while
+            // holding deferred tokens from this batch, flush them to present_loop first.
+            bool need_flush_deferred = false;
+            if (!batch_tokens.empty()) {
+                const std::uint32_t limit = std::max<std::uint32_t>(
+                    2u, max_in_flight.load(std::memory_order_acquire));
+                std::lock_guard<std::mutex> lock(present_mutex);
+                need_flush_deferred = (in_flight_acquired >= limit);
+            }
+            if (need_flush_deferred) {
+                flush_batch_tokens();
+            }
+            const auto wait_t0 = std::chrono::steady_clock::now();
+            const bool slot_ready = wait_for_present_slot();
+            const auto bp_t1 = std::chrono::steady_clock::now();
+            batch_acq_bp_ms += static_cast<double>(
+                std::chrono::duration_cast<std::chrono::microseconds>(bp_t1 - wait_t0).count()) / 1000.0;
+            if (!slot_ready || swapchain_needs_recreate.load(std::memory_order_acquire)) {
+                if (!slot_ready) {
+                    fg_bp_skipped.fetch_add(1, std::memory_order_relaxed);
+                }
+                return false;
+            }
+            const std::uint32_t slot_idx = frame_slot_cursor % kZeroFgFrameContextCount;
+            frame_slot_cursor++;
+            FrameSlot &slot = frame_slots[slot_idx];
+            wait_slot_fence(slot);
+            total_wait_ms += std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - wait_t0).count();
+
+            std::uint32_t img_idx = 0;
+            const auto acq_t0 = std::chrono::steady_clock::now();
+            const VkResult acq = vkAcquireNextImageKHR(
+                device, swapchain, kAcquireTimeoutNs, slot.acquire_sem, VK_NULL_HANDLE, &img_idx);
+            const auto acq_t1 = std::chrono::steady_clock::now();
+            batch_acq_wait_ms += static_cast<double>(
+                std::chrono::duration_cast<std::chrono::microseconds>(acq_t1 - acq_t0).count()) / 1000.0;
+            if (acq == VK_ERROR_OUT_OF_DATE_KHR) {
+                swapchain_needs_recreate.store(true, std::memory_order_release);
+                LOGW("PyroWave ZeroFG: vkAcquireNextImageKHR OUT_OF_DATE; scheduling recreate");
+                return false;
+            }
+            if (acq == VK_TIMEOUT || acq == VK_NOT_READY) {
+                const std::uint64_t t = fg_acquire_timeouts.fetch_add(1, std::memory_order_relaxed) + 1;
+                if (t == 1 || (t % 60) == 0) {
+                    std::uint32_t cur_in_flight = 0;
+                    std::size_t cur_q = 0;
+                    {
+                        std::lock_guard<std::mutex> lock(present_mutex);
+                        cur_in_flight = in_flight_acquired;
+                        cur_q = present_queue.size();
+                    }
+                    LOGW("PyroWave ZeroFG: vkAcquireNextImageKHR timeout count=%llu res=%d "
+                         "inFlight=%u q=%zu imgs=%zu min=%u mode=%s isInterp=%d",
+                         static_cast<unsigned long long>(t),
+                         static_cast<int>(acq),
+                         cur_in_flight,
+                         cur_q,
+                         swapchain_images.size(),
+                         raw_min_image_count,
+                         present_mode_name(swapchain_present_mode),
+                         is_interp ? 1 : 0);
+                }
+                return false;
+            }
+            if (acq != VK_SUCCESS && acq != VK_SUBOPTIMAL_KHR) {
+                swapchain_needs_recreate.store(true, std::memory_order_release);
+                LOGW("PyroWave ZeroFG: vkAcquireNextImageKHR failed res=%d; scheduling recreate", static_cast<int>(acq));
+                return false;
+            }
+            if (img_idx >= swapchain_images.size()) {
+                return false;
+            }
+            {
+                std::lock_guard<std::mutex> lock(present_mutex);
+                in_flight_acquired += 1;
+            }
+            auto release_acquired = [this, &slot]() {
+                if (device != VK_NULL_HANDLE && queue != VK_NULL_HANDLE &&
+                    slot.acquire_sem != VK_NULL_HANDLE && slot.fence != VK_NULL_HANDLE) {
+                    const VkPipelineStageFlags wait_stage = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
+                    VkSubmitInfo drain_info{
+                        .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
+                        .pNext = nullptr,
+                        .waitSemaphoreCount = 1,
+                        .pWaitSemaphores = &slot.acquire_sem,
+                        .pWaitDstStageMask = &wait_stage,
+                        .commandBufferCount = 0,
+                        .pCommandBuffers = nullptr,
+                        .signalSemaphoreCount = 0,
+                        .pSignalSemaphores = nullptr,
+                    };
+                    VkResult drain_res = VK_ERROR_DEVICE_LOST;
+                    {
+                        std::lock_guard<std::mutex> q_lock(queue_mutex);
+                        vkResetFences(device, 1, &slot.fence);
+                        drain_res = vkQueueSubmit(queue, 1, &drain_info, slot.fence);
+                    }
+                    if (drain_res == VK_SUCCESS) {
+                        const VkResult wr = vkWaitForFences(
+                            device, 1, &slot.fence, VK_TRUE, 200'000'000ULL);
+                        if (wr != VK_SUCCESS) {
+                            LOGW("PyroWave ZeroFG: release_acquired fence drain res=%d", static_cast<int>(wr));
+                        }
+                    } else {
+                        LOGW("PyroWave ZeroFG: release_acquired semaphore drain submit res=%d", static_cast<int>(drain_res));
+                    }
+                    slot.submitted = false;
+                    slot.query_pending = false;
+                }
+                {
+                    std::lock_guard<std::mutex> lock(present_mutex);
+                    if (in_flight_acquired > 0) in_flight_acquired -= 1;
+                }
+                present_slot_cv.notify_one();
+            };
+
+            VkCommandBuffer cmd = slot.cmd;
+            if (vkResetCommandBuffer(cmd, 0) != VK_SUCCESS ||
+                vkBeginCommandBuffer(cmd, &begin_info) != VK_SUCCESS) {
+                release_acquired();
+                return false;
+            }
+            const bool use_frame_query = (frame_query_pool != VK_NULL_HANDLE);
+            const std::uint32_t query_base = slot.query_slot * 2u;
+            if (use_frame_query) {
+                vkCmdResetQueryPool(cmd, frame_query_pool, query_base, 2);
+                vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, frame_query_pool, query_base);
+            }
+            VkImage dst_img = swapchain_images[img_idx];
+            if (is_interp) {
+                VkImageMemoryBarrier dst_pre{
+                    .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                    .srcAccessMask = 0,
+                    .dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT,
+                    .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+                    .newLayout = VK_IMAGE_LAYOUT_GENERAL,
+                    .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                    .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                    .image = dst_img,
+                    .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
+                };
+                vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                                     VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                     0, 0, nullptr, 0, nullptr, 1, &dst_pre);
+                zerofg::Image prev_img{};
+                prev_img.image = rgb_ring[prev_rgb_index].image;
+                prev_img.view = rgb_ring[prev_rgb_index].view;
+                prev_img.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+                prev_img.format = swapchain_format;
+                prev_img.width = swapchain_extent.width;
+                prev_img.height = swapchain_extent.height;
+                prev_img.usage = rgb_usage;
+                prev_img.tiling = VK_IMAGE_TILING_OPTIMAL;
+                prev_img.creation_facts_known = true;
+                prev_img.sequence = prev_sequence;
+
+                zerofg::Image cur_img{};
+                cur_img.image = rgb_ring[curr_rgb].image;
+                cur_img.view = rgb_ring[curr_rgb].view;
+                cur_img.layout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+                cur_img.format = swapchain_format;
+                cur_img.width = swapchain_extent.width;
+                cur_img.height = swapchain_extent.height;
+                cur_img.usage = rgb_usage;
+                cur_img.tiling = VK_IMAGE_TILING_OPTIMAL;
+                cur_img.creation_facts_known = true;
+                cur_img.sequence = cur_sequence;
+
+                zerofg::Image sw_img{};
+                sw_img.image = dst_img;
+                sw_img.view = swapchain_views[img_idx];
+                sw_img.layout = VK_IMAGE_LAYOUT_GENERAL;
+                sw_img.format = swapchain_format;
+                sw_img.width = swapchain_extent.width;
+                sw_img.height = swapchain_extent.height;
+                sw_img.usage = VK_IMAGE_USAGE_STORAGE_BIT |
+                               (swapchain_supports_transfer_dst ? VK_IMAGE_USAGE_TRANSFER_DST_BIT : 0u);
+                sw_img.tiling = VK_IMAGE_TILING_OPTIMAL;
+                sw_img.creation_facts_known = true;
+
+                const zerofg::Status z_status = zerofg_interpolator->Interpolate(
+                    cmd, slot_idx, prev_img, cur_img, phase, sw_img);
+                if (z_status != zerofg::Status::kSuccess) {
+                    LOGW("PyroWave ZeroFG: Interpolate failed phase=%.2f status=%s",
+                         phase, zeroFgStatusName(z_status));
+                    vkEndCommandBuffer(cmd);
+                    release_acquired();
+                    swapchain_needs_recreate.store(true, std::memory_order_release);
+                    return false;
+                }
+                VkImageMemoryBarrier dst_post{
+                    .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                    .srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT,
+                    .dstAccessMask = 0,
+                    .oldLayout = VK_IMAGE_LAYOUT_GENERAL,
+                    .newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+                    .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                    .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                    .image = dst_img,
+                    .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
+                };
+                vkCmdPipelineBarrier(cmd,
+                                     VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                     VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+                                     0, 0, nullptr, 0, nullptr, 1, &dst_post);
+            } else {
+                record_rgb_to_swapchain(cmd, curr_rgb, dst_img);
+            }
+            if (use_frame_query) {
+                vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, frame_query_pool, query_base + 1u);
+            }
+            if (vkEndCommandBuffer(cmd) != VK_SUCCESS) {
+                release_acquired();
+                return false;
+            }
+            const VkPipelineStageFlags acq_stage =
+                VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT;
+            VkSubmitInfo frame_submit{
+                .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
+                .waitSemaphoreCount = 1,
+                .pWaitSemaphores = &slot.acquire_sem,
+                .pWaitDstStageMask = &acq_stage,
+                .commandBufferCount = 1,
+                .pCommandBuffers = &cmd,
+                .signalSemaphoreCount = 1,
+                .pSignalSemaphores = &slot.render_done_sem,
+            };
+            VkResult sub_res = VK_ERROR_DEVICE_LOST;
+            {
+                std::lock_guard<std::mutex> q_lock(queue_mutex);
+                sub_res = vkQueueSubmit(queue, 1, &frame_submit, slot.fence);
+            }
+            if (sub_res != VK_SUCCESS) {
+                LOGW("PyroWave ZeroFG: frame vkQueueSubmit failed res=%d", static_cast<int>(sub_res));
+                release_acquired();
+                swapchain_needs_recreate.store(true, std::memory_order_release);
+                return false;
+            }
+            slot.submitted = true;
+            slot.query_pending = use_frame_query;
+            slot.query_is_interp = is_interp;
+            slot.rgb_ref_a = curr_rgb;
+            slot.rgb_ref_b = is_interp ? prev_rgb_index : -1;
+
+            PresentToken token{};
+            token.queue = queue;
+            token.swapchain = swapchain;
+            token.image_index = img_idx;
+            token.wait_sem = slot.render_done_sem;
+            token.epoch = epoch;
+            token.is_interp = is_interp;
+            token.paced_interval = batch_interval;
+            token.enqueued_at = std::chrono::steady_clock::now();
+            batch_tokens.push_back(std::move(token));
+            return true;
+        };
+
+        for (int32_t i = 0; i < interp_count; ++i) {
+            if (!submit_swapchain_frame(true, phases[i])) {
+                fg_interp_skipped.fetch_add(static_cast<std::uint64_t>(interp_count - i),
+                                            std::memory_order_relaxed);
+                break;
+            }
+        }
+        (void)submit_swapchain_frame(false, 1.0F);
+        flush_batch_tokens();
+        const auto zfg_t1 = std::chrono::steady_clock::now();
+        const double zerofg_submit_ms = static_cast<double>(
+            std::chrono::duration_cast<std::chrono::microseconds>(zfg_t1 - zfg_t0).count()) / 1000.0;
+        const double pyro_decode_submit_ms = static_cast<double>(
+            std::chrono::duration_cast<std::chrono::microseconds>(decode_end - decode_start).count()) / 1000.0;
+
+        perf_window.real_frames += 1;
+        perf_window.pyro_decode_submit_ms_sum += pyro_decode_submit_ms;
+        perf_window.convert_wait_ms_sum += last_convert_wait_ms;
+        perf_window.convert_submit_ms_sum += convert_submit_ms;
+        perf_window.zerofg_submit_ms_sum += zerofg_submit_ms;
+        perf_window.acq_wait_ms_sum += batch_acq_wait_ms;
+        perf_window.acq_bp_ms_sum += batch_acq_bp_ms;
+        if (perf_window.real_frames >= 60) {
+            perf_logged_real_frames += perf_window.real_frames;
+            const double denom = static_cast<double>(perf_window.real_frames);
+            const std::uint64_t pres_n = perf_present_samples.exchange(0, std::memory_order_acq_rel);
+            const std::uint64_t pres_us_sum = perf_present_us_sum.exchange(0, std::memory_order_acq_rel);
+            const std::uint64_t q2p_us_sum = perf_q2p_us_sum.exchange(0, std::memory_order_acq_rel);
+            const double avg_pres_us = pres_n > 0 ? static_cast<double>(pres_us_sum) / static_cast<double>(pres_n) : 0.0;
+            const double avg_q2p_ms = pres_n > 0 ? (static_cast<double>(q2p_us_sum) / static_cast<double>(pres_n)) / 1000.0 : 0.0;
+            const double avg_gpu_conv_ms = perf_window.gpu_convert_samples > 0
+                ? perf_window.gpu_convert_ms_sum / static_cast<double>(perf_window.gpu_convert_samples) : -1.0;
+            const double avg_gpu_interp_ms = perf_window.gpu_interp_samples > 0
+                ? perf_window.gpu_interp_ms_sum / static_cast<double>(perf_window.gpu_interp_samples) : -1.0;
+            const double avg_gpu_copy_ms = perf_window.gpu_copy_samples > 0
+                ? perf_window.gpu_copy_ms_sum / static_cast<double>(perf_window.gpu_copy_samples) : -1.0;
+            std::uint32_t cur_in_flight = 0;
+            std::size_t cur_q = 0;
+            {
+                std::lock_guard<std::mutex> lock(present_mutex);
+                cur_in_flight = in_flight_acquired;
+                cur_q = present_queue.size();
+            }
+            LOGI("PyroWave ZeroFG perf: frames=%llu inFps=%.1f activeMult=%d mode=%s "
+                 "pyroDecodeSubmitMs=%.2f convertWaitMs=%.2f convertSubmitMs=%.2f "
+                 "zerofgSubmitMs=%.2f acqWaitMs=%.2f acqBackpressureMs=%.2f "
+                 "presentUs=%.0f queueToPresentMs=%.2f "
+                 "gpuConvertMs=%.2f gpuInterpMs=%.2f(n=%u) gpuCopyMs=%.2f "
+                 "inFlight=%u/%u q=%zu timeouts=%llu presTimeouts=%llu drops=%llu "
+                 "interpSkip=%llu bpSkip=%llu emaSkips=%llu",
+                 static_cast<unsigned long long>(perf_logged_real_frames),
+                 arrival_filter.inputFpsEma,
+                 shared.activeMultiplier,
+                 present_mode_name(swapchain_present_mode),
+                 perf_window.pyro_decode_submit_ms_sum / denom,
+                 perf_window.convert_wait_ms_sum / denom,
+                 perf_window.convert_submit_ms_sum / denom,
+                 perf_window.zerofg_submit_ms_sum / denom,
+                 perf_window.acq_wait_ms_sum / denom,
+                 perf_window.acq_bp_ms_sum / denom,
+                 avg_pres_us,
+                 avg_q2p_ms,
+                 avg_gpu_conv_ms,
+                 avg_gpu_interp_ms,
+                 perf_window.gpu_interp_samples,
+                 avg_gpu_copy_ms,
+                 cur_in_flight,
+                 max_in_flight.load(std::memory_order_acquire),
+                 cur_q,
+                 static_cast<unsigned long long>(fg_acquire_timeouts.load(std::memory_order_relaxed)),
+                 static_cast<unsigned long long>(fg_present_timeouts.load(std::memory_order_relaxed)),
+                 static_cast<unsigned long long>(fg_drops.load(std::memory_order_relaxed)),
+                 static_cast<unsigned long long>(fg_interp_skipped.load(std::memory_order_relaxed)),
+                 static_cast<unsigned long long>(fg_bp_skipped.load(std::memory_order_relaxed)),
+                 static_cast<unsigned long long>(perf_window.ema_skips));
+            perf_window.reset();
+        }
+
+        prev_rgb_index = curr_rgb;
+        prev_sequence = cur_sequence;
+        fg_last_wait_ms.store(static_cast<int32_t>(std::clamp<int64_t>(total_wait_ms, 0, 60000)),
+                              std::memory_order_release);
+        publish_zerofg_stats();
+
+        if (dynamic_hdr_format != DYNAMIC_HDR_FORMAT_NONE && !dynamic_hdr_logged) {
+            LOGI("PyroWave dynamic HDR (ZeroFG) submitted: format=%d presentation=application-mapped output=%s target_peak=%.1f",
+                 dynamic_hdr_format, hdr_mode == 2 ? "HLG" : "PQ", target_peak_nits);
+            dynamic_hdr_logged = true;
+        }
+        const auto present_end = std::chrono::steady_clock::now();
+        last_decode_time_us = static_cast<std::uint64_t>(
+            std::chrono::duration_cast<std::chrono::microseconds>(decode_end - decode_start).count());
+        last_present_time_us = static_cast<std::uint64_t>(
+            std::chrono::duration_cast<std::chrono::microseconds>(present_end - present_start).count());
+        last_submit_failure = nullptr;
+        return 0;
     }
 
     int submit_locked(const std::uint8_t *data, std::size_t length,
@@ -1163,6 +2659,10 @@ struct PyrowaveVulkanDecoder::impl {
         // A failed submission may still own GPU resources (including the LUT).
         // Only teardown/reinitialization may make this handle reusable.
         if (submit_failed) return -1;
+        // Wait for the previous frame's YUV->RGB conversion (planes[0..2]) before
+        // checking config or writing new decoded YUV data. ZeroFG and present run async.
+        wait_convert_fence_if_pending();
+        sync_live_config_locked();
         const auto frame_number = ++submitted_frames;
         const auto decode_start = std::chrono::steady_clock::now();
         if (!ready_for_submit()) return submit_failure("decoder-not-ready");
@@ -1195,6 +2695,14 @@ struct PyrowaveVulkanDecoder::impl {
         if (!update_dynamic_mapping(frame_metadata, metadata_length, vivid)) {
             return submit_failure("dynamic-hdr-metadata", 0, metadata_length);
         }
+        // If native_vivid just resolved while ZeroFG was active, tear down ZeroFG
+        // and fall back to direct output so dynamic metadata is preserved per frame.
+        if (dynamic_presentation == moonlight::pyrowave::dynamic_hdr_presentation::native_vivid &&
+            zerofg_active.load(std::memory_order_acquire)) {
+            if (!recreate_swapchain_and_zerofg_locked("native-vivid-direct")) {
+                return submit_failure("native-vivid-recreate", 0, metadata_length);
+            }
+        }
         pyrowave_gpu_buffers buffers{};
         for (std::size_t i = 0; i < 3; ++i) buffers.planes[i] = plane_views[i];
         pyrowave_gpu_sync_operation release_sync{
@@ -1213,9 +2721,32 @@ struct PyrowaveVulkanDecoder::impl {
         // semaphore wait, YUV conversion, and presentation submission.
         const auto decode_end = std::chrono::steady_clock::now();
 
+        if (zerofg_active.load(std::memory_order_acquire)) {
+            return submit_locked_zerofg(length, metadata_length, decode_start, decode_end);
+        }
+
         const auto present_start = decode_end;
         std::uint32_t image_index = 0;
-        VkResult acquire = vkAcquireNextImageKHR(device, swapchain, kGpuWaitTimeoutNs, acquire_semaphore, VK_NULL_HANDLE, &image_index);
+        VkResult acquire = vkAcquireNextImageKHR(device, swapchain, kAcquireTimeoutNs, acquire_semaphore, VK_NULL_HANDLE, &image_index);
+        if (acquire == VK_ERROR_OUT_OF_DATE_KHR) {
+            swapchain_needs_recreate.store(true, std::memory_order_release);
+            (void)consume_pending_decode_signal();
+            LOGW("PyroWave direct: vkAcquireNextImageKHR OUT_OF_DATE; scheduling recreate");
+            return PYROWAVE_SUBMIT_FRAME_DROPPED;
+        }
+        if (acquire == VK_TIMEOUT || acquire == VK_NOT_READY) {
+            const std::uint64_t t = fg_acquire_timeouts.fetch_add(1, std::memory_order_relaxed) + 1;
+            (void)consume_pending_decode_signal();
+            if (t == 1 || (t % 60) == 0) {
+                LOGW("PyroWave direct: vkAcquireNextImageKHR timeout count=%llu res=%d imgs=%zu min=%u mode=%s",
+                     static_cast<unsigned long long>(t),
+                     static_cast<int>(acquire),
+                     swapchain_images.size(),
+                     raw_min_image_count,
+                     present_mode_name(swapchain_present_mode));
+            }
+            return PYROWAVE_SUBMIT_FRAME_DROPPED;
+        }
         if (acquire != VK_SUCCESS && acquire != VK_SUBOPTIMAL_KHR) {
             return submit_failure_after_decode("acquire-image", acquire, length);
         }
@@ -1305,7 +2836,10 @@ struct PyrowaveVulkanDecoder::impl {
             .waitSemaphoreCount = static_cast<std::uint32_t>(wait_semaphores.size()),
             .pWaitSemaphores = wait_semaphores.data(), .pWaitDstStageMask = wait_stages.data(),
             .commandBufferCount = 1, .pCommandBuffers = &command_buffer };
-        const auto queue_result = vkQueueSubmit(queue, 1, &submit, submit_fence);
+        const auto queue_result = [&]() {
+            std::lock_guard<std::mutex> q_lock(queue_mutex);
+            return vkQueueSubmit(queue, 1, &submit, submit_fence);
+        }();
         if (queue_result != VK_SUCCESS) {
             return submit_failure_after_decode("queue-submit", queue_result, length);
         }
@@ -1322,7 +2856,16 @@ struct PyrowaveVulkanDecoder::impl {
         }
         VkPresentInfoKHR present{ .sType = VK_STRUCTURE_TYPE_PRESENT_INFO_KHR, .swapchainCount = 1,
                                   .pSwapchains = &swapchain, .pImageIndices = &image_index };
-        const VkResult result = vkQueuePresentKHR(queue, &present);
+        VkResult result = VK_ERROR_DEVICE_LOST;
+        {
+            std::lock_guard<std::mutex> q_lock(queue_mutex);
+            result = vkQueuePresentKHR(queue, &present);
+        }
+        if (result == VK_ERROR_OUT_OF_DATE_KHR) {
+            swapchain_needs_recreate.store(true, std::memory_order_release);
+            LOGW("PyroWave direct: vkQueuePresentKHR OUT_OF_DATE; scheduling recreate");
+            return PYROWAVE_SUBMIT_FRAME_DROPPED;
+        }
         if (result != VK_SUCCESS && result != VK_SUBOPTIMAL_KHR) {
             return submit_failure("present", result, length);
         }
@@ -1344,7 +2887,13 @@ struct PyrowaveVulkanDecoder::impl {
     }
 
     void release_locked() noexcept {
-        if (device != VK_NULL_HANDLE) vkDeviceWaitIdle(device);
+        active_swapchain_epoch.fetch_add(1, std::memory_order_acq_rel);
+        stop_present_thread();
+        if (device != VK_NULL_HANDLE) {
+            std::lock_guard<std::mutex> q_lock(queue_mutex);
+            vkDeviceWaitIdle(device);
+        }
+        destroy_zerofg_locked();
         if (api.destroy_decoder != nullptr && decoder != nullptr) {
             try {
                 api.destroy_decoder(decoder);
@@ -1380,7 +2929,28 @@ struct PyrowaveVulkanDecoder::impl {
         destroy_handle(device, acquire_semaphore, vkDestroySemaphore);
         destroy_handle(device, decode_complete_semaphore, vkDestroySemaphore);
         destroy_handle(device, submit_fence, vkDestroyFence);
+        destroy_handle(device, convert_query_pool, vkDestroyQueryPool);
+        destroy_handle(device, frame_query_pool, vkDestroyQueryPool);
+        convert_query_pending = false;
+        timestamp_queries_supported = false;
+        timestamp_period_ns = 0.0F;
+        queue_timestamp_valid_bits = 0;
+        destroy_handle(device, convert_done_fence, vkDestroyFence);
         destroy_handle(device, drain_fence, vkDestroyFence);
+        convert_submitted = false;
+        for (auto &slot : frame_slots) {
+            destroy_handle(device, slot.acquire_sem, vkDestroySemaphore);
+            destroy_handle(device, slot.render_done_sem, vkDestroySemaphore);
+            destroy_handle(device, slot.fence, vkDestroyFence);
+            if (device != VK_NULL_HANDLE && slot.cmd != VK_NULL_HANDLE && command_pool != VK_NULL_HANDLE) {
+                vkFreeCommandBuffers(device, command_pool, 1, &slot.cmd);
+            }
+            slot = {};
+        }
+        if (device != VK_NULL_HANDLE && convert_cmd != VK_NULL_HANDLE && command_pool != VK_NULL_HANDLE) {
+            vkFreeCommandBuffers(device, command_pool, 1, &convert_cmd);
+            convert_cmd = VK_NULL_HANDLE;
+        }
         if (device != VK_NULL_HANDLE && command_buffer != VK_NULL_HANDLE && command_pool != VK_NULL_HANDLE)
             vkFreeCommandBuffers(device, command_pool, 1, &command_buffer);
         destroy_handle(device, command_pool, vkDestroyCommandPool);
@@ -1547,6 +3117,16 @@ bool PyrowaveVulkanDecoder::setDynamicHdr(int format, float targetPeakNits) {
     impl_->dynamic_frame_applied = false;
     impl_->dynamic_hdr_logged = false;
     return impl_->swapchain == VK_NULL_HANDLE || impl_->apply_hdr_metadata();
+}
+
+bool PyrowaveVulkanDecoder::setFramegenEnabled(bool enabled) {
+    // Lock-free publish so toggling from the UI thread never blocks on GPU submit().
+    const bool prev = impl_->framegen_requested.exchange(enabled, std::memory_order_acq_rel);
+    bumpSharedConfigEpoch();
+    if (prev != enabled) {
+        LOGI("PyroWave setFramegenEnabled: %d -> %d", static_cast<int>(prev), static_cast<int>(enabled));
+    }
+    return true;
 }
 
 int PyrowaveVulkanDecoder::submit(const std::uint8_t* data, std::size_t length,

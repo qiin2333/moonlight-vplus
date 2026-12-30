@@ -260,3 +260,91 @@ object FramegenRuntimePlanner {
     private fun regularRequested(prefs: SharedPreferences, inputFps: Int): Boolean =
         FramegenSettings.isUserEnabled(prefs) && inputFps in 1..MAX_DOUBLING_INPUT_FPS
 }
+
+object PyrowaveFramegenPolicy {
+    fun isNativeVividMode(hdrMode: Int): Boolean =
+        hdrMode == MoonBridge.HDR_MODE_VIVID_PQ || hdrMode == MoonBridge.HDR_MODE_VIVID_HLG
+
+    fun isHdrModeSupportedWithZeroFg(hdrMode: Int): Boolean = when (hdrMode) {
+        MoonBridge.HDR_MODE_SDR,
+        MoonBridge.HDR_MODE_HDR10,
+        MoonBridge.HDR_MODE_HLG,
+        MoonBridge.HDR_MODE_HDR10_PLUS,
+        MoonBridge.HDR_MODE_DOLBY_VISION,
+        MoonBridge.HDR_MODE_DOLBY_VISION_84 -> true
+        MoonBridge.HDR_MODE_VIVID_PQ,
+        MoonBridge.HDR_MODE_VIVID_HLG -> false
+        else -> false
+    }
+
+    fun isAllowed(
+        useZeroFgBackend: Boolean,
+        isExternalDisplay: Boolean,
+        isNativeVivid: Boolean,
+        inputFps: Int,
+        width: Int,
+        height: Int
+    ): Boolean = useZeroFgBackend &&
+        !isExternalDisplay &&
+        !isNativeVivid &&
+        inputFps < FramegenSettings.MAX_PRESENTATION_FPS &&
+        FramegenSettings.isCaptureResolutionSupported(width, height)
+
+    fun shouldRequestFramegen(
+        framegenRequestedByPreference: Boolean,
+        pyrowaveSelected: Boolean,
+        isExternalDisplay: Boolean,
+        useZeroFgBackend: Boolean,
+        hdrMode: Int,
+        inputFps: Int,
+        width: Int,
+        height: Int
+    ): Boolean {
+        if (!framegenRequestedByPreference || isExternalDisplay) {
+            return false
+        }
+        if (!pyrowaveSelected) {
+            return true
+        }
+        return isAllowed(
+            useZeroFgBackend = useZeroFgBackend,
+            isExternalDisplay = false,
+            isNativeVivid = isNativeVividMode(hdrMode),
+            inputFps = inputFps,
+            width = width,
+            height = height
+        ) && isHdrModeSupportedWithZeroFg(hdrMode)
+    }
+
+    fun shouldEnablePyrowaveHdr(
+        willStreamHdr: Boolean,
+        pyrowaveSelected: Boolean,
+        pyrowaveRequestedHdrMode: Int,
+        framegenRequested: Boolean,
+        preferredColorSpaceIsRec709: Boolean,
+        useZeroFgBackend: Boolean
+    ): Boolean {
+        if (!willStreamHdr || !pyrowaveSelected || pyrowaveRequestedHdrMode == 0 || !preferredColorSpaceIsRec709) {
+            return false
+        }
+        return !framegenRequested || useZeroFgBackend
+    }
+
+    fun resolveUnavailableReason(
+        pyrowaveSelected: Boolean,
+        useZeroFgBackend: Boolean,
+        isExternalDisplay: Boolean,
+        isNativeVivid: Boolean,
+        inputFps: Int,
+        width: Int,
+        height: Int
+    ): String? {
+        if (isExternalDisplay) return "external_display"
+        if (!FramegenSettings.isCaptureResolutionSupported(width, height)) return "resolution"
+        if (inputFps >= FramegenSettings.MAX_PRESENTATION_FPS) return "fps_cap"
+        if (pyrowaveSelected) {
+            if (!useZeroFgBackend || isNativeVivid) return "pyrowave"
+        }
+        return null
+    }
+}
