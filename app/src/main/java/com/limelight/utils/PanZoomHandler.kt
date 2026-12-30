@@ -38,6 +38,13 @@ class PanZoomHandler(
         mirrorStreamView?.pivotY = 0f
         cursorOverlay.pivotX = 0f
         cursorOverlay.pivotY = 0f
+        mirrorStreamView?.addOnLayoutChangeListener { mirror, _, _, _, _, _, _, _, _ ->
+            if (childWidth == 0f || childHeight == 0f || parent == null) return@addOnLayoutChangeListener
+            mirror.scaleX = scaleFactor
+            mirror.scaleY = scaleFactor
+            mirror.x = childX
+            mirror.y = childY + imeOffsetY
+        }
     }
 
     fun handleTouchEvent(motionEvent: MotionEvent) {

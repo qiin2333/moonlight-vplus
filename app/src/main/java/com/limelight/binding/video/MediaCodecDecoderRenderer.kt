@@ -687,12 +687,18 @@ class MediaCodecDecoderRenderer(
             try {
                 val activeDecoder = videoDecoder
                 val target = renderTarget?.surface
-                if (activeDecoder != null && !stopping && target != null && target.isValid) {
+                if (activeDecoder == null || stopping) {
+                    result = true
+                    LimeLog.info("Framegen live disable: decoder already stopping or null")
+                } else if (target == null || !target.isValid) {
+                    restoreFramegenState()
+                    LimeLog.warning("Framegen live disable failed: direct SurfaceView unavailable or invalid")
+                } else {
                     applyHdrDataSpace(target, "framegen live disable")
                     activeDecoder.setOutputSurface(target)
+                    result = true
+                    LimeLog.info("Framegen live disabled: switched back to direct SurfaceView")
                 }
-                result = true
-                LimeLog.info("Framegen live disabled: switched back to direct SurfaceView")
             } catch (t: Throwable) {
                 restoreFramegenState()
                 LimeLog.warning("Framegen live disable failed: ${t.javaClass.simpleName}: ${t.message}")

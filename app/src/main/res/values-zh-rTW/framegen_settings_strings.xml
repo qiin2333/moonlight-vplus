@@ -4,8 +4,8 @@
     <string name="error_framegen_dll_open_failed">無法開啟所選 DLL 檔案</string>
     <string name="error_framegen_dll_empty">所選 DLL 檔案為空</string>
     <string name="title_framegen_backend">插幀後端</string>
-    <string name="summary_framegen_backend">選擇 ZeroFG（內建開源引擎，SDR 2× 實驗版）或 Lossless Scaling（需要 Lossless.dll）</string>
-    <string name="framegen_backend_zerofg">ZeroFG（內建，SDR 2×）</string>
+    <string name="summary_framegen_backend">選擇 ZeroFG（內建開源引擎，SDR 2×–4× 實驗版）或 Lossless Scaling（需要 Lossless.dll）</string>
+    <string name="framegen_backend_zerofg">ZeroFG（內建，SDR 2×–4×）</string>
     <string name="framegen_backend_lsfg">LSFG（Lossless.dll）</string>
     <string name="summary_framegen_enabled_zerofg">已選用 ZeroFG 內建後端（SDR，無需 Lossless.dll）</string>
     <string name="title_framegen_multiplier_mode">幀生成倍率模式</string>

@@ -3,6 +3,7 @@ package com.limelight
 import android.app.Activity
 import android.util.DisplayMetrics
 import android.view.Gravity
+import android.view.View
 import android.widget.FrameLayout
 
 import com.limelight.preferences.PreferenceConfiguration
@@ -16,7 +17,8 @@ import com.limelight.ui.StreamView
 class DisplayPositionManager(
     private val activity: Activity,
     private val prefConfig: PreferenceConfiguration,
-    private val streamView: StreamView
+    private val streamView: StreamView,
+    private val mirrorView: View? = null
 ) {
 
     fun setupDisplayPosition() {
@@ -87,6 +89,17 @@ class DisplayPositionManager(
 
             // 应用更新后的布局参数
             streamView.layoutParams = layoutParams
+            mirrorView?.let { mirror ->
+                val mirrorLp = mirror.layoutParams
+                if (mirrorLp is FrameLayout.LayoutParams) {
+                    mirrorLp.gravity = layoutParams.gravity
+                    mirrorLp.leftMargin = layoutParams.leftMargin
+                    mirrorLp.topMargin = layoutParams.topMargin
+                    mirrorLp.rightMargin = layoutParams.rightMargin
+                    mirrorLp.bottomMargin = layoutParams.bottomMargin
+                    mirror.layoutParams = mirrorLp
+                }
+            }
         }
     }
 

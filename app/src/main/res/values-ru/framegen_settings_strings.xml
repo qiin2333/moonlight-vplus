@@ -4,8 +4,8 @@
     <string name="error_framegen_dll_open_failed">Не удалось открыть выбранный DLL-файл</string>
     <string name="error_framegen_dll_empty">Выбранный DLL-файл пуст</string>
     <string name="title_framegen_backend">Бэкенд генерации кадров</string>
-    <string name="summary_framegen_backend">Выберите ZeroFG (встроенный, SDR 2× экспериментально) или Lossless Scaling (требуется Lossless.dll)</string>
-    <string name="framegen_backend_zerofg">ZeroFG (встроенный, SDR 2×)</string>
+    <string name="summary_framegen_backend">Выберите ZeroFG (встроенный, SDR 2×–4× экспериментально) или Lossless Scaling (требуется Lossless.dll)</string>
+    <string name="framegen_backend_zerofg">ZeroFG (встроенный, SDR 2×–4×)</string>
     <string name="framegen_backend_lsfg">LSFG (Lossless.dll)</string>
     <string name="summary_framegen_enabled_zerofg">Встроенный бэкенд ZeroFG (SDR, без Lossless.dll)</string>
     <string name="title_framegen_multiplier_mode">Множитель генерации кадров</string>

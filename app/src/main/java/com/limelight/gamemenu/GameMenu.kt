@@ -354,6 +354,12 @@ class GameMenu(
         return activeDialog?.isShowing == true
     }
 
+    fun refreshFramegenStateIfShowing() {
+        if (isShowing()) {
+            rebuildAndReplaceMenu(focusOptionKey = FRAMEGEN_ENTRY_FOCUS_KEY)
+        }
+    }
+
     fun dispatchControllerKeyEvent(event: KeyEvent): Boolean {
         val mappedEvent = mapGameMenuConfirmKeyEvent(event)
         if (isGameMenuDirectionalKey(mappedEvent.keyCode)) {
@@ -755,7 +761,7 @@ class GameMenu(
             return
         }
 
-        val modes = com.limelight.framegen.FramegenRuntimePlanner.MENU_MODES
+        val modes = com.limelight.framegen.FramegenRuntimePlanner.menuModesForBackend(state.useZeroFg)
         val current = state.activeMode
         val actions = modes.mapIndexed { index, mode ->
             AppActionSheet.Action(
@@ -769,7 +775,7 @@ class GameMenu(
                 context = game,
                 title = getString(R.string.game_menu_framegen_mode),
                 actions = actions,
-                initialActionId = com.limelight.framegen.FramegenRuntimePlanner.menuModeIndex(current),
+                initialActionId = com.limelight.framegen.FramegenRuntimePlanner.menuModeIndex(current, modes),
                 singleChoice = true,
                 onAction = { action ->
                     val chosen = modes.getOrNull(action.id) ?: return@show

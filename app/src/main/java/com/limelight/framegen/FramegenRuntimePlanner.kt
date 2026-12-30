@@ -27,7 +27,7 @@ data class FramegenRuntimeConfig(
 )
 
 object FramegenRuntimePlanner {
-    private const val MAX_DOUBLING_INPUT_FPS = 60
+    internal const val MAX_DOUBLING_INPUT_FPS = 60
 
     fun shouldUse(
         prefs: SharedPreferences,
@@ -195,9 +195,23 @@ object FramegenRuntimePlanner {
         FramegenSettings.MULTIPLIER_ADAPTIVE
     )
 
-    internal fun activeMenuMode(captureActive: Boolean, multiplierMode: String): String =
+    val LSFG_MENU_MODES = listOf(
+        MODE_OFF,
+        FramegenSettings.MULTIPLIER_2X
+    )
+
+    fun menuModesForBackend(useZeroFg: Boolean): List<String> =
+        if (useZeroFg) MENU_MODES else LSFG_MENU_MODES
+
+    internal fun activeMenuMode(
+        captureActive: Boolean,
+        multiplierMode: String,
+        useZeroFg: Boolean = true
+    ): String =
         if (!captureActive) {
             MODE_OFF
+        } else if (!useZeroFg) {
+            FramegenSettings.MULTIPLIER_2X
         } else {
             when (multiplierMode) {
                 FramegenSettings.MULTIPLIER_3X -> FramegenSettings.MULTIPLIER_3X
@@ -207,8 +221,8 @@ object FramegenRuntimePlanner {
             }
         }
 
-    internal fun menuModeIndex(activeMode: String): Int =
-        MENU_MODES.indexOf(activeMode).takeIf { it >= 0 } ?: 0
+    internal fun menuModeIndex(activeMode: String, modes: List<String> = MENU_MODES): Int =
+        modes.indexOf(activeMode).takeIf { it >= 0 } ?: 0
 
     private fun ready(prefs: SharedPreferences): Boolean =
         FramegenInterceptor.isAvailable() && FramegenSettings.isReadyForUser(prefs)

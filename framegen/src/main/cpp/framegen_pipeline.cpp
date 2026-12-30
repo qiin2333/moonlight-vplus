@@ -463,6 +463,7 @@ struct SwapchainState {
     bool supportsTransferDst{false};
     bool needsRecreate{false};
     bool failedForWindow{false};
+    ANativeWindow* failedWindow{nullptr};
     uint32_t minImageCount{0};
     std::vector<VkImage> images;
     std::vector<VkImageView> views;
@@ -2651,6 +2652,7 @@ void destroySwapchainLocked(bool clearFailedFlag) {
     g_swapchain.window = nullptr;
     if (clearFailedFlag) {
         g_swapchain.failedForWindow = false;
+        g_swapchain.failedWindow = nullptr;
     }
 }
 
@@ -2766,8 +2768,12 @@ bool ensureSwapchainLocked() {
         ensureSwapchainRcasDescriptorsLocked();
         return true;
     }
-    if (g_swapchain.failedForWindow && !windowChanged) {
+    if (g_swapchain.failedForWindow && g_swapchain.failedWindow == g_outputWindow) {
         return false;
+    }
+    if (g_swapchain.failedForWindow && g_swapchain.failedWindow != g_outputWindow) {
+        g_swapchain.failedForWindow = false;
+        g_swapchain.failedWindow = nullptr;
     }
     if (curWinW <= 0 || curWinH <= 0) {
         return false;
@@ -2811,7 +2817,7 @@ bool ensureSwapchainLocked() {
         if (sRes != VK_SUCCESS) {
             LOGW("stage3.3c: vkCreateAndroidSurfaceKHR failed res=%d; falling back to ANativeWindow_lock",
                  static_cast<int>(sRes));
-            g_swapchain.failedForWindow = true;
+            g_swapchain.failedForWindow = true; g_swapchain.failedWindow = g_outputWindow;
             return false;
         }
     }
@@ -2823,7 +2829,7 @@ bool ensureSwapchainLocked() {
         LOGW("stage3.3c: queue family %u lacks surface present support; falling back",
              g_vk->queueFamilyIndex);
         destroySwapchainLocked(false);
-        g_swapchain.failedForWindow = true;
+        g_swapchain.failedForWindow = true; g_swapchain.failedWindow = g_outputWindow;
         return false;
     }
 
@@ -2833,7 +2839,7 @@ bool ensureSwapchainLocked() {
         fmtCount == 0) {
         LOGW("stage3.3c: surface exposes no formats; falling back");
         destroySwapchainLocked(false);
-        g_swapchain.failedForWindow = true;
+        g_swapchain.failedForWindow = true; g_swapchain.failedWindow = g_outputWindow;
         return false;
     }
     std::vector<VkSurfaceFormatKHR> formats(fmtCount);
@@ -2845,7 +2851,7 @@ bool ensureSwapchainLocked() {
         if (!g_vk->colorSpaceExtensionEnabled) {
             LOGW("stage3.3c: HDR swapchain skipped (VK_EXT_swapchain_colorspace unavailable); falling back");
             destroySwapchainLocked(false);
-            g_swapchain.failedForWindow = true;
+            g_swapchain.failedForWindow = true; g_swapchain.failedWindow = g_outputWindow;
             return false;
         }
         const VkColorSpaceKHR targetSpace = g_context->hdrMode == kHdrModeHlg
@@ -2882,7 +2888,7 @@ bool ensureSwapchainLocked() {
         LOGW("stage3.3c: no compatible swapchain surface format (hdr=%d, count=%u); falling back",
              static_cast<int>(g_context->hdrPassthrough), fmtCount);
         destroySwapchainLocked(false);
-        g_swapchain.failedForWindow = true;
+        g_swapchain.failedForWindow = true; g_swapchain.failedWindow = g_outputWindow;
         return false;
     }
 
@@ -2892,7 +2898,7 @@ bool ensureSwapchainLocked() {
     if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(g_vk->physicalDevice, g_swapchain.surface, &caps) != VK_SUCCESS) {
         LOGW("stage3.3c: vkGetPhysicalDeviceSurfaceCapabilitiesKHR failed; falling back");
         destroySwapchainLocked(false);
-        g_swapchain.failedForWindow = true;
+        g_swapchain.failedForWindow = true; g_swapchain.failedWindow = g_outputWindow;
         return false;
     }
 
@@ -2906,7 +2912,7 @@ bool ensureSwapchainLocked() {
         LOGW("stage3.3c: swapchain format %d lacks STORAGE and BLIT_DST; falling back",
              static_cast<int>(selected.format));
         destroySwapchainLocked(false);
-        g_swapchain.failedForWindow = true;
+        g_swapchain.failedForWindow = true; g_swapchain.failedWindow = g_outputWindow;
         return false;
     }
     VkImageUsageFlags imageUsage = 0;
@@ -2956,13 +2962,13 @@ bool ensureSwapchainLocked() {
             static_cast<uint32_t>(curWinH), caps.minImageExtent.height, caps.maxImageExtent.height);
     }
 
-    // For MAILBOX, allocate minImageCount + 6 images (e.g. 10 on phone, 11 on tablet,
-    // well below max=64) so 4x ZeroPacer batches have ample headroom above activeMult
-    // without hitting VK_TIMEOUT (MAILBOX overwrites pending frames, adding no FIFO lag).
-    // For FIFO, keep tighter headroom (+2) and enforce latency via maxInFlight.
-    const uint32_t desiredImages = (chosenPresentMode == VK_PRESENT_MODE_MAILBOX_KHR)
-        ? (caps.minImageCount + 6U)
-        : (g_context->usingZeroFg ? (caps.minImageCount + 2U) : std::max<uint32_t>(2U, caps.minImageCount));
+    // For MAILBOX and ZeroFG FIFO, allocate minImageCount + 6 images (well below max=64)
+    // so 3x/4x ZeroPacer batches have ample headroom above activeMult without hitting
+    // VK_TIMEOUT or starving FIFO acquire inside a batch.
+    const uint32_t desiredImages =
+        (chosenPresentMode == VK_PRESENT_MODE_MAILBOX_KHR || g_context->usingZeroFg)
+            ? (caps.minImageCount + 6U)
+            : std::max<uint32_t>(2U, caps.minImageCount);
     uint32_t imageCount = desiredImages;
     if (caps.maxImageCount != 0) {
         imageCount = std::min(imageCount, caps.maxImageCount);
@@ -3010,7 +3016,7 @@ bool ensureSwapchainLocked() {
     if (scRes != VK_SUCCESS) {
         LOGW("stage3.3c: vkCreateSwapchainKHR failed res=%d; falling back", static_cast<int>(scRes));
         destroySwapchainLocked(false);
-        g_swapchain.failedForWindow = true;
+        g_swapchain.failedForWindow = true; g_swapchain.failedWindow = g_outputWindow;
         return false;
     }
 
@@ -3019,7 +3025,7 @@ bool ensureSwapchainLocked() {
     if (actualCount == 0) {
         LOGW("stage3.3c: swapchain returned 0 images; falling back");
         destroySwapchainLocked(false);
-        g_swapchain.failedForWindow = true;
+        g_swapchain.failedForWindow = true; g_swapchain.failedWindow = g_outputWindow;
         return false;
     }
     g_swapchain.images.resize(actualCount);
@@ -3044,7 +3050,7 @@ bool ensureSwapchainLocked() {
             vkCreateSemaphore(g_vk->device, &semCi, nullptr, &g_swapchain.renderDoneSems[i]) != VK_SUCCESS) {
             LOGW("stage3.3c: swapchain view/sem creation failed at idx=%u; falling back", i);
             destroySwapchainLocked(false);
-            g_swapchain.failedForWindow = true;
+            g_swapchain.failedForWindow = true; g_swapchain.failedWindow = g_outputWindow;
             return false;
         }
     }
@@ -4724,15 +4730,40 @@ bool submitGpuFrameToSwapchainLocked(SwapchainFrameKind kind,
         : 1U;
     uint32_t maxInFlight = std::max<uint32_t>(2U, rawHeadroom);
     if (g_swapchain.presentMode == VK_PRESENT_MODE_FIFO_KHR) {
-        const uint32_t activeMult = static_cast<uint32_t>(
-            std::max(1, g_activeMultiplier.load(std::memory_order_acquire)));
-        maxInFlight = std::min<uint32_t>(maxInFlight, std::max<uint32_t>(2U, activeMult));
+        const uint32_t activeMult = std::max<uint32_t>(
+            1U,
+            static_cast<uint32_t>(g_activeMultiplier.load(std::memory_order_acquire)));
+        maxInFlight = std::max<uint32_t>(
+            2U,
+            std::min<uint32_t>(rawHeadroom, std::max<uint32_t>(4U, activeMult + 2U)));
     }
     g_swapchainMaxInFlight.store(maxInFlight, std::memory_order_release);
     int64_t acqBackpressureMs = 0;
     {
+        bool needFlushDeferred = false;
+        {
+            std::lock_guard<std::mutex> pLock(g_presentMutex);
+            needFlushDeferred = (g_inFlightAcquired >= maxInFlight) &&
+                                outDeferredTokens != nullptr &&
+                                !outDeferredTokens->empty();
+        }
+        if (needFlushDeferred) {
+            ensurePresenterThreadLocked();
+            {
+                std::lock_guard<std::mutex> pLock(g_presentMutex);
+                for (auto& tok : *outDeferredTokens) {
+                    g_vkPresentQueue.emplace_back(std::move(tok));
+                }
+                outDeferredTokens->clear();
+                const size_t qDepth = g_vkPresentQueue.size() + g_presentQueue.size();
+                g_statsQueueDepth.store(static_cast<int32_t>(qDepth), std::memory_order_release);
+            }
+            g_presentCv.notify_one();
+        }
+
         std::unique_lock<std::mutex> pLock(g_presentMutex);
-        if (g_inFlightAcquired >= maxInFlight) {
+        if (g_inFlightAcquired >= maxInFlight &&
+            (!g_vkPresentQueue.empty() || !g_presentQueue.empty())) {
             const auto bpStart = std::chrono::steady_clock::now();
             const uint64_t waitEpoch = g_swapchain.epoch;
             g_presentSlotCv.wait_for(pLock, std::chrono::milliseconds(35), [&] {
@@ -4801,6 +4832,38 @@ bool submitGpuFrameToSwapchainLocked(SwapchainFrameKind kind,
     }
     auto abortAcquiredImage = [&]() {
         g_swapchainNeedsRecreate.store(true, std::memory_order_release);
+        if (device != VK_NULL_HANDLE && g_vk->queue != VK_NULL_HANDLE &&
+            slot.acquireSem != VK_NULL_HANDLE && slot.inFlightFence != VK_NULL_HANDLE) {
+            const VkPipelineStageFlags waitStage = VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT;
+            VkSubmitInfo drainInfo{
+                .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
+                .pNext = nullptr,
+                .waitSemaphoreCount = 1,
+                .pWaitSemaphores = &slot.acquireSem,
+                .pWaitDstStageMask = &waitStage,
+                .commandBufferCount = 0,
+                .pCommandBuffers = nullptr,
+                .signalSemaphoreCount = 0,
+                .pSignalSemaphores = nullptr,
+            };
+            VkResult drainRes = VK_ERROR_DEVICE_LOST;
+            {
+                std::lock_guard<std::mutex> qLock(g_vkQueueMutex);
+                vkResetFences(device, 1, &slot.inFlightFence);
+                drainRes = vkQueueSubmit(g_vk->queue, 1, &drainInfo, slot.inFlightFence);
+            }
+            if (drainRes == VK_SUCCESS) {
+                const VkResult wres = vkWaitForFences(
+                    device, 1, &slot.inFlightFence, VK_TRUE, 200'000'000ULL);
+                if (wres != VK_SUCCESS) {
+                    LOGW("stage3.3c: abortAcquiredImage fence drain res=%d", static_cast<int>(wres));
+                }
+            } else {
+                LOGW("stage3.3c: abortAcquiredImage semaphore drain submit res=%d", static_cast<int>(drainRes));
+            }
+            slot.submitted = false;
+            slot.queryPending = false;
+        }
         {
             std::lock_guard<std::mutex> pLock(g_presentMutex);
             if (g_inFlightAcquired > 0) {
