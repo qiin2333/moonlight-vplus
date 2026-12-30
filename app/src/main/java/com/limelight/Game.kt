@@ -1025,6 +1025,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                 if (externalStreamView != null) {
                     if (!hasFocus && !hasWindowFocus() && ::touchInputHandler.isInitialized) {
                         touchInputHandler.releasePointerInput()
+                        touchInputHandler.releaseStylusMapping("external_window_focus_lost")
                     }
                     updateControllerWindowFocus()
                     inputCaptureProvider.onWindowFocusChanged(hasFocus)
@@ -1786,6 +1787,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         prefConfig.refreshControllerMotionPreferencesFrom(latest)
         prefConfig.refreshHardwareTouchpadPreferencesFrom(latest)
         prefConfig.nativeTouchFingersToToggleKeyboard = latest.nativeTouchFingersToToggleKeyboard
+        prefConfig.stylusMappingMode = latest.stylusMappingMode
     }
 
     private fun refreshDesktopMouseMode(
@@ -2259,7 +2261,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         resetVirtualKeyboardInput()
         reconcileAbsoluteMouseLock()
         inputCaptureProvider.onWindowFocusChanged(hasFocus)
-        if (!hasFocus && ::touchInputHandler.isInitialized) {
+        if (!hasFocus && externalStreamView?.hasWindowFocus() != true && ::touchInputHandler.isInitialized) {
             touchInputHandler.releaseStylusMapping("window_focus_lost")
         }
         if (hasFocus) {

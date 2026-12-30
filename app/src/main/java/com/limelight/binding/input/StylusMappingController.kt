@@ -10,6 +10,7 @@ import android.view.ViewConfiguration
 import com.limelight.Game
 import com.limelight.TouchInputHandler
 import com.limelight.binding.input.touch.AbsoluteTouchContext
+import com.limelight.nvstream.NvConnection
 import com.limelight.nvstream.input.MouseButtonPacket
 import com.limelight.nvstream.jni.MoonBridge
 
@@ -57,14 +58,10 @@ class StylusMappingController(
         override fun moveMouse(x: Int, y: Int) = sendMousePosition(x, y)
 
         override fun setButton(button: StylusMouseButton, down: Boolean) {
-            val conn = game.conn ?: return
+            val sender = getMouseButtonSender() ?: return
             when (button) {
-                StylusMouseButton.PRIMARY ->
-                    if (down) conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_LEFT)
-                    else conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_LEFT)
-                StylusMouseButton.SECONDARY ->
-                    if (down) conn.sendMouseButtonDown(MouseButtonPacket.BUTTON_RIGHT)
-                    else conn.sendMouseButtonUp(MouseButtonPacket.BUTTON_RIGHT)
+                StylusMouseButton.PRIMARY -> sender(MouseButtonPacket.BUTTON_LEFT, down)
+                StylusMouseButton.SECONDARY -> sender(MouseButtonPacket.BUTTON_RIGHT, down)
             }
         }
 
@@ -82,6 +79,8 @@ class StylusMappingController(
     private var nativeTouchSupport = NativeTouchSupport.UNKNOWN
     private var touchChannel: String? = null
     private var absoluteFallback: AbsoluteTouchContext? = null
+    private var mouseButtonSenderConn: NvConnection? = null
+    private var mouseButtonSender: ((Byte, Boolean) -> Unit)? = null
     private val fallbackState = StylusFallbackTouchState()
     private val pendingNativeDown = NativeTouchDownRetryState()
 
@@ -90,11 +89,25 @@ class StylusMappingController(
     /** Host pointer IDs currently owned by the stylus native touch channel. */
     fun activeNativeTouchHostPointerIds(): List<Int> = pointerIdAllocator.activeIds()
 
+    private fun getMouseButtonSender(): ((Byte, Boolean) -> Unit)? {
+        val conn = game.conn ?: return null
+        val existing = mouseButtonSender
+        if (existing != null && mouseButtonSenderConn === conn) {
+            return existing
+        }
+        return touchInputHandler.createTouchButtonSender(conn).also {
+            mouseButtonSenderConn = conn
+            mouseButtonSender = it
+        }
+    }
+
     /** Called when a new stream connection initializes touch contexts. */
     fun resetForConnection(initialMode: StylusMappingMode) {
         releaseAll("new_connection")
         pointerIdAllocator.reset()
         absoluteFallback = null
+        mouseButtonSender = null
+        mouseButtonSenderConn = null
         fallbackState.onCancel()
         pendingNativeDown.clear()
         nativeTouchSupport = NativeTouchSupport.UNKNOWN
