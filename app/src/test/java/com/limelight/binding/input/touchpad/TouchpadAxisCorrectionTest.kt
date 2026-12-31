@@ -50,6 +50,17 @@ class TouchpadAxisCorrectionTest {
         assertEquals(deltaY, end.second - start.second, 0.0001f)
     }
 
+    @Test
+    fun `relative movement turns only the tablet pad`() {
+        val mouse = MouseAxisCorrection.OFF
+        fun turn(role: TouchpadRole, enabled: Boolean) =
+            TouchpadAxisCorrection.forRelativeMovement(role, enabled, mouse)
+        assertEquals(MouseAxisCorrection.ROTATE_270, turn(TouchpadRole.TABLET, true))
+        assertEquals(mouse, turn(TouchpadRole.TABLET, false))
+        assertEquals(mouse, turn(TouchpadRole.NONE, true))
+        assertEquals(mouse, turn(TouchpadRole.CONTROLLER, true))
+    }
+
     private fun assertPoint(expectedX: Float, expectedY: Float, actual: Pair<Float, Float>) {
         assertEquals(expectedX.toDouble(), actual.first.toDouble(), 0.000001)
         assertEquals(expectedY.toDouble(), actual.second.toDouble(), 0.000001)

@@ -845,7 +845,6 @@
                     android:defaultValue="false" />
                 <CheckBoxPreference
                     android:key="checkbox_hardware_touchpad_axis_correction"
-                    android:dependency="checkbox_optimize_hardware_touchpad"
                     android:title="@string/title_hardware_touchpad_axis_correction"
                     android:summary="@string/summary_hardware_touchpad_axis_correction"
                     android:defaultValue="false" />

@@ -22,6 +22,7 @@ import com.limelight.binding.input.touch.ThreeFingerPanZoomGesture
 import com.limelight.binding.input.touch.TouchpadScrollScaler
 import com.limelight.binding.input.touchpad.NonRootTouchpadHandler
 import com.limelight.binding.input.touchpad.HardwareTouchpadGesture
+import com.limelight.binding.input.touchpad.TouchpadAxisCorrection
 import com.limelight.binding.input.touchpad.TouchpadPointerSpeed
 import com.limelight.binding.input.touchpad.TouchpadRole
 import com.limelight.binding.input.touchpad.ScreenDs5PressureClickDetector
@@ -627,7 +628,7 @@ class TouchInputHandler(private val game: Game) {
                 if (!touchpadOwnsMotion && game.inputCaptureProvider.eventHasRelativeMouseAxes(event)) {
                     val rawDeltaX = game.inputCaptureProvider.getRelativeAxisX(event)
                     val rawDeltaY = game.inputCaptureProvider.getRelativeAxisY(event)
-                    val (correctedDeltaX, correctedDeltaY) = game.prefConfig.mouseAxisCorrection.apply(
+                    val (correctedDeltaX, correctedDeltaY) = relativeAxisCorrection(event).apply(
                         rawDeltaX,
                         rawDeltaY
                     )
@@ -2087,10 +2088,18 @@ class TouchInputHandler(private val game: Game) {
         hardwareTouchpadGesture.cancel { nonRootTouchpadHandler.cancelAll(game.conn) }
     }
 
+    private fun relativeAxisCorrection(event: MotionEvent) = TouchpadAxisCorrection.forRelativeMovement(
+        // Android 17 reports a captured pad as a relative mouse, so ask the device, not the event.
+        role = event.device?.let { TouchpadRole.of(it, event.isFromSource(InputDevice.SOURCE_TOUCHPAD)) }
+            ?: TouchpadRole.NONE,
+        enabled = game.prefConfig.hardwareTouchpadAxisCorrection,
+        mouse = game.prefConfig.mouseAxisCorrection
+    )
+
     private fun updateLockedMousePosition(event: MotionEvent) {
         val target = game.activeStreamView ?: return
         if (target.width <= 1 || target.height <= 1) return
-        val correction = game.prefConfig.mouseAxisCorrection
+        val correction = relativeAxisCorrection(event)
         // Touchpad counts follow the hardware touchpad speed; mouse counts are sent as reported.
         val speedPercent = if (event.isFromSource(InputDevice.SOURCE_TOUCHPAD)) {
             game.prefConfig.hardwareTouchpadPointerSpeedPercent
