@@ -91,6 +91,38 @@ class HostRouteDatabaseTest {
         }
     }
 
+    @Test fun delayedPollKeepsTheRediscoveredAddressAfterDatabaseReload() {
+        val old = RouteEndpoint("192.168.1.2", 47989)
+        val next = RouteEndpoint("192.168.1.3", 47989)
+        withDatabase { manager ->
+            val host = ComputerDetails().apply {
+                uuid = "pc"
+                name = "Desk"
+                localAddress = old.asTuple()
+                activeAddress = localAddress
+            }
+            assertTrue(manager.updateComputer(host, allowInsert = true))
+            val live = manager.getComputerByUUID("pc")!!
+            val tuple = PollingTuple(live, null)
+            val key = pollKeyFor(live, tuple, 1)
+            val delayed = ComputerDetails(live)
+            val newer = ComputerDetails(live).apply {
+                localAddress = next.asTuple()
+                activeAddress = localAddress
+            }
+            assertTrue(manager.updateComputer(newer, allowInsert = true))
+            tuple.publishRediscovery(newer)
+            val updated = ComputerDetails(live).apply { update(key.reconcileReply(delayed, live)) }
+            val stored = manager.getComputerByUUID("pc")!!.apply { update(updated) }
+            assertTrue(manager.updateComputer(stored, allowInsert = false))
+        }
+        withDatabase { manager ->
+            val reloaded = manager.getComputerByUUID("pc")!!
+            assertEquals(next.asTuple(), reloaded.localAddress)
+            assertEquals(listOf(next), reloaded.savedRoutes.map { it.endpoint })
+        }
+    }
+
     @Test fun changingDiscoveredAddressesDoesNotAccumulateRoutesAcrossReloads() {
         val manual = RouteEndpoint("office.example", 47989)
         withDatabase { manager ->

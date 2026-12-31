@@ -46,6 +46,31 @@ class HostRouteTest {
         assertEquals(listOf(old[0], old[2], old[5]).map { it.endpoint }, host.knownRoutes().map { it.endpoint })
     }
 
+    @Test fun mixedMdnsSourcesSurviveOverlayAddressesUntilRediscoveryOfTheirOwnFamily() {
+        val lan = HostRoute(RouteEndpoint("192.168.1.2", 47989), httpsPort = 47984,
+            sources = setOf(RouteSource.MDNS, RouteSource.LOCAL))
+        val v6 = HostRoute(RouteEndpoint("2001:db8::2", 47989),
+            sources = setOf(RouteSource.MDNS, RouteSource.IPV6))
+        val host = ComputerDetails().apply {
+            savedRoutes = listOf(lan, v6)
+            localAddress = RouteEndpoint("100.89.12.1", 47989).asTuple()
+            ipv6Address = RouteEndpoint("fd00::1", 47989).asTuple()
+            activeAddress = localAddress
+            manualAddress = activeAddress
+        }
+        val backup = JSONObject()
+        HostRouteJson.write(backup, host.knownRoutes(), null)
+        assertTrue(HostRouteJson.routes(backup).containsAll(listOf(lan, v6)))
+
+        val next = RouteEndpoint("192.168.1.3", 47989)
+        host.recordRoute(HostRoute(next, sources = setOf(RouteSource.MDNS)))
+        host.addAvailableAddress(next.asTuple())
+        assertFalse(host.knownRoutes().any { it.endpoint == lan.endpoint })
+        assertTrue(v6 in host.knownRoutes())
+        host.recordRoute(HostRoute(RouteEndpoint.from(host.ipv6Address!!), sources = setOf(RouteSource.MDNS)))
+        assertFalse(host.knownRoutes().any { it.endpoint == v6.endpoint })
+    }
+
     @Test fun standaloneMdnsNeedsANewDiscoveryOfTheSameAddressFamily() {
         val old = HostRoute(RouteEndpoint("192.168.1.1", 47989), sources = setOf(RouteSource.MDNS))
         val v6 = HostRoute(RouteEndpoint("2001:db8::1", 47989), sources = setOf(RouteSource.MDNS))

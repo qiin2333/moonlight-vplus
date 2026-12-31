@@ -103,18 +103,18 @@ class ComputerDetails {
         val routes = mergeHostRoutes(savedRoutes, legacy)
         if (savedRoutes.isEmpty()) return routes
 
-        val current = legacy.mapTo(HashSet()) { it.endpoint }
+        val current = legacy.mapNotNullTo(HashSet()) { if (RouteSource.MANUAL in it.sources) null else it.endpoint }
         // A host can report an overlay LocalIP while mDNS finds its physical interface.
         val currentMdns = routes.filter { RouteSource.MDNS in it.sources && it.endpoint in current }
         return routes.filterNot { route ->
             if (route.endpoint in current || route.endpoint == preferredRoute ||
                 RouteSource.MANUAL in route.sources || route.label != null) return@filterNot false
             when {
-                RouteSource.IPV6 in route.sources -> ipv6 != null
-                RouteSource.LOCAL in route.sources -> local != null
                 RouteSource.MDNS in route.sources -> currentMdns.any {
                     (':' in it.endpoint.host) == (':' in route.endpoint.host)
                 }
+                RouteSource.IPV6 in route.sources -> ipv6 != null
+                RouteSource.LOCAL in route.sources -> local != null
                 RouteSource.REMOTE in route.sources || RouteSource.STUN in route.sources -> remote != null
                 else -> false
             }
