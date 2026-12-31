@@ -1723,7 +1723,6 @@
     <string name="update_new_version_title">发现新版本</string>
     <string name="update_btn_browser_download">浏览器下载</string>
     <string name="update_btn_direct_download">直接下载</string>
-    <string name="toast_cannot_get_install_permission">无法获得安装权限</string>
     <string name="workshop_skip">跳过此版本</string>
     <string name="update_btn_later">稍后</string>
     <string name="toast_update_skipped_version">已跳过 v%s。手动点“检查更新”仍可查看此版本。</string>

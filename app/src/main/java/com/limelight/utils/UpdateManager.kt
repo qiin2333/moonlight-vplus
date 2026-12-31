@@ -34,7 +34,6 @@ import com.limelight.ui.UpdateWorkshopView
 import com.limelight.handbook.HandbookLauncher
 
 import java.io.BufferedReader
-import java.io.File
 import java.lang.ref.WeakReference
 import java.io.InputStreamReader
 import java.net.HttpURLConnection

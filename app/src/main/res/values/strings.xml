@@ -2032,7 +2032,6 @@ Tap again to replace it.</string>
     <string name="update_new_version_title">New Version Available</string>
     <string name="update_btn_browser_download">Browser Download</string>
     <string name="update_btn_direct_download">Direct Download</string>
-    <string name="toast_cannot_get_install_permission">Cannot obtain install permission</string>
     <string name="workshop_skip">Skip this version</string>
     <string name="update_btn_later">Later</string>
     <string name="toast_update_skipped_version">Skipped v%s. Use “Check for Updates” to enable again.</string>
