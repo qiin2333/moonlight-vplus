@@ -20,17 +20,17 @@ import android.text.method.LinkMovementMethod
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.ProgressBar
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 
 import androidx.annotation.RequiresApi
+import androidx.appcompat.widget.PopupMenu
 import androidx.core.os.ConfigurationCompat
 
 import com.limelight.R
+import com.limelight.ui.UpdateWorkshopView
 import com.limelight.handbook.HandbookLauncher
 
 import java.io.BufferedReader
@@ -47,7 +47,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import androidx.core.content.edit
 import androidx.core.net.toUri
-import com.limelight.utils.UiHelper
 
 object UpdateManager {
     private const val TAG = "UpdateManager"
@@ -92,8 +91,8 @@ object UpdateManager {
     private const val PROGRESS_POLL_INTERVAL_MS = 300L
 
     // 当前进度对话框与 handler（用于在 Activity 销毁时清理）
+    private var progressDownloadId = -1L
     private var currentProgressDialog: AlertDialog? = null
-    private var progressHandler: Handler? = null
     private var progressRunnable: Runnable? = null
 
     // ------------------------------------------------------------------
@@ -198,20 +197,31 @@ object UpdateManager {
 
         try {
             downloadExecutor.execute {
-                try {
+                val verified = try {
                     processDownloadCompletion(appContext, completedDownloadId, completion)
                 } catch (e: Exception) {
                     // A completion-time provider or DownloadManager failure must not
                     // escape the executor thread. The download is considered failed.
                     Log.e(TAG, "更新下载处理失败", e)
                     postDownloadToast(appContext, R.string.toast_download_failed_try_browser)
-                } finally {
-                    onFinished?.let { callback -> mainHandler.post(callback) }
+                    false
+                }
+                mainHandler.post {
+                    try {
+                        if (verified) {
+                            showVerifiedUpdate(appContext, completedDownloadId)
+                        } else if (progressDownloadId == completedDownloadId) {
+                            dismissProgressDialog()
+                        }
+                    } finally {
+                        onFinished?.invoke()
+                    }
                 }
             }
         } catch (e: RuntimeException) {
             Log.e(TAG, "Failed to schedule update validation", e)
             mainHandler.post {
+                if (progressDownloadId == completedDownloadId) dismissProgressDialog()
                 Toast.makeText(
                     appContext,
                     appContext.getString(R.string.toast_download_failed_try_browser),
@@ -233,18 +243,18 @@ object UpdateManager {
         context: Context,
         downloadId: Long,
         completion: DownloadCompletionInfo
-    ) {
+    ): Boolean {
         val dm = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
         if (dm == null) {
             postDownloadToast(context, R.string.toast_download_service_unavailable)
-            return
+            return false
         }
 
         val queryResult = queryDownloadStatus(dm, downloadId)
         if (queryResult.error != null) {
             Log.w(TAG, "查询下载状态失败: ${queryResult.error.message}")
             restoreClaimedDownload(context, downloadId, completion)
-            return
+            return false
         }
         if (!queryResult.rowFound) {
             retryOrNotifyDownload(
@@ -254,7 +264,7 @@ object UpdateManager {
                 completion,
                 R.string.toast_download_failed_try_browser
             )
-            return
+            return false
         }
 
         when (queryResult.status) {
@@ -270,7 +280,7 @@ object UpdateManager {
                         completion,
                         R.string.toast_cannot_get_download_file
                     )
-                    return
+                    return false
                 }
 
                 // Size and SHA256 verification can read the complete APK. Keep it
@@ -290,11 +300,11 @@ object UpdateManager {
                         completion,
                         R.string.toast_update_integrity_mismatch
                     )
-                    return
+                    return false
                 }
 
                 Log.d(TAG, "下载成功，准备安装: ${completion.apkName}")
-                mainHandler.post { installApk(context, downloadId) }
+                return true
             }
 
             DownloadManager.STATUS_FAILED -> {
@@ -321,6 +331,7 @@ object UpdateManager {
 
             else -> Log.w(TAG, "下载可能失败，downloadId=$downloadId status=${queryResult.status}")
         }
+        return false
     }
 
     private fun queryDownloadStatus(dm: DownloadManager, downloadId: Long): DownloadQueryResult {
@@ -541,35 +552,14 @@ object UpdateManager {
 
         runOnUsableActivityWindow(context) {
             val builder = AlertDialog.Builder(context, R.style.AppDialogStyle)
-            builder.setTitle(context.getString(R.string.update_already_latest_title))
-
             val view = LayoutInflater.from(context).inflate(R.layout.dialog_update, null)
+            view.findViewById<TextView>(R.id.workshop_title).setText(R.string.update_already_latest_title)
+            view.findViewById<TextView>(R.id.update_version).text = "v$currentVersion"
+            view.findViewById<UpdateWorkshopView>(R.id.update_workshop).inspected(animate = false)
+            bindReleaseNotes(view, releaseNotes, releasePageUrl)
 
-            val version = view.findViewById<TextView>(R.id.update_version)
-            version.text = "v$currentVersion"
-
-            if (releaseNotes != null && releaseNotes.trim().isNotEmpty()) {
-                val accentColor = UiHelper.accentColor(context)
-                val notesScroll = view.findViewById<ScrollView>(R.id.update_notes_scroll)
-                notesScroll.visibility = View.VISIBLE
-                val notes = view.findViewById<TextView>(R.id.update_notes)
-                notes.text = SimpleMarkdownRenderer.render(
-                    releaseNotes,
-                    accentColor,
-                    releasePageUrl,
-                    onLink = { url ->
-                        openReleaseNoteLink(context, url)
-                    }
-                )
-                configureUpdateNotesLinks(notes, accentColor)
-                constrainUpdateNotesScroll(context, notesScroll, releaseNotes)
-            }
-
-            builder.setView(view)
-            builder.setPositiveButton(context.getString(R.string.update_btn_got_it), null)
-            builder.setCancelable(true)
-            val dialog = builder.show()
-            AppDialogStyler.tintTitle(dialog, context)
+            val dialog = builder.setView(view).show()
+            view.findViewById<View>(R.id.workshop_primary).setOnClickListener { dialog.dismiss() }
             AppDialogStyler.installDismissKeys(dialog)
         }
     }
@@ -580,49 +570,42 @@ object UpdateManager {
         }
 
         runOnUsableActivityWindow(context) {
+            val builder = AlertDialog.Builder(context, R.style.AppDialogStyle)
             val view = LayoutInflater.from(context).inflate(R.layout.dialog_update, null)
+            view.findViewById<TextView>(R.id.workshop_title).setText(R.string.update_new_version_title)
 
             val curVer = getCurrentVersion(context)
             val version = view.findViewById<TextView>(R.id.update_version)
             version.text = "v$curVer → v${updateInfo.version}"
 
-            if (!updateInfo.releaseNotes.isNullOrEmpty()) {
-                val accentColor = UiHelper.accentColor(context)
-                val notesScroll = view.findViewById<ScrollView>(R.id.update_notes_scroll)
-                notesScroll.visibility = View.VISIBLE
-                val notesView = view.findViewById<TextView>(R.id.update_notes)
-                notesView.text = SimpleMarkdownRenderer.render(
-                    updateInfo.releaseNotes,
-                    accentColor,
-                    updateInfo.releasePageUrl,
-                    onLink = { url ->
-                        openReleaseNoteLink(context, url)
-                    }
-                )
-                configureUpdateNotesLinks(notesView, accentColor)
-                constrainUpdateNotesScroll(context, notesScroll, updateInfo.releaseNotes)
-            }
+            bindReleaseNotes(view, updateInfo.releaseNotes, updateInfo.releasePageUrl)
 
-            if (updateInfo.apkName != null) {
+            val size = updateInfo.expectedSize?.takeIf { it > 0 }?.let {
+                android.text.format.Formatter.formatFileSize(context, it)
+            }
+            val details = listOfNotNull(updateInfo.apkName, size).joinToString("  ·  ")
+            if (details.isNotBlank()) {
                 val fileName = view.findViewById<TextView>(R.id.update_file_name)
-                fileName.text = updateInfo.apkName
+                fileName.text = details
                 fileName.visibility = View.VISIBLE
             }
 
-            val builder = AlertDialog.Builder(context, R.style.AppDialogStyle)
-            builder.setTitle(context.getString(R.string.update_new_version_title))
-            builder.setView(view)
-
-            builder.setPositiveButton(context.getString(R.string.update_btn_browser_download)) { _, _ ->
-                val intent = Intent(
-                    Intent.ACTION_VIEW,
-                    UpdateMetadataClient.GITHUB_RELEASE_PAGE_URL.toUri()
-                )
-                context.startActivity(intent)
+            val dialog = builder.setView(view).show()
+            AppDialogStyler.installDismissKeys(dialog)
+            val primary = view.findViewById<TextView>(R.id.workshop_primary)
+            val more = view.findViewById<View>(R.id.workshop_more)
+            val later = view.findViewById<View>(R.id.workshop_later)
+            later.visibility = View.VISIBLE
+            more.visibility = View.VISIBLE
+            fun openBrowser() {
+                dialog.dismiss()
+                context.startActivity(Intent(Intent.ACTION_VIEW, UpdateMetadataClient.GITHUB_RELEASE_PAGE_URL.toUri()))
             }
 
             if (updateInfo.downloadUrls.isNotEmpty()) {
-                builder.setNeutralButton(context.getString(R.string.update_btn_direct_download)) { _, _ ->
+                primary.setText(R.string.update_btn_direct_download)
+                primary.setOnClickListener {
+                    dialog.dismiss()
                     if (!canInstallApk(context)) {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                             showInstallPermissionDialog(context, updateInfo)
@@ -637,24 +620,39 @@ object UpdateManager {
                         startDirectDownload(context, updateInfo)
                     }
                 }
+            } else {
+                primary.setText(R.string.update_btn_browser_download)
+                primary.setOnClickListener { openBrowser() }
             }
+            later.setOnClickListener { dialog.dismiss() }
 
-            builder.setNegativeButton(context.getString(R.string.update_btn_later), null)
-            builder.setCancelable(true)
-            val dialog = builder.show()
-            AppDialogStyler.tintTitle(dialog, context)
-            AppDialogStyler.installDismissKeys(dialog)
-            // “稍后”按钮长按 = 跳过此版本（启动检查不再弹，手动检查仍弹）
-            dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setOnLongClickListener {
+            fun skipVersion() {
                 context.getSharedPreferences("update_prefs", Context.MODE_PRIVATE)
-                        .edit { putString(PREF_SKIPPED_VERSION, updateInfo.version) }
+                    .edit { putString(PREF_SKIPPED_VERSION, updateInfo.version) }
                 Toast.makeText(
                     context,
                     context.getString(R.string.toast_update_skipped_version, updateInfo.version),
                     Toast.LENGTH_SHORT
                 ).show()
                 dialog.dismiss()
+            }
+            later.setOnLongClickListener {
+                skipVersion()
                 true
+            }
+            more.setOnClickListener {
+                val popup = PopupMenu(dialog.context, more)
+                if (updateInfo.downloadUrls.isNotEmpty()) {
+                    popup.menu.add(R.string.update_btn_browser_download).setOnMenuItemClickListener {
+                        openBrowser()
+                        true
+                    }
+                }
+                popup.menu.add(R.string.workshop_skip).setOnMenuItemClickListener {
+                    skipVersion()
+                    true
+                }
+                popup.show()
             }
         }
     }
@@ -774,36 +772,32 @@ object UpdateManager {
 
     private fun showDownloadProgressDialog(activity: Activity, downloadId: Long, dm: DownloadManager) {
         dismissProgressDialog()
+        val builder = AlertDialog.Builder(activity, R.style.AppDialogStyle)
         val view = LayoutInflater.from(activity).inflate(R.layout.dialog_download_progress, null)
+        view.findViewById<TextView>(R.id.workshop_title).setText(R.string.update_downloading_title)
+        val percent = view.findViewById<TextView>(R.id.workshop_percent)
 
+        val workshop = view.findViewById<UpdateWorkshopView>(R.id.update_workshop)
         val progressBar = view.findViewById<ProgressBar>(R.id.download_progress_bar)
         val progressText = view.findViewById<TextView>(R.id.download_progress_text)
 
-        val dialog = AlertDialog.Builder(activity, R.style.AppDialogStyle)
-                .setTitle(activity.getString(R.string.update_downloading_title))
-                .setView(view)
-                .setNegativeButton(activity.getString(R.string.update_btn_background)) { _, _ ->
-                    Toast.makeText(activity, activity.getString(R.string.toast_download_continue_bg), Toast.LENGTH_SHORT).show()
-                }
-                .setCancelable(false)
-                .create()
-
-        dialog.show()
-        AppDialogStyler.tintTitle(dialog, activity)
+        val dialog = builder.setView(view).setCancelable(false).show()
+        view.findViewById<View>(R.id.workshop_primary).setOnClickListener {
+            dialog.dismiss()
+            Toast.makeText(activity, activity.getString(R.string.toast_download_continue_bg), Toast.LENGTH_SHORT).show()
+        }
         AppDialogStyler.installDismissKeys(dialog, dismissOnBack = true)
+        progressDownloadId = downloadId
         currentProgressDialog = dialog
         dialog.setOnDismissListener {
             if (currentProgressDialog === dialog) {
                 clearProgressPolling()
+                progressDownloadId = -1L
                 currentProgressDialog = null
             }
         }
 
         // 使用 Handler 轮询下载进度
-        val handler = Handler(Looper.getMainLooper())
-        progressHandler = handler
-        val currentDownloadId = longArrayOf(downloadId)
-
         val runnable = object : Runnable {
             @SuppressLint("SetTextI18n")
             override fun run() {
@@ -812,8 +806,7 @@ object UpdateManager {
                     return
                 }
 
-                val query = DownloadManager.Query()
-                query.setFilterById(currentDownloadId[0])
+                val query = DownloadManager.Query().setFilterById(downloadId)
 
                 try {
                     dm.query(query)?.use { cursor ->
@@ -840,44 +833,54 @@ object UpdateManager {
                         when (status) {
                             DownloadManager.STATUS_RUNNING -> {
                                 if (bytesTotal > 0) {
-                                    val progress = (bytesDownloaded * 100 / bytesTotal).toInt()
+                                    val progress = (bytesDownloaded * 100 / bytesTotal).toInt().coerceIn(0, 100)
                                     progressBar.isIndeterminate = false
                                     progressBar.progress = progress
+                                    workshop.download(progress, active = true)
                                     val downloadedMB = String.format("%.1f", bytesDownloaded / 1048576.0)
                                     val totalMB = String.format("%.1f", bytesTotal / 1048576.0)
-                                    progressText.text = "$downloadedMB MB / $totalMB MB ($progress%)"
+                                    percent.visibility = View.VISIBLE
+                                    percent.text = "$progress%"
+                                    progressText.text = "$downloadedMB MB  /  $totalMB MB"
                                 } else {
+                                    percent.visibility = View.GONE
+                                    workshop.download(null, active = true)
                                     progressBar.isIndeterminate = true
                                     val downloadedMB = String.format("%.1f", bytesDownloaded / 1048576.0)
                                     progressText.text = activity.getString(R.string.update_progress_downloaded, downloadedMB)
                                 }
-                                handler.postDelayed(this, PROGRESS_POLL_INTERVAL_MS)
+                                mainHandler.postDelayed(this, PROGRESS_POLL_INTERVAL_MS)
                             }
 
                             DownloadManager.STATUS_PENDING -> {
+                                workshop.download(null, active = false)
                                 progressBar.isIndeterminate = true
                                 progressText.text = activity.getString(R.string.update_progress_waiting)
-                                handler.postDelayed(this, PROGRESS_POLL_INTERVAL_MS)
+                                mainHandler.postDelayed(this, PROGRESS_POLL_INTERVAL_MS)
                             }
 
                             DownloadManager.STATUS_PAUSED -> {
+                                workshop.download(null, active = false)
                                 progressText.text = activity.getString(R.string.update_progress_paused)
-                                handler.postDelayed(this, 1000)
+                                mainHandler.postDelayed(this, 1000)
                             }
 
                             DownloadManager.STATUS_SUCCESSFUL -> {
+                                progressBar.isIndeterminate = false
+                                percent.visibility = View.VISIBLE
+                                percent.text = "100%"
                                 progressBar.progress = 100
+                                workshop.download(100, active = false)
                                 progressText.text = activity.getString(R.string.update_progress_installing)
-                                dismissProgressDialog()
-                                // 触发安装
-                                onDownloadComplete(activity, currentDownloadId[0])
+                                // Keep the dialog until the poll or broadcast owner finishes verification.
+                                onDownloadComplete(activity, downloadId)
                             }
 
                             DownloadManager.STATUS_FAILED -> {
                                 val reason = if (reasonIndex >= 0) cursor.getInt(reasonIndex) else -1
                                 Log.w(TAG, "下载失败, reason=$reason")
                                 dismissProgressDialog()
-                                onDownloadComplete(activity, currentDownloadId[0])
+                                onDownloadComplete(activity, downloadId)
                             }
                         }
                     } ?: run {
@@ -887,17 +890,47 @@ object UpdateManager {
                     }
                 } catch (e: Exception) {
                     Log.e(TAG, "查询下载进度失败", e)
-                    handler.postDelayed(this, 1000)
+                    mainHandler.postDelayed(this, 1000)
                 }
             }
         }
 
         progressRunnable = runnable
-        handler.post(runnable)
+        mainHandler.post(runnable)
+    }
+
+    private fun showVerifiedUpdate(context: Context, downloadId: Long) {
+        val dialog = currentProgressDialog
+        if (dialog == null || progressDownloadId != downloadId || !dialog.isShowing ||
+            dialog.window?.decorView?.hasWindowFocus() != true) {
+            if (progressDownloadId == downloadId) dismissProgressDialog()
+            installApk(context, downloadId)
+            return
+        }
+        clearProgressPolling()
+        dialog.findViewById<ProgressBar>(R.id.download_progress_bar)?.apply {
+            isIndeterminate = false
+            progress = 100
+        }
+        dialog.findViewById<TextView>(R.id.workshop_percent)?.apply {
+            visibility = View.VISIBLE
+            text = "100%"
+        }
+        dialog.findViewById<TextView>(R.id.download_progress_text)?.setText(R.string.update_progress_installing)
+        dialog.findViewById<TextView>(R.id.workshop_primary)?.apply {
+            setText(R.string.workshop_ready)
+            isEnabled = false
+        }
+        dialog.findViewById<UpdateWorkshopView>(R.id.update_workshop)?.inspected(animate = true)
+        mainHandler.postDelayed({
+            if (currentProgressDialog === dialog) dismissProgressDialog()
+            installApk(context, downloadId)
+        }, 1300L)
     }
 
     private fun dismissProgressDialog() {
         clearProgressPolling()
+        progressDownloadId = -1L
 
         if (currentProgressDialog?.isShowing == true) {
             try {
@@ -909,10 +942,7 @@ object UpdateManager {
     }
 
     private fun clearProgressPolling() {
-        progressHandler?.let { handler ->
-            progressRunnable?.let(handler::removeCallbacks)
-        }
-        progressHandler = null
+        progressRunnable?.let(mainHandler::removeCallbacks)
         progressRunnable = null
     }
 
@@ -1334,11 +1364,13 @@ object UpdateManager {
             isWindowVisible &&
             hasWindowFocus
 
-    private fun dpToPx(context: Context, dp: Int): Int {
-        return (dp * context.resources.displayMetrics.density).toInt()
-    }
-
-    private fun configureUpdateNotesLinks(notesView: TextView, linkColor: Int) {
+    private fun bindReleaseNotes(view: View, notes: String?, releasePageUrl: String?) {
+        if (notes.isNullOrBlank()) return
+        val linkColor = UiHelper.accentColor(view.context)
+        val notesView = view.findViewById<TextView>(R.id.update_notes)
+        notesView.visibility = View.VISIBLE
+        notesView.text = SimpleMarkdownRenderer.render(notes, linkColor, releasePageUrl,
+            onLink = { url -> openReleaseNoteLink(view.context, url) })
         notesView.setLinkTextColor(linkColor)
         notesView.movementMethod = LinkMovementMethod.getInstance()
         notesView.linksClickable = true
@@ -1348,27 +1380,6 @@ object UpdateManager {
         if (!HandbookLauncher.openUrl(context, url)) {
             BrowserOnlyLauncher.open(context, url)
         }
-    }
-
-    private fun constrainUpdateNotesScroll(context: Context, notesScroll: ScrollView, rawNotes: String) {
-        val lineCount = rawNotes.count { it == '\n' } + 1
-        if (rawNotes.length < 700 && lineCount < 12) {
-            return
-        }
-
-        val metrics = context.resources.displayMetrics
-        val isLandscape = metrics.widthPixels > metrics.heightPixels
-        val maxFraction = if (isLandscape) 0.42f else 0.48f
-        val maxHeight = (metrics.heightPixels * maxFraction).toInt()
-            .coerceAtLeast(dpToPx(context, if (isLandscape) 180 else 260))
-
-        notesScroll.layoutParams = (notesScroll.layoutParams ?: ViewGroup.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )).apply {
-            height = maxHeight
-        }
-        notesScroll.isVerticalScrollBarEnabled = true
     }
 
     private fun joinStrings(list: List<String>): String {

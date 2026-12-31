@@ -1617,6 +1617,7 @@
     <string name="update_btn_browser_download">Через браузер</string>
     <string name="update_btn_direct_download">Скачать напрямую</string>
     <string name="toast_cannot_get_install_permission">Не удалось получить право установки</string>
+    <string name="workshop_skip">Пропустить эту версию</string>
     <string name="update_btn_later">Позже</string>
     <string name="toast_update_skipped_version">Версия v%s пропущена. Вернуть проверку можно через «Проверить обновления».</string>
     <string name="toast_update_sha256_mismatch">Файл повреждён (SHA256 не совпадает). Установка отменена.</string>
