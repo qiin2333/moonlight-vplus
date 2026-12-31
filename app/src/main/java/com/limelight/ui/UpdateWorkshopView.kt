@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Path
 import android.graphics.RectF
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -36,6 +37,11 @@ class UpdateWorkshopView(context: Context, attrs: AttributeSet?) : View(context,
 
     private val tick = object : Runnable {
         override fun run() {
+            // On O+, the settings observer can fire before ValueAnimator updates its cached scale.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ExpressiveMotion.enabled(context)) {
+                refresh(motion = false)
+                return
+            }
             val now = SystemClock.uptimeMillis()
             timeline.advance((now - lastTime).coerceAtMost(100))
             lastTime = now
@@ -59,8 +65,7 @@ class UpdateWorkshopView(context: Context, attrs: AttributeSet?) : View(context,
         refresh()
     }
 
-    private fun refresh() {
-        val motion = ExpressiveMotion.enabled(context)
+    private fun refresh(motion: Boolean = ExpressiveMotion.enabled(context)) {
         if (!motion) timeline.snap()
         val visible = isAttachedToWindow && isShown && windowVisibility == VISIBLE && hasWindowFocus()
         val run = visible && motion && timeline.active && !timeline.finished
