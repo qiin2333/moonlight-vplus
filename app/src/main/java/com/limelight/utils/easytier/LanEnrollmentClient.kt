@@ -32,6 +32,16 @@ internal object LanEnrollmentClient {
 
     internal fun mayRegister(invited: Boolean, hasGrant: Boolean) = invited || hasGrant
 
+    /** Remove only the local grant shown to the user, serialized with enrollment and refresh. */
+    fun forget(context: Context, uuid: String, hostCert: X509Certificate, clientCert: X509Certificate,
+               expected: ExistingLanEnrollment): Boolean = synchronized(enrollmentLock) {
+        if (expected.activeRecord == null || !LanEnrollmentStore.remove(context, uuid, hostCert, clientCert, expected)) {
+            return@synchronized false
+        }
+        LanDirectRuntime.retire(uuid, hostCert)
+        true
+    }
+
     /** Opening the app list can refresh a grant, never request a new one. */
     fun refreshPairedHost(context: Context, host: ComputerDetails, crypto: LimelightCryptoProvider): Boolean {
         if (!LanDirectRuntime.isFeatureEnabled()) return false

@@ -71,7 +71,7 @@ class PcGridAdapter(
         notifyDataSetChanged()
     }
 
-    private fun isEnrolled(host: ComputerDetails) =
+    internal fun isEnrolled(host: ComputerDetails) =
         host.pairState != PairingManager.PairState.NOT_PAIRED && host.serverCert != null &&
             enrolledHosts[host.uuid] == host.serverCert
 

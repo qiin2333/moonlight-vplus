@@ -50,6 +50,26 @@ class LanEnrollmentStoreRecoveryDeviceTest {
     }
 
     @Test
+    fun forgetOnlyRemovesTheConfirmedActiveGrant() = withFixture { first ->
+        withFixture { second ->
+            fun forget(expected: ExistingLanEnrollment) = LanEnrollmentClient.forget(
+                first.context, first.hostUuid, first.cert, first.cert, expected)
+            val id = first.prepare()
+            assertFalse(forget(ExistingLanEnrollment(id, null)))
+            val active = LanEnrollmentStore.activate(first.context, id, first.config())
+            val other = LanEnrollmentStore.activate(second.context, second.prepare(), second.config())
+            val confirmed = ExistingLanEnrollment(id, active)
+            assertTrue(forget(confirmed))
+            assertFalse(first.store.containsAlias(first.alias))
+            assertNull(LanEnrollmentStore.read(first.context, first.hostUuid, first.cert, first.cert))
+            assertEquals(other, LanEnrollmentStore.read(second.context, second.hostUuid, second.cert, second.cert))
+            val replacement = LanEnrollmentStore.activate(first.context, first.prepare(), first.config())
+            assertFalse(forget(confirmed))
+            assertEquals(replacement, LanEnrollmentStore.read(first.context, first.hostUuid, first.cert, first.cert))
+        }
+    }
+
+    @Test
     fun deletionByUuidRemovesOnlyTheSelectedHostsRecordsEvenWithoutItsCertificate() = withFixture { first ->
         withFixture { second ->
             val identity = first.prepare()
