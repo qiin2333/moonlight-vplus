@@ -1,0 +1,21 @@
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape>
+            <solid android:color="?attr/appAccentFocus"/>
+            <stroke android:width="2dp" android:color="?attr/appAccent"/>
+            <corners android:radius="@dimen/corner_radius_medium"/>
+        </shape>
+    </item>
+    <item android:state_pressed="true">
+        <shape>
+            <solid android:color="?attr/appAccentFocus"/>
+            <corners android:radius="@dimen/corner_radius_medium"/>
+        </shape>
+    </item>
+    <item>
+        <shape>
+            <solid android:color="?attr/appAccentSoft"/>
+            <corners android:radius="@dimen/corner_radius_medium"/>
+        </shape>
+    </item>
+</selector>

@@ -1,33 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:paddingStart="20dp"
-    android:paddingEnd="20dp"
-    android:paddingTop="8dp"
-    android:paddingBottom="12dp">
+    style="@style/WorkshopDialogContent">
 
-    <!-- 进度条 -->
-    <ProgressBar
-        android:id="@+id/download_progress_bar"
-        style="?android:attr/progressBarStyleHorizontal"
+    <ScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:max="100"
-        android:progress="0"
-        android:progressTint="?attr/appAccent" />
+        android:layout_weight="1">
 
-    <!-- 进度文本 -->
-    <TextView
-        android:id="@+id/download_progress_text"
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+            <include layout="@layout/workshop_header" />
+            <com.limelight.ui.WorkshopProgressBar
+                android:layout_marginStart="12dp"
+                android:layout_marginEnd="12dp"
+                android:layout_marginTop="12dp"
+                android:id="@+id/download_progress_bar"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="10dp"
+                android:indeterminateTint="?attr/appAccent"
+                android:max="100"
+                android:progress="0" />
+
+            <!-- 进度文本 -->
+            <TextView
+                style="@style/WorkshopRow.Text"
+                android:id="@+id/download_progress_text"
+                android:text="@string/download_preparing"
+                android:textSize="14sp"
+                android:fontFeatureSettings="tnum"
+                android:fontFamily="sans-serif-medium"
+                android:textColor="@color/app_dialog_text_secondary"
+                android:gravity="start"
+                android:paddingTop="8dp" />
+        </LinearLayout>
+    </ScrollView>
+
+    <Button
+        android:id="@+id/workshop_primary"
+        style="@style/WorkshopAction.Secondary"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="@string/download_preparing"
-        android:textSize="13sp"
-        android:textColor="@color/app_dialog_subtitle_color"
-        android:shadowRadius="0"
-        android:gravity="center"
-        android:paddingTop="8dp" />
+        android:layout_weight="0"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="12dp"
+        android:layout_marginTop="16dp"
+        android:text="@string/update_btn_background" />
 
 </LinearLayout>

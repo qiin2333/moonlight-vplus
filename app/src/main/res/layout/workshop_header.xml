@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<merge xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <com.limelight.ui.UpdateWorkshopView
+        android:id="@+id/update_workshop"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:importantForAccessibility="no" />
+
+    <LinearLayout
+        style="@style/WorkshopRow"
+        android:layout_marginTop="12dp"
+        android:gravity="center_vertical"
+        android:minHeight="32dp">
+
+        <ImageView
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_marginEnd="8dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/workshop_atom" />
+
+        <TextView
+            android:id="@+id/workshop_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:fontFamily="sans-serif-medium"
+            android:shadowRadius="0"
+            android:textColor="@color/app_dialog_title_color"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/workshop_percent"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/workshop_badge"
+            android:fontFamily="monospace"
+            android:fontFeatureSettings="tnum"
+            android:gravity="center"
+            android:minWidth="60dp"
+            android:shadowRadius="0"
+            android:textColor="@color/app_dialog_text_primary"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+        <androidx.appcompat.widget.AppCompatImageButton
+            android:id="@+id/workshop_more"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginEnd="-10dp"
+            android:background="@drawable/app_dialog_list_item_bg"
+            android:contentDescription="@string/pcview_menu_more_actions"
+            android:src="@drawable/ic_more_vert"
+            app:tint="@color/app_dialog_text_secondary"
+            android:visibility="gone" />
+    </LinearLayout>
+
+</merge>
