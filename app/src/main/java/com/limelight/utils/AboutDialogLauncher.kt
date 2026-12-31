@@ -39,6 +39,7 @@ object AboutDialogLauncher {
     internal data class DialogSnapshot(
         val main: Dialog?,
         val ecosystem: Dialog?,
+        val partnership: Dialog?,
         val mainFocusIndex: Int,
         val ecosystemFocusIndex: Int
     )
@@ -64,6 +65,7 @@ object AboutDialogLauncher {
         val orientation: Int,
         var main: Dialog? = null,
         var ecosystem: Dialog? = null,
+        var partnership: Dialog? = null,
         var mainFocusIndex: Int = 0,
         var ecosystemFocusIndex: Int = 0,
         val mainFocusRequestGeneration: androidx.compose.runtime.MutableIntState = mutableIntStateOf(0),
@@ -97,7 +99,7 @@ object AboutDialogLauncher {
                     HandbookLauncher.openIndex(context)
                 },
                 onEcosystem = { showEcosystemDialog(context) },
-                onPartnership = { PartnershipDialog.show(context) },
+                onPartnership = { showPartnership(context, state) },
                 onOpenSource = {
                     d.dismiss()
                     OpenSourceNoticesActivity.open(context)
@@ -121,12 +123,26 @@ object AboutDialogLauncher {
         dialog.setOnDismissListener {
             if (activeDialogs === state && state.main === dialog) {
                 state.main = null
+                state.partnership?.dismiss()
                 clearStateIfEmpty(state)
             }
         }
         dialog.show()
         applyDialogWidth(dialog, context, portraitMaxDp = 448, landscapeMaxDp = 860)
         return dialog
+    }
+
+    private fun showPartnership(context: Context, state: ActiveDialogs) {
+        if (activeDialogs !== state || state.main?.isShowing != true || state.partnership?.isShowing == true) return
+        val dialog = PartnershipDialog.show(context)
+        state.partnership = dialog
+        dialog.setOnDismissListener {
+            if (activeDialogs === state && state.partnership === dialog) {
+                state.partnership = null
+                restoreMainDialogFocus(state)
+                clearStateIfEmpty(state)
+            }
+        }
     }
 
     internal fun showEcosystemDialog(
@@ -185,16 +201,16 @@ object AboutDialogLauncher {
 
         val mainShowing = state.main?.isShowing == true
         val ecosystemShowing = state.ecosystem?.isShowing == true
+        val partnershipShowing = state.partnership?.isShowing == true
         val mainFocusIndex = state.mainFocusIndex
         val ecosystemFocusIndex = state.ecosystemFocusIndex
         if (!mainShowing && !ecosystemShowing) return
 
-        activeDialogs = null
-        state.ecosystem?.dismiss()
-        state.main?.dismiss()
+        dismissActiveDialogs()
 
         if (mainShowing) {
             show(context, mainFocusIndex)
+            if (partnershipShowing) activeDialogs?.let { showPartnership(context, it) }
         }
         if (ecosystemShowing) {
             showEcosystemDialog(context, ecosystemFocusIndex)
@@ -211,6 +227,7 @@ object AboutDialogLauncher {
         DialogSnapshot(
             main = state.main,
             ecosystem = state.ecosystem,
+            partnership = state.partnership,
             mainFocusIndex = state.mainFocusIndex,
             ecosystemFocusIndex = state.ecosystemFocusIndex
         )
@@ -374,7 +391,7 @@ object AboutDialogLauncher {
     }
 
     private fun clearStateIfEmpty(state: ActiveDialogs) {
-        if (state.main == null && state.ecosystem == null && activeDialogs === state) {
+        if (state.main == null && state.ecosystem == null && state.partnership == null && activeDialogs === state) {
             activeDialogs = null
         }
     }
@@ -382,7 +399,7 @@ object AboutDialogLauncher {
     private fun restoreMainDialogFocus(state: ActiveDialogs) {
         val main = state.main?.takeIf { it.isShowing } ?: return
         main.window?.decorView?.post {
-            if (activeDialogs === state && state.ecosystem == null && main.isShowing) {
+            if (activeDialogs === state && state.ecosystem == null && state.partnership == null && main.isShowing) {
                 main.window?.decorView?.requestFocus()
                 state.mainFocusRequestGeneration.intValue++
             }
@@ -392,6 +409,7 @@ object AboutDialogLauncher {
     private fun dismissActiveDialogs() {
         val state = activeDialogs ?: return
         activeDialogs = null
+        state.partnership?.dismiss()
         state.ecosystem?.dismiss()
         state.main?.dismiss()
     }

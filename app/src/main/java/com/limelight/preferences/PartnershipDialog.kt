@@ -12,7 +12,7 @@ import com.limelight.utils.AppDialogStyler
 internal object PartnershipDialog {
     private const val EMAIL = "alkaidlab@sky-hua.xyz"
 
-    fun show(context: Context) {
+    fun show(context: Context): AlertDialog {
         val dialog = AlertDialog.Builder(context, R.style.AppDialogStyle)
             .setTitle(R.string.partnership_title)
             .setMessage(context.getString(R.string.partnership_message, EMAIL))
@@ -38,5 +38,6 @@ internal object PartnershipDialog {
                 true
             }
         }
+        return dialog
     }
 }
