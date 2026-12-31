@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="partnership_title">Hợp tác</string>
+    <string name="partnership_summary">Tìm đối tác chuyển tiếp luồng và tăng tốc mạng</string>
+    <string name="partnership_message">Hiện tại Foundation Sunshine chỉ hỗ trợ kết nối P2P trực tiếp. Các nút công cộng giúp thiết bị tìm thấy nhau nhưng không chuyển tiếp dữ liệu truyền phát.\n\nChúng tôi muốn cùng các đối tác áp dụng công nghệ tối ưu đường truyền và chuyển tiếp thường dùng trong các dịch vụ tăng tốc trò chơi vào việc truyền phát từ xa. Mục tiêu là giúp các thiết bị kết nối khi không thể kết nối trực tiếp và giảm độ trễ giữa các mạng.\n\nNếu bạn có kinh nghiệm trong lĩnh vực này hoặc muốn hỗ trợ dự án, hãy gửi ý tưởng cho chúng tôi qua email.\n\nEmail liên hệ: %1$s</string>
+    <string name="partnership_copy">Sao chép email</string>
+    <string name="partnership_copy_error">Không thể sao chép. Vui lòng ghi lại địa chỉ ở trên.</string>
+</resources>

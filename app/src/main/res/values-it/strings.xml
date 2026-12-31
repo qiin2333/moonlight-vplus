@@ -436,4 +436,6 @@
     <string name="quick_btn_host_keyboard">Tastiera host</string>
     <string name="quick_btn_local_keyboard">Tastiera locale</string>
     <string name="float_ball_action_open_keyboard">Tastiera su schermo V+</string>
+    <string name="dialog_button_close">Chiudi</string>
+    <string name="copy_success">Contenuto copiato negli appunti</string>
 </resources>

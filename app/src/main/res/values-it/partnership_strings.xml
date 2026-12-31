@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="partnership_title">Collaborazioni</string>
+    <string name="partnership_summary">Cerchiamo partner per i relay di streaming e l’accelerazione di rete</string>
+    <string name="partnership_message">Al momento Foundation Sunshine supporta solo connessioni P2P dirette. I nodi pubblici aiutano i dispositivi a trovarsi, ma non inoltrano i flussi.\n\nVorremmo collaborare con altri team per applicare allo streaming le tecniche di ottimizzazione dei percorsi e di relay usate nel gioco online. L’obiettivo è consentire il collegamento quando la connessione diretta non riesce e ridurre la latenza tra reti.\n\nSe lavori in questo settore o hai idee per sostenere il progetto, ci farebbe piacere parlarne con te.\n\nEmail di contatto: %1$s</string>
+    <string name="partnership_copy">Copia email</string>
+    <string name="partnership_copy_error">Impossibile copiare l’indirizzo. Annotalo manualmente.</string>
+</resources>

@@ -145,6 +145,28 @@ class SettingsResourceHygieneTest {
     }
 
     @Test
+    fun partnershipDialogAndItsActionsCoverEveryLocale() {
+        val keys = setOf(
+            "partnership_title", "partnership_summary", "partnership_message",
+            "partnership_copy", "partnership_copy_error", "dialog_button_close", "copy_success"
+        )
+        val placeholder = Regex("%(?:\\d+\\$)?[a-zA-Z]")
+        val defaults = stringValues("values")
+        resourceDir.listFiles().orEmpty()
+            .filter { it.name.startsWith("values-") && (File(it, "strings.xml").isFile || it.name == "values-zh") }
+            .forEach { directory ->
+                val localized = stringValues(directory.name)
+                for (key in keys) {
+                    val value = localized[key].orEmpty()
+                    assertTrue("${directory.name}: missing $key", value.isNotBlank())
+                    assertEquals("${directory.name}: formatting mismatch in $key",
+                        placeholder.findAll(defaults.getValue(key)).map { it.value }.toList(),
+                        placeholder.findAll(value).map { it.value }.toList())
+                }
+            }
+    }
+
+    @Test
     fun pyrowaveDiagnosticAndFallbackStringsCoverEveryExistingLocale() {
         val defaultEntries = parse(File(resourceDir, "values/strings.xml"))
             .documentElement.childNodes.asElementSequence()

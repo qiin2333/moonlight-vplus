@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="partnership_title">שיתוף פעולה</string>
+    <string name="partnership_summary">מחפשים שותפים להעברת שידורים דרך שרתי ממסר ולהאצת הרשת</string>
+    <string name="partnership_message">בשלב זה Foundation Sunshine תומך רק בחיבורי P2P ישירים. צמתים ציבוריים עוזרים למכשירים למצוא זה את זה, אך אינם מעבירים את נתוני השידור.\n\nאנחנו מחפשים שותפים ליישום טכנולוגיות לייעול ניתוב ולהעברת נתונים דרך שרתי ממסר, כמו אלה המשמשות להאצת משחקים מקוונים. המטרה היא לאפשר חיבור גם כשהחיבור הישיר נכשל ולצמצם את ההשהיה בין רשתות.\n\nאם יש לכם ניסיון בתחום או שתרצו לתמוך במיזם, נשמח לשמוע על הרעיונות שלכם בדוא״ל.\n\nדוא״ל ליצירת קשר: \u2066%1$s\u2069</string>
+    <string name="partnership_copy">העתקת כתובת הדוא״ל</string>
+    <string name="partnership_copy_error">ההעתקה נכשלה. יש לרשום את הכתובת שלמעלה.</string>
+</resources>

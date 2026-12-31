@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="partnership_title">Kemitraan</string>
+    <string name="partnership_summary">Mencari mitra untuk relai streaming dan akselerasi jaringan</string>
+    <string name="partnership_message">Saat ini Foundation Sunshine hanya mendukung koneksi langsung P2P. Simpul publik membantu perangkat saling menemukan, tetapi tidak meneruskan data streaming.\n\nKami ingin bekerja sama menerapkan teknologi optimasi rute dan relai yang biasa digunakan oleh akselerator gim untuk streaming jarak jauh. Tujuannya agar perangkat tetap bisa terhubung saat koneksi langsung gagal dan latensi antarjaringan berkurang.\n\nJika Anda berpengalaman di bidang ini atau ingin mendukung proyek ini, silakan kirimkan ide Anda melalui email.\n\nEmail kontak: %1$s</string>
+    <string name="partnership_copy">Salin email</string>
+    <string name="partnership_copy_error">Gagal menyalin. Catat alamat email di atas.</string>
+</resources>
