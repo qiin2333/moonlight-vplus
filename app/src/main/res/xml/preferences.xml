@@ -1141,7 +1141,7 @@
             android:dialogTitle="@string/dialog_title_background_image_api"
             android:dialogMessage="@string/dialog_message_background_image_api"
             android:defaultValue="" />
-        <com.limelight.preferences.LocalImagePickerPreference
+        <Preference
             android:key="local_image_picker"
             android:title="@string/title_local_image_picker"
             android:summary="@string/summary_local_image_picker" />

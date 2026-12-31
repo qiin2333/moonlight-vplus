@@ -30,7 +30,7 @@ class ResetBackgroundImagePreference : Preference {
     private fun resetBackgroundImage() {
         // 删除本地图片文件（如果存在）
         try {
-            val localImageFile = File(context.filesDir, BACKGROUND_FILE_NAME)
+            val localImageFile = File(context.filesDir, LocalBackgroundImage.FILE_NAME)
             if (localImageFile.exists()) {
                 val deleted = localImageFile.delete()
                 if (deleted) {
@@ -48,10 +48,5 @@ class ResetBackgroundImagePreference : Preference {
 
         Toast.makeText(context, R.string.toast_background_image_reset, Toast.LENGTH_SHORT).show()
         LimeLog.info("Background image reset to default")
-    }
-
-    companion object {
-        // 自定义背景图片的文件名（用于删除文件）
-        private const val BACKGROUND_FILE_NAME = "custom_background_image.png"
     }
 }
