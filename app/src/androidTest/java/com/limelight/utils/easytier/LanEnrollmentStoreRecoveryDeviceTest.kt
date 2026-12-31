@@ -50,6 +50,26 @@ class LanEnrollmentStoreRecoveryDeviceTest {
     }
 
     @Test
+    fun forgetOnlyRemovesTheConfirmedActiveGrant() = withFixture { first ->
+        withFixture { second ->
+            fun forget(expected: ExistingLanEnrollment) = LanEnrollmentClient.forget(
+                first.context, first.hostUuid, first.cert, first.cert, expected)
+            val id = first.prepare()
+            assertFalse(forget(ExistingLanEnrollment(id, null)))
+            val active = LanEnrollmentStore.activate(first.context, id, first.config())
+            val other = LanEnrollmentStore.activate(second.context, second.prepare(), second.config())
+            val confirmed = ExistingLanEnrollment(id, active)
+            assertTrue(forget(confirmed))
+            assertFalse(first.store.containsAlias(first.alias))
+            assertNull(LanEnrollmentStore.read(first.context, first.hostUuid, first.cert, first.cert))
+            assertEquals(other, LanEnrollmentStore.read(second.context, second.hostUuid, second.cert, second.cert))
+            val replacement = LanEnrollmentStore.activate(first.context, first.prepare(), first.config())
+            assertFalse(forget(confirmed))
+            assertEquals(replacement, LanEnrollmentStore.read(first.context, first.hostUuid, first.cert, first.cert))
+        }
+    }
+
+    @Test
     fun deletionByUuidRemovesOnlyTheSelectedHostsRecordsEvenWithoutItsCertificate() = withFixture { first ->
         withFixture { second ->
             val identity = first.prepare()
@@ -87,6 +107,32 @@ class LanEnrollmentStoreRecoveryDeviceTest {
             assertTrue(other.removeKnown())
             assertFalse(other.store.containsAlias(other.alias))
         }
+    }
+
+    @Test
+    fun retryForgetReportsCompletionOnlyAfterPendingDeletionFinishes() = withFixture { fixture ->
+        fun prepareForget() = LanEnrollmentClient.prepareForget(
+            fixture.context, fixture.hostUuid, fixture.cert, fixture.cert)
+        val identity = fixture.prepare()
+        LanEnrollmentStore.activate(fixture.context, identity, fixture.config())
+        val confirmed = requireNotNull(prepareForget())
+        val unfinished = File(fixture.file.baseFile.path + ".new")
+        val blocker = File(unfinished, "blocked")
+        try {
+            assertTrue(unfinished.mkdir())
+            assertTrue(blocker.createNewFile())
+            assertTrue(runCatching {
+                LanEnrollmentClient.forget(fixture.context, fixture.hostUuid, fixture.cert, fixture.cert, confirmed)
+            }.isFailure)
+            assertTrue(runCatching { prepareForget() }.isFailure)
+        } finally {
+            blocker.delete()
+            unfinished.delete()
+        }
+        assertNull(prepareForget())
+        assertFalse(fixture.store.containsAlias(fixture.alias))
+        assertFalse(fixture.file.baseFile.exists())
+        assertTrue(runCatching { prepareForget() }.isFailure)
     }
 
     @Test

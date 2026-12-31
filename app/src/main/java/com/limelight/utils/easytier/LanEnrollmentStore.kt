@@ -196,6 +196,18 @@ internal object LanEnrollmentStore {
 
     private fun deletionSuffix(hostUuid: String) = "." + hostHash(hostUuid) + ".delete"
 
+    fun retryRemoval(context: Context, hostUuid: String, hostCert: X509Certificate,
+                     clientCert: X509Certificate): Boolean = synchronized(lock) {
+        requireSupported()
+        finishPendingDeletion(directory(context), hostUuid, binding(hostUuid, hostCert, clientCert).storageId)
+    }
+
+    private fun finishPendingDeletion(dir: File, hostUuid: String, storageId: String): Boolean {
+        if (!File(dir, storageId + deletionSuffix(hostUuid)).isFile) return false
+        deleteParent(dir, hostUuid, storageId)
+        return true
+    }
+
     private fun deleteParent(dir: File, hostUuid: String, storageId: String) {
         // This empty marker survives a failed unlink. No key or plaintext host ID is stored.
         val marker = File(dir, storageId + deletionSuffix(hostUuid))
@@ -426,10 +438,7 @@ internal object LanEnrollmentStore {
     private inline fun <T> withParent(context: Context, hostUuid: String, storageId: String,
                                      action: (JSONObject, LanEnrollmentIdentity, ByteArray) -> T): T? {
         val dir = directory(context)
-        if (File(dir, storageId + deletionSuffix(hostUuid)).isFile) {
-            deleteParent(dir, hostUuid, storageId)
-            return null
-        }
+        if (finishPendingDeletion(dir, hostUuid, storageId)) return null
         val file = AtomicFile(File(dir, "$storageId.bin"))
         val input = try {
             file.openRead()

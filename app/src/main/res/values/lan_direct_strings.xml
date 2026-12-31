@@ -25,6 +25,11 @@
     <string name="lan_direct_connect_failed">Can’t reach this host right now</string>
     <string name="lan_direct_busy">A remote connection is already in use. Close the current stream or app list, then try again.</string>
     <string name="lan_direct_retry_probe">Retry remote connection check</string>
+    <string name="lan_direct_forget">Forget remote connection</string>
+    <string name="lan_direct_forget_message">Remove the remote credentials for %1$s from this device? LAN pairing and access on the host will be kept. You will need a new invitation to reconnect remotely.</string>
+    <string name="lan_direct_forgotten">Remote connection removed. LAN pairing kept.</string>
+    <string name="lan_direct_forget_failed">Could not remove the remote connection. Try again.</string>
+    <string name="lan_direct_retry_permission">Check that the host is awake and both devices are online. Also check that the host still allows remote connections from this device.</string>
     <string name="lan_direct_retry_action">Retry</string>
     <string name="lan_direct_retry_open_list">Retry opening the app list</string>
     <string name="lan_direct_retry_message">Check that both devices are connected and the host is awake. You can also try another network.</string>
