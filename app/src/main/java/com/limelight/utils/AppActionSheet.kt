@@ -86,6 +86,7 @@ import com.limelight.R
 import com.limelight.ui.ExpressiveMotion
 import com.limelight.ui.UiDismissKeyHandler
 import com.limelight.ui.expressivePressFeedback
+import com.limelight.ui.isMenuConfirmKey
 import com.limelight.ui.theme.AppShapes
 import com.limelight.ui.theme.AppOverlayWidths
 import kotlinx.coroutines.flow.first
@@ -640,7 +641,30 @@ object AppActionSheet {
         }
     }
 
-    /** Shared A-button feedback; clickable/selectable still own touch and keyboard input. */
+    /** A long press can open the sheet and deliver only repeats and UP to the new window. */
+    internal class ConfirmKeyHandler {
+        private data class Press(val deviceId: Int, val keyCode: Int, val downTime: Long)
+        private var press by mutableStateOf<Press?>(null)
+        val isPressed get() = press != null
+
+        fun clear() { press = null }
+
+        fun handle(
+            action: Int, keyCode: Int, deviceId: Int, downTime: Long, repeatCount: Int,
+            canceled: Boolean, onClick: () -> Unit
+        ): Boolean {
+            if (!isMenuConfirmKey(keyCode)) return false
+            if (action == KeyEvent.ACTION_DOWN && !canceled && repeatCount == 0) {
+                press = Press(deviceId, keyCode, downTime)
+            } else if ((action == KeyEvent.ACTION_UP || canceled) && press == Press(deviceId, keyCode, downTime)) {
+                clear()
+                if (!canceled) onClick()
+            }
+            return true
+        }
+    }
+
+    /** Handle confirmation before clickable/selectable can treat a repeat as a fresh press. */
     @Composable
     private fun Modifier.actionSheetPressFeedback(
         interactionSource: MutableInteractionSource,
@@ -650,37 +674,20 @@ object AppActionSheet {
         pressedScale: Float = ExpressiveMotion.PRESS_SCALE,
         focusedScale: Float = 1.02f
     ): Modifier {
-        var confirmPress by remember(interactionSource, enabled) {
-            mutableStateOf<Pair<Int, Long>?>(null)
-        }
+        val confirm = remember(interactionSource, enabled) { ConfirmKeyHandler() }
         return expressivePressFeedback(
-            interactionSource, enabled, pressedScale, focusedScale, confirmPress != null
+            interactionSource, enabled, pressedScale, focusedScale, confirm.isPressed
         )
             .onFocusChanged {
                 onFocused(it.isFocused)
-                if (!it.isFocused) confirmPress = null
+                if (!it.isFocused) confirm.clear()
             }
             .onPreviewKeyEvent { event ->
                 val nativeEvent = event.nativeKeyEvent
-                if (enabled && nativeEvent.keyCode == KeyEvent.KEYCODE_BUTTON_A) {
-                    when {
-                        nativeEvent.isCanceled -> confirmPress = null
-                        nativeEvent.action == KeyEvent.ACTION_DOWN -> {
-                            // Repeats can arrive from the press that opened this sheet.
-                            if (nativeEvent.repeatCount == 0) {
-                                confirmPress = nativeEvent.deviceId to nativeEvent.downTime
-                            }
-                        }
-                        nativeEvent.action == KeyEvent.ACTION_UP -> {
-                            val shouldClick = confirmPress == (nativeEvent.deviceId to nativeEvent.downTime)
-                            confirmPress = null
-                            if (shouldClick) onClick()
-                        }
-                    }
-                    true
-                } else {
-                    false
-                }
+                enabled && confirm.handle(
+                    nativeEvent.action, nativeEvent.keyCode, nativeEvent.deviceId, nativeEvent.downTime,
+                    nativeEvent.repeatCount, nativeEvent.isCanceled, onClick
+                )
             }
     }
 
