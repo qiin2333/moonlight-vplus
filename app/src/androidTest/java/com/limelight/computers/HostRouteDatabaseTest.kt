@@ -91,6 +91,33 @@ class HostRouteDatabaseTest {
         }
     }
 
+    @Test fun changingDiscoveredAddressesDoesNotAccumulateRoutesAcrossReloads() {
+        val manual = RouteEndpoint("office.example", 47989)
+        withDatabase { manager ->
+            val host = ComputerDetails().apply {
+                uuid = "pc"
+                name = "Desk"
+                localAddress = RouteEndpoint("192.168.1.2", 47989).asTuple()
+                remoteAddress = RouteEndpoint("203.0.113.2", 47989).asTuple()
+                activeAddress = localAddress
+            }
+            assertTrue(manager.updateComputer(host, allowInsert = true))
+            assertTrue(manager.addManualRoute("pc", manual, "Office"))
+            for (n in 3..7) {
+                val updated = manager.getComputerByUUID("pc")!!
+                updated.localAddress = RouteEndpoint("192.168.1.$n", 47989).asTuple()
+                updated.remoteAddress = RouteEndpoint("203.0.113.$n", 47989).asTuple()
+                updated.activeAddress = updated.localAddress
+                assertTrue(manager.updateComputer(updated, allowInsert = false))
+            }
+        }
+        withDatabase { manager ->
+            val stored = manager.getComputerByUUID("pc")!!.savedRoutes.associateBy { it.endpoint }
+            assertEquals(setOf(manual, RouteEndpoint("192.168.1.7", 47989), RouteEndpoint("203.0.113.7", 47989)), stored.keys)
+            assertEquals("Office", stored.getValue(manual).label)
+        }
+    }
+
     @Test fun removingManualAliasKeepsIndependentDiscovery() {
         val endpoint = RouteEndpoint("desk.local", 47989)
         withDatabase { manager ->

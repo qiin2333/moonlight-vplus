@@ -5,6 +5,59 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HostRouteTest {
+    @Test fun addressChangesReplaceAutomaticHistoryIncludingStunAndPortChanges() {
+        val host = ComputerDetails()
+        for (n in 1..8) {
+            host.localAddress = RouteEndpoint("192.168.1.$n", 47989).asTuple()
+            host.remoteAddress = RouteEndpoint("203.0.113.$n", 48000 + n).asTuple()
+            host.remoteAddressFromStun = n % 2 == 0
+            host.ipv6Address = RouteEndpoint("2001:db8::$n", 47989).asTuple()
+            host.activeAddress = host.localAddress
+            host.recordRoute(HostRoute(RouteEndpoint.from(host.localAddress!!), sources = setOf(RouteSource.MDNS)))
+            val saved = JSONObject()
+            HostRouteJson.write(saved, host.knownRoutes(), null)
+            host.savedRoutes = HostRouteJson.routes(saved)
+            assertEquals(setOf(host.localAddress, host.remoteAddress, host.ipv6Address),
+                host.savedRoutes.map { it.endpoint.asTuple() }.toSet())
+        }
+        host.remoteAddress = ComputerDetails.AddressTuple("203.0.113.8", 49000)
+        assertFalse(host.knownRoutes().any { it.endpoint.httpPort == 48008 })
+    }
+
+    @Test fun staleAutomaticRoutesNeverDisplaceCurrentManualPreferredOrResponsiveEndpoints() {
+        val old = (1..6).map {
+            HostRoute(RouteEndpoint("192.168.1.$it", 47989), httpsPort = 48000 + it,
+                sources = setOf(RouteSource.LOCAL, RouteSource.MDNS, RouteSource.LAST_ACTIVE))
+        }
+        val host = ComputerDetails().apply {
+            savedRoutes = old
+            recordRoute(HostRoute(old[0].endpoint, "Desk", sources = setOf(RouteSource.MANUAL)))
+            preferredRoute = old[1].endpoint
+            activeAddress = old[2].endpoint.asTuple()
+            addAvailableAddress(old[3].endpoint.asTuple())
+            localAddress = old[5].endpoint.asTuple()
+        }
+        val routes = host.knownRoutes()
+        assertEquals(old.map { it.endpoint } - old[4].endpoint, routes.map { it.endpoint })
+        assertEquals("Desk", routes.first().label)
+        assertEquals(48001, routes.first().httpsPort)
+        host.preferredRoute = null
+        host.availableAddresses.clear()
+        assertEquals(listOf(old[0], old[2], old[5]).map { it.endpoint }, host.knownRoutes().map { it.endpoint })
+    }
+
+    @Test fun standaloneMdnsNeedsANewDiscoveryOfTheSameAddressFamily() {
+        val old = HostRoute(RouteEndpoint("192.168.1.1", 47989), sources = setOf(RouteSource.MDNS))
+        val v6 = HostRoute(RouteEndpoint("2001:db8::1", 47989), sources = setOf(RouteSource.MDNS))
+        val host = ComputerDetails().apply { savedRoutes = listOf(old, v6) }
+        assertEquals(listOf(old, v6), host.knownRoutes())
+        val next = RouteEndpoint("192.168.1.2", 47989)
+        host.localAddress = next.asTuple()
+        assertTrue(old in host.knownRoutes())
+        host.recordRoute(HostRoute(next, sources = setOf(RouteSource.MDNS)))
+        assertEquals(listOf(v6.endpoint, next), host.knownRoutes().map { it.endpoint })
+    }
+
     @Test fun unusableScopedRoutesFromLegacyFieldsAndBackupsLeaveOtherEndpointsAvailable() {
         val scoped = ComputerDetails.AddressTuple("fe80::1%wlan0", 47989)
         val ipv4 = RouteEndpoint("192.168.1.10", 47989)

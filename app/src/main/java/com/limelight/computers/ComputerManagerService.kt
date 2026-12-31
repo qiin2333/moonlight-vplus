@@ -1855,6 +1855,9 @@ class PollingTuple(
     // from their own read, including when an endpoint changes away from and back to its old port.
     internal fun refreshRoutePortVersions() {
         val ports = computer.knownRoutes().associate { it.endpoint to it.httpsPort }
+        if (computer.savedRoutes.any { it.endpoint !in ports }) {
+            computer.savedRoutes = computer.savedRoutes.filter { it.endpoint in ports }
+        }
         if (ports == publishedPorts) return
         val versions = computer.routePortVersions.toMutableMap()
         val revision = nextPortVersion.incrementAndGet()
