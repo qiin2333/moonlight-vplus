@@ -338,6 +338,11 @@ class TouchInputHandler(private val game: Game) {
         game = game,
         tryStartPanZoom = { event, keyboardTapFingers ->
             threeFingerPanZoom.tryStart(event, keyboardTapFingers)
+        },
+        allowScreenStart = {
+            hardwareTouchpadGesture.allowScreenStart {
+                nonRootTouchpadHandler.cancelAll(game.conn)
+            }
         }
     )
     private val systemScrollX = TouchpadScrollScaler()
@@ -393,7 +398,8 @@ class TouchInputHandler(private val game: Game) {
                 primaryButtonDown = event.buttonState and MotionEvent.BUTTON_PRIMARY != 0,
                 sendContacts = { nonRootTouchpadHandler.handleMotionEvent(event, game.conn) },
                 sendScroll = { sendMouseScroll(event) },
-                sendCancel = { nonRootTouchpadHandler.cancelAll(game.conn) }
+                sendCancel = { nonRootTouchpadHandler.cancelAll(game.conn) },
+                allowHardwareStart = { screenNativeTouchpadController.allowHardwareStart() }
             )
             game.cursorServiceManager.hideTouchCursor()
             return true

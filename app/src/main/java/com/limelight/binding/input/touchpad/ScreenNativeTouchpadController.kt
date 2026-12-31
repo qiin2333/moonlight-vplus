@@ -17,7 +17,8 @@ private inline fun logScreenPadGesture(message: () -> String) {
 
 internal class ScreenNativeTouchpadController(
     private val game: Game,
-    private val tryStartPanZoom: (MotionEvent, IntRange?) -> Boolean
+    private val tryStartPanZoom: (MotionEvent, IntRange?) -> Boolean,
+    private val allowScreenStart: () -> Boolean
 ) {
     private val screenNativeTouchpadHandler = ScreenNativeTouchpadHandler()
     private var screenNativeTouchpadSunshineUnsupported = false
@@ -94,6 +95,10 @@ internal class ScreenNativeTouchpadController(
             res
         }
     )
+    private val hardwareStartArbiter = NativeTouchpadArbiter(
+        screenSequenceActive = { screenNativeTouchpadRouteActive },
+        cleanupScreenPending = { screenTouchpadTransportPolicy.handleNewNativeDown() }
+    )
     private val screenNativeTouchpadTransport = object : ScreenTouchpadTransport {
         override fun sendFrame(
             contacts: List<Contact>,
@@ -165,6 +170,12 @@ internal class ScreenNativeTouchpadController(
                 )
             screenTouchpadSwallowTail = false
             screenNativeTouchpadRouteActive = nativeRouteAllowed
+            if (nativeRouteAllowed && !allowScreenStart()) {
+                logScreenPadGesture { "native_down blocked_by_hardware" }
+                screenNativeTouchpadRouteActive = false
+                screenTouchpadSwallowTail = true
+                return true
+            }
             if (nativeRouteAllowed && !screenTouchpadTransportPolicy.handleNewNativeDown()) {
                 logScreenPadGesture { "native_down blocked_by_pending_cleanup" }
                 screenNativeTouchpadRouteActive = false
@@ -502,6 +513,8 @@ internal class ScreenNativeTouchpadController(
             runtimeUnsupported = screenNativeTouchpadSunshineUnsupported
         )
     }
+
+    internal fun allowHardwareStart(): Boolean = hardwareStartArbiter.allowHardwareStart()
 
     internal fun isScreenNativeTouchpadActive(): Boolean =
         isScreenNativeTouchpadActiveForPreferences(
