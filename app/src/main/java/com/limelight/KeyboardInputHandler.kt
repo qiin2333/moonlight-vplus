@@ -465,6 +465,7 @@ class KeyboardInputHandler(private val game: Game) {
         var handled = false
 
         if (ControllerHandler.isGameControllerDevice(event.device)) {
+            game.recoverControllerWindowFocus()
             val generation = accessibilityReleaseGeneration
             handled = game.controllerHandler.handleButtonDown(event) == true
             if (handled && game.isEventFromAccessibilityService && event.repeatCount == 0) {
@@ -642,6 +643,7 @@ class KeyboardInputHandler(private val game: Game) {
 
         var handled = false
         if (ControllerHandler.isGameControllerDevice(event.device)) {
+            game.recoverControllerWindowFocus()
             handled = game.controllerHandler.handleButtonUp(event) == true
         }
 

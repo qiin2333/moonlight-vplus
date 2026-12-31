@@ -586,6 +586,7 @@ class TouchInputHandler(private val game: Game) {
         }
 
         if (eventSource and InputDevice.SOURCE_CLASS_JOYSTICK != 0) {
+            game.recoverControllerWindowFocus()
             return game.controllerHandler.handleMotionEvent(event)
         } else if (!relativeMouse && padRole != TouchpadRole.TABLET &&
             (padRole != TouchpadRole.CONTROLLER || gamepadAsMouse) &&
