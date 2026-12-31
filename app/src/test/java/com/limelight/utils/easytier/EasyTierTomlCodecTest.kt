@@ -517,4 +517,20 @@ class EasyTierTomlCodecTest {
             assertTrue(result.exceptionOrNull() is IllegalArgumentException)
         }
     }
+
+    @Test
+    fun savingAnOlderPanelKeepsTheReplacementIdentityAndUnrelatedDraftEdits() {
+        val original = EasyTierConfigUiState(secureMode = EasyTierSecureModeConfig().withEnabled(true))
+        val stale = original.copy(latencyFirst = true, secureMode = original.secureMode.withEnabled(false))
+        val rotated = EasyTierTomlCodec.rotateIdentity(EasyTierTomlCodec.build(original))
+        val current = EasyTierTomlCodec.parseConfig(rotated).secureMode
+        val updated = stale.withStoredIdentity(current)
+        assertTrue(updated.latencyFirst)
+        assertFalse(updated.secureMode.enabled)
+        for (toml in listOf(EasyTierTomlCodec.build(updated), EasyTierTomlCodec.securityBackup(updated))) {
+            val persisted = EasyTierTomlCodec.parseConfig(toml).secureMode
+            assertEquals(current, persisted.withEnabled(true))
+            assertFalse(toml.contains(original.secureMode.localPrivateKey))
+        }
+    }
 }

@@ -27,6 +27,11 @@ internal data class EasyTierConfigUiState(
         val autoStart: Boolean = false,
         val quickTile: Boolean = false
 ) {
+    fun withStoredIdentity(stored: EasyTierSecureModeConfig): EasyTierConfigUiState {
+        if (stored.localPrivateKey.isBlank() || stored.localPrivateKey == secureMode.localPrivateKey) return this
+        return copy(secureMode = stored.copy(enabled = secureMode.enabled))
+    }
+
     fun withPeers(text: String): EasyTierConfigUiState {
         val before = peers.peerAddresses().groupingBy { it.uri }.eachCount()
         val after = text.peerAddresses().groupingBy { it.uri }.eachCount()
