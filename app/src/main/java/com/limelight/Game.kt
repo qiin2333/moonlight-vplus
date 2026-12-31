@@ -1772,7 +1772,28 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         )
         prefConfig.refreshControllerMotionPreferencesFrom(latest)
         prefConfig.refreshHardwareTouchpadPreferencesFrom(latest)
+        applyRefreshedTouchInputPreferences(latest, connectionRetained = false)
+    }
+
+    private fun applyRefreshedTouchInputPreferences(
+        latest: PreferenceConfiguration,
+        connectionRetained: Boolean
+    ) {
+        val parentChanged = prefConfig.screenNativeTouchpad != latest.screenNativeTouchpad
+        val policyChanged = parentChanged ||
+            prefConfig.screenNativeTouchpadFullControl != latest.screenNativeTouchpadFullControl ||
+            prefConfig.nativeTouchFingersToToggleKeyboard != latest.nativeTouchFingersToToggleKeyboard ||
+            prefConfig.enableThreeFingerPanZoom != latest.enableThreeFingerPanZoom
+        prefConfig.refreshScreenNativeTouchpadPreferencesFrom(latest)
         prefConfig.nativeTouchFingersToToggleKeyboard = latest.nativeTouchFingersToToggleKeyboard
+        prefConfig.enableThreeFingerPanZoom = latest.enableThreeFingerPanZoom
+        if (!connectionRetained) return
+        if (policyChanged && ::touchInputHandler.isInitialized) {
+            touchInputHandler.onScreenNativeTouchpadPolicyChanged()
+        }
+        if (parentChanged && ::cursorServiceManager.isInitialized) {
+            cursorServiceManager.refreshCursorMode()
+        }
     }
 
     private fun refreshDesktopMouseMode(
@@ -1870,7 +1891,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                 connectionRetained = true,
                 externalMouseSelected = latest.enableNativeMousePointer
             )
-            prefConfig.nativeTouchFingersToToggleKeyboard = latest.nativeTouchFingersToToggleKeyboard
+            applyRefreshedTouchInputPreferences(latest, connectionRetained = true)
         }
         usbForeground = true
         withUsbForwarding { it.startForeground() }

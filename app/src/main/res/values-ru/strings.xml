@@ -478,12 +478,16 @@
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Вызов клавиатуры пальцами</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Коснитесь экрана трансляции несколькими пальцами одновременно, чтобы показать или скрыть экранную клавиатуру Android. Работает в режиме прямых касаний и тачпада.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Число пальцев для клавиатуры</string>
-    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Минимальное число одновременных касаний в расширенном режиме. В режиме совместимости и в режиме тачпада нужно не менее трёх пальцев.</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Минимальное число одновременных касаний в расширенном режиме; режим нативного тачпада экрана использует это точное число. В остальных режимах тачпада требуется не менее трёх пальцев.</string>
     <string name="suffix_seekbar_keyboard_toggle_fingers_native_touch"> </string>
     <string name="title_checkbox_absolute_mouse_mode">Мышь рабочего стола</string>
     <string name="summary_checkbox_absolute_mouse_mode">Вкл.: управление мышью более прямое. Отключите в играх с управлением камерой. Сочетание клавиш: Ctrl+Alt+Shift+M</string>
     <string name="title_optimize_hardware_touchpad">Тачпад планшета</string>
     <string name="summary_optimize_hardware_touchpad">Особая обработка поддерживаемых тачпадов клавиатур планшета. Доступно в сборках с root и без него.</string>
+    <string name="title_screen_native_touchpad">Нативный прецизионный тачпад экрана</string>
+    <string name="summary_screen_native_touchpad">Передавать мультисенсорный ввод экрана как нативные кадры прецизионного тачпада Windows (поддерживаются нативная прокрутка, масштабирование и жесты несколькими пальцами).</string>
+    <string name="title_screen_native_touchpad_full_control">Полный контроль касаний</string>
+    <string name="summary_screen_native_touchpad_full_control">Включите, чтобы передавать все жесты несколькими пальцами на ПК. Отключите, чтобы сохранить локальные сочетания клавиш; если включено трёхпальцевое перемещение/масштабирование, трёхпальцевые жесты действуют только на этом устройстве и не отправляются на ПК.</string>
     <string name="summary_optimize_hardware_touchpad_system_pointer">Используется системный указатель мыши. Чтобы включить нативные жесты несколькими пальцами, отключите «Мышь рабочего стола».</string>
     <string name="title_hardware_touchpad_axis_correction">Исправить направление свайпов тачпада</string>
     <string name="summary_hardware_touchpad_axis_correction">Включите, если свайп вправо двигает указатель вниз, а свайп вверх — вправо.</string>

@@ -56,6 +56,14 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         hardwareTouchpadPointerSpeedPercent = latest.hardwareTouchpadPointerSpeedPercent
     }
 
+    internal fun refreshScreenNativeTouchpadPreferencesFrom(latest: PreferenceConfiguration) {
+        screenNativeTouchpad = latest.screenNativeTouchpad
+        screenNativeTouchpadFullControl = latest.screenNativeTouchpadFullControl
+        if (screenNativeTouchpad) {
+            enableLocalCursorRendering = false
+        }
+    }
+
     enum class FormatOption {
         AUTO,
         FORCE_PYROWAVE,
@@ -108,6 +116,10 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
     var doubleTapTimeThreshold = 0
     var enableLocalCursorRendering = false
     var optimizeHardwareTouchpad = false
+    /** Send touchscreen multi-finger contacts as native Windows Precision Touchpad frames. */
+    var screenNativeTouchpad = false
+    /** Ignore local keyboard and three-finger pan/zoom gestures for the native touchpad. */
+    internal var screenNativeTouchpadFullControl: Boolean = false
     /** Re-maps tablet touchpad axes when the hardware reports a quarter-turn rotated pad. */
     var hardwareTouchpadAxisCorrection = false
     /** Percent. 100 keeps the physical touchpad size reported to the host. */
@@ -671,6 +683,8 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         copy.enableDoubleClickDrag = this.enableDoubleClickDrag
         copy.enableLocalCursorRendering = this.enableLocalCursorRendering
         copy.optimizeHardwareTouchpad = this.optimizeHardwareTouchpad
+        copy.screenNativeTouchpad = this.screenNativeTouchpad
+        copy.screenNativeTouchpadFullControl = this.screenNativeTouchpadFullControl
         copy.hardwareTouchpadAxisCorrection = this.hardwareTouchpadAxisCorrection
         copy.hardwareTouchpadPointerSpeedPercent = this.hardwareTouchpadPointerSpeedPercent
         copy.gyroToRightStick = this.gyroToRightStick
@@ -702,6 +716,8 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         private const val DOUBLE_TAP_TIME_THRESHOLD_PREF_STRING = "seekbar_double_tap_time_threshold"
         private const val ENABLE_LOCAL_CURSOR_RENDERING_PREF_STRING = "pref_enable_local_cursor_rendering"
         private const val OPTIMIZE_HARDWARE_TOUCHPAD_PREF_STRING = "checkbox_optimize_hardware_touchpad"
+        const val SCREEN_NATIVE_TOUCHPAD_PREF_STRING = "checkbox_screen_native_touchpad"
+        internal const val SCREEN_NATIVE_TOUCHPAD_FULL_CONTROL_PREF_STRING = "checkbox_screen_native_touchpad_full_control"
         internal const val HARDWARE_TOUCHPAD_AXIS_CORRECTION_PREF_STRING = "checkbox_hardware_touchpad_axis_correction"
         private const val HARDWARE_TOUCHPAD_POINTER_SPEED_PREF_STRING = "seekbar_hardware_touchpad_pointer_speed"
 
@@ -1693,6 +1709,8 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
             config.doubleTapTimeThreshold = prefs.getInt(DOUBLE_TAP_TIME_THRESHOLD_PREF_STRING, DEFAULT_DOUBLE_TAP_TIME_THRESHOLD)
             config.enableLocalCursorRendering = prefs.getBoolean(ENABLE_LOCAL_CURSOR_RENDERING_PREF_STRING, DEFAULT_ENABLE_LOCAL_CURSOR_RENDERING)
             config.optimizeHardwareTouchpad = prefs.getBoolean(OPTIMIZE_HARDWARE_TOUCHPAD_PREF_STRING, DEFAULT_OPTIMIZE_HARDWARE_TOUCHPAD)
+            config.screenNativeTouchpad = prefs.getBoolean(SCREEN_NATIVE_TOUCHPAD_PREF_STRING, false)
+            config.screenNativeTouchpadFullControl = prefs.getBoolean(SCREEN_NATIVE_TOUCHPAD_FULL_CONTROL_PREF_STRING, false)
             config.hardwareTouchpadAxisCorrection = prefs.getBoolean(
                 HARDWARE_TOUCHPAD_AXIS_CORRECTION_PREF_STRING,
                 DEFAULT_HARDWARE_TOUCHPAD_AXIS_CORRECTION
@@ -1833,6 +1851,16 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
             config.lockScreenAfterDisconnect = prefs.getBoolean(LOCK_SCREEN_AFTER_DISCONNECT_PREF_STRING, DEFAULT_LATENCY_TOAST)
             config.swapQuitAndDisconnect = prefs.getBoolean(SWAP_QUIT_AND_DISCONNECT_PERF_STRING, DEFAULT_LATENCY_TOAST)
             config.absoluteMouseMode = readAbsoluteMouseMode(prefs)
+            // Native touchpad wins over stale local cursor preferences from older builds.
+            if (config.screenNativeTouchpad) {
+                val hadLocalCursor = config.enableLocalCursorRendering
+                config.enableLocalCursorRendering = false
+                if (hadLocalCursor) {
+                    prefs.edit()
+                        .putBoolean(ENABLE_LOCAL_CURSOR_RENDERING_PREF_STRING, false)
+                        .apply()
+                }
+            }
             config.absoluteMouseLockEnabled = prefs.getBoolean(ABSOLUTE_MOUSE_LOCK_PREF_STRING, false)
             config.mouseAxisCorrection = MouseAxisCorrection.fromPreferenceValue(
                 prefs.getString(

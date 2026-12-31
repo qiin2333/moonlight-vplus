@@ -833,6 +833,17 @@
                     android:title="@string/title_checkbox_sync_touch_event_with_display"
                     android:summary="@string/summary_checkbox_sync_touch_event_with_display"
                     android:defaultValue="false" />
+                <CheckBoxPreference
+                    android:key="checkbox_screen_native_touchpad"
+                    android:title="@string/title_screen_native_touchpad"
+                    android:summary="@string/summary_screen_native_touchpad"
+                    android:defaultValue="false" />
+                <CheckBoxPreference
+                    android:key="checkbox_screen_native_touchpad_full_control"
+                    android:dependency="checkbox_screen_native_touchpad"
+                    android:title="@string/title_screen_native_touchpad_full_control"
+                    android:summary="@string/summary_screen_native_touchpad_full_control"
+                    android:defaultValue="false" />
             </PreferenceCategory>
             <PreferenceCategory
                 android:key="category_settings_input_mouse"

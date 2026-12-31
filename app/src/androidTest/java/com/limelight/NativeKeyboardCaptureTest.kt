@@ -64,6 +64,67 @@ class NativeKeyboardCaptureTest {
     }
 
     @Test
+    fun retainedConnectionAppliesScreenNativeTouchpadPolicyOnResume() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        val original = snapshotMousePreferences(prefs)
+        try {
+            KeyboardTestScenario.launch().use { scenario ->
+                lateinit var connection: NvConnection
+                scenario.onActivity { game ->
+                    val session = Game::class.java.getDeclaredField("streamSession").apply {
+                        isAccessible = true
+                    }.get(game) as StreamSessionCoordinator
+                    assertTrue(session.markConnectionAttempted())
+                    assertTrue(session.markConnectionEstablished())
+                    connection = requireNotNull(game.conn)
+                    game.setTouchMode(true)
+                    game.setInputGrabState(true)
+                }
+                for (enabled in listOf(true, false)) {
+                    scenario.moveToState(Lifecycle.State.STARTED)
+                    prefs.edit()
+                        .putBoolean(
+                            PreferenceConfiguration.SCREEN_NATIVE_TOUCHPAD_PREF_STRING,
+                            enabled
+                        )
+                        .putBoolean(
+                            PreferenceConfiguration.SCREEN_NATIVE_TOUCHPAD_FULL_CONTROL_PREF_STRING,
+                            enabled
+                        )
+                        .putBoolean(
+                            PreferenceConfiguration.ENABLE_KEYBOARD_TOGGLE_IN_NATIVE_TOUCH,
+                            true
+                        )
+                        .putInt(
+                            PreferenceConfiguration.NATIVE_TOUCH_FINGERS_TO_TOGGLE_KEYBOARD_PREF_STRING,
+                            if (enabled) 4 else 3
+                        )
+                        .putBoolean(
+                            PreferenceConfiguration.THREE_FINGER_PAN_ZOOM_PREF_STRING,
+                            enabled
+                        )
+                        .apply()
+                    scenario.moveToState(Lifecycle.State.RESUMED)
+                    scenario.onActivity { game ->
+                        assertTrue(game.connected)
+                        assertSame(connection, game.conn)
+                        assertEquals(enabled, game.prefConfig.screenNativeTouchpad)
+                        assertEquals(enabled, game.prefConfig.screenNativeTouchpadFullControl)
+                        assertEquals(
+                            if (enabled) 4 else 3,
+                            game.prefConfig.nativeTouchFingersToToggleKeyboard
+                        )
+                        assertEquals(enabled, game.prefConfig.enableThreeFingerPanZoom)
+                    }
+                }
+            }
+        } finally {
+            restoreMousePreferences(prefs, original)
+        }
+    }
+
+    @Test
     fun switchingDesktopMouseModeReconfiguresCaptureWithoutChangingPreset() {
         KeyboardTestScenario.launch().use { scenario ->
             scenario.onActivity { game ->
@@ -237,6 +298,7 @@ class NativeKeyboardCaptureTest {
             when (val value = original[key]) {
                 null -> editor.remove(key)
                 is Boolean -> editor.putBoolean(key, value)
+                is Int -> editor.putInt(key, value)
                 is String -> editor.putString(key, value)
             }
         }
@@ -251,6 +313,13 @@ class NativeKeyboardCaptureTest {
             PreferenceConfiguration.ENABLE_NATIVE_MOUSE_POINTER_PREF_STRING,
             PreferenceConfiguration.SCREEN_DS5_TOUCHPAD_PREF_STRING,
             PreferenceConfiguration.NATIVE_MOUSE_MODE_PRESET_PREF_STRING,
+            PreferenceConfiguration.SCREEN_NATIVE_TOUCHPAD_PREF_STRING,
+            PreferenceConfiguration.SCREEN_NATIVE_TOUCHPAD_FULL_CONTROL_PREF_STRING,
+            PreferenceConfiguration.THREE_FINGER_PAN_ZOOM_PREF_STRING,
+            PreferenceConfiguration.ENABLE_KEYBOARD_TOGGLE_IN_NATIVE_TOUCH,
+            PreferenceConfiguration.NATIVE_TOUCH_FINGERS_TO_TOGGLE_KEYBOARD_PREF_STRING,
+            "pref_enable_local_cursor_rendering",
+            "checkbox_auto_mouse_mode",
         )
     }
 }

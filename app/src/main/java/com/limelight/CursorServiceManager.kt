@@ -291,7 +291,7 @@ class CursorServiceManager(
         return CursorModePolicy.shouldUseLocalMode(
             nativePointerSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N,
             nativePointerEnabled = prefConfig.usesSystemMousePointer,
-            touchpadEnabled = prefConfig.touchscreenTrackpad,
+            touchpadEnabled = prefConfig.touchscreenTrackpad && !prefConfig.screenNativeTouchpad,
             localCursorEnabled = prefConfig.enableLocalCursorRendering,
             hasCursorOverlay = cursorOverlay != null,
             externalDisplayActive = externalDisplayActive
@@ -302,7 +302,7 @@ class CursorServiceManager(
         return CursorModePolicy.shouldRenderTouchpadOverlay(
             localModeActive = localModeActive,
             nativePointerSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N,
-            touchpadEnabled = prefConfig.touchscreenTrackpad,
+            touchpadEnabled = prefConfig.touchscreenTrackpad && !prefConfig.screenNativeTouchpad,
             localCursorEnabled = prefConfig.enableLocalCursorRendering,
             nativePointerEnabled = prefConfig.usesSystemMousePointer
         )

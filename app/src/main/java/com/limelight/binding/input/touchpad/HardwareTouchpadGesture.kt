@@ -15,6 +15,9 @@ internal class HardwareTouchpadGesture(private val sendRightButton: (Boolean) ->
     private var multiFinger = false
     var rightDown = false
         private set
+    // Rejected hardware sequences are remembered per device until their sequence ends.
+    // Value: whether contacts of that rejected sequence are still down.
+    private val blockedDevices = HashMap<Int, Boolean>()
 
     fun ownsDevice(deviceId: Int): Boolean = owner == deviceId
 
@@ -32,6 +35,13 @@ internal class HardwareTouchpadGesture(private val sendRightButton: (Boolean) ->
         sendRightButton(down)
     }
 
+    internal fun allowScreenStart(sendCancel: () -> Boolean): Boolean {
+        if (owner == null) return true
+        if (!cancelPending) return false
+        cancel(sendCancel)
+        return owner == null
+    }
+
     fun cancel(sendCancel: () -> Boolean) {
         if (owner == null) return
         val onlyMouseButton = rightDown && !contactsDown && !nativeLeftMayBeDown
@@ -47,18 +57,75 @@ internal class HardwareTouchpadGesture(private val sendRightButton: (Boolean) ->
         }
     }
 
+    internal fun forgetBlockedDevice(deviceId: Int) {
+        blockedDevices.remove(deviceId)
+    }
+
+    private fun rejectStart(deviceId: Int, action: Int, buttonsHeld: Boolean) {
+        when (action) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN,
+            MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_MOVE ->
+                blockedDevices[deviceId] = true
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_BUTTON_RELEASE ->
+                if (buttonsHeld) blockedDevices[deviceId] = false
+                else blockedDevices.remove(deviceId)
+            MotionEvent.ACTION_BUTTON_PRESS -> blockedDevices[deviceId] = false
+            else -> Unit
+        }
+    }
+
+    private fun endBlocked(deviceId: Int, action: Int, buttonsHeld: Boolean) {
+        if (!blockedDevices.containsKey(deviceId)) return
+        when (action) {
+            MotionEvent.ACTION_DOWN -> blockedDevices[deviceId] = true
+            MotionEvent.ACTION_CANCEL -> blockedDevices.remove(deviceId)
+            MotionEvent.ACTION_UP ->
+                if (buttonsHeld) blockedDevices[deviceId] = false
+                else blockedDevices.remove(deviceId)
+            MotionEvent.ACTION_BUTTON_RELEASE ->
+                if (blockedDevices[deviceId] != true && !buttonsHeld) {
+                    blockedDevices.remove(deviceId)
+                }
+        }
+    }
+
     fun dispatch(
         deviceId: Int, action: Int, systemPointer: Boolean, captureActive: Boolean,
         buttonState: Int, pointerCount: Int, isRightCorner: () -> Boolean,
         sendContacts: (primaryDown: Boolean) -> Boolean, sendScroll: () -> Unit,
-        sendCancel: () -> Boolean
+        sendCancel: () -> Boolean,
+        allowHardwareStart: () -> Boolean = { true }
     ) {
+        val buttonsHeld =
+            buttonState and (MotionEvent.BUTTON_PRIMARY or MotionEvent.BUTTON_SECONDARY) != 0
         val captureLost = !systemPointer && !captureActive
         if (cancelPending || captureLost) {
             cancel(sendCancel)
-            if (cancelPending || captureLost) return
+            if (cancelPending || captureLost) {
+                endBlocked(deviceId, action, buttonsHeld)
+                return
+            }
         }
-        val allowContactContinuation = !systemPointer
+        val allowContactContinuation = !systemPointer && captureActive
+
+        if (action == MotionEvent.ACTION_SCROLL) {
+            if (!ownsContacts(deviceId)) sendScroll()
+            return
+        }
+        if (action == MotionEvent.ACTION_CANCEL) {
+            blockedDevices.remove(deviceId)
+            if (owner == deviceId) cancel(sendCancel)
+            return
+        }
+        if (blockedDevices.containsKey(deviceId)) {
+            if (action == MotionEvent.ACTION_DOWN && !buttonsHeld) {
+                blockedDevices.remove(deviceId)
+            } else {
+                endBlocked(deviceId, action, buttonsHeld)
+                return
+            }
+        }
+
         var buttonOnly = false
         val contactsAfter = when (action) {
             MotionEvent.ACTION_DOWN -> {
@@ -80,15 +147,11 @@ internal class HardwareTouchpadGesture(private val sendRightButton: (Boolean) ->
                 buttonOnly = true
                 contactsDown
             }
-            MotionEvent.ACTION_CANCEL -> {
-                if (owner == deviceId) cancel(sendCancel)
-                return
-            }
-            MotionEvent.ACTION_SCROLL -> {
-                if (!ownsContacts(deviceId)) sendScroll()
-                return
-            }
             else -> return
+        }
+        if (owner == null && !allowHardwareStart()) {
+            rejectStart(deviceId, action, buttonsHeld)
+            return
         }
         // Keep the original button assignment when dragging across the corner.
         val secondary = buttonState and MotionEvent.BUTTON_SECONDARY != 0

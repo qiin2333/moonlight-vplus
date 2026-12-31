@@ -300,7 +300,7 @@
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">多指键盘快捷手势</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">同时用多根手指轻触串流画面，显示或隐藏 Android 屏幕键盘。直接触控和触控板模式均可使用。</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">键盘手势手指数</string>
-    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">直接触控模式下同时轻触的最少手指数；兼容触控和触控板模式固定为三指或更多。</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">直接触控模式下同时轻触的最少手指数；屏幕原生触控板模式按此精确数量判断，其他触控板模式固定为三指或更多。</string>
 
     <string name="title_checkbox_multi_controller">将手柄识别为独立玩家</string>
     <string name="summary_checkbox_multi_controller">让主机分别识别每个已连接手柄；关闭后会将它们合并为一个手柄。</string>
@@ -734,6 +734,10 @@
     <string name="mouse_axis_correction_270">旋转 270 度</string>
     <string name="title_optimize_hardware_touchpad">适配平板触摸板</string>
     <string name="summary_optimize_hardware_touchpad">为受支持的平板键盘触摸板使用专用事件处理，Root 与非 Root 版本均可用。</string>
+    <string name="title_screen_native_touchpad">屏幕原生精密触控板</string>
+    <string name="summary_screen_native_touchpad">将手机触屏多指输入直接作为 Windows 原生精密触控板帧发送（支持系统原生滚动、缩放与多指手势）。</string>
+    <string name="title_screen_native_touchpad_full_control">完全触控能力</string>
+    <string name="summary_screen_native_touchpad_full_control">开启后，多指手势全部交给主机。关闭后，保留本机键盘快捷手势；若启用三指平移缩放，三指操作仅在本机生效，不发送给主机。</string>
     <string name="summary_optimize_hardware_touchpad_system_pointer">当前使用系统鼠标指针。要使用原生多指手势，请关闭「适合远程桌面的鼠标模式」。</string>
     <string name="title_hardware_touchpad_axis_correction">修正触摸板滑动方向</string>
     <string name="summary_hardware_touchpad_axis_correction">向右滑时光标向下、向上滑时光标向右时开启。</string>

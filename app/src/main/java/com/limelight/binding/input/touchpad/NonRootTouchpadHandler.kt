@@ -204,14 +204,9 @@ internal class NonRootTouchpadHandler(
 
     private fun sendContacts(conn: NvConnection, contacts: List<Contact>, buttonState: Byte): Boolean {
         if (!touchpadFrameUnsupported) {
-            val frameResult = conn.sendTouchpadFrameEvent(
-                contacts.size.toByte(),
-                ByteArray(contacts.size) { index -> contacts[index].eventType },
-                IntArray(contacts.size) { index -> contacts[index].pointerId },
-                FloatArray(contacts.size) { index -> contacts[index].x },
-                FloatArray(contacts.size) { index -> contacts[index].y },
-                FloatArray(contacts.size) { index -> contacts[index].pressure },
-                MoonBridge.LI_ROT_UNKNOWN,
+            val frameResult = TouchpadFrameSender.sendFrame(
+                conn,
+                contacts,
                 deviceWidthMm,
                 deviceHeightMm,
                 buttonState
@@ -247,14 +242,6 @@ internal class NonRootTouchpadHandler(
         }
         return handled
     }
-
-    private data class Contact(
-        val eventType: Byte,
-        val pointerId: Int,
-        val x: Float,
-        val y: Float,
-        val pressure: Float
-    )
 
     private data class DeviceInfo(
         val xRange: InputDevice.MotionRange,

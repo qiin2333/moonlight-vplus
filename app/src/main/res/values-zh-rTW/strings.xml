@@ -724,7 +724,7 @@
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">多指鍵盤快捷手勢</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">同時用多根手指輕觸串流畫面，顯示或隱藏 Android 螢幕鍵盤。直接觸控和觸控板模式皆可使用。</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">鍵盤手勢手指數</string>
-    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">分區直接觸控模式下同時輕觸的最少手指數；相容觸控和觸控板模式固定為三指或更多。</string>
+    <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">分區直接觸控模式下同時輕觸的最少手指數；螢幕原生觸控板模式依此精確數量判斷，其他觸控板模式固定為三指或更多。</string>
     <string name="title_checkbox_enable_esc_menu">雙擊按鍵開啟串流選單</string>
     <string name="summary_checkbox_enable_esc_menu">雙擊所選按鍵開啟串流返回選單；單擊仍會傳送到主機。</string>
     <string name="title_list_esc_menu_key">串流選單快捷鍵</string>
@@ -979,6 +979,10 @@
     <string name="summary_fix_mouse_wheel">部分裝置會把本機滑鼠滾輪轉成觸控捲動事件；遇到此問題時啟用。</string>
     <string name="title_optimize_hardware_touchpad">平板觸控板支援</string>
     <string name="summary_optimize_hardware_touchpad">為支援的平板鍵盤觸控板使用專用事件處理，Root 與非 Root 版本皆可使用。</string>
+    <string name="title_screen_native_touchpad">螢幕原生精密觸控板</string>
+    <string name="summary_screen_native_touchpad">將手機觸控螢幕多指輸入直接作為 Windows 原生精密觸控板影格傳送（支援系統原生捲動、縮放與多指手勢）。</string>
+    <string name="title_screen_native_touchpad_full_control">完全觸控能力</string>
+    <string name="summary_screen_native_touchpad_full_control">開啟後，多指手勢全部交給主機。關閉後，保留本機鍵盤快捷手勢；若啟用三指平移縮放，三指操作僅在本機生效，不傳送給主機。</string>
     <string name="summary_optimize_hardware_touchpad_system_pointer">目前使用系統滑鼠指標。要使用原生多指手勢，請關閉「遠端桌面滑鼠模式」。</string>
     <string name="title_hardware_touchpad_axis_correction">修正觸控板滑動方向</string>
     <string name="summary_hardware_touchpad_axis_correction">向右滑時指標向下、向上滑時指標向右時開啟。</string>
