@@ -92,6 +92,7 @@ internal object AboutDialogTags {
     const val SITE = "about_site"
     const val CLOSE = "about_close"
     const val OPEN_SOURCE = "about_open_source"
+    const val PARTNERSHIP = "about_partnership"
     const val ECOSYSTEM_CLOSE = "about_ecosystem_close"
 
     fun ecosystemItem(index: Int) = "about_ecosystem_item_$index"
@@ -345,12 +346,13 @@ internal fun AboutDialogContent(
     onGithub: () -> Unit,
     onQq: () -> Unit,
     onSite: () -> Unit,
+    onPartnership: () -> Unit,
     onClose: () -> Unit,
     initialFocusIndex: Int = 0,
     focusRequestGeneration: Int = 0,
     onFocusChanged: (Int) -> Unit = {}
 ) {
-    val focusRequesters = remember { List(8) { FocusRequester() } }
+    val focusRequesters = remember { List(9) { FocusRequester() } }
     val targetIndex = initialFocusIndex.takeIf { it in focusRequesters.indices } ?: 6
 
     LaunchedEffect(targetIndex, focusRequestGeneration) {
@@ -369,6 +371,7 @@ internal fun AboutDialogContent(
                 4 -> AboutDialogTags.QQ
                 5 -> AboutDialogTags.SITE
                 7 -> AboutDialogTags.OPEN_SOURCE
+                8 -> AboutDialogTags.PARTNERSHIP
                 else -> AboutDialogTags.CLOSE
             },
             onFocused = { onFocusChanged(index) },
@@ -398,7 +401,9 @@ internal fun AboutDialogContent(
                         handbookFocus = focusModifier(0, 6, 2, 0, 1),
                         ecosystemFocus = focusModifier(1, 6, 2, 0, 7),
                         openSourceFocus = focusModifier(7, 6, 2, 1, 7),
-                        bilibiliFocus = focusModifier(2, 7, 3, 2, 2)
+                        bilibiliFocus = focusModifier(2, 7, 8, 2, 2),
+                        onPartnership = onPartnership,
+                        partnershipFocus = focusModifier(8, 2, 3, 8, 8)
                     )
                 } else {
                     Column(
@@ -483,7 +488,12 @@ internal fun AboutDialogContent(
 
                         BilibiliCard(
                             onClick = onBilibili,
-                            focusModifier = focusModifier(2, 7, 3, 2, 2)
+                            focusModifier = focusModifier(2, 7, 8, 2, 2)
+                        )
+                        AccentTextButton(
+                            stringResource(R.string.partnership_title), onPartnership,
+                            modifier = Modifier.fillMaxWidth(),
+                            focusModifier = focusModifier(8, 2, 3, 8, 8)
                         )
                     }
                 }
@@ -523,19 +533,19 @@ internal fun AboutDialogContent(
                     stringResource(R.string.about_dialog_github),
                     onGithub,
                     modifier = Modifier.weight(1f),
-                    focusModifier = focusModifier(3, 2, 3, 3, 4)
+                    focusModifier = focusModifier(3, 8, 3, 3, 4)
                 )
                 AccentTextButton(
                     stringResource(R.string.about_dialog_qq),
                     onQq,
                     modifier = Modifier.weight(1f),
-                    focusModifier = focusModifier(4, 2, 4, 3, 5)
+                    focusModifier = focusModifier(4, 8, 4, 3, 5)
                 )
                 AccentTextButton(
                     stringResource(R.string.about_dialog_official_site),
                     onSite,
                     modifier = Modifier.weight(1f),
-                    focusModifier = focusModifier(5, 2, 5, 4, 5)
+                    focusModifier = focusModifier(5, 8, 5, 4, 5)
                 )
             }
         }
@@ -554,7 +564,9 @@ private fun LandscapeAboutContent(
     handbookFocus: Modifier,
     ecosystemFocus: Modifier,
     openSourceFocus: Modifier,
-    bilibiliFocus: Modifier
+    bilibiliFocus: Modifier,
+    onPartnership: () -> Unit,
+    partnershipFocus: Modifier
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -649,6 +661,11 @@ private fun LandscapeAboutContent(
             BilibiliCard(
                 onClick = onBilibili,
                 focusModifier = bilibiliFocus
+            )
+            AccentTextButton(
+                stringResource(R.string.partnership_title), onPartnership,
+                modifier = Modifier.fillMaxWidth(),
+                focusModifier = partnershipFocus
             )
         }
     }

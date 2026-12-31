@@ -24,7 +24,8 @@
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="56dp"
+            android:layout_height="wrap_content"
+            android:minHeight="56dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -35,8 +36,8 @@
                 android:background="@drawable/add_pc_icon_button_bg"
                 android:contentDescription="@string/addpc_back"
                 android:nextFocusDown="@id/hostTextView"
-                android:nextFocusForward="@id/hostTextView"
-                android:nextFocusRight="@id/hostTextView"
+                android:nextFocusForward="@id/partnershipButton"
+                android:nextFocusRight="@id/partnershipButton"
                 android:padding="10dp"
                 android:src="@drawable/ic_arrow_back_24"
                 android:tint="@color/add_pc_text_primary" />
@@ -45,6 +46,21 @@
                 android:layout_width="0dp"
                 android:layout_height="1dp"
                 android:layout_weight="1" />
+
+            <Button
+                android:id="@+id/partnershipButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:background="@drawable/add_pc_icon_button_bg"
+                android:nextFocusLeft="@id/backButton"
+                android:nextFocusDown="@id/hostTextView"
+                android:nextFocusForward="@id/hostTextView"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="@string/partnership_title"
+                android:textColor="?attr/appAccent"
+                android:textAllCaps="false" />
         </LinearLayout>
 
         <LinearLayout

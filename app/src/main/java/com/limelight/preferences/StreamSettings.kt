@@ -3708,6 +3708,11 @@ class StreamSettings : ThemedAppCompatActivity() {
                         true
                     }
 
+            findPreference<Preference>("partnership")?.setOnPreferenceClickListener {
+                PartnershipDialog.show(requireActivity())
+                true
+            }
+
             findPreference<Preference>("open_source_notices")!!.onPreferenceClickListener =
                     Preference.OnPreferenceClickListener {
                         OpenSourceNoticesActivity.open(requireActivity())

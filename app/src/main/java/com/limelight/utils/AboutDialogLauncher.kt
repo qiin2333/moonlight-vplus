@@ -23,6 +23,7 @@ import com.limelight.ui.AboutDialogContent
 import com.limelight.ui.EcosystemDialogContent
 import com.limelight.ui.EcosystemProject
 import com.limelight.preferences.OpenSourceNoticesActivity
+import com.limelight.preferences.PartnershipDialog
 import java.lang.ref.WeakReference
 import java.util.Locale
 
@@ -96,6 +97,7 @@ object AboutDialogLauncher {
                     HandbookLauncher.openIndex(context)
                 },
                 onEcosystem = { showEcosystemDialog(context) },
+                onPartnership = { PartnershipDialog.show(context) },
                 onOpenSource = {
                     d.dismiss()
                     OpenSourceNoticesActivity.open(context)

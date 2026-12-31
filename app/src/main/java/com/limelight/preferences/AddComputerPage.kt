@@ -1,11 +1,13 @@
 package com.limelight.preferences
 
 import android.content.res.Configuration
+import android.view.KeyEvent
 import android.view.View
 import android.view.Window
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import com.limelight.R
 
 internal fun bindAddComputerPage(window: Window, page: View) {
     val light = page.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK !=
@@ -23,5 +25,13 @@ internal fun bindAddComputerPage(window: Window, page: View) {
             WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
         view.setPadding(horizontal + safe.left, maxOf(top, safe.top), horizontal + safe.right, bottom + safe.bottom)
         insets
+    }
+    page.findViewById<View>(R.id.partnershipButton).apply {
+        setOnClickListener { PartnershipDialog.show(it.context) }
+        setOnKeyListener { view, key, event ->
+            if (key != KeyEvent.KEYCODE_BUTTON_A) return@setOnKeyListener false
+            if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) view.performClick()
+            true
+        }
     }
 }

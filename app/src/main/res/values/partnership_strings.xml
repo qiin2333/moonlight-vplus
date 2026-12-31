@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="partnership_title">Partnerships</string>
+    <string name="partnership_summary">Partners for stream relays and network acceleration</string>
+    <string name="partnership_message">Foundation Sunshine currently supports direct P2P connections only. Public nodes help devices find each other but do not relay streams.\n\nWe’d like to work with partners to bring the routing and relay technology used in game acceleration services to remote streaming. Our goal is to help users connect when a direct connection fails and reduce latency across networks.\n\nIf you work in this field or have ideas for supporting the project, we’d love to hear from you.\n\nContact email: %1$s</string>
+    <string name="partnership_copy">Copy email</string>
+    <string name="partnership_copy_error">Could not copy the address. Please note the email above.</string>
+</resources>
