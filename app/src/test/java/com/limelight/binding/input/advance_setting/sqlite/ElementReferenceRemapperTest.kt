@@ -38,4 +38,44 @@ class ElementReferenceRemapperTest {
         assertEquals(value, ElementReferenceRemapper.wheel(value) { null })
         assertEquals("", ElementReferenceRemapper.wheel("") { error("No group ID should be resolved") })
     }
+
+    @Test
+    fun wheelRemapsCombinedGroupReferencesAfterLegacyAndSlashAttachments() {
+        val replacements = mapOf(200L to 2000L, 300L to 3000L)
+        assertEquals(
+            "@hold:L|k51+gb2000|Name+gb300,@toggle:L/k51+gb2000+gb3000",
+            ElementReferenceRemapper.wheel(
+                "@hold:L|k51+gb200|Name+gb300,@toggle:L/k51+gb200+gb300",
+                replacements::get
+            )
+        )
+    }
+
+    @Test
+    fun wheelRemapsMultipleCombinedGroupReferencesAndPreservesWhitespace() {
+        val replacements = mapOf(200L to 2000L, 300L to 3000L)
+        assertEquals(
+            "gb2000+gb3000,gb2000 +gb3000 ,k51+ gb2000 ",
+            ElementReferenceRemapper.wheel(
+                "gb200+gb300,gb200 +gb300 ,k51+ gb200 ",
+                replacements::get
+            )
+        )
+        assertEquals(
+            "gb2000+gb3000+gb2000",
+            ElementReferenceRemapper.wheel("gb200+gb300+gb200", replacements::get)
+        )
+    }
+
+    @Test
+    fun wheelLeavesGroupLikeTextInsideDisplayNamesUnchanged() {
+        val replacements = mapOf(200L to 2000L, 300L to 3000L)
+        assertEquals(
+            "gb2000|Name+gb300,k51|gb200+Name+gb300,@hold:L|k51+gb2000|名+gb300",
+            ElementReferenceRemapper.wheel(
+                "gb200|Name+gb300,k51|gb200+Name+gb300,@hold:L|k51+gb200|名+gb300",
+                replacements::get
+            )
+        )
+    }
 }
