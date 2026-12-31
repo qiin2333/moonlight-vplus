@@ -55,6 +55,31 @@ class AppActionSheetGamepadInputTest {
     }
 
     @Test
+    fun pairingWaitDoesNotDefaultToCancelAndBackDismissesIt() {
+        val prompt = compose.runOnUiThread {
+            android.app.AlertDialog.Builder(compose.activity)
+                .setMessage("Waiting for PIN")
+                .setNegativeButton(android.R.string.cancel, null)
+                .show().also {
+                    dialog = it
+                    recordDeliveredEvents(it)
+                    AppDialogStyler.focusWaitingMessage(it, it.findViewById(android.R.id.message))
+                }
+        }
+        awaitDialogWindowFocus()
+        injectGamepadKey(KeyEvent.KEYCODE_BUTTON_A)
+        compose.runOnUiThread {
+            assertTrue(prompt.isShowing)
+            assertEquals(android.R.id.message, prompt.currentFocus?.id)
+        }
+        injectGamepadKey(KeyEvent.KEYCODE_DPAD_DOWN)
+        compose.runOnUiThread { assertEquals(prompt.getButton(android.app.AlertDialog.BUTTON_NEGATIVE), prompt.currentFocus) }
+        injectGamepadKey(KeyEvent.KEYCODE_DPAD_UP)
+        injectGamepadKey(KeyEvent.KEYCODE_BUTTON_B)
+        compose.waitUntil(timeoutMillis = 5_000) { compose.runOnUiThread { !prompt.isShowing } }
+    }
+
+    @Test
     fun aHeldBeforeDialogOpensDoesNotConfirmOnRelease() {
         assertOpeningAPressDoesNotConfirm(repeatBeforeRelease = false)
     }

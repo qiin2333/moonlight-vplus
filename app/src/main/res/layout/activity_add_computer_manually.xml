@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/addPcPage"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -14,9 +15,10 @@
     tools:context=".preferences.AddComputerManually">
 
     <LinearLayout
+        android:id="@+id/addPcPageContent"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="center"
+        android:layout_gravity="top"
         android:gravity="center_horizontal"
         android:orientation="vertical">
 
@@ -99,6 +101,7 @@
                 android:textStyle="bold" />
 
             <TextView
+                android:id="@+id/addPcSubtitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -119,6 +122,7 @@
             android:padding="20dp">
 
             <TextView
+                android:id="@+id/addPcInputLabel"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="@string/addpc_address_label"
@@ -127,6 +131,7 @@
                 android:textStyle="bold" />
 
             <LinearLayout
+                android:id="@+id/addPcInputRow"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
@@ -160,6 +165,7 @@
                     android:textSize="15sp" />
 
                 <FrameLayout
+                    android:id="@+id/addPcPortSeparator"
                     android:layout_width="34dp"
                     android:layout_height="46dp"
                     android:layout_gravity="center_vertical">
@@ -202,9 +208,28 @@
                     android:textColor="@color/add_pc_text_primary"
                     android:textColorHint="@color/add_pc_text_hint"
                     android:textSize="15sp" />
+
+                <Button
+                    android:id="@+id/pasteInviteButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="46dp"
+                    android:layout_marginStart="6dp"
+                    android:background="@drawable/add_pc_input_bg"
+                    android:nextFocusLeft="@id/hostTextView"
+                    android:nextFocusUp="@id/backButton"
+                    android:nextFocusDown="@id/addPcButton"
+                    android:nextFocusForward="@id/addPcButton"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:text="@android:string/paste"
+                    android:textAllCaps="false"
+                    android:textColor="?attr/appAccent"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/addPcAddressAnnotations"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"

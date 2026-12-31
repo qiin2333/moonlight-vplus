@@ -94,6 +94,7 @@
     <string name="title_details"> 详情 </string>
     <string name="help"> 帮助 </string>
     <string name="delete_pc_msg"> 你确定要删除这台电脑？ </string>
+    <string name="delete_pc_failed">删除电脑失败，请重试。</string>
     <string name="stream_network_unstable">网络不稳</string>
     <string name="perf_overlay_decoder">解码器： %1$s</string>
     <string name="perf_overlay_incomingfps">网络接收帧数： %1$.2f FPS</string>

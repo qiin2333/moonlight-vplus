@@ -80,7 +80,8 @@ class NativeTouchpadArbiterTest {
             screenSequenceActive = { screenActive },
             cleanupScreenPending = { policy.handleNewNativeDown() }
         )
-        var gesture = HardwareTouchpadGesture()
+        val rightEvents = mutableListOf<Boolean>()
+        var gesture = HardwareTouchpadGesture { rightEvents.add(it) }
         val forwarded = mutableListOf<Int>()
         var scrolls = 0
         var hardwareCancels = 0
@@ -92,10 +93,16 @@ class NativeTouchpadArbiterTest {
             desktop: Boolean = true,
             captured: Boolean = false,
             accepted: Boolean = true,
-            buttonDown: Boolean = false
+            buttonDown: Boolean = false,
+            secondary: Boolean = false,
+            corner: Boolean = false,
+            fingers: Int = 1
         ) {
+            val buttons = (if (buttonDown) BUTTON_PRIMARY else 0) or
+                (if (secondary) BUTTON_SECONDARY else 0)
             gesture.dispatch(
-                deviceId, action, desktop, captured, buttonDown,
+                deviceId, action, desktop, captured, buttons, fingers,
+                isRightCorner = { corner },
                 sendContacts = {
                     forwarded.add(action)
                     accepted
@@ -107,6 +114,16 @@ class NativeTouchpadArbiterTest {
                 },
                 allowHardwareStart = { arbiter.allowHardwareStart() }
             )
+        }
+
+        fun removeDevice(deviceId: Int) {
+            gesture.forgetBlockedDevice(deviceId)
+            if (gesture.ownsDevice(deviceId)) {
+                gesture.cancel {
+                    hardwareCancels++
+                    hardwareCancelResult
+                }
+            }
         }
 
         fun screenDown(): Boolean {
@@ -146,9 +163,10 @@ class NativeTouchpadArbiterTest {
 
         fun reconnect() {
             policy.resetForNewConnection()
-            gesture = HardwareTouchpadGesture()
+            gesture = HardwareTouchpadGesture { rightEvents.add(it) }
             screenActive = false
             forwarded.clear()
+            rightEvents.clear()
             scrolls = 0
             hardwareCancels = 0
         }
@@ -505,6 +523,233 @@ class NativeTouchpadArbiterTest {
         harness.hardwareCancelResult = true
         harness.hardware(ACTION_BUTTON_PRESS, deviceId = 1, desktop = false, captured = true, buttonDown = true)
         assertEquals(listOf(ACTION_BUTTON_PRESS), harness.forwarded)
+    }
+
+    @Test
+    fun rejectedRightClickSendsNoRightButtonOrCancelAndKeepsTailBlockedAcrossUp() {
+        val harness = Harness()
+        assertTrue(harness.screenDown())
+
+        harness.hardware(ACTION_DOWN, deviceId = 1, secondary = true)
+        harness.hardware(ACTION_UP, deviceId = 1, secondary = true)
+        harness.hardware(ACTION_DOWN, deviceId = 2, corner = true)
+        harness.hardware(ACTION_UP, deviceId = 2, corner = true)
+        assertTrue(harness.forwarded.isEmpty())
+        assertTrue(harness.rightEvents.isEmpty())
+        assertEquals(0, harness.hardwareCancels)
+
+        harness.screenUp()
+        harness.hardware(ACTION_MOVE, deviceId = 1)
+        harness.hardware(ACTION_BUTTON_RELEASE, deviceId = 1)
+        assertTrue(harness.forwarded.isEmpty())
+        assertTrue(harness.rightEvents.isEmpty())
+        harness.hardware(ACTION_DOWN, deviceId = 1)
+        harness.hardware(ACTION_UP, deviceId = 1)
+        assertEquals(listOf(ACTION_DOWN, ACTION_UP), harness.forwarded)
+        assertTrue(harness.rightEvents.isEmpty())
+        assertEquals(0, harness.hardwareCancels)
+        assertTrue(harness.screenLegacyCalls.isEmpty())
+        assertTrue(harness.screenFrameCancelCalls.isEmpty())
+    }
+
+    @Test
+    fun normalRightClickAndHeldRightAcrossUpKeepHardwareOwnerUntilRelease() {
+        val harness = Harness()
+        harness.hardware(ACTION_DOWN, deviceId = 1, secondary = true)
+        harness.hardware(ACTION_MOVE, deviceId = 1, secondary = true)
+        harness.hardware(ACTION_UP, deviceId = 1, secondary = true)
+        assertEquals(listOf(true), harness.rightEvents)
+        assertFalse(harness.screenDown())
+
+        harness.hardware(ACTION_BUTTON_RELEASE, deviceId = 1)
+        assertEquals(listOf(true, false), harness.rightEvents)
+        assertTrue(harness.screenDown())
+        assertEquals(listOf(ACTION_DOWN, ACTION_MOVE), harness.forwarded)
+        // Ending the accepted right-click contact cancels the native touchpad contact without a tap.
+        assertEquals(1, harness.hardwareCancels)
+        assertTrue(harness.screenLegacyCalls.isEmpty())
+        assertTrue(harness.screenFrameCancelCalls.isEmpty())
+    }
+
+    @Test
+    fun removingOwningDeviceWithHeldPrimaryAllowsScreenTakeover() {
+        val harness = Harness()
+        harness.hardware(ACTION_DOWN, deviceId = 1, buttonDown = true)
+        harness.hardware(ACTION_UP, deviceId = 1, buttonDown = true)
+        assertTrue(harness.gesture.ownsDevice(1))
+        assertFalse(harness.screenDown())
+
+        harness.removeDevice(1)
+        assertEquals(1, harness.hardwareCancels)
+        assertTrue(harness.screenDown())
+        assertTrue(harness.screenActive)
+        assertTrue(harness.screenLegacyCalls.isEmpty())
+        assertTrue(harness.screenFrameCancelCalls.isEmpty())
+    }
+
+    @Test
+    fun removingBlockedDeviceForgetsOnlyThatDeviceWithoutCancelingScreen() {
+        val harness = Harness()
+        assertTrue(harness.screenDown())
+        harness.hardware(ACTION_DOWN, deviceId = 1, desktop = false, captured = true)
+        harness.hardware(ACTION_MOVE, deviceId = 1, desktop = false, captured = true)
+        assertTrue(harness.forwarded.isEmpty())
+
+        harness.removeDevice(1)
+        assertTrue(harness.screenActive)
+        assertEquals(0, harness.hardwareCancels)
+        assertTrue(harness.screenLegacyCalls.isEmpty())
+        assertTrue(harness.screenFrameCancelCalls.isEmpty())
+
+        harness.screenUp()
+        harness.hardware(ACTION_MOVE, deviceId = 1, desktop = false, captured = true)
+        harness.hardware(ACTION_UP, deviceId = 1, desktop = false, captured = true)
+        assertEquals(listOf(ACTION_MOVE, ACTION_UP), harness.forwarded)
+        assertEquals(0, harness.hardwareCancels)
+    }
+
+    @Test
+    fun rejectedHeldPrimaryRedownAcrossLastFingerUpStaysBlockedUntilReleaseAndUp() {
+        val harness = Harness()
+        assertTrue(harness.screenDown())
+        harness.hardware(ACTION_DOWN, deviceId = 1, buttonDown = true)
+        harness.hardware(ACTION_UP, deviceId = 1, buttonDown = true)
+        harness.screenUp()
+        harness.hardware(ACTION_DOWN, deviceId = 1, buttonDown = true)
+        harness.hardware(ACTION_MOVE, deviceId = 1, buttonDown = true)
+        harness.hardware(ACTION_BUTTON_RELEASE, deviceId = 1)
+        harness.hardware(ACTION_MOVE, deviceId = 1)
+        assertTrue(harness.forwarded.isEmpty())
+
+        harness.hardware(ACTION_UP, deviceId = 1)
+        harness.hardware(ACTION_DOWN, deviceId = 1)
+        harness.hardware(ACTION_UP, deviceId = 1)
+        assertEquals(listOf(ACTION_DOWN, ACTION_UP), harness.forwarded)
+        assertTrue(harness.rightEvents.isEmpty())
+        assertEquals(0, harness.hardwareCancels)
+        assertTrue(harness.screenLegacyCalls.isEmpty())
+        assertTrue(harness.screenFrameCancelCalls.isEmpty())
+    }
+
+    @Test
+    fun rejectedHeldSecondaryRedownAcrossLastFingerUpStaysBlockedUntilReleaseAndUp() {
+        val harness = Harness()
+        assertTrue(harness.screenDown())
+        harness.hardware(ACTION_DOWN, deviceId = 1, secondary = true)
+        harness.hardware(ACTION_UP, deviceId = 1, secondary = true)
+        harness.screenUp()
+        harness.hardware(ACTION_DOWN, deviceId = 1, secondary = true)
+        harness.hardware(ACTION_MOVE, deviceId = 1, secondary = true)
+        harness.hardware(ACTION_BUTTON_RELEASE, deviceId = 1)
+        harness.hardware(ACTION_MOVE, deviceId = 1)
+        assertTrue(harness.forwarded.isEmpty())
+        assertTrue(harness.rightEvents.isEmpty())
+
+        harness.hardware(ACTION_UP, deviceId = 1)
+        harness.hardware(ACTION_DOWN, deviceId = 1)
+        harness.hardware(ACTION_UP, deviceId = 1)
+        assertEquals(listOf(ACTION_DOWN, ACTION_UP), harness.forwarded)
+        assertTrue(harness.rightEvents.isEmpty())
+        assertEquals(0, harness.hardwareCancels)
+        assertTrue(harness.screenLegacyCalls.isEmpty())
+        assertTrue(harness.screenFrameCancelCalls.isEmpty())
+    }
+
+    @Test
+    fun rejectedRightCornerPrimaryRedownStaysBlockedWithoutRightButtonOrCancel() {
+        val harness = Harness()
+        assertTrue(harness.screenDown())
+        harness.hardware(ACTION_DOWN, deviceId = 1, buttonDown = true, corner = true)
+        harness.hardware(ACTION_UP, deviceId = 1, buttonDown = true, corner = true)
+        harness.screenUp()
+        harness.hardware(ACTION_DOWN, deviceId = 1, buttonDown = true, corner = true)
+        harness.hardware(ACTION_MOVE, deviceId = 1, buttonDown = true, corner = true)
+        harness.hardware(ACTION_BUTTON_RELEASE, deviceId = 1)
+        harness.hardware(ACTION_MOVE, deviceId = 1)
+        assertTrue(harness.forwarded.isEmpty())
+        assertTrue(harness.rightEvents.isEmpty())
+        assertEquals(0, harness.hardwareCancels)
+
+        harness.hardware(ACTION_UP, deviceId = 1)
+        harness.hardware(ACTION_DOWN, deviceId = 1)
+        harness.hardware(ACTION_UP, deviceId = 1)
+        assertEquals(listOf(ACTION_DOWN, ACTION_UP), harness.forwarded)
+        assertTrue(harness.rightEvents.isEmpty())
+        assertEquals(0, harness.hardwareCancels)
+        assertTrue(harness.screenLegacyCalls.isEmpty())
+        assertTrue(harness.screenFrameCancelCalls.isEmpty())
+    }
+
+    @Test
+    fun rejectedHeldButtonReleaseWithFingerDownStaysBlockedUntilUp() {
+        val harness = Harness()
+        assertTrue(harness.screenDown())
+        harness.hardware(ACTION_DOWN, deviceId = 1, buttonDown = true)
+        harness.screenUp()
+        harness.hardware(ACTION_BUTTON_RELEASE, deviceId = 1)
+        harness.hardware(ACTION_MOVE, deviceId = 1)
+        assertTrue(harness.forwarded.isEmpty())
+
+        harness.hardware(ACTION_UP, deviceId = 1)
+        harness.hardware(ACTION_DOWN, deviceId = 1)
+        harness.hardware(ACTION_UP, deviceId = 1)
+        assertEquals(listOf(ACTION_DOWN, ACTION_UP), harness.forwarded)
+        assertTrue(harness.rightEvents.isEmpty())
+        assertEquals(0, harness.hardwareCancels)
+        assertTrue(harness.screenLegacyCalls.isEmpty())
+        assertTrue(harness.screenFrameCancelCalls.isEmpty())
+    }
+
+    @Test
+    fun lostCaptureRedownKeepsBlockedContactsUntilUp() {
+        val harness = Harness()
+        assertTrue(harness.screenDown())
+        harness.hardware(ACTION_DOWN, deviceId = 1, desktop = false, captured = true, buttonDown = true)
+        harness.screenUp()
+        harness.hardware(ACTION_UP, deviceId = 1, desktop = false, captured = false, buttonDown = true)
+        harness.hardware(ACTION_DOWN, deviceId = 1, desktop = false, captured = false, buttonDown = true)
+        harness.hardware(ACTION_BUTTON_RELEASE, deviceId = 1, desktop = false, captured = true)
+        harness.hardware(ACTION_MOVE, deviceId = 1, desktop = false, captured = true)
+        assertTrue(harness.forwarded.isEmpty())
+        assertTrue(harness.rightEvents.isEmpty())
+
+        harness.hardware(ACTION_UP, deviceId = 1, desktop = false, captured = true)
+        harness.hardware(ACTION_DOWN, deviceId = 1, desktop = false, captured = true)
+        harness.hardware(ACTION_UP, deviceId = 1, desktop = false, captured = true)
+        assertEquals(listOf(ACTION_DOWN, ACTION_UP), harness.forwarded)
+        assertTrue(harness.rightEvents.isEmpty())
+        assertEquals(0, harness.hardwareCancels)
+        assertTrue(harness.screenLegacyCalls.isEmpty())
+        assertTrue(harness.screenFrameCancelCalls.isEmpty())
+    }
+
+    @Test
+    fun pendingOtherDeviceCancelRedownKeepsBlockedContactsUntilUp() {
+        val harness = Harness()
+        assertTrue(harness.screenDown())
+        harness.hardware(ACTION_DOWN, deviceId = 1, desktop = false, captured = true, buttonDown = true)
+        harness.screenUp()
+        harness.hardware(ACTION_UP, deviceId = 1, desktop = false, captured = true, buttonDown = true)
+
+        harness.hardware(ACTION_BUTTON_PRESS, deviceId = 2, buttonDown = true)
+        harness.hardwareCancelResult = false
+        harness.hardware(ACTION_BUTTON_RELEASE, deviceId = 2, accepted = false)
+        harness.forwarded.clear()
+        harness.hardware(ACTION_DOWN, deviceId = 1, desktop = false, captured = true, buttonDown = true)
+        harness.hardware(ACTION_BUTTON_RELEASE, deviceId = 1, desktop = false, captured = true)
+        assertTrue(harness.forwarded.isEmpty())
+        assertTrue(harness.rightEvents.isEmpty())
+
+        harness.hardwareCancelResult = true
+        harness.hardware(ACTION_MOVE, deviceId = 1, desktop = false, captured = true)
+        assertTrue(harness.forwarded.isEmpty())
+        harness.hardware(ACTION_UP, deviceId = 1, desktop = false, captured = true)
+        harness.hardware(ACTION_DOWN, deviceId = 1, desktop = false, captured = true)
+        harness.hardware(ACTION_UP, deviceId = 1, desktop = false, captured = true)
+        assertEquals(listOf(ACTION_DOWN, ACTION_UP), harness.forwarded)
+        assertTrue(harness.rightEvents.isEmpty())
+        assertTrue(harness.screenLegacyCalls.isEmpty())
+        assertTrue(harness.screenFrameCancelCalls.isEmpty())
     }
 
     companion object {

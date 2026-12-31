@@ -100,10 +100,7 @@ import com.limelight.utils.easytier.LanDirectConfig
 import com.limelight.utils.easytier.LanDirectActivityRoute
 import com.limelight.utils.easytier.LanDirectRuntime
 import com.limelight.utils.easytier.LanEnrollmentClient
-import com.limelight.utils.easytier.LanEnrollmentFlow
 import com.limelight.utils.easytier.LanEnrollmentNetwork
-import com.limelight.utils.easytier.LanEnrollmentStore
-import com.limelight.utils.easytier.LanEnrolledHostRoute
 import com.limelight.utils.ShortcutHelper
 import com.limelight.utils.SoftBackgroundColorExtractor
 import com.limelight.utils.SpinnerDialog
@@ -118,10 +115,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -253,11 +247,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
 
     // 主线程作用域，用于收集 ComputerManagerService 的 Flow。
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val lanEnrollment = LanEnrollmentFlow(this, uiScope) { inForeground }
-    private var lanEnrollmentCertificate: X509Certificate? = null
-    private var lanApprovalDismissed = false
-    private var lanApprovalText: String? = null
-    private var lanEnrollmentResult: Int? = null
+    private var refreshedLanCertificate: X509Certificate? = null
     private var pollingCollectJob: Job? = null
     private var sessionReachabilityJob: Job? = null
     private var nextSessionCheckMs = 0L
@@ -602,80 +592,29 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         val previous = poller
         poller = managerBinder?.getAppListPoller(details, sessionRoute, previous)
         if (resume || poller !== previous) poller?.let(::startAppListPolling)
-        if (poller != null) beginLanEnrollment(details, route)
+        if (poller != null) refreshLanEnrollment(details, route)
         return poller != null
     }
 
-    private fun beginLanEnrollment(details: ComputerDetails, route: HostRoute?) {
+    private fun refreshLanEnrollment(details: ComputerDetails, route: HostRoute?) {
         val certificate = details.serverCert ?: return
-        if (!inForeground || lanEnrollmentCertificate != null || !LanDirectRuntime.isFeatureEnabled() ||
-            details.pairState == PairingManager.PairState.NOT_PAIRED || intent.getBooleanExtra(STRICT_DIRECT_EXTRA, false)) return
-        lanEnrollmentCertificate = certificate
-        if (intent.getBooleanExtra(NEW_PAIR_EXTRA, false)) {
-            observeFreshLanEnrollment(details, certificate)
-            return
-        }
+        if (!inForeground || refreshedLanCertificate == certificate || !LanDirectRuntime.isFeatureEnabled() ||
+            details.pairState != PairingManager.PairState.PAIRED || intent.getBooleanExtra(NEW_PAIR_EXTRA, false) ||
+            intent.getBooleanExtra(STRICT_DIRECT_EXTRA, false)) return
+        refreshedLanCertificate = certificate
         val target = route?.let(details::forRoute) ?: details
-        var wasEnrolled: Boolean? = null
-        lanEnrollment.start(uuidString, certificate, onApproval = ::showLanApproval, onActivation = { message ->
-            if (managerBinder?.getComputerSnapshot(uuidString)?.serverCert == certificate &&
-                (message == R.string.lan_enrollment_expired ||
-                    (message == R.string.lan_pair_direct_ready && wasEnrolled == false))) {
-                showLanEnrollmentResult(message)
-            }
-        }) {
-            if (wasEnrolled == null) wasEnrolled = LanEnrolledHostRoute.hasEnrollment(applicationContext, target)
-            LanEnrollmentClient.enrollPairedHost(applicationContext, target,
-                PlatformBinding.getCryptoProvider(applicationContext))
-        }
-    }
-
-    private fun observeFreshLanEnrollment(details: ComputerDetails, certificate: X509Certificate) {
-        // PcView owns the PIN enrollment. Saved grants survive process-local revisions.
-        uiScope.launch {
-            val pending = launch {
-                lanEnrollment.approvalUpdates(uuidString, certificate).collect(::showLanApprovalMessage)
-            }
+        uiScope.launch(Dispatchers.IO) {
             try {
-                LanEnrollmentStore.activeRevisions.map { it[uuidString] }.distinctUntilChanged().first {
-                    withContext(Dispatchers.IO) {
-                        LanEnrolledHostRoute.hasEnrollment(applicationContext, details)
-                    }
-                }
-                if (managerBinder?.getComputerSnapshot(uuidString)?.serverCert == certificate) {
-                    showLanEnrollmentResult(R.string.lan_pair_direct_ready)
-                }
-            } finally {
-                pending.cancel()
+                LanEnrollmentClient.refreshPairedHost(applicationContext, target,
+                    PlatformBinding.getCryptoProvider(applicationContext))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                LimeLog.warning("Could not refresh saved remote settings")
+            } catch (_: LinkageError) {
+                LimeLog.warning("Remote settings unavailable on this device")
             }
         }
-    }
-
-    private fun showLanEnrollmentResult(message: Int) {
-        lanEnrollmentResult = message
-        lanApprovalDismissed = false
-        showLanApproval(null)
-    }
-
-    private fun showLanApproval(code: String?) {
-        showLanApprovalMessage(code?.let { getString(R.string.lan_enrollment_approval, it) })
-    }
-
-    private fun showLanApprovalMessage(message: String?) {
-        lanApprovalText = message
-        renderLanEnrollmentNotice()
-    }
-
-    private fun renderLanEnrollmentNotice() {
-        val banner = findViewById<View>(R.id.lanApprovalNotice)
-        val message = lanApprovalText ?: lanEnrollmentResult?.let { getString(it) }
-        if (message == null || lanApprovalDismissed || !inForeground ||
-            lanEnrollmentCertificate != computer?.serverCert) {
-            banner.visibility = View.GONE
-            return
-        }
-        findViewById<TextView>(R.id.lanApprovalMessage).text = message
-        banner.visibility = View.VISIBLE
     }
 
     private fun handleComputerUpdate(details: ComputerDetails) {
@@ -821,13 +760,7 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
     }
 
     private fun useSession(session: ComputerDetails) {
-        val certificateChanged = computer?.serverCert != session.serverCert
         computer = session
-        if (certificateChanged) {
-            lanApprovalText = null
-            lanEnrollmentResult = null
-            renderLanEnrollmentNotice()
-        }
         appGridAdapter?.updateSessionComputer(session)
         scheduleDisplayCheck()
     }
@@ -935,10 +868,6 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
                 or View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
 
         setContentView(R.layout.activity_app_view)
-        findViewById<View>(R.id.lanApprovalDismiss).setOnClickListener {
-            lanApprovalDismissed = true
-            renderLanEnrollmentNotice()
-        }
 
         // Initialize background image views
         appBackgroundImageBlur = findViewById(R.id.appBackgroundImageBlur)
@@ -2071,7 +2000,6 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
 
         inForeground = true
         managerBinder?.setForegroundComputer(uuidString)
-        renderLanEnrollmentNotice()
         refreshScreenCombinationModeFromPreferences()
         startComputerUpdates()
         scheduleDisplayCheck()
@@ -2118,7 +2046,6 @@ class AppView : ThemedComponentActivity(), AdapterFragmentCallbacks {
         super.onPause()
 
         inForeground = false
-        lanEnrollment.dismissConfirmation()
         managerBinder?.clearForegroundComputer(uuidString)
         displayLookup.pause()
         stopComputerUpdates()

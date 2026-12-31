@@ -81,9 +81,10 @@ class NvHTTP(
     serverCert: X509Certificate?,
     private val cryptoProvider: LimelightCryptoProvider,
     private val timeoutConfig: TimeoutConfig = TimeoutConfig.DEFAULT,
-    private val socketFactory: SocketFactory? = null
+    private val socketFactory: SocketFactory? = null,
+    private val invitationOnly: Boolean = false
 ) {
-    private var uniqueId: String = "0123456789ABCDEF"
+    private val uniqueId = if (invitationOnly) uniqueId else "0123456789ABCDEF"
     val pairingManager: PairingManager
     private var clientName: String? = null
 
@@ -133,7 +134,14 @@ class NvHTTP(
         val endpoint: String,
         val minBytes: Long,
         val maxBytes: Long
-    )
+    ) {
+        internal fun followUpBytes(initial: Long, elapsedNanos: Long): Long {
+            if (elapsedNanos <= 0 || elapsedNanos >= 1_000_000_000L) return 0
+            val remaining = minOf(maxBytes, MAX_NETWORK_PROBE_BYTES) - initial
+            val target = initial * 1_000_000_000L / elapsedNanos
+            return minOf(target, remaining).takeIf { it >= minBytes } ?: 0
+        }
+    }
 
     data class NetworkProbeMeasurement(
         val bandwidthMbps: Double,
@@ -141,6 +149,8 @@ class NvHTTP(
         val responseJitterMs: Double,
         val receivedBytes: Long
     )
+
+    internal class HostCertificateChanged : CertificateException("Certificate mismatch")
 
     class NetworkProbeException(
         val reason: String,
@@ -279,7 +289,7 @@ class NvHTTP(
                 val pinnedCert = this@NvHTTP.serverCert
                 if (pinnedCert != null) {
                     if (certs.firstOrNull() != pinnedCert) {
-                        throw CertificateException("Certificate mismatch")
+                        throw HostCertificateChanged()
                     }
                     return
                 }
@@ -311,6 +321,8 @@ class NvHTTP(
             .readTimeout(timeoutConfig.readTimeoutMs.toLong(), TimeUnit.MILLISECONDS)
             .connectTimeout(timeoutConfig.connectTimeoutMs.toLong(), TimeUnit.MILLISECONDS)
             .proxy(Proxy.NO_PROXY)
+            .followRedirects(!invitationOnly)
+            .followSslRedirects(!invitationOnly)
             .build()
 
         httpClientShortConnectTimeout = httpClientLongConnectTimeout.newBuilder()
@@ -378,7 +390,7 @@ class NvHTTP(
             executeWith(client)
         } catch (e: SSLHandshakeException) {
             if (!shouldRetryTlsHandshake(e)) throw e
-            LimeLog.warning("${request.url} -> TLS handshake failed; rebuilding HTTP client and retrying once")
+            if (!invitationOnly) LimeLog.warning("${request.url} -> TLS handshake failed; rebuilding HTTP client and retrying once")
             executeWith(rebuildHttpClientsAfterTlsFailure(client))
         }
     }
@@ -551,7 +563,13 @@ class NvHTTP(
         }
     }
 
-    private fun getCompleteUrl(baseUrl: HttpUrl, path: String, query: String?, displayName: String? = null): HttpUrl {
+    private fun getCompleteUrl(
+        baseUrl: HttpUrl,
+        path: String,
+        query: String?,
+        displayName: String? = null,
+        requestUid: String = uniqueId
+    ): HttpUrl {
         return baseUrl.newBuilder()
             .addPathSegment(path)
             .query(query)
@@ -560,7 +578,7 @@ class NvHTTP(
                     addQueryParameter("display_name", it)
                 }
             }
-            .addQueryParameter("uniqueid", uniqueId)
+            .addQueryParameter("uniqueid", requestUid)
             .addQueryParameter("clientname", clientName)
             .addQueryParameter("uuid", UUID.randomUUID().toString())
             .build()
@@ -574,12 +592,12 @@ class NvHTTP(
         query: String? = null,
         displayName: String? = null,
         deadline: HttpRequestDeadline? = null,
-        trackPairing: Boolean = false
+        requestUid: String = uniqueId
     ): ResponseBody {
-        val completeUrl = getCompleteUrl(baseUrl, path, query, displayName)
+        val completeUrl = getCompleteUrl(baseUrl, path, query, displayName, requestUid)
         val request = Request.Builder().url(completeUrl).get().build()
         val pinnedRoute = serverCert != null && baseUrl.isHttps && (path == "serverinfo" || path == "applist")
-        val response = executeRequest(client, request, deadline, followRedirects = !pinnedRoute, trackPairing = trackPairing)
+        val response = executeRequest(client, request, deadline, followRedirects = !pinnedRoute, trackPairing = path == "pair")
         val body = response.body
 
         if (response.isSuccessful) {
@@ -603,19 +621,19 @@ class NvHTTP(
         query: String? = null,
         displayName: String? = null,
         deadline: HttpRequestDeadline? = null,
-        trackPairing: Boolean = false
+        requestUid: String = uniqueId
     ): String {
         try {
-            val respString = openHttpConnection(client, baseUrl, path, query, displayName, deadline, trackPairing).use { it.string() }
+            val respString = openHttpConnection(client, baseUrl, path, query, displayName, deadline, requestUid = requestUid).use { it.string() }
 
-            if (verbose && path != "serverinfo") {
-                LimeLog.info("${getCompleteUrl(baseUrl, path, query, displayName)} -> $respString")
+            if (verbose && !invitationOnly && path != "serverinfo") {
+                LimeLog.info("${getCompleteUrl(baseUrl, path, query, displayName, requestUid)} -> $respString")
             }
 
             return respString
         } catch (e: IOException) {
-            if (verbose && path != "serverinfo") {
-                LimeLog.warning("${getCompleteUrl(baseUrl, path, query, displayName)} -> ${e.message}")
+            if (verbose && !invitationOnly && path != "serverinfo") {
+                LimeLog.warning("${getCompleteUrl(baseUrl, path, query, displayName, requestUid)} -> ${e.message}")
                 e.printStackTrace()
             }
             throw e
@@ -757,20 +775,35 @@ class NvHTTP(
         }
     }
 
-    @Throws(HostHttpResponseException::class, IOException::class, InterruptedException::class)
-    internal fun executePairingCommand(additionalArguments: String, enableReadTimeout: Boolean): String {
-        return openHttpConnectionToString(
-            if (enableReadTimeout) httpClientLongConnectTimeout else httpClientLongConnectNoReadTimeout,
-            baseUrlHttp, "pair", "devicename=roth&updateState=1&$additionalArguments", trackPairing = true
-        )
+    // Sunshine keys pending PIN requests and later handshake steps by uniqueid.
+    // Keep the legacy identity for other hosts and for requests outside this attempt.
+    internal fun beginPairing(serverInfo: String): PairingAttempt {
+        val uid = if (!invitationOnly && getSunshineVersion(serverInfo).isNullOrBlank()) {
+            uniqueId
+        } else {
+            UUID.randomUUID().toString().replace("-", "").take(16)
+        }
+        return PairingAttempt(uid)
     }
 
-    @Throws(HostHttpResponseException::class, IOException::class, InterruptedException::class)
-    internal fun executePairingChallenge(): String {
-        return openHttpConnectionToString(
-            httpClientLongConnectTimeout, getHttpsUrl(true),
-            "pair", "devicename=roth&updateState=1&phrase=pairchallenge", trackPairing = true
-        )
+    internal inner class PairingAttempt(private val uid: String) {
+        fun command(additionalArguments: String, enableReadTimeout: Boolean): String {
+            return openHttpConnectionToString(
+                if (enableReadTimeout) httpClientLongConnectTimeout else httpClientLongConnectNoReadTimeout,
+                baseUrlHttp, "pair", "devicename=roth&updateState=1&$additionalArguments", requestUid = uid
+            )
+        }
+
+        fun challenge(): String {
+            return openHttpConnectionToString(
+                httpClientLongConnectTimeout, getHttpsUrl(true),
+                "pair", "devicename=roth&updateState=1&phrase=pairchallenge", requestUid = uid
+            )
+        }
+
+        fun unpair() {
+            openHttpConnectionToString(httpClientLongConnectTimeout, baseUrlHttp, "unpair", requestUid = uid)
+        }
     }
 
     /** Permanently cancels pairing on this attempt's HTTP client. */
@@ -1128,6 +1161,7 @@ class NvHTTP(
             val call = probeClient.newCall(Request.Builder().url(capabilityUrl).get().build())
             activeNetworkProbeCall.set(call)
             try {
+                if (Thread.currentThread().isInterrupted) throw InterruptedException()
                 call.execute().use {
                     val body = it.body.string()
                     if (!it.isSuccessful) {
@@ -1147,52 +1181,67 @@ class NvHTTP(
         if (caps.minBytes > MAX_NETWORK_PROBE_BYTES) {
             throw NetworkProbeException("invalid_capabilities")
         }
-        val sampleBytes = caps.maxBytes.coerceAtMost(MAX_NETWORK_PROBE_BYTES)
+        val limit = minOf(caps.maxBytes, MAX_NETWORK_PROBE_BYTES)
         val nonce = UUID.randomUUID().toString()
         val endpoint = caps.endpoint.trimStart('/')
-        val probeUrl = getHttpsUrl(true).newBuilder()
-            .addPathSegments(endpoint)
-            .addQueryParameter("bytes", sampleBytes.toString())
-            .addQueryParameter("nonce", nonce)
-            .build()
+        fun sample(sampleBytes: Long, offset: Long, total: Long): Double {
+            val probeUrl = getHttpsUrl(true).newBuilder()
+                .addPathSegments(endpoint)
+                .addQueryParameter("bytes", sampleBytes.toString())
+                .addQueryParameter("nonce", nonce)
+                .build()
 
-        val call = probeClient.newCall(Request.Builder().url(probeUrl).get().build())
-        var receivedBytes = 0L
-        var bodyDurationSeconds = 0.0
-        activeNetworkProbeCall.set(call)
-        try {
-            call.execute().use {
-                if (!it.isSuccessful) {
-                    throw parseNetworkProbeError(it.code, it.body.string())
-                }
-                if (it.header("X-Bandwidth-Probe-Version") != "1" ||
-                    it.header("X-Bandwidth-Probe-Nonce") != nonce
-                ) {
-                    throw NetworkProbeException("invalid_response")
-                }
+            val call = probeClient.newCall(Request.Builder().url(probeUrl).get().build())
+            var receivedBytes = 0L
+            val bodyDurationSeconds: Double
+            activeNetworkProbeCall.set(call)
+            try {
+                if (Thread.currentThread().isInterrupted) throw InterruptedException()
+                call.execute().use {
+                    if (!it.isSuccessful) {
+                        throw parseNetworkProbeError(it.code, it.body.string())
+                    }
+                    if (it.header("X-Bandwidth-Probe-Version") != "1" ||
+                        it.header("X-Bandwidth-Probe-Nonce") != nonce
+                    ) {
+                        throw NetworkProbeException("invalid_response")
+                    }
 
-                val probeStartedAt = System.nanoTime()
-                val buffer = ByteArray(DEFAULT_NETWORK_PROBE_BUFFER_BYTES)
-                val stream = it.body.byteStream()
-                while (true) {
-                    if (Thread.currentThread().isInterrupted) throw InterruptedException()
-                    val count = stream.read(buffer)
-                    if (count < 0) break
-                    receivedBytes += count
-                    progress?.invoke(receivedBytes, sampleBytes)
+                    val probeStartedAt = System.nanoTime()
+                    val buffer = ByteArray(DEFAULT_NETWORK_PROBE_BUFFER_BYTES)
+                    val stream = it.body.byteStream()
+                    while (true) {
+                        if (Thread.currentThread().isInterrupted) throw InterruptedException()
+                        val count = stream.read(buffer)
+                        if (count < 0) break
+                        receivedBytes += count
+                        progress?.invoke(offset + receivedBytes, total)
+                    }
+                    bodyDurationSeconds = (System.nanoTime() - probeStartedAt) / 1_000_000_000.0
                 }
-                bodyDurationSeconds = (System.nanoTime() - probeStartedAt) / 1_000_000_000.0
+            } finally {
+                activeNetworkProbeCall.compareAndSet(call, null)
             }
-        } finally {
-            activeNetworkProbeCall.compareAndSet(call, null)
+
+            if (receivedBytes != sampleBytes) {
+                throw NetworkProbeException("incomplete_response")
+            }
+            if (bodyDurationSeconds <= 0.0) {
+                throw NetworkProbeException("invalid_duration")
+            }
+            return bodyDurationSeconds
         }
 
-        if (receivedBytes != sampleBytes) {
-            throw NetworkProbeException("incomplete_response")
-        }
-        if (bodyDurationSeconds <= 0.0) {
-            throw NetworkProbeException("invalid_duration")
-        }
+        // Both requests share one Sunshine session. Include round-trip time when sizing the second.
+        val initial = (128L * 1024).coerceIn(caps.minBytes, limit)
+        val started = System.nanoTime()
+        val firstDuration = sample(initial, 0, limit)
+        val elapsed = System.nanoTime() - started
+        val followUp = caps.followUpBytes(initial, elapsed)
+        val receivedBytes = initial + followUp
+        val bodyDurationSeconds = firstDuration +
+            if (followUp > 0) sample(followUp, initial, receivedBytes) else 0.0
+        progress?.invoke(receivedBytes, receivedBytes)
 
         // Drop the first request because it includes connection establishment and TLS setup.
         val steadySamples = latencySamples.drop(1).ifEmpty { latencySamples }

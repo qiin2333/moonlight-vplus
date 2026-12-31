@@ -1,25 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pc_p2p_badge" translatable="false">P2P</string>
+    <string name="remote_invite_paste">Enter remote invitation link</string>
+    <string name="remote_invite_link">Invitation link</string>
+    <string name="remote_invite_empty">Clipboard has no invitation text.</string>
+    <string name="remote_invite_invalid">Invalid invitation. Copy the entire link from Sunshine.</string>
+    <string name="remote_invite_expired">Invitation expired. Check the time on both devices and request a new invitation.</string>
+    <string name="remote_invite_registering">Setting up remote access…</string>
+    <string name="remote_invite_clock">Check the date and time on both devices, then scan again.</string>
+    <string name="remote_invite_identity_changed">The host identity has changed. Check with the host owner before removing the saved host and pairing again.</string>
+    <string name="remote_invite_opening">Remote access is ready. Opening the app list…</string>
+    <string name="remote_invite_saved_retry">Remote access is saved. Check the network on both devices and retry without scanning again.</string>
+    <string name="remote_invite_retry">Pairing is saved. Retry remote access setup with this invitation?</string>
+    <string name="remote_invite_source">Use a trusted host</string>
+    <string name="remote_invite_select">Connect to remote PC</string>
+    <string name="remote_invite_pair_host">Pair with “%1$s” and set up remote access?</string>
+    <string name="remote_invite_connect_host">Connect to your paired PC “%1$s”?</string>
+    <string name="remote_invite_pin">Enter this PIN in the Sunshine control panel on the PC and confirm pairing.\n\n%1$s</string>
+    <string name="remote_invite_approve">Check code %1$s in the Sunshine control panel on the host and approve this device.</string>
+    <string name="remote_invite_unsupported">This build or device does not support remote invitations.</string>
+    <string name="remote_invite_failed">Remote pairing failed. Check the connection and request a new invitation.</string>
+    <string name="remote_invite_enrollment_failed">Paired, but remote access was not set up. Request a new invitation to retry.</string>
     <string name="lan_direct_connect_title">Connecting</string>
-    <string name="lan_direct_connect_message">Establishing a direct connection…</string>
+    <string name="lan_direct_connect_message">Establishing a remote connection…</string>
     <string name="lan_direct_connect_failed">Can’t reach this host right now</string>
-    <string name="lan_direct_busy">A direct connection is already in use. Close the current stream or app list, then try again.</string>
-    <string name="lan_direct_retry_probe">Retry direct connection check</string>
+    <string name="lan_direct_busy">A remote connection is already in use. Close the current stream or app list, then try again.</string>
+    <string name="lan_direct_retry_probe">Retry remote connection check</string>
     <string name="lan_direct_retry_action">Retry</string>
     <string name="lan_direct_retry_open_list">Retry opening the app list</string>
     <string name="lan_direct_retry_message">Check that both devices are connected and the host is awake. You can also try another network.</string>
-    <string name="lan_direct_probe_running">Checking the direct connection…</string>
-    <string name="lan_direct_probe_ready">Direct connection ready</string>
-    <string name="lan_direct_active_route">Remote direct connection</string>
-    <string name="lan_direct_status_ready">Remote direct streaming is enabled</string>
-    <string name="lan_direct_status_unavailable">Remote direct streaming is not set up. On the same local network, open this host in V+ to finish setup.</string>
-    <string name="lan_pair_direct_ready">Remote access is set up. When away, tap the host to try a direct connection.</string>
-    <string name="lan_pair_direct_pending">Paired. Remote direct streaming still needs approval in Sunshine.</string>
-    <string name="lan_pair_local_available">Paired. You can stream on this network. Remote direct streaming is not yet enabled.</string>
-    <string name="easytier_remote_streaming_tip">For supported hosts, pair on the same network and approve remote access once if prompted. When away, tap the host to try a direct connection. No manual setup or VPN is needed.</string>
-    <string name="lan_enrollment_approval_title">Allow remote direct access</string>
-    <string name="lan_enrollment_approval">Approve this device once in Sunshine. Compare code %1$s and stay on the same local network until setup is complete.</string>
-    <string name="lan_enrollment_expired">Approval timed out. On the same local network, reopen this host to request approval again.</string>
-    <string name="lan_enrollment_later">Later</string>
+    <string name="lan_direct_probe_running">Checking the remote connection…</string>
+    <string name="lan_direct_probe_ready">Remote connection ready</string>
+    <string name="lan_direct_active_route">Remote connection</string>
+    <string name="lan_direct_status_ready">Remote access is enabled</string>
+    <string name="easytier_remote_streaming_tip">Scan a Sunshine remote invitation or paste its link. Once approved, tap the host to connect remotely.</string>
+    <string name="lan_enrollment_approval_title">Allow remote access</string>
+    <string name="invite_page_subtitle">Paste the link shared by the host owner.</string>
 </resources>

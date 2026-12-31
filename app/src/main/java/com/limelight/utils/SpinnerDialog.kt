@@ -60,6 +60,11 @@ class SpinnerDialog private constructor(
                 ?: newProgress.findViewById<TextView>(android.R.id.message)
             messageView?.setTextColor(ContextCompat.getColor(activity, R.color.app_dialog_text_secondary))
 
+            if (cancelled != null) {
+                AppDialogStyler.installDismissKeys(newProgress, dismissOnBack = true)
+                if (showCancelButton) AppDialogStyler.focusWaitingMessage(newProgress, messageView)
+            }
+
             // 设置对话框透明度
             newProgress.window?.let { window ->
                 val layoutParams = window.attributes

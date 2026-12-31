@@ -39,7 +39,8 @@ internal fun shouldUpdateAbsoluteTouchPosition(
 class AbsoluteTouchContext(
     private val conn: NvConnection,
     private val actionIndex: Int,
-    private var targetView: View
+    private var targetView: View,
+    private val sendButton: (Byte, Boolean) -> Unit
 ) : TouchContext {
     private var lastTouchDownX = 0
     private var lastTouchDownY = 0
@@ -81,12 +82,12 @@ class AbsoluteTouchContext(
 
     private fun pressTouchButton(button: Byte): Long {
         val token = buttonPressOwnership.press(button)
-        conn.sendMouseButtonDown(button)
+        sendButton(button, true)
         return token
     }
 
     private fun releaseTouchButton(button: Byte, token: Long? = null) {
-        if (buttonPressOwnership.release(button, token)) conn.sendMouseButtonUp(button)
+        if (buttonPressOwnership.release(button, token)) sendButton(button, false)
     }
 
     private fun clearPendingLeftButtonUp() {
@@ -261,7 +262,7 @@ class AbsoluteTouchContext(
         confirmedLongPress = false
         confirmedTap = false
         clearPendingLeftButtonUp()
-        buttonPressOwnership.releaseOwnedButton()?.let(conn::sendMouseButtonUp)
+        buttonPressOwnership.releaseOwnedButton()?.let { sendButton(it, false) }
     }
 
     override fun isCancelled(): Boolean = cancelled

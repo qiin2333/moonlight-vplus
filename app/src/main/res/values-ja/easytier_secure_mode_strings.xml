@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="easytier_secure_mode">セキュアモードを有効にする</string>
+    <string name="easytier_secure_mode_public_key">この端末の公開鍵</string>
+    <string name="easytier_secure_mode_copy_public_key">公開鍵をコピー</string>
+    <string name="easytier_secure_mode_public_key_copied">公開鍵をコピーしました</string>
+    <string name="easytier_secure_mode_qr_description">セキュアモード公開鍵のQRコード</string>
+    <string name="easytier_secure_mode_help_button">?</string>
+    <string name="easytier_secure_mode_help_button_description">セキュアモードについて</string>
+    <string name="easytier_secure_mode_help">セキュアモードを有効にすると、この端末の永続的なID鍵を生成して保存します。公開鍵を相手側の管理者に渡すと、相手のpeer設定でこの端末を固定できます。これだけでは相手側の信頼設定は行われません。「暗号化を無効にする」は別の通信暗号化設定です。セキュアモードを無効にしても端末のIDは保持されます。</string>
+    <string name="easytier_secure_mode_peer_config_help">接続先の対応する[[peer]]項目に、この値をpeer_public_keyとして設定してください。</string>
+    <string name="easytier_secure_mode_qr_failed">QRコードを作成できませんでした。代わりに公開鍵をコピーしてください。</string>
+    <string name="easytier_secure_mode_peer_public_keys">peerの公開鍵</string>
+    <string name="easytier_secure_mode_save_failed">セキュアモードのIDを保存できませんでした。鍵を共有する前にもう一度お試しください。</string>
+    <string name="easytier_secure_mode_invalid_key">この端末の秘密鍵が無効です。鍵を復元するか、セキュアモードをオフにしてください。</string>
+    <string name="easytier_secure_mode_verify_pins">アドレス %1$s が重複しています。鍵を確認して確定してください。空欄にすると鍵の検証が解除されます。</string>
+    <string name="easytier_secure_mode_replace">鍵を変更</string>
+    <string name="easytier_secure_mode_replace_warning">公開鍵と秘密鍵はすぐに変更され、元に戻せません。この端末を検証する接続先でも公開鍵を更新してください。</string>
+    <string name="easytier_secure_mode_stop_first">先に EasyTier を停止してください。</string>
+    <string name="easytier_secure_mode_copy_failed">コピーできませんでした。鍵を選択するか、QR コードを読み取ってください。</string>
+</resources>

@@ -90,6 +90,7 @@
     <string name="title_details">詳細資料</string>
     <string name="help">說明</string>
     <string name="delete_pc_msg"> 你確定要刪除這台電腦？ </string>
+    <string name="delete_pc_failed">刪除電腦失敗，請重試。</string>
     <string name="perf_overlay_decoder">解碼器：%1$s</string>
     <string name="perf_overlay_incomingfps">網路接收影格速率：%1$.2f FPS</string>
     <string name="perf_overlay_renderingfps">轉譯影格速率：%1$.2f FPS</string>

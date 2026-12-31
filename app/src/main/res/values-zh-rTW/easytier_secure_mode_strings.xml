@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="easytier_secure_mode">啟用安全模式</string>
+    <string name="easytier_secure_mode_public_key">本機公開金鑰</string>
+    <string name="easytier_secure_mode_copy_public_key">複製公開金鑰</string>
+    <string name="easytier_secure_mode_public_key_copied">公開金鑰已複製</string>
+    <string name="easytier_secure_mode_qr_description">安全模式公開金鑰 QR 碼</string>
+    <string name="easytier_secure_mode_help_button">?</string>
+    <string name="easytier_secure_mode_help_button_description">關於安全模式</string>
+    <string name="easytier_secure_mode_help">安全模式讓其他裝置用公開金鑰辨認這台裝置。\n\n開啟後，點「本機公開金鑰」，讓對方掃描 QR 碼或將公開金鑰傳給對方。對方還要在 EasyTier 中綁定它。\n\n關閉安全模式會保留金鑰。傳輸加密由「停用加密」另外控制。</string>
+    <string name="easytier_secure_mode_peer_config_help">手動設定時，請將本機公開金鑰填入對方 [[peer]] 的 peer_public_key。</string>
+    <string name="easytier_secure_mode_qr_failed">無法產生 QR 碼，請改為複製公開金鑰。</string>
+    <string name="easytier_secure_mode_peer_public_keys">對端公開金鑰</string>
+    <string name="easytier_secure_mode_save_failed">安全模式身分儲存失敗，請重試後再分享公開金鑰。</string>
+    <string name="easytier_secure_mode_invalid_key">本機私密金鑰無效，可更換金鑰或關閉安全模式。</string>
+    <string name="easytier_secure_mode_verify_pins">位址 %1$s 有重複記錄，請核對公開金鑰後確認。留空會取消對該節點的公開金鑰驗證。</string>
+    <string name="easytier_secure_mode_replace">更換本機金鑰</string>
+    <string name="easytier_secure_mode_replace_warning">確認後會立即更換本機的公開金鑰和私密金鑰，無法復原。已綁定本機的裝置需要更新公開金鑰，否則可能無法連線。</string>
+    <string name="easytier_secure_mode_stop_first">請先停止組網，再更換本機金鑰。</string>
+    <string name="easytier_secure_mode_copy_failed">複製失敗，請長按選取公開金鑰或掃描 QR 碼。</string>
+</resources>

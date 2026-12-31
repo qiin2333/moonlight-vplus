@@ -1,29 +1,41 @@
 package com.limelight.nvstream
 
-/** Local keyboard cycle; receipt freshness is not a claim about host snapshot age. */
+/** A local IME and the V+ keyboard can share one remote editing cycle. */
 class ImeAvoidanceSession {
-    private var pending: RemoteTextContext? = null
+    private var latest: RemoteTextContext? = null
     private var receivedAt = 0L
+    private var virtualVisible = false
     var visible = false
         private set
     var userControlled = false
         private set
     var target: RemoteTextContext? = null
         private set
+    val imeField: RemoteTextContext?
+        get() = latest.takeIf { visible && !virtualVisible }
 
     fun offer(context: RemoteTextContext, now: Long) {
-        // Do not change targets or queue a stale target for the next opening.
-        if (visible) return
-        pending = context
+        latest = context
         receivedAt = now
+        // Keep the IME fixed while typing. An open dock follows new fields, not every revision.
+        if (virtualVisible && !userControlled && target?.activationId != context.activationId) {
+            target = context
+        }
     }
 
-    fun updateVisibility(isVisible: Boolean, now: Long) {
+    fun updateVisibility(imeVisible: Boolean, now: Long, virtualVisible: Boolean = false) {
+        if (virtualVisible && !this.virtualVisible && visible && !userControlled) {
+            target = latest
+        }
+        this.virtualVisible = virtualVisible
+        val isVisible = imeVisible || virtualVisible
         if (visible == isVisible) return
         visible = isVisible
         userControlled = false
-        target = if (isVisible && now - receivedAt in 0..MAX_PENDING_AGE_MS) pending else null
-        pending = null
+        if (!isVisible || now - receivedAt !in 0..MAX_PENDING_AGE_MS) {
+            latest = null
+        }
+        target = latest
     }
 
     fun takeControl() {
@@ -31,13 +43,14 @@ class ImeAvoidanceSession {
     }
 
     fun invalidateTarget() {
-        pending = null
+        latest = null
         target = null
     }
 
     fun reset() {
         invalidateTarget()
         visible = false
+        virtualVisible = false
         userControlled = false
     }
 

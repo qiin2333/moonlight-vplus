@@ -37,8 +37,10 @@ import com.limelight.utils.ServerHelper
 import com.limelight.utils.easytier.LanDirectConfig
 import com.limelight.utils.easytier.isTemporaryDirectEndpoint
 import com.limelight.utils.easytier.LanDirectRuntime
+import com.limelight.utils.easytier.LanDirectPreflight
 import com.limelight.utils.easytier.LanEnrolledHostRoute
 import com.limelight.utils.easytier.LanEnrollmentNetwork
+import com.limelight.utils.easytier.LanEnrollmentStore
 
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -184,13 +186,14 @@ class ComputerManagerService : Service() {
                         if (!isCurrent(existing)) return false
                     } else if (findPollingTuple(details) != null) return false
                 } else if (findPollingTuple(details)?.computer !== details) return false
+                LanEnrollmentStore.retryUnpair(applicationContext, uuid)
                 if (reply == null) {
                     if (newPc || offlineCount < tries) return false
                     details.state = ComputerDetails.State.OFFLINE
                 } else {
                     val stored = dbManager.getComputerByUUID(uuid)
+                    val live = existing?.tuple?.computer ?: details
                     val updated = synchronized(pollingTuples) {
-                        val live = existing?.tuple?.computer ?: details
                         val reconciled = reply.withCurrentPollPorts(key.expectedPorts, live, key.portVersions)
                         ComputerDetails(details).apply { update(PairStateTrust.sanitizePollResult(live, reconciled)) }
                     }
@@ -203,6 +206,12 @@ class ComputerManagerService : Service() {
                         cachedStunAddress(updated)?.let(merged::updateStunRemoteAddress)
                     }
                     if (!dbManager.updateComputer(merged, allowInsert = newPc)) return false
+                    // A background poll can discover an unpair before an app-list request does.
+                    // Keep the host pin for re-pairing, but discard the previous remote grant.
+                    if (PairStateTrust.lostPairing(live, updated)) {
+                        LanDirectRuntime.retire(uuid, null, serviceScope)
+                        clearLostPairing(uuid, live.serverCert)
+                    }
                     synchronized(pollingTuples) {
                         details.update(updated)
                         details.remoteAddress = merged.remoteAddress
@@ -347,9 +356,8 @@ class ComputerManagerService : Service() {
             return this@ComputerManagerService.addComputerBlocking(fakeDetails)
         }
 
-        fun removeComputer(computer: ComputerDetails) {
+        fun removeComputer(computer: ComputerDetails): Boolean =
             this@ComputerManagerService.removeComputer(computer)
-        }
 
         fun updateComputer(computer: ComputerDetails) {
             this@ComputerManagerService.updateComputer(computer)
@@ -357,6 +365,50 @@ class ComputerManagerService : Service() {
 
         fun markComputerNotPaired(computer: ComputerDetails, source: String) {
             this@ComputerManagerService.markComputerNotPaired(computer, source)
+        }
+
+        internal fun pairInvited(route: LanDirectRuntime.InviteRoute, http: NvHTTP, pin: String): PairingManager.PairResult {
+            val failed = PairingManager.PairResult(PairingManager.PairState.FAILED, null)
+            val uuid = route.uuid
+            val started = synchronized(hostWrites) { removalSerial }
+            route.requireCurrent()
+            val info = http.getServerInfo(true)
+            val host = http.getComputerDetails(info)
+            val prior = http.serverCert
+            if (host.uuid != uuid || host.httpsPort != route.httpsPort ||
+                !PairStateTrust.invitationNeedsPin(host, prior != null)) return failed
+            val manager = http.pairingManager
+            val result = manager.pair(info, pin)
+            if (result.state != PairingManager.PairState.PAIRED) return result
+            val certificate = manager.pairedCert ?: return failed
+            // Re-read the identity over paired TLS before making a durable host.
+            val verified = http.getComputerDetails(true)
+            if (verified.uuid != uuid || !verified.serverInfoTrustedByCert || verified.pairState != PairingManager.PairState.PAIRED) return failed
+            route.requireCurrent()
+            if (!getLocalDatabaseReference()) return failed
+            try {
+                synchronized(hostWrites) {
+                    if ((lastRemoval[uuid] ?: 0L) > started || Thread.currentThread().isInterrupted) return failed
+                    val previous = dbManager.getComputerByUUID(uuid)
+                    // Keep the original pin throughout re-pairing. A failed PIN must
+                    // leave the saved host and its routes untouched.
+                    if (previous?.serverCert != prior || getComputerSnapshot(uuid)?.serverCert != prior ||
+                        (prior != null && certificate != prior)) return failed
+                    // Neither the loopback forward nor addresses advertised by the remote PC
+                    // belong in the saved LAN route list.
+                    val saved = previous ?: ComputerDetails().apply {
+                        this.uuid = uuid
+                        name = verified.name
+                    }
+                    saved.serverCert = certificate
+                    saved.pairState = PairingManager.PairState.PAIRED
+                    if (!dbManager.updateComputer(saved, allowInsert = true)) return failed
+                    publishSavedHost(saved, invitationPaired = true)
+                }
+            } finally {
+                releaseLocalDatabaseReference()
+            }
+            return result
         }
 
         fun pairComputer(computer: ComputerDetails, http: NvHTTP, pin: String): PairingManager.PairResult =
@@ -472,21 +524,17 @@ class ComputerManagerService : Service() {
             val uuid = attempt.uuid
             val tuple = synchronized(pollingTuples) { pollingTuples.firstOrNull { it.computer.uuid == uuid } }
                 ?: return false
-            synchronized(tuple.networkLock) {
+            // Serialize with the poll commit, not its socket wait. The new epoch rejects late replies.
+            synchronized(hostWrites) {
                 synchronized(pollingTuples) {
                     if (attempt.retired || Thread.currentThread().isInterrupted || tuple !in pollingTuples) return false
+                    if (attempt.host.routeNetworkGeneration != networkGeneration.get()) return false
                     val current = tuple.computer
                     val direct = LanDirectRuntime.activeAddress(current, connection.instance) ?: return false
                     if (current.serverCert == null || current.serverCert != verified.serverCert ||
                         verified.uuid != uuid || verified.state != ComputerDetails.State.ONLINE ||
                         verified.activeAddress != direct) return false
-                    tuple.pairStateEpoch++
-                    current.state = ComputerDetails.State.ONLINE
-                    current.activeAddress = direct
-                    current.httpsPort = direct.port + LanDirectConfig.HTTPS_OFFSET
-                    tuple.directSelection = DirectSelection(connection.instance, direct)
-                    tuple.lastSuccessfulPollMs = SystemClock.elapsedRealtime()
-                    tuple.refreshRoutePortVersions()
+                    tuple.publishVerifiedDirect(DirectSelection(connection.instance, direct), SystemClock.elapsedRealtime())
                 }
                 recentPollResults.keys.removeAll { it.uuid == uuid }
                 endpointProbes.invalidate { it.uuid == uuid }
@@ -700,7 +748,7 @@ class ComputerManagerService : Service() {
     }
 
     // Called after a transaction that can replace routes commits, with hostWrites held.
-    private fun publishSavedHost(saved: ComputerDetails) {
+    private fun publishSavedHost(saved: ComputerDetails, invitationPaired: Boolean = false) {
         val uuid = requireNotNull(saved.uuid)
         synchronized(pollingTuples) {
             val tuple = pollingTuples.firstOrNull { it.computer.uuid == uuid }
@@ -711,7 +759,7 @@ class ComputerManagerService : Service() {
             }
             val current = tuple.computer
             val routes = saved.knownRoutes().associateBy { it.endpoint }
-            if (saved.serverCert == current.serverCert && saved.preferredRoute == current.preferredRoute &&
+            if (!invitationPaired && saved.serverCert == current.serverCert && saved.preferredRoute == current.preferredRoute &&
                 saved.ipv6Disabled == current.ipv6Disabled && current.knownRoutes().associateBy { it.endpoint } == routes) {
                 current.routeSettingsUpdatedAt = saved.routeSettingsUpdatedAt
                 return
@@ -726,6 +774,12 @@ class ComputerManagerService : Service() {
                 sendAppListWidgetRefresh(uuid)
                 addTuple(saved)
                 emitComputerUpdate(saved)
+                return
+            }
+
+            if (invitationPaired) {
+                PairStateTrust.acceptPairing(current, requireNotNull(saved.serverCert))
+                emitComputerUpdate(current)
                 return
             }
 
@@ -769,25 +823,53 @@ class ComputerManagerService : Service() {
         return true
     }
 
-    fun removeComputer(computer: ComputerDetails) {
-        val uuid = computer.uuid ?: return
-        if (!getLocalDatabaseReference()) return
+    fun removeComputer(computer: ComputerDetails): Boolean {
+        val uuid = computer.uuid ?: return false
+        if (!getLocalDatabaseReference()) return false
         try {
             synchronized(hostWrites) {
+                val saved = dbManager.getComputerByUUID(uuid)
+                // Another window may already have removed the row. Still retire the stale card and binding.
+                val removed = removeRemoteCredentials(uuid, saved?.serverCert ?: computer.serverCert) {
+                    saved == null || dbManager.deleteComputer(saved)
+                }
+                if (!removed) return false
                 lastRemoval[uuid] = ++removalSerial
-                dbManager.deleteComputer(computer)
                 synchronized(pollingTuples) {
                     val tuple = pollingTuples.firstOrNull { it.computer.uuid == uuid }
-                    LanDirectRuntime.retire(uuid, tuple?.computer?.serverCert ?: computer.serverCert, serviceScope)
+                    LanDirectRuntime.retire(uuid, null, serviceScope)
                     tuple?.job?.cancel()
                     pollingTuples.remove(tuple)
                     recentPollResults.keys.removeAll { it.uuid == uuid }
                     endpointProbes.invalidate { it.uuid == uuid }
                 }
+                return true
             }
+        } catch (_: SQLiteException) {
+            LimeLog.warning("Could not delete saved host")
+            return false
         } finally {
             releaseLocalDatabaseReference()
         }
+    }
+
+    private fun clearLostPairing(uuid: String, hostCert: X509Certificate?) {
+        LanEnrollmentStore.pairingLost(applicationContext, uuid, hostCert) {
+            PlatformBinding.getCryptoProvider(this).getClientCertificate()
+        }
+    }
+
+    // Called with hostWrites held, outside pollingTuples, before another pairing can commit.
+    private fun removeRemoteCredentials(uuid: String, hostCert: X509Certificate?,
+                                        deleteHost: () -> Boolean = { true }): Boolean {
+        val removed = try {
+            val clientCert = hostCert?.let { PlatformBinding.getCryptoProvider(this).getClientCertificate() }
+            LanEnrollmentStore.removeHost(applicationContext, uuid, hostCert, clientCert, deleteHost)
+        } catch (_: Exception) {
+            false
+        }
+        if (!removed) LimeLog.warning("Could not complete remote credential or host removal")
+        return removed
     }
 
     fun updateComputer(computer: ComputerDetails) {
@@ -849,14 +931,8 @@ class ComputerManagerService : Service() {
                     if (!dbManager.updateComputer(saved, allowInsert = false)) return failed
                     synchronized(pollingTuples) {
                         request.tuple.pairStateEpoch++
-                        fun acceptPairing(host: ComputerDetails) {
-                            host.serverCert = certificate
-                            host.pairState = PairingManager.PairState.PAIRED
-                            host.serverInfoTrustedByCert = false
-                            host.pairStateTrusted = false
-                        }
-                        acceptPairing(canonical)
-                        if (computer !== canonical) acceptPairing(computer)
+                        PairStateTrust.acceptPairing(canonical, certificate)
+                        if (computer !== canonical) PairStateTrust.acceptPairing(computer, certificate)
                     }
                     recentPollResults.keys.removeAll { it.uuid == uuid }
                     endpointProbes.invalidate { it.uuid == uuid }
@@ -886,7 +962,7 @@ class ComputerManagerService : Service() {
                 synchronized(pollingTuples) {
                     if (!isCurrent(inspection) || responsePort != null && !inspection.acceptsPairResponse(responsePort)) return false
                     inspection.tuple.pairStateEpoch++
-                    LanDirectRuntime.retire(uuid, canonical.serverCert, serviceScope)
+                    LanDirectRuntime.retire(uuid, null, serviceScope)
                     applyNotPairedState(canonical)
                     if (canonical !== computer) applyNotPairedState(computer)
                 }
@@ -902,6 +978,7 @@ class ComputerManagerService : Service() {
                         releaseLocalDatabaseReference()
                     }
                 }
+                clearLostPairing(uuid, inspection.host.serverCert)
                 emitComputerUpdate(canonical)
                 return true
             }
@@ -1527,13 +1604,17 @@ class ComputerManagerService : Service() {
                     var client: NvHTTP? = null
                     try {
                         runInterruptible {
-                            val appList = synchronized(request.tuple.networkLock) {
+                            val direct = request.tuple.selectionForAppList(route.endpoint)
+                            val started = SystemClock.elapsedRealtime()
+                            val appList = synchronized(direct ?: request.tuple.networkLock) {
                                 if (!isCurrent(request)) return@runInterruptible
+                                if (direct != null && !direct.isCurrentFor(request.host)) return@runInterruptible
                                 getHttpClient(request, route).also { client = it }.getAppListRaw()
                             }
                             val list: List<NvApp> = NvHTTP.getAppListByReader(StringReader(appList))
                             synchronized(hostWrites) {
                                 if (!isCurrent(request)) return@runInterruptible
+                                if (direct != null && !direct.isCurrentFor(request.host)) return@runInterruptible
                                 if (list.isEmpty()) {
                                     LimeLog.warning("Empty app list received from $uuid")
                                     emptyAppListResponses++
@@ -1541,6 +1622,10 @@ class ComputerManagerService : Service() {
                                 if (appList.isNotEmpty() && (list.isNotEmpty() || emptyAppListResponses >= EMPTY_LIST_THRESHOLD)) {
                                     if (list.isNotEmpty()) emptyAppListResponses = 0
                                     // Publishing can make AppView replace this poller. Queue success first.
+                                    if (!receivedAppList && direct != null) {
+                                        LanDirectPreflight.rememberConnectedHost(applicationContext, uuid)
+                                        LimeLog.info("Remote app list loaded in ${SystemClock.elapsedRealtime() - started} ms")
+                                    }
                                     if (!receivedAppList && onInitialRead != null) {
                                         request.host.serverCert?.let { onInitialRead(InitialAppListRead.Loaded(it)) }
                                     }
@@ -1745,6 +1830,20 @@ class PollingTuple(
     var job: kotlinx.coroutines.Job?
 ) {
     @Volatile internal var directSelection: DirectSelection? = null
+    internal fun selectionForAppList(endpoint: RouteEndpoint) =
+        directSelection?.takeIf { it.address == endpoint.asTuple() }
+
+    // Called under hostWrites and pollingTuples after the runtime and host identity checks.
+    internal fun publishVerifiedDirect(selection: DirectSelection, nowMs: Long) {
+        pairStateEpoch++
+        computer.state = ComputerDetails.State.ONLINE
+        computer.activeAddress = selection.address
+        computer.httpsPort = selection.address.port + LanDirectConfig.HTTPS_OFFSET
+        directSelection = selection
+        lastSuccessfulPollMs = nowMs
+        refreshRoutePortVersions()
+    }
+
     internal var publishedPorts: Map<RouteEndpoint, Int> = emptyMap()
         private set
 

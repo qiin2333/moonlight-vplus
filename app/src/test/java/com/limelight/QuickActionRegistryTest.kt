@@ -12,7 +12,7 @@ class QuickActionRegistryTest {
             .filter(StreamAction::isWithGameFocus)
             .map(StreamAction::id)
 
-        assertEquals(listOf("toggle_keyboard", "toggle_host_keyboard"), focusedActionIds)
+        assertEquals(listOf("open_keyboard", "toggle_keyboard", "toggle_host_keyboard"), focusedActionIds)
     }
 
     @Test
