@@ -235,6 +235,21 @@ class SuperConfigDatabaseHelper(context: Context?) :
         notifyConfigSyncChanged()
     }
 
+    /** Updates only the supplied binding columns for a batch of elements atomically. */
+    internal fun updateElementFields(configId: Long, updates: Map<Long, ContentValues>): Boolean {
+        if (updates.isEmpty()) return true
+        return writeConfigTransaction {
+            check(configExists(configId)) { "Crown config no longer exists" }
+            for ((elementId, values) in updates) {
+                val rows = writableDataBase.update(
+                    "element", values, "config_id = ? AND element_id = ?",
+                    arrayOf(configId.toString(), elementId.toString())
+                )
+                check(rows == 1) { "Expected one Crown element to update, found $rows" }
+            }
+        }
+    }
+
     internal fun snapshotElement(configId: Long, elementId: Long): ContentValues? =
         readableDataBase.query("element", null, "config_id = ? AND element_id = ?",
             arrayOf(configId.toString(), elementId.toString()), null, null, null).use { cursor ->

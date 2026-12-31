@@ -26,6 +26,7 @@ import com.limelight.Game
 import com.limelight.LimeLog
 import com.limelight.R
 import com.limelight.binding.input.advance_setting.ControllerManager
+import com.limelight.binding.input.advance_setting.DirectConfigTransfer
 import com.limelight.binding.input.advance_setting.PageDeviceController
 import com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
 import com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
@@ -719,22 +720,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
         return handler
     }
 
-    fun beginElementEvent(element: Element, event: MotionEvent): Boolean {
-        val action = event.actionMasked
-        val handled = actionRouter.beginElementEvent(element, event)
-        if (handled) {
-            if (action == MotionEvent.ACTION_DOWN && preservedReleaseElement === element) {
-                preservedReleaseElement = null
-            }
-            return true
-        }
-        if (element === preservedReleaseElement &&
-            (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)) {
-            preservedReleaseElement = null
-            return true
-        }
-        return false
-    }
+    fun beginElementEvent(element: Element, event: MotionEvent): Boolean =
+        actionRouter.beginElementEvent(element, event)
 
     fun endElementEvent(element: Element, action: Int) = actionRouter.endElementEvent(element, action)
 
@@ -1349,11 +1336,15 @@ class ElementController(private val controllerManager: ControllerManager, layout
     }
 
     private fun replayHistoryResult(result: CrownEditHistoryManager.ReplayResult) {
-        val selectedIds = state.multiSelection.mapNotNullTo(mutableSetOf()) { it.elementId }
         result.theme?.let { id ->
             materialTheme = CrownMaterialTheme.fromId(id)
             CrownMaterialTheme.setCurrent(context, materialTheme)
         }
+        reloadAfterEdit(result.focusElementId)
+    }
+
+    private fun reloadAfterEdit(focusElementId: Long?) {
+        val selectedIds = state.multiSelection.mapNotNullTo(mutableSetOf()) { it.elementId }
         loadAllElement(currentConfigId)
         state.applyMode(elementList, mode)
         state.restoreSelection(elementList, selectedIds)
@@ -1362,7 +1353,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 pages.openNewPage(pages.pageNull)
             }
         }
-        val focus = result.focusElementId?.let { findElementById(it) }
+        val focus = focusElementId?.let { findElementById(it) }
         state.selectedElement = focus
         focus?.invalidate()
         floatingToolbarController.refresh()
@@ -2053,7 +2044,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
             pageTargetsToClose = targets,
             nextContexts = next,
             saveContexts = true,
-            failureToastResId = R.string.crown_ctx_toast_delete_layer_failed
+            failureToastResId = R.string.crown_ctx_toast_delete_layer_failed,
+            deletedLayerId = layerId
         )
         if (!deleted) return false
         if (session.editingLayerId == layerId) {
@@ -2064,12 +2056,42 @@ class ElementController(private val controllerManager: ControllerManager, layout
         return true
     }
 
+    private fun collectLayerBindingCleanup(
+        rows: List<ContentValues>,
+        deletedLayerId: String,
+        targetsToDelete: List<Element>
+    ): Map<Long, ContentValues> {
+        val deletedIds = targetsToDelete.mapNotNull { it.elementId }.toSet()
+        val updates = LinkedHashMap<Long, ContentValues>()
+        for (row in rows) {
+            val elementId = row.getAsLong(Element.COLUMN_LONG_ELEMENT_ID) ?: continue
+            if (elementId in deletedIds) continue
+            val rowIsWheel =
+                row.getAsInteger(Element.COLUMN_INT_ELEMENT_TYPE) == Element.ELEMENT_TYPE_WHEEL_PAD
+            val fields = ContentValues()
+            for (field in DirectConfigTransfer.FIELDS) {
+                val current = row.getAsString(field) ?: continue
+                val isWheel = rowIsWheel && field == Element.COLUMN_STRING_ELEMENT_VALUE
+                val cleaned = WheelPadBindings.clearDeletedLayerBinding(
+                    current,
+                    deletedLayerId,
+                    isWheel
+                )
+                if (cleaned == current) continue
+                fields.put(field, cleaned)
+            }
+            if (fields.size() > 0) updates[elementId] = fields
+        }
+        return updates
+    }
+
     private fun executeContextDeleteTransaction(
         targetsToDelete: List<Element>,
         pageTargetsToClose: List<Element>,
         nextContexts: CrownContexts,
         saveContexts: Boolean,
-        failureToastResId: Int
+        failureToastResId: Int,
+        deletedLayerId: String? = null
     ): Boolean {
         val db = controllerManager.superConfigDatabaseHelper ?: return false
         val before = try {
@@ -2097,6 +2119,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
         if (state.selectedElement in pageTargetsToClose) setSelectedElement(null)
         val after = ArrayList<ContentValues>()
         var pending: PendingContextSave? = null
+        var bindingUpdates: Map<Long, ContentValues> = emptyMap()
         val committed = db.runElementEditTransaction(currentConfigId) {
             for (target in targetsToDelete) {
                 deleteElementInTransaction(target)
@@ -2106,6 +2129,13 @@ class ElementController(private val controllerManager: ControllerManager, layout
                     nextContexts,
                     allowEmptyRows = elementList.isEmpty()
                 ) ?: return@runElementEditTransaction false
+            }
+            if (deletedLayerId != null) {
+                bindingUpdates = collectLayerBindingCleanup(before, deletedLayerId, targetsToDelete)
+                if (bindingUpdates.isNotEmpty() &&
+                    !db.updateElementFields(currentConfigId, bindingUpdates)) {
+                    return@runElementEditTransaction false
+                }
             }
             after.addAll(historyManager.captureConfigSnapshot(db, currentConfigId))
             true
@@ -2122,6 +2152,9 @@ class ElementController(private val controllerManager: ControllerManager, layout
             if (pageToClose != null && pages.pageNow === pageToClose) {
                 pages.openNewPage(pages.pageNull)
             }
+        }
+        if (bindingUpdates.isNotEmpty()) {
+            reloadAfterEdit(state.selectedElement?.elementId)
         }
         historyManager.commitFullConfig(before, after, state.selectedElement?.elementId)
         return true
@@ -2354,8 +2387,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
     /** Releases transient virtual input before backgrounding, switching modes, or disposing. */
     fun cancelActiveInput() {
         contextEpoch++
-        actionRouter.cancelActiveInput()
         val preserved = elementWithPreservedPress
+        actionRouter.cancelActiveInput(preserved)
         elementList.toList().forEach {
             if (it !== preserved) it.releaseLatchedInput()
         }
@@ -2369,7 +2402,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
     internal fun <T> preserveElementPressDuringCancel(element: Element, block: () -> T): T {
         val previous = elementWithPreservedPress
         elementWithPreservedPress = element
-        preservedReleaseElement = element
         try {
             return block()
         } finally {
@@ -2381,7 +2413,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
         element === elementWithPreservedPress
 
     private var elementWithPreservedPress: Element? = null
-    private var preservedReleaseElement: Element? = null
 
     fun setGameVibrator(gameVibrator: Boolean) {
         this.gameVibrator = gameVibrator

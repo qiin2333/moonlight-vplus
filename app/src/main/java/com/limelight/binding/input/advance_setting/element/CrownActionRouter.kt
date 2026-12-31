@@ -45,6 +45,7 @@ internal class CrownActionRouter(
     private val legacyScrollOwners = HashMap<Int, Any>()
     private class TouchToken(val downTime: Long)
     private val activeTouchTokens = IdentityHashMap<Element, TouchToken>()
+    private val preservedTerminationTokens = IdentityHashMap<Element, TouchToken>()
     private val macroTriggers = IdentityHashMap<CrownMacroExecutor, Any?>()
     private val macroExecutorsByTouch = IdentityHashMap<Any, MutableSet<CrownMacroExecutor>>()
 
@@ -61,17 +62,33 @@ internal class CrownActionRouter(
         val action = event.actionMasked
         if (action == MotionEvent.ACTION_DOWN) {
             activeTouchTokens[element] = TouchToken(event.downTime)
+            preservedTerminationTokens.remove(element)
             pendingDirectConfigSwitch.begin(element)
         }
         // An old MOVE must not restart a wheel or stick after global cleanup. Android
         // can synthesize CANCEL with a new downTime when a parent intercepts the touch.
-        val token = activeTouchTokens[element] ?: return false
-        if (token.downTime != event.downTime &&
-            (action != MotionEvent.ACTION_CANCEL || event.eventTime < token.downTime)) return false
-        dispatchingElement = element
-        dispatchingTouchToken = token
-        return true
+        val token = activeTouchTokens[element]
+        if (token != null && matchesTouchToken(token, event, action)) {
+            dispatchingElement = element
+            dispatchingTouchToken = token
+            return true
+        }
+        // After an exclusive layer switch only the initiating gesture may finish with
+        // UP/CANCEL; it must not revive MOVE or other input for its element.
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            val preservedToken = preservedTerminationTokens[element]
+            if (preservedToken != null && matchesTouchToken(preservedToken, event, action)) {
+                dispatchingElement = element
+                dispatchingTouchToken = preservedToken
+                return true
+            }
+        }
+        return false
     }
+
+    private fun matchesTouchToken(token: TouchToken, event: MotionEvent, action: Int): Boolean =
+        token.downTime == event.downTime ||
+            (action == MotionEvent.ACTION_CANCEL && event.eventTime >= token.downTime)
 
     /** Attribute a delayed trackpad press to the gesture that is still down. */
     fun runForActiveTouch(element: Element, press: () -> Unit) {
@@ -90,7 +107,9 @@ internal class CrownActionRouter(
         dispatchingElement = null
         dispatchingTouchToken = null
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-            val touchToken = activeTouchTokens.remove(element)
+            val activeToken = activeTouchTokens.remove(element)
+            val preservedToken = preservedTerminationTokens.remove(element)
+            val touchToken = activeToken ?: preservedToken
             if (action == MotionEvent.ACTION_CANCEL) cancelMacrosForTouch(touchToken)
             pendingDirectConfigSwitch.finish(element, action == MotionEvent.ACTION_CANCEL)
         }
@@ -739,7 +758,10 @@ internal class CrownActionRouter(
     }
 
     /** Releases transient virtual input before backgrounding, switching modes, or disposing. */
-    fun cancelActiveInput() {
+    fun cancelActiveInput(preservedElement: Element? = null) {
+        val preservedToken = preservedElement?.let {
+            activeTouchTokens[it] ?: preservedTerminationTokens[it]
+        }
         dispatchingElement = null
         dispatchingTouchToken = null
         pendingDirectConfigSwitch.reset()
@@ -764,6 +786,10 @@ internal class CrownActionRouter(
         mouseEventRunnableMap.clear()
         mouseScrollRunnableMap.clear()
         activeTouchTokens.clear()
+        preservedTerminationTokens.clear()
+        if (preservedElement != null && preservedToken != null) {
+            preservedTerminationTokens[preservedElement] = preservedToken
+        }
         activeKeys.clear()
         activeMouseButtons.clear()
         gamepadInputContext = ElementController.GamepadInputContext()

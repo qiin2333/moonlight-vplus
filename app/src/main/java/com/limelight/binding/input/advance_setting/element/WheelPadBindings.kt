@@ -157,15 +157,47 @@ internal object WheelPadBindings {
 
     fun serialize(values: List<String>): String = values.joinToString(",") { encodeSector(it) }
 
-    /** Applies [transform] to each executable stored action item, leaving names and separators raw. */
-    fun mapStoredActions(value: String, transform: (String) -> String): String {
+    private fun mapStoredActionItems(
+        value: String,
+        transform: (ParsedItem) -> String?
+    ): String {
         if (value.isEmpty()) return value
         return value.split(',').joinToString(",") { token ->
             val sector = parseSector(token)
-            sector.items.joinToString("+") { item ->
-                if (item.raw.trim().isEmpty()) item.raw else transform(item.raw)
-            } + sector.nameSuffix
+            val mappedItems = ArrayList<String>(sector.items.size)
+            for (item in sector.items) {
+                if (item.raw.trim().isEmpty()) {
+                    mappedItems.add(item.raw)
+                    continue
+                }
+                transform(item)?.let(mappedItems::add)
+            }
+            mappedItems.joinToString("+") + sector.nameSuffix
         }
+    }
+
+    /** Applies [transform] to each executable stored action item, leaving names and separators raw. */
+    fun mapStoredActions(value: String, transform: (String) -> String): String =
+        mapStoredActionItems(value) { item -> transform(item.raw) }
+
+    /** Removes executable actions that target exactly [layerId], preserving labels, order and empty slots. */
+    fun removeStoredLayerActions(value: String, layerId: String): String {
+        if (value.isEmpty() || layerId.isEmpty()) return value
+        return mapStoredActionItems(value) { item ->
+            val action = item.normalized.trim()
+            if (CrownContexts.parseLayerAction(action)?.layerId == layerId) null else item.raw
+        }
+    }
+
+    /**
+     * Clears an ordinary field bound to [layerId] with the existing null sentinel, or delegates
+     * wheel fields to [removeStoredLayerActions] so labels and unrelated actions stay intact.
+     */
+    fun clearDeletedLayerBinding(value: String, layerId: String, isWheel: Boolean): String {
+        if (isWheel) return removeStoredLayerActions(value, layerId)
+        if (value.isEmpty() || layerId.isEmpty()) return value
+        val action = CrownContexts.parseLayerAction(value.trim()) ?: return value
+        return if (action.layerId == layerId) "null" else value
     }
 
     private fun popupMacro(tag: String): String? {

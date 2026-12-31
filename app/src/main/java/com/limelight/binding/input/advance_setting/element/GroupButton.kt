@@ -445,12 +445,14 @@ class GroupButton(attributesMap: Map<String, Any>,
     // 一个明确的递归保存方法，visited 防止历史循环关系造成无限递归
     private fun saveHierarchy(visited: HashSet<Element>) {
         if (!visited.add(this)) return
+        if (!canPersistInCurrentContext(this)) return
 
         // 步骤1：先保存自己
         saveSelfOnly()
 
         // 步骤2：然后命令所有子元素也进行保存
         for (child in childElementList) {
+            if (!canPersistInCurrentContext(child)) continue
             // 直接调用子元素的公共 save() 方法。
             // 如果子元素是另一个 GroupButton，共享同一个 visited 集合递归保存。
             // 如果是普通按钮，就执行它自己的保存逻辑。
@@ -851,8 +853,27 @@ class GroupButton(attributesMap: Map<String, Any>,
 
     internal fun areChildrenHidden(): Boolean = childVisibility != CHILD_VISIBLE
 
+    private fun canFollowGeometry(element: Element): Boolean {
+        if (!elementController.isContextEditing()) return true
+        val policy = elementController.layerEditPolicy
+        return policy.canEditGeometry(element) &&
+            policy.deleteAction(element) != CrownLayerEditPolicy.DeleteAction.SKIP_OTHER_LAYER
+    }
+
+    private fun canFollowAppearance(element: Element): Boolean {
+        if (!elementController.isContextEditing()) return true
+        val policy = elementController.layerEditPolicy
+        return policy.canEditAppearance(element) &&
+            policy.deleteAction(element) != CrownLayerEditPolicy.DeleteAction.SKIP_OTHER_LAYER
+    }
+
+    private fun canPersistInCurrentContext(element: Element): Boolean =
+        canFollowGeometry(element) && canFollowAppearance(element)
+
     internal fun positionFollowers(): List<Element> =
-        if (childPositionAttributeFollow) childElementList.toList() else emptyList()
+        if (childPositionAttributeFollow && canFollowGeometry(this))
+            childElementList.filter(::canFollowGeometry)
+        else emptyList()
 
     protected fun setElementText(text: String?) {
         this.text = text
@@ -860,18 +881,20 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     override fun setElementCentralX(centralX: Int) {
+        if (!canFollowGeometry(this)) return
         if (childPositionAttributeFollow) {
             val previousX = getElementCentralX()
             super.setElementCentralX(centralX)
             val deltaX = getElementCentralX() - previousX
-            for (element in childElementList) {
+            val followers = childElementList.filter(::canFollowGeometry)
+            for (element in followers) {
                 element.setElementCentralX(element.getElementCentralX() + deltaX)
             }
             if (resizeXBorder) {
                 var leftMargin = centralXMax
                 var rightMargin = centralXMax
                 val allElement = elementController.elements
-                for (element in childElementList) {
+                for (element in followers) {
                     if (!allElement.contains(element)) {
                         continue
                     }
@@ -897,18 +920,20 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     override fun setElementCentralY(centralY: Int) {
+        if (!canFollowGeometry(this)) return
         if (childPositionAttributeFollow) {
             val previousY = getElementCentralY()
             super.setElementCentralY(centralY)
             val deltaY = getElementCentralY() - previousY
-            for (element in childElementList) {
+            val followers = childElementList.filter(::canFollowGeometry)
+            for (element in followers) {
                 element.setElementCentralY(element.getElementCentralY() + deltaY)
             }
             if (resizeYBorder) {
                 var bottomMargin = centralYMax
                 var topMargin = centralYMax
                 val allElement = elementController.elements
-                for (element in childElementList) {
+                for (element in followers) {
                     if (!allElement.contains(element)) {
                         continue
                     }
@@ -934,9 +959,11 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     override fun setElementWidth(width: Int) {
+        if (!canFollowGeometry(this)) return
         super.setElementWidth(width)
         if (childOtherAttributeFollow) {
             for (element in childElementList) {
+                if (!canFollowGeometry(element)) continue
                 if (element is GroupButton) {
                     (element as GroupButton).setElementWidth(width)
                 } else {
@@ -951,9 +978,11 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     override fun setElementHeight(height: Int) {
+        if (!canFollowGeometry(this)) return
         super.setElementHeight(height)
         if (childOtherAttributeFollow) {
             for (element in childElementList) {
+                if (!canFollowGeometry(element)) continue
                 if (element is GroupButton) {
                     (element as GroupButton).setElementHeight(height)
                 } else {
@@ -973,10 +1002,12 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     protected fun setElementRadius(radius: Int) {
+        if (!canFollowAppearance(this)) return
         this.radius = radius
         invalidate()
         if (childOtherAttributeFollow) {
             for (element in childElementList) {
+                if (!canFollowAppearance(element)) continue
                 if (element is GroupButton) {
                     (element as GroupButton).setElementRadius(radius)
                 } else {
@@ -994,10 +1025,12 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     protected fun setElementThick(thick: Int) {
+        if (!canFollowAppearance(this)) return
         this.thick = thick
         invalidate()
         if (childOtherAttributeFollow) {
             for (element in childElementList) {
+                if (!canFollowAppearance(element)) continue
                 if (element is GroupButton) {
                     (element as GroupButton).setElementThick(thick)
                 } else {
@@ -1020,9 +1053,11 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     override fun setElementLayer(layer: Int) {
+        if (!canFollowAppearance(this)) return
         super.setElementLayer(layer)
         if (childOtherAttributeFollow) {
             for (element in childElementList) {
+                if (!canFollowAppearance(element)) continue
                 // 直接调用子元素的 setElementLayer，因为 GroupButton 自己的这个方法
                 // 已经被重写为递归的，所以能自动形成递归链。
                 element.setElementLayer(layer)
@@ -1031,10 +1066,12 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     fun setElementNormalColor(normalColor: Int) {
+        if (!canFollowAppearance(this)) return
         this.normalColor = normalColor
         invalidate()
         if (childOtherAttributeFollow) {
             for (element in childElementList) {
+                if (!canFollowAppearance(element)) continue
                 if (element is GroupButton) {
                     (element as GroupButton).setElementNormalColor(normalColor)
                 } else {
@@ -1057,10 +1094,12 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     fun setElementPressedColor(pressedColor: Int) {
+        if (!canFollowAppearance(this)) return
         this.pressedColor = pressedColor
         invalidate()
         if (childOtherAttributeFollow) {
             for (element in childElementList) {
+                if (!canFollowAppearance(element)) continue
                 if (element is GroupButton) {
                     (element as GroupButton).setElementPressedColor(pressedColor)
                 } else {
@@ -1083,10 +1122,12 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     fun setElementBackgroundColor(backgroundColor: Int) {
+        if (!canFollowAppearance(this)) return
         this.backgroundColor = backgroundColor
         invalidate()
         if (childOtherAttributeFollow) {
             for (element in childElementList) {
+                if (!canFollowAppearance(element)) continue
                 if (element is GroupButton) {
                     (element as GroupButton).setElementBackgroundColor(backgroundColor)
                 } else {
@@ -1109,10 +1150,12 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     fun setElementNormalTextColor(normalTextColor: Int) {
+        if (!canFollowAppearance(this)) return
         this.normalTextColor = normalTextColor
         invalidate()
         if (childOtherAttributeFollow) {
             for (element in childElementList) {
+                if (!canFollowAppearance(element)) continue
                 if (element is GroupButton) {
                     (element as GroupButton).setElementNormalTextColor(normalTextColor)
                 } else {
@@ -1128,10 +1171,12 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     fun setElementPressedTextColor(pressedTextColor: Int) {
+        if (!canFollowAppearance(this)) return
         this.pressedTextColor = pressedTextColor
         invalidate()
         if (childOtherAttributeFollow) {
             for (element in childElementList) {
+                if (!canFollowAppearance(element)) continue
                 if (element is GroupButton) {
                     (element as GroupButton).setElementPressedTextColor(pressedTextColor)
                 } else {
@@ -1147,10 +1192,12 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     protected fun setElementTextSizePercent(textSizePercent: Int) {
+        if (!canFollowAppearance(this)) return
         this.textSizePercent = textSizePercent
         invalidate()
         if (childOtherAttributeFollow) {
             for (element in childElementList) {
+                if (!canFollowAppearance(element)) continue
                 if (element is GroupButton) {
                     (element as GroupButton).setElementTextSizePercent(textSizePercent)
                 } else {
