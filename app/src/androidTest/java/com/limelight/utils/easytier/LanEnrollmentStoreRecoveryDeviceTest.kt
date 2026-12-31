@@ -110,6 +110,32 @@ class LanEnrollmentStoreRecoveryDeviceTest {
     }
 
     @Test
+    fun retryForgetReportsCompletionOnlyAfterPendingDeletionFinishes() = withFixture { fixture ->
+        fun prepareForget() = LanEnrollmentClient.prepareForget(
+            fixture.context, fixture.hostUuid, fixture.cert, fixture.cert)
+        val identity = fixture.prepare()
+        LanEnrollmentStore.activate(fixture.context, identity, fixture.config())
+        val confirmed = requireNotNull(prepareForget())
+        val unfinished = File(fixture.file.baseFile.path + ".new")
+        val blocker = File(unfinished, "blocked")
+        try {
+            assertTrue(unfinished.mkdir())
+            assertTrue(blocker.createNewFile())
+            assertTrue(runCatching {
+                LanEnrollmentClient.forget(fixture.context, fixture.hostUuid, fixture.cert, fixture.cert, confirmed)
+            }.isFailure)
+            assertTrue(runCatching { prepareForget() }.isFailure)
+        } finally {
+            blocker.delete()
+            unfinished.delete()
+        }
+        assertNull(prepareForget())
+        assertFalse(fixture.store.containsAlias(fixture.alias))
+        assertFalse(fixture.file.baseFile.exists())
+        assertTrue(runCatching { prepareForget() }.isFailure)
+    }
+
+    @Test
     fun failedParentCleanupKeepsHostAndRetryDoesNotNeedTheRemovedKey() = withFixture { fixture ->
         val original = fixture.prepare()
         val file = fixture.file.baseFile

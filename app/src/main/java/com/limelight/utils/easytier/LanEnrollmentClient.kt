@@ -32,6 +32,16 @@ internal object LanEnrollmentClient {
 
     internal fun mayRegister(invited: Boolean, hasGrant: Boolean) = invited || hasGrant
 
+    /** Null means a previously confirmed removal finished. Missing records alone are not proof. */
+    fun prepareForget(context: Context, uuid: String, hostCert: X509Certificate,
+                      clientCert: X509Certificate): ExistingLanEnrollment? = synchronized(enrollmentLock) {
+        if (LanEnrollmentStore.retryRemoval(context, uuid, hostCert, clientCert)) {
+            LanDirectRuntime.retire(uuid, hostCert)
+            return@synchronized null
+        }
+        checkNotNull(LanEnrollmentStore.existing(context, uuid, hostCert, clientCert))
+    }
+
     /** Remove only the local grant shown to the user, serialized with enrollment and refresh. */
     fun forget(context: Context, uuid: String, hostCert: X509Certificate, clientCert: X509Certificate,
                expected: ExistingLanEnrollment): Boolean = synchronized(enrollmentLock) {

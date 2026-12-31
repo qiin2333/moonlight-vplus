@@ -90,7 +90,6 @@ import com.limelight.utils.easytier.LanDirectConfig
 import com.limelight.utils.easytier.LanDirectPreflight
 import com.limelight.utils.easytier.LanDirectRuntime
 import com.limelight.utils.easytier.LanEnrollmentClient
-import com.limelight.utils.easytier.LanEnrollmentStore
 import com.limelight.utils.easytier.RemoteFailureHints
 import com.limelight.utils.easytier.LanEnrollmentProtocol
 import com.limelight.utils.easytier.LanEnrolledHostRoute
@@ -3796,10 +3795,12 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
             val removed = try {
                 val (client, grant) = withContext(Dispatchers.IO) {
                     val client = PlatformBinding.getCryptoProvider(applicationContext).getClientCertificate()
-                    client to LanEnrollmentStore.existing(applicationContext, uuid, cert, client)
+                    client to LanEnrollmentClient.prepareForget(applicationContext, uuid, cert, client)
                 }
                 if (!inForeground || isFinishing || isDestroyed) return@launch
-                if (grant?.activeRecord == null || managerBinder?.getComputerSnapshot(uuid)?.serverCert != cert) {
+                if (grant == null) {
+                    true
+                } else if (grant.activeRecord == null || managerBinder?.getComputerSnapshot(uuid)?.serverCert != cert) {
                     false
                 } else {
                     confirmRemoteAction(R.string.lan_direct_forget,
