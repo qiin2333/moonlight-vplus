@@ -342,7 +342,10 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         LanDirectPreflight(applicationContext, uiScope, foregroundDirectOpen, ::showDirectProbeResult,
             onEnrolled = { pcGridAdapter.setEnrolledHosts(it) },
             onProbing = { pcGridAdapter.setProbingHost(it) },
-            onReady = { pcGridAdapter.setVerifiedDirectHost(it) })
+            onReady = { host ->
+                host?.uuid?.let(remoteFailures::reset)
+                pcGridAdapter.setVerifiedDirectHost(host)
+            })
     }
 
     lateinit var clientName: String
