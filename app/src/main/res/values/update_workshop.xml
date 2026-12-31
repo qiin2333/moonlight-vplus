@@ -1,5 +1,23 @@
 <resources>
     <string name="workshop_ready" translatable="false">Rover ready!</string>
+    <style name="WorkshopDialogContent">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+        <item name="android:paddingBottom">18dp</item>
+    </style>
+    <style name="WorkshopRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">12dp</item>
+        <item name="android:layout_marginEnd">12dp</item>
+    </style>
+    <style name="WorkshopRow.Text">
+        <item name="android:shadowRadius">0</item>
+    </style>
     <style name="WorkshopAction" parent="Widget.AppCompat.Button.Borderless">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>

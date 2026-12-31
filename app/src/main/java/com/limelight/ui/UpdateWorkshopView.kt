@@ -6,7 +6,6 @@ import android.graphics.Canvas
 import android.graphics.Path
 import android.graphics.RectF
 import android.os.SystemClock
-import android.provider.Settings
 import android.util.AttributeSet
 import android.view.View
 import com.limelight.R
@@ -70,7 +69,7 @@ class UpdateWorkshopView(context: Context, attrs: AttributeSet?) : View(context,
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        motion = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0
+        motion = ExpressiveMotion.enabled(context)
         refresh()
     }
 
