@@ -405,4 +405,6 @@
     <string name="quick_btn_host_keyboard">Kl&#xE1;vesnice hostitele</string>
     <string name="quick_btn_local_keyboard">M&#xED;stn&#xED; kl&#xE1;vesnice</string>
     <string name="float_ball_action_open_keyboard">Kl&#xE1;vesnice V+ na obrazovce</string>
+    <string name="dialog_button_close">Zavřít</string>
+    <string name="copy_success">Obsah byl zkopírován do schránky</string>
 </resources>

@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pc_avatar_quick_start">快捷启动：%1$s</string>
+    <string name="dialog_button_close">关闭</string>
+    <string name="copy_success">内容已复制到剪贴板</string>
 </resources>

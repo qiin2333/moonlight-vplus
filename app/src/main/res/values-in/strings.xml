@@ -360,4 +360,6 @@
     <string name="quick_btn_host_keyboard">Keyboard host</string>
     <string name="quick_btn_local_keyboard">Keyboard lokal</string>
     <string name="float_ball_action_open_keyboard">Keyboard layar V+</string>
+    <string name="dialog_button_close">Tutup</string>
+    <string name="copy_success">Konten disalin ke papan klip</string>
 </resources>

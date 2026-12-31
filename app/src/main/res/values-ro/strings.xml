@@ -330,4 +330,6 @@
     <string name="quick_btn_host_keyboard">Tastatura gazdei</string>
     <string name="quick_btn_local_keyboard">Tastatur&#x103; local&#x103;</string>
     <string name="float_ball_action_open_keyboard">Tastatur&#x103; virtual&#x103; V+</string>
+    <string name="dialog_button_close">Închide</string>
+    <string name="copy_success">Conținut copiat în clipboard</string>
 </resources>

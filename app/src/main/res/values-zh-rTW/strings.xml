@@ -1332,4 +1332,6 @@
     <string name="crown_store_card_author">作者：%1$s</string>
     <string name="quick_btn_host_keyboard">主機螢幕鍵盤</string>
     <string name="quick_btn_local_keyboard">本機輸入法</string>
+    <string name="dialog_button_close">關閉</string>
+    <string name="copy_success">內容已複製到剪貼簿</string>
 </resources>

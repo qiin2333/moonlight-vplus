@@ -379,4 +379,6 @@
     <string name="quick_btn_host_keyboard">B&#xE0;n ph&#xED;m m&#xE1;y ch&#x1EE7;</string>
     <string name="quick_btn_local_keyboard">B&#xE0;n ph&#xED;m c&#x1EE5;c b&#x1ED9;</string>
     <string name="float_ball_action_open_keyboard">B&#xE0;n ph&#xED;m &#x1EA3;o V+</string>
+    <string name="dialog_button_close">Đóng</string>
+    <string name="copy_success">Đã sao chép nội dung vào bảng nhớ tạm</string>
 </resources>

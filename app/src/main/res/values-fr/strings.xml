@@ -440,4 +440,6 @@
     <string name="quick_btn_host_keyboard">Clavier de l&#x2019;h&#xF4;te</string>
     <string name="quick_btn_local_keyboard">Clavier local</string>
     <string name="float_ball_action_open_keyboard">Clavier visuel V+</string>
+    <string name="dialog_button_close">Fermer</string>
+    <string name="copy_success">Contenu copié dans le presse-papiers</string>
 </resources>

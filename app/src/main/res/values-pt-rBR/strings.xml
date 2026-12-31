@@ -409,4 +409,6 @@
     <string name="quick_btn_host_keyboard">Teclado do host</string>
     <string name="quick_btn_local_keyboard">Teclado local</string>
     <string name="float_ball_action_open_keyboard">Teclado virtual V+</string>
+    <string name="dialog_button_close">Fechar</string>
+    <string name="copy_success">Conteúdo copiado para a área de transferência</string>
 </resources>

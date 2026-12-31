@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="partnership_title">Samenwerking</string>
+    <string name="partnership_summary">Partners gezocht voor streamrelays en netwerkversnelling</string>
+    <string name="partnership_message">Foundation Sunshine ondersteunt momenteel alleen directe P2P-verbindingen. Openbare knooppunten helpen apparaten elkaar te vinden, maar sturen geen streamgegevens door.\n\nSamen met partners willen we de routeoptimalisatie en relaytechnieken uit online gaming toepassen op streaming op afstand. Zo kunnen apparaten ook verbinding maken als een directe verbinding mislukt en willen we de vertraging tussen netwerken verkleinen.\n\nHeb je ervaring op dit gebied of wil je het project steunen? Mail ons gerust je ideeën.\n\nE-mailadres: %1$s</string>
+    <string name="partnership_copy">E-mailadres kopiëren</string>
+    <string name="partnership_copy_error">Kopiëren mislukt. Noteer het bovenstaande adres.</string>
+</resources>
