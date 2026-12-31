@@ -168,4 +168,6 @@
     <string name="quick_btn_host_keyboard">کیبۆردی کۆمپیوتەری ڕاژە</string>
     <string name="quick_btn_local_keyboard">کیبۆردی ناوخۆیی</string>
     <string name="float_ball_action_open_keyboard">کیبۆردی سەرشاشەی V+</string>
+    <string name="dialog_button_close">داخستن</string>
+    <string name="copy_success">ناوەڕۆکەکە بۆ کلیپبۆرد کۆپی کرا</string>
 </resources>

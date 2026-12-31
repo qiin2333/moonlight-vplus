@@ -320,6 +320,7 @@ class NvHttpPairStateTrustTest {
             val result = http.pairingManager.pair("""<root status_code="200"><appversion>7.1.0.0</appversion></root>""", "1234")
 
             assertEquals(PairingManager.PairState.FAILED, result.state)
+            assertTrue(result.certificateChanged)
             assertEquals(pinned.certificate, http.serverCert)
             assertEquals(1, server.requestCount)
         }

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="partnership_title">Parcerias</string>
+    <string name="partnership_summary">Buscamos parceiros para retransmissão e aceleração de rede</string>
+    <string name="partnership_message">No momento, o Foundation Sunshine só aceita conexões P2P diretas. Os nós públicos ajudam os dispositivos a se encontrar, mas não retransmitem as sessões.\n\nGostaríamos de trabalhar com parceiros para aplicar ao streaming as técnicas de otimização de rotas e retransmissão usadas nos aceleradores de jogos. Queremos conectar dispositivos quando a conexão direta falha e reduzir a latência entre redes.\n\nSe você atua nessa área ou tem ideias para apoiar o projeto, adoraríamos conversar com você.\n\nE-mail de contato: %1$s</string>
+    <string name="partnership_copy">Copiar e-mail</string>
+    <string name="partnership_copy_error">Não foi possível copiar. Anote o endereço acima.</string>
+</resources>

@@ -130,22 +130,31 @@
             android:orientation="horizontal"
             android:visibility="gone">
 
-            <TextView
+            <FrameLayout
                 android:id="@+id/grid_p2p_badge"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
                 android:layout_marginEnd="6dp"
-                android:background="@drawable/pc_p2p_badge_bg"
-                android:fontFamily="sans-serif-medium"
-                android:importantForAccessibility="no"
-                android:paddingStart="5dp"
-                android:paddingEnd="5dp"
-                android:paddingTop="1dp"
-                android:paddingBottom="1dp"
-                android:text="@string/pc_p2p_badge"
-                android:textColor="@color/pc_item_text_primary"
-                android:textSize="10sp"
-                android:visibility="gone" />
+                android:importantForAccessibility="noHideDescendants"
+                android:visibility="gone">
+
+                <androidx.appcompat.widget.AppCompatImageView
+                    android:id="@+id/grid_remote_icon"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="@null"
+                    app:srcCompat="@drawable/ic_host_remote" />
+
+                <ProgressBar
+                    android:id="@+id/grid_remote_probe"
+                    style="?android:attr/progressBarStyleSmall"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_gravity="center"
+                    android:indeterminate="true"
+                    android:indeterminateTint="?attr/appAccent"
+                    android:visibility="gone" />
+            </FrameLayout>
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/grid_route_icon"

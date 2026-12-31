@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="partnership_title">提携のお問い合わせ</string>
+    <string name="partnership_summary">ストリーミング中継と通信高速化のパートナー募集</string>
+    <string name="partnership_message">現在、Foundation Sunshine は P2P での直接接続のみに対応しています。公開ノードはデバイス同士の検出を助けますが、配信データは中継しません。\n\nゲーム向け通信高速化サービスで使われる経路の最適化や中継技術を、パートナーの皆さまとリモートストリーミングに活かしたいと考えています。直接接続が難しい環境でも接続できるようにし、ネットワーク間の遅延を抑えることが目標です。\n\nこの分野に携わっている方や、プロジェクトの支援に関心のある方と、ぜひお話しできれば幸いです。お気軽にご連絡ください。\n\n連絡先メールアドレス：%1$s</string>
+    <string name="partnership_copy">メールアドレスをコピー</string>
+    <string name="partnership_copy_error">コピーできませんでした。上記のメールアドレスを控えてください。</string>
+</resources>

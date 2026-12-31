@@ -12,6 +12,16 @@ import org.junit.Test
 
 class PairStateTrustTest {
     @Test
+    fun pairingAgainWithSameCertificateClearsOldUnpairedObservation() {
+        val host = notPairedPoll(trustedByCert = true).apply { serverCert = serverCertificate }
+        PairStateTrust.acceptPairing(host, serverCertificate)
+        assertSame(serverCertificate, host.serverCert)
+        assertEquals(PairingManager.PairState.PAIRED, host.pairState)
+        assertEquals(false, host.pairStateTrusted)
+        assertEquals(false, host.serverInfoTrustedByCert)
+    }
+
+    @Test
     fun untrustedNotPairedDoesNotDowngradeLocalPairing() {
         val current = pairedComputer(hasServerCert = false)
         val polled = notPairedPoll(trustedByCert = false)
@@ -89,6 +99,28 @@ class PairStateTrustTest {
         assertEquals(true, PairStateTrust.isTrustedNotPaired(trusted))
         assertEquals(false, PairStateTrust.isTrustedNotPaired(untrusted))
         assertEquals(true, PairStateTrust.isTrustedNotPaired(authenticated401))
+    }
+
+    @Test
+    fun remoteCleanupRequiresANewAuthenticatedUnpairForTheSameHost() {
+        val current = pairedComputer(hasServerCert = true).apply { uuid = "host" }
+        val reply = notPairedPoll(trustedByCert = false).apply { uuid = current.uuid }
+        assertEquals(false, PairStateTrust.lostPairing(current, reply))
+        reply.pairStateTrusted = true // Pinned HTTPS 401 with HTTP metadata.
+        assertEquals(true, PairStateTrust.lostPairing(current, reply))
+        reply.uuid = "another-host"
+        assertEquals(false, PairStateTrust.lostPairing(current, reply))
+        reply.uuid = current.uuid
+        reply.state = ComputerDetails.State.OFFLINE
+        assertEquals(false, PairStateTrust.lostPairing(current, reply))
+        reply.state = ComputerDetails.State.ONLINE
+        reply.serverInfoTrustedByCert = true
+        assertEquals(true, PairStateTrust.lostPairing(current, reply))
+        reply.pairState = PairingManager.PairState.PAIRED
+        assertEquals(false, PairStateTrust.lostPairing(current, reply))
+        reply.pairState = PairingManager.PairState.NOT_PAIRED
+        current.pairState = PairingManager.PairState.NOT_PAIRED
+        assertEquals(false, PairStateTrust.lostPairing(current, reply))
     }
 
     @Test

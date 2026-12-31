@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="partnership_title">Spolupráce</string>
+    <string name="partnership_summary">Hledáme partnery pro přenos streamů a zrychlení sítě</string>
+    <string name="partnership_message">Foundation Sunshine zatím podporuje pouze přímé spojení P2P. Veřejné uzly pomáhají zařízením najít se navzájem, ale streamy nepřenášejí.\n\nSpolečně s partnery bychom rádi využili při streamování optimalizaci tras a přenos přes zprostředkující uzly, jak je známe z online her. Chceme umožnit připojení i tam, kde přímé spojení nefunguje, a snížit latenci mezi sítěmi.\n\nPokud se této oblasti věnujete nebo máte nápad, jak projekt podpořit, rádi si s vámi vyměníme zkušenosti. Napište nám.\n\nKontaktní e-mail: %1$s</string>
+    <string name="partnership_copy">Kopírovat e-mail</string>
+    <string name="partnership_copy_error">Adresu se nepodařilo zkopírovat. Poznamenejte si ji prosím ručně.</string>
+</resources>

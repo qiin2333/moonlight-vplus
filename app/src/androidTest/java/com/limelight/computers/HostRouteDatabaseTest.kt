@@ -91,6 +91,65 @@ class HostRouteDatabaseTest {
         }
     }
 
+    @Test fun delayedPollKeepsTheRediscoveredAddressAfterDatabaseReload() {
+        val old = RouteEndpoint("192.168.1.2", 47989)
+        val next = RouteEndpoint("192.168.1.3", 47989)
+        withDatabase { manager ->
+            val host = ComputerDetails().apply {
+                uuid = "pc"
+                name = "Desk"
+                localAddress = old.asTuple()
+                activeAddress = localAddress
+            }
+            assertTrue(manager.updateComputer(host, allowInsert = true))
+            val live = manager.getComputerByUUID("pc")!!
+            val tuple = PollingTuple(live, null)
+            val key = pollKeyFor(live, tuple, 1)
+            val delayed = ComputerDetails(live)
+            val newer = ComputerDetails(live).apply {
+                localAddress = next.asTuple()
+                activeAddress = localAddress
+            }
+            assertTrue(manager.updateComputer(newer, allowInsert = true))
+            tuple.publishRediscovery(newer)
+            val updated = ComputerDetails(live).apply { update(key.reconcileReply(delayed, live)) }
+            val stored = manager.getComputerByUUID("pc")!!.apply { update(updated) }
+            assertTrue(manager.updateComputer(stored, allowInsert = false))
+        }
+        withDatabase { manager ->
+            val reloaded = manager.getComputerByUUID("pc")!!
+            assertEquals(next.asTuple(), reloaded.localAddress)
+            assertEquals(listOf(next), reloaded.savedRoutes.map { it.endpoint })
+        }
+    }
+
+    @Test fun changingDiscoveredAddressesDoesNotAccumulateRoutesAcrossReloads() {
+        val manual = RouteEndpoint("office.example", 47989)
+        withDatabase { manager ->
+            val host = ComputerDetails().apply {
+                uuid = "pc"
+                name = "Desk"
+                localAddress = RouteEndpoint("192.168.1.2", 47989).asTuple()
+                remoteAddress = RouteEndpoint("203.0.113.2", 47989).asTuple()
+                activeAddress = localAddress
+            }
+            assertTrue(manager.updateComputer(host, allowInsert = true))
+            assertTrue(manager.addManualRoute("pc", manual, "Office"))
+            for (n in 3..7) {
+                val updated = manager.getComputerByUUID("pc")!!
+                updated.localAddress = RouteEndpoint("192.168.1.$n", 47989).asTuple()
+                updated.remoteAddress = RouteEndpoint("203.0.113.$n", 47989).asTuple()
+                updated.activeAddress = updated.localAddress
+                assertTrue(manager.updateComputer(updated, allowInsert = false))
+            }
+        }
+        withDatabase { manager ->
+            val stored = manager.getComputerByUUID("pc")!!.savedRoutes.associateBy { it.endpoint }
+            assertEquals(setOf(manual, RouteEndpoint("192.168.1.7", 47989), RouteEndpoint("203.0.113.7", 47989)), stored.keys)
+            assertEquals("Office", stored.getValue(manual).label)
+        }
+    }
+
     @Test fun removingManualAliasKeepsIndependentDiscovery() {
         val endpoint = RouteEndpoint("desk.local", 47989)
         withDatabase { manager ->
@@ -149,7 +208,8 @@ class HostRouteDatabaseTest {
             assertEquals(3, routes.size)
             assertTrue(reader.setPreferredRoute("pc", null))
             assertNull(reader.getComputerByUUID("pc")!!.preferredRoute)
-            reader.deleteComputer(restored)
+            assertTrue(reader.deleteComputer(restored))
+            assertFalse(reader.deleteComputer(restored))
             assertFalse(reader.updateComputer(restored, allowInsert = false))
             assertTrue(reader.recordObservedRoutes("pc", listOf(RoutePortChange(alias, 48110, 41000))).isEmpty())
         }

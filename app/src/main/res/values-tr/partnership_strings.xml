@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="partnership_title">İş birliği</string>
+    <string name="partnership_summary">Yayın aktarımı ve ağ hızlandırma için iş ortakları arıyoruz</string>
+    <string name="partnership_message">Foundation Sunshine şu anda yalnızca doğrudan P2P bağlantılarını destekliyor. Genel düğümler cihazların birbirini bulmasına yardımcı olur ancak yayınları aktarmaz.\n\nİş ortaklarımızla birlikte oyun hızlandırma hizmetlerinde kullanılan rota optimizasyonu ve aktarım teknolojilerini uzaktan yayına uyarlamak istiyoruz. Amacımız, doğrudan bağlantı kurulamadığında cihazları birbirine bağlamak ve ağlar arasındaki gecikmeyi azaltmak.\n\nBu alanda çalışıyorsanız veya projeyi desteklemek için fikirleriniz varsa sizden haber almaktan memnuniyet duyarız.\n\nİletişim e-postası: %1$s</string>
+    <string name="partnership_copy">E-postayı kopyala</string>
+    <string name="partnership_copy_error">Kopyalanamadı. Lütfen yukarıdaki adresi not edin.</string>
+</resources>

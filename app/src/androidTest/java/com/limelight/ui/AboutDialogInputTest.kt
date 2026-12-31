@@ -36,6 +36,7 @@ class AboutDialogInputTest {
     @Test
     fun mainActionsHaveDeterministicControllerNavigation() {
         val ecosystemOpened = AtomicBoolean(false)
+        val partnershipOpened = AtomicBoolean(false)
         composeTestRule.setContent {
             AboutDialogContent(
                 appName = "Moonlight V+",
@@ -47,6 +48,7 @@ class AboutDialogInputTest {
                 onGithub = {},
                 onQq = {},
                 onSite = {},
+                onPartnership = { partnershipOpened.set(true) },
                 onClose = {}
             )
         }
@@ -66,6 +68,13 @@ class AboutDialogInputTest {
         composeTestRule.onNodeWithTag(AboutDialogTags.ECOSYSTEM).performKeyInput {
             pressKey(Key.DirectionLeft)
             pressKey(Key.DirectionDown)
+            pressKey(Key.DirectionDown)
+        }
+        composeTestRule.onNodeWithTag(AboutDialogTags.PARTNERSHIP).assertIsFocused()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BUTTON_A)
+        composeTestRule.waitForIdle()
+        assertTrue(partnershipOpened.get())
+        composeTestRule.onNodeWithTag(AboutDialogTags.PARTNERSHIP).performKeyInput {
             pressKey(Key.DirectionDown)
         }
         composeTestRule.onNodeWithTag(AboutDialogTags.GITHUB).assertIsFocused()

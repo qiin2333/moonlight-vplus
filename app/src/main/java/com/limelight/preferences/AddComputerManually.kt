@@ -26,7 +26,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
-import android.content.res.Configuration
 import android.os.Bundle
 import android.os.IBinder
 import android.view.KeyEvent
@@ -35,7 +34,6 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.Toast
-import androidx.core.view.WindowCompat
 
 internal class AddComputerWorkerGenerationGate {
     private var generation = 0L
@@ -326,9 +324,8 @@ class AddComputerManually : ThemedActivity() {
         UiHelper.setLocale(this)
 
         setContentView(R.layout.activity_add_computer_manually)
-        applySystemBarAppearance()
-
         UiHelper.notifyNewRootView(this)
+        bindAddComputerPage(window, findViewById(R.id.addPcPage))
 
         hostText = findViewById(R.id.hostTextView)
         portText = findViewById(R.id.portTextView)
@@ -375,19 +372,6 @@ class AddComputerManually : ThemedActivity() {
             runCatching { unbindService(serviceConnection) }
             serviceBindingRequested = false
             throw e
-        }
-    }
-
-    private fun isNightMode(): Boolean {
-        return (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-                Configuration.UI_MODE_NIGHT_YES
-    }
-
-    private fun applySystemBarAppearance() {
-        val useDarkSystemIcons = !isNightMode()
-        WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = useDarkSystemIcons
-            isAppearanceLightNavigationBars = useDarkSystemIcons
         }
     }
 

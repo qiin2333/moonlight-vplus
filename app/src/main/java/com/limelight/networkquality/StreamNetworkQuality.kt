@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
 import com.limelight.nvstream.http.ComputerDetails
+import com.limelight.nvstream.http.PairingManager.PairState
 import com.limelight.preferences.PreferenceConfiguration
 import org.json.JSONObject
 import kotlin.math.ceil
@@ -21,6 +22,16 @@ enum class StreamNetworkQuality {
 
 fun ComputerDetails.supportsNetworkQualityProbe(): Boolean =
     !nvidiaServer && sunshineVersion?.endsWith(FOUNDATION_SUNSHINE_VERSION_SUFFIX) == true
+
+// A verified Foundation remote route can be ready before serverinfo supplies the version.
+internal fun ComputerDetails.canRunNetworkQualityProbe(directReady: Boolean): Boolean =
+    directReady || (state == ComputerDetails.State.ONLINE && pairState == PairState.PAIRED &&
+        supportsNetworkQualityProbe())
+
+internal fun ComputerDetails.matchesProbeHost(current: ComputerDetails?): Boolean =
+    current != null && uuid == current.uuid && serverCert != null && serverCert == current.serverCert &&
+        routeNetworkGeneration == current.routeNetworkGeneration && preferredRoute == current.preferredRoute &&
+        !(current.pairStateTrusted && current.pairState == PairState.NOT_PAIRED)
 
 data class StreamNetworkRecommendation(
     val width: Int,

@@ -47,6 +47,7 @@ import android.widget.Toast
 import android.view.animation.AnimationUtils
 
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.view.ViewCompat
@@ -1218,6 +1219,35 @@ class StreamSettings : ThemedAppCompatActivity() {
     }
 
     class SettingsFragment : PreferenceFragmentCompat() {
+        private var backgroundImport: Job? = null
+        private val backgroundPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode != RESULT_OK) return@registerForActivityResult
+            val uri = result.data?.data ?: return@registerForActivityResult
+            val app = requireContext().applicationContext
+            backgroundImport?.cancel()
+            backgroundImport = viewLifecycleOwner.lifecycleScope.launch {
+                try {
+                    val destination = File(app.filesDir, LocalBackgroundImage.FILE_NAME)
+                    val saved = LocalBackgroundImage.replace(
+                        destination,
+                        open = { app.contentResolver.openInputStream(uri) },
+                        stillSelected = { BackgroundSource.current(app) === BackgroundSource.Local },
+                    )
+                    if (!saved) return@launch
+                    PreferenceManager.getDefaultSharedPreferences(app).edit {
+                        putString(BackgroundSource.KEY_LOCAL_PATH, destination.absolutePath)
+                    }
+                    BackgroundSource.setActivePreservingExtras(app, BackgroundSource.Local)
+                    Toast.makeText(app, R.string.toast_background_image_saved, Toast.LENGTH_SHORT).show()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    LimeLog.warning("Background import failed: ${e.javaClass.simpleName}")
+                    Toast.makeText(app, R.string.toast_image_save_failed, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
         private companion object {
             private const val SCREEN_COMBINATION_MODE_PREF_KEY = "list_screen_combination_mode"
             private const val BACKGROUND_STREAM_BEHAVIOR_PREF_KEY = "list_background_stream_behavior"
@@ -3334,9 +3364,18 @@ class StreamSettings : ThemedAppCompatActivity() {
                 }
             setupAdaptiveBitratePresentation()
 
-            // 为 LocalImagePickerPreference 设置 Fragment 实例，确保 onActivityResult 回调正确
-            val localImagePicker = findPreference<LocalImagePickerPreference>("local_image_picker")
-            localImagePicker?.setFragment(this)
+            findPreference<Preference>("local_image_picker")?.setOnPreferenceClickListener {
+                val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                    type = "image/*"
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                }
+                try {
+                    backgroundPicker.launch(Intent.createChooser(intent, getString(R.string.title_local_image_picker)))
+                } catch (e: RuntimeException) {
+                    Toast.makeText(requireContext(), R.string.toast_image_picker_open_failed, Toast.LENGTH_SHORT).show()
+                }
+                true
+            }
 
             // Route API URL changes through BackgroundSource so source state,
             // cache invalidation, and the live refresh stay atomic.
@@ -3712,6 +3751,11 @@ class StreamSettings : ThemedAppCompatActivity() {
                         true
                     }
 
+            findPreference<Preference>("partnership")?.setOnPreferenceClickListener {
+                PartnershipDialog.show(requireActivity())
+                true
+            }
+
             findPreference<Preference>("open_source_notices")!!.onPreferenceClickListener =
                     Preference.OnPreferenceClickListener {
                         OpenSourceNoticesActivity.open(requireActivity())
@@ -3912,12 +3956,6 @@ class StreamSettings : ThemedAppCompatActivity() {
                         }
                     }
                 }
-            }
-
-            // 处理本地图片选择
-            if (requestCode == LocalImagePickerPreference.PICK_IMAGE_REQUEST && resultCode == RESULT_OK) {
-                val pickerPreference = LocalImagePickerPreference.instance
-                pickerPreference?.handleImagePickerResult(data)
             }
         }
 
@@ -4313,9 +4351,10 @@ class StreamSettings : ThemedAppCompatActivity() {
                 updateDeviceRumbleVisibility()
             }
             if (changedKey == null || changedKey == BackgroundSource.KEY_SOURCE) {
-                updateBackgroundPreferenceVisibility(
-                    BackgroundSource.current(requireContext()).prefValue
-                )
+                val source = BackgroundSource.current(requireContext())
+                if (source !== BackgroundSource.Local) backgroundImport?.cancel()
+                findPreference<ListPreference>(BackgroundSource.KEY_SOURCE)?.value = source.prefValue
+                updateBackgroundPreferenceVisibility(source.prefValue)
             }
             refreshFeaturePageVisibility(preferenceScreen)
             updateFeaturePageSummaries()

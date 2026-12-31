@@ -426,4 +426,6 @@
     <string name="quick_btn_host_keyboard">V&#xE4;rddatorns tangentbord</string>
     <string name="quick_btn_local_keyboard">Lokalt tangentbord</string>
     <string name="float_ball_action_open_keyboard">V+:s sk&#xE4;rmtangentbord</string>
+    <string name="dialog_button_close">Stäng</string>
+    <string name="copy_success">Innehållet har kopierats till urklipp</string>
 </resources>
