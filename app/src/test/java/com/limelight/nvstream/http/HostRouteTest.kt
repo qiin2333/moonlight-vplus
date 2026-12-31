@@ -5,6 +5,32 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HostRouteTest {
+    @Test fun forwardedWanPortCannotReplaceLanPortUntilTheLanEndpointResponds() {
+        val original = HostRoute(RouteEndpoint("192.168.1.2", 47989), httpsPort = 47984,
+            sources = setOf(RouteSource.LOCAL))
+        val inferred = RouteEndpoint(original.endpoint.host, 49000)
+        val wan = RouteEndpoint("203.0.113.2", inferred.httpPort)
+        val host = ComputerDetails().apply {
+            savedRoutes = listOf(original)
+            localAddress = inferred.asTuple()
+            remoteAddress = wan.asTuple()
+            activeAddress = remoteAddress
+            addAvailableAddress(activeAddress)
+        }
+        val encoded = JSONObject()
+        HostRouteJson.write(encoded, host.knownRoutes(), null)
+        host.savedRoutes = HostRouteJson.routes(encoded)
+        host.availableAddresses.clear()
+        assertTrue(original in host.knownRoutes())
+        assertTrue(host.knownRoutes().any { it.endpoint == inferred })
+
+        host.addAvailableAddress(inferred.asTuple())
+        assertFalse(host.knownRoutes().any { it.endpoint == original.endpoint })
+        host.availableAddresses.clear()
+        host.activeAddress = inferred.asTuple()
+        assertEquals(setOf(inferred, wan), host.knownRoutes().map { it.endpoint }.toSet())
+    }
+
     @Test fun addressChangesReplaceAutomaticHistoryIncludingStunAndPortChanges() {
         val host = ComputerDetails()
         for (n in 1..8) {

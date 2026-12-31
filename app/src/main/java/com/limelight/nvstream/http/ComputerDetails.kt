@@ -98,12 +98,14 @@ class ComputerDetails {
         val remote = add(remoteAddress, if (remoteAddressFromStun) RouteSource.STUN else RouteSource.REMOTE)
         val ipv6 = add(ipv6Address, RouteSource.IPV6)
         availableAddresses.forEach { add(it, null) }
-        add(activeAddress, RouteSource.LAST_ACTIVE, httpsPort)
+        val active = add(activeAddress, RouteSource.LAST_ACTIVE, httpsPort)
         // A fresh reply on the matching endpoint supersedes its old cached HTTPS port.
         val routes = mergeHostRoutes(savedRoutes, legacy)
         if (savedRoutes.isEmpty()) return routes
 
         val current = legacy.mapNotNullTo(HashSet()) { if (RouteSource.MANUAL in it.sources) null else it.endpoint }
+        // LocalIP has no port. A WAN reply can supply the router's forwarded port instead of the LAN listener.
+        val localConfirmed = local != null && (local == active || local.asTuple() in availableAddresses)
         // A host can report an overlay LocalIP while mDNS finds its physical interface.
         val currentMdns = routes.filter { RouteSource.MDNS in it.sources && it.endpoint in current }
         return routes.filterNot { route ->
@@ -114,7 +116,8 @@ class ComputerDetails {
                     (':' in it.endpoint.host) == (':' in route.endpoint.host)
                 }
                 RouteSource.IPV6 in route.sources -> ipv6 != null
-                RouteSource.LOCAL in route.sources -> local != null
+                RouteSource.LOCAL in route.sources -> local != null &&
+                    (route.endpoint.httpPort == local.httpPort || localConfirmed)
                 RouteSource.REMOTE in route.sources || RouteSource.STUN in route.sources -> remote != null
                 else -> false
             }
