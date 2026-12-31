@@ -1625,7 +1625,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
     /**
      * Live-reload the background when any related preference changes (ListPreference
      * in Settings, EditTextPreference for custom API URL, or the local path written
-     * by LocalImagePickerPreference). This replaces the previous onResume-snapshot
+     * by the image picker). This replaces the previous onResume-snapshot
      * hack — as soon as the user confirms a change in Settings, we react.
      */
     private fun registerBackgroundPrefsListener() {

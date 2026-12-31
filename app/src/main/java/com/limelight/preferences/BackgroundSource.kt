@@ -92,10 +92,12 @@ sealed class BackgroundSource(val prefValue: String) {
         internal fun resolvePath(path: String?, onMissingFile: () -> Unit): String? {
             // Before the first pick or after cancellation, keep Local selected so the picker stays visible.
             if (path.isNullOrBlank()) return null
-            if (File(path).exists()) return path
+            if (hasImageFile(path)) return path
             onMissingFile()
             return null
         }
+
+        internal fun hasImageFile(path: String): Boolean = File(path).let { it.isFile && it.length() > 0 }
     }
 
     /** No background at all. */
@@ -145,7 +147,7 @@ sealed class BackgroundSource(val prefValue: String) {
             cachedResolvedTarget?.let { cached ->
                 if (cached.source.prefValue == source.prefValue &&
                     resolvedTargetOrientation == orientation && resolvedTargetExtra == extra &&
-                    (source !== Local || extra.isNullOrBlank() || File(extra).exists())
+                    (source !== Local || extra.isNullOrBlank() || Local.hasImageFile(extra))
                 ) {
                     return cached
                 }
