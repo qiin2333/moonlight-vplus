@@ -106,6 +106,42 @@ class HostRouteProbeTest {
         assertFalse(live.pairStateTrusted)
     }
 
+    @Test fun delayedPollCannotUndoRediscoveryOrRestoreObsoleteProbeCandidates() {
+        val live = hostAt(primary, 4810).apply {
+            localAddress = activeAddress
+            remoteAddress = RouteEndpoint("old.example", 4800).asTuple()
+            ipv6Address = RouteEndpoint("2001:db8::1", 4800).asTuple()
+            addAvailableAddress(activeAddress)
+        }
+        val tuple = PollingTuple(live, null)
+        val pending = pollKeyFor(live, tuple, 1)
+        val delayed = ComputerDetails(live).apply {
+            runningGameId = 7
+            pairState = PairState.PAIRED
+            recordRoute(HostRoute(primary, sources = setOf(RouteSource.LOCAL)))
+        }
+        val newer = hostAt(secondary, 4910).apply {
+            localAddress = activeAddress
+            remoteAddress = RouteEndpoint("new.example", 4900).asTuple()
+            ipv6Address = RouteEndpoint("2001:db8::2", 4900).asTuple()
+            addAvailableAddress(activeAddress)
+        }
+        tuple.publishRediscovery(newer)
+        assertTrue(pending.supersededByDiscovery)
+        live.update(pending.reconcileReply(delayed, live))
+        tuple.refreshRoutePortVersions()
+        assertEquals(newer.localAddress, live.localAddress)
+        assertEquals(newer.remoteAddress, live.remoteAddress)
+        assertEquals(newer.ipv6Address, live.ipv6Address)
+        assertEquals(newer.activeAddress, live.activeAddress)
+        assertEquals(newer.httpsPort, live.httpsPort)
+        assertEquals(newer.availableAddresses, live.availableAddresses)
+        assertEquals(newer.knownRoutes(), live.knownRoutes())
+        assertEquals(PairState.PAIRED, live.pairState)
+        assertEquals(7, live.runningGameId)
+        assertEquals(primary.asTuple(), delayed.activeAddress)
+    }
+
     @Test fun delayedPollAndReplayPreserveTheLatestPortForEachEndpoint() {
         val live = hostAt(primary, 4810).apply { recordRoute(HostRoute(secondary)) }
         val tuple = PollingTuple(live, null)
