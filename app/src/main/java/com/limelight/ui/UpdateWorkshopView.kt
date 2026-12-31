@@ -1,11 +1,15 @@
 package com.limelight.ui
 
 import android.content.Context
+import android.database.ContentObserver
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Path
 import android.graphics.RectF
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.AttributeSet
 import android.view.View
 import com.limelight.R
@@ -23,7 +27,12 @@ class UpdateWorkshopView(context: Context, attrs: AttributeSet?) : View(context,
     private var playing = false
     private var lastTime = 0L
     private var startedAt = 0L
-    private var motion = true
+
+    private val motionObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            if (isAttachedToWindow) refresh()
+        }
+    }
 
     private val tick = object : Runnable {
         override fun run() {
@@ -46,11 +55,12 @@ class UpdateWorkshopView(context: Context, attrs: AttributeSet?) : View(context,
     }
 
     fun inspected(animate: Boolean) {
-        timeline.inspect(animate && motion)
+        timeline.inspect(animate)
         refresh()
     }
 
     private fun refresh() {
+        val motion = ExpressiveMotion.enabled(context)
         if (!motion) timeline.snap()
         val visible = isAttachedToWindow && isShown && windowVisibility == VISIBLE && hasWindowFocus()
         val run = visible && motion && timeline.active && !timeline.finished
@@ -69,7 +79,9 @@ class UpdateWorkshopView(context: Context, attrs: AttributeSet?) : View(context,
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        motion = ExpressiveMotion.enabled(context)
+        context.contentResolver.registerContentObserver(
+            Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, motionObserver
+        )
         refresh()
     }
 
@@ -89,6 +101,7 @@ class UpdateWorkshopView(context: Context, attrs: AttributeSet?) : View(context,
     }
 
     override fun onDetachedFromWindow() {
+        context.contentResolver.unregisterContentObserver(motionObserver)
         removeCallbacks(tick)
         playing = false
         super.onDetachedFromWindow()

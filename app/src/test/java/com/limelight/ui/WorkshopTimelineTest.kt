@@ -28,6 +28,24 @@ class WorkshopTimelineTest {
         assertEquals(.05f, timeline.assembly, 0f)
     }
 
+    @Test fun disablingMotionSnapsToRealProgressAndOnlySealsAfterVerification() {
+        val timeline = WorkshopTimeline()
+        timeline.download(60, true)
+        timeline.advance(42)
+        timeline.snap()
+        assertEquals(.6f, timeline.assembly, .0001f)
+
+        timeline.download(100, true)
+        timeline.snap()
+        assertEquals(1f, timeline.assembly, 0f)
+        assertFalse(timeline.finished)
+
+        timeline.inspect(true)
+        timeline.advance(42)
+        timeline.snap()
+        assertTrue(timeline.finished)
+    }
+
     @Test fun fullDownloadNeedsInspectionBeforeSeal() {
         val timeline = WorkshopTimeline()
         timeline.download(100, true)
