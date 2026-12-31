@@ -1034,7 +1034,7 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         if (target == null) {
             backgroundImageView?.setImageDrawable(
                 when (source) {
-                    BackgroundSource.Auto, BackgroundSource.Api -> PixelMapBackgroundDrawable(this)
+                    BackgroundSource.Auto, BackgroundSource.Api, BackgroundSource.Local -> PixelMapBackgroundDrawable(this)
                     else -> null
                 }
             )

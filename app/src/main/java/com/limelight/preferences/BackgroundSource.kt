@@ -84,12 +84,17 @@ sealed class BackgroundSource(val prefValue: String) {
     data object Local : BackgroundSource("local") {
         override fun resolveTarget(ctx: Context, orientation: Int): String? {
             val prefs = PreferenceManager.getDefaultSharedPreferences(ctx)
-            val path = prefs.getString(KEY_LOCAL_PATH, null)
-            if (path != null && File(path).exists()) return path
-            // Self-heal: demote to Auto so user sees something.
-            setActive(ctx, Auto)
-            prefs.edit().remove(KEY_LOCAL_PATH).apply()
-            return Auto.resolveTarget(ctx, orientation)
+            return resolvePath(prefs.getString(KEY_LOCAL_PATH, null)) {
+                setActive(ctx, Auto)
+            }
+        }
+
+        internal fun resolvePath(path: String?, onMissingFile: () -> Unit): String? {
+            // Before the first pick or after cancellation, keep Local selected so the picker stays visible.
+            if (path.isNullOrBlank()) return null
+            if (File(path).exists()) return path
+            onMissingFile()
+            return null
         }
     }
 
@@ -140,7 +145,7 @@ sealed class BackgroundSource(val prefValue: String) {
             cachedResolvedTarget?.let { cached ->
                 if (cached.source.prefValue == source.prefValue &&
                     resolvedTargetOrientation == orientation && resolvedTargetExtra == extra &&
-                    (source !== Local || (extra != null && File(extra).exists()))
+                    (source !== Local || extra.isNullOrBlank() || File(extra).exists())
                 ) {
                     return cached
                 }
