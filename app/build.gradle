@@ -229,11 +229,13 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix ".vplus_debug"
+            // Optional override for side-by-side test installs, e.g. -PdebugAppIdSuffix=.crown
+            applicationIdSuffix (project.findProperty("debugAppIdSuffix")?.toString() ?: ".vplus_debug")
             resValue "string", "app_label", audioHapticsAppLabel
             resValue "string", "app_label_root", audioHapticsAppLabel
 
-            minifyEnabled true
+            // Instrumentation can exercise the real editor without R8 changing internal APIs.
+            minifyEnabled (project.hasProperty("debugMinify") ? project.property("debugMinify").toString().toBoolean() : true)
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'),
                     'proguard-rules.pro', 'proguard-debug.pro'
         }

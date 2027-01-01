@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crown_plain_text_empty_label">В текстовом режиме кнопки без надписи невидимы. Добавьте текст в свойствах кнопки.</string>
+    <string name="crown_share_compat_dialog_title">Некоторые действия недоступны в старых версиях</string>
+    <string name="crown_share_compat_dialog_message">В старых версиях следующие назначения будут пустыми. Новые версии восстановят их из этого файла.\n\n%1$s\n\nСохраните этот файл. При повторном экспорте из старой версии эти действия будут потеряны.</string>
+    <string name="crown_share_compat_action_continue">Продолжить</string>
+    <string name="crown_hold_macro_mode">Удержание</string>
+    <string name="crown_hold_macro_summary">При отпускании кнопки будут отпущены клавиши %1$s</string>
+    <string name="crown_hold_macro_none_held">Нет</string>
+    <string name="crown_hold_macro_nothing_held">В конце макроса должна остаться нажатой хотя бы одна клавиша.</string>
+    <string name="crown_popup_macro_hint">Всплывающее колесо срабатывает при отпускании. Циклический макрос выполнится один раз. Для удержания используйте постоянное колесо.</string>
+    <string name="crown_theme_plain_text">Только текст без эффектов</string>
+    <string name="crown_show_combine_badge">Показывать значок комбинации</string>
+    <string name="crown_group_cannot_add_cycle">Нельзя создать циклическую связь между группами</string>
+    <string name="crown_group_cannot_add_duplicate">Этот элемент уже входит в группу</string>
+    <string name="crown_group_cannot_add_invalid">Нельзя добавить недопустимый элемент в группу</string>
+    <string name="crown_inspector_delete_group_only">Удалить только группу</string>
+    <string name="crown_wheel_edit_macro">Изменить макрос</string>
+</resources>

@@ -21,6 +21,7 @@ import com.limelight.binding.input.GyroAssistantMode
 import com.limelight.binding.input.StartWheelAction
 import com.limelight.binding.input.StartWheelSnapshot
 import com.limelight.binding.input.advance_setting.ControllerManager
+import com.limelight.binding.input.advance_setting.element.CrownUnifiedActionPicker
 import com.limelight.binding.input.advance_setting.CrownConfigChoice
 import com.limelight.binding.input.advance_setting.CrownConfigPickerDialog
 import com.limelight.binding.input.advance_setting.KeyboardUIController
@@ -1840,6 +1841,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             if (prefConfig.enableCrownFeatures) {
                 controllerManager?.refreshLayout()
             } else {
+                controllerManager?.elementController?.dispose()
                 controllerManager = null
             }
         }
@@ -2336,6 +2338,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     override fun onDestroy() {
         destroying = true
+        controllerManager?.elementController?.dispose()
         suspendAbsoluteMouseLock()
         crownInputDialog?.dismiss()
         endStartWheelDisconnect(disconnect = false)
@@ -2421,7 +2424,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             screenDs5Touchpad.cancelGesture()
         }
         crownConfigPicker?.dismiss()
-        controllerManager?.elementController?.cancelDirectConfigSwitch()
+        controllerManager?.elementController?.cancelActiveInput()
         updateAudioHapticsRuntimeEnabled(false)
         audioVibrationService?.stop()
         if (::floatBallHandler.isInitialized) {
@@ -3116,6 +3119,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
      * 后台恢复保留保活服务，Surface 销毁和 onStop 的先后顺序不影响该决定。
      */
     private fun stopConnection(reason: StreamStopReason) {
+        // Connection failure and reconnect can precede Activity.onPause().
+        controllerManager?.elementController?.cancelActiveInput()
         suspendAbsoluteMouseLock()
         if (::notificationOverlayManager.isInitialized) notificationOverlayManager.reset()
         if (::touchInputHandler.isInitialized) {
@@ -4114,6 +4119,10 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     ): Boolean {
         if (isApplyingDisplaySettings) return true
         if (directPage != null) return showGameMenuDialog(device, afterShow = directPage)
+        if (CrownUnifiedActionPicker.isShowing()) {
+            CrownUnifiedActionPicker.dismiss()
+            return false
+        }
 
         return when (crownSessionController.backKeyMenuMode) {
             BackKeyMenuMode.CROWN_MODE -> {

@@ -11,7 +11,7 @@ import com.limelight.binding.input.advance_setting.sqlite.SuperConfigDatabaseHel
 import com.limelight.binding.input.advance_setting.superpage.SuperPagesController
 
 class ControllerManager(layout: FrameLayout, context: Context) {
-    private val advanceSettingView: FrameLayout?
+    internal val advanceSettingView: FrameLayout?
     private val fatherLayout: FrameLayout?
     private val virtualElementsLayer: FrameLayout?
     private var virtualElementsVisibilityBeforeKeyboard: Int? = null

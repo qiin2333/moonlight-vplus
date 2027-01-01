@@ -27,6 +27,8 @@ In Backup and Sync, choose Restore from Backup File or Restore Latest Backup fro
 
 ## New device and Crown sharing
 
+**When using different client versions, save a separate copy of the original Crown file exported by the newer client.** An older client leaves unsupported macro bindings empty. It disables the entire combination if it contains a macro, or just the affected sectors of a wheel. Exporting or syncing again from that client can lose those actions. Import the original file on the newer client to recover them. See [Crown on-screen buttons](USER_GUIDE_EN.md#crown-on-screen-buttons).
+
 A full backup is tied to the device that created it. On a replacement device, install the app and pair hosts again, then migrate settings individually or export the needed Crown profiles through their dedicated flow. For public sharing, review the profile package and never send a full backup, backup password, pairing certificate, or host address.
 
 If backup or restore fails, report client and Android versions, storage location, error text, and preview result in [Issues](https://github.com/qiin2333/moonlight-vplus/issues). Do not upload the raw backup file.

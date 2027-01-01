@@ -10,11 +10,12 @@ import android.graphics.Color
 import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.view.InputDevice
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
-import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
 
@@ -105,6 +106,7 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
 
     private var listener: DigitalMovableButtonListener? = null
     private var valueSendHandler: ElementController.SendEventHandler? = null
+    private var heldSendHandler: ElementController.SendEventHandler? = null
     private var text: String?
     private var value: String?
     private var radius: Int
@@ -116,7 +118,13 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
     private var normalTextColor: Int
     private var pressedTextColor: Int
     private var textSizePercent: Int
-    private val game: Game?
+    internal class JoystickTarget(val view: View, val send: (MotionEvent) -> Boolean)
+    internal var joystickTarget: () -> JoystickTarget? = {
+        (context as? Game)?.let { game ->
+            val stream = game.streamView
+            JoystickTarget(stream) { game.getHandleMotionEvent(stream, it) }
+        }
+    }
 
     private var enableTouch = 0 // 0 = 按钮, 1 = 摇杆。
     private var isTrackpadMode = false
@@ -134,9 +142,13 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
     private var lastY = 0f
 
     // --- 用于摇杆模式 (Joystick Mode) ---
-    private var isFirstTouch = true
-    private var FirstTouchX = 0f
-    private var FirstTouchY = 0f
+    private var activeJoystick: JoystickTarget? = null
+    private var joystickOriginX = 0f
+    private var joystickOriginY = 0f
+    private var joystickDownTime = 0L
+    private var joystickDeviceId = 0
+    private var joystickX = 0f
+    private var joystickY = 0f
 
     // --- 用于触控板模式 (Trackpad Mode) ---
     private val handler = Handler(Looper.getMainLooper())
@@ -144,14 +156,19 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
     private var originalTouchY = 0f
     private var confirmedMove = false
     private var confirmedDrag = false
-    private val dragTimerRunnable: Runnable
-
-    private var timerLongClickTimeout = 3000L
-    private val longClickRunnable: Runnable = object : Runnable {
-        override fun run() {
-            onLongClickCallback()
+    private var tapPending = false
+    private val finishTap = Runnable {
+        if (tapPending) {
+            tapPending = false
+            listener?.onRelease()
         }
     }
+    private val dragTimerRunnable: Runnable
+
+    private val longClickRunnable = CrownLongPress(
+        elementController.getHandler(),
+        3000L
+    ) { onLongClickCallback() }
     private val paintBorder = Paint()
     private val paintBackground = Paint()
     private val paintText = Paint()
@@ -162,7 +179,6 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         this.touchController = touchController
         this.pageDeviceController = pageDeviceController
         this.digitalMovableButton = this
-        this.game = context as? Game
 
         val displayMetrics = controlDisplayMetrics()
         centralXMax = displayMetrics.widthPixels
@@ -240,27 +256,35 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
             textSizePercent = 25
         }
 
-        valueSendHandler = controller.getSendEventHandler(value)
+        valueSendHandler = if (isTrackpadMode) {
+            controller.getSendEventHandler(value)
+        } else {
+            controller.contextHandler(
+                this, Element.COLUMN_STRING_ELEMENT_VALUE, value
+            )
+        }
         listener = object : DigitalMovableButtonListener {
             override fun onClick() {
-                valueSendHandler!!.sendEvent(true)
+                sendHeldKeyDown()
             }
 
             override fun onLongClick() {
             }
 
             override fun onRelease() {
-                valueSendHandler!!.sendEvent(false)
+                sendHeldKeyUp()
             }
         }
 
         dragTimerRunnable = Runnable {
             if (confirmedMove) return@Runnable
-            confirmedDrag = true
-            listener!!.onClick()
-            elementController.buttonVibrator()
-            isPressed = true
-            invalidate()
+            elementController.runForActiveTouch(this) {
+                confirmedDrag = true
+                isPressed = true
+                elementController.buttonVibrator()
+                listener!!.onClick()
+                invalidate()
+            }
         }
     }
 
@@ -270,16 +294,22 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         val h = height.toFloat()
         val pressProgress = getPressVisualProgress()
 
+        val material = getMaterialParams()
         surfaceRenderer.drawButtonSurface(
             canvas, w, h, radius.toFloat(), thick.toFloat(), density,
-            normalColor, pressedColor, backgroundColor, pressProgress, currentMaterialTheme
+            normalColor, pressedColor, backgroundColor, pressProgress, currentMaterialTheme,
+            pressScale = material.pressScale,
+            pressSinkDp = material.pressSinkDp,
+            topHighlight = material.topHighlight,
+            glowRadiusDp = material.glowRadiusDp,
+            glowStrength = material.glowStrength
         )
         drawCrownButtonContent(
             canvas, w, h, density, text, if (isTrackpadMode) LEFT_MOUSE_VALUE else value,
             textSizePercent, normalTextColor, pressedTextColor, pressProgress
         )
 
-        val mode = elementController.getMode()
+        val mode = drawMode()
         if (mode === ElementController.Mode.Select ||
             (mode === ElementController.Mode.Edit &&
                 !elementController.isSelectedElement(this) &&
@@ -296,8 +326,21 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         // notify listenersbuttonListener.onClick();
         println("onClickCallback")
         listener!!.onClick()
-        elementController.getHandler().removeCallbacks(longClickRunnable)
-        elementController.getHandler().postDelayed(longClickRunnable, timerLongClickTimeout)
+        longClickRunnable.arm(isPressed &&
+            elementController.getMode() === ElementController.Mode.Normal)
+    }
+
+    private fun sendHeldKeyDown() {
+        if (heldSendHandler != null) return
+        val handler = valueSendHandler ?: return
+        heldSendHandler = handler
+        handler.sendEvent(true)
+    }
+
+    private fun sendHeldKeyUp() {
+        val handler = heldSendHandler ?: return
+        heldSendHandler = null
+        handler.sendEvent(false)
     }
 
     private fun onLongClickCallback() {
@@ -311,7 +354,7 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         listener!!.onRelease()
 
         // We may be called for a release without a prior click
-        elementController.getHandler().removeCallbacks(longClickRunnable)
+        longClickRunnable.cancel()
     }
 
     override fun onElementTouchEvent(event: MotionEvent): Boolean {
@@ -324,10 +367,25 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         }
     }
 
+    override fun releaseLatchedInput() {
+        handler.removeCallbacks(dragTimerRunnable)
+        handler.removeCallbacks(finishTap)
+        longClickRunnable.cancel()
+        tapPending = false
+        confirmedMove = true
+        confirmedDrag = false
+        isPressed = false
+        cancelJoystickTouch()
+        sendHeldKeyUp()
+        invalidate()
+    }
+
     private fun handleTrackpadTouchEvent(event: MotionEvent): Boolean {
         val action = event.actionMasked
         when (action) {
             MotionEvent.ACTION_DOWN -> {
+                handler.removeCallbacks(finishTap)
+                finishTap.run()
                 lastX = event.x
                 lastY = event.y
                 originalTouchX = event.x
@@ -357,11 +415,13 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> {
                 handler.removeCallbacks(dragTimerRunnable)
                 if (confirmedDrag) {
+                    confirmedDrag = false
                     listener!!.onRelease()
-                } else if (!confirmedMove) {
+                } else if (!confirmedMove && action == MotionEvent.ACTION_UP) {
                     elementController.buttonVibrator()
+                    tapPending = true
                     listener!!.onClick()
-                    handler.postDelayed({ listener!!.onRelease() }, 50)
+                    if (tapPending) handler.postDelayed(finishTap, 50)
                 }
                 isPressed = false
                 invalidate()
@@ -401,14 +461,41 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         return true
     }
 
+    private fun cancelJoystickTouch() {
+        val target = activeJoystick ?: return
+        activeJoystick = null
+        val cancel = MotionEvent.obtain(joystickDownTime, SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL,
+            joystickX, joystickY, 0f, 0f, 0, 1f, 1f, joystickDeviceId, 0)
+        sendJoystickEvent(target, cancel)
+    }
+
+    private fun sendJoystickEvent(target: JoystickTarget, event: MotionEvent): Boolean {
+        event.source = InputDevice.SOURCE_TOUCHSCREEN
+        return try {
+            target.send(event)
+        } catch (_: NullPointerException) {
+            // The stream may already be detached while the editor is closing.
+            false
+        } finally {
+            event.recycle()
+        }
+    }
+
     private fun handleJoystickTouchEvent(event: MotionEvent): Boolean {
-        val activeGame = game ?: return true
         val action = event.actionMasked
         when (action) {
             MotionEvent.ACTION_DOWN -> {
+                cancelJoystickTouch()
+                val target = joystickTarget() ?: return true
                 elementController.buttonVibrator()
                 isPressed = true
                 onClickCallback()
+                if (!isPressed) return true
+                joystickOriginX = event.x
+                joystickOriginY = event.y
+                joystickDownTime = event.downTime
+                joystickDeviceId = event.deviceId
+                activeJoystick = target
                 invalidate()
             }
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> {
@@ -417,54 +504,28 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
                 invalidate()
             }
         }
-        if (isFirstTouch) {
-            isFirstTouch = false
-            FirstTouchX = event.x
-            FirstTouchY = event.y
+        val target = activeJoystick ?: return true
+        val x = target.view.width / 2 + (event.x - joystickOriginX) * sense * 0.01f
+        val y = target.view.height / 2 + (event.y - joystickOriginY) * sense * 0.01f
+        if (action == MotionEvent.ACTION_CANCEL || x < 0 || x > target.view.width || y < 0 || y > target.view.height) {
+            cancelJoystickTouch()
+            return true
         }
-        val touchXTemp: Float
-        val touchYTemp: Float
-        touchXTemp = (activeGame.streamView.width / 2 + (event.x - FirstTouchX) * sense * 0.01).toFloat()
-        touchYTemp = (activeGame.streamView.height / 2 + (event.y - FirstTouchY) * sense * 0.01).toFloat()
-        val EventTemp = MotionEvent.obtain(event.downTime, event.eventTime, action, touchXTemp, touchYTemp, event.pressure, event.size, event.metaState, event.xPrecision, event.yPrecision, event.deviceId, event.edgeFlags)
-        if (touchXTemp < 0 || touchXTemp > activeGame.streamView.width || touchYTemp < 0 || touchYTemp > activeGame.streamView.height) {
-            FirstTouchX = event.x
-            FirstTouchY = event.y
-            EventTemp.action = MotionEvent.ACTION_CANCEL
-        }
-        try {
-            activeGame.getHandleMotionEvent(activeGame.streamView, EventTemp)
-        } catch (e: NullPointerException) {
-            println("NullPointerException")
-        }
-        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-            FirstTouchX = 0f
-            FirstTouchY = 0f
-            isFirstTouch = true
-        }
+        joystickX = x
+        joystickY = y
+        if (action == MotionEvent.ACTION_UP) activeJoystick = null
+        val forwarded = MotionEvent.obtain(joystickDownTime, event.eventTime, action, x, y,
+            event.pressure, event.size, event.metaState, event.xPrecision, event.yPrecision, joystickDeviceId, event.edgeFlags)
+        val handled = sendJoystickEvent(target, forwarded)
+        if (action == MotionEvent.ACTION_DOWN && !handled) activeJoystick = null
         return true
     }
 
     override fun save() {
-        val contentValues = ContentValues()
-
-        contentValues.put(COLUMN_STRING_ELEMENT_TEXT, text)
+        val contentValues = CrownButtonInspector.values(this, inspectorProperties())
         contentValues.put(COLUMN_STRING_ELEMENT_VALUE, value)
         contentValues.put(COLUMN_INT_ELEMENT_MODE, enableTouch)
         contentValues.put(COLUMN_INT_ELEMENT_SENSE, sense)
-        contentValues.put(COLUMN_INT_ELEMENT_WIDTH, getElementWidth())
-        contentValues.put(COLUMN_INT_ELEMENT_HEIGHT, getElementHeight())
-        contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_X, getElementCentralX())
-        contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_Y, getElementCentralY())
-        contentValues.put(COLUMN_INT_ELEMENT_RADIUS, radius)
-        contentValues.put(COLUMN_INT_ELEMENT_THICK, thick)
-        contentValues.put(COLUMN_INT_ELEMENT_LAYER, layer)
-        contentValues.put(COLUMN_INT_ELEMENT_NORMAL_COLOR, normalColor)
-        contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, pressedColor)
-        contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, backgroundColor)
-        contentValues.put(COLUMN_INT_ELEMENT_NORMAL_TEXT_COLOR, normalTextColor)
-        contentValues.put(COLUMN_INT_ELEMENT_PRESSED_TEXT_COLOR, pressedTextColor)
-        contentValues.put(COLUMN_INT_ELEMENT_TEXT_SIZE_PERCENT, textSizePercent)
 
         // --- 合并保存 extra_attributes，保留材质/图标/锚点等通用字段 ---
         setCrownExtra("isTrackpadMode", isTrackpadMode)
@@ -472,6 +533,19 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
 
         elementController.updateElement(elementId!!, contentValues)
     }
+
+    private fun inspectorProperties(): CrownButtonInspector.ButtonProperties =
+        CrownButtonInspector.ButtonProperties(
+            text = text,
+            radius = radius,
+            thick = thick,
+            normalColor = normalColor,
+            pressedColor = pressedColor,
+            backgroundColor = backgroundColor,
+            normalTextColor = normalTextColor,
+            pressedTextColor = pressedTextColor,
+            textSizePercent = textSizePercent
+        )
 
     override fun updatePage() {
         if (digitalMovableButtonPage != null) {
@@ -553,10 +627,10 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
             } else {
                 // --- 关闭触控板模式 ---
                 // 1. 恢复之前的键值 (如果存在)
-                if (valueBeforeTrackpad != null) {
-                    setElementValue(valueBeforeTrackpad!!)
-                    valueBeforeTrackpad = null // 清空临时存储
-                }
+                // A reloaded trackpad has no in-memory prior key. Rebuild the slot
+                // handler even then so a newly enabled binding can use action sets.
+                setElementValue(valueBeforeTrackpad ?: value)
+                valueBeforeTrackpad = null
             }
 
             // 确保与摇杆模式互斥
@@ -602,148 +676,41 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
                 valueBeforeTrackpad = null
                 save()
             }
-            pageDeviceController!!.open(deviceCallBack, View.VISIBLE, View.VISIBLE, View.VISIBLE)
+            pageDeviceController!!.open(deviceCallBack, View.VISIBLE, View.VISIBLE, View.VISIBLE, value)
         }
 
-        centralXNumberSeekbar!!.setProgressMin(centralXMin)
-        centralXNumberSeekbar!!.setProgressMax(centralXMax)
-        centralXNumberSeekbar!!.setValueWithNoCallBack(getElementCentralX())
-        centralXNumberSeekbar!!.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementCentralX(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        centralYNumberSeekbar!!.setProgressMin(centralYMin)
-        centralYNumberSeekbar!!.setProgressMax(centralYMax)
-        centralYNumberSeekbar!!.setValueWithNoCallBack(getElementCentralY())
-        centralYNumberSeekbar!!.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementCentralY(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        widthNumberSeekbar.setProgressMax(widthMax)
-        widthNumberSeekbar.setProgressMin(widthMin)
-        widthNumberSeekbar.setValueWithNoCallBack(getElementWidth())
-        widthNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementWidth(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                radiusNumberSeekbar.setProgressMax(Math.min(getElementWidth(), getElementHeight()) / 2)
-                save()
-            }
-        })
-
-        heightNumberSeekbar.setProgressMax(heightMax)
-        heightNumberSeekbar.setProgressMin(heightMin)
-        heightNumberSeekbar.setValueWithNoCallBack(getElementHeight())
-        heightNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementHeight(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                radiusNumberSeekbar.setProgressMax(Math.min(getElementWidth(), getElementHeight()) / 2)
-                save()
-            }
-        })
+        CrownButtonInspector.bindGeometry(
+            this,
+            CrownButtonInspector.GeometryBars(
+                centralX = centralXNumberSeekbar!!,
+                centralY = centralYNumberSeekbar!!,
+                width = widthNumberSeekbar,
+                height = heightNumberSeekbar,
+                radius = radiusNumberSeekbar,
+                layer = layerNumberSeekbar
+            ),
+            radius,
+            CrownButtonInspector.GeometryLimits(widthMin, widthMax, heightMin, heightMax),
+            setRadius = ::setElementRadius
+        )
 
         senseNumberSeekbar.setValueWithNoCallBack(sense)
-        senseNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementSense(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        radiusNumberSeekbar.setProgressMax(Math.min(getElementWidth(), getElementHeight()) / 2)
-        radiusNumberSeekbar.setValueWithNoCallBack(radius)
-        radiusNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementRadius(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
+        CrownInspectorSeekbarBinder.bind(senseNumberSeekbar, { progress ->
+            setElementSense(progress)
+        }, { save() })
 
         thickNumberSeekbar.setValueWithNoCallBack(thick)
-        thickNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementThick(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
-
-        layerNumberSeekbar.setValueWithNoCallBack(layer)
-        layerNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                setElementLayer(layerNumberSeekbar.value)
-                save()
-            }
-        })
+        CrownInspectorSeekbarBinder.bind(thickNumberSeekbar, { progress ->
+            setElementThick(progress)
+        }, { save() })
 
         // Setup for new text size seekbar
         textSizeNumberSeekbar.setProgressMin(10) // 10%
         textSizeNumberSeekbar.setProgressMax(150) // 150%
         textSizeNumberSeekbar.setValueWithNoCallBack(textSizePercent)
-        textSizeNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementTextSizePercent(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
+        CrownInspectorSeekbarBinder.bind(textSizeNumberSeekbar, { progress ->
+            setElementTextSizePercent(progress)
+        }, { save() })
 
         // Setup for all color pickers
         CrownColorPickerBinder.bind(this, normalColorElementEditText, { this.normalColor }, this::setElementNormalColor)
@@ -753,29 +720,18 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         CrownColorPickerBinder.bind(this, pressedTextColorElementEditText, { this.pressedTextColor }, this::setElementPressedTextColor)
 
         copyButton.setOnClickListener {
-            val contentValues = ContentValues()
+            val contentValues = CrownButtonInspector.values(
+                this,
+                inspectorProperties(),
+                centralX = Math.max(Math.min(getElementCentralX() + getElementWidth(), centralXMax), centralXMin)
+            )
             contentValues.put(COLUMN_INT_ELEMENT_TYPE, ELEMENT_TYPE_DIGITAL_MOVABLE_BUTTON)
-            contentValues.put(COLUMN_STRING_ELEMENT_TEXT, text)
             contentValues.put(COLUMN_STRING_ELEMENT_VALUE, value)
             contentValues.put(COLUMN_INT_ELEMENT_MODE, enableTouch)
             val copyExtraAttrs = crownExtrasSnapshot()
             copyExtraAttrs["isTrackpadMode"] = isTrackpadMode
             contentValues.put(COLUMN_STRING_EXTRA_ATTRIBUTES, Gson().toJson(copyExtraAttrs))
             contentValues.put(COLUMN_INT_ELEMENT_SENSE, sense)
-            contentValues.put(COLUMN_INT_ELEMENT_WIDTH, getElementWidth())
-            contentValues.put(COLUMN_INT_ELEMENT_HEIGHT, getElementHeight())
-            contentValues.put(COLUMN_INT_ELEMENT_LAYER, layer)
-            contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_X, Math.max(Math.min(getElementCentralX() + getElementWidth(), centralXMax), centralXMin))
-            contentValues.put(COLUMN_INT_ELEMENT_CENTRAL_Y, getElementCentralY())
-            contentValues.put(COLUMN_INT_ELEMENT_RADIUS, radius)
-            contentValues.put(COLUMN_INT_ELEMENT_THICK, thick)
-            contentValues.put(COLUMN_INT_ELEMENT_NORMAL_COLOR, normalColor)
-            contentValues.put(COLUMN_INT_ELEMENT_PRESSED_COLOR, pressedColor)
-            contentValues.put(COLUMN_INT_ELEMENT_BACKGROUND_COLOR, backgroundColor)
-            // Add new properties for copy
-            contentValues.put(COLUMN_INT_ELEMENT_NORMAL_TEXT_COLOR, normalTextColor)
-            contentValues.put(COLUMN_INT_ELEMENT_PRESSED_TEXT_COLOR, pressedTextColor)
-            contentValues.put(COLUMN_INT_ELEMENT_TEXT_SIZE_PERCENT, textSizePercent)
             elementController.addElement(contentValues)
         }
 
@@ -794,7 +750,13 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
 
     protected fun setElementValue(value: String?) {
         this.value = value
-        valueSendHandler = elementController.getSendEventHandler(value)
+        valueSendHandler = if (isTrackpadMode) {
+            elementController.getSendEventHandler(value)
+        } else {
+            elementController.contextHandler(
+                this, Element.COLUMN_STRING_ELEMENT_VALUE, value
+            )
+        }
     }
 
     protected fun setElementSense(sense: Int) {

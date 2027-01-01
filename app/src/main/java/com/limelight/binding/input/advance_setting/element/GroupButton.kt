@@ -29,7 +29,6 @@ import com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
 import com.limelight.binding.input.advance_setting.superpage.SuperPagesController
 
 import java.util.ArrayList
-import java.util.HashMap
 import java.util.HashSet
 
 /**
@@ -135,8 +134,10 @@ class GroupButton(attributesMap: Map<String, Any>,
     private var resizeXBorder = true
     private var resizeYBorder = true
 
-    private var timerLongClickTimeout = 250L
-    private val longClickRunnable = Runnable { onLongClickCallback() }
+    private val longClickRunnable = CrownLongPress(
+        elementController.getHandler(),
+        250L
+    ) { onLongClickCallback() }
     private val paintBorder = Paint()
     private val paintBackground = Paint()
     private val paintText = Paint()
@@ -258,35 +259,21 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     fun linkChildElements(allElements: List<Element>) {
-        if (value == null || value!!.isEmpty()) {
-            return
-        }
+        CrownGroupChildManager.linkChildElements(this, allElements)
+    }
 
-        // 创建一个查找表 (Map)
-        val elementMap = HashMap<Long?, Element>()
-        for (el in allElements) {
-            elementMap[el.elementId] = el
-        }
+    internal fun rawConfiguredChildValue(): String? = value
 
-        val childElementIds = value!!.split(",")
+    internal fun applyLinkedChildIds(childIds: List<Long>, elementMap: Map<Long, Element>) {
         childElementList.clear()
-
-        for (childElementIdString in childElementIds) {
-            if (childElementIdString == "-1") continue
-            try {
-                val childElementId = java.lang.Long.parseLong(childElementIdString)
-                // 直接从 Map 中获取，效率更高
-                val child = elementMap[childElementId]
-                if (child != null) {
-                    childElementList.add(child)
-                }
-            } catch (e: NumberFormatException) {
-                // 忽略无效ID
-            }
+        for (childId in childIds) {
+            elementMap[childId]?.let { childElementList.add(it) }
         }
-
-        // 现在所有子元素都已链接，可以安全地设置它们的初始可见性了
         setElementChildVisibility(childVisibility)
+        val sanitizedValue = CrownGroupChildManager.buildChildValueString(childElementList)
+        if (sanitizedValue != value) {
+            value = sanitizedValue
+        }
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -300,9 +287,15 @@ class GroupButton(attributesMap: Map<String, Any>,
         val h = height.toFloat()
         val pressProgress = getPressVisualProgress()
 
+        val material = getMaterialParams()
         surfaceRenderer.drawButtonSurface(
             canvas, w, h, radius.toFloat(), thick.toFloat(), density,
-            normalColor, pressedColor, backgroundColor, pressProgress, currentMaterialTheme
+            normalColor, pressedColor, backgroundColor, pressProgress, currentMaterialTheme,
+            pressScale = material.pressScale,
+            pressSinkDp = material.pressSinkDp,
+            topHighlight = material.topHighlight,
+            glowRadiusDp = material.glowRadiusDp,
+            glowStrength = material.glowStrength
         )
         drawCrownButtonContent(
             canvas, w, h, density, text, "group",
@@ -329,8 +322,7 @@ class GroupButton(attributesMap: Map<String, Any>,
     private fun onClickCallback() {
         // notify listenersbuttonListener.onClick();
         listener!!.onClick()
-        elementController.getHandler().removeCallbacks(longClickRunnable)
-        elementController.getHandler().postDelayed(longClickRunnable, timerLongClickTimeout)
+        longClickRunnable.arm()
     }
 
     private fun onLongClickCallback() {
@@ -352,81 +344,71 @@ class GroupButton(attributesMap: Map<String, Any>,
         // notify listeners
         listener!!.onRelease()
         // We may be called for a release without a prior click
-        elementController.getHandler().removeCallbacks(longClickRunnable)
+        longClickRunnable.cancel()
+    }
+
+    override fun releaseLatchedInput() {
+        longClickRunnable.cancel()
+        if (movable && childPositionAttributeFollow) childElementList.forEach { it.alpha = 1f }
+        movable = false
+        isPressed = false
+        invalidate()
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionIndex != 0) return true
-
-        when (elementController.getMode()) {
-            ElementController.Mode.Normal -> when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    elementController.buttonVibrator()
-                    resizeXBorder = true
-                    resizeYBorder = true
-                    lastX = event.x
-                    lastY = event.y
-                    isPressed = true
-                    onClickCallback()
-                    invalidate()
-                    return true
-                }
-
-                MotionEvent.ACTION_MOVE -> {
-                    if (movable) {
-                        val deltaX = event.x - lastX
-                        val deltaY = event.y - lastY
-                        //小位移算作点击
-                        if (Math.abs(deltaX) + Math.abs(deltaY) < 0.2) return true
-
-                        if (layoutComplete) {
-                            layoutComplete = false
-                            setElementCentralX(this@GroupButton.x.toInt() + width / 2 + deltaX.toInt())
-                            setElementCentralY(this@GroupButton.y.toInt() + height / 2 + deltaY.toInt())
-                        }
-                        updatePage()
-                    }
-                    return true
-                }
-
-                MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> {
-                    isPressed = false
-                    if (movable) {
-                        if (childPositionAttributeFollow) {
-                            for (element in childElementList) {
-                                element.setAlpha(1f)
-                            }
-                        }
-                        movable = false
-                        save()
-                    } else {
-                        onReleaseCallback()
-                    }
-                    invalidate()
-                    return true
-                }
-            }
-
-            ElementController.Mode.Edit -> {
-                if (event.actionMasked == MotionEvent.ACTION_DOWN) {
-                    resizeXBorder = true
-                    resizeYBorder = true
-                }
-                return super.onTouchEvent(event)
-            }
-
-            else -> return super.onTouchEvent(event)
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            resizeXBorder = true
+            resizeYBorder = true
         }
-        return true
+        return super.onTouchEvent(event)
     }
 
     override fun onElementTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                elementController.buttonVibrator()
+                lastX = event.x
+                lastY = event.y
+                isPressed = true
+                onClickCallback()
+                invalidate()
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!movable) return true
+                val deltaX = event.x - lastX
+                val deltaY = event.y - lastY
+                if (Math.abs(deltaX) + Math.abs(deltaY) < 0.2) return true
+                if (layoutComplete) {
+                    layoutComplete = false
+                    setElementCentralX(x.toInt() + width / 2 + deltaX.toInt())
+                    setElementCentralY(y.toInt() + height / 2 + deltaY.toInt())
+                }
+                updatePage()
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                val wasMovable = movable
+                releaseLatchedInput()
+                if (wasMovable) save()
+            }
+            MotionEvent.ACTION_UP -> {
+                if (!isPressed) return true
+                isPressed = false
+                if (movable) {
+                    if (childPositionAttributeFollow) childElementList.forEach { it.alpha = 1f }
+                    movable = false
+                    save()
+                } else {
+                    onReleaseCallback()
+                }
+                invalidate()
+            }
+        }
         return true
     }
 
     override fun save() {
         // 默认的 save() 应该是递归的，因为它在大多数情况下（拖动、设置）都需要
-        saveHierarchy()
+        saveHierarchy(HashSet())
     }
 
     // 一个只保存自己的方法
@@ -460,17 +442,25 @@ class GroupButton(attributesMap: Map<String, Any>,
         elementController.updateElement(elementId!!, contentValues)
     }
 
-    // 一个明确的递归保存方法
-    private fun saveHierarchy() {
+    // 一个明确的递归保存方法，visited 防止历史循环关系造成无限递归
+    private fun saveHierarchy(visited: HashSet<Element>) {
+        if (!visited.add(this)) return
+        if (!canPersistInCurrentContext(this)) return
+
         // 步骤1：先保存自己
         saveSelfOnly()
 
         // 步骤2：然后命令所有子元素也进行保存
         for (child in childElementList) {
+            if (!canPersistInCurrentContext(child)) continue
             // 直接调用子元素的公共 save() 方法。
-            // 如果子元素是另一个 GroupButton，它会触发它自己的递归 saveHierarchy。
+            // 如果子元素是另一个 GroupButton，共享同一个 visited 集合递归保存。
             // 如果是普通按钮，就执行它自己的保存逻辑。
-            child.save()
+            if (child is GroupButton) {
+                child.saveHierarchy(visited)
+            } else {
+                child.save()
+            }
         }
     }
 
@@ -709,44 +699,17 @@ class GroupButton(attributesMap: Map<String, Any>,
             save()
         }
 
-        page.findViewById<View>(R.id.page_group_button_select_child_button).setOnClickListener {
-            elementController.changeMode(ElementController.Mode.Select)
-            selectMode = true
-            val elementSelectedCallBack = Element.ElementSelectedCallBack { element ->
-                // 如果点击的元素已经是子元素，则将其移除
-                if (childElementList.contains(element)) {
-                    deleteChildElement(element)
-                    element.setEditColor(EDIT_COLOR_SELECT)
-                } else {
-                    // 准备添加新元素前，检查该元素是否为本组按键自身
-                    if (element === groupButton) {
-                        // 如果是自身，则提示用户不能添加，并终止操作
-                        Toast.makeText(this@GroupButton.context, R.string.group_button_cannot_add_self, Toast.LENGTH_SHORT).show()
-                    } else {
-                        // 如果不是自身，则正常添加为子元素
-                        addChildElement(element)
-                        element.setEditColor(EDIT_COLOR_SELECTED)
-                    }
-                }
-                element.invalidate()
-            }
-            for (element in childElementList) element.setEditColor(EDIT_COLOR_SELECTED)
-            for (element in elementController.elements)
-                element.setElementSelectedCallBack(elementSelectedCallBack)
-
-            val pageNull = superPagesController!!.pageNull
-            superPagesController!!.openNewPage(pageNull)
-            pageNull.setPageReturnListener(object : SuperPageLayout.ReturnListener {
-                override fun returnCallBack() {
-                    val lastPage = pageNull.lastPage
-                    elementController.open()
-                    superPagesController!!.openNewPage(lastPage!!)
-                    elementController.changeMode(ElementController.Mode.Edit)
-                    selectMode = false
-                    save()
-                }
-            })
-        }
+        CrownGroupChildManager.bindChildSelectButton(
+            page.findViewById(R.id.page_group_button_select_child_button),
+            this@GroupButton.context,
+            elementController,
+            superPagesController!!,
+            groupButton!!,
+            childElementList,
+            onSelectModeChanged = { selectMode = it },
+            onChanged = { updateValueString() },
+            onSave = { save() }
+        )
 
         val permanentIndependentSwitch = page.findViewById<SwitchCompat>(R.id.page_group_button_override_parent_switch)
         AppSwitchStyle.apply(permanentIndependentSwitch)
@@ -762,40 +725,23 @@ class GroupButton(attributesMap: Map<String, Any>,
             }
         }
 
-        deleteButton.setOnClickListener {
-            if (deleteEditText.text.toString() == "DELETE") {
-                val allElement = ArrayList(elementController.elements)
-                for (element in childElementList) {
-                    if (allElement.contains(element)) {
-                        elementController.deleteElement(element)
-                    }
-                }
-                elementController.toggleInfoPage(groupButtonPage!!)
-                elementController.deleteElement(groupButton!!)
-                Toast.makeText(this@GroupButton.context, R.string.delete_success, Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    private fun addChildElement(newElement: Element) {
-        if (!childElementList.contains(newElement)) {
-            childElementList.add(newElement)
-            updateValueString()
-        }
-    }
-
-    private fun deleteChildElement(deleteElement: Element) {
-        if (childElementList.remove(deleteElement)) {
-            updateValueString()
-        }
+        CrownGroupChildManager.bindDeleteButton(
+            deleteButton, elementController, groupButton!!, deleteEditText
+        )
     }
 
     private fun updateValueString() {
-        val newValue = StringBuilder("-1")
-        for (element in childElementList) {
-            newValue.append(",").append(element.elementId)
+        value = CrownGroupChildManager.buildChildValueString(childElementList)
+    }
+
+    /**
+     * 元素被删除后清理存活组中的引用，只保存自身，避免递归保存已删除的子项。
+     */
+    internal fun forgetChild(element: Element) {
+        if (CrownGroupChildManager.removeChildReference(childElementList, element)) {
+            updateValueString()
+            saveSelfOnly()
         }
-        value = newValue.toString()
     }
 
     fun triggerAction() {
@@ -857,8 +803,12 @@ class GroupButton(attributesMap: Map<String, Any>,
         }
     }
 
+    override fun isSelfHidden(): Boolean =
+        elementController.getMode() === ElementController.Mode.Normal && hidden
+
     fun setHidden(hidden: Boolean) {
         this.hidden = hidden
+        refreshEffectiveVisibility()
         onModeChanged(elementController.getMode())
         save()
     }
@@ -867,7 +817,7 @@ class GroupButton(attributesMap: Map<String, Any>,
         super.onModeChanged(newMode)
 
         // 首先处理可见性逻辑，确保在不同模式下显示正确
-        setVisibility(if (newMode === ElementController.Mode.Normal && hidden) View.INVISIBLE else View.VISIBLE)
+        refreshEffectiveVisibility()
 
         // 然后处理边框颜色的逻辑
         when (newMode) {
@@ -899,16 +849,31 @@ class GroupButton(attributesMap: Map<String, Any>,
      *
      * @return 一个包含所有子元素ID的列表。
      */
-    fun getChildIds(): List<Long> {
-        val childIds = ArrayList<Long>()
-        for (child in childElementList) {
-            childIds.add(child.elementId!!)
-        }
-        return childIds
+    fun getChildIds(): List<Long> = CrownGroupChildManager.getChildIds(childElementList)
+
+    internal fun areChildrenHidden(): Boolean = childVisibility != CHILD_VISIBLE
+
+    private fun canFollowGeometry(element: Element): Boolean {
+        if (!elementController.isContextEditing()) return true
+        val policy = elementController.layerEditPolicy
+        return policy.canEditGeometry(element) &&
+            policy.deleteAction(element) != CrownLayerEditPolicy.DeleteAction.SKIP_OTHER_LAYER
     }
 
+    private fun canFollowAppearance(element: Element): Boolean {
+        if (!elementController.isContextEditing()) return true
+        val policy = elementController.layerEditPolicy
+        return policy.canEditAppearance(element) &&
+            policy.deleteAction(element) != CrownLayerEditPolicy.DeleteAction.SKIP_OTHER_LAYER
+    }
+
+    private fun canPersistInCurrentContext(element: Element): Boolean =
+        canFollowGeometry(element) && canFollowAppearance(element)
+
     internal fun positionFollowers(): List<Element> =
-        if (childPositionAttributeFollow) childElementList.toList() else emptyList()
+        if (childPositionAttributeFollow && canFollowGeometry(this))
+            childElementList.filter(::canFollowGeometry)
+        else emptyList()
 
     protected fun setElementText(text: String?) {
         this.text = text
@@ -916,18 +881,20 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     override fun setElementCentralX(centralX: Int) {
+        if (!canFollowGeometry(this)) return
         if (childPositionAttributeFollow) {
             val previousX = getElementCentralX()
             super.setElementCentralX(centralX)
             val deltaX = getElementCentralX() - previousX
-            for (element in childElementList) {
+            val followers = childElementList.filter(::canFollowGeometry)
+            for (element in followers) {
                 element.setElementCentralX(element.getElementCentralX() + deltaX)
             }
             if (resizeXBorder) {
                 var leftMargin = centralXMax
                 var rightMargin = centralXMax
                 val allElement = elementController.elements
-                for (element in childElementList) {
+                for (element in followers) {
                     if (!allElement.contains(element)) {
                         continue
                     }
@@ -953,18 +920,20 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     override fun setElementCentralY(centralY: Int) {
+        if (!canFollowGeometry(this)) return
         if (childPositionAttributeFollow) {
             val previousY = getElementCentralY()
             super.setElementCentralY(centralY)
             val deltaY = getElementCentralY() - previousY
-            for (element in childElementList) {
+            val followers = childElementList.filter(::canFollowGeometry)
+            for (element in followers) {
                 element.setElementCentralY(element.getElementCentralY() + deltaY)
             }
             if (resizeYBorder) {
                 var bottomMargin = centralYMax
                 var topMargin = centralYMax
                 val allElement = elementController.elements
-                for (element in childElementList) {
+                for (element in followers) {
                     if (!allElement.contains(element)) {
                         continue
                     }
@@ -990,9 +959,11 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     override fun setElementWidth(width: Int) {
+        if (!canFollowGeometry(this)) return
         super.setElementWidth(width)
         if (childOtherAttributeFollow) {
             for (element in childElementList) {
+                if (!canFollowGeometry(element)) continue
                 if (element is GroupButton) {
                     (element as GroupButton).setElementWidth(width)
                 } else {
@@ -1007,9 +978,11 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     override fun setElementHeight(height: Int) {
+        if (!canFollowGeometry(this)) return
         super.setElementHeight(height)
         if (childOtherAttributeFollow) {
             for (element in childElementList) {
+                if (!canFollowGeometry(element)) continue
                 if (element is GroupButton) {
                     (element as GroupButton).setElementHeight(height)
                 } else {
@@ -1025,16 +998,16 @@ class GroupButton(attributesMap: Map<String, Any>,
 
     protected fun setElementChildVisibility(childVisibility: Int) {
         this.childVisibility = childVisibility
-        for (element in childElementList) {
-            element.setVisibility(childVisibility)
-        }
+        CrownGroupChildManager.setElementChildVisibility(childElementList, childVisibility)
     }
 
     protected fun setElementRadius(radius: Int) {
+        if (!canFollowAppearance(this)) return
         this.radius = radius
         invalidate()
         if (childOtherAttributeFollow) {
             for (element in childElementList) {
+                if (!canFollowAppearance(element)) continue
                 if (element is GroupButton) {
                     (element as GroupButton).setElementRadius(radius)
                 } else {
@@ -1052,10 +1025,12 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     protected fun setElementThick(thick: Int) {
+        if (!canFollowAppearance(this)) return
         this.thick = thick
         invalidate()
         if (childOtherAttributeFollow) {
             for (element in childElementList) {
+                if (!canFollowAppearance(element)) continue
                 if (element is GroupButton) {
                     (element as GroupButton).setElementThick(thick)
                 } else {
@@ -1078,9 +1053,11 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     override fun setElementLayer(layer: Int) {
+        if (!canFollowAppearance(this)) return
         super.setElementLayer(layer)
         if (childOtherAttributeFollow) {
             for (element in childElementList) {
+                if (!canFollowAppearance(element)) continue
                 // 直接调用子元素的 setElementLayer，因为 GroupButton 自己的这个方法
                 // 已经被重写为递归的，所以能自动形成递归链。
                 element.setElementLayer(layer)
@@ -1089,10 +1066,12 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     fun setElementNormalColor(normalColor: Int) {
+        if (!canFollowAppearance(this)) return
         this.normalColor = normalColor
         invalidate()
         if (childOtherAttributeFollow) {
             for (element in childElementList) {
+                if (!canFollowAppearance(element)) continue
                 if (element is GroupButton) {
                     (element as GroupButton).setElementNormalColor(normalColor)
                 } else {
@@ -1115,10 +1094,12 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     fun setElementPressedColor(pressedColor: Int) {
+        if (!canFollowAppearance(this)) return
         this.pressedColor = pressedColor
         invalidate()
         if (childOtherAttributeFollow) {
             for (element in childElementList) {
+                if (!canFollowAppearance(element)) continue
                 if (element is GroupButton) {
                     (element as GroupButton).setElementPressedColor(pressedColor)
                 } else {
@@ -1141,10 +1122,12 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     fun setElementBackgroundColor(backgroundColor: Int) {
+        if (!canFollowAppearance(this)) return
         this.backgroundColor = backgroundColor
         invalidate()
         if (childOtherAttributeFollow) {
             for (element in childElementList) {
+                if (!canFollowAppearance(element)) continue
                 if (element is GroupButton) {
                     (element as GroupButton).setElementBackgroundColor(backgroundColor)
                 } else {
@@ -1167,10 +1150,12 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     fun setElementNormalTextColor(normalTextColor: Int) {
+        if (!canFollowAppearance(this)) return
         this.normalTextColor = normalTextColor
         invalidate()
         if (childOtherAttributeFollow) {
             for (element in childElementList) {
+                if (!canFollowAppearance(element)) continue
                 if (element is GroupButton) {
                     (element as GroupButton).setElementNormalTextColor(normalTextColor)
                 } else {
@@ -1186,10 +1171,12 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     fun setElementPressedTextColor(pressedTextColor: Int) {
+        if (!canFollowAppearance(this)) return
         this.pressedTextColor = pressedTextColor
         invalidate()
         if (childOtherAttributeFollow) {
             for (element in childElementList) {
+                if (!canFollowAppearance(element)) continue
                 if (element is GroupButton) {
                     (element as GroupButton).setElementPressedTextColor(pressedTextColor)
                 } else {
@@ -1205,10 +1192,12 @@ class GroupButton(attributesMap: Map<String, Any>,
     }
 
     protected fun setElementTextSizePercent(textSizePercent: Int) {
+        if (!canFollowAppearance(this)) return
         this.textSizePercent = textSizePercent
         invalidate()
         if (childOtherAttributeFollow) {
             for (element in childElementList) {
+                if (!canFollowAppearance(element)) continue
                 if (element is GroupButton) {
                     (element as GroupButton).setElementTextSizePercent(textSizePercent)
                 } else {

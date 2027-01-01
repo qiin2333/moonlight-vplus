@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fixed dark palette for the key-layer panel; matches the confirmed product look. -->
+    <color name="crown_context_panel_bg">#181A21</color>
+    <color name="crown_context_card_bg">#242732</color>
+    <color name="crown_context_card_bg_alt">#2D3140</color>
+    <color name="crown_context_card_pressed">#3A3F54</color>
+    <color name="crown_context_border">#33FFFFFF</color>
+    <color name="crown_context_border_strong">#55FFFFFF</color>
+    <color name="crown_context_text_primary">#F5F3F8</color>
+    <color name="crown_context_text_secondary">#B7BECD</color>
+    <color name="crown_context_text_muted">#8B93A5</color>
+    <color name="crown_context_danger">#FF9AAA</color>
+    <color name="crown_context_danger_soft">#22FF9AAA</color>
+    <color name="crown_context_on_accent">#1B1D24</color>
+    <color name="crown_context_layer_name_pressed">#22FFFFFF</color>
+    <color name="crown_context_danger_pressed">#44FF9AAA</color>
+</resources>

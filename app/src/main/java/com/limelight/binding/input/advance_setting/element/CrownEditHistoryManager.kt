@@ -73,8 +73,7 @@ class CrownEditHistoryManager {
     ) {
         val clonedBefore = before.map { ContentValues(it) }
         val clonedAfter = after.map { ContentValues(it) }
-        if (themeBefore == themeAfter && clonedBefore.size == clonedAfter.size &&
-            clonedBefore.indices.all { contentValuesEqual(clonedBefore[it], clonedAfter[it]) }) {
+        if (themeBefore == themeAfter && configSnapshotsEqual(clonedBefore, clonedAfter)) {
             return
         }
         pushUndo(HistoryEntry.FullConfig(clonedBefore, clonedAfter, focusElementId, themeBefore, themeAfter))
@@ -119,6 +118,10 @@ class CrownEditHistoryManager {
         }
         undoStack.addLast(entry)
         redoStack.clear()
+    }
+
+    internal fun configSnapshotsEqual(before: List<ContentValues>, after: List<ContentValues>): Boolean {
+        return before.size == after.size && before.indices.all { contentValuesEqual(before[it], after[it]) }
     }
 
     private fun contentValuesEqual(a: ContentValues, b: ContentValues): Boolean {

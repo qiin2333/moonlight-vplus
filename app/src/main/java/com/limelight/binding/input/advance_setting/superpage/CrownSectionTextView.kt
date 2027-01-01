@@ -13,7 +13,23 @@ class CrownSectionTextView @JvmOverloads constructor(
     attrs: AttributeSet? = null,
     defStyleAttr: Int = android.R.attr.textViewStyle
 ) : AppCompatTextView(context, attrs, defStyleAttr) {
+
+    /** Resource id of the XML android:text attribute, or 0 when it is not a resource. */
+    val sectionTextResId: Int
+
     init {
+        val textAttributes = context.obtainStyledAttributes(
+            attrs,
+            intArrayOf(android.R.attr.text),
+            defStyleAttr,
+            0
+        )
+        sectionTextResId = try {
+            textAttributes.getResourceId(0, 0)
+        } finally {
+            textAttributes.recycle()
+        }
+
         val attributes = context.obtainStyledAttributes(attrs, R.styleable.CrownSectionTextView, defStyleAttr, 0)
         val iconRes = attributes.getResourceId(R.styleable.CrownSectionTextView_crownSectionIcon, 0)
         attributes.recycle()

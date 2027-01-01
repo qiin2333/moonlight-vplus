@@ -16,7 +16,6 @@ import android.widget.Button
 import android.widget.CompoundButton
 import android.widget.RadioButton
 import android.widget.RadioGroup
-import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
 
@@ -49,7 +48,7 @@ class AnalogStick(attributesMap: Map<String, Any>,
         /**
          * time frame for a double click
          */
-        const val timeoutDoubleClick = 350L
+        const val timeoutDoubleClick = CrownStickTapTracker.DOUBLE_TAP_TIMEOUT_MS
 
         /**
          * touch down time until the deadzone is lifted to allow precise movements with the analog sticks
@@ -154,14 +153,6 @@ class AnalogStick(attributesMap: Map<String, Any>,
         MOVED_ACTIVE
     }
 
-    /**
-     * Click type states.
-     */
-    private enum class CLICK_STATE {
-        SINGLE,
-        DOUBLE
-    }
-
     private var moveMode = 0 // 0: 绝对位置模式, 1: 相对移动模式
 
     /**
@@ -226,12 +217,13 @@ class AnalogStick(attributesMap: Map<String, Any>,
     private val paintEdit = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
     private var stick_state = AnalogStick.STICK_STATE.NO_MOVEMENT
-    private var click_state = AnalogStick.CLICK_STATE.SINGLE
 
     private var listener: AnalogStickListener? = null
-    private var timeLastClick: Long = 0
+    private val tapTracker = CrownStickTapTracker()
     private var middleHeld = false
     private var middlePulseStartedAt = 0L
+    private var middlePressHandler: ElementController.SendEventHandler? = null
+    private var axisOutputHandler: ElementController.SendEventHandler? = null
 
     init {
         // reset stick position
@@ -279,14 +271,18 @@ class AnalogStick(attributesMap: Map<String, Any>,
             if (moveMode == 0) moveMode = 0
             println("加载按摇杆时发生错误，已应用默认值: " + e.message)
         }
-        middleValueSendHandler = controller.getSendEventHandler(middleValue)
+        middleValueSendHandler = controller.contextHandler(
+            this, Element.COLUMN_STRING_ELEMENT_MIDDLE_VALUE, middleValue
+        )
         updateStickGeometry()
 
         valueSendHandler = controller.getSendEventHandler(value)
 
         listener = object : AnalogStickListener {
             override fun onMovement(x: Float, y: Float) {
-                valueSendHandler!!.sendEvent((x * 0x7FFE).toInt(), (y * 0x7FFE).toInt())
+                val handler = axisOutputHandler ?: valueSendHandler ?: return
+                axisOutputHandler = handler
+                handler.sendEvent((x * 0x7FFE).toInt(), (y * 0x7FFE).toInt())
             }
 
             override fun onClick() {
@@ -294,19 +290,25 @@ class AnalogStick(attributesMap: Map<String, Any>,
             }
 
             override fun onDoubleClick() {
-                middleValueSendHandler!!.sendEvent(true)
+                val handler = middleValueSendHandler
+                if (handler != null) {
+                    middlePressHandler = handler
+                    middleHeld = true
+                    middlePulseStartedAt = SystemClock.uptimeMillis()
+                    invalidate()
+                    handler.sendEvent(true)
+                }
                 elementController.buttonVibrator()
-                middleHeld = true
-                middlePulseStartedAt = SystemClock.uptimeMillis()
-                invalidate()
             }
 
             override fun onRevoke() {
-                middleValueSendHandler!!.sendEvent(false)
+                val handler = middlePressHandler ?: return
+                middlePressHandler = null
                 if (middleHeld) {
                     middleHeld = false
                     invalidate()
                 }
+                handler.sendEvent(false)
             }
         }
     }
@@ -326,11 +328,6 @@ class AnalogStick(attributesMap: Map<String, Any>,
         listener!!.onDoubleClick()
     }
 
-    private fun notifyOnRevoke() {
-        // notify listeners
-        listener!!.onRevoke()
-    }
-
     override fun onElementDraw(canvas: Canvas) {
         val density = resources.displayMetrics.density
         val w = width.toFloat()
@@ -342,22 +339,23 @@ class AnalogStick(attributesMap: Map<String, Any>,
             stick_state === AnalogStick.STICK_STATE.MOVED_ACTIVE
         val knobX = if (isMoving) position_stick_x else cx
         val knobY = if (isMoving) position_stick_y else cy
-        val activeProgress = maxOf(
+        val activeProgress = if (isInspectorPreviewDrawing) getPressVisualProgress() else maxOf(
             getPressVisualProgress(),
             if (isMoving) 0.88f else if (isPressed) 0.55f else 0f
         )
-        val showDeadZone = elementController.getMode() === ElementController.Mode.Edit
+        val showDeadZone = !isInspectorPreviewDrawing && elementController.getMode() === ElementController.Mode.Edit
 
         surfaceRenderer.drawStickBase(
             canvas, cx, cy, outerR, radius_dead_zone, thick.toFloat(), density,
             normalColor, pressedColor, backgroundColor, activeProgress,
             showDeadZone, knobX - cx, knobY - cy, currentMaterialTheme
         )
-        val pulseT = middlePulseProgress()
-        if (pulseT >= 0f) {
+        val plainText = currentMaterialTheme == CrownMaterialTheme.PLAIN_TEXT
+        val pulseT = if (plainText) -1f else middlePulseProgress()
+        if (!plainText && pulseT >= 0f) {
             surfaceRenderer.drawStickMiddlePulse(canvas, cx, cy, outerR, density, pressedColor, pulseT)
         }
-        if (middleHeld) {
+        if (!plainText && middleHeld) {
             surfaceRenderer.drawStickMiddleHeldRing(canvas, cx, cy, outerR, density, pressedColor)
         }
         val baseCapRadius = maxOf(radius_analog_stick, outerR * 0.27f)
@@ -370,13 +368,25 @@ class AnalogStick(attributesMap: Map<String, Any>,
             canvas, knobX, knobY, capRadius,
             thick.toFloat(), density, normalColor, pressedColor, activeProgress, currentMaterialTheme
         )
-        surfaceRenderer.drawStickKnobContent(
-            canvas, knobX, knobY, capRadius, density,
-            text?.takeIf { it.isNotEmpty() } ?: (value ?: ""), crownIconId(), crownContentMode(), 38,
-            0xF2FFFFFF.toInt(), activeProgress
-        )
+        if (plainText) {
+            surfaceRenderer.drawStickPlainTextContent(
+                canvas, knobX, knobY, capRadius, density,
+                text?.takeIf { it.isNotEmpty() } ?: (value ?: ""), 38,
+                normalColor, pressedColor,
+                resolvePressVisualProgress(if (isPressed) 1f else 0f)
+            )
+        } else {
+            val material = getMaterialParams()
+            surfaceRenderer.drawStickKnobContent(
+                canvas, knobX, knobY, capRadius, density,
+                text?.takeIf { it.isNotEmpty() } ?: (value ?: ""), crownIconId(), crownContentMode(), 38,
+                0xF2FFFFFF.toInt(), activeProgress,
+                pressScale = material.pressScale,
+                pressSinkDp = material.pressSinkDp
+            )
+        }
 
-        val mode = elementController.getMode()
+        val mode = drawMode()
         if (mode === ElementController.Mode.Select ||
             (mode === ElementController.Mode.Edit &&
                 !elementController.isSelectedElement(this) &&
@@ -422,9 +432,28 @@ class AnalogStick(attributesMap: Map<String, Any>,
         }
     }
 
+    override fun releaseLatchedInput() {
+        releaseGesture(resetTapTracker = true)
+    }
+
+    private fun releaseGesture(resetTapTracker: Boolean) {
+        val axisHandler = axisOutputHandler
+        axisOutputHandler = null
+        isPressed = false
+        isFirstTouch = true
+        FirstTouchX = 0f
+        FirstTouchY = 0f
+        middleHeld = false
+        middlePulseStartedAt = 0L
+        if (resetTapTracker) tapTracker.reset()
+        stick_state = STICK_STATE.NO_MOVEMENT
+        listener!!.onRevoke()
+        axisHandler?.sendEvent(0, 0)
+        invalidate()
+    }
+
     override fun onElementTouchEvent(event: MotionEvent): Boolean {
-        // save last click state
-        val lastClickState = click_state
+        if (!isPressed && event.actionMasked != MotionEvent.ACTION_DOWN) return true
 
         if (isFirstTouch) {
             isFirstTouch = false
@@ -457,41 +486,34 @@ class AnalogStick(attributesMap: Map<String, Any>,
         when (event.actionMasked) {
             // down event (touch event)
             MotionEvent.ACTION_DOWN -> {
+                val epoch = elementController.contextEpoch
                 // set to dead zoned, will be corrected in update position if necessary
                 stick_state = AnalogStick.STICK_STATE.MOVED_IN_DEAD_ZONE
                 // check for double click
-                if (lastClickState === AnalogStick.CLICK_STATE.SINGLE &&
-                    event.eventTime - timeLastClick <= timeoutDoubleClick
-                ) {
-                    click_state = AnalogStick.CLICK_STATE.DOUBLE
+                if (tapTracker.onDown(event.eventTime)) {
                     notifyOnDoubleClick()
                 } else {
-                    click_state = AnalogStick.CLICK_STATE.SINGLE
                     notifyOnClick()
                 }
                 // reset last click timestamp
-                timeLastClick = event.eventTime
+                if (elementController.getMode() !== ElementController.Mode.Normal ||
+                    elementController.contextEpoch != epoch) {
+                    releaseLatchedInput()
+                    return true
+                }
                 // set item pressed and update
                 isPressed = true
             }
             // up event (revoke touch)
             MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> {
-                isPressed = false
-                FirstTouchX = 0f
-                FirstTouchY = 0f
-                isFirstTouch = true
+                releaseGesture(resetTapTracker = event.actionMasked == MotionEvent.ACTION_CANCEL)
+                return true
             }
         }
 
         if (isPressed) {
             // when is pressed calculate new positions (will trigger movement if necessary)
             updatePosition(event.eventTime)
-        } else {
-            stick_state = AnalogStick.STICK_STATE.NO_MOVEMENT
-            notifyOnRevoke()
-
-            // not longer pressed reset analog stick
-            notifyOnMovement(0f, 0f)
         }
         // refresh view
         invalidate()
@@ -550,7 +572,7 @@ class AnalogStick(attributesMap: Map<String, Any>,
                     setElementMiddleValue(key.tag.toString())
                     save()
                 }
-                pageDeviceController!!.open(deviceCallBack, View.VISIBLE, View.VISIBLE, View.VISIBLE)
+                pageDeviceController!!.open(deviceCallBack, View.VISIBLE, View.VISIBLE, View.VISIBLE, middleValue)
             }
         })
         moveModeSwitch.isChecked = moveMode == 1
@@ -564,92 +586,53 @@ class AnalogStick(attributesMap: Map<String, Any>,
         centralXNumberSeekbar!!.setProgressMin(centralXMin)
         centralXNumberSeekbar!!.setProgressMax(centralXMax)
         centralXNumberSeekbar!!.setValueWithNoCallBack(getElementCentralX())
-        centralXNumberSeekbar!!.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementCentralX(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
+        CrownInspectorSeekbarBinder.bind(
+            centralXNumberSeekbar!!,
+            { progress -> setElementCentralX(progress) },
+            { save() }
+        )
 
         centralYNumberSeekbar!!.setProgressMin(centralYMin)
         centralYNumberSeekbar!!.setProgressMax(centralYMax)
         centralYNumberSeekbar!!.setValueWithNoCallBack(getElementCentralY())
-        centralYNumberSeekbar!!.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementCentralY(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
+        CrownInspectorSeekbarBinder.bind(
+            centralYNumberSeekbar!!,
+            { progress -> setElementCentralY(progress) },
+            { save() }
+        )
 
         deadZoneRadiusNumberSeekbar.setValueWithNoCallBack(deadZoneRadius)
-        deadZoneRadiusNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementDeadZoneRadius(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
+        CrownInspectorSeekbarBinder.bind(
+            deadZoneRadiusNumberSeekbar,
+            { progress -> setElementDeadZoneRadius(progress) },
+            { save() }
+        )
 
         radiusNumberSeekbar.setProgressMax(if (widthMax < heightMax) widthMax / 2 else heightMax / 2)
         radiusNumberSeekbar.setProgressMin(widthMin / 2)
         radiusNumberSeekbar.setValueWithNoCallBack(radius)
-        radiusNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementRadius(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
+        CrownInspectorSeekbarBinder.bind(
+            radiusNumberSeekbar,
+            { progress -> setElementRadius(progress) },
+            { save() }
+        )
 
         thickNumberSeekbar.setValueWithNoCallBack(thick)
-        thickNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                setElementThick(progress)
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
-                save()
-            }
-        })
+        CrownInspectorSeekbarBinder.bind(
+            thickNumberSeekbar,
+            { progress -> setElementThick(progress) },
+            { save() }
+        )
 
         layerNumberSeekbar.setValueWithNoCallBack(layer)
-        layerNumberSeekbar.setOnNumberSeekbarChangeListener(object : NumberSeekbar.OnNumberSeekbarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-            }
-
-            override fun onStartTrackingTouch(seekBar: SeekBar) {
-            }
-
-            override fun onStopTrackingTouch(seekBar: SeekBar) {
+        CrownInspectorSeekbarBinder.bind(
+            layerNumberSeekbar,
+            { },
+            {
                 setElementLayer(layerNumberSeekbar.value)
                 save()
             }
-        })
+        )
 
         CrownColorPickerBinder.bind(this, normalColorEditText, { this.normalColor }, this::setElementNormalColor)
         CrownColorPickerBinder.bind(this, pressedColorEditText, { this.pressedColor }, this::setElementPressedColor)
@@ -727,7 +710,9 @@ class AnalogStick(attributesMap: Map<String, Any>,
 
     fun setElementMiddleValue(middleValue: String?) {
         this.middleValue = middleValue
-        middleValueSendHandler = elementController.getSendEventHandler(middleValue)
+        middleValueSendHandler = elementController.contextHandler(
+            this, Element.COLUMN_STRING_ELEMENT_MIDDLE_VALUE, middleValue
+        )
     }
 
     private fun updateStickGeometry() {

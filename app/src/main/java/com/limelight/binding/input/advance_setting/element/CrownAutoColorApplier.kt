@@ -1,6 +1,5 @@
 package com.limelight.binding.input.advance_setting.element
 
-import android.content.res.Resources
 import android.view.View
 import android.view.ViewGroup
 
@@ -148,31 +147,15 @@ object CrownAutoColorApplier {
             return
         }
         if (view is ElementEditText && view.id != View.NO_ID) {
-            val idName = try {
-                view.resources.getResourceEntryName(view.id)
-            } catch (e: Resources.NotFoundException) {
-                ""
+            val color: Int? = when (CrownInspectorRoles.colorRoleFor(view.id)) {
+                CrownInspectorColorRole.NORMAL -> palette.normalColor
+                CrownInspectorColorRole.PRESSED -> palette.pressedColor
+                CrownInspectorColorRole.BACKGROUND -> palette.backgroundColor
+                CrownInspectorColorRole.NORMAL_TEXT -> palette.normalTextColor
+                CrownInspectorColorRole.PRESSED_TEXT -> palette.pressedTextColor
+                CrownInspectorColorRole.BORDER, null -> null
             }
-
-            var color = 0
-            var matched = true
-            if (idName.endsWith("_normal_color")) {
-                color = palette.normalColor
-            } else if (idName.endsWith("_pressed_color")) {
-                color = palette.pressedColor
-            } else if (idName.endsWith("_background_color")) {
-                color = palette.backgroundColor
-            } else if (idName.endsWith("_pressed_text_color")) {
-                color = palette.pressedTextColor
-            } else if (idName.endsWith("_center_text_color")) {
-                color = palette.normalTextColor
-            } else if (idName.endsWith("_normal_text_color") || idName.endsWith("_text_color")) {
-                color = palette.normalTextColor
-            } else {
-                matched = false
-            }
-
-            if (matched) {
+            if (color != null) {
                 CrownColorPickerBinder.updateColorDisplay(view, color)
             }
         }

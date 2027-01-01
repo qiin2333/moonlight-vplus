@@ -55,8 +55,14 @@ class CrownSurfaceRenderer {
         pressedColor: Int,
         backgroundColor: Int,
         pressProgress: Float,
-        theme: CrownMaterialTheme?
+        theme: CrownMaterialTheme?,
+        pressScale: Float = CrownMaterialParams.DEFAULT_PRESS_SCALE,
+        pressSinkDp: Float = CrownMaterialParams.DEFAULT_PRESS_SINK_DP,
+        topHighlight: Float = CrownMaterialParams.DEFAULT_TOP_HIGHLIGHT,
+        glowRadiusDp: Float = CrownMaterialParams.DEFAULT_GLOW_RADIUS_DP,
+        glowStrength: Float = CrownMaterialParams.DEFAULT_GLOW_STRENGTH
     ) {
+        if (theme == CrownMaterialTheme.PLAIN_TEXT) return
         if (width <= 1f || height <= 1f) return
         val effectiveStroke = min(normalizeStroke(thickPx, density), min(width, height) * 0.08f)
         val inset = effectiveStroke * 0.5f + 1.5f * density
@@ -65,31 +71,38 @@ class CrownSurfaceRenderer {
         surfaceRect.set(inset, inset, width - inset, height - inset)
         val normalizedRadius = if (radiusPx <= 0f) 0f else maxOf(radiusPx, 2f * density)
         val clampedRadius = normalizedRadius.coerceIn(0f, min(surfaceRect.width(), surfaceRect.height()) * 0.5f)
-        val scale = 1f - 0.06f * pressProgress.coerceIn(0f, 1f)
+        val press = if (pressProgress.isFinite()) pressProgress.coerceIn(0f, 1f) else 0f
+        val scale = CrownMaterialParams.scaleFor(press, pressScale)
+        val sinkPx = CrownMaterialParams.sinkFor(press, pressSinkDp, density)
         val cx = width * 0.5f
         val cy = height * 0.5f
 
         val checkpoint = canvas.save()
-        if (scale < 0.999f) {
+        if (scale != 1f) {
             canvas.scale(scale, scale, cx, cy)
+        }
+        if (sinkPx != 0f) {
+            canvas.translate(0f, sinkPx)
         }
 
         clipPath.reset()
         clipPath.addRoundRect(surfaceRect, clampedRadius, clampedRadius, Path.Direction.CW)
 
-        // 1. Cyber / Active outer glow
-        if (theme != null && (pressProgress > 0.02f || theme == CrownMaterialTheme.CYBER_GLOW)) {
-            val baseGlowAlpha = if (pressProgress > 0.02f) {
-                (theme.glowAlpha * (0.4f + 0.85f * pressProgress)).toInt().coerceIn(0, 120)
+        // 1. Cyber / Active outer glow (single outer halo, no inner second ring)
+        if (theme != null && (press > 0.02f || theme == CrownMaterialTheme.CYBER_GLOW)) {
+            val baseGlowAlpha = if (press > 0.02f) {
+                (theme.glowAlpha * (0.4f + 0.85f * press)).toInt().coerceIn(0, 120)
             } else {
                 (theme.glowAlpha * 0.35f).toInt().coerceIn(0, 60)
             }
-            if (baseGlowAlpha > 0) {
-                val glowColor = if (pressProgress > 0.05f) pressedColor else normalColor
+            val glowAlpha = CrownMaterialParams.scaleGlowAlpha(baseGlowAlpha, glowStrength)
+            val glowExtraRadius = CrownMaterialParams.glowExtraRadiusPx(density, glowRadiusDp)
+            if (glowAlpha > 0 && glowExtraRadius > 0f) {
+                val glowColor = if (press > 0.05f) pressedColor else normalColor
                 strokePaint.shader = null
                 strokePaint.style = Paint.Style.STROKE
-                strokePaint.strokeWidth = effectiveStroke + 3.5f * density
-                strokePaint.color = withAlpha(glowColor, baseGlowAlpha)
+                strokePaint.strokeWidth = effectiveStroke + glowExtraRadius
+                strokePaint.color = withAlpha(glowColor, glowAlpha)
                 canvas.drawPath(clipPath, strokePaint)
             }
         }
@@ -103,7 +116,12 @@ class CrownSurfaceRenderer {
         }
 
         // 3. Layered glass gloss/shade bands (immune to OEM linear shader overrides)
-        if (theme != null && bgAlpha > 0 && theme.glossStrength > 0.01f) {
+        val effectiveGloss = if (theme != null) {
+            CrownMaterialParams.glossStrengthFor(theme.glossStrength, topHighlight)
+        } else {
+            0f
+        }
+        if (theme != null && bgAlpha > 0 && effectiveGloss > 0.01f) {
             val bandCheckpoint = canvas.save()
             canvas.clipPath(clipPath)
             val bands = 20
@@ -112,8 +130,8 @@ class CrownSurfaceRenderer {
             for (band in 0 until bands) {
                 val pos = (band + 0.5f) / bands
                 val strength = when {
-                    pos < 0.42f -> theme.glossStrength * (1f - pos / 0.42f)
-                    pos > 0.62f -> theme.glossStrength * 0.85f * ((pos - 0.62f) / 0.38f)
+                    pos < 0.42f -> effectiveGloss * (1f - pos / 0.42f)
+                    pos > 0.62f -> effectiveGloss * 0.85f * ((pos - 0.62f) / 0.38f)
                     else -> 0f
                 }
                 if (strength > 0.002f) {
@@ -133,15 +151,16 @@ class CrownSurfaceRenderer {
         }
 
         // 4. Press inner highlight fill
-        if (theme != null && pressProgress > 0.01f) {
-            val pressAlpha = (theme.pressFillAlpha * pressProgress).toInt().coerceIn(0, 220)
+        if (theme != null && press > 0.01f) {
+            val pressAlpha = (theme.pressFillAlpha * press).toInt().coerceIn(0, 220)
             fillPaint.shader = null
             fillPaint.color = withAlpha(pressedColor, pressAlpha)
             canvas.drawPath(clipPath, fillPaint)
         }
 
-        // 5. Primary rim border (blends smoothly from normalColor to pressedColor)
-        val activeBorderColor = CrownMaterialTheme.mixColor(normalColor, pressedColor, pressProgress)
+        // 5. Single primary rim border (blends smoothly from normalColor to pressedColor).
+        // No second inner rim ring is drawn by contract.
+        val activeBorderColor = CrownMaterialTheme.mixColor(normalColor, pressedColor, press)
         if (effectiveStroke > 0f && Color.alpha(activeBorderColor) > 0) {
             strokePaint.shader = null
             strokePaint.style = Paint.Style.STROKE
@@ -165,17 +184,24 @@ class CrownSurfaceRenderer {
         normalTextColor: Int,
         pressedTextColor: Int,
         pressProgress: Float,
-        contentMode: Int = Element.CROWN_CONTENT_MODE_AUTO
+        contentMode: Int = Element.CROWN_CONTENT_MODE_AUTO,
+        pressScale: Float = CrownMaterialParams.DEFAULT_PRESS_SCALE,
+        pressSinkDp: Float = CrownMaterialParams.DEFAULT_PRESS_SINK_DP
     ) {
         val label = text.orEmpty()
-        val scale = 1f - 0.06f * pressProgress.coerceIn(0f, 1f)
+        val press = if (pressProgress.isFinite()) pressProgress.coerceIn(0f, 1f) else 0f
+        val scale = CrownMaterialParams.scaleFor(press, pressScale)
+        val sinkPx = CrownMaterialParams.sinkFor(press, pressSinkDp, density)
         val cx = width * 0.5f
         val cy = height * 0.5f
-        val contentColor = CrownMaterialTheme.mixColor(normalTextColor, pressedTextColor, pressProgress)
+        val contentColor = CrownMaterialTheme.mixColor(normalTextColor, pressedTextColor, press)
 
         val checkpoint = canvas.save()
-        if (scale < 0.999f) {
+        if (scale != 1f) {
             canvas.scale(scale, scale, cx, cy)
+        }
+        if (sinkPx != 0f) {
+            canvas.translate(0f, sinkPx)
         }
 
         val resolvedIcon = iconId?.takeIf { it.isNotEmpty() } ?: inferIconFromTag(valueTag, label)
@@ -193,7 +219,7 @@ class CrownSurfaceRenderer {
         val iconCenterY = if (showBoth) height * 0.34f else cy
         val iconSide = min(width, if (showBoth) height * 0.68f else height)
         if (resolvedIcon != null && mode != 0 &&
-            drawVectorIcon(canvas, resolvedIcon, cx, iconCenterY, iconSide, density, contentColor)) {
+            CrownIconGlyphRenderer.drawIcon(canvas, resolvedIcon, cx, iconCenterY, iconSide, density, contentColor)) {
             if (showBoth) {
                 textPaint.color = withAlpha(contentColor, (Color.alpha(contentColor) * 0.86f).toInt())
                 textPaint.textSize = (height * (textSizePercent / 100f) * 0.5f).coerceIn(1f, maxOf(1f, height * 0.27f))
@@ -229,6 +255,45 @@ class CrownSurfaceRenderer {
         }
 
         canvas.restoreToCount(checkpoint)
+    }
+
+    fun drawPlainTextContent(
+        canvas: Canvas,
+        width: Float,
+        height: Float,
+        density: Float,
+        text: String?,
+        textSizePercent: Int,
+        normalTextColor: Int,
+        pressedTextColor: Int,
+        pressProgress: Float
+    ) {
+        val label = text.orEmpty()
+        if (label.isEmpty() || width <= 0f || height <= 0f) return
+        val pressed = pressProgress.isFinite() && pressProgress >= 0.5f
+        val color = if (pressed) pressedTextColor else normalTextColor
+        if (Color.alpha(color) == 0) return
+        val safeDensity = if (density.isFinite() && density > 0f) density else 1f
+        var targetSize = (height * (textSizePercent / 100f)).coerceAtLeast(9f * safeDensity)
+        val maxTextWidth = (width * 0.80f).coerceAtLeast(12f * safeDensity)
+
+        textPaint.shader = null
+        textPaint.style = Paint.Style.FILL
+        textPaint.strokeWidth = 0f
+        textPaint.textAlign = Paint.Align.CENTER
+        textPaint.clearShadowLayer()
+        textPaint.color = color
+        textPaint.isFakeBoldText = label.length <= 4
+        textPaint.textSize = targetSize
+        val measured = textPaint.measureText(label)
+        if (measured > maxTextWidth && measured > 0f) {
+            targetSize = (targetSize * (maxTextWidth / measured)).coerceAtLeast(8f * safeDensity)
+            textPaint.textSize = targetSize
+        }
+        textPaint.getFontMetrics(fontMetrics)
+        val baselineY = height * 0.5f - (fontMetrics.top + fontMetrics.bottom) * 0.5f
+        canvas.drawText(label, width * 0.5f, baselineY, textPaint)
+        textPaint.clearShadowLayer()
     }
 
     fun drawSwitchIndicator(
@@ -296,7 +361,14 @@ class CrownSurfaceRenderer {
         knobOffsetY: Float,
         theme: CrownMaterialTheme?
     ) {
+        if (theme == CrownMaterialTheme.PLAIN_TEXT) return
         if (outerRadius <= 2f) return
+        if (Color.alpha(normalColor) == 0 &&
+            Color.alpha(pressedColor) == 0 &&
+            Color.alpha(backgroundColor) == 0
+        ) {
+            return
+        }
         val stroke = min(normalizeStroke(thickPx, density), outerRadius * 0.12f)
 
         // Backdrop disc
@@ -339,15 +411,16 @@ class CrownSurfaceRenderer {
 
         // Directional SweepGradient glow arc when actively pushed
         val magnitude = hypot(knobOffsetX, knobOffsetY)
-        if (theme != null && pressProgress > 0.05f && magnitude > stroke * 1.2f) {
+        val pressedAlphaScale = Color.alpha(pressedColor) / 255f
+        if (theme != null && pressProgress > 0.05f && magnitude > stroke * 1.2f && pressedAlphaScale > 0f) {
             val angleDeg = Math.toDegrees(atan2(knobOffsetY.toDouble(), knobOffsetX.toDouble())).toFloat()
             val strength = (magnitude / outerRadius.coerceAtLeast(1f)).coerceIn(0.15f, 1f)
-            val rgb = pressedColor and 0x00FFFFFF
-            if (cachedSweepGradient == null || cachedSweepRgb != rgb) {
-                cachedSweepRgb = rgb
+            if (cachedSweepGradient == null || cachedSweepRgb != pressedColor) {
+                cachedSweepRgb = pressedColor
+                val arcAlpha = (0xCC * pressedAlphaScale).toInt()
                 cachedSweepGradient = SweepGradient(
                     0f, 0f,
-                    intArrayOf(withAlpha(pressedColor, 0xCC), 0x00000000, 0x00000000, withAlpha(pressedColor, 0xCC)),
+                    intArrayOf(withAlpha(pressedColor, arcAlpha), 0x00000000, 0x00000000, withAlpha(pressedColor, arcAlpha)),
                     floatArrayOf(0f, 0.14f, 0.86f, 1f)
                 )
             }
@@ -357,10 +430,10 @@ class CrownSurfaceRenderer {
             arcRect.set(-outerRadius, -outerRadius, outerRadius, outerRadius)
             strokePaint.shader = cachedSweepGradient
             strokePaint.strokeWidth = stroke * 3.2f
-            strokePaint.color = withAlpha(pressedColor, (80 * strength).toInt())
+            strokePaint.color = withAlpha(pressedColor, (80 * strength * pressedAlphaScale).toInt())
             canvas.drawArc(arcRect, -42f, 84f, false, strokePaint)
             strokePaint.strokeWidth = stroke * 1.5f
-            strokePaint.color = withAlpha(pressedColor, (220 * strength).toInt())
+            strokePaint.color = withAlpha(pressedColor, (220 * strength * pressedAlphaScale).toInt())
             canvas.drawArc(arcRect, -42f, 84f, false, strokePaint)
             strokePaint.shader = null
             canvas.restoreToCount(save)
@@ -376,11 +449,13 @@ class CrownSurfaceRenderer {
         pressedColor: Int
     ) {
         if (baseRadius <= 2f) return
+        val alphaScale = Color.alpha(pressedColor) / 255f
+        if (alphaScale <= 0f) return
         val ringWidth = maxOf(1.6f * density, 2f)
         strokePaint.shader = null
         strokePaint.style = Paint.Style.STROKE
         strokePaint.strokeWidth = ringWidth
-        strokePaint.color = withAlpha(pressedColor, 205)
+        strokePaint.color = withAlpha(pressedColor, (205 * alphaScale).toInt())
         canvas.drawCircle(cx, cy, baseRadius + ringWidth * 1.4f, strokePaint)
     }
 
@@ -394,6 +469,8 @@ class CrownSurfaceRenderer {
         progress: Float
     ) {
         if (baseRadius <= 2f) return
+        val alphaScale = Color.alpha(pressedColor) / 255f
+        if (alphaScale <= 0f) return
         val eased = 1f - (1f - progress) * (1f - progress)
         val ringRadius = (baseRadius - (2f + 4f * eased) * density).coerceAtLeast(1f)
         strokePaint.shader = null
@@ -401,7 +478,7 @@ class CrownSurfaceRenderer {
         strokePaint.strokeWidth = maxOf(2f * density, 2.5f)
         strokePaint.color = withAlpha(
             CrownMaterialTheme.mixColor(pressedColor, 0xFFFFFFFF.toInt(), 0.35f),
-            ((1f - progress) * 235f).toInt().coerceIn(0, 235)
+            ((1f - progress) * 235f * alphaScale).toInt().coerceIn(0, 235)
         )
         canvas.drawCircle(cx, cy, ringRadius, strokePaint)
     }
@@ -417,14 +494,39 @@ class CrownSurfaceRenderer {
         contentMode: Int,
         textSizePercent: Int,
         textColor: Int,
-        pressProgress: Float
+        pressProgress: Float,
+        pressScale: Float = CrownMaterialParams.DEFAULT_PRESS_SCALE,
+        pressSinkDp: Float = CrownMaterialParams.DEFAULT_PRESS_SINK_DP
     ) {
         if (radius <= 2f || (text.isNullOrEmpty() && iconId.isNullOrEmpty())) return
         val save = canvas.save()
         canvas.translate(cx - radius, cy - radius)
         drawButtonContent(
             canvas, radius * 2f, radius * 2f, density, text, null, iconId,
-            textSizePercent, textColor, textColor, pressProgress, contentMode
+            textSizePercent, textColor, textColor, pressProgress, contentMode,
+            pressScale = pressScale, pressSinkDp = pressSinkDp
+        )
+        canvas.restoreToCount(save)
+    }
+
+    fun drawStickPlainTextContent(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        radius: Float,
+        density: Float,
+        text: String?,
+        textSizePercent: Int,
+        normalColor: Int,
+        pressedColor: Int,
+        pressProgress: Float
+    ) {
+        if (radius <= 2f || text.isNullOrEmpty()) return
+        val save = canvas.save()
+        canvas.translate(cx - radius, cy - radius)
+        drawPlainTextContent(
+            canvas, radius * 2f, radius * 2f, density, text,
+            textSizePercent, normalColor, pressedColor, pressProgress
         )
         canvas.restoreToCount(save)
     }
@@ -441,9 +543,12 @@ class CrownSurfaceRenderer {
         pressProgress: Float,
         theme: CrownMaterialTheme?
     ) {
+        if (theme == CrownMaterialTheme.PLAIN_TEXT) return
         if (capRadius <= 2f) return
         val stroke = min(normalizeStroke(thickPx, density), capRadius * 0.15f)
         val activeColor = CrownMaterialTheme.mixColor(normalColor, pressedColor, pressProgress)
+        val alphaScale = Color.alpha(activeColor) / 255f
+        if (alphaScale <= 0f) return
 
         val checkpoint = canvas.save()
         canvas.translate(cx, cy)
@@ -454,8 +559,8 @@ class CrownSurfaceRenderer {
         // Cap body fill
         fillPaint.shader = null
         fillPaint.color = CrownMaterialTheme.mixColor(
-            withAlpha(0xFF1A2232.toInt(), 0xCC),
-            withAlpha(pressedColor, 0x66),
+            withAlpha(0xFF1A2232.toInt(), (0xCC * alphaScale).toInt()),
+            withAlpha(pressedColor, (0x66 * alphaScale).toInt()),
             pressProgress
         )
         canvas.drawPath(clipPath, fillPaint)
@@ -475,7 +580,7 @@ class CrownSurfaceRenderer {
                 }
                 if (strength > 0.002f) {
                     val rgb = if (pos < 0.42f) 0xFFFFFF else 0x05080E
-                    fillPaint.color = ((210 * strength).toInt().coerceIn(0, 255) shl 24) or rgb
+                    fillPaint.color = ((210 * strength * alphaScale).toInt().coerceIn(0, 255) shl 24) or rgb
                     canvas.drawRect(-capRadius, -capRadius + i * bandH, capRadius, -capRadius + (i + 1) * bandH + 0.5f, fillPaint)
                 }
             }
@@ -492,7 +597,7 @@ class CrownSurfaceRenderer {
         // Inner thumb-grip ring
         val innerR = (capRadius - stroke * 1.8f).coerceAtLeast(1f)
         strokePaint.strokeWidth = maxOf(0.8f * density, 1f)
-        strokePaint.color = withAlpha(0xFFFFFF, (42 + 48 * pressProgress).toInt())
+        strokePaint.color = withAlpha(0xFFFFFF, ((42 + 48 * pressProgress) * alphaScale).toInt())
         canvas.drawCircle(0f, 0f, innerR, strokePaint)
 
         canvas.restoreToCount(checkpoint)
@@ -512,14 +617,28 @@ class CrownSurfaceRenderer {
         normalColor: Int,
         pressedColor: Int,
         backgroundColor: Int,
-        theme: CrownMaterialTheme?
+        theme: CrownMaterialTheme?,
+        pressProgress: Float = 0f,
+        material: CrownMaterialParams = CrownMaterialParams.default()
     ) {
         if (width <= 8f || height <= 8f) return
+        if (theme == CrownMaterialTheme.PLAIN_TEXT) {
+            drawPlainDpad(
+                canvas, width, height, density, directionMask,
+                leftMask, upMask, rightMask, downMask, normalColor, pressedColor
+            )
+            return
+        }
+        val checkpoint = canvas.save()
+        val scale = CrownMaterialParams.scaleFor(pressProgress, material.pressScale)
+        canvas.scale(scale, scale, width * .5f, height * .5f)
+        canvas.translate(0f, CrownMaterialParams.sinkFor(pressProgress, material.pressSinkDp, density))
         if (theme == null) {
             drawClassicDpad(
                 canvas, width, height, thickPx, directionMask,
                 leftMask, upMask, rightMask, downMask, normalColor, pressedColor, backgroundColor
             )
+            canvas.restoreToCount(checkpoint)
             return
         }
         val stroke = min(normalizeStroke(thickPx, density), min(width, height) * 0.08f)
@@ -579,6 +698,76 @@ class CrownSurfaceRenderer {
         strokePaint.strokeWidth = maxOf(1f, stroke * 0.6f)
         strokePaint.color = withAlpha(if (directionMask != 0) pressedColor else normalColor, 0x66)
         canvas.drawCircle(width * 0.5f, height * 0.5f, centerR, strokePaint)
+        canvas.restoreToCount(checkpoint)
+    }
+
+    private fun drawPlainDpad(
+        canvas: Canvas,
+        width: Float,
+        height: Float,
+        density: Float,
+        directionMask: Int,
+        leftMask: Int,
+        upMask: Int,
+        rightMask: Int,
+        downMask: Int,
+        normalColor: Int,
+        pressedColor: Int
+    ) {
+        if (Color.alpha(normalColor) == 0 && Color.alpha(pressedColor) == 0) return
+        val safeDensity = if (density.isFinite() && density > 0f) density else 1f
+        val pad = 2f * safeDensity
+        val w = width - pad * 2f
+        val h = height - pad * 2f
+        if (w <= 0f || h <= 0f) return
+
+        drawPlainDpadArrow(
+            canvas, pad + w * 0.03f, pad + h * 0.37f, pad + w * 0.33f, pad + h * 0.63f,
+            (directionMask and leftMask) != 0, normalColor, pressedColor, 180f
+        )
+        drawPlainDpadArrow(
+            canvas, pad + w * 0.37f, pad + h * 0.03f, pad + w * 0.63f, pad + h * 0.33f,
+            (directionMask and upMask) != 0, normalColor, pressedColor, -90f
+        )
+        drawPlainDpadArrow(
+            canvas, pad + w * 0.67f, pad + h * 0.37f, pad + w * 0.97f, pad + h * 0.63f,
+            (directionMask and rightMask) != 0, normalColor, pressedColor, 0f
+        )
+        drawPlainDpadArrow(
+            canvas, pad + w * 0.37f, pad + h * 0.67f, pad + w * 0.63f, pad + h * 0.97f,
+            (directionMask and downMask) != 0, normalColor, pressedColor, 90f
+        )
+    }
+
+    private fun drawPlainDpadArrow(
+        canvas: Canvas,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        active: Boolean,
+        normalColor: Int,
+        pressedColor: Int,
+        angleDeg: Float
+    ) {
+        val color = if (active) pressedColor else normalColor
+        if (Color.alpha(color) == 0) return
+        val cx = (left + right) * 0.5f
+        val cy = (top + bottom) * 0.5f
+        val triR = min(right - left, bottom - top) * 0.24f
+        val save = canvas.save()
+        canvas.translate(cx, cy)
+        canvas.rotate(angleDeg)
+        iconPath.reset()
+        iconPath.moveTo(triR, 0f)
+        iconPath.lineTo(-triR * 0.75f, -triR * 0.78f)
+        iconPath.lineTo(-triR * 0.75f, triR * 0.78f)
+        iconPath.close()
+        fillPaint.shader = null
+        fillPaint.style = Paint.Style.FILL
+        fillPaint.color = color
+        canvas.drawPath(iconPath, fillPaint)
+        canvas.restoreToCount(save)
     }
 
     private fun drawClassicDpad(
@@ -724,7 +913,7 @@ class CrownSurfaceRenderer {
         }
     }
 
-    private fun drawVectorIcon(
+    fun drawIcon(
         canvas: Canvas,
         icon: String,
         cx: Float,
@@ -732,390 +921,9 @@ class CrownSurfaceRenderer {
         minSide: Float,
         density: Float,
         color: Int
-    ): Boolean {
-        val r = (minSide * 0.23f).coerceAtLeast(6f * density)
-        iconPaint.color = color
-        iconPaint.strokeWidth = (minSide * 0.042f).coerceIn(1.5f * density, 3.2f * density)
-        iconPaint.setShadowLayer(2f * density, 0f, 1f * density, 0x88000000.toInt())
-        var drawn = true
-        when (icon) {
-            ICON_SCROLL_UP -> {
-                iconPaint.style = Paint.Style.STROKE
-                iconPath.reset()
-                iconPath.moveTo(cx - r * 0.65f, cy + r * 0.25f)
-                iconPath.lineTo(cx, cy - r * 0.45f)
-                iconPath.lineTo(cx + r * 0.65f, cy + r * 0.25f)
-                canvas.drawPath(iconPath, iconPaint)
-                canvas.drawLine(cx, cy - r * 0.35f, cx, cy + r * 0.65f, iconPaint)
-            }
-            ICON_SCROLL_DOWN -> {
-                iconPaint.style = Paint.Style.STROKE
-                iconPath.reset()
-                iconPath.moveTo(cx - r * 0.65f, cy - r * 0.25f)
-                iconPath.lineTo(cx, cy + r * 0.45f)
-                iconPath.lineTo(cx + r * 0.65f, cy - r * 0.25f)
-                canvas.drawPath(iconPath, iconPaint)
-                canvas.drawLine(cx, cy - r * 0.65f, cx, cy + r * 0.35f, iconPaint)
-            }
-            ICON_MOUSE_LEFT, ICON_MOUSE_RIGHT -> {
-                iconPaint.style = Paint.Style.STROKE
-                arcRect.set(cx - r * 0.62f, cy - r * 0.85f, cx + r * 0.62f, cy + r * 0.85f)
-                canvas.drawRoundRect(arcRect, r * 0.55f, r * 0.55f, iconPaint)
-                canvas.drawLine(cx - r * 0.6f, cy - r * 0.15f, cx + r * 0.6f, cy - r * 0.15f, iconPaint)
-                canvas.drawLine(cx, cy - r * 0.85f, cx, cy - r * 0.15f, iconPaint)
-                iconPaint.style = Paint.Style.FILL
-                val dotX = if (icon == ICON_MOUSE_LEFT) cx - r * 0.28f else cx + r * 0.28f
-                canvas.drawCircle(dotX, cy - r * 0.45f, r * 0.14f, iconPaint)
-            }
-            ICON_CROSSHAIR -> {
-                iconPaint.style = Paint.Style.STROKE
-                canvas.drawCircle(cx, cy, r * 0.68f, iconPaint)
-                canvas.drawLine(cx - r, cy, cx - r * 0.35f, cy, iconPaint)
-                canvas.drawLine(cx + r * 0.35f, cy, cx + r, cy, iconPaint)
-                canvas.drawLine(cx, cy - r, cx, cy - r * 0.35f, iconPaint)
-                canvas.drawLine(cx, cy + r * 0.35f, cx, cy + r, iconPaint)
-            }
-            ICON_JUMP -> {
-                iconPaint.style = Paint.Style.STROKE
-                iconPath.reset()
-                iconPath.moveTo(cx - r * 0.55f, cy - r * 0.1f)
-                iconPath.lineTo(cx, cy - r * 0.72f)
-                iconPath.lineTo(cx + r * 0.55f, cy - r * 0.1f)
-                canvas.drawPath(iconPath, iconPaint)
-                canvas.drawLine(cx - r * 0.6f, cy + r * 0.65f, cx + r * 0.6f, cy + r * 0.65f, iconPaint)
-            }
-            ICON_CROUCH -> {
-                iconPaint.style = Paint.Style.STROKE
-                iconPath.reset()
-                iconPath.moveTo(cx - r * 0.55f, cy - r * 0.25f)
-                iconPath.lineTo(cx, cy + r * 0.35f)
-                iconPath.lineTo(cx + r * 0.55f, cy - r * 0.25f)
-                canvas.drawPath(iconPath, iconPaint)
-                canvas.drawLine(cx - r * 0.65f, cy + r * 0.68f, cx + r * 0.65f, cy + r * 0.68f, iconPaint)
-            }
-            ICON_RELOAD -> {
-                iconPaint.style = Paint.Style.STROKE
-                arcRect.set(cx - r * 0.72f, cy - r * 0.72f, cx + r * 0.72f, cy + r * 0.72f)
-                canvas.drawArc(arcRect, -50f, 285f, false, iconPaint)
-                iconPath.reset()
-                iconPath.moveTo(cx + r * 0.42f, cy - r * 0.85f)
-                iconPath.lineTo(cx + r * 0.68f, cy - r * 0.42f)
-                iconPath.lineTo(cx + r * 0.18f, cy - r * 0.38f)
-                canvas.drawPath(iconPath, iconPaint)
-            }
-            ICON_MENU -> {
-                iconPaint.style = Paint.Style.STROKE
-                for (i in -1..1) {
-                    val y = cy + i * r * 0.55f
-                    canvas.drawLine(cx - r * 0.68f, y, cx + r * 0.68f, y, iconPaint)
-                }
-            }
-            ICON_EDIT -> {
-                iconPaint.style = Paint.Style.STROKE
-                iconPath.reset()
-                iconPath.moveTo(cx - r * 0.65f, cy + r * 0.65f)
-                iconPath.lineTo(cx - r * 0.55f, cy + r * 0.18f)
-                iconPath.lineTo(cx + r * 0.38f, cy - r * 0.72f)
-                iconPath.lineTo(cx + r * 0.72f, cy - r * 0.38f)
-                iconPath.lineTo(cx - r * 0.18f, cy + r * 0.55f)
-                iconPath.close()
-                canvas.drawPath(iconPath, iconPaint)
-            }
-            ICON_ZOOM -> {
-                iconPaint.style = Paint.Style.STROKE
-                canvas.drawCircle(cx - r * 0.15f, cy - r * 0.15f, r * 0.55f, iconPaint)
-                canvas.drawLine(cx + r * 0.25f, cy + r * 0.25f, cx + r * 0.75f, cy + r * 0.75f, iconPaint)
-            }
-            ICON_SHIELD -> {
-                iconPaint.style = Paint.Style.STROKE
-                iconPath.reset()
-                iconPath.moveTo(cx, cy - r * 0.82f)
-                iconPath.lineTo(cx + r * 0.7f, cy - r * 0.5f)
-                iconPath.lineTo(cx + r * 0.58f, cy + r * 0.2f)
-                iconPath.lineTo(cx, cy + r * 0.82f)
-                iconPath.lineTo(cx - r * 0.58f, cy + r * 0.2f)
-                iconPath.lineTo(cx - r * 0.7f, cy - r * 0.5f)
-                iconPath.close()
-                canvas.drawPath(iconPath, iconPaint)
-            }
-            else -> drawn = drawExtraIcon(canvas, icon, cx, cy, r)
-        }
-        iconPaint.clearShadowLayer()
-        return drawn
-    }
+    ): Boolean = CrownIconGlyphRenderer.drawIcon(canvas, icon, cx, cy, minSide, density, color)
 
-    private fun drawExtraIcon(canvas: Canvas, icon: String, cx: Float, cy: Float, r: Float): Boolean {
-        when (icon) {
-            ICON_MOUSE_MIDDLE, ICON_MOUSE_WHEEL -> {
-                iconPaint.style = Paint.Style.STROKE
-                arcRect.set(cx - r * 0.62f, cy - r * 0.85f, cx + r * 0.62f, cy + r * 0.85f)
-                canvas.drawRoundRect(arcRect, r * 0.55f, r * 0.55f, iconPaint)
-                canvas.drawLine(cx, cy - r * 0.85f, cx, cy + r * 0.05f, iconPaint)
-                iconPaint.style = Paint.Style.FILL
-                canvas.drawRoundRect(cx - r * 0.09f, cy - r * 0.55f, cx + r * 0.09f, cy - r * 0.18f, r * 0.09f, r * 0.09f, iconPaint)
-            }
-            ICON_KEYBOARD -> {
-                iconPaint.style = Paint.Style.STROKE
-                arcRect.set(cx - r * 0.9f, cy - r * 0.55f, cx + r * 0.9f, cy + r * 0.55f)
-                canvas.drawRoundRect(arcRect, r * 0.16f, r * 0.16f, iconPaint)
-                iconPaint.style = Paint.Style.FILL
-                for (row in 0..1) {
-                    for (col in -2..2) {
-                        canvas.drawCircle(cx + col * r * 0.3f, cy - r * 0.2f + row * r * 0.36f, r * 0.075f, iconPaint)
-                    }
-                }
-            }
-            ICON_GAMEPAD -> {
-                iconPaint.style = Paint.Style.STROKE
-                arcRect.set(cx - r * 0.95f, cy - r * 0.48f, cx + r * 0.95f, cy + r * 0.55f)
-                canvas.drawRoundRect(arcRect, r * 0.38f, r * 0.38f, iconPaint)
-                canvas.drawCircle(cx - r * 0.45f, cy + r * 0.02f, r * 0.2f, iconPaint)
-                canvas.drawCircle(cx + r * 0.45f, cy + r * 0.02f, r * 0.2f, iconPaint)
-            }
-            ICON_BUTTON_A, ICON_BUTTON_B, ICON_BUTTON_X, ICON_BUTTON_Y -> {
-                iconPaint.style = Paint.Style.STROKE
-                canvas.drawCircle(cx, cy, r * 0.72f, iconPaint)
-                drawGlyphText(canvas, letterForButton(icon), cx, cy, r * 1.05f)
-            }
-            ICON_PS_TRIANGLE, ICON_PS_CIRCLE, ICON_PS_CROSS, ICON_PS_SQUARE -> {
-                iconPaint.style = Paint.Style.STROKE
-                when (icon) {
-                    ICON_PS_TRIANGLE -> {
-                        iconPath.reset()
-                        iconPath.moveTo(cx, cy - r * 0.62f)
-                        iconPath.lineTo(cx + r * 0.68f, cy + r * 0.5f)
-                        iconPath.lineTo(cx - r * 0.68f, cy + r * 0.5f)
-                        iconPath.close()
-                        canvas.drawPath(iconPath, iconPaint)
-                    }
-                    ICON_PS_CIRCLE -> canvas.drawCircle(cx, cy, r * 0.62f, iconPaint)
-                    ICON_PS_CROSS -> {
-                        canvas.drawLine(cx - r * 0.5f, cy - r * 0.5f, cx + r * 0.5f, cy + r * 0.5f, iconPaint)
-                        canvas.drawLine(cx + r * 0.5f, cy - r * 0.5f, cx - r * 0.5f, cy + r * 0.5f, iconPaint)
-                    }
-                    else -> canvas.drawRect(cx - r * 0.5f, cy - r * 0.5f, cx + r * 0.5f, cy + r * 0.5f, iconPaint)
-                }
-            }
-            ICON_TRIGGER_L, ICON_TRIGGER_R -> {
-                iconPaint.style = Paint.Style.STROKE
-                arcRect.set(cx - r * 0.62f, cy - r * 0.6f, cx + r * 0.62f, cy + r * 0.55f)
-                canvas.drawRoundRect(arcRect, r * 0.28f, r * 0.28f, iconPaint)
-                drawGlyphText(canvas, if (icon == ICON_TRIGGER_L) "LT" else "RT", cx, cy + r * 0.06f, r * 0.6f)
-            }
-            ICON_BUMPER_L, ICON_BUMPER_R -> {
-                iconPaint.style = Paint.Style.STROKE
-                arcRect.set(cx - r * 0.9f, cy - r * 0.34f, cx + r * 0.9f, cy + r * 0.34f)
-                canvas.drawRoundRect(arcRect, r * 0.3f, r * 0.3f, iconPaint)
-                drawGlyphText(canvas, if (icon == ICON_BUMPER_L) "LB" else "RB", cx, cy + r * 0.02f, r * 0.55f)
-            }
-            ICON_ARROW_UP, ICON_ARROW_DOWN, ICON_ARROW_LEFT, ICON_ARROW_RIGHT -> {
-                iconPaint.style = Paint.Style.STROKE
-                iconPath.reset()
-                when (icon) {
-                    ICON_ARROW_UP -> {
-                        iconPath.moveTo(cx, cy - r * 0.7f)
-                        iconPath.lineTo(cx - r * 0.55f, cy)
-                        iconPath.lineTo(cx + r * 0.55f, cy)
-                    }
-                    ICON_ARROW_DOWN -> {
-                        iconPath.moveTo(cx, cy + r * 0.7f)
-                        iconPath.lineTo(cx - r * 0.55f, cy)
-                        iconPath.lineTo(cx + r * 0.55f, cy)
-                    }
-                    ICON_ARROW_LEFT -> {
-                        iconPath.moveTo(cx - r * 0.7f, cy)
-                        iconPath.lineTo(cx, cy - r * 0.55f)
-                        iconPath.lineTo(cx, cy + r * 0.55f)
-                    }
-                    else -> {
-                        iconPath.moveTo(cx + r * 0.7f, cy)
-                        iconPath.lineTo(cx, cy - r * 0.55f)
-                        iconPath.lineTo(cx, cy + r * 0.55f)
-                    }
-                }
-                iconPath.close()
-                canvas.drawPath(iconPath, iconPaint)
-            }
-            ICON_DPAD -> {
-                iconPaint.style = Paint.Style.STROKE
-                iconPath.reset()
-                iconPath.moveTo(cx - r * 0.28f, cy - r * 0.85f)
-                iconPath.lineTo(cx + r * 0.28f, cy - r * 0.85f)
-                iconPath.lineTo(cx + r * 0.28f, cy - r * 0.28f)
-                iconPath.lineTo(cx + r * 0.85f, cy - r * 0.28f)
-                iconPath.lineTo(cx + r * 0.85f, cy + r * 0.28f)
-                iconPath.lineTo(cx + r * 0.28f, cy + r * 0.28f)
-                iconPath.lineTo(cx + r * 0.28f, cy + r * 0.85f)
-                iconPath.lineTo(cx - r * 0.28f, cy + r * 0.85f)
-                iconPath.lineTo(cx - r * 0.28f, cy + r * 0.28f)
-                iconPath.lineTo(cx - r * 0.85f, cy + r * 0.28f)
-                iconPath.lineTo(cx - r * 0.85f, cy - r * 0.28f)
-                iconPath.lineTo(cx - r * 0.28f, cy - r * 0.28f)
-                iconPath.close()
-                canvas.drawPath(iconPath, iconPaint)
-            }
-            ICON_SPRINT -> {
-                iconPaint.style = Paint.Style.STROKE
-                for (i in 0..1) {
-                    iconPath.reset()
-                    iconPath.moveTo(cx - r * 0.55f + i * r * 0.5f, cy - r * 0.55f)
-                    iconPath.lineTo(cx - r * 0.05f + i * r * 0.5f, cy)
-                    iconPath.lineTo(cx - r * 0.55f + i * r * 0.5f, cy + r * 0.55f)
-                    canvas.drawPath(iconPath, iconPaint)
-                }
-            }
-            ICON_INTERACT -> {
-                iconPaint.style = Paint.Style.STROKE
-                canvas.drawCircle(cx - r * 0.12f, cy - r * 0.32f, r * 0.3f, iconPaint)
-                canvas.drawLine(cx - r * 0.12f, cy - r * 0.02f, cx - r * 0.12f, cy + r * 0.62f, iconPaint)
-                canvas.drawLine(cx - r * 0.45f, cy + r * 0.22f, cx + r * 0.25f, cy + r * 0.22f, iconPaint)
-            }
-            ICON_BACKPACK -> {
-                iconPaint.style = Paint.Style.STROKE
-                arcRect.set(cx - r * 0.6f, cy - r * 0.45f, cx + r * 0.6f, cy + r * 0.75f)
-                canvas.drawRoundRect(arcRect, r * 0.22f, r * 0.22f, iconPaint)
-                arcRect.set(cx - r * 0.28f, cy - r * 0.8f, cx + r * 0.28f, cy - r * 0.35f)
-                canvas.drawArc(arcRect, 180f, 180f, false, iconPaint)
-                canvas.drawLine(cx - r * 0.4f, cy + r * 0.02f, cx + r * 0.4f, cy + r * 0.02f, iconPaint)
-            }
-            ICON_MAP -> {
-                iconPaint.style = Paint.Style.STROKE
-                iconPath.reset()
-                iconPath.moveTo(cx - r * 0.85f, cy - r * 0.55f)
-                iconPath.lineTo(cx - r * 0.3f, cy - r * 0.75f)
-                iconPath.lineTo(cx + r * 0.3f, cy - r * 0.4f)
-                iconPath.lineTo(cx + r * 0.85f, cy - r * 0.6f)
-                iconPath.lineTo(cx + r * 0.85f, cy + r * 0.55f)
-                iconPath.lineTo(cx + r * 0.3f, cy + r * 0.75f)
-                iconPath.lineTo(cx - r * 0.3f, cy + r * 0.4f)
-                iconPath.lineTo(cx - r * 0.85f, cy + r * 0.6f)
-                iconPath.close()
-                canvas.drawPath(iconPath, iconPaint)
-                canvas.drawLine(cx - r * 0.3f, cy - r * 0.75f, cx - r * 0.3f, cy + r * 0.4f, iconPaint)
-                canvas.drawLine(cx + r * 0.3f, cy - r * 0.4f, cx + r * 0.3f, cy + r * 0.75f, iconPaint)
-            }
-            ICON_HEAL -> {
-                iconPaint.style = Paint.Style.STROKE
-                canvas.drawCircle(cx, cy, r * 0.75f, iconPaint)
-                canvas.drawLine(cx - r * 0.4f, cy, cx + r * 0.4f, cy, iconPaint)
-                canvas.drawLine(cx, cy - r * 0.4f, cx, cy + r * 0.4f, iconPaint)
-            }
-            ICON_GRENADE -> {
-                iconPaint.style = Paint.Style.STROKE
-                canvas.drawCircle(cx, cy + r * 0.12f, r * 0.55f, iconPaint)
-                canvas.drawRect(cx - r * 0.16f, cy - r * 0.72f, cx + r * 0.16f, cy - r * 0.44f, iconPaint)
-                canvas.drawLine(cx + r * 0.16f, cy - r * 0.6f, cx + r * 0.5f, cy - r * 0.78f, iconPaint)
-            }
-            ICON_MELEE -> {
-                iconPaint.style = Paint.Style.STROKE
-                canvas.drawLine(cx - r * 0.6f, cy + r * 0.6f, cx + r * 0.55f, cy - r * 0.55f, iconPaint)
-                canvas.drawLine(cx - r * 0.12f, cy + r * 0.5f, cx + r * 0.12f, cy + r * 0.74f, iconPaint)
-            }
-            ICON_FIRE -> {
-                iconPaint.style = Paint.Style.STROKE
-                for (i in 0 until 8) {
-                    val angle = Math.toRadians((i * 45).toDouble())
-                    val dx = kotlin.math.cos(angle).toFloat()
-                    val dy = kotlin.math.sin(angle).toFloat()
-                    canvas.drawLine(cx + dx * r * 0.25f, cy + dy * r * 0.25f, cx + dx * r * 0.8f, cy + dy * r * 0.8f, iconPaint)
-                }
-                canvas.drawCircle(cx, cy, r * 0.18f, iconPaint)
-            }
-            ICON_AIM -> {
-                iconPaint.style = Paint.Style.STROKE
-                canvas.drawCircle(cx, cy, r * 0.55f, iconPaint)
-                canvas.drawLine(cx - r * 0.9f, cy, cx - r * 0.5f, cy, iconPaint)
-                canvas.drawLine(cx + r * 0.5f, cy, cx + r * 0.9f, cy, iconPaint)
-                canvas.drawLine(cx, cy - r * 0.9f, cx, cy - r * 0.5f, iconPaint)
-                canvas.drawLine(cx, cy + r * 0.5f, cx, cy + r * 0.9f, iconPaint)
-            }
-            ICON_VOICE -> {
-                iconPaint.style = Paint.Style.STROKE
-                arcRect.set(cx - r * 0.3f, cy - r * 0.75f, cx + r * 0.3f, cy + r * 0.15f)
-                canvas.drawRoundRect(arcRect, r * 0.3f, r * 0.3f, iconPaint)
-                arcRect.set(cx - r * 0.55f, cy - r * 0.35f, cx + r * 0.55f, cy + r * 0.4f)
-                canvas.drawArc(arcRect, 0f, 180f, false, iconPaint)
-                canvas.drawLine(cx, cy + r * 0.4f, cx, cy + r * 0.75f, iconPaint)
-            }
-            ICON_CHAT -> {
-                iconPaint.style = Paint.Style.STROKE
-                arcRect.set(cx - r * 0.8f, cy - r * 0.6f, cx + r * 0.8f, cy + r * 0.45f)
-                canvas.drawRoundRect(arcRect, r * 0.28f, r * 0.28f, iconPaint)
-                canvas.drawLine(cx - r * 0.3f, cy + r * 0.45f, cx - r * 0.45f, cy + r * 0.8f, iconPaint)
-            }
-            ICON_SCREENSHOT -> {
-                iconPaint.style = Paint.Style.STROKE
-                arcRect.set(cx - r * 0.8f, cy - r * 0.5f, cx + r * 0.8f, cy + r * 0.62f)
-                canvas.drawRoundRect(arcRect, r * 0.18f, r * 0.18f, iconPaint)
-                canvas.drawCircle(cx, cy + r * 0.05f, r * 0.28f, iconPaint)
-                canvas.drawRect(cx - r * 0.25f, cy - r * 0.68f, cx + r * 0.25f, cy - r * 0.5f, iconPaint)
-            }
-            ICON_HOME -> {
-                iconPaint.style = Paint.Style.STROKE
-                iconPath.reset()
-                iconPath.moveTo(cx - r * 0.8f, cy - r * 0.05f)
-                iconPath.lineTo(cx, cy - r * 0.75f)
-                iconPath.lineTo(cx + r * 0.8f, cy - r * 0.05f)
-                canvas.drawPath(iconPath, iconPaint)
-                arcRect.set(cx - r * 0.55f, cy - r * 0.15f, cx + r * 0.55f, cy + r * 0.8f)
-                canvas.drawRoundRect(arcRect, r * 0.1f, r * 0.1f, iconPaint)
-            }
-            ICON_BACK -> {
-                iconPaint.style = Paint.Style.STROKE
-                iconPath.reset()
-                iconPath.moveTo(cx + r * 0.7f, cy)
-                iconPath.lineTo(cx - r * 0.6f, cy)
-                iconPath.moveTo(cx - r * 0.2f, cy - r * 0.4f)
-                iconPath.lineTo(cx - r * 0.6f, cy)
-                iconPath.lineTo(cx - r * 0.2f, cy + r * 0.4f)
-                canvas.drawPath(iconPath, iconPaint)
-            }
-            ICON_START, ICON_SELECT -> {
-                iconPaint.style = Paint.Style.STROKE
-                arcRect.set(cx - r * 0.7f, cy - r * 0.32f, cx + r * 0.7f, cy + r * 0.32f)
-                canvas.drawRoundRect(arcRect, r * 0.3f, r * 0.3f, iconPaint)
-                drawGlyphText(canvas, if (icon == ICON_START) "ST" else "SE", cx, cy + r * 0.02f, r * 0.5f)
-            }
-            ICON_ROLL -> {
-                iconPaint.style = Paint.Style.STROKE
-                arcRect.set(cx - r * 0.65f, cy - r * 0.65f, cx + r * 0.65f, cy + r * 0.65f)
-                canvas.drawArc(arcRect, -60f, 300f, false, iconPaint)
-                iconPath.reset()
-                iconPath.moveTo(cx + r * 0.62f, cy - r * 0.62f)
-                iconPath.lineTo(cx + r * 0.72f, cy - r * 0.18f)
-                iconPath.lineTo(cx + r * 0.3f, cy - r * 0.42f)
-                canvas.drawPath(iconPath, iconPaint)
-            }
-            else -> return false
-        }
-        return true
-    }
 
-    private fun drawGlyphText(canvas: Canvas, text: String, cx: Float, cy: Float, textSize: Float) {
-        textPaint.color = iconPaint.color
-        textPaint.textSize = textSize
-        textPaint.isFakeBoldText = true
-        textPaint.textAlign = Paint.Align.CENTER
-        textPaint.setShadowLayer(2f, 0f, 1f, 0x88000000.toInt())
-        textPaint.getFontMetrics(fontMetrics)
-        val baseline = cy - (fontMetrics.ascent + fontMetrics.descent) * 0.5f
-        canvas.drawText(text, cx, baseline, textPaint)
-        textPaint.clearShadowLayer()
-    }
-
-    private fun letterForButton(icon: String): String = when (icon) {
-        ICON_BUTTON_A -> "A"
-        ICON_BUTTON_B -> "B"
-        ICON_BUTTON_X -> "X"
-        else -> "Y"
-    }
-
-    fun drawIcon(canvas: Canvas, icon: String, cx: Float, cy: Float, minSide: Float, density: Float, color: Int): Boolean {
-        iconPaint.color = color
-        iconPaint.strokeWidth = (minSide * 0.042f).coerceIn(1.5f * density, 3.2f * density)
-        iconPaint.isFakeBoldText = true
-        return drawVectorIcon(canvas, icon, cx, cy, minSide, density, color)
-    }
 
     private fun normalizeStroke(thickPx: Float, density: Float): Float {
         if (thickPx <= 0f) return 0f

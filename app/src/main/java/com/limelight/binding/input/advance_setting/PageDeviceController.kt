@@ -3,15 +3,14 @@ package com.limelight.binding.input.advance_setting
 import android.content.Context
 import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
-import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-
-import com.limelight.R
 import com.limelight.Game
+import com.limelight.R
 import com.limelight.binding.input.advance_setting.config.PageConfigController
-import com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
+import com.limelight.binding.input.advance_setting.element.CrownBindingActions
+import com.limelight.binding.input.advance_setting.element.CrownContexts
+import com.limelight.binding.input.advance_setting.element.CrownUnifiedActionPicker
 
 class PageDeviceController(
     private val context: Context,
@@ -21,102 +20,63 @@ class PageDeviceController(
         fun OnKeyClick(key: TextView)
     }
 
-    private val devicePage: SuperPageLayout =
-        LayoutInflater.from(context).inflate(R.layout.page_device, null) as SuperPageLayout
-    private val keyboardDrawing: LinearLayout = devicePage.findViewById(R.id.keyboard_drawing)
-    private val deviceNavigation = DevicePickerNavigationController(devicePage)
-    private val keyboardPickerController: KeyboardKeyPickerController
-    private var deviceCallBack: DeviceCallBack? = null
-    private var returnFocus: View? = null
+    // Keep the original localized key names without pushing another inspector page.
+    private val devicePage by lazy { LayoutInflater.from(context).inflate(R.layout.page_device, null) }
 
-    init {
-        val onClickListener = View.OnClickListener { v ->
-            // 确保回调不为空，并且点击的是TextView，避免意外的类型转换错误
-            if (deviceCallBack != null && v is TextView) {
-                if (v.tag == "DCS") {
-                    chooseDirectConfig(v)
+    fun open(
+        deviceCallBack: DeviceCallBack,
+        keyboardVisible: Int,
+        mouseVisible: Int,
+        gamepadVisible: Int,
+        initialTag: String? = null,
+        allowMacro: Boolean = true,
+        onDismiss: () -> Unit = {},
+        allowLayerActions: Boolean = true
+    ) {
+        val host = controllerManager.advanceSettingView ?: return onDismiss()
+        val sourceId = controllerManager.pageConfigController!!.currentConfigId
+        fun deliver(value: String, label: String) {
+            if (controllerManager.pageConfigController!!.currentConfigId != sourceId) return
+            deviceCallBack.OnKeyClick(TextView(context).apply { tag = value; text = label })
+        }
+        var choosingProfile = false
+        val keyLayers = if (allowLayerActions) {
+            controllerManager.elementController?.contexts?.let { session ->
+                session.currentSet?.layers.orEmpty().map { it.id to it.name }
+            }.orEmpty()
+        } else {
+            emptyList()
+        }
+        CrownUnifiedActionPicker.show(
+            host, initialTag = initialTag,
+            keyboardVisible = keyboardVisible == View.VISIBLE,
+            mouseVisible = mouseVisible == View.VISIBLE,
+            gamepadVisible = gamepadVisible == View.VISIBLE,
+            allowMacro = allowMacro,
+            keyLayers = keyLayers,
+            resolveKeyLabel = ::getKeyNameByValue,
+            onSelected = { tag, label ->
+                if (tag == "DCS") {
+                    choosingProfile = true
+                    chooseDirectConfig(sourceId, ::deliver, onDismiss)
                 } else {
-                    deviceCallBack!!.OnKeyClick(v)
-                    close()
+                    deliver(tag, label)
                 }
-            }
-        }
-        setListenersForDevice(devicePage, onClickListener)
-        val externalPickerViews = mutableListOf<View>()
-        collectSelectableViews(devicePage, externalPickerViews)
-        externalPickerViews += deviceNavigation.navigationViews
-        keyboardPickerController = KeyboardKeyPickerController(
-            root = keyboardDrawing,
-            onKeySelected = { key ->
-                deviceCallBack?.OnKeyClick(key)
-                close()
             },
-            externalViews = externalPickerViews,
-            onDismiss = ::close
+            onDismiss = { if (!choosingProfile) onDismiss() }
         )
-        deviceNavigation.onCategoryChanged = { keyboardPickerController.refreshNavigation() }
-
-        devicePage.findViewById<View>(R.id.device_cancel).setOnClickListener {
-            close()
-        }
-        devicePage.setPageReturnListener(object : SuperPageLayout.ReturnListener {
-            override fun returnCallBack() = close()
-        })
     }
 
-    fun open(deviceCallBack: DeviceCallBack, keyboardVisible: Int, mouseVisible: Int, gamepadVisible: Int) {
-        returnFocus = (context as? Game)?.currentFocus
-        this.deviceCallBack = deviceCallBack
-        deviceNavigation.setAvailableDevices(
-            keyboardVisible == View.VISIBLE,
-            mouseVisible == View.VISIBLE,
-            gamepadVisible == View.VISIBLE
-        )
-        if (keyboardVisible == View.VISIBLE) {
-            keyboardPickerController.showPage(
-                KeyboardKeyPickerController.Page.MAIN,
-                requestContentFocus = false
-            )
-            keyboardPickerController.requestInitialFocus()
-        }
-        controllerManager.superPagesController?.openNewPage(devicePage, fitToViewport = true)
-    }
-
-    private fun setListenersForDevice(viewGroup: ViewGroup, listener: View.OnClickListener) {
-        for (i in 0 until viewGroup.childCount) {
-            val child = viewGroup.getChildAt(i)
-            if (child === keyboardDrawing) continue
-            // 只为带有tag的TextView设置监听器，这些是实际的按键
-            if (child is TextView && child.tag != null) {
-                child.setOnClickListener(listener)
-            } else if (child is ViewGroup) {
-                setListenersForDevice(child, listener)
-            }
-        }
-    }
-
-    private fun collectSelectableViews(viewGroup: ViewGroup, output: MutableList<View>) {
-        for (i in 0 until viewGroup.childCount) {
-            val child = viewGroup.getChildAt(i)
-            if (child === keyboardDrawing) continue
-            if (child is TextView && child.tag != null) {
-                output += child
-            } else if (child is ViewGroup) {
-                collectSelectableViews(child, output)
-            }
-        }
-        if (viewGroup === devicePage) {
-            output += devicePage.findViewById<View>(R.id.device_cancel)
-        }
-    }
-
-    /**
-     * 根据按键的tag值（例如 "k51"）安全地获取其显示的名称（例如 "W"）。
-     * @param value 要查找的按键的tag值。
-     * @return 按键的显示名称，如果找不到则返回一个安全的默认值。
-     */
     fun getKeyNameByValue(value: String?): String {
-        if (value?.startsWith(DirectConfigAction.PREFIX) == true) {
+        if (value.isNullOrEmpty() || value == "null" || CrownBindingActions.isRetiredLayerTag(value)) {
+            return context.getString(R.string.empty_value)
+        }
+        if (value.startsWith(CrownBindingActions.MACRO_PREFIX)) {
+            val macro = CrownBindingActions.parseMacro(value)
+            return if (macro.isValid) context.getString(R.string.crown_binding_macro_label, macro.steps.size)
+            else context.getString(R.string.empty_value)
+        }
+        if (value.startsWith(DirectConfigAction.PREFIX)) {
             val id = DirectConfigAction.parse(value)
             val database = controllerManager.superConfigDatabaseHelper!!
             val name = id?.takeIf { it in database.queryAllConfigIds() }?.let {
@@ -129,58 +89,46 @@ class PageDeviceController(
                 else -> context.getString(R.string.crown_direct_config_target, name)
             }
         }
-        // 1. 预处理无效的输入值
-        if (value.isNullOrEmpty() || value == "null") {
-            return context.getString(R.string.empty_value) // 返回一个明确的"未设置"状态
+        CrownContexts.parseLayerAction(value)?.let { action ->
+            val session = controllerManager.elementController?.contexts
+            val layerName = if (action.layerId.isEmpty()) {
+                context.getString(R.string.crown_ctx_base_layer)
+            } else {
+                session?.currentSet?.layers?.firstOrNull { it.id == action.layerId }?.name
+                    ?: action.layerId
+            }
+            val verb = when (action.prefix) {
+                "@hold:" -> context.getString(R.string.crown_ctx_action_hold)
+                "@toggle:" -> context.getString(R.string.crown_ctx_action_toggle)
+                "@switch:" -> context.getString(R.string.crown_ctx_action_switch_verb)
+                else -> context.getString(R.string.crown_ctx_layer_kind)
+            }
+            val baseText = context.getString(R.string.crown_ctx_action_layer_label_fmt, verb, layerName)
+            val keyTag = action.keyTag
+            return if (keyTag != null) "$baseText + ${getKeyNameByValue(keyTag)}" else baseText
         }
-
-        // 2. 查找视图
-        val foundView = devicePage.findViewWithTag<View>(value)
-
-        // 3. 安全地检查和转换
-        if (foundView is TextView) {
-            return foundView.text.toString()
-        }
-
-        // 4. 如果找不到视图，或者找到的视图不是TextView，返回原始tag值
-        return value
+        return (devicePage.findViewWithTag<View>(value) as? TextView)?.text?.toString() ?: value
     }
 
-    private fun chooseDirectConfig(entry: TextView) {
-        val game = context as? Game ?: return
-        val database = controllerManager.superConfigDatabaseHelper!!
-        val configController = controllerManager.pageConfigController!!
-        val sourceId = configController.currentConfigId
-        val ids = configController.directSwitchTargetIds
+    private fun chooseDirectConfig(sourceId: Long, deliver: (String, String) -> Unit, onDismiss: () -> Unit) {
+        val config = controllerManager.pageConfigController!!
+        val ids = config.directSwitchTargetIds
         if (ids.isEmpty()) {
             Toast.makeText(context, R.string.crown_direct_config_no_other, Toast.LENGTH_SHORT).show()
-            return
+            return onDismiss()
         }
-        val choices = CrownConfigChoiceFactory.create(database, ids, sourceId)
-        val callback = deviceCallBack ?: return
-        game.showCrownConfigPicker(choices, onSelected = { choice ->
-            val selectedId = choice.configId
-            if (deviceCallBack === callback && controllerManager.superPagesController?.pageNow === devicePage &&
-                configController.currentConfigId == sourceId &&
-                selectedId != sourceId && selectedId in configController.directSwitchTargetIds) {
-                val key = TextView(context).apply {
-                    tag = DirectConfigAction.encode(selectedId)
-                    text = getKeyNameByValue(tag.toString())
-                }
-                callback.OnKeyClick(key)
-                close()
+        val choices = CrownConfigChoiceFactory.create(controllerManager.superConfigDatabaseHelper!!, ids, sourceId)
+        val onSelected = { choice: CrownConfigChoice ->
+            if (choice.configId != sourceId && choice.configId in config.directSwitchTargetIds) {
+                val tag = DirectConfigAction.encode(choice.configId)
+                deliver(tag, getKeyNameByValue(tag))
             }
-        }, onDismiss = {
-            entry.post {
-                // Selection closes this page before Dialog's asynchronous dismiss callback runs.
-                if (deviceCallBack === callback && controllerManager.superPagesController?.pageNow === devicePage &&
-                    entry.isShown) entry.requestFocus()
-            }
-        })
-    }
-
-    fun close() {
-        controllerManager.superPagesController?.returnToPreviousPage(devicePage)
-        returnFocus?.let { view -> view.post { if (view.isShown) view.requestFocus() } }
+        }
+        if (context is Game) {
+            context.showCrownConfigPicker(choices, onSelected, onDismiss)
+        } else {
+            CrownConfigPickerDialog(context, choices, { emptyList<Pair<Float, Float>>() to 0f }, {}, onSelected)
+                .apply { setOnDismissListener { onDismiss() } }.show()
+        }
     }
 }
