@@ -45,7 +45,7 @@
     <string name="summary_checkbox_touchscreen_trackpad">Nếu bật, màn hình cảm ứng hoạt động như một trackpad. Nếu tắt, màn hình cảm ứng trực tiếp điều khiển con trỏ chuột.</string>
     <string name="title_checkbox_touchscreen_trackpad">Sử dụng màn hình cảm ứng làm trackpad</string>
     <string name="category_input_settings">Cài đặt đầu vào</string>
-    <string name="summary_audio_config_list">Yêu cầu máy chủ truyền âm thanh stereo, 5.1, 7.1 hoặc 7.1.4. Định dạng 7.1.4 yêu cầu Android 12 trở lên và thiết bị đầu ra âm thanh tương thích.</string>
+    <string name="summary_audio_config_list">Yêu cầu máy chủ truyền âm thanh stereo, 5.1, 7.1 hoặc 7.1.4. Định dạng 7.1.4 yêu cầu Android 12 trở lên và thiết bị đầu ra âm thanh tương thích. Khi bật chế độ truyền âm thanh trực tiếp, giới hạn là 5.1, ngoại trừ Opus được giải mã trên thiết bị.</string>
     <string name="title_audio_config_list">Bố trí loa</string>
     <string name="category_audio_settings">Cài đặt âm thanh</string>
     <string name="resolution_prefix_native">Gốc</string>

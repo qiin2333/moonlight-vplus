@@ -9,7 +9,7 @@
     <string name="conn_error_title">Bağlantı Hatası</string>
     <string name="conn_starting">Başlatılıyor</string>
     <string name="conn_error_msg">Başlatma başarısız</string>
-    <string name="summary_audio_config_list">Ana bilgisayardan stereo, 5.1, 7.1 veya 7.1.4 ses iste. 7.1.4 için Android 12 veya üzeri ve uyumlu ses çıkış donanımı gerekir.</string>
+    <string name="summary_audio_config_list">Ana bilgisayardan stereo, 5.1, 7.1 veya 7.1.4 ses iste. 7.1.4 için Android 12 veya üzeri ve uyumlu ses çıkış donanımı gerekir. Ses geçişi açıkken, cihazda çözülen Opus dışında ses en fazla 5.1 kanalla sınırlıdır.</string>
     <string name="title_checkbox_host_audio">Sesleri bilgisayarda çal</string>
     <string name="suffix_seekbar_bitrate_mbps">Mbps</string>
     <string name="error_pc_offline">Bilgisayar çevrimdışı</string>

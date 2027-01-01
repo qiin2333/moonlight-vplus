@@ -126,7 +126,7 @@
     <string name="title_checkbox_show_onscreen_controls">Vis innstillingskontroller på skjermen</string>
     <string name="category_on_screen_controls_settings">Innstillinger for innstillingskontroller som vises på skjermen</string>
     <string name="summary_checkbox_usb_bind_all">Bruk Moonlight sin USB-driver for alle støttede spillkontrollere, selv når systemspesifikk kontrollerstøtte er tilgjengelig</string>
-    <string name="summary_audio_config_list">Be vertsmaskinen om stereolyd eller lyd i 5.1, 7.1 eller 7.1.4. 7.1.4 krever Android 12 eller nyere og kompatibelt lydutstyr.</string>
+    <string name="summary_audio_config_list">Be vertsmaskinen om stereolyd eller lyd i 5.1, 7.1 eller 7.1.4. 7.1.4 krever Android 12 eller nyere og kompatibelt lydutstyr. Med direkte lydoverføring er grensen 5.1, unntatt for Opus som dekodes lokalt.</string>
     <string name="summary_seekbar_bitrate">Høyere bitrate gir bedre bildekvalitet, men bruker mer båndbredde; lavere bitrate passer bedre for trege eller ustabile nettverk. Senk den først hvis strømmingen hakker, og øk den når nettverket er stabilt, men bildet er for uklart; for 1080p60 kan du starte rundt 10–20 Mbps.</string>
     <string name="summary_fps_list">Øk for jevnere videostrøm. Senk for bedre ytelse på trege enheter.</string>
     <string name="video_decoder_init_failed">Klarte ikke å starte videodekoder. Enheten din støtter kanskje ikke valgt oppløsning eller bilderammetakt.</string>

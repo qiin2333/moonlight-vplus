@@ -10,7 +10,7 @@
     <string name="title_details">Szczegóły</string>
     <string name="yes">Tak</string>
     <string name="title_audio_config_list">Układ głośników</string>
-    <string name="summary_audio_config_list">Poproś hosta o dźwięk stereo, 5.1, 7.1 lub 7.1.4. Format 7.1.4 wymaga systemu Android 12 lub nowszego oraz zgodnego sprzętu do odtwarzania dźwięku.</string>
+    <string name="summary_audio_config_list">Poproś hosta o dźwięk stereo, 5.1, 7.1 lub 7.1.4. Format 7.1.4 wymaga systemu Android 12 lub nowszego oraz zgodnego sprzętu do odtwarzania dźwięku. Po włączeniu bezpośredniego przesyłania dźwięku obowiązuje limit 5.1, z wyjątkiem lokalnie dekodowanego dźwięku Opus.</string>
     <string name="error_code_prefix">Kod błędu:</string>
     <string name="help">Pomoc</string>
     <string name="delete_pc_msg">Czy na pewno chcesz usunąć ten komputer?</string>

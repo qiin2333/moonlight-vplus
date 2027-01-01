@@ -48,7 +48,7 @@
     <string name="summary_checkbox_touchscreen_trackpad">Ha engedélyezve van, az érintőképernyő úgy működik, mint egy trackpad. Ha le van tiltva, az érintőképernyő közvetlenül vezérli az egér kurzort.</string>
     <string name="title_checkbox_touchscreen_trackpad">Használja az érintőképernyőt trackpadként</string>
     <string name="category_input_settings">Bemeneti beállítások</string>
-    <string name="summary_audio_config_list">Sztereó, 5.1, 7.1 vagy 7.1.4 csatornás hang kérése a gazdagéptől. A 7.1.4 használatához Android 12 vagy újabb rendszer és kompatibilis hangkimeneti eszköz szükséges.</string>
+    <string name="summary_audio_config_list">Sztereó, 5.1, 7.1 vagy 7.1.4 csatornás hang kérése a gazdagéptől. A 7.1.4 használatához Android 12 vagy újabb rendszer és kompatibilis hangkimeneti eszköz szükséges. Bekapcsolt hangtovábbítás esetén a felső határ 5.1, kivéve a helyben dekódolt Opus hangot.</string>
     <string name="title_audio_config_list">Hangszórók elrendezése</string>
     <string name="resolution_prefix_native">Natív</string>
     <string name="category_audio_settings">Hangbeállítások</string>

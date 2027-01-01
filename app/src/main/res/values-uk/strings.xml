@@ -73,7 +73,7 @@
     <string name="summary_checkbox_disable_warnings">Вимкнути мережні попередження під час трансляції</string>
     <string name="category_audio_settings">Налаштування авдіо</string>
     <string name="title_audio_config_list">Розташування динаміків</string>
-    <string name="summary_audio_config_list">Запитувати в хоста стереозвук або звук у форматі 5.1, 7.1 чи 7.1.4. Для 7.1.4 потрібні Android 12 або новіша версія та сумісне обладнання для виведення звуку.</string>
+    <string name="summary_audio_config_list">Запитувати в хоста стереозвук або звук у форматі 5.1, 7.1 чи 7.1.4. Для 7.1.4 потрібні Android 12 або новіша версія та сумісне обладнання для виведення звуку. Коли ввімкнено пряму передачу звуку, діє обмеження до 5.1. Виняток — Opus, який декодується на пристрої.</string>
     <string name="title_checkbox_multi_controller">Окремий контролер для кожного гравця</string>
     <string name="summary_checkbox_multi_controller">Комп’ютер розпізнає кожен підключений контролер окремо. Якщо вимкнути цю опцію, усі контролери працюватимуть як один.</string>
     <string name="title_seekbar_deadzone">Змінити мертву зону аналогового соску</string>

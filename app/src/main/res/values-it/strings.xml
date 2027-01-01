@@ -151,7 +151,7 @@
 \nSe stai cercando di trasmettere via Internet, installa il Moonlight Internet Hosting Tool sul tuo PC ed avvia il Test per la trasmissione via Internet incluso per controllare la connessione ad Internet del tuo PC.</string>
     <string name="title_audio_config_list">Disposizione degli altoparlanti</string>
     <string name="title_checkbox_touchscreen_trackpad">Usa lo schermo touch come un trackpad</string>
-    <string name="summary_audio_config_list">Richiedi al PC host audio stereo, 5.1, 7.1 o 7.1.4. Per il formato 7.1.4 servono Android 12 o versioni successive e dispositivi di uscita audio compatibili.</string>
+    <string name="summary_audio_config_list">Richiedi al PC host audio stereo, 5.1, 7.1 o 7.1.4. Per il formato 7.1.4 servono Android 12 o versioni successive e dispositivi di uscita audio compatibili. Con il passthrough audio attivo, il limite è 5.1, tranne per Opus, che viene decodificato localmente.</string>
     <string name="title_fps_list">Frame rate video</string>
     <string name="summary_checkbox_touchscreen_trackpad">Se abilitato, lo schermo touch si comporta come un trackpad. Se disabilitato, lo schermo touch controlla direttamente il cursore del mouse.</string>
     <string name="title_checkbox_mouse_nav_buttons">Abilita i bottoni avanti e indietro del mouse</string>

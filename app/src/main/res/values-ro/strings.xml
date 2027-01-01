@@ -104,7 +104,7 @@
     <string name="summary_checkbox_enable_pip">Permite vizualizarea (dar nu și controlul) când efectuezi multitasking</string>
     <string name="category_audio_settings">Setări Audio</string>
     <string name="title_audio_config_list">Configurația difuzoarelor</string>
-    <string name="summary_audio_config_list">Solicită de la gazdă sunet stereo, 5.1, 7.1 sau 7.1.4. Pentru 7.1.4 sunt necesare Android 12 sau o versiune ulterioară și echipamente de ieșire audio compatibile.</string>
+    <string name="summary_audio_config_list">Solicită de la gazdă sunet stereo, 5.1, 7.1 sau 7.1.4. Pentru 7.1.4 sunt necesare Android 12 sau o versiune ulterioară și echipamente de ieșire audio compatibile. Cu transmisia audio directă activată, limita este 5.1, cu excepția formatului Opus, decodat local.</string>
     <string name="category_input_settings">Setări de control</string>
     <string name="title_checkbox_multi_controller">Câte un controler pentru fiecare jucător</string>
     <string name="summary_checkbox_multi_controller">Calculatorul gazdă recunoaște separat fiecare controler conectat. Dacă dezactivați opțiunea, toate controlerele sunt recunoscute ca unul singur.</string>

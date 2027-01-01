@@ -153,7 +153,7 @@
     <string name="title_checkbox_stretch_video">Esticar vídeo ao ecrã cheio</string>
     <string name="resolution_prefix_native">Nativa</string>
     <string name="category_audio_settings">Configurações de Áudio</string>
-    <string name="summary_audio_config_list">Solicitar ao anfitrião áudio estéreo, 5.1, 7.1 ou 7.1.4. O formato 7.1.4 requer Android 12 ou posterior e equipamento de saída de áudio compatível.</string>
+    <string name="summary_audio_config_list">Solicitar ao anfitrião áudio estéreo, 5.1, 7.1 ou 7.1.4. O formato 7.1.4 requer Android 12 ou posterior e equipamento de saída de áudio compatível. Com a passagem direta de áudio ativada, o limite é 5.1, exceto para Opus, que é descodificado localmente.</string>
     <string name="category_input_settings">Configurações de Controles</string>
     <string name="title_checkbox_touchscreen_trackpad">Usar o ecrã como um trackpad</string>
     <string name="summary_checkbox_touchscreen_trackpad">Se ativado, o ecrã sensível ao toque funciona como um trackpad. Se desativado, o ecrã controla diretamente o cursor do rato.</string>

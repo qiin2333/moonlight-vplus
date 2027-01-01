@@ -140,7 +140,7 @@
     <string name="category_basic_settings">Základní nastavení</string>
     <string name="title_resolution_list">Rozlišení videa</string>
     <string name="summary_resolution_list">Zvyšte přo zlepšení ostrosti obrazu. Snižte pro lepší výkon na levnějších zařízeních nebo pomalejších sítích.</string>
-    <string name="summary_audio_config_list">Vyžádat od hostitelského počítače stereofonní zvuk nebo zvuk 5.1, 7.1 či 7.1.4. Zvuk 7.1.4 vyžaduje Android 12 nebo novější a kompatibilní výstupní zařízení.</string>
+    <string name="summary_audio_config_list">Vyžádat od hostitelského počítače stereofonní zvuk nebo zvuk 5.1, 7.1 či 7.1.4. Zvuk 7.1.4 vyžaduje Android 12 nebo novější a kompatibilní výstupní zařízení. Při zapnutém přímém přenosu zvuku je limitem 5.1. Výjimkou je místně dekódovaný zvuk Opus.</string>
     <string name="summary_checkbox_touchscreen_trackpad">Pokud je povoleno, dotykový displej funguje jako trackpad. Pokud je zakázáno, dotykový displej ovládá kurzor myši přímo.</string>
     <string name="title_reset_osc">Vymazat uložené rozložení ovladače na obrazovce</string>
     <string name="summary_reset_osc">Resetuje všechna nastavení ovladače na obrazovce na jejich výchozí velikost a pozici</string>

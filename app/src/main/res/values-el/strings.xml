@@ -148,7 +148,7 @@
     <string name="addpc_fail">Αδυναμία σύνδεσης με τον καθορισμένο υπολογιστή. Βεβαιωθείτε ότι οι απαιτούμενες θύρες επιτρέπονται μέσω του τείχους προστασίας.</string>
     <string name="addpc_enter_ip">Πρέπει να εισαγάγετε μια διεύθυνση IP</string>
     <string name="title_resolution_list">Ανάλυση βίντεο</string>
-    <string name="summary_audio_config_list">Ζητήστε στερεοφωνικό ήχο ή ήχο 5.1, 7.1 ή 7.1.4 από τον κεντρικό υπολογιστή. Για ήχο 7.1.4 απαιτούνται Android 12 ή νεότερη έκδοση και συμβατός εξοπλισμός εξόδου ήχου.</string>
+    <string name="summary_audio_config_list">Ζητήστε στερεοφωνικό ήχο ή ήχο 5.1, 7.1 ή 7.1.4 από τον κεντρικό υπολογιστή. Για ήχο 7.1.4 απαιτούνται Android 12 ή νεότερη έκδοση και συμβατός εξοπλισμός εξόδου ήχου. Με ενεργή την απευθείας μεταφορά ήχου, το όριο είναι 5.1, εκτός αν το Opus αποκωδικοποιείται τοπικά.</string>
     <string name="category_input_settings">Ρυθμίσεις εισόδου</string>
     <string name="title_checkbox_touchscreen_trackpad">Χρήση της οθόνης αφής ως trackpad</string>
     <string name="summary_checkbox_multi_controller">Ο υπολογιστής αναγνωρίζει κάθε συνδεδεμένο χειριστήριο ξεχωριστά. Αν απενεργοποιήσετε την επιλογή, τα αναγνωρίζει όλα ως ένα.</string>

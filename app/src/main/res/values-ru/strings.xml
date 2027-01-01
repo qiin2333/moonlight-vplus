@@ -237,7 +237,7 @@
     <string name="category_audio_settings">Звук</string>
     <string name="category_microphone_settings">Микрофон</string>
     <string name="title_audio_config_list">Схема динамиков</string>
-    <string name="summary_audio_config_list">Запрос звука стерео, 5.1, 7.1 или 7.1.4 с ПК. Для 7.1.4 нужны Android 12+ и совместимое аудиоустройство.</string>
+    <string name="summary_audio_config_list">Запрос звука стерео, 5.1, 7.1 или 7.1.4 с ПК. Для 7.1.4 нужны Android 12+ и совместимое аудиоустройство. При включённой прямой передаче звука действует ограничение до 5.1. Исключение — Opus, который декодируется на устройстве.</string>
     <string name="title_checkbox_enable_audiofx">Системные аудиоэффекты</string>
     <string name="summary_checkbox_enable_audiofx">Эквалайзеры и другие эффекты для звука, декодируемого Moonlight. Не действуют при прямой передаче звука; могут добавить задержку.</string>
     <string name="title_checkbox_enable_spatializer">Пространственный звук (Android 13+)</string>

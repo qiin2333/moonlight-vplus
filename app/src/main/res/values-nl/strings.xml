@@ -172,7 +172,7 @@
 \n
 \nTot slot, uw apparaat of host PC ondersteunt mogelijk streamen met oorspronkelijke resoluties niet. Als het niet werkt op uw toestel heeft u spijtig genoeg gewoon pech.</string>
     <string name="summary_fps_list">Verhogen voor een vloeiendere video stream. Verlagen voor betere prestaties op minder krachtige apparaten.</string>
-    <string name="summary_audio_config_list">Vraag de host om stereogeluid of 5.1-, 7.1- of 7.1.4-audio. Voor 7.1.4 zijn Android 12 of hoger en compatibele uitvoerapparatuur vereist.</string>
+    <string name="summary_audio_config_list">Vraag de host om stereogeluid of 5.1-, 7.1- of 7.1.4-audio. Voor 7.1.4 zijn Android 12 of hoger en compatibele uitvoerapparatuur vereist. Bij ingeschakelde audiodoorgifte geldt een limiet van 5.1, behalve voor lokaal gedecodeerde Opus-audio.</string>
     <string name="summary_checkbox_touchscreen_trackpad">Wanneer ingeschakeld functioneert het touchscreen als een trackpad. Wanneer uitgeschakeld bedient het touchscreen rechtstreeks de muiscursor.</string>
     <string name="summary_checkbox_usb_bind_all">Gebruik Moonlight\'s USB driver voor alle ondersteunde gamepads, zelfs als een standaard Xbox controller aanwezig is</string>
     <string name="dialog_text_reset_osc">Bent u zeker dat u uw opgeslagen on-screen controle-elementen wilt verwijderen\?</string>

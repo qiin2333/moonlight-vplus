@@ -118,7 +118,7 @@
     <string name="title_checkbox_stretch_video">Video auf Vollbildschirm strecken</string>
     <string name="category_audio_settings">Audio Einstellungen</string>
     <string name="title_audio_config_list">Lautsprecheranordnung</string>
-    <string name="summary_audio_config_list">Stereo-, 5.1-, 7.1- oder 7.1.4-Ton vom Host anfordern. 7.1.4 erfordert Android 12 oder höher und kompatible Ausgabegeräte.</string>
+    <string name="summary_audio_config_list">Stereo-, 5.1-, 7.1- oder 7.1.4-Ton vom Host anfordern. 7.1.4 erfordert Android 12 oder höher und kompatible Ausgabegeräte. Bei aktiviertem Audio-Passthrough sind maximal 5.1 Kanäle möglich, außer bei lokal dekodiertem Opus.</string>
     <string name="category_input_settings">Controller Einstellungen</string>
     <string name="title_checkbox_touchscreen_trackpad">Touchscreen als Trackpad</string>
     <string name="summary_checkbox_touchscreen_trackpad">Wenn aktiviert, verhält sich der Touchscreen wie ein Trackpad. Wenn es deaktiviert ist, steuert der Touchscreen den Mauszeiger direkt.</string>

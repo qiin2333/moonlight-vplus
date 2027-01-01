@@ -115,7 +115,7 @@
     <string name="summary_checkbox_enable_pip">Permet de visualiser le stream (sans le contrôler) tout en utilisant une autre appli</string>
     <string name="category_audio_settings">Paramètres audio</string>
     <string name="title_audio_config_list">Disposition des enceintes</string>
-    <string name="summary_audio_config_list">Demander au PC hôte un son stéréo, 5.1, 7.1 ou 7.1.4. Le son 7.1.4 nécessite Android 12 ou une version ultérieure et un équipement de sortie audio compatible.</string>
+    <string name="summary_audio_config_list">Demander au PC hôte un son stéréo, 5.1, 7.1 ou 7.1.4. Le son 7.1.4 nécessite Android 12 ou une version ultérieure et un équipement de sortie audio compatible. Avec la transmission audio directe activée, le son est limité à 5.1, sauf avec Opus, décodé localement.</string>
     <string name="category_input_settings">Paramètres d\'entrée</string>
     <string name="title_checkbox_touchscreen_trackpad">Utiliser l\'écran tactile comme trackpad</string>
     <string name="summary_checkbox_touchscreen_trackpad">Si activé, l\'écran tactile agit comme un trackpad. Si désactivé, l\'écran tactile contrôle directement le curseur de la souris.</string>

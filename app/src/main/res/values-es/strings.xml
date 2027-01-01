@@ -179,7 +179,7 @@
 \n
 \nEs posible que tu monitor no admita la configuración de pantalla necesaria. Si es así, puede intentar configurar un monitor virtual. Por último, si tu dispositivo o PC anfitrión no soporta streaming a una resolución o frecuencia de refresco específica, lamentablemente no tienes suerte.</string>
     <string name="resolution_prefix_native">Nativo</string>
-    <string name="summary_audio_config_list">Solicita al equipo anfitrión audio estéreo, 5.1, 7.1 o 7.1.4. El audio 7.1.4 requiere Android 12 o posterior y un equipo de salida compatible.</string>
+    <string name="summary_audio_config_list">Solicita al equipo anfitrión audio estéreo, 5.1, 7.1 o 7.1.4. El audio 7.1.4 requiere Android 12 o posterior y un equipo de salida compatible. Con el paso directo de audio activado, el límite es 5.1, salvo con Opus, que se decodifica localmente.</string>
     <string name="summary_checkbox_enable_audiofx">Permitir funcionar efectos de sonido durante la transmisión, pero podría incrementar la latencia del sonido</string>
     <string name="summary_checkbox_usb_bind_all">Usar el controlador de USB de Moonlight para todos los mandos soportados, incluso si el control de Xbox se encuentra presente</string>
     <string name="title_checkbox_mouse_nav_buttons">Activar los botones atrás y adelante del ratón</string>

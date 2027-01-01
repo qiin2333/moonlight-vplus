@@ -143,7 +143,7 @@
     <string name="mic_button_position_bottom_center">中下</string>
     <string name="mic_button_position_bottom_right">右下</string>
     <string name="title_audio_config_list">揚聲器配置</string>
-    <string name="summary_audio_config_list">向主機請求立體聲、5.1、7.1 或 7.1.4 音訊。7.1.4 需要 Android 12 或更新版本及相容的輸出裝置。</string>
+    <string name="summary_audio_config_list">向主機請求立體聲、5.1、7.1 或 7.1.4 音訊。7.1.4 需要 Android 12 或更新版本及相容的輸出裝置。啟用音訊直通後，除由本機解碼的 Opus 外，其他編碼最多支援 5.1 聲道。</string>
     <string name="category_input_settings">輸入</string>
     <string name="title_checkbox_touchscreen_trackpad">將觸控式螢幕作為觸控板使用</string>
     <string name="summary_checkbox_touchscreen_trackpad">如果啟用，則將觸控式螢幕作為觸控板使用。 如果停用，則觸控式螢幕直接控制滑鼠游標。</string>
