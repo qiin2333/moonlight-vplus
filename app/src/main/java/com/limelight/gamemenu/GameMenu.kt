@@ -335,6 +335,7 @@ class GameMenu(
         }
     }
     private val touchpadSensitivityController = TouchpadSensitivityController(game)
+    private var pendingDesktopMouseSpeed: Int? = null
     private val renderingProfile = GameMenuRenderingProfile.from(game)
     private val systemHapticsEnabled = Settings.System.getInt(
         game.contentResolver,
@@ -739,6 +740,7 @@ class GameMenu(
      * 显示触控模式菜单
      */
     private fun showTouchModeMenu() {
+        refreshDesktopMouseSpeed()
         touchpadSensitivityController.refresh()
         // While the DS5 pad captures zone touches the trackpad-specific options
         // below are inert, so treat trackpad mode as inactive.
@@ -1284,6 +1286,36 @@ class GameMenu(
         game.controllerHandler.playDeviceTouchHaptic(motor, motor, durationMs)
     }
 
+    private fun desktopMouseSpeed(): DesktopMouseSpeedState? {
+        val prefs = game.prefConfig
+        if (!prefs.usesSystemMousePointer || prefs.screenDs5Touchpad || !game.supportsAbsoluteMouseLock) return null
+        // Opening the menu suspends capture until the stream regains focus.
+        return DesktopMouseSpeedState(prefs.desktopMouseSpeedPercent, game.absoluteMouseLockEnabled)
+    }
+
+    internal fun refreshDesktopMouseSpeed() {
+        val ui = composeUiState ?: return
+        val speed = desktopMouseSpeed()
+        if (ui.value.desktopMouseSpeed != speed) ui.value = ui.value.copy(desktopMouseSpeed = speed)
+    }
+
+    private fun previewDesktopMouseSpeed(percent: Int) {
+        val ui = composeUiState ?: return
+        val speed = ui.value.desktopMouseSpeed ?: return
+        if (!speed.enabled || percent == speed.percent) return
+        game.prefConfig.desktopMouseSpeedPercent = percent
+        pendingDesktopMouseSpeed = percent
+        ui.value = ui.value.copy(desktopMouseSpeed = speed.copy(percent = percent))
+    }
+
+    private fun persistDesktopMouseSpeed() {
+        val percent = pendingDesktopMouseSpeed ?: return
+        pendingDesktopMouseSpeed = null
+        PreferenceManager.getDefaultSharedPreferences(game).edit {
+            putInt(PreferenceConfiguration.DESKTOP_MOUSE_SPEED_PREF_STRING, percent)
+        }
+    }
+
     private fun showMouseCaptureSheet() {
         val names = game.resources.getStringArray(R.array.mouse_capture_names)
         val descriptions = game.resources.getStringArray(R.array.mouse_capture_descriptions)
@@ -1431,6 +1463,7 @@ class GameMenu(
                 gyro = gyroCardController.snapshot(),
                 touchPointerSensitivity = touchPointerSensitivityController.snapshot(),
                 touchpadSensitivity = touchpadSensitivityController.snapshot(),
+                desktopMouseSpeed = desktopMouseSpeed(),
                 customKeys = getSavedCustomKeys(),
                 usbForwardingEnabled = true, // Keep setup and unavailable reasons discoverable.
                 pageLayout = pageLayout,
@@ -1542,6 +1575,8 @@ class GameMenu(
             onManageTouchPointerSensitivityPresets = { showTouchPointerSensitivityPresetManager() },
             onTouchpadSensitivity = touchpadSensitivityController::preview,
             onTouchpadSensitivityFinished = touchpadSensitivityController::persist,
+            onDesktopMouseSpeed = ::previewDesktopMouseSpeed,
+            onDesktopMouseSpeedFinished = ::persistDesktopMouseSpeed,
             onSaveTouchpadPreset = { showTouchpadPresetEditor() },
             onManageTouchpadPresets = { showTouchPointerSensitivityPresetManager(touchpad = true) },
             onApplyTouchpadPreset = { id ->
@@ -1690,6 +1725,7 @@ class GameMenu(
             microphoneMenuController.stop()
             stopMicrophoneScroll()
             touchpadSensitivityController.dispose()
+            persistDesktopMouseSpeed()
             menuStack.clear()
             onDismiss(this)
             // A zone switch made under this menu is only visible once it closes.

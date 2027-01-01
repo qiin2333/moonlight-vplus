@@ -408,6 +408,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     }
 
     private fun reconcileAbsoluteMouseLock() {
+        activeGameMenu?.refreshDesktopMouseSpeed()
         if (!wantsLockCapture()) {
             suspendAbsoluteMouseLock()
         } else if (!lockCaptureRequested) {

@@ -16,6 +16,8 @@ internal data class GameMenuOpacityAnchor(
     val bottomY: Int
 )
 
+internal data class DesktopMouseSpeedState(val percent: Int, val enabled: Boolean)
+
 internal data class GameMenuComposeUiState(
     val title: String,
     val options: List<GameMenu.MenuOption>,
@@ -35,6 +37,7 @@ internal data class GameMenuComposeUiState(
     val microphone: MicrophoneMenuState = MicrophoneMenuState(),
     val restoreMicrophoneEntry: Boolean = false,
     val touchpadSensitivity: TouchpadSensitivityState = TouchpadSensitivityState(),
+    val desktopMouseSpeed: DesktopMouseSpeedState? = null,
     val quickEditMode: Boolean = false,
     val specialKeyReorderMode: Boolean = false,
     val specialKeyPickedIndex: Int = -1,
@@ -203,6 +206,8 @@ internal data class GameMenuCallbacks(
     val onMicrophoneScrollReady: (((Float) -> Unit)?) -> Unit = {},
     val onTouchpadSensitivity: (TouchpadPresetField, Float) -> Boolean = { _, _ -> false },
     val onTouchpadSensitivityFinished: () -> Unit = {},
+    val onDesktopMouseSpeed: (Int) -> Unit = {},
+    val onDesktopMouseSpeedFinished: () -> Unit = {},
     val onSaveTouchpadPreset: () -> Unit = {},
     val onApplyTouchpadPreset: (String) -> Unit = {},
     val onManageTouchpadPresets: () -> Unit = {}

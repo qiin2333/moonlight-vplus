@@ -778,6 +778,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         internal const val ABSOLUTE_MOUSE_LOCK_PREF_STRING = "checkbox_absolute_mouse_lock"
         internal const val MOUSE_CAPTURE_MODE_PREF_STRING = "list_mouse_capture_mode"
         internal const val DESKTOP_MOUSE_SPEED_PREF_STRING = "seekbar_desktop_mouse_speed"
+        internal val DESKTOP_MOUSE_SPEED_RANGE = 50..300
         internal const val ABSOLUTE_MOUSE_MODE_PREF_STRING = "checkbox_absolute_mouse_mode"
         internal fun readAbsoluteMouseMode(prefs: SharedPreferences): Boolean =
             prefs.getBoolean(ABSOLUTE_MOUSE_MODE_PREF_STRING, DEFAULT_ABSOLUTE_MOUSE_MODE)
@@ -1850,7 +1851,8 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
                     remove(ABSOLUTE_MOUSE_LOCK_PREF_STRING)
                 }
             }
-            config.desktopMouseSpeedPercent = prefs.getInt(DESKTOP_MOUSE_SPEED_PREF_STRING, 100).coerceIn(50, 300)
+            config.desktopMouseSpeedPercent = prefs.getInt(DESKTOP_MOUSE_SPEED_PREF_STRING, 100)
+                .coerceIn(DESKTOP_MOUSE_SPEED_RANGE)
             config.mouseAxisCorrection = MouseAxisCorrection.fromPreferenceValue(
                 prefs.getString(
                     MOUSE_AXIS_CORRECTION_PREF_STRING,
