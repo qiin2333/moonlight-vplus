@@ -34,7 +34,6 @@
     <!-- PC view menu entries -->
     <string name="pcview_menu_app_list">檢視遊戲清單</string>
     <string name="pcview_menu_pair_pc"> 和電腦配對 </string>
-    <string name="pcview_menu_unpair_pc"> 取消配對 </string>
     <string name="pcview_menu_send_wol">傳送 Wake-On-LAN 要求</string>
     <string name="pcview_menu_delete_pc"> 刪除電腦 </string>
     <string name="pcview_menu_details">檢視詳細資料</string>
@@ -50,7 +49,6 @@
     <!-- WOL messages -->
     <string name="wol_pc_online">電腦已上線</string>
     <string name="wol_no_mac">無法喚醒電腦，因為沒有已儲存的 MAC 位址</string>
-    <string name="wol_waking_pc">正在喚醒電腦…</string>
     <string name="wol_waking_msg">喚醒電腦需要一些時間。如果電腦沒有喚醒，請確保 Wake-On-LAN 設定無誤。</string>
     <string name="wol_fail">無法傳送 Wake-On-LAN 資料包</string>
     <!-- Unpair messages -->
@@ -82,7 +80,6 @@
     <string name="conn_terminated_title">連線已終止</string>
     <string name="conn_terminated_msg">連線已終止</string>
     <!-- General strings -->
-    <string name="ip_hint">主機電腦的 IP 位址</string>
     <string name="searching_pc_title">正在搜尋主機…</string>
     <string name="yes">確定</string>
     <string name="no">取消</string>
@@ -91,11 +88,6 @@
     <string name="help">說明</string>
     <string name="delete_pc_msg"> 你確定要刪除這台電腦？ </string>
     <string name="delete_pc_failed">刪除電腦失敗，請重試。</string>
-    <string name="perf_overlay_decoder">解碼器：%1$s</string>
-    <string name="perf_overlay_incomingfps">網路接收影格速率：%1$.2f FPS</string>
-    <string name="perf_overlay_renderingfps">轉譯影格速率：%1$.2f FPS</string>
-    <string name="perf_overlay_netdrops">網路丟失影格：%1$.2f%%</string>
-    <string name="perf_overlay_dectime">平均解碼時間：%1$.2f ms</string>
     <!-- AppList activity -->
     <string name="applist_connect_msg">正在連線電腦…</string>
     <string name="applist_menu_resume">繼續工作階段</string>
@@ -104,18 +96,14 @@
     <string name="applist_menu_cancel"> 取消 </string>
     <string name="applist_menu_details">檢視詳細資料</string>
     <string name="applist_menu_scut">建立捷徑</string>
-    <string name="applist_menu_tv_channel">新增至頻道</string>
     <string name="applist_refresh_title">遊戲清單</string>
     <string name="applist_refresh_msg">正在重新整理…</string>
-    <string name="applist_refresh_error_title"> 錯誤 </string>
-    <string name="applist_refresh_error_msg">無法取得遊戲清單</string>
     <string name="quick_start_load_app_list_first">尚未快取應用程式，正在先開啟應用程式清單載入</string>
     <string name="error_desktop_special_app_unsupported">目前主機不支援桌面快速啟動。請先開啟應用程式清單載入一次，或升級 Foundation Sunshine。</string>
     <string name="applist_quit_app">正在結束</string>
     <string name="applist_quit_success">成功結束</string>
     <string name="applist_quit_fail">無法結束</string>
     <string name="applist_quit_confirmation">您確定要結束執行中的遊戲？所有未儲存的資料將丟失。</string>
-    <string name="applist_details_id">App ID：</string>
     <!-- Add computer manually activity -->
     <string name="title_add_pc">手動新增電腦</string>
     <string name="msg_add_pc">正在連線電腦…</string>
@@ -317,9 +305,6 @@
     <string name="summary_checkbox_enable_sops">讓主機上的 Foundation Sunshine 按請求的串流解析度和畫質調整支援的遊戲，並可改善 DLSS 幀生成（插幀）時的畫面擷取。</string>
     <string name="title_checkbox_host_audio">在電腦上播放音訊</string>
     <string name="summary_checkbox_host_audio">在電腦和本裝置同時輸出音訊</string>
-    <string name="category_advanced_settings">進階設定</string>
-    <string name="title_disable_frame_drop">永不丟失影格</string>
-    <string name="summary_disable_frame_drop">可能會減少在一些裝置上的卡頓，但會增加延時</string>
     <string name="title_video_format">視訊編解碼器</string>
     <string name="summary_video_format">不確定怎麼選？請使用自動。大多數現代裝置建議使用 HEVC，通常能兼顧畫質、頻寬與 HDR；主機和裝置都支援時，AV1 可在相同畫質下節省頻寬，但部分裝置的解碼延遲可能更高；H.264 相容性最好，但需要更多頻寬且不支援 HDR；PyroWave 會在相容的 Sunshine 主機上使用實驗性 Vulkan 路徑，顏色範圍跟隨目前設定，且不支援幀生成。</string>
     <string name="title_enable_hdr">啟用 HDR</string>
@@ -376,8 +361,6 @@
     <string name="easytier_auto_start">開啟 Moonlight 時啟動手動組網</string>
     <string name="easytier_tile_name">手動組網 (EasyTier)</string>
     <string name="pcview_menu_header_online">線上</string>
-    <string name="perf_overlay_netlatency">平均網路延時：%1$d ms (抖動：%2$d ms)</string>
-    <string name="perf_overlay_streamdetails">視訊串流：%1$s %2$.2f FPS</string>
     <!-- Array strings -->
     <string name="audioconf_stereo">立體聲</string>
     <string name="audioconf_51surround">5.1 環場音效</string>
@@ -430,7 +413,6 @@
     <string name="title_checkbox_gamepad_touchpad_as_mouse">一律使用觸摸板控制滑鼠</string>
     <string name="summary_checkbox_gamepad_motion_sensors">在使用動態感測器模擬手把時啟用支援的主機以要求動態感測器資料，若動態感測器未在遊戲中使用，停用後可能會輕微降低電力和網路使用量。</string>
     <string name="videoformat_h264always">偏好 H.264</string>
-    <string name="perf_overlay_hostprocessinglatency">主機處理延遲最小值/最大值/平均值：%1$.1f/%2$.1f/%3$.1f ms</string>
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">強制手把觸摸板輸入以控制主機滑鼠，即使在使用觸摸板模擬手把時。</string>
     <string name="title_checkbox_gamepad_motion_sensors">一律使用手把動態感測器</string>
     <string name="videoformat_av1always">偏好 AV1</string>
@@ -465,14 +447,6 @@
     <string name="summary_float_ball_triple_click_action">三擊懸浮球時執行的動作</string>
     <string name="title_float_ball_long_click_action">長按動作</string>
     <string name="summary_float_ball_long_click_action">長按懸浮球時執行的動作</string>
-    <string name="title_float_ball_swipe_up_action">向上滑動動作</string>
-    <string name="summary_float_ball_swipe_up_action">向上滑動懸浮球時執行的動作</string>
-    <string name="title_float_ball_swipe_down_action">向下滑動動作</string>
-    <string name="summary_float_ball_swipe_down_action">向下滑動懸浮球時執行的動作</string>
-    <string name="title_float_ball_swipe_left_action">向左滑動動作</string>
-    <string name="summary_float_ball_swipe_left_action">向左滑動懸浮球時執行的動作</string>
-    <string name="title_float_ball_swipe_right_action">向右滑動動作</string>
-    <string name="summary_float_ball_swipe_right_action">向右滑動懸浮球時執行的動作</string>
 
     <!-- 懸浮球動作選項 -->
     <string name="float_ball_action_none">無動作</string>
@@ -687,7 +661,6 @@
     <string name="summary_config_sync_select_directory_none">選擇用於雙向設定同步的資料夾，也可以選擇雲端資料夾。</string>
     <string name="title_config_sync_background_sync">自動同步設定</string>
     <string name="summary_config_sync_background_sync">與所選資料夾雙向合併變更；屬於這台裝置的較新外部設定可能會被自動套用。</string>
-    <string name="title_config_sync_status">自動同步狀態</string>
     <string name="summary_config_sync_status_disabled">自動設定同步未開啟。</string>
     <string name="pacing_experimental_low_latency">超低延遲（實驗性）</string>
     <string name="title_checkbox_sync_touch_event_with_display">按顯示更新節奏提交觸控事件</string>
@@ -1122,7 +1095,6 @@
     <string name="settings_search_hint">搜尋設定項…</string>
     <string name="settings_search_close">關閉搜尋</string>
     <string name="settings_search_clear">清除搜尋</string>
-    <string name="settings_search_no_results">沒有符合的設定</string>
     <string name="settings_search_open_category">在分類中查看</string>
     <string name="settings_search_contains">包含：%1$s</string>
     <string name="settings_search_match_separator">、</string>

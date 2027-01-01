@@ -12,7 +12,6 @@
     <!-- PC view menu entries -->
     <string name="pcview_menu_app_list">Vezi lista de jocuri</string>
     <string name="pcview_menu_pair_pc">Împerechează PC-ul</string>
-    <string name="pcview_menu_unpair_pc">Desperechează</string>
     <string name="pcview_menu_send_wol">Trimite o cerere Wake-On-LAN</string>
     <string name="pcview_menu_delete_pc">Șterge PC</string>
     <string name="pcview_menu_details">Vezi detalii</string>
@@ -28,7 +27,6 @@
     <!-- WOL messages -->
     <string name="wol_pc_online">PC-ul este accesibil</string>
     <string name="wol_no_mac">Nu s-a putut porni PC-ul deoarece GFE nu a comunicat o adresa MAC</string>
-    <string name="wol_waking_pc">Se pornește PC-ul…</string>
     <string name="wol_waking_msg">Poate dura puțin până PC-ul pornește. Dacă nu pornește, verifică dacă este configurat corect pentru Wake-On-LAN.</string>
     <string name="wol_fail">Nu s-au putut trimite pachetele Wake-On-LAN</string>
     <!-- Unpair messages -->
@@ -63,18 +61,12 @@
     <string name="conn_terminated_title">Conexiunea închisă</string>
     <string name="conn_terminated_msg">Conexiunea a fost terminată</string>
     <!-- General strings -->
-    <string name="ip_hint">Adresa IP a PC-ului cu GFE</string>
     <string name="yes">Da</string>
     <string name="no">Nu</string>
     <string name="lost_connection">S-a pierdut conexiunea catre PC</string>
     <string name="title_details">Detalii</string>
     <string name="help">Ajutor</string>
     <string name="delete_pc_msg">Sigur dorești să ștergi acest PC?</string>
-    <string name="perf_overlay_decoder">Decodor: %1$s</string>
-    <string name="perf_overlay_incomingfps">Rata cadrelor primite din rețea: %1$.2f FPS</string>
-    <string name="perf_overlay_renderingfps">Rata de afisare a cadrelor: %1$.2f FPS</string>
-    <string name="perf_overlay_netdrops">Cadre pierdute de rețea: %1$.2f%%</string>
-    <string name="perf_overlay_dectime">Timpul mediu de decodare: %1$.2f ms</string>
     <!-- AppList activity -->
     <string name="applist_connect_msg">Se conectează la PC…</string>
     <string name="applist_menu_resume">Continuă Sesiunea</string>
@@ -83,16 +75,12 @@
     <string name="applist_menu_cancel">Anulează</string>
     <string name="applist_menu_details">Vezi detalii</string>
     <string name="applist_menu_scut">Creează o scurtătură</string>
-    <string name="applist_menu_tv_channel">Adaugă la canal</string>
     <string name="applist_refresh_title">Lista de aplicații</string>
     <string name="applist_refresh_msg">Reîmprospătare aplicații…</string>
-    <string name="applist_refresh_error_title">Eroare</string>
-    <string name="applist_refresh_error_msg">Nu s-a putut obține lista de aplicații</string>
     <string name="applist_quit_app">Închidere în curs</string>
     <string name="applist_quit_success">Închis cu succes</string>
     <string name="applist_quit_fail">Nu s-a putut închide lista</string>
     <string name="applist_quit_confirmation">Sigur dorești să închizi aplicația curentă? Toate datele nesalvate vor fi pierdute.</string>
-    <string name="applist_details_id">ID-ul aplicației:</string>
     <!-- Add computer manually activity -->
     <string name="title_add_pc">Adaugă PC manual</string>
     <string name="msg_add_pc">Conectare în curs…</string>
@@ -151,9 +139,6 @@
     <string name="summary_checkbox_enable_sops">Permite GFE să modifice setările jocurilor pentru experiența optimă</string>
     <string name="title_checkbox_host_audio">Redă audio si pe PC</string>
     <string name="summary_checkbox_host_audio">Sunetul se va auzi atat pe acest dispozitiv cât și pe PC</string>
-    <string name="category_advanced_settings">Setări avansate</string>
-    <string name="title_disable_frame_drop">Nu pierde cadre intenționat</string>
-    <string name="summary_disable_frame_drop">Poate să reducă micro-stuttering pe anumite device-uri, dar s-ar putea să crească latența</string>
     <string name="title_video_format">Modifica setările HEVC</string>
     <string name="summary_video_format">Nu știți ce să alegeți? Folosiți opțiunea Automat. HEVC este recomandat pentru majoritatea dispozitivelor moderne și oferă de obicei un echilibru bun între calitatea imaginii, lățimea de bandă și HDR. AV1 poate economisi lățime de bandă dacă este acceptat de ambele părți, dar pe unele dispozitive poate avea o latență de decodare mai mare. H.264 are cea mai bună compatibilitate, dar necesită mai multă lățime de bandă și nu acceptă HDR.</string>
     <string name="title_enable_hdr">Activează HDR</string>

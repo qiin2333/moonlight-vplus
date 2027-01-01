@@ -25,7 +25,6 @@
     <string name="mic_test_rms">Úroveň RMS</string>
     <string name="mic_test_peak">Špičková úroveň</string>
     <string name="mic_test_record">Nahrávat</string>
-    <string name="mic_test_recording">Nahrávání %1$d/15 s</string>
     <string name="mic_test_stop_recording">Zastavit nahrávání</string>
     <string name="mic_test_play">Přehrát</string>
     <string name="mic_test_playing">Přehrávání</string>

@@ -7,11 +7,6 @@
     <string name="title_fps_list">Videobilderammetakt</string>
     <string name="applist_quit_confirmation">Er du sikker på at du vil avslutte det kjørende programmet\? All ulagret data vil gå tapt.</string>
     <string name="applist_refresh_msg">Gjenoppfrisker programmer …</string>
-    <string name="perf_overlay_decoder">Dekoder: %1$s</string>
-    <string name="perf_overlay_incomingfps">Innkommende bilderammetakt fra nettverket: %1$.2f BPS</string>
-    <string name="perf_overlay_renderingfps">Opptegningsbilderammetakt: %1$.2f BPS</string>
-    <string name="perf_overlay_netdrops">Bilderammer droppet av din nettverkstilknytning: %1$.2f%%</string>
-    <string name="perf_overlay_dectime">Gjennomsnittlig dekodingstid: %1$.2f ms</string>
     <string name="lost_connection">Mistet tilknytning til PC</string>
     <string name="conn_starting">Starter</string>
     <string name="conn_hardware_latency">Gjennomsnittlig latens for maskinvarerammedekoding:</string>
@@ -45,9 +40,7 @@
     <string name="title_seekbar_deadzone">Dødsonejustering for analogstikke</string>
     <string name="title_checkbox_xb1_driver">Driver for Xbox 360/One USB-spillkontroller</string>
     <string name="title_video_format">Endre HEVC-innstillinger</string>
-    <string name="title_disable_frame_drop">Aldri forkast bilderammer</string>
     <string name="title_checkbox_disable_warnings">Skru av advarselsmeldinger</string>
-    <string name="category_advanced_settings">Avanserte innstillinger</string>
     <string name="title_checkbox_host_audio">Spill lyd på PC</string>
     <string name="title_checkbox_enable_sops">Optimaliser spillinnstillinger</string>
     <string name="category_host_settings">Vertsinnstillinger</string>
@@ -69,15 +62,11 @@
     <string name="addpc_success">Datamaskin tillagt</string>
     <string name="msg_add_pc">Kobler til PC-en …</string>
     <string name="title_add_pc">Legg til PC manuelt</string>
-    <string name="applist_details_id">Program-ID:</string>
     <string name="applist_quit_fail">Klarte ikke å avslutte</string>
     <string name="applist_quit_success">Avsluttet</string>
     <string name="applist_quit_app">Avslutter …</string>
-    <string name="applist_refresh_error_msg">Klarte ikke å hente programliste</string>
-    <string name="applist_refresh_error_title">Feil</string>
     <string name="applist_refresh_title">Programliste</string>
     <string name="applist_menu_hide_app">Skjul prgram</string>
-    <string name="applist_menu_tv_channel">Legg til i kanal</string>
     <string name="applist_menu_scut">Opprett snarvei</string>
     <string name="applist_menu_details">Vis detaljer</string>
     <string name="applist_menu_cancel">Avbryt</string>
@@ -90,7 +79,6 @@
     <string name="title_details">Detaljer</string>
     <string name="no">Nei</string>
     <string name="yes">Ja</string>
-    <string name="ip_hint">IP-adresse for GeForce PC</string>
     <string name="conn_terminated_msg">Tilkoblingen ble avsluttet</string>
     <string name="conn_terminated_title">Tilkobling avsluttet</string>
     <string name="conn_error_msg">Klarte ikke å starte</string>
@@ -99,7 +87,6 @@
     <string name="conn_establishing_msg">Starter tilkobling</string>
     <string name="conn_establishing_title">Etablerer tilkobling</string>
     <string name="error_pc_offline">Datamaskinen er frakoblet</string>
-    <string name="wol_waking_pc">Vekker opp PC …</string>
     <string name="wol_pc_online">Datamaskinen er tilkoblet</string>
     <string name="pair_incorrect_pin">Feil PIN</string>
     <string name="pair_pc_offline">Datamaskinen er frakoblet</string>
@@ -153,7 +140,6 @@
     <string name="title_enable_post_stream_toast">Vis latensmelding etter strømming</string>
     <string name="title_enable_hdr">Skru på HDR</string>
     <string name="summary_video_format">Usikker på hva du bør velge? Bruk Automatisk. HEVC anbefales for de fleste moderne enheter og gir vanligvis en god balanse mellom bildekvalitet, båndbredde og HDR. AV1 kan spare båndbredde når begge sider støtter det, men kan gi høyere dekodingsforsinkelse på enkelte enheter. H.264 har best kompatibilitet, men krever mer båndbredde og støtter ikke HDR.</string>
-    <string name="summary_disable_frame_drop">Kan redusere mikro-hakking på noen enheter, men kan øke latens</string>
     <string name="summary_checkbox_disable_warnings">Skru av visning av tilkoblingsadvarsler på skjermen under strømming</string>
     <string name="summary_checkbox_host_audio">Spill lyd fra datamaskinen og denne enheten</string>
     <string name="summary_checkbox_enable_sops">Tillat GFE å endre spill-innstillinger for optimal strømming</string>
@@ -172,7 +158,6 @@
     <string name="nettest_text_waiting">Moonlight tester din nettverksforbindelse for å fastsette hvorvidt NVIDIA GameStream er blokkert.
 \n
 \nDette kan ta noen sekunder …</string>
-    <string name="pcview_menu_unpair_pc">Opphev parring</string>
     <string name="pcview_menu_pair_pc">Parr med PC</string>
     <string name="scut_not_paired">PC ikke parret</string>
     <string name="summary_checkbox_flip_face_buttons">Veksler A/B og X/Y-knapper for spillkontrollere, og innstillingskontroller som vises på skjermen</string>
@@ -187,8 +172,6 @@
     <string name="resolution_prefix_native">Innebygd</string>
     <string name="title_native_res_dialog">Advarsel om innebygd oppløsning</string>
     <string name="title_checkbox_flip_face_buttons">Veksle diamantknapper</string>
-    <string name="perf_overlay_netlatency">Gjennomsnittlig nettverksforsinkelse: %1$d ms (variasjon: %2$d ms)</string>
-    <string name="perf_overlay_streamdetails">Videostrøm: %1$s %2$.2f BPS</string>
     <string name="title_config_sync_backup_password">Passord for sikkerhetskopikryptering</string>
     <string name="category_help">Hjelp</string>
     <string name="title_document_handbook">Dokumentasjon</string>

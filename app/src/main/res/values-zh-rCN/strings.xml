@@ -18,7 +18,6 @@
     <!-- PC view menu entries -->
     <string name="pcview_menu_app_list"> 浏览游戏列表 </string>
     <string name="pcview_menu_pair_pc"> 和电脑配对 </string>
-    <string name="pcview_menu_unpair_pc"> 取消配对 </string>
     <string name="pcview_menu_send_wol"> 发送 Wake-On-LAN 请求 </string>
     <string name="pcview_menu_delete_pc"> 删除电脑 </string>
     <string name="pcview_menu_details"> 查看详情 </string>
@@ -33,7 +32,6 @@
     <string name="pcview_ipv6_enabled">已启用此电脑的 IPv6 连接</string>
     <!-- Widget strings -->
     <string name="widget_name">应用列表</string>
-    <string name="widget_configure_title">选择主机</string>
     <string name="widget_no_apps">未找到应用程序</string>
     <string name="widget_tap_to_refresh">点击刷新</string>
     <string name="widget_configure_prompt">选择一台主机来显示它的应用：</string>
@@ -49,7 +47,6 @@
     <!-- WOL messages -->
     <string name="wol_pc_online"> 电脑在线中 </string>
     <string name="wol_no_mac">无法唤醒电脑，因为没有存储的 MAC 地址</string>
-    <string name="wol_waking_pc"> 唤醒电脑中…… </string>
     <string name="wol_waking_msg">唤醒电脑需要一些时间。如果电脑没有唤醒，请确保 Wake-On-LAN 设置无误。</string>
     <string name="wol_fail"> 无法发送Wake-On-LAN数据包 </string>
     <!-- Unpair messages -->
@@ -86,7 +83,6 @@
     <string name="copy_details">复制详情</string>
 
     <!-- General strings -->
-    <string name="ip_hint">串流电脑的IP地址</string>
     <string name="searching_pc_title">正在搜索主机…</string>
     <string name="yes">确定</string>
     <string name="no">取消</string>
@@ -96,11 +92,6 @@
     <string name="delete_pc_msg"> 你确定要删除这台电脑？ </string>
     <string name="delete_pc_failed">删除电脑失败，请重试。</string>
     <string name="stream_network_unstable">网络不稳</string>
-    <string name="perf_overlay_decoder">解码器： %1$s</string>
-    <string name="perf_overlay_incomingfps">网络接收帧数： %1$.2f FPS</string>
-    <string name="perf_overlay_renderingfps">渲染帧数： %1$.2f FPS</string>
-    <string name="perf_overlay_netdrops">网络丢失帧： %1$.2f%%</string>
-    <string name="perf_overlay_dectime">平均解码时间： %1$.2f ms</string>
     <!-- AppList activity -->
     <string name="applist_connect_msg"> 正在连接电脑…… </string>
     <string name="applist_menu_start_with_vdd"> 就是要用虚拟显示器～ </string>
@@ -111,11 +102,8 @@
     <string name="applist_menu_cancel"> 取消 </string>
     <string name="applist_menu_details"> 查看详情 </string>
     <string name="applist_menu_scut"> 创建快捷方式 </string>
-    <string name="applist_menu_tv_channel"> 添加到频道 </string>
     <string name="applist_refresh_title"> 游戏列表 </string>
     <string name="applist_refresh_msg"> 刷新中…… </string>
-    <string name="applist_refresh_error_title"> 错误 </string>
-    <string name="applist_refresh_error_msg"> 获取列表失败 </string>
     <string name="quick_start_load_app_list_first">还没有应用缓存，正在打开应用列表先加载一次</string>
     <string name="error_desktop_special_app_unsupported">当前主机不支持桌面快速启动。请先打开应用列表加载一次，或升级 Foundation Sunshine。</string>
     <string name="error_vdd_unsupported">当前主机不支持虚拟显示器串流。</string>
@@ -124,7 +112,6 @@
     <string name="applist_quit_success"> 成功退出串流 </string>
     <string name="applist_quit_fail"> 退出串流失败 </string>
     <string name="applist_quit_confirmation">您确定要退出当前游戏？所有未保存的数据将丢失。</string>
-    <string name="applist_details_id">App ID：</string>
     <!-- In Game menu -->
     <string name="game_menu_title">🍥🍬 V+ Game Menu</string>
     <string name="game_menu_server_version">%1$s  服务端 %2$s</string>
@@ -162,21 +149,10 @@
     <string name="game_menu_disconnect_and_quit">退出串流</string>
     <string name="game_menu_cancel"> 取消 </string>
     <string name="game_menu_send_keys">发送特殊按键</string>
-    <string name="game_menu_send_keys_esc">发送 ESC</string>
-    <string name="game_menu_send_keys_f11">发送 F11 (全屏状态切换)</string>
-    <string name="game_menu_send_keys_ctrl_v">发送 CTRL + V (粘贴剪贴板)</string>
-    <string name="game_menu_send_keys_win">发送 WIN (win开始菜单)</string>
-    <string name="game_menu_send_keys_win_d">发送 WIN + D (切到桌面)</string>
-    <string name="game_menu_send_keys_win_g">发送 WIN + G (打开 Xbox Game Bar)</string>
-    <string name="game_menu_send_keys_shift_tab">发送 SHIFT + TAB (打开 Steam 图层)</string>
-    <string name="game_menu_send_keys_alt_home">发送 ALT + HOME (小飞机/RTSS 主机性能监控开关)</string>
-    <string name="game_menu_adjust_bitrate">调整码率</string>
-    <string name="game_menu_bitrate_custom">自定义码率</string>
     <string name="game_menu_bitrate_adjustment_success">码率调整成功至 %d Mbps</string>
     <string name="game_menu_bitrate_adjustment_failed">码率调整失败</string>
     <string name="game_menu_ok">确定</string>
     <string name="custom_list_save">保存</string>
-    <string name="game_menu_bitrate_range">码率范围:</string>
     <!-- Add computer manually activity -->
     <string name="title_add_pc"> new\nDianLao () </string>
     <string name="title_add_pc_choose">添加电脑</string>
@@ -441,10 +417,6 @@
     <string name="title_pointer_velocity_factor">指针区速度</string>
     <string name="summary_pointer_velocity_factor" formatted="false">缩放指针控制区内的指针位移；100% 保持原始速度。</string>
     <string name="dialog_title_pointer_velocity_factor">缩放指针区位移；100% 保持原始速度。</string>
-    <string name="title_fixed_x_velocity">设置增强型触控区内触点的水平方向固定移速</string>
-    <string name="summary_fixed_x_velocity">设置增强型触控区内触点的水平方向固定移速，0像素 = 禁用，大于0将禁用水平方向的移速比例，改为固定移速。</string>
-    <string name="dialog_title_fixed_x_velocity">触点水平方向固定移速</string>
-    <string name="suffix_fixed_x_velocity">像素</string>
 
     <string name="title_checkbox_flip_face_buttons">交换 A/B 与 X/Y 按键</string>
     <string name="summary_checkbox_flip_face_buttons">同时交换实体手柄和屏幕控制上的这两组按键。</string>
@@ -476,14 +448,6 @@
     <string name="summary_float_ball_triple_click_action">三击悬浮球时执行的动作。</string>
     <string name="title_float_ball_long_click_action">长按动作</string>
     <string name="summary_float_ball_long_click_action">长按悬浮球时执行的动作。</string>
-    <string name="title_float_ball_swipe_up_action">向上滑动动作</string>
-    <string name="summary_float_ball_swipe_up_action">向上滑动悬浮球时执行的动作。</string>
-    <string name="title_float_ball_swipe_down_action">向下滑动动作</string>
-    <string name="summary_float_ball_swipe_down_action">向下滑动悬浮球时执行的动作。</string>
-    <string name="title_float_ball_swipe_left_action">向左滑动动作</string>
-    <string name="summary_float_ball_swipe_left_action">向左滑动悬浮球时执行的动作。</string>
-    <string name="title_float_ball_swipe_right_action">向右滑动动作</string>
-    <string name="summary_float_ball_swipe_right_action">向右滑动悬浮球时执行的动作。</string>
 
     <!-- 悬浮球动作选项 -->
     <string name="float_ball_action_none">无动作</string>
@@ -509,19 +473,13 @@
     <string name="summary_config_sync_export">把设置、布局、电脑配对和 Crown 配置保存起来，之后可在这台设备上恢复。</string>
     <string name="title_config_sync_import">从备份文件恢复</string>
     <string name="summary_config_sync_import">从这台设备创建的备份中恢复设置、布局、电脑配对和 Crown 配置。</string>
-    <string name="title_config_sync_auto_snapshot">在本机保留一份备用</string>
-    <string name="summary_config_sync_auto_snapshot">设置、布局或已配对电脑变化后，Moonlight 会自动更新一份私有备份。</string>
-    <string name="title_config_sync_snapshot_now">立即更新本机备用</string>
     <string name="summary_config_sync_snapshot_never">还没有保存过本机备用。</string>
     <string name="summary_config_sync_snapshot_latest">上次本机备用：%1$s（%2$d KB）</string>
     <string name="title_config_sync_select_directory">备份文件夹</string>
     <string name="summary_config_sync_select_directory_none">选择用于双向设置同步的文件夹，也可以选择云盘文件夹。</string>
     <string name="summary_config_sync_select_directory_selected">正在使用：%1$s</string>
-    <string name="title_config_sync_external_snapshot">把备份保存到所选文件夹</string>
-    <string name="summary_config_sync_external_snapshot">在你选择的文件夹中保留一份加密备份，也可以选择云盘文件夹。</string>
     <string name="title_config_sync_background_sync">自动同步设置</string>
     <string name="summary_config_sync_background_sync">与所选文件夹双向合并更改；属于这台设备的较新外部设置可能会被自动应用。</string>
-    <string name="title_config_sync_status">自动同步状态</string>
     <string name="summary_config_sync_status_disabled">自动设置同步未开启。</string>
     <string name="summary_config_sync_status_never">自动设置同步还没有运行过。</string>
     <string name="summary_config_sync_status_success">上次检查：%1$s。找到备份：%2$s，恢复内容：%3$s，保存最新备份：%4$s。</string>
@@ -530,7 +488,6 @@
     <string name="config_sync_status_no">否</string>
     <string name="title_config_sync_import_external_snapshot">从文件夹恢复最新备份</string>
     <string name="summary_config_sync_import_external_snapshot">先预览所选文件夹中的备份，再决定是否恢复。</string>
-    <string name="message_config_sync_import">这会恢复属于这台设备的设置、Crown 配置和已配对电脑。</string>
     <string name="message_config_sync_import_preview">备份来源：%1$s\n\n设置：%2$d\n应用预设：%3$d\n自定义分辨率：%4$d\n场景预设：%5$d\n应用列表偏好：%6$d\n隐藏应用列表：%7$d\nCrown 配置：%8$d\n已配对电脑：%9$d\n设备配对身份：%10$s\n\n恢复时只会应用属于这台设备的数据。</string>
     <string name="config_sync_action_import">恢复</string>
     <string name="config_sync_unknown_version">未知</string>
@@ -553,9 +510,6 @@
     <string name="summary_checkbox_clipboard_sync_text">本机复制的文本会同步到主机，反之亦然。注意：所有复制内容（包括密码、验证码）都会离开本设备。</string>
     <string name="title_checkbox_clipboard_sync_image">同步剪贴板图片</string>
     <string name="summary_checkbox_clipboard_sync_image">本机复制的图片会同步到主机。截图较大时可能消耗较多流量。</string>
-    <string name="category_advanced_settings">高级设置</string>
-    <string name="title_disable_frame_drop"> 永不掉帧 </string>
-    <string name="summary_disable_frame_drop"> 可能会减少在一些设备上的卡顿，但会增加延迟。 </string>
     <string name="title_video_format">视频编解码器</string>
     <string name="summary_video_format">不确定怎么选？请使用自动。大多数现代设备推荐 HEVC，通常能兼顾画质、带宽和 HDR；主机与设备都支持时，AV1 同等画质通常更省带宽，但部分设备解码延迟可能更高；H.264 兼容性最好，但需要更多带宽且不支持 HDR。</string>
     <string name="title_enable_hdr">启用 HDR</string>
@@ -661,8 +615,6 @@
     <string name="no_video_received_error">没有接收到来自主机的视频。</string>
     <string name="video_decoder_init_failed">视频解码器初始化失败。您的设备可能不支持选定的分辨率或帧数。</string>
     <string name="nettest_text_blocked">您设备当前的网络连接拦截了Moonlight。连接到该网络时可能无法通过互联网串流。</string>
-    <string name="perf_overlay_netlatency">平均网络延迟： %1$d ms (抖动： %2$d ms)</string>
-    <string name="perf_overlay_streamdetails">视频流： %1$s %2$.2f FPS</string>
     <!-- Array strings -->
     <string name="audioconf_stereo">立体声</string>
     <string name="audioconf_51surround">5.1环绕声</string>
@@ -677,8 +629,6 @@
     <string name="summary_setup_guide">查看有关如何设置游戏电脑以进行流传输的说明。</string>
     <string name="title_privacy_policy">隐私政策</string>
     <string name="summary_privacy_policy">查看 Moonlight 隐私政策。</string>
-    <string name="title_about_mode">关于 Moonlight V+</string>
-    <string name="summary_about_mode">请前往GitHub查看，喜欢的话点个Star支持一下我们吧。</string>
 
     <!-- About dialog strings -->
     <string name="about_dialog_description">Moonlight V+ 是专为 Foundation Sunshine 打造的增强客户端，为您带来更流畅的游戏串流体验。</string>
@@ -797,7 +747,6 @@
     <string name="title_full_range">强制全范围色彩</string>
     <string name="pair_pairing_help">如果你的主机运行的是 Sunshine，那请前往Sunshine的网页界面输入PIN码。</string>
     <string name="pcview_menu_eol">NVIDIA GameStream 终止服务</string>
-    <string name="perf_overlay_hostprocessinglatency">主机处理延迟最小值/最大值/平均值: %1$.1f/%2$.1f/%3$.1f ms</string>
     <string name="category_gamepad_settings">手柄</string>
     <string name="title_checkbox_gamepad_touchpad_as_mouse">始终使用触摸板控制鼠标</string>
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">强制使用手柄触摸板来控制主机鼠标，即使在使用触摸板模拟游戏板时也是如此。</string>
@@ -836,10 +785,6 @@
     <string name="category_crown_features">王冠</string>
     <string name="title_crown_super_features">已启用王冠</string>
     <string name="summary_crown_super_features">虚拟屏幕按键解决方案。把屏幕按键、快捷动作、触控模式和振动反馈设置作为命名配置整套切换。</string>
-    <string name="summary_export_super_config">导出自定义按钮的和串流内设置的配置文件。</string>
-    <string name="title_import_super_config">导入配置</string>
-    <string name="summary_import_super_config">导入自定义按钮的和串流内设置的配置文件。</string>
-    <string name="summary_merge_super_config">将新的配置的按键合并到现有配置中。</string>
     <string name="title_crown_config_management">管理 Crown 配置</string>
     <string name="summary_crown_config_management">在这里选择、导入、导出或合并配置。新建请在串流中打开“王冠 → 切换配置 → 布局”。</string>
     <string name="crown_profile_created">已创建“%1$s”，可在配置列表中切换。</string>
@@ -849,12 +794,9 @@
     <string name="summary_crown_store_view">浏览布局预览和社区分享的配置。</string>
     <string name="title_crown_import_package">导入王冠分享包</string>
     <string name="summary_crown_import_package">从本机恢复一份分享的王冠配置。</string>
-    <string name="crown_config_action_import">导入配置</string>
-    <string name="crown_config_action_export">导出配置</string>
     <string name="crown_config_no_profiles">暂无可用的王冠配置档案</string>
 
     <!-- 王冠功能切换 -->
-    <string name="crown_toggle_button">王冠</string>
     <string name="crown_mode_normal">王冠关闭</string>
     <string name="crown_mode_crown">王冠开启</string>
     <string name="crown_switch_to_normal">关闭王冠</string>
@@ -1133,7 +1075,6 @@
     <string name="gyro_activation_left_trigger">LT (L2)</string>
     <string name="gyro_activation_right_trigger">RT (R2)</string>
     <string name="gyro_mouse_mode_label">鼠标模式</string>
-    <string name="gyro_controller_access_failed">无法访问控制器</string>
     <string name="gyro_no_controller_detected">未检测到手柄，陀螺仪已禁用</string>
 
     <!-- Accessibility service -->
@@ -1196,7 +1137,6 @@
     <string name="app_last_settings_card_waveform">波形触感</string>
 
     <!-- Setting detail strings -->
-    <string name="setting_gyro_sensitivity">陀螺仪：%1$.1fx</string>
 
     <!-- Time format strings -->
     <string name="time_just_now">刚刚</string>
@@ -1213,14 +1153,12 @@
     <string name="image_save_failed_with_error">图片保存失败：%1$s</string>
     <string name="config_save_failed">配置保存失败</string>
     <string name="scene_config_applied">已应用场景%1$d配置: %2$dx%3$d@%4$dFPS %5$.2fMbps %6$s HDR %7$s</string>
-    <string name="scene_not_configured">场景%1$d未配置</string>
     <string name="scene_empty_title">场景%1$d还没有保存配置</string>
     <string name="scene_empty_message">是否将当前画质与显示配置保存到场景%1$d？保存后下次可直接点按使用。</string>
     <string name="scene_configured_content_description">场景%1$d已保存。点按应用，长按覆盖。</string>
     <string name="scene_empty_content_description">场景%1$d为空。点按保存当前设置。</string>
     <string name="config_apply_failed">配置应用失败</string>
     <string name="save_to_scene">保存到场景%1$d</string>
-    <string name="overwrite_current_config">是否覆盖当前配置？</string>
     <string name="overwrite_scene_config">是否将当前画质与显示配置保存到场景%1$d？这会覆盖已保存的场景。</string>
     <string name="save_current_config_to_scene">保存当前配置</string>
     <string name="scene_saved_successfully">场景%1$d保存成功</string>
@@ -1381,12 +1319,7 @@
     <string name="layout_pc_view_cd_4b18b">场景5</string>
     <string name="layout_config_item_text_c8ce4">重命名</string>
     <string name="layout_config_item_text_2f4aa">删除</string>
-    <string name="layout_custom_dialog_text_6d521">睡眠</string>
-    <string name="layout_custom_dialog_text_c3992">退出</string>
     <string name="layout_details_dialog_text_4bcc9">详细信息</string>
-    <string name="layout_dlg_easytier_panel_text_7ae64">网络状态</string>
-    <string name="layout_dlg_easytier_panel_text_5117b">编辑配置</string>
-    <string name="layout_dlg_easytier_panel_cd_4f8d4">刷新状态</string>
     <string name="layout_dlg_easytier_panel_text_7095b">网络名称 (Network Name)</string>
     <string name="layout_dlg_easytier_panel_hint_99c30">例如: easytier</string>
     <string name="layout_dlg_easytier_panel_text_89d10">网络密钥 (Network Secret)</string>
@@ -1396,7 +1329,6 @@
     <string name="layout_dlg_easytier_panel_hint_388a0">例如: udp://0.0.0.0:11010</string>
     <string name="layout_dlg_easytier_panel_text_89168">对等节点 (Peers, 每行一个)</string>
     <string name="layout_dlg_easytier_panel_hint_eabff">例如: tcp://1.2.3.4:11010</string>
-    <string name="layout_dlg_easytier_panel_text_537e0">高级功能标志 (Flags)</string>
     <string name="layout_dlg_easytier_panel_text_e7e21">核心网络行为</string>
     <string name="layout_dlg_easytier_panel_text_4ad29">使用 Smoltcp</string>
     <string name="layout_dlg_easytier_panel_text_6785a">延迟优先</string>
@@ -1424,10 +1356,6 @@
     <string name="layout_dlg_iperf3_test_hint_2c7ff">例如100M、1G</string>
     <string name="layout_dlg_iperf3_test_text_f2f61">附加iPerf3参数（可选）</string>
     <string name="layout_dlg_iperf3_test_hint_9a865">例如，-f M</string>
-    <string name="layout_dlg_peer_info_item_text_f5873">虚拟 IP:</string>
-    <string name="layout_dlg_peer_info_item_text_e960e">NAT 类型:</string>
-    <string name="layout_dlg_peer_info_item_text_9d9a3">延迟:</string>
-    <string name="layout_dlg_peer_info_item_text_681b4">流量 (收/发):</string>
     <string name="layout_game_menu_super_empty_text_fac9d">快去用 Foundation Sunshine 为应用添加超级指令吧~ (๑•̀ㅂ•́)و✧</string>
     <string name="game_menu_super_commands">超级指令</string>
     <string name="layout_item_key_value_text_0952a">分区 1</string>
@@ -1555,7 +1483,6 @@
     <string name="crown_alignment_snap_disabled">已关闭对齐吸附</string>
     <string name="layout_page_window_text_625fb">取消</string>
 
-
     <!-- app:text Chinese strings (auto-extracted) -->
     <string name="apptext_pg_analog_stick_4b26d">摇杆死区百分比</string>
     <string name="apptext_pg_analog_stick_b7e19">摇杆半径</string>
@@ -1634,24 +1561,18 @@
     <string name="crown_key_left_stick_description">左摇杆轴</string>
     <string name="crown_key_right_stick_description">右摇杆轴</string>
     <string name="error_interrupted">操作已中断</string>
-    <string name="float_ball_action_lock_screen">锁屏</string>
-    <string name="float_ball_action_screenshot">截图</string>
     <string name="float_ball_action_toggle_visibility">切换悬浮球显隐</string>
-    <string name="game_menu_toggle_all_keyboard">切换电脑键盘</string>
     <string name="menu">菜单</string>
     <string name="settings_search_hint">搜索设置项…</string>
     <string name="settings_search_close">关闭搜索</string>
     <string name="settings_search_clear">清除搜索</string>
-    <string name="settings_search_no_results">没有匹配的设置</string>
     <string name="settings_search_open_category">在分类中查看</string>
     <string name="settings_search_contains">包含：%1$s</string>
     <string name="settings_search_match_separator">、</string>
     <string name="no_app_found_for_streaming">未找到可串流的应用</string>
     <string name="pacing_precise_sync">精确同步（推荐）</string>
     <string name="summary_checkbox_control_only">仅建立控制流连接，不传输音视频流。适用于远程输入控制场景。需要 Sunshine 服务端支持仅控制模式。</string>
-    <string name="summary_checkbox_enable_background_audio">隐藏整个窗口并在后台播放音频，可一边使用其他应用一边收听。</string>
     <string name="title_checkbox_control_only">仅控制模式</string>
-    <string name="title_checkbox_enable_background_audio">后台音频模式</string>
 
     <!-- Extracted hardcoded strings -->
     <string name="toast_no_notification_permission">没有通知权限，后台串流可能会中断</string>
@@ -1682,7 +1603,6 @@
     <string name="game_menu_off">关闭</string>
     <string name="toast_local_cursor_enabled">低延迟本地光标已开启</string>
     <string name="toast_local_cursor_disabled">低延迟本地光标已关闭</string>
-    <string name="toast_crown_not_enabled">王冠未启用</string>
     <string name="game_menu_toggle_touch">触控输入</string>
     <string name="ds5_touchpad_active_title">DS5 触控板已激活</string>
     <string name="ds5_touchpad_active_subtitle_zone">双击点击 · 第二下按住可长按</string>
@@ -1693,7 +1613,6 @@
     <string name="toast_ds5_touchpad_off">DS5 触摸板已关闭</string>
     <string name="toast_touch_enabled">触控已开启</string>
     <string name="toast_touch_disabled">触控已关闭</string>
-    <string name="toast_cannot_access_controller">无法访问控制器</string>
     <string name="toast_adjusting_bitrate">正在调整码率...</string>
     <string name="game_menu_tab_bitrate">码率调整 Bitrate</string>
     <string name="game_menu_tab_audio_haptics">音频振动 Audio Haptics</string>
@@ -1726,7 +1645,6 @@
     <string name="workshop_skip">跳过此版本</string>
     <string name="update_btn_later">稍后</string>
     <string name="toast_update_skipped_version">已跳过 v%s。手动点“检查更新”仍可查看此版本。</string>
-    <string name="toast_update_sha256_mismatch">更新文件完整性校验失败（SHA256 不匹配），为安全已中止安装。</string>
     <string name="toast_check_update_in_progress">正在检查中，请稍候…</string>
     <string name="toast_need_install_permission">需要安装权限才能自动安装更新</string>
     <string name="update_install_permission_title">需要安装权限</string>
@@ -1867,7 +1785,6 @@
     <string name="crown_store_try_another_search">换个配置名、游戏、作者或标签试试。</string>
     <string name="crown_store_action_import_profile">导入配置</string>
     <string name="crown_store_action_report_profile">举报</string>
-    <string name="crown_store_action_edit_publish">补充信息并投稿</string>
     <string name="crown_store_action_publish_profile">投稿</string>
     <string name="crown_store_action_export_share">打包分享</string>
     <string name="crown_store_action_export_legacy_short">旧版 .mdat</string>
@@ -1992,7 +1909,6 @@
     <string name="toast_image_picker_open_failed">无法打开图片选择器</string>
     <string name="toast_background_image_saved">背景图片设置成功</string>
     <string name="toast_image_save_failed">图片保存失败，请重试</string>
-    <string name="toast_image_pick_cancelled">图片选择已取消</string>
     <string name="toast_background_image_reset">已恢复默认背景图片</string>
     <string name="bitrate_haptic_mode_all">震动：每档</string>
     <string name="bitrate_haptic_mode_key_nodes">震动：关键节点</string>

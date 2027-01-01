@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pcview_menu_header_unknown">Recarregando</string>
-    <string name="pcview_menu_unpair_pc">Dessincronize</string>
     <string name="scut_deleted_pc">PC deletado</string>
     <string name="scut_not_paired">PC despairado</string>
     <string name="scut_pc_not_found">PC não encontrado</string>
@@ -55,13 +54,8 @@
     <string name="conn_error_msg">Falha ao iniciar</string>
     <string name="conn_terminated_title">Conexão Encerrada</string>
     <string name="conn_terminated_msg">A conexão foi encerrada</string>
-    <string name="ip_hint">Endereço de IP do PC GeForce</string>
-    <string name="perf_overlay_renderingfps">Taxa de quadros renderizando: %1$.2f FPS</string>
-    <string name="perf_overlay_netdrops">Quadros dropados pela rede: %1$.2f%%</string>
-    <string name="perf_overlay_netlatency">Latência média da rede: %1$d ms (variação: %2$d ms)</string>
     <string name="applist_menu_scut">Criar Atalho</string>
     <string name="applist_refresh_msg">A recarregar apps…</string>
-    <string name="applist_refresh_error_msg">Falha ao obter a lista de apps</string>
     <string name="applist_quit_app">Saindo</string>
     <string name="applist_quit_success">Saiu com sucesso</string>
     <string name="applist_quit_fail">Falha ao sair</string>
@@ -97,15 +91,12 @@
     <string name="summary_checkbox_enable_pip">Permite que a transmissão seja visualizada (mas não controlada) enquanto usa outros apps</string>
     <string name="summary_checkbox_small_icon_mode">Diminui o tamanho dos ícones permitindo que mais apps sejam visíveis no ecrã</string>
     <string name="summary_checkbox_host_audio">Reproduz o áudio do computador e deste aparelho</string>
-    <string name="category_advanced_settings">Configurações Avançadas</string>
     <string name="title_checkbox_reduce_refresh_rate">Permitir redução de taxa de atualização</string>
     <string name="summary_checkbox_reduce_refresh_rate">Taxas menores de atualização do display podem gravar energia ao custo de latência de video adicional</string>
     <string name="summary_checkbox_disable_warnings">Desativa as mensagens de aviso de conexão no ecrã durante a transmissão</string>
-    <string name="summary_disable_frame_drop">Talvez reduza o micro-stuttering em alguns aparelhos, mas pode aumentar a latência</string>
     <string name="summary_video_format">Não sabe qual escolher? Use Automático. O HEVC é recomendado para a maioria dos dispositivos modernos e normalmente equilibra qualidade de imagem, largura de banda e HDR. O AV1 pode poupar largura de banda se for suportado pelas duas partes, mas pode ter maior latência de descodificação em alguns dispositivos. O H.264 tem a melhor compatibilidade, mas requer mais largura de banda e não suporta HDR.</string>
     <string name="title_enable_hdr">Ativar HDR</string>
     <string name="summary_full_range">Isso causará perda de detalhes em áreas claras e escuras se o seu aparelho não exibir corretamente todo o conteúdo de vídeo em cores.</string>
-    <string name="title_disable_frame_drop">Nunca dropar quadros</string>
     <string name="title_enable_post_stream_toast">Mostrar aviso de latência após terminar a transmissão</string>
     <string name="title_troubleshooting">Guia de solução de problemas</string>
     <string name="summary_troubleshooting">Veja dicas para diagnosticar e corrigir problemas comuns de streaming</string>
@@ -137,22 +128,15 @@
     <string name="title_details">Detalhes</string>
     <string name="help">Ajuda</string>
     <string name="delete_pc_msg">Tem certeza de que deseja apagar este PC\?</string>
-    <string name="perf_overlay_streamdetails">Transmissão: %1$s %2$.2f FPS</string>
-    <string name="perf_overlay_decoder">Decodificador: %1$s</string>
-    <string name="perf_overlay_incomingfps">Taxa de quadros recebidos pela rede:: %1$.2f FPS</string>
-    <string name="perf_overlay_dectime">Tempo médio de decodificação: %1$.2f ms</string>
     <string name="applist_connect_msg">Conectando ao PC…</string>
     <string name="applist_menu_resume">Retomar Sessão</string>
     <string name="applist_menu_quit">Sair da Sessão</string>
     <string name="applist_menu_quit_and_start">Sair do Jogo Atual e Iniciar</string>
     <string name="applist_menu_cancel">Cancelar</string>
     <string name="applist_menu_details">Ver Detalhes</string>
-    <string name="applist_menu_tv_channel">Adicionar ao Canal</string>
     <string name="applist_menu_hide_app">Esconder app</string>
     <string name="applist_refresh_title">Lista de apps</string>
-    <string name="applist_refresh_error_title">Erro</string>
     <string name="applist_quit_confirmation">Tem certeza de que deseja sair da app em execução\? Todos os dados não salvos serão perdidos.</string>
-    <string name="applist_details_id">ID do App:</string>
     <string name="title_add_pc">Adicionar PC Manualmente</string>
     <string name="msg_add_pc">Conectando ao PC…</string>
     <string name="addpc_success">Computador adicionado com sucesso</string>
@@ -196,7 +180,6 @@
     <string name="pair_already_in_progress">Pareamento já em andamento</string>
     <string name="wol_pc_online">Esse computador está disponível</string>
     <string name="wol_no_mac">Não foi possível acordar o PC porque o GFE não enviou um endereço MAC</string>
-    <string name="wol_waking_pc">Acordando o PC…</string>
     <string name="unpairing">Despareando…</string>
     <string name="unpair_error">Aparelho não pareado</string>
     <string name="error_pc_offline">Esse computador está indisponível</string>
@@ -235,7 +218,6 @@
     <string name="copy_content">Copiar Conteúdo</string>
     <string name="copy_success">Conteúdo copiado para a área de transferência</string>
     <string name="copy_details">Copiar Detalhes</string>
-    <string name="perf_overlay_hostprocessinglatency">Latência de processamento do host min/max/média: %1$.1f/%2$.1f/%3$.1f ms</string>
     <string name="perf_overlay_hidden">FECHAR</string>
     <string name="perf_overlay_floating">SUSPENSÃO</string>
     <string name="perf_overlay_locked">Fixo</string>
@@ -247,28 +229,15 @@
     <string name="game_menu_toggle_performance_overlay">Alternar overlay de desempenho</string>
     <string name="game_menu_toggle_virtual_controller">Controlador virtual</string>
     <string name="game_menu_toggle_host_keyboard">Alternar teclado do host</string>
-    <string name="game_menu_toggle_all_keyboard">Alternar teclado do PC</string>
     <string name="game_menu_toggle_mouse_on">Ativar emulação de rato pelo controlador</string>
     <string name="game_menu_toggle_mouse_off">Desativar emulação de rato pelo controlador</string>
     <string name="game_menu_disconnect">Desconectar</string>
     <string name="game_menu_disconnect_and_quit">Desconectar e sair</string>
     <string name="game_menu_cancel">Cancelar</string>
     <string name="game_menu_send_keys">Enviar tecla(s) especial</string>
-    <string name="game_menu_send_keys_esc">Enviar ESC (Menu)</string>
-    <string name="game_menu_send_keys_f11">Enviar F11 (Alternar tela cheia)</string>
-    <string name="game_menu_send_keys_ctrl_v">Enviar CTRL + V (Colar)</string>
-    <string name="game_menu_send_keys_win">Enviar WIN (Menu Iniciar)</string>
-    <string name="game_menu_send_keys_win_d">Enviar WIN + D (Área de trabalho)</string>
-    <string name="game_menu_send_keys_win_g">Enviar WIN + G (Xbox Game Bar)</string>
-    <string name="game_menu_send_keys_shift_tab">Enviar SHIFT + TAB (Steam Overlay)</string>
-    <string name="game_menu_send_keys_alt_home">Enviar ALT + HOME (Alternar RTSS)</string>
-    <string name="game_menu_adjust_bitrate">Ajustar taxa de bits</string>
-    <string name="game_menu_bitrate_custom">Taxa de bits personalizada</string>
     <string name="game_menu_bitrate_adjustment_success">Taxa de bits ajustada com sucesso para %d Mbps</string>
     <string name="game_menu_bitrate_adjustment_failed">Falha ao ajustar taxa de bits</string>
     <string name="game_menu_ok">OK</string>
-    <string name="game_menu_bitrate_range">Intervalo de taxa de bits:</string>
-    <string name="game_menu_bitrate_range_value">0.5 - 200 Mbps</string>
     
     <!-- Resolution settings -->
     <string name="title_seekbar_scale">Escala de resolução do host</string>
@@ -340,18 +309,12 @@
     <string name="summary_pointer_velocity_factor" formatted="false">Definir fator de velocidade do ponteiro para zona de toque aprimorado. Defina 100% para desativar</string>
     <string name="dialog_title_pointer_velocity_factor">Definir fator de velocidade do ponteiro para zona de toque aprimorado. Defina 100% para desativar</string>
     <string name="suffix_pointer_velocity_factor">%</string>
-    <string name="title_fixed_x_velocity">Definir velocidade X fixa (horizontal)</string>
-    <string name="summary_fixed_x_velocity">Definir velocidade X fixa (horizontal). Defina 0 para desativar.</string>
-    <string name="dialog_title_fixed_x_velocity">Definir velocidade X fixa (horizontal) em pixels. Defina 0 para desativar.</string>
-    <string name="suffix_fixed_x_velocity">pixels</string>
     
     <!-- On-screen controls -->
     <string name="title_show_guide_button">Mostrar botão guia</string>
     <string name="summary_show_guide_button">Mostrar o botão guia na tela</string>
     
     <!-- UI settings -->
-    <string name="title_checkbox_enable_background_audio">Modo de áudio em segundo plano</string>
-    <string name="summary_checkbox_enable_background_audio">Ocultar toda a janela e reproduzir áudio em segundo plano, permitindo usar outros apps enquanto ouve</string>
     <string name="title_checkbox_resume_stream">Retomar stream automaticamente</string>
     <string name="summary_checkbox_resume_stream">Retomar automaticamente o stream ao retornar ao Moonlight do segundo plano</string>
     
@@ -390,8 +353,6 @@
     <string name="mic_stats_continuity">Continuidade de áudio: %1$.1f%% (Capturado:%2$d Codificado:%3$d Enviado:%4$d Descartado:%5$d)</string>
     
     <!-- About -->
-    <string name="title_about_mode">Sobre</string>
-    <string name="summary_about_mode">Ver informações da app e detalhes do projeto</string>
     <string name="about_dialog_description">Moonlight V+ é um cliente aprimorado construído para Foundation Sunshine, proporcionando a melhor experiência de streaming de jogos.</string>
     <string name="about_dialog_project_info">Baseado no projeto de código aberto Moonlight-Android, criado pela comunidade Foundation</string>
     <string name="about_dialog_thanks">Obrigado por escolher o Moonlight V+! Se você achar útil, por favor dê-nos uma estrela no GitHub ⭐</string>
@@ -429,11 +390,6 @@
     <string name="category_crown_features">Área de recursos Crown</string>
     <string name="title_crown_super_features">Super recursos Crown</string>
     <string name="summary_crown_super_features">Uma solução de botões virtuais na tela. Alterne os botões na tela, as ações rápidas, o modo de toque e as configurações de vibração como perfis nomeados.</string>
-    <string name="summary_export_super_config">Exportar arquivo de configuração de botões personalizados e configurações de streaming</string>
-    <string name="title_import_super_config">Importar configuração</string>
-    <string name="summary_import_super_config">Importar arquivo de configuração de botões personalizados e configurações de streaming</string>
-    <string name="summary_merge_super_config">Mesclar novos botões de configuração na configuração existente</string>
-    <string name="crown_toggle_button">Crown</string>
     <string name="crown_mode_normal">Modo normal</string>
     <string name="crown_mode_crown">Modo Crown</string>
     <string name="crown_switch_to_normal">Mudar para modo normal</string>
@@ -587,7 +543,6 @@
     <string name="app_last_settings_start_with_last">Iniciado com últimas configurações</string>
     
     <!-- Setting detail strings -->
-    <string name="setting_gyro_sensitivity">Giroscópio: %1$.1fx</string>
     
     <!-- Time format strings -->
     <string name="time_just_now">Agora mesmo</string>
@@ -604,10 +559,8 @@
     <string name="image_save_failed_with_error">Falha ao guardar a imagem: %1$s</string>
     <string name="config_save_failed">Falha ao salvar configuração</string>
     <string name="scene_config_applied">Configuração da cena %1$d aplicada: %2$dx%3$d@%4$dFPS %5$.2fMbps %6$s HDR %7$s</string>
-    <string name="scene_not_configured">Cena %1$d não configurada</string>
     <string name="config_apply_failed">Falha ao aplicar configuração</string>
     <string name="save_to_scene">Salvar na cena %1$d</string>
-    <string name="overwrite_current_config">Sobrescrever configuração atual?</string>
     <string name="scene_saved_successfully">Cena %1$d salva com sucesso</string>
     <string name="unable_to_get_pc_address">Não foi possível obter o endereço do PC: %1$s</string>
     <string name="send_sleep_command">Enviar comando de suspensão</string>

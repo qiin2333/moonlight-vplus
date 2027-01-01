@@ -39,9 +39,7 @@
     <string name="keyboard_tab_main">Chính</string>
     <string name="keyboard_tab_nav">Điều hướng</string>
     <string name="keyboard_tab_num">Số</string>
-    <string name="keyboard_tab_mini">Mini</string>
     <string name="keyboard_hide">Ẩn</string>
-    <string name="keyboard_size">Kích thước</string>
     <string name="keyboard_opacity">Độ mờ</string>
     <string name="direction_up_label">↑ LÊN</string>
     <string name="direction_left_label">← TRÁI</string>
@@ -106,7 +104,6 @@
     <string name="address_manual">Địa chỉ thủ công</string>
     <string name="address_ipv6">Mạng IPv6</string>
     <string name="crown_delete_prefix">"Xóa: "</string>
-    <string name="keyboard_full">Đầy đủ</string>
     <string name="easytier_nat_other">Loại khác (%1$d)</string>
     <string name="hdr_diagnostic_hdr10_plus">HDR10+ (phát hiện siêu dữ liệu)</string>
     <string name="hdr_diagnostic_dolby">Dolby Vision (đã thương lượng)</string>

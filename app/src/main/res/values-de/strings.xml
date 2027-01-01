@@ -12,7 +12,6 @@
     <!-- PC view menu entries -->
     <string name="pcview_menu_app_list">Alle Apps anzeigen</string>
     <string name="pcview_menu_pair_pc">Mit Host koppeln</string>
-    <string name="pcview_menu_unpair_pc">Kopplung trennen</string>
     <string name="pcview_menu_send_wol">Wake-On-LAN Anfrage senden</string>
     <string name="pcview_menu_delete_pc">Host löschen</string>
     <string name="pcview_menu_test_network">Netzwerkverbindung testen</string>
@@ -44,7 +43,6 @@
     <!-- WOL messages -->
     <string name="wol_pc_online">Host ist online</string>
     <string name="wol_no_mac">Host konnte nicht aufgeweckt werden, da GFE keine MAC-Adresse gesendet hat</string>
-    <string name="wol_waking_pc">Host wird aufgeweckt…</string>
     <string name="wol_waking_msg">Es kann einige Momente dauern deinen Host aufzuwecken. Sollte dies fehlschlagen, stelle bitte sicher, dass Wake-On-LAN korrekt konfiguriert ist.</string>
     <string name="wol_fail">Senden der Wake-On-LAN Pakete ist fehlgeschlagen</string>
     <!-- Unpair messages -->
@@ -79,18 +77,12 @@
     <string name="conn_terminated_title">Verbindung beendet</string>
     <string name="conn_terminated_msg">Die Verbindung wurde beendet</string>
     <!-- General strings -->
-    <string name="ip_hint">IP-Adresse des GeForce Hosts</string>
     <string name="yes">Ja</string>
     <string name="no">Nein</string>
     <string name="lost_connection">Verbindung zum Host verloren</string>
     <string name="title_details">Details</string>
     <string name="help">Hilfe</string>
     <string name="delete_pc_msg">Bist du sicher, dass du diesen Host löschen möchtest\?</string>
-    <string name="perf_overlay_decoder">Decoder: %1$s</string>
-    <string name="perf_overlay_incomingfps">Bildwiederholrate der Netzwerkübertragung: %1$.2f FPS</string>
-    <string name="perf_overlay_renderingfps">Wiedergabe-Bildwiederholungsrate: %1$.2f FPS</string>
-    <string name="perf_overlay_netdrops">Wegen Netzwerkübertragung ausgelassene Frames: %1$.2f%%</string>
-    <string name="perf_overlay_dectime">Durchschnittliche Dekodierungszeit: %1$.2f ms</string>
     <!-- AppList activity -->
     <string name="applist_connect_msg">Verbinde mit Host…</string>
     <string name="applist_menu_resume">Sitzung wiederherstellen</string>
@@ -99,17 +91,13 @@
     <string name="applist_menu_cancel">Abbrechen</string>
     <string name="applist_menu_details">Details anzeigen</string>
     <string name="applist_menu_scut">Shortcut erstellen</string>
-    <string name="applist_menu_tv_channel">Zu Kanal hinzufügen</string>
     <string name="applist_menu_hide_app">App ausblenden</string>
     <string name="applist_refresh_title">App Liste</string>
     <string name="applist_refresh_msg">Apps aktualisieren…</string>
-    <string name="applist_refresh_error_title">Fehler</string>
-    <string name="applist_refresh_error_msg">Die App-Liste konnte nicht geladen werden</string>
     <string name="applist_quit_app">Beenden</string>
     <string name="applist_quit_success">Erfolgreich beendet</string>
     <string name="applist_quit_fail">Beenden fehlgeschlagen</string>
     <string name="applist_quit_confirmation">Bist du sicher, dass du die laufende App schließen möchtest\? Ungespeicherte Daten gehen verloren.</string>
-    <string name="applist_details_id">App ID:</string>
     <!-- Add computer manually activity -->
     <string name="title_add_pc">Host manuell hinzufügen</string>
     <string name="msg_add_pc">Verbinde zum Host…</string>
@@ -171,11 +159,8 @@
     <string name="summary_checkbox_enable_sops">GFE erlauben, die Spieleinstellungen für ein optimales Streaming zu ändern</string>
     <string name="title_checkbox_host_audio">Audio auf dem Host wiedergeben</string>
     <string name="summary_checkbox_host_audio">Audio auf dem Host und auf diesem Gerät wiedergeben</string>
-    <string name="category_advanced_settings">Erweiterte Einstellungen</string>
-    <string name="title_disable_frame_drop">Nie Frames Überspringen</string>
     <string name="title_checkbox_disable_warnings">Warnhinweise deaktivieren</string>
     <string name="summary_checkbox_disable_warnings">On-Screen Warnmeldungen während des Streaming deaktivieren</string>
-    <string name="summary_disable_frame_drop">Kann das Mikro-Ruckeln auf einigen Geräten reduzieren, allerdings erhöht dies gleichzeitig die Latenz</string>
     <string name="title_video_format">HEVC Einstellungen ändern</string>
     <string name="summary_video_format">Unsicher, was du wählen sollst? Verwende „Automatisch“. HEVC wird für die meisten modernen Geräte empfohlen und bietet meist ein gutes Gleichgewicht aus Bildqualität, Bandbreite und HDR; AV1 kann bei Unterstützung auf beiden Seiten Bandbreite sparen, verursacht auf manchen Geräten aber eine höhere Dekodierlatenz; H.264 ist am kompatibelsten, benötigt jedoch mehr Bandbreite und unterstützt kein HDR.</string>
     <string name="title_enable_hdr">HDR aktivieren</string>
@@ -210,7 +195,6 @@
     <string name="pacing_experimental_low_latency">Ultraniedrige Latenz (experimentell)</string>
     <string name="pacing_balanced">Ausgeglichen (Latenz und flüssige Wiedergabe)</string>
     <string name="pacing_smoothness">Flüssige Wiedergabe zuerst (höhere Latenz)</string>
-    <string name="perf_overlay_streamdetails">Video Stream: %1$s %2$.2f FPS</string>
     <string name="resolution_360p">360p</string>
     <string name="resolution_1080p">1080p</string>
     <string name="resolution_1440p">1440p</string>
@@ -218,7 +202,6 @@
     <string name="audioconf_stereo">Stereo</string>
     <string name="audioconf_51surround">5.1 Surround Sound</string>
     <string name="audioconf_71surround">7.1 Surround Sound</string>
-    <string name="perf_overlay_netlatency">Durchschnittliche Netzwerklatenz: %1$d ms (Abweichung: %2$d ms)</string>
     <string name="resolution_480p">480p</string>
     <string name="resolution_720p">720p</string>
     <string name="summary_troubleshooting">Tipps zur Diagnose und Behebung häufiger Streaming-Probleme anzeigen</string>
@@ -246,7 +229,6 @@
     <string name="category_gamepad_settings">Gamepad Einstellungen</string>
     <string name="pair_pairing_help">Wenn dein Host PC Sunshine verwendet, navigiere zur Sunshine Web UI und gebe dort die PIN ein.</string>
     <string name="title_checkbox_gamepad_touchpad_as_mouse">Die Maus immer mit dem Touchpad steuern</string>
-    <string name="perf_overlay_hostprocessinglatency">Host Verarbeitungslatenz min/max/avg: %1$.1f/%2$.1f/%3$.1f ms</string>
     <string name="analogscroll_right">Rechter Analogstick</string>
     <string name="analogscroll_left">Linker Analogstick</string>
     <string name="title_screen_combination_mode">Displaykombination</string>

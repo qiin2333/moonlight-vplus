@@ -25,7 +25,6 @@
     <string name="mic_test_rms">Mức RMS</string>
     <string name="mic_test_peak">Mức đỉnh</string>
     <string name="mic_test_record">Ghi âm</string>
-    <string name="mic_test_recording">Đang ghi %1$d/15 giây</string>
     <string name="mic_test_stop_recording">Dừng ghi âm</string>
     <string name="mic_test_play">Phát</string>
     <string name="mic_test_playing">Đang phát</string>

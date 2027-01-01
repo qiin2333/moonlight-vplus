@@ -25,7 +25,6 @@
     <string name="mic_test_rms">Poziom RMS</string>
     <string name="mic_test_peak">Poziom szczytowy</string>
     <string name="mic_test_record">Nagraj</string>
-    <string name="mic_test_recording">Nagrywanie %1$d/15 s</string>
     <string name="mic_test_stop_recording">Zatrzymaj nagrywanie</string>
     <string name="mic_test_play">Odtwórz</string>
     <string name="mic_test_playing">Odtwarzanie</string>

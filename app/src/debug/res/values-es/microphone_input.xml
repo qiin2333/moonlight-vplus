@@ -25,7 +25,6 @@
     <string name="mic_test_rms">Nivel RMS</string>
     <string name="mic_test_peak">Nivel máximo</string>
     <string name="mic_test_record">Grabar</string>
-    <string name="mic_test_recording">Grabando %1$d/15 s</string>
     <string name="mic_test_stop_recording">Detener grabación</string>
     <string name="mic_test_play">Reproducir</string>
     <string name="mic_test_playing">Reproduciendo</string>

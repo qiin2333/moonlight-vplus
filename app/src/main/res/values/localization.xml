@@ -42,9 +42,7 @@
     <string name="keyboard_tab_nav_short">N</string>
     <string name="keyboard_tab_num">Num</string>
     <string name="keyboard_tab_num_short">#</string>
-    <string name="keyboard_tab_mini">Mini</string>
     <string name="keyboard_hide">Hide</string>
-    <string name="keyboard_size">Size</string>
     <string name="keyboard_opacity">Opacity</string>
     <string name="keyboard_drag_handle">Drag keyboard</string>
     <string name="keyboard_mini">Mini keyboard</string>
@@ -116,7 +114,6 @@
     <string name="address_manual">Manual address</string>
     <string name="address_ipv6">IPv6 network</string>
     <string name="crown_delete_prefix">"Delete: "</string>
-    <string name="keyboard_full">Full</string>
     <string name="easytier_nat_other">Other type (%1$d)</string>
     <string name="hdr_diagnostic_hdr10_plus">HDR10+ (metadata observed)</string>
     <string name="hdr_diagnostic_dolby">Dolby Vision (negotiated)</string>

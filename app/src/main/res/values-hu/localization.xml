@@ -39,9 +39,7 @@
     <string name="keyboard_tab_main">Fő</string>
     <string name="keyboard_tab_nav">Navig.</string>
     <string name="keyboard_tab_num">Szám</string>
-    <string name="keyboard_tab_mini">Mini</string>
     <string name="keyboard_hide">Elrejtés</string>
-    <string name="keyboard_size">Méret</string>
     <string name="keyboard_opacity">Átlátszatlanság</string>
     <string name="direction_up_label">↑ FEL</string>
     <string name="direction_left_label">← BAL</string>
@@ -106,7 +104,6 @@
     <string name="address_manual">Kézi cím</string>
     <string name="address_ipv6">IPv6-hálózat</string>
     <string name="crown_delete_prefix">"Törlés: "</string>
-    <string name="keyboard_full">Teljes</string>
     <string name="easytier_nat_other">Egyéb típus (%1$d)</string>
     <string name="hdr_diagnostic_hdr10_plus">HDR10+ (metaadatok észlelve)</string>
     <string name="hdr_diagnostic_dolby">Dolby Vision (egyeztetve)</string>

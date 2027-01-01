@@ -12,7 +12,6 @@
     <string name="pcview_menu_header_unknown">Uppdaterar</string>
     <string name="pcview_menu_app_list">Visa alla appar</string>
     <string name="pcview_menu_pair_pc">Para ihop med PC</string>
-    <string name="pcview_menu_unpair_pc">Koppla bort</string>
     <string name="pcview_menu_send_wol">Skicka begäran om Wake-On-LAN</string>
     <string name="pcview_menu_delete_pc">Radera PC</string>
     <string name="pcview_menu_test_network">Testa nätverksanslutning</string>
@@ -32,7 +31,6 @@
     <string name="pair_already_in_progress">Fogning redan i utveckling</string>
     <string name="wol_pc_online">Datorn är online</string>
     <string name="wol_no_mac">Det går inte att väcka datorn eftersom det inte finns någon lagrad MAC-adress</string>
-    <string name="wol_waking_pc">Väcker dator…</string>
     <string name="wol_waking_msg">Det kan ta några sekunder innan datorn vaknar upp. Om den inte gör det, kontrollera att den är korrekt konfigurerad för Wake-On-LAN.</string>
     <string name="wol_fail">Misslyckades med att skicka Wake-On-LAN-paket</string>
     <string name="unpairing">Bortkopplar…</string>
@@ -66,12 +64,6 @@
     <string name="title_details">Detaljer</string>
     <string name="help">Hjälp</string>
     <string name="delete_pc_msg">Är du säker på att du vill ta bort den här datorn\?</string>
-    <string name="perf_overlay_streamdetails">Videoström: %1$s %2$.2f FPS</string>
-    <string name="perf_overlay_decoder">Avkodare: %1$s</string>
-    <string name="perf_overlay_incomingfps">Inkommande bildfrekvens från nätverket: %1$.2f FPS</string>
-    <string name="perf_overlay_renderingfps">Renderingens bildfrekvens: %1$.2f FPS</string>
-    <string name="perf_overlay_netdrops">Ramar som tappats av din nätverksanslutning: %1$.2f%%</string>
-    <string name="perf_overlay_dectime">Genomsnittlig avkodningstid: %1$.2f ms</string>
     <string name="applist_connect_msg">Fogar till dator…</string>
     <string name="applist_menu_resume">Återuppta session</string>
     <string name="applist_menu_quit">Avsluta session</string>
@@ -79,12 +71,9 @@
     <string name="applist_menu_cancel">Avbryt</string>
     <string name="applist_menu_details">Visa detaljer</string>
     <string name="applist_menu_scut">Skapa genväg</string>
-    <string name="applist_menu_tv_channel">Lägg till i kanal</string>
     <string name="applist_menu_hide_app">Dölj appen</string>
     <string name="applist_refresh_title">Applista</string>
     <string name="applist_refresh_msg">Friskar upp appar…</string>
-    <string name="applist_refresh_error_title">Fel</string>
-    <string name="applist_refresh_error_msg">Misslyckades att få app lista</string>
     <string name="applist_quit_app">Avslutar</string>
     <string name="applist_quit_success">Framgångsrikt avslutad</string>
     <string name="applist_quit_confirmation">Är du säker på att du vill avsluta den pågående appen\? Alla osparade datamatrial kommer att gå förlorade.</string>
@@ -93,7 +82,6 @@
     <string name="addpc_fail">Det går inte att foga till den angivna datorn. Kontrollera att de nödvändiga portarna tillåts genom brandväggen.</string>
     <string name="addpc_success">Lyckades lägga till dator</string>
     <string name="addpc_unknown_host">Det går inte att lösa PC-adressen. Kontrollera att du inte har skrivit fel i adressen.</string>
-    <string name="applist_details_id">Applikations identitet:</string>
     <string name="addpc_enter_ip">Du måste ange en IP-adress</string>
     <string name="addpc_wrong_sitelocal">Den adressen ser inte rätt ut. Du måste använda routerns offentliga IP-adress för att streama via Internet.</string>
     <string name="category_basic_settings">Grundinställningar</string>
@@ -140,12 +128,9 @@
     <string name="summary_checkbox_enable_sops">Tillåt GFE att ändra spelinställningar för optimal strömning</string>
     <string name="title_checkbox_host_audio">Spela upp ljud på datorn</string>
     <string name="summary_checkbox_host_audio">Spela upp ljud från datorn och den här enheten</string>
-    <string name="category_advanced_settings">Utvecklade inställningar</string>
     <string name="title_checkbox_reduce_refresh_rate">Tillåt minskning av uppdateringsfrekvensen</string>
     <string name="title_checkbox_disable_warnings">Ta bort varningsmedelanden</string>
     <string name="summary_checkbox_disable_warnings">Ta bort varningsmeddelanden om inmatning på skärmen när du strömmar</string>
-    <string name="title_disable_frame_drop">Tappa aldrig bildramar</string>
-    <string name="summary_disable_frame_drop">Kan minska mikrohack på vissa enheter, men kan öka latensen</string>
     <string name="title_video_format">Ändra codec-inställningar</string>
     <string name="summary_video_format">Osäker på vad du ska välja? Använd Automatiskt. HEVC rekommenderas för de flesta moderna enheter och ger vanligtvis en bra balans mellan bildkvalitet, bandbredd och HDR. AV1 kan spara bandbredd när båda sidor stöder det, men kan ge högre avkodningsfördröjning på vissa enheter. H.264 har bäst kompatibilitet, men kräver mer bandbredd och stöder inte HDR.</string>
     <string name="title_enable_hdr">Sätt på HDR</string>
@@ -194,8 +179,6 @@
     <string name="frame_conversion_error">Värddatorn rapporterade ett allvarligt fel i videokodningen.
 \n
 \nFörsök att inaktivera HDR-läget, ändra streamingupplösningen eller ändra värddatorns skärmupplösning.</string>
-    <string name="ip_hint">IP-adress för värddatorn</string>
-    <string name="perf_overlay_netlatency">Genomsnittlig nätverksfördröjning: %1$d ms (varians: %2$d ms)</string>
     <string name="applist_quit_fail">Misslyckades att avsluta</string>
     <string name="title_native_res_dialog">Varning för ursprunglig upplösning</string>
     <string name="text_native_res_dialog">Inbyggd upplösning och/eller FPS kanske inte stöds av streamingservern. Du kommer förmodligen att behöva konfigurera ett matchande anpassat visningsläge för värddatorn manuellt.
@@ -232,7 +215,6 @@
     <string name="videoformat_av1always">Föredra AV1</string>
     <string name="videoformat_hevcalways">Föredra HEVC</string>
     <string name="videoformat_h264always">Föredra H.264</string>
-    <string name="perf_overlay_hostprocessinglatency">Värdbearbetningsfördröjning min/max/genomsnitt: %1$.1f/%2$.1f/%3$.1f ms</string>
     <string name="title_checkbox_gamepad_touchpad_as_mouse">Styr alltid musen med pekplatta</string>
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">Tvingar indata från spelkontroll pekplattan att styra värdmusen, även när man emulerar en spelkontroll med en pekplatta.</string>
     <string name="summary_checkbox_gamepad_motion_sensors">Aktiverar stöd för värden att begära rörelsesensor data när du emulerar en spelkontroll med rörelsesensorer. Inaktivering kan minska ström och nätverksanvändningen något om rörelsesensorer inte används i spelet.</string>

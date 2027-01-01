@@ -25,7 +25,6 @@
     <string name="mic_test_rms">Niveau RMS</string>
     <string name="mic_test_peak">Niveau de crête</string>
     <string name="mic_test_record">Enregistrer</string>
-    <string name="mic_test_recording">Enregistrement %1$d/15 s</string>
     <string name="mic_test_stop_recording">Arrêter l\'enregistrement</string>
     <string name="mic_test_play">Lire</string>
     <string name="mic_test_playing">Lecture</string>
