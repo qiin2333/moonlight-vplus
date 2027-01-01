@@ -83,7 +83,7 @@
     <string name="summary_developer_unlock_unlocked">Recursos de desenvolvedor desbloqueados neste dispositivo. Agradecemos seu apoio ao Moonlight V+.</string>
     <string name="message_developer_unlock_required">Os recursos de desenvolvedor estão disponíveis para quem apoia o Moonlight V+. Entre com o GitHub para o app verificar se sua conta deu uma estrela ao projeto. A mesma autorização permite abrir pull requests na loja do Crown quando você decidir compartilhar um perfil.</string>
     <string name="message_developer_unlock_done">Os recursos de desenvolvedor estão desbloqueados neste dispositivo. Você pode verificar sua estrela novamente ou abrir a página do projeto.</string>
-    <string name="message_developer_oauth_unconfigured">Esta versão não tem um ID de cliente OAuth do GitHub configurado, por isso o Moonlight V+ ainda não pode desbloquear os recursos de desenvolvedor. Defina githubOAuthClientId em local.properties, passe -PgithubOAuthClientId=... ou defina GITHUB_OAUTH_CLIENT_ID ao compilar.</string>
+    <string name="message_developer_oauth_unconfigured">Esta versão não tem um ID de cliente OAuth do GitHub configurado, por isso o Moonlight V+ ainda não pode desbloquear os recursos de desenvolvedor. Defina githubOAuthClientId em local.properties, passe -PgithubOAuthClientId=… ou defina GITHUB_OAUTH_CLIENT_ID ao compilar.</string>
     <string name="toast_developer_unlocked">Recursos de desenvolvedor desbloqueados. Obrigado pela estrela!</string>
     <string name="toast_developer_verification_started">Iniciando desbloqueio dos recursos de desenvolvedor…</string>
     <string name="toast_developer_verification_running">O desbloqueio dos recursos de desenvolvedor já está em andamento.</string>

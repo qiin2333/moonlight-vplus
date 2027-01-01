@@ -29,7 +29,7 @@
     <string name="addpc_host_annotation">endereço do host</string>
     <string name="addpc_port_annotation">porta</string>
     <string name="addpc_address_note">Deixe a porta em branco para usar a padrão (47989).</string>
-    <string name="addpc_action_connecting">Conectando...</string>
+    <string name="addpc_action_connecting">Conectando…</string>
     <string name="app_last_settings_reuse_description">Reutilizar as últimas configurações ao iniciar</string>
     <string name="app_last_settings_pill_description">Últimas configurações, %1$s, %2$s</string>
     <string name="pcview_toolbar_menu">Ações da tela de PCs</string>

@@ -76,7 +76,7 @@
     <string name="addpc_port_annotation">porta</string>
     <string name="addpc_address_note">Deixe a porta em branco para utilizar a predefinida (47989).</string>
     <string name="addpc_invalid_port">A porta deve estar entre 1 e 65535</string>
-    <string name="addpc_action_connecting">A ligar...</string>
+    <string name="addpc_action_connecting">A ligar…</string>
     <string name="app_last_settings_reuse">Reutilizar</string>
     <string name="app_last_settings_reuse_description">Reutilizar as últimas definições ao iniciar</string>
     <string name="app_last_settings_pill_description">Últimas definições, %1$s, %2$s</string>
