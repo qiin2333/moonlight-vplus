@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_invite_paste">Introducir enlace de invitación de acceso remoto</string>
+    <string name="remote_invite_link">Enlace de invitación</string>
+    <string name="remote_invite_empty">No hay ninguna invitación en el portapapeles.</string>
+    <string name="remote_invite_invalid">Invitación no válida. Copia el enlace completo desde Sunshine.</string>
+    <string name="remote_invite_expired">La invitación ha caducado. Comprueba la hora en ambos dispositivos y solicita otra invitación.</string>
+    <string name="remote_invite_registering">Configurando el acceso remoto…</string>
+    <string name="remote_invite_clock">Comprueba la fecha y la hora en ambos dispositivos y vuelve a escanear la invitación.</string>
+    <string name="remote_invite_identity_changed">La identidad del ordenador anfitrión ha cambiado. Consulta primero con su propietario. Solo cuando confirme el cambio, elimina el ordenador guardado y vuelve a emparejarlo.</string>
+    <string name="remote_invite_opening">Acceso remoto activado. Abriendo la lista de aplicaciones…</string>
+    <string name="remote_invite_saved_retry">Acceso remoto activado. Comprueba la conexión de ambos dispositivos y vuelve a intentarlo sin escanear de nuevo la invitación.</string>
+    <string name="remote_invite_retry">Se ha conservado el emparejamiento. ¿Quieres volver a configurar el acceso remoto con esta invitación?</string>
+    <string name="remote_invite_source">Usar un ordenador de confianza</string>
+    <string name="remote_invite_select">Conectar a un PC remoto</string>
+    <string name="remote_invite_pair_host">¿Emparejar con «%1$s» y configurar el acceso remoto?</string>
+    <string name="remote_invite_connect_host">¿Conectar al PC ya emparejado «%1$s»?</string>
+    <string name="remote_invite_pin">Introduce este PIN en el panel de control de Sunshine del PC y confirma el emparejamiento.\n\n%1$s</string>
+    <string name="remote_invite_approve">Comprueba que el código del panel de control de Sunshine del ordenador anfitrión coincida con %1$s y autoriza este dispositivo.</string>
+    <string name="remote_invite_unsupported">Esta versión o este dispositivo no admite invitaciones de acceso remoto.</string>
+    <string name="remote_invite_failed">Error de emparejamiento remoto. Comprueba la conexión y solicita otra invitación.</string>
+    <string name="remote_invite_enrollment_failed">Emparejamiento completado, pero el acceso remoto no se ha activado. Solicita otra invitación para volver a intentarlo.</string>
+    <string name="lan_direct_connect_title">Conectando</string>
+    <string name="lan_direct_connect_message">Estableciendo la conexión remota…</string>
+    <string name="lan_direct_connect_failed">No se puede conectar con este ordenador ahora mismo</string>
+    <string name="lan_direct_busy">Ya hay una conexión remota en uso. Detén la transmisión o cierra la lista de aplicaciones y vuelve a intentarlo.</string>
+    <string name="lan_direct_retry_probe">Volver a comprobar la conexión remota</string>
+    <string name="lan_direct_forget">Eliminar conexión remota</string>
+    <string name="lan_direct_forget_message">¿Eliminar de este dispositivo las credenciales de acceso remoto a «%1$s»? Se conservarán el emparejamiento en la red local y la autorización en el ordenador anfitrión. Necesitarás otra invitación para volver a conectarte de forma remota.</string>
+    <string name="lan_direct_forgotten">Conexión remota eliminada. Se ha conservado el emparejamiento en la red local.</string>
+    <string name="lan_direct_forget_failed">No se ha podido eliminar la conexión remota. Vuelve a intentarlo.</string>
+    <string name="lan_direct_retry_permission">Comprueba que el ordenador anfitrión no esté en suspensión, que ambos dispositivos estén en línea y que el anfitrión siga permitiendo el acceso remoto desde este dispositivo.</string>
+    <string name="lan_direct_retry_action">Reintentar</string>
+    <string name="lan_direct_retry_open_list">Volver a abrir la lista de aplicaciones</string>
+    <string name="lan_direct_retry_message">Comprueba que ambos dispositivos estén en línea y que el ordenador anfitrión no esté en suspensión. También puedes probar con otra red.</string>
+    <string name="lan_direct_probe_running">Comprobando la conexión remota…</string>
+    <string name="lan_direct_probe_ready">Conexión remota lista</string>
+    <string name="lan_direct_active_route">Conexión remota</string>
+    <string name="lan_direct_status_ready">Acceso remoto activado</string>
+    <string name="easytier_remote_streaming_tip">Escanea la invitación de acceso remoto de Sunshine o pega su enlace. Una vez autorizado el acceso, toca el ordenador anfitrión para conectarte de forma remota.</string>
+    <string name="lan_enrollment_approval_title">Permitir el acceso remoto desde este dispositivo</string>
+    <string name="invite_page_subtitle">Pega el enlace de invitación que te ha enviado el propietario del ordenador anfitrión.</string>
+</resources>

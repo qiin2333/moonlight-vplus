@@ -60,6 +60,16 @@
     <string name="yes">Ναί</string>
     <string name="applist_menu_cancel">Ακύρωση</string>
     <string name="applist_refresh_msg">Ανανέωση εφαρμογών…</string>
+    <string name="title_add_pc_choose">Προσθήκη υπολογιστή</string>
+    <string name="addpc_manual">Εισαγωγή διεύθυνσης IP</string>
+    <string name="addpc_manual_description">Χρησιμοποιήστε τη διεύθυνση IP του κεντρικού υπολογιστή</string>
+    <string name="addpc_qr_scan">Σάρωση κωδικού QR</string>
+    <string name="qr_scan_prompt">Σαρώστε τον κωδικό QR από το περιβάλλον ιστού του Foundation Sunshine</string>
+    <string name="qr_invalid_code">Μη αναγνωρίσιμος κωδικός QR</string>
+    <string name="qr_pairing">Σύζευξη μέσω QR…</string>
+    <string name="qr_pair_success">Η σύζευξη ολοκληρώθηκε!</string>
+    <string name="addpc_back">Πίσω</string>
+    <string name="addpc_action_connect">Σύνδεση</string>
     <string name="addpc_success">Ο υπολογιστής προστέθηκε με επιτυχία</string>
     <string name="addpc_unknown_host">Αδυναμία επίλυσης διεύθυνσης υπολογιστή. Βεβαιωθείτε ότι δεν κάνατε τυπογραφικό λάθος στη διεύθυνση.</string>
     <string name="title_fps_list">Ρυθμός καρέ βίντεο</string>

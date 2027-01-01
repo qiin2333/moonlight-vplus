@@ -36,6 +36,16 @@
     <string name="no_video_received_error">Od hostitele nebylo přijato žádné video.</string>
     <string name="no_frame_received_error">Vaše připojení k síti není dost rychlé. Zkuste snížit datový tok videa nebo použijte rychlejší připojení.</string>
     <string name="applist_menu_hide_app">Skrýt aplikaci</string>
+    <string name="title_add_pc_choose">Přidat počítač</string>
+    <string name="addpc_manual">Zadat IP adresu</string>
+    <string name="addpc_manual_description">Použijte IP adresu hostitelského počítače</string>
+    <string name="addpc_qr_scan">Naskenovat QR kód</string>
+    <string name="qr_scan_prompt">Naskenujte QR kód z webového rozhraní Foundation Sunshine</string>
+    <string name="qr_invalid_code">Nerozpoznaný QR kód</string>
+    <string name="qr_pairing">Párování pomocí QR kódu…</string>
+    <string name="qr_pair_success">Párování proběhlo úspěšně!</string>
+    <string name="addpc_back">Zpět</string>
+    <string name="addpc_action_connect">Připojit</string>
     <string name="title_add_pc">Přidat PC ručně</string>
     <string name="title_audio_config_list">Rozmístění reproduktorů</string>
     <string name="applist_menu_quit">Ukončit</string>

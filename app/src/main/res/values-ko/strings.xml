@@ -67,6 +67,16 @@
     <string name="applist_quit_fail">종료 실패</string>
     <string name="applist_quit_confirmation">실행되고 있는 앱을 종료하길 원하시나요\? 모든 저장되지 않은 데이터가 삭제됩니다.</string>
     <!-- Add computer manually activity -->
+    <string name="title_add_pc_choose">PC 추가</string>
+    <string name="addpc_manual">IP 주소 입력</string>
+    <string name="addpc_manual_description">호스트 PC의 IP 주소를 사용합니다</string>
+    <string name="addpc_qr_scan">QR 코드 스캔</string>
+    <string name="qr_scan_prompt">Foundation Sunshine 웹 화면에 표시된 QR 코드를 스캔하세요</string>
+    <string name="qr_invalid_code">QR 코드를 인식할 수 없습니다</string>
+    <string name="qr_pairing">QR 코드로 페어링 중…</string>
+    <string name="qr_pair_success">페어링이 완료되었습니다</string>
+    <string name="addpc_back">뒤로</string>
+    <string name="addpc_action_connect">연결</string>
     <string name="title_add_pc">수동으로 PC 추가</string>
     <string name="msg_add_pc">PC에 연결 중…</string>
     <string name="addpc_fail">지정된 컴퓨터에 연결하는 데에 실패했습니다. PC의 방화벽과 적절한 포트 설정을 확인하세요.</string>

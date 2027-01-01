@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_invite_paste">Klistra in inbjudningslänken för fjärråtkomst</string>
+    <string name="remote_invite_link">Inbjudningslänk</string>
+    <string name="remote_invite_empty">Urklipp innehåller ingen inbjudan.</string>
+    <string name="remote_invite_invalid">Ogiltig inbjudan. Kopiera hela länken från Sunshine.</string>
+    <string name="remote_invite_expired">Inbjudan har gått ut. Kontrollera tiden på båda enheterna och be om en ny inbjudan.</string>
+    <string name="remote_invite_registering">Ställer in fjärråtkomst…</string>
+    <string name="remote_invite_clock">Kontrollera datum och tid på båda enheterna och skanna igen.</string>
+    <string name="remote_invite_identity_changed">Värdens identitet har ändrats. Be först ägaren bekräfta ändringen. När du vet att det är säkert kan du ta bort den sparade värden och parkoppla igen.</string>
+    <string name="remote_invite_opening">Fjärråtkomsten är klar. Öppnar applistan…</string>
+    <string name="remote_invite_saved_retry">Fjärråtkomst är aktiverad. Kontrollera nätverket på båda enheterna och försök igen. Du behöver inte skanna på nytt.</string>
+    <string name="remote_invite_retry">Parkopplingen har sparats. Vill du försöka aktivera fjärråtkomst igen med den här inbjudan?</string>
+    <string name="remote_invite_source">Använd en värd du litar på</string>
+    <string name="remote_invite_select">Anslut till en fjärrdator</string>
+    <string name="remote_invite_pair_host">Vill du parkoppla med ”%1$s” och aktivera fjärråtkomst?</string>
+    <string name="remote_invite_connect_host">Vill du ansluta till den parkopplade datorn ”%1$s”?</string>
+    <string name="remote_invite_pin">Ange den här PIN-koden i kontrollpanelen för Sunshine på datorn och bekräfta parkopplingen.\n\n%1$s</string>
+    <string name="remote_invite_approve">Kontrollera att koden %1$s stämmer i kontrollpanelen för Sunshine på värden och godkänn den här enheten.</string>
+    <string name="remote_invite_unsupported">Den här versionen eller enheten stöder inte inbjudningar till fjärråtkomst.</string>
+    <string name="remote_invite_failed">Parkoppling på distans misslyckades. Kontrollera anslutningen och be om en ny inbjudan.</string>
+    <string name="remote_invite_enrollment_failed">Parkopplingen lyckades, men fjärråtkomst aktiverades inte. Be om en ny inbjudan och försök igen.</string>
+    <string name="lan_direct_connect_title">Ansluter</string>
+    <string name="lan_direct_connect_message">Upprättar en fjärranslutning…</string>
+    <string name="lan_direct_connect_failed">Det går inte att nå värden just nu</string>
+    <string name="lan_direct_busy">En fjärranslutning används redan. Avsluta strömningen eller stäng applistan och försök igen.</string>
+    <string name="lan_direct_retry_probe">Kontrollera fjärranslutningen igen</string>
+    <string name="lan_direct_forget">Ta bort fjärranslutning</string>
+    <string name="lan_direct_forget_message">Vill du ta bort inloggningsuppgifterna för fjärråtkomst till ”%1$s” från den här enheten? Parkopplingen i det lokala nätverket och behörigheten på värden finns kvar. Du behöver en ny inbjudan för att fjärransluta igen.</string>
+    <string name="lan_direct_forgotten">Fjärranslutningen har tagits bort. Den lokala parkopplingen finns kvar.</string>
+    <string name="lan_direct_forget_failed">Det gick inte att ta bort fjärranslutningen. Försök igen.</string>
+    <string name="lan_direct_retry_permission">Kontrollera att värden är vaken och att båda enheterna är online. Kontrollera även att värden fortfarande tillåter fjärranslutningar från den här enheten.</string>
+    <string name="lan_direct_retry_action">Försök igen</string>
+    <string name="lan_direct_retry_open_list">Försök öppna applistan igen</string>
+    <string name="lan_direct_retry_message">Kontrollera att båda enheterna är online och att värden är vaken. Du kan också prova ett annat nätverk.</string>
+    <string name="lan_direct_probe_running">Kontrollerar fjärranslutningen…</string>
+    <string name="lan_direct_probe_ready">Fjärranslutningen är klar</string>
+    <string name="lan_direct_active_route">Fjärranslutning</string>
+    <string name="lan_direct_status_ready">Fjärråtkomst är aktiverad</string>
+    <string name="easytier_remote_streaming_tip">Skanna inbjudan till fjärråtkomst från Sunshine eller klistra in länken. När åtkomsten har godkänts trycker du på värden för att fjärransluta.</string>
+    <string name="lan_enrollment_approval_title">Tillåt fjärråtkomst för den här enheten</string>
+    <string name="invite_page_subtitle">Klistra in länken som värdens ägare delade.</string>
+</resources>

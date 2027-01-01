@@ -19,7 +19,7 @@
     <string name="pairing">Se împerechează…</string>
     <string name="pair_pc_offline">PC-ul nu este accesibil</string>
     <string name="pair_pc_ingame">PC-ul rulează un joc acum. Trebuie să închizi jocul pentru a-l putea împerechea.</string>
-    <string name="pair_pairing_title">Se împerechează</string>
+    <string name="pair_pairing_title">Asociere</string>
     <string name="pair_pairing_msg">Te rugăm să introduci urmatorul PIN în PC-ul pe care îl împerechezi:</string>
     <string name="pair_incorrect_pin">PIN-ul este greșit</string>
     <string name="pair_fail">Împerecherea a eșuat</string>
@@ -82,6 +82,16 @@
     <string name="applist_quit_fail">Nu s-a putut închide lista</string>
     <string name="applist_quit_confirmation">Sigur dorești să închizi aplicația curentă? Toate datele nesalvate vor fi pierdute.</string>
     <!-- Add computer manually activity -->
+    <string name="title_add_pc_choose">Adaugă un computer</string>
+    <string name="addpc_manual">Introdu adresa IP</string>
+    <string name="addpc_manual_description">Folosește adresa IP a computerului gazdă</string>
+    <string name="addpc_qr_scan">Scanează codul QR</string>
+    <string name="qr_scan_prompt">Scanează codul QR din interfața web Foundation Sunshine</string>
+    <string name="qr_invalid_code">Cod QR nerecunoscut</string>
+    <string name="qr_pairing">Asociere prin cod QR…</string>
+    <string name="qr_pair_success">Asociere reușită!</string>
+    <string name="addpc_back">Înapoi</string>
+    <string name="addpc_action_connect">Conectare</string>
     <string name="title_add_pc">Adaugă PC manual</string>
     <string name="msg_add_pc">Conectare în curs…</string>
     <string name="addpc_fail">Nu s-a putut efectua conectarea la adresa introdusă. Asigurăte ca porturile nu sunt blocate in firewall.</string>

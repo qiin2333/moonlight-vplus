@@ -23,7 +23,7 @@
 \nDetta kan ta några sekunder…</string>
     <string name="pair_pc_ingame">Datorn är för närvarande i ett spel. Du måste stänga spelet innan fogning.</string>
     <string name="pairing">Fogar…</string>
-    <string name="pair_pairing_title">Fogning</string>
+    <string name="pair_pairing_title">Parkoppling</string>
     <string name="pair_pairing_msg">Ange följande PIN-kod på måldatorn:</string>
     <string name="pair_pairing_help">Om värddatorn kör Sunshine går du till Sunshine-webbgränssnittet för att ange PIN-koden.</string>
     <string name="pair_incorrect_pin">Felaktig PIN-kod</string>
@@ -77,6 +77,16 @@
     <string name="applist_quit_app">Avslutar</string>
     <string name="applist_quit_success">Framgångsrikt avslutad</string>
     <string name="applist_quit_confirmation">Är du säker på att du vill avsluta den pågående appen\? Alla osparade datamatrial kommer att gå förlorade.</string>
+    <string name="title_add_pc_choose">Lägg till dator</string>
+    <string name="addpc_manual">Ange IP-adress</string>
+    <string name="addpc_manual_description">Använd värddatorns IP-adress</string>
+    <string name="addpc_qr_scan">Skanna QR-kod</string>
+    <string name="qr_scan_prompt">Skanna QR-koden i webbgränssnittet för Foundation Sunshine</string>
+    <string name="qr_invalid_code">QR-koden känns inte igen</string>
+    <string name="qr_pairing">Parkopplar via QR-kod…</string>
+    <string name="qr_pair_success">Parkopplingen lyckades!</string>
+    <string name="addpc_back">Tillbaka</string>
+    <string name="addpc_action_connect">Anslut</string>
     <string name="title_add_pc">Lägg till en dator manuellt</string>
     <string name="msg_add_pc">Fogar till datorn…</string>
     <string name="addpc_fail">Det går inte att foga till den angivna datorn. Kontrollera att de nödvändiga portarna tillåts genom brandväggen.</string>

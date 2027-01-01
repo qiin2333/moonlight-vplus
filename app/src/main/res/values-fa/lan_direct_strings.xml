@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_invite_paste">پیوند دعوت برای دسترسی از راه دور را وارد کنید</string>
+    <string name="remote_invite_link">پیوند دعوت</string>
+    <string name="remote_invite_empty">متن دعوت در کلیپ‌بورد نیست.</string>
+    <string name="remote_invite_invalid">دعوت‌نامه نامعتبر است. پیوند کامل را از Sunshine کپی کنید.</string>
+    <string name="remote_invite_expired">دعوت‌نامه منقضی شده است. ساعت هر دو دستگاه را بررسی کنید و دعوت‌نامهٔ جدیدی بخواهید.</string>
+    <string name="remote_invite_registering">در حال راه‌اندازی دسترسی از راه دور…</string>
+    <string name="remote_invite_clock">تاریخ و ساعت هر دو دستگاه را بررسی و دوباره اسکن کنید.</string>
+    <string name="remote_invite_identity_changed">هویت میزبان تغییر کرده است. ابتدا تغییر را با مالک میزبان بررسی کنید. پس از اطمینان از امنیت، میزبان ذخیره‌شده را حذف و دوباره جفت‌سازی کنید.</string>
+    <string name="remote_invite_opening">دسترسی از راه دور آماده است. در حال باز کردن فهرست برنامه‌ها…</string>
+    <string name="remote_invite_saved_retry">تنظیمات دسترسی از راه دور ذخیره شد. اتصال شبکهٔ هر دو دستگاه را بررسی و بدون اسکن مجدد دوباره تلاش کنید.</string>
+    <string name="remote_invite_retry">جفت‌سازی حفظ شد. با همین دعوت‌نامه دوباره برای راه‌اندازی دسترسی از راه دور تلاش شود؟</string>
+    <string name="remote_invite_source">از میزبان مورداعتماد استفاده کنید</string>
+    <string name="remote_invite_select">اتصال به رایانهٔ راه دور</string>
+    <string name="remote_invite_pair_host">با «%1$s» جفت شوید و دسترسی از راه دور را راه‌اندازی کنید؟</string>
+    <string name="remote_invite_connect_host">به رایانهٔ «%1$s» که قبلاً جفت شده است متصل شوید؟</string>
+    <string name="remote_invite_pin">PIN زیر را در پنل کنترل Sunshine روی رایانه وارد و جفت‌سازی را تأیید کنید.\n\n%1$s</string>
+    <string name="remote_invite_approve">بررسی کنید که کد در پنل کنترل Sunshine روی میزبان با %1$s مطابقت داشته باشد، سپس به این دستگاه اجازهٔ دسترسی بدهید.</string>
+    <string name="remote_invite_unsupported">این نسخه یا دستگاه از دعوت برای دسترسی از راه دور پشتیبانی نمی‌کند.</string>
+    <string name="remote_invite_failed">جفت‌سازی از راه دور انجام نشد. اتصال را بررسی کنید و دعوت‌نامهٔ جدیدی بخواهید.</string>
+    <string name="remote_invite_enrollment_failed">جفت‌سازی انجام شد، اما دسترسی از راه دور فعال نشد. برای تلاش دوباره دعوت‌نامهٔ جدیدی بخواهید.</string>
+    <string name="lan_direct_connect_title">در حال اتصال</string>
+    <string name="lan_direct_connect_message">در حال برقراری اتصال از راه دور…</string>
+    <string name="lan_direct_connect_failed">در حال حاضر این میزبان در دسترس نیست</string>
+    <string name="lan_direct_busy">یک اتصال از راه دور در حال استفاده است. پخش جاری یا فهرست برنامه‌ها را ببندید و دوباره تلاش کنید.</string>
+    <string name="lan_direct_retry_probe">بررسی دوبارهٔ اتصال از راه دور</string>
+    <string name="lan_direct_forget">حذف اتصال از راه دور</string>
+    <string name="lan_direct_forget_message">اطلاعات احراز هویت دسترسی از راه دور به «%1$s» از این دستگاه حذف شود؟ جفت‌سازی در شبکهٔ محلی و مجوز دسترسی روی میزبان حفظ می‌شوند. برای اتصال دوباره از راه دور به دعوت‌نامهٔ جدید نیاز دارید.</string>
+    <string name="lan_direct_forgotten">اتصال از راه دور حذف شد. جفت‌سازی در شبکهٔ محلی حفظ شد.</string>
+    <string name="lan_direct_forget_failed">حذف اتصال از راه دور انجام نشد. دوباره تلاش کنید.</string>
+    <string name="lan_direct_retry_permission">مطمئن شوید میزبان در حالت خواب نیست و هر دو دستگاه آنلاین هستند. بررسی کنید که میزبان همچنان به این دستگاه اجازهٔ اتصال از راه دور می‌دهد.</string>
+    <string name="lan_direct_retry_action">تلاش دوباره</string>
+    <string name="lan_direct_retry_open_list">تلاش دوباره برای باز کردن فهرست برنامه‌ها</string>
+    <string name="lan_direct_retry_message">مطمئن شوید هر دو دستگاه به شبکه متصل‌اند و میزبان در حالت خواب نیست. می‌توانید شبکهٔ دیگری را هم امتحان کنید.</string>
+    <string name="lan_direct_probe_running">در حال بررسی اتصال از راه دور…</string>
+    <string name="lan_direct_probe_ready">اتصال از راه دور آماده است</string>
+    <string name="lan_direct_active_route">اتصال از راه دور</string>
+    <string name="lan_direct_status_ready">دسترسی از راه دور فعال است</string>
+    <string name="easytier_remote_streaming_tip">دعوت‌نامهٔ دسترسی از راه دور Sunshine را اسکن کنید یا پیوند آن را جای‌گذاری کنید. پس از تأیید، برای اتصال از راه دور روی میزبان بزنید.</string>
+    <string name="lan_enrollment_approval_title">به این دستگاه اجازه دهید از راه دور متصل شود</string>
+    <string name="invite_page_subtitle">پیوند دعوتی را که مالک میزبان فرستاده است جای‌گذاری کنید.</string>
+</resources>

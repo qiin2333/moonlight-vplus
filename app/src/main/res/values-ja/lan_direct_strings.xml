@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_invite_paste">リモート接続の招待リンクを入力</string>
+    <string name="remote_invite_link">招待リンク</string>
+    <string name="remote_invite_empty">クリップボードに招待文がありません。</string>
+    <string name="remote_invite_invalid">招待が無効です。Sunshine からリンク全体をコピーしてください。</string>
+    <string name="remote_invite_expired">招待の有効期限が切れました。両方の端末の時刻を確認し、新しい招待を依頼してください。</string>
+    <string name="remote_invite_registering">リモートアクセスを設定中…</string>
+    <string name="remote_invite_clock">両方の端末の日付と時刻を確認し、もう一度スキャンしてください。</string>
+    <string name="remote_invite_identity_changed">ホストの識別情報が変わりました。まずホストの所有者に確認してください。安全を確認できたら、保存済みのホストを削除して再度ペアリングしてください。</string>
+    <string name="remote_invite_opening">リモートアクセスが有効になりました。アプリ一覧を開いています…</string>
+    <string name="remote_invite_saved_retry">リモートアクセスの設定を保存しました。両方の端末のネットワークを確認して再試行してください。再スキャンは不要です。</string>
+    <string name="remote_invite_retry">ペアリングは保持されています。この招待でリモートアクセスの設定を再試行しますか？</string>
+    <string name="remote_invite_source">信頼できるホストを使用</string>
+    <string name="remote_invite_select">リモート PC に接続</string>
+    <string name="remote_invite_pair_host">「%1$s」とペアリングしてリモートアクセスを設定しますか？</string>
+    <string name="remote_invite_connect_host">ペアリング済みの PC「%1$s」に接続しますか？</string>
+    <string name="remote_invite_pin">PC の Sunshine コントロールパネルに次の PIN を入力し、ペアリングを確定してください。\n\n%1$s</string>
+    <string name="remote_invite_approve">ホストの Sunshine コントロールパネルで認証コードが %1$s と一致することを確認し、この端末を許可してください。</string>
+    <string name="remote_invite_unsupported">このバージョンまたは端末はリモート接続の招待に対応していません。</string>
+    <string name="remote_invite_failed">リモートペアリングに失敗しました。接続を確認し、新しい招待を依頼してください。</string>
+    <string name="remote_invite_enrollment_failed">ペアリングは完了しましたが、リモートアクセスは有効になっていません。新しい招待で再試行してください。</string>
+    <string name="lan_direct_connect_title">接続中</string>
+    <string name="lan_direct_connect_message">リモート接続を確立中…</string>
+    <string name="lan_direct_connect_failed">現在このホストに接続できません</string>
+    <string name="lan_direct_busy">リモート接続は使用中です。現在のストリーミングを終了するか、アプリ一覧を閉じてから再試行してください。</string>
+    <string name="lan_direct_retry_probe">リモート接続を再確認</string>
+    <string name="lan_direct_forget">リモート接続を削除</string>
+    <string name="lan_direct_forget_message">この端末から「%1$s」のリモート接続用の認証情報を削除しますか？LAN でのペアリングとホスト側の許可は保持されます。再びリモート接続するには新しい招待が必要です。</string>
+    <string name="lan_direct_forgotten">リモート接続を削除しました。LAN でのペアリングは保持されています。</string>
+    <string name="lan_direct_forget_failed">リモート接続を削除できませんでした。再試行してください。</string>
+    <string name="lan_direct_retry_permission">ホストが起動中で、両方の端末がオンラインか確認してください。ホストがこの端末からのリモート接続を引き続き許可しているかも確認してください。</string>
+    <string name="lan_direct_retry_action">再試行</string>
+    <string name="lan_direct_retry_open_list">もう一度アプリ一覧を開く</string>
+    <string name="lan_direct_retry_message">両方の端末のネットワーク接続とホストの電源を確認してください。別のネットワークでもお試しください。</string>
+    <string name="lan_direct_probe_running">リモート接続を確認中…</string>
+    <string name="lan_direct_probe_ready">リモート接続の準備完了</string>
+    <string name="lan_direct_active_route">リモート接続</string>
+    <string name="lan_direct_status_ready">リモートアクセスは有効です</string>
+    <string name="easytier_remote_streaming_tip">Sunshine のリモート接続の招待をスキャンするか、招待リンクを貼り付けてください。承認後、ホストをタップするとリモート接続できます。</string>
+    <string name="lan_enrollment_approval_title">この端末のリモートアクセスを許可</string>
+    <string name="invite_page_subtitle">ホストの所有者が共有した招待リンクを貼り付けてください。</string>
+</resources>

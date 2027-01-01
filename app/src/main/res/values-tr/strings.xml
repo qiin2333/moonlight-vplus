@@ -100,6 +100,16 @@
     <string name="applist_quit_fail">Çıkılamadı</string>
     <string name="applist_quit_confirmation">Çalışan uygulamadan çıkmak istediğinizden emin misiniz\? Kaydedilmemiş tüm veriler kaybolacaktır.</string>
     <string name="msg_add_pc">Bilgisayara bağlanıyor…</string>
+    <string name="title_add_pc_choose">Bilgisayar ekle</string>
+    <string name="addpc_manual">IP adresi gir</string>
+    <string name="addpc_manual_description">Ana bilgisayarın IP adresini kullanın</string>
+    <string name="addpc_qr_scan">QR kodunu tara</string>
+    <string name="qr_scan_prompt">Foundation Sunshine web arayüzündeki QR kodunu tarayın</string>
+    <string name="qr_invalid_code">QR kodu tanınmadı</string>
+    <string name="qr_pairing">QR koduyla eşleştiriliyor…</string>
+    <string name="qr_pair_success">Eşleştirme başarılı!</string>
+    <string name="addpc_back">Geri</string>
+    <string name="addpc_action_connect">Bağlan</string>
     <string name="addpc_success">Bilgisayar başarıyla eklendi</string>
     <string name="addpc_fail">Belirtilen bilgisayara bağlanılamıyor. Gerekli bağlantı noktalarına güvenlik duvarı üzerinden izin verildiğinden emin olun.</string>
     <string name="addpc_unknown_host">Bilgisayar adresi çözümlenemiyor. Adreste yazım hatası yapmadığınızdan emin olun.</string>

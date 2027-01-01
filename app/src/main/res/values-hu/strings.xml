@@ -69,6 +69,16 @@
     <string name="summary_resolution_list">Növelje a kép tisztaságának növelése érdekében. Csökkenjen a jobb teljesítmény érdekében az alsó kategóriás eszközökön és a lassabb hálózatokon.</string>
     <string name="title_resolution_list">Videó felbontás</string>
     <string name="category_basic_settings">Alapbeállítások</string>
+    <string name="title_add_pc_choose">Számítógép hozzáadása</string>
+    <string name="addpc_manual">IP-cím megadása</string>
+    <string name="addpc_manual_description">Használja a gazdagép IP-címét</string>
+    <string name="addpc_qr_scan">QR-kód beolvasása</string>
+    <string name="qr_scan_prompt">Olvassa be a QR-kódot a Foundation Sunshine webes felületéről</string>
+    <string name="qr_invalid_code">Ismeretlen QR-kód</string>
+    <string name="qr_pairing">Párosítás QR-kóddal…</string>
+    <string name="qr_pair_success">Sikeres párosítás!</string>
+    <string name="addpc_back">Vissza</string>
+    <string name="addpc_action_connect">Csatlakozás</string>
     <string name="addpc_wrong_sitelocal">Ez a cím nem tűnik megfelelőnek. Az interneten történő streaminghez az PCnyilvános IP-címét kell használnia.</string>
     <string name="addpc_enter_ip">Meg kell adnia egy IP-címet</string>
     <string name="addpc_unknown_host">Nem sikerült feloldani a PC-címet. Győződjön meg arról, hogy nem hibázott a címben.</string>

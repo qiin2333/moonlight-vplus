@@ -86,6 +86,16 @@
     <string name="applist_menu_quit_and_start">Keluar dari Game Saat Ini dan Mulai</string>
     <string name="applist_menu_quit">Keluar dari Sesi</string>
     <string name="applist_quit_confirmation">Anda yakin ingin keluar dari aplikasi yang sedang berjalan\? Semua data yang belum disimpan akan hilang.</string>
+    <string name="title_add_pc_choose">Tambahkan komputer</string>
+    <string name="addpc_manual">Masukkan alamat IP</string>
+    <string name="addpc_manual_description">Gunakan alamat IP komputer host</string>
+    <string name="addpc_qr_scan">Pindai kode QR</string>
+    <string name="qr_scan_prompt">Pindai kode QR dari antarmuka web Foundation Sunshine</string>
+    <string name="qr_invalid_code">Kode QR tidak dikenali</string>
+    <string name="qr_pairing">Memasangkan melalui kode QR…</string>
+    <string name="qr_pair_success">Pemasangan berhasil!</string>
+    <string name="addpc_back">Kembali</string>
+    <string name="addpc_action_connect">Hubungkan</string>
     <string name="addpc_wrong_sitelocal">Alamat itu sepertinya salah. Anda harus menggunakan alamat IP publik perute untuk streaming melalui Internet.</string>
     <string name="category_basic_settings">Pengaturan dasar</string>
     <string name="title_fps_list">Kecepatan bingkai video</string>

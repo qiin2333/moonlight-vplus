@@ -1,5 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="title_add_pc_choose">زیادکردنی کۆمپیوتەر</string>
+    <string name="addpc_manual">ناونیشانی IP بنووسە</string>
+    <string name="addpc_manual_description">ناونیشانی IPی کۆمپیوتەری میواندار بەکاربهێنە</string>
+    <string name="addpc_qr_scan">کۆدی QR سکان بکە</string>
+    <string name="qr_scan_prompt">کۆدی QR لە ڕووکاری وێبی Foundation Sunshine سکان بکە</string>
+    <string name="qr_invalid_code">کۆدی QR نەناسراوە</string>
+    <string name="qr_pairing">جووتکردن بە کۆدی QR…</string>
+    <string name="qr_pair_success">بە سەرکەوتوویی جووت کرا!</string>
+    <string name="addpc_back">گەڕانەوە</string>
+    <string name="addpc_action_connect">پەیوەندی ببەستە</string>
+    <string name="pair_pairing_title">جووتکردن</string>
+    <string name="pair_incorrect_pin">PIN هەڵەیە</string>
+    <string name="error_manager_not_running">خزمەتگوزاریی ComputerManager کار ناکات. تکایە چەند چرکەیەک چاوەڕێ بکە یان بەرنامەکە دووبارە بکەرەوە.</string>
     <string name="title_config_sync_backup_password">وشەی نهێنیی کۆدکردنی پاڵپشت</string>
     <string name="category_help">یارمەتی</string>
     <string name="title_document_handbook">بەڵگەنامەکان</string>

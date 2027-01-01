@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_invite_paste">Illeszd be a távoli hozzáféréshez kapott meghívólinket</string>
+    <string name="remote_invite_link">Meghívólink</string>
+    <string name="remote_invite_empty">Nincs meghívó a vágólapon.</string>
+    <string name="remote_invite_invalid">Érvénytelen meghívó. Másold ki a teljes linket a Sunshine felületéről.</string>
+    <string name="remote_invite_expired">A meghívó lejárt. Ellenőrizd az időt mindkét eszközön, majd kérj új meghívót.</string>
+    <string name="remote_invite_registering">Távoli hozzáférés beállítása…</string>
+    <string name="remote_invite_clock">Ellenőrizd a dátumot és az időt mindkét eszközön, majd olvasd be újra a kódot.</string>
+    <string name="remote_invite_identity_changed">Megváltozott a gazdagép azonosítója. Először egyeztess a tulajdonossal. Csak akkor távolítsd el a mentett gazdagépet és párosítsd újra, ha meggyőződtél róla, hogy ez biztonságos.</string>
+    <string name="remote_invite_opening">A távoli hozzáférés beállítva. Alkalmazáslista megnyitása…</string>
+    <string name="remote_invite_saved_retry">A távoli hozzáférés aktív. Ellenőrizd a hálózatot mindkét eszközön, majd próbáld újra. Nem kell újra beolvasnod a kódot.</string>
+    <string name="remote_invite_retry">A párosítás megmaradt. Megpróbálod újra beállítani a távoli hozzáférést ezzel a meghívóval?</string>
+    <string name="remote_invite_source">Megbízható gazdagépet használj</string>
+    <string name="remote_invite_select">Csatlakozás távoli számítógéphez</string>
+    <string name="remote_invite_pair_host">Párosítod a(z) „%1$s” gépet, és beállítod a távoli hozzáférést?</string>
+    <string name="remote_invite_connect_host">Csatlakozol a már párosított „%1$s” géphez?</string>
+    <string name="remote_invite_pin">Írd be ezt a PIN-kódot a számítógépen a Sunshine vezérlőpultján, majd erősítsd meg a párosítást.\n\n%1$s</string>
+    <string name="remote_invite_approve">Ellenőrizd, hogy a gazdagépen a Sunshine vezérlőpultján látható kód egyezik-e ezzel: %1$s. Ha igen, engedélyezd ezt az eszközt.</string>
+    <string name="remote_invite_unsupported">Ez a verzió vagy eszköz nem támogatja a távoli hozzáférési meghívókat.</string>
+    <string name="remote_invite_failed">A távoli párosítás sikertelen. Ellenőrizd a kapcsolatot, majd kérj új meghívót.</string>
+    <string name="remote_invite_enrollment_failed">A párosítás sikerült, de a távoli hozzáférés nem aktiválódott. Kérj új meghívót, majd próbáld újra.</string>
+    <string name="lan_direct_connect_title">Csatlakozás</string>
+    <string name="lan_direct_connect_message">Távoli kapcsolat létrehozása…</string>
+    <string name="lan_direct_connect_failed">A gazdagép jelenleg nem érhető el</string>
+    <string name="lan_direct_busy">Már használatban van egy távoli kapcsolat. Állítsd le a közvetítést vagy zárd be az alkalmazáslistát, majd próbáld újra.</string>
+    <string name="lan_direct_retry_probe">Távoli kapcsolat újbóli ellenőrzése</string>
+    <string name="lan_direct_forget">Távoli kapcsolat eltávolítása</string>
+    <string name="lan_direct_forget_message">Törlöd erről az eszközről a(z) „%1$s” gép távoli eléréséhez mentett hitelesítő adatokat? A helyi hálózati párosítás és a gazdagépen megadott engedély megmarad. Az újabb távoli csatlakozáshoz új meghívó kell.</string>
+    <string name="lan_direct_forgotten">Távoli kapcsolat eltávolítva. A helyi hálózati párosítás megmaradt.</string>
+    <string name="lan_direct_forget_failed">Nem sikerült eltávolítani a távoli kapcsolatot. Próbáld újra.</string>
+    <string name="lan_direct_retry_permission">Ellenőrizd, hogy a gazdagép ébren van-e, és mindkét eszköz online van-e. Nézd meg azt is, hogy a gazdagép továbbra is engedélyezi-e a távoli csatlakozást erről az eszközről.</string>
+    <string name="lan_direct_retry_action">Újra</string>
+    <string name="lan_direct_retry_open_list">Alkalmazáslista újbóli megnyitása</string>
+    <string name="lan_direct_retry_message">Ellenőrizd, hogy mindkét eszköz online van-e, és a gazdagép ébren van-e. Másik hálózattal is próbálkozhatsz.</string>
+    <string name="lan_direct_probe_running">Távoli kapcsolat ellenőrzése…</string>
+    <string name="lan_direct_probe_ready">A távoli kapcsolat készen áll</string>
+    <string name="lan_direct_active_route">Távoli kapcsolat</string>
+    <string name="lan_direct_status_ready">A távoli hozzáférés aktív</string>
+    <string name="easytier_remote_streaming_tip">Olvasd be a Sunshine távoli hozzáférési meghívóját, vagy illeszd be a linkjét. Jóváhagyás után koppints a gazdagépre a távoli csatlakozáshoz.</string>
+    <string name="lan_enrollment_approval_title">Távoli hozzáférés engedélyezése ennek az eszköznek</string>
+    <string name="invite_page_subtitle">Illeszd be a gazdagép tulajdonosától kapott linket.</string>
+</resources>
