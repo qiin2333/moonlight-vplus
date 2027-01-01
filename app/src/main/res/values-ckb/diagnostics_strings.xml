@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="perf_client_resolution">\"وردیی کڕیار: \"</string>
-    <string name="perf_host_resolution">\"وردیی خانەخوێ: \"</string>
-    <string name="perf_scale_factor">\"هۆکاری پێوانەکردن: \"</string>
-    <string name="perf_target_fps">\"FPSی ئامانج: \"</string>
-    <string name="perf_current_fps">\"FPSی ئێستا: \"</string>
-    <string name="perf_device_refresh">\"ڕێژەی نوێبوونەوەی ئامێر: \"</string>
-    <string name="perf_actual_refresh">\"ڕێژەی ڕاستەقینەی نوێبوونەوەی شاشە: \"</string>
-    <string name="perf_codec_label">\"کۆدێک: \"</string>
-    <string name="perf_type_label">\"جۆر: \"</string>
-    <string name="perf_dynamic_range">\"مەودای دینامیکی: \"</string>
+    <string name="perf_client_resolution">"وردیی کڕیار: "</string>
+    <string name="perf_host_resolution">"وردیی خانەخوێ: "</string>
+    <string name="perf_scale_factor">"هۆکاری پێوانەکردن: "</string>
+    <string name="perf_target_fps">"FPSی ئامانج: "</string>
+    <string name="perf_current_fps">"FPSی ئێستا: "</string>
+    <string name="perf_device_refresh">"ڕێژەی نوێبوونەوەی ئامێر: "</string>
+    <string name="perf_actual_refresh">"ڕێژەی ڕاستەقینەی نوێبوونەوەی شاشە: "</string>
+    <string name="perf_codec_label">"کۆدێک: "</string>
+    <string name="perf_type_label">"جۆر: "</string>
+    <string name="perf_dynamic_range">"مەودای دینامیکی: "</string>
     <string name="perf_resolution_title">📱 زانیاریی وردیی وێنە</string>
     <string name="hdr_diagnostic_hdr10_plus">HDR10+ (مێتاداتا بینرا)</string>
     <string name="hdr_diagnostic_dolby">Dolby Vision (ڕێککەوتن لەسەر کرا)</string>
@@ -166,15 +166,6 @@
     <string name="layout_dlg_iperf3_test_hint_2c7ff">بۆ نموونە 100M، 1G</string>
     <string name="layout_dlg_iperf3_test_text_f2f61">پارامەتەری زیادەی iPerf3 (ئارەزوومەندانە)</string>
     <string name="layout_dlg_iperf3_test_hint_9a865">بۆ نموونە -f M</string>
-    <string name="perf_decoder">دیکۆدەر</string>
-    <string name="perf_hdr_format">فۆرماتی HDR</string>
-    <string name="perf_resolution">وردی</string>
-    <string name="perf_frame_loss">لەدەستچوونی فرەیم</string>
-    <string name="perf_network_rtt">RTTی تۆڕ</string>
-    <string name="perf_host_latency">دواکەوتنی خانەخوێ</string>
-    <string name="perf_decode_time">کاتی دیکۆدکردن</string>
-    <string name="perf_bandwidth">پانی باند</string>
-    <string name="perf_render_latency">دواکەوتنی ڕێندەر</string>
     <string name="iperf_invalid_server">ناونیشانی ڕاژەکار نادروستە</string>
     <string name="iperf_invalid_port">پۆرت نادروستە (1–65535)</string>
     <string name="iperf_binary_missing">پەڕگەی جێبەجێکاری iPerf3 لە بوخچەی کتێبخانە ڕەسەنەکان نەدۆزرایەوە. دڵنیا بە libiperf3.so لە پاکەتەکەدایە.</string>

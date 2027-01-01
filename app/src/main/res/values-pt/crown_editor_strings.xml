@@ -91,7 +91,7 @@
     <string name="crown_preview">Pré-visualização</string>
     <string name="crown_drag_hold">Mantenha premido para mover os controlos</string>
     <string name="crown_drag_direct">Arraste os controlos diretamente</string>
-    <string name="crown_delete_prefix">\"Eliminar: \"</string>
+    <string name="crown_delete_prefix">"Eliminar: "</string>
     <string name="crown_performance_default">Banda: ##Bandwidth## Host/Rede/Descodificação: ##Host Latency## / ##Net Latency## / ##Decode Time## FPS: ##FPS## Perda: ##Drop Rate## Renderização: ##Render Latency## Hora: HH:MM:SS</string>
     <string name="crown_combo_default">Combinação</string>
     <string name="osc_settings_style">Estilo do botão de definições</string>

@@ -146,15 +146,6 @@
     <string name="layout_dlg_iperf3_test_hint_2c7ff">π.χ. 100M, 1G</string>
     <string name="layout_dlg_iperf3_test_text_f2f61">Πρόσθετες παράμετροι iPerf3 (προαιρετικές)</string>
     <string name="layout_dlg_iperf3_test_hint_9a865">π.χ. -f M</string>
-    <string name="perf_decoder">Αποκωδικοποιητής</string>
-    <string name="perf_hdr_format">Μορφή HDR</string>
-    <string name="perf_resolution">Ανάλυση</string>
-    <string name="perf_frame_loss">Απώλεια καρέ</string>
-    <string name="perf_network_rtt">RTT δικτύου</string>
-    <string name="perf_host_latency">Καθυστέρηση κεντρικού υπολογιστή</string>
-    <string name="perf_decode_time">Χρόνος αποκωδικοποίησης</string>
-    <string name="perf_bandwidth">Εύρος ζώνης</string>
-    <string name="perf_render_latency">Καθυστέρηση απόδοσης</string>
     <string name="iperf_invalid_server">Μη έγκυρη διεύθυνση διακομιστή</string>
     <string name="iperf_invalid_port">Μη έγκυρη θύρα (1–65535)</string>
     <string name="iperf_binary_missing">Το εκτελέσιμο iPerf3 δεν βρέθηκε στον κατάλογο εγγενών βιβλιοθηκών. Βεβαιωθείτε ότι περιλαμβάνεται το libiperf3.so.</string>

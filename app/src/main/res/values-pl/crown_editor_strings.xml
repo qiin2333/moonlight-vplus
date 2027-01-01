@@ -91,7 +91,7 @@
     <string name="crown_preview">Podgląd</string>
     <string name="crown_drag_hold">Przytrzymaj, aby przesuwać elementy sterujące</string>
     <string name="crown_drag_direct">Przeciągaj elementy bez przytrzymywania</string>
-    <string name="crown_delete_prefix">\"Usuń: \"</string>
+    <string name="crown_delete_prefix">"Usuń: "</string>
     <string name="crown_performance_default">Przepustowość: ##Bandwidth## Host/sieć/dekodowanie: ##Host Latency## / ##Net Latency## / ##Decode Time## FPS: ##FPS## Straty: ##Drop Rate## Renderowanie: ##Render Latency## Czas: HH:MM:SS</string>
     <string name="crown_combo_default">Kombinacja</string>
     <string name="osc_settings_style">Styl przycisku ustawień</string>

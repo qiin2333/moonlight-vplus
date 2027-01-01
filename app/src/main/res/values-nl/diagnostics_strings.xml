@@ -146,15 +146,6 @@
     <string name="layout_dlg_iperf3_test_hint_2c7ff">Bijv. 100M, 1G</string>
     <string name="layout_dlg_iperf3_test_text_f2f61">Extra iPerf3-parameters (optioneel)</string>
     <string name="layout_dlg_iperf3_test_hint_9a865">Bijv. -f M</string>
-    <string name="perf_decoder">Decoder</string>
-    <string name="perf_hdr_format">HDR-indeling</string>
-    <string name="perf_resolution">Resolutie</string>
-    <string name="perf_frame_loss">Frameverlies</string>
-    <string name="perf_network_rtt">Netwerk-RTT</string>
-    <string name="perf_host_latency">Hostvertraging</string>
-    <string name="perf_decode_time">Decodeertijd</string>
-    <string name="perf_bandwidth">Bandbreedte</string>
-    <string name="perf_render_latency">Rendervertraging</string>
     <string name="iperf_invalid_server">Ongeldig serveradres</string>
     <string name="iperf_invalid_port">Ongeldige poort (1–65535)</string>
     <string name="iperf_binary_missing">Het uitvoerbare iPerf3-bestand ontbreekt in de map met native bibliotheken. Controleer of libiperf3.so is meegeleverd.</string>

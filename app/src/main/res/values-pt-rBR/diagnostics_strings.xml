@@ -34,8 +34,6 @@
     <string name="layout_capability_diagnostic_text_a5e80">Detecção de recursos</string>
     <string name="layout_capability_diagnostic_text_41b60">HDR · Decodificador · Tela</string>
     <string name="layout_dlg_iperf3_test_text_f26ef">Recebimento</string>
-    <string name="perf_decoder">Decodificador</string>
-    <string name="perf_decode_time">Tempo de decodificação</string>
     <string name="iperf_udp_bandwidth_default">Aviso: testes UDP exigem uma largura de banda. Usando o padrão de 1M.</string>
     <string name="iperf_direction_download">recebimento</string>
     <string name="iperf_summary_parse_failed">Não foi possível interpretar o resultado final. Consulte o registro detalhado acima.</string>

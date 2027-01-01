@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="perf_client_resolution">\"Resolução do cliente: \"</string>
-    <string name="perf_host_resolution">\"Resolução do host: \"</string>
-    <string name="perf_scale_factor">\"Fator de escala: \"</string>
-    <string name="perf_target_fps">\"FPS alvo: \"</string>
-    <string name="perf_current_fps">\"FPS atual: \"</string>
-    <string name="perf_device_refresh">\"Taxa de atualização do dispositivo: \"</string>
-    <string name="perf_actual_refresh">\"Taxa de atualização real do ecrã: \"</string>
-    <string name="perf_codec_label">\"Codec: \"</string>
-    <string name="perf_type_label">\"Tipo: \"</string>
-    <string name="perf_dynamic_range">\"Faixa dinâmica: \"</string>
+    <string name="perf_client_resolution">"Resolução do cliente: "</string>
+    <string name="perf_host_resolution">"Resolução do host: "</string>
+    <string name="perf_scale_factor">"Fator de escala: "</string>
+    <string name="perf_target_fps">"FPS alvo: "</string>
+    <string name="perf_current_fps">"FPS atual: "</string>
+    <string name="perf_device_refresh">"Taxa de atualização do dispositivo: "</string>
+    <string name="perf_actual_refresh">"Taxa de atualização real do ecrã: "</string>
+    <string name="perf_codec_label">"Codec: "</string>
+    <string name="perf_type_label">"Tipo: "</string>
+    <string name="perf_dynamic_range">"Faixa dinâmica: "</string>
     <string name="perf_resolution_title">📱 Informações de resolução</string>
     <string name="hdr_diagnostic_hdr10_plus">HDR10+ (metadados detetados)</string>
     <string name="hdr_diagnostic_dolby">Dolby Vision (negociado)</string>
@@ -129,15 +129,6 @@
     <string name="layout_dlg_iperf3_test_hint_2c7ff">Ex.: 100M, 1G</string>
     <string name="layout_dlg_iperf3_test_text_f2f61">Parâmetros adicionais do iPerf3 (opcional)</string>
     <string name="layout_dlg_iperf3_test_hint_9a865">Ex.: -f M</string>
-    <string name="perf_decoder">Descodificador</string>
-    <string name="perf_hdr_format">Formato HDR</string>
-    <string name="perf_resolution">Resolução</string>
-    <string name="perf_frame_loss">Perda de quadros</string>
-    <string name="perf_network_rtt">RTT da rede</string>
-    <string name="perf_host_latency">Latência do host</string>
-    <string name="perf_decode_time">Tempo de descodificação</string>
-    <string name="perf_bandwidth">Banda</string>
-    <string name="perf_render_latency">Latência de renderização</string>
     <string name="iperf_invalid_server">Endereço de servidor inválido</string>
     <string name="iperf_invalid_port">Porta inválida (1–65535)</string>
     <string name="iperf_binary_missing">O binário do iPerf3 não foi encontrado na pasta de bibliotecas nativas. Verifique se libiperf3.so está incluído.</string>

@@ -443,8 +443,8 @@
     <string name="title_seekbar_scale">Escala de Resolución del Host</string>
     <string name="title_show_guide_button">Mostrar Botón de Guía</string>
     <string name="title_use_external_display">Usar Pantalla Externa</string>
-    <string name="toast_back_key_menu_switch_1">La configuración de función crown ha sido salida</string>
-    <string name="toast_back_key_menu_switch_2">Entrado en la configuración de función crown</string>
+    <string name="toast_back_key_menu_switch_1">Has salido de la configuración de Crown</string>
+    <string name="toast_back_key_menu_switch_2">Has entrado en la configuración de Crown</string>
     <string name="toast_custom_key_saved">El botón personalizado \'%s\' ha sido guardado</string>
     <string name="toast_elements_hidden">Botón virtual oculto</string>
     <string name="toast_elements_visible">Botón virtual mostrado</string>

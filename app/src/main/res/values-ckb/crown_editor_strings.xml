@@ -91,7 +91,7 @@
     <string name="crown_preview">پێشبینین</string>
     <string name="crown_drag_hold">بۆ گواستنەوەی کۆنترۆڵەکان دەستت لەسەر ڕابگرە</string>
     <string name="crown_drag_direct">کۆنترۆڵەکان ڕاستەوخۆ ڕابکێشە</string>
-    <string name="crown_delete_prefix">\"سڕینەوە: \"</string>
+    <string name="crown_delete_prefix">"سڕینەوە: "</string>
     <string name="crown_performance_default">پانی باند: ##Bandwidth## خانەخوێ/تۆڕ/دیکۆدکردن: ##Host Latency## / ##Net Latency## / ##Decode Time## FPS: ##FPS## ونبوون: ##Drop Rate## ڕێندەر: ##Render Latency## کات: HH:MM:SS</string>
     <string name="crown_combo_default">تێکەڵە</string>
     <string name="osc_settings_style">شێوازی دوگمەی ڕێکخستن</string>

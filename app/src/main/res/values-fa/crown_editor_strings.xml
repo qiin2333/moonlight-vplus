@@ -91,7 +91,7 @@
     <string name="crown_preview">پیش‌نمایش</string>
     <string name="crown_drag_hold">برای جابه‌جایی کنترل‌ها نگه دارید</string>
     <string name="crown_drag_direct">کنترل‌ها را مستقیم بکشید</string>
-    <string name="crown_delete_prefix">\"حذف: \"</string>
+    <string name="crown_delete_prefix">"حذف: "</string>
     <string name="crown_performance_default">پهنای باند: ##Bandwidth## میزبان/شبکه/رمزگشایی: ##Host Latency## / ##Net Latency## / ##Decode Time## نرخ فریم: ##FPS## افت: ##Drop Rate## رندر: ##Render Latency## زمان: HH:MM:SS</string>
     <string name="crown_combo_default">ترکیب</string>
     <string name="osc_settings_style">سبک دکمهٔ تنظیمات</string>

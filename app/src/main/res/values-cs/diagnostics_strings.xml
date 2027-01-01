@@ -146,15 +146,6 @@
     <string name="layout_dlg_iperf3_test_hint_2c7ff">např. 100M, 1G</string>
     <string name="layout_dlg_iperf3_test_text_f2f61">Další parametry iPerf3 (nepovinné)</string>
     <string name="layout_dlg_iperf3_test_hint_9a865">např. -f M</string>
-    <string name="perf_decoder">Dekodér</string>
-    <string name="perf_hdr_format">Formát HDR</string>
-    <string name="perf_resolution">Rozlišení</string>
-    <string name="perf_frame_loss">Ztráty snímků</string>
-    <string name="perf_network_rtt">RTT sítě</string>
-    <string name="perf_host_latency">Latence hostitele</string>
-    <string name="perf_decode_time">Doba dekódování</string>
-    <string name="perf_bandwidth">Šířka pásma</string>
-    <string name="perf_render_latency">Latence vykreslení</string>
     <string name="iperf_invalid_server">Neplatná adresa serveru</string>
     <string name="iperf_invalid_port">Neplatný port (1–65535)</string>
     <string name="iperf_binary_missing">V adresáři nativních knihoven nebyl nalezen spustitelný soubor iPerf3. Ověřte, že balíček obsahuje libiperf3.so.</string>

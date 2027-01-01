@@ -146,15 +146,6 @@
     <string name="layout_dlg_iperf3_test_hint_2c7ff">Ví dụ: 100M, 1G</string>
     <string name="layout_dlg_iperf3_test_text_f2f61">Tham số iPerf3 bổ sung (tùy chọn)</string>
     <string name="layout_dlg_iperf3_test_hint_9a865">Ví dụ: -f M</string>
-    <string name="perf_decoder">Bộ giải mã</string>
-    <string name="perf_hdr_format">Định dạng HDR</string>
-    <string name="perf_resolution">Độ phân giải</string>
-    <string name="perf_frame_loss">Mất khung hình</string>
-    <string name="perf_network_rtt">RTT mạng</string>
-    <string name="perf_host_latency">Độ trễ máy chủ</string>
-    <string name="perf_decode_time">Thời gian giải mã</string>
-    <string name="perf_bandwidth">Băng thông</string>
-    <string name="perf_render_latency">Độ trễ kết xuất</string>
     <string name="iperf_invalid_server">Địa chỉ máy chủ không hợp lệ</string>
     <string name="iperf_invalid_port">Cổng không hợp lệ (1–65535)</string>
     <string name="iperf_binary_missing">Không tìm thấy tệp thực thi iPerf3 trong thư mục thư viện gốc. Đảm bảo đã đóng gói kèm libiperf3.so.</string>

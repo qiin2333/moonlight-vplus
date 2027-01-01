@@ -146,15 +146,6 @@
     <string name="layout_dlg_iperf3_test_hint_2c7ff">Ex. 100M, 1G</string>
     <string name="layout_dlg_iperf3_test_text_f2f61">Paramètres iPerf3 supplémentaires (facultatifs)</string>
     <string name="layout_dlg_iperf3_test_hint_9a865">Ex. -f M</string>
-    <string name="perf_decoder">Décodeur</string>
-    <string name="perf_hdr_format">Format HDR</string>
-    <string name="perf_resolution">Résolution</string>
-    <string name="perf_frame_loss">Perte d’images</string>
-    <string name="perf_network_rtt">Temps aller-retour réseau</string>
-    <string name="perf_host_latency">Latence de l’hôte</string>
-    <string name="perf_decode_time">Temps de décodage</string>
-    <string name="perf_bandwidth">Bande passante</string>
-    <string name="perf_render_latency">Latence de rendu</string>
     <string name="iperf_invalid_server">Adresse du serveur non valide</string>
     <string name="iperf_invalid_port">Port non valide (1 à 65535)</string>
     <string name="iperf_binary_missing">Binaire iPerf3 introuvable dans le répertoire des bibliothèques natives. Vérifiez que libiperf3.so est inclus.</string>

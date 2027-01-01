@@ -146,15 +146,6 @@
     <string name="layout_dlg_iperf3_test_hint_2c7ff">Напр. 100M, 1G</string>
     <string name="layout_dlg_iperf3_test_text_f2f61">Додаткові параметри iPerf3 (необов’язково)</string>
     <string name="layout_dlg_iperf3_test_hint_9a865">Напр. -f M</string>
-    <string name="perf_decoder">Декодер</string>
-    <string name="perf_hdr_format">Формат HDR</string>
-    <string name="perf_resolution">Роздільність</string>
-    <string name="perf_frame_loss">Втрати кадрів</string>
-    <string name="perf_network_rtt">RTT мережі</string>
-    <string name="perf_host_latency">Затримка хоста</string>
-    <string name="perf_decode_time">Час декодування</string>
-    <string name="perf_bandwidth">Пропускна здатність</string>
-    <string name="perf_render_latency">Затримка рендерингу</string>
     <string name="iperf_invalid_server">Недійсна адреса сервера</string>
     <string name="iperf_invalid_port">Недійсний порт (1–65535)</string>
     <string name="iperf_binary_missing">Виконуваний файл iPerf3 не знайдено в каталозі нативних бібліотек. Перевірте, чи включено libiperf3.so до збірки.</string>

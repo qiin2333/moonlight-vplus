@@ -148,15 +148,6 @@
     <string name="layout_dlg_iperf3_test_hint_2c7ff">例：100M、1G</string>
     <string name="layout_dlg_iperf3_test_text_f2f61">iPerf3の追加パラメーター（任意）</string>
     <string name="layout_dlg_iperf3_test_hint_9a865">例：-f M</string>
-    <string name="perf_decoder">デコーダー</string>
-    <string name="perf_hdr_format">HDR形式</string>
-    <string name="perf_resolution">解像度</string>
-    <string name="perf_frame_loss">フレームロス</string>
-    <string name="perf_network_rtt">ネットワークRTT</string>
-    <string name="perf_host_latency">ホスト遅延</string>
-    <string name="perf_decode_time">デコード時間</string>
-    <string name="perf_bandwidth">帯域幅</string>
-    <string name="perf_render_latency">描画遅延</string>
     <string name="iperf_invalid_server">サーバーアドレスが無効です</string>
     <string name="iperf_invalid_port">無効なポート番号です（1～65535）</string>
     <string name="iperf_binary_missing">ネイティブライブラリのディレクトリにiPerf3のバイナリが見つかりません。libiperf3.soが同梱されているか確認してください。</string>

@@ -146,15 +146,6 @@
     <string name="layout_dlg_iperf3_test_hint_2c7ff">t.ex. 100M, 1G</string>
     <string name="layout_dlg_iperf3_test_text_f2f61">Ytterligare iPerf3-parametrar (valfritt)</string>
     <string name="layout_dlg_iperf3_test_hint_9a865">t.ex. -f M</string>
-    <string name="perf_decoder">Avkodare</string>
-    <string name="perf_hdr_format">HDR-format</string>
-    <string name="perf_resolution">Upplösning</string>
-    <string name="perf_frame_loss">Bildruteförlust</string>
-    <string name="perf_network_rtt">Nätverkets RTT</string>
-    <string name="perf_host_latency">Värddatorns fördröjning</string>
-    <string name="perf_decode_time">Avkodningstid</string>
-    <string name="perf_bandwidth">Bandbredd</string>
-    <string name="perf_render_latency">Renderingsfördröjning</string>
     <string name="iperf_invalid_server">Ogiltig serveradress</string>
     <string name="iperf_invalid_port">Ogiltig port (1–65535)</string>
     <string name="iperf_binary_missing">iPerf3-programmet hittades inte i mappen för inbyggda bibliotek. Kontrollera att libiperf3.so ingår.</string>

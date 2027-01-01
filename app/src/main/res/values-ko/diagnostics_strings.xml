@@ -146,15 +146,6 @@
     <string name="layout_dlg_iperf3_test_hint_2c7ff">예: 100M, 1G</string>
     <string name="layout_dlg_iperf3_test_text_f2f61">추가 iPerf3 매개변수(선택 사항)</string>
     <string name="layout_dlg_iperf3_test_hint_9a865">예: -f M</string>
-    <string name="perf_decoder">디코더</string>
-    <string name="perf_hdr_format">HDR 형식</string>
-    <string name="perf_resolution">해상도</string>
-    <string name="perf_frame_loss">프레임 손실</string>
-    <string name="perf_network_rtt">네트워크 RTT</string>
-    <string name="perf_host_latency">호스트 지연 시간</string>
-    <string name="perf_decode_time">디코딩 시간</string>
-    <string name="perf_bandwidth">대역폭</string>
-    <string name="perf_render_latency">렌더링 지연 시간</string>
     <string name="iperf_invalid_server">서버 주소가 올바르지 않습니다</string>
     <string name="iperf_invalid_port">포트가 올바르지 않습니다(1~65535)</string>
     <string name="iperf_binary_missing">네이티브 라이브러리 디렉터리에서 iPerf3 실행 파일을 찾지 못했습니다. libiperf3.so가 포함되어 있는지 확인하세요.</string>

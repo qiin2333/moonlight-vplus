@@ -65,15 +65,6 @@
     <string name="layout_dlg_iperf3_test_hint_2c7ff">例如 100M、1G</string>
     <string name="layout_dlg_iperf3_test_text_f2f61">其他 iPerf3 參數（選填）</string>
     <string name="layout_dlg_iperf3_test_hint_9a865">例如 -f M</string>
-    <string name="perf_decoder">解碼器</string>
-    <string name="perf_hdr_format">HDR 格式</string>
-    <string name="perf_resolution">解析度</string>
-    <string name="perf_frame_loss">影格遺失</string>
-    <string name="perf_network_rtt">網路往返時間</string>
-    <string name="perf_host_latency">主機延遲</string>
-    <string name="perf_decode_time">解碼時間</string>
-    <string name="perf_bandwidth">頻寬</string>
-    <string name="perf_render_latency">繪製延遲</string>
     <string name="iperf_invalid_server">伺服器位址無效</string>
     <string name="iperf_invalid_port">連接埠無效（1–65535）</string>
     <string name="iperf_binary_missing">原生程式庫目錄中找不到 iPerf3 執行檔。請確認已包含 libiperf3.so。</string>

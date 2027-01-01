@@ -146,15 +146,6 @@
     <string name="layout_dlg_iperf3_test_hint_2c7ff">לדוגמה 100M, 1G</string>
     <string name="layout_dlg_iperf3_test_text_f2f61">פרמטרים נוספים ל־iPerf3 (לא חובה)</string>
     <string name="layout_dlg_iperf3_test_hint_9a865">לדוגמה ‎-f M</string>
-    <string name="perf_decoder">מפענח</string>
-    <string name="perf_hdr_format">פורמט HDR</string>
-    <string name="perf_resolution">רזולוציה</string>
-    <string name="perf_frame_loss">אובדן פריימים</string>
-    <string name="perf_network_rtt">זמן הלוך ושוב ברשת</string>
-    <string name="perf_host_latency">השהיית המארח</string>
-    <string name="perf_decode_time">זמן פענוח</string>
-    <string name="perf_bandwidth">רוחב פס</string>
-    <string name="perf_render_latency">השהיית רינדור</string>
     <string name="iperf_invalid_server">כתובת שרת לא תקינה</string>
     <string name="iperf_invalid_port">יציאה לא תקינה (1–65535)</string>
     <string name="iperf_binary_missing">קובץ ההפעלה של iPerf3 לא נמצא בתיקיית הספריות המקוריות. יש לוודא ש־libiperf3.so כלול בחבילה.</string>

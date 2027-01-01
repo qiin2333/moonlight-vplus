@@ -146,15 +146,6 @@
     <string name="layout_dlg_iperf3_test_hint_2c7ff">f.eks. 100M, 1G</string>
     <string name="layout_dlg_iperf3_test_text_f2f61">Ekstra iPerf3-parametere (valgfritt)</string>
     <string name="layout_dlg_iperf3_test_hint_9a865">f.eks. -f M</string>
-    <string name="perf_decoder">Dekoder</string>
-    <string name="perf_hdr_format">HDR-format</string>
-    <string name="perf_resolution">Oppløsning</string>
-    <string name="perf_frame_loss">Bildetap</string>
-    <string name="perf_network_rtt">Rundturstid i nettverket</string>
-    <string name="perf_host_latency">Vertsforsinkelse</string>
-    <string name="perf_decode_time">Dekodingstid</string>
-    <string name="perf_bandwidth">Båndbredde</string>
-    <string name="perf_render_latency">Gjengivelsesforsinkelse</string>
     <string name="iperf_invalid_server">Ugyldig serveradresse</string>
     <string name="iperf_invalid_port">Ugyldig port (1–65535)</string>
     <string name="iperf_binary_missing">Fant ikke iPerf3-programfilen i mappen for plattformbiblioteker. Kontroller at libiperf3.so er inkludert.</string>

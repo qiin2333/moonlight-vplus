@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="perf_client_resolution">\"وضوح گیرنده: \"</string>
-    <string name="perf_host_resolution">\"وضوح میزبان: \"</string>
-    <string name="perf_scale_factor">\"ضریب مقیاس: \"</string>
-    <string name="perf_target_fps">\"نرخ فریم هدف: \"</string>
-    <string name="perf_current_fps">\"نرخ فریم فعلی: \"</string>
-    <string name="perf_device_refresh">\"نرخ نوسازی دستگاه: \"</string>
-    <string name="perf_actual_refresh">\"نرخ نوسازی واقعی نمایشگر: \"</string>
-    <string name="perf_codec_label">\"کدک: \"</string>
-    <string name="perf_type_label">\"نوع: \"</string>
-    <string name="perf_dynamic_range">\"دامنهٔ دینامیکی: \"</string>
+    <string name="perf_client_resolution">"وضوح گیرنده: "</string>
+    <string name="perf_host_resolution">"وضوح میزبان: "</string>
+    <string name="perf_scale_factor">"ضریب مقیاس: "</string>
+    <string name="perf_target_fps">"نرخ فریم هدف: "</string>
+    <string name="perf_current_fps">"نرخ فریم فعلی: "</string>
+    <string name="perf_device_refresh">"نرخ نوسازی دستگاه: "</string>
+    <string name="perf_actual_refresh">"نرخ نوسازی واقعی نمایشگر: "</string>
+    <string name="perf_codec_label">"کدک: "</string>
+    <string name="perf_type_label">"نوع: "</string>
+    <string name="perf_dynamic_range">"دامنهٔ دینامیکی: "</string>
     <string name="perf_resolution_title">📱 اطلاعات وضوح تصویر</string>
     <string name="hdr_diagnostic_hdr10_plus">HDR10+ (فراداده شناسایی شد)</string>
     <string name="hdr_diagnostic_dolby">Dolby Vision (توافق شد)</string>
@@ -166,15 +166,6 @@
     <string name="layout_dlg_iperf3_test_hint_2c7ff">مثلاً 100M, 1G</string>
     <string name="layout_dlg_iperf3_test_text_f2f61">پارامترهای اضافی iPerf3 (اختیاری)</string>
     <string name="layout_dlg_iperf3_test_hint_9a865">مثلاً ‎-f M</string>
-    <string name="perf_decoder">رمزگشا</string>
-    <string name="perf_hdr_format">قالب HDR</string>
-    <string name="perf_resolution">وضوح</string>
-    <string name="perf_frame_loss">افت فریم</string>
-    <string name="perf_network_rtt">زمان رفت‌وبرگشت شبکه</string>
-    <string name="perf_host_latency">تأخیر میزبان</string>
-    <string name="perf_decode_time">زمان رمزگشایی</string>
-    <string name="perf_bandwidth">پهنای باند</string>
-    <string name="perf_render_latency">تأخیر رندر</string>
     <string name="iperf_invalid_server">نشانی سرور نامعتبر است</string>
     <string name="iperf_invalid_port">درگاه نامعتبر است (۱ تا ۶۵۵۳۵)</string>
     <string name="iperf_binary_missing">فایل اجرایی iPerf3 در پوشهٔ کتابخانه‌های بومی یافت نشد. مطمئن شوید libiperf3.so در بسته موجود است.</string>

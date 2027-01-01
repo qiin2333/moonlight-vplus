@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="perf_client_resolution">\"İstemci çözünürlüğü: \"</string>
-    <string name="perf_host_resolution">\"Ana makine çözünürlüğü: \"</string>
-    <string name="perf_scale_factor">\"Ölçek katsayısı: \"</string>
-    <string name="perf_target_fps">\"Hedef FPS: \"</string>
-    <string name="perf_current_fps">\"Anlık FPS: \"</string>
-    <string name="perf_device_refresh">\"Cihaz yenileme hızı: \"</string>
-    <string name="perf_actual_refresh">\"Gerçek ekran yenileme hızı: \"</string>
-    <string name="perf_codec_label">\"Kodek: \"</string>
-    <string name="perf_type_label">\"Tür: \"</string>
-    <string name="perf_dynamic_range">\"Dinamik aralık: \"</string>
+    <string name="perf_client_resolution">"İstemci çözünürlüğü: "</string>
+    <string name="perf_host_resolution">"Ana makine çözünürlüğü: "</string>
+    <string name="perf_scale_factor">"Ölçek katsayısı: "</string>
+    <string name="perf_target_fps">"Hedef FPS: "</string>
+    <string name="perf_current_fps">"Anlık FPS: "</string>
+    <string name="perf_device_refresh">"Cihaz yenileme hızı: "</string>
+    <string name="perf_actual_refresh">"Gerçek ekran yenileme hızı: "</string>
+    <string name="perf_codec_label">"Kodek: "</string>
+    <string name="perf_type_label">"Tür: "</string>
+    <string name="perf_dynamic_range">"Dinamik aralık: "</string>
     <string name="perf_resolution_title">📱 Çözünürlük bilgileri</string>
     <string name="hdr_diagnostic_hdr10_plus">HDR10+ (meta veriler algılandı)</string>
     <string name="hdr_diagnostic_dolby">Dolby Vision (bağlantıda kararlaştırıldı)</string>
@@ -159,15 +159,6 @@
     <string name="layout_dlg_iperf3_test_hint_2c7ff">Ör. 100M, 1G</string>
     <string name="layout_dlg_iperf3_test_text_f2f61">Ek iPerf3 parametreleri (isteğe bağlı)</string>
     <string name="layout_dlg_iperf3_test_hint_9a865">Ör. -f M</string>
-    <string name="perf_decoder">Kod çözücü</string>
-    <string name="perf_hdr_format">HDR biçimi</string>
-    <string name="perf_resolution">Çözünürlük</string>
-    <string name="perf_frame_loss">Kare kaybı</string>
-    <string name="perf_network_rtt">Ağ gidiş dönüş süresi</string>
-    <string name="perf_host_latency">Ana makine gecikmesi</string>
-    <string name="perf_decode_time">Kod çözme süresi</string>
-    <string name="perf_bandwidth">Bant genişliği</string>
-    <string name="perf_render_latency">Görüntüleme gecikmesi</string>
     <string name="iperf_invalid_server">Geçersiz sunucu adresi</string>
     <string name="iperf_invalid_port">Geçersiz bağlantı noktası (1–65535)</string>
     <string name="iperf_binary_missing">Yerel kitaplık dizininde iPerf3 çalıştırılabilir dosyası bulunamadı. Pakette libiperf3.so bulunduğundan emin olun.</string>

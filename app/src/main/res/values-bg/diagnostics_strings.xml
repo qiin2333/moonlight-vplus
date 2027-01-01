@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="perf_client_resolution">\"Резолюция на клиента: \"</string>
-    <string name="perf_host_resolution">\"Резолюция на хоста: \"</string>
-    <string name="perf_scale_factor">\"Мащаб: \"</string>
-    <string name="perf_target_fps">\"Целеви FPS: \"</string>
-    <string name="perf_current_fps">\"Текущи FPS: \"</string>
-    <string name="perf_device_refresh">\"Честота на опресняване на устройството: \"</string>
-    <string name="perf_actual_refresh">\"Действителна честота на опресняване на дисплея: \"</string>
-    <string name="perf_codec_label">\"Кодек: \"</string>
-    <string name="perf_type_label">\"Тип: \"</string>
-    <string name="perf_dynamic_range">\"Динамичен диапазон: \"</string>
+    <string name="perf_client_resolution">"Резолюция на клиента: "</string>
+    <string name="perf_host_resolution">"Резолюция на хоста: "</string>
+    <string name="perf_scale_factor">"Мащаб: "</string>
+    <string name="perf_target_fps">"Целеви FPS: "</string>
+    <string name="perf_current_fps">"Текущи FPS: "</string>
+    <string name="perf_device_refresh">"Честота на опресняване на устройството: "</string>
+    <string name="perf_actual_refresh">"Действителна честота на опресняване на дисплея: "</string>
+    <string name="perf_codec_label">"Кодек: "</string>
+    <string name="perf_type_label">"Тип: "</string>
+    <string name="perf_dynamic_range">"Динамичен диапазон: "</string>
     <string name="perf_resolution_title">📱 Данни за резолюцията</string>
     <string name="hdr_diagnostic_hdr10_plus">HDR10+ (открити метаданни)</string>
     <string name="hdr_diagnostic_dolby">Dolby Vision (договорен)</string>
@@ -159,15 +159,6 @@
     <string name="layout_dlg_iperf3_test_hint_2c7ff">напр. 100M, 1G</string>
     <string name="layout_dlg_iperf3_test_text_f2f61">Допълнителни параметри на iPerf3 (по избор)</string>
     <string name="layout_dlg_iperf3_test_hint_9a865">напр. -f M</string>
-    <string name="perf_decoder">Декодер</string>
-    <string name="perf_hdr_format">HDR формат</string>
-    <string name="perf_resolution">Резолюция</string>
-    <string name="perf_frame_loss">Загуба на кадри</string>
-    <string name="perf_network_rtt">Мрежов RTT</string>
-    <string name="perf_host_latency">Закъснение на хоста</string>
-    <string name="perf_decode_time">Време за декодиране</string>
-    <string name="perf_bandwidth">Пропускателност</string>
-    <string name="perf_render_latency">Закъснение при рендиране</string>
     <string name="iperf_invalid_server">Невалиден адрес на сървъра</string>
     <string name="iperf_invalid_port">Невалиден порт (1–65535)</string>
     <string name="iperf_binary_missing">Изпълнимият файл на iPerf3 липсва в папката със системните библиотеки. Уверете се, че libiperf3.so е включен в пакета.</string>

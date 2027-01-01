@@ -91,7 +91,7 @@
     <string name="crown_preview">Önizleme</string>
     <string name="crown_drag_hold">Kontrolleri taşımak için basılı tutun</string>
     <string name="crown_drag_direct">Kontrolleri doğrudan sürükleyin</string>
-    <string name="crown_delete_prefix">\"Sil: \"</string>
+    <string name="crown_delete_prefix">"Sil: "</string>
     <string name="crown_performance_default">Bant genişliği: ##Bandwidth## Ana makine/Ağ/Kod çözme: ##Host Latency## / ##Net Latency## / ##Decode Time## FPS: ##FPS## Kayıp: ##Drop Rate## Görüntüleme: ##Render Latency## Saat: HH:MM:SS</string>
     <string name="crown_combo_default">Kombinasyon</string>
     <string name="osc_settings_style">Ayarlar düğmesinin stili</string>

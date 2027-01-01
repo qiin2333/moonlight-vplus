@@ -408,8 +408,8 @@
     <string name="game_menu_configure_crown_function">Configurar função Crown</string>
     <string name="toast_elements_visible">Botão virtual exibido</string>
     <string name="toast_elements_hidden">Botão virtual oculto</string>
-    <string name="toast_back_key_menu_switch_1">A configuração da função crown foi encerrada</string>
-    <string name="toast_back_key_menu_switch_2">Entrou na configuração da função crown</string>
+    <string name="toast_back_key_menu_switch_1">Saiu da configuração do Crown</string>
+    <string name="toast_back_key_menu_switch_2">Entrou na configuração do Crown</string>
     <string name="game_menu_edit_mode">Editar disposição dos botões</string>
     <string name="game_menu_configure_settings">Alternar configuração</string>
     

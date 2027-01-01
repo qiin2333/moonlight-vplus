@@ -90,7 +90,7 @@
     <string name="message_crown_store_github_reauthorization_required">Przesłanie wymaga dostępu do publicznych repozytoriów GitHub. Połącz się ponownie z GitHubem, zezwól na dostęp do repozytoriów i spróbuj ponownie.</string>
     <string name="message_crown_store_device_code">Skopiowano kod: %1$s\n\n1. Otwórz stronę autoryzacji i wklej kod.\n2. Zezwól na dostęp do publicznych repozytoriów, aby Moonlight V+ mógł utworzyć fork sklepu Crown i otworzyć pull request.\n3. Po autoryzacji wróć tutaj i dotknij „Autoryzacja zakończona”.\n\nStrona autoryzacji: %2$s</string>
     <string name="message_crown_store_publish_success">Pull request z Twoim profilem Crown jest gotowy:\n%1$s\n\n%2$s</string>
-    <string name="message_crown_store_delete_profile">Usunąć „%1$s” z sekcji „“Moje profile Crown””? Usunięty zostanie tylko lokalny profil wraz z przyciskami.</string>
+    <string name="message_crown_store_delete_profile">Usunąć „%1$s” z sekcji „Moje profile Crown”? Usunięty zostanie tylko lokalny profil wraz z przyciskami.</string>
     <string name="crown_store_report_issue_title">Zgłoszenie profilu ze sklepu Crown: %1$s</string>
     <string name="crown_store_report_issue_body">Profil: %1$s\nŹródło: %2$s\n\nPowód:\nOpisz, co wydaje się niebezpieczne, prywatne, naruszające prawa lub obraźliwe.</string>
     <string name="action_crown_store_authorize_github">Połącz z GitHubem</string>
@@ -105,7 +105,7 @@
     <string name="message_crown_share_import_url">Wklej bezpośredni link do udostępnionego pakietu Crown. Obsługiwane są linki do surowych plików GitHub, Gist i GitHub Pages.</string>
     <string name="toast_crown_share_export_success">Spakowano układ Crown do udostępnienia</string>
     <string name="toast_crown_share_export_failed">Nie udało się wyeksportować pakietu Crown do udostępnienia</string>
-    <string name="toast_crown_share_import_success">Zaimportowano profil. Aby go użyć, otwórz jego menu w sekcji „“Moje profile Crown””.</string>
+    <string name="toast_crown_share_import_success">Zaimportowano profil. Aby go użyć, otwórz jego menu w sekcji „Moje profile Crown”.</string>
     <string name="toast_crown_share_merge_success">Scalono profil Crown</string>
     <string name="toast_crown_share_import_failed">Nie udało się zaimportować udostępnionego pakietu Crown</string>
     <string name="toast_crown_share_url_invalid">Wpisz prawidłowy link HTTP lub HTTPS</string>

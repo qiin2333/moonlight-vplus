@@ -146,15 +146,6 @@
     <string name="layout_dlg_iperf3_test_hint_2c7ff">pl. 100M, 1G</string>
     <string name="layout_dlg_iperf3_test_text_f2f61">További iPerf3-paraméterek (opcionális)</string>
     <string name="layout_dlg_iperf3_test_hint_9a865">pl. -f M</string>
-    <string name="perf_decoder">Dekóder</string>
-    <string name="perf_hdr_format">HDR-formátum</string>
-    <string name="perf_resolution">Felbontás</string>
-    <string name="perf_frame_loss">Képkockavesztés</string>
-    <string name="perf_network_rtt">Hálózati RTT</string>
-    <string name="perf_host_latency">Gazdagép késleltetése</string>
-    <string name="perf_decode_time">Dekódolási idő</string>
-    <string name="perf_bandwidth">Sávszélesség</string>
-    <string name="perf_render_latency">Renderelési késleltetés</string>
     <string name="iperf_invalid_server">Érvénytelen kiszolgálócím</string>
     <string name="iperf_invalid_port">Érvénytelen port (1–65535)</string>
     <string name="iperf_binary_missing">Az iPerf3 bináris fájl nem található a natív könyvtárak mappájában. Ellenőrizd, hogy a csomag tartalmazza-e a libiperf3.so fájlt.</string>

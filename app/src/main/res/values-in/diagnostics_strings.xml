@@ -146,15 +146,6 @@
     <string name="layout_dlg_iperf3_test_hint_2c7ff">mis. 100M, 1G</string>
     <string name="layout_dlg_iperf3_test_text_f2f61">Parameter iPerf3 tambahan (opsional)</string>
     <string name="layout_dlg_iperf3_test_hint_9a865">mis. -f M</string>
-    <string name="perf_decoder">Dekoder</string>
-    <string name="perf_hdr_format">Format HDR</string>
-    <string name="perf_resolution">Resolusi</string>
-    <string name="perf_frame_loss">Frame hilang</string>
-    <string name="perf_network_rtt">RTT jaringan</string>
-    <string name="perf_host_latency">Latensi host</string>
-    <string name="perf_decode_time">Waktu dekode</string>
-    <string name="perf_bandwidth">Lebar pita</string>
-    <string name="perf_render_latency">Latensi render</string>
     <string name="iperf_invalid_server">Alamat server tidak valid</string>
     <string name="iperf_invalid_port">Port tidak valid (1–65535)</string>
     <string name="iperf_binary_missing">Biner iPerf3 tidak ditemukan di direktori pustaka native. Pastikan libiperf3.so disertakan.</string>
