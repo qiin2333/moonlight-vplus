@@ -394,4 +394,6 @@
     <string name="float_ball_action_open_keyboard">Teclado virtual V+</string>
     <string name="dialog_button_close">Fechar</string>
     <string name="copy_success">Conteúdo copiado para a área de transferência</string>
+    <string name="crown_store_tab_mine">Meus perfis Crown</string>
+    <string name="message_crown_share_import_preview_only">Somente os dados do perfil Crown serão alterados.</string>
 </resources>

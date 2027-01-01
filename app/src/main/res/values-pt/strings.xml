@@ -749,4 +749,6 @@
     <string name="float_ball_action_open_keyboard">Teclado virtual V+</string>
     <string name="quick_btn_local_keyboard">Teclado local</string>
     <string name="dialog_button_close">Fechar</string>
+    <string name="crown_store_tab_mine">Os meus perfis Crown</string>
+    <string name="message_crown_share_import_preview_only">Apenas os dados do perfil Crown serão alterados.</string>
 </resources>

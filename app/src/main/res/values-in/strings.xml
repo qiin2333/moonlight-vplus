@@ -347,4 +347,6 @@
     <string name="float_ball_action_open_keyboard">Keyboard layar V+</string>
     <string name="dialog_button_close">Tutup</string>
     <string name="copy_success">Konten disalin ke papan klip</string>
+    <string name="crown_store_tab_mine">Profil Crown Saya</string>
+    <string name="message_crown_share_import_preview_only">Hanya data profil Crown yang akan diubah.</string>
 </resources>

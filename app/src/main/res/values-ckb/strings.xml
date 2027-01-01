@@ -170,4 +170,6 @@
     <string name="float_ball_action_open_keyboard">کیبۆردی سەرشاشەی V+</string>
     <string name="dialog_button_close">داخستن</string>
     <string name="copy_success">ناوەڕۆکەکە بۆ کلیپبۆرد کۆپی کرا</string>
+    <string name="crown_store_tab_mine">پرۆفایلەکانی Crownی من</string>
+    <string name="message_crown_share_import_preview_only">تەنها داتاکانی پرۆفایلی Crown دەگۆڕدرێن.</string>
 </resources>

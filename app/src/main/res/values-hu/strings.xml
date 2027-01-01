@@ -385,4 +385,6 @@
     <string name="float_ball_action_open_keyboard">V+ k&#xE9;perny&#x151;-billenty&#x171;zet</string>
     <string name="dialog_button_close">Bezárás</string>
     <string name="copy_success">A tartalom a vágólapra másolva</string>
+    <string name="crown_store_tab_mine">Saját Crown-profilok</string>
+    <string name="message_crown_share_import_preview_only">Csak a Crown-profil adatai módosulnak.</string>
 </resources>

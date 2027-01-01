@@ -424,4 +424,6 @@
     <string name="float_ball_action_open_keyboard">Clavier visuel V+</string>
     <string name="dialog_button_close">Fermer</string>
     <string name="copy_success">Contenu copié dans le presse-papiers</string>
+    <string name="crown_store_tab_mine">Mes profils Crown</string>
+    <string name="message_crown_share_import_preview_only">Seules les données du profil Crown seront modifiées.</string>
 </resources>

@@ -325,4 +325,6 @@
     <string name="float_ball_action_open_keyboard">V+ &#x753b;&#x9762;&#x30ad;&#x30fc;&#x30dc;&#x30fc;&#x30c9;</string>
     <string name="dialog_button_close">閉じる</string>
     <string name="copy_success">クリップボードにコピーしました</string>
+    <string name="crown_store_tab_mine">マイ Crown</string>
+    <string name="message_crown_share_import_preview_only">Crown プロファイルのデータのみが変更されます。</string>
 </resources>

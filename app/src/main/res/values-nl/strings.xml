@@ -357,4 +357,6 @@
     <string name="float_ball_action_open_keyboard">V+-schermtoetsenbord</string>
     <string name="dialog_button_close">Sluiten</string>
     <string name="copy_success">Inhoud naar het klembord gekopieerd</string>
+    <string name="crown_store_tab_mine">Mijn Crown-profielen</string>
+    <string name="message_crown_share_import_preview_only">Alleen de gegevens van het Crown-profiel worden gewijzigd.</string>
 </resources>

@@ -302,4 +302,6 @@
     <string name="float_ball_action_open_keyboard">&#x5de;&#x5e7;&#x5dc;&#x5d3;&#x5ea; &#x5de;&#x5e1;&#x5da; &#x5e9;&#x5dc; V+</string>
     <string name="dialog_button_close">סגירה</string>
     <string name="copy_success">התוכן הועתק ללוח</string>
+    <string name="crown_store_tab_mine">פרופילי Crown שלי</string>
+    <string name="message_crown_share_import_preview_only">רק נתוני פרופיל Crown ישתנו.</string>
 </resources>

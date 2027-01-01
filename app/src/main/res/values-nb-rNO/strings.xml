@@ -341,4 +341,6 @@
     <string name="float_ball_action_open_keyboard">V+ skjermtastatur</string>
     <string name="dialog_button_close">Lukk</string>
     <string name="copy_success">Innholdet er kopiert til utklippstavlen</string>
+    <string name="crown_store_tab_mine">Mine Crown-profiler</string>
+    <string name="message_crown_share_import_preview_only">Bare dataene i Crown-profilen endres.</string>
 </resources>
