@@ -352,9 +352,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     internal fun toggleTemporaryMouseCapture() {
         if (!supportsAbsoluteMouseLock || !prefConfig.usesSystemMousePointer) return
-        val configured = configuredMouseCapture
-        val next = !(temporaryMouseCapture ?: configured)
-        temporaryMouseCapture = next.takeIf { it != configured }
+        temporaryMouseCapture = !absoluteMouseLockEnabled
         reconcileAbsoluteMouseLock()
     }
 
@@ -387,7 +385,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         InputDevice.getDeviceIds().any { id ->
             InputDevice.getDevice(id)?.let { device ->
                 (device.supportsSource(InputDevice.SOURCE_MOUSE) ||
-                    device.supportsSource(InputDevice.SOURCE_MOUSE_RELATIVE)) &&
+                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                        device.supportsSource(InputDevice.SOURCE_MOUSE_RELATIVE))) &&
                     !device.supportsSource(InputDevice.SOURCE_TOUCHPAD)
             } == true
         }

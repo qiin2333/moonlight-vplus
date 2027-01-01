@@ -1,6 +1,8 @@
 @file:Suppress("DEPRECATION")
 package com.limelight.preferences
 
+import androidx.core.content.edit
+
 import com.limelight.nvstream.HostGamepadSelection
 import com.limelight.perfhud.PerfHudDensity
 
@@ -1843,8 +1845,10 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
                 prefs.getBoolean(ABSOLUTE_MOUSE_LOCK_PREF_STRING, false)
             )
             if (prefs.contains(ABSOLUTE_MOUSE_LOCK_PREF_STRING)) {
-                prefs.edit().putString(MOUSE_CAPTURE_MODE_PREF_STRING, config.mouseCaptureMode.value)
-                    .remove(ABSOLUTE_MOUSE_LOCK_PREF_STRING).apply()
+                prefs.edit {
+                    putString(MOUSE_CAPTURE_MODE_PREF_STRING, config.mouseCaptureMode.value)
+                    remove(ABSOLUTE_MOUSE_LOCK_PREF_STRING)
+                }
             }
             config.desktopMouseSpeedPercent = prefs.getInt(DESKTOP_MOUSE_SPEED_PREF_STRING, 100).coerceIn(50, 300)
             config.mouseAxisCorrection = MouseAxisCorrection.fromPreferenceValue(

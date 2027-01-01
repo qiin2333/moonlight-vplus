@@ -25,6 +25,7 @@ import com.limelight.computers.ComputerManagerService
 import com.limelight.preferences.BackgroundSource
 import com.limelight.preferences.CustomResolutionsStore
 import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.preferences.MouseCaptureMode
 import com.limelight.preferences.TouchPointerPresetPreferences
 import com.limelight.preferences.TouchpadInputPreferences
 import com.limelight.nvstream.http.ComputerDetails
@@ -344,7 +345,8 @@ class ConfigurationSyncManager(private val context: Context) {
             applyPreferences(
                 SECTION_DEFAULT_PREFERENCES,
                 PreferenceManager.getDefaultSharedPreferences(context),
-                valuesFromSection(sections.optJSONObject(SECTION_DEFAULT_PREFERENCES)),
+                valuesFromSection(sections.optJSONObject(SECTION_DEFAULT_PREFERENCES))
+                    ?.also(::normalizeMouseCaptureBackup),
                 PORTABLE_DEFAULT_PREF_KEYS
             ) + applyPreferences(
                 SECTION_TOUCH_POINTER_PRESETS,
@@ -2111,6 +2113,17 @@ class ConfigurationSyncManager(private val context: Context) {
     }
 
     companion object {
+        internal fun normalizeMouseCaptureBackup(values: JSONObject) {
+            val legacyKey = PreferenceConfiguration.ABSOLUTE_MOUSE_LOCK_PREF_STRING
+            val modeKey = PreferenceConfiguration.MOUSE_CAPTURE_MODE_PREF_STRING
+            val legacy = values.optJSONObject(legacyKey) ?: return
+            if (legacy.optString(KEY_TYPE) != TYPE_BOOLEAN) return
+            values.remove(legacyKey)
+            if (values.has(modeKey)) return
+            val mode = MouseCaptureMode.resolve(null, legacy.optBoolean(KEY_VALUE))
+            values.put(modeKey, legacy.put(KEY_TYPE, TYPE_STRING).put(KEY_VALUE, mode.value))
+        }
+
         private data class SyncPackageMetadata(
             val deviceId: String,
             val backupDeviceKey: String,
