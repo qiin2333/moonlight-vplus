@@ -2,4 +2,10 @@
 <resources>
     <string name="desktop_mouse_speed">外接滑鼠游標速度</string>
     <string name="desktop_mouse_speed_summary">僅在滑鼠被限制於串流視窗內時生效。能移出視窗時，請在系統設定中調整游標速度。</string>
+    <string name="mouse_capture_auto">自動</string>
+    <string name="mouse_capture_always">一律擷取</string>
+    <string name="mouse_capture_never">一律關閉</string>
+    <string name="mouse_capture_auto_description">螢幕旋轉時擷取滑鼠，分割畫面時釋放。</string>
+    <string name="mouse_capture_always_description">將滑鼠限制在串流視窗內，避免誤觸系統介面。</string>
+    <string name="mouse_capture_never_description">允許滑鼠移出視窗。部分裝置旋轉螢幕後，滑鼠移動方向可能不正確。</string>
 </resources>

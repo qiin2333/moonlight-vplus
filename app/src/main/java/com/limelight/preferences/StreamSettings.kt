@@ -1537,9 +1537,11 @@ class StreamSettings : ThemedAppCompatActivity() {
             val values = pref.entryValues?.map(CharSequence::toString) ?: return
             if (entries.size != values.size) return
             val displayPref = pref as? DisplayChoicePreference
-            val screenDescriptions = if (pref.key == SCREEN_COMBINATION_MODE_PREF_KEY) {
-                resources.getStringArray(R.array.screen_combination_mode_descriptions)
-            } else null
+            val screenDescriptions = when (pref.key) {
+                SCREEN_COMBINATION_MODE_PREF_KEY -> resources.getStringArray(R.array.screen_combination_mode_descriptions)
+                PreferenceConfiguration.MOUSE_CAPTURE_MODE_PREF_STRING -> resources.getStringArray(R.array.mouse_capture_descriptions)
+                else -> null
+            }
             val actions = values.mapIndexed { index, value ->
                 val enabled = displayPref == null || value in displayPref.enabledValues
                 val description = listOfNotNull(
@@ -3414,7 +3416,7 @@ class StreamSettings : ThemedAppCompatActivity() {
             // Hide remote desktop mouse mode on pre-Oreo (which doesn't have pointer capture)
             // and NVIDIA SHIELD devices (which support raw mouse input in pointer capture mode)
             if (!PreferenceConfiguration.supportsDesktopMouseMode(requireContext()) || com.limelight.BuildConfig.ROOT_BUILD) {
-                findPreference<Preference>(PreferenceConfiguration.ABSOLUTE_MOUSE_LOCK_PREF_STRING)?.let { it.parent?.removePreference(it) }
+                findPreference<Preference>(PreferenceConfiguration.MOUSE_CAPTURE_MODE_PREF_STRING)?.let { it.parent?.removePreference(it) }
                 findPreference<Preference>(PreferenceConfiguration.DESKTOP_MOUSE_SPEED_PREF_STRING)?.let { it.parent?.removePreference(it) }
             }
             if (!PreferenceConfiguration.supportsDesktopMouseMode(requireContext())) {

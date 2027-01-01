@@ -2,4 +2,10 @@
 <resources>
     <string name="desktop_mouse_speed">Velocidade do mouse externo</string>
     <string name="desktop_mouse_speed_summary">Aplica-se quando o mouse está capturado. Caso contrário, ajuste a velocidade do ponteiro nas configurações do Android.</string>
+    <string name="mouse_capture_auto">Automático</string>
+    <string name="mouse_capture_always">Sempre capturar</string>
+    <string name="mouse_capture_never">Nunca capturar</string>
+    <string name="mouse_capture_auto_description">Capturar ao girar a tela e liberar na tela dividida.</string>
+    <string name="mouse_capture_always_description">Manter o ponteiro na janela de transmissão.</string>
+    <string name="mouse_capture_never_description">O ponteiro pode sair da janela. A direção pode ficar incorreta após a rotação.</string>
 </resources>

@@ -2,4 +2,10 @@
 <resources>
     <string name="desktop_mouse_speed">خێرایی ماوسی دەرەکی</string>
     <string name="desktop_mouse_speed_summary">تەنها کاتێک کار دەکات کە ماوس گیراوە. ئەگەرنا خێرایی نیشاندەر لە ڕێکخستنەکانی ئەندرۆید بگۆڕە.</string>
+    <string name="mouse_capture_auto">خۆکار</string>
+    <string name="mouse_capture_always">هەمیشە بیگرە</string>
+    <string name="mouse_capture_never">هەرگیز مەیگرە</string>
+    <string name="mouse_capture_auto_description">لە کاتی سوڕانەوەی شاشە ماوس بگرە و لە شاشەی دابەشکراودا ئازادی بکە.</string>
+    <string name="mouse_capture_always_description">نیشاندەر لە پەنجەرەی پەخشدا بهێڵەوە.</string>
+    <string name="mouse_capture_never_description">نیشاندەر دەتوانێت لە پەنجەرەکە بچێتە دەرەوە. دوای سوڕانەوە ڕەنگە ئاراستەی جووڵە هەڵە بێت.</string>
 </resources>

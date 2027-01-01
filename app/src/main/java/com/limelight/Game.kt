@@ -33,7 +33,7 @@ import com.limelight.binding.input.touch.AbsoluteTouchContext
 import com.limelight.binding.input.touchpad.ScreenDs5Touchpad
 import com.limelight.binding.input.touchpad.TouchpadPointerSpeed
 import com.limelight.binding.input.touchpad.TouchpadRole
-import com.limelight.binding.input.shouldCaptureDesktopMouse
+import com.limelight.preferences.MouseCaptureMode
 import com.limelight.binding.input.touch.NativeTouchContext
 import com.limelight.binding.input.touch.RelativeTouchContext
 import com.limelight.binding.input.touch.TouchContext
@@ -320,16 +320,16 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     lateinit var inputCaptureProvider: InputCaptureProvider
     var grabbedInput = true
     var cursorVisible = false
-    private var rotationCaptureReleased = false
-    internal val absoluteMouseLockEnabled: Boolean
+    private var temporaryMouseCapture: Boolean? = null
+    private val configuredMouseCapture: Boolean
         get() = ::prefConfig.isInitialized && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            shouldCaptureDesktopMouse(
-                manual = prefConfig.absoluteMouseLockEnabled,
+            prefConfig.mouseCaptureMode.shouldCapture(
                 multiWindow = isInMultiWindowMode,
-                released = rotationCaptureReleased,
                 rotated = streamDisplayRotated(),
                 hasMouse = ::hasMouseInputDevice
             )
+    internal val absoluteMouseLockEnabled: Boolean
+        get() = temporaryMouseCapture ?: configuredMouseCapture
     private var lockCaptureRequested = false
     internal var absoluteMouseLocked = false
         private set
@@ -350,13 +350,20 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                 inputCaptureProvider is AndroidNativePointerCaptureProvider &&
                 !externalCaptureProviderReady && externalStreamView == null
 
-    internal fun setAbsoluteMouseLock(enabled: Boolean) {
+    internal fun toggleTemporaryMouseCapture() {
         if (!supportsAbsoluteMouseLock || !prefConfig.usesSystemMousePointer) return
-        // A manual release must survive focus and device changes during this stream.
-        rotationCaptureReleased = !enabled
-        prefConfig.absoluteMouseLockEnabled = enabled
+        val configured = configuredMouseCapture
+        val next = !(temporaryMouseCapture ?: configured)
+        temporaryMouseCapture = next.takeIf { it != configured }
+        reconcileAbsoluteMouseLock()
+    }
+
+    internal fun setMouseCaptureMode(mode: MouseCaptureMode) {
+        if (!supportsAbsoluteMouseLock || !prefConfig.usesSystemMousePointer) return
+        temporaryMouseCapture = null
+        prefConfig.mouseCaptureMode = mode
         defaultPreferences().edit()
-            .putBoolean(PreferenceConfiguration.ABSOLUTE_MOUSE_LOCK_PREF_STRING, enabled)
+            .putString(PreferenceConfiguration.MOUSE_CAPTURE_MODE_PREF_STRING, mode.value)
             .apply()
         reconcileAbsoluteMouseLock()
     }
@@ -392,7 +399,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     private val lockCaptureTimeout = Runnable {
         if (lockCaptureRequested && !absoluteMouseLocked) {
-            val reportFailure = wantsLockCapture() && prefConfig.absoluteMouseLockEnabled
+            val reportFailure = wantsLockCapture() &&
+                (temporaryMouseCapture == true || prefConfig.mouseCaptureMode == MouseCaptureMode.ALWAYS)
             suspendAbsoluteMouseLock()
             if (reportFailure) {
                 Toast.makeText(this, R.string.absolute_mouse_lock_failed, Toast.LENGTH_SHORT).show()
@@ -1771,6 +1779,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     }
 
     internal fun refreshInputPreferencesForReconnect() {
+        temporaryMouseCapture = null
         val latest = PreferenceConfiguration.readPreferences(this, currentTargetDisplay)
         refreshDesktopMouseMode(latest, connectionRetained = false)
         prefConfig.refreshControllerMotionPreferencesFrom(latest)
@@ -1780,7 +1789,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     private fun refreshDesktopMouseMode(latest: PreferenceConfiguration, connectionRetained: Boolean) {
         prefConfig.desktopMouseSpeedPercent = latest.desktopMouseSpeedPercent
-        prefConfig.absoluteMouseLockEnabled = latest.absoluteMouseLockEnabled
+        if (prefConfig.mouseCaptureMode != latest.mouseCaptureMode) temporaryMouseCapture = null
+        prefConfig.mouseCaptureMode = latest.mouseCaptureMode
         val previousMode = prefConfig.externalMouseMode
         prefConfig.enableNativeMousePointer = latest.enableNativeMousePointer
         prefConfig.absoluteMouseMode = latest.absoluteMouseMode

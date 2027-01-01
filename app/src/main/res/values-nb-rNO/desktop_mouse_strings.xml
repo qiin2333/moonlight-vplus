@@ -2,4 +2,10 @@
 <resources>
     <string name="desktop_mouse_speed">Hastighet for ekstern mus</string>
     <string name="desktop_mouse_speed_summary">Gjelder når musepekeren er låst. Ellers kan du justere pekerhastigheten i Android-innstillingene.</string>
+    <string name="mouse_capture_auto">Automatisk</string>
+    <string name="mouse_capture_always">Lås alltid</string>
+    <string name="mouse_capture_never">Lås aldri</string>
+    <string name="mouse_capture_auto_description">Lås ved rotert skjerm og slipp ved delt skjerm.</string>
+    <string name="mouse_capture_always_description">Hold pekeren i strømmevinduet.</string>
+    <string name="mouse_capture_never_description">Pekeren kan forlate vinduet. Retningen kan bli feil etter rotasjon.</string>
 </resources>

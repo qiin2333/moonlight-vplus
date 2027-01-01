@@ -2,4 +2,10 @@
 <resources>
     <string name="desktop_mouse_speed">External mouse speed</string>
     <string name="desktop_mouse_speed_summary">Applies while the mouse is captured. Otherwise, adjust pointer speed in Android settings.</string>
+    <string name="mouse_capture_auto">Automatic</string>
+    <string name="mouse_capture_always">Always capture</string>
+    <string name="mouse_capture_never">Never capture</string>
+    <string name="mouse_capture_auto_description">Capture on rotated displays. Release in split screen.</string>
+    <string name="mouse_capture_always_description">Keep the pointer inside the stream window.</string>
+    <string name="mouse_capture_never_description">Let the pointer leave the window. Direction may be incorrect after rotation.</string>
 </resources>

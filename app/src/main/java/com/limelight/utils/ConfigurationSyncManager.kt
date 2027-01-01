@@ -3365,6 +3365,7 @@ class ConfigurationSyncManager(private val context: Context) {
             PreferenceConfiguration.METERED_BITRATE_PREF_STRING,
             "checkbox_absolute_mouse_mode",
             PreferenceConfiguration.ABSOLUTE_MOUSE_LOCK_PREF_STRING,
+            PreferenceConfiguration.MOUSE_CAPTURE_MODE_PREF_STRING,
             "list_mouse_axis_correction",
             "checkbox_audio_vibration",
             "checkbox_background_audio",

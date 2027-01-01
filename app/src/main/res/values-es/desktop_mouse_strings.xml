@@ -2,4 +2,10 @@
 <resources>
     <string name="desktop_mouse_speed">Velocidad del ratón externo</string>
     <string name="desktop_mouse_speed_summary">Se aplica al capturar el ratón. En los demás casos, ajusta la velocidad del puntero en los ajustes de Android.</string>
+    <string name="mouse_capture_auto">Automático</string>
+    <string name="mouse_capture_always">Capturar siempre</string>
+    <string name="mouse_capture_never">No capturar nunca</string>
+    <string name="mouse_capture_auto_description">Capturar al girar la pantalla y soltar en pantalla dividida.</string>
+    <string name="mouse_capture_always_description">Mantener el puntero dentro de la ventana de transmisión.</string>
+    <string name="mouse_capture_never_description">El puntero puede salir de la ventana. La dirección puede ser incorrecta tras girar la pantalla.</string>
 </resources>

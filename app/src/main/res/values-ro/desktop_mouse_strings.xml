@@ -2,4 +2,10 @@
 <resources>
     <string name="desktop_mouse_speed">Viteza mouse-ului extern</string>
     <string name="desktop_mouse_speed_summary">Se aplică atunci când mouse-ul este capturat. În caz contrar, reglează viteza cursorului în setările Android.</string>
+    <string name="mouse_capture_auto">Automat</string>
+    <string name="mouse_capture_always">Capturează mereu</string>
+    <string name="mouse_capture_never">Nu captura niciodată</string>
+    <string name="mouse_capture_auto_description">Capturează la rotirea ecranului și eliberează în modul ecran divizat.</string>
+    <string name="mouse_capture_always_description">Ține cursorul în fereastra de streaming.</string>
+    <string name="mouse_capture_never_description">Cursorul poate ieși din fereastră. După rotire, direcția poate fi greșită.</string>
 </resources>

@@ -2,4 +2,10 @@
 <resources>
     <string name="desktop_mouse_speed">Külső egér sebessége</string>
     <string name="desktop_mouse_speed_summary">Csak befogott egér esetén érvényes. Egyébként az Android beállításaiban módosítható a mutató sebessége.</string>
+    <string name="mouse_capture_auto">Automatikus</string>
+    <string name="mouse_capture_always">Mindig befog</string>
+    <string name="mouse_capture_never">Soha nem fog be</string>
+    <string name="mouse_capture_auto_description">Elforgatott képernyőn befogja, osztott képernyőn elengedi az egeret.</string>
+    <string name="mouse_capture_always_description">A mutató a közvetítés ablakában marad.</string>
+    <string name="mouse_capture_never_description">A mutató elhagyhatja az ablakot. Elforgatás után a mozgás iránya hibás lehet.</string>
 </resources>

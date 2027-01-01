@@ -14,6 +14,7 @@ import com.limelight.nvstream.NvConnection
 import com.limelight.nvstream.StreamConfiguration
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.preferences.MouseCaptureMode
 import org.junit.Assume.assumeTrue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -28,17 +29,15 @@ class AbsoluteMouseLockTest {
         val lockPrefs = PreferenceManager.getDefaultSharedPreferences(
             InstrumentationRegistry.getInstrumentation().targetContext
         )
-        val lockKeyExisted = lockPrefs.contains(PreferenceConfiguration.ABSOLUTE_MOUSE_LOCK_PREF_STRING)
-        val lockEnabledBefore = lockPrefs.getBoolean(PreferenceConfiguration.ABSOLUTE_MOUSE_LOCK_PREF_STRING, false)
+        val key = PreferenceConfiguration.MOUSE_CAPTURE_MODE_PREF_STRING
+        val modeBefore = lockPrefs.getString(key, null)
+        val legacyKey = PreferenceConfiguration.ABSOLUTE_MOUSE_LOCK_PREF_STRING
+        val legacy = lockPrefs.all[legacyKey] as? Boolean
         try {
             verifyCapturedMovement()
         } finally {
-            lockPrefs.edit().apply {
-                if (lockKeyExisted) {
-                    putBoolean(PreferenceConfiguration.ABSOLUTE_MOUSE_LOCK_PREF_STRING, lockEnabledBefore)
-                } else {
-                    remove(PreferenceConfiguration.ABSOLUTE_MOUSE_LOCK_PREF_STRING)
-                }
+            lockPrefs.edit().putString(key, modeBefore).apply {
+                if (legacy != null) putBoolean(legacyKey, legacy) else remove(legacyKey)
             }.commit()
         }
     }
@@ -66,10 +65,11 @@ class AbsoluteMouseLockTest {
                 game.prefConfig.mouseAxisCorrection = MouseAxisCorrection.OFF
                 game.enableNativeMousePointer(true)
                 game.setInputGrabState(true)
-                game.setAbsoluteMouseLock(false)
+                game.setMouseCaptureMode(MouseCaptureMode.NEVER)
                 toggleLockWithKeyboard(game)
-                assertTrue(PreferenceManager.getDefaultSharedPreferences(game)
-                    .getBoolean("checkbox_absolute_mouse_lock", false))
+                assertTrue(game.absoluteMouseLockEnabled)
+                assertEquals("never", PreferenceManager.getDefaultSharedPreferences(game)
+                    .getString(PreferenceConfiguration.MOUSE_CAPTURE_MODE_PREF_STRING, null))
                 // Headless emulators have no physical mouse. Request capture on the real
                 // window, then wait for Android's asynchronous capture notification.
                 game.streamView.requestFocus()
@@ -122,8 +122,9 @@ class AbsoluteMouseLockTest {
                 assertEquals(1, recorder.ups)
                 assertTrue(game.absoluteMouseLockEnabled)
                 toggleLockWithKeyboard(game)
-                assertFalse(PreferenceManager.getDefaultSharedPreferences(game)
-                    .getBoolean("checkbox_absolute_mouse_lock", true))
+                assertFalse(game.absoluteMouseLockEnabled)
+                assertEquals("never", PreferenceManager.getDefaultSharedPreferences(game)
+                    .getString(PreferenceConfiguration.MOUSE_CAPTURE_MODE_PREF_STRING, null))
             }
         }
     }

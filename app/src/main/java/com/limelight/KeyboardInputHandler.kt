@@ -201,7 +201,7 @@ class KeyboardInputHandler(private val game: Game) {
                         }
                     }
                     KeyEvent.KEYCODE_M -> game.toggleExternalMouseDesktopMode()
-                    KeyEvent.KEYCODE_L -> game.setAbsoluteMouseLock(!game.absoluteMouseLockEnabled)
+                    KeyEvent.KEYCODE_L -> game.toggleTemporaryMouseCapture()
                 }
             }
             if (Looper.myLooper() == Looper.getMainLooper()) action.run() else handler.post(action)

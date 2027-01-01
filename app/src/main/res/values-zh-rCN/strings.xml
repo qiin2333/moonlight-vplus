@@ -2569,8 +2569,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">新增 %1$d 个，更新 %2$d 个</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">本地鼠标捕获优化</string>
-    <string name="absolute_mouse_lock_summary">鼠标不会误触返回手势和通知栏。Ctrl+Alt+Shift+L 切换</string>
+    <string name="absolute_mouse_lock">鼠标捕获模式</string>
+    <string name="absolute_mouse_lock_summary">按 Ctrl+Alt+Shift+L 可临时切换捕获状态。</string>
     <string name="absolute_mouse_lock_failed">鼠标捕获失败，已恢复系统指针。</string>
     <string name="quick_btn_host_keyboard">主机屏幕键盘</string>
 </resources>

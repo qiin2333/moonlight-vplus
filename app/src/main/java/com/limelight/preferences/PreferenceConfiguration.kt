@@ -245,7 +245,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
     var useAc3Iec61937: Boolean = false
     var framePacing = 0
     var absoluteMouseMode = false
-    var absoluteMouseLockEnabled = false
+    internal var mouseCaptureMode = MouseCaptureMode.AUTO
     var desktopMouseSpeedPercent = 100
     internal val externalMouseMode: ExternalMouseMode
         get() = ExternalMouseMode.resolve(enableNativeMousePointer, supportsDesktopMouseMode, absoluteMouseMode)
@@ -665,7 +665,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         copy.enableStartKeyMenu = this.enableStartKeyMenu
         copy.enableNativeMousePointer = this.enableNativeMousePointer
         copy.absoluteMouseMode = absoluteMouseMode
-        copy.absoluteMouseLockEnabled = absoluteMouseLockEnabled
+        copy.mouseCaptureMode = mouseCaptureMode
         copy.desktopMouseSpeedPercent = desktopMouseSpeedPercent
         copy.mouseAxisCorrection = this.mouseAxisCorrection
         copy.forceMtkMaxOperatingRate = this.forceMtkMaxOperatingRate
@@ -774,6 +774,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         const val SCREEN_COMBINATION_MODE_PREF_STRING = "list_screen_combination_mode"
         const val FRAME_PACING_PREF_STRING = "frame_pacing"
         internal const val ABSOLUTE_MOUSE_LOCK_PREF_STRING = "checkbox_absolute_mouse_lock"
+        internal const val MOUSE_CAPTURE_MODE_PREF_STRING = "list_mouse_capture_mode"
         internal const val DESKTOP_MOUSE_SPEED_PREF_STRING = "seekbar_desktop_mouse_speed"
         internal const val ABSOLUTE_MOUSE_MODE_PREF_STRING = "checkbox_absolute_mouse_mode"
         internal fun readAbsoluteMouseMode(prefs: SharedPreferences): Boolean =
@@ -1400,6 +1401,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
 
         /** Settings owned by this reader that have no persistent row in preferences.xml. */
         internal val nonXmlResetPreferenceKeys = setOf(
+            ABSOLUTE_MOUSE_LOCK_PREF_STRING,
             GAMEPAD_MOTION_SENSORS_ANDROID12_MIGRATION_PREF_STRING,
             GAMEPAD_MOTION_SENSORS_ANDROID12_CONFIRMED_PREF_STRING,
             SCREEN_DS5_TOUCHPAD_ZONE_RECT_PREF_STRING,
@@ -1836,7 +1838,14 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
             config.lockScreenAfterDisconnect = prefs.getBoolean(LOCK_SCREEN_AFTER_DISCONNECT_PREF_STRING, DEFAULT_LATENCY_TOAST)
             config.swapQuitAndDisconnect = prefs.getBoolean(SWAP_QUIT_AND_DISCONNECT_PERF_STRING, DEFAULT_LATENCY_TOAST)
             config.absoluteMouseMode = readAbsoluteMouseMode(prefs)
-            config.absoluteMouseLockEnabled = prefs.getBoolean(ABSOLUTE_MOUSE_LOCK_PREF_STRING, false)
+            config.mouseCaptureMode = MouseCaptureMode.resolve(
+                prefs.getString(MOUSE_CAPTURE_MODE_PREF_STRING, null),
+                prefs.getBoolean(ABSOLUTE_MOUSE_LOCK_PREF_STRING, false)
+            )
+            if (prefs.contains(ABSOLUTE_MOUSE_LOCK_PREF_STRING)) {
+                prefs.edit().putString(MOUSE_CAPTURE_MODE_PREF_STRING, config.mouseCaptureMode.value)
+                    .remove(ABSOLUTE_MOUSE_LOCK_PREF_STRING).apply()
+            }
             config.desktopMouseSpeedPercent = prefs.getInt(DESKTOP_MOUSE_SPEED_PREF_STRING, 100).coerceIn(50, 300)
             config.mouseAxisCorrection = MouseAxisCorrection.fromPreferenceValue(
                 prefs.getString(

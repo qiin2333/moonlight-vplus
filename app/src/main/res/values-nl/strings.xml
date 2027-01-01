@@ -355,8 +355,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d toegevoegd, %2$d bijgewerkt</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">Verbeterde lokale muiscapture</string>
-    <string name="absolute_mouse_lock_summary">De muis activeert het terug-gebaren en het meldingspaneel niet. Ctrl+Alt+Shift+L schakelt het om.</string>
+    <string name="absolute_mouse_lock">Muisvergrendeling</string>
+    <string name="absolute_mouse_lock_summary">Ctrl+Alt+Shift+L schakelt de vergrendeling tijdelijk om.</string>
     <string name="absolute_mouse_lock_failed">De muis kon niet worden vastgezet. De systeemaanwijzer wordt gebruikt.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Meervoudige vinger-toetsenbordsnelkoppeling</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Tik met meerdere vingers tegelijk op de stream om het Android-schermtoetsenbord weer te geven of te verbergen. Werkt in directe aanraak- en touchpadmodus.</string>

@@ -2,4 +2,10 @@
 <resources>
     <string name="desktop_mouse_speed">外付けマウスの速度</string>
     <string name="desktop_mouse_speed_summary">マウスのキャプチャ中のみ有効です。それ以外は Android の設定でポインター速度を調整してください。</string>
+    <string name="mouse_capture_auto">自動</string>
+    <string name="mouse_capture_always">常にキャプチャ</string>
+    <string name="mouse_capture_never">常にオフ</string>
+    <string name="mouse_capture_auto_description">画面回転時にキャプチャし、分割画面では解除します。</string>
+    <string name="mouse_capture_always_description">ポインターを配信ウィンドウ内に固定します。</string>
+    <string name="mouse_capture_never_description">ポインターをウィンドウの外に移動できます。画面回転後に移動方向がずれる場合があります。</string>
 </resources>

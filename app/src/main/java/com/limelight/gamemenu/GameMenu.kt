@@ -74,6 +74,7 @@ import com.limelight.perfhud.PerfHudDensity
 import com.limelight.preferences.CustomFrameRatesStore
 import com.limelight.preferences.PerfOverlayDisplayItemsPreference
 import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.preferences.MouseCaptureMode
 import com.limelight.preferences.TouchModePreset
 import com.limelight.ui.UiDismissKeyHandler
 import com.limelight.ui.isGamepadNavigationSource
@@ -776,13 +777,12 @@ class GameMenu(
                 )
             )
             if (game.prefConfig.absoluteMouseMode && game.supportsAbsoluteMouseLock) {
-                val toggleLock = Runnable { game.setAbsoluteMouseLock(!game.absoluteMouseLockEnabled) }
+                val names = game.resources.getStringArray(R.array.mouse_capture_names)
                 touchModeOptionsList.add(MenuOption(
                     label = getString(R.string.absolute_mouse_lock),
-                    subtitle = getString(R.string.absolute_mouse_lock_summary),
-                    isWithGameFocus = false, runnable = toggleLock, isKeepDialog = true,
-                    iconKey = null, isShowIcon = false,
-                    inlineControl = InlineControl.Toggle(game.absoluteMouseLockEnabled, toggleAction = toggleLock),
+                    subtitle = names[game.prefConfig.mouseCaptureMode.ordinal],
+                    isWithGameFocus = false, runnable = Runnable { showMouseCaptureSheet() }, isKeepDialog = true,
+                    iconKey = null, isShowIcon = false, showChevron = true,
                     presentation = GameMenuOptionPresentation.COMPATIBLE_ACTION
                 ))
             }
@@ -1282,6 +1282,29 @@ class GameMenu(
             else -> 0x2800.toShort() to 20
         }
         game.controllerHandler.playDeviceTouchHaptic(motor, motor, durationMs)
+    }
+
+    private fun showMouseCaptureSheet() {
+        val names = game.resources.getStringArray(R.array.mouse_capture_names)
+        val descriptions = game.resources.getStringArray(R.array.mouse_capture_descriptions)
+        val selected = game.prefConfig.mouseCaptureMode
+        registerChildDialog(AppActionSheet.show(
+            context = game,
+            title = getString(R.string.absolute_mouse_lock),
+            supportingText = getString(R.string.absolute_mouse_lock_summary),
+            actions = MouseCaptureMode.entries.map { mode ->
+                AppActionSheet.Action(
+                    id = mode.ordinal, title = names[mode.ordinal],
+                    description = descriptions[mode.ordinal], checked = mode == selected
+                )
+            },
+            initialActionId = selected.ordinal,
+            singleChoice = true,
+            onAction = { action ->
+                game.setMouseCaptureMode(MouseCaptureMode.entries[action.id])
+                refreshCurrentMenuPage()
+            }
+        ))
     }
 
     private fun showDisplayChoiceSheet(

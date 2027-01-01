@@ -2,4 +2,10 @@
 <resources>
     <string name="desktop_mouse_speed">Geschwindigkeit der externen Maus</string>
     <string name="desktop_mouse_speed_summary">Gilt bei gefangenem Mauszeiger. Andernfalls die Zeigergeschwindigkeit in den Android-Einstellungen ändern.</string>
+    <string name="mouse_capture_auto">Automatisch</string>
+    <string name="mouse_capture_always">Immer binden</string>
+    <string name="mouse_capture_never">Nie binden</string>
+    <string name="mouse_capture_auto_description">Bei gedrehtem Bildschirm binden, bei geteiltem Bildschirm freigeben.</string>
+    <string name="mouse_capture_always_description">Den Mauszeiger im Streaming-Fenster halten.</string>
+    <string name="mouse_capture_never_description">Der Mauszeiger kann das Fenster verlassen. Nach dem Drehen kann die Bewegungsrichtung falsch sein.</string>
 </resources>

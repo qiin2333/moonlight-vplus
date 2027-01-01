@@ -2,4 +2,10 @@
 <resources>
     <string name="desktop_mouse_speed">מהירות עכבר חיצוני</string>
     <string name="desktop_mouse_speed_summary">חל רק כשהעכבר לכוד. אחרת ניתן לשנות את מהירות הסמן בהגדרות Android.</string>
+    <string name="mouse_capture_auto">אוטומטי</string>
+    <string name="mouse_capture_always">ללכוד תמיד</string>
+    <string name="mouse_capture_never">לא ללכוד אף פעם</string>
+    <string name="mouse_capture_auto_description">לכידה בסיבוב המסך ושחרור במסך מפוצל.</string>
+    <string name="mouse_capture_always_description">הסמן יישאר בחלון ההזרמה.</string>
+    <string name="mouse_capture_never_description">הסמן יוכל לצאת מהחלון. לאחר סיבוב המסך ייתכן שכיוון התנועה יהיה שגוי.</string>
 </resources>

@@ -4,18 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class DesktopMousePositionTest {
-    @Test fun rotationOnlyCapturesAnExternalMouseInFullscreen() {
-        assertEquals(true, shouldCaptureDesktopMouse(false, false, false, true) { true })
-        assertEquals(false, shouldCaptureDesktopMouse(false, true, false, true) { true })
-        assertEquals(false, shouldCaptureDesktopMouse(false, false, false, false) { true })
-        assertEquals(false, shouldCaptureDesktopMouse(false, false, false, true) { false })
-    }
-
-    @Test fun manualLockAndReleaseOverrideRotation() {
-        assertEquals(true, shouldCaptureDesktopMouse(true, true, false, false) { false })
-        assertEquals(false, shouldCaptureDesktopMouse(false, false, true, true) { true })
-    }
-
     @Test fun retainsFractionalMotionAndRescalesTheLastDesktopPosition() {
         val pos = DesktopMousePosition()
         pos.remember(25f, 75f, 101, 101)

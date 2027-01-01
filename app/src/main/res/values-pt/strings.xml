@@ -784,8 +784,8 @@
     <string name="special_key_import_result">%1$d adicionadas, %2$d atualizadas</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">Início rápido: %1$s</string>
-    <string name="absolute_mouse_lock">Captura local do rato melhorada</string>
-    <string name="absolute_mouse_lock_summary">O rato não aciona o gesto de voltar nem a barra de notificações. Ctrl+Alt+Shift+L alterna o bloqueio.</string>
+    <string name="absolute_mouse_lock">Modo de captura do rato</string>
+    <string name="absolute_mouse_lock_summary">Ctrl+Alt+Shift+L alterna temporariamente a captura.</string>
     <string name="absolute_mouse_lock_failed">Não foi possível capturar o rato. Será usado o ponteiro do sistema.</string>
     <string name="game_menu_external_mouse_desktop_summary">Ligado: o rato é mais direto. Desative em jogos que controlam a câmara. Atalho: Ctrl+Alt+Shift+M</string>
     <string name="crown_store_card_author">Autor: %1$s</string>

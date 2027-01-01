@@ -2,4 +2,10 @@
 <resources>
     <string name="desktop_mouse_speed">Szybkość myszy zewnętrznej</string>
     <string name="desktop_mouse_speed_summary">Działa po przechwyceniu myszy. W pozostałych przypadkach zmień szybkość wskaźnika w ustawieniach Androida.</string>
+    <string name="mouse_capture_auto">Automatycznie</string>
+    <string name="mouse_capture_always">Zawsze przechwytuj</string>
+    <string name="mouse_capture_never">Nigdy nie przechwytuj</string>
+    <string name="mouse_capture_auto_description">Przechwytuj po obróceniu ekranu i zwalniaj na podzielonym ekranie.</string>
+    <string name="mouse_capture_always_description">Utrzymuj wskaźnik w oknie transmisji.</string>
+    <string name="mouse_capture_never_description">Wskaźnik może opuścić okno. Po obróceniu kierunek ruchu może być nieprawidłowy.</string>
 </resources>
