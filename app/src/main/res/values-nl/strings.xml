@@ -3,7 +3,6 @@
     <!-- PC view menu entries -->
     <string name="pcview_menu_app_list">Toon Spel Lijst</string>
     <string name="pcview_menu_pair_pc">Koppel met PC</string>
-    <string name="pcview_menu_unpair_pc">Ontkoppelen</string>
     <string name="pcview_menu_send_wol">Stuur Wake-On-LAN aanvraag</string>
     <string name="pcview_menu_delete_pc">Verwijder PC</string>
     <!-- Pair messages -->
@@ -17,7 +16,6 @@
     <!-- WOL messages -->
     <string name="wol_pc_online">Computer is online</string>
     <string name="wol_no_mac">Het is niet mogelijk om de PC uit slaapstand te halen, omdat GFE geen MAC adres heeft verstuurd</string>
-    <string name="wol_waking_pc">PC uit slaapstand halen…</string>
     <string name="wol_waking_msg"> Het kan even duren voordat de PC reageert.
     Als dit niet gebeurt controleer de Wake-On-LAN instellingen.
   </string>
@@ -47,7 +45,6 @@
     <string name="conn_terminated_title">Verbinding beëindigd</string>
     <string name="conn_terminated_msg">De verbinding is beëindigd</string>
     <!-- General strings -->
-    <string name="ip_hint">IP adres van GeForce PC</string>
     <string name="yes">Ja</string>
     <string name="no">Nee</string>
     <string name="lost_connection">Verbinding met PC verloren</string>
@@ -58,8 +55,6 @@
     <string name="applist_menu_cancel">Annuleer</string>
     <string name="applist_refresh_title">App Lijst</string>
     <string name="applist_refresh_msg">Apps Verversen…</string>
-    <string name="applist_refresh_error_title">Fout</string>
-    <string name="applist_refresh_error_msg">App lijst ophalen mislukt</string>
     <string name="applist_quit_app">Stoppen</string>
     <string name="applist_quit_success">Succesvol gestopt</string>
     <string name="applist_quit_fail">Stoppen mislukt</string>
@@ -100,7 +95,6 @@
     <string name="summary_checkbox_enable_sops">Sta GFE toe om spel instellingen te veranderen voor een optimale stream</string>
     <string name="title_checkbox_host_audio">Speel audio af op PC</string>
     <string name="summary_checkbox_host_audio">Speel audio af op de computer en op dit apparaat</string>
-    <string name="category_advanced_settings">Geavanceerde Instellingen</string>
     <string name="title_video_format">Verander HEVC instellingen</string>
     <string name="summary_video_format">Weet je niet wat je moet kiezen? Gebruik Automatisch. HEVC wordt aanbevolen voor de meeste moderne apparaten en biedt meestal een goede balans tussen beeldkwaliteit, bandbreedte en HDR. AV1 kan bandbreedte besparen als beide kanten het ondersteunen, maar kan op sommige apparaten meer decodeervertraging geven. H.264 is het meest compatibel, maar vereist meer bandbreedte en ondersteunt geen HDR.</string>
     <string name="suffix_osc_opacity">%</string>
@@ -144,7 +138,6 @@
     <string name="applist_menu_details">Details Bekijken</string>
     <string name="applist_menu_scut">Snelkoppeling Maken</string>
     <string name="applist_menu_hide_app">App Verbergen</string>
-    <string name="applist_details_id">App ID:</string>
     <string name="title_fps_list">Video frame rate</string>
     <string name="suffix_seekbar_bitrate_mbps">Mbps</string>
     <string name="resolution_prefix_native">Oorspronkelijk</string>
@@ -159,21 +152,16 @@
     <string name="dialog_title_reset_osc">Reset Layout</string>
     <string name="toast_reset_osc_success">On-screen controle-elementen naar fabrieksinstellingen zetten</string>
     <string name="title_checkbox_enable_pip">Scherm-in-Scherm toeschouwermodus inschakelen</string>
-    <string name="title_disable_frame_drop">Frames nooit overslaan</string>
-    <string name="summary_disable_frame_drop">Kan micro-stotteren op sommige toestellen verminderen, maar kan vertraging verhogen</string>
     <string name="title_enable_hdr">HDR Inschakelen</string>
     <string name="summary_enable_hdr">Stream HDR als het spel en de GPU van de PC dit ondersteund. HDR vereist een GTX 1000-reeks GPU of later.</string>
     <string name="title_details">Details</string>
     <string name="delete_pc_msg">Bent u zeker dat u deze PC wilt verwijderen\?</string>
     <string name="help">Help</string>
-    <string name="perf_overlay_streamdetails">Video stream: %1$s %2$.2f FPS</string>
-    <string name="perf_overlay_incomingfps">Binnenkomende frame rate van het netwerk: %1$.2f FPS</string>
     <string name="early_termination_error">Er is iets misgegaan op de host PC bij het starten van de stream.
 \n
 \nControleer of u geen DRM-beschermde inhoud heeft geopend op uw host PC. U kan ook de host PC proberen opnieuw op te starten.
 \n
 \nAls het probleem blijft duren, probeer uw GPU drivers en GeForce Experience opnieuw te installeren.</string>
-    <string name="perf_overlay_netlatency">Gemiddelde netwerkvertraging: %1$d ms (variantie: %2$d ms)</string>
     <string name="addpc_wrong_sitelocal">Dat adres lijkt niet te kloppen. U moet het publieke IP-adres van uw router gebruiken om te kunnen streamen over het Internet.</string>
     <string name="title_native_res_dialog">Oorspronkelijke Resolutie Waarschuwing</string>
     <string name="text_native_res_dialog">Oorspronkelijke resolutiemodes zijn niet officieel ondersteund door GeForce Experience, hierdoor zal de resolutie van uw host display niet automatisch ingesteld worden. U zal het manueel moeten instellen in het spel.
@@ -198,11 +186,6 @@
     <string name="title_enable_post_stream_toast">Vertragingsbericht tonen na het streamen</string>
     <string name="summary_enable_post_stream_toast">Toon een informatiebericht van de vertraging na de stream beëindigd is</string>
     <string name="help_loading_title">Hulpwijzer</string>
-    <string name="perf_overlay_decoder">Decoder: %1$s</string>
-    <string name="perf_overlay_renderingfps">Rendering frame rate: %1$.2f FPS</string>
-    <string name="perf_overlay_netdrops">Frames overgeslagen door uw netwerkverbinding: %1$.2f%%</string>
-    <string name="perf_overlay_dectime">Gemiddelde decodeertijd: %1$.2f ms</string>
-    <string name="applist_menu_tv_channel">Toevoegen aan Kanaal</string>
     <!-- Array strings -->
     <string name="videoformat_hevcalways">Gebruik HEVC altijd (mogelijkheid tot crashes)</string>
     <string name="title_config_sync_backup_password">Wachtwoord voor back-upversleuteling</string>

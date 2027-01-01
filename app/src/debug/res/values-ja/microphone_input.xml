@@ -25,7 +25,6 @@
     <string name="mic_test_rms">RMS レベル</string>
     <string name="mic_test_peak">ピークレベル</string>
     <string name="mic_test_record">録音</string>
-    <string name="mic_test_recording">録音中 %1$d/15 秒</string>
     <string name="mic_test_stop_recording">録音停止</string>
     <string name="mic_test_play">再生</string>
     <string name="mic_test_playing">再生中</string>

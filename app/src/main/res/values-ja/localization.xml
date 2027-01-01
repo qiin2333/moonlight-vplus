@@ -39,9 +39,7 @@
     <string name="keyboard_tab_main">メイン</string>
     <string name="keyboard_tab_nav">ナビ</string>
     <string name="keyboard_tab_num">数字</string>
-    <string name="keyboard_tab_mini">ミニ</string>
     <string name="keyboard_hide">非表示</string>
-    <string name="keyboard_size">サイズ</string>
     <string name="keyboard_opacity">不透明度</string>
     <string name="direction_up_label">↑ 上</string>
     <string name="direction_left_label">← 左</string>
@@ -106,7 +104,6 @@
     <string name="address_manual">手動アドレス</string>
     <string name="address_ipv6">IPv6 ネットワーク</string>
     <string name="crown_delete_prefix">"削除: "</string>
-    <string name="keyboard_full">フル</string>
     <string name="easytier_nat_other">その他のタイプ (%1$d)</string>
     <string name="hdr_diagnostic_hdr10_plus">HDR10+（メタデータを検出）</string>
     <string name="hdr_diagnostic_dolby">Dolby Vision（ネゴシエーション済み）</string>

@@ -25,7 +25,6 @@
     <string name="mic_test_rms">Επίπεδο RMS</string>
     <string name="mic_test_peak">Μέγιστο επίπεδο</string>
     <string name="mic_test_record">Εγγραφή</string>
-    <string name="mic_test_recording">Εγγραφή %1$d/15 δευτ.</string>
     <string name="mic_test_stop_recording">Διακοπή εγγραφής</string>
     <string name="mic_test_play">Αναπαραγωγή</string>
     <string name="mic_test_playing">Αναπαραγωγή</string>

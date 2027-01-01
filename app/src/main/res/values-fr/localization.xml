@@ -39,9 +39,7 @@
     <string name="keyboard_tab_main">Principal</string>
     <string name="keyboard_tab_nav">Navig.</string>
     <string name="keyboard_tab_num">Num.</string>
-    <string name="keyboard_tab_mini">Mini</string>
     <string name="keyboard_hide">Masquer</string>
-    <string name="keyboard_size">Taille</string>
     <string name="keyboard_opacity">Opacité</string>
     <string name="direction_up_label">↑ HAUT</string>
     <string name="direction_left_label">← GAUCHE</string>
@@ -106,7 +104,6 @@
     <string name="address_manual">Adresse manuelle</string>
     <string name="address_ipv6">Réseau IPv6</string>
     <string name="crown_delete_prefix">"Supprimer : "</string>
-    <string name="keyboard_full">Complète</string>
     <string name="easytier_nat_other">Autre type (%1$d)</string>
     <string name="hdr_diagnostic_hdr10_plus">HDR10+ (métadonnées détectées)</string>
     <string name="hdr_diagnostic_dolby">Dolby Vision (négocié)</string>

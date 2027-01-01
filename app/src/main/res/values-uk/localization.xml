@@ -39,9 +39,7 @@
     <string name="keyboard_tab_main">Основна</string>
     <string name="keyboard_tab_nav">Навіг.</string>
     <string name="keyboard_tab_num">Цифр.</string>
-    <string name="keyboard_tab_mini">Міні</string>
     <string name="keyboard_hide">Приховати</string>
-    <string name="keyboard_size">Розмір</string>
     <string name="keyboard_opacity">Непрозорість</string>
     <string name="direction_up_label">↑ ВГОРУ</string>
     <string name="direction_left_label">← ЛІВОРУЧ</string>
@@ -106,7 +104,6 @@
     <string name="address_manual">Ручна адреса</string>
     <string name="address_ipv6">Мережа IPv6</string>
     <string name="crown_delete_prefix">"Видалити: "</string>
-    <string name="keyboard_full">Повна</string>
     <string name="easytier_nat_other">Інший тип (%1$d)</string>
     <string name="hdr_diagnostic_hdr10_plus">HDR10+ (метадані виявлено)</string>
     <string name="hdr_diagnostic_dolby">Dolby Vision (узгоджено)</string>

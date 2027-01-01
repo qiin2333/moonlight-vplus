@@ -25,7 +25,6 @@
     <string name="mic_test_rms">RMS 레벨</string>
     <string name="mic_test_peak">피크 레벨</string>
     <string name="mic_test_record">녹음</string>
-    <string name="mic_test_recording">녹음 중 %1$d/15초</string>
     <string name="mic_test_stop_recording">녹음 중지</string>
     <string name="mic_test_play">재생</string>
     <string name="mic_test_playing">재생 중</string>

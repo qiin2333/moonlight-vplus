@@ -1,6 +1,4 @@
 <resources>
-    <string name="usb_forward_enable">USB 设备转发</string>
-    <string name="usb_forward_enable_description">仅对此主机启用。选中设备并授权后才会共享。</string>
     <string name="usb_forward_on">已开启</string>
     <string name="usb_forward_off">已关闭</string>
     <string name="usb_forward_disabled">已关闭对此主机的 USB 转发。</string>
@@ -22,7 +20,6 @@
     <string name="usb_forward_failed">USB 转发已停止，请检查主机和网络。</string>
     <string name="usb_forward_unconfigured">请先与此主机完成配对，再使用 USB 转发。</string>
     <string name="usb_forward_target">共享到：%1$s</string>
-    <string name="usb_forward_usage">共享期间设备交由电脑使用，结束串流后自动恢复本机使用。</string>
     <string name="usb_forward_empty">尚未发现 USB 设备，请直接连接外设或通过 USB 集线器接入。</string>
     <string name="usb_forward_local">本机可用</string>
     <string name="usb_forward_share">共享到电脑</string>

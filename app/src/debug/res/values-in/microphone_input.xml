@@ -25,7 +25,6 @@
     <string name="mic_test_rms">Level RMS</string>
     <string name="mic_test_peak">Level puncak</string>
     <string name="mic_test_record">Rekam</string>
-    <string name="mic_test_recording">Merekam %1$d/15 dtk</string>
     <string name="mic_test_stop_recording">Hentikan rekaman</string>
     <string name="mic_test_play">Putar</string>
     <string name="mic_test_playing">Memutar</string>
