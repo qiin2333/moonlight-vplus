@@ -2117,11 +2117,15 @@ class ConfigurationSyncManager(private val context: Context) {
             val legacyKey = PreferenceConfiguration.ABSOLUTE_MOUSE_LOCK_PREF_STRING
             val modeKey = PreferenceConfiguration.MOUSE_CAPTURE_MODE_PREF_STRING
             val legacy = values.optJSONObject(legacyKey) ?: return
-            if (legacy.optString(KEY_TYPE) != TYPE_BOOLEAN) return
+            val type = legacy.optString(KEY_TYPE)
+            if (type != TYPE_BOOLEAN && type != TYPE_DELETED) return
             values.remove(legacyKey)
             if (values.has(modeKey)) return
-            val mode = MouseCaptureMode.resolve(null, legacy.optBoolean(KEY_VALUE))
-            values.put(modeKey, legacy.put(KEY_TYPE, TYPE_STRING).put(KEY_VALUE, mode.value))
+            if (type == TYPE_BOOLEAN) {
+                val mode = MouseCaptureMode.resolve(null, legacy.optBoolean(KEY_VALUE))
+                legacy.put(KEY_TYPE, TYPE_STRING).put(KEY_VALUE, mode.value)
+            }
+            values.put(modeKey, legacy)
         }
 
         private data class SyncPackageMetadata(

@@ -23,12 +23,29 @@ class MouseCaptureBackupTest {
         }
     }
 
-    @Test fun explicitModeInSameBackupWins() {
-        val values = JSONObject()
-            .put(oldKey, JSONObject().put("type", "boolean").put("value", true))
-            .put(modeKey, JSONObject().put("type", "string").put("value", "never"))
+    @Test fun legacyResetDeletesTheModeAndKeepsSyncMetadata() {
+        val reset = JSONObject().put("type", "deleted").put("value", JSONObject.NULL)
+            .put("updatedAt", 42).put("updatedBy", "source")
+        val values = JSONObject().put(oldKey, reset)
         ConfigurationSyncManager.normalizeMouseCaptureBackup(values)
         assertFalse(values.has(oldKey))
-        assertEquals("never", values.getJSONObject(modeKey).getString("value"))
+        val entry = values.getJSONObject(modeKey)
+        assertEquals("deleted", entry.getString("type"))
+        assertEquals(JSONObject.NULL, entry.get("value"))
+        assertEquals(42, entry.getInt("updatedAt"))
+        assertEquals("source", entry.getString("updatedBy"))
+    }
+
+    @Test fun explicitModeInSameBackupWins() {
+        for (legacy in listOf(
+            JSONObject().put("type", "boolean").put("value", true),
+            JSONObject().put("type", "deleted").put("value", JSONObject.NULL)
+        )) {
+            val values = JSONObject().put(oldKey, legacy)
+                .put(modeKey, JSONObject().put("type", "string").put("value", "never"))
+            ConfigurationSyncManager.normalizeMouseCaptureBackup(values)
+            assertFalse(values.has(oldKey))
+            assertEquals("never", values.getJSONObject(modeKey).getString("value"))
+        }
     }
 }
