@@ -72,6 +72,19 @@ class ScanTest(unittest.TestCase):
             ("format", "main/string/" + k): ["de"] for k in "bcdefj"
         })
 
+    def test_relative_format_arguments(self):
+        self.put("", strings(a="%1$s %2$s", b="%1$s %1$s", c="%1$s", d="%s %s"))
+        self.put("eo", strings(a="%1$s %2$&lt;s", b="%1$s %&lt;s",
+                               c="%1$&lt;s", d="%s %&lt;s"))
+        self.assertEqual(scan(self.now)[0], {
+            ("format", "main/string/" + k): ["eo"] for k in "acd"
+        })
+
+    def test_android_label(self):
+        self.put("", strings(platform="Android", description="Android settings"))
+        self.put("eo", "")
+        self.assertEqual(scan(self.now)[0], {("missing", "main/string/description"): ["eo"]})
+
     def test_arrays(self):
         self.put("", array("choices", "A", "B") + array("settings_search_alias_misc", "one")
                  + array("mode_values", "auto") + array("osc_layout_names", "Xbox")

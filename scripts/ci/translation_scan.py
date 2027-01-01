@@ -49,7 +49,7 @@ FIXED = re.compile(
 LABEL = re.compile(
     r"[\d%+.,· \-]*|\d+(?:p|K)|Mbps|kbps|ms|s|nits|pixels|frames|FPS|x|Hz|dB|[KM]B/s|"
     r"HDR(?:10\+?)?|SDR|HLG|PQ|Dolby Vision|H\.26[45]|HEVC|AV1|P010|EDID|VRR|"
-    r"PCM|Opus|AC3|E-AC3|Atmos|PC|USB(?:/IP)?|IPv[46]|MAC|HTTPS?|TCP|UDP|NAT|VPN|"
+    r"Android|PCM|Opus|AC3|E-AC3|Atmos|PC|USB(?:/IP)?|IPv[46]|MAC|HTTPS?|TCP|UDP|NAT|VPN|"
     r"QR|PIN|VID/PID|Rx|Rd|FG|RTT|VDD|ABR|AEC|AGC|NS|KEYCODE_\w+|BUTTON_\w+|0x[\da-fA-F]+|"
     r"(?:[A-Z]|F\d+)(?:-(?:[A-Z]|F\d+))+"
 )
@@ -122,8 +122,23 @@ def effective(entries, locale):
 
 def formats(text):
     # Explicit arguments can move. Implicit ones consume arguments in order.
-    tokens = FORMAT.findall(text)
-    return Counter(tokens), [kind for index, kind, _ in tokens if not index and kind]
+    tokens = Counter()
+    implicit = []
+    previous = None
+    for match in FORMAT.finditer(text):
+        index, kind, percent = match.groups()
+        if percent or kind == "n":
+            tokens[None, percent or kind] += 1
+            continue
+        # Java's relative flag takes precedence over an explicit argument index.
+        if "<" in match[0]:
+            index = previous or "invalid"
+        elif not index:
+            implicit.append(kind)
+            index = f"{len(implicit)}$"
+        tokens[index, kind] += 1
+        previous = index
+    return tokens, implicit
 
 
 def differences(source, target, formatted, legacy, chinese):

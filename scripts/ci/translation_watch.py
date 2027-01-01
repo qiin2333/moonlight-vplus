@@ -67,7 +67,7 @@ def tracker(pages):
                 raise ValueError("Missing or ambiguous tracking markers; refusing to overwrite the issue")
             region = body.split(BEGIN, 1)[1].split(END, 1)[0]
             match = STATE.search(region)
-            if not match or END not in body.split(BEGIN, 1)[1]:
+            if not match or region.count("<!-- translation-state") != 1 or END not in body.split(BEGIN, 1)[1]:
                 raise ValueError("Invalid tracking issue state")
             decoder = zlib.decompressobj()
             raw = decoder.decompress(base64.b64decode(match[2], validate=True), 8_000_000)

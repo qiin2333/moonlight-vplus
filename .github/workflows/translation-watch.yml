@@ -82,7 +82,7 @@ jobs:
           python3 -B current/scripts/ci/translation_watch.py "${args[@]}"
 
       - uses: actions/upload-artifact@v4
-        if: hashFiles('translation-report.json') != ''
+        if: always() && hashFiles('translation-report.json') != ''
         with:
           name: translation-report
           path: translation-report.json

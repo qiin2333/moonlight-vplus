@@ -29,6 +29,13 @@ class WatchTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 tracker(pages)
 
+    def test_conflicting_state_records(self):
+        other = rows_for({("review", "main/string/other"): ["fr"]})
+        record = plan(None, None, other, 2, "run")[2]["body"].splitlines()[1]
+        self.issue["body"] = self.issue["body"].replace(BEGIN, BEGIN + "\n" + record)
+        with self.assertRaises(ValueError):
+            tracker([[self.issue]])
+
     def test_idempotence_close_and_reopen(self):
         self.assertIsNone(plan(None, None, [], 2, "run"))
         issue, digest, _ = tracker([[self.issue]])
