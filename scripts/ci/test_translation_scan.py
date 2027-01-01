@@ -82,6 +82,30 @@ class ScanTest(unittest.TestCase):
             ("format", "main/string/" + k): ["eo"] for k in "abcd"
         })
 
+    def test_reference_formats(self):
+        self.put("", strings(number="Count: %1$d", text="Text: %1$s", alias="@string/number"))
+        self.put("eo", strings(number="Nombro: %1$d", text="Teksto: %1$s", alias="Nombro: %1$d"))
+        self.assertEqual(scan(self.now)[0], {})
+        self.put("eo", strings(number="Nombro: %1$d", text="Teksto: %1$s", alias="@string/text"))
+        self.assertEqual(scan(self.now)[0], {("format", "main/string/alias"): ["eo"]})
+
+    def test_array_reference_fallback(self):
+        self.put("", strings(value="Count: %d", other="Text: %s"))
+        self.put("pt", strings(value="Número: %d", other="Texto: %s", link="@string/value"))
+        self.put("pt-rBR", "")
+        self.put("", array("choices", "@string/value", "@string/other"), "nonRoot")
+        self.put("pt-rBR", array("choices", "@string/link", "Texto: %s"), "nonRoot")
+        self.assertNotIn(("format", "nonRoot/array/choices"), scan(self.now)[0])
+        self.put("pt-rBR", strings(link="@string/other"))
+        self.assertEqual(scan(self.now)[0]["format", "nonRoot/array/choices"], ["pt-rBR"])
+
+    def test_invalid_reference_chain(self):
+        self.put("", strings(label="Count: %d"))
+        for reference in ("@string/label", "@string/absent"):
+            self.put("eo", strings(label=reference))
+            with self.assertRaises(ValueError):
+                scan(self.now)
+
     def test_relative_format_arguments(self):
         self.put("", strings(a="%1$s %2$s", b="%1$s %1$s", c="%1$s", d="%s %s"))
         self.put("eo", strings(a="%1$s %2$&lt;s", b="%1$s %&lt;s",

@@ -141,6 +141,26 @@ def effective(entries, locale):
     return entry[0] if entry else None
 
 
+def resolve(catalog, variant, locale, text):
+    """Follow local string references without changing the raw fallback policy."""
+    seen = set()
+    while match := re.fullmatch(r"@string/([\w.]+)", text):
+        if text in seen:
+            raise ValueError(f"Cyclic string reference in {variant}/{locale}: {text}")
+        seen.add(text)
+        suffix = f"/string/{match[1]}"
+        main = catalog.get("main" + suffix, {})
+        overlay = catalog.get(variant + suffix, {})
+        for language in (locale, locale.split("-")[0], "default"):
+            entry = overlay.get(language) or main.get(language)
+            if entry:
+                text = entry[0][0]
+                break
+        else:
+            raise ValueError(f"Unresolved string reference in {variant}/{locale}: {text}")
+    return text
+
+
 def formats(text):
     # Explicit arguments can move. Implicit ones consume arguments in order.
     tokens = Counter()
@@ -162,17 +182,17 @@ def formats(text):
     return tokens, implicit
 
 
-def differences(source, target, formatted, legacy, chinese):
+def differences(source, target, formatted, chinese):
     if formatted and formats(source) != formats(target):
         yield "format"
     def placeholders(text):
-        return Counter(ALIASES.get(t, t) if legacy else t for t in TEMPLATE.findall(text))
+        return Counter(ALIASES.get(t, t) if chinese else t for t in TEMPLATE.findall(text))
 
     if placeholders(source) != placeholders(target):
         yield "template"
     if source != "DELETE" and "DELETE" in source and not re.search(r"(?<![A-Za-z])DELETE(?![A-Za-z])", target):
         yield "identifier"
-    if chinese and legacy:
+    if chinese:
         target = target.replace("王冠", "Crown")
     # Prose can omit a subject. Only flag unambiguous names or spelling changes.
     if FIXED.fullmatch(source) and source not in target:
@@ -180,6 +200,17 @@ def differences(source, target, formatted, legacy, chinese):
     elif any(term not in target and term.casefold() in target.casefold()
              for term in FIXED.findall(source)):
         yield "fixed"
+
+
+def compare_translation(catalog, variant, locale, source, values, formatted):
+    if len(values) != len(source):
+        yield "array"
+        return
+    chinese = locale.startswith("zh")
+    for original, translated in zip(source, values):
+        a = resolve(catalog, variant, "default", original)
+        b = resolve(catalog, variant, locale, translated)
+        yield from differences(a, b, formatted, chinese)
 
 
 def scan(current: Path, previous: Path | None = None,
@@ -194,7 +225,7 @@ def scan(current: Path, previous: Path | None = None,
     for key, entries in catalog.items():
         if "default" not in entries:
             continue
-        _, kind, name = key.split("/")
+        variant, kind, name = key.split("/")
         if name in WORDPLAY:
             continue
         source, translatable, formatted = entries["default"]
@@ -217,13 +248,8 @@ def scan(current: Path, previous: Path | None = None,
                     continue
                 report("blank", key, locale)
             elif locale != "default" and not name.startswith("settings_search_alias_"):
-                if len(values) != len(source):
-                    report("array", key, locale)
-                else:
-                    legacy = locale.startswith("zh")
-                    for a, b in zip(source, values):
-                        for issue in differences(a, b, formatted, legacy, locale.startswith("zh")):
-                            report(issue, key, locale)
+                for issue in compare_translation(catalog, variant, locale, source, values, formatted):
+                    report(issue, key, locale)
 
         if tokens or stored or not translatable or not source or not all(source):
             continue
