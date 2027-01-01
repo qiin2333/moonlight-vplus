@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">Geschwindigkeit der externen Maus</string>
+    <string name="desktop_mouse_speed_summary">Gilt bei gefangenem Mauszeiger. Andernfalls die Zeigergeschwindigkeit in den Android-Einstellungen ändern.</string>
+</resources>

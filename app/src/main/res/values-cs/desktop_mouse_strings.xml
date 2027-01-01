@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">Rychlost externí myši</string>
+    <string name="desktop_mouse_speed_summary">Platí při zachycení myši. Jinak upravte rychlost ukazatele v nastavení systému Android.</string>
+</resources>

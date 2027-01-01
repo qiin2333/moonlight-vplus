@@ -20,6 +20,7 @@ private val searchAliasResources = mapOf(
     "checkbox_enable_keyboard_toggle_in_native_touch" to R.array.settings_search_alias_on_screen_keyboard,
     "list_native_mouse_mode_preset" to R.array.settings_search_alias_pointer,
     "seekbar_hardware_touchpad_pointer_speed" to R.array.settings_search_alias_pointer_speed,
+    PreferenceConfiguration.DESKTOP_MOUSE_SPEED_PREF_STRING to R.array.settings_search_alias_pointer_speed,
     "pointer_velocity_factor" to R.array.settings_search_alias_pointer_speed,
     PreferenceConfiguration.BITRATE_PREF_STRING to R.array.settings_search_alias_bitrate,
     "checkbox_adaptive_bitrate" to R.array.settings_search_alias_bitrate,

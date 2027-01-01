@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">Vitesse de la souris externe</string>
+    <string name="desktop_mouse_speed_summary">Ce réglage s’applique quand la souris est capturée. Sinon, réglez la vitesse du pointeur dans les paramètres Android.</string>
+</resources>

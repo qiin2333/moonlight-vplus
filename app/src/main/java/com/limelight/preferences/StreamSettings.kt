@@ -3415,6 +3415,7 @@ class StreamSettings : ThemedAppCompatActivity() {
             // and NVIDIA SHIELD devices (which support raw mouse input in pointer capture mode)
             if (!PreferenceConfiguration.supportsDesktopMouseMode(requireContext()) || com.limelight.BuildConfig.ROOT_BUILD) {
                 findPreference<Preference>(PreferenceConfiguration.ABSOLUTE_MOUSE_LOCK_PREF_STRING)?.let { it.parent?.removePreference(it) }
+                findPreference<Preference>(PreferenceConfiguration.DESKTOP_MOUSE_SPEED_PREF_STRING)?.let { it.parent?.removePreference(it) }
             }
             if (!PreferenceConfiguration.supportsDesktopMouseMode(requireContext())) {
                 findPreference<Preference>(PreferenceConfiguration.ABSOLUTE_MOUSE_MODE_PREF_STRING)?.let { it.parent?.removePreference(it) }

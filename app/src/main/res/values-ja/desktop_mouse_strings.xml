@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">外付けマウスの速度</string>
+    <string name="desktop_mouse_speed_summary">マウスのキャプチャ中のみ有効です。それ以外は Android の設定でポインター速度を調整してください。</string>
+</resources>

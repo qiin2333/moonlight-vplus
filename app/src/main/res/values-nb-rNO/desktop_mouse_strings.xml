@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">Hastighet for ekstern mus</string>
+    <string name="desktop_mouse_speed_summary">Gjelder når musepekeren er låst. Ellers kan du justere pekerhastigheten i Android-innstillingene.</string>
+</resources>

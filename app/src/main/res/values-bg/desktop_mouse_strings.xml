@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">Скорост на външната мишка</string>
+    <string name="desktop_mouse_speed_summary">Прилага се при прихваната мишка. Иначе променете скоростта на показалеца в настройките на Android.</string>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">Швидкість зовнішньої миші</string>
+    <string name="desktop_mouse_speed_summary">Діє під час захоплення миші. В інших випадках змініть швидкість вказівника в налаштуваннях Android.</string>
+</resources>

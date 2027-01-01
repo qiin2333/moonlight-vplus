@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">Velocità del mouse esterno</string>
+    <string name="desktop_mouse_speed_summary">Si applica quando il mouse è catturato. Altrimenti regola la velocità del puntatore nelle impostazioni di Android.</string>
+</resources>

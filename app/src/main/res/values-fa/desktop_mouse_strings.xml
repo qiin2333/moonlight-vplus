@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">سرعت ماوس خارجی</string>
+    <string name="desktop_mouse_speed_summary">فقط هنگام مهار ماوس اعمال می‌شود. در غیر این صورت سرعت نشانگر را در تنظیمات اندروید تغییر دهید.</string>
+</resources>

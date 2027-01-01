@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">外接滑鼠游標速度</string>
+    <string name="desktop_mouse_speed_summary">僅在滑鼠被限制於串流視窗內時生效。能移出視窗時，請在系統設定中調整游標速度。</string>
+</resources>

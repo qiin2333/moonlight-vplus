@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">Tốc độ chuột ngoài</string>
+    <string name="desktop_mouse_speed_summary">Áp dụng khi chuột bị khóa. Nếu không, hãy chỉnh tốc độ con trỏ trong phần cài đặt Android.</string>
+</resources>

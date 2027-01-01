@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">Ταχύτητα εξωτερικού ποντικιού</string>
+    <string name="desktop_mouse_speed_summary">Ισχύει όταν το ποντίκι είναι δεσμευμένο. Διαφορετικά, αλλάξτε την ταχύτητα του δείκτη στις ρυθμίσεις Android.</string>
+</resources>

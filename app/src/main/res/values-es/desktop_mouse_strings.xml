@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">Velocidad del ratón externo</string>
+    <string name="desktop_mouse_speed_summary">Se aplica al capturar el ratón. En los demás casos, ajusta la velocidad del puntero en los ajustes de Android.</string>
+</resources>

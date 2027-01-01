@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">Snelheid van externe muis</string>
+    <string name="desktop_mouse_speed_summary">Geldt wanneer de muis is vergrendeld. Pas anders de aanwijzersnelheid aan in de Android-instellingen.</string>
+</resources>

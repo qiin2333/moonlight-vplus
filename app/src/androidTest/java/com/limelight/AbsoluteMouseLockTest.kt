@@ -102,6 +102,7 @@ class AbsoluteMouseLockTest {
                     event.addBatch(now + 1, arrayOf(latest), 0)
                     try { assertTrue(view.dispatchCapturedPointerEvent(event)) } finally { event.recycle() }
                 }
+                game.prefConfig.desktopMouseSpeedPercent = 100
                 move(view.width * 2f, MotionEvent.BUTTON_PRIMARY)
                 assertEquals(view.width - 1, recorder.lastX)
                 assertEquals(1, recorder.downs)
@@ -110,6 +111,12 @@ class AbsoluteMouseLockTest {
                 // A batched +5 then -3 must clamp at the edge between samples: width-1, then width-4.
                 moveBatched(5f, -3f, MotionEvent.BUTTON_PRIMARY)
                 assertEquals(view.width - 4, recorder.lastX)
+                game.prefConfig.desktopMouseSpeedPercent = 200
+                move(-3f, MotionEvent.BUTTON_PRIMARY)
+                assertEquals(view.width - 10, recorder.lastX)
+                game.prefConfig.desktopMouseSpeedPercent = 50
+                repeat(2) { move(-1f, MotionEvent.BUTTON_PRIMARY) }
+                assertEquals(view.width - 11, recorder.lastX)
                 game.setInputGrabState(false)
                 assertFalse(game.absoluteMouseLocked)
                 assertEquals(1, recorder.ups)

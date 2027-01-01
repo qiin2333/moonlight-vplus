@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">خێرایی ماوسی دەرەکی</string>
+    <string name="desktop_mouse_speed_summary">تەنها کاتێک کار دەکات کە ماوس گیراوە. ئەگەرنا خێرایی نیشاندەر لە ڕێکخستنەکانی ئەندرۆید بگۆڕە.</string>
+</resources>

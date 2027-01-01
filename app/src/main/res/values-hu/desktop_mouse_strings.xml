@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">Külső egér sebessége</string>
+    <string name="desktop_mouse_speed_summary">Csak befogott egér esetén érvényes. Egyébként az Android beállításaiban módosítható a mutató sebessége.</string>
+</resources>

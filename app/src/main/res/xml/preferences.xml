@@ -875,6 +875,17 @@
                     android:summary="@string/absolute_mouse_lock_summary"
                     android:dependency="checkbox_absolute_mouse_mode"
                     android:defaultValue="false" />
+                <com.limelight.preferences.SeekBarPreference
+                    android:key="seekbar_desktop_mouse_speed"
+                    android:dependency="checkbox_absolute_mouse_mode"
+                    android:title="@string/desktop_mouse_speed"
+                    android:summary="@string/desktop_mouse_speed_summary"
+                    android:dialogMessage="@string/desktop_mouse_speed_summary"
+                    android:text="@string/suffix_hardware_touchpad_pointer_speed"
+                    seekbar:min="50"
+                    seekbar:step="10"
+                    android:max="300"
+                    android:defaultValue="100" />
                 <ListPreference
                     android:key="list_mouse_axis_correction"
                     android:title="@string/title_list_mouse_axis_correction"

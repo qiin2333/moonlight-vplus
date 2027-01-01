@@ -2,6 +2,10 @@ package com.limelight.binding.input
 
 import kotlin.math.roundToInt
 
+internal inline fun shouldCaptureDesktopMouse(
+    manual: Boolean, multiWindow: Boolean, released: Boolean, rotated: Boolean, hasMouse: () -> Boolean
+): Boolean = manual || (!multiWindow && !released && rotated && hasMouse())
+
 /** One position for desktop mouse packets and the local cursor, including fractional movement. */
 internal class DesktopMousePosition {
     private var x = 0.5

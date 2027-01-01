@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">External mouse speed</string>
+    <string name="desktop_mouse_speed_summary">Applies while the mouse is captured. Otherwise, adjust pointer speed in Android settings.</string>
+</resources>

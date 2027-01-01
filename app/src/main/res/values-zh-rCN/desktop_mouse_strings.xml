@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">外接鼠标指针速度</string>
+    <string name="desktop_mouse_speed_summary">仅在鼠标被限制在串流窗口内时生效。能移出窗口时，请在系统设置中调整指针速度。</string>
+</resources>

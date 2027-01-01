@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">Harici fare hızı</string>
+    <string name="desktop_mouse_speed_summary">Fare yakalandığında geçerlidir. Diğer durumlarda işaretçi hızını Android ayarlarından değiştirin.</string>
+</resources>

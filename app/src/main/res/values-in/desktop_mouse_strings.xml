@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">Kecepatan mouse eksternal</string>
+    <string name="desktop_mouse_speed_summary">Berlaku saat mouse dikunci. Jika tidak, atur kecepatan penunjuk di setelan Android.</string>
+</resources>

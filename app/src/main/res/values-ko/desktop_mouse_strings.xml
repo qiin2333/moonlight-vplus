@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">외장 마우스 속도</string>
+    <string name="desktop_mouse_speed_summary">마우스가 캡처된 경우에만 적용됩니다. 그 외에는 Android 설정에서 포인터 속도를 조절하세요.</string>
+</resources>
