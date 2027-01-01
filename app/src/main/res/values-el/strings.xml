@@ -141,7 +141,7 @@
     <string name="applist_connect_msg">Σύνδεση σε υπολογιστή…</string>
     <string name="applist_menu_quit_and_start">Τερματισμός τρέχοντος παιχνιδιού και έναρξη</string>
     <string name="summary_checkbox_touchscreen_trackpad">Εάν είναι ενεργοποιημένη, η οθόνη αφής λειτουργεί σαν trackpad. Εάν είναι απενεργοποιημένη, η οθόνη αφής ελέγχει απευθείας τον κέρσορα του ποντικιού.</string>
-    <string name="title_checkbox_multi_controller">Αυτόματη ανίχνευση παρουσίας gamepad</string>
+    <string name="title_checkbox_multi_controller">Ξεχωριστό χειριστήριο για κάθε παίκτη</string>
     <string name="applist_menu_details">Προβολή λεπτομερειών</string>
     <string name="applist_quit_success">Επιτυχής έξοδος</string>
     <string name="applist_menu_scut">Δημιουργία συντόμευσης</string>
@@ -151,7 +151,7 @@
     <string name="summary_audio_config_list">Ενεργοποίηση ήχου surround 5.1 ή 7.1 για συστήματα οικιακού κινηματογράφου</string>
     <string name="category_input_settings">Ρυθμίσεις εισόδου</string>
     <string name="title_checkbox_touchscreen_trackpad">Χρήση της οθόνης αφής ως trackpad</string>
-    <string name="summary_checkbox_multi_controller">Η απενεργοποίηση αυτής της επιλογής αναγκάζει ένα gamepad να είναι πάντα παρόν</string>
+    <string name="summary_checkbox_multi_controller">Ο υπολογιστής αναγνωρίζει κάθε συνδεδεμένο χειριστήριο ξεχωριστά. Αν απενεργοποιήσετε την επιλογή, τα αναγνωρίζει όλα ως ένα.</string>
     <string name="category_basic_settings">Βασικές ρυθμίσεις</string>
     <string name="summary_resolution_list">Αυξήστε για να βελτιώσετε την ευκρίνεια της εικόνας. Μειώστε για καλύτερη απόδοση σε συσκευές χαμηλότερων επιδόσεων και σε πιο αργά δίκτυα.</string>
     <string name="title_native_res_dialog">Προειδοποίηση εγγενούς ανάλυσης</string>

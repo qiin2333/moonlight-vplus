@@ -74,8 +74,8 @@
     <string name="category_audio_settings">Налаштування авдіо</string>
     <string name="title_audio_config_list">Конфігурація об\'ємного звуку</string>
     <string name="summary_audio_config_list">Увімкнути 5.1 або 7.1 об\'ємний звук для систем домашнього кінотеатру</string>
-    <string name="title_checkbox_multi_controller">Підтримка декількох контролерів</string>
-    <string name="summary_checkbox_multi_controller">Коли вимкнено, усі контролери працюють як один</string>
+    <string name="title_checkbox_multi_controller">Окремий контролер для кожного гравця</string>
+    <string name="summary_checkbox_multi_controller">Комп’ютер розпізнає кожен підключений контролер окремо. Якщо вимкнути цю опцію, усі контролери працюватимуть як один.</string>
     <string name="title_seekbar_deadzone">Змінити мертву зону аналогового соску</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">Драйвер для контролерів Xbox 360/One</string>

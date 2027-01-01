@@ -72,8 +72,8 @@
     <string name="title_checkbox_disable_warnings">警告を無効化</string>
     <string name="summary_checkbox_disable_warnings">ストリーミング中に画面に警告メッセージを表示しない</string>
     <string name="category_audio_settings">音声</string>
-    <string name="title_checkbox_multi_controller">複数のゲームコントローラ</string>
-    <string name="summary_checkbox_multi_controller">チェックを外すと、全てのゲームコントローラが単一の物として認識されます</string>
+    <string name="title_checkbox_multi_controller">コントローラーをプレイヤーごとに割り当てる</string>
+    <string name="summary_checkbox_multi_controller">ホストは接続された各コントローラーを個別に認識します。オフにすると、すべてのコントローラーを1台として認識します。</string>
     <string name="title_seekbar_deadzone">アナログゲームコントローラのデッドゾーン</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">Xbox 360/Oneコントローラ</string>
