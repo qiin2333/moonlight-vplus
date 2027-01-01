@@ -131,6 +131,10 @@
     "v12.19.1-rc.4": {
       "commit": "5d0cc0e38eec4e4f6df0ff660cf90b5014b41700",
       "versionCode": 121531034
+    },
+    "v12.19.1-rc.5": {
+      "commit": "f4bd2a8da269f69dc01825fe2ef6a0f942a97e80",
+      "versionCode": 121531035
     }
   },
   "schema": 1
