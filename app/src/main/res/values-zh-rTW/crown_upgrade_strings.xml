@@ -7,6 +7,8 @@
     <string name="crown_theme_section">質感主題</string>
     <string name="crown_theme_applied">已套用「%1$s」質感</string>
     <string name="crown_idle_fade_switch">閒置自動淡化</string>
+    <string name="crown_show_combo_badge">顯示組合鍵 ∞ 標記</string>
+    <string name="crown_show_hidden_stick_cap">顯示隱藏搖桿的搖桿帽</string>
     <string name="crown_idle_fade_summary">3 秒未觸碰快捷控制項時淡化，觸碰快捷控制項後恢復顯示</string>
     <string name="crown_bind_unsupported">此控制項不支援快速綁定</string>
     <string name="crown_bundle_canvas_too_small">畫布太小，無法加入範本</string>

@@ -202,6 +202,8 @@
                             android:textOn="" />
                     </LinearLayout>
 
+                    <include layout="@layout/crown_display_switches" />
+
                     <com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
                         android:id="@+id/page_edit_edit_grid_width"
                         android:layout_width="match_parent"

@@ -7,6 +7,8 @@
     <string name="crown_theme_section">Temo de materialo</string>
     <string name="crown_theme_applied">Temo %1$s aplikita</string>
     <string name="crown_idle_fade_switch">Aŭtomata paliĝo dum senaktiveco</string>
+    <string name="crown_show_combo_badge">Montri ∞ sur kombinaj butonoj</string>
+    <string name="crown_show_hidden_stick_cap">Montri la kapojn de kaŝitaj stirstangoj</string>
     <string name="crown_idle_fade_summary">Malheligi la butonojn post 3 sekundoj sen tuŝo de rapida regilo. Tuŝu rapidan regilon por restarigi la brilon.</string>
     <string name="crown_bundle_canvas_too_small">La kanvaso estas tro malgranda por ŝablono</string>
     <string name="crown_expand_toolbar">Malfaldi la redaktan ilobreton</string>

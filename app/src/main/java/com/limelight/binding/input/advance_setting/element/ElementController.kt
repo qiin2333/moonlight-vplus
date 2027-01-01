@@ -101,6 +101,10 @@ class ElementController(private val controllerManager: ControllerManager, layout
     var materialTheme: CrownMaterialTheme = CrownMaterialTheme.current(context)
     private val historyManager = CrownEditHistoryManager()
     private val multiSelection = LinkedHashSet<Element>()
+    private val preferences = PreferenceManager.getDefaultSharedPreferences(context)
+    internal val displaySettings = CrownDisplaySettings(preferences) {
+        elementList.forEach { it.invalidate() }
+    }
     private val floatingToolbarController = CrownFloatingToolbarController(context, this)
 
     private var safeAreaEnabled: Boolean = CrownMaterialTheme.isSafeAreaEnabled(context)
@@ -139,7 +143,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
             handleMarqueeFinished(left, top, right, bottom)
         }
         this.bottomViewAmount = elementsLayout.childCount
-        val preferences = PreferenceManager.getDefaultSharedPreferences(context)
         this.alignmentSnapEnabled = preferences.getBoolean(PREF_CROWN_ALIGNMENT_SNAP_ENABLED, true)
         this.gridSnapVisible = alignmentSnapEnabled
         initEditPage()
@@ -483,6 +486,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 setIdleFadeEnabled(isChecked)
             }
         }
+        displaySettings.bind(pageEdit)
         compactEditAddRows()
     }
 
