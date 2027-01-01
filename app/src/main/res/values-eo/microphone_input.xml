@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mic_input_default">Sistema defaŭlto</string>
+    <string name="mic_input_builtin">Enkonstruita mikrofono</string>
+    <string name="mic_input_wired">Kablita kapaŭskultilo kun mikrofono</string>
+    <string name="mic_input_bluetooth">Bluetooth-mikrofono</string>
+    <string name="mic_input_usb">USB-mikrofono</string>
+    <string name="mic_input_active">Registrante el: %1$s</string>
+    <string name="mic_input_unavailable">La elektita aparato ne disponeblas.</string>
+    <string name="mic_input_route_pending">Atendante la sonenigan vojon</string>
+    <string name="mic_input_failed">Ne eblis elekti ĉi tiun mikrofonon. Bonvolu reprovi.</string>
+    <string name="mic_input_bluetooth_quality">Uzo de Bluetooth-mikrofono povas ŝanĝi la eligvojon por komunikado kaj malaltigi la kvaliton de sonreproduktado.</string>
+    <string name="mic_input_system_silenced">Android silentigis la mikrofonon</string>
+    <string name="title_mic_test_devices">Enigaparatoj</string>
+    <string name="mic_test_start">Komenci teston</string>
+    <string name="mic_test_stop">Haltigi teston</string>
+    <string name="mic_test_waveform">Loka ondformo</string>
+    <string name="mic_test_idle">Elektu enigon kaj komencu la teston.</string>
+    <string name="mic_test_source">Sonfonto</string>
+    <string name="mic_test_route">Efektiva vojo</string>
+    <string name="mic_test_rms">RMS-nivelo</string>
+    <string name="mic_test_peak">Pinta nivelo</string>
+    <string name="mic_test_record">Registri</string>
+    <string name="mic_test_stop_recording">Ĉesigi registradon</string>
+    <string name="mic_test_play">Ludi</string>
+    <string name="mic_test_playing">Ludante</string>
+    <string name="mic_test_preferred_route">Preferata enigo</string>
+    <string name="mic_test_recording_route">Agordoj de registrado</string>
+    <string name="mic_test_display_gain">Amplifo por montrado: %1$s</string>
+    <string name="mic_test_selected_input">Elektita enigo</string>
+    <string name="mic_test_bound_input">Asociita enigo</string>
+    <string name="mic_test_communication_route">Komunika vojo</string>
+    <string name="mic_test_format">Formato de sonkaptado</string>
+    <string name="mic_test_buffer">Sonbufro</string>
+    <string name="mic_test_session">Sonseanco</string>
+</resources>

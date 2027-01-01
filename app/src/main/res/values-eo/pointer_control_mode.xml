@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title_list_native_mouse_mode_preset">Reĝimo de montrilregado</string>
+    <string name="summary_list_native_mouse_mode_preset">Elektu kiel regi la montrilon de la gastiganto per tuŝo aŭ muso.</string>
+    <string name="native_mouse_mode_preset_custom">Propra (antaŭaj agordoj restarigitaj)</string>
+</resources>

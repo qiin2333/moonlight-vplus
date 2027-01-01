@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="osc_allow_drag_settings_button">Permesi trenadon de la agordobutono</string>
+    <string name="osc_reset_settings_button_position">Restarigi la komencan pozicion de la agordobutono</string>
+    <string name="osc_settings_button_size">Grando de la agordobutono</string>
+    <string name="osc_settings_style">Stilo de la agordobutono</string>
+    <string name="osc_settings_adaptive">Aŭtomate paliĝanta dentrado</string>
+    <string name="osc_settings_gear">Ĉiam videbla dentrado</string>
+    <string name="osc_settings_bar">Minimumisma breto</string>
+</resources>

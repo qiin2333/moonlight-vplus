@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pc_multiple_addresses_description">Pluraj konektadresoj</string>
+    <string name="host_route_title">Konektvojoj</string>
+    <string name="host_route_auto">Aŭtomate</string>
+    <string name="host_route_available_via">Disponebla per %1$s</string>
+    <string name="host_route_waiting">Atendante atingeblan vojon</string>
+    <string name="host_route_unknown">Nekontrolita</string>
+    <string name="host_route_offline">Neatingebla</string>
+    <string name="host_route_reachable">Atingebla</string>
+    <string name="host_route_refresh">Rekontroli la vojojn</string>
+    <string name="host_route_testing">Kontrolante…</string>
+    <string name="host_route_add">Aldoni rezervan adreson</string>
+    <string name="host_route_address">Adreso de la gastiganto</string>
+    <string name="host_route_label">Noto (nedeviga)</string>
+    <string name="host_route_invalid">Enigu validan adreson de gastiganto kaj validan pordon (1–65535).</string>
+    <string name="host_route_ipv6_zone">Ĉi tiu IPv6-adreso havas zonidentigilon. Uzu nomon de gastiganto aŭ alian IP-adreson.</string>
+    <string name="host_route_default_port">La defaŭlta HTTP-pordo estas 47989.</string>
+    <string name="host_route_save_error">Ne eblis konservi ĉi tiun vojon. Remalfermu la gastiganton kaj reprovu.</string>
+    <string name="host_route_probe_error">Ne eblis kontroli la vojojn.</string>
+    <string name="host_route_ipv6_disabled">IPv6 malŝaltita</string>
+    <string name="host_route_last_used">Laste uzita adreso</string>
+    <string name="host_route_submit">Konservi adreson</string>
+    <string name="host_route_duplicate">Ĉi tiu adreso kun ĉi tiu pordo jam estas konservita.</string>
+    <string name="route_launch_checking">Kontrolante la konektvojojn…</string>
+    <string name="route_launch_once">Uzi %1$s ĉi-foje</string>
+    <string name="route_launch_other">Elekti alian vojon</string>
+    <string name="route_launch_try_direct">Provi foran konekton ĉi-foje</string>
+    <string name="route_launch_unavailable">%1$s ne disponeblas</string>
+    <string name="route_launch_keep">Se vi elektas vojon nur por ĉi tiu fojo, via preferata vojo restos valida por estontaj konektoj.</string>
+    <string name="route_launch_none">Neniu alia vojo estas atingebla.</string>
+    <string name="route_launch_select_once">Uzi vojon nur ĉi-foje</string>
+    <string name="host_route_auto_description">Lasi V+ elekti atingeblan vojon</string>
+    <string name="host_route_discovered">Trovitaj vojoj</string>
+    <string name="host_route_manual">Mane enigitaj adresoj</string>
+    <string name="host_route_port">Pordo (nedeviga)</string>
+    <string name="host_route_manage">Administri %1$s</string>
+    <string name="host_route_set_preferred">Agordi kiel preferatan</string>
+    <string name="host_route_restore_auto">Restarigi aŭtomatan elekton</string>
+    <string name="host_route_edit">Redakti adreson</string>
+    <string name="host_route_remove">Forigi adreson</string>
+    <string name="host_route_remove_title">Ĉu forigi ĉi tiun adreson?</string>
+    <string name="host_route_remove_message">Ĉu forigi %1$s? La komputilo kaj ĝia parigo restos konservitaj.</string>
+    <string name="host_route_remove_preferred">Ĉu forigi %1$s kaj restarigi aŭtomatan elekton? La komputilo kaj ĝia parigo restos konservitaj.</string>
+</resources>
