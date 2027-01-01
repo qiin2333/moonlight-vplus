@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="perf_decoder">Декодер</string>
+    <string name="perf_hdr_format">Формат HDR</string>
+    <string name="perf_resolution">Разрешение</string>
+    <string name="perf_frame_loss">Потеря кадров</string>
+    <string name="perf_network_rtt">Время отклика сети (RTT)</string>
+    <string name="perf_host_latency">Задержка на ПК</string>
+    <string name="perf_decode_time">Время декодирования</string>
+    <string name="perf_bandwidth">Пропускная способность</string>
+    <string name="perf_render_latency">Задержка отрисовки</string>
+    <string name="waveform_status_reconnect">Перезапустите трансляцию для запроса нативного виброотклика</string>
+</resources>

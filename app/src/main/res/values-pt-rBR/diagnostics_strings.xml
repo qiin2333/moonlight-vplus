@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title_controller_diagnostic">Teste de atalhos do controle</string>
+    <string name="summary_controller_diagnostic">Conheça e teste os atalhos do controle</string>
+    <string name="crash_report_dialog_message">Enviar o registro de diagnóstico ao desenvolvedor para ajudar a corrigir a falha?\n\n%1$s</string>
+    <string name="crash_report_share">Compartilhar registro</string>
+    <string name="crash_report_copied">Registro da falha copiado para a área de transferência</string>
+    <string name="crash_report_photo_hint">Tire uma foto desta tela e envie ao desenvolvedor.</string>
+    <string name="perf_hud_hint">💡 Dica: personalize o painel de desempenho e seus gestos no menu do jogo.</string>
+    <string name="perf_hud_label_decode">Decodificação</string>
+    <string name="perf_hud_label_decoder">Decodificador</string>
+    <string name="perf_hud_mood_warming_up">🌙 Preparando, aguarde.</string>
+    <string name="perf_hud_mood_hot_decode">🥵 Carga alta no decodificador.</string>
+    <string name="perf_hud_mood_lossy">📶 A rede está perdendo pacotes.</string>
+    <string name="perf_hud_mood_fps_drop">A taxa de quadros está caindo.</string>
+    <string name="perf_latency_chain_content">Rede (RTT / 2): %1$s\nProcessamento no host: %2$s\nDecodificação: %3$s\nRenderização: %4$s\n────────\nTotal ≈ %5$s\n\nA soma das etapas é uma estimativa. Ela não mede a latência real entre pressionar um botão e ver a resposta na tela. Para a rede, usamos metade do tempo de ida e volta para estimar o tempo em um sentido.\n\n🥵 aparece quando a decodificação leva 15 ms ou mais. Reduza a resolução ou troque de codec.\n🧋 indica que o host não informou o tempo de processamento. Um host compatível com Ver.V+ fornece esse dado.</string>
+    <string name="perf_diag_line_decode">Decodificação: %1$s</string>
+    <string name="perf_diag_tip_fps">A taxa de quadros está abaixo da meta. Reduza a resolução ou a taxa de quadros e verifique se o próprio jogo está perdendo quadros no host.</string>
+    <string name="perf_diag_tip_loss">A perda de pacotes está alta. Use Wi‑Fi de 5 GHz ou Ethernet, aproxime-se do roteador ou reduza a taxa de bits.</string>
+    <string name="perf_diag_tip_decode">🥵 Carga alta no decodificador. Mude para HEVC/AV1 ou reduza a resolução e feche apps em segundo plano.</string>
+    <string name="perf_hud_fps_verdict_remote">Rx está abaixo do alvo. O host ou a rede não envia quadros suficientes. Seu dispositivo não tem culpa!</string>
+    <string name="perf_hud_fps_verdict_local">Os quadros chegam normalmente, mas Rd cai. Este dispositivo não acompanha o ritmo de decodificação e renderização.</string>
+    <string name="perf_hud_fps_verdict_surplus">O host envia mais quadros do que a tela exibe. Os extras são descartados sem afetar a imagem.</string>
+    <string name="perf_hud_fps_info" formatted="false">A seção de taxa de quadros do painel mostra Rd, Rx e FG. A cápsula compacta e o número em destaque mostram Rd, os quadros de fato exibidos na tela.\n\nComo ler as linhas acima:\n• Rx Recebidos: quadros enviados pelo host. Cinza quando normal, amarelo ou vermelho quando o host envia poucos quadros\n• Rd Renderizados: quadros exibidos após a decodificação\n• FG Geração de quadros: só aparece com a geração de quadros ativada\n\nCores de Rd em relação à meta:\n• Verde: 95% ou mais\n• Amarelo: 80–95%\n• Vermelho: abaixo de 80%\n\n💡 Dica de transmissão: se Rx estiver baixo, verifique o host e a rede. Se Rx estiver no máximo e Rd baixo, verifique a decodificação local.</string>
+    <string name="perf_hud_network_latency_info">No painel, RTT é o tempo de ida e volta entre o host e o dispositivo. O valor após ± indica a variação. Quanto menor, mais estável.\n\nCores:\n• Verde: abaixo de 40 ms\n• Amarelo: 40–80 ms\n• Vermelho: a partir de 80 ms, o indicador muda para 🐢\n\nBanda:\n• Só aparece no modo Detalhado e no cartão fixado\n• Mostra a taxa real de transferência de vídeo no momento\n\n💡 Dica de transmissão: a estimativa de latência usa metade do RTT para o trajeto de rede em um sentido.</string>
+    <string name="perf_hud_decode_latency_info">No painel, Decodificação indica quanto tempo o decodificador de hardware deste dispositivo leva por quadro.\n\nCores:\n• Verde: menos de um intervalo de quadro (cerca de 8,3 ms a 120 FPS)\n• Amarelo: mais de um intervalo de quadro, mas menos de 15 ms. Os quadros começam a atrasar\n• Vermelho: 15 ms ou mais, com o símbolo 🥵\n\nFatores:\n• Resolução e codec. HEVC e AV1 costumam ser mais leves\n• Aquecimento do dispositivo e carga em segundo plano\n\n💡 Dica de transmissão: abaixo de 10 ms, deixe a decodificação como está e confira a taxa de quadros e a qualidade.</string>
+    <string name="perf_hud_host_latency_info">No painel, Host indica o tempo por quadro informado pelo host (captura e codificação).\n\nReferência:\n• Abaixo de 5 ms: host com folga\n• 5–10 ms: normal\n• Acima de 10 ms: host ocupado. Verifique o jogo ou os apps em segundo plano\n\nO que significa 🧋:\n• Aparece quando o host não informa esse tempo. Que tal um chá com leite?\n• Um host compatível com Ver.V+ fornece esse dado ♡</string>
+    <string name="perf_hud_packet_loss_info" formatted="false">No painel, Perda indica a porcentagem de pacotes de vídeo perdidos recentemente na rede.\n\nCores:\n• Verde: abaixo de 1%\n• Amarelo: 1–5%, falhas de imagem ou engasgos ocasionais\n• Vermelho: a partir de 5%, o indicador muda para 📶\n\nFatores:\n• Sinal e faixa do Wi‑Fi. A faixa de 2,4 GHz tem mais perdas\n• Desempenho do roteador\n• Taxa de bits acima da capacidade da rede\n\n💡 Mantenha a lua pressionada para ver o diagnóstico da transmissão e sugestões de correção.</string>
+    <string name="perf_hud_one_percent_low_info" formatted="false">No painel, 1%L é a taxa de quadros do 1% de quadros mais lentos. Ela revela pequenos engasgos que a média esconde.\n\nCálculo:\n• Registra o intervalo de renderização de cada quadro\n• Obtém o percentil 99, que delimita o 1% mais lento\n• Converte em FPS: 1000 ÷ esse intervalo\n\nCores em relação à meta:\n• Verde: 85% ou mais\n• Amarelo: 65–85%, engasgos ocasionais\n• Vermelho: abaixo de 65%, engasgos visíveis\n\n💡 Dica de transmissão: se a média de FPS atingir a meta e o 1%L estiver baixo, é provável que haja variação na rede ou uma breve pausa no host.</string>
+    <string name="perf_one_percent_low_info" formatted="false">O 1%Low FPS mede a fluidez usando o percentil 99 dos intervalos entre quadros.\n\nComo funciona:\n• Registra os intervalos entre quadros renderizados\n• Ordena os tempos para identificar o 1% de quadros mais lentos\n• Converte em FPS: 1000 / intervalo P99\n\nInterpretação:\n• Perto dos FPS renderizados: muito fluido\n• 70-90% dos FPS renderizados: leves engasgos\n• Abaixo de 70%: engasgos visíveis\n\nUse essa métrica para detectar pequenos engasgos que a média de FPS não revela.</string>
+    <string name="perf_battery_charging">Dispositivo carregando</string>
+    <string name="title_capability_diagnostic">Relatório de recursos de vídeo</string>
+    <string name="summary_capability_diagnostic">Confira os decodificadores, formatos HDR, modos de exibição e recursos de cor deste dispositivo.</string>
+    <string name="layout_capability_diagnostic_text_a5e80">Detecção de recursos</string>
+    <string name="layout_capability_diagnostic_text_41b60">HDR · Decodificador · Tela</string>
+    <string name="layout_dlg_iperf3_test_text_f26ef">Recebimento</string>
+    <string name="perf_decoder">Decodificador</string>
+    <string name="perf_decode_time">Tempo de decodificação</string>
+    <string name="iperf_udp_bandwidth_default">Aviso: testes UDP exigem uma largura de banda. Usando o padrão de 1M.</string>
+    <string name="iperf_direction_download">recebimento</string>
+    <string name="iperf_summary_parse_failed">Não foi possível interpretar o resultado final. Consulte o registro detalhado acima.</string>
+    <string name="iperf_error_with_hint">Erro: %1$s\nVerifique se o servidor iPerf3 está em execução no PC e se o firewall está configurado corretamente.</string>
+    <string name="iperf_output_executing">Executando: %1$s</string>
+    <string name="iperf_output_connecting">Conectando ao host</string>
+    <string name="iperf_output_receiver">receptor</string>
+    <string name="iperf_output_connect_failed">Erro: não foi possível conectar ao servidor. Verifique o endereço IP, a porta e o estado do servidor.</string>
+    <string name="diag_report_clip_label">Relatório de recursos</string>
+    <string name="diag_report_title">Relatório de recursos do dispositivo</string>
+    <string name="diag_display_card_icon">Tela</string>
+    <string name="diag_display_card_title">Informações da tela</string>
+    <string name="diag_hdr_card_title">Recursos de HDR</string>
+    <string name="diag_video_decoders">Decodificadores de vídeo</string>
+    <string name="diag_display_info_unavailable">Não foi possível obter informações da tela</string>
+    <string name="diag_screen_hdr">HDR da tela</string>
+    <string name="diag_screen_brightness">Brilho da tela</string>
+    <string name="diag_edid_brightness_incomplete">Dados de brilho do EDID incompletos: pico informado, sem nível de preto ou brilho de tela inteira</string>
+    <string name="diag_hdr_brightness_estimated" formatted="false">Inclui estimativas aproximadas: relação HDR/SDR × 300 nits. Se desconhecidos, o brilho de tela inteira é estimado em 20% do pico e o nível de preto em 0,001 nit</string>
+    <string name="diag_no_decoder">Nenhum decodificador disponível</string>
+    <string name="diag_capability_query_failed">Falha ao consultar recursos</string>
+    <string name="iperf_output_empty_hint">Os resultados do teste e os registros detalhados aparecerão aqui.</string>
+    <string name="network_quality_measuring_response">Medindo tempo de resposta</string>
+    <string name="network_quality_measuring_bandwidth">Medindo largura de banda estável</string>
+    <string name="network_quality_test_failed_detail">Não foi possível concluir o teste de rede. Verifique a conexão e tente novamente.</string>
+    <string name="network_quality_save_scene_1">Salvar na cena 1</string>
+    <string name="network_quality_use_and_continue">Usar configurações e continuar</string>
+    <string name="network_quality_continue_note">Atualiza as configurações atuais e segue para o início rápido ou a seleção de jogo. A cena 1 será mantida.</string>
+    <string name="network_quality_no_stable_recommendation">Esta conexão está abaixo da taxa de bits mínima segura para transmissão no Moonlight.</string>
+    <string name="network_quality_no_stable_recommendation_note">Nenhuma configuração foi alterada. Melhore a conexão e repita o teste.</string>
+    <string name="network_quality_recommendation_applied">Configurações de transmissão recomendadas aplicadas</string>
+    <string name="network_quality_warning_body">A taxa de bits da cena supera a capacidade estável medida nesta rede e pode causar engasgos.</string>
+    <string name="perf_stats_item_decoder">Codec e decodificador</string>
+    <string name="perf_stats_item_decode_latency">⏱ Latência de decodificação (normal: abaixo de 15 ms)</string>
+    <string name="waveform_status_validation">O protocolo de forma de onda detectado precisa de validação. Usando vibração comum.</string>
+    <string name="waveform_status_association">Aguardando associação a um único jogador. Pressione um botão do controle. Dispositivos indistinguíveis mantêm a vibração comum.</string>
+    <string name="waveform_status_initializing">Abrindo canal de forma de onda…</string>
+    <string name="waveform_status_busy">Canal de forma de onda em uso. Usando vibração comum.</string>
+    <string name="waveform_status_failed">Falha na saída por forma de onda. Usando vibração comum. Reconecte para tentar novamente.</string>
+    <string name="waveform_status_disconnected">Controle desconectado. A vibração comum continua disponível.</string>
+    <string name="waveform_status_reconnect">Reconecte a transmissão para solicitar resposta tátil nativa</string>
+</resources>
