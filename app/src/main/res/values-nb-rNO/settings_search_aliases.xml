@@ -38,4 +38,16 @@
     <string-array name="settings_search_alias_speakers">
         <item>høyttalere</item>
     </string-array>
+    <string-array name="settings_search_alias_frame_generation">
+        <item>bildeinterpolering</item>
+        <item>frame gen</item>
+    </string-array>
+    <string-array name="settings_search_alias_multi_controller">
+        <item>lokalt flerspillerspill</item>
+        <item>co-op</item>
+    </string-array>
+    <string-array name="settings_search_alias_performance_overlay">
+        <item>FPS-teller</item>
+        <item>HUD</item>
+    </string-array>
 </resources>

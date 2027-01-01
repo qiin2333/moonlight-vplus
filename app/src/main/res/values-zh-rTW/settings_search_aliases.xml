@@ -38,4 +38,16 @@
     <string-array name="settings_search_alias_speakers">
         <item>喇叭</item>
     </string-array>
+    <string-array name="settings_search_alias_frame_generation">
+        <item>補幀</item>
+        <item>影格生成</item>
+    </string-array>
+    <string-array name="settings_search_alias_multi_controller">
+        <item>本機多人</item>
+        <item>雙人手把</item>
+    </string-array>
+    <string-array name="settings_search_alias_performance_overlay">
+        <item>顯示影格率</item>
+        <item>幀數</item>
+    </string-array>
 </resources>
