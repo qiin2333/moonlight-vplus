@@ -413,4 +413,6 @@
     <string name="float_ball_action_open_keyboard">V+-Bildschirmtastatur</string>
     <string name="dialog_button_close">Schließen</string>
     <string name="copy_success">Inhalt in die Zwischenablage kopiert</string>
+    <string name="crown_store_tab_mine">Meine Crown-Profile</string>
+    <string name="message_crown_share_import_preview_only">Nur die Daten des Crown-Profils werden geändert.</string>
 </resources>

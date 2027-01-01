@@ -333,4 +333,6 @@
     <string name="float_ball_action_open_keyboard">V+ ekran klavyesi</string>
     <string name="dialog_button_close">Kapat</string>
     <string name="copy_success">İçerik panoya kopyalandı</string>
+    <string name="crown_store_tab_mine">Crown profillerim</string>
+    <string name="message_crown_share_import_preview_only">Yalnızca Crown profil verileri değiştirilecek.</string>
 </resources>

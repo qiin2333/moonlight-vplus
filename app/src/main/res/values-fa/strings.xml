@@ -170,4 +170,6 @@
     <string name="float_ball_action_open_keyboard">&#x635;&#x641;&#x62d;&#x647;&#x200c;&#x6a9;&#x644;&#x6cc;&#x62f; &#x631;&#x648;&#x6cc; &#x635;&#x641;&#x62d;&#x647; V+</string>
     <string name="dialog_button_close">بستن</string>
     <string name="copy_success">محتوا در کلیپ‌بورد کپی شد</string>
+    <string name="crown_store_tab_mine">پروفایل‌های Crown من</string>
+    <string name="message_crown_share_import_preview_only">فقط داده‌های پروفایل Crown تغییر می‌کنند.</string>
 </resources>

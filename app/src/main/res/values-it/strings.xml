@@ -420,4 +420,6 @@
     <string name="float_ball_action_open_keyboard">Tastiera su schermo V+</string>
     <string name="dialog_button_close">Chiudi</string>
     <string name="copy_success">Contenuto copiato negli appunti</string>
+    <string name="crown_store_tab_mine">I miei profili Crown</string>
+    <string name="message_crown_share_import_preview_only">Verranno modificati solo i dati del profilo Crown.</string>
 </resources>

@@ -411,4 +411,6 @@
     <string name="float_ball_action_open_keyboard">Klawiatura ekranowa V+</string>
     <string name="dialog_button_close">Zamknij</string>
     <string name="copy_success">Skopiowano zawartość do schowka</string>
+    <string name="crown_store_tab_mine">Moje profile Crown</string>
+    <string name="message_crown_share_import_preview_only">Zmienią się tylko dane profilu Crown.</string>
 </resources>

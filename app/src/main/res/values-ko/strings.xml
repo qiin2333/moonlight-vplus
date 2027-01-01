@@ -430,4 +430,6 @@
     <string name="float_ball_action_open_keyboard">V+ &#xd654;&#xba74; &#xd0a4;&#xbcf4;&#xb4dc;</string>
     <string name="dialog_button_close">닫기</string>
     <string name="copy_success">클립보드에 복사했습니다</string>
+    <string name="crown_store_tab_mine">내 Crown</string>
+    <string name="message_crown_share_import_preview_only">Crown 프로필 데이터만 변경됩니다.</string>
 </resources>

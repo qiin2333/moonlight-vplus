@@ -421,4 +421,6 @@
     <string name="float_ball_action_open_keyboard">&#x415;&#x43a;&#x440;&#x430;&#x43d;&#x43d;&#x430; &#x43a;&#x43b;&#x430;&#x432;&#x456;&#x430;&#x442;&#x443;&#x440;&#x430; V+</string>
     <string name="dialog_button_close">Закрити</string>
     <string name="copy_success">Вміст скопійовано в буфер обміну</string>
+    <string name="crown_store_tab_mine">Мої профілі Crown</string>
+    <string name="message_crown_share_import_preview_only">Зміняться лише дані профілю Crown.</string>
 </resources>

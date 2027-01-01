@@ -2477,4 +2477,5 @@
     <string name="absolute_mouse_lock_summary">按 Ctrl+Alt+Shift+L 可临时切换捕获状态。</string>
     <string name="absolute_mouse_lock_failed">鼠标捕获失败，已恢复系统指针。</string>
     <string name="quick_btn_host_keyboard">主机屏幕键盘</string>
+    <string name="message_crown_share_import_preview_only">仅会更改王冠配置数据。</string>
 </resources>

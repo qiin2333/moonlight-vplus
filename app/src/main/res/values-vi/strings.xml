@@ -364,4 +364,6 @@
     <string name="float_ball_action_open_keyboard">B&#xE0;n ph&#xED;m &#x1EA3;o V+</string>
     <string name="dialog_button_close">Đóng</string>
     <string name="copy_success">Đã sao chép nội dung vào bảng nhớ tạm</string>
+    <string name="crown_store_tab_mine">Hồ sơ Crown của tôi</string>
+    <string name="message_crown_share_import_preview_only">Chỉ dữ liệu hồ sơ Crown sẽ thay đổi.</string>
 </resources>

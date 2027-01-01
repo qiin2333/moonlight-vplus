@@ -317,4 +317,6 @@
     <string name="float_ball_action_open_keyboard">Tastatur&#x103; virtual&#x103; V+</string>
     <string name="dialog_button_close">Închide</string>
     <string name="copy_success">Conținut copiat în clipboard</string>
+    <string name="crown_store_tab_mine">Profilurile mele Crown</string>
+    <string name="message_crown_share_import_preview_only">Vor fi modificate numai datele profilului Crown.</string>
 </resources>

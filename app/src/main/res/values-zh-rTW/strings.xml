@@ -1304,4 +1304,6 @@
     <string name="quick_btn_local_keyboard">本機輸入法</string>
     <string name="dialog_button_close">關閉</string>
     <string name="copy_success">內容已複製到剪貼簿</string>
+    <string name="crown_store_tab_mine">我的 Crown</string>
+    <string name="message_crown_share_import_preview_only">只會變更 Crown 設定檔的資料。</string>
 </resources>

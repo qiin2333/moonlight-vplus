@@ -410,4 +410,6 @@
     <string name="float_ball_action_open_keyboard">V+:s sk&#xE4;rmtangentbord</string>
     <string name="dialog_button_close">Stäng</string>
     <string name="copy_success">Innehållet har kopierats till urklipp</string>
+    <string name="crown_store_tab_mine">Mina Crown-profiler</string>
+    <string name="message_crown_share_import_preview_only">Endast uppgifterna i Crown-profilen ändras.</string>
 </resources>
