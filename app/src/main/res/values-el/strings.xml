@@ -70,7 +70,7 @@
     <string name="title_checkbox_stretch_video">Επέκταση βίντεο σε πλήρη οθόνη</string>
     <string name="resolution_prefix_native">Εγγενής</string>
     <string name="category_audio_settings">Ρυθμίσεις ήχου</string>
-    <string name="title_audio_config_list">Ρύθμιση παραμέτρων ήχου surround</string>
+    <string name="title_audio_config_list">Διάταξη ηχείων</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">Πρόγραμμα οδήγησης για Xbox 360/One USB gamepad</string>
     <string name="summary_checkbox_xb1_driver">Ενεργοποιεί ένα ενσωματωμένο πρόγραμμα οδήγησης USB για συσκευές χωρίς εγγενή υποστήριξη χειριστηρίου Xbox</string>
@@ -101,7 +101,7 @@
 \n
 \nΑυτό μπορεί να πάρει μερικά δευτερόλεπτα…</string>
     <string name="pair_fail">Η σύζευξη απέτυχε</string>
-    <string name="wol_no_mac">Δεν είναι δυνατή η αφύπνιση του υπολογιστή επειδή το GFE δεν έστειλε διεύθυνση MAC</string>
+    <string name="wol_no_mac">Δεν είναι δυνατή η αφύπνιση του υπολογιστή επειδή δεν υπάρχει αποθηκευμένη διεύθυνση MAC</string>
     <string name="wol_fail">Απέτυχε η αποστολή πακέτων Wake-On-LAN</string>
     <string name="unpairing">Κατάργηση σύζευξης…</string>
     <string name="unpair_success">Καταργήθηκε η σύζευξη με επιτυχία</string>
@@ -113,7 +113,7 @@
     <string name="title_checkbox_disable_warnings">Απενεργοποίηση προειδοποιητικών μηνυμάτων</string>
     <string name="summary_checkbox_disable_warnings">Απενεργοποίηση των προειδοποιητικών μηνυμάτων σύνδεσης στην οθόνη κατά τη ροή</string>
     <string name="title_enable_hdr">Ενεργοποίηση HDR</string>
-    <string name="summary_enable_hdr">Μεταδώστε HDR όταν το παιχνίδι και η GPU του υπολογιστή το υποστηρίζουν. Το HDR απαιτεί GPU της σειράς GTX 1000 ή νεότερη.</string>
+    <string name="summary_enable_hdr">Ενεργοποίηση ροής HDR όταν την υποστηρίζουν το παιχνίδι, ο κωδικοποιητής του κεντρικού υπολογιστή και αυτή η συσκευή. Ο διακόπτης HDR στο μενού ροής ελέγχει το HDR των Windows.</string>
     <string name="summary_enable_post_stream_toast">Εμφάνιση ενός μηνύματος πληροφοριών καθυστέρησης μετά το τέλος της ροής</string>
     <string name="scut_deleted_pc">Ο υπολογιστής διαγράφηκε</string>
     <string name="scut_pc_not_found">Ο υπολογιστής δεν βρέθηκε</string>
@@ -148,7 +148,7 @@
     <string name="addpc_fail">Αδυναμία σύνδεσης με τον καθορισμένο υπολογιστή. Βεβαιωθείτε ότι οι απαιτούμενες θύρες επιτρέπονται μέσω του τείχους προστασίας.</string>
     <string name="addpc_enter_ip">Πρέπει να εισαγάγετε μια διεύθυνση IP</string>
     <string name="title_resolution_list">Ανάλυση βίντεο</string>
-    <string name="summary_audio_config_list">Ενεργοποίηση ήχου surround 5.1 ή 7.1 για συστήματα οικιακού κινηματογράφου</string>
+    <string name="summary_audio_config_list">Ζητήστε στερεοφωνικό ήχο ή ήχο 5.1, 7.1 ή 7.1.4 από τον κεντρικό υπολογιστή. Για ήχο 7.1.4 απαιτούνται Android 12 ή νεότερη έκδοση και συμβατός εξοπλισμός εξόδου ήχου.</string>
     <string name="category_input_settings">Ρυθμίσεις εισόδου</string>
     <string name="title_checkbox_touchscreen_trackpad">Χρήση της οθόνης αφής ως trackpad</string>
     <string name="summary_checkbox_multi_controller">Ο υπολογιστής αναγνωρίζει κάθε συνδεδεμένο χειριστήριο ξεχωριστά. Αν απενεργοποιήσετε την επιλογή, τα αναγνωρίζει όλα ως ένα.</string>
@@ -168,9 +168,9 @@
     <string name="title_checkbox_show_onscreen_controls">Εμφάνιση στοιχείων ελέγχου στην οθόνη</string>
     <string name="title_reset_osc">Εκκαθάριση αποθηκευμένης διάταξης στοιχείων ελέγχου στην οθόνη</string>
     <string name="dialog_title_osc_opacity">Αλλαγή αδιαφάνειας</string>
-    <string name="title_checkbox_enable_sops">Βελτιστοποίηση ρυθμίσεων παιχνιδιού</string>
-    <string name="summary_checkbox_enable_sops">Επιτρέψτε στη GFE να τροποποιήσει τις ρυθμίσεις του παιχνιδιού για βέλτιστη ροή</string>
-    <string name="title_video_format">Αλλαγή ρυθμίσεων HEVC</string>
+    <string name="title_checkbox_enable_sops">Αυτόματη βελτιστοποίηση ρυθμίσεων παιχνιδιού</string>
+    <string name="summary_checkbox_enable_sops">Επιτρέψτε στο Foundation Sunshine να προσαρμόζει τα υποστηριζόμενα παιχνίδια στον κεντρικό υπολογιστή στην επιθυμητή ανάλυση και ποιότητα ροής. Αυτό μπορεί επίσης να βελτιώσει την καταγραφή εικόνας όταν είναι ενεργή η λειτουργία DLSS Frame Generation.</string>
+    <string name="title_video_format">Κωδικοποιητής βίντεο</string>
     <string name="title_enable_post_stream_toast">Εμφάνιση μηνύματος λανθάνοντος χρόνου μετά τη ροή</string>
     <string name="summary_video_format">Δεν είστε σίγουροι τι να επιλέξετε; Χρησιμοποιήστε την επιλογή «Αυτόματα». Το HEVC συνιστάται για τις περισσότερες σύγχρονες συσκευές και συνήθως ισορροπεί ποιότητα εικόνας, εύρος ζώνης και HDR· το AV1 μπορεί να εξοικονομήσει εύρος ζώνης όταν υποστηρίζεται και από τις δύο πλευρές, αλλά σε ορισμένες συσκευές μπορεί να έχει μεγαλύτερη καθυστέρηση αποκωδικοποίησης· το H.264 έχει την καλύτερη συμβατότητα, αλλά χρειάζεται περισσότερο εύρος ζώνης και δεν υποστηρίζει HDR.</string>
     <string name="error_code_prefix">Κωδικός σφάλματος:</string>

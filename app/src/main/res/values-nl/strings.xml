@@ -15,7 +15,7 @@
     <string name="pair_fail">Koppelen mislukt</string>
     <!-- WOL messages -->
     <string name="wol_pc_online">Computer is online</string>
-    <string name="wol_no_mac">Het is niet mogelijk om de PC uit slaapstand te halen, omdat GFE geen MAC adres heeft verstuurd</string>
+    <string name="wol_no_mac">Kan de pc niet wekken omdat er geen MAC-adres is opgeslagen</string>
     <string name="wol_waking_msg"> Het kan even duren voordat de PC reageert.
     Als dit niet gebeurt controleer de Wake-On-LAN instellingen.
   </string>
@@ -91,11 +91,11 @@
     <string name="title_checkbox_small_icon_mode">Gebruik kleine iconen</string>
     <string name="summary_checkbox_small_icon_mode">Gebruik kleine iconen in kolom onderdelen zodat meer items tegelijk zichtbaar worden</string>
     <string name="category_host_settings">Host Instellingen</string>
-    <string name="title_checkbox_enable_sops">Optimaliseer spel instellingen</string>
-    <string name="summary_checkbox_enable_sops">Sta GFE toe om spel instellingen te veranderen voor een optimale stream</string>
+    <string name="title_checkbox_enable_sops">Spelinstellingen automatisch optimaliseren</string>
+    <string name="summary_checkbox_enable_sops">Laat Foundation Sunshine ondersteunde spellen op de host aanpassen aan de gevraagde resolutie en kwaliteit van de stream. Dit kan ook de beeldopname verbeteren als DLSS Frame Generation is ingeschakeld.</string>
     <string name="title_checkbox_host_audio">Speel audio af op PC</string>
     <string name="summary_checkbox_host_audio">Speel audio af op de computer en op dit apparaat</string>
-    <string name="title_video_format">Verander HEVC instellingen</string>
+    <string name="title_video_format">Videocodec</string>
     <string name="summary_video_format">Weet je niet wat je moet kiezen? Gebruik Automatisch. HEVC wordt aanbevolen voor de meeste moderne apparaten en biedt meestal een goede balans tussen beeldkwaliteit, bandbreedte en HDR. AV1 kan bandbreedte besparen als beide kanten het ondersteunen, maar kan op sommige apparaten meer decodeervertraging geven. H.264 is het meest compatibel, maar vereist meer bandbreedte en ondersteunt geen HDR.</string>
     <string name="suffix_osc_opacity">%</string>
     <string name="message_decoding_error">Moonlight is gecrasht door een compatibiliteitsprobleem met de video decoder van dit toestel. Zorg ervoor dat GeForce Experience bijgewerkt is naar de laatste versie op uw PC. Probeer de streamingsinstellingen te wijzigen bij blijvende crashes.</string>
@@ -141,7 +141,7 @@
     <string name="title_fps_list">Video frame rate</string>
     <string name="suffix_seekbar_bitrate_mbps">Mbps</string>
     <string name="resolution_prefix_native">Oorspronkelijk</string>
-    <string name="title_audio_config_list">Surround sound configuratie</string>
+    <string name="title_audio_config_list">Luidsprekeropstelling</string>
     <string name="category_input_settings">Invoerinstellingen</string>
     <string name="title_checkbox_touchscreen_trackpad">Gebruik het touchscreen als een trackpad</string>
     <string name="summary_osc_opacity">Maak de on-screen besturingselementen minder of meer transparant</string>
@@ -153,7 +153,7 @@
     <string name="toast_reset_osc_success">On-screen controle-elementen naar fabrieksinstellingen zetten</string>
     <string name="title_checkbox_enable_pip">Scherm-in-Scherm toeschouwermodus inschakelen</string>
     <string name="title_enable_hdr">HDR Inschakelen</string>
-    <string name="summary_enable_hdr">Stream HDR als het spel en de GPU van de PC dit ondersteund. HDR vereist een GTX 1000-reeks GPU of later.</string>
+    <string name="summary_enable_hdr">Schakel HDR-streaming in als het spel, de encoder van de host en dit apparaat HDR ondersteunen. Met de HDR-schakelaar in het streammenu zet je HDR in Windows aan of uit.</string>
     <string name="title_details">Details</string>
     <string name="delete_pc_msg">Bent u zeker dat u deze PC wilt verwijderen\?</string>
     <string name="help">Help</string>
@@ -172,7 +172,7 @@
 \n
 \nTot slot, uw apparaat of host PC ondersteunt mogelijk streamen met oorspronkelijke resoluties niet. Als het niet werkt op uw toestel heeft u spijtig genoeg gewoon pech.</string>
     <string name="summary_fps_list">Verhogen voor een vloeiendere video stream. Verlagen voor betere prestaties op minder krachtige apparaten.</string>
-    <string name="summary_audio_config_list">5.1 of 7.1 surround sound inschakelen voor home-cinema systemen</string>
+    <string name="summary_audio_config_list">Vraag de host om stereogeluid of 5.1-, 7.1- of 7.1.4-audio. Voor 7.1.4 zijn Android 12 of hoger en compatibele uitvoerapparatuur vereist.</string>
     <string name="summary_checkbox_touchscreen_trackpad">Wanneer ingeschakeld functioneert het touchscreen als een trackpad. Wanneer uitgeschakeld bedient het touchscreen rechtstreeks de muiscursor.</string>
     <string name="summary_checkbox_usb_bind_all">Gebruik Moonlight\'s USB driver voor alle ondersteunde gamepads, zelfs als een standaard Xbox controller aanwezig is</string>
     <string name="dialog_text_reset_osc">Bent u zeker dat u uw opgeslagen on-screen controle-elementen wilt verwijderen\?</string>
@@ -187,7 +187,7 @@
     <string name="summary_enable_post_stream_toast">Toon een informatiebericht van de vertraging na de stream beëindigd is</string>
     <string name="help_loading_title">Hulpwijzer</string>
     <!-- Array strings -->
-    <string name="videoformat_hevcalways">Gebruik HEVC altijd (mogelijkheid tot crashes)</string>
+    <string name="videoformat_hevcalways">Voorkeur voor HEVC</string>
     <string name="title_config_sync_backup_password">Wachtwoord voor back-upversleuteling</string>
     <string name="category_help">Help</string>
     <string name="title_document_handbook">Documentatie</string>

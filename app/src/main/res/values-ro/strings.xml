@@ -26,7 +26,7 @@
     <string name="pair_already_in_progress">Împerecherea este deja în curs</string>
     <!-- WOL messages -->
     <string name="wol_pc_online">PC-ul este accesibil</string>
-    <string name="wol_no_mac">Nu s-a putut porni PC-ul deoarece GFE nu a comunicat o adresa MAC</string>
+    <string name="wol_no_mac">Nu se poate trezi PC-ul deoarece nu există nicio adresă MAC salvată</string>
     <string name="wol_waking_msg">Poate dura puțin până PC-ul pornește. Dacă nu pornește, verifică dacă este configurat corect pentru Wake-On-LAN.</string>
     <string name="wol_fail">Nu s-au putut trimite pachetele Wake-On-LAN</string>
     <!-- Unpair messages -->
@@ -103,8 +103,8 @@
     <string name="title_checkbox_enable_pip">Activează modul Picture-In-Picture</string>
     <string name="summary_checkbox_enable_pip">Permite vizualizarea (dar nu și controlul) când efectuezi multitasking</string>
     <string name="category_audio_settings">Setări Audio</string>
-    <string name="title_audio_config_list">Configurarea sunetului surround</string>
-    <string name="summary_audio_config_list">Activeaza sunetul 5.1 sau 7.1 pentru sisteme home-theater</string>
+    <string name="title_audio_config_list">Configurația difuzoarelor</string>
+    <string name="summary_audio_config_list">Solicită de la gazdă sunet stereo, 5.1, 7.1 sau 7.1.4. Pentru 7.1.4 sunt necesare Android 12 sau o versiune ulterioară și echipamente de ieșire audio compatibile.</string>
     <string name="category_input_settings">Setări de control</string>
     <string name="title_checkbox_multi_controller">Câte un controler pentru fiecare jucător</string>
     <string name="summary_checkbox_multi_controller">Calculatorul gazdă recunoaște separat fiecare controler conectat. Dacă dezactivați opțiunea, toate controlerele sunt recunoscute ca unul singur.</string>
@@ -135,19 +135,19 @@
     <string name="title_checkbox_small_icon_mode">Folosește iconițe mici</string>
     <string name="summary_checkbox_small_icon_mode">Iconițele folosite în grile vor fi mici pentru a încăpea mai multe odata</string>
     <string name="category_host_settings">Setările PC-ului gazdă</string>
-    <string name="title_checkbox_enable_sops">Optimizarea setărilor de joc</string>
-    <string name="summary_checkbox_enable_sops">Permite GFE să modifice setările jocurilor pentru experiența optimă</string>
+    <string name="title_checkbox_enable_sops">Optimizează automat setările jocurilor</string>
+    <string name="summary_checkbox_enable_sops">Permite aplicației Foundation Sunshine să ajusteze setările jocurilor compatibile de pe gazdă în funcție de rezoluția și calitatea solicitate pentru transmisie. Poate îmbunătăți și captura când este activată funcția DLSS Frame Generation.</string>
     <string name="title_checkbox_host_audio">Redă audio si pe PC</string>
     <string name="summary_checkbox_host_audio">Sunetul se va auzi atat pe acest dispozitiv cât și pe PC</string>
-    <string name="title_video_format">Modifica setările HEVC</string>
+    <string name="title_video_format">Codec video</string>
     <string name="summary_video_format">Nu știți ce să alegeți? Folosiți opțiunea Automat. HEVC este recomandat pentru majoritatea dispozitivelor moderne și oferă de obicei un echilibru bun între calitatea imaginii, lățimea de bandă și HDR. AV1 poate economisi lățime de bandă dacă este acceptat de ambele părți, dar pe unele dispozitive poate avea o latență de decodare mai mare. H.264 are cea mai bună compatibilitate, dar necesită mai multă lățime de bandă și nu acceptă HDR.</string>
     <string name="title_enable_hdr">Activează HDR</string>
-    <string name="summary_enable_hdr">Folosește HDR daca aplicația si placa video suportă. Necesită o placa video seria GTX 1000 sau mai nouă.</string>
+    <string name="summary_enable_hdr">Activează transmisia HDR dacă jocul, codificatorul gazdei și acest dispozitiv acceptă HDR. Comutatorul HDR din meniul transmisiei controlează modul HDR din Windows.</string>
     <!-- Array strings -->
     <string name="audioconf_stereo">Stereo</string>
     <string name="audioconf_51surround">Sunet Surround 5.1</string>
     <string name="audioconf_71surround">Sunet Surround 7.1</string>
-    <string name="videoformat_hevcalways">Folosește HEVC mereu (se poate bloca)</string>
+    <string name="videoformat_hevcalways">Preferă HEVC</string>
     <string name="title_config_sync_backup_password">Parolă de criptare a copiei de rezervă</string>
     <string name="category_help">Ajutor</string>
     <string name="title_document_handbook">Documentație</string>

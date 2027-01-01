@@ -5,7 +5,7 @@
     <string name="pacing_latency">Baixa latência (resposta mais rápida)</string>
     <string name="pacing_precise_sync">Ritmo de quadros preciso (recomendado)</string>
     <string name="pacing_experimental_low_latency">Latência ultrabaixa (experimental)</string>
-    <string name="summary_enable_hdr">Transmita HDR quando o jogo e a GPU do PC suportarem. O HDR requer uma GPU da série GTX 1000 ou posterior.</string>
+    <string name="summary_enable_hdr">Ativar a transmissão em HDR quando o jogo, o codificador do host e este dispositivo forem compatíveis com HDR. O botão HDR no menu da transmissão controla o HDR do Windows.</string>
     <string name="summary_enable_post_stream_toast">Exibe uma mensagem com informações de latência após o término da transmissão</string>
     <string name="pcview_menu_header_offline">Indisponível</string>
     <string name="pcview_menu_header_unknown">Atualizando</string>
@@ -24,7 +24,7 @@
 \n
 \nSe você estiver tentando transmitir pela Internet, instale o Moonlight Internet Hosting Tool em seu PC e execute o Internet Streaming Tester para verificar a conexão com a Internet do seu PC.</string>
     <string name="check_ports_msg">Verifique o firewall e permita a(s) seguinte(s) para porta(s):</string>
-    <string name="wol_no_mac">Não foi possível acordar o PC porque o GFE não enviou um endereço MAC</string>
+    <string name="wol_no_mac">Não é possível despertar o PC porque não há nenhum endereço MAC salvo</string>
     <string name="wol_waking_msg">Pode levar alguns segundos para o seu PC acordar. Se isso não acontecer, verifique se ele está configurado corretamente para Wake-On-LAN.</string>
     <string name="error_404">GFE retornou um erro HTTP 404. Verifique se o seu PC está executando uma GPU compatível. O uso do software de área de trabalho remota também pode causar esse erro. Tente reiniciar sua máquina ou reinstalar o GFE.</string>
     <string name="message_decoding_error">Moonlight crashou devido a uma incompatibilidade com o decodificador de vídeo deste dispositivo. Certifique-se de que o GeForce Experience esteja atualizado para a versão mais recente em seu PC. Tente ajustar as configurações de transmissão se as falhas continuarem.</string>
@@ -148,8 +148,8 @@
     <string name="title_checkbox_stretch_video">Esticar vídeo para tela cheia</string>
     <string name="resolution_prefix_native">Nativa</string>
     <string name="category_audio_settings">Configurações de Áudio</string>
-    <string name="title_audio_config_list">Configurações de som Surround</string>
-    <string name="summary_audio_config_list">Habilita o som Surround 5.1 ou 7.1 para sistemas de home theater</string>
+    <string name="title_audio_config_list">Disposição dos alto-falantes</string>
+    <string name="summary_audio_config_list">Solicitar ao host áudio estéreo, 5.1, 7.1 ou 7.1.4. O formato 7.1.4 requer Android 12 ou superior e equipamento de saída de áudio compatível.</string>
     <string name="addpc_wrong_sitelocal">Esse endereço não parece certo. Você deve usar o endereço de IP público do seu roteador para transmitir pela Internet.</string>
     <string name="suffix_seekbar_bitrate_mbps">Mbps</string>
     <string name="title_checkbox_show_onscreen_controls">Mostrar controles na tela</string>
@@ -170,8 +170,8 @@
     <string name="title_checkbox_flip_face_buttons">Inverter botões</string>
     <string name="title_checkbox_host_audio">Reproduzir áudio no PC</string>
     <string name="summary_checkbox_host_audio">Reproduz o áudio do computador e deste dispositivo</string>
-    <string name="title_checkbox_enable_sops">Otimizar configurações de jogo</string>
-    <string name="summary_checkbox_enable_sops">Permitir que o GFE modifique as configurações do jogo para otimizar a transmissão</string>
+    <string name="title_checkbox_enable_sops">Otimizar automaticamente as configurações dos jogos</string>
+    <string name="summary_checkbox_enable_sops">Permitir que o Foundation Sunshine ajuste os jogos compatíveis no host de acordo com a resolução e a qualidade solicitadas para a transmissão. Isso também pode melhorar a captura de imagem com o DLSS Frame Generation ativado.</string>
     <string name="title_language_list">Idioma</string>
     <string name="summary_language_list">Idioma para ser usado no Moonlight</string>
     <string name="summary_checkbox_enable_pip">Permite que a transmissão seja visualizada (mas não controlada) enquanto usa outros apps</string>
@@ -185,7 +185,7 @@
     <string name="toast_reset_osc_success">Controles de tela redefinidos para o padrão</string>
     <string name="summary_osc_opacity">Deixe os controles de tela mais/menos transparentes</string>
     <string name="title_reset_osc">Limpar o layout salvo dos controles de tela</string>
-    <string name="title_video_format">Mudar configurações do HEVC</string>
+    <string name="title_video_format">Codec de vídeo</string>
     <string name="summary_video_format">Não sabe qual escolher? Use Automático. O HEVC é recomendado para a maioria dos dispositivos modernos e normalmente equilibra qualidade de imagem, largura de banda e HDR. O AV1 pode economizar largura de banda se for compatível nos dois lados, mas pode apresentar maior latência de decodificação em alguns dispositivos. O H.264 tem a melhor compatibilidade, mas exige mais largura de banda e não oferece suporte a HDR.</string>
     <string name="summary_checkbox_disable_warnings">Desativa as mensagens de aviso de conexão na tela durante a transmissão</string>
     <string name="title_enable_hdr">Habilitar HDR</string>
@@ -198,7 +198,7 @@
     <string name="title_privacy_policy">Política de privacidade</string>
     <string name="summary_checkbox_absolute_mouse_mode">Ligado: o mouse é mais direto. Desative em jogos que controlam a câmera. Atalho: Ctrl+Alt+Shift+M</string>
     <string name="summary_privacy_policy">Veja a política de privacidade do Moonlight</string>
-    <string name="pacing_balanced_alt">Limitar FPS de saída (até a taxa de atualização)</string>
+    <string name="pacing_balanced_alt">Equilibrado com limite de FPS</string>
     <string name="summary_seekbar_deadzone">Nota: Alguns jogos podem impor uma zona morta maior do que o Moonlight está configurado para usar.</string>
     <string name="title_checkbox_absolute_mouse_mode">Modo de mouse para área de trabalho remota</string>
     <string name="title_checkbox_reduce_refresh_rate">Permitir redução de taxa de atualização</string>

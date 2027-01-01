@@ -573,7 +573,7 @@
     <string name="summary_checkbox_resume_stream">Продолжать трансляцию при возврате в Moonlight из фона</string>
     <string name="category_host_settings">ПК</string>
     <string name="title_checkbox_enable_sops">Автоматическая оптимизация настроек игр</string>
-    <string name="summary_checkbox_enable_sops">Разрешить совместимому ПО на ПК менять настройки поддерживаемых игр под разрешение и качество трансляции. Изменения применяются на ПК.</string>
+    <string name="summary_checkbox_enable_sops">Разрешить Foundation Sunshine настраивать поддерживаемые игры на ПК под запрошенное разрешение и качество трансляции. Это также может улучшить захват изображения при включённой генерации кадров DLSS.</string>
     <string name="title_checkbox_host_audio">Звук на ПК</string>
     <string name="summary_checkbox_host_audio">Воспроизводить звук на ПК и этом устройстве</string>
     <string name="title_checkbox_clipboard_sync_text">Синхронизация текста буфера</string>
@@ -1623,7 +1623,7 @@
     <string name="easytier_vpn_permission_required">Разрешение на использование VPN нужно только при ручной настройке сети.</string>
     <string name="easytier_status_refreshed">Состояние обновлено</string>
     <string name="easytier_stopped">Служба EasyTier остановлена</string>
-    <string name="easytier_config_saved">Настройки сохранены. Служба перезапущена.</string>
+    <string name="easytier_config_saved">Настройки сохранены.</string>
     <string name="easytier_show_advanced_flags">Показать доп. флаги</string>
     <string name="easytier_hide_advanced_flags">Скрыть доп. флаги</string>
     <string name="easytier_loading">Загрузка…</string>

@@ -29,7 +29,7 @@
     <string name="unpairing">Opphever parring …</string>
     <string name="wol_fail">Klarte ikke å sende Wake-On-LAN-pakker</string>
     <string name="wol_waking_msg">Det kan ta et par sekunder før PC-en din våkner. Hvis den ikke gjør det må du sjekke at den er satt opp riktig for Wake-On-LAN.</string>
-    <string name="wol_no_mac">Kunne ikke vekke opp PC fordi GFE ikke sendte en MAC-adresse</string>
+    <string name="wol_no_mac">Kan ikke vekke PC-en fordi ingen MAC-adresse er lagret</string>
     <string name="pair_already_in_progress">Parring allerede underveis</string>
     <string name="pair_fail">Parring mislyktes</string>
     <string name="pair_pairing_msg">Skriv inn følgende PIN på mål-PC-en:</string>
@@ -39,10 +39,10 @@
     <string name="nettest_title_done">Nettverkstest fullført</string>
     <string name="title_seekbar_deadzone">Dødsonejustering for analogstikke</string>
     <string name="title_checkbox_xb1_driver">Driver for Xbox 360/One USB-spillkontroller</string>
-    <string name="title_video_format">Endre HEVC-innstillinger</string>
+    <string name="title_video_format">Videokodek</string>
     <string name="title_checkbox_disable_warnings">Skru av advarselsmeldinger</string>
     <string name="title_checkbox_host_audio">Spill lyd på PC</string>
-    <string name="title_checkbox_enable_sops">Optimaliser spillinnstillinger</string>
+    <string name="title_checkbox_enable_sops">Optimaliser spillinnstillingene automatisk</string>
     <string name="category_host_settings">Vertsinnstillinger</string>
     <string name="summary_language_list">Språk brukt i Moonlight</string>
     <string name="title_language_list">Språk</string>
@@ -54,7 +54,7 @@
     <string name="title_only_l3r3">Kun vis L3 og R3</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="category_input_settings">Inndatainnstillinger</string>
-    <string name="title_audio_config_list">Kringlydsoppsett</string>
+    <string name="title_audio_config_list">Høyttaleroppsett</string>
     <string name="category_audio_settings">Lydinnstillinger</string>
     <string name="title_resolution_list">Videooppløsning</string>
     <string name="category_basic_settings">Grunnleggende innstillinger</string>
@@ -118,7 +118,7 @@
 \nFølgende nettverksporter ble blokkert:
 \n</string>
     <string name="nettest_text_inconclusive">Nettverkstesten kunne ikke utføres fordi ingen av Moonlight sine tilkoblingstesttjenere kunne nås. Sjekk din tilkobling til Internett og prøv igjen senere.</string>
-    <string name="summary_enable_hdr">Strøm HDR når spillet og PC-ens skjermkort støtter det. HDR krever GTX 1000-eller nyere.</string>
+    <string name="summary_enable_hdr">Aktiver HDR-strømming når spillet, koderen på vertsmaskinen og denne enheten støtter HDR. HDR-bryteren i strømmemenyen styrer HDR i Windows.</string>
     <string name="summary_checkbox_enable_pip">Tillater strømmen å vises (men ikke kontrolleres) under fleroppgaveløsning</string>
     <string name="title_checkbox_enable_pip">Skru på bilde-i-bilde-observatørmodus</string>
     <string name="title_reset_osc">Tøm lagret oppsett for innstillingskontroller som vises på skjermen</string>
@@ -126,7 +126,7 @@
     <string name="title_checkbox_show_onscreen_controls">Vis innstillingskontroller på skjermen</string>
     <string name="category_on_screen_controls_settings">Innstillinger for innstillingskontroller som vises på skjermen</string>
     <string name="summary_checkbox_usb_bind_all">Bruk Moonlight sin USB-driver for alle støttede spillkontrollere, selv når systemspesifikk kontrollerstøtte er tilgjengelig</string>
-    <string name="summary_audio_config_list">Skru på for 5,1- eller 7,1-kringlyd for hjemmekinosystemer</string>
+    <string name="summary_audio_config_list">Be vertsmaskinen om stereolyd eller lyd i 5.1, 7.1 eller 7.1.4. 7.1.4 krever Android 12 eller nyere og kompatibelt lydutstyr.</string>
     <string name="summary_seekbar_bitrate">Høyere bitrate gir bedre bildekvalitet, men bruker mer båndbredde; lavere bitrate passer bedre for trege eller ustabile nettverk. Senk den først hvis strømmingen hakker, og øk den når nettverket er stabilt, men bildet er for uklart; for 1080p60 kan du starte rundt 10–20 Mbps.</string>
     <string name="summary_fps_list">Øk for jevnere videostrøm. Senk for bedre ytelse på trege enheter.</string>
     <string name="video_decoder_init_failed">Klarte ikke å starte videodekoder. Enheten din støtter kanskje ikke valgt oppløsning eller bilderammetakt.</string>
@@ -142,7 +142,7 @@
     <string name="summary_video_format">Usikker på hva du bør velge? Bruk Automatisk. HEVC anbefales for de fleste moderne enheter og gir vanligvis en god balanse mellom bildekvalitet, båndbredde og HDR. AV1 kan spare båndbredde når begge sider støtter det, men kan gi høyere dekodingsforsinkelse på enkelte enheter. H.264 har best kompatibilitet, men krever mer båndbredde og støtter ikke HDR.</string>
     <string name="summary_checkbox_disable_warnings">Skru av visning av tilkoblingsadvarsler på skjermen under strømming</string>
     <string name="summary_checkbox_host_audio">Spill lyd fra datamaskinen og denne enheten</string>
-    <string name="summary_checkbox_enable_sops">Tillat GFE å endre spill-innstillinger for optimal strømming</string>
+    <string name="summary_checkbox_enable_sops">La Foundation Sunshine tilpasse støttede spill på vertsmaskinen til ønsket oppløsning og kvalitet for strømmen. Dette kan også forbedre skjermopptaket når DLSS Frame Generation er aktivert.</string>
     <string name="summary_checkbox_small_icon_mode">Mindre bilder for omslagskunst i programrutenettet lar deg se flere programmer på skjermen</string>
     <string name="title_checkbox_small_icon_mode">Bruk liten omslagskunst</string>
     <string name="summary_osc_opacity">Gjør innstillingskontroller som vises på skjermen mer/mindre gjennomsiktige</string>
@@ -160,7 +160,7 @@
 \nDette kan ta noen sekunder …</string>
     <string name="pcview_menu_pair_pc">Parr med PC</string>
     <string name="scut_not_paired">PC ikke parret</string>
-    <string name="summary_checkbox_flip_face_buttons">Veksler A/B og X/Y-knapper for spillkontrollere, og innstillingskontroller som vises på skjermen</string>
+    <string name="summary_checkbox_flip_face_buttons">Bytter om A og B samt X og Y på både fysiske kontrollere og skjermkontroller.</string>
     <string name="text_native_res_dialog">Innebygd oppløsningsmodus støttes ikke offisielt av GeForce Experience, så det vil ikke sette skjermoppløsning for verten på egenhånd. Du vil måtte sette det manuelt inne i spillet.
 \n
 \nHvis du velger å opprette en egendefinert oppløsning i NVIDIA-kontrollpanelet for å samsvare med enhetsoppløsningen må du forsikre deg om at du har lest og forstått NVIDIA sin advarsel om mulig skjermskade, PC-instabilitet, og andre potensielle problemer.

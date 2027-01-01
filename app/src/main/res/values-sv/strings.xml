@@ -93,7 +93,7 @@
     <string name="suffix_seekbar_bitrate_mbps">Mbit/s</string>
     <string name="resolution_prefix_native">Ursprung</string>
     <string name="category_audio_settings">Ljudinställningar</string>
-    <string name="title_audio_config_list">Konfiguration av surroundljud</string>
+    <string name="title_audio_config_list">Högtalarlayout</string>
     <string name="title_checkbox_enable_audiofx">Aktivera stöd för systemets equalizer</string>
     <string name="category_input_settings">Inmatningsinställningar</string>
     <string name="title_checkbox_touchscreen_trackpad">Använd pekskärmen som en styrplatta</string>
@@ -124,8 +124,8 @@
     <string name="title_checkbox_small_icon_mode">Använd liten omslagskonst</string>
     <string name="summary_checkbox_small_icon_mode">Mindre lådor i appgallret gör att fler appar syns på skärmen</string>
     <string name="category_host_settings">Värdinställningar</string>
-    <string name="title_checkbox_enable_sops">Optimera spelinställningarna</string>
-    <string name="summary_checkbox_enable_sops">Tillåt GFE att ändra spelinställningar för optimal strömning</string>
+    <string name="title_checkbox_enable_sops">Optimera spelinställningarna automatiskt</string>
+    <string name="summary_checkbox_enable_sops">Låt Foundation Sunshine anpassa spel som stöds på värddatorn till önskad upplösning och kvalitet för strömmen. Det kan även förbättra bildinsamlingen när DLSS Frame Generation är aktiverat.</string>
     <string name="title_checkbox_host_audio">Spela upp ljud på datorn</string>
     <string name="summary_checkbox_host_audio">Spela upp ljud från datorn och den här enheten</string>
     <string name="title_checkbox_reduce_refresh_rate">Tillåt minskning av uppdateringsfrekvensen</string>
@@ -134,7 +134,7 @@
     <string name="title_video_format">Ändra codec-inställningar</string>
     <string name="summary_video_format">Osäker på vad du ska välja? Använd Automatiskt. HEVC rekommenderas för de flesta moderna enheter och ger vanligtvis en bra balans mellan bildkvalitet, bandbredd och HDR. AV1 kan spara bandbredd när båda sidor stöder det, men kan ge högre avkodningsfördröjning på vissa enheter. H.264 har bäst kompatibilitet, men kräver mer bandbredd och stöder inte HDR.</string>
     <string name="title_enable_hdr">Sätt på HDR</string>
-    <string name="summary_enable_hdr">Strömma HDR när spelet och datorns GPU stöder det. HDR kräver en GPU med stöd för HEVC Main 10-kodning.</string>
+    <string name="summary_enable_hdr">Aktivera HDR-strömning om spelet, värddatorns kodare och den här enheten stöder HDR. HDR-reglaget i strömningsmenyn styr HDR i Windows.</string>
     <string name="title_full_range">Tvinga video med fullt omfång</string>
     <string name="summary_enable_post_stream_toast">Visa ett meddelande med information om latens när strömmen avslutas</string>
     <string name="category_help">Hjälp</string>
@@ -156,7 +156,7 @@
     <string name="pacing_precise_sync">Exakt bildrutestyrning (rekommenderas)</string>
     <string name="pacing_experimental_low_latency">Ultralåg latens (experimentellt)</string>
     <string name="pacing_balanced">Balanserad (latens och jämnhet)</string>
-    <string name="pacing_balanced_alt">Begränsa utgående FPS (upp till skärmens uppdateringsfrekvens)</string>
+    <string name="pacing_balanced_alt">Balanserat med FPS-gräns</string>
     <string name="pacing_smoothness">Jämnhet först (högre latens)</string>
     <string name="nettest_title_done">Nätverkstestet fullföljt</string>
     <string name="nettest_text_failure">Din enhets aktuella nätverksanslutning verkar blockera Moonlight. Streaming via Internet kanske inte fungerar när du är ansluten till det här nätverket.
@@ -190,7 +190,7 @@
 \nDet kan vara så att din bildskärm inte stöder en nödvändig bildskärmskonfiguration. Om så är fallet kan du försöka ställa in en virtuell skärm. Slutligen, om din enhet eller värddator inte stöder streaming med en specifik upplösning eller uppdateringsfrekvens, har du tyvärr ingen tur.</string>
     <string name="summary_seekbar_bitrate">Högre bithastighet förbättrar bildkvaliteten men använder mer bandbredd; lägre bithastighet passar bättre för långsamma eller instabila nätverk. Sänk den först om streamingen hackar och höj den när nätverket är stabilt men bilden är för oskarp; börja runt 10–20 Mbps för 1080p60.</string>
     <string name="title_checkbox_stretch_video">Sträck ut videon till helskärm</string>
-    <string name="summary_audio_config_list">Aktivera 5.1 eller 7.1 surroundljud för hemmabiosystem</string>
+    <string name="summary_audio_config_list">Begär stereoljud, 5.1, 7.1 eller 7.1.4 från värddatorn. För 7.1.4 krävs Android 12 eller senare och kompatibel ljudutrustning för uppspelning.</string>
     <string name="summary_checkbox_enable_audiofx">Ljudeffekter kan fungera under streaming, men kan öka ljudfördröjningen</string>
     <string name="summary_checkbox_multi_controller">Värddatorn känner igen varje ansluten handkontroll separat. Om du stänger av alternativet behandlas alla handkontroller som en enda.</string>
     <string name="summary_checkbox_usb_bind_all">Använd Moonlights USB-drivrutin för alla gamepads som stöds, även om det finns stöd för Xbox-kontroller i original</string>
@@ -224,7 +224,7 @@
     <string name="title_checkbox_gamepad_motion_fallback">Emulera spelkontroll rörelsesensor stöd</string>
     <string name="error_code_prefix">Felkod:</string>
     <string name="analogscroll_left">Vänster analogspak</string>
-    <string name="title_seekbar_vibrate_fallback_strength">Justera intensiteten på emulerat skakande</string>
+    <string name="title_seekbar_vibrate_fallback_strength">Enhetens vibrationsstyrka</string>
     <string name="summary_seekbar_vibrate_fallback_strength">Förstärk eller reducera vibrationsintensiteten på din enhet</string>
     <string name="analogscroll_right">Höger analogspak</string>
     <string name="suffix_seekbar_vibrate_fallback_strength">%</string>

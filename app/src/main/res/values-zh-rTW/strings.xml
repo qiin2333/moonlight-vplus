@@ -379,7 +379,7 @@
     <string name="pacing_balanced">平衡（兼顧延遲與流暢）</string>
     <string name="pacing_smoothness">流暢優先（延遲可能較高）</string>
     <string name="pacing_latency">低延遲（優先回應速度）</string>
-    <string name="pacing_balanced_alt">限制輸出影格率（不超過螢幕更新率）</string>
+    <string name="pacing_balanced_alt">平衡（限制影格率）</string>
     <string name="category_help">說明</string>
     <string name="title_troubleshooting">疑難排解指南</string>
     <string name="summary_setup_guide">檢視關於如何設定你的遊戲電腦以進行串流的指示</string>

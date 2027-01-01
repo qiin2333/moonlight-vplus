@@ -5,7 +5,7 @@
     <string name="pacing_latency">Ниска латентност (по-бърза реакция)</string>
     <string name="pacing_precise_sync">Прецизен ритъм на кадрите (препоръчително)</string>
     <string name="pacing_experimental_low_latency">Свръхниска латентност (експериментално)</string>
-    <string name="pacing_balanced_alt">Ограничаване на изходния FPS (до честотата на опресняване)</string>
+    <string name="pacing_balanced_alt">Балансиран режим с ограничение на FPS</string>
     <string name="pacing_smoothness">Плавността е на първо място (по-висока латентност)</string>
     <string name="conn_metered">Предупреждение: Вашата активна мрежова връзка се измерва!</string>
     <string name="conn_client_latency_hw">латентност на хардуерния декодер:</string>
@@ -61,7 +61,7 @@
     <string name="pair_fail">Неуспешно сдвояване</string>
     <string name="pair_already_in_progress">Сдвояването вече е в ход</string>
     <string name="wol_pc_online">Компютърът е онлайн</string>
-    <string name="wol_no_mac">Компютърът не може да бъде събуден, защото GFE не изпрати MAC адрес</string>
+    <string name="wol_no_mac">Компютърът не може да бъде събуден, защото няма запазен MAC адрес</string>
     <string name="wol_fail">Неуспешно изпращане на Wake-On-LAN пакети</string>
     <string name="wol_waking_msg">Може да отнеме няколко секунди, докато вашият компютър се събуди. Ако не стане, уверете се, че е конфигуриран правилно за Wake-On-LAN.</string>
     <string name="unpairing">Раздвояване…</string>
@@ -78,7 +78,7 @@
     <string name="audioconf_71surround">7.1 съраунд звук</string>
     <string name="audioconf_51surround">5.1 съраунд звук</string>
     <string name="videoformat_auto">Автоматично</string>
-    <string name="videoformat_hevcalways">Винаги използване на HEVC (може да крашне)</string>
+    <string name="videoformat_hevcalways">Предпочитане на HEVC</string>
     <string name="summary_frame_pacing">Изберете ритъма на видео кадрите. Прецизният ритъм може да използва времеви маркери (PTS) и се препоръчва за повечето устройства.</string>
     <string name="title_frame_pacing">Стъпка на видео кадрите</string>
     <string name="pacing_balanced">Балансирано (латентност и плавност)</string>
@@ -115,8 +115,8 @@
     <string name="summary_fps_list">Увеличете за по-плавен видео поток. Намалете за по-добра производителност на устройства от по-нисък клас.</string>
     <string name="title_seekbar_bitrate">Видео битрейт</string>
     <string name="suffix_seekbar_bitrate_mbps">Mbps</string>
-    <string name="title_audio_config_list">Конфигурация на съраунд звук</string>
-    <string name="summary_audio_config_list">Активиране на 5.1 или 7.1 съраунд звук за системи за домашно кино</string>
+    <string name="title_audio_config_list">Разположение на високоговорителите</string>
+    <string name="summary_audio_config_list">Заявка към хоста за стереозвук или звук във формат 5.1, 7.1 или 7.1.4. За 7.1.4 са необходими Android 12 или по-нова версия и съвместимо оборудване за извеждане на звук.</string>
     <string name="summary_seekbar_bitrate">По-високият битрейт подобрява качеството на изображението, но използва повече честотна лента; по-ниският е по-подходящ за бавни или нестабилни мрежи. Намалете го първо при насичане, а го увеличете, когато мрежата е стабилна, но изображението е неясно; за 1080p60 започнете с около 10–20 Mbps.</string>
     <string name="title_checkbox_enable_audiofx">Активиране на поддръжката на системния еквалайзер</string>
     <string name="title_checkbox_stretch_video">Разтегляне на видеото на цял екран</string>
