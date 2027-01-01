@@ -308,7 +308,7 @@
     
     <!-- Enhanced touch settings -->
     <string name="title_checkbox_enable_enhanced_touch">Ativar toque aprimorado</string>
-    <string name="summary_checkbox_enable_enhanced_touch">\t</string>
+    <string name="summary_checkbox_enable_enhanced_touch">Definição antiga gerida pela predefinição do método de controlo.</string>
     <string name="title_checkbox_enhanced_touch_on_which_side">Inverter zona de toque aprimorado</string>
     <string name="summary_checkbox_enhanced_touch_on_which_side">Inverter zona de toque aprimorado para a esquerda (padrão: lado direito da tela)</string>
     <string name="title_enhanced_touch_zone_divider">Divisor de zona de toque aprimorado</string>
@@ -317,7 +317,7 @@
     <string name="suffix_enhanced_touch_zone_divider">%</string>
     <string name="title_pointer_velocity_factor">Fator de velocidade do ponteiro</string>
     <string name="summary_pointer_velocity_factor" formatted="false">Definir fator de velocidade do ponteiro para zona de toque aprimorado. Defina 100% para desativar</string>
-    <string name="dialog_title_pointer_velocity_factor">Definir fator de velocidade do ponteiro para zona de toque aprimorado. Defina 100% para desativar</string>
+    <string name="dialog_title_pointer_velocity_factor" formatted="false">Definir fator de velocidade do ponteiro para zona de toque aprimorado. Defina 100% para desativar</string>
     <string name="suffix_pointer_velocity_factor">%</string>
     
     <!-- On-screen controls -->

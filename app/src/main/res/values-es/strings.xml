@@ -282,7 +282,7 @@
     <string name="dialog_title_add_custom_key">Agregar botones personalizados</string>
     <string name="dialog_title_background_image_api">API de Imagen de Fondo</string>
     <string name="dialog_title_enhanced_touch_zone_divider" formatted="false">Menos del 50% significa dividir desde un punto a la izquierda, más del 50% significa derecha</string>
-    <string name="dialog_title_pointer_velocity_factor">Establecer factor de velocidad del puntero para la zona de toque mejorada. Establecer 100% para deshabilitar</string>
+    <string name="dialog_title_pointer_velocity_factor" formatted="false">Establecer factor de velocidad del puntero para la zona de toque mejorada. Establecer 100% para deshabilitar</string>
     <string name="dialog_title_select_keys_to_delete">Seleccionar el botón a eliminar</string>
     <string name="dialog_virtual_keyboard_hint">Haz clic en las teclas para crear una combinación</string>
     <string name="game_menu_bitrate_adjustment_failed">Error al ajustar tasa de bits</string>
@@ -369,7 +369,7 @@
     <string name="suffix_seekbar_mic_bitrate_kbps">kbps</string>
     <string name="summary_background_image_api">Ingresa una API de imagen de fondo personalizada, o una URL de imagen única. Deja vacío para ver imágenes aleatorias</string>
     <string name="summary_check_for_updates">Verificar si hay una nueva versión disponible</string>
-    <string name="summary_checkbox_enable_enhanced_touch">	</string>
+    <string name="summary_checkbox_enable_enhanced_touch">Ajuste heredado que se guarda según el modo de control del puntero elegido.</string>
     <string name="summary_checkbox_enable_esc_menu">Cuando está habilitado, presionar doble ESC abre el menú de retorno de transmisión, una sola presión de ESC se pasa al host</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Toca la pantalla de la transmisión con varios dedos a la vez para mostrar u ocultar el teclado en pantalla de Android. Funciona en los modos de toque directo y panel táctil.</string>
     <string name="summary_checkbox_enable_mic">Enviar el audio del micrófono de este dispositivo al host. Requiere Foundation Sunshine 2025.0720 o posterior.</string>

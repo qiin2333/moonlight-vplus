@@ -302,8 +302,8 @@
     <string name="dialog_text_reset_osc">確定要刪除已儲存的螢幕虛擬手把按鈕版面配置嗎？</string>
     <string name="toast_reset_osc_success">螢幕虛擬手把按鈕版面配置已重設</string>
     <string name="category_ui_settings">介面</string>
-    <string name="title_game_menu_opacity">返回選單透明度</string>
-    <string name="game_menu_opacity_button">調整返回選單透明度，目前 %1$d%%</string>
+    <string name="title_game_menu_opacity">返回選單不透明度</string>
+    <string name="game_menu_opacity_button">調整返回選單不透明度，目前 %1$d%%</string>
     <string name="title_language_list">語言</string>
     <string name="summary_language_list">選擇 Moonlight 顯示的語言</string>
     <string name="title_checkbox_small_icon_mode">使用小封面</string>
@@ -490,9 +490,9 @@
     <string name="summary_framegen_adaptive_enabled">網路丟幀或實際幀率不穩時，啟用插幀補償到接近目前目標幀率；不要求串流幀率設為 60 FPS。</string>
     <string name="title_framegen_quality_preset">插幀畫質</string>
     <string name="summary_framegen_quality_preset">按串流解析度比例縮放插幀渲染解析度。</string>
-    <string name="framegen_quality_performance">性能優先（25%，推薦）</string>
-    <string name="framegen_quality_balanced">均衡（50%）</string>
-    <string name="framegen_quality_clarity">清晰優先（75%）</string>
+    <string name="framegen_quality_performance" formatted="false">性能優先（25%，推薦）</string>
+    <string name="framegen_quality_balanced" formatted="false">均衡（50%）</string>
+    <string name="framegen_quality_clarity" formatted="false">清晰優先（75%）</string>
     <string name="framegen_quality_custom">自訂</string>
     <string name="title_framegen_selftest">檢查裝置支援</string>
     <string name="summary_framegen_selftest">插幀無法啟用或畫面異常時使用。</string>
@@ -719,7 +719,7 @@
     <string name="dialog_title_enhanced_touch_zone_divider" formatted="false">低於 50% 從左邊緣計算，高於 50% 從右邊緣計算。</string>
     <string name="title_pointer_velocity_factor">指標區速度</string>
     <string name="summary_pointer_velocity_factor" formatted="false">縮放指標控制區內的指標位移；100% 保持原始速度。</string>
-    <string name="dialog_title_pointer_velocity_factor">縮放指標區位移；100% 保持原始速度。</string>
+    <string name="dialog_title_pointer_velocity_factor" formatted="false">縮放指標區位移；100% 保持原始速度。</string>
     <string name="title_enable_hdr_high_brightness">HDR 使用螢幕最高亮度</string>
     <string name="summary_enable_hdr_high_brightness">HDR 串流期間把本機螢幕設為最高亮度，這會增加耗電與發熱。</string>
     <string name="title_hdr_mode">HDR 格式</string>
@@ -866,7 +866,7 @@
     <string name="perf_stats_item_decode_latency">⏱ 解碼延遲（正常低於 15 ms）</string>
     <string name="perf_stats_item_host_latency">🖥 主機處理延遲</string>
     <string name="perf_stats_item_battery">🔋 電量</string>
-    <string name="perf_stats_item_one_percent_low">📉 1% 低影格率（流暢度）</string>
+    <string name="perf_stats_item_one_percent_low" formatted="false">📉 1% 低影格率（流暢度）</string>
     <string name="perf_stats_item_clock">時鐘</string>
     <string name="mic_icon_color_gradient_blue">藍色漸層</string>
     <string name="mic_icon_color_gradient_purple">紫色漸層</string>
@@ -1099,7 +1099,8 @@
     <string name="waveform_test_cancel">停止觸覺測試</string>
     <string name="title_host_gamepad_selection">主機虛擬控制器</string>
     <string name="summary_host_gamepad_selection">選擇向 Sunshine 請求的控制器類型，對所有玩家生效。自動模式會為已辨識的波形控制器或螢幕觸控板請求 DS5。變更後請重新串流。</string>
-    <string-array name="host_gamepad_selection_names"><item>自動</item><item>遵循主機設定</item><item>Xbox 360</item><item>DualShock 4</item><item>DualSense</item></string-array>
+    <string name="host_gamepad_selection_auto">自動</string>
+    <string name="host_gamepad_selection_follow_host">遵循主機設定</string>
     <string name="settings_search_hint">搜尋設定項…</string>
     <string name="settings_search_close">關閉搜尋</string>
     <string name="settings_search_clear">清除搜尋</string>
@@ -1183,7 +1184,8 @@
     <string name="mic_status_debug">權限: %1$b, 串流存在: %2$b, 可用: %3$b, 啟用: %4$b</string>
     <string name="title_ds5_simulation_mode">DualSense 震動模擬</string>
     <string name="summary_ds5_simulation_mode">傳統模擬沿用現有效果；IR 增強分別還原持續震動和清脆短點。需相容的 Sunshine，且主機模擬 DualSense；原生手把直通優先。重新連線後生效。</string>
-    <string-array name="ds5_simulation_mode_names"><item>傳統模擬</item><item>IR 增強</item></string-array>
+    <string name="ds5_simulation_mode_legacy">傳統模擬</string>
+    <string name="ds5_simulation_mode_enhanced_ir">IR 增強</string>
     <string name="title_native_device_haptics">原生裝置觸覺（實驗）</string>
     <string name="summary_native_device_haptics">依裝置能力使用原生觸覺；部分裝置僅支援輕重短點，持續與混合效果沿用原有輸出。可能增加震動延遲。重新連線後生效。</string>
     <string name="summary_native_device_haptics_requires_output">需主機模擬 DualSense、選擇 IR 增強及裝置或協同輸出，並將裝置震動強度設為大於零。重新連線後生效。</string>
