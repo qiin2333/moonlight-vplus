@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string-array name="background_source_names">
+    <string-array name="background_source_names" translatable="false">
         <item>@string/background_source_auto</item>
         <item>@string/background_source_picsum</item>
         <item>@string/background_source_pipw</item>
@@ -8,7 +8,7 @@
         <item>@string/background_source_local</item>
         <item>@string/background_source_none</item>
     </string-array>
-    <string-array name="background_source_values">
+    <string-array name="background_source_values" translatable="false">
         <item>auto</item>
         <item>picsum</item>
         <item>pipw</item>
@@ -16,7 +16,7 @@
         <item>local</item>
         <item>none</item>
     </string-array>
-    <string-array name="resolution_names">
+    <string-array name="resolution_names" translatable="false">
         <item>@string/resolution_360p</item>
         <item>@string/resolution_480p</item>
         <item>@string/resolution_720p</item>
@@ -44,7 +44,7 @@
         <item>165</item>
     </string-array>
 
-    <string-array name="audio_config_names">
+    <string-array name="audio_config_names" translatable="false">
         <item>@string/audioconf_stereo</item>
         <item>@string/audioconf_51surround</item>
         <item>@string/audioconf_71surround</item>
@@ -58,7 +58,7 @@
     </string-array>
 
     <!-- Audio passthrough codec selection (Sunshine extension) -->
-    <string-array name="audio_codec_names">
+    <string-array name="audio_codec_names" translatable="false">
         <item>@string/audio_codec_auto</item>
         <item>@string/audio_codec_opus</item>
         <item>@string/audio_codec_ac3</item>
@@ -74,7 +74,7 @@
     </string-array>
 
     <!-- Audio passthrough buffer size preset -->
-    <string-array name="audio_passthrough_buffer_names">
+    <string-array name="audio_passthrough_buffer_names" translatable="false">
         <item>@string/audio_passthrough_buffer_low</item>
         <item>@string/audio_passthrough_buffer_normal</item>
         <item>@string/audio_passthrough_buffer_high</item>
@@ -137,7 +137,7 @@
         <item>in</item>
     </string-array>
 
-    <string-array name="video_format_names">
+    <string-array name="video_format_names" translatable="false">
         <item>@string/videoformat_auto</item>
         <item>@string/videoformat_av1always</item>
         <item>@string/videoformat_hevcalways</item>
@@ -152,7 +152,7 @@
         <item>pyrowave</item>
     </string-array>
 
-    <string-array name="decoder_input_buffer_mode_names">
+    <string-array name="decoder_input_buffer_mode_names" translatable="false">
         <item>@string/decoder_input_buffer_mode_auto</item>
         <item>@string/decoder_input_buffer_mode_force_enabled</item>
         <item>@string/decoder_input_buffer_mode_force_disabled</item>
@@ -164,7 +164,7 @@
     </string-array>
 
     <!-- Adaptive Bitrate (ABR) modes -->
-    <string-array name="abr_mode_names">
+    <string-array name="abr_mode_names" translatable="false">
         <item>@string/abr_mode_quality</item>
         <item>@string/abr_mode_balanced</item>
         <item>@string/abr_mode_low_latency</item>
@@ -176,7 +176,7 @@
     </string-array>
 
     <!-- HDR Mode options: 1=HDR10/PQ, 2=HLG, 3=HDR10+, 4=Dolby Vision 8.1 (client-only selection) -->
-    <string-array name="hdr_mode_entries">
+    <string-array name="hdr_mode_entries" translatable="false">
         <item>@string/hdr_mode_hdr10</item>
         <item>@string/hdr_mode_hdr10_plus</item>
         <item>@string/hdr_mode_hlg</item>
@@ -189,7 +189,7 @@
         <item>4</item>
     </string-array>
 
-    <string-array name="video_frame_pacing_names">
+    <string-array name="video_frame_pacing_names" translatable="false">
         <item>@string/pacing_precise_sync</item>
         <item>@string/pacing_balanced</item>
         <item>@string/pacing_latency</item>
@@ -206,7 +206,7 @@
         <item>experimental-low-latency</item>
     </string-array>
 
-    <string-array name="hevc_low_latency_mode_names">
+    <string-array name="hevc_low_latency_mode_names" translatable="false">
         <item>@string/hevc_low_latency_auto</item>
         <item>@string/hevc_low_latency_on</item>
         <item>@string/hevc_low_latency_off</item>
@@ -230,7 +230,7 @@
         <item>@string/position_bottom_right</item>
     </string-array>
 
-    <string-array name="screen_position_values">
+    <string-array name="screen_position_values" translatable="false">
         <item>top_left</item>
         <item>top_center</item>
         <item>top_right</item>
@@ -256,7 +256,7 @@
     </array>
 
     <!-- Screen combination mode (Sunshine custom display mode) -->
-    <string-array name="screen_combination_mode_names">
+    <string-array name="screen_combination_mode_names" translatable="false">
         <item>@string/screen_mode_host_default</item>
         <item>@string/screen_mode_no_operation</item>
         <item>@string/screen_mode_auto_activate</item>
@@ -264,7 +264,7 @@
         <item>@string/screen_mode_secondary_streaming</item>
         <item>@string/screen_mode_exclusive_streaming</item>
     </string-array>
-    <string-array name="screen_combination_mode_descriptions">
+    <string-array name="screen_combination_mode_descriptions" translatable="false">
         <item>@string/screen_mode_host_default_desc</item>
         <item>@string/screen_mode_no_operation_desc</item>
         <item>@string/screen_mode_auto_activate_desc</item>
@@ -281,7 +281,7 @@
         <item>3</item>
     </string-array>
 
-    <string-array name="background_stream_behavior_names">
+    <string-array name="background_stream_behavior_names" translatable="false">
         <item>@string/background_stream_behavior_disconnect</item>
         <item>@string/background_stream_behavior_resume</item>
         <item>@string/background_stream_behavior_keep_connected</item>
@@ -294,7 +294,7 @@
         <item>keep_audio</item>
     </string-array>
 
-    <string-array name="quit_behavior_names">
+    <string-array name="quit_behavior_names" translatable="false">
         <item>@string/quit_behavior_stop_host_app</item>
         <item>@string/quit_behavior_disconnect_only</item>
     </string-array>
@@ -303,7 +303,7 @@
         <item>disconnect_only</item>
     </string-array>
 
-    <string-array name="dualsense_output_mode_names">
+    <string-array name="dualsense_output_mode_names" translatable="false">
         <item>@string/dualsense_output_mode_off</item>
         <item>@string/dualsense_output_mode_system_bluetooth</item>
         <item>@string/dualsense_output_mode_wireless_bridge</item>
@@ -326,7 +326,7 @@
         <item>vertical</item>
     </string-array>
 
-    <string-array name="perf_overlay_style_names">
+    <string-array name="perf_overlay_style_names" translatable="false">
         <item>@string/perf_overlay_style_mini</item>
         <item>@string/perf_overlay_style_standard</item>
         <item>@string/perf_overlay_style_detailed</item>
@@ -363,7 +363,7 @@
         <item>bottom_right</item>
     </string-array>
 
-    <string-array name="perf_overlay_clock_format_names">
+    <string-array name="perf_overlay_clock_format_names" translatable="false">
         <item>@string/perf_overlay_clock_format_system_minutes</item>
         <item>@string/perf_overlay_clock_format_system_seconds</item>
         <item>@string/perf_overlay_clock_format_24_minutes</item>
@@ -415,7 +415,7 @@
         <item>show_button</item>
         <item>toggle_microphone</item>
     </string-array>
-    <string-array name="mic_initial_state_entries">
+    <string-array name="mic_initial_state_entries" translatable="false">
         <item>@string/mic_initial_state_off</item>
         <item>@string/mic_initial_state_on</item>
         <item>@string/mic_initial_state_follow_last</item>
@@ -425,7 +425,7 @@
         <item>on</item>
         <item>follow_last</item>
     </string-array>
-    <string-array name="mic_button_position_entries">
+    <string-array name="mic_button_position_entries" translatable="false">
         <item>@string/mic_button_position_top_left</item>
         <item>@string/mic_button_position_top_center</item>
         <item>@string/mic_button_position_top_right</item>
@@ -464,7 +464,7 @@
 
     <!-- Native mouse mode preset options.
          Shares the in-game "Control method" labels so both surfaces always use the same names. -->
-    <string-array name="native_mouse_mode_preset_names">
+    <string-array name="native_mouse_mode_preset_names" translatable="false">
         <item>@string/game_menu_touch_mode_enhanced</item>
         <item>@string/game_menu_touch_mode_classic</item>
         <item>@string/game_menu_touch_mode_trackpad</item>
@@ -477,7 +477,7 @@
         <item>native</item>
     </string-array>
 
-    <string-array name="mouse_axis_correction_names">
+    <string-array name="mouse_axis_correction_names" translatable="false">
         <item>@string/mouse_axis_correction_off</item>
         <item>@string/mouse_axis_correction_90</item>
         <item>@string/mouse_axis_correction_180</item>
@@ -490,7 +490,7 @@
         <item>270</item>
     </string-array>
 
-    <string-array name="mic_volume_processing_mode_names">
+    <string-array name="mic_volume_processing_mode_names" translatable="false">
         <item>@string/mic_volume_processing_mode_off</item>
         <item>@string/mic_volume_processing_mode_gain</item>
         <item>@string/mic_volume_processing_mode_balance</item>
@@ -501,7 +501,7 @@
         <item>balance</item>
     </string-array>
 
-    <string-array name="esc_menu_key_names">
+    <string-array name="esc_menu_key_names" translatable="false">
         <item>ESC</item>
         <item>F1</item>
         <item>F2</item>
@@ -546,7 +546,7 @@
         <item>both</item>
     </string-array>
 
-    <string-array name="game_rumble_mode_names">
+    <string-array name="game_rumble_mode_names" translatable="false">
         <item>@string/game_rumble_mode_coordinated</item>
         <item>@string/game_rumble_mode_device</item>
         <item>@string/game_rumble_mode_controller</item>
@@ -603,7 +603,7 @@
         <item>show_perf_overlay</item>
         <item>unlock_host</item>
     </string-array>
-    <string-array name="float_ball_position_entries">
+    <string-array name="float_ball_position_entries" translatable="false">
         <item>@string/mic_button_position_top_left</item>
         <item>@string/mic_button_position_top_center</item>
         <item>@string/mic_button_position_top_right</item>
@@ -623,12 +623,12 @@
         <item>bottom_center</item>
         <item>bottom_right</item>
     </string-array>
-    <string-array name="fec_mode_names">
+    <string-array name="fec_mode_names" translatable="false">
         <item>@string/fec_mode_host</item>
         <item>@string/fec_mode_automatic</item>
         <item>@string/fec_mode_fixed</item>
     </string-array>
-    <string-array name="fec_mode_values">
+    <string-array name="fec_mode_values" translatable="false">
         <item>host</item><item>automatic</item><item>fixed</item>
     </string-array>
 </resources>

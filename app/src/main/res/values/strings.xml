@@ -223,7 +223,7 @@
     <string name="addpc_page_subtitle">Fill host and port into the brackets, then summon a Sunshine host.</string>
     <string name="addpc_address_label">Connection formula</string>
     <string name="addpc_host_hint">IP or domain</string>
-    <string name="addpc_port_hint">47989</string>
+    <string name="addpc_port_hint" translatable="false">47989</string>
     <string name="addpc_formula_brace" translatable="false">⏟</string>
     <string name="addpc_host_annotation">host address</string>
     <string name="addpc_port_annotation">port</string>
@@ -396,8 +396,8 @@
     <string name="controller_diag_unknown_device">Unknown controller</string>
     <string name="controller_diag_connection">Connection</string>
     <string name="controller_diag_stream_path">Predicted path</string>
-    <string name="controller_diag_vid_pid">VID:PID</string>
-    <string name="controller_diag_connection_usb">USB</string>
+    <string name="controller_diag_vid_pid" translatable="false">VID:PID</string>
+    <string name="controller_diag_connection_usb" translatable="false">USB</string>
     <string name="controller_diag_connection_wireless">Bluetooth/wireless</string>
     <string name="controller_diag_connection_builtin">Built-in</string>
     <string name="controller_diag_path_system">Android system input</string>
@@ -442,7 +442,7 @@
     <string name="controller_diag_visual_status_live_path">LIVE · %1$s</string>
     <string name="controller_diag_visual_status_releasing">RELEASING</string>
     <string name="controller_diag_visual_path_system">SYSTEM</string>
-    <string name="controller_diag_visual_path_usb">USB</string>
+    <string name="controller_diag_visual_path_usb" translatable="false">USB</string>
     <string name="controller_diag_tab_shortcuts">Shortcuts</string>
     <string name="controller_diag_shortcut_menu_title">Game menu</string>
     <string name="controller_diag_shortcut_menu_system">Hold Start. When the wheel appears, hold D-pad Up, then release Start to open the menu.</string>
@@ -805,7 +805,7 @@
     <string name="about_dialog_ecosystem_mac_title" translatable="false">Moonlight macOS Enhanced</string>
     <string name="about_dialog_ecosystem_mac_platform" translatable="false">Apple Silicon · Intel</string>
     <string name="about_dialog_ecosystem_mac_description">An enhanced Moonlight client optimized for a native macOS experience.</string>
-    <string name="about_dialog_github">GitHub</string>
+    <string name="about_dialog_github" translatable="false">GitHub</string>
     <string name="about_dialog_qq">Join QQ Group</string>
     <string name="about_dialog_close">Close</string>
     <string name="about_dialog_no_browser">No external browser is available</string>
@@ -1314,8 +1314,8 @@
     <string name="gyro_invert_y_axis">Invert Y</string>
     <string name="gyro_sensitivity">Sensitivity</string>
     <string name="gyro_activation_always">Always On</string>
-    <string name="gyro_activation_left_trigger">LT (L2)</string>
-    <string name="gyro_activation_right_trigger">RT (R2)</string>
+    <string name="gyro_activation_left_trigger" translatable="false">LT (L2)</string>
+    <string name="gyro_activation_right_trigger" translatable="false">RT (R2)</string>
     <string name="gyro_mouse_mode_label">Mouse Mode</string>
     <string name="gyro_no_controller_detected">No controller detected. Gyro has been disabled.</string>
 
@@ -2160,12 +2160,12 @@ Tap again to replace it.</string>
     <string name="quick_btn_mic">Mic</string>
     <string name="quick_btn_sleep">Sleep</string>
     <string name="quick_btn_quit">Quit</string>
-    <string name="quick_btn_win">Win</string>
-    <string name="quick_btn_esc">Esc</string>
-    <string name="quick_btn_hdr">HDR</string>
-    <string name="quick_btn_tab">Tab</string>
-    <string name="quick_btn_alt_tab">Alt+Tab</string>
-    <string name="quick_btn_alt_f4">Alt+F4</string>
+    <string name="quick_btn_win" translatable="false">Win</string>
+    <string name="quick_btn_esc" translatable="false">Esc</string>
+    <string name="quick_btn_hdr" translatable="false">HDR</string>
+    <string name="quick_btn_tab" translatable="false">Tab</string>
+    <string name="quick_btn_alt_tab" translatable="false">Alt+Tab</string>
+    <string name="quick_btn_alt_f4" translatable="false">Alt+F4</string>
     <string name="quick_btn_pc_keys">PC Keys</string>
     <string name="quick_btn_local_keyboard">Local KB</string>
     <string name="quick_btn_controller">Gamepad</string>
@@ -2422,7 +2422,7 @@ Tap again to replace it.</string>
     <string name="numeric_parameter_range">Enter a valid value from %1$s to %2$s %3$s.</string>
     <string name="pyrowave_negotiation_fallback">PyroWave negotiation failed. Falling back to %1$s.</string>
     <string-array name="host_gamepad_selection_names"><item>Automatic</item><item>Follow host settings</item><item>Xbox 360</item><item>DualShock 4</item><item>DualSense</item></string-array>
-    <string-array name="host_gamepad_selection_values"><item>automatic</item><item>host</item><item>x360</item><item>ds4</item><item>ds5</item></string-array>
+    <string-array name="host_gamepad_selection_values" translatable="false"><item>automatic</item><item>host</item><item>x360</item><item>ds4</item><item>ds5</item></string-array>
     <string name="display_native_resolution_description">Follow the target display · %1$s</string>
     <string name="display_choice_unavailable">Unavailable on this device</string>
     <string name="display_custom_resolution_action">Manage resolutions…</string>

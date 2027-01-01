@@ -16,6 +16,26 @@ class SettingsResourceHygieneTest {
     }
 
     @Test
+    fun storedPreferenceValuesAreNotTranslatable() {
+        val preferences = parse(File(resourceDir, "xml/preferences.xml"))
+        val entryValues = preferences.getElementsByTagName("*").asElementSequence()
+            .map { it.getAttributeNS(ANDROID_NAMESPACE, "entryValues") }
+            .filter { it.startsWith("@array/") }
+            .map { it.removePrefix("@array/") }
+            .toSet()
+        assertTrue(entryValues.isNotEmpty())
+
+        val arrays = File(resourceDir, "values").listFiles().orEmpty()
+            .filter { it.extension == "xml" }
+            .flatMap { parse(it).getElementsByTagName("string-array").asElementSequence().toList() }
+            .associateBy { it.getAttribute("name") }
+        entryValues.forEach { name ->
+            assertEquals("Stored preference values must not be translated: $name",
+                "false", arrays[name]?.getAttribute("translatable"))
+        }
+    }
+
+    @Test
     fun floatBallLongPressPreferenceDefaultsToNoAction() {
         val preferences = parse(File(resourceDir, "xml/preferences.xml"))
         val item = preferences.documentElement.getElementsByTagName("ListPreference")

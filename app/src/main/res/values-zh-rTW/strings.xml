@@ -195,8 +195,6 @@
     <string name="controller_diag_unknown_device">未知手把</string>
     <string name="controller_diag_connection">連線方式</string>
     <string name="controller_diag_stream_path">預測路徑</string>
-    <string name="controller_diag_vid_pid">VID:PID</string>
-    <string name="controller_diag_connection_usb">USB</string>
     <string name="controller_diag_connection_wireless">藍牙／無線</string>
     <string name="controller_diag_connection_builtin">裝置內建</string>
     <string name="controller_diag_path_system">Android 系統輸入</string>
