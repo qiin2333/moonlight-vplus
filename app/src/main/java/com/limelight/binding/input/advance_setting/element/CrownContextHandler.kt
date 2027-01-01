@@ -225,7 +225,11 @@ private class CrownContextSlotHandler(
                         if (id.isNotEmpty() && !layerExists(id)) {
                             capture(ROUTE_DISABLED, epoch, null, null)
                         } else {
-                            controller.preserveElementPressDuringCancel(element) {
+                            // A slide-in switch is pressed on this target while the physical
+                            // touch stays on its source, so that source keeps its press and its
+                            // termination token; this target keeps only the contact from it.
+                            val source = controller.dispatchSourceOf(element)
+                            controller.preserveElementPressDuringCancel(element, source) {
                                 controller.contexts.switchLayerExclusive(id)
                             }
                             val newEpoch = controller.contextEpoch

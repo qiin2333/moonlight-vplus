@@ -183,6 +183,25 @@ class CrownInputDeviceTest {
         return target.y + target.height / 2f - receiver.y
     }
 
+    /** Creates the single `layer-1` layer referenced by the literal `@switch:` bindings. */
+    private fun addSwitchLayer(ctrl: ElementController) {
+        val base = ctrl.contexts.setId
+        val model = ctrl.contexts.model.addLayer(base, "L1")
+        assertEquals("The literal switch tag expects the first added layer",
+            "layer-1", model.sets.single().layers.single().id)
+        assertTrue("Layer setup must be saved", ctrl.contexts.save(model))
+    }
+
+    private fun switchLayerId(ctrl: ElementController): String =
+        ctrl.contexts.model.sets.single().layers.single().id
+
+    /** One-shot macro that holds [keyTag] for two seconds, so it is still running on release. */
+    private fun sustainedMacro(keyTag: String): String = CrownBindingActions.encodeMacro(listOf(
+        CrownBindingActions.Step.Input(keyTag, true),
+        CrownBindingActions.Step.Wait(2000),
+        CrownBindingActions.Step.Input(keyTag, false)
+    ))
+
     @Test
     fun ordinaryKeySlideAToBAndBackKeepsOnlyTheOriginalTouch() = withEditor(listOf(
         Binding(1L, "k29", "A"),
@@ -859,6 +878,217 @@ class CrownInputDeviceTest {
         assertTrue(activeKeys(ctrl).isEmpty())
         assertFalse("Releasing B clears its held layer", l2 in ctrl.contexts.activeLayers)
         assertTrue("A's switch layer remains active", l1 in ctrl.contexts.activeLayers)
+    }
+
+    /**
+     * Slides A into the switch key B, aims a stale MOVE at the unrelated key C and then
+     * ends the physical source with [termination]; only B's k48 must have been held.
+     */
+    private fun assertSwitchSlideTerminates(termination: Int, name: String) {
+        withEditor(listOf(
+            Binding(1L, "k29", "A"),
+            Binding(2L, "@switch:layer-1|k48", "B"),
+            Binding(3L, "k51", "C")
+        ), configure = { ctrl -> addSwitchLayer(ctrl) }) { ctrl, keys ->
+            val a = keys.getValue(1L)
+            val b = keys.getValue(2L)
+            val c = keys.getValue(3L)
+            val layerId = switchLayerId(ctrl)
+            val downTime = SystemClock.uptimeMillis()
+
+            touchCenter(a, MotionEvent.ACTION_DOWN, downTime, downTime)
+            assertEquals(keySet(29), activeKeys(ctrl))
+            assertTrue("A is directly pressed", a.isPressed)
+
+            touch(a, MotionEvent.ACTION_MOVE, downTime, downTime + 16L, localXTo(a, b), localYTo(a, b))
+            assertEquals("Sliding into the switch key activates its layer",
+                listOf(layerId), ctrl.contexts.activeLayers.toList())
+            assertEquals("The switch releases the original key and presses k48", keySet(48), activeKeys(ctrl))
+
+            touch(a, MotionEvent.ACTION_MOVE, downTime, downTime + 32L, localXTo(a, c), localYTo(a, c))
+            assertEquals("A stale MOVE aimed at another key cannot restart the original key or add one",
+                keySet(48), activeKeys(ctrl))
+            assertFalse("The unrelated key stays unpressed after the stale MOVE", c.isPressed)
+            assertEquals("A stale MOVE cannot switch layers again",
+                listOf(layerId), ctrl.contexts.activeLayers.toList())
+
+            touchCenter(a, termination, downTime, downTime + 48L)
+            assertTrue("$name of the physical source releases the switch key", activeKeys(ctrl).isEmpty())
+            assertFalse("The switch key is not left pressed", b.isPressed)
+            assertFalse("The physical source is released", a.isPressed)
+
+            touchCenter(a, termination, downTime, downTime + 64L)
+            assertTrue("A repeated $name is a no-op", activeKeys(ctrl).isEmpty())
+            assertEquals("A repeated $name keeps the switched layer",
+                listOf(layerId), ctrl.contexts.activeLayers.toList())
+        }
+    }
+
+    @Test
+    fun switchTouchSlideIntoSwitchReleasesOnUpAndIgnoresStaleMoveAndRepeatUp() {
+        assertSwitchSlideTerminates(MotionEvent.ACTION_UP, "UP")
+    }
+
+    @Test
+    fun switchTouchSlideIntoSwitchReleasesOnCancelAndRepeatCancelIsSafe() {
+        assertSwitchSlideTerminates(MotionEvent.ACTION_CANCEL, "CANCEL")
+    }
+
+    @Test
+    fun switchTouchAttachedMacroIsCancelledByItsOwnCancel() {
+        val macro = sustainedMacro("k45")
+        withEditor(listOf(
+            Binding(1L, "@switch:layer-1|$macro", "Switch Macro")
+        ), configure = { ctrl -> addSwitchLayer(ctrl) }) { ctrl, keys ->
+            val a = keys.getValue(1L)
+            val layerId = switchLayerId(ctrl)
+            val downTime = SystemClock.uptimeMillis()
+
+            touchCenter(a, MotionEvent.ACTION_DOWN, downTime, downTime)
+            assertEquals("The direct switch activates its layer",
+                listOf(layerId), ctrl.contexts.activeLayers.toList())
+            assertEquals("The attached one-shot macro presses its key on DOWN", keySet(45), activeKeys(ctrl))
+            assertEquals(1, macroExecutors(ctrl).size)
+
+            touchCenter(a, MotionEvent.ACTION_CANCEL, downTime, downTime + 16L)
+            assertTrue("Cancelling the switch touch releases the attached macro key",
+                activeKeys(ctrl).isEmpty())
+            assertTrue("Cancelling the switch touch stops the attached macro",
+                macroExecutors(ctrl).isEmpty())
+            assertFalse("The cancelled switch touch is released", a.isPressed)
+        }
+    }
+
+    @Test
+    fun switchTouchAttachedMacroSurvivesNormalUpAndOtherGestureCancel() {
+        val switchMacro = sustainedMacro("k45")
+        withEditor(listOf(
+            Binding(1L, "@switch:layer-1|$switchMacro", "Switch Macro"),
+            Binding(2L, sustainedMacro("k46"), "Other Macro")
+        ), configure = { ctrl -> addSwitchLayer(ctrl) }) { ctrl, keys ->
+            val a = keys.getValue(1L)
+            val other = keys.getValue(2L)
+            val aDown = SystemClock.uptimeMillis()
+            val otherDown = aDown + 1L
+
+            touchCenter(a, MotionEvent.ACTION_DOWN, aDown, aDown)
+            assertEquals(keySet(45), activeKeys(ctrl))
+            assertEquals(1, macroExecutors(ctrl).size)
+
+            touchCenter(other, MotionEvent.ACTION_DOWN, otherDown, otherDown)
+            assertEquals(keySet(45, 46), activeKeys(ctrl))
+            assertEquals(2, macroExecutors(ctrl).size)
+
+            touchCenter(other, MotionEvent.ACTION_CANCEL, otherDown, otherDown + 16L)
+            assertEquals("Cancelling another gesture releases only its own macro key",
+                keySet(45), activeKeys(ctrl))
+            assertEquals("Cancelling another gesture keeps the switch macro running",
+                1, macroExecutors(ctrl).size)
+
+            touchCenter(a, MotionEvent.ACTION_UP, aDown, aDown + 16L)
+            assertEquals("A normal UP keeps the one-shot switch macro", keySet(45), activeKeys(ctrl))
+            assertEquals("A normal UP does not cancel the switch macro", 1, macroExecutors(ctrl).size)
+
+            ctrl.cancelActiveInput()
+            assertTrue("Explicit cleanup releases the remaining macro key", activeKeys(ctrl).isEmpty())
+            assertTrue("Explicit cleanup stops the remaining macro", macroExecutors(ctrl).isEmpty())
+        }
+    }
+
+    @Test
+    fun switchTouchSlideIntoMacroSwitchCancelKeepsOtherGestureMacro() {
+        val switchMacro = sustainedMacro("k45")
+        withEditor(listOf(
+            Binding(1L, "k29", "A"),
+            Binding(2L, "@switch:layer-1|$switchMacro", "B"),
+            Binding(3L, sustainedMacro("k46"), "Other Macro")
+        ), configure = { ctrl -> addSwitchLayer(ctrl) }) { ctrl, keys ->
+            val a = keys.getValue(1L)
+            val b = keys.getValue(2L)
+            val other = keys.getValue(3L)
+            val layerId = switchLayerId(ctrl)
+            val downTime = SystemClock.uptimeMillis()
+            val otherDown = downTime + 32L
+
+            touchCenter(a, MotionEvent.ACTION_DOWN, downTime, downTime)
+            assertEquals(keySet(29), activeKeys(ctrl))
+
+            touch(a, MotionEvent.ACTION_MOVE, downTime, downTime + 16L, localXTo(a, b), localYTo(a, b))
+            assertEquals("Sliding into the switch macro key activates its layer",
+                listOf(layerId), ctrl.contexts.activeLayers.toList())
+            assertEquals("The switch releases the original key and starts its attached macro",
+                keySet(45), activeKeys(ctrl))
+            assertEquals(1, macroExecutors(ctrl).size)
+
+            touchCenter(other, MotionEvent.ACTION_DOWN, otherDown, otherDown)
+            assertEquals("Another gesture starts its own macro next to the switch macro",
+                keySet(45, 46), activeKeys(ctrl))
+            assertEquals(2, macroExecutors(ctrl).size)
+
+            touchCenter(a, MotionEvent.ACTION_CANCEL, downTime, downTime + 48L)
+            assertEquals("Cancelling the sliding source releases only the switch macro key",
+                keySet(46), activeKeys(ctrl))
+            assertEquals("Cancelling the sliding source stops only the switch macro",
+                1, macroExecutors(ctrl).size)
+            assertFalse("The switch key is not left pressed", b.isPressed)
+            assertFalse("The physical source is released", a.isPressed)
+            assertEquals("The switched layer stays active",
+                listOf(layerId), ctrl.contexts.activeLayers.toList())
+
+            touchCenter(other, MotionEvent.ACTION_CANCEL, otherDown, otherDown + 32L)
+            assertTrue("Cancelling the other gesture cleans up the remaining macro key",
+                activeKeys(ctrl).isEmpty())
+            assertTrue("Cancelling the other gesture cleans up the remaining macro",
+                macroExecutors(ctrl).isEmpty())
+        }
+    }
+
+    @Test
+    fun switchTouchSlideIntoSwitchWithOldDirectTouchAndOverlappingKey() = withEditor(listOf(
+        Binding(1L, "k29", "A"),
+        Binding(2L, "@switch:layer-1|k48", "B"),
+        Binding(3L, "k51", "C")
+    ), configure = { ctrl -> addSwitchLayer(ctrl) }) { ctrl, keys ->
+        val a = keys.getValue(1L)
+        val b = keys.getValue(2L)
+        val c = keys.getValue(3L)
+        val layerId = switchLayerId(ctrl)
+        val bDown = SystemClock.uptimeMillis()
+        val aDown = bDown + 50L
+
+        touchCenter(b, MotionEvent.ACTION_DOWN, bDown, bDown)
+        assertEquals("Directly pressing the switch key activates its layer",
+            listOf(layerId), ctrl.contexts.activeLayers.toList())
+        assertEquals(keySet(48), activeKeys(ctrl))
+        assertTrue("B is directly pressed", b.isPressed)
+
+        // Stack the next key on B so one MOVE hits both, in canvas element order.
+        c.x = b.x
+        c.y = b.y
+        assertTrue("The overlapping key must follow the switch key in the canvas element list",
+            ctrl.elements.indexOf(b) < ctrl.elements.indexOf(c))
+
+        touchCenter(a, MotionEvent.ACTION_DOWN, aDown, aDown)
+        assertEquals("A's direct press stacks on the already switched key", keySet(48, 29), activeKeys(ctrl))
+
+        touch(a, MotionEvent.ACTION_MOVE, aDown, aDown + 16L, localXTo(a, b), localYTo(a, b))
+        assertEquals("Sliding into the switch key switches again and keeps only k48",
+            keySet(48), activeKeys(ctrl))
+        assertEquals("The switch keeps only its own layer active",
+            listOf(layerId), ctrl.contexts.activeLayers.toList())
+        assertFalse("The overlapping key after the switch is not triggered", c.isPressed)
+
+        touchCenter(b, MotionEvent.ACTION_UP, bDown, aDown + 32L)
+        assertEquals("B's old direct UP cannot release A's slide-in press", keySet(48), activeKeys(ctrl))
+        assertEquals("The switched layer stays active after B's old UP",
+            listOf(layerId), ctrl.contexts.activeLayers.toList())
+
+        touchCenter(a, MotionEvent.ACTION_UP, aDown, aDown + 48L)
+        assertTrue("A's UP releases the switch key", activeKeys(ctrl).isEmpty())
+        assertFalse("B is not left pressed after A releases", b.isPressed)
+        assertFalse("The physical source is released", a.isPressed)
+        assertEquals("The switched layer remains active",
+            listOf(layerId), ctrl.contexts.activeLayers.toList())
     }
 
     @Test

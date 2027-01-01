@@ -2387,32 +2387,71 @@ class ElementController(private val controllerManager: ControllerManager, layout
     /** Releases transient virtual input before backgrounding, switching modes, or disposing. */
     fun cancelActiveInput() {
         contextEpoch++
-        val preserved = elementWithPreservedPress
-        actionRouter.cancelActiveInput(preserved)
-        elementList.toList().forEach {
-            if (it !== preserved) it.releaseLatchedInput()
+        val target = elementWithPreservedPress
+        // The gesture that must still deliver its release is the physical touch that caused the
+        // switch. A slide-in switch is pressed on its target while that touch stays on its source.
+        val source = if (target == null) null else elementWithPreservedSource ?: target
+        actionRouter.cancelActiveInput(source)
+        for (element in elementList.toList()) {
+            when {
+                // A direct switch press keeps its own press chain, so the same gesture still
+                // delivers the release of the press the switch created.
+                element === target && element === source -> Unit
+                // Slide source: the router already released its old output. Keep its direct
+                // contact and outgoing slide chain so this touch can release the switch press.
+                element === source ->
+                    if (element is DigitalCommonButton) element.retainSourcePressForSwitch()
+                    else element.releaseLatchedInput()
+                // Slide target: keep only the contact from the source, so no other touch on this
+                // button can hold it or end the new press.
+                element === target && source != null && element is DigitalCommonButton ->
+                    element.retainSlidePressForSwitch(source)
+                else -> element.releaseLatchedInput()
+            }
         }
         contexts.clearLayers()
     }
 
     /**
-     * Runs [block] while keeping the physical press state of [element] during a nested
+     * Runs [block] while keeping the press state of [element] during a nested
      * [cancelActiveInput]. Used by @switch so the same gesture still delivers its release.
+     * [source] is the physical touch that triggered the action when it is not [element] itself,
+     * so a slide source keeps its press through the synchronous layer visibility refresh.
      */
-    internal fun <T> preserveElementPressDuringCancel(element: Element, block: () -> T): T {
+    internal fun <T> preserveElementPressDuringCancel(
+        element: Element,
+        source: Element? = null,
+        block: () -> T
+    ): T {
         val previous = elementWithPreservedPress
+        val previousSource = elementWithPreservedSource
         elementWithPreservedPress = element
+        elementWithPreservedSource = source
         try {
             return block()
         } finally {
             elementWithPreservedPress = previous
+            elementWithPreservedSource = previousSource
         }
     }
 
     internal fun isPreservedDuringLayerVisibility(element: Element): Boolean =
-        element === elementWithPreservedPress
+        element === elementWithPreservedPress || element === elementWithPreservedSource
+
+    /**
+     * The physical touch sliding onto [element] right now, if any. Only a button that really
+     * holds a slide contact from that touch counts, so an unrelated dispatch can never keep
+     * another element's press alive.
+     */
+    internal fun dispatchSourceOf(element: Element): Element? {
+        val source = actionRouter.currentDispatchElement() ?: return null
+        if (source === element) return null
+        val button = element as? DigitalCommonButton ?: return null
+        return source.takeIf { button.holdsContactFrom(it) }
+    }
 
     private var elementWithPreservedPress: Element? = null
+    private var elementWithPreservedSource: Element? = null
 
     fun setGameVibrator(gameVibrator: Boolean) {
         this.gameVibrator = gameVibrator

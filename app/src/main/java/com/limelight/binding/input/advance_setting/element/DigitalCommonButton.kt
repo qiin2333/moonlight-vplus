@@ -209,6 +209,7 @@ class DigitalCommonButton(attributesMap: Map<String, Any>,
             slideHits.clear()
             return
         }
+        val epoch = elementController.contextEpoch
         val delta = slideTargets.update(slideHits)
         slideHits.clear()
         // Release every stale slide target even if a callback ends the direct touch.
@@ -220,6 +221,9 @@ class DigitalCommonButton(attributesMap: Map<String, Any>,
             return
         }
         for (target in delta.entered) {
+            // An exclusive layer switch during this batch ends it: the remaining overlapping
+            // targets are stale and must not be pressed.
+            if (elementController.contextEpoch != epoch) return
             if (!isDirectTouchHeld()) {
                 clearOutgoingSlides()
                 return
@@ -230,6 +234,9 @@ class DigitalCommonButton(attributesMap: Map<String, Any>,
                 continue
             }
             target.setSlideSource(this, true)
+            // The press just dispatched switched layers, so this contact stays tracked: only this
+            // physical touch may still deliver its release, and clearing now would drop it.
+            if (elementController.contextEpoch != epoch) return
             if (!isDirectTouchHeld()) {
                 clearOutgoingSlides()
                 return
@@ -320,6 +327,49 @@ class DigitalCommonButton(attributesMap: Map<String, Any>,
         sourceSendHandlers.clear()
         isPressed = false
         val targets = slideTargets.clear()
+        for (handler in releasedHandlers) {
+            handler.sendEvent(false)
+        }
+        for (target in targets) {
+            target.setSlideSource(this, false)
+        }
+        invalidate()
+    }
+
+    /**
+     * True when this button is pressed by the slide contact of [source]. Used to confirm that a
+     * currently dispatching element really is the source of a slide onto this button.
+     */
+    internal fun holdsContactFrom(source: Any): Boolean = pressContacts.isHeldBy(source)
+
+    /**
+     * Source-side cleanup for an exclusive layer switch, on the button holding the physical
+     * touch. Its own direct contact and outgoing slide chain stay, so that touch still delivers
+     * the release of the press the switch created; any other contact it held is released.
+     */
+    internal fun retainSourcePressForSwitch() {
+        releaseContactsExcept(kept = DIRECT_SOURCE, keepOutgoingSlides = true)
+    }
+
+    /**
+     * Target-side cleanup for an exclusive layer switch: only the slide contact from [source],
+     * the physical touch that caused the switch, stays so that one gesture can still release the
+     * new press. Every other contact - including an older direct touch on this button - and this
+     * button's own outgoing slides are released, so no other touch can hold it or end the press.
+     */
+    internal fun retainSlidePressForSwitch(source: Any) {
+        releaseContactsExcept(kept = source, keepOutgoingSlides = false)
+    }
+
+    private fun releaseContactsExcept(kept: Any?, keepOutgoingSlides: Boolean) {
+        val releasedHandlers = ArrayList<ElementController.SendEventHandler>()
+        for (contact in pressContacts.activeSources().asReversed()) {
+            if (contact === kept) continue
+            if (!pressContacts.release(contact)) continue
+            sourceSendHandlers.remove(contact)?.let { releasedHandlers.add(it) }
+        }
+        val targets = if (keepOutgoingSlides) emptyList() else slideTargets.clear()
+        isPressed = pressContacts.isHeld
         for (handler in releasedHandlers) {
             handler.sendEvent(false)
         }

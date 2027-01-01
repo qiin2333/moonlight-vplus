@@ -757,13 +757,27 @@ internal class CrownActionRouter(
         handler.postDelayed(runnable, 75)
     }
 
-    /** Releases transient virtual input before backgrounding, switching modes, or disposing. */
-    fun cancelActiveInput(preservedElement: Element? = null) {
-        val preservedToken = preservedElement?.let {
+    /** The element whose touch event is being dispatched right now, if any. */
+    fun currentDispatchElement(): Element? = dispatchingElement
+
+    /**
+     * Releases transient virtual input before backgrounding, switching modes, or disposing.
+     *
+     * [preservedSource] is the element whose press an exclusive layer switch still owes a
+     * release to: the physical touch source for a slide, otherwise the pressed element itself.
+     * Its own token is kept for UP/CANCEL, never another element's, which may belong to a
+     * different finger. The dispatch token stays attributed to it so a macro attached to the
+     * switch press registers against the token its own CANCEL cancels. Only UP/CANCEL match a
+     * preserved token, so a stale MOVE cannot restart anything.
+     */
+    fun cancelActiveInput(preservedSource: Element? = null) {
+        val token = preservedSource?.let {
             activeTouchTokens[it] ?: preservedTerminationTokens[it]
         }
+        // A gesture without a token could never be terminated, so nothing may be kept.
+        val preserved = preservedSource?.takeIf { token != null }
         dispatchingElement = null
-        dispatchingTouchToken = null
+        dispatchingTouchToken = if (preserved == null) null else token
         pendingDirectConfigSwitch.reset()
         cancelMacros()
         val gamepadWasActive = gamepadInputContext.inputMap.toInt() != 0 ||
@@ -787,8 +801,8 @@ internal class CrownActionRouter(
         mouseScrollRunnableMap.clear()
         activeTouchTokens.clear()
         preservedTerminationTokens.clear()
-        if (preservedElement != null && preservedToken != null) {
-            preservedTerminationTokens[preservedElement] = preservedToken
+        if (preserved != null && token != null) {
+            preservedTerminationTokens[preserved] = token
         }
         activeKeys.clear()
         activeMouseButtons.clear()
