@@ -236,8 +236,8 @@
     <string name="diag_software">Програмний</string>
     <string name="diag_capability_query_failed">Не вдалося отримати дані про можливості</string>
     <string name="diag_transfer_check_failed">Не вдалося перевірити передавальну функцію</string>
-    <string name="diag_hlg_transfer">HLG підтримується</string>
-    <string name="diag_pq_transfer">PQ підтримується</string>
+    <string name="diag_hlg_transfer">Перевірка HLG</string>
+    <string name="diag_pq_transfer">Перевірка PQ</string>
     <string name="iperf_output_title">Вивід тесту</string>
     <string name="iperf_output_empty_hint">Тут з’являться результати тесту й докладні журнали.</string>
     <string name="network_quality_test_title">Тест якості трансляції</string>

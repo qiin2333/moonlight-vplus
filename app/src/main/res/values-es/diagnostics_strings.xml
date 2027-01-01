@@ -210,8 +210,8 @@
     <string name="diag_software">Por software</string>
     <string name="diag_capability_query_failed">Error al consultar las capacidades</string>
     <string name="diag_transfer_check_failed">Error al comprobar la función de transferencia</string>
-    <string name="diag_hlg_transfer">HLG verificado</string>
-    <string name="diag_pq_transfer">PQ verificado</string>
+    <string name="diag_hlg_transfer">Prueba de HLG</string>
+    <string name="diag_pq_transfer">Prueba de PQ</string>
     <string name="iperf_output_title">Salida de la prueba</string>
     <string name="iperf_output_empty_hint">Aquí aparecerán los resultados de la prueba y los registros detallados.</string>
     <string name="network_quality_test_title">Prueba de calidad de transmisión</string>

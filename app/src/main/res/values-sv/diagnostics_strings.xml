@@ -236,8 +236,8 @@
     <string name="diag_software">Programvara</string>
     <string name="diag_capability_query_failed">Det gick inte att kontrollera funktionsstödet</string>
     <string name="diag_transfer_check_failed">Det gick inte att kontrollera överföringsfunktionen</string>
-    <string name="diag_hlg_transfer">HLG godkänt</string>
-    <string name="diag_pq_transfer">PQ godkänt</string>
+    <string name="diag_hlg_transfer">HLG-test</string>
+    <string name="diag_pq_transfer">PQ-test</string>
     <string name="iperf_output_title">Testutdata</string>
     <string name="iperf_output_empty_hint">Testresultat och detaljerade loggar visas här.</string>
     <string name="network_quality_test_title">Test av strömningskvalitet</string>

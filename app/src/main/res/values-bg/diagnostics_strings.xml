@@ -249,8 +249,8 @@
     <string name="diag_software">Софтуерен</string>
     <string name="diag_capability_query_failed">Неуспешна заявка за възможностите</string>
     <string name="diag_transfer_check_failed">Неуспешна проверка на предавателната функция</string>
-    <string name="diag_hlg_transfer">HLG премина успешно</string>
-    <string name="diag_pq_transfer">PQ премина успешно</string>
+    <string name="diag_hlg_transfer">Тест за HLG</string>
+    <string name="diag_pq_transfer">Тест за PQ</string>
     <string name="iperf_output_title">Резултати и дневник на теста</string>
     <string name="iperf_output_empty_hint">Тук ще се появят резултатите от теста и подробните дневници.</string>
     <string name="network_quality_test_title">Тест за качество на стрийминга</string>

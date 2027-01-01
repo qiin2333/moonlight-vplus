@@ -236,8 +236,8 @@
     <string name="diag_software">Software</string>
     <string name="diag_capability_query_failed">Verifica delle funzionalità non riuscita</string>
     <string name="diag_transfer_check_failed">Verifica della funzione di trasferimento non riuscita</string>
-    <string name="diag_hlg_transfer">Verifica HLG superata</string>
-    <string name="diag_pq_transfer">Verifica PQ superata</string>
+    <string name="diag_hlg_transfer">Verifica HLG</string>
+    <string name="diag_pq_transfer">Verifica PQ</string>
     <string name="iperf_output_title">Risultati del test</string>
     <string name="iperf_output_empty_hint">Qui appariranno i risultati del test e i registri dettagliati.</string>
     <string name="network_quality_test_title">Test della qualità di streaming</string>

@@ -236,8 +236,8 @@
     <string name="diag_software">Software</string>
     <string name="diag_capability_query_failed">Mogelijkheden opvragen mislukt</string>
     <string name="diag_transfer_check_failed">Controle van overdrachtsfunctie mislukt</string>
-    <string name="diag_hlg_transfer">HLG-test geslaagd</string>
-    <string name="diag_pq_transfer">PQ-test geslaagd</string>
+    <string name="diag_hlg_transfer">HLG-test</string>
+    <string name="diag_pq_transfer">PQ-test</string>
     <string name="iperf_output_title">Testuitvoer</string>
     <string name="iperf_output_empty_hint">Testresultaten en uitgebreide logboeken verschijnen hier.</string>
     <string name="network_quality_test_title">Streamkwaliteit testen</string>

@@ -236,8 +236,8 @@
     <string name="diag_software">소프트웨어</string>
     <string name="diag_capability_query_failed">지원 기능 조회 실패</string>
     <string name="diag_transfer_check_failed">전달 함수 확인 실패</string>
-    <string name="diag_hlg_transfer">HLG 통과</string>
-    <string name="diag_pq_transfer">PQ 통과</string>
+    <string name="diag_hlg_transfer">HLG 패스스루</string>
+    <string name="diag_pq_transfer">PQ 패스스루</string>
     <string name="iperf_output_title">테스트 출력</string>
     <string name="iperf_output_empty_hint">테스트 결과와 상세 로그가 여기에 표시됩니다.</string>
     <string name="network_quality_test_title">스트리밍 품질 테스트</string>

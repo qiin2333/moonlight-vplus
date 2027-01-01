@@ -236,8 +236,8 @@
     <string name="diag_software">Phần mềm</string>
     <string name="diag_capability_query_failed">Truy vấn khả năng hỗ trợ thất bại</string>
     <string name="diag_transfer_check_failed">Kiểm tra hàm truyền thất bại</string>
-    <string name="diag_hlg_transfer">HLG đạt</string>
-    <string name="diag_pq_transfer">PQ đạt</string>
+    <string name="diag_hlg_transfer">Kiểm tra HLG</string>
+    <string name="diag_pq_transfer">Kiểm tra PQ</string>
     <string name="iperf_output_title">Đầu ra kiểm tra</string>
     <string name="iperf_output_empty_hint">Kết quả kiểm tra và nhật ký chi tiết sẽ hiện tại đây.</string>
     <string name="network_quality_test_title">Kiểm tra chất lượng truyền</string>

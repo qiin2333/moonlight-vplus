@@ -2153,8 +2153,8 @@ Tap again to replace it.</string>
     <string name="diag_software">Software</string>
     <string name="diag_capability_query_failed">Capability query failed</string>
     <string name="diag_transfer_check_failed">Transfer function check failed</string>
-    <string name="diag_hlg_transfer">HLG pass</string>
-    <string name="diag_pq_transfer">PQ pass</string>
+    <string name="diag_hlg_transfer">HLG passthrough</string>
+    <string name="diag_pq_transfer">PQ passthrough</string>
 
     <!-- Quick action labels -->
     <string name="quick_btn_mic">Mic</string>
