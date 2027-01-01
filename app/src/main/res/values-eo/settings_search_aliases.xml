@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="settings_search_alias_wallpaper">
+        <item>ekranfono</item>
+    </string-array>
+    <string-array name="settings_search_alias_motion">
+        <item>giroskopo</item>
+        <item>movregado</item>
+    </string-array>
+    <string-array name="settings_search_alias_on_screen_keyboard">
+        <item>enigmetodo</item>
+        <item>virtuala klavaro</item>
+        <item>ekranklavaro</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer">
+        <item>kursoro</item>
+    </string-array>
+    <string-array name="settings_search_alias_pointer_speed">
+        <item>rapido de la muso</item>
+    </string-array>
+    <string-array name="settings_search_alias_bitrate">
+        <item>bita rapido</item>
+    </string-array>
+    <string-array name="settings_search_alias_resolution">
+        <item>nigraj strioj</item>
+    </string-array>
+    <string-array name="settings_search_alias_external_display">
+        <item>dua ekrano</item>
+        <item>aldona ekrano</item>
+    </string-array>
+    <string-array name="settings_search_alias_vibration">
+        <item>vibrado</item>
+        <item>vibro</item>
+    </string-array>
+    <string-array name="settings_search_alias_clipboard">
+        <item>kopii kaj alglui</item>
+    </string-array>
+    <string-array name="settings_search_alias_speakers">
+        <item>laŭtparoliloj</item>
+    </string-array>
+</resources>

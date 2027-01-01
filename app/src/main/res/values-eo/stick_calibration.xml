@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stick_calibration_help">Movu ambaŭ stangetojn unufoje, liberigu ilin, poste tuŝetu «Konservi la nunan centron» sur la tuŝekrano aŭ alklaku ĝin per muso. Sube aperas la ludregilo, kies stangeton vi laste movis. Lasu ambaŭ stangetojn liberaj dum konservado. La valoroj estos konservitaj por ĉi tiu Android-ludregilo. Rekomencu la elsendon post kalibrado. Ĉi tiu ekrano subtenas sisteman enigon de Android (Bluetooth aŭ sistema USB). La enkonstruita USB-pelilo kaj USB/IP preteriras ĉi tiun kalibradon.</string>
+    <string name="stick_calibration_waiting">Atendante enigon de stirstango…</string>
+    <string name="stick_calibration_save">Konservi la nunan centron</string>
+    <string name="stick_calibration_reset">Restarigi ĉi tiun ludregilon</string>
+    <string name="stick_calibration_close">Fermi</string>
+    <string name="stick_calibration_saved">Centroj de stangetoj konservitaj. Rekomencu la elsendon.</string>
+    <string name="stick_calibration_reset_done">Originaj centroj de stangetoj restarigitaj. Rekomencu la elsendon.</string>
+    <string name="stick_calibration_columns">Akso: kruda valoro / konservita centro / korektita valoro (antaŭ apliko de la morta zono)</string>
+</resources>

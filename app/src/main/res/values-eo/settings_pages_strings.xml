@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_crown_info_content_description">Pri Crown</string>
+    <string name="settings_page_frame_generation_title">Fajnagordo de bildogenerado</string>
+    <string name="settings_page_frame_generation_summary">Ĝustigi la bildigan skalon, la sojlon por transiro al rezerva reĝimo kaj la montrordon de bildoj.</string>
+    <string name="settings_page_hdr_title">Agordoj de HDR</string>
+    <string name="settings_page_hdr_summary">Elekti formaton de HDR kaj ĝustigi la ekranbrilon.</string>
+    <string name="settings_page_picture_layout_title">Bildaranĝo</string>
+    <string name="settings_page_picture_layout_summary">Ĝustigi streĉadon, pozicion kaj deŝovojn de la bildo aŭ interŝanĝi la larĝon kaj alton de la elsendo.</string>
+    <string name="settings_page_performance_overlay_title">Monitorado de rendimento</string>
+    <string name="settings_page_performance_overlay_summary">Elekti kiujn mezurvalorojn montri sur la ekrano, kiel aranĝi ilin, kiel ili aspektu kaj kiun mesaĝon pri latenteco montri post la elsendo.</string>
+    <string name="settings_page_audio_passthrough_title">Rekta plusendo de sono</string>
+    <string name="settings_page_audio_passthrough_summary">Agordi sonkodekojn, bufradon de eligo kaj kongruecon kun AC3.</string>
+    <string name="settings_page_audio_vibration_title">Vibrado laŭ sono</string>
+    <string name="settings_page_audio_vibration_summary">Transformi ludsonon en vibradon kun ĝustigeblaj eligo kaj intenso.</string>
+    <string name="settings_page_gamepad_title">Agordoj de ludregiloj</string>
+    <string name="settings_page_gamepad_summary">Agordi regilojn, asignadon al ludantoj, vibradon, movan enigon kaj subtenon por aparatoj.</string>
+    <string name="settings_page_input_title">Agordoj de enigo</string>
+    <string name="settings_page_input_summary">Agordi tuŝgestojn, musojn, tuŝplatojn, klavarojn kaj ŝparvojojn.</string>
+    <string name="settings_section_gamepad_drivers">Subteno de aparatoj</string>
+    <string name="settings_section_gamepad_feedback">Vibrado</string>
+    <string name="settings_section_input_touch">Tuŝo</string>
+    <string name="settings_section_input_mouse">Muso</string>
+    <string name="settings_section_input_keyboard">Klavaro</string>
+    <string name="settings_section_gamepad_controls">Regiloj</string>
+    <string name="settings_section_gamepad_players">Ludantoj</string>
+    <string name="settings_section_gamepad_motion">Movregado</string>
+</resources>

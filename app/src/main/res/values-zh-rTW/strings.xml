@@ -1099,7 +1099,8 @@
     <string name="waveform_test_cancel">停止觸覺測試</string>
     <string name="title_host_gamepad_selection">主機虛擬控制器</string>
     <string name="summary_host_gamepad_selection">選擇向 Sunshine 請求的控制器類型，對所有玩家生效。自動模式會為已辨識的波形控制器或螢幕觸控板請求 DS5。變更後請重新串流。</string>
-    <string-array name="host_gamepad_selection_names"><item>自動</item><item>遵循主機設定</item><item>Xbox 360</item><item>DualShock 4</item><item>DualSense</item></string-array>
+    <string name="host_gamepad_selection_auto">自動</string>
+    <string name="host_gamepad_selection_follow_host">遵循主機設定</string>
     <string name="settings_search_hint">搜尋設定項…</string>
     <string name="settings_search_close">關閉搜尋</string>
     <string name="settings_search_clear">清除搜尋</string>
@@ -1183,7 +1184,8 @@
     <string name="mic_status_debug">權限: %1$b, 串流存在: %2$b, 可用: %3$b, 啟用: %4$b</string>
     <string name="title_ds5_simulation_mode">DualSense 震動模擬</string>
     <string name="summary_ds5_simulation_mode">傳統模擬沿用現有效果；IR 增強分別還原持續震動和清脆短點。需相容的 Sunshine，且主機模擬 DualSense；原生手把直通優先。重新連線後生效。</string>
-    <string-array name="ds5_simulation_mode_names"><item>傳統模擬</item><item>IR 增強</item></string-array>
+    <string name="ds5_simulation_mode_legacy">傳統模擬</string>
+    <string name="ds5_simulation_mode_enhanced_ir">IR 增強</string>
     <string name="title_native_device_haptics">原生裝置觸覺（實驗）</string>
     <string name="summary_native_device_haptics">依裝置能力使用原生觸覺；部分裝置僅支援輕重短點，持續與混合效果沿用原有輸出。可能增加震動延遲。重新連線後生效。</string>
     <string name="summary_native_device_haptics_requires_output">需主機模擬 DualSense、選擇 IR 增強及裝置或協同輸出，並將裝置震動強度設為大於零。重新連線後生效。</string>

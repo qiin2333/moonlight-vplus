@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="osc_move_buttons">Trenu regilojn por movi ilin. Malfermu la menuon por fini redaktadon aŭ ŝanĝi aranĝon.</string>
+    <string name="osc_resize_buttons">Trenu regilojn por ŝanĝi ilian grandecon. Malfermu la menuon por fini redaktadon aŭ ŝanĝi aranĝon.</string>
+    <string name="osc_dpad">Direkta kruco</string>
+    <string name="osc_quick_menu">Aranĝo kaj redaktado de la ludregilo</string>
+    <string name="osc_action_move">Movi regilojn</string>
+    <string name="osc_action_resize">Ŝanĝi la grandecon de regiloj</string>
+    <string name="osc_action_done">Konservi kaj fini redaktadon</string>
+</resources>

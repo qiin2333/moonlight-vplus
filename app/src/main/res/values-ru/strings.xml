@@ -1910,7 +1910,8 @@
     <string name="waveform_test_cancel">Остановить тест</string>
     <string name="title_host_gamepad_selection">Виртуальный геймпад на ПК</string>
     <string name="summary_host_gamepad_selection">Тип геймпада, запрашиваемый у Sunshine для всех игроков. Авто выбирает DS5 для распознанных волновых геймпадов и экранного тачпада. После изменения переподключитесь.</string>
-    <string-array name="host_gamepad_selection_names"><item>Авто</item><item>Как на ПК</item><item>Xbox 360</item><item>DualShock 4</item><item>DualSense</item></string-array>
+    <string name="host_gamepad_selection_auto">Авто</string>
+    <string name="host_gamepad_selection_follow_host">Как на ПК</string>
     <string name="title_pyrowave_capability_diagnostic">Проверка возможностей PyroWave</string>
     <string name="summary_pyrowave_capability_diagnostic">Возможности Vulkan и требования текущего декодера PyroWave.</string>
     <string name="pyrowave_diag_loading">Проверка возможностей PyroWave…</string>
@@ -2035,7 +2036,8 @@
     <string name="display_resolution_current_not_saved">Используется сейчас · Не сохранено в списке</string>
     <string name="title_ds5_simulation_mode">Имитация вибрации DualSense</string>
     <string name="summary_ds5_simulation_mode">Обычная имитация сохраняет привычную вибрацию. Расширенный IR разделяет непрерывную вибрацию и короткие импульсы. Требуется совместимый Sunshine с эмуляцией DualSense на хосте. Прямая передача на контроллер имеет приоритет. Для применения переподключитесь.</string>
-    <string-array name="ds5_simulation_mode_names"><item>Обычная имитация</item><item>Расширенный IR</item></string-array>
+    <string name="ds5_simulation_mode_legacy">Обычная имитация</string>
+    <string name="ds5_simulation_mode_enhanced_ir">Расширенный IR</string>
     <string name="title_native_device_haptics">Нативная тактильная отдача устройства (экспериментально)</string>
     <string name="summary_native_device_haptics">Использовать доступные нативные эффекты. Некоторые устройства поддерживают только короткие удары разной силы; фон и смешанные эффекты используют прежний вывод. Возможна дополнительная задержка. Для применения переподключитесь.</string>
     <string name="summary_native_device_haptics_requires_output">Требуется эмуляция DualSense на хосте, расширенный IR, вывод на устройство или совместный вывод и сила вибрации устройства выше нуля. Для применения переподключитесь.</string>

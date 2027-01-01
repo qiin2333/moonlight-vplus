@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="summary_external_display_detected">Ekstera ekrano detektita: %1$s (ID: %2$d)</string>
+    <string name="summary_external_display_not_detected">Neniu ekstera ekrano detektita</string>
+    <string name="summary_external_display_detection_failed">Ne eblis kontroli la ĉeeston de ekstera ekrano</string>
+</resources>

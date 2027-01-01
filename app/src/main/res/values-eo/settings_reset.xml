@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title_reset_settings">Restarigi la defaŭltajn agordojn</string>
+    <string name="summary_reset_settings">Restarigi preferojn kaj memoritajn agordojn de elsendado. Konservi parigitajn komputilojn, rajtigojn kaj konservitajn proprajn agordarojn.</string>
+    <string name="message_reset_settings">Ĉu restarigi la agordojn de video, sono, enigo kaj aspekto kaj la poziciojn de regiloj, inkluzive de la memoritaj agordoj de elsendado por ĉiu ludo?\n\nParigitaj komputiloj, rajtigoj kaj konservitaj propraj agordaroj restos. La propraj agordaroj estos malelektitaj kaj fona sinkronigo estos malŝaltita. La defaŭltaj valoroj ekvalidos ĉe via sekva elsendo.</string>
+    <string name="action_reset_settings">Restarigi defaŭltojn</string>
+    <string name="message_reset_settings_running">Restarigado de defaŭltoj… Atendante la finon de eventuala sinkronigo de agordaroj.</string>
+    <string name="message_reset_settings_failed">Ne eblis fini la restarigon de defaŭltoj. Iuj agordoj eble jam ŝanĝiĝis. Bonvolu reprovi.</string>
+    <string name="toast_reset_settings_success">Defaŭltaj agordoj restarigitaj. Fona sinkronigo estas malŝaltita.</string>
+</resources>

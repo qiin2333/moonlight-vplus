@@ -2130,7 +2130,7 @@ Tap again to replace it.</string>
     <string name="diag_edid_brightness_missing">Driver did not report EDID brightness</string>
     <string name="diag_edid_brightness_incomplete">Incomplete EDID brightness: peak reported, black level/full-frame missing</string>
     <string name="diag_hdr_brightness_host_fallback">Brightness not reported; the host selects its fallback</string>
-    <string name="diag_hdr_brightness_estimated">Includes rough estimates: HDR/SDR ratio × 300 nits; unknown full-frame brightness uses 20% of peak and unknown black level uses 0.001 nits</string>
+    <string name="diag_hdr_brightness_estimated" formatted="false">Includes rough estimates: HDR/SDR ratio × 300 nits; unknown full-frame brightness uses 20% of peak and unknown black level uses 0.001 nits</string>
     <string name="diag_edid_ratio_conflict">EDID peak %1$s with HDR/SDR ratio %2$s× implies an SDR white of only %3$s; the driver likely underreports — set the peak manually if the panel is brighter</string>
     <string name="diag_hdr_panel_high">High-end HDR panel ≥1000 nits</string>
     <string name="diag_hdr_panel_mid">Midrange HDR panel</string>
@@ -2421,7 +2421,15 @@ Tap again to replace it.</string>
     <string name="summary_fec_fixed">Your fixed percentage takes priority on a compatible host. Applied on the next connection.</string>
     <string name="numeric_parameter_range">Enter a valid value from %1$s to %2$s %3$s.</string>
     <string name="pyrowave_negotiation_fallback">PyroWave negotiation failed. Falling back to %1$s.</string>
-    <string-array name="host_gamepad_selection_names"><item>Automatic</item><item>Follow host settings</item><item>Xbox 360</item><item>DualShock 4</item><item>DualSense</item></string-array>
+    <string name="host_gamepad_selection_auto">Automatic</string>
+    <string name="host_gamepad_selection_follow_host">Follow host settings</string>
+    <string-array name="host_gamepad_selection_names" translatable="false">
+        <item>@string/host_gamepad_selection_auto</item>
+        <item>@string/host_gamepad_selection_follow_host</item>
+        <item>Xbox 360</item>
+        <item>DualShock 4</item>
+        <item>DualSense</item>
+    </string-array>
     <string-array name="host_gamepad_selection_values" translatable="false"><item>automatic</item><item>host</item><item>x360</item><item>ds4</item><item>ds5</item></string-array>
     <string name="display_native_resolution_description">Follow the target display · %1$s</string>
     <string name="display_choice_unavailable">Unavailable on this device</string>
@@ -2452,7 +2460,12 @@ Tap again to replace it.</string>
     <string name="summary_native_device_haptics_requires_output">Requires DualSense emulation on the host, Enhanced IR, Device or Coordinated output, and device vibration strength above zero. Reconnect to apply.</string>
     <string name="title_ds5_simulation_mode">DualSense vibration simulation</string>
     <string name="summary_ds5_simulation_mode">Legacy keeps the existing rumble feel. Enhanced IR separates continuous vibration and short impacts. Requires compatible Sunshine with DualSense emulation on the host. Native controller passthrough takes priority. Reconnect to apply.</string>
-    <string-array name="ds5_simulation_mode_names"><item>Legacy simulation</item><item>Enhanced IR</item></string-array>
+    <string name="ds5_simulation_mode_legacy">Legacy simulation</string>
+    <string name="ds5_simulation_mode_enhanced_ir">Enhanced IR</string>
+    <string-array name="ds5_simulation_mode_names" translatable="false">
+        <item>@string/ds5_simulation_mode_legacy</item>
+        <item>@string/ds5_simulation_mode_enhanced_ir</item>
+    </string-array>
     <string-array name="ds5_simulation_mode_values" translatable="false"><item>legacy</item><item>ir_v3</item></string-array>
     <!-- Host fingerprint unlock -->
     <string name="quick_btn_unlock_host">Fingerprint unlock</string>

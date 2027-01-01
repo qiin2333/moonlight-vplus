@@ -8,6 +8,7 @@
     <locale android:name="nl"/>
     <locale android:name="zh-CN"/>
     <locale android:name="zh-TW"/>
+    <locale android:name="eo"/>
     <locale android:name="ko"/>
     <locale android:name="es"/>
     <locale android:name="fr"/>

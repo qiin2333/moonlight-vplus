@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="partnership_title">Partnerecoj</string>
+    <string name="partnership_summary">Partneroj por relajso de elsendoj kaj akcelado de retoj</string>
+    <string name="partnership_message">Foundation Sunshine nuntempe subtenas nur rektajn P2P-konektojn. Publikaj nodoj helpas aparatojn trovi unu la alian, sed ne relajsas elsendojn.\n\nNi ŝatus kunlabori kun partneroj por apliki al fora elsendado la teknologiojn de enkursigo kaj relajso uzatajn en servoj por akceli ludojn. Ni celas helpi uzantojn konektiĝi kiam rekta konekto malsukcesas kaj redukti latentecon inter retoj.\n\nSe vi laboras en ĉi tiu kampo aŭ havas ideojn pri kiel subteni la projekton, ni ĝoje atendos vian mesaĝon.\n\nKontakta retadreso: %1$s</string>
+    <string name="partnership_copy">Kopii retadreson</string>
+    <string name="partnership_copy_error">Ne eblis kopii la adreson. Bonvolu noti la supran retadreson.</string>
+</resources>

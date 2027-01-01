@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_invite_paste">Enigi invitligilon por fora aliro</string>
+    <string name="remote_invite_link">Invitligilo</string>
+    <string name="remote_invite_empty">La tondujo enhavas neniun invittekston.</string>
+    <string name="remote_invite_invalid">Nevalida invito. Kopiu la tutan ligilon el Sunshine.</string>
+    <string name="remote_invite_expired">La invito eksvalidiĝis. Kontrolu la horon ĉe ambaŭ aparatoj kaj petu novan inviton.</string>
+    <string name="remote_invite_registering">Agordante foran aliron…</string>
+    <string name="remote_invite_clock">Kontrolu la daton kaj horon ĉe ambaŭ aparatoj, poste skanu denove.</string>
+    <string name="remote_invite_identity_changed">La identeco de la gastiganto ŝanĝiĝis. Kontrolu tion kun ĝia posedanto antaŭ ol forigi la konservitan gastiganton kaj parigi ĝin denove.</string>
+    <string name="remote_invite_opening">Fora aliro pretas. Malfermante la aplikaĵliston…</string>
+    <string name="remote_invite_saved_retry">Fora aliro estas konservita. Kontrolu la reton ĉe ambaŭ aparatoj kaj reprovu sen denova skanado.</string>
+    <string name="remote_invite_retry">La parigo estas konservita. Ĉu reprovi agordi foran aliron per ĉi tiu invito?</string>
+    <string name="remote_invite_source">Uzi fidatan gastiganton</string>
+    <string name="remote_invite_select">Konektiĝi al fora PC</string>
+    <string name="remote_invite_pair_host">Ĉu parigi ĉi tiun aparaton kun “%1$s” kaj agordi foran aliron?</string>
+    <string name="remote_invite_connect_host">Ĉu konektiĝi al via parigita PC “%1$s”?</string>
+    <string name="remote_invite_pin">Enigu ĉi tiun PIN en la regpanelo de Sunshine ĉe la PC kaj konfirmu la parigon.\n\n%1$s</string>
+    <string name="remote_invite_approve">Kontrolu la kodon %1$s en la regpanelo de Sunshine ĉe la gastiganto kaj aprobu ĉi tiun aparaton.</string>
+    <string name="remote_invite_unsupported">Ĉi tiu kompilaĵo aŭ aparato ne subtenas invitojn por fora aliro.</string>
+    <string name="remote_invite_failed">Fora parigo malsukcesis. Kontrolu la konekton kaj petu novan inviton.</string>
+    <string name="remote_invite_enrollment_failed">Parigo sukcesis, sed fora aliro ne estis agordita. Petu novan inviton por reprovi.</string>
+    <string name="lan_direct_connect_title">Konektante…</string>
+    <string name="lan_direct_connect_message">Estigante foran konekton…</string>
+    <string name="lan_direct_connect_failed">Nun ne eblas atingi ĉi tiun gastiganton</string>
+    <string name="lan_direct_busy">Fora konekto jam estas uzata. Fermu la nunan elsendon aŭ aplikaĵliston, poste reprovu.</string>
+    <string name="lan_direct_retry_probe">Reprovi kontroli la foran konekton</string>
+    <string name="lan_direct_forget">Forgesi la foran konekton</string>
+    <string name="lan_direct_forget_message">Ĉu forigi de ĉi tiu aparato la aŭtentigajn datumojn por fora aliro al %1$s? La parigo per LAN kaj la alirpermeso ĉe la gastiganto restos validaj. Por rekonektiĝi fore vi bezonos novan inviton.</string>
+    <string name="lan_direct_forgotten">Fora konekto forigita. Parigo per LAN konservita.</string>
+    <string name="lan_direct_forget_failed">Ne eblis forigi la foran konekton. Reprovu.</string>
+    <string name="lan_direct_retry_permission">Kontrolu, ĉu la gastiganto estas veka kaj ambaŭ aparatoj estas enretaj. Kontrolu ankaŭ, ĉu la gastiganto ankoraŭ permesas forajn konektojn de ĉi tiu aparato.</string>
+    <string name="lan_direct_retry_action">Reprovi</string>
+    <string name="lan_direct_retry_open_list">Reprovi malfermi la aplikaĵliston</string>
+    <string name="lan_direct_retry_message">Kontrolu, ĉu ambaŭ aparatoj estas konektitaj kaj la gastiganto estas veka. Vi ankaŭ povas provi alian reton.</string>
+    <string name="lan_direct_probe_running">Kontrolante la foran konekton…</string>
+    <string name="lan_direct_probe_ready">Fora konekto pretas</string>
+    <string name="lan_direct_active_route">Fora konekto</string>
+    <string name="lan_direct_status_ready">Fora aliro estas ŝaltita</string>
+    <string name="easytier_remote_streaming_tip">Skanu inviton de Sunshine por fora aliro aŭ algluu ĝian ligilon. Post aprobo tuŝetu la gastiganton por konektiĝi fore.</string>
+    <string name="lan_enrollment_approval_title">Permesi foran aliron</string>
+    <string name="invite_page_subtitle">Algluu la ligilon kunhavigitan de la posedanto de la gastiganto.</string>
+</resources>

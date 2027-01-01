@@ -34,7 +34,7 @@ class LanguagePreference : ListPreference {
                 add(searchText(title))
                 add(searchText(title.substringBefore('(').trim()))
             }
-            addAll(listOf("英文", "英语", "英語", "简体中文", "簡體中文", "繁体中文", "繁體中文"))
+            addAll(listOf("英文", "英语", "英語", "简体中文", "簡體中文", "繁体中文", "繁體中文", "世界语", "世界語"))
         }
     }
 
