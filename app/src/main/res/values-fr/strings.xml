@@ -114,8 +114,8 @@
     <string name="title_checkbox_enable_pip">Activer le mode observateur</string>
     <string name="summary_checkbox_enable_pip">Permet de visualiser le stream (sans le contrôler) tout en utilisant une autre appli</string>
     <string name="category_audio_settings">Paramètres audio</string>
-    <string name="title_audio_config_list">Configuration son surround</string>
-    <string name="summary_audio_config_list">Activer le son surround 5.1 ou 7.1 pour les systèmes home cinéma</string>
+    <string name="title_audio_config_list">Disposition des enceintes</string>
+    <string name="summary_audio_config_list">Demander au PC hôte un son stéréo, 5.1, 7.1 ou 7.1.4. Le son 7.1.4 nécessite Android 12 ou une version ultérieure et un équipement de sortie audio compatible. Avec la transmission audio directe activée, le son est limité à 5.1, sauf avec Opus, décodé localement.</string>
     <string name="category_input_settings">Paramètres d\'entrée</string>
     <string name="title_checkbox_touchscreen_trackpad">Utiliser l\'écran tactile comme trackpad</string>
     <string name="summary_checkbox_touchscreen_trackpad">Si activé, l\'écran tactile agit comme un trackpad. Si désactivé, l\'écran tactile contrôle directement le curseur de la souris.</string>
@@ -150,15 +150,15 @@
     <string name="title_checkbox_small_icon_mode">Utiliser des petites icônes</string>
     <string name="summary_checkbox_small_icon_mode">Des icônes plus petites permettent d\'afficher plus d\'applications en même temps</string>
     <string name="category_host_settings">Paramètres de l\'hôte</string>
-    <string name="title_checkbox_enable_sops">Optimiser les paramètres du jeu</string>
-    <string name="summary_checkbox_enable_sops">Autoriser GFE à modifier les paramètres du jeu pour un streaming optimal</string>
+    <string name="title_checkbox_enable_sops">Optimiser automatiquement les paramètres du jeu</string>
+    <string name="summary_checkbox_enable_sops">Autoriser Foundation Sunshine à adapter les jeux compatibles sur le PC hôte à la résolution et à la qualité de streaming demandées. Cela peut aussi améliorer la capture lorsque la fonction DLSS Frame Generation est activée.</string>
     <string name="title_checkbox_host_audio">Jouer l\'audio sur le PC</string>
     <string name="summary_checkbox_host_audio">Lire l\'audio sur l\'ordinateur et sur cet appareil</string>
     <string name="summary_checkbox_disable_warnings">Désactive les messages d\'avertissement sur la connexion pendant le stream</string>
     <string name="title_video_format">Modifier les paramètres de codec</string>
     <string name="summary_video_format">Vous ne savez pas quoi choisir ? Utilisez Automatique. HEVC est recommandé pour la plupart des appareils modernes et offre généralement un bon équilibre entre qualité d’image, bande passante et HDR ; AV1 peut économiser de la bande passante si les deux côtés le prennent en charge, mais son décodage peut être plus lent sur certains appareils ; H.264 offre la meilleure compatibilité, mais nécessite davantage de bande passante et ne prend pas en charge le HDR.</string>
     <string name="title_enable_hdr">Activer le HDR</string>
-    <string name="summary_enable_hdr">Diffuser du HDR lorsque le jeu et le processeur graphique du PC le prennent en charge. HDR nécessite un GPU série GTX 1000 ou une version ultérieure.</string>
+    <string name="summary_enable_hdr">Activer le streaming HDR si le jeu, l\'encodeur du PC hôte et cet appareil le prennent en charge. Le bouton HDR du menu de streaming active ou désactive le HDR dans Windows.</string>
     <string name="title_enable_post_stream_toast">Afficher le message de latence après la diffusion en continu</string>
     <string name="summary_enable_post_stream_toast">Afficher un message d’informations de latence après la fin du flux</string>
     <string name="no_video_received_error">Aucune vidéo reçue depuis l\'hôte.</string>
@@ -209,7 +209,7 @@
     <string name="summary_privacy_policy">Voir la politique de confidentialité de Moonlight</string>
     <string name="summary_setup_guide">Voir les instructions sur la façon de configurer votre PC de jeu pour le streaming</string>
     <string name="summary_troubleshooting">Voir des conseils pour diagnostiquer et résoudre les problèmes de streaming courants</string>
-    <string name="pacing_balanced_alt">Limiter les FPS de sortie (jusqu’au taux de rafraîchissement)</string>
+    <string name="pacing_balanced_alt">Équilibré avec limite de FPS</string>
     <string name="title_checkbox_absolute_mouse_mode">Mode souris pour bureau à distance</string>
     <string name="summary_seekbar_deadzone">Remarque : Certains jeux peuvent imposer une zone morte plus grande que celle que Moonlight est configuré pour utiliser.</string>
     <string name="summary_checkbox_absolute_mouse_mode">Activé : la souris est plus directe. Désactivez pour les jeux qui dirigent la caméra. Raccourci : Ctrl+Alt+Shift+M</string>
@@ -239,7 +239,7 @@
     <string name="analogscroll_right">Stick analogique droit</string>
     <string name="analogscroll_left">Stick analogique gauche</string>
     <string name="error_code_prefix">Code d\'erreur :</string>
-    <string name="title_seekbar_vibrate_fallback_strength">Ajuster l\'intensité de la vibration émulée</string>
+    <string name="title_seekbar_vibrate_fallback_strength">Intensité des vibrations de l’appareil</string>
     <string name="summary_seekbar_vibrate_fallback_strength">Amplifie ou réduit l\'intensité de la vibration sur votre appareil</string>
     <string name="suffix_seekbar_vibrate_fallback_strength">%</string>
     <string name="title_screen_combination_mode">Combinaison d’écrans</string>

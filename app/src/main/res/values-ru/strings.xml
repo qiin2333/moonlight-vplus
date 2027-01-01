@@ -236,7 +236,7 @@
     <string name="category_audio_settings">Звук</string>
     <string name="category_microphone_settings">Микрофон</string>
     <string name="title_audio_config_list">Схема динамиков</string>
-    <string name="summary_audio_config_list">Запрос звука стерео, 5.1, 7.1 или 7.1.4 с ПК. Для 7.1.4 нужны Android 12+ и совместимое аудиоустройство.</string>
+    <string name="summary_audio_config_list">Запрос звука стерео, 5.1, 7.1 или 7.1.4 с ПК. Для 7.1.4 нужны Android 12+ и совместимое аудиоустройство. При включённой прямой передаче звука действует ограничение до 5.1. Исключение — Opus, который декодируется на устройстве.</string>
     <string name="title_checkbox_enable_audiofx">Системные аудиоэффекты</string>
     <string name="summary_checkbox_enable_audiofx">Эквалайзеры и другие эффекты для звука, декодируемого Moonlight. Не действуют при прямой передаче звука; могут добавить задержку.</string>
     <string name="title_checkbox_enable_spatializer">Пространственный звук (Android 13+)</string>
@@ -569,7 +569,7 @@
     <string name="summary_checkbox_resume_stream">Продолжать трансляцию при возврате в Moonlight из фона</string>
     <string name="category_host_settings">ПК</string>
     <string name="title_checkbox_enable_sops">Автоматическая оптимизация настроек игр</string>
-    <string name="summary_checkbox_enable_sops">Разрешить совместимому ПО на ПК менять настройки поддерживаемых игр под разрешение и качество трансляции. Изменения применяются на ПК.</string>
+    <string name="summary_checkbox_enable_sops">Разрешить Foundation Sunshine настраивать поддерживаемые игры на ПК под запрошенное разрешение и качество трансляции. Это также может улучшить захват изображения при включённой генерации кадров DLSS.</string>
     <string name="title_checkbox_host_audio">Звук на ПК</string>
     <string name="summary_checkbox_host_audio">Воспроизводить звук на ПК и этом устройстве</string>
     <string name="title_checkbox_clipboard_sync_text">Синхронизация текста буфера</string>
@@ -1616,7 +1616,7 @@
     <string name="easytier_vpn_permission_required">Разрешение на использование VPN нужно только при ручной настройке сети.</string>
     <string name="easytier_status_refreshed">Состояние обновлено</string>
     <string name="easytier_stopped">Служба EasyTier остановлена</string>
-    <string name="easytier_config_saved">Настройки сохранены. Служба перезапущена.</string>
+    <string name="easytier_config_saved">Настройки сохранены.</string>
     <string name="easytier_show_advanced_flags">Показать доп. флаги</string>
     <string name="easytier_hide_advanced_flags">Скрыть доп. флаги</string>
     <string name="easytier_loading">Загрузка…</string>

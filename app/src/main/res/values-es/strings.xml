@@ -93,8 +93,8 @@
     <string name="title_checkbox_small_icon_mode">Usar iconos pequeños</string>
     <string name="summary_checkbox_small_icon_mode">Usar iconos pequeños en las entradas de cuadrículas para permitir más entradas en la pantalla</string>
     <string name="category_host_settings">Configuración de servidor</string>
-    <string name="title_checkbox_enable_sops">Optimizar configuración del juego</string>
-    <string name="summary_checkbox_enable_sops">Permitir que GFE modifique la configuración del juego para una transmisión óptima</string>
+    <string name="title_checkbox_enable_sops">Optimizar automáticamente la configuración del juego</string>
+    <string name="summary_checkbox_enable_sops">Permite que Foundation Sunshine ajuste los juegos compatibles del equipo anfitrión a la resolución y la calidad de transmisión solicitadas. También puede mejorar la captura de imagen con DLSS Frame Generation activado.</string>
     <string name="title_checkbox_host_audio">Reproducir audio en PC</string>
     <string name="summary_checkbox_host_audio">Reproducir audio en el ordenador y en este dispositivo</string>
     <string name="title_video_format">Cambiar la configuración del códec</string>
@@ -130,7 +130,7 @@
 \nSi estas intentado transmitir mediante Internet, instala en tu pc la Moonlight Internet Hosting Tool y ejecuta el Internet Streaming Tester incluido para comprobar la conexión de tu PC a internet.</string>
     <string name="nettest_text_blocked">La conexión de red actual de tu dispositivo esta bloqueando Moonlight. La Transmisión mediante Internet puede no funcionar mientras estés conectado a esta red.</string>
     <string name="pair_already_in_progress">Emparejamiento ya en progreso</string>
-    <string name="title_audio_config_list">Configuración de Sonido Envolvente</string>
+    <string name="title_audio_config_list">Distribución de los altavoces</string>
     <string name="title_decoding_reset">Reiniciar Opciones de Video</string>
     <string name="no_video_received_error">No se recibe video desde el equipo anfitrión.</string>
     <string name="pacing_latency">Baja latencia (respuesta más rápida)</string>
@@ -152,7 +152,7 @@
     <string name="title_troubleshooting">Guía de Solución de Errores</string>
     <string name="resolution_1080p">1080p</string>
     <string name="summary_frame_pacing">Elige cómo se sincronizan los fotogramas de vídeo. El ritmo preciso puede usar marcas de tiempo de vídeo (PTS) y se recomienda para la mayoría de dispositivos.</string>
-    <string name="pacing_balanced_alt">Limitar FPS de salida (hasta la frecuencia de actualización)</string>
+    <string name="pacing_balanced_alt">Equilibrado con límite de FPS</string>
     <string name="audioconf_51surround">5.1 Sonido Envolvente</string>
     <string name="audioconf_stereo">Estéreo</string>
     <string name="check_ports_msg">Revisa la configuración de tu firewall, así como, las reglas de redireccionamiento para él(los) puerto(s):</string>
@@ -179,7 +179,7 @@
 \n
 \nEs posible que tu monitor no admita la configuración de pantalla necesaria. Si es así, puede intentar configurar un monitor virtual. Por último, si tu dispositivo o PC anfitrión no soporta streaming a una resolución o frecuencia de refresco específica, lamentablemente no tienes suerte.</string>
     <string name="resolution_prefix_native">Nativo</string>
-    <string name="summary_audio_config_list">Activar sonido envolvente de 5.1 o 7.1 canales para sistemas de teatro en casa</string>
+    <string name="summary_audio_config_list">Solicita al equipo anfitrión audio estéreo, 5.1, 7.1 o 7.1.4. El audio 7.1.4 requiere Android 12 o posterior y un equipo de salida compatible. Con el paso directo de audio activado, el límite es 5.1, salvo con Opus, que se decodifica localmente.</string>
     <string name="summary_checkbox_enable_audiofx">Permitir funcionar efectos de sonido durante la transmisión, pero podría incrementar la latencia del sonido</string>
     <string name="summary_checkbox_usb_bind_all">Usar el controlador de USB de Moonlight para todos los mandos soportados, incluso si el control de Xbox se encuentra presente</string>
     <string name="title_checkbox_mouse_nav_buttons">Activar los botones atrás y adelante del ratón</string>
@@ -207,7 +207,7 @@
     <string name="dialog_title_osc_opacity">Cambiar opacidad</string>
     <string name="summary_checkbox_enable_pip">Permite que la transmisión sea vista (pero no controlable) mientras se usa la multitarea</string>
     <string name="title_enable_hdr">Activar HDR (Alto Rango Dinámico)</string>
-    <string name="summary_enable_hdr">Transmite en HDR cuando el juego y la GPU del PC lo admitan. HDR requiere una GPU compatible con la codificación HEVC Main 10.</string>
+    <string name="summary_enable_hdr">Activa la transmisión en HDR si el juego, el codificador del equipo anfitrión y este dispositivo lo admiten. El interruptor de HDR del menú de transmisión controla el HDR de Windows.</string>
     <string name="title_enable_post_stream_toast">Mostrar mensajes sobre latencia mientras se transmite</string>
     <string name="category_help">Ayuda</string>
     <string name="title_setup_guide">Guía para la Configuración</string>
@@ -239,7 +239,7 @@
     <string name="analogscroll_right">Joystick analógico derecho</string>
     <string name="analogscroll_left">Joystick analógico izquierdo</string>
     <string name="error_code_prefix">Código del error:</string>
-    <string name="title_seekbar_vibrate_fallback_strength">Ajustar la intensidad del ruido emulado</string>
+    <string name="title_seekbar_vibrate_fallback_strength">Intensidad de vibración del dispositivo</string>
     <string name="summary_seekbar_vibrate_fallback_strength">Amplifica o reduce la intensidad de la vibración de tu dispositivo</string>
     <string name="suffix_seekbar_vibrate_fallback_strength">%</string>
 
@@ -408,7 +408,7 @@
     <string name="title_background_image_api">API de Imagen de Fondo</string>
     <string name="title_checkbox_enable_enhanced_touch">Habilitar toque mejorado</string>
     <string name="title_checkbox_enable_esc_menu">Permitir tecla ESC para abrir menú de retorno</string>
-    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Habilitar alternar teclado en modo de toque multi-punto </string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Gesto con varios dedos para mostrar u ocultar el teclado</string>
     <string name="title_checkbox_enable_mic">Activar micrófono</string>
     <string name="title_list_mic_initial_state">Estado inicial del micrófono</string>
     <string name="title_checkbox_enhanced_touch_on_which_side">Invertir zona de toque mejorada</string>

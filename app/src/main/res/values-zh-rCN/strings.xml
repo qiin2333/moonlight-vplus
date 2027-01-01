@@ -242,7 +242,7 @@
     <string name="category_audio_settings">音频</string>
     <string name="category_microphone_settings">麦克风</string>
     <string name="title_audio_config_list">扬声器布局</string>
-    <string name="summary_audio_config_list">向主机请求立体声、5.1、7.1 或 7.1.4 音频。7.1.4 需要 Android 12 或更高版本及兼容的输出设备。</string>
+    <string name="summary_audio_config_list">向主机请求立体声、5.1、7.1 或 7.1.4 音频。7.1.4 需要 Android 12 或更高版本及兼容的输出设备。开启音频直通后，除本地解码的 Opus 外，其他编码最多支持 5.1 声道。</string>
     <string name="title_checkbox_enable_audio_passthrough">启用音频直通</string>
     <string name="summary_checkbox_enable_audio_passthrough">将 PCM/AC3/E-AC3 音频以位完美方式转发到 AVR（当支持时）。禁用则始终在本地解码。</string>
     <string name="title_list_audio_codec">接收的音频编解码器</string>

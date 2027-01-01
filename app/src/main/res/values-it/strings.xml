@@ -117,14 +117,14 @@
     <string name="title_checkbox_small_icon_mode">Usa icone piccole</string>
     <string name="summary_checkbox_small_icon_mode">Usa icone piccole nella griglia per avere più oggetti a schermo</string>
     <string name="category_host_settings">Impostazioni del PC host</string>
-    <string name="title_checkbox_enable_sops">Ottimizza le impostazioni dei giochi</string>
-    <string name="summary_checkbox_enable_sops">Permetti a GFE di modificare le impostazioni dei giochi per uno streaming ottimale</string>
+    <string name="title_checkbox_enable_sops">Ottimizza automaticamente le impostazioni dei giochi</string>
+    <string name="summary_checkbox_enable_sops">Consenti a Foundation Sunshine di adattare le impostazioni dei giochi supportati sul PC host alla risoluzione e alla qualità richieste per lo streaming. Questa opzione può anche migliorare la cattura video quando DLSS Frame Generation è attivo.</string>
     <string name="title_checkbox_host_audio">Riproduci audio sul PC</string>
     <string name="summary_checkbox_host_audio">Riproduce l\'audio sul PC e su questo dispositivo</string>
-    <string name="title_video_format">Modifica impostazioni del codec</string>
+    <string name="title_video_format">Codec video</string>
     <string name="summary_video_format">Non sai quale scegliere? Usa Automatico. HEVC è consigliato per la maggior parte dei dispositivi moderni e offre in genere un buon equilibrio tra qualità dell’immagine, banda e HDR; AV1 può ridurre il consumo di banda se supportato da entrambi i lati, ma su alcuni dispositivi può avere una latenza di decodifica maggiore; H.264 offre la compatibilità migliore, ma richiede più banda e non supporta HDR.</string>
     <string name="title_enable_hdr">Abilita HDR</string>
-    <string name="summary_enable_hdr">Utilizza l\'HDR quando il gioco e la scheda video del PC lo supportano. L\'HDR richiede una scheda video col supporto dell\'encoding HEVC Main 10.</string>
+    <string name="summary_enable_hdr">Abilita lo streaming in HDR se il gioco, l\'encoder del PC host e questo dispositivo lo supportano. L\'interruttore HDR nel menu dello streaming controlla l\'HDR di Windows.</string>
     <string name="suffix_osc_opacity">%</string>
     <string name="pcview_menu_header_online">Online</string>
     <string name="scut_pc_not_found">PC non trovato</string>
@@ -149,9 +149,9 @@
     <string name="nettest_text_success">La tua rete non sembra bloccare Moonlight. Se hai ancora problemi di connessione, controlla le impostazioni del firewall del PC.
 \n
 \nSe stai cercando di trasmettere via Internet, installa il Moonlight Internet Hosting Tool sul tuo PC ed avvia il Test per la trasmissione via Internet incluso per controllare la connessione ad Internet del tuo PC.</string>
-    <string name="title_audio_config_list">Configurazione suono surround</string>
+    <string name="title_audio_config_list">Disposizione degli altoparlanti</string>
     <string name="title_checkbox_touchscreen_trackpad">Usa lo schermo touch come un trackpad</string>
-    <string name="summary_audio_config_list">Abilita il sourround 5.1 o 7.1 per sistemi home-theater</string>
+    <string name="summary_audio_config_list">Richiedi al PC host audio stereo, 5.1, 7.1 o 7.1.4. Per il formato 7.1.4 servono Android 12 o versioni successive e dispositivi di uscita audio compatibili. Con il passthrough audio attivo, il limite è 5.1, tranne per Opus, che viene decodificato localmente.</string>
     <string name="title_fps_list">Frame rate video</string>
     <string name="summary_checkbox_touchscreen_trackpad">Se abilitato, lo schermo touch si comporta come un trackpad. Se disabilitato, lo schermo touch controlla direttamente il cursore del mouse.</string>
     <string name="title_checkbox_mouse_nav_buttons">Abilita i bottoni avanti e indietro del mouse</string>
@@ -206,7 +206,7 @@
 \nPuò capitare che il tuo monitor potrebbe non supportare una risoluzione dello schermo richiesta. In questo caso, prova a impostare un monitor virtuale. Infine, se il tuo dispositivo o PC sorgente non supportano la trasmissione ad una specifica risoluzione dello schermo o della frequenza di aggiornamento, sfortunatamente non ci sono altre soluzioni.</string>
     <string name="category_help">Aiuto</string>
     <string name="title_setup_guide">Guida configurazione</string>
-    <string name="pacing_balanced_alt">Limita gli FPS in uscita (fino alla frequenza di aggiornamento)</string>
+    <string name="pacing_balanced_alt">Bilanciato con limite di FPS</string>
     <string name="summary_seekbar_deadzone">Nota: Alcuni giochi possono imporre una deadzone più grande di quella che Moonlight è configurato per utilizzare.</string>
     <string name="title_checkbox_absolute_mouse_mode">Modalità mouse desktop remoto</string>
     <string name="summary_checkbox_absolute_mouse_mode">Attivo: il mouse è più diretto. Disattivalo nei giochi che controllano la visuale. Scorciatoia: Ctrl+Alt+Shift+M</string>

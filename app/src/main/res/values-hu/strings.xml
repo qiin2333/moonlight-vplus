@@ -2,16 +2,16 @@
 <resources>
     <string name="summary_enable_post_stream_toast">Késleltetési információs üzenet megjelenítése az adatfolyam vége után</string>
     <string name="title_enable_post_stream_toast">A késleltetési üzenet megjelenítése streaming után</string>
-    <string name="summary_enable_hdr">Streaming HDR, amikor a játék és a PC GPU támogatja. A HDR-hez GTX 1000 sorozatú vagy újabb verzió szükséges.</string>
+    <string name="summary_enable_hdr">HDR-streamelés engedélyezése, ha a játék, a gazdagép kódolója és ez az eszköz is támogatja. A stream menüjében lévő HDR-kapcsoló a Windows HDR funkcióját vezérli.</string>
     <string name="title_enable_hdr">HDR engedélyezése</string>
     <string name="summary_video_format">Nem tudja, mit válasszon? Válassza az Automatikus lehetőséget. A legtöbb modern eszközhöz a HEVC ajánlott, mert általában jól egyensúlyoz a képminőség, a sávszélesség és a HDR között; az AV1 mindkét oldali támogatás esetén sávszélességet takaríthat meg, de egyes eszközökön nagyobb dekódolási késleltetést okozhat; a H.264 kompatibilitása a legjobb, de több sávszélességet igényel és nem támogatja a HDR-t.</string>
-    <string name="title_video_format">Módosítsa a Kodek beállításait</string>
+    <string name="title_video_format">Videokodek</string>
     <string name="summary_checkbox_disable_warnings">Streaming közben tiltsa le a képernyőn megjelenő csatlakozási figyelmeztető üzeneteket</string>
     <string name="title_checkbox_disable_warnings">Tiltsa le a figyelmeztető üzeneteket</string>
     <string name="summary_checkbox_host_audio">Hang lejátszása a számítógépről és az eszközről</string>
     <string name="title_checkbox_host_audio">Hang lejátszása PC-n</string>
-    <string name="summary_checkbox_enable_sops">Engedje meg, hogy a GFE módosítsa a játék beállításait az optimális streaming érdekében</string>
-    <string name="title_checkbox_enable_sops">Optimalizálja a játék beállításait</string>
+    <string name="summary_checkbox_enable_sops">A Foundation Sunshine a gazdagépen futó támogatott játékok beállításait a streamhez kért felbontáshoz és minőséghez igazítja. Ez bekapcsolt DLSS Frame Generation mellett a képrögzítést is javíthatja.</string>
+    <string name="title_checkbox_enable_sops">Játékbeállítások automatikus optimalizálása</string>
     <string name="category_host_settings">Gazdabeállítások</string>
     <string name="summary_checkbox_small_icon_mode">Az alkalmazásrács kisebbik rajza lehetővé teszi, hogy több alkalmazás is látható legyen a képernyőn</string>
     <string name="title_checkbox_small_icon_mode">Használjon kis dobozos rajzokat</string>
@@ -48,8 +48,8 @@
     <string name="summary_checkbox_touchscreen_trackpad">Ha engedélyezve van, az érintőképernyő úgy működik, mint egy trackpad. Ha le van tiltva, az érintőképernyő közvetlenül vezérli az egér kurzort.</string>
     <string name="title_checkbox_touchscreen_trackpad">Használja az érintőképernyőt trackpadként</string>
     <string name="category_input_settings">Bemeneti beállítások</string>
-    <string name="summary_audio_config_list">Engedélyezze az 5.1 vagy 7.1 térhatású hangot házimozi rendszerekhez</string>
-    <string name="title_audio_config_list">Térhatású hang konfigurációja</string>
+    <string name="summary_audio_config_list">Sztereó, 5.1, 7.1 vagy 7.1.4 csatornás hang kérése a gazdagéptől. A 7.1.4 használatához Android 12 vagy újabb rendszer és kompatibilis hangkimeneti eszköz szükséges. Bekapcsolt hangtovábbítás esetén a felső határ 5.1, kivéve a helyben dekódolt Opus hangot.</string>
+    <string name="title_audio_config_list">Hangszórók elrendezése</string>
     <string name="resolution_prefix_native">Natív</string>
     <string name="category_audio_settings">Hangbeállítások</string>
     <string name="title_checkbox_stretch_video">Nyújtsa a videót teljes képernyősre</string>
@@ -188,7 +188,7 @@
     <string name="title_checkbox_gamepad_motion_sensors">Gamepad mozgásérzékelők használatának engedélyezése</string>
     <string name="resolution_720p">720p</string>
     <string name="videoformat_auto">Automatikus (ajánlott)</string>
-    <string name="pacing_balanced_alt">Kimeneti FPS korlátozása (nem haladhatja meg a kijelző frissítési frekvenciáját)</string>
+    <string name="pacing_balanced_alt">Kiegyensúlyozott FPS-korláttal</string>
     <string name="frame_conversion_error">A fogadó számítógép végzetes videokódolási hibát jelentett.
 \n
 \nPróbálja meg letiltani a HDR módot, megváltoztatni a streaming felbontást, vagy megváltoztatni a host PC kijelzőjének felbontását.</string>

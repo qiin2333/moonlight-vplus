@@ -37,7 +37,7 @@
     <string name="no_frame_received_error">Vaše připojení k síti není dost rychlé. Zkuste snížit datový tok videa nebo použijte rychlejší připojení.</string>
     <string name="applist_menu_hide_app">Skrýt aplikaci</string>
     <string name="title_add_pc">Přidat PC ručně</string>
-    <string name="title_audio_config_list">Konfigurace prostorového zvuku</string>
+    <string name="title_audio_config_list">Rozmístění reproduktorů</string>
     <string name="applist_menu_quit">Ukončit</string>
     <string name="applist_menu_quit_and_start">Ukončit současnou hru a spustit</string>
     <string name="applist_menu_cancel">Zrušit</string>
@@ -116,7 +116,7 @@
     <string name="pair_fail">Párování selhalo</string>
     <string name="pair_already_in_progress">Párování již probíhá</string>
     <string name="wol_pc_online">Počítač je online</string>
-    <string name="wol_no_mac">Nezdařilo se probudit PC, protože GFE nezaslalo MAC adresu</string>
+    <string name="wol_no_mac">Počítač nelze probudit, protože není uložena žádná MAC adresa</string>
     <string name="title_decoding_reset">Reset nastavení videa</string>
     <string name="unable_to_pin_shortcut">Váš současný launcher neumožňuje vytváření zástupců.</string>
     <string name="conn_establishing_msg">Připojování</string>
@@ -140,7 +140,7 @@
     <string name="category_basic_settings">Základní nastavení</string>
     <string name="title_resolution_list">Rozlišení videa</string>
     <string name="summary_resolution_list">Zvyšte přo zlepšení ostrosti obrazu. Snižte pro lepší výkon na levnějších zařízeních nebo pomalejších sítích.</string>
-    <string name="summary_audio_config_list">Povolit 5.1 nebo 7.1 prostorový zvuk pro systémy domácího kina</string>
+    <string name="summary_audio_config_list">Vyžádat od hostitelského počítače stereofonní zvuk nebo zvuk 5.1, 7.1 či 7.1.4. Zvuk 7.1.4 vyžaduje Android 12 nebo novější a kompatibilní výstupní zařízení. Při zapnutém přímém přenosu zvuku je limitem 5.1. Výjimkou je místně dekódovaný zvuk Opus.</string>
     <string name="summary_checkbox_touchscreen_trackpad">Pokud je povoleno, dotykový displej funguje jako trackpad. Pokud je zakázáno, dotykový displej ovládá kurzor myši přímo.</string>
     <string name="title_reset_osc">Vymazat uložené rozložení ovladače na obrazovce</string>
     <string name="summary_reset_osc">Resetuje všechna nastavení ovladače na obrazovce na jejich výchozí velikost a pozici</string>
@@ -148,12 +148,12 @@
     <string name="summary_checkbox_reduce_refresh_rate">Menší obnovovací frekvence displeje může šetřit energii výměnou za zvýšení zpoždění videa</string>
     <string name="title_checkbox_mouse_nav_buttons">Povolit tlačítka myši zpět a vpřed</string>
     <string name="summary_checkbox_mouse_nav_buttons">Povolení této možnosti může na některých pochybných zařízeních rozbít klikání pravým tlačítkem</string>
-    <string name="summary_checkbox_flip_face_buttons">Přehodí tlačítka A/B a X/Y na herním ovladači a instrukcích na obrazovce</string>
+    <string name="summary_checkbox_flip_face_buttons">Prohodí tlačítka A a B i X a Y na fyzických ovladačích i na obrazovce.</string>
     <string name="toast_reset_osc_success">Ovladač na obrazovce resetován</string>
     <string name="dialog_title_reset_osc">Reset rozložení</string>
     <string name="dialog_text_reset_osc">Jste si jisti, že chcete smazat vaše uložené rozložení ovladače\?</string>
     <string name="title_checkbox_enable_pip">Povolit sledovací rezim obraz-v-obraze</string>
-    <string name="summary_checkbox_enable_sops">Povolit GFE měnit herní nastavení pro optimální streamování</string>
+    <string name="summary_checkbox_enable_sops">Povolit aplikaci Foundation Sunshine upravit nastavení podporovaných her na hostitelském počítači podle požadovaného rozlišení a kvality streamu. Může také zlepšit zachytávání obrazu při zapnuté funkci DLSS Frame Generation.</string>
     <string name="title_checkbox_host_audio">Přehrávat zvuk na PC</string>
     <string name="summary_checkbox_host_audio">Přehraje zvuk z počítače a tohoto zařízení</string>
     <string name="title_enable_post_stream_toast">Zobrazit informace o zpoždění po streamování</string>
@@ -162,7 +162,7 @@
     <string name="summary_privacy_policy">Zobrazit zásady ochrany osobních údajů Moonlightu</string>
     <string name="resolution_360p">360p</string>
     <string name="resolution_480p">480p</string>
-    <string name="pacing_balanced_alt">Omezit výstupní FPS (do obnovovací frekvence displeje)</string>
+    <string name="pacing_balanced_alt">Vyvážený režim s omezením FPS</string>
     <string name="scut_deleted_pc">PC smazán</string>
     <string name="scut_not_paired">PC nespárován</string>
     <string name="scut_pc_not_found">PC nenalezen</string>
@@ -197,12 +197,12 @@
     <string name="title_checkbox_small_icon_mode">Použít malý box art</string>
     <string name="summary_checkbox_small_icon_mode">Díky menšímu box artu v seznamu aplikací uvidíte na obrazovce více aplikací naráz</string>
     <string name="category_host_settings">Nastavení hostitele</string>
-    <string name="title_checkbox_enable_sops">Optimalizovat herní nastavení</string>
-    <string name="title_video_format">Změnit nastavení HEVC</string>
+    <string name="title_checkbox_enable_sops">Automaticky optimalizovat herní nastavení</string>
+    <string name="title_video_format">Videokodek</string>
     <string name="summary_video_format">Nejste si jistí, co zvolit? Použijte možnost Automaticky. HEVC doporučujeme pro většinu moderních zařízení a obvykle dobře vyvažuje kvalitu obrazu, datový tok a HDR; AV1 může při podpoře na obou stranách ušetřit datový tok, ale na některých zařízeních může mít vyšší latenci dekódování; H.264 má nejlepší kompatibilitu, potřebuje však více dat a nepodporuje HDR.</string>
     <string name="title_enable_hdr">Povolit HDR</string>
-    <string name="summary_enable_hdr">Streamovat v HDR, pokud jej hra a GPU počítače podporují. HDR vyžaduje GPU GTX 1000 nebo novější.</string>
-    <string name="videoformat_hevcalways">Vždy použít HEVC (může padat)</string>
+    <string name="summary_enable_hdr">Povolit streamování v HDR, pokud ho podporuje hra, kodér na hostitelském počítači i toto zařízení. Přepínač HDR v nabídce streamu ovládá HDR ve Windows.</string>
+    <string name="videoformat_hevcalways">Upřednostnit HEVC</string>
     <string name="title_frame_pacing">Frame pacing videa</string>
     <string name="summary_frame_pacing">Zvolte, jak nastavit tempo video snímků. Přesné tempo může používat časová razítka videa (PTS) a doporučuje se pro většinu zařízení.</string>
     <string name="pacing_latency">Nízké zpoždění (rychlejší odezva)</string>

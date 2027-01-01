@@ -299,7 +299,7 @@
     <string name="category_audio_settings">Audio</string>
     <string name="category_microphone_settings">Microphone</string>
     <string name="title_audio_config_list">Speaker layout</string>
-    <string name="summary_audio_config_list">Request stereo, 5.1, 7.1, or 7.1.4 audio from the host. 7.1.4 requires Android 12 or later and compatible output equipment.</string>
+    <string name="summary_audio_config_list">Request stereo, 5.1, 7.1, or 7.1.4 audio from the host. 7.1.4 requires Android 12 or later and compatible output equipment. With passthrough enabled, audio is limited to 5.1 unless Opus is decoded locally.</string>
     <string name="title_checkbox_enable_audiofx">Use system audio effects</string>
     <string name="summary_checkbox_enable_audiofx">Allow equalizers and other system effects for audio decoded by Moonlight. Passthrough audio bypasses these effects and this option may add latency.</string>
     <string name="title_checkbox_enable_spatializer">Enable spatial audio (Android 13+)</string>

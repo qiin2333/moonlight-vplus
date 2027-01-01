@@ -72,8 +72,8 @@
     <string name="title_checkbox_disable_warnings">Вимкнути попередження</string>
     <string name="summary_checkbox_disable_warnings">Вимкнути мережні попередження під час трансляції</string>
     <string name="category_audio_settings">Налаштування авдіо</string>
-    <string name="title_audio_config_list">Конфігурація об\'ємного звуку</string>
-    <string name="summary_audio_config_list">Увімкнути 5.1 або 7.1 об\'ємний звук для систем домашнього кінотеатру</string>
+    <string name="title_audio_config_list">Розташування динаміків</string>
+    <string name="summary_audio_config_list">Запитувати в хоста стереозвук або звук у форматі 5.1, 7.1 чи 7.1.4. Для 7.1.4 потрібні Android 12 або новіша версія та сумісне обладнання для виведення звуку. Коли ввімкнено пряму передачу звуку, діє обмеження до 5.1. Виняток — Opus, який декодується на пристрої.</string>
     <string name="title_checkbox_multi_controller">Окремий контролер для кожного гравця</string>
     <string name="summary_checkbox_multi_controller">Комп’ютер розпізнає кожен підключений контролер окремо. Якщо вимкнути цю опцію, усі контролери працюватимуть як один.</string>
     <string name="title_seekbar_deadzone">Змінити мертву зону аналогового соску</string>
@@ -86,8 +86,8 @@
     <string name="title_checkbox_small_icon_mode">Використовувати маленькі іконки</string>
     <string name="summary_checkbox_small_icon_mode">Використовувати маленькі іконки в сітці застосунків, для відображення більшої кількості елементів на екрані</string>
     <string name="category_host_settings">Налаштування хоста</string>
-    <string name="title_checkbox_enable_sops">Оптимізувати ігрові налаштування</string>
-    <string name="summary_checkbox_enable_sops">Дозволити GFE змінювати налаштування ігор для оптимальної трансляції</string>
+    <string name="title_checkbox_enable_sops">Автоматично оптимізувати налаштування ігор</string>
+    <string name="summary_checkbox_enable_sops">Дозволити Foundation Sunshine налаштовувати підтримувані ігри на хості відповідно до заданої роздільної здатності та якості трансляції. Це також може покращити захоплення зображення, коли ввімкнено DLSS Frame Generation.</string>
     <string name="title_checkbox_host_audio">Програвати звук на пристрої хоста</string>
     <string name="summary_checkbox_host_audio">Програвати звук на пристроях хоста та клієнта</string>
     <string name="title_video_format">Змінити налаштування кодека</string>
@@ -120,7 +120,7 @@
     <string name="dialog_text_reset_osc">Ви впевнені що хочете видалити збережене розташування ґудзиків\?</string>
     <string name="toast_reset_osc_success">Екранні елементи керування повернуті до положень за замовчуванням</string>
     <string name="title_enable_hdr">Увімкнути HDR</string>
-    <string name="summary_enable_hdr">Транслювати в HDR, якщо це підтримується грою та графічним процесором ПК. Для HDR потрібен графічний процесор із підтримкою кодування HEVC Main 10.</string>
+    <string name="summary_enable_hdr">Увімкнути трансляцію в HDR, якщо гра, кодувальник хоста та цей пристрій підтримують HDR. Перемикач HDR у меню трансляції керує режимом HDR у Windows.</string>
     <string name="title_fps_list">Частота кадрів</string>
     <string name="applist_menu_details">Переглянути деталі</string>
     <string name="applist_menu_scut">Створити ярлик</string>
@@ -131,8 +131,8 @@
     <string name="pcview_menu_details">Переглянути деталі</string>
     <string name="title_details">Деталі</string>
     <string name="summary_checkbox_mouse_nav_buttons">Вмикання цієї опції може привести до неправильної роботи правої клавіші миші на деяких пристроях</string>
-    <string name="title_checkbox_flip_face_buttons">Перевернути ґудзики</string>
-    <string name="summary_checkbox_flip_face_buttons">Перемикає ґудзики A/B та X/Y для контролерів та екранних елементів керування</string>
+    <string name="title_checkbox_flip_face_buttons">Поміняти місцями кнопки A/B та X/Y</string>
+    <string name="summary_checkbox_flip_face_buttons">Міняє місцями кнопки A і B та X і Y на фізичних і екранних геймпадах.</string>
     <string name="scut_pc_not_found">Пристрій не знайдено</string>
     <string name="unable_to_pin_shortcut">Поточний запускач не дозволяє створювати закріплені ярлики.</string>
     <string name="title_checkbox_mouse_nav_buttons">Увімкнути ґудзики «вперед» та «назад» для миші</string>
@@ -182,7 +182,7 @@
     <string name="pcview_menu_header_online">В мережі</string>
     <!-- Array strings -->
     <string name="videoformat_auto">Автоматичний (рекомендовано)</string>
-    <string name="videoformat_hevcalways">Використовувати HEVC</string>
+    <string name="videoformat_hevcalways">Надавати перевагу HEVC</string>
     <string name="title_frame_pacing">Швидкість кадрів відео</string>
     <string name="summary_frame_pacing">Виберіть ритм відеокадрів. Точний ритм може використовувати часові мітки відео (PTS) і рекомендований для більшості пристроїв.</string>
     <string name="pacing_latency">Низька затримка (швидша реакція)</string>
@@ -208,7 +208,7 @@
     <string name="title_checkbox_absolute_mouse_mode">Режим миші віддаленого робочого столу</string>
     <string name="title_setup_guide">Гайд по налаштуванню</string>
     <string name="summary_setup_guide">Переглянути інструкцію, як налаштувати ігровий ПК для стрімінгу</string>
-    <string name="pacing_balanced_alt">Обмежити вихідний FPS (до частоти оновлення екрана)</string>
+    <string name="pacing_balanced_alt">Збалансований режим з обмеженням FPS</string>
     <string name="title_checkbox_enable_audiofx">Увімкнення підтримки системного еквалайзера</string>
     <string name="summary_checkbox_absolute_mouse_mode">Увімк.: керування мишею більш безпосереднє. Вимкніть в іграх з керуванням камерою. Сполучення клавіш: Ctrl+Alt+Shift+M</string>
     <string name="title_checkbox_reduce_refresh_rate">Дозволити зниження частоти оновлення</string>
@@ -221,11 +221,11 @@
     <string name="summary_full_range">Це може призвести до втрати деталей у світлих і темних областях, якщо пристрій не відображає належним чином весь діапазон відеоконтенту.</string>
     <string name="pair_pairing_help">Якщо на вашому комп’ютері встановлений Sunshine, перейдіть до веб-інтерфейсу користувача Sunshine, щоб ввести PIN-код.</string>
     <string name="error_code_prefix">Код помилки:</string>
-    <string name="title_seekbar_vibrate_fallback_strength">Налаштування інтенсивності вібро</string>
+    <string name="title_seekbar_vibrate_fallback_strength">Інтенсивність вібрації пристрою</string>
     <string name="summary_seekbar_vibrate_fallback_strength">Посилюйте або зменшуйте інтенсивність вібрації пристрою</string>
     <string name="title_checkbox_gamepad_motion_fallback">Емуляція підтримки датчика руху геймпада</string>
-    <string name="videoformat_av1always">Використовувати AV1</string>
-    <string name="videoformat_h264always">Використовувати H.264</string>
+    <string name="videoformat_av1always">Надавати перевагу AV1</string>
+    <string name="videoformat_h264always">Надавати перевагу H.264</string>
     <string name="fps_suffix_fps">FPS</string>
     <string name="category_gamepad_settings">Налаштування геймпада</string>
     <string name="analogscroll_right">Аналоговий стік праворуч</string>

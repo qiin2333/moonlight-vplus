@@ -67,7 +67,7 @@
 \n
 \nPor fim, o seu aparelho ou PC host pode não suportar transmissões na resolução nativa. Se não funcionar no seu aparelho, está sem sorte, infelizmente.</string>
     <string name="suffix_seekbar_bitrate_mbps">Mbps</string>
-    <string name="title_audio_config_list">Configurações de som Surround</string>
+    <string name="title_audio_config_list">Disposição dos altifalantes</string>
     <string name="title_checkbox_enable_audiofx">Ativar sistema de suporte à equalização</string>
     <string name="title_checkbox_multi_controller">Atribuir cada comando a um jogador diferente</string>
     <string name="title_seekbar_deadzone">Ajustar zona morta do analógico</string>
@@ -110,7 +110,7 @@
     <string name="summary_seekbar_deadzone">Nota: Alguns jogos podem impor uma zona morta maior do que o Moonlight está configurado para usar.</string>
     <string name="dialog_text_reset_osc">Tem certeza de que deseja apagar o layout salvo dos controles de ecrã\?</string>
     <string name="category_host_settings">Configurações de Host</string>
-    <string name="pacing_balanced_alt">Limitar FPS de saída (até à taxa de atualização)</string>
+    <string name="pacing_balanced_alt">Equilibrado com limite de FPS</string>
     <string name="audioconf_71surround">7.1 Surround</string>
     <string name="videoformat_hevcalways">Prefira HEVC</string>
     <string name="error_404">GFE retornou um erro HTTP 404. Verifique se o seu PC tem uma GPU compatível. O uso do software de área de trabalho remota também pode causar esse erro. Tente reiniciar o seu computador ou reinstalar o GFE.</string>
@@ -153,7 +153,7 @@
     <string name="title_checkbox_stretch_video">Esticar vídeo ao ecrã cheio</string>
     <string name="resolution_prefix_native">Nativa</string>
     <string name="category_audio_settings">Configurações de Áudio</string>
-    <string name="summary_audio_config_list">Ativa o som Surround 5.1 ou 7.1 para sistemas de home theater</string>
+    <string name="summary_audio_config_list">Solicitar ao anfitrião áudio estéreo, 5.1, 7.1 ou 7.1.4. O formato 7.1.4 requer Android 12 ou posterior e equipamento de saída de áudio compatível. Com a passagem direta de áudio ativada, o limite é 5.1, exceto para Opus, que é descodificado localmente.</string>
     <string name="category_input_settings">Configurações de Controles</string>
     <string name="title_checkbox_touchscreen_trackpad">Usar o ecrã como um trackpad</string>
     <string name="summary_checkbox_touchscreen_trackpad">Se ativado, o ecrã sensível ao toque funciona como um trackpad. Se desativado, o ecrã controla diretamente o cursor do rato.</string>
@@ -165,11 +165,11 @@
     <string name="title_language_list">Idioma</string>
     <string name="summary_language_list">Idioma para ser usado no Moonlight</string>
     <string name="title_checkbox_small_icon_mode">Mostrar ícones menores</string>
-    <string name="summary_checkbox_enable_sops">Permitir que o GFE modifique as configurações do jogo para otimizar a transmissão</string>
+    <string name="summary_checkbox_enable_sops">Permitir que o Foundation Sunshine ajuste os jogos compatíveis no anfitrião à resolução e à qualidade pedidas para a transmissão. Isto também pode melhorar a captura de imagem com o DLSS Frame Generation ativado.</string>
     <string name="title_checkbox_host_audio">Reproduzir áudio no PC</string>
     <string name="title_checkbox_disable_warnings">Desativar mensagens de alerta</string>
-    <string name="title_video_format">Mudar configurações do HEVC</string>
-    <string name="summary_enable_hdr">Transmita HDR quando o jogo e a GPU do PC suportarem. O HDR requer uma GPU da série GTX 1000 ou posterior.</string>
+    <string name="title_video_format">Codec de vídeo</string>
+    <string name="summary_enable_hdr">Ativar a transmissão em HDR quando o jogo, o codificador do anfitrião e este dispositivo suportarem HDR. O interruptor HDR no menu da transmissão controla o HDR do Windows.</string>
     <string name="nettest_title_done">Teste de Internet Completo</string>
     <string name="nettest_text_inconclusive">O teste de rede não pôde ser executado porque nenhum dos servidores de teste de conexão do Moonlight estava acessível. Verifique a sua conexão com a Internet ou tente novamente mais tarde.</string>
     <string name="pairing">A parear…</string>
@@ -179,7 +179,7 @@
     <string name="pair_incorrect_pin">PIN incorreto</string>
     <string name="pair_already_in_progress">Pareamento já em andamento</string>
     <string name="wol_pc_online">Esse computador está disponível</string>
-    <string name="wol_no_mac">Não foi possível acordar o PC porque o GFE não enviou um endereço MAC</string>
+    <string name="wol_no_mac">Não é possível ativar o PC porque não há nenhum endereço MAC guardado</string>
     <string name="unpairing">Despareando…</string>
     <string name="unpair_error">Aparelho não pareado</string>
     <string name="error_pc_offline">Esse computador está indisponível</string>
@@ -193,7 +193,7 @@
     <string name="summary_fps_list">Aumente para uma transmissão de vídeo mais suave. Diminua para melhor desempenho em aparelhos de baixo custo.</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">Driver de gamepad USB Xbox 360/One</string>
-    <string name="title_checkbox_enable_sops">Otimizar configurações de jogo</string>
+    <string name="title_checkbox_enable_sops">Otimizar automaticamente as definições dos jogos</string>
     <string name="summary_enable_post_stream_toast">Exibe uma mensagem com informações de latência após o término da transmissão</string>
     <string name="category_help">Ajuda</string>
     <string name="summary_setup_guide">Veja instruções sobre como configurar o seu PC para streaming</string>
@@ -268,7 +268,7 @@
     
     <!-- Gamepad settings -->
     <string name="category_gamepad_settings">Configurações de gamepad</string>
-    <string name="title_seekbar_vibrate_fallback_strength">Ajustar intensidade da vibração emulada</string>
+    <string name="title_seekbar_vibrate_fallback_strength">Intensidade da vibração do dispositivo</string>
     <string name="summary_seekbar_vibrate_fallback_strength">Amplificar ou reduzir a intensidade da vibração no seu dispositivo</string>
     <string name="suffix_seekbar_vibrate_fallback_strength">%</string>
     <string name="title_checkbox_enable_start_key_menu">Ações ao pressionar Start longamente</string>
@@ -286,7 +286,7 @@
     <string name="title_seekbar_long_press_flat_region">Região plana para eliminação de tremor de pressão longa</string>
     <string name="summary_seekbar_long_press_flat_region">Funciona para toda a tela. Aumente para maior região plana de pressão longa.</string>
     <string name="suffix_seekbar_flat_region_pixels">pixels</string>
-    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Ativar alternância de teclado no modo de toque multiponto</string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Gesto com vários dedos para mostrar ou ocultar o teclado</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Toque na tela da transmissão com vários dedos ao mesmo tempo para mostrar ou ocultar o teclado na tela do Android. Funciona nos modos de toque direto e touchpad.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">Dedos para tocar</string>
     <string name="summary_seekbar_keyboard_toggle_fingers_native_touch">Número mínimo de dedos que devem tocar a tela ao mesmo tempo no modo de toque aprimorado. Nos modos de compatibilidade e touchpad, use três dedos ou mais.</string>
