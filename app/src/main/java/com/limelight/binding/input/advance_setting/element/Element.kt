@@ -283,6 +283,31 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         setCrownExtra(CROWN_EXTRA_REL_HEIGHT, height / shortSide)
     }
 
+    internal fun persistCrownPosition(startX: Int, startY: Int) {
+        val canvas = parent as? View ?: return
+        if (canvas.width <= 0 || canvas.height <= 0) return
+        val stored = elementController.captureSnapshot(this) ?: return
+        val extras = parseCrownExtras(stored.getAsString(COLUMN_STRING_EXTRA_ATTRIBUTES))
+        val refW = crownExtraInt(CROWN_EXTRA_REF_WIDTH).takeIf { it > 0 } ?: canvas.width
+        val refH = crownExtraInt(CROWN_EXTRA_REF_HEIGHT).takeIf { it > 0 } ?: canvas.height
+        val scale = minOf(canvas.width, canvas.height).toFloat() / minOf(refW, refH)
+        val values = ContentValues()
+        if (getElementCentralX() != startX) {
+            baselineCentralX = CrownAnchorAxis(refW, canvas.width, scale).referencePosition(getElementCentralX())
+            values.put(COLUMN_INT_ELEMENT_CENTRAL_X, baselineCentralX)
+            extras[CROWN_EXTRA_ANCHOR_X] = baselineCentralX.toFloat() / refW
+            setCrownExtra(CROWN_EXTRA_ANCHOR_X, extras[CROWN_EXTRA_ANCHOR_X])
+        }
+        if (getElementCentralY() != startY) {
+            baselineCentralY = CrownAnchorAxis(refH, canvas.height, scale).referencePosition(getElementCentralY())
+            values.put(COLUMN_INT_ELEMENT_CENTRAL_Y, baselineCentralY)
+            extras[CROWN_EXTRA_ANCHOR_Y] = baselineCentralY.toFloat() / refH
+            setCrownExtra(CROWN_EXTRA_ANCHOR_Y, extras[CROWN_EXTRA_ANCHOR_Y])
+        }
+        values.put(COLUMN_STRING_EXTRA_ATTRIBUTES, Gson().toJson(extras))
+        elementController.updateElement(elementId!!, values)
+    }
+
     fun applyStoredCrownAnchor(canvasW: Int, canvasH: Int) {
         if (canvasW <= 0 || canvasH <= 0 || getElementWidth() <= 0 || getElementHeight() <= 0) return
         val refW = crownExtraInt(CROWN_EXTRA_REF_WIDTH)
@@ -315,15 +340,10 @@ abstract class Element(attributesMap: Map<String, Any>, elementController: Eleme
         if (anchorX != null && anchorY != null && anchorX.isFinite() && anchorY.isFinite()) {
             val shortOld = minOf(refW, refH).toFloat().coerceAtLeast(1f)
             val scale = minOf(canvasW, canvasH).toFloat() / shortOld
-            fun resolve(value: Float, oldSize: Int, newSize: Int): Int {
-                val cell = (value * 3f).toInt().coerceIn(0, 2)
-                return when (cell) {
-                    0 -> (value * newSize).roundToInt()
-                    2 -> (newSize - (1f - value) * newSize).roundToInt()
-                    else -> (newSize / 2f + (value - 0.5f) * oldSize * scale).roundToInt()
-                }
-            }
-            applySnappedCentralPosition(resolve(anchorX, refW, canvasW), resolve(anchorY, refH, canvasH))
+            applySnappedCentralPosition(
+                CrownAnchorAxis(refW, canvasW, scale).display(anchorX),
+                CrownAnchorAxis(refH, canvasH, scale).display(anchorY)
+            )
         }
         // Restoring is runtime-only: never persist the derived geometry, otherwise a
         // transient canvas could overwrite the stored basis. User edits persist later.
