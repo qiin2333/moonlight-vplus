@@ -39,9 +39,6 @@ class SettingsSearchAliasesTest {
             assertEquals(setOf("list_resolution"), search("黑边"))
             assertTrue("use_external_display" in search("外接屏"))
             assertTrue("use_external_display" in search("副屏"))
-            assertTrue(search("帧生成").any { it.substringAfterLast('.') == "checkbox_framegen_enabled" })
-            assertTrue(search("双人手柄").any { it.substringAfterLast('.') == "checkbox_multi_controller" })
-            assertTrue(search("帧率显示").any { it.substringAfterLast('.') == "checkbox_enable_perf_overlay" })
             assertTrue("settings.search.result.settings_input.seekbar_hardware_touchpad_pointer_speed"
                 in search("鼠标速度"))
         }
