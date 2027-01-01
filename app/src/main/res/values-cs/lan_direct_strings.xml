@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_invite_paste">Zadejte odkaz na pozvánku ke vzdálenému přístupu</string>
+    <string name="remote_invite_link">Odkaz na pozvánku</string>
+    <string name="remote_invite_empty">Ve schránce není text pozvánky.</string>
+    <string name="remote_invite_invalid">Neplatná pozvánka. Zkopírujte celý odkaz ze Sunshine.</string>
+    <string name="remote_invite_expired">Platnost pozvánky vypršela. Zkontrolujte čas na obou zařízeních a požádejte o novou pozvánku.</string>
+    <string name="remote_invite_registering">Nastavování vzdáleného přístupu…</string>
+    <string name="remote_invite_clock">Zkontrolujte datum a čas na obou zařízeních a znovu naskenujte kód.</string>
+    <string name="remote_invite_identity_changed">Identita hostitele se změnila. Nejprve změnu ověřte u vlastníka hostitele. Teprve až se ujistíte, že je to bezpečné, odeberte uloženého hostitele a zopakujte párování.</string>
+    <string name="remote_invite_opening">Vzdálený přístup je připraven. Otevírání seznamu aplikací…</string>
+    <string name="remote_invite_saved_retry">Nastavení vzdáleného přístupu bylo uloženo. Zkontrolujte síťové připojení obou zařízení a zkuste to znovu. Kód už nemusíte skenovat.</string>
+    <string name="remote_invite_retry">Spárování zůstalo zachováno. Zkusit znovu nastavit vzdálený přístup pomocí této pozvánky?</string>
+    <string name="remote_invite_source">Používejte důvěryhodného hostitele</string>
+    <string name="remote_invite_select">Připojit se ke vzdálenému počítači</string>
+    <string name="remote_invite_pair_host">Spárovat s počítačem „%1$s“ a nastavit vzdálený přístup?</string>
+    <string name="remote_invite_connect_host">Připojit se ke spárovanému počítači „%1$s“?</string>
+    <string name="remote_invite_pin">Zadejte tento PIN na ovládacím panelu Sunshine na počítači a potvrďte párování.\n\n%1$s</string>
+    <string name="remote_invite_approve">Porovnejte kód %1$s s kódem na ovládacím panelu Sunshine na hostiteli a povolte tomuto zařízení přístup.</string>
+    <string name="remote_invite_unsupported">Tato verze nebo zařízení nepodporuje pozvánky ke vzdálenému přístupu.</string>
+    <string name="remote_invite_failed">Vzdálené párování se nezdařilo. Zkontrolujte připojení a požádejte o novou pozvánku.</string>
+    <string name="remote_invite_enrollment_failed">Zařízení jsou spárovaná, ale vzdálený přístup se nepodařilo nastavit. Požádejte o novou pozvánku a zkuste to znovu.</string>
+    <string name="lan_direct_connect_title">Připojování</string>
+    <string name="lan_direct_connect_message">Navazování vzdáleného připojení…</string>
+    <string name="lan_direct_connect_failed">Hostitel je momentálně nedostupný</string>
+    <string name="lan_direct_busy">Vzdálené připojení se už používá. Ukončete stream nebo zavřete seznam aplikací a zkuste to znovu.</string>
+    <string name="lan_direct_retry_probe">Znovu zkontrolovat vzdálené připojení</string>
+    <string name="lan_direct_forget">Odebrat vzdálené připojení</string>
+    <string name="lan_direct_forget_message">Odebrat z tohoto zařízení přihlašovací údaje pro vzdálený přístup k počítači „%1$s“? Spárování v místní síti i oprávnění na hostiteli zůstanou zachována. K dalšímu vzdálenému připojení budete potřebovat novou pozvánku.</string>
+    <string name="lan_direct_forgotten">Vzdálené připojení bylo odebráno. Spárování v místní síti zůstalo zachováno.</string>
+    <string name="lan_direct_forget_failed">Vzdálené připojení se nepodařilo odebrat. Zkuste to znovu.</string>
+    <string name="lan_direct_retry_permission">Ověřte, že hostitel není v režimu spánku, obě zařízení jsou online a hostitel stále povoluje vzdálená připojení z tohoto zařízení.</string>
+    <string name="lan_direct_retry_action">Zkusit znovu</string>
+    <string name="lan_direct_retry_open_list">Zkusit znovu otevřít seznam aplikací</string>
+    <string name="lan_direct_retry_message">Ověřte, že jsou obě zařízení online a hostitel není v režimu spánku. Můžete také zkusit jinou síť.</string>
+    <string name="lan_direct_probe_running">Kontrola vzdáleného připojení…</string>
+    <string name="lan_direct_probe_ready">Vzdálené připojení je připraveno</string>
+    <string name="lan_direct_active_route">Vzdálené připojení</string>
+    <string name="lan_direct_status_ready">Vzdálený přístup je zapnutý</string>
+    <string name="easytier_remote_streaming_tip">Naskenujte kód pozvánky ke vzdálenému přístupu ze Sunshine nebo vložte odkaz na pozvánku. Po schválení se připojíte vzdáleně klepnutím na hostitele.</string>
+    <string name="lan_enrollment_approval_title">Povolit tomuto zařízení vzdálený přístup</string>
+    <string name="invite_page_subtitle">Vložte odkaz od vlastníka hostitele.</string>
+</resources>

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_invite_paste">Plak de uitnodigingslink voor toegang op afstand</string>
+    <string name="remote_invite_link">Uitnodigingslink</string>
+    <string name="remote_invite_empty">Er staat geen uitnodiging op het klembord.</string>
+    <string name="remote_invite_invalid">Ongeldige uitnodiging. Kopieer de volledige link uit Sunshine.</string>
+    <string name="remote_invite_expired">De uitnodiging is verlopen. Controleer de tijd op beide apparaten en vraag een nieuwe uitnodiging aan.</string>
+    <string name="remote_invite_registering">Toegang op afstand instellen…</string>
+    <string name="remote_invite_clock">Controleer de datum en tijd op beide apparaten en scan opnieuw.</string>
+    <string name="remote_invite_identity_changed">De identiteit van de host is gewijzigd. Vraag eerst de eigenaar om bevestiging. Verwijder de opgeslagen host en koppel opnieuw zodra je zeker weet dat het veilig is.</string>
+    <string name="remote_invite_opening">Toegang op afstand is ingesteld. De applijst wordt geopend…</string>
+    <string name="remote_invite_saved_retry">Toegang op afstand is ingeschakeld. Controleer de netwerkverbinding op beide apparaten en probeer het opnieuw. Opnieuw scannen is niet nodig.</string>
+    <string name="remote_invite_retry">De koppeling is opgeslagen. Opnieuw proberen toegang op afstand in te stellen met deze uitnodiging?</string>
+    <string name="remote_invite_source">Gebruik een vertrouwde host</string>
+    <string name="remote_invite_select">Verbinding maken met een externe pc</string>
+    <string name="remote_invite_pair_host">Koppelen met ‘%1$s’ en toegang op afstand instellen?</string>
+    <string name="remote_invite_connect_host">Verbinding maken met de gekoppelde pc ‘%1$s’?</string>
+    <string name="remote_invite_pin">Voer deze PIN in op het Sunshine-configuratiescherm van de pc en bevestig de koppeling.\n\n%1$s</string>
+    <string name="remote_invite_approve">Controleer of de code %1$s overeenkomt met die op het Sunshine-configuratiescherm van de host en keur dit apparaat goed.</string>
+    <string name="remote_invite_unsupported">Deze versie of dit apparaat ondersteunt geen uitnodigingen voor toegang op afstand.</string>
+    <string name="remote_invite_failed">Koppelen op afstand is mislukt. Controleer de verbinding en vraag een nieuwe uitnodiging aan.</string>
+    <string name="remote_invite_enrollment_failed">Koppelen is gelukt, maar toegang op afstand is niet ingeschakeld. Vraag een nieuwe uitnodiging aan en probeer het opnieuw.</string>
+    <string name="lan_direct_connect_title">Verbinding maken</string>
+    <string name="lan_direct_connect_message">Verbinding op afstand maken…</string>
+    <string name="lan_direct_connect_failed">Deze host is momenteel niet bereikbaar</string>
+    <string name="lan_direct_busy">Er is al een verbinding op afstand in gebruik. Stop de stream of sluit de applijst en probeer het opnieuw.</string>
+    <string name="lan_direct_retry_probe">Verbinding op afstand opnieuw controleren</string>
+    <string name="lan_direct_forget">Verbinding op afstand verwijderen</string>
+    <string name="lan_direct_forget_message">De toegangsgegevens voor de verbinding op afstand met ‘%1$s’ van dit apparaat verwijderen? De koppeling op het lokale netwerk en de toestemming op de host blijven behouden. Je hebt een nieuwe uitnodiging nodig om weer op afstand verbinding te maken.</string>
+    <string name="lan_direct_forgotten">Verbinding op afstand verwijderd. De lokale koppeling blijft behouden.</string>
+    <string name="lan_direct_forget_failed">Kan de verbinding op afstand niet verwijderen. Probeer het opnieuw.</string>
+    <string name="lan_direct_retry_permission">Controleer of de host uit de slaapstand is en beide apparaten online zijn. Controleer ook of de host nog steeds verbindingen op afstand vanaf dit apparaat toestaat.</string>
+    <string name="lan_direct_retry_action">Opnieuw proberen</string>
+    <string name="lan_direct_retry_open_list">Applijst opnieuw proberen te openen</string>
+    <string name="lan_direct_retry_message">Controleer of beide apparaten online zijn en de host uit de slaapstand is. Je kunt ook een ander netwerk proberen.</string>
+    <string name="lan_direct_probe_running">Verbinding op afstand controleren…</string>
+    <string name="lan_direct_probe_ready">Verbinding op afstand is gereed</string>
+    <string name="lan_direct_active_route">Verbinding op afstand</string>
+    <string name="lan_direct_status_ready">Toegang op afstand is ingeschakeld</string>
+    <string name="easytier_remote_streaming_tip">Scan de Sunshine-uitnodiging voor toegang op afstand of plak de link. Tik na goedkeuring op de host om op afstand verbinding te maken.</string>
+    <string name="lan_enrollment_approval_title">Dit apparaat toegang op afstand geven</string>
+    <string name="invite_page_subtitle">Plak de link die de eigenaar van de host heeft gedeeld.</string>
+</resources>

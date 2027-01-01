@@ -66,6 +66,16 @@
     <string name="summary_resolution_list">Tăng để cải thiện độ rõ của hình ảnh. Giảm để có hiệu năng tốt hơn trên các thiết bị tầm thấp hơn và các mạng chậm hơn.</string>
     <string name="title_resolution_list">Độ phân giải video</string>
     <string name="category_basic_settings">Cài đặt cơ bản</string>
+    <string name="title_add_pc_choose">Thêm máy tính</string>
+    <string name="addpc_manual">Nhập địa chỉ IP</string>
+    <string name="addpc_manual_description">Dùng địa chỉ IP của máy chủ</string>
+    <string name="addpc_qr_scan">Quét mã QR</string>
+    <string name="qr_scan_prompt">Quét mã QR trên giao diện web Foundation Sunshine</string>
+    <string name="qr_invalid_code">Không nhận dạng được mã QR</string>
+    <string name="qr_pairing">Đang ghép đôi bằng mã QR…</string>
+    <string name="qr_pair_success">Đã ghép đôi thành công!</string>
+    <string name="addpc_back">Quay lại</string>
+    <string name="addpc_action_connect">Kết nối</string>
     <string name="addpc_wrong_sitelocal">Địa chỉ đó trông không đúng. Bạn phải sử dụng địa chỉ IP công khai của router để stream qua Internet.</string>
     <string name="addpc_enter_ip">Bạn phải nhập một địa chỉ IP</string>
     <string name="addpc_unknown_host">Không thể xử lý địa chỉ PC. Hãy chắc chắn là bạn không mắc lỗi chính tả trong địa chỉ.</string>

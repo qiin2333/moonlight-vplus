@@ -105,6 +105,16 @@
     <string name="applist_quit_app">Изключване</string>
     <string name="applist_quit_fail">Неуспешно изключване</string>
     <string name="applist_quit_confirmation">Сигурни ли сте, че искате да затворите работещото приложение\? Всички незапазени данни ще бъдат загубени.</string>
+    <string name="title_add_pc_choose">Добавяне на компютър</string>
+    <string name="addpc_manual">Въвеждане на IP адрес</string>
+    <string name="addpc_manual_description">Използвайте IP адреса на компютъра домакин</string>
+    <string name="addpc_qr_scan">Сканиране на QR код</string>
+    <string name="qr_scan_prompt">Сканирайте QR кода от уеб интерфейса на Foundation Sunshine</string>
+    <string name="qr_invalid_code">Неразпознат QR код</string>
+    <string name="qr_pairing">Сдвояване чрез QR код…</string>
+    <string name="qr_pair_success">Успешно сдвояване!</string>
+    <string name="addpc_back">Назад</string>
+    <string name="addpc_action_connect">Свързване</string>
     <string name="title_add_pc">Ръчно добавяне на компютър</string>
     <string name="addpc_fail">Неуспешна връзка с посочения компютър. Уверете се, че необходимите портове са разрешени през защитната стена.</string>
     <string name="category_basic_settings">Основни настройки</string>

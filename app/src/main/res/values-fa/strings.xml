@@ -1,5 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="title_add_pc_choose">افزودن رایانه</string>
+    <string name="addpc_manual">وارد کردن نشانی IP</string>
+    <string name="addpc_manual_description">از نشانی IP رایانهٔ میزبان استفاده کنید</string>
+    <string name="addpc_qr_scan">اسکن کد QR</string>
+    <string name="qr_scan_prompt">کد QR را از رابط وب Foundation Sunshine اسکن کنید</string>
+    <string name="qr_invalid_code">کد QR شناسایی نشد</string>
+    <string name="qr_pairing">در حال جفت‌سازی با کد QR…</string>
+    <string name="qr_pair_success">جفت‌سازی انجام شد!</string>
+    <string name="addpc_back">بازگشت</string>
+    <string name="addpc_action_connect">اتصال</string>
+    <string name="pair_pairing_title">جفت‌سازی</string>
+    <string name="pair_incorrect_pin">پین نادرست است</string>
+    <string name="error_manager_not_running">سرویس ComputerManager در حال اجرا نیست. چند ثانیه صبر کنید یا برنامه را دوباره اجرا کنید.</string>
     <string name="title_config_sync_backup_password">گذرواژهٔ رمزگذاری پشتیبان</string>
     <string name="category_help">راهنما</string>
     <string name="title_document_handbook">مستندات</string>

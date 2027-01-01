@@ -31,7 +31,7 @@
 \n</string>
     <string name="nettest_text_blocked">חיבור הרשת הנוכחי חוסם את מונלייט. הזרמה על גבי האינטרנט אינה אפשרית כל עוד מונלייט מחובר לרשת הנוכחית.</string>
     <string name="pair_pc_offline">מחשב לא פעיל</string>
-    <string name="pair_pairing_title">מחבר</string>
+    <string name="pair_pairing_title">צימוד</string>
     <string name="pair_pairing_msg">אנא הזן את הקוד PIN הבא במחשב המארח:</string>
     <string name="pair_pairing_help">אם המחשב המארח פועל על Sunshine, נווט אל דף הניהול על מנת להזין קוד PIN.</string>
     <string name="pair_incorrect_pin">קוד PIN שגוי</string>
@@ -58,6 +58,16 @@
     <string name="applist_menu_scut">צור קיצור דרך</string>
     <string name="applist_quit_app">יוצא</string>
     <string name="applist_quit_success">יציאה הושלמה בהצלחה</string>
+    <string name="title_add_pc_choose">הוספת מחשב</string>
+    <string name="addpc_manual">הזנת כתובת IP</string>
+    <string name="addpc_manual_description">יש להשתמש בכתובת ה־IP של המחשב המארח</string>
+    <string name="addpc_qr_scan">סריקת קוד QR</string>
+    <string name="qr_scan_prompt">יש לסרוק את קוד ה־QR מממשק האינטרנט של Foundation Sunshine</string>
+    <string name="qr_invalid_code">קוד ה־QR לא זוהה</string>
+    <string name="qr_pairing">מתבצע צימוד באמצעות קוד QR…</string>
+    <string name="qr_pair_success">הצימוד הצליח!</string>
+    <string name="addpc_back">חזרה</string>
+    <string name="addpc_action_connect">התחברות</string>
     <string name="title_add_pc">הוספת מחשב ידנית</string>
     <string name="addpc_enter_ip">חייב להכניס כתובת IP</string>
     <string name="category_basic_settings">הגדרות בסיסיות</string>

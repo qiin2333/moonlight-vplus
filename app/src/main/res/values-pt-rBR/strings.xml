@@ -18,6 +18,16 @@
     <string name="summary_checkbox_touchscreen_trackpad">Se habilitado, a tela sensível ao toque funciona como um trackpad. Se desativado, a tela controla diretamente o cursor do mouse.</string>
     <string name="summary_checkbox_xb1_driver">Habilita um driver USB integrado para dispositivos sem suporte nativo aos controles Xbox</string>
     <string name="title_checkbox_mouse_nav_buttons">Habilitar os botões de voltar e avançar do mouse</string>
+    <string name="title_add_pc_choose">Adicionar computador</string>
+    <string name="addpc_manual">Inserir endereço IP</string>
+    <string name="addpc_manual_description">Use o endereço IP do PC host</string>
+    <string name="addpc_qr_scan">Ler código QR</string>
+    <string name="qr_scan_prompt">Leia o código QR na interface web do Foundation Sunshine</string>
+    <string name="qr_invalid_code">Código QR não reconhecido</string>
+    <string name="qr_pairing">Pareando via código QR…</string>
+    <string name="qr_pair_success">Pareamento concluído!</string>
+    <string name="addpc_back">Voltar</string>
+    <string name="addpc_action_connect">Conectar</string>
     <string name="addpc_fail">Não foi possível conectar ao computador especificado. Certifique-se de que as portas necessárias sejam permitidas pelo firewall.</string>
     <string name="conn_error_msg">Falha ao iniciar</string>
     <string name="nettest_text_success">Sua rede não parece estar bloqueando o Moonlight. Se você ainda tiver problemas para se conectar, verifique as configurações de firewall do seu PC.

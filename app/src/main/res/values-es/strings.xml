@@ -60,6 +60,16 @@
     <string name="applist_quit_fail">Error al cerrar</string>
     <string name="applist_quit_confirmation">¿Estás seguro que deseas quitar la aplicación en ejecución? Todo dato sin salvar se perderá.</string>
     <!-- Add computer manually activity -->
+    <string name="title_add_pc_choose">Añadir equipo</string>
+    <string name="addpc_manual">Introducir dirección IP</string>
+    <string name="addpc_manual_description">Usa la dirección IP del equipo anfitrión</string>
+    <string name="addpc_qr_scan">Escanear código QR</string>
+    <string name="qr_scan_prompt">Escanea el código QR de la interfaz web de Foundation Sunshine</string>
+    <string name="qr_invalid_code">Código QR no reconocido</string>
+    <string name="qr_pairing">Emparejando mediante QR…</string>
+    <string name="qr_pair_success">¡Emparejamiento completado!</string>
+    <string name="addpc_back">Atrás</string>
+    <string name="addpc_action_connect">Conectar</string>
     <string name="title_add_pc">Añadir PC manualmente</string>
     <string name="msg_add_pc">Conectando al PC…</string>
     <string name="addpc_fail">Imposible conectar al ordenador indicado. Asegurate que los puertos necesarios están permitidos a través del firewall.</string>

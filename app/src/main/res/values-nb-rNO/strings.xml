@@ -58,6 +58,16 @@
     <string name="category_audio_settings">Lydinnstillinger</string>
     <string name="title_resolution_list">Videooppløsning</string>
     <string name="category_basic_settings">Grunnleggende innstillinger</string>
+    <string name="title_add_pc_choose">Legg til PC</string>
+    <string name="addpc_manual">Skriv inn IP-adresse</string>
+    <string name="addpc_manual_description">Bruk IP-adressen til verts-PC-en</string>
+    <string name="addpc_qr_scan">Skann QR-kode</string>
+    <string name="qr_scan_prompt">Skann QR-koden fra nettgrensesnittet til Foundation Sunshine</string>
+    <string name="qr_invalid_code">Ukjent QR-kode</string>
+    <string name="qr_pairing">Parer med QR-kode…</string>
+    <string name="qr_pair_success">Paringen var vellykket!</string>
+    <string name="addpc_back">Tilbake</string>
+    <string name="addpc_action_connect">Koble til</string>
     <string name="addpc_enter_ip">Du må skrive inn en IP-adresse</string>
     <string name="addpc_success">Datamaskin tillagt</string>
     <string name="msg_add_pc">Kobler til PC-en …</string>

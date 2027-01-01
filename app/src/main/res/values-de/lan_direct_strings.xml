@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_invite_paste">Einladungslink für den Fernzugriff eingeben</string>
+    <string name="remote_invite_link">Einladungslink</string>
+    <string name="remote_invite_empty">Die Zwischenablage enthält keine Einladung.</string>
+    <string name="remote_invite_invalid">Ungültige Einladung. Kopiere den vollständigen Link aus Sunshine.</string>
+    <string name="remote_invite_expired">Einladung abgelaufen. Prüfe die Uhrzeit auf beiden Geräten und fordere eine neue Einladung an.</string>
+    <string name="remote_invite_registering">Fernzugriff wird eingerichtet…</string>
+    <string name="remote_invite_clock">Prüfe Datum und Uhrzeit auf beiden Geräten und scanne die Einladung erneut.</string>
+    <string name="remote_invite_identity_changed">Die Identität des Hosts hat sich geändert. Kläre das zuerst mit dem Besitzer. Entferne den gespeicherten Host erst nach Bestätigung und kopple ihn erneut.</string>
+    <string name="remote_invite_opening">Fernzugriff ist bereit. App-Liste wird geöffnet…</string>
+    <string name="remote_invite_saved_retry">Fernzugriff ist aktiviert. Prüfe die Netzwerkverbindung beider Geräte und versuche es erneut. Ein neuer Scan ist nicht nötig.</string>
+    <string name="remote_invite_retry">Die Kopplung bleibt bestehen. Einrichtung des Fernzugriffs mit dieser Einladung erneut versuchen?</string>
+    <string name="remote_invite_source">Vertrauenswürdigen Host verwenden</string>
+    <string name="remote_invite_select">Mit entferntem PC verbinden</string>
+    <string name="remote_invite_pair_host">Mit „%1$s“ koppeln und Fernzugriff einrichten?</string>
+    <string name="remote_invite_connect_host">Mit dem gekoppelten PC „%1$s“ verbinden?</string>
+    <string name="remote_invite_pin">Gib diese PIN auf dem PC in der Sunshine-Systemsteuerung ein und bestätige die Kopplung.\n\n%1$s</string>
+    <string name="remote_invite_approve">Vergleiche den Code %1$s mit dem Code in der Sunshine-Systemsteuerung auf dem Host und erlaube diesem Gerät den Zugriff.</string>
+    <string name="remote_invite_unsupported">Diese Version oder dieses Gerät unterstützt keine Einladungen für den Fernzugriff.</string>
+    <string name="remote_invite_failed">Fernkopplung fehlgeschlagen. Prüfe die Verbindung und fordere eine neue Einladung an.</string>
+    <string name="remote_invite_enrollment_failed">Kopplung erfolgreich, Fernzugriff jedoch nicht aktiviert. Fordere für einen neuen Versuch eine neue Einladung an.</string>
+    <string name="lan_direct_connect_title">Verbindungsaufbau</string>
+    <string name="lan_direct_connect_message">Remoteverbindung wird hergestellt…</string>
+    <string name="lan_direct_connect_failed">Host momentan nicht erreichbar</string>
+    <string name="lan_direct_busy">Eine Remoteverbindung ist bereits aktiv. Beende den Stream oder schließe die App-Liste und versuche es erneut.</string>
+    <string name="lan_direct_retry_probe">Remoteverbindung erneut prüfen</string>
+    <string name="lan_direct_forget">Remoteverbindung entfernen</string>
+    <string name="lan_direct_forget_message">Zugangsdaten für den Fernzugriff auf „%1$s“ von diesem Gerät entfernen? Die LAN-Kopplung und die Berechtigung auf dem Host bleiben erhalten. Für den nächsten Fernzugriff brauchst du eine neue Einladung.</string>
+    <string name="lan_direct_forgotten">Remoteverbindung entfernt. LAN-Kopplung bleibt bestehen.</string>
+    <string name="lan_direct_forget_failed">Remoteverbindung konnte nicht entfernt werden. Versuche es erneut.</string>
+    <string name="lan_direct_retry_permission">Prüfe, ob der Host wach ist, beide Geräte online sind und der Host diesem Gerät weiterhin Fernzugriff erlaubt.</string>
+    <string name="lan_direct_retry_action">Erneut versuchen</string>
+    <string name="lan_direct_retry_open_list">App-Liste erneut öffnen</string>
+    <string name="lan_direct_retry_message">Prüfe, ob beide Geräte online sind und der Host wach ist. Du kannst auch ein anderes Netzwerk ausprobieren.</string>
+    <string name="lan_direct_probe_running">Remoteverbindung wird geprüft…</string>
+    <string name="lan_direct_probe_ready">Remoteverbindung bereit</string>
+    <string name="lan_direct_active_route">Remoteverbindung</string>
+    <string name="lan_direct_status_ready">Fernzugriff aktiviert</string>
+    <string name="easytier_remote_streaming_tip">Scanne die Sunshine-Einladung für den Fernzugriff oder füge den Einladungslink ein. Tippe nach der Freigabe auf den Host, um die Remoteverbindung herzustellen.</string>
+    <string name="lan_enrollment_approval_title">Diesem Gerät Fernzugriff erlauben</string>
+    <string name="invite_page_subtitle">Füge den Einladungslink vom Besitzer des Hosts ein.</string>
+</resources>

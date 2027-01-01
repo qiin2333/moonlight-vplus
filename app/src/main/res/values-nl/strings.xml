@@ -60,6 +60,16 @@
     <string name="applist_quit_fail">Stoppen mislukt</string>
     <string name="applist_quit_confirmation">Weet je het zeker dat je de app wilt sluiten? Alle niet-opgeslagen gegevens gaan verloren.</string>
     <!-- Add computer manually activity -->
+    <string name="title_add_pc_choose">Computer toevoegen</string>
+    <string name="addpc_manual">IP-adres invoeren</string>
+    <string name="addpc_manual_description">Gebruik het IP-adres van de hostcomputer</string>
+    <string name="addpc_qr_scan">QR-code scannen</string>
+    <string name="qr_scan_prompt">Scan de QR-code in de webinterface van Foundation Sunshine</string>
+    <string name="qr_invalid_code">QR-code niet herkend</string>
+    <string name="qr_pairing">Koppelen via QR-code…</string>
+    <string name="qr_pair_success">Koppelen gelukt!</string>
+    <string name="addpc_back">Terug</string>
+    <string name="addpc_action_connect">Verbinden</string>
     <string name="title_add_pc">Voeg handmatig PC toe</string>
     <string name="msg_add_pc">Verbinding maken met PC…</string>
     <string name="addpc_fail">Verbinden mislukt. Controleer of de benodigde poorten openstaan in de firewall.</string>

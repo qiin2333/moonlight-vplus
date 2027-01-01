@@ -21,6 +21,16 @@
     <string name="applist_quit_success">Zakończono z powodzeniem</string>
     <string name="applist_quit_fail">Nie udało się zakończyć</string>
     <string name="applist_quit_confirmation">Czy na pewno chcesz zamknąć uruchomioną aplikację? Wszystkie niezapisane dane zostaną utracone.</string>
+    <string name="title_add_pc_choose">Dodaj komputer</string>
+    <string name="addpc_manual">Wpisz adres IP</string>
+    <string name="addpc_manual_description">Użyj adresu IP komputera hosta</string>
+    <string name="addpc_qr_scan">Zeskanuj kod QR</string>
+    <string name="qr_scan_prompt">Zeskanuj kod QR z interfejsu internetowego Foundation Sunshine</string>
+    <string name="qr_invalid_code">Nie rozpoznano kodu QR</string>
+    <string name="qr_pairing">Parowanie za pomocą kodu QR…</string>
+    <string name="qr_pair_success">Sparowano pomyślnie!</string>
+    <string name="addpc_back">Wstecz</string>
+    <string name="addpc_action_connect">Połącz</string>
     <string name="title_add_pc">Dodaj komputer ręcznie</string>
     <string name="msg_add_pc">Podłączanie do komputera…</string>
     <string name="addpc_unknown_host">Nie można określić adresu komputera. Upewnij się, że nie popełniłeś literówki w adresie.</string>

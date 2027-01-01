@@ -137,6 +137,16 @@
     <string name="applist_menu_hide_app">Esconder app</string>
     <string name="applist_refresh_title">Lista de apps</string>
     <string name="applist_quit_confirmation">Tem certeza de que deseja sair da app em execução\? Todos os dados não salvos serão perdidos.</string>
+    <string name="title_add_pc_choose">Adicionar computador</string>
+    <string name="addpc_manual">Introduzir endereço IP</string>
+    <string name="addpc_manual_description">Utilize o endereço IP do computador anfitrião</string>
+    <string name="addpc_qr_scan">Ler código QR</string>
+    <string name="qr_scan_prompt">Leia o código QR na interface web do Foundation Sunshine</string>
+    <string name="qr_invalid_code">Código QR não reconhecido</string>
+    <string name="qr_pairing">Pareando via código QR…</string>
+    <string name="qr_pair_success">Pareamento concluído!</string>
+    <string name="addpc_back">Voltar</string>
+    <string name="addpc_action_connect">Conectar</string>
     <string name="title_add_pc">Adicionar PC Manualmente</string>
     <string name="msg_add_pc">Conectando ao PC…</string>
     <string name="addpc_success">Computador adicionado com sucesso</string>
