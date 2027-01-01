@@ -215,6 +215,7 @@ class MediaCodecDecoderRenderer(
     )
     @Volatile
     private var pyrowavePreflightAvailable = false
+    private var pyrowaveProbeConfigEpoch = -1L
     private val pyrowaveStopPosted = AtomicBoolean(false)
 
     private val pyrowaveDecoderActive: Boolean
@@ -491,6 +492,11 @@ class MediaCodecDecoderRenderer(
         // library; FramegenInterceptor reports it unavailable on 32-bit
         // devices. Every packaged ABI carries libpyrowave-shared.so, so SDR
         // streams can still use the CPU staging bridge there.
+        val currentEpoch = FramegenInterceptor.getVulkanDriverConfigEpoch()
+        if (currentEpoch != pyrowaveProbeConfigEpoch) {
+            pyrowaveProbeConfigEpoch = currentEpoch
+            pyrowavePreflightAvailable = false
+        }
         val gpuAvailable = FramegenInterceptor.isPyrowaveAvailableFor(width, height, hdrMode)
         // HDR has no safe CPU fallback. SDR can use the CPU bring-up path on
         // devices without the Vulkan Surface library.

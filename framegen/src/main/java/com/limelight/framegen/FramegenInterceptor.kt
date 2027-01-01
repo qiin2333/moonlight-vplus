@@ -108,10 +108,69 @@ class FramegenInterceptor {
 
         const val BACKEND_LSFG = 0
         const val BACKEND_ZEROFG = 1
+        const val VULKAN_DRIVER_SYSTEM = 0
+        const val VULKAN_DRIVER_TURNIP = 1
+        const val VULKAN_SCOPE_PYROWAVE_ONLY = 0
+        const val VULKAN_SCOPE_PYROWAVE_AND_MEDIACODEC = 1
+        const val FRAME_RESULT_FALLBACK_DIRECT = -100L
         const val MULTIPLIER_2X = 0
         const val MULTIPLIER_3X = 1
         const val MULTIPLIER_4X = 2
         const val MULTIPLIER_ADAPTIVE = 3
+
+        @JvmStatic
+        fun configureVulkanDriver(
+            mode: Int,
+            scope: Int,
+            nativeLibDir: String,
+            tmpLibDir: String,
+            customDriverDir: String,
+            customDriverName: String,
+            customDriverLabel: String,
+            customDriverVersion: String
+        ) {
+            if (!isAvailable()) return
+            try {
+                nativeSetVulkanDriverConfig(
+                    if (mode == VULKAN_DRIVER_TURNIP) VULKAN_DRIVER_TURNIP else VULKAN_DRIVER_SYSTEM,
+                    if (scope == VULKAN_SCOPE_PYROWAVE_AND_MEDIACODEC) {
+                        VULKAN_SCOPE_PYROWAVE_AND_MEDIACODEC
+                    } else {
+                        VULKAN_SCOPE_PYROWAVE_ONLY
+                    },
+                    nativeLibDir,
+                    tmpLibDir,
+                    customDriverDir,
+                    customDriverName,
+                    customDriverLabel,
+                    customDriverVersion
+                )
+            } catch (t: Throwable) {
+                Log.w(TAG, "failed to configure custom Vulkan driver", t)
+            }
+        }
+
+        @JvmStatic
+        fun getVulkanDriverConfigEpoch(): Long {
+            if (!isAvailable()) return 0L
+            return try {
+                nativeGetVulkanDriverConfigEpoch()
+            } catch (t: Throwable) {
+                Log.w(TAG, "failed to read Vulkan driver config epoch", t)
+                0L
+            }
+        }
+
+        @JvmStatic
+        fun isTurnipRestartRequired(): Boolean {
+            if (!isAvailable()) return false
+            return try {
+                nativeIsTurnipRestartRequired()
+            } catch (t: Throwable) {
+                Log.w(TAG, "failed to query Turnip restart flag", t)
+                false
+            }
+        }
 
         @JvmStatic
         fun configureMultiplierMode(mode: Int) {
@@ -364,6 +423,24 @@ class FramegenInterceptor {
 
         @JvmStatic
         private external fun nativeGetStats(): LongArray
+
+        @JvmStatic
+        private external fun nativeSetVulkanDriverConfig(
+            mode: Int,
+            scope: Int,
+            nativeLibDir: String,
+            tmpLibDir: String,
+            customDriverDir: String,
+            customDriverName: String,
+            customDriverLabel: String,
+            customDriverVersion: String
+        )
+
+        @JvmStatic
+        private external fun nativeGetVulkanDriverConfigEpoch(): Long
+
+        @JvmStatic
+        private external fun nativeIsTurnipRestartRequired(): Boolean
 
         @JvmStatic
         private external fun nativeSetBackend(backend: Int)

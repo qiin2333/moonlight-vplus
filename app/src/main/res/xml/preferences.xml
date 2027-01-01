@@ -292,6 +292,28 @@
             android:title="@string/title_framegen_zeropacer_enabled"
             android:summary="@string/summary_framegen_zeropacer_enabled"
             android:defaultValue="true" />
+        <ListPreference
+            android:key="list_framegen_vulkan_driver_mode"
+            android:title="@string/title_framegen_vulkan_driver_mode"
+            android:summary="@string/summary_framegen_vulkan_driver_mode_system"
+            android:entries="@array/framegen_vulkan_driver_mode_names"
+            android:entryValues="@array/framegen_vulkan_driver_mode_values"
+            android:defaultValue="system" />
+        <ListPreference
+            android:key="list_framegen_vulkan_driver_scope"
+            android:title="@string/title_framegen_vulkan_driver_scope"
+            android:summary="@string/summary_framegen_vulkan_driver_scope"
+            android:entries="@array/framegen_vulkan_driver_scope_names"
+            android:entryValues="@array/framegen_vulkan_driver_scope_values"
+            android:defaultValue="pyrowave_only" />
+        <Preference
+            android:key="pref_framegen_import_turnip_driver"
+            android:title="@string/title_framegen_import_turnip_driver"
+            android:summary="@string/summary_framegen_import_turnip_driver_empty" />
+        <Preference
+            android:key="pref_framegen_clear_turnip_driver"
+            android:title="@string/title_framegen_clear_turnip_driver"
+            android:summary="@string/summary_framegen_clear_turnip_driver" />
         <Preference
             android:key="pref_framegen_pick_lossless_dll"
             android:title="@string/title_framegen_pick_lossless_dll"

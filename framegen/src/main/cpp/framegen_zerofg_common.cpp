@@ -81,7 +81,10 @@ std::unique_ptr<zerofg::Interpolator> createZeroFgInterpolator(
     VkFormat format,
     uint32_t frameContextCount,
     zerofg::Backend* outBackend,
-    zerofg::Status* outStatus) {
+    zerofg::Status* outStatus,
+    PFN_vkGetInstanceProcAddr getInstanceProcAddr) {
+    const PFN_vkGetInstanceProcAddr resolvedGipa =
+        getInstanceProcAddr != nullptr ? getInstanceProcAddr : vkGetInstanceProcAddr;
     const zerofg::Backend candidates[] = {
         zerofg::Backend::kAuto,
         zerofg::Backend::kCompat,
@@ -92,7 +95,7 @@ std::unique_ptr<zerofg::Interpolator> createZeroFgInterpolator(
         info.vulkan.instance = instance;
         info.vulkan.physical_device = physicalDevice;
         info.vulkan.device = device;
-        info.vulkan.get_instance_proc_addr = vkGetInstanceProcAddr;
+        info.vulkan.get_instance_proc_addr = resolvedGipa;
         info.mode = zerofg::Mode::kReallyZero;
         info.backend = candidate;
         info.frame_context_count = frameContextCount;

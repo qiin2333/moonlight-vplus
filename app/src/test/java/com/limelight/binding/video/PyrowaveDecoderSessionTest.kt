@@ -138,6 +138,73 @@ class PyrowaveDecoderSessionTest {
     }
 
     @Test
+    fun canCreateAllowsSameValidSurfaceGenerationBumpDuringProbe() {
+        val surface = allocateTestSurface()
+        val native = FakeNative()
+        lateinit var session: PyrowaveDecoderSession
+        native.onCreate = {
+            // Simulate handleResized -> surfaceChanged with the exact same Surface instance.
+            session.setSurface(surface)
+        }
+        session = PyrowaveDecoderSession(native, isSurfaceValid = { true })
+        session.setSurface(surface)
+
+        assertTrue(session.canCreate(1920, 1080, hdrMode = 0, fullRange = true))
+        assertFalse(session.isActive)
+        assertEquals(1, native.createProfiles.size)
+        assertEquals(listOf(1L), native.destroyed)
+    }
+
+    @Test
+    fun canCreateReturnsFalseWhenSurfaceDestroyedDuringProbe() {
+        val surface = allocateTestSurface()
+        val native = FakeNative()
+        lateinit var session: PyrowaveDecoderSession
+        native.onCreate = {
+            // Simulate Surface destruction during preflight.
+            session.setSurface(null)
+        }
+        session = PyrowaveDecoderSession(native, isSurfaceValid = { true })
+        session.setSurface(surface)
+
+        assertFalse(session.canCreate(1920, 1080, hdrMode = 0, fullRange = true))
+        assertFalse(session.isActive)
+        assertEquals(1, native.createProfiles.size)
+        assertEquals(listOf(1L), native.destroyed)
+    }
+
+    @Test
+    fun canCreateRetriesOnceWhenReplacedWithAnotherValidSurface() {
+        val surfaceA = allocateTestSurface()
+        val surfaceB = allocateTestSurface()
+        val native = FakeNative()
+        lateinit var session: PyrowaveDecoderSession
+        var swapped = false
+        native.onCreate = {
+            if (!swapped) {
+                swapped = true
+                session.setSurface(surfaceB)
+            }
+        }
+        session = PyrowaveDecoderSession(native, isSurfaceValid = { true })
+        session.setSurface(surfaceA)
+
+        assertTrue(session.canCreate(1920, 1080, hdrMode = 0, fullRange = true))
+        assertFalse(session.isActive)
+        assertEquals(2, native.createProfiles.size)
+        assertEquals(listOf(1L, 2L), native.destroyed)
+    }
+
+    private fun allocateTestSurface(): android.view.Surface {
+        val unsafeClass = Class.forName("sun.misc.Unsafe")
+        val unsafeField = unsafeClass.getDeclaredField("theUnsafe")
+        unsafeField.isAccessible = true
+        val unsafe = unsafeField.get(null)
+        val allocate = unsafeClass.getMethod("allocateInstance", Class::class.java)
+        return allocate.invoke(unsafe, android.view.Surface::class.java) as android.view.Surface
+    }
+
+    @Test
     fun hdrMetadataIsForwardedAndSurvivesSessionRecreation() {
         val native = FakeNative()
         val session = PyrowaveDecoderSession(native, gpuNative = native)
@@ -404,11 +471,13 @@ class PyrowaveDecoderSessionTest {
         val frameMetadata = mutableListOf<ByteArray?>()
         val submittedHandles = mutableListOf<Long>()
         var onSubmit: (() -> Int)? = null
+        var onCreate: (() -> Unit)? = null
         val operations = mutableListOf<String>()
 
         override fun create(width: Int, height: Int, hdrMode: Int, fullRange: Boolean): Long {
             operations += "create"
             createProfiles += hdrMode to fullRange
+            onCreate?.invoke()
             if (createResult == 0L) return 0L
             return nextHandle++
         }

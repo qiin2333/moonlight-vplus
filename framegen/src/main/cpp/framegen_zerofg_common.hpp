@@ -58,7 +58,8 @@ std::unique_ptr<zerofg::Interpolator> createZeroFgInterpolator(
     VkFormat format,
     uint32_t frameContextCount,
     zerofg::Backend* outBackend,
-    zerofg::Status* outStatus);
+    zerofg::Status* outStatus,
+    PFN_vkGetInstanceProcAddr getInstanceProcAddr = nullptr);
 
 int32_t activeMultiplierForMode(int32_t multiplierMode);
 int32_t resolveZeroFgGenCount(int32_t multiplierMode, int32_t targetFps, double inputFpsEma);

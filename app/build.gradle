@@ -139,8 +139,16 @@ android {
         compose = true
     }
 
+    packaging {
+        jniLibs {
+            // libadrenotools requires hook .so libraries extracted into applicationInfo.nativeLibraryDir.
+            useLegacyPackaging = true
+            if (strictEasyTierStage != null) {
+                keepDebugSymbols += ["**/libeasytier_ffi.so"]
+            }
+        }
+    }
     if (strictEasyTierStage != null) {
-        packaging { jniLibs { keepDebugSymbols += ["**/libeasytier_ffi.so"] } }
         sourceSets.main.jniLibs.srcDir(new File(strictEasyTierStage, "jniLibs"))
         sourceSets.main.assets.srcDir(new File(strictEasyTierStage, "assets"))
     } else {

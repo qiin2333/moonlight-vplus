@@ -14,6 +14,7 @@
 
 #include "extract/trans.hpp"
 #include "framegen_pipeline.hpp"
+#include "framegen_vulkan_loader.hpp"
 #include "pyrowave_vulkan_decoder.hpp"
 
 #include <algorithm>
@@ -112,7 +113,17 @@ Java_com_limelight_framegen_FramegenInterceptor_nativeOnFrameAvailable(
         return 0;
     }
 
-    (void)FramegenPipeline::ensureContextBootstrapped(ahb, width, height, format);
+    const bool bootOk = FramegenPipeline::ensureContextBootstrapped(ahb, width, height, format);
+    if (!bootOk) {
+        if (FramegenPipeline::isYcbcrImportUnavailable()) {
+            return static_cast<jlong>(FramegenPipeline::kFrameResultFallbackDirect);
+        }
+        const auto cfg = FramegenPipeline::getVulkanDriverConfigSnapshot();
+        if (cfg.mode == FramegenPipeline::VulkanDriverMode::kTurnip &&
+            cfg.scope == FramegenPipeline::VulkanDriverScope::kPyroWaveAndMediaCodec) {
+            return static_cast<jlong>(FramegenPipeline::kFrameResultFallbackDirect);
+        }
+    }
 
     const uint64_t n = g_frameCount.fetch_add(1, std::memory_order_relaxed) + 1;
 
@@ -121,6 +132,9 @@ Java_com_limelight_framegen_FramegenInterceptor_nativeOnFrameAvailable(
         static_cast<int64_t>(timestampNs),
         static_cast<float>(observedInputFps),
         static_cast<int64_t>(sourceIntervalNs));
+    if (FramegenPipeline::isYcbcrImportUnavailable()) {
+        return static_cast<jlong>(FramegenPipeline::kFrameResultFallbackDirect);
+    }
 
     if (n == 1 || (n % 300) == 0) {
         AHardwareBuffer_Desc desc{};
@@ -179,6 +193,44 @@ Java_com_limelight_framegen_FramegenInterceptor_nativePrewarmContext(
     return FramegenPipeline::prewarmContext(
         static_cast<int32_t>(width),
         static_cast<int32_t>(height)) ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_framegen_FramegenInterceptor_nativeSetVulkanDriverConfig(
+        JNIEnv *env, jclass /* clazz */,
+        jint mode, jint scope,
+        jstring jNativeLibDir, jstring jTmpLibDir,
+        jstring jCustomDriverDir, jstring jCustomDriverName,
+        jstring jCustomDriverLabel, jstring jCustomDriverVersion) {
+    auto toStd = [env](jstring value) -> std::string {
+        if (value == nullptr) return {};
+        const char* chars = env->GetStringUTFChars(value, nullptr);
+        if (chars == nullptr) return {};
+        std::string out(chars);
+        env->ReleaseStringUTFChars(value, chars);
+        return out;
+    };
+    FramegenPipeline::configureVulkanDriver(
+        static_cast<int32_t>(mode),
+        static_cast<int32_t>(scope),
+        toStd(jNativeLibDir),
+        toStd(jTmpLibDir),
+        toStd(jCustomDriverDir),
+        toStd(jCustomDriverName),
+        toStd(jCustomDriverLabel),
+        toStd(jCustomDriverVersion));
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_limelight_framegen_FramegenInterceptor_nativeGetVulkanDriverConfigEpoch(
+        JNIEnv *, jclass) {
+    return static_cast<jlong>(FramegenPipeline::getVulkanDriverConfigEpoch());
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_limelight_framegen_FramegenInterceptor_nativeIsTurnipRestartRequired(
+        JNIEnv *, jclass) {
+    return FramegenPipeline::isTurnipRestartRequired() ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT void JNICALL

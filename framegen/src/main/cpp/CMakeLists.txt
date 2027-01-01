@@ -72,10 +72,29 @@ set(ZEROFG_PREBUILT_SHADERS "ON" CACHE STRING
     "Use ZeroFG prebuilt SPIR-V shaders" FORCE)
 add_subdirectory("${ZEROFG_ROOT}" zerofg_build EXCLUDE_FROM_ALL)
 
+# ----- libadrenotools（自定义 Turnip Vulkan 驱动加载，BSD-2-Clause，仅 arm64-v8a）-----
+set(ADRENOTOOLS_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/third_party/libadrenotools")
+if(NOT EXISTS "${ADRENOTOOLS_ROOT}/CMakeLists.txt")
+    message(FATAL_ERROR
+        "libadrenotools is missing: ${ADRENOTOOLS_ROOT}/CMakeLists.txt")
+endif()
+set(GEN_INSTALL_TARGET OFF CACHE BOOL "Disable libadrenotools install targets" FORCE)
+# 不使用 EXCLUDE_FROM_ALL，确保 hook_impl/main_hook/file_redirect_hook/gsl_alloc_hook 全部编译打包。
+add_subdirectory("${ADRENOTOOLS_ROOT}" adrenotools_build)
+foreach(_at_target adrenotools linkernsbypass hook_impl main_hook file_redirect_hook gsl_alloc_hook)
+    if(TARGET ${_at_target})
+        target_compile_options(${_at_target} PRIVATE
+            -Wno-missing-field-initializers
+            -Wno-unused-parameter)
+    endif()
+endforeach()
+
 # ----- 我们自己的 JNI 桥 -----
 add_library(moonlight-framegen SHARED
     jni_bridge.cpp
     framegen_pipeline.cpp
+    framegen_ahb_producer.cpp
+    framegen_vulkan_loader.cpp
     framegen_zerofg_common.cpp
     pyrowave_vulkan_decoder.cpp
     pyrowave_dynamic_hdr.cpp
@@ -83,6 +102,13 @@ add_library(moonlight-framegen SHARED
     "${LSFGVK_ROOT}/src/config/config.cpp"
     "${LSFGVK_ROOT}/src/extract/extract.cpp"
     "${LSFGVK_ROOT}/src/extract/trans.cpp")
+
+add_dependencies(moonlight-framegen
+    adrenotools
+    hook_impl
+    main_hook
+    file_redirect_hook
+    gsl_alloc_hook)
 
 # The framegen Vulkan decoder and the app CPU bridge must compile against the
 # same PyroWave ABI contract headers. Gradle passes this path explicitly; the
@@ -157,12 +183,14 @@ find_library(nativewindow-lib nativewindow)
 target_link_libraries(moonlight-framegen PRIVATE
     lsfg-vk-framegen
     zerofg::zerofg
+    adrenotools
     volk
     pe-parse
     dxbc
     ${android-lib}
     ${log-lib}
-    ${nativewindow-lib})
+    ${nativewindow-lib}
+    dl)
 
 # 隐藏符号默认；只导出 JNI_OnLoad + Java_* 入口（在 jni_bridge.cpp 里显式 JNIEXPORT）。
 set_target_properties(moonlight-framegen PROPERTIES

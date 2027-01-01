@@ -1,4 +1,6 @@
 #include "framegen_pipeline.hpp"
+#include "framegen_ahb_producer.hpp"
+#include "framegen_vulkan_loader.hpp"
 #include "framegen_zerofg_common.hpp"
 
 #include <android/data_space.h>
@@ -74,12 +76,15 @@ enum class ContextBootState : uint8_t {
     kFailed,
 };
 
-int32_t hdrDataspaceForMode(int32_t hdrMode, bool fullRange) {
+int32_t hdrDataspaceForMode(int32_t hdrMode, bool /*fullRange*/) {
+    // GPU YUV->RGB shaders (yuv_to_rgb10a2 / yuv_to_rgba16f) already expand limited-range
+    // YUV into full-range [0, 1] RGB via VK_SAMPLER_YCBCR_RANGE_ITU_NARROW. Always declare
+    // full-range PQ/HLG dataspace on RGB10A2/FP16 outputs (ITU_PQ triggers EINVAL on Android 13).
     if (hdrMode == kHdrModeHlg) {
-        return fullRange ? kDataspaceBt2020HlgFull : kDataspaceBt2020HlgLimited;
+        return kDataspaceBt2020HlgFull;
     }
     if (hdrMode == kHdrModeHdr10) {
-        return fullRange ? kDataspaceBt2020PqFull : kDataspaceBt2020PqLimited;
+        return kDataspaceBt2020PqFull;
     }
     return kDataspaceSrgbFull;
 }
@@ -118,6 +123,23 @@ struct VulkanContext {
     uint32_t queueFamilyIndex{UINT32_MAX};
     VkCommandPool cmdPool{VK_NULL_HANDLE};
     VkPhysicalDeviceMemoryProperties memProps{};
+
+    // Driver loader provenance & isolated dispatch table (reserves Phase 2 dual-driver boundary).
+    PFN_vkGetInstanceProcAddr gipa{nullptr};
+    VolkDeviceTable deviceTable{};
+    VulkanDriverSource driverSource{VulkanDriverSource::kSystem};
+    std::string driverSourceLabel{"System"};
+    std::string driverFallbackReason;
+    bool driverRestartRequired{false};
+    uint64_t driverConfigEpoch{1};
+    std::string gpuName;
+    std::string driverName;
+    std::string driverInfo;
+    bool coreVulkan13Ok{false};
+    bool hasAhbExt{false};
+    bool hasYcbcrExt{false};
+    bool hasForeignExt{false};
+    std::vector<std::string> missingMediaCodecExts;
 
     // Negotiated Vulkan 1.3 + ZeroFG capability facts (reflecting what is actually enabled).
     uint32_t effectiveApiVersion{VK_API_VERSION_1_1};
@@ -239,6 +261,12 @@ struct ContextResources {
     uint64_t lsfgPresentCount{0};
     bool inputInitialized[2]{false, false};
     uint64_t inputSequence[2]{0, 0};
+    bool usingDualDriverBridge{false};
+    bool bridgeLinearEnabled{true};
+    uint64_t ownedAhbUsage{0};
+    bool inputNeedsForeignAcquire[2]{false, false};
+    bool realOutputNeedsForeignAcquire{false};
+    int64_t lastBridgeMs{-1};
     bool usingZeroFg{false};
     std::unique_ptr<zerofg::Interpolator> zerofgInterpolator;
     zerofg::Backend zerofgBackend{zerofg::Backend::kAuto};
@@ -257,6 +285,8 @@ struct ContextResources {
         bool submitted{false};
         bool queryPending{false};
         bool isInterp{false};
+        uint8_t readInputMask{0};
+        bool readRealOutput{false};
     };
     GpuSubmitSlot submitSlots[kZeroFgFrameContextCount]{};
     uint32_t submitSlotIndex{0};
@@ -429,6 +459,8 @@ struct ContextResources {
 
 std::atomic<ProbeState> g_probeState{ProbeState::kUninitialized};
 std::atomic<ContextBootState> g_contextBootState{ContextBootState::kUninitialized};
+std::atomic<bool> g_ycbcrImportUnavailable{false};
+std::atomic<int32_t> g_activePyrowaveDecoders{0};
 std::atomic<int32_t> g_backend{static_cast<int32_t>(Backend::kZeroFg)};
 std::atomic<bool> g_hdrEnabled{false};
 std::atomic<int32_t> g_hdrMode{kHdrModeSdr};
@@ -440,6 +472,7 @@ moonlight::pyrowave::hdr_static_snapshot g_hdrMetadataSnapshot{};
 std::mutex g_vkQueueMutex; // Leaf lock: serializes vkQueueSubmit and vkQueuePresentKHR on g_vk->queue.
 std::unique_ptr<VulkanContext> g_vk;
 std::unique_ptr<ContextResources> g_context;
+std::unique_ptr<AhbProducer> g_ahbProducer;
 
 // 阶段 3.3c：output AHB → SurfaceView 回贴目标窗口。
 // 受 g_contextMutex 保护（与 dispatch 路径互斥）。本侧通过 ANativeWindow_release 归还。
@@ -1332,15 +1365,50 @@ VkExtent2D chooseFramegenExtent(uint32_t streamWidth,
     return extent;
 }
 
-AhbPtr allocateOwnedColorAhb(uint32_t width, uint32_t height, uint32_t ahbFormat) {
+bool readBridgeLinearEnabled() {
+    char val[PROP_VALUE_MAX]{};
+    const int len = __system_property_get("debug.moonlight.fg_bridge_linear", val);
+    if (len <= 0) {
+        return true;
+    }
+    return !(val[0] == '0' && val[1] == '\0');
+}
+
+bool readHdrDataspaceOverrideEnabled() {
+    char val[PROP_VALUE_MAX]{};
+    const int len = __system_property_get("debug.moonlight.fg_hdr_ds_override", val);
+    if (len <= 0) {
+        return true;
+    }
+    return !(val[0] == '0' && val[1] == '\0');
+}
+
+uint64_t ownedColorAhbUsage(bool bridgeMode, bool bridgeLinear) {
+    if (!bridgeMode) {
+        return AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE |
+               AHARDWAREBUFFER_USAGE_GPU_COLOR_OUTPUT |
+               AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN; // 0x303
+    }
+    if (bridgeLinear) {
+        return AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE |
+               AHARDWAREBUFFER_USAGE_GPU_COLOR_OUTPUT |
+               AHARDWAREBUFFER_USAGE_CPU_READ_RARELY; // 0x302
+    }
+    return AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE |
+           AHARDWAREBUFFER_USAGE_GPU_COLOR_OUTPUT; // 0x300
+}
+
+AhbPtr allocateOwnedColorAhb(uint32_t width,
+                             uint32_t height,
+                             uint32_t ahbFormat,
+                             bool bridgeMode = false,
+                             bool bridgeLinear = true) {
     AHardwareBuffer_Desc desc{
         .width = width,
         .height = height,
         .layers = 1,
         .format = ahbFormat,
-        .usage = AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE |
-                 AHARDWAREBUFFER_USAGE_GPU_COLOR_OUTPUT |
-                 AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN,
+        .usage = ownedColorAhbUsage(bridgeMode, bridgeLinear),
         .stride = 0,
         .rfu0 = 0,
         .rfu1 = 0,
@@ -1586,8 +1654,10 @@ bool hasDeviceExtension(VkPhysicalDevice physicalDevice, const char* extName) {
 }
 
 bool probeVulkanAhbSupport() {
-    if (volkInitialize() != VK_SUCCESS) {
-        LOGE("stage3.2 probe: volkInitialize failed");
+    std::lock_guard<std::recursive_mutex> loaderLock(vulkanLoaderMutex());
+    const VulkanLoaderResult loader = acquireVulkanLoader(VulkanDriverRole::kMediaCodec);
+    if (loader.gipa == nullptr || !activateGlobalVolk(loader)) {
+        LOGE("stage3.2 probe: Vulkan loader init failed (%s)", loader.fallbackReason.c_str());
         return false;
     }
 
@@ -1647,7 +1717,10 @@ bool probeVulkanAhbSupport() {
         }
     }
 
-    LOGI("stage3.2 probe: Vulkan AHB import %s", ok ? "READY" : "UNSUPPORTED");
+    LOGI("stage3.2 probe: Vulkan AHB import %s (source=%s fallback=\"%s\")",
+         ok ? "READY" : "UNSUPPORTED",
+         vulkanDriverSourceName(loader.source),
+         loader.fallbackReason.c_str());
     vkDestroyInstance(instance, nullptr);
     return ok;
 }
@@ -1655,11 +1728,22 @@ bool probeVulkanAhbSupport() {
 // Build the long-lived VkInstance + VkDevice + queue + command pool that
 // will own per-frame AHB-import work for stage 3.3. This is created lazily
 // inside bootstrapContext() so we never pay for it if framegen is off.
-std::unique_ptr<VulkanContext> buildVulkanContext() {
-    if (volkInitialize() != VK_SUCCESS) {
-        throw std::runtime_error("volkInitialize failed");
+std::unique_ptr<VulkanContext> buildVulkanContext(
+        VulkanDriverRole role = VulkanDriverRole::kMediaCodec,
+        bool requireMediaCodecExts = true) {
+    std::lock_guard<std::recursive_mutex> loaderLock(vulkanLoaderMutex());
+    const VulkanLoaderResult loader = acquireVulkanLoader(role);
+    if (loader.gipa == nullptr || !activateGlobalVolk(loader)) {
+        throw std::runtime_error(
+            std::string("Vulkan loader init failed: ") + loader.fallbackReason);
     }
     auto ctx = std::make_unique<VulkanContext>();
+    ctx->gipa = loader.gipa;
+    ctx->driverSource = loader.source;
+    ctx->driverSourceLabel = loader.sourceLabel;
+    ctx->driverFallbackReason = loader.fallbackReason;
+    ctx->driverRestartRequired = loader.restartRequired;
+    ctx->driverConfigEpoch = loader.configEpoch;
 
     uint32_t instanceVersion = VK_API_VERSION_1_1;
     if (vkEnumerateInstanceVersion != nullptr) {
@@ -1725,23 +1809,46 @@ std::unique_ptr<VulkanContext> buildVulkanContext() {
         VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME,
     };
 
+    VkPhysicalDevice fallbackGpu = gpus[0];
+    std::vector<std::string> bestMissing;
     for (auto gpu : gpus) {
-        bool allOk = true;
+        std::vector<std::string> missing;
         for (auto* name : kRequiredExts) {
             if (!hasDeviceExtension(gpu, name)) {
-                allOk = false;
-                break;
+                missing.emplace_back(name);
             }
         }
-        if (!allOk) {
-            continue;
+        if (missing.empty()) {
+            ctx->physicalDevice = gpu;
+            bestMissing.clear();
+            break;
         }
-        ctx->physicalDevice = gpu;
-        break;
+        if (bestMissing.empty() || missing.size() < bestMissing.size()) {
+            fallbackGpu = gpu;
+            bestMissing = std::move(missing);
+        }
     }
     if (ctx->physicalDevice == VK_NULL_HANDLE) {
-        throw std::runtime_error("no GPU exposes required AHB+YCbCr extensions");
+        if (requireMediaCodecExts) {
+            std::string joined;
+            for (size_t i = 0; i < bestMissing.size(); ++i) {
+                if (i > 0) joined += ",";
+                joined += bestMissing[i];
+            }
+            throw std::runtime_error(
+                std::string("no GPU exposes required AHB+YCbCr extensions on ") +
+                vulkanDriverSourceName(ctx->driverSource) + " missing=[" + joined + "]");
+        }
+        ctx->physicalDevice = fallbackGpu;
+        ctx->missingMediaCodecExts = bestMissing;
     }
+
+    ctx->hasAhbExt = hasDeviceExtension(
+        ctx->physicalDevice, VK_ANDROID_EXTERNAL_MEMORY_ANDROID_HARDWARE_BUFFER_EXTENSION_NAME);
+    ctx->hasYcbcrExt = hasDeviceExtension(
+        ctx->physicalDevice, VK_KHR_SAMPLER_YCBCR_CONVERSION_EXTENSION_NAME);
+    ctx->hasForeignExt = hasDeviceExtension(
+        ctx->physicalDevice, VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME);
 
     uint32_t qfCount = 0;
     vkGetPhysicalDeviceQueueFamilyProperties(ctx->physicalDevice, &qfCount, nullptr);
@@ -1770,8 +1877,14 @@ std::unique_ptr<VulkanContext> buildVulkanContext() {
 
     VkPhysicalDeviceProperties physProps{};
     vkGetPhysicalDeviceProperties(ctx->physicalDevice, &physProps);
+    ctx->gpuName = physProps.deviceName;
     const uint32_t deviceEffectiveApi = std::min(requestedApiVersion, physProps.apiVersion);
     const bool useVulkan13 = deviceEffectiveApi >= VK_API_VERSION_1_3;
+    ctx->coreVulkan13Ok = useVulkan13;
+    const VulkanDriverPropsInfo driverProps = queryVulkanDriverProps(
+        ctx->physicalDevice, deviceEffectiveApi, ctx->gipa, ctx->instance);
+    ctx->driverName = driverProps.driverName;
+    ctx->driverInfo = driverProps.driverInfo;
 
     VkPhysicalDeviceSubgroupSizeControlProperties subgroupSizeCtrlProps{
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_PROPERTIES,
@@ -1827,7 +1940,7 @@ std::unique_ptr<VulkanContext> buildVulkanContext() {
         .samplerYcbcrConversion = VK_TRUE,
     };
 
-    void* pNextTail = &ycbcrFeatures;
+    void* pNextTail = ctx->hasYcbcrExt ? static_cast<void*>(&ycbcrFeatures) : nullptr;
     if (deviceEffectiveApi >= VK_API_VERSION_1_2) {
         ctx->shaderFloat16Supported = (supported12.shaderFloat16 == VK_TRUE);
         if (ctx->shaderFloat16Supported) {
@@ -1865,8 +1978,12 @@ std::unique_ptr<VulkanContext> buildVulkanContext() {
     ctx->subgroupProps = subgroupProps;
     ctx->subgroupSizeControlProps = subgroupSizeCtrlProps;
 
-    std::vector<const char*> enabledDeviceExts(
-        std::begin(kRequiredExts), std::end(kRequiredExts));
+    std::vector<const char*> enabledDeviceExts;
+    for (auto* name : kRequiredExts) {
+        if (hasDeviceExtension(ctx->physicalDevice, name)) {
+            enabledDeviceExts.push_back(name);
+        }
+    }
     if (ctx->surfaceExtensionsEnabled &&
         hasDeviceExtension(ctx->physicalDevice, VK_KHR_SWAPCHAIN_EXTENSION_NAME)) {
         enabledDeviceExts.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
@@ -1890,12 +2007,13 @@ std::unique_ptr<VulkanContext> buildVulkanContext() {
         .enabledLayerCount = 0,
         .ppEnabledLayerNames = nullptr,
         .enabledExtensionCount = static_cast<uint32_t>(enabledDeviceExts.size()),
-        .ppEnabledExtensionNames = enabledDeviceExts.data(),
+        .ppEnabledExtensionNames = enabledDeviceExts.empty() ? nullptr : enabledDeviceExts.data(),
         .pEnabledFeatures = &enabledCoreFeatures,
     };
     if (vkCreateDevice(ctx->physicalDevice, &deviceCi, nullptr, &ctx->device) != VK_SUCCESS) {
         throw std::runtime_error("vkCreateDevice (long-lived) failed");
     }
+    volkLoadDeviceTable(&ctx->deviceTable, ctx->device);
     volkLoadDevice(ctx->device);
     if (ctx->hdrMetadataExtensionEnabled) {
         ctx->setHdrMetadataExt = reinterpret_cast<PFN_vkSetHdrMetadataEXT>(
@@ -1923,9 +2041,17 @@ std::unique_ptr<VulkanContext> buildVulkanContext() {
         ctx->timestampQueriesSupported = true;
         ctx->timestampPeriodNs = props.limits.timestampPeriod;
     }
-    LOGI("stage3.3a: long-lived VkDevice ready gpu=\"%s\" qf=%u driver=0x%x apiVer=%u.%u.%u effVer=%u.%u.%u "
-         "sync2=%d extFmt=%d fp16=%d subgroup=%u(ops=0x%x) surfaceExt=%d swapchainExt=%d colorSpaceExt=%d hdrMetaExt=%d displayTiming=%d tsQuery=%d",
-         props.deviceName, ctx->queueFamilyIndex, props.driverVersion,
+    LOGI("stage3.3a: long-lived VkDevice ready source=%s label=\"%s\" fallback=\"%s\" gpu=\"%s\" "
+         "driverName=\"%s\" driverInfo=\"%s\" qf=%u driver=0x%x apiVer=%u.%u.%u effVer=%u.%u.%u "
+         "sync2=%d extFmt=%d fp16=%d subgroup=%u(ops=0x%x) ahbExt=%d ycbcrExt=%d foreignExt=%d "
+         "surfaceExt=%d swapchainExt=%d colorSpaceExt=%d hdrMetaExt=%d displayTiming=%d tsQuery=%d",
+         vulkanDriverSourceName(ctx->driverSource),
+         ctx->driverSourceLabel.c_str(),
+         ctx->driverFallbackReason.c_str(),
+         props.deviceName,
+         ctx->driverName.c_str(),
+         ctx->driverInfo.c_str(),
+         ctx->queueFamilyIndex, props.driverVersion,
          VK_VERSION_MAJOR(props.apiVersion),
          VK_VERSION_MINOR(props.apiVersion),
          VK_VERSION_PATCH(props.apiVersion),
@@ -1937,6 +2063,9 @@ std::unique_ptr<VulkanContext> buildVulkanContext() {
          static_cast<int>(ctx->shaderFloat16Enabled),
          ctx->subgroupProps.subgroupSize,
          ctx->subgroupProps.supportedOperations,
+         static_cast<int>(ctx->hasAhbExt),
+         static_cast<int>(ctx->hasYcbcrExt),
+         static_cast<int>(ctx->hasForeignExt),
          static_cast<int>(ctx->surfaceExtensionsEnabled),
          static_cast<int>(ctx->swapchainExtensionEnabled),
          static_cast<int>(ctx->colorSpaceExtensionEnabled),
@@ -1983,12 +2112,14 @@ std::unique_ptr<zerofg::Interpolator> createZeroFgInterpolator(
         format,
         frameContextCount,
         outBackend,
-        outStatus);
+        outStatus,
+        vk.gipa);
 }
 
 } // namespace
 
 void destroySwapchainResourcesLocked(VkDevice device);
+bool ensureUpscalePipelineLocked();
 
 bool ensureVulkanAhbReady(AHardwareBuffer* ahb, int width, int height, int format) {
     if (ahb == nullptr) {
@@ -2098,6 +2229,9 @@ bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int heigh
         if (hadLsfg) {
             LSFG_3_1::finalize();
         }
+        if (g_ahbProducer != nullptr) {
+            g_ahbProducer->clearTargets();
+        }
         g_context.reset();
         g_adaptive.realIntervalEmaNs = 0.0;
         g_adaptive.lastArrivalSteady = {};
@@ -2120,12 +2254,18 @@ bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int heigh
              g_internalFramegenWidth.load(std::memory_order_acquire));
 
         if (g_vk == nullptr) {
+            const auto cfg = getVulkanDriverConfigSnapshot();
+            const bool wantBridgeForContext =
+                cfg.mode == VulkanDriverMode::kTurnip &&
+                cfg.scope == VulkanDriverScope::kPyroWaveAndMediaCodec &&
+                g_backend.load(std::memory_order_acquire) == static_cast<int32_t>(Backend::kZeroFg);
             const auto t0 = std::chrono::steady_clock::now();
-            g_vk = buildVulkanContext();
+            g_vk = buildVulkanContext(VulkanDriverRole::kMediaCodec, !wantBridgeForContext);
             const auto t1 = std::chrono::steady_clock::now();
-            LOGI("stage3.2 bootstrap timing: buildVulkan=%lldms total=%lldms",
+            LOGI("stage3.2 bootstrap timing: buildVulkan=%lldms total=%lldms wantBridge=%d",
                  static_cast<long long>(elapsedMs(t0, t1)),
-                 static_cast<long long>(elapsedMs(bootStart, t1)));
+                 static_cast<long long>(elapsedMs(bootStart, t1)),
+                 static_cast<int>(wantBridgeForContext));
         } else {
             LOGI("stage3.2 bootstrap timing: buildVulkan=reuse total=%lldms",
                  static_cast<long long>(elapsedMs(bootStart, std::chrono::steady_clock::now())));
@@ -2133,6 +2273,12 @@ bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int heigh
 
         const bool useZeroFg =
             g_backend.load(std::memory_order_acquire) == static_cast<int32_t>(Backend::kZeroFg);
+        const bool useDualDriverBridge =
+            useZeroFg &&
+            g_vk != nullptr &&
+            g_vk->driverSource == VulkanDriverSource::kTurnip;
+        const bool bridgeLinear = useDualDriverBridge ? readBridgeLinearEnabled() : true;
+        const uint64_t ahbUsage = ownedColorAhbUsage(useDualDriverBridge, bridgeLinear);
 
         if (!useZeroFg) {
             const auto extractStart = std::chrono::steady_clock::now();
@@ -2148,6 +2294,9 @@ bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int heigh
         // 先创建本侧 owned AHB 共享上下文。
         auto resources = std::make_unique<ContextResources>();
         resources->usingZeroFg = useZeroFg;
+        resources->usingDualDriverBridge = useDualDriverBridge;
+        resources->bridgeLinearEnabled = bridgeLinear;
+        resources->ownedAhbUsage = ahbUsage;
         resources->width = ctxWidth;
         resources->height = ctxHeight;
         resources->presentWidth = streamWidth;
@@ -2202,16 +2351,21 @@ bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int heigh
                 static_cast<float>(streamHeight) / static_cast<float>(decoderDesc.height));
         }
         const auto allocateStart = std::chrono::steady_clock::now();
-        resources->input0 = allocateOwnedColorAhb(ctxWidth, ctxHeight, resources->ahbFormat);
-        resources->input1 = allocateOwnedColorAhb(ctxWidth, ctxHeight, resources->ahbFormat);
+        resources->input0 = allocateOwnedColorAhb(ctxWidth, ctxHeight, resources->ahbFormat,
+                                                  useDualDriverBridge, bridgeLinear);
+        resources->input1 = allocateOwnedColorAhb(ctxWidth, ctxHeight, resources->ahbFormat,
+                                                  useDualDriverBridge, bridgeLinear);
         resources->realOutput = allocateOwnedColorAhb(
-            resources->presentWidth, resources->presentHeight, resources->presentAhbFormat);
+            resources->presentWidth, resources->presentHeight, resources->presentAhbFormat,
+            useDualDriverBridge, bridgeLinear);
         resources->interpOutput = allocateOwnedColorAhb(
-            resources->presentWidth, resources->presentHeight, resources->presentAhbFormat);
+            resources->presentWidth, resources->presentHeight, resources->presentAhbFormat,
+            useDualDriverBridge, bridgeLinear);
         resources->outputs.emplace_back(
-            allocateOwnedColorAhb(ctxWidth, ctxHeight, resources->ahbFormat));
+            allocateOwnedColorAhb(ctxWidth, ctxHeight, resources->ahbFormat,
+                                  useDualDriverBridge, bridgeLinear));
         const auto allocateEnd = std::chrono::steady_clock::now();
-        LOGI("stage3.2 bootstrap timing: allocateOwnedAhb=%lldms total=%lldms fg=%ux%u present=%ux%u hdrPass=%d hdrMode=%d fullRange=%d dataspace=0x%x vkFmt=%d ahbFmt=0x%x presentVkFmt=%d presentAhbFmt=0x%x fsrMidFmt=%d bpp=%u",
+        LOGI("stage3.2 bootstrap timing: allocateOwnedAhb=%lldms total=%lldms fg=%ux%u present=%ux%u hdrPass=%d hdrMode=%d fullRange=%d dataspace=0x%x vkFmt=%d ahbFmt=0x%x ahbUsage=0x%llx bridge=%d bridgeLinear=%d presentVkFmt=%d presentAhbFmt=0x%x fsrMidFmt=%d bpp=%u",
              static_cast<long long>(elapsedMs(allocateStart, allocateEnd)),
              static_cast<long long>(elapsedMs(bootStart, allocateEnd)),
              ctxWidth, ctxHeight,
@@ -2222,10 +2376,37 @@ bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int heigh
              resources->windowDataspace,
              static_cast<int>(resources->vkFormat),
              resources->ahbFormat,
+             static_cast<unsigned long long>(ahbUsage),
+             static_cast<int>(useDualDriverBridge),
+             static_cast<int>(bridgeLinear),
              static_cast<int>(resources->presentVkFormat),
              resources->presentAhbFormat,
              static_cast<int>(fsrMidFormat),
              resources->bytesPerPixel);
+
+        if (useDualDriverBridge) {
+            if (g_ahbProducer == nullptr) {
+                g_ahbProducer = std::make_unique<AhbProducer>();
+            }
+            std::string producerErr;
+            if (!g_ahbProducer->configureTargets(
+                    resources->input0.get(),
+                    resources->input1.get(),
+                    resources->realOutput.get(),
+                    ctxWidth,
+                    ctxHeight,
+                    resources->presentWidth,
+                    resources->presentHeight,
+                    resources->vkFormat,
+                    resources->hdrPassthrough,
+                    resources->hdrFullRange,
+                    resources->srcUvScaleX,
+                    resources->srcUvScaleY,
+                    &producerErr)) {
+                throw std::runtime_error(
+                    std::string("dual-driver AHB producer init failed: ") + producerErr);
+            }
+        }
 
         if (useZeroFg) {
             const auto zfgStart = std::chrono::steady_clock::now();
@@ -2422,6 +2603,16 @@ bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int heigh
 
         g_context = std::move(resources);
 
+        // Build FSR1 EASU+RCAS pipelines eagerly when fg != present so both dual-driver bridge
+        // and non-bridge paths (vk-swapchain rcasDirect AND ahb-cpu) have them ready immediately.
+        if (g_context->width != g_context->presentWidth ||
+            g_context->height != g_context->presentHeight) {
+            if (!ensureUpscalePipelineLocked()) {
+                LOGW("stage3.3u: eager ensureUpscalePipelineLocked failed during bootstrap (bridge=%d)",
+                     static_cast<int>(g_context->usingDualDriverBridge));
+            }
+        }
+
         // 之前这里调一次 LSFG presentContext 做 smoke，但会让 LSFG 内部 frameIdx 起点变成 1，
         // 与本侧 pingPongIndex 起点 0 错位（slot mismatch，3.3b 的插帧会读到错误 slot）。
         // 删掉 smoke：3.3b 的真实 dispatch+presentContext 已经覆盖了 LSFG 调用路径。
@@ -2446,14 +2637,44 @@ bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int heigh
         if (g_vk != nullptr && g_vk->device != VK_NULL_HANDLE) {
             vkDeviceWaitIdle(g_vk->device);
         }
+        if (g_ahbProducer != nullptr) {
+            g_ahbProducer->clearTargets();
+        }
+        const bool wasTurnip = (g_vk != nullptr && g_vk->driverSource == VulkanDriverSource::kTurnip);
         g_context.reset();
         g_vk.reset();
+        if (wasTurnip) {
+            g_ycbcrImportUnavailable.store(true, std::memory_order_release);
+        }
         g_contextBootState.store(ContextBootState::kFailed, std::memory_order_release);
         return false;
     }
 }
 
+void adjustActivePyrowaveDecoders(int delta) {
+    if (delta > 0) {
+        g_activePyrowaveDecoders.fetch_add(delta, std::memory_order_acq_rel);
+    } else if (delta < 0) {
+        const int32_t prev = g_activePyrowaveDecoders.fetch_add(delta, std::memory_order_acq_rel);
+        if (prev + delta < 0) {
+            g_activePyrowaveDecoders.store(0, std::memory_order_release);
+        }
+    }
+}
+
+bool hasActivePyrowaveDecoders() {
+    return g_activePyrowaveDecoders.load(std::memory_order_acquire) > 0;
+}
+
+bool isYcbcrImportUnavailable() {
+    return g_ycbcrImportUnavailable.load(std::memory_order_acquire);
+}
+
 bool prewarmContext(int width, int height) {
+    if (hasActivePyrowaveDecoders()) {
+        LOGI("stage3.2 prewarm skipped: active PyroWave session owns Vulkan loader");
+        return false;
+    }
     if (width <= 0 || height <= 0) {
         LOGW("stage3.2 prewarm skipped: invalid stream size %dx%d", width, height);
         return false;
@@ -2816,10 +3037,22 @@ bool ensureSwapchainLocked() {
     std::vector<VkSurfaceFormatKHR> formats(fmtCount);
     vkGetPhysicalDeviceSurfaceFormatsKHR(g_vk->physicalDevice, g_swapchain.surface, &fmtCount, formats.data());
 
+    auto formatListString = [&]() {
+        std::string s;
+        for (size_t i = 0; i < formats.size(); ++i) {
+            if (i > 0) s += ", ";
+            s += "fmt=" + std::to_string(static_cast<int>(formats[i].format)) +
+                 "/cs=" + std::to_string(static_cast<int>(formats[i].colorSpace));
+        }
+        return s;
+    };
+
     VkSurfaceFormatKHR selected{};
     bool foundFmt = false;
+    bool needsWindowDataspaceOverride = false;
     if (g_context->hdrPassthrough) {
-        if (!g_vk->colorSpaceExtensionEnabled) {
+        const bool allowHdrDsOverride = readHdrDataspaceOverrideEnabled();
+        if (!g_vk->colorSpaceExtensionEnabled && !allowHdrDsOverride) {
             LOGW("stage3.3c: HDR swapchain skipped (VK_EXT_swapchain_colorspace unavailable); falling back");
             destroySwapchainLocked(false);
             g_swapchain.failedForWindow = true; g_swapchain.failedWindow = g_outputWindow;
@@ -2828,11 +3061,45 @@ bool ensureSwapchainLocked() {
         const VkColorSpaceKHR targetSpace = g_context->hdrMode == kHdrModeHlg
             ? VK_COLOR_SPACE_HDR10_HLG_EXT
             : VK_COLOR_SPACE_HDR10_ST2084_EXT;
-        for (const auto& f : formats) {
-            if (f.format == VK_FORMAT_A2B10G10R10_UNORM_PACK32 && f.colorSpace == targetSpace) {
-                selected = f;
-                foundFmt = true;
-                break;
+        LOGI("stage3.3c: HDR swapchain formats (targetCs=%d csExt=%d dsOverride=%d count=%u): [%s]",
+             static_cast<int>(targetSpace),
+             static_cast<int>(g_vk->colorSpaceExtensionEnabled),
+             static_cast<int>(allowHdrDsOverride),
+             fmtCount,
+             formatListString().c_str());
+        if (g_vk->colorSpaceExtensionEnabled) {
+            for (const auto& f : formats) {
+                if (f.format == VK_FORMAT_A2B10G10R10_UNORM_PACK32 && f.colorSpace == targetSpace) {
+                    selected = f;
+                    foundFmt = true;
+                    break;
+                }
+            }
+            if (!foundFmt) {
+                for (const auto& f : formats) {
+                    if (f.format == VK_FORMAT_R16G16B16A16_SFLOAT && f.colorSpace == targetSpace) {
+                        selected = f;
+                        foundFmt = true;
+                        LOGI("stage3.3c: HDR swapchain selected FP16 fallback fmt=%d cs=%d",
+                             static_cast<int>(f.format), static_cast<int>(f.colorSpace));
+                        break;
+                    }
+                }
+            }
+        }
+        if (!foundFmt && allowHdrDsOverride) {
+            for (const auto& f : formats) {
+                if (f.format == VK_FORMAT_A2B10G10R10_UNORM_PACK32 &&
+                    f.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) {
+                    selected = f;
+                    foundFmt = true;
+                    needsWindowDataspaceOverride = true;
+                    LOGI("stage3.3c: HDR swapchain selected fmt=%d/cs=%d with ANativeWindow dataspace override (targetDs=0x%x)",
+                         static_cast<int>(f.format),
+                         static_cast<int>(f.colorSpace),
+                         static_cast<unsigned>(g_context->windowDataspace));
+                    break;
+                }
             }
         }
     } else {
@@ -2856,8 +3123,8 @@ bool ensureSwapchainLocked() {
         }
     }
     if (!foundFmt) {
-        LOGW("stage3.3c: no compatible swapchain surface format (hdr=%d, count=%u); falling back",
-             static_cast<int>(g_context->hdrPassthrough), fmtCount);
+        LOGW("stage3.3c: no compatible swapchain surface format (hdr=%d, count=%u): [%s]; falling back",
+             static_cast<int>(g_context->hdrPassthrough), fmtCount, formatListString().c_str());
         destroySwapchainLocked(false);
         g_swapchain.failedForWindow = true; g_swapchain.failedWindow = g_outputWindow;
         return false;
@@ -3013,6 +3280,19 @@ bool ensureSwapchainLocked() {
         return false;
     }
 
+    int32_t hdrDsRc = 0;
+    if (needsWindowDataspaceOverride) {
+        hdrDsRc = ANativeWindow_setBuffersDataSpace(g_outputWindow, g_context->windowDataspace);
+        if (hdrDsRc != 0) {
+            LOGW("stage3.3c: ANativeWindow_setBuffersDataSpace(0x%x) failed rc=%d; falling back",
+                 static_cast<unsigned>(g_context->windowDataspace), hdrDsRc);
+            destroySwapchainLocked(false);
+            g_swapchain.failedForWindow = true;
+            g_swapchain.failedWindow = g_outputWindow;
+            return false;
+        }
+    }
+
     uint32_t actualCount = 0;
     vkGetSwapchainImagesKHR(g_vk->device, g_swapchain.swapchain, &actualCount, nullptr);
     if (actualCount == 0) {
@@ -3082,7 +3362,8 @@ bool ensureSwapchainLocked() {
     LOGI("stage3.3c: swapchain ready epoch=%llu fmt=%d cs=%d extent=%ux%u win=%ux%u "
          "imgs=%u(min=%u,max=%u) mode=%s(pref=%s,avail=[%s]) preTransform=0x%x(cur=0x%x) "
          "alpha=0x%x storage=%d transferDst=%d displayTiming=%d rcasDirect=%d "
-         "hdrPass=%d hdrMode=%d fullRange=%d hdrMetaApplied=%d",
+         "hdrPass=%d hdrMode=%d fullRange=%d hdrMetaApplied=%d "
+         "hdrDsOverride=%d hdrDs=0x%x hdrDsRc=%d",
          static_cast<unsigned long long>(g_swapchain.epoch),
          static_cast<int>(selected.format),
          static_cast<int>(selected.colorSpace),
@@ -3102,7 +3383,10 @@ bool ensureSwapchainLocked() {
          static_cast<int>(g_context->hdrPassthrough),
          g_context->hdrMode,
          static_cast<int>(g_context->hdrFullRange),
-         static_cast<int>(g_swapchain.hdrMetaApplied));
+         static_cast<int>(g_swapchain.hdrMetaApplied),
+         static_cast<int>(needsWindowDataspaceOverride),
+         static_cast<unsigned>(needsWindowDataspaceOverride ? g_context->windowDataspace : 0),
+         hdrDsRc);
     return true;
 }
 
@@ -3180,10 +3464,15 @@ void reset() {
     if (hadLsfg) {
         LSFG_3_1::finalize();
     }
+    if (g_ahbProducer != nullptr) {
+        g_ahbProducer->shutdown();
+        g_ahbProducer.reset();
+    }
     g_context.reset();
     g_vk.reset();
     g_probeState.store(ProbeState::kUninitialized, std::memory_order_release);
     g_contextBootState.store(ContextBootState::kUninitialized, std::memory_order_release);
+    g_ycbcrImportUnavailable.store(false, std::memory_order_release);
     g_swapchainAcquireTimeouts.store(0, std::memory_order_relaxed);
     g_adaptive = AdaptiveFramegenState{};
     if (g_outputWindow != nullptr) {
@@ -3274,27 +3563,108 @@ void setSwapchainPresentModes(int32_t sdrMode, int32_t hdrMode) {
 
 std::string probeZeroFgSelfTest() {
     try {
-        if (volkInitialize() != VK_SUCCESS) {
-            return "volk-init-failed";
+        const VulkanDriverConfigSnapshot cfg = getVulkanDriverConfigSnapshot();
+        std::string out;
+        out += "driverMode=" + std::string(vulkanDriverModeName(cfg.mode)) +
+               " scope=" + std::string(vulkanDriverScopeName(cfg.scope));
+        if (isTurnipRestartRequired()) {
+            out += " restartRequired=1";
         }
-        auto vk = buildVulkanContext();
+        out += "\n";
+
+        if (hasActivePyrowaveDecoders()) {
+            out += "note=active PyroWave session detected; run self-test outside stream for isolated driver probe\n";
+        }
+
+        // Part 1: Core Vulkan 1.3 + ZeroFG (does NOT fail on missing MediaCodec AHB/YCbCr exts).
+        std::lock_guard<std::recursive_mutex> loaderLock(vulkanLoaderMutex());
+        auto vk = buildVulkanContext(VulkanDriverRole::kSelfTest, false);
         zerofg::Backend chosenBackend = zerofg::Backend::kAuto;
         zerofg::Status status = zerofg::Status::kSuccess;
         auto interp = createZeroFgInterpolator(
             *vk, 640, 360, VK_FORMAT_R8G8B8A8_UNORM, 2, &chosenBackend, &status);
-        const bool ok = interp != nullptr;
+        const bool zfgOk = interp != nullptr;
         vkDeviceWaitIdle(vk->device);
         interp.reset();
 
-        std::string out = "vk=" +
-            std::to_string(VK_VERSION_MAJOR(vk->effectiveApiVersion)) + "." +
-            std::to_string(VK_VERSION_MINOR(vk->effectiveApiVersion)) +
-            " sync2=" + std::to_string(vk->synchronization2Enabled ? 1 : 0) +
-            " extFmt=" + std::to_string(vk->shaderStorageImageExtendedFormatsEnabled ? 1 : 0) +
-            " fp16=" + std::to_string(vk->shaderFloat16Enabled ? 1 : 0) +
-            " sg=" + std::to_string(vk->subgroupProps.subgroupSize) +
-            " zerofg=" + (ok ? (chosenBackend == zerofg::Backend::kCompat ? "ok(kCompat)" : "ok(kAuto)")
-                             : std::string("fail(") + zeroFgStatusName(status) + ")");
+        const bool pyroReady =
+            vk->coreVulkan13Ok && vk->synchronization2Enabled &&
+            vk->shaderStorageImageExtendedFormatsEnabled &&
+            vk->subgroupSizeControlEnabled && zfgOk;
+
+        out += "[Core Vulkan 1.3 + ZeroFG]\n";
+        out += "source=" + std::string(vulkanDriverSourceName(vk->driverSource)) +
+               " (" + vk->driverSourceLabel + ")\n";
+        if (!vk->driverFallbackReason.empty()) {
+            out += "fallback=" + vk->driverFallbackReason + "\n";
+        }
+        out += "gpu=" + vk->gpuName + "\n";
+        if (!vk->driverName.empty() || !vk->driverInfo.empty()) {
+            out += "driver=" + vk->driverName +
+                   (vk->driverInfo.empty() ? "" : (" | " + vk->driverInfo)) + "\n";
+        }
+        out += "vk=" +
+               std::to_string(VK_VERSION_MAJOR(vk->effectiveApiVersion)) + "." +
+               std::to_string(VK_VERSION_MINOR(vk->effectiveApiVersion)) + "." +
+               std::to_string(VK_VERSION_PATCH(vk->effectiveApiVersion)) +
+               " sync2=" + std::to_string(vk->synchronization2Enabled ? 1 : 0) +
+               " extFmt=" + std::to_string(vk->shaderStorageImageExtendedFormatsEnabled ? 1 : 0) +
+               " fp16=" + std::to_string(vk->shaderFloat16Enabled ? 1 : 0) +
+               " sgCtrl=" + std::to_string(vk->subgroupSizeControlEnabled ? 1 : 0) +
+               " sg=" + std::to_string(vk->subgroupProps.subgroupSize) + "\n";
+        out += "zerofg=" + (zfgOk
+                                ? (chosenBackend == zerofg::Backend::kCompat ? "ok(kCompat)" : "ok(kAuto)")
+                                : std::string("fail(") + zeroFgStatusName(status) + ")") +
+               " pyroWaveZeroFgReady=" + (pyroReady ? "yes" : "no") + "\n";
+
+        // Part 2: MediaCodec AHB / YCbCr external import requirements.
+        const bool mediaCodecReady = vk->missingMediaCodecExts.empty();
+        out += "[MediaCodec AHB/YCbCr]\n";
+        out += "mediaCodecDriver=" +
+               std::string(cfg.mode == VulkanDriverMode::kTurnip &&
+                           cfg.scope == VulkanDriverScope::kPyroWaveOnly
+                               ? "System (scoped to PyroWave only)"
+                               : vulkanDriverSourceName(vk->driverSource)) + "\n";
+        out += "ahbExt=" + std::to_string(vk->hasAhbExt ? 1 : 0) +
+               " ycbcrExt=" + std::to_string(vk->hasYcbcrExt ? 1 : 0) +
+               " foreignExt=" + std::to_string(vk->hasForeignExt ? 1 : 0) +
+               " ready=" + (mediaCodecReady ? "yes" : "no") + "\n";
+        if (!vk->missingMediaCodecExts.empty()) {
+            out += "missing=";
+            for (size_t i = 0; i < vk->missingMediaCodecExts.size(); ++i) {
+                if (i > 0) out += ", ";
+                out += vk->missingMediaCodecExts[i];
+            }
+            out += "\n";
+        }
+
+        // Part 3: Dual-driver bridge probe (System Vulkan 1.1 YCbCr/AHB/Foreign -> Turnip RGBA8 AHB).
+        const bool bridgeLinear = readBridgeLinearEnabled();
+        std::string bridgeDetail;
+        bool bridgeReady = false;
+        try {
+            AhbPtr testAhb = allocateOwnedColorAhb(64, 64, AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM,
+                                                   true, bridgeLinear);
+            std::string producerDetail;
+            const bool producerOk = AhbProducer::probeStandardAhbImport(
+                testAhb.get(), 64, 64, VK_FORMAT_R8G8B8A8_UNORM, &producerDetail);
+            if (!producerOk) {
+                bridgeDetail = "producer-fail:" + producerDetail;
+            } else {
+                auto consumerImg = importOwnedColorAhb(
+                    vk->device, vk->memProps, testAhb.get(), 64, 64, VK_FORMAT_R8G8B8A8_UNORM);
+                if (consumerImg.view != VK_NULL_HANDLE) vkDestroyImageView(vk->device, consumerImg.view, nullptr);
+                if (consumerImg.image != VK_NULL_HANDLE) vkDestroyImage(vk->device, consumerImg.image, nullptr);
+                if (consumerImg.memory != VK_NULL_HANDLE) vkFreeMemory(vk->device, consumerImg.memory, nullptr);
+                bridgeReady = true;
+                bridgeDetail = producerDetail;
+            }
+        } catch (const std::exception& be) {
+            bridgeDetail = std::string("consumer-fail:") + be.what();
+        }
+        out += "bridgeReady=" + std::to_string(bridgeReady ? 1 : 0) +
+               " bridgeLinear=" + std::to_string(bridgeLinear ? 1 : 0) +
+               " bridgeDetail=" + bridgeDetail + "\n";
         return out;
     } catch (const std::exception& e) {
         return std::string("zerofg-probe-exception=") + e.what();
@@ -3440,7 +3810,20 @@ bool ensureYcbcrPipelineLocked(const VkAndroidHardwareBufferFormatPropertiesANDR
         return true;
     }
     if (fp.externalFormat == 0) {
-        LOGE("stage3.3a-iii.b.1: externalFormat=0 cannot build conversion");
+        LOGE("stage3.3a-iii.b.1: externalFormat=0 cannot build conversion "
+             "(source=%s vkFormat=%d formatFeatures=0x%x model=%u range=%u xOff=%u yOff=%u "
+             "comp=[%u,%u,%u,%u])",
+             vulkanDriverSourceName(g_vk->driverSource),
+             static_cast<int>(fp.format),
+             fp.formatFeatures,
+             static_cast<unsigned>(fp.suggestedYcbcrModel),
+             static_cast<unsigned>(fp.suggestedYcbcrRange),
+             static_cast<unsigned>(fp.suggestedXChromaOffset),
+             static_cast<unsigned>(fp.suggestedYChromaOffset),
+             static_cast<unsigned>(fp.samplerYcbcrConversionComponents.r),
+             static_cast<unsigned>(fp.samplerYcbcrConversionComponents.g),
+             static_cast<unsigned>(fp.samplerYcbcrConversionComponents.b),
+             static_cast<unsigned>(fp.samplerYcbcrConversionComponents.a));
         return false;
     }
 
@@ -3659,6 +4042,43 @@ bool ensureYcbcrPipelineLocked(const VkAndroidHardwareBufferFormatPropertiesANDR
     }
     vkUpdateDescriptorSets(device, 3, preWrites, 0, nullptr);
 
+    if (!ensureUpscalePipelineLocked()) {
+        return false;
+    }
+
+    g_context->boundExternalFormat = fp.externalFormat;
+    LOGI("stage3.3a-iii.b.1: ycbcr conversion + sampler + pipeline ready "
+         "externalFormat=0x%llx model=%u range=%u suggestedModel=%u suggestedRange=%u "
+         "hdrMode=%d fullRange=%d chromaFilter=%d",
+         static_cast<unsigned long long>(fp.externalFormat),
+         static_cast<unsigned>(ycbcrModel),
+         static_cast<unsigned>(ycbcrRange),
+         static_cast<unsigned>(fp.suggestedYcbcrModel),
+         static_cast<unsigned>(fp.suggestedYcbcrRange),
+         g_context->hdrMode,
+         static_cast<int>(g_context->hdrFullRange),
+         static_cast<int>(cvtCi.chromaFilter));
+    return true;
+}
+
+bool ensureUpscalePipelineLocked() {
+    if (g_context == nullptr || g_vk == nullptr || g_vk->device == VK_NULL_HANDLE) {
+        return false;
+    }
+    if (g_context->upscalePipeline != VK_NULL_HANDLE &&
+        g_context->upscaleRcasPipeline != VK_NULL_HANDLE &&
+        g_context->upscaleDsLayout != VK_NULL_HANDLE) {
+        return true;
+    }
+    if (g_context->upscaleShaderModule == VK_NULL_HANDLE ||
+        g_context->upscaleRcasShaderModule == VK_NULL_HANDLE) {
+        return false;
+    }
+    VkDevice device = g_vk->device;
+    const VkFormat midFmt = g_context->hdrPassthrough
+        ? VK_FORMAT_R16G16B16A16_SFLOAT
+        : VK_FORMAT_R8G8B8A8_UNORM;
+
     VkSamplerCreateInfo rgbaSamplerCi{
         .sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
         .pNext = nullptr,
@@ -3813,21 +4233,11 @@ bool ensureYcbcrPipelineLocked(const VkAndroidHardwareBufferFormatPropertiesANDR
     }
     vkUpdateDescriptorSets(device, 4, upscaleWrites, 0, nullptr);
 
-    g_context->boundExternalFormat = fp.externalFormat;
-    LOGI("stage3.3a-iii.b.1: ycbcr conversion + sampler + pipeline ready "
-         "externalFormat=0x%llx model=%u range=%u suggestedModel=%u suggestedRange=%u "
-         "hdrMode=%d fullRange=%d chromaFilter=%d",
-         static_cast<unsigned long long>(fp.externalFormat),
-         static_cast<unsigned>(ycbcrModel),
-         static_cast<unsigned>(ycbcrRange),
-         static_cast<unsigned>(fp.suggestedYcbcrModel),
-         static_cast<unsigned>(fp.suggestedYcbcrRange),
-         g_context->hdrMode,
-         static_cast<int>(g_context->hdrFullRange),
-         static_cast<int>(cvtCi.chromaFilter));
-    LOGI("stage3.3u: rgba upscale pipeline ready src=%ux%u mid=%ux%u dst=%ux%u filter=fsr1-easu+rcas sharp=%.2f",
+    LOGI("stage3.3u: fsr1 pipelines ready (bridge=%d midFmt=%d dstFmt=%d) src=%ux%u dst=%ux%u sharp=%.2f",
+         static_cast<int>(g_context->usingDualDriverBridge),
+         static_cast<int>(midFmt),
+         static_cast<int>(g_context->presentVkFormat),
          g_context->width, g_context->height,
-         g_context->presentWidth, g_context->presentHeight,
          g_context->presentWidth, g_context->presentHeight,
          static_cast<double>(FsrUpscaler::kDefaultRcasSharpnessStops));
     return true;
@@ -3852,8 +4262,12 @@ bool enqueueAhbToPresenterLocked(AHardwareBuffer* srcAhb,
         return false;
     }
 
-    const int32_t displayW = srcW;
-    const int32_t displayH = srcH;
+    const int32_t displayW = (g_context != nullptr && g_context->presentWidth > 0)
+        ? static_cast<int32_t>(g_context->presentWidth)
+        : srcW;
+    const int32_t displayH = (g_context != nullptr && g_context->presentHeight > 0)
+        ? static_cast<int32_t>(g_context->presentHeight)
+        : srcH;
     const uint32_t bytesPerPixel = g_context != nullptr ? g_context->bytesPerPixel : 4U;
     const int32_t windowFormat = g_context != nullptr ? g_context->windowFormat : WINDOW_FORMAT_RGBA_8888;
     const int32_t windowDataspace =
@@ -3870,15 +4284,15 @@ bool enqueueAhbToPresenterLocked(AHardwareBuffer* srcAhb,
                  rc, displayW, displayH, windowFormat);
             return false;
         }
-        ANativeWindow_setBuffersDataSpace(g_outputWindow, windowDataspace);
+        const int32_t dsRc = ANativeWindow_setBuffersDataSpace(g_outputWindow, windowDataspace);
         g_outputWindowConfiguredW = displayW;
         g_outputWindowConfiguredH = displayH;
         g_outputWindowConfiguredFormat = windowFormat;
         g_outputWindowConfiguredDataspace = windowDataspace;
         g_outputWindowBuffersRequested = false;
         applyOutputWindowHintsLocked(true);
-        LOGI("stage3.3c: configured async output window %dx%d fmt=%d dataspace=%d bpp=%u (src=%dx%d stride=%d px)",
-             displayW, displayH, windowFormat, windowDataspace, bytesPerPixel, srcW, srcH, srcStridePx);
+        LOGI("stage3.3c: configured async output window %dx%d fmt=%d dataspace=0x%x dsRc=%d bpp=%u (src=%dx%d stride=%d px)",
+             displayW, displayH, windowFormat, windowDataspace, dsRc, bytesPerPixel, srcW, srcH, srcStridePx);
     }
 
     void* srcPtr = nullptr;
@@ -4915,6 +5329,8 @@ bool submitGpuFrameToSwapchainLocked(SwapchainFrameKind kind,
             }
             slot.submitted = false;
             slot.queryPending = false;
+            slot.readInputMask = 0;
+            slot.readRealOutput = false;
         }
         {
             std::lock_guard<std::mutex> pLock(g_presentMutex);
@@ -4965,6 +5381,31 @@ bool submitGpuFrameToSwapchainLocked(SwapchainFrameKind kind,
         const uint32_t srcW = !needFsr ? g_context->width : g_context->presentWidth;
         const uint32_t srcH = !needFsr ? g_context->height : g_context->presentHeight;
         const VkFormat srcFmt = !needFsr ? g_context->vkFormat : g_context->presentVkFormat;
+        if (g_context->usingDualDriverBridge) {
+            bool& needsAcq = !needFsr
+                ? g_context->inputNeedsForeignAcquire[curSlot]
+                : g_context->realOutputNeedsForeignAcquire;
+            if (needsAcq) {
+                VkImageMemoryBarrier acq{
+                    .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                    .pNext = nullptr,
+                    .srcAccessMask = 0,
+                    .dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT,
+                    .oldLayout = VK_IMAGE_LAYOUT_GENERAL,
+                    .newLayout = VK_IMAGE_LAYOUT_GENERAL,
+                    .srcQueueFamilyIndex = VK_QUEUE_FAMILY_FOREIGN_EXT,
+                    .dstQueueFamilyIndex = g_vk->queueFamilyIndex,
+                    .image = realSrc,
+                    .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1},
+                };
+                vkCmdPipelineBarrier(
+                    cmd,
+                    VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                    VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+                    0, 0, nullptr, 0, nullptr, 1, &acq);
+                needsAcq = false;
+            }
+        }
         recordCopyOrBlitToSwapchain(
             cmd, realSrc, VK_IMAGE_LAYOUT_GENERAL, srcW, srcH, srcFmt,
             !needFsr && !g_context->usingZeroFg, g_vk->queueFamilyIndex, dstImage, dstW, dstH, dstFmt);
@@ -4997,24 +5438,53 @@ bool submitGpuFrameToSwapchainLocked(SwapchainFrameKind kind,
         curImg.creation_facts_known = true;
         curImg.sequence = g_context->inputSequence[curSlot];
 
-        // GPU-only visibility barrier from preceding yuv_to_rgba dispatch on the same queue.
-        VkImageMemoryBarrier inBarriers[2]{};
-        inBarriers[0].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-        inBarriers[0].srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
-        inBarriers[0].dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT;
-        inBarriers[0].oldLayout = VK_IMAGE_LAYOUT_GENERAL;
-        inBarriers[0].newLayout = VK_IMAGE_LAYOUT_GENERAL;
-        inBarriers[0].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        inBarriers[0].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        inBarriers[0].image = prevImg.image;
-        inBarriers[0].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-        inBarriers[1] = inBarriers[0];
-        inBarriers[1].image = curImg.image;
-        vkCmdPipelineBarrier(
-            cmd,
-            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
-            0, 0, nullptr, 0, nullptr, 2, inBarriers);
+        // GPU-only visibility barrier from preceding yuv_to_rgba dispatch on the same queue,
+        // or single-shot FOREIGN_EXT acquire when freshly written by the System Vulkan 1.1 Producer.
+        if (g_context->usingDualDriverBridge) {
+            const uint32_t slots[2]{ prevSlot, curSlot };
+            const VkImage imgs[2]{ prevImg.image, curImg.image };
+            for (int i = 0; i < 2; ++i) {
+                const uint32_t s = slots[i];
+                if (g_context->inputNeedsForeignAcquire[s]) {
+                    VkImageMemoryBarrier acq{
+                        .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                        .pNext = nullptr,
+                        .srcAccessMask = 0,
+                        .dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT,
+                        .oldLayout = VK_IMAGE_LAYOUT_GENERAL,
+                        .newLayout = VK_IMAGE_LAYOUT_GENERAL,
+                        .srcQueueFamilyIndex = VK_QUEUE_FAMILY_FOREIGN_EXT,
+                        .dstQueueFamilyIndex = g_vk->queueFamilyIndex,
+                        .image = imgs[i],
+                        .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1},
+                    };
+                    vkCmdPipelineBarrier(
+                        cmd,
+                        VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                        VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+                        0, 0, nullptr, 0, nullptr, 1, &acq);
+                    g_context->inputNeedsForeignAcquire[s] = false;
+                }
+            }
+        } else {
+            VkImageMemoryBarrier inBarriers[2]{};
+            inBarriers[0].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+            inBarriers[0].srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+            inBarriers[0].dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT;
+            inBarriers[0].oldLayout = VK_IMAGE_LAYOUT_GENERAL;
+            inBarriers[0].newLayout = VK_IMAGE_LAYOUT_GENERAL;
+            inBarriers[0].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+            inBarriers[0].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+            inBarriers[0].image = prevImg.image;
+            inBarriers[0].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+            inBarriers[1] = inBarriers[0];
+            inBarriers[1].image = curImg.image;
+            vkCmdPipelineBarrier(
+                cmd,
+                VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+                0, 0, nullptr, 0, nullptr, 2, inBarriers);
+        }
 
         const bool directZeroFgToSwapchain =
             !needFsr &&
@@ -5137,7 +5607,9 @@ bool submitGpuFrameToSwapchainLocked(SwapchainFrameKind kind,
                 effectiveTag = "interp";
             } else if (g_context->upscalePipeline != VK_NULL_HANDLE &&
                        g_context->upscaleRcasPipeline != VK_NULL_HANDLE) {
-                const bool rcasDirect = imgIdx < g_swapchain.rcasDsSets.size();
+                const bool rcasDirect =
+                    (dstFmt == g_context->presentVkFormat) &&
+                    (imgIdx < g_swapchain.rcasDsSets.size());
                 VkImage rcasDstImg = rcasDirect ? dstImage : g_context->interpOutputImage;
                 VkDescriptorSet rcasSet = rcasDirect
                     ? g_swapchain.rcasDsSets[imgIdx]
@@ -5336,6 +5808,16 @@ bool submitGpuFrameToSwapchainLocked(SwapchainFrameKind kind,
     slot.submitted = true;
     slot.queryPending = useQuery;
     slot.isInterp = (kind != SwapchainFrameKind::kReal);
+    if (kind == SwapchainFrameKind::kReal) {
+        slot.readInputMask = !needFsr ? static_cast<uint8_t>(1U << curSlot) : 0U;
+        slot.readRealOutput = needFsr;
+    } else if (kind == SwapchainFrameKind::kZeroFgInterp) {
+        slot.readInputMask = static_cast<uint8_t>((1U << prevSlot) | (1U << curSlot));
+        slot.readRealOutput = false;
+    } else {
+        slot.readInputMask = 0U;
+        slot.readRealOutput = false;
+    }
     g_context->submitSlotIndex = (slotIdx + 1U) % ContextResources::kZeroFgFrameContextCount;
 
     VkPresentToken token{};
@@ -5377,6 +5859,37 @@ bool submitGpuFrameToSwapchainLocked(SwapchainFrameKind kind,
     return true;
 }
 
+// Dual-driver bridge safety: wait for every still-in-flight Turnip submit slot that
+// reads input{targetSlot} (or realOutput when the Producer will overwrite it).
+void waitSubmitSlotsReadingBuffersLocked(uint32_t targetSlot, bool waitRealOutput) {
+    if (g_context == nullptr || g_vk == nullptr || g_vk->device == VK_NULL_HANDLE) {
+        return;
+    }
+    const uint8_t targetBit = static_cast<uint8_t>(1U << (targetSlot & 1U));
+    for (auto& s : g_context->submitSlots) {
+        if (!s.submitted || s.inFlightFence == VK_NULL_HANDLE) {
+            continue;
+        }
+        const bool readsTarget = (s.readInputMask & targetBit) != 0U;
+        const bool readsReal = waitRealOutput && s.readRealOutput;
+        if (!readsTarget && !readsReal) {
+            continue;
+        }
+        const VkResult wres = vkWaitForFences(
+            g_vk->device, 1, &s.inFlightFence, VK_TRUE, 1'000'000'000ULL);
+        if (wres != VK_SUCCESS) {
+            LOGW("stage3.3a-bridge: waitSubmitSlotsReadingBuffers fence res=%d (slot=%u real=%d)",
+                 static_cast<int>(wres), targetSlot, static_cast<int>(waitRealOutput));
+            std::lock_guard<std::mutex> qLock(g_vkQueueMutex);
+            vkQueueWaitIdle(g_vk->queue);
+        }
+        s.submitted = false;
+        s.queryPending = false;
+        s.readInputMask = 0U;
+        s.readRealOutput = false;
+    }
+}
+
 // Per-frame decoder AHB import target: convert YUV to the LSFG shared RGBA input,
 // then either bypass to the real frame or invoke LSFG for one interpolated output.
 bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
@@ -5386,9 +5899,11 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
     if (g_context == nullptr || g_vk == nullptr) {
         return false;
     }
-    if (g_context->pipeline == VK_NULL_HANDLE ||
-        g_context->dsSets[0] == VK_NULL_HANDLE ||
-        g_context->dsSets[2] == VK_NULL_HANDLE) {
+    const bool bridgeMode = g_context->usingDualDriverBridge;
+    if (!bridgeMode &&
+        (g_context->pipeline == VK_NULL_HANDLE ||
+         g_context->dsSets[0] == VK_NULL_HANDLE ||
+         g_context->dsSets[2] == VK_NULL_HANDLE)) {
         return false;
     }
     VkDevice device = g_vk->device;
@@ -5469,6 +5984,14 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
                           g_context->height != g_context->presentHeight);
     const bool skipRealOutputPass = swapchainActive && !needFsr;
 
+    if (bridgeMode) {
+        // Producer already converted decoderAhb into input{slot} (and realOutput if !skipRealOutputPass)
+        // and released them to VK_QUEUE_FAMILY_FOREIGN_EXT.
+        waitFenceMs = std::max<int64_t>(0, g_context->lastBridgeMs);
+        g_context->dispatchCount += 1;
+        g_context->inputInitialized[slot] = true;
+        g_context->inputSequence[slot] = g_context->dispatchCount;
+    } else {
     // 1. 用本帧 decoder view 覆写 binding 0（immutable sampler 由 layout 提供，sampler 字段忽略）。
     VkDescriptorImageInfo srcInfo{
         .sampler = VK_NULL_HANDLE,
@@ -5678,6 +6201,7 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
              presentGx, presentGy, g_context->presentWidth, g_context->presentHeight,
              static_cast<long long>(waitFenceMs));
     }
+    } // end non-bridge Turnip YUV->RGBA compute pass
 
     // 阶段 3.3b：input AHB 内容已就绪，请求 LSFG 用 input0/input1 生成中间帧到 output AHB。
     // LSFG 内部按调用次数 frameIdx % 2 选 input slot，与本侧 pingPongIndex 对齐。
@@ -5828,7 +6352,7 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
             if (logThisFrame) {
                 LOGI("zerofg: batch mult=%dx gen=%d/%d zeropacer=%d path=vk-swapchain(%s) fg=%ux%u fsr=%d "
                      "dtRealMs=%.2f slotMs=%.2f record=%lldms ringWait=%lldms acqWait=%lldms gpuMs=%.2f "
-                     "acq=%lldus sub=%lldus q=%d drop=%llu timeout=%llu",
+                     "acq=%lldus sub=%lldus q=%d drop=%llu timeout=%llu bridgeMs=%lld",
                      desiredGenCount + 1,
                      zeroFgGeneratedCount,
                      desiredGenCount,
@@ -5847,7 +6371,8 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
                      static_cast<long long>(totalSubmitUs),
                      g_statsQueueDepth.load(std::memory_order_acquire),
                      static_cast<unsigned long long>(g_statsPresenterDrops.load(std::memory_order_acquire)),
-                     static_cast<unsigned long long>(g_swapchainAcquireTimeouts.load(std::memory_order_relaxed)));
+                     static_cast<unsigned long long>(g_swapchainAcquireTimeouts.load(std::memory_order_relaxed)),
+                     static_cast<long long>(g_context->lastBridgeMs));
             }
         } else if (swapchainActive && !canRunZeroFg && ensureSubmitSlotsLocked()) {
             submitGpuFrameToSwapchainLocked(
@@ -6165,6 +6690,9 @@ bool probeImportDecoderAhb(AHardwareBuffer* decoderAhb,
     if (decoderAhb == nullptr) {
         return false;
     }
+    if (g_ycbcrImportUnavailable.load(std::memory_order_acquire)) {
+        return false;
+    }
     if (g_contextBootState.load(std::memory_order_acquire) != ContextBootState::kReady) {
         return false;
     }
@@ -6176,7 +6704,51 @@ bool probeImportDecoderAhb(AHardwareBuffer* decoderAhb,
 
     static uint64_t s_importCount = 0;
     ++s_importCount;
-    const bool logImport = (s_importCount == 1) || (s_importCount % 60 == 0);
+    const bool logImport = (s_importCount == 1) || (s_importCount % 60 == 0) ||
+                           (g_vk->driverSource == VulkanDriverSource::kTurnip && s_importCount <= 3);
+
+    if (g_context != nullptr && g_context->usingDualDriverBridge) {
+        if (g_ahbProducer == nullptr || !g_ahbProducer->isInitialized()) {
+            LOGE("stage3.3a-bridge: producer missing -> trip fallback-direct");
+            g_ycbcrImportUnavailable.store(true, std::memory_order_release);
+            return false;
+        }
+        const uint32_t slot = g_context->pingPongIndex & 1U;
+        const bool swapchainActive = ensureSwapchainLocked();
+        const bool needFsr = (g_context->width != g_context->presentWidth ||
+                              g_context->height != g_context->presentHeight);
+        const bool skipRealOutputPass = swapchainActive && !needFsr;
+
+        waitSubmitSlotsReadingBuffersLocked(slot, !skipRealOutputPass);
+
+        int64_t bridgeMs = -1;
+        std::string bridgeErr;
+        if (!g_ahbProducer->convertFrame(
+                decoderAhb, slot, skipRealOutputPass, logImport, &bridgeMs, &bridgeErr)) {
+            LOGE("stage3.3a-bridge: convertFrame failed (%s) -> trip fallback-direct",
+                 bridgeErr.c_str());
+            g_ycbcrImportUnavailable.store(true, std::memory_order_release);
+            return false;
+        }
+        g_context->lastBridgeMs = bridgeMs;
+        g_context->inputNeedsForeignAcquire[slot] = true;
+        if (!skipRealOutputPass) {
+            g_context->realOutputNeedsForeignAcquire = true;
+        }
+
+        DecoderAhbImport dummyImport{};
+        const bool dispatchOk = dispatchYuvToRgbaLocked(
+            dummyImport, timestampNs, observedInputFps, sourceIntervalNs);
+        const int64_t totalMs = elapsedMs(probeStart, std::chrono::steady_clock::now());
+        if (logImport || totalMs >= kSlowFrameMs) {
+            LOGI("stage3.3e: pipeline total source=bridge count=%llu total=%lldms dispatchOk=%d cache=0 bridgeMs=%lld",
+                 static_cast<unsigned long long>(s_importCount),
+                 static_cast<long long>(totalMs),
+                 static_cast<int>(dispatchOk),
+                 static_cast<long long>(bridgeMs));
+        }
+        return dispatchOk;
+    }
 
     DecoderAhbImport* cachedImport = findDecoderImportLocked(decoderAhb, s_importCount);
     if (cachedImport != nullptr && g_context != nullptr && g_context->pipeline != VK_NULL_HANDLE) {
@@ -6203,6 +6775,9 @@ bool probeImportDecoderAhb(AHardwareBuffer* decoderAhb,
         return dispatchOk;
     }
 
+    AHardwareBuffer_Desc desc{};
+    AHardwareBuffer_describe(decoderAhb, &desc);
+
     VkAndroidHardwareBufferFormatPropertiesANDROID formatProps{
         .sType = VK_STRUCTURE_TYPE_ANDROID_HARDWARE_BUFFER_FORMAT_PROPERTIES_ANDROID,
         .pNext = nullptr,
@@ -6212,18 +6787,45 @@ bool probeImportDecoderAhb(AHardwareBuffer* decoderAhb,
         .pNext = &formatProps,
     };
     VkResult res = vkGetAndroidHardwareBufferPropertiesANDROID(g_vk->device, decoderAhb, &ahbProps);
+    if (logImport || res != VK_SUCCESS || formatProps.externalFormat == 0) {
+        LOGI("stage3.3a-ii: AHB diag source=%s res=%d desc=%ux%u/layers=%u/fmt=0x%x/usage=0x%llx/stride=%u "
+             "ahbAllocSize=%llu memTypeBits=0x%x vkFmt=%d extFmt=0x%llx features=0x%x "
+             "sugModel=%u sugRange=%u xOff=%u yOff=%u comp=[%u,%u,%u,%u]",
+             vulkanDriverSourceName(g_vk->driverSource),
+             res,
+             desc.width, desc.height, desc.layers, desc.format,
+             static_cast<unsigned long long>(desc.usage),
+             desc.stride,
+             static_cast<unsigned long long>(ahbProps.allocationSize),
+             ahbProps.memoryTypeBits,
+             static_cast<int>(formatProps.format),
+             static_cast<unsigned long long>(formatProps.externalFormat),
+             formatProps.formatFeatures,
+             static_cast<unsigned>(formatProps.suggestedYcbcrModel),
+             static_cast<unsigned>(formatProps.suggestedYcbcrRange),
+             static_cast<unsigned>(formatProps.suggestedXChromaOffset),
+             static_cast<unsigned>(formatProps.suggestedYChromaOffset),
+             static_cast<unsigned>(formatProps.samplerYcbcrConversionComponents.r),
+             static_cast<unsigned>(formatProps.samplerYcbcrConversionComponents.g),
+             static_cast<unsigned>(formatProps.samplerYcbcrConversionComponents.b),
+             static_cast<unsigned>(formatProps.samplerYcbcrConversionComponents.a));
+    }
     if (res != VK_SUCCESS) {
-        LOGE("stage3.3a-ii: vkGetAndroidHardwareBufferPropertiesANDROID failed res=%d", res);
+        LOGE("stage3.3a-ii: vkGetAndroidHardwareBufferPropertiesANDROID failed res=%d source=%s -> trip fallback-direct",
+             res, vulkanDriverSourceName(g_vk->driverSource));
+        g_ycbcrImportUnavailable.store(true, std::memory_order_release);
         return false;
     }
 
     const bool pipelineReady = ensureYcbcrPipelineLocked(formatProps);
     if (!pipelineReady || g_context == nullptr || g_context->pipeline == VK_NULL_HANDLE) {
-        return true;
+        LOGE("stage3.3a-ii: YCbCr pipeline unavailable (source=%s extFmt=0x%llx features=0x%x) -> trip fallback-direct",
+             vulkanDriverSourceName(g_vk->driverSource),
+             static_cast<unsigned long long>(formatProps.externalFormat),
+             formatProps.formatFeatures);
+        g_ycbcrImportUnavailable.store(true, std::memory_order_release);
+        return false;
     }
-
-    AHardwareBuffer_Desc desc{};
-    AHardwareBuffer_describe(decoderAhb, &desc);
 
     const auto importStart = std::chrono::steady_clock::now();
     cachedImport = createDecoderImportLocked(
@@ -6235,6 +6837,10 @@ bool probeImportDecoderAhb(AHardwareBuffer* decoderAhb,
         logImport);
     const auto importEnd = std::chrono::steady_clock::now();
     if (cachedImport == nullptr) {
+        LOGE("stage3.3a-ii: createDecoderImportLocked failed (source=%s extFmt=0x%llx) -> trip fallback-direct",
+             vulkanDriverSourceName(g_vk->driverSource),
+             static_cast<unsigned long long>(formatProps.externalFormat));
+        g_ycbcrImportUnavailable.store(true, std::memory_order_release);
         return false;
     }
     if (logImport) {

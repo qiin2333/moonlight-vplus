@@ -1,8 +1,12 @@
 #include "pyrowave_vulkan_decoder.hpp"
+#include "framegen_vulkan_loader.hpp"
 #include "framegen_zerofg_common.hpp"
 
+#include <android/data_space.h>
 #include <android/log.h>
+#include <android/native_window.h>
 #include <dlfcn.h>
+#include <sys/system_properties.h>
 #include <volk.h>
 #include <vulkan/vulkan_core.h>
 
@@ -418,6 +422,12 @@ struct PyrowaveVulkanDecoder::impl {
     VkDeviceCreateInfo device_create_info{};
     std::vector<const char *> device_extensions;
     pyrowave_device_create_queue_info queue_info{};
+    VulkanLoaderResult loader_result{};
+    PFN_vkGetInstanceProcAddr vk_gipa{nullptr};
+    VolkDeviceTable device_table{};
+    VulkanDriverPropsInfo driver_props{};
+    std::string gpu_name;
+    bool active_registered{false};
     pyrowave_device pyrowave_device_handle{nullptr};
     pyrowave_decoder decoder{nullptr};
     moonlight::pyrowave::hdr_static_snapshot hdr_snapshot{};
@@ -498,8 +508,24 @@ struct PyrowaveVulkanDecoder::impl {
     }
 
     bool init_instance() {
-        const auto volk_result = volkInitialize();
-        if (volk_result != VK_SUCCESS) return log_vulkan_failure("volkInitialize", volk_result);
+        std::lock_guard<std::recursive_mutex> loader_lock(vulkanLoaderMutex());
+        loader_result = acquireVulkanLoader(VulkanDriverRole::kPyroWave);
+        vk_gipa = loader_result.gipa;
+        if (vk_gipa == nullptr || !activateGlobalVolk(loader_result)) {
+            LOGW("PyroWave Vulkan setup failed: Vulkan loader unavailable (%s)",
+                 loader_result.fallbackReason.c_str());
+            return false;
+        }
+        LOGI("PyroWave Vulkan loader ready source=%s label=\"%s\" fallback=\"%s\" restartRequired=%d epoch=%llu",
+             vulkanDriverSourceName(loader_result.source),
+             loader_result.sourceLabel.c_str(),
+             loader_result.fallbackReason.c_str(),
+             loader_result.restartRequired ? 1 : 0,
+             static_cast<unsigned long long>(loader_result.configEpoch));
+        if (!active_registered) {
+            adjustActivePyrowaveDecoders(1);
+            active_registered = true;
+        }
         app_info = {
             .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
             .pNext = nullptr,
@@ -600,6 +626,22 @@ struct PyrowaveVulkanDecoder::impl {
         vkGetPhysicalDeviceMemoryProperties(physical_device, &memory_properties);
         VkPhysicalDeviceProperties dev_props{};
         vkGetPhysicalDeviceProperties(physical_device, &dev_props);
+        gpu_name = dev_props.deviceName;
+        driver_props = queryVulkanDriverProps(
+            physical_device,
+            std::min<uint32_t>(dev_props.apiVersion, VK_API_VERSION_1_3),
+            vk_gipa,
+            instance);
+        LOGI("PyroWave Vulkan selected GPU=\"%s\" driverName=\"%s\" driverInfo=\"%s\" "
+             "apiVer=%u.%u.%u driverVer=0x%x source=%s",
+             gpu_name.c_str(),
+             driver_props.driverName.c_str(),
+             driver_props.driverInfo.c_str(),
+             VK_VERSION_MAJOR(dev_props.apiVersion),
+             VK_VERSION_MINOR(dev_props.apiVersion),
+             VK_VERSION_PATCH(dev_props.apiVersion),
+             dev_props.driverVersion,
+             vulkanDriverSourceName(loader_result.source));
         if (queue_timestamp_valid_bits > 0 && dev_props.limits.timestampPeriod > 0.0F) {
             timestamp_queries_supported = true;
             timestamp_period_ns = dev_props.limits.timestampPeriod;
@@ -724,6 +766,7 @@ struct PyrowaveVulkanDecoder::impl {
             return false;
         }
         if (create_device_result != VK_SUCCESS) return log_vulkan_failure("vkCreateDevice", create_device_result);
+        volkLoadDeviceTable(&device_table, device);
         volkLoadDevice(device);
         if (has_extension(physical_device, VK_EXT_HDR_METADATA_EXTENSION_NAME)) {
             set_hdr_metadata = reinterpret_cast<PFN_vkSetHdrMetadataEXT>(
@@ -742,7 +785,7 @@ struct PyrowaveVulkanDecoder::impl {
         queue_info = { queue, queue_family, 0 };
 
         pyrowave_device_create_info pyro_info{
-            .GetInstanceProcAddr = vkGetInstanceProcAddr,
+            .GetInstanceProcAddr = vk_gipa,
             .instance = instance,
             .physical_device = physical_device,
             .device = device,
@@ -948,10 +991,27 @@ struct PyrowaveVulkanDecoder::impl {
             ? VK_COLOR_SPACE_HDR10_HLG_EXT
             : VK_COLOR_SPACE_HDR10_ST2084_EXT;
         VkSurfaceFormatKHR selected{};
+        bool hdr_ds_override = false;
         if (hdr) {
             auto it = std::find_if(formats.begin(), formats.end(), [&](const auto &f) {
                 return f.format == preferred_hdr && f.colorSpace == hdr_space;
             });
+            if (it == formats.end()) {
+                char prop_val[PROP_VALUE_MAX]{};
+                const int prop_len = __system_property_get("debug.moonlight.fg_hdr_ds_override", prop_val);
+                const bool allow_override = prop_len <= 0 || !(prop_val[0] == '0' && prop_val[1] == '\0');
+                if (allow_override) {
+                    it = std::find_if(formats.begin(), formats.end(), [&](const auto &f) {
+                        return f.format == preferred_hdr &&
+                               f.colorSpace == VK_COLOR_SPACE_SRGB_NONLINEAR_KHR;
+                    });
+                    if (it != formats.end()) {
+                        hdr_ds_override = true;
+                        LOGI("PyroWave HDR swapchain fallback: selected fmt=%d/cs=%d with ANativeWindow dataspace override",
+                             static_cast<int>(it->format), static_cast<int>(it->colorSpace));
+                    }
+                }
+            }
             if (it == formats.end()) {
                 LOGW("PyroWave Vulkan setup failed: HDR Surface format/colorspace unavailable");
                 return false;
@@ -1075,6 +1135,21 @@ struct PyrowaveVulkanDecoder::impl {
         };
         const auto swapchain_result = vkCreateSwapchainKHR(device, &swap_info, nullptr, &swapchain);
         if (swapchain_result != VK_SUCCESS) return log_vulkan_failure("vkCreateSwapchainKHR", swapchain_result);
+        if (hdr_ds_override) {
+            const int32_t hdr_ds = hdr_mode == 2
+                ? static_cast<int32_t>(ADATASPACE_BT2020_HLG)
+                : static_cast<int32_t>(ADATASPACE_BT2020_PQ);
+            const int32_t ds_rc = ANativeWindow_setBuffersDataSpace(window, hdr_ds);
+            if (ds_rc != 0) {
+                LOGW("PyroWave HDR swapchain override failed: ANativeWindow_setBuffersDataSpace(0x%x) rc=%d",
+                     static_cast<unsigned>(hdr_ds), ds_rc);
+                vkDestroySwapchainKHR(device, swapchain, nullptr);
+                swapchain = VK_NULL_HANDLE;
+                return false;
+            }
+            LOGI("PyroWave HDR swapchain override active: dataspace=0x%x dsRc=0",
+                 static_cast<unsigned>(hdr_ds));
+        }
         swapchain_format = selected.format;
         swapchain_color_space = selected.colorSpace;
         swapchain_extent = extent;
@@ -1776,7 +1851,7 @@ struct PyrowaveVulkanDecoder::impl {
                 instance, physical_device, device, zerofg_caps,
                 swapchain_extent.width, swapchain_extent.height,
                 swapchain_format, kZeroFgFrameContextCount,
-                &zerofg_backend, &status);
+                &zerofg_backend, &status, vk_gipa);
             if (!zerofg_interpolator) {
                 zerofg_fallback_reason = zeroFgStatusName(status);
                 destroy_rgb_ring();
@@ -2836,6 +2911,18 @@ struct PyrowaveVulkanDecoder::impl {
             .waitSemaphoreCount = static_cast<std::uint32_t>(wait_semaphores.size()),
             .pWaitSemaphores = wait_semaphores.data(), .pWaitDstStageMask = wait_stages.data(),
             .commandBufferCount = 1, .pCommandBuffers = &command_buffer };
+        if (loader_result.source == VulkanDriverSource::kTurnip) {
+            // Turnip's KGSL backend crashes inside kgsl_syncobj_merge when merging
+            // decode_complete_semaphore with an acquire semaphore in a single vkQueueSubmit
+            // (null queue dereference at syncobj+0x1a0). Drain decode first so the submit
+            // waits on at most one semaphore.
+            if (!consume_pending_decode_signal()) {
+                return submit_failure("turnip-drain-decode-sem", 0, length);
+            }
+            submit.waitSemaphoreCount = 1;
+            submit.pWaitSemaphores = &acquire_semaphore;
+            submit.pWaitDstStageMask = &wait_stages[1];
+        }
         const auto queue_result = [&]() {
             std::lock_guard<std::mutex> q_lock(queue_mutex);
             return vkQueueSubmit(queue, 1, &submit, submit_fence);
@@ -2980,6 +3067,12 @@ struct PyrowaveVulkanDecoder::impl {
         hdr_metadata_extension_missing_logged = false;
         if (window != nullptr) ANativeWindow_release(window);
         window = nullptr;
+        vk_gipa = nullptr;
+        device_table = {};
+        if (active_registered) {
+            adjustActivePyrowaveDecoders(-1);
+            active_registered = false;
+        }
         api.unload();
     }
 };
@@ -2999,24 +3092,214 @@ bool PyrowaveVulkanDecoder::available(int width, int height, int hdrMode) {
     }
     pyrowave_device device = nullptr;
     pyrowave_decoder decoder = nullptr;
+    VkInstance probeInstance = VK_NULL_HANDLE;
+    VkDevice probeDevice = VK_NULL_HANDLE;
     bool available = false;
+    std::lock_guard<std::recursive_mutex> loaderLock(vulkanLoaderMutex());
     try {
-        const auto device_result = api.create_default_device(&device);
-        if (device_result == PYROWAVE_SUCCESS && device != nullptr) {
-            const pyrowave_decoder_create_info info {
-                .device = device,
-                .width = width,
-                .height = height,
-                .chroma = PYROWAVE_CHROMA_SUBSAMPLING_420,
-                .fragment_path = api.prefers_fragment_path(device),
+        const VulkanLoaderResult loader = acquireVulkanLoader(VulkanDriverRole::kPyroWave);
+        if (loader.gipa == nullptr || !activateGlobalVolk(loader)) {
+            LOGW("PyroWave Vulkan preflight failed: loader unavailable (%s)",
+                 loader.fallbackReason.c_str());
+            return false;
+        }
+        LOGI("PyroWave Vulkan preflight loader source=%s label=\"%s\" fallback=\"%s\" %dx%d hdr=%d",
+             vulkanDriverSourceName(loader.source),
+             loader.sourceLabel.c_str(),
+             loader.fallbackReason.c_str(),
+             width, height, hdrMode);
+
+        // Always create the probe device explicitly through the selected loader so
+        // Turnip bypasses older Vulkan 1.1 stock drivers (never call create_default_device()
+        // which hardcodes system libvulkan.so via Granite Context::init_loader(nullptr)).
+        VkApplicationInfo appInfo{
+            .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
+            .pNext = nullptr,
+            .pApplicationName = "moonlight-pyrowave-preflight",
+            .applicationVersion = 1,
+            .pEngineName = "moonlight",
+            .engineVersion = 1,
+            .apiVersion = VK_API_VERSION_1_3,
+        };
+        VkInstanceCreateInfo instCi{
+            .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
+            .pNext = nullptr,
+            .flags = 0,
+            .pApplicationInfo = &appInfo,
+            .enabledLayerCount = 0,
+            .ppEnabledLayerNames = nullptr,
+            .enabledExtensionCount = 0,
+            .ppEnabledExtensionNames = nullptr,
+        };
+        auto createInst = reinterpret_cast<PFN_vkCreateInstance>(
+            loader.gipa(nullptr, "vkCreateInstance"));
+        if (createInst == nullptr || createInst(&instCi, nullptr, &probeInstance) != VK_SUCCESS ||
+            probeInstance == VK_NULL_HANDLE) {
+            LOGW("PyroWave Vulkan preflight failed: vkCreateInstance (source=%s)",
+                 vulkanDriverSourceName(loader.source));
+            return false;
+        }
+        volkLoadInstanceOnly(probeInstance);
+
+        std::uint32_t gpuCount = 0;
+        if (vkEnumeratePhysicalDevices(probeInstance, &gpuCount, nullptr) != VK_SUCCESS || gpuCount == 0) {
+            LOGW("PyroWave Vulkan preflight failed: no physical devices (source=%s)",
+                 vulkanDriverSourceName(loader.source));
+            vkDestroyInstance(probeInstance, nullptr);
+            return false;
+        }
+        std::vector<VkPhysicalDevice> gpus(gpuCount);
+        vkEnumeratePhysicalDevices(probeInstance, &gpuCount, gpus.data());
+
+        VkPhysicalDevice chosenGpu = VK_NULL_HANDLE;
+        std::uint32_t chosenQf = 0;
+        VkPhysicalDeviceFeatures2 enabledFeatures{
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
+        };
+        VkPhysicalDeviceVulkan12Features enabled12{
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
+        };
+        VkPhysicalDeviceVulkan13Features enabled13{
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES,
+        };
+        for (auto candidate : gpus) {
+            VkPhysicalDeviceProperties props{};
+            vkGetPhysicalDeviceProperties(candidate, &props);
+            if (VK_VERSION_MAJOR(props.apiVersion) < 1 || VK_VERSION_MINOR(props.apiVersion) < 3) {
+                continue;
+            }
+            std::uint32_t extCount = 0;
+            vkEnumerateDeviceExtensionProperties(candidate, nullptr, &extCount, nullptr);
+            std::vector<VkExtensionProperties> exts(extCount);
+            if (extCount > 0) {
+                vkEnumerateDeviceExtensionProperties(candidate, nullptr, &extCount, exts.data());
+            }
+            auto hasExt = [&](const char* name) {
+                return std::any_of(exts.begin(), exts.end(), [name](const VkExtensionProperties& e) {
+                    return std::strcmp(e.extensionName, name) == 0;
+                });
             };
-            available = api.create_decoder(&info, &decoder) == PYROWAVE_SUCCESS && decoder != nullptr;
-            if (!available) {
-                LOGW("PyroWave Vulkan preflight failed: decoder creation for %dx%d hdr=%d", width, height, hdrMode);
+            if (!hasExt(VK_KHR_SWAPCHAIN_EXTENSION_NAME)) continue;
+            if (hdrMode == 1 && !hasExt(VK_EXT_HDR_METADATA_EXTENSION_NAME)) continue;
+
+            std::uint32_t qfCount = 0;
+            vkGetPhysicalDeviceQueueFamilyProperties(candidate, &qfCount, nullptr);
+            std::vector<VkQueueFamilyProperties> qfs(qfCount);
+            if (qfCount > 0) vkGetPhysicalDeviceQueueFamilyProperties(candidate, &qfCount, qfs.data());
+            std::uint32_t qf = UINT32_MAX;
+            for (std::uint32_t i = 0; i < qfCount; ++i) {
+                if ((qfs[i].queueFlags & (VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT)) ==
+                    (VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT)) {
+                    qf = i;
+                    break;
+                }
+            }
+            if (qf == UINT32_MAX) continue;
+
+            VkPhysicalDeviceVulkan13Features sup13{
+                .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES,
+            };
+            VkPhysicalDeviceVulkan12Features sup12{
+                .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
+                .pNext = &sup13,
+            };
+            VkPhysicalDeviceFeatures2 sup{
+                .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
+                .pNext = &sup12,
+            };
+            vkGetPhysicalDeviceFeatures2(candidate, &sup);
+            if (!sup13.subgroupSizeControl) continue;
+
+            enabledFeatures = {};
+            enabledFeatures.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+            enabledFeatures.features.shaderInt16 = sup.features.shaderInt16;
+            enabledFeatures.features.shaderStorageImageWriteWithoutFormat =
+                sup.features.shaderStorageImageWriteWithoutFormat;
+            enabledFeatures.features.shaderStorageImageExtendedFormats =
+                sup.features.shaderStorageImageExtendedFormats;
+            enabled12 = {};
+            enabled12.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
+            enabled12.storageBuffer8BitAccess = sup12.storageBuffer8BitAccess;
+            enabled12.shaderFloat16 = sup12.shaderFloat16;
+            enabled12.shaderInt8 = sup12.shaderInt8;
+            enabled12.timelineSemaphore = sup12.timelineSemaphore;
+            enabled13 = {};
+            enabled13.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
+            enabled13.subgroupSizeControl = VK_TRUE;
+            enabled13.computeFullSubgroups = sup13.computeFullSubgroups;
+            enabled13.synchronization2 = sup13.synchronization2;
+            enabled13.maintenance4 = sup13.maintenance4;
+            enabledFeatures.pNext = &enabled12;
+            enabled12.pNext = &enabled13;
+            chosenGpu = candidate;
+            chosenQf = qf;
+            break;
+        }
+        if (chosenGpu == VK_NULL_HANDLE) {
+            LOGW("PyroWave Vulkan preflight failed: no Vulkan 1.3 GPU with required features (source=%s)",
+                 vulkanDriverSourceName(loader.source));
+            vkDestroyInstance(probeInstance, nullptr);
+            return false;
+        }
+
+        const float qPrio = 1.0F;
+        VkDeviceQueueCreateInfo qCi{
+            .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
+            .queueFamilyIndex = chosenQf,
+            .queueCount = 1,
+            .pQueuePriorities = &qPrio,
+        };
+        VkDeviceCreateInfo devCi{
+            .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
+            .pNext = &enabledFeatures,
+            .queueCreateInfoCount = 1,
+            .pQueueCreateInfos = &qCi,
+        };
+        if (vkCreateDevice(chosenGpu, &devCi, nullptr, &probeDevice) != VK_SUCCESS ||
+            probeDevice == VK_NULL_HANDLE) {
+            LOGW("PyroWave Vulkan preflight failed: vkCreateDevice (source=%s)",
+                 vulkanDriverSourceName(loader.source));
+            vkDestroyInstance(probeInstance, nullptr);
+            return false;
+        }
+        volkLoadDevice(probeDevice);
+        VkQueue probeQueue = VK_NULL_HANDLE;
+        vkGetDeviceQueue(probeDevice, chosenQf, 0, &probeQueue);
+        pyrowave_device_create_queue_info qInfo{probeQueue, chosenQf, 0};
+        pyrowave_device_create_info devInfo{
+            .GetInstanceProcAddr = loader.gipa,
+            .instance = probeInstance,
+            .physical_device = chosenGpu,
+            .device = probeDevice,
+            .instance_create_info = &instCi,
+            .device_create_info = &devCi,
+            .queue_info = &qInfo,
+            .queue_info_count = 1,
+        };
+        const auto device_result = api.create_device(&devInfo, &device);
+        if (device_result == PYROWAVE_SUCCESS && device != nullptr) {
+            const auto queue_result = api.set_queue_type(device, VK_QUEUE_GRAPHICS_BIT);
+            if (queue_result == PYROWAVE_SUCCESS) {
+                const pyrowave_decoder_create_info info {
+                    .device = device,
+                    .width = width,
+                    .height = height,
+                    .chroma = PYROWAVE_CHROMA_SUBSAMPLING_420,
+                    .fragment_path = api.prefers_fragment_path(device),
+                };
+                available = api.create_decoder(&info, &decoder) == PYROWAVE_SUCCESS && decoder != nullptr;
+                if (!available) {
+                    LOGW("PyroWave Vulkan preflight failed: decoder creation for %dx%d hdr=%d (source=%s)",
+                         width, height, hdrMode, vulkanDriverSourceName(loader.source));
+                } else {
+                    LOGI("PyroWave Vulkan preflight PASSED %dx%d hdr=%d source=%s",
+                         width, height, hdrMode, vulkanDriverSourceName(loader.source));
+                }
             }
         } else {
-            LOGW("PyroWave Vulkan preflight failed: default device result=%d null=%d",
-                 static_cast<int>(device_result), device == nullptr ? 1 : 0);
+            LOGW("PyroWave Vulkan preflight failed: create_device result=%d null=%d source=%s",
+                 static_cast<int>(device_result), device == nullptr ? 1 : 0,
+                 vulkanDriverSourceName(loader.source));
         }
     } catch (...) {
         LOGW("PyroWave Vulkan preflight failed: native exception");
@@ -3035,6 +3318,12 @@ bool PyrowaveVulkanDecoder::available(int width, int height, int hdrMode) {
         } catch (...) {
             available = false;
         }
+    }
+    if (probeDevice != VK_NULL_HANDLE) {
+        vkDestroyDevice(probeDevice, nullptr);
+    }
+    if (probeInstance != VK_NULL_HANDLE) {
+        vkDestroyInstance(probeInstance, nullptr);
     }
     return available;
 }

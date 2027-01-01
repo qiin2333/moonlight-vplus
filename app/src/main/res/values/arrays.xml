@@ -628,6 +628,24 @@
         <item>fifo</item>
     </string-array>
 
+    <string-array name="framegen_vulkan_driver_mode_names">
+        <item>@string/framegen_vulkan_driver_mode_system</item>
+        <item>@string/framegen_vulkan_driver_mode_turnip</item>
+    </string-array>
+    <string-array name="framegen_vulkan_driver_mode_values" translatable="false">
+        <item>system</item>
+        <item>turnip</item>
+    </string-array>
+
+    <string-array name="framegen_vulkan_driver_scope_names">
+        <item>@string/framegen_vulkan_driver_scope_pyrowave_only</item>
+        <item>@string/framegen_vulkan_driver_scope_pyrowave_and_mediacodec</item>
+    </string-array>
+    <string-array name="framegen_vulkan_driver_scope_values" translatable="false">
+        <item>pyrowave_only</item>
+        <item>pyrowave_and_mediacodec</item>
+    </string-array>
+
     <string-array name="framegen_quality_preset_names">
         <item>@string/framegen_quality_performance</item>
         <item>@string/framegen_quality_balanced</item>

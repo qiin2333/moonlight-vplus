@@ -36,13 +36,18 @@ struct StatsSnapshot {
     int32_t lastBlitMs{0};
 };
 
+constexpr int64_t kFrameResultFallbackDirect = -100;
+
 bool ensureVulkanAhbReady(AHardwareBuffer* ahb, int width, int height, int format);
 bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int height, int format);
+bool isYcbcrImportUnavailable();
 bool probeImportDecoderAhb(AHardwareBuffer* decoderAhb,
                            int64_t timestampNs,
                            float observedInputFps,
                            int64_t sourceIntervalNs = 0);
 bool prewarmContext(int width, int height);
+void adjustActivePyrowaveDecoders(int delta);
+bool hasActivePyrowaveDecoders();
 StatsSnapshot getStatsSnapshot();
 std::string probeZeroFgSelfTest();
 

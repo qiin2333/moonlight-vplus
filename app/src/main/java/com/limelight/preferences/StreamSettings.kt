@@ -204,6 +204,7 @@ class StreamSettings : ThemedAppCompatActivity() {
         private const val REQUEST_CODE_CREATE_CONFIG_SYNC = 5
         private const val REQUEST_CODE_OPEN_CONFIG_SYNC = 6
         private const val REQUEST_CODE_OPEN_CONFIG_SYNC_DIRECTORY = 7
+        private const val REQUEST_CODE_PICK_TURNIP_DRIVER = 8
 
         /**
          * 获取分类对应的 Phosphor 矢量图标资源 ID（与鸿蒙项目一致）。
@@ -277,6 +278,8 @@ class StreamSettings : ThemedAppCompatActivity() {
         ConfigurationSyncScheduler.runNow(this)
 
         previousPrefs = PreferenceConfiguration.readPreferences(this)
+        // Sync Turnip/Vulkan driver configuration before any settings self-test runs.
+        FramegenVulkanDriverManager.syncToNative(this, PreferenceManager.getDefaultSharedPreferences(this))
 
         // 初始化外接显示器管理器
         if (previousPrefs.useExternalDisplay) {
@@ -3863,6 +3866,51 @@ class StreamSettings : ThemedAppCompatActivity() {
                 handleSyncImportResult(data)
                 return
             }
+            if (requestCode == REQUEST_CODE_PICK_TURNIP_DRIVER && resultCode == RESULT_OK) {
+                val zipUri = data?.data
+                if (zipUri != null) {
+                    val ctx = requireContext()
+                    Toast.makeText(ctx, R.string.toast_framegen_turnip_importing, Toast.LENGTH_SHORT).show()
+                    thread(name = "FramegenTurnipImport") {
+                        val prefs = PreferenceManager.getDefaultSharedPreferences(ctx)
+                        val resultText = try {
+                            try {
+                                val readFlags = data.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                ctx.contentResolver.takePersistableUriPermission(
+                                    zipUri,
+                                    if (readFlags != 0) readFlags else Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                )
+                            } catch (_: Throwable) {
+                            }
+                            val meta = FramegenVulkanDriverManager.importFromUri(ctx, prefs, zipUri)
+                            val display = if (meta.driverVersion.isNotBlank()) {
+                                "${meta.name} ${meta.driverVersion}"
+                            } else {
+                                meta.name
+                            }
+                            if (com.limelight.framegen.FramegenInterceptor.isTurnipRestartRequired()) {
+                                ctx.getString(R.string.toast_framegen_turnip_restart_required)
+                            } else {
+                                ctx.getString(R.string.toast_framegen_turnip_imported, display)
+                            }
+                        } catch (e: Exception) {
+                            Log.e("Framegen", "import Turnip driver failed", e)
+                            ctx.getString(
+                                R.string.toast_framegen_turnip_import_failed,
+                                e.message ?: e.javaClass.simpleName
+                            )
+                        }
+                        activity?.runOnUiThread {
+                            if (isAdded) {
+                                updateFramegenVulkanDriverSummaries()
+                            }
+                            Toast.makeText(ctx, resultText, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+                return
+            }
+
             if (requestCode == REQUEST_CODE_PICK_FRAMEGEN_DLL && resultCode == RESULT_OK) {
                 val dllUri = data?.data
                 if (dllUri != null) {
@@ -3876,10 +3924,14 @@ class StreamSettings : ThemedAppCompatActivity() {
                             // takePersistableUriPermission 只接受 READ/WRITE 两个权限位（0x1 / 0x2），
                             // 不能把 FLAG_GRANT_PERSISTABLE_URI_PERMISSION 本身传进去——否则抛 IllegalArgumentException。
                             try {
-                                val readWriteFlags = data.flags and
-                                    (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                                val grantFlags = if (readWriteFlags != 0) readWriteFlags
-                                                 else Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                val grantFlags = when {
+                                    (data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)) ==
+                                        (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) ->
+                                        Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                                    (data.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION) != 0 ->
+                                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                                    else -> Intent.FLAG_GRANT_READ_URI_PERMISSION
+                                }
                                 ctx.contentResolver.takePersistableUriPermission(dllUri, grantFlags)
                             } catch (e: Throwable) {
                                 // 某些文档提供器不支持持久授权 / Intent 里没带 read flag；
@@ -3935,6 +3987,7 @@ class StreamSettings : ThemedAppCompatActivity() {
             FramegenSettings.migrateLegacyCustomScale(prefs, getSelectedStreamWidth(prefs))
             setupDeveloperUnlockPreference()
             setupFramegenBackendPreference()
+            setupFramegenVulkanDriverPreferences()
             setupFramegenSelfTestPreference()
             setupFramegenLosslessDllPreference()
             setupFramegenEnabledPreference()
@@ -3960,19 +4013,166 @@ class StreamSettings : ThemedAppCompatActivity() {
             }
         }
 
+        private fun setupFramegenVulkanDriverPreferences() {
+            val ctx = requireContext()
+            val prefs = PreferenceManager.getDefaultSharedPreferences(ctx)
+            FramegenVulkanDriverManager.syncToNative(ctx, prefs)
+
+            findPreference<ListPreference>(FramegenSettings.PREF_VULKAN_DRIVER_MODE)
+                ?.setOnPreferenceChangeListener { _, newValue ->
+                    val nextMode = newValue?.toString() ?: FramegenSettings.VULKAN_DRIVER_MODE_SYSTEM
+                    prefs.edit {
+                        putString(FramegenSettings.PREF_VULKAN_DRIVER_MODE, nextMode)
+                    }
+                    FramegenVulkanDriverManager.syncToNative(ctx, prefs)
+                    updateFramegenVulkanDriverSummaries(overrideMode = nextMode)
+                    if (com.limelight.framegen.FramegenInterceptor.isTurnipRestartRequired()) {
+                        Toast.makeText(ctx, R.string.toast_framegen_turnip_restart_required, Toast.LENGTH_LONG).show()
+                    }
+                    true
+                }
+
+            findPreference<ListPreference>(FramegenSettings.PREF_VULKAN_DRIVER_SCOPE)
+                ?.setOnPreferenceChangeListener { _, newValue ->
+                    val nextScope = newValue?.toString() ?: FramegenSettings.VULKAN_DRIVER_SCOPE_PYROWAVE_ONLY
+                    prefs.edit {
+                        putString(FramegenSettings.PREF_VULKAN_DRIVER_SCOPE, nextScope)
+                    }
+                    FramegenVulkanDriverManager.syncToNative(ctx, prefs)
+                    updateFramegenVulkanDriverSummaries()
+                    true
+                }
+
+            findPreference<Preference>(FramegenSettings.PREF_VULKAN_DRIVER_IMPORT)
+                ?.setOnPreferenceClickListener {
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "application/zip"
+                        putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/octet-stream", "*/*"))
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        addFlags(Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                    }
+                    startActivityForResult(intent, REQUEST_CODE_PICK_TURNIP_DRIVER)
+                    true
+                }
+
+            findPreference<Preference>(FramegenSettings.PREF_VULKAN_DRIVER_CLEAR)
+                ?.setOnPreferenceClickListener {
+                    FramegenVulkanDriverManager.clearDriver(ctx, prefs)
+                    findPreference<ListPreference>(FramegenSettings.PREF_VULKAN_DRIVER_MODE)?.value =
+                        FramegenSettings.VULKAN_DRIVER_MODE_SYSTEM
+                    updateFramegenVulkanDriverSummaries(overrideMode = FramegenSettings.VULKAN_DRIVER_MODE_SYSTEM)
+                    Toast.makeText(ctx, R.string.toast_framegen_turnip_cleared, Toast.LENGTH_SHORT).show()
+                    true
+                }
+
+            updateFramegenVulkanDriverSummaries()
+        }
+
+        private fun updateFramegenVulkanDriverSummaries(overrideMode: String? = null) {
+            val ctx = context ?: return
+            val prefs = PreferenceManager.getDefaultSharedPreferences(ctx)
+            val mode = overrideMode ?: FramegenSettings.vulkanDriverMode(prefs)
+            val meta = FramegenVulkanDriverManager.readMetadata(prefs)
+            val restartRequired = com.limelight.framegen.FramegenInterceptor.isTurnipRestartRequired()
+
+            val modeDescription = when {
+                mode != FramegenSettings.VULKAN_DRIVER_MODE_TURNIP ->
+                    ctx.getString(R.string.summary_framegen_vulkan_driver_mode_system)
+                restartRequired ->
+                    ctx.getString(R.string.summary_framegen_vulkan_driver_mode_turnip_restart)
+                meta == null ->
+                    ctx.getString(R.string.summary_framegen_vulkan_driver_mode_turnip_missing)
+                else -> {
+                    val display = if (meta.driverVersion.isNotBlank()) {
+                        "${meta.name} ${meta.driverVersion}"
+                    } else {
+                        meta.name
+                    }
+                    ctx.getString(R.string.summary_framegen_vulkan_driver_mode_turnip_active, display)
+                }
+            }
+
+            val modePref = findPreference<ListPreference>(FramegenSettings.PREF_VULKAN_DRIVER_MODE)
+            if (modePref != null) {
+                if (modePref.summaryProvider == null) {
+                    // Before applyListPreferenceCurrentValueSummary() runs during onCreatePreferences().
+                    modePref.summary = modeDescription
+                } else {
+                    val valueText = ContextCompat.getColor(modePref.context, R.color.ui_shell_text_primary)
+                    val disabledAccent = ContextCompat.getColor(modePref.context, R.color.ui_shell_text_disabled_primary)
+                    applyHighlightedSummary(
+                        modePref,
+                        valueText,
+                        disabledAccent,
+                        { preference ->
+                            val idx = preference.findIndexOfValue(mode)
+                            if (idx >= 0) preference.entries?.getOrNull(idx)?.toString() ?: "—"
+                            else preference.entry?.toString()?.takeUnless { it.isBlank() } ?: "—"
+                        }
+                    ) { modeDescription }
+                }
+            }
+
+            val importPref = findPreference<Preference>(FramegenSettings.PREF_VULKAN_DRIVER_IMPORT)
+            if (importPref != null && importPref.summaryProvider == null) {
+                importPref.summary = if (meta != null) {
+                    val display = if (meta.driverVersion.isNotBlank()) {
+                        "${meta.name} ${meta.driverVersion}"
+                    } else {
+                        meta.name
+                    }
+                    ctx.getString(R.string.summary_framegen_import_turnip_driver_loaded, display, meta.libraryName)
+                } else {
+                    ctx.getString(R.string.summary_framegen_import_turnip_driver_empty)
+                }
+            }
+
+            findPreference<Preference>(FramegenSettings.PREF_VULKAN_DRIVER_CLEAR)?.isEnabled = (meta != null)
+        }
+
         private fun setupFramegenSelfTestPreference() {
             findPreference<Preference>("pref_framegen_selftest")?.setOnPreferenceClickListener {
                 val ctx = requireContext()
-                val result = if (com.limelight.framegen.FramegenInterceptor.isAvailable()) {
-                    com.limelight.framegen.FramegenInterceptor().selfTest()
-                } else {
-                    ctx.getString(R.string.toast_framegen_unavailable)
+                val appCtx = ctx.applicationContext
+                val prefs = PreferenceManager.getDefaultSharedPreferences(appCtx)
+                FramegenVulkanDriverManager.syncToNative(appCtx, prefs)
+
+                Toast.makeText(ctx, R.string.dialog_framegen_selftest_running, Toast.LENGTH_SHORT).show()
+                thread(name = "FramegenSelfTest") {
+                    val result = if (com.limelight.framegen.FramegenInterceptor.isAvailable()) {
+                        com.limelight.framegen.FramegenInterceptor().selfTest()
+                    } else {
+                        appCtx.getString(R.string.toast_framegen_unavailable)
+                    }
+                    activity?.runOnUiThread {
+                        if (!isAdded) return@runOnUiThread
+                        val scrollView = android.widget.ScrollView(ctx).apply {
+                            val pad = (16 * resources.displayMetrics.density).toInt()
+                            setPadding(pad, pad / 2, pad, pad / 2)
+                        }
+                        val textView = android.widget.TextView(ctx).apply {
+                            text = result
+                            typeface = android.graphics.Typeface.MONOSPACE
+                            setTextIsSelectable(true)
+                        }
+                        scrollView.addView(textView)
+
+                        appDialogBuilder(ctx)
+                            .setTitle(R.string.dialog_framegen_selftest_title)
+                            .setView(scrollView)
+                            .setPositiveButton(android.R.string.ok, null)
+                            .setNeutralButton(R.string.dialog_framegen_selftest_copy) { _, _ ->
+                                val clipboard = ctx.getSystemService(Context.CLIPBOARD_SERVICE)
+                                    as? android.content.ClipboardManager
+                                clipboard?.setPrimaryClip(
+                                    android.content.ClipData.newPlainText("Framegen Self-Test", result)
+                                )
+                                Toast.makeText(ctx, R.string.toast_framegen_selftest_copied, Toast.LENGTH_SHORT).show()
+                            }
+                            .show()
+                    }
                 }
-                Toast.makeText(
-                    ctx,
-                    ctx.getString(R.string.toast_framegen_selftest_result, result),
-                    Toast.LENGTH_LONG
-                ).show()
                 true
             }
         }

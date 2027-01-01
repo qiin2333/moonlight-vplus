@@ -25,6 +25,7 @@ internal class PyrowaveDecoderSession(
     private val gpuNative: PyrowaveNativeApi? = null,
     private val maxRecoveryAttempts: Int = DEFAULT_MAX_RECOVERY_ATTEMPTS,
     private val onFatalFailure: (String) -> Unit = {},
+    private val isSurfaceValid: (Surface) -> Boolean = { it.isValid },
 ) {
     companion object {
         const val DEFAULT_MAX_RECOVERY_ATTEMPTS = 3
@@ -187,11 +188,47 @@ internal class PyrowaveDecoderSession(
                   dynamicHdrFormat: Int = 0, targetPeakNits: Float = 1000f): Boolean {
         synchronized(lock) {
             if (handle != 0L) return true
-            val generation = surfaceState.generation
-            if (!create(width, height, hdrMode, fullRange,
-                        dynamicHdrFormat = dynamicHdrFormat, targetPeakNits = targetPeakNits)) return false
-            destroyLocked()
-            return generation == surfaceState.generation
+            for (attempt in 0..1) {
+                val before = surfaceState
+                if (!create(width, height, hdrMode, fullRange,
+                            dynamicHdrFormat = dynamicHdrFormat, targetPeakNits = targetPeakNits)) {
+                    LimeLog.warning("PyroWave preflight create failed (attempt=${attempt + 1}, ${width}x${height}, hdr=$hdrMode)")
+                    return false
+                }
+                destroyLocked()
+                val after = surfaceState
+                if (after.generation == before.generation) {
+                    return true
+                }
+                val afterSurface = after.surface
+                if (afterSurface === before.surface && (afterSurface == null || isSurfaceValid(afterSurface))) {
+                    LimeLog.info(
+                        "PyroWave preflight kept valid same Surface across generation " +
+                            "${before.generation}->${after.generation}"
+                    )
+                    return true
+                }
+                if (afterSurface == null || !isSurfaceValid(afterSurface)) {
+                    LimeLog.warning(
+                        "PyroWave preflight aborted: Surface became invalid during probe " +
+                            "(gen ${before.generation}->${after.generation}, null=${afterSurface == null})"
+                    )
+                    return false
+                }
+                if (attempt == 0) {
+                    LimeLog.info(
+                        "PyroWave preflight detected replaced valid Surface " +
+                            "(gen ${before.generation}->${after.generation}); retrying once"
+                    )
+                    continue
+                }
+                LimeLog.warning(
+                    "PyroWave preflight aborted: Surface changed again after retry " +
+                        "(gen ${before.generation}->${after.generation})"
+                )
+                return false
+            }
+            return false
         }
     }
 

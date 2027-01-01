@@ -50,7 +50,11 @@ class FramegenCapture private constructor(
         private const val MAX_IMAGES = 3
 
         @JvmStatic
-        fun create(width: Int, height: Int): FramegenCapture? {
+        fun create(
+            width: Int,
+            height: Int,
+            onFallbackToDirect: ((String) -> Unit)? = null
+        ): FramegenCapture? {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
                 Log.w(TAG, "FramegenCapture requires API 29+, current=${Build.VERSION.SDK_INT}")
                 return null
@@ -76,6 +80,7 @@ class FramegenCapture private constructor(
             val workerHandler = Handler(workerThread.looper)
             val released = AtomicBoolean(false)
             val processing = AtomicBoolean(false)
+            val fallbackTriggered = AtomicBoolean(false)
             val pendingLock = Object()
             var pendingFrame: CapturedFrame? = null
             var queuedWhileBusy = 0L
@@ -151,7 +156,13 @@ class FramegenCapture private constructor(
                                                 "observedFps=${"%.1f".format(current.observedInputFps)}"
                                         )
                                     }
-                                    if (cnt == 1L) {
+                                    if (cnt == FramegenInterceptor.FRAME_RESULT_FALLBACK_DIRECT) {
+                                        if (fallbackTriggered.compareAndSet(false, true)) {
+                                            Log.w(TAG, "Native pipeline requested direct output fallback (YCbCr/AHB unavailable)")
+                                            closePendingFrame()
+                                            onFallbackToDirect?.invoke("ycbcr-import-unavailable")
+                                        }
+                                    } else if (cnt == 1L) {
                                         Log.i(TAG, "First frame AHB received (${current.width}x${current.height})")
                                     }
                                 } finally {

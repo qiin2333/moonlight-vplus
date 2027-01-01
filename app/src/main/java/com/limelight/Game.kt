@@ -70,6 +70,7 @@ import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.perfhud.PerfHudDensity
 import com.limelight.preferences.DisplayChoiceLists
 import com.limelight.preferences.FramegenSettings
+import com.limelight.preferences.FramegenVulkanDriverManager
 import com.limelight.preferences.GlPreferences
 import com.limelight.preferences.BitrateProfile
 import com.limelight.preferences.BitrateProfileResolver
@@ -613,6 +614,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             PreferenceConfiguration.isExternalDisplayEnabled(this)
         )
         prefConfig = PreferenceConfiguration.readPreferences(this, initialTargetDisplay)
+        // Sync Turnip/Vulkan driver configuration before any PyroWave/Framegen probe runs.
+        FramegenVulkanDriverManager.syncToNative(this, defaultPreferences())
         val committedDisplaySettings = if (displaySettingsCommitted) DisplayReconnectSettings.capture(prefConfig) else null
         orientationManager = OrientationManager(
             this,
@@ -3794,7 +3797,27 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
         decoderRenderer?.setFramegenCaptureSwitchReady(false)
 
-        val capture = FramegenCapture.create(prefConfig.width, prefConfig.height)
+        val capture = FramegenCapture.create(
+            prefConfig.width,
+            prefConfig.height,
+            onFallbackToDirect = { reason ->
+                runOnUiThread {
+                    if (isFinishing || destroying) return@runOnUiThread
+                    if (framegenCapture == null) return@runOnUiThread
+                    LimeLog.warning("Framegen auto-fallback to direct output requested: $reason")
+                    val fallbackOk = setFramegenLiveMode(enabled = false, multiplierMode = null)
+                    if (!fallbackOk) {
+                        // Force-teardown capture if codec switch-back reported failure during boot fault.
+                        completeLiveDisableTeardown(defaultPreferences(), lateCompletion = false)
+                    }
+                    Toast.makeText(
+                        this,
+                        R.string.toast_framegen_turnip_mediacodec_fallback,
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        )
         if (capture == null) {
             configureFramegenOutputSurface(null)
             LimeLog.warning("Framegen capture unavailable; using direct decoder output")
@@ -3822,6 +3845,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     }
 
     private fun applyFramegenConfig(config: FramegenRuntimeConfig) {
+        FramegenVulkanDriverManager.syncToNative(this, defaultPreferences())
         FramegenInterceptor.configureBackend(config.backendCode)
         FramegenInterceptor.configureMultiplierMode(config.multiplierModeCode)
         FramegenInterceptor.configureZeroPacer(config.zeroPacerEnabled)
@@ -4283,7 +4307,27 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             return false
         }
 
-        val capture = FramegenCapture.create(prefConfig.width, prefConfig.height)
+        val capture = FramegenCapture.create(
+            prefConfig.width,
+            prefConfig.height,
+            onFallbackToDirect = { reason ->
+                runOnUiThread {
+                    if (isFinishing || destroying) return@runOnUiThread
+                    if (framegenCapture == null) return@runOnUiThread
+                    LimeLog.warning("Framegen auto-fallback to direct output requested: $reason")
+                    val fallbackOk = setFramegenLiveMode(enabled = false, multiplierMode = null)
+                    if (!fallbackOk) {
+                        // Force-teardown capture if codec switch-back reported failure during boot fault.
+                        completeLiveDisableTeardown(defaultPreferences(), lateCompletion = false)
+                    }
+                    Toast.makeText(
+                        this,
+                        R.string.toast_framegen_turnip_mediacodec_fallback,
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        )
         if (capture == null) {
             prefs.edit().putBoolean(FramegenSettings.PREF_ENABLED, false).apply()
             runOnUiThread {
@@ -4412,7 +4456,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         framegenCapture?.release()
         framegenCapture = null
         pyrowaveFramegenActive = false
-        decoderRenderer?.setPyrowaveFramegenEnabled(false)
+        // Only clear Kotlin state during teardown; calling setPyrowaveFramegenEnabled(false)
+        // against a dying PyroWave handle triggers a pointless zerofg-disable swapchain rebuild
+        // that races with Surface destruction (VK_ERROR_SURFACE_LOST_KHR).
         framegenAdaptiveController.reset()
         decoderRenderer?.setFramegenCaptureSwitchReady(false)
         decoderRenderer?.framegenSurface = null

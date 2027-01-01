@@ -17,6 +17,24 @@ object FramegenSettings {
     const val PREF_SLOW_THRESHOLD_MS = "seekbar_framegen_slow_threshold_ms"
     const val PREF_PRESENT_REAL_FIRST = "checkbox_framegen_present_real_first"
     const val PREF_LOSSLESS_DLL_STAGED_PATH = "pref_framegen_lossless_dll_staged_path"
+    const val PREF_VULKAN_DRIVER_MODE = "list_framegen_vulkan_driver_mode"
+    const val PREF_VULKAN_DRIVER_SCOPE = "list_framegen_vulkan_driver_scope"
+    const val PREF_VULKAN_DRIVER_IMPORT = "pref_framegen_import_turnip_driver"
+    const val PREF_VULKAN_DRIVER_CLEAR = "pref_framegen_clear_turnip_driver"
+    const val PREF_VULKAN_DRIVER_DIR = "pref_framegen_vulkan_driver_dir"
+    const val PREF_VULKAN_DRIVER_LIB_NAME = "pref_framegen_vulkan_driver_lib_name"
+    const val PREF_VULKAN_DRIVER_LABEL = "pref_framegen_vulkan_driver_label"
+    const val PREF_VULKAN_DRIVER_VERSION = "pref_framegen_vulkan_driver_version"
+
+    const val VULKAN_DRIVER_MODE_SYSTEM = "system"
+    const val VULKAN_DRIVER_MODE_TURNIP = "turnip"
+    const val VULKAN_DRIVER_CODE_SYSTEM = 0
+    const val VULKAN_DRIVER_CODE_TURNIP = 1
+
+    const val VULKAN_DRIVER_SCOPE_PYROWAVE_ONLY = "pyrowave_only"
+    const val VULKAN_DRIVER_SCOPE_PYROWAVE_AND_MEDIACODEC = "pyrowave_and_mediacodec"
+    const val VULKAN_SCOPE_CODE_PYROWAVE_ONLY = 0
+    const val VULKAN_SCOPE_CODE_PYROWAVE_AND_MEDIACODEC = 1
 
     const val BACKEND_ZEROFG = "zerofg"
     const val BACKEND_LSFG = "lsfg"
@@ -130,6 +148,39 @@ object FramegenSettings {
 
     fun hdrPresentModeCode(prefs: SharedPreferences): Int =
         swapchainPresentModeCode(hdrPresentMode(prefs))
+
+    fun vulkanDriverMode(prefs: SharedPreferences): String =
+        when (prefs.getString(PREF_VULKAN_DRIVER_MODE, VULKAN_DRIVER_MODE_SYSTEM)) {
+            VULKAN_DRIVER_MODE_TURNIP -> VULKAN_DRIVER_MODE_TURNIP
+            else -> VULKAN_DRIVER_MODE_SYSTEM
+        }
+
+    fun vulkanDriverModeCode(prefs: SharedPreferences): Int =
+        if (vulkanDriverMode(prefs) == VULKAN_DRIVER_MODE_TURNIP) {
+            VULKAN_DRIVER_CODE_TURNIP
+        } else {
+            VULKAN_DRIVER_CODE_SYSTEM
+        }
+
+    fun vulkanDriverScope(prefs: SharedPreferences): String =
+        when (prefs.getString(PREF_VULKAN_DRIVER_SCOPE, VULKAN_DRIVER_SCOPE_PYROWAVE_ONLY)) {
+            VULKAN_DRIVER_SCOPE_PYROWAVE_AND_MEDIACODEC -> VULKAN_DRIVER_SCOPE_PYROWAVE_AND_MEDIACODEC
+            else -> VULKAN_DRIVER_SCOPE_PYROWAVE_ONLY
+        }
+
+    fun vulkanDriverScopeCode(prefs: SharedPreferences): Int =
+        if (vulkanDriverScope(prefs) == VULKAN_DRIVER_SCOPE_PYROWAVE_AND_MEDIACODEC) {
+            VULKAN_SCOPE_CODE_PYROWAVE_AND_MEDIACODEC
+        } else {
+            VULKAN_SCOPE_CODE_PYROWAVE_ONLY
+        }
+
+    fun hasImportedTurnipDriver(prefs: SharedPreferences): Boolean {
+        val dir = prefs.getString(PREF_VULKAN_DRIVER_DIR, null)?.takeUnless { it.isBlank() } ?: return false
+        val name = prefs.getString(PREF_VULKAN_DRIVER_LIB_NAME, null)?.takeUnless { it.isBlank() } ?: return false
+        val file = File(dir, name)
+        return file.isFile && file.length() > 0L
+    }
 
     fun isUserEnabled(prefs: SharedPreferences): Boolean =
         prefs.getBoolean(PREF_ENABLED, false)
