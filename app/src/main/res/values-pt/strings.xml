@@ -157,7 +157,7 @@
     <string name="category_input_settings">Configurações de Controles</string>
     <string name="title_checkbox_touchscreen_trackpad">Usar o ecrã como um trackpad</string>
     <string name="summary_checkbox_touchscreen_trackpad">Se ativado, o ecrã sensível ao toque funciona como um trackpad. Se desativado, o ecrã controla diretamente o cursor do rato.</string>
-    <string name="summary_checkbox_multi_controller">O computador anfitrião reconhece cada comando ligado em separado. Se desativar esta opção, trata todos os comandos como um só.</string>
+    <string name="summary_checkbox_multi_controller">O computador anfitrião reconhece individualmente cada comando ligado. Se desativar esta opção, trata todos os comandos como um só.</string>
     <string name="title_only_l3r3">Mostrar somente L3 e R3</string>
     <string name="title_reset_osc">Limpar o layout salvo dos controles de ecrã</string>
     <string name="summary_reset_osc">Redefine todos os controles no ecrã para tamanho e posição padrão dele</string>

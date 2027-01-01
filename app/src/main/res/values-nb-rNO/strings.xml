@@ -168,7 +168,7 @@
 \nVi er ikke ansvarlige for noen problemer som oppstår ved å lage en egendefinert oppløsning på din PC.
 \n
 \nDet kan hende din enhet eller verts-PC ikke støtter strømming i egentlig oppløsning. Hvis det ikke fungerer på din enhet er det dessverre ingenting du kan gjøre.</string>
-    <string name="summary_checkbox_multi_controller">Verts-PC-en registrerer hver tilkoblet kontroller separat. Slå av for å slå sammen alle kontrollerne til én.</string>
+    <string name="summary_checkbox_multi_controller">Verts-PC-en registrerer hver tilkoblet kontroller separat. Når valget er slått av, behandles alle kontrollerne som én.</string>
     <string name="resolution_prefix_native">Innebygd</string>
     <string name="title_native_res_dialog">Advarsel om innebygd oppløsning</string>
     <string name="title_checkbox_flip_face_buttons">Veksle diamantknapper</string>

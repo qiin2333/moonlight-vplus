@@ -120,7 +120,7 @@
     <string name="title_checkbox_touchscreen_trackpad">Utiliser l\'écran tactile comme trackpad</string>
     <string name="summary_checkbox_touchscreen_trackpad">Si activé, l\'écran tactile agit comme un trackpad. Si désactivé, l\'écran tactile contrôle directement le curseur de la souris.</string>
     <string name="title_checkbox_multi_controller">Attribuer chaque manette à un joueur différent</string>
-    <string name="summary_checkbox_multi_controller">Le PC hôte reconnaît chaque manette connectée séparément. Si vous désactivez cette option, il les reconnaît comme une seule manette.</string>
+    <string name="summary_checkbox_multi_controller">Le PC hôte reconnaît séparément chaque manette connectée. Si vous désactivez cette option, il les traite comme une seule manette.</string>
     <string name="title_seekbar_deadzone">Régler la zone morte du stick analogique</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">Pilote USB pour manette Xbox 360/One</string>
