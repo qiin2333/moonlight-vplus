@@ -6,6 +6,7 @@
 #include <vulkan/vulkan_core.h>
 
 #include <lsfg_3_1.hpp>
+#include <zerofg/zerofg.h>
 
 #include "extract/extract.hpp"
 #include "extract/trans.hpp"
@@ -25,6 +26,8 @@
 #include <deque>
 #include <dlfcn.h>
 #include <cstring>
+#include <ctime>
+#include <cmath>
 #include <memory>
 #include <mutex>
 #include <stdexcept>
@@ -110,6 +113,21 @@ struct VulkanContext {
     uint32_t queueFamilyIndex{UINT32_MAX};
     VkCommandPool cmdPool{VK_NULL_HANDLE};
     VkPhysicalDeviceMemoryProperties memProps{};
+
+    // Negotiated Vulkan 1.3 + ZeroFG capability facts (reflecting what is actually enabled).
+    uint32_t effectiveApiVersion{VK_API_VERSION_1_1};
+    bool synchronization2Enabled{false};
+    bool shaderStorageImageExtendedFormatsEnabled{false};
+    bool shaderFloat16Supported{false};
+    bool shaderFloat16Enabled{false};
+    VkPhysicalDeviceSubgroupProperties subgroupProps{};
+    VkPhysicalDeviceSubgroupSizeControlProperties subgroupSizeControlProps{};
+    bool subgroupSizeControlSupported{false};
+    bool subgroupSizeControlEnabled{false};
+    bool computeFullSubgroupsSupported{false};
+    bool computeFullSubgroupsEnabled{false};
+    bool maintenance4Supported{false};
+    bool maintenance4Enabled{false};
 
     ~VulkanContext() {
         if (device != VK_NULL_HANDLE) {
@@ -207,6 +225,15 @@ struct ContextResources {
     uint64_t dispatchCount{0};
     uint64_t lsfgPresentCount{0};
     bool inputInitialized[2]{false, false};
+    uint64_t inputSequence[2]{0, 0};
+    bool usingZeroFg{false};
+    std::unique_ptr<zerofg::Interpolator> zerofgInterpolator;
+    zerofg::Backend zerofgBackend{zerofg::Backend::kAuto};
+    VkCommandBuffer zerofgCmd{VK_NULL_HANDLE};
+    VkFence zerofgFence{VK_NULL_HANDLE};
+    bool zerofgOutputInitialized{false};
+    uint32_t zerofgFrameContextIndex{0};
+    static constexpr uint32_t kZeroFgFrameContextCount = 5;
     VkCommandBuffer dispatchCmd{VK_NULL_HANDLE};
     VkFence dispatchFence{VK_NULL_HANDLE};
     std::vector<DecoderAhbImport> decoderImports;
@@ -233,6 +260,13 @@ struct ContextResources {
         if (upscaleFence != VK_NULL_HANDLE) {
             vkDestroyFence(ownerDevice, upscaleFence, nullptr);
         }
+        if (zerofgFence != VK_NULL_HANDLE) {
+            vkDestroyFence(ownerDevice, zerofgFence, nullptr);
+        }
+        if (zerofgCmd != VK_NULL_HANDLE && ownerCmdPool != VK_NULL_HANDLE) {
+            vkFreeCommandBuffers(ownerDevice, ownerCmdPool, 1, &zerofgCmd);
+        }
+        zerofgInterpolator.reset();
         if (dispatchCmd != VK_NULL_HANDLE && ownerCmdPool != VK_NULL_HANDLE) {
             vkFreeCommandBuffers(ownerDevice, ownerCmdPool, 1, &dispatchCmd);
         }
@@ -350,6 +384,7 @@ struct ContextResources {
 
 std::atomic<ProbeState> g_probeState{ProbeState::kUninitialized};
 std::atomic<ContextBootState> g_contextBootState{ContextBootState::kUninitialized};
+std::atomic<int32_t> g_backend{static_cast<int32_t>(Backend::kZeroFg)};
 std::atomic<bool> g_hdrEnabled{false};
 std::atomic<int32_t> g_hdrMode{kHdrModeSdr};
 std::atomic<bool> g_hdrFullRange{false};
@@ -378,6 +413,7 @@ struct PresentFrame {
     uint32_t bytesPerPixel{4};
     uint64_t sourceFrame{0};
     uint32_t sourceOrder{0};
+    std::chrono::nanoseconds pacedInterval{0};
     std::string tag;
 };
 
@@ -406,6 +442,8 @@ LastPresentedFrame g_lastPresentedFrame;
 
 struct AdaptiveFramegenState {
     int64_t lastTimestampNs{0};
+    std::chrono::steady_clock::time_point lastArrivalSteady{};
+    double realIntervalEmaNs{0.0};
     double inputFpsEma{0.0};
     bool highInputBypass{false};
     uint32_t highInputFrames{0};
@@ -422,6 +460,9 @@ struct YuvToRgbaPushConstants {
 };
 
 std::atomic<int32_t> g_outputFrameRate{0};
+std::atomic<int32_t> g_multiplierMode{static_cast<int32_t>(MultiplierMode::k2x)};
+std::atomic<bool> g_zeroPacerEnabled{true};
+std::atomic<int32_t> g_activeMultiplier{2};
 std::atomic<int32_t> g_internalFramegenWidth{864};
 std::atomic<int32_t> g_presentMode{0};
 std::atomic<int32_t> g_slowLsfgThresholdMs{18};
@@ -464,8 +505,22 @@ int64_t elapsedMs(std::chrono::steady_clock::time_point start,
     return std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();
 }
 
+int64_t monotonicNowNs() {
+    struct timespec ts{};
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return static_cast<int64_t>(ts.tv_sec) * 1'000'000'000LL + static_cast<int64_t>(ts.tv_nsec);
+}
+
 std::chrono::nanoseconds presenterIntervalForTarget(int32_t targetFps) {
-    if (targetFps < 90) {
+    if (!g_zeroPacerEnabled.load(std::memory_order_acquire)) {
+        return std::chrono::nanoseconds::zero();
+    }
+    const bool useZeroFg =
+        g_backend.load(std::memory_order_acquire) == static_cast<int32_t>(Backend::kZeroFg);
+    if (!useZeroFg && targetFps < 90) {
+        return std::chrono::nanoseconds::zero();
+    }
+    if (targetFps <= 0) {
         return std::chrono::nanoseconds::zero();
     }
     const int32_t clampedFps = std::clamp(targetFps, 1, 240);
@@ -476,14 +531,14 @@ bool isUnsetTimePoint(std::chrono::steady_clock::time_point value) {
     return value.time_since_epoch().count() == 0;
 }
 
-void pacePresenterFrame(std::chrono::steady_clock::time_point& nextPresentAt,
-                        std::chrono::nanoseconds interval) {
+int64_t pacePresenterFrame(std::chrono::steady_clock::time_point& nextPresentAt,
+                           std::chrono::nanoseconds interval) {
     if (interval <= std::chrono::nanoseconds::zero()) {
         nextPresentAt = {};
-        return;
+        return 0;
     }
 
-    const auto maxLag = interval * 3;
+    const auto maxLag = interval * 2;
     const auto now = std::chrono::steady_clock::now();
     if (isUnsetTimePoint(nextPresentAt) || now - nextPresentAt > maxLag) {
         nextPresentAt = now;
@@ -493,11 +548,64 @@ void pacePresenterFrame(std::chrono::steady_clock::time_point& nextPresentAt,
     }
 
     const auto afterSleep = std::chrono::steady_clock::now();
+    const int64_t monoNow = monotonicNowNs();
+    const int64_t remainingNs = std::max<int64_t>(
+        0,
+        std::chrono::duration_cast<std::chrono::nanoseconds>(nextPresentAt - afterSleep).count());
+    const int64_t targetTimestampNs = monoNow + remainingNs;
     if (afterSleep - nextPresentAt > maxLag) {
         nextPresentAt = afterSleep + interval;
     } else {
         nextPresentAt += interval;
     }
+    return targetTimestampNs;
+}
+
+int32_t resolveZeroFgGenCountLocked(int32_t targetFps, double inputFpsEma) {
+    const int32_t mode = g_multiplierMode.load(std::memory_order_acquire);
+    switch (mode) {
+        case static_cast<int32_t>(MultiplierMode::k3x):
+            return 2;
+        case static_cast<int32_t>(MultiplierMode::k4x):
+            return 3;
+        case static_cast<int32_t>(MultiplierMode::kAdaptive): {
+            if (targetFps <= 0 || inputFpsEma <= 1.0) {
+                return 1;
+            }
+            const double ratio = static_cast<double>(targetFps) / inputFpsEma;
+            if (ratio < 1.25) {
+                return 0;
+            }
+            return std::clamp(static_cast<int32_t>(std::lround(ratio)) - 1, 1, 3);
+        }
+        case static_cast<int32_t>(MultiplierMode::k2x):
+        default:
+            return 1;
+    }
+}
+
+std::chrono::nanoseconds computeZeroPacerSlotInterval(int32_t totalFramesInBatch,
+                                                      int32_t targetFps) {
+    if (!g_zeroPacerEnabled.load(std::memory_order_acquire)) {
+        return std::chrono::nanoseconds::zero();
+    }
+    const int32_t safeN = std::max(1, totalFramesInBatch);
+    double dtRealNs = g_adaptive.realIntervalEmaNs;
+    if (dtRealNs <= 0.0) {
+        if (g_adaptive.inputFpsEma > 1.0) {
+            dtRealNs = 1'000'000'000.0 / g_adaptive.inputFpsEma;
+        } else if (targetFps > 0) {
+            const int32_t mult = std::max(1, g_activeMultiplier.load(std::memory_order_acquire));
+            dtRealNs = (1'000'000'000.0 * static_cast<double>(mult)) /
+                       static_cast<double>(std::clamp(targetFps, 1, 240));
+        } else {
+            return std::chrono::nanoseconds::zero();
+        }
+    }
+    const int64_t rawSlotNs = static_cast<int64_t>(dtRealNs / static_cast<double>(safeN));
+    const int64_t minSlotNs = 1'000'000'000LL / 240; // ~4.17ms floor
+    const int64_t maxSlotNs = 50'000'000LL;          // 50ms ceiling
+    return std::chrono::nanoseconds(std::clamp(rawSlotNs, minSlotNs, maxSlotNs));
 }
 
 void recordPresentedFrame(const PresentFrame& frame, int64_t totalMs) {
@@ -658,6 +766,11 @@ void rememberFrameForFallbackLocked(PresentFrame& frame,
 }
 
 bool makeFallbackFrameLocked(PresentFrame& out) {
+    // ZeroFG uses real multi-frame interpolation (2x/3x/4x/adaptive). Never inject
+    // duplicated real-fallback frames that would inflate HUD FG FPS.
+    if (g_backend.load(std::memory_order_acquire) == static_cast<int32_t>(Backend::kZeroFg)) {
+        return false;
+    }
     constexpr uint32_t kMaxFallbackRepeats = 2;
     const int32_t targetFps = g_outputFrameRate.load(std::memory_order_acquire);
     if (targetFps < 90 ||
@@ -788,7 +901,7 @@ void copyRgbaToWindowBuffer(const PresentFrame& frame, ANativeWindow_Buffer& dst
     }
 }
 
-void presentFrameToWindow(PresentFrame frame) {
+void presentFrameToWindow(PresentFrame frame, int64_t desiredTimestampNs) {
     if (frame.window == nullptr || frame.rgba.empty() || frame.width <= 0 || frame.height <= 0) {
         releasePresentFrame(frame);
         return;
@@ -829,12 +942,13 @@ void presentFrameToWindow(PresentFrame frame) {
     const uint64_t presentCount = g_presentCount.fetch_add(1, std::memory_order_relaxed) + 1;
     const bool logSample = (presentCount == 1 || (presentCount % 120) == 0);
     if (logSample || totalMs >= kSlowPresentMs) {
-        LOGI("stage3.3c: presenter timing tag=%s count=%llu src=%llu/%u total=%lldms "
+        LOGI("stage3.3c: presenter timing tag=%s count=%llu src=%llu/%u tsNs=%lld total=%lldms "
              "winLock=%lldms copy=%lldms post=%lldms src=%dx%d display=%dx%d dst=%dx%d/stride=%d",
              frame.tag.c_str(),
              static_cast<unsigned long long>(presentCount),
              static_cast<unsigned long long>(frame.sourceFrame),
              frame.sourceOrder,
+             static_cast<long long>(desiredTimestampNs),
              static_cast<long long>(totalMs),
              static_cast<long long>(elapsedMs(windowLockStart, windowLockEnd)),
              static_cast<long long>(elapsedMs(copyStart, copyEnd)),
@@ -849,13 +963,18 @@ void presenterLoop() {
     std::chrono::steady_clock::time_point nextPresentAt{};
     for (;;) {
         PresentFrame frame;
+        size_t remainingQueue = 0;
         {
             std::unique_lock<std::mutex> lock(g_presentMutex);
             while (g_presentQueue.empty() && !g_presentStop && frame.window == nullptr) {
                 const int32_t targetFps = g_outputFrameRate.load(std::memory_order_acquire);
                 const auto interval = presenterIntervalForTarget(targetFps);
-                if (interval <= std::chrono::nanoseconds::zero()) {
-                    nextPresentAt = {};
+                const bool useZeroFg =
+                    g_backend.load(std::memory_order_acquire) == static_cast<int32_t>(Backend::kZeroFg);
+                if (useZeroFg || interval <= std::chrono::nanoseconds::zero()) {
+                    if (interval <= std::chrono::nanoseconds::zero()) {
+                        nextPresentAt = {};
+                    }
                     g_presentCv.wait(lock, [] {
                         return g_presentStop || !g_presentQueue.empty();
                     });
@@ -898,13 +1017,29 @@ void presenterLoop() {
             if (frame.window == nullptr) {
                 frame = std::move(g_presentQueue.front());
                 g_presentQueue.pop_front();
-                g_statsQueueDepth.store(static_cast<int32_t>(g_presentQueue.size()),
+                remainingQueue = g_presentQueue.size();
+                g_statsQueueDepth.store(static_cast<int32_t>(remainingQueue),
                                         std::memory_order_release);
             }
         }
         const int32_t targetFps = g_outputFrameRate.load(std::memory_order_acquire);
-        pacePresenterFrame(nextPresentAt, presenterIntervalForTarget(targetFps));
-        presentFrameToWindow(std::move(frame));
+        const bool pacerOn = g_zeroPacerEnabled.load(std::memory_order_acquire);
+        std::chrono::nanoseconds interval = std::chrono::nanoseconds::zero();
+        if (pacerOn) {
+            interval = frame.pacedInterval > std::chrono::nanoseconds::zero()
+                ? frame.pacedInterval
+                : presenterIntervalForTarget(targetFps);
+            const size_t activeMult = static_cast<size_t>(
+                std::max(1, g_activeMultiplier.load(std::memory_order_acquire)));
+            if (interval > std::chrono::nanoseconds::zero() && remainingQueue > activeMult + 1U) {
+                // Mild catch-up pull-in so latency never piles up when frames burst.
+                interval = std::chrono::nanoseconds((interval.count() * 85) / 100);
+            }
+        }
+        const int64_t desiredTsNs = pacerOn
+            ? pacePresenterFrame(nextPresentAt, interval)
+            : (nextPresentAt = {}, 0);
+        presentFrameToWindow(std::move(frame), desiredTsNs);
     }
 }
 
@@ -1022,7 +1157,8 @@ ImportedImage importOwnedColorAhb(VkDevice device,
                                   const VkPhysicalDeviceMemoryProperties& memProps,
                                   AHardwareBuffer* ahb,
                                   uint32_t width, uint32_t height,
-                                  VkFormat vkFormat) {
+                                  VkFormat vkFormat,
+                                  bool allowTransferDst = false) {
     VkAndroidHardwareBufferFormatPropertiesANDROID fmtProps{
         .sType = VK_STRUCTURE_TYPE_ANDROID_HARDWARE_BUFFER_FORMAT_PROPERTIES_ANDROID,
         .pNext = nullptr,
@@ -1053,7 +1189,8 @@ ImportedImage importOwnedColorAhb(VkDevice device,
         .tiling = VK_IMAGE_TILING_OPTIMAL,
         .usage = VK_IMAGE_USAGE_STORAGE_BIT |
                  VK_IMAGE_USAGE_SAMPLED_BIT |
-                 VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
+                 VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
+                 (allowTransferDst ? VK_IMAGE_USAGE_TRANSFER_DST_BIT : 0U),
         .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
         .queueFamilyIndexCount = 0,
         .pQueueFamilyIndices = nullptr,
@@ -1309,7 +1446,20 @@ bool probeVulkanAhbSupport() {
 // will own per-frame AHB-import work for stage 3.3. This is created lazily
 // inside bootstrapContext() so we never pay for it if framegen is off.
 std::unique_ptr<VulkanContext> buildVulkanContext() {
+    if (volkInitialize() != VK_SUCCESS) {
+        throw std::runtime_error("volkInitialize failed");
+    }
     auto ctx = std::make_unique<VulkanContext>();
+
+    uint32_t instanceVersion = VK_API_VERSION_1_1;
+    if (vkEnumerateInstanceVersion != nullptr) {
+        uint32_t queried = VK_API_VERSION_1_0;
+        if (vkEnumerateInstanceVersion(&queried) == VK_SUCCESS && queried >= VK_API_VERSION_1_1) {
+            instanceVersion = queried;
+        }
+    }
+    const uint32_t requestedApiVersion =
+        instanceVersion >= VK_API_VERSION_1_3 ? VK_API_VERSION_1_3 : VK_API_VERSION_1_1;
 
     const VkApplicationInfo appInfo{
         .sType = VK_STRUCTURE_TYPE_APPLICATION_INFO,
@@ -1318,7 +1468,7 @@ std::unique_ptr<VulkanContext> buildVulkanContext() {
         .applicationVersion = 1,
         .pEngineName = "moonlight",
         .engineVersion = 1,
-        .apiVersion = VK_API_VERSION_1_1,
+        .apiVersion = requestedApiVersion,
     };
     const VkInstanceCreateInfo instanceCi{
         .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
@@ -1396,15 +1546,106 @@ std::unique_ptr<VulkanContext> buildVulkanContext() {
         .pQueuePriorities = &queuePriority,
     };
 
+    VkPhysicalDeviceProperties physProps{};
+    vkGetPhysicalDeviceProperties(ctx->physicalDevice, &physProps);
+    const uint32_t deviceEffectiveApi = std::min(requestedApiVersion, physProps.apiVersion);
+    const bool useVulkan13 = deviceEffectiveApi >= VK_API_VERSION_1_3;
+
+    VkPhysicalDeviceSubgroupSizeControlProperties subgroupSizeCtrlProps{
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_SIZE_CONTROL_PROPERTIES,
+        .pNext = nullptr,
+    };
+    VkPhysicalDeviceSubgroupProperties subgroupProps{
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES,
+        .pNext = useVulkan13 ? static_cast<void*>(&subgroupSizeCtrlProps) : nullptr,
+    };
+    VkPhysicalDeviceProperties2 props2{
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,
+        .pNext = &subgroupProps,
+    };
+    if (vkGetPhysicalDeviceProperties2 != nullptr) {
+        vkGetPhysicalDeviceProperties2(ctx->physicalDevice, &props2);
+    }
+
+    VkPhysicalDeviceVulkan13Features supported13{
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES,
+        .pNext = nullptr,
+    };
+    VkPhysicalDeviceVulkan12Features supported12{
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
+        .pNext = useVulkan13 ? static_cast<void*>(&supported13) : nullptr,
+    };
+    VkPhysicalDeviceFeatures2 supportedFeatures2{
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2,
+        .pNext = (deviceEffectiveApi >= VK_API_VERSION_1_2) ? static_cast<void*>(&supported12) : nullptr,
+    };
+    if (vkGetPhysicalDeviceFeatures2 != nullptr) {
+        vkGetPhysicalDeviceFeatures2(ctx->physicalDevice, &supportedFeatures2);
+    } else {
+        vkGetPhysicalDeviceFeatures(ctx->physicalDevice, &supportedFeatures2.features);
+    }
+
+    VkPhysicalDeviceFeatures enabledCoreFeatures{};
+    if (supportedFeatures2.features.shaderStorageImageExtendedFormats == VK_TRUE) {
+        enabledCoreFeatures.shaderStorageImageExtendedFormats = VK_TRUE;
+        ctx->shaderStorageImageExtendedFormatsEnabled = true;
+    }
+
+    VkPhysicalDeviceVulkan13Features enabled13{
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES,
+        .pNext = nullptr,
+    };
+    VkPhysicalDeviceVulkan12Features enabled12{
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
+        .pNext = nullptr,
+    };
     VkPhysicalDeviceSamplerYcbcrConversionFeatures ycbcrFeatures{
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SAMPLER_YCBCR_CONVERSION_FEATURES,
         .pNext = nullptr,
         .samplerYcbcrConversion = VK_TRUE,
     };
 
+    void* pNextTail = &ycbcrFeatures;
+    if (deviceEffectiveApi >= VK_API_VERSION_1_2) {
+        ctx->shaderFloat16Supported = (supported12.shaderFloat16 == VK_TRUE);
+        if (ctx->shaderFloat16Supported) {
+            enabled12.shaderFloat16 = VK_TRUE;
+            ctx->shaderFloat16Enabled = true;
+        }
+        enabled12.pNext = pNextTail;
+        pNextTail = &enabled12;
+    }
+    if (useVulkan13) {
+        if (supported13.synchronization2 == VK_TRUE) {
+            enabled13.synchronization2 = VK_TRUE;
+            ctx->synchronization2Enabled = true;
+        }
+        ctx->maintenance4Supported = (supported13.maintenance4 == VK_TRUE);
+        if (ctx->maintenance4Supported) {
+            enabled13.maintenance4 = VK_TRUE;
+            ctx->maintenance4Enabled = true;
+        }
+        ctx->subgroupSizeControlSupported = (supported13.subgroupSizeControl == VK_TRUE);
+        if (ctx->subgroupSizeControlSupported) {
+            enabled13.subgroupSizeControl = VK_TRUE;
+            ctx->subgroupSizeControlEnabled = true;
+        }
+        ctx->computeFullSubgroupsSupported = (supported13.computeFullSubgroups == VK_TRUE);
+        if (ctx->computeFullSubgroupsSupported) {
+            enabled13.computeFullSubgroups = VK_TRUE;
+            ctx->computeFullSubgroupsEnabled = true;
+        }
+        enabled13.pNext = pNextTail;
+        pNextTail = &enabled13;
+    }
+
+    ctx->effectiveApiVersion = deviceEffectiveApi;
+    ctx->subgroupProps = subgroupProps;
+    ctx->subgroupSizeControlProps = subgroupSizeCtrlProps;
+
     const VkDeviceCreateInfo deviceCi{
         .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
-        .pNext = &ycbcrFeatures,
+        .pNext = pNextTail,
         .flags = 0,
         .queueCreateInfoCount = 1,
         .pQueueCreateInfos = &queueCi,
@@ -1412,7 +1653,7 @@ std::unique_ptr<VulkanContext> buildVulkanContext() {
         .ppEnabledLayerNames = nullptr,
         .enabledExtensionCount = static_cast<uint32_t>(std::size(kRequiredExts)),
         .ppEnabledExtensionNames = kRequiredExts,
-        .pEnabledFeatures = nullptr,
+        .pEnabledFeatures = &enabledCoreFeatures,
     };
     if (vkCreateDevice(ctx->physicalDevice, &deviceCi, nullptr, &ctx->device) != VK_SUCCESS) {
         throw std::runtime_error("vkCreateDevice (long-lived) failed");
@@ -1435,13 +1676,112 @@ std::unique_ptr<VulkanContext> buildVulkanContext() {
 
     VkPhysicalDeviceProperties props{};
     vkGetPhysicalDeviceProperties(ctx->physicalDevice, &props);
-    LOGI("stage3.3a: long-lived VkDevice ready gpu=\"%s\" qf=%u driver=0x%x apiVer=%u.%u.%u",
+    LOGI("stage3.3a: long-lived VkDevice ready gpu=\"%s\" qf=%u driver=0x%x apiVer=%u.%u.%u effVer=%u.%u.%u "
+         "sync2=%d extFmt=%d fp16=%d subgroup=%u(ops=0x%x)",
          props.deviceName, ctx->queueFamilyIndex, props.driverVersion,
          VK_VERSION_MAJOR(props.apiVersion),
          VK_VERSION_MINOR(props.apiVersion),
-         VK_VERSION_PATCH(props.apiVersion));
+         VK_VERSION_PATCH(props.apiVersion),
+         VK_VERSION_MAJOR(ctx->effectiveApiVersion),
+         VK_VERSION_MINOR(ctx->effectiveApiVersion),
+         VK_VERSION_PATCH(ctx->effectiveApiVersion),
+         static_cast<int>(ctx->synchronization2Enabled),
+         static_cast<int>(ctx->shaderStorageImageExtendedFormatsEnabled),
+         static_cast<int>(ctx->shaderFloat16Enabled),
+         ctx->subgroupProps.subgroupSize,
+         ctx->subgroupProps.supportedOperations);
 
     return ctx;
+}
+
+zerofg::Capabilities buildZeroFgCapabilities(const VulkanContext& vk) {
+    zerofg::Capabilities caps{};
+    caps.effective_api_version = vk.effectiveApiVersion;
+    caps.synchronization2_enabled = vk.synchronization2Enabled;
+    caps.shader_storage_image_extended_formats_enabled = vk.shaderStorageImageExtendedFormatsEnabled;
+    caps.shader_float16_supported = vk.shaderFloat16Supported;
+    caps.shader_float16_enabled = vk.shaderFloat16Enabled;
+    caps.subgroup_size = vk.subgroupProps.subgroupSize;
+    caps.subgroup_supported_stages = vk.subgroupProps.supportedStages;
+    caps.subgroup_supported_operations = vk.subgroupProps.supportedOperations;
+    caps.subgroup_size_control_supported = vk.subgroupSizeControlSupported;
+    caps.subgroup_size_control_enabled = vk.subgroupSizeControlEnabled;
+    caps.compute_full_subgroups_supported = vk.computeFullSubgroupsSupported;
+    caps.compute_full_subgroups_enabled = vk.computeFullSubgroupsEnabled;
+    caps.subgroup_min_size = vk.subgroupSizeControlProps.minSubgroupSize;
+    caps.subgroup_max_size = vk.subgroupSizeControlProps.maxSubgroupSize;
+    caps.max_compute_workgroup_subgroups = vk.subgroupSizeControlProps.maxComputeWorkgroupSubgroups;
+    caps.required_subgroup_size_stages = vk.subgroupSizeControlProps.requiredSubgroupSizeStages;
+    caps.maintenance4_supported = vk.maintenance4Supported;
+    caps.maintenance4_enabled = vk.maintenance4Enabled;
+    return caps;
+}
+
+const char* zeroFgStatusName(zerofg::Status status) {
+    switch (status) {
+        case zerofg::Status::kSuccess: return "kSuccess";
+        case zerofg::Status::kInvalidArgument: return "kInvalidArgument";
+        case zerofg::Status::kUnsupported: return "kUnsupported";
+        case zerofg::Status::kOutOfMemory: return "kOutOfMemory";
+        case zerofg::Status::kVulkanError: return "kVulkanError";
+    }
+    return "kUnknown";
+}
+
+std::unique_ptr<zerofg::Interpolator> createZeroFgInterpolator(
+        const VulkanContext& vk,
+        uint32_t width,
+        uint32_t height,
+        VkFormat format,
+        uint32_t frameContextCount,
+        zerofg::Backend* outBackend,
+        zerofg::Status* outStatus) {
+    const zerofg::Backend candidates[] = {
+        zerofg::Backend::kAuto,
+        zerofg::Backend::kCompat,
+    };
+    zerofg::Status lastStatus = zerofg::Status::kUnsupported;
+    for (zerofg::Backend candidate : candidates) {
+        zerofg::CreateInfo info{};
+        info.vulkan.instance = vk.instance;
+        info.vulkan.physical_device = vk.physicalDevice;
+        info.vulkan.device = vk.device;
+        info.vulkan.get_instance_proc_addr = vkGetInstanceProcAddr;
+        info.mode = zerofg::Mode::kReallyZero;
+        info.backend = candidate;
+        info.frame_context_count = frameContextCount;
+        info.capabilities = buildZeroFgCapabilities(vk);
+
+        zerofg::Status createStatus = zerofg::Status::kSuccess;
+        auto interp = zerofg::Interpolator::Create(info, &createStatus);
+        if (!interp) {
+            lastStatus = createStatus;
+            LOGW("zerofg: Create(backend=%d) failed: %s",
+                 static_cast<int>(candidate), zeroFgStatusName(createStatus));
+            continue;
+        }
+
+        const zerofg::Status resizeStatus = interp->Resize(width, height, format, format);
+        if (resizeStatus != zerofg::Status::kSuccess) {
+            lastStatus = resizeStatus;
+            LOGW("zerofg: Resize(%ux%u, fmt=%d, backend=%d) failed: %s",
+                 width, height, static_cast<int>(format),
+                 static_cast<int>(candidate), zeroFgStatusName(resizeStatus));
+            continue;
+        }
+
+        if (outBackend != nullptr) {
+            *outBackend = candidate;
+        }
+        if (outStatus != nullptr) {
+            *outStatus = zerofg::Status::kSuccess;
+        }
+        return interp;
+    }
+    if (outStatus != nullptr) {
+        *outStatus = lastStatus;
+    }
+    return nullptr;
 }
 
 } // namespace
@@ -1532,16 +1872,23 @@ bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int heigh
                  static_cast<long long>(elapsedMs(bootStart, std::chrono::steady_clock::now())));
         }
 
-        const auto extractStart = std::chrono::steady_clock::now();
-        Extract::extractShaders();
-        const auto extractEnd = std::chrono::steady_clock::now();
-        LOGI("stage3.2 bootstrap timing: extractShaders=%lldms total=%lldms",
-             static_cast<long long>(elapsedMs(extractStart, extractEnd)),
-             static_cast<long long>(elapsedMs(bootStart, extractEnd)));
+        const bool useZeroFg =
+            g_backend.load(std::memory_order_acquire) == static_cast<int32_t>(Backend::kZeroFg);
 
-        // 先创建 LSFG 自己的 AHB 共享上下文。注意：这里还没有把 decoder AHB copy 到 owned input，
-        // 所以后续 submit 仍保持关闭；这一步只验证 device/shader/context 三件事能否真正建立。
+        if (!useZeroFg) {
+            const auto extractStart = std::chrono::steady_clock::now();
+            Extract::extractShaders();
+            const auto extractEnd = std::chrono::steady_clock::now();
+            LOGI("stage3.2 bootstrap timing: extractShaders=%lldms total=%lldms",
+                 static_cast<long long>(elapsedMs(extractStart, extractEnd)),
+                 static_cast<long long>(elapsedMs(bootStart, extractEnd)));
+        } else {
+            LOGI("stage3.2 bootstrap: ZeroFG backend selected; skipping Lossless.dll extractShaders");
+        }
+
+        // 先创建本侧 owned AHB 共享上下文。
         auto resources = std::make_unique<ContextResources>();
+        resources->usingZeroFg = useZeroFg;
         resources->width = ctxWidth;
         resources->height = ctxHeight;
         resources->presentWidth = streamWidth;
@@ -1551,7 +1898,12 @@ bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int heigh
         resources->hdrMode = hdrMode;
         resources->hdrFullRange = hdrFullRange;
         resources->hdrPassthrough =
-            g_hdrEnabled.load(std::memory_order_acquire) && hdrMode != kHdrModeSdr;
+            !useZeroFg &&
+            g_hdrEnabled.load(std::memory_order_acquire) &&
+            hdrMode != kHdrModeSdr;
+        if (useZeroFg && g_hdrEnabled.load(std::memory_order_acquire) && hdrMode != kHdrModeSdr) {
+            throw std::runtime_error("ZeroFG MVP supports SDR only");
+        }
         resources->presentAhbFormat = resources->ahbFormat;
         resources->presentVkFormat = resources->vkFormat;
         if (resources->hdrPassthrough) {
@@ -1606,42 +1958,67 @@ bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int heigh
              resources->presentAhbFormat,
              resources->bytesPerPixel);
 
-        std::vector<AHardwareBuffer*> outputAhbs;
-        outputAhbs.reserve(resources->outputs.size());
-        for (const auto& output : resources->outputs) {
-            outputAhbs.push_back(output.get());
+        if (useZeroFg) {
+            const auto zfgStart = std::chrono::steady_clock::now();
+            zerofg::Backend chosenBackend = zerofg::Backend::kAuto;
+            zerofg::Status zfgStatus = zerofg::Status::kSuccess;
+            resources->zerofgInterpolator = createZeroFgInterpolator(
+                *g_vk,
+                ctxWidth,
+                ctxHeight,
+                resources->vkFormat,
+                ContextResources::kZeroFgFrameContextCount,
+                &chosenBackend,
+                &zfgStatus);
+            const auto zfgEnd = std::chrono::steady_clock::now();
+            if (!resources->zerofgInterpolator) {
+                throw std::runtime_error(
+                    std::string("ZeroFG Create/Resize failed: ") + zeroFgStatusName(zfgStatus));
+            }
+            resources->zerofgBackend = chosenBackend;
+            LOGI("stage3.2 bootstrap timing: zerofgInit=%lldms total=%lldms backend=%s fg=%ux%u fmt=%d",
+                 static_cast<long long>(elapsedMs(zfgStart, zfgEnd)),
+                 static_cast<long long>(elapsedMs(bootStart, zfgEnd)),
+                 chosenBackend == zerofg::Backend::kCompat ? "kCompat" : "kAuto",
+                 ctxWidth, ctxHeight, static_cast<int>(resources->vkFormat));
+        } else {
+            std::vector<AHardwareBuffer*> outputAhbs;
+            outputAhbs.reserve(resources->outputs.size());
+            for (const auto& output : resources->outputs) {
+                outputAhbs.push_back(output.get());
+            }
+
+            setenv("DISABLE_LSFG", "1", 1); // NOLINT(concurrency-mt-unsafe)
+            const bool hdrEnabled = g_hdrEnabled.load(std::memory_order_acquire);
+            constexpr float kFlowScale = 1.0F; // 实测：Adreno 上 <1.0 反而显著变慢（0.5 → waitIdle 65ms→245ms）
+            const auto lsfgInitStart = std::chrono::steady_clock::now();
+            LSFG_3_1::initialize(
+                kFirstAvailableDeviceUuid,
+                hdrEnabled,
+                kFlowScale,
+                kGenerationCount,
+                loadTranslatedShader);
+            const auto lsfgInitEnd = std::chrono::steady_clock::now();
+            LOGI("stage3.2 bootstrap: LSFG_3_1::initialize isHdr=%d flowScale=%.2f generationCount=%u",
+                 static_cast<int>(hdrEnabled), kFlowScale, kGenerationCount);
+            LOGI("stage3.2 bootstrap timing: lsfgInitialize=%lldms total=%lldms",
+                 static_cast<long long>(elapsedMs(lsfgInitStart, lsfgInitEnd)),
+                 static_cast<long long>(elapsedMs(bootStart, lsfgInitEnd)));
+
+            const auto createContextStart = std::chrono::steady_clock::now();
+            resources->contextId = LSFG_3_1::createContextFromAHB(
+                resources->input0.get(),
+                resources->input1.get(),
+                outputAhbs,
+                VkExtent2D{ctxWidth, ctxHeight},
+                resources->vkFormat);
+            const auto createContextEnd = std::chrono::steady_clock::now();
+            LOGI("stage3.2 bootstrap timing: createContextFromAHB=%lldms total=%lldms context=%d",
+                 static_cast<long long>(elapsedMs(createContextStart, createContextEnd)),
+                 static_cast<long long>(elapsedMs(bootStart, createContextEnd)),
+                 resources->contextId);
+            unsetenv("DISABLE_LSFG"); // NOLINT(concurrency-mt-unsafe)
         }
-
-        setenv("DISABLE_LSFG", "1", 1); // NOLINT(concurrency-mt-unsafe)
-        const bool hdrEnabled = g_hdrEnabled.load(std::memory_order_acquire);
-        constexpr float kFlowScale = 1.0F; // 实测：Adreno 上 <1.0 反而显著变慢（0.5 → waitIdle 65ms→245ms）
-        const auto lsfgInitStart = std::chrono::steady_clock::now();
-        LSFG_3_1::initialize(
-            kFirstAvailableDeviceUuid,
-            hdrEnabled,
-            kFlowScale,
-            kGenerationCount,
-            loadTranslatedShader);
-        const auto lsfgInitEnd = std::chrono::steady_clock::now();
-        LOGI("stage3.2 bootstrap: LSFG_3_1::initialize isHdr=%d flowScale=%.2f generationCount=%u",
-             static_cast<int>(hdrEnabled), kFlowScale, kGenerationCount);
-        LOGI("stage3.2 bootstrap timing: lsfgInitialize=%lldms total=%lldms",
-             static_cast<long long>(elapsedMs(lsfgInitStart, lsfgInitEnd)),
-             static_cast<long long>(elapsedMs(bootStart, lsfgInitEnd)));
-
-        const auto createContextStart = std::chrono::steady_clock::now();
-        resources->contextId = LSFG_3_1::createContextFromAHB(
-            resources->input0.get(),
-            resources->input1.get(),
-            outputAhbs,
-            VkExtent2D{ctxWidth, ctxHeight},
-            resources->vkFormat);
-        const auto createContextEnd = std::chrono::steady_clock::now();
-        LOGI("stage3.2 bootstrap timing: createContextFromAHB=%lldms total=%lldms context=%d",
-             static_cast<long long>(elapsedMs(createContextStart, createContextEnd)),
-             static_cast<long long>(elapsedMs(bootStart, createContextEnd)),
-             resources->contextId);
-        unsetenv("DISABLE_LSFG"); // NOLINT(concurrency-mt-unsafe)
 
         // 阶段 3.3a-iii.a：把 owned input0/input1 RGBA AHB 同步 import 到我们自己的 VkDevice，
         // 这样后面 compute shader 可以把 YUV decoder 帧解码写到这些 VkImage 上，LSFG 通过 AHB
@@ -1680,7 +2057,7 @@ bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int heigh
             resources->interpOutputView = interp.view;
             auto lsfgOut = importOwnedColorAhb(g_vk->device, g_vk->memProps,
                                                resources->outputs[0].get(), ctxWidth, ctxHeight,
-                                               resources->vkFormat);
+                                               resources->vkFormat, useZeroFg);
             resources->lsfgOutputImage = lsfgOut.image;
             resources->lsfgOutputMemory = lsfgOut.memory;
             resources->lsfgOutputView = lsfgOut.view;
@@ -1777,19 +2154,26 @@ bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int heigh
         // 与本侧 pingPongIndex 起点 0 错位（slot mismatch，3.3b 的插帧会读到错误 slot）。
         // 删掉 smoke：3.3b 的真实 dispatch+presentContext 已经覆盖了 LSFG 调用路径。
 
-        LOGI("stage3.2 bootstrap ok: lsfg context id=%d outputs=%zu",
-             g_context->contextId, g_context->outputs.size());
+        LOGI("stage3.2 bootstrap ok: backend=%s context=%d outputs=%zu",
+             g_context->usingZeroFg ? "zerofg" : "lsfg",
+             g_context->contextId,
+             g_context->outputs.size());
 
         g_contextBootState.store(ContextBootState::kReady, std::memory_order_release);
         return true;
     } catch (const std::exception& e) {
         unsetenv("DISABLE_LSFG"); // NOLINT(concurrency-mt-unsafe)
         LOGE("stage3.2 bootstrap failed: %s", e.what());
-        LSFG_3_1::finalize();
-        g_context.reset();
+        const bool wasLsfg =
+            g_context != nullptr ? !g_context->usingZeroFg
+                                 : g_backend.load(std::memory_order_acquire) != static_cast<int32_t>(Backend::kZeroFg);
+        if (wasLsfg) {
+            LSFG_3_1::finalize();
+        }
         if (g_vk != nullptr && g_vk->device != VK_NULL_HANDLE) {
             vkDeviceWaitIdle(g_vk->device);
         }
+        g_context.reset();
         g_vk.reset();
         g_contextBootState.store(ContextBootState::kFailed, std::memory_order_release);
         return false;
@@ -1831,7 +2215,9 @@ bool prewarmContext(int width, int height) {
     }
 
     AhbPtr probeAhb(raw);
-    LOGI("stage3.2 prewarm start: stream=%dx%d target=%d internalWidth=%d",
+    LOGI("stage3.2 prewarm start: backend=%s stream=%dx%d target=%d internalWidth=%d",
+         g_backend.load(std::memory_order_acquire) == static_cast<int32_t>(Backend::kZeroFg)
+             ? "zerofg" : "lsfg",
          width, height,
          g_outputFrameRate.load(std::memory_order_acquire),
          g_internalFramegenWidth.load(std::memory_order_acquire));
@@ -1863,14 +2249,19 @@ void reset() {
     std::lock_guard<std::mutex> lock(g_contextMutex);
     stopPresenterThread();
     resetStats();
+    const bool hadLsfg = g_context != nullptr && !g_context->usingZeroFg;
     if (g_context != nullptr) {
-        LOGI("stage3.2 reset: deleting lsfg context id=%d", g_context->contextId);
+        LOGI("stage3.2 reset: destroying backend=%s contextId=%d",
+             g_context->usingZeroFg ? "zerofg" : "lsfg",
+             g_context->contextId);
     }
-    LSFG_3_1::finalize();
-    g_context.reset();
     if (g_vk != nullptr && g_vk->device != VK_NULL_HANDLE) {
         vkDeviceWaitIdle(g_vk->device);
     }
+    if (hadLsfg) {
+        LSFG_3_1::finalize();
+    }
+    g_context.reset();
     g_vk.reset();
     g_probeState.store(ProbeState::kUninitialized, std::memory_order_release);
     g_contextBootState.store(ContextBootState::kUninitialized, std::memory_order_release);
@@ -1885,6 +2276,84 @@ void reset() {
         g_outputWindowHintedFps = 0;
         g_outputWindowBuffersRequested = false;
         g_presentCount.store(0, std::memory_order_relaxed);
+    }
+}
+
+void setBackend(int32_t backend) {
+    const int32_t clamped =
+        backend == static_cast<int32_t>(Backend::kLsfg)
+            ? static_cast<int32_t>(Backend::kLsfg)
+            : static_cast<int32_t>(Backend::kZeroFg);
+    const int32_t prev = g_backend.exchange(clamped, std::memory_order_acq_rel);
+    if (prev != clamped) {
+        LOGI("setBackend: %s -> %s",
+             prev == static_cast<int32_t>(Backend::kZeroFg) ? "zerofg" : "lsfg",
+             clamped == static_cast<int32_t>(Backend::kZeroFg) ? "zerofg" : "lsfg");
+        // Ensure next bootstrap builds the newly requested backend context.
+        if (g_contextBootState.load(std::memory_order_acquire) != ContextBootState::kUninitialized) {
+            reset();
+        }
+    }
+}
+
+int32_t getBackend() {
+    return g_backend.load(std::memory_order_acquire);
+}
+
+void setMultiplierMode(int32_t mode) {
+    const int32_t clamped = std::clamp(
+        mode,
+        static_cast<int32_t>(MultiplierMode::k2x),
+        static_cast<int32_t>(MultiplierMode::kAdaptive));
+    const int32_t prev = g_multiplierMode.exchange(clamped, std::memory_order_acq_rel);
+    const int32_t activeMult =
+        clamped == static_cast<int32_t>(MultiplierMode::k3x) ? 3 :
+        (clamped == static_cast<int32_t>(MultiplierMode::k4x) ||
+         clamped == static_cast<int32_t>(MultiplierMode::kAdaptive)) ? 4 : 2;
+    g_activeMultiplier.store(activeMult, std::memory_order_release);
+    if (prev != clamped) {
+        LOGI("setMultiplierMode: %d -> %d (maxMult=%d)", prev, clamped, activeMult);
+        clearPresenterQueue("multiplier-change");
+        std::lock_guard<std::mutex> lock(g_contextMutex);
+        g_adaptive.realIntervalEmaNs = 0.0;
+        g_adaptive.lastArrivalSteady = {};
+    }
+}
+
+void setZeroPacerEnabled(bool enabled) {
+    const bool prev = g_zeroPacerEnabled.exchange(enabled, std::memory_order_acq_rel);
+    if (prev != enabled) {
+        LOGI("setZeroPacerEnabled: %d -> %d",
+             static_cast<int>(prev), static_cast<int>(enabled));
+    }
+}
+
+std::string probeZeroFgSelfTest() {
+    try {
+        if (volkInitialize() != VK_SUCCESS) {
+            return "volk-init-failed";
+        }
+        auto vk = buildVulkanContext();
+        zerofg::Backend chosenBackend = zerofg::Backend::kAuto;
+        zerofg::Status status = zerofg::Status::kSuccess;
+        auto interp = createZeroFgInterpolator(
+            *vk, 640, 360, VK_FORMAT_R8G8B8A8_UNORM, 2, &chosenBackend, &status);
+        const bool ok = interp != nullptr;
+        vkDeviceWaitIdle(vk->device);
+        interp.reset();
+
+        std::string out = "vk=" +
+            std::to_string(VK_VERSION_MAJOR(vk->effectiveApiVersion)) + "." +
+            std::to_string(VK_VERSION_MINOR(vk->effectiveApiVersion)) +
+            " sync2=" + std::to_string(vk->synchronization2Enabled ? 1 : 0) +
+            " extFmt=" + std::to_string(vk->shaderStorageImageExtendedFormatsEnabled ? 1 : 0) +
+            " fp16=" + std::to_string(vk->shaderFloat16Enabled ? 1 : 0) +
+            " sg=" + std::to_string(vk->subgroupProps.subgroupSize) +
+            " zerofg=" + (ok ? (chosenBackend == zerofg::Backend::kCompat ? "ok(kCompat)" : "ok(kAuto)")
+                             : std::string("fail(") + zeroFgStatusName(status) + ")");
+        return out;
+    } catch (const std::exception& e) {
+        return std::string("zerofg-probe-exception=") + e.what();
     }
 }
 
@@ -2387,7 +2856,8 @@ bool ensureYcbcrPipelineLocked(const VkAndroidHardwareBufferFormatPropertiesANDR
 bool enqueueAhbToPresenterLocked(AHardwareBuffer* srcAhb,
                                  const char* tag,
                                  uint64_t sourceFrame,
-                                 uint32_t sourceOrder) {
+                                 uint32_t sourceOrder,
+                                 std::chrono::nanoseconds pacedInterval = std::chrono::nanoseconds::zero()) {
     if (g_outputWindow == nullptr || srcAhb == nullptr) {
         return false;
     }
@@ -2474,14 +2944,21 @@ bool enqueueAhbToPresenterLocked(AHardwareBuffer* srcAhb,
     frame.window = g_outputWindow;
     frame.sourceFrame = sourceFrame;
     frame.sourceOrder = sourceOrder;
+    frame.pacedInterval = pacedInterval;
     ensurePresenterThreadLocked();
 
     uint64_t enqueued = 0;
     size_t queueDepth = 0;
     {
         std::lock_guard<std::mutex> lock(g_presentMutex);
+        const bool isZeroFg =
+            g_backend.load(std::memory_order_acquire) == static_cast<int32_t>(Backend::kZeroFg);
+        const int32_t configuredMax = g_presentQueueMax.load(std::memory_order_acquire);
+        const int32_t minForZeroFg = isZeroFg
+            ? (g_activeMultiplier.load(std::memory_order_acquire) + 2)
+            : 1;
         const size_t maxPresentQueue = static_cast<size_t>(
-            std::clamp(g_presentQueueMax.load(std::memory_order_acquire), 1, 12));
+            std::clamp(std::max(configuredMax, minForZeroFg), 1, 12));
         if (g_presentQueue.size() >= maxPresentQueue) {
             PresentFrame dropped = std::move(g_presentQueue.front());
             g_presentQueue.pop_front();
@@ -2599,6 +3076,41 @@ bool ensureUpscaleObjectsLocked() {
     return true;
 }
 
+bool ensureZeroFgObjectsLocked() {
+    if (g_context == nullptr || g_vk == nullptr || g_vk->device == VK_NULL_HANDLE) {
+        return false;
+    }
+    VkDevice device = g_vk->device;
+    if (g_context->ownerCmdPool == VK_NULL_HANDLE) {
+        g_context->ownerCmdPool = g_vk->cmdPool;
+    }
+    if (g_context->zerofgCmd == VK_NULL_HANDLE) {
+        VkCommandBufferAllocateInfo cmdAi{
+            .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+            .pNext = nullptr,
+            .commandPool = g_vk->cmdPool,
+            .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
+            .commandBufferCount = 1,
+        };
+        if (vkAllocateCommandBuffers(device, &cmdAi, &g_context->zerofgCmd) != VK_SUCCESS) {
+            LOGE("zerofg: vkAllocateCommandBuffers failed");
+            return false;
+        }
+    }
+    if (g_context->zerofgFence == VK_NULL_HANDLE) {
+        VkFenceCreateInfo fci{
+            .sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO,
+            .pNext = nullptr,
+            .flags = 0,
+        };
+        if (vkCreateFence(device, &fci, nullptr, &g_context->zerofgFence) != VK_SUCCESS) {
+            LOGE("zerofg: vkCreateFence failed");
+            return false;
+        }
+    }
+    return true;
+}
+
 bool upscaleInterpLocked(bool logThisFrame, int64_t* outWaitMs) {
     if (outWaitMs != nullptr) {
         *outWaitMs = -1;
@@ -2634,8 +3146,13 @@ bool upscaleInterpLocked(bool logThisFrame, int64_t* outWaitMs) {
     barriers[0].dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
     barriers[0].oldLayout = VK_IMAGE_LAYOUT_GENERAL;
     barriers[0].newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-    barriers[0].srcQueueFamilyIndex = VK_QUEUE_FAMILY_EXTERNAL;
-    barriers[0].dstQueueFamilyIndex = g_vk->queueFamilyIndex;
+    if (g_context->usingZeroFg) {
+        barriers[0].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        barriers[0].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    } else {
+        barriers[0].srcQueueFamilyIndex = VK_QUEUE_FAMILY_EXTERNAL;
+        barriers[0].dstQueueFamilyIndex = g_vk->queueFamilyIndex;
+    }
     barriers[0].image = g_context->lsfgOutputImage;
     barriers[0].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
 
@@ -2717,8 +3234,13 @@ bool upscaleInterpLocked(bool logThisFrame, int64_t* outWaitMs) {
     releaseBarrier.dstAccessMask = 0;
     releaseBarrier.oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     releaseBarrier.newLayout = VK_IMAGE_LAYOUT_GENERAL;
-    releaseBarrier.srcQueueFamilyIndex = g_vk->queueFamilyIndex;
-    releaseBarrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_EXTERNAL;
+    if (g_context->usingZeroFg) {
+        releaseBarrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        releaseBarrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    } else {
+        releaseBarrier.srcQueueFamilyIndex = g_vk->queueFamilyIndex;
+        releaseBarrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_EXTERNAL;
+    }
     releaseBarrier.image = g_context->lsfgOutputImage;
     releaseBarrier.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
     vkCmdPipelineBarrier(cmd,
@@ -3129,6 +3651,21 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
     const uint64_t nextDispatchCount = g_context->dispatchCount + 1;
     const bool logThisFrame = (nextDispatchCount == 1 || (nextDispatchCount % 60) == 0);
     const int64_t prevTimestampNs = g_adaptive.lastTimestampNs;
+    const auto arrivalSteady = std::chrono::steady_clock::now();
+    if (!isUnsetTimePoint(g_adaptive.lastArrivalSteady)) {
+        const double arrivalDeltaNs = static_cast<double>(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(
+                arrivalSteady - g_adaptive.lastArrivalSteady).count());
+        if (arrivalDeltaNs >= 4'000'000.0 && arrivalDeltaNs <= 150'000'000.0) {
+            if (g_adaptive.realIntervalEmaNs <= 0.0) {
+                g_adaptive.realIntervalEmaNs = arrivalDeltaNs;
+            } else {
+                g_adaptive.realIntervalEmaNs =
+                    (g_adaptive.realIntervalEmaNs * 0.85) + (arrivalDeltaNs * 0.15);
+            }
+        }
+    }
+    g_adaptive.lastArrivalSteady = arrivalSteady;
     const bool bypassFramegen = shouldBypassFramegenLocked(timestampNs, observedInputFps, logThisFrame);
     double inputGapMs = 0.0;
     bool cadenceBreak = false;
@@ -3248,8 +3785,13 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
         ? VK_IMAGE_LAYOUT_GENERAL
         : VK_IMAGE_LAYOUT_UNDEFINED;
     barriers[1].newLayout = VK_IMAGE_LAYOUT_GENERAL;
-    barriers[1].srcQueueFamilyIndex = VK_QUEUE_FAMILY_EXTERNAL;
-    barriers[1].dstQueueFamilyIndex = g_vk->queueFamilyIndex;
+    if (g_context->usingZeroFg) {
+        barriers[1].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        barriers[1].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    } else {
+        barriers[1].srcQueueFamilyIndex = VK_QUEUE_FAMILY_EXTERNAL;
+        barriers[1].dstQueueFamilyIndex = g_vk->queueFamilyIndex;
+    }
     barriers[1].image = inputImage;
     barriers[1].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
 
@@ -3307,8 +3849,13 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
     releaseBarriers[0].dstAccessMask = 0;
     releaseBarriers[0].oldLayout = VK_IMAGE_LAYOUT_GENERAL;
     releaseBarriers[0].newLayout = VK_IMAGE_LAYOUT_GENERAL;
-    releaseBarriers[0].srcQueueFamilyIndex = g_vk->queueFamilyIndex;
-    releaseBarriers[0].dstQueueFamilyIndex = VK_QUEUE_FAMILY_EXTERNAL;
+    if (g_context->usingZeroFg) {
+        releaseBarriers[0].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        releaseBarriers[0].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+    } else {
+        releaseBarriers[0].srcQueueFamilyIndex = g_vk->queueFamilyIndex;
+        releaseBarriers[0].dstQueueFamilyIndex = VK_QUEUE_FAMILY_EXTERNAL;
+    }
     releaseBarriers[0].image = inputImage;
     releaseBarriers[0].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
 
@@ -3365,6 +3912,7 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
 
     g_context->dispatchCount += 1;
     g_context->inputInitialized[slot] = true;
+    g_context->inputSequence[slot] = g_context->dispatchCount;
     decoderImport.layoutInitialized = true;
     if (logThisFrame) {
         LOGI("stage3.3a-iii.b.2: dispatch ok slot=%u count=%llu fgGroups=%ux%u fg=%ux%u "
@@ -3406,30 +3954,234 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
         return true;
     }
 
-    try {
-        std::vector<int> noOutSems;
-        const auto p0 = std::chrono::steady_clock::now();
-        LSFG_3_1::presentContext(g_context->contextId, -1, noOutSems);
-        const auto p1 = std::chrono::steady_clock::now();
-        LSFG_3_1::waitIdle();
-        const auto p2 = std::chrono::steady_clock::now();
-        lsfgPresentMs = elapsedMs(p0, p1);
-        lsfgWaitIdleMs = elapsedMs(p1, p2);
-        if (logThisFrame) {
-            LOGI("stage3.3b: LSFG present=%lldms waitIdle=%lldms ctx=%d slot=%u",
-                 static_cast<long long>(lsfgPresentMs),
-                 static_cast<long long>(lsfgWaitIdleMs),
-                 g_context->contextId, slot);
+    bool hasValidInterp = false;
+    bool zeroFgEnqueuedInline = false;
+    int32_t zeroFgGeneratedCount = 0;
+    int32_t zeroFgRequestedGen = 0;
+    int64_t zeroFgUpscaleTotalMs = -1;
+    std::chrono::nanoseconds batchSlotInterval{0};
+    if (g_context->usingZeroFg) {
+        const int32_t targetFps = g_outputFrameRate.load(std::memory_order_acquire);
+        const int32_t desiredGenCount = resolveZeroFgGenCountLocked(targetFps, g_adaptive.inputFpsEma);
+        zeroFgRequestedGen = desiredGenCount;
+        g_activeMultiplier.store(desiredGenCount + 1, std::memory_order_release);
+
+        const uint32_t prevSlot = slot ^ 1U;
+        const bool canRunZeroFg =
+            !suppressInterp &&
+            desiredGenCount > 0 &&
+            g_context->zerofgInterpolator != nullptr &&
+            g_context->inputInitialized[prevSlot] &&
+            g_context->inputInitialized[slot] &&
+            g_context->inputSequence[prevSlot] > 0 &&
+            g_context->inputSequence[slot] > g_context->inputSequence[prevSlot];
+
+        const int32_t presentMode = g_presentMode.load(std::memory_order_acquire);
+        batchSlotInterval = computeZeroPacerSlotInterval(
+            canRunZeroFg ? (desiredGenCount + 1) : 1,
+            targetFps);
+
+        if (canRunZeroFg && ensureZeroFgObjectsLocked()) {
+            const uint32_t baseCtxIdx = g_context->zerofgFrameContextIndex;
+            const VkImageUsageFlags inputUsage =
+                VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+            const VkImageUsageFlags outputUsage = inputUsage | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+
+            zerofg::Image prevImg{};
+            prevImg.image = (prevSlot == 0) ? g_context->input0Image : g_context->input1Image;
+            prevImg.view = (prevSlot == 0) ? g_context->input0View : g_context->input1View;
+            prevImg.layout = VK_IMAGE_LAYOUT_GENERAL;
+            prevImg.format = g_context->vkFormat;
+            prevImg.width = g_context->width;
+            prevImg.height = g_context->height;
+            prevImg.usage = inputUsage;
+            prevImg.tiling = VK_IMAGE_TILING_OPTIMAL;
+            prevImg.creation_facts_known = true;
+            prevImg.sequence = g_context->inputSequence[prevSlot];
+
+            zerofg::Image curImg{};
+            curImg.image = (slot == 0) ? g_context->input0Image : g_context->input1Image;
+            curImg.view = (slot == 0) ? g_context->input0View : g_context->input1View;
+            curImg.layout = VK_IMAGE_LAYOUT_GENERAL;
+            curImg.format = g_context->vkFormat;
+            curImg.width = g_context->width;
+            curImg.height = g_context->height;
+            curImg.usage = inputUsage;
+            curImg.tiling = VK_IMAGE_TILING_OPTIMAL;
+            curImg.creation_facts_known = true;
+            curImg.sequence = g_context->inputSequence[slot];
+
+            zerofg::Image outImg{};
+            outImg.image = g_context->lsfgOutputImage;
+            outImg.view = g_context->lsfgOutputView;
+            outImg.layout = VK_IMAGE_LAYOUT_GENERAL;
+            outImg.format = g_context->vkFormat;
+            outImg.width = g_context->width;
+            outImg.height = g_context->height;
+            outImg.usage = outputUsage;
+            outImg.tiling = VK_IMAGE_TILING_OPTIMAL;
+            outImg.creation_facts_known = true;
+
+            if (presentMode == 1) {
+                enqueueAhbToPresenterLocked(
+                    realAhb, "real-pair", g_context->dispatchCount, 0, batchSlotInterval);
+            }
+
+            int64_t totalRecordMs = 0;
+            int64_t totalWaitMs = 0;
+            for (int32_t i = 0; i < desiredGenCount; ++i) {
+                const float phase =
+                    static_cast<float>(i + 1) / static_cast<float>(desiredGenCount + 1);
+                const uint32_t frameCtxIdx =
+                    (baseCtxIdx + static_cast<uint32_t>(i)) % ContextResources::kZeroFgFrameContextCount;
+
+                const auto p0 = std::chrono::steady_clock::now();
+                VkCommandBuffer zCmd = g_context->zerofgCmd;
+                VkFence zFence = g_context->zerofgFence;
+                vkResetCommandBuffer(zCmd, 0);
+                vkResetFences(device, 1, &zFence);
+
+                VkCommandBufferBeginInfo zBegin{
+                    .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
+                    .pNext = nullptr,
+                    .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT,
+                    .pInheritanceInfo = nullptr,
+                };
+                if (vkBeginCommandBuffer(zCmd, &zBegin) != VK_SUCCESS) {
+                    LOGW("zerofg: vkBeginCommandBuffer failed phase=%.2f", phase);
+                    break;
+                }
+
+                VkImageMemoryBarrier outBarrier{};
+                outBarrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+                outBarrier.srcAccessMask = 0;
+                outBarrier.dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT | VK_ACCESS_SHADER_WRITE_BIT;
+                outBarrier.oldLayout = g_context->zerofgOutputInitialized
+                    ? VK_IMAGE_LAYOUT_GENERAL
+                    : VK_IMAGE_LAYOUT_UNDEFINED;
+                outBarrier.newLayout = VK_IMAGE_LAYOUT_GENERAL;
+                outBarrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+                outBarrier.dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+                outBarrier.image = g_context->lsfgOutputImage;
+                outBarrier.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+                vkCmdPipelineBarrier(
+                    zCmd,
+                    VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                    VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                    0, 0, nullptr, 0, nullptr, 1, &outBarrier);
+
+                // Keep prev/cur sequence identical across all phases of this pair so ZeroFG v1.3.0
+                // triggers SetPairRepeat(true) and reuses the pyramid & optical flow on i >= 1.
+                const zerofg::Status zStatus = g_context->zerofgInterpolator->Interpolate(
+                    zCmd, frameCtxIdx, prevImg, curImg, phase, outImg);
+                if (zStatus != zerofg::Status::kSuccess || vkEndCommandBuffer(zCmd) != VK_SUCCESS) {
+                    LOGW("zerofg: Interpolate failed phase=%.2f status=%s; stopping batch",
+                         phase, zeroFgStatusName(zStatus));
+                    break;
+                }
+
+                const auto p1 = std::chrono::steady_clock::now();
+                VkSubmitInfo zSubmit{
+                    .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
+                    .pNext = nullptr,
+                    .waitSemaphoreCount = 0,
+                    .pWaitSemaphores = nullptr,
+                    .pWaitDstStageMask = nullptr,
+                    .commandBufferCount = 1,
+                    .pCommandBuffers = &zCmd,
+                    .signalSemaphoreCount = 0,
+                    .pSignalSemaphores = nullptr,
+                };
+                if (vkQueueSubmit(g_vk->queue, 1, &zSubmit, zFence) != VK_SUCCESS ||
+                    vkWaitForFences(device, 1, &zFence, VK_TRUE, 1'000'000'000ULL) != VK_SUCCESS) {
+                    LOGW("zerofg: queue submit/wait failed phase=%.2f; stopping batch", phase);
+                    vkQueueWaitIdle(g_vk->queue);
+                    break;
+                }
+                const auto p2 = std::chrono::steady_clock::now();
+                totalRecordMs += elapsedMs(p0, p1);
+                totalWaitMs += elapsedMs(p1, p2);
+                g_context->zerofgOutputInitialized = true;
+                g_context->zerofgFrameContextIndex += 1U;
+                g_context->lsfgPresentCount += 1;
+                zeroFgGeneratedCount += 1;
+
+                int64_t upMs = -1;
+                AHardwareBuffer* interpAhb = !g_context->outputs.empty() ? g_context->outputs[0].get() : nullptr;
+                bool interpUpscaled = false;
+                if (upscaleInterpLocked(logThisFrame && i == 0, &upMs)) {
+                    interpAhb = g_context->interpOutput.get();
+                    interpUpscaled = true;
+                    zeroFgUpscaleTotalMs = (zeroFgUpscaleTotalMs < 0 ? 0 : zeroFgUpscaleTotalMs) + upMs;
+                }
+                const uint32_t order = static_cast<uint32_t>(presentMode == 1 ? (i + 1) : i);
+                enqueueAhbToPresenterLocked(
+                    interpAhb,
+                    interpUpscaled ? "interp-up" : "interp",
+                    g_context->dispatchCount,
+                    order,
+                    batchSlotInterval);
+            }
+
+            if (presentMode != 1) {
+                enqueueAhbToPresenterLocked(
+                    realAhb,
+                    zeroFgGeneratedCount > 0 ? "real-pair" : "real",
+                    g_context->dispatchCount,
+                    static_cast<uint32_t>(zeroFgGeneratedCount),
+                    batchSlotInterval);
+            }
+
+            zeroFgEnqueuedInline = true;
+            hasValidInterp = zeroFgGeneratedCount > 0;
+            lsfgPresentMs = totalRecordMs;
+            lsfgWaitIdleMs = totalWaitMs;
+            if (hasValidInterp) {
+                recordLsfgCostLocked(lsfgWaitIdleMs, logThisFrame);
+            }
+            if (logThisFrame) {
+                LOGI("zerofg: batch mult=%dx gen=%d/%d zeropacer=%d dtRealMs=%.2f slotMs=%.2f "
+                     "record=%lldms waitFence=%lldms upscale=%lldms q=%d drop=%llu",
+                     desiredGenCount + 1,
+                     zeroFgGeneratedCount,
+                     desiredGenCount,
+                     static_cast<int>(g_zeroPacerEnabled.load(std::memory_order_acquire)),
+                     g_adaptive.realIntervalEmaNs / 1'000'000.0,
+                     static_cast<double>(batchSlotInterval.count()) / 1'000'000.0,
+                     static_cast<long long>(lsfgPresentMs),
+                     static_cast<long long>(lsfgWaitIdleMs),
+                     static_cast<long long>(zeroFgUpscaleTotalMs),
+                     g_statsQueueDepth.load(std::memory_order_acquire),
+                     static_cast<unsigned long long>(g_statsPresenterDrops.load(std::memory_order_acquire)));
+            }
         }
-        g_context->pingPongIndex = (g_context->pingPongIndex + 1U) & 1U;
-        g_context->lsfgPresentCount += 1;
-        recordLsfgCostLocked(lsfgWaitIdleMs, logThisFrame);
-    } catch (const std::exception& e) {
-        LOGE("stage3.3b: LSFG presentContext threw: %s", e.what());
-        return false;
+        g_context->pingPongIndex = (slot + 1U) & 1U;
+    } else {
+        try {
+            std::vector<int> noOutSems;
+            const auto p0 = std::chrono::steady_clock::now();
+            LSFG_3_1::presentContext(g_context->contextId, -1, noOutSems);
+            const auto p1 = std::chrono::steady_clock::now();
+            LSFG_3_1::waitIdle();
+            const auto p2 = std::chrono::steady_clock::now();
+            lsfgPresentMs = elapsedMs(p0, p1);
+            lsfgWaitIdleMs = elapsedMs(p1, p2);
+            if (logThisFrame) {
+                LOGI("stage3.3b: LSFG present=%lldms waitIdle=%lldms ctx=%d slot=%u",
+                     static_cast<long long>(lsfgPresentMs),
+                     static_cast<long long>(lsfgWaitIdleMs),
+                     g_context->contextId, slot);
+            }
+            g_context->pingPongIndex = (g_context->pingPongIndex + 1U) & 1U;
+            g_context->lsfgPresentCount += 1;
+            recordLsfgCostLocked(lsfgWaitIdleMs, logThisFrame);
+            hasValidInterp = g_context->lsfgPresentCount > 1 && !g_context->outputs.empty();
+        } catch (const std::exception& e) {
+            LOGE("stage3.3b: LSFG presentContext threw: %s", e.what());
+            return false;
+        }
     }
 
-    const bool hasValidInterp = g_context->lsfgPresentCount > 1 && !g_context->outputs.empty();
     const bool showInterp = hasValidInterp && !suppressInterp;
     const uint32_t interpSuppressBefore = g_adaptive.interpSuppressFrames;
     if (hasValidInterp && suppressInterp &&
@@ -3441,25 +4193,27 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
     if (g_adaptive.interpSuppressFrames > 0) {
         g_adaptive.interpSuppressFrames -= 1;
     }
-    int64_t upscaleWaitMs = -1;
-    AHardwareBuffer* interpAhb = !g_context->outputs.empty() ? g_context->outputs[0].get() : nullptr;
-    bool interpUpscaled = false;
-    if (showInterp && upscaleInterpLocked(logThisFrame, &upscaleWaitMs)) {
-        interpAhb = g_context->interpOutput.get();
-        interpUpscaled = true;
-    }
+    int64_t upscaleWaitMs = zeroFgUpscaleTotalMs;
     const auto b0 = std::chrono::steady_clock::now();
-    if (showInterp) {
-        const int32_t presentMode = g_presentMode.load(std::memory_order_acquire);
-        if (presentMode == 1) {
-            enqueueAhbToPresenterLocked(realAhb, "real-pair", g_context->dispatchCount, 0);
-            enqueueAhbToPresenterLocked(interpAhb, interpUpscaled ? "interp-up" : "interp", g_context->dispatchCount, 1);
-        } else {
-            enqueueAhbToPresenterLocked(interpAhb, interpUpscaled ? "interp-up" : "interp", g_context->dispatchCount, 0);
-            enqueueAhbToPresenterLocked(realAhb, "real-pair", g_context->dispatchCount, 1);
+    if (!zeroFgEnqueuedInline) {
+        AHardwareBuffer* interpAhb = !g_context->outputs.empty() ? g_context->outputs[0].get() : nullptr;
+        bool interpUpscaled = false;
+        if (showInterp && upscaleInterpLocked(logThisFrame, &upscaleWaitMs)) {
+            interpAhb = g_context->interpOutput.get();
+            interpUpscaled = true;
         }
-    } else {
-        enqueueAhbToPresenterLocked(realAhb, "real", g_context->dispatchCount, 0);
+        if (showInterp) {
+            const int32_t presentMode = g_presentMode.load(std::memory_order_acquire);
+            if (presentMode == 1) {
+                enqueueAhbToPresenterLocked(realAhb, "real-pair", g_context->dispatchCount, 0, batchSlotInterval);
+                enqueueAhbToPresenterLocked(interpAhb, interpUpscaled ? "interp-up" : "interp", g_context->dispatchCount, 1, batchSlotInterval);
+            } else {
+                enqueueAhbToPresenterLocked(interpAhb, interpUpscaled ? "interp-up" : "interp", g_context->dispatchCount, 0, batchSlotInterval);
+                enqueueAhbToPresenterLocked(realAhb, "real-pair", g_context->dispatchCount, 1, batchSlotInterval);
+            }
+        } else {
+            enqueueAhbToPresenterLocked(realAhb, "real", g_context->dispatchCount, 0, batchSlotInterval);
+        }
     }
     const auto b1 = std::chrono::steady_clock::now();
     const int64_t enqueueMs = elapsedMs(b0, b1);

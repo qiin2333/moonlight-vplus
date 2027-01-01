@@ -86,7 +86,12 @@ std::string probeLosslessDll(const std::string& dllPath) {
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_limelight_framegen_FramegenInterceptor_nativeSelfTest(JNIEnv *env, jobject /* thiz */) {
-    const std::string msg = "framegen-native-ok";
+    const std::string zerofgStatus = FramegenPipeline::probeZeroFgSelfTest();
+    const std::string msg = "framegen-native-ok | backend=" +
+                            std::string(FramegenPipeline::getBackend() ==
+                                        static_cast<int32_t>(FramegenPipeline::Backend::kZeroFg)
+                                        ? "zerofg" : "lsfg") +
+                            " | " + zerofgStatus;
     LOGI("nativeSelfTest -> %s", msg.c_str());
     return env->NewStringUTF(msg.c_str());
 }
@@ -173,6 +178,24 @@ Java_com_limelight_framegen_FramegenInterceptor_nativePrewarmContext(
     return FramegenPipeline::prewarmContext(
         static_cast<int32_t>(width),
         static_cast<int32_t>(height)) ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_framegen_FramegenInterceptor_nativeSetBackend(
+        JNIEnv * /* env */, jclass /* clazz */, jint backend) {
+    FramegenPipeline::setBackend(static_cast<int32_t>(backend));
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_framegen_FramegenInterceptor_nativeSetMultiplierMode(
+        JNIEnv * /* env */, jclass /* clazz */, jint mode) {
+    FramegenPipeline::setMultiplierMode(static_cast<int32_t>(mode));
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_framegen_FramegenInterceptor_nativeSetZeroPacerEnabled(
+        JNIEnv * /* env */, jclass /* clazz */, jboolean enabled) {
+    FramegenPipeline::setZeroPacerEnabled(enabled == JNI_TRUE);
 }
 
 extern "C" JNIEXPORT void JNICALL

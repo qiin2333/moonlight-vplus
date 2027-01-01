@@ -97,6 +97,7 @@ internal const val GAME_MENU_KEYCODE_DPAD_DOWN_LEFT = 270
 internal const val GAME_MENU_KEYCODE_DPAD_DOWN_RIGHT = 271
 
 internal const val PERF_ENTRY_FOCUS_KEY = "perf_entry"
+internal const val FRAMEGEN_ENTRY_FOCUS_KEY = "framegen_mode_entry"
 internal const val PERF_STYLE_FOCUS_KEY = "perf_style"
 internal const val PERF_MODE_FOCUS_KEY = "perf_mode"
 internal const val PERF_METRICS_FOCUS_KEY = "perf_metrics"
@@ -739,6 +740,56 @@ class GameMenu(
     /**
      * 显示触控模式菜单
      */
+    private fun framegenModeLabelRes(mode: String): Int = when (mode) {
+        com.limelight.preferences.FramegenSettings.MULTIPLIER_2X -> R.string.game_menu_framegen_2x
+        com.limelight.preferences.FramegenSettings.MULTIPLIER_3X -> R.string.game_menu_framegen_3x
+        com.limelight.preferences.FramegenSettings.MULTIPLIER_4X -> R.string.game_menu_framegen_4x
+        com.limelight.preferences.FramegenSettings.MULTIPLIER_ADAPTIVE -> R.string.game_menu_framegen_adaptive
+        else -> R.string.game_menu_framegen_off
+    }
+
+    private fun showFramegenModeSheet() {
+        val state = game.getFramegenMenuState()
+        if (!state.available && state.activeMode == com.limelight.framegen.FramegenRuntimePlanner.MODE_OFF) {
+            state.unavailableReasonRes?.let { resId ->
+                android.widget.Toast.makeText(game, resId, android.widget.Toast.LENGTH_LONG).show()
+            }
+            return
+        }
+
+        val modes = com.limelight.framegen.FramegenRuntimePlanner.MENU_MODES
+        val current = state.activeMode
+        val actions = modes.mapIndexed { index, mode ->
+            AppActionSheet.Action(
+                id = index,
+                title = getString(framegenModeLabelRes(mode)),
+                checked = mode == current
+            )
+        }
+        registerChildDialog(
+            AppActionSheet.show(
+                context = game,
+                title = getString(R.string.game_menu_framegen_mode),
+                actions = actions,
+                initialActionId = com.limelight.framegen.FramegenRuntimePlanner.menuModeIndex(current),
+                singleChoice = true,
+                onAction = { action ->
+                    val chosen = modes.getOrNull(action.id) ?: return@show
+                    val applied = if (chosen == com.limelight.framegen.FramegenRuntimePlanner.MODE_OFF) {
+                        game.setFramegenLiveMode(enabled = false, multiplierMode = null)
+                    } else {
+                        game.setFramegenLiveMode(enabled = true, multiplierMode = chosen)
+                    }
+                    if (applied) {
+                        // Refresh the parent menu immediately after the sheet dismisses so the
+                        // "current mode" subtitle reflects the live runtime state.
+                        rebuildAndReplaceMenu(focusOptionKey = FRAMEGEN_ENTRY_FOCUS_KEY)
+                    }
+                }
+            )
+        )
+    }
+
     private fun showTouchModeMenu() {
         refreshDesktopMouseSpeed()
         touchpadSensitivityController.refresh()
@@ -1085,7 +1136,7 @@ class GameMenu(
             getString(R.string.crown_switch_to_crown)
     }
 
-    private fun rebuildAndReplaceMenu() {
+    private fun rebuildAndReplaceMenu(focusOptionKey: String? = null) {
         activeDialog ?: return
 
         menuStack.clear()
@@ -1100,7 +1151,7 @@ class GameMenu(
                 crownToggleText = getCrownToggleText(),
                 isSubmenu = false,
                 pageLayout = GameMenuPageLayout.STANDARD,
-                initialFocusOptionKey = null
+                initialFocusOptionKey = focusOptionKey
             )
         }
     }
@@ -3442,6 +3493,31 @@ class GameMenu(
             toggle = threeFingerPanZoomToggle,
             reset = Runnable { game.resetThreeFingerPanZoomTransform() },
             resetContentDescription = getString(R.string.game_menu_pan_zoom_reset)
+        ))
+
+        val framegenState = game.getFramegenMenuState()
+        val framegenSubtitle = if (!framegenState.available &&
+            framegenState.activeMode == com.limelight.framegen.FramegenRuntimePlanner.MODE_OFF
+        ) {
+            framegenState.unavailableReasonRes?.let { getString(it) }
+                ?: getString(R.string.game_menu_framegen_unavailable_generic)
+        } else {
+            game.getString(
+                R.string.game_menu_framegen_current,
+                getString(framegenModeLabelRes(framegenState.activeMode))
+            )
+        }
+        normalOptions.add(MenuOption(
+            label = getString(R.string.game_menu_framegen_mode).trim(),
+            isWithGameFocus = false,
+            runnable = Runnable { showFramegenModeSheet() },
+            iconKey = "game_menu_toggle_performance_overlay",
+            isShowIcon = true,
+            isKeepDialog = true,
+            subtitle = framegenSubtitle,
+            showChevron = framegenState.available ||
+                framegenState.activeMode != com.limelight.framegen.FramegenRuntimePlanner.MODE_OFF,
+            focusKey = FRAMEGEN_ENTRY_FOCUS_KEY
         ))
 
         // 王冠功能

@@ -97,6 +97,43 @@ class FramegenInterceptor {
         }
 
         @JvmStatic
+        fun configureBackend(backend: Int) {
+            if (!isAvailable()) return
+            try {
+                nativeSetBackend(if (backend == BACKEND_ZEROFG) BACKEND_ZEROFG else BACKEND_LSFG)
+            } catch (t: Throwable) {
+                Log.w(TAG, "failed to configure framegen backend", t)
+            }
+        }
+
+        const val BACKEND_LSFG = 0
+        const val BACKEND_ZEROFG = 1
+        const val MULTIPLIER_2X = 0
+        const val MULTIPLIER_3X = 1
+        const val MULTIPLIER_4X = 2
+        const val MULTIPLIER_ADAPTIVE = 3
+
+        @JvmStatic
+        fun configureMultiplierMode(mode: Int) {
+            if (!isAvailable()) return
+            try {
+                nativeSetMultiplierMode(mode.coerceIn(MULTIPLIER_2X, MULTIPLIER_ADAPTIVE))
+            } catch (t: Throwable) {
+                Log.w(TAG, "failed to configure framegen multiplier mode", t)
+            }
+        }
+
+        @JvmStatic
+        fun configureZeroPacer(enabled: Boolean) {
+            if (!isAvailable()) return
+            try {
+                nativeSetZeroPacerEnabled(enabled)
+            } catch (t: Throwable) {
+                Log.w(TAG, "failed to configure framegen ZeroPacer", t)
+            }
+        }
+
+        @JvmStatic
         fun configureLosslessDllPath(dllPath: String?) {
             if (!isAvailable() || dllPath.isNullOrBlank()) return
             try {
@@ -292,6 +329,15 @@ class FramegenInterceptor {
 
         @JvmStatic
         private external fun nativeGetStats(): LongArray
+
+        @JvmStatic
+        private external fun nativeSetBackend(backend: Int)
+
+        @JvmStatic
+        private external fun nativeSetMultiplierMode(mode: Int)
+
+        @JvmStatic
+        private external fun nativeSetZeroPacerEnabled(enabled: Boolean)
 
         @JvmStatic
         private external fun nativeSetLosslessDllPath(dllPath: String)

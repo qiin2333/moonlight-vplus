@@ -59,6 +59,19 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     ${FRAMEGEN_WATCH_SOURCES})
 add_subdirectory("${LSFGVK_ROOT}/framegen" framegen_build EXCLUDE_FROM_ALL)
 
+# ----- ZeroFG 开源帧生成引擎（git 子模块，锁定 v1.3.0）-----
+set(ZEROFG_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/zerofg")
+if(NOT EXISTS "${ZEROFG_ROOT}/CMakeLists.txt")
+    message(FATAL_ERROR
+        "ZeroFG submodule is missing: ${ZEROFG_ROOT}/CMakeLists.txt. "
+        "Run git submodule update --init --recursive framegen/src/main/cpp/zerofg from the repository root.")
+endif()
+set(ZEROFG_VULKAN_HEADERS_DIR "${PYROWAVE_VULKAN_HEADERS}" CACHE PATH
+    "Reuse PyroWave fixed Vulkan headers for ZeroFG" FORCE)
+set(ZEROFG_PREBUILT_SHADERS "ON" CACHE STRING
+    "Use ZeroFG prebuilt SPIR-V shaders" FORCE)
+add_subdirectory("${ZEROFG_ROOT}" zerofg_build EXCLUDE_FROM_ALL)
+
 # ----- 我们自己的 JNI 桥 -----
 add_library(moonlight-framegen SHARED
     jni_bridge.cpp
@@ -142,6 +155,7 @@ find_library(nativewindow-lib nativewindow)
 
 target_link_libraries(moonlight-framegen PRIVATE
     lsfg-vk-framegen
+    zerofg::zerofg
     volk
     pe-parse
     dxbc

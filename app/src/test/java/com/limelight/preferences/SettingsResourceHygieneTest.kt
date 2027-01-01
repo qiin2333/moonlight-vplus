@@ -590,6 +590,58 @@ class SettingsResourceHygieneTest {
         }
     }
 
+    @Test
+    fun listPreferenceSummariesAreSafeForStringFormatAcrossAllLocales() {
+        val preferences = parse(File(resourceDir, "xml/preferences.xml"))
+        val listSummaryNames = preferences.documentElement
+            .getElementsByTagName("*")
+            .asElementSequence()
+            .filter { element ->
+                val tag = element.localName ?: element.tagName.substringAfter(':')
+                tag == "ListPreference" || tag.endsWith("ListPreference")
+            }
+            .mapNotNull { element ->
+                val summary = element.getAttributeNS(ANDROID_NAMESPACE, "summary")
+                if (summary.startsWith("@string/")) summary.removePrefix("@string/") else null
+            }
+            .distinct()
+            .toList()
+
+        assertTrue("Expected at least one ListPreference summary", listSummaryNames.isNotEmpty())
+        val baseStrings = stringValues("values")
+        val localeDirs = resourceDir.listFiles().orEmpty()
+            .filter { it.isDirectory && it.name.startsWith("values") }
+            .sortedBy { it.name }
+        val barePercentRegex = Regex("""%(?!\d+\$[sd]|[sd])""")
+        assertTrue(
+            "Escaped '%%' must pass bare-percent hygiene check",
+            !barePercentRegex.containsMatchIn("100%%".replace("%%", "")),
+        )
+        assertTrue(
+            "Unescaped '%' must be rejected by bare-percent hygiene check",
+            barePercentRegex.containsMatchIn("100%）".replace("%%", "")),
+        )
+
+        localeDirs.forEach { dir ->
+            val localeStrings = baseStrings + stringValues(dir.name)
+            listSummaryNames.forEach { name ->
+                val value = localeStrings[name] ?: return@forEach
+                val withoutEscapedPercent = value.replace("%%", "")
+                assertTrue(
+                    "ListPreference summary $name in ${dir.name} contains unescaped '%': $value",
+                    !barePercentRegex.containsMatchIn(withoutEscapedPercent),
+                )
+                String.format(value, "sample")
+            }
+        }
+
+        val streamSettings = File(resourceDir, "../java/com/limelight/preferences/StreamSettings.kt").readText()
+        assertTrue(
+            "StreamSettings.kt must not assign raw pref.entries[...] to ListPreference.summary",
+            !Regex("""pref\.summary\s*=\s*pref\.entries\[""").containsMatchIn(streamSettings),
+        )
+    }
+
     private fun stringValues(directory: String): Map<String, String> =
         File(resourceDir, directory).listFiles().orEmpty().asSequence()
             .filter { it.isFile && it.extension == "xml" }

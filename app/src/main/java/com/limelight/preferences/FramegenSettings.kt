@@ -5,6 +5,9 @@ import java.io.File
 import kotlin.math.roundToInt
 
 object FramegenSettings {
+    const val PREF_BACKEND = "list_framegen_backend"
+    const val PREF_MULTIPLIER_MODE = "list_framegen_multiplier_mode"
+    const val PREF_ZEROPACER_ENABLED = "checkbox_framegen_zeropacer_enabled"
     const val PREF_ENABLED = "checkbox_framegen_enabled"
     const val PREF_ADAPTIVE_ENABLED = "checkbox_framegen_adaptive_enabled"
     const val PREF_QUALITY_PRESET = "list_framegen_quality_preset"
@@ -12,6 +15,21 @@ object FramegenSettings {
     const val PREF_SLOW_THRESHOLD_MS = "seekbar_framegen_slow_threshold_ms"
     const val PREF_PRESENT_REAL_FIRST = "checkbox_framegen_present_real_first"
     const val PREF_LOSSLESS_DLL_STAGED_PATH = "pref_framegen_lossless_dll_staged_path"
+
+    const val BACKEND_ZEROFG = "zerofg"
+    const val BACKEND_LSFG = "lsfg"
+    const val BACKEND_CODE_LSFG = 0
+    const val BACKEND_CODE_ZEROFG = 1
+
+    const val MULTIPLIER_2X = "2x"
+    const val MULTIPLIER_3X = "3x"
+    const val MULTIPLIER_4X = "4x"
+    const val MULTIPLIER_ADAPTIVE = "adaptive"
+    const val MULTIPLIER_CODE_2X = 0
+    const val MULTIPLIER_CODE_3X = 1
+    const val MULTIPLIER_CODE_4X = 2
+    const val MULTIPLIER_CODE_ADAPTIVE = 3
+    const val MAX_PRESENTATION_FPS = 144
 
     const val QUALITY_PERFORMANCE = "performance"
     const val QUALITY_BALANCED = "balanced"
@@ -32,6 +50,59 @@ object FramegenSettings {
     private const val MIN_CUSTOM_SCALE_PERCENT = 20
     private const val MAX_CUSTOM_SCALE_PERCENT = 100
 
+    fun selectedBackend(prefs: SharedPreferences): String =
+        when (prefs.getString(PREF_BACKEND, BACKEND_ZEROFG)) {
+            BACKEND_LSFG -> BACKEND_LSFG
+            else -> BACKEND_ZEROFG
+        }
+
+    fun isZeroFgBackend(prefs: SharedPreferences): Boolean =
+        selectedBackend(prefs) == BACKEND_ZEROFG
+
+    fun backendCode(prefs: SharedPreferences): Int =
+        if (isZeroFgBackend(prefs)) BACKEND_CODE_ZEROFG else BACKEND_CODE_LSFG
+
+    fun multiplierMode(prefs: SharedPreferences): String =
+        when (prefs.getString(PREF_MULTIPLIER_MODE, MULTIPLIER_2X)) {
+            MULTIPLIER_3X -> MULTIPLIER_3X
+            MULTIPLIER_4X -> MULTIPLIER_4X
+            MULTIPLIER_ADAPTIVE -> MULTIPLIER_ADAPTIVE
+            else -> MULTIPLIER_2X
+        }
+
+    fun multiplierModeCode(prefs: SharedPreferences): Int =
+        multiplierModeCode(multiplierMode(prefs))
+
+    fun multiplierModeCode(mode: String): Int =
+        when (mode) {
+            MULTIPLIER_3X -> MULTIPLIER_CODE_3X
+            MULTIPLIER_4X -> MULTIPLIER_CODE_4X
+            MULTIPLIER_ADAPTIVE -> MULTIPLIER_CODE_ADAPTIVE
+            else -> MULTIPLIER_CODE_2X
+        }
+
+    fun maxMultiplierForMode(mode: String): Int =
+        when (mode) {
+            MULTIPLIER_3X -> 3
+            MULTIPLIER_4X,
+            MULTIPLIER_ADAPTIVE -> 4
+            else -> 2
+        }
+
+    fun resolveQueueMax(
+        configuredQueueMax: Int,
+        multiplierMode: String,
+        useZeroFg: Boolean
+    ): Int {
+        if (!useZeroFg) {
+            return configuredQueueMax
+        }
+        return maxOf(configuredQueueMax, maxMultiplierForMode(multiplierMode) + 2).coerceAtMost(12)
+    }
+
+    fun isZeroPacerEnabled(prefs: SharedPreferences): Boolean =
+        prefs.getBoolean(PREF_ZEROPACER_ENABLED, true)
+
     fun isUserEnabled(prefs: SharedPreferences): Boolean =
         prefs.getBoolean(PREF_ENABLED, false)
 
@@ -51,23 +122,49 @@ object FramegenSettings {
         resolveLosslessDllPath(prefs) != null
 
     fun isReadyForUser(prefs: SharedPreferences): Boolean =
-        DeveloperUnlockSettings.isUnlocked(prefs) && isLosslessDllReady(prefs)
+        DeveloperUnlockSettings.isUnlocked(prefs) &&
+            (isZeroFgBackend(prefs) || isLosslessDllReady(prefs))
 
     fun isCaptureResolutionSupported(width: Int, height: Int): Boolean =
         width > 0 && height > 0 && width.toLong() * height.toLong() <= MAX_CAPTURE_PIXELS.toLong()
 
-    fun resolveInternalWidth(prefs: SharedPreferences, streamWidth: Int): Int {
-        val width = when (prefs.getString(PREF_QUALITY_PRESET, null)) {
+    fun defaultQualityPreset(useZeroFg: Boolean): String =
+        if (useZeroFg) QUALITY_CLARITY else QUALITY_PERFORMANCE
+
+    fun qualityPreset(prefs: SharedPreferences): String =
+        prefs.getString(PREF_QUALITY_PRESET, null)
+            ?.takeUnless { it.isBlank() }
+            ?: defaultQualityPreset(isZeroFgBackend(prefs))
+
+    internal fun resolveInternalWidthForPreset(
+        preset: String?,
+        useZeroFg: Boolean,
+        streamWidth: Int,
+        customScalePercent: Int = DEFAULT_CUSTOM_SCALE_PERCENT
+    ): Int {
+        val effectivePreset = preset?.takeUnless { it.isBlank() }
+            ?: defaultQualityPreset(useZeroFg)
+        val width = when (effectivePreset) {
             QUALITY_PERFORMANCE -> scaledInternalWidth(streamWidth, PERFORMANCE_SCALE)
             QUALITY_BALANCED -> scaledInternalWidth(streamWidth, BALANCED_SCALE)
             QUALITY_CLARITY -> scaledInternalWidth(streamWidth, CLARITY_SCALE)
             QUALITY_CUSTOM -> scaledInternalWidth(
                 streamWidth,
-                resolveCustomScale(prefs, streamWidth)
+                customScalePercent.coerceIn(MIN_CUSTOM_SCALE_PERCENT, MAX_CUSTOM_SCALE_PERCENT) / 100f
             )
-            else -> scaledInternalWidth(streamWidth, PERFORMANCE_SCALE)
+            else -> scaledInternalWidth(streamWidth, if (useZeroFg) CLARITY_SCALE else PERFORMANCE_SCALE)
         }
         return width.coerceIn(MIN_INTERNAL_WIDTH, MAX_INTERNAL_WIDTH)
+    }
+
+    fun resolveInternalWidth(prefs: SharedPreferences, streamWidth: Int): Int {
+        val useZeroFg = isZeroFgBackend(prefs)
+        val preset = prefs.getString(PREF_QUALITY_PRESET, null)
+        if (preset == QUALITY_CUSTOM) {
+            return scaledInternalWidth(streamWidth, resolveCustomScale(prefs, streamWidth))
+                .coerceIn(MIN_INTERNAL_WIDTH, MAX_INTERNAL_WIDTH)
+        }
+        return resolveInternalWidthForPreset(preset, useZeroFg, streamWidth)
     }
 
     fun migrateLegacyCustomScale(prefs: SharedPreferences, streamWidth: Int) {
