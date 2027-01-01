@@ -15,15 +15,25 @@ internal class CrownAnchorAxis(private val reference: Int, private val canvas: I
 
     fun referencePosition(position: Int): Int {
         if (reference == canvas && scaled == canvas.toFloat()) return position
-        val edge = position.toFloat() / canvas
-        if (edge < 1f / 3f || edge >= 2f / 3f) return (edge * reference).roundToInt()
-        val center = 0.5f + (position - canvas / 2f) / scaled
-        val pixel = (center * reference).roundToInt()
-        // Different aspect ratios can leave a gap between the edge and center regions.
         val firstCenter = (reference + 2) / 3
         val firstRight = (2 * reference + 2) / 3
-        if (pixel in firstCenter until firstRight) return pixel
-        val boundary = if (pixel < firstCenter) firstCenter else firstRight
-        return listOf(boundary - 1, boundary).minBy { abs(display(it.toFloat() / reference) - position) }
+        val edge = position.toFloat() / canvas * reference
+        val center = (0.5f + (position - canvas / 2f) / scaled) * reference
+        // Rounding across a third changes the projection. Compare the actual restored pixels.
+        var best = 0
+        var error = Int.MAX_VALUE
+        fun consider(candidate: Float, low: Int, high: Int) {
+            if (low > high) return
+            val pixel = candidate.roundToInt().coerceIn(low, high)
+            val distance = abs(display(pixel.toFloat() / reference) - position)
+            if (distance < error) {
+                best = pixel
+                error = distance
+            }
+        }
+        consider(edge, 0, firstCenter - 1)
+        consider(edge, firstRight, reference)
+        consider(center, firstCenter, firstRight - 1)
+        return best
     }
 }
