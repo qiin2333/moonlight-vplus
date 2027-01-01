@@ -93,8 +93,8 @@
     <string name="title_checkbox_enable_pip">Abilita modalità spettatore Picture-in-Picture</string>
     <string name="summary_checkbox_enable_pip">Permette di osservare (ma non di controllare) la stream in multitasking</string>
     <string name="category_audio_settings">Impostazioni audio</string>
-    <string name="title_checkbox_multi_controller">Supporto a più controller</string>
-    <string name="summary_checkbox_multi_controller">Quando disabilitato, tutti i controller appaiono come uno solo</string>
+    <string name="title_checkbox_multi_controller">Assegna ogni controller a un giocatore diverso</string>
+    <string name="summary_checkbox_multi_controller">Il PC host riconosce separatamente ogni controller collegato. Se disattivi questa opzione, li riconosce tutti come un unico controller.</string>
     <string name="title_seekbar_deadzone">Regola i punti morti degli stick analogici</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">Driver del controller Xbox 360/One</string>

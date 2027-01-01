@@ -76,8 +76,8 @@
     <string name="title_checkbox_disable_warnings">Desactivar mensajes de advertencia</string>
     <string name="summary_checkbox_disable_warnings">Desactivar mensajes de advertencia en pantalla durante la transmisión</string>
     <string name="category_audio_settings">Ajustes del audio</string>
-    <string name="title_checkbox_multi_controller">Soporte para múltiples mandos</string>
-    <string name="summary_checkbox_multi_controller">Si no está marcado, todos los mandos aparecen como uno solo</string>
+    <string name="title_checkbox_multi_controller">Asignar cada mando a un jugador distinto</string>
+    <string name="summary_checkbox_multi_controller">El equipo anfitrión reconoce cada mando conectado por separado. Si desactivas esta opción, los reconoce todos como uno solo.</string>
     <string name="title_seekbar_deadzone">Ajustar zona muerta del stick analógico</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">Driver para mando Xbox 360/One</string>

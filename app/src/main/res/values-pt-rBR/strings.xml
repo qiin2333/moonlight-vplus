@@ -157,8 +157,8 @@
     <string name="title_only_l3r3">Mostrar somente L3 e R3</string>
     <string name="summary_only_l3r3">Esconde todos os botões virtuais exceto o L3 e R3</string>
     <string name="title_checkbox_touchscreen_trackpad">Usar a tela como um trackpad</string>
-    <string name="title_checkbox_multi_controller">Detecção automática de gamepad</string>
-    <string name="summary_checkbox_multi_controller">Desmarque esta opção para forçar o gamepad a estar sempre presente</string>
+    <string name="title_checkbox_multi_controller">Atribuir cada controle a um jogador diferente</string>
+    <string name="summary_checkbox_multi_controller">O PC host reconhece cada controle conectado separadamente. Se você desativar esta opção, todos os controles serão reconhecidos como um só.</string>
     <string name="title_seekbar_deadzone">Ajustar zona morta do analógico</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">Driver de gamepad USB Xbox 360/One</string>

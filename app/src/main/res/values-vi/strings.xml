@@ -40,8 +40,8 @@
     <string name="title_checkbox_xb1_driver">Driver tay cầm điều khiển USB Xbox 360/One</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_seekbar_deadzone">Điều chỉnh vùng chết của cần analog</string>
-    <string name="summary_checkbox_multi_controller">Việc không đánh dấu sẽ buộc một tay cầm điều khiển luôn có mặt</string>
-    <string name="title_checkbox_multi_controller">Tự động phát hiện sự có mặt của tay cầm điều khiển</string>
+    <string name="summary_checkbox_multi_controller">Máy chủ nhận diện riêng từng tay cầm được kết nối. Khi tắt tùy chọn này, máy chủ sẽ coi tất cả tay cầm là một.</string>
+    <string name="title_checkbox_multi_controller">Gán mỗi tay cầm cho một người chơi khác nhau</string>
     <string name="summary_checkbox_touchscreen_trackpad">Nếu bật, màn hình cảm ứng hoạt động như một trackpad. Nếu tắt, màn hình cảm ứng trực tiếp điều khiển con trỏ chuột.</string>
     <string name="title_checkbox_touchscreen_trackpad">Sử dụng màn hình cảm ứng làm trackpad</string>
     <string name="category_input_settings">Cài đặt đầu vào</string>

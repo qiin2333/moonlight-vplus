@@ -98,7 +98,7 @@
     <string name="category_input_settings">Inmatningsinställningar</string>
     <string name="title_checkbox_touchscreen_trackpad">Använd pekskärmen som en styrplatta</string>
     <string name="summary_checkbox_touchscreen_trackpad">Om den är aktiverad fungerar pekskärmen som en styrplatta. Om den är inaktiverad styr pekskärmen direkt muspekaren.</string>
-    <string name="title_checkbox_multi_controller">Automatiskt upptäckande av närvarande spelkontroll</string>
+    <string name="title_checkbox_multi_controller">En handkontroll per spelare</string>
     <string name="summary_seekbar_deadzone">Observera: Vissa spel kan kräva en större dödzon än vad Moonlight är konfigurerat för att använda.</string>
     <string name="title_seekbar_deadzone">Jämka analogstickans dödzon</string>
     <string name="suffix_seekbar_deadzone">%</string>
@@ -192,7 +192,7 @@
     <string name="title_checkbox_stretch_video">Sträck ut videon till helskärm</string>
     <string name="summary_audio_config_list">Aktivera 5.1 eller 7.1 surroundljud för hemmabiosystem</string>
     <string name="summary_checkbox_enable_audiofx">Ljudeffekter kan fungera under streaming, men kan öka ljudfördröjningen</string>
-    <string name="summary_checkbox_multi_controller">Om du avmarkerar det här alternativet tvingas en spelplatta att alltid finnas med</string>
+    <string name="summary_checkbox_multi_controller">Värddatorn känner igen varje ansluten handkontroll separat. Om du stänger av alternativet behandlas alla handkontroller som en enda.</string>
     <string name="summary_checkbox_usb_bind_all">Använd Moonlights USB-drivrutin för alla gamepads som stöds, även om det finns stöd för Xbox-kontroller i original</string>
     <string name="summary_checkbox_mouse_nav_buttons">Om du lägger till det här alternativet kan högerklickandet gå sönder på vissa felaktiga enheter</string>
     <string name="title_checkbox_show_onscreen_controls">Visa kontrollerna på skärmen</string>

@@ -56,8 +56,8 @@
     <string name="conn_client_latency">Průměrné zpoždění při dekódování snímků:</string>
     <string name="applist_connect_msg">Připojování k PC…</string>
     <string name="title_checkbox_touchscreen_trackpad">Použít dotykový displej jako trackpad</string>
-    <string name="title_checkbox_multi_controller">Automatická detekce připojení herního ovladače</string>
-    <string name="summary_checkbox_multi_controller">Odškrtnutí této možnosti vynutí, aby byl herní ovladač vždy připojen</string>
+    <string name="title_checkbox_multi_controller">Každý ovladač pro jiného hráče</string>
+    <string name="summary_checkbox_multi_controller">Počítač rozpozná každý připojený ovladač samostatně. Po vypnutí bude všechny ovladače považovat za jeden.</string>
     <string name="summary_checkbox_xb1_driver">Povolí zabudovaný USB ovladač pro zařízení bez nativní podpory pro Xbox ovladač</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="summary_seekbar_deadzone">Poznámka: Některé hry mohou vynutit větší deadzone, než jaká je nastavena v Moonlightu.</string>

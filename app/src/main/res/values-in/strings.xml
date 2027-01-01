@@ -136,8 +136,8 @@
     <string name="title_audio_config_list">Konfigurasi suara surround</string>
     <string name="title_checkbox_enable_audiofx">Aktifkan dukungan equalizer sistem</string>
     <string name="summary_checkbox_touchscreen_trackpad">Jika diaktifkan, layar sentuh berfungsi seperti trackpad. Jika dinonaktifkan, layar sentuh langsung mengontrol kursor mouse.</string>
-    <string name="title_checkbox_multi_controller">Deteksi kehadiran gamepad otomatis</string>
-    <string name="summary_checkbox_multi_controller">Menghapus centang opsi ini memaksa gamepad untuk selalu ada</string>
+    <string name="title_checkbox_multi_controller">Kontroler terpisah untuk tiap pemain</string>
+    <string name="summary_checkbox_multi_controller">PC host mengenali setiap kontroler yang terhubung secara terpisah. Jika opsi ini dinonaktifkan, semua kontroler dianggap sebagai satu kontroler.</string>
     <string name="title_seekbar_deadzone">Sesuaikan zona mati stik analog</string>
     <string name="title_checkbox_xb1_driver">Xbox 360/Satu driver gamepad USB</string>
     <string name="summary_checkbox_xb1_driver">Mengaktifkan driver USB bawaan untuk perangkat tanpa dukungan pengontrol Xbox asli</string>
