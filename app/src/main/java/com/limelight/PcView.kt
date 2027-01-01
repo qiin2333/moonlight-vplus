@@ -527,8 +527,10 @@ class PcView : ThemedActivity(), AdapterFragmentCallbacks, ShakeDetector.Listene
         }
         opening?.cancel()
         appListRecoveryJob?.cancel()
-        if (openingDirectChild || isFinishing || isChangingConfigurations) {
-            directPreflight.stop(keepOpened = openingDirectChild && !isFinishing)
+        if (isFinishing) {
+            directPreflight.exit()
+        } else if (openingDirectChild || isChangingConfigurations) {
+            directPreflight.stop(keepOpened = openingDirectChild)
         } else {
             directPreflight.pause()
         }
