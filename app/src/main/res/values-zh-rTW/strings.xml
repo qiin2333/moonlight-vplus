@@ -1325,8 +1325,8 @@
     <string name="special_key_import_result">新增 %1$d 個，更新 %2$d 個</string>
     <!-- Special key panel: list edit hint -->
     <string name="crown_store_my_empty_message">可以在這裡匯入設定檔，或在串流中開啟「Crown → 切換配置 → 佈局」並新增。</string>
-    <string name="absolute_mouse_lock">本地滑鼠擷取最佳化</string>
-    <string name="absolute_mouse_lock_summary">滑鼠不會誤觸返回手勢和通知欄。Ctrl+Alt+Shift+L 切換</string>
+    <string name="absolute_mouse_lock">滑鼠擷取模式</string>
+    <string name="absolute_mouse_lock_summary">按 Ctrl+Alt+Shift+L 可暫時切換擷取狀態。</string>
     <string name="absolute_mouse_lock_failed">滑鼠擷取失敗，已恢復系統指標。</string>
     <string name="game_menu_external_mouse_desktop_summary">開啟時滑鼠操作更跟手，玩遊戲轉視角時請關閉。快捷鍵切換：Ctrl+Alt+Shift+M</string>
     <string name="crown_store_card_author">作者：%1$s</string>

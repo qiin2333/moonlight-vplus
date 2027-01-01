@@ -362,8 +362,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Đã thêm %1$d, cập nhật %2$d</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">Tối ưu bắt giữ chuột cục bộ</string>
-    <string name="absolute_mouse_lock_summary">Chuột không kích hoạt cử chỉ quay lại hay thanh thông báo. Ctrl+Alt+Shift+L để chuyển đổi.</string>
+    <string name="absolute_mouse_lock">Chế độ khóa chuột</string>
+    <string name="absolute_mouse_lock_summary">Ctrl+Alt+Shift+L tạm thời bật hoặc tắt khóa chuột.</string>
     <string name="absolute_mouse_lock_failed">Không thể khóa chuột. Đang dùng con trỏ hệ thống.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Phím tắt bàn phím đa ngón</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Chạm đồng thời bằng nhiều ngón tay lên luồng phát để hiện hoặc ẩn bàn phím trên màn hình Android. Hoạt động ở chế độ chạm trực tiếp và bàn di chuột.</string>

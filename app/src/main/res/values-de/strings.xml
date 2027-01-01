@@ -413,8 +413,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d hinzugefügt, %2$d aktualisiert</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">Verbesserte lokale Mauserfassung</string>
-    <string name="absolute_mouse_lock_summary">Die Maus löst keine Zurück-Geste und kein Benachrichtigungsfeld aus. Ctrl+Alt+Shift+L schaltet um.</string>
+    <string name="absolute_mouse_lock">Mauszeigerbindung</string>
+    <string name="absolute_mouse_lock_summary">Ctrl+Alt+Shift+L schaltet die Bindung vorübergehend um.</string>
     <string name="absolute_mouse_lock_failed">Die Maus konnte nicht erfasst werden. Der Systemzeiger wird verwendet.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Mehrfinger-Tastaturkurzbefehl</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Tippen Sie mit mehreren Fingern gleichzeitig auf den Stream, um die Android-Bildschirmtastatur ein- oder auszublenden. Funktioniert im Direktberührungs- und Touchpad-Modus.</string>

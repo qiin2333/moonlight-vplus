@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">Ταχύτητα εξωτερικού ποντικιού</string>
+    <string name="desktop_mouse_speed_summary">Ισχύει όταν το ποντίκι είναι δεσμευμένο. Διαφορετικά, αλλάξτε την ταχύτητα του δείκτη στις ρυθμίσεις Android.</string>
+    <string name="mouse_capture_auto">Αυτόματα</string>
+    <string name="mouse_capture_always">Πάντα δέσμευση</string>
+    <string name="mouse_capture_never">Ποτέ δέσμευση</string>
+    <string name="mouse_capture_auto_description">Δέσμευση με περιστροφή οθόνης και αποδέσμευση σε διαιρεμένη οθόνη.</string>
+    <string name="mouse_capture_always_description">Ο δείκτης παραμένει στο παράθυρο ροής.</string>
+    <string name="mouse_capture_never_description">Ο δείκτης μπορεί να βγει από το παράθυρο. Η κατεύθυνση μπορεί να είναι λάθος μετά την περιστροφή.</string>
+</resources>

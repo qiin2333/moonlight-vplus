@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">Скорость внешней мыши</string>
+    <string name="desktop_mouse_speed_summary">Действует при захвате мыши. В остальных случаях измените скорость указателя в настройках Android.</string>
+    <string name="mouse_capture_auto">Автоматически</string>
+    <string name="mouse_capture_always">Всегда захватывать</string>
+    <string name="mouse_capture_never">Не захватывать</string>
+    <string name="mouse_capture_auto_description">Захватывать при повороте экрана и отпускать при разделении экрана.</string>
+    <string name="mouse_capture_always_description">Удерживать указатель в окне трансляции.</string>
+    <string name="mouse_capture_never_description">Указатель может выходить за пределы окна. После поворота направление движения может быть неверным.</string>
+</resources>

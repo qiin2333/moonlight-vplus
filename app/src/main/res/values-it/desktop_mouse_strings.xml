@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">Velocità del mouse esterno</string>
+    <string name="desktop_mouse_speed_summary">Si applica quando il mouse è catturato. Altrimenti regola la velocità del puntatore nelle impostazioni di Android.</string>
+    <string name="mouse_capture_auto">Automatica</string>
+    <string name="mouse_capture_always">Cattura sempre</string>
+    <string name="mouse_capture_never">Non catturare mai</string>
+    <string name="mouse_capture_auto_description">Cattura con lo schermo ruotato e rilascia con lo schermo diviso.</string>
+    <string name="mouse_capture_always_description">Mantiene il puntatore nella finestra di streaming.</string>
+    <string name="mouse_capture_never_description">Il puntatore può uscire dalla finestra. Dopo la rotazione la direzione potrebbe essere errata.</string>
+</resources>

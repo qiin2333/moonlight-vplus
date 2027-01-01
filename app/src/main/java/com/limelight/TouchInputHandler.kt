@@ -2092,10 +2092,9 @@ class TouchInputHandler(private val game: Game) {
         val target = game.activeStreamView ?: return
         if (target.width <= 1 || target.height <= 1) return
         val correction = game.prefConfig.mouseAxisCorrection
-        // Touchpad counts follow the hardware touchpad speed; mouse counts are sent as reported.
         val speedPercent = if (event.isFromSource(InputDevice.SOURCE_TOUCHPAD)) {
             game.prefConfig.hardwareTouchpadPointerSpeedPercent
-        } else PreferenceConfiguration.DEFAULT_HARDWARE_TOUCHPAD_POINTER_SPEED
+        } else game.prefConfig.desktopMouseSpeedPercent
         // Clamp every sample in order. Summing first would drop a reversal after an edge hit.
         game.inputCaptureProvider.getRelativeAxisSamples(event).forEach { (rawDx, rawDy) ->
             val (dx, dy) = correction.apply(

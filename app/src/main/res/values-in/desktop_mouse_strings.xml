@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">Kecepatan mouse eksternal</string>
+    <string name="desktop_mouse_speed_summary">Berlaku saat mouse dikunci. Jika tidak, atur kecepatan penunjuk di setelan Android.</string>
+    <string name="mouse_capture_auto">Otomatis</string>
+    <string name="mouse_capture_always">Selalu kunci</string>
+    <string name="mouse_capture_never">Jangan pernah kunci</string>
+    <string name="mouse_capture_auto_description">Kunci saat layar diputar dan lepaskan saat layar dibagi.</string>
+    <string name="mouse_capture_always_description">Pertahankan penunjuk di dalam jendela streaming.</string>
+    <string name="mouse_capture_never_description">Penunjuk dapat keluar dari jendela. Arah gerak mungkin salah setelah layar diputar.</string>
+</resources>

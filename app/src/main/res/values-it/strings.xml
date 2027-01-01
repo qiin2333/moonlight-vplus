@@ -420,8 +420,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d aggiunti, %2$d aggiornati</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">Cattura locale del mouse migliorata</string>
-    <string name="absolute_mouse_lock_summary">Il mouse non attiva il gesto indietro né la barra delle notifiche. Ctrl+Alt+Shift+L alterna il blocco.</string>
+    <string name="absolute_mouse_lock">Modalità di cattura del mouse</string>
+    <string name="absolute_mouse_lock_summary">Ctrl+Alt+Shift+L cambia temporaneamente la cattura.</string>
     <string name="absolute_mouse_lock_failed">Impossibile catturare il mouse. Verrà usato il puntatore di sistema.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Scorciatoia tastiera multi-dito</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Tocca contemporaneamente con più dita sullo streaming per mostrare o nascondere la tastiera su schermo Android. Funziona in modalità tocco diretto e touchpad.</string>

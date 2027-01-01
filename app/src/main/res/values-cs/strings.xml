@@ -389,8 +389,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Přidáno: %1$d, aktualizováno: %2$d</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">Vylepšené místní zachytávání myši</string>
-    <string name="absolute_mouse_lock_summary">Myš nespustí gesto zpět ani panel oznámení. Ctrl+Alt+Shift+L přepíná.</string>
+    <string name="absolute_mouse_lock">Režim zachycení myši</string>
+    <string name="absolute_mouse_lock_summary">Ctrl+Alt+Shift+L dočasně přepne zachycení.</string>
     <string name="absolute_mouse_lock_failed">Myš se nepodařilo zachytit. Použije se systémový ukazatel.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Vícedotyková zkratka klávesnice</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Klepnutím několika prsty najednou na stream zobrazíte nebo skryjete klávesnici Android na obrazovce. Funguje v režimech přímého dotyku a touchpadu.</string>

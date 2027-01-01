@@ -306,8 +306,8 @@
     <string name="special_key_import_result">Добавени: %1$d, обновени: %2$d</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">Бързо стартиране: %1$s</string>
-    <string name="absolute_mouse_lock">Подобрено локално прихващане на мишката</string>
-    <string name="absolute_mouse_lock_summary">Мишката не задейства жеста за връщане и лентата с известия. Ctrl+Alt+Shift+L превключва заключването.</string>
+    <string name="absolute_mouse_lock">Режим на прихващане на мишката</string>
+    <string name="absolute_mouse_lock_summary">Ctrl+Alt+Shift+L временно превключва прихващането.</string>
     <string name="absolute_mouse_lock_failed">Мишката не можа да бъде заключена. Използва се системният показалец.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Мултитъч пряк път за клавиатура</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Докоснете едновременно с няколко пръста върху потока, за да покажете или скриете екранната клавиатура на Android. Работи в режимите за директно докосване и тъчпад.</string>

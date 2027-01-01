@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">외장 마우스 속도</string>
+    <string name="desktop_mouse_speed_summary">마우스가 캡처된 경우에만 적용됩니다. 그 외에는 Android 설정에서 포인터 속도를 조절하세요.</string>
+    <string name="mouse_capture_auto">자동</string>
+    <string name="mouse_capture_always">항상 캡처</string>
+    <string name="mouse_capture_never">항상 끄기</string>
+    <string name="mouse_capture_auto_description">화면 회전 시 캡처하고 분할 화면에서는 해제합니다.</string>
+    <string name="mouse_capture_always_description">포인터가 스트리밍 창을 벗어나지 않도록 합니다.</string>
+    <string name="mouse_capture_never_description">포인터를 창 밖으로 이동할 수 있습니다. 화면 회전 후 이동 방향이 달라질 수 있습니다.</string>
+</resources>

@@ -297,8 +297,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d נוספו, %2$d עודכנו</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">לכידת עכבר מקומית משופרת</string>
-    <string name="absolute_mouse_lock_summary">העכבר לא מפעיל את מחוות החזרה או את סרגל ההתראות. Ctrl+Alt+Shift+L מפעיל או משביט את הנעילה.</string>
+    <string name="absolute_mouse_lock">מצב לכידת העכבר</string>
+    <string name="absolute_mouse_lock_summary">Ctrl+Alt+Shift+L משנה את מצב הלכידה באופן זמני.</string>
     <string name="absolute_mouse_lock_failed">לא ניתן לנעול את העכבר. ייעשה שימוש במצביע המערכת.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">קיצור מקלדת רב-אצבעי</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">הקש במספר אצבעות בו-זמנית על השידור כדי להציג או להסתיר את מקלדת המסך של Android. פועל במצבי מגע ישיר ומשטח מגע.</string>

@@ -329,8 +329,8 @@
     <string name="special_key_import_result">%1$d eklendi, %2$d güncellendi</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">Hızlı başlat: %1$s</string>
-    <string name="absolute_mouse_lock">Gelişmiş yerel fare yakalama</string>
-    <string name="absolute_mouse_lock_summary">Fare geri hareketini veya bildirim çubuğunu tetiklemez. Ctrl+Alt+Shift+L kilidi açıp kapatır.</string>
+    <string name="absolute_mouse_lock">Fare yakalama modu</string>
+    <string name="absolute_mouse_lock_summary">Ctrl+Alt+Shift+L yakalamayı geçici olarak değiştirir.</string>
     <string name="absolute_mouse_lock_failed">Fare kilitlenemedi. Sistem işaretçisi kullanılıyor.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Çoklu parmak klavye kısayolu</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Android ekran klavyesini göstermek veya gizlemek için akışa aynı anda birkaç parmakla dokunun. Doğrudan dokunma ve dokunmatik yüzey modlarında çalışır.</string>

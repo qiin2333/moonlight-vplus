@@ -424,8 +424,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d ajoutées, %2$d mises à jour</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">Capture locale de la souris améliorée</string>
-    <string name="absolute_mouse_lock_summary">La souris ne déclenche ni le geste retour ni la barre de notification. Ctrl+Alt+Shift+L bascule le verrouillage.</string>
+    <string name="absolute_mouse_lock">Mode de capture de la souris</string>
+    <string name="absolute_mouse_lock_summary">Ctrl+Alt+Shift+L change temporairement la capture.</string>
     <string name="absolute_mouse_lock_failed">Impossible de capturer la souris. Le pointeur système est utilisé.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Raccourci clavier multi-doigts</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Appuyez simultanément avec plusieurs doigts sur le flux pour afficher ou masquer le clavier virtuel Android. Fonctionne en mode tactile direct et pavé tactile.</string>

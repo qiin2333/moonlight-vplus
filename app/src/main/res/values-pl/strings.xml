@@ -411,8 +411,8 @@
     <string name="special_key_import_result">Dodano: %1$d, zaktualizowano: %2$d</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">Szybkie uruchamianie: %1$s</string>
-    <string name="absolute_mouse_lock">Ulepszone lokalne przechwytywanie myszy</string>
-    <string name="absolute_mouse_lock_summary">Mysz nie wywołuje gestu wstecz ani paska powiadomień. Ctrl+Alt+Shift+L przełącza blokadę.</string>
+    <string name="absolute_mouse_lock">Tryb przechwytywania myszy</string>
+    <string name="absolute_mouse_lock_summary">Ctrl+Alt+Shift+L tymczasowo przełącza przechwytywanie.</string>
     <string name="absolute_mouse_lock_failed">Nie udało się przechwycić myszy. Zostanie użyty wskaźnik systemowy.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Wielopalcowy skrót klawiatury</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Stuknij strumień kilkoma palcami naraz, aby pokazać lub ukryć klawiaturę ekranową Androida. Działa w trybach dotyku bezpośredniego i panelu dotykowego.</string>

@@ -820,7 +820,8 @@ private fun TouchModeTable(
     val compatibleActions = options.filter {
         it.presentation == GameMenuOptionPresentation.COMPATIBLE_ACTION
     }
-    val showSensitivity = state.touchPointerSensitivity.applicable || state.touchpadSensitivity.pointer.applicable
+    val showSensitivity = state.touchPointerSensitivity.applicable || state.touchpadSensitivity.pointer.applicable ||
+        state.desktopMouseSpeed?.enabled == true
     val secondaryCount = compatibleActions.size + if (showSensitivity) 1 else 0
     val primaryFocusRequesters = remember(primaryModes.size, initialFocusRequester) {
         List(primaryModes.size) { index ->
@@ -906,6 +907,9 @@ private fun TouchModeTable(
                     onSliderGesture = onSliderGesture
                 )
                 Spacer(Modifier.height(GameMenuDimens.compact))
+            } else if (state.desktopMouseSpeed != null) {
+                TouchModeSensitivityControl(state, callbacks, onSliderGesture = onSliderGesture)
+                Spacer(Modifier.height(GameMenuDimens.compact))
             }
             Text(
                 text = stringResource(R.string.game_menu_touch_mode_compatible_group),
@@ -956,6 +960,23 @@ private fun TouchModeSensitivityControl(
     modifier: Modifier = Modifier,
     onSliderGesture: (Boolean) -> Unit
 ) {
+    state.desktopMouseSpeed?.let { speed ->
+        DesktopMouseSpeedControl(
+            state = speed,
+            onChange = callbacks.onDesktopMouseSpeed,
+            onFinished = callbacks.onDesktopMouseSpeedFinished,
+            onSliderGesture = onSliderGesture,
+            modifier = if (initialFocusRequester == null) Modifier else Modifier
+                .focusRequester(initialFocusRequester)
+                .focusProperties {
+                    up = upExitRequester
+                    down = downExitRequester
+                    left = leftExitRequester
+                    right = rightExitRequester
+                }
+        )
+        return
+    }
     val touchpad = state.touchpadSensitivity.pointer.applicable
     val parameters = if (touchpad) TouchpadPresetField.entries.map { field ->
         SensitivityParameter(
