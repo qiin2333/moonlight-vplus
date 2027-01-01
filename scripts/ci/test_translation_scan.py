@@ -72,6 +72,16 @@ class ScanTest(unittest.TestCase):
             ("format", "main/string/" + k): ["de"] for k in "bcdefj"
         })
 
+    def test_space_flag_and_literal_percentages(self):
+        self.put("", strings(a="Value: % d", b="%1$ 8.2f", c="% 05d", d="% 6.1E",
+                             e="20% of all", f="50% faster", g="10% discount",
+                             h="%1$ d %2$ f", i="100% sure"))
+        self.put("eo", strings(a="Valoro", b="Valoro", c="Valoro", d="Valoro",
+                               e="20%", f="50%", g="10%", h="%2$f %1$d", i="100%"))
+        self.assertEqual(scan(self.now)[0], {
+            ("format", "main/string/" + k): ["eo"] for k in "abcd"
+        })
+
     def test_relative_format_arguments(self):
         self.put("", strings(a="%1$s %2$s", b="%1$s %1$s", c="%1$s", d="%s %s"))
         self.put("eo", strings(a="%1$s %2$&lt;s", b="%1$s %&lt;s",
@@ -81,7 +91,8 @@ class ScanTest(unittest.TestCase):
         })
 
     def test_android_label(self):
-        self.put("", strings(platform="Android", description="Android settings"))
+        self.put("", strings(platform="Android", description="Android settings",
+                             tv="Android TV", apple="iOS", desktop="Windows", os="HarmonyOS NEXT"))
         self.put("eo", "")
         self.assertEqual(scan(self.now)[0], {("missing", "main/string/description"): ["eo"]})
 

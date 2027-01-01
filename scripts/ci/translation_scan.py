@@ -40,7 +40,9 @@ PERF = {
 }
 ALIASES = {f"##{alias}##": f"##{canonical}##"
            for canonical, *aliases in PERF.values() for alias in aliases}
-FORMAT = re.compile(r"%(?:(\d+\$)?[-#+0,(<]*\d*(?:\.\d+)?([tT][a-zA-Z]|[bBhHsScCdoxXeEfgGaAn])|(%))")
+FORMAT = re.compile(
+    r"%(?:(\d+\$)?([-#+0,(< ]*)\d*(?:\.\d+)?([tT][a-zA-Z]|[bBhHsScCdoxXeEfgGaAn])|(%))"
+)
 TEMPLATE = re.compile(r"##[^#]+##|HH:MM:SS")
 FIXED = re.compile(
     r"(?<![a-zA-Z])(?:Moonlight(?: V\+| PC| macOS Enhanced)?|Foundation Sunshine|"
@@ -49,10 +51,24 @@ FIXED = re.compile(
 LABEL = re.compile(
     r"[\d%+.,· \-]*|\d+(?:p|K)|Mbps|kbps|ms|s|nits|pixels|frames|FPS|x|Hz|dB|[KM]B/s|"
     r"HDR(?:10\+?)?|SDR|HLG|PQ|Dolby Vision|H\.26[45]|HEVC|AV1|P010|EDID|VRR|"
-    r"Android|PCM|Opus|AC3|E-AC3|Atmos|PC|USB(?:/IP)?|IPv[46]|MAC|HTTPS?|TCP|UDP|NAT|VPN|"
+    r"Android(?: TV)?|iOS|HarmonyOS NEXT|Windows|Linux|macOS|GeForce Experience|GFE|"
+    r"NVIDIA SHIELD Android TV|root|PCM|Opus|AC3|E-AC3|Atmos|PC|USB(?:/IP)?|IPv[46]|MAC|HTTPS?|TCP|UDP|NAT|VPN|"
     r"QR|PIN|VID/PID|Rx|Rd|FG|RTT|VDD|ABR|AEC|AGC|NS|KEYCODE_\w+|BUTTON_\w+|0x[\da-fA-F]+|"
     r"(?:[A-Z]|F\d+)(?:-(?:[A-Z]|F\d+))+"
 )
+
+
+def format_tokens(text):
+    for match in FORMAT.finditer(text):
+        index, flags, kind, percent = match.groups()
+        if flags and " " in flags:
+            # Space is a numeric sign flag. Avoid consuming prose like "20% of" or "50% faster".
+            if kind not in "deEfgGaA":
+                continue
+            if (match.start() and text[match.start() - 1].isdigit()
+                    and text[match.end():match.end() + 1].isalpha()):
+                continue
+        yield match
 
 
 def required(name, values):
@@ -61,7 +77,12 @@ def required(name, values):
     ):
         return False
     for value in values:
-        label = FORMAT.sub("", value).strip()
+        start = 0
+        parts = []
+        for match in format_tokens(value):
+            parts.append(value[start:match.start()])
+            start = match.end()
+        label = ("".join(parts) + value[start:]).strip()
         if not (LABEL.fullmatch(label) or FIXED.fullmatch(label) or TEMPLATE.search(label)
                 or label.startswith("@string/")):
             return True
@@ -125,13 +146,13 @@ def formats(text):
     tokens = Counter()
     implicit = []
     previous = None
-    for match in FORMAT.finditer(text):
-        index, kind, percent = match.groups()
+    for match in format_tokens(text):
+        index, flags, kind, percent = match.groups()
         if percent or kind == "n":
             tokens[None, percent or kind] += 1
             continue
         # Java's relative flag takes precedence over an explicit argument index.
-        if "<" in match[0]:
+        if "<" in flags:
             index = previous or "invalid"
         elif not index:
             implicit.append(kind)

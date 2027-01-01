@@ -55,13 +55,17 @@ def api(endpoint, *, method=None, data=None):
 
 
 def tracker(pages):
+    if not isinstance(pages, list) or not pages or not all(isinstance(page, list) for page in pages):
+        raise ValueError("Invalid issue listing; refusing to create a tracking issue")
     matches = []
     for page in pages:
         for issue in page:
             if "pull_request" in issue or issue["user"]["login"] != "github-actions[bot]":
                 continue
             body = issue["body"] or ""
-            if BEGIN not in body and issue["title"] != TITLE:
+            if issue["title"] != TITLE and not any(
+                marker in body for marker in (BEGIN, END, "<!-- translation-state")
+            ):
                 continue
             if body.count(BEGIN) != 1 or body.count(END) != 1:
                 raise ValueError("Missing or ambiguous tracking markers; refusing to overwrite the issue")
@@ -71,8 +75,8 @@ def tracker(pages):
                 raise ValueError("Invalid tracking issue state")
             decoder = zlib.decompressobj()
             raw = decoder.decompress(base64.b64decode(match[2], validate=True), 8_000_000)
-            if not decoder.eof:
-                raise ValueError("Incomplete or oversized review state")
+            if not decoder.eof or decoder.unused_data:
+                raise ValueError("Incomplete, oversized or trailing review state")
             pending = json.loads(raw)
             if not isinstance(pending, dict) or not all(
                 isinstance(v, list) and all(isinstance(s, str) for s in v) for v in pending.values()

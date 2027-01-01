@@ -1,9 +1,10 @@
+import base64
 import os
 from pathlib import Path
 import unittest
 from unittest.mock import patch
 
-from translation_watch import BEGIN, TITLE, inputs, main, plan, rows_for, tracker
+from translation_watch import BEGIN, STATE, TITLE, inputs, main, plan, rows_for, tracker
 
 
 class WatchTest(unittest.TestCase):
@@ -28,6 +29,20 @@ class WatchTest(unittest.TestCase):
                       [[dict(self.issue, body=self.issue["body"].replace("translation-state", "broken"))]]):
             with self.assertRaises(ValueError):
                 tracker(pages)
+
+    def test_incomplete_listing_and_renamed_damaged_tracker(self):
+        self.assertEqual(tracker([[]]), (None, None, {}))
+        broken = dict(self.issue, title="Renamed", body=self.issue["body"].replace(BEGIN, ""))
+        for pages in ([], {}, [None], [[broken]]):
+            with self.assertRaises(ValueError):
+                tracker(pages)
+
+    def test_trailing_state_data(self):
+        body = self.issue["body"]
+        encoded = STATE.search(body)[2]
+        extra = base64.b64encode(base64.b64decode(encoded) + b"extra").decode()
+        with self.assertRaises(ValueError):
+            tracker([[dict(self.issue, body=body.replace(encoded, extra))]])
 
     def test_conflicting_state_records(self):
         other = rows_for({("review", "main/string/other"): ["fr"]})
