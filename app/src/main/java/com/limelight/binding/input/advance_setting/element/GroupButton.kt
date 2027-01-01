@@ -130,9 +130,7 @@ class GroupButton(attributesMap: Map<String, Any>,
     private var centralYNumberSeekbar: NumberSeekbar? = null
     private var selectMode = false
 
-    private var movable = false
-    private var dragStartX = 0
-    private var dragStartY = 0
+    private var dragCenters: Map<Element, Pair<Int, Int>> = emptyMap()
     private var layoutComplete = true
     private var resizeXBorder = true
     private var resizeYBorder = true
@@ -340,9 +338,7 @@ class GroupButton(attributesMap: Map<String, Any>,
         listener!!.onLongClick()
         if (elementController.getMode() === ElementController.Mode.Normal && movableInNormalMode) {
             elementController.buttonVibrator()
-            movable = true
-            dragStartX = getElementCentralX()
-            dragStartY = getElementCentralY()
+            dragCenters = elementController.dragCenters(listOf(this))
             if (childPositionAttributeFollow) {
                 for (element in childElementList) {
                     element.setAlpha(0.5f)
@@ -352,6 +348,27 @@ class GroupButton(attributesMap: Map<String, Any>,
         }
     }
 
+    private fun finishDrag(commit: Boolean) {
+        val centers = dragCenters
+        dragCenters = emptyMap()
+        for ((element, start) in centers) {
+            if (element.getElementCentralX() == start.first && element.getElementCentralY() == start.second) continue
+            if (commit) {
+                element.persistCrownPosition(start.first, start.second)
+            } else {
+                element.applySnappedCentralPosition(start.first, start.second)
+                element.updatePage()
+            }
+        }
+        positionFollowers().forEach { it.alpha = 1f }
+    }
+
+    override fun releaseLatchedInput() {
+        elementController.getHandler().removeCallbacks(longClickRunnable)
+        isPressed = false
+        if (dragCenters.isNotEmpty()) finishDrag(commit = false)
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (event.actionIndex != 0) return true
 
@@ -359,8 +376,6 @@ class GroupButton(attributesMap: Map<String, Any>,
             ElementController.Mode.Normal -> when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     elementController.buttonVibrator()
-                    resizeXBorder = true
-                    resizeYBorder = true
                     lastX = event.x
                     lastY = event.y
                     isPressed = true
@@ -370,7 +385,7 @@ class GroupButton(attributesMap: Map<String, Any>,
                 }
 
                 MotionEvent.ACTION_MOVE -> {
-                    if (movable) {
+                    if (dragCenters.isNotEmpty()) {
                         val deltaX = event.x - lastX
                         val deltaY = event.y - lastY
                         //小位移算作点击
@@ -378,28 +393,27 @@ class GroupButton(attributesMap: Map<String, Any>,
 
                         if (layoutComplete) {
                             layoutComplete = false
-                            setElementCentralX(this@GroupButton.x.toInt() + width / 2 + deltaX.toInt())
-                            setElementCentralY(this@GroupButton.y.toInt() + height / 2 + deltaY.toInt())
+                            val start = dragCenters.getValue(this)
+                            val x = elementController.editGridHandle(getElementCentralX() + deltaX.toInt())
+                            val y = elementController.editGridHandle(getElementCentralY() + deltaY.toInt())
+                            elementController.moveDragCenters(dragCenters, x - start.first, y - start.second)
                         }
-                        updatePage()
                     }
                     return true
                 }
 
-                MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> {
+                MotionEvent.ACTION_CANCEL -> {
+                    releaseLatchedInput()
+                    invalidate()
+                    return true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!isPressed) return true
                     isPressed = false
                     elementController.getHandler().removeCallbacks(longClickRunnable)
-                    if (movable) {
-                        if (childPositionAttributeFollow) {
-                            for (element in childElementList) {
-                                element.setAlpha(1f)
-                            }
-                        }
-                        movable = false
-                        if (getElementCentralX() != dragStartX || getElementCentralY() != dragStartY) {
-                            save()
-                        }
-                    } else if (event.actionMasked == MotionEvent.ACTION_UP) {
+                    if (dragCenters.isNotEmpty()) {
+                        finishDrag(commit = true)
+                    } else {
                         listener!!.onRelease()
                     }
                     invalidate()
