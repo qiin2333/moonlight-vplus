@@ -412,7 +412,7 @@
     <string name="dialog_title_enhanced_touch_zone_divider" formatted="false">低于 50% 从左边缘计算，高于 50% 从右边缘计算。</string>
     <string name="title_pointer_velocity_factor">指针区速度</string>
     <string name="summary_pointer_velocity_factor" formatted="false">缩放指针控制区内的指针位移；100% 保持原始速度。</string>
-    <string name="dialog_title_pointer_velocity_factor">缩放指针区位移；100% 保持原始速度。</string>
+    <string name="dialog_title_pointer_velocity_factor" formatted="false">缩放指针区位移；100% 保持原始速度。</string>
 
     <string name="title_checkbox_flip_face_buttons">交换 A/B 与 X/Y 按键</string>
     <string name="summary_checkbox_flip_face_buttons">同时交换实体手柄和屏幕控制上的这两组按键。</string>
@@ -456,8 +456,8 @@
     <string name="summary_game_menu_cards">选择串流中游戏菜单显示的功能卡片</string>
     <string name="summary_game_menu_cards_selected">已显示：%1$s</string>
     <string name="summary_game_menu_cards_none">未显示任何卡片</string>
-    <string name="title_game_menu_opacity">返回菜单透明度</string>
-    <string name="game_menu_opacity_button">调整返回菜单透明度，当前 %1$d%%</string>
+    <string name="title_game_menu_opacity">返回菜单不透明度</string>
+    <string name="game_menu_opacity_button">调整返回菜单不透明度，当前 %1$d%%</string>
     <string name="game_menu_card_list_separator">、</string>
     <string name="category_backup_restore">设置备份</string>
     <string name="category_display_behavior">画面显示</string>
@@ -526,7 +526,7 @@
     <string name="title_enable_perf_overlay">性能监控图层</string>
     <string name="summary_enable_perf_overlay">显示实时的串流监控数据，盯帧必备！</string>
     <string name="title_enable_jitter_monitor">抖动监控图表</string>
-    <string name="summary_enable_jitter_monitor">串流时叠加实时呈现间隔抖动图表（judder%、抖动幅度、分布直方图），可长期挂机观测节奏；关闭时对串流零性能影响。</string>
+    <string name="summary_enable_jitter_monitor" formatted="false">串流时叠加实时呈现间隔抖动图表（judder%、抖动幅度、分布直方图），可长期挂机观测节奏；关闭时对串流零性能影响。</string>
     <string name="jitter_monitor_empty_title">等待帧数据</string>
     <string name="jitter_monitor_empty_message">开始收到播放样本后会显示图表</string>
     <string name="pcview_toolbar_menu">PC 视图操作</string>
@@ -1094,8 +1094,8 @@
     <string name="perf_host_latency_title">🖥 主机延迟信息</string>
     <string name="perf_host_latency_info">主机延迟表示主机处理帧所需的时间。\n\n延迟范围：\n• &lt;5ms：极佳主机性能\n• 5–10ms：良好主机性能\n• 10–20ms：一般主机性能\n• &gt;20ms：较差主机性能\n\n影响因素：\n• 主机硬件性能\n• 游戏负载\n• 后台程序使用\n\nVer.V+：\n• 表示版本信息\n• 当没有主机延迟数据时显示</string>
     <!-- Performance Overlay Info Dialogs - 1% Low FPS -->
-    <string name="perf_one_percent_low_title">📉 1%Low帧信息</string>
-    <string name="perf_one_percent_low_info">1%Low帧通过第99百分位帧间隔来衡量帧率平滑性。\n\n原理：\n• 记录每帧渲染间隔\n• 排序后取最慢的1%%帧时间\n• 转换为FPS：1000 / P99间隔\n\n判读：\n• 接近渲染帧率：非常平滑\n• 渲染帧率的70–90%%：轻微卡顿\n• 低于70%%：明显卡顿\n\n用于检测平均帧率无法反映的微卡顿。</string>
+    <string name="perf_one_percent_low_title" formatted="false">📉 1%Low帧信息</string>
+    <string name="perf_one_percent_low_info" formatted="false">1%Low帧通过第99百分位帧间隔来衡量帧率平滑性。\n\n原理：\n• 记录每帧渲染间隔\n• 排序后取最慢的1%帧时间\n• 转换为FPS：1000 / P99间隔\n\n判读：\n• 接近渲染帧率：非常平滑\n• 渲染帧率的70–90%：轻微卡顿\n• 低于70%：明显卡顿\n\n用于检测平均帧率无法反映的微卡顿。</string>
     <!-- Performance Overlay Info Dialogs - Battery Information -->
     <string name="perf_battery_info_title">🔋 电池信息</string>
     <string name="perf_battery_status_sufficient">电池电量充足</string>
@@ -1715,9 +1715,9 @@
     <string name="summary_framegen_adaptive_enabled">网络丢帧或实际帧率不稳时，启用插帧补偿到接近当前目标帧率；不要求串流帧率设为 60 FPS。</string>
     <string name="title_framegen_quality_preset">插帧画质</string>
     <string name="summary_framegen_quality_preset">按串流分辨率比例缩放插帧渲染分辨率。</string>
-    <string name="framegen_quality_performance">性能优先（25%，推荐）</string>
-    <string name="framegen_quality_balanced">均衡（50%）</string>
-    <string name="framegen_quality_clarity">清晰优先（75%）</string>
+    <string name="framegen_quality_performance" formatted="false">性能优先（25%，推荐）</string>
+    <string name="framegen_quality_balanced" formatted="false">均衡（50%）</string>
+    <string name="framegen_quality_clarity" formatted="false">清晰优先（75%）</string>
     <string name="framegen_quality_custom">自定义</string>
     <string name="title_framegen_selftest">检查设备支持</string>
     <string name="summary_framegen_selftest">插帧无法启用或画面异常时使用。</string>
@@ -2062,7 +2062,7 @@
     <string name="diag_edid_brightness_missing">驱动未报告 EDID 亮度</string>
     <string name="diag_edid_brightness_incomplete">EDID 亮度不完整：已报峰值，黑位/全屏缺失</string>
     <string name="diag_hdr_brightness_host_fallback">不发送亮度参数，由服务端选择回退值</string>
-    <string name="diag_hdr_brightness_estimated">含粗略估算：HDR/SDR 比值 × 300 尼特；未知全屏亮度取峰值 20%，未知黑位取 0.001 尼特</string>
+    <string name="diag_hdr_brightness_estimated" formatted="false">含粗略估算：HDR/SDR 比值 × 300 尼特；未知全屏亮度取峰值 20%，未知黑位取 0.001 尼特</string>
     <string name="diag_edid_ratio_conflict">EDID 峰值 %1$s 搭配 HDR/SDR 比值 %2$s×，隐含 SDR 白仅 %3$s，疑似驱动低报；若面板实际更高，请在设置中手动指定峰值</string>
     <string name="diag_hdr_panel_high">高阶 HDR 面板 ≥1000 nits</string>
     <string name="diag_hdr_panel_mid">中等 HDR 面板</string>
@@ -2209,7 +2209,7 @@
     <string name="perf_stats_item_decode_latency">⏱ 解码延迟（正常低于 15 ms）</string>
     <string name="perf_stats_item_host_latency">🖥 主机处理延迟</string>
     <string name="perf_stats_item_battery">🔋 电量</string>
-    <string name="perf_stats_item_one_percent_low">📉 1% 低帧率（流畅度）</string>
+    <string name="perf_stats_item_one_percent_low" formatted="false">📉 1% 低帧率（流畅度）</string>
     <string name="perf_stats_item_clock">时钟</string>
     <string name="mic_icon_color_gradient_blue">蓝色渐变</string>
     <string name="mic_icon_color_gradient_purple">紫色渐变</string>
@@ -2331,7 +2331,8 @@
     <string name="summary_fec_fixed">客户端指定比例优先于兼容主机的 FEC 设置，下次连接生效。</string>
     <string name="numeric_parameter_range">请输入 %1$s–%2$s %3$s 内的有效数值。</string>
     <string name="pyrowave_negotiation_fallback">PyroWave 协商失败，已回退至 %1$s。</string>
-    <string-array name="host_gamepad_selection_names"><item>自动</item><item>遵循主机设置</item><item>Xbox 360</item><item>DualShock 4</item><item>DualSense</item></string-array>
+    <string name="host_gamepad_selection_auto">自动</string>
+    <string name="host_gamepad_selection_follow_host">遵循主机设置</string>
     <string name="display_native_resolution_description">跟随目标显示器 · %1$s</string>
     <string name="display_choice_unavailable">此设备暂不支持</string>
     <string name="display_custom_resolution_action">管理分辨率…</string>
@@ -2364,7 +2365,8 @@
     <string name="mic_status_debug">权限: %1$b, 流存在: %2$b, 可用: %3$b, 激活: %4$b</string>
     <string name="title_ds5_simulation_mode">DualSense 振动模拟</string>
     <string name="summary_ds5_simulation_mode">传统模拟沿用现有效果；IR 增强分别还原持续振动和清脆短点。需兼容的 Sunshine，且主机模拟 DualSense；原生手柄直通优先。重新连接后生效。</string>
-    <string-array name="ds5_simulation_mode_names"><item>传统模拟</item><item>IR 增强</item></string-array>
+    <string name="ds5_simulation_mode_legacy">传统模拟</string>
+    <string name="ds5_simulation_mode_enhanced_ir">IR 增强</string>
     <string name="title_native_device_haptics">原生设备触觉（实验）</string>
     <string name="summary_native_device_haptics">按设备能力合成持续振动与轻重短点，不可用时沿用原有输出。可能增加延迟，持续效果可能有短暂接缝。重新连接后生效。</string>
     <string name="summary_native_device_haptics_requires_output">需主机模拟 DualSense、选择 IR 增强及设备或协同输出，并将设备振动力度设为大于零。重新连接后生效。</string>

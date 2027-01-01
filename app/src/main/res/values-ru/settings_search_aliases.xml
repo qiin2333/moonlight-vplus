@@ -38,4 +38,16 @@
     <string-array name="settings_search_alias_speakers">
         <item>динамики</item>
     </string-array>
+    <string-array name="settings_search_alias_frame_generation">
+        <item>интерполяция кадров</item>
+        <item>frame gen</item>
+    </string-array>
+    <string-array name="settings_search_alias_multi_controller">
+        <item>локальная игра вдвоём</item>
+        <item>co-op</item>
+    </string-array>
+    <string-array name="settings_search_alias_performance_overlay">
+        <item>счётчик FPS</item>
+        <item>HUD</item>
+    </string-array>
 </resources>

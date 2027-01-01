@@ -474,7 +474,7 @@
     <string name="suffix_enhanced_touch_zone_divider">%</string>
     <string name="title_pointer_velocity_factor">Скорость указателя</string>
     <string name="summary_pointer_velocity_factor" formatted="false">Масштаб движения в зоне указателя. 100% — исходная скорость.</string>
-    <string name="dialog_title_pointer_velocity_factor">Масштаб движения указателя; 100% — исходная скорость.</string>
+    <string name="dialog_title_pointer_velocity_factor" formatted="false">Масштаб движения указателя; 100% — исходная скорость.</string>
     <string name="suffix_pointer_velocity_factor">%</string>
     <string name="category_on_screen_controls_settings">Экранный геймпад</string>
     <string name="title_checkbox_show_onscreen_controls">Показывать экранный геймпад</string>
@@ -618,7 +618,7 @@
     <string name="title_enable_perf_overlay">Статистика трансляции</string>
     <string name="summary_enable_perf_overlay">Показывать показатели трансляции в реальном времени</string>
     <string name="title_enable_jitter_monitor">График неравномерности кадров</string>
-    <string name="summary_enable_jitter_monitor">График интервалов показа кадров: рывки, разброс и гистограмма. При отключении не влияет на производительность.</string>
+    <string name="summary_enable_jitter_monitor" formatted="false">График интервалов показа кадров: рывки, разброс и гистограмма. При отключении не влияет на производительность.</string>
     <string name="jitter_monitor_empty_title">Ожидание данных кадров</string>
     <string name="jitter_monitor_empty_message">График появится после получения замеров</string>
     <string name="title_perf_overlay_orientation">Вид статистики</string>
@@ -829,7 +829,7 @@
     <string name="message_crown_share_import_url">Вставьте прямую ссылку на пакет Crown: GitHub raw, Gist или GitHub Pages.</string>
     <string name="toast_crown_share_export_success">Пакет Crown создан</string>
     <string name="toast_crown_share_export_failed">Не удалось экспортировать пакет Crown</string>
-    <string name="toast_crown_share_import_success">Профиль импортирован. Откройте его меню в «Моих коронах», чтобы использовать.</string>
+    <string name="toast_crown_share_import_success">Профиль импортирован. Чтобы использовать его, откройте меню профиля в разделе «Мои Crown».</string>
     <string name="crown_store_load_error">Не удалось загрузить профили. Проверьте подключение и повторите попытку.</string>
     <string name="toast_crown_share_merge_success">Профиль Crown объединён</string>
     <string name="toast_crown_share_import_failed">Не удалось импортировать пакет Crown</string>
@@ -1054,8 +1054,8 @@
     <string name="perf_decode_latency_info">Время декодирования видеокадра.\n\nОценка:\n• &lt;5 мс: отлично\n• 5–10 мс: хорошо\n• 10–20 мс: средне\n• &gt;20 мс: плохо\n\nЗависит от:\n• Аппаратного декодера\n• Сложности кодирования\n• Нагрузки CPU/GPU\n• При задержке менее 10 мс стоит обратить внимание на другие показатели: FPS, разрешение, качество изображения.</string>
     <string name="perf_host_latency_title">🖥️ Задержка ПК</string>
     <string name="perf_host_latency_info">Время обработки кадров на игровом ПК.\n\nОценка:\n• &lt;5 мс: отлично\n• 5–10 мс: хорошо\n• 10–20 мс: средне\n• &gt;20 мс: плохо\n\nЗависит от:\n• Производительности ПК\n• Нагрузки игры\n• Фоновых программ\n\nVer.V+:\n• Версия ПО\n• Видна, если данных о задержке ПК нет</string>
-    <string name="perf_one_percent_low_title">📉 Частота кадров 1% Low</string>
-    <string name="perf_one_percent_low_info">1% Low FPS оценивает плавность по 99-му процентилю интервалов кадров.\n\nРасчёт:\n• Замеряются интервалы отрисованных кадров\n• Выбирается граница самых медленных 1%%\n• FPS = 1000 / интервал P99\n\nОценка:\n• Близко к Rd FPS: очень плавно\n• 70–90%% от Rd FPS: небольшие рывки\n• Ниже 70%%: заметные рывки\n\nПозволяет найти микрорывки, незаметные по среднему FPS.</string>
+    <string name="perf_one_percent_low_title" formatted="false">📉 Частота кадров 1% Low</string>
+    <string name="perf_one_percent_low_info" formatted="false">1% Low FPS оценивает плавность по 99-му процентилю интервалов кадров.\n\nРасчёт:\n• Замеряются интервалы отрисованных кадров\n• Выбирается граница самых медленных 1%\n• FPS = 1000 / интервал P99\n\nОценка:\n• Близко к Rd FPS: очень плавно\n• 70–90% от Rd FPS: небольшие рывки\n• Ниже 70%: заметные рывки\n\nПозволяет найти микрорывки, незаметные по среднему FPS.</string>
     <string name="perf_battery_info_title">🔋 Батарея</string>
     <string name="perf_battery_status_sufficient">Заряда достаточно</string>
     <string name="perf_battery_status_low">Мало заряда, подключите питание</string>
@@ -1158,9 +1158,9 @@
     <string name="summary_framegen_adaptive_enabled">Генерация кадров при потерях пакетов и нестабильной доставке для удержания целевого FPS. Не требует установки 60 FPS.</string>
     <string name="title_framegen_quality_preset">Качество генерации</string>
     <string name="summary_framegen_quality_preset">Разрешение генерации относительно размера трансляции.</string>
-    <string name="framegen_quality_performance">Скорость (25%, рекомендуется)</string>
-    <string name="framegen_quality_balanced">Баланс (50%)</string>
-    <string name="framegen_quality_clarity">Чёткость (75%)</string>
+    <string name="framegen_quality_performance" formatted="false">Скорость (25%, рекомендуется)</string>
+    <string name="framegen_quality_balanced" formatted="false">Баланс (50%)</string>
+    <string name="framegen_quality_clarity" formatted="false">Чёткость (75%)</string>
     <string name="framegen_quality_custom">Пользовательский</string>
     <string name="title_framegen_selftest">Проверить поддержку</string>
     <string name="summary_framegen_selftest">Если генерация не включается или изображение искажено.</string>
@@ -1848,7 +1848,7 @@
     <string name="perf_stats_item_decode_latency">⏱ Декодирование (норма: до 15 мс)</string>
     <string name="perf_stats_item_host_latency">🖥 Задержка обработки на ПК</string>
     <string name="perf_stats_item_battery">🔋 Заряд батареи</string>
-    <string name="perf_stats_item_one_percent_low">📉 1% Low FPS (плавность)</string>
+    <string name="perf_stats_item_one_percent_low" formatted="false">📉 1% Low FPS (плавность)</string>
     <string name="perf_stats_item_clock">Часы</string>
     <string name="mic_icon_color_gradient_blue">Синий градиент</string>
     <string name="mic_icon_color_gradient_purple">Фиолетовый градиент</string>
@@ -1910,7 +1910,8 @@
     <string name="waveform_test_cancel">Остановить тест</string>
     <string name="title_host_gamepad_selection">Виртуальный геймпад на ПК</string>
     <string name="summary_host_gamepad_selection">Тип геймпада, запрашиваемый у Sunshine для всех игроков. Авто выбирает DS5 для распознанных волновых геймпадов и экранного тачпада. После изменения переподключитесь.</string>
-    <string-array name="host_gamepad_selection_names"><item>Авто</item><item>Как на ПК</item><item>Xbox 360</item><item>DualShock 4</item><item>DualSense</item></string-array>
+    <string name="host_gamepad_selection_auto">Авто</string>
+    <string name="host_gamepad_selection_follow_host">Как на ПК</string>
     <string name="title_pyrowave_capability_diagnostic">Проверка возможностей PyroWave</string>
     <string name="summary_pyrowave_capability_diagnostic">Возможности Vulkan и требования текущего декодера PyroWave.</string>
     <string name="pyrowave_diag_loading">Проверка возможностей PyroWave…</string>
@@ -1976,7 +1977,7 @@
     <string name="crown_store_try_another_search">Попробуйте другое название, игру, автора или тег.</string>
     <string name="diag_edid_brightness_incomplete">Неполные данные яркости EDID: есть пиковая яркость, нет уровня чёрного или яркости всего экрана</string>
     <string name="diag_edid_ratio_conflict">Пик EDID %1$s при соотношении HDR/SDR %2$s× даёт яркость белого SDR всего %3$s. Возможно, драйвер занижает данные. Если экран ярче, задайте пик вручную.</string>
-    <string name="diag_hdr_brightness_estimated">Включены приблизительные оценки: соотношение HDR/SDR × 300 nits; неизвестная яркость всего экрана — 20% от пика, неизвестный уровень чёрного — 0.001 nits</string>
+    <string name="diag_hdr_brightness_estimated" formatted="false">Включены приблизительные оценки: соотношение HDR/SDR × 300 nits; неизвестная яркость всего экрана — 20% от пика, неизвестный уровень чёрного — 0.001 nits</string>
     <string name="diag_hdr_brightness_host_fallback">Яркость не передаётся; ПК выбирает резервное значение</string>
     <string name="display_choice_unavailable">Недоступно на этом устройстве</string>
     <string name="display_custom_resolution_action">Управление разрешениями…</string>
@@ -2035,7 +2036,8 @@
     <string name="display_resolution_current_not_saved">Используется сейчас · Не сохранено в списке</string>
     <string name="title_ds5_simulation_mode">Имитация вибрации DualSense</string>
     <string name="summary_ds5_simulation_mode">Обычная имитация сохраняет привычную вибрацию. Расширенный IR разделяет непрерывную вибрацию и короткие импульсы. Требуется совместимый Sunshine с эмуляцией DualSense на хосте. Прямая передача на контроллер имеет приоритет. Для применения переподключитесь.</string>
-    <string-array name="ds5_simulation_mode_names"><item>Обычная имитация</item><item>Расширенный IR</item></string-array>
+    <string name="ds5_simulation_mode_legacy">Обычная имитация</string>
+    <string name="ds5_simulation_mode_enhanced_ir">Расширенный IR</string>
     <string name="title_native_device_haptics">Нативная тактильная отдача устройства (экспериментально)</string>
     <string name="summary_native_device_haptics">Использовать доступные нативные эффекты. Некоторые устройства поддерживают только короткие удары разной силы; фон и смешанные эффекты используют прежний вывод. Возможна дополнительная задержка. Для применения переподключитесь.</string>
     <string name="summary_native_device_haptics_requires_output">Требуется эмуляция DualSense на хосте, расширенный IR, вывод на устройство или совместный вывод и сила вибрации устройства выше нуля. Для применения переподключитесь.</string>

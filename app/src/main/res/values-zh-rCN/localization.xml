@@ -46,7 +46,7 @@
     <string name="keyboard_opacity">不透明度</string>
     <string name="keyboard_drag_handle">拖动键盘</string>
     <string name="keyboard_mini">迷你键盘</string>
-    <string name="keyboard_opacity_title">透明度</string>
+    <string name="keyboard_opacity_title">不透明度</string>
     <string name="keyboard_resize">键高</string>
     <string name="keyboard_key_height">键高</string>
     <string name="keyboard_expand">展开键盘</string>

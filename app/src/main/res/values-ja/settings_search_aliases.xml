@@ -38,4 +38,16 @@
     <string-array name="settings_search_alias_speakers">
         <item>スピーカー</item>
     </string-array>
+    <string-array name="settings_search_alias_frame_generation">
+        <item>フレーム補間</item>
+        <item>frame gen</item>
+    </string-array>
+    <string-array name="settings_search_alias_multi_controller">
+        <item>ローカルマルチプレイ</item>
+        <item>co-op</item>
+    </string-array>
+    <string-array name="settings_search_alias_performance_overlay">
+        <item>FPSカウンター</item>
+        <item>HUD</item>
+    </string-array>
 </resources>

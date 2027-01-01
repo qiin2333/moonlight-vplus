@@ -36,7 +36,7 @@
     <string name="crown_brush_cancelled">已取消样式刷</string>
 
     <string name="crown_popover_size">尺寸大小</string>
-    <string name="crown_popover_opacity">整体透明</string>
+    <string name="crown_popover_opacity">整体不透明度</string>
     <string name="crown_popover_aspect_lock">等比锁定</string>
     <string name="crown_popover_radius">圆角</string>
     <string name="crown_radius_sharp">直角</string>

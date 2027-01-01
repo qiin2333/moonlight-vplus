@@ -38,4 +38,16 @@
     <string-array name="settings_search_alias_speakers">
         <item>speaker</item>
     </string-array>
+    <string-array name="settings_search_alias_frame_generation">
+        <item>interpolasi frame</item>
+        <item>frame gen</item>
+    </string-array>
+    <string-array name="settings_search_alias_multi_controller">
+        <item>multiplayer lokal</item>
+        <item>co-op</item>
+    </string-array>
+    <string-array name="settings_search_alias_performance_overlay">
+        <item>penghitung FPS</item>
+        <item>HUD</item>
+    </string-array>
 </resources>

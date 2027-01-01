@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="keyboard_drag_handle">Переместить клавиатуру</string>
+    <string name="keyboard_mini">Мини-клавиатура</string>
+    <string name="keyboard_opacity_title">Непрозрачность</string>
+    <string name="keyboard_resize">Высота клавиш</string>
+    <string name="keyboard_key_height">Высота клавиш</string>
+    <string name="keyboard_expand">Развернуть клавиатуру</string>
+    <string name="controller_mouse_hud_move">Переместить указатель</string>
+    <string name="controller_mouse_hud_scroll">Прокрутка</string>
+    <string name="controller_mouse_hud_left">Левый клик</string>
+    <string name="controller_mouse_hud_right">Правый клик</string>
+    <string name="controller_mouse_hud_drag">Удерживайте для перетаскивания</string>
+    <string name="controller_mouse_hud_precision">Удерживайте для точного наведения</string>
+    <string name="controller_mouse_hud_exit_wheel">Удерживайте Start и выберите «Мышь» в круговом меню для выхода</string>
+    <string name="controller_mouse_hud_exit_menu">В меню трансляции отключите управление мышью с геймпада</string>
+    <string name="app_last_settings_native_mouse_on">Прямой ввод мыши</string>
+    <string name="app_last_settings_card_gyro">Гироскоп</string>
+    <string name="toast_ds5_touchpad_on">Тачпад DS5 включён</string>
+    <string name="toast_ds5_touchpad_off">Тачпад DS5 выключен</string>
+    <string name="usb_forward_failed_short">Не удалось предоставить доступ</string>
+    <string name="usb_forward_host_releasing">ПК ещё освобождает устройство. Повторите попытку чуть позже.</string>
+    <string name="usb_forward_host_attach_failed">Не удалось подключить устройство к ПК. Перезапустите Sunshine на ПК и повторите попытку.</string>
+</resources>

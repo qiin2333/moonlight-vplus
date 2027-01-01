@@ -36,6 +36,9 @@ private val searchAliasResources = mapOf(
     "checkbox_clipboard_sync_text" to R.array.settings_search_alias_clipboard,
     "checkbox_clipboard_sync_image" to R.array.settings_search_alias_clipboard,
     "list_audio_config" to R.array.settings_search_alias_speakers,
+    "checkbox_framegen_enabled" to R.array.settings_search_alias_frame_generation,
+    "checkbox_multi_controller" to R.array.settings_search_alias_multi_controller,
+    "checkbox_enable_perf_overlay" to R.array.settings_search_alias_performance_overlay,
 )
 
 /** Coordinates runtime eligibility with temporary search filtering. */

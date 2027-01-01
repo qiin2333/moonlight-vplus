@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="summary_optimize_hardware_touchpad">Включва адаптиране на системното въвеждане от тъчпада на клавиатура за таблет. Не изисква root достъп. Необходими са версията Foundation Sunshine и включена опция „Adapt Native Touchpad“. Тествано е само на някои таблети Xiaomi.</string>
+</resources>

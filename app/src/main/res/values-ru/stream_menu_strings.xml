@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_last_settings_card_quick_key">Быстрые клавиши</string>
+    <string name="easytier_quick_tile">Включить плитку ET в быстрых настройках</string>
+    <string name="quick_btn_ds5_touchpad">Тачпад DS5</string>
+</resources>

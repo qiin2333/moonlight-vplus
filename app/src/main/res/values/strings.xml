@@ -557,7 +557,7 @@
     <string name="suffix_enhanced_touch_zone_divider">%</string>
     <string name="title_pointer_velocity_factor">Pointer-zone speed</string>
     <string name="summary_pointer_velocity_factor" formatted="false">Scale pointer movement inside the pointer-control zone. 100% keeps the original speed.</string>
-    <string name="dialog_title_pointer_velocity_factor">Scale pointer-zone movement; 100% keeps the original speed.</string>
+    <string name="dialog_title_pointer_velocity_factor" formatted="false">Scale pointer-zone movement; 100% keeps the original speed.</string>
     <string name="suffix_pointer_velocity_factor">%</string>
 
     <string name="category_on_screen_controls_settings">On-screen gamepad</string>
@@ -711,7 +711,7 @@
     <string name="title_enable_perf_overlay">Show performance stats while streaming</string>
     <string name="summary_enable_perf_overlay">Display real-time stream performance information while streaming</string>
     <string name="title_enable_jitter_monitor">Show jitter monitor chart</string>
-    <string name="summary_enable_jitter_monitor">Overlay a real-time present-interval jitter chart (judder%, jitter, histogram) while streaming. No performance impact when disabled.</string>
+    <string name="summary_enable_jitter_monitor" formatted="false">Overlay a real-time present-interval jitter chart (judder%, jitter, histogram) while streaming. No performance impact when disabled.</string>
     <string name="jitter_monitor_empty_title">Waiting for frame data</string>
     <string name="jitter_monitor_empty_message">The chart will appear after playback samples arrive</string>
     <string name="title_perf_overlay_orientation">Performance stats layout</string>
@@ -1351,8 +1351,8 @@
     <string name="perf_host_latency_info">Host latency represents the time for the game host to process frames.\n\nLatency Range:\n• &lt;5ms: Strong host performance\n• 5-10ms: Good host performance\n• 10-20ms: Fair host performance\n• &gt;20ms: Weak host performance\n\nInfluencing Factors:\n• Host hardware performance\n• Game load\n• Background program usage\n\nVer.V+:\n• Indicates version information\n• Displayed when no host latency data available</string>
 
     <!-- Performance Overlay Info Dialogs - 1% Low FPS -->
-    <string name="perf_one_percent_low_title">📉 1% Low Frame Rate</string>
-    <string name="perf_one_percent_low_info">1%Low FPS measures frame rate smoothness using the 99th percentile frame interval.\n\nHow it works:\n• Records intervals between rendered frames\n• Sorts to find the slowest 1%% of frame times\n• Converts to FPS: 1000 / P99 interval\n\nInterpretation:\n• Close to rendered FPS: Very smooth\n• 70-90%% of rendered FPS: Minor stuttering\n• Below 70%%: Noticeable stuttering\n\nUse this to detect micro-stuttering that average FPS cannot reveal.</string>
+    <string name="perf_one_percent_low_title" formatted="false">📉 1% Low Frame Rate</string>
+    <string name="perf_one_percent_low_info" formatted="false">1%Low FPS measures frame rate smoothness using the 99th percentile frame interval.\n\nHow it works:\n• Records intervals between rendered frames\n• Sorts to find the slowest 1% of frame times\n• Converts to FPS: 1000 / P99 interval\n\nInterpretation:\n• Close to rendered FPS: Very smooth\n• 70-90% of rendered FPS: Minor stuttering\n• Below 70%: Noticeable stuttering\n\nUse this to detect micro-stuttering that average FPS cannot reveal.</string>
 
     <!-- Performance Overlay Info Dialogs - Battery Information -->
     <string name="perf_battery_info_title">🔋 Battery Information</string>
@@ -1496,9 +1496,9 @@
     <string name="summary_framegen_adaptive_enabled">During packet loss or unstable frame delivery, use frame generation to stay near the current target FPS. This does not require setting stream FPS to 60.</string>
     <string name="title_framegen_quality_preset">Frame generation quality</string>
     <string name="summary_framegen_quality_preset">Scale frame generation resolution from the stream size.</string>
-    <string name="framegen_quality_performance">Performance (25%, recommended)</string>
-    <string name="framegen_quality_balanced">Balanced (50%)</string>
-    <string name="framegen_quality_clarity">Clarity (75%)</string>
+    <string name="framegen_quality_performance" formatted="false">Performance (25%, recommended)</string>
+    <string name="framegen_quality_balanced" formatted="false">Balanced (50%)</string>
+    <string name="framegen_quality_clarity" formatted="false">Clarity (75%)</string>
     <string name="framegen_quality_custom">Custom</string>
     <string name="title_framegen_selftest">Check device support</string>
     <string name="summary_framegen_selftest">Use this if frame generation cannot be enabled or the picture looks wrong.</string>
@@ -2130,7 +2130,7 @@ Tap again to replace it.</string>
     <string name="diag_edid_brightness_missing">Driver did not report EDID brightness</string>
     <string name="diag_edid_brightness_incomplete">Incomplete EDID brightness: peak reported, black level/full-frame missing</string>
     <string name="diag_hdr_brightness_host_fallback">Brightness not reported; the host selects its fallback</string>
-    <string name="diag_hdr_brightness_estimated">Includes rough estimates: HDR/SDR ratio × 300 nits; unknown full-frame brightness uses 20% of peak and unknown black level uses 0.001 nits</string>
+    <string name="diag_hdr_brightness_estimated" formatted="false">Includes rough estimates: HDR/SDR ratio × 300 nits; unknown full-frame brightness uses 20% of peak and unknown black level uses 0.001 nits</string>
     <string name="diag_edid_ratio_conflict">EDID peak %1$s with HDR/SDR ratio %2$s× implies an SDR white of only %3$s; the driver likely underreports — set the peak manually if the panel is brighter</string>
     <string name="diag_hdr_panel_high">High-end HDR panel ≥1000 nits</string>
     <string name="diag_hdr_panel_mid">Midrange HDR panel</string>
@@ -2153,8 +2153,8 @@ Tap again to replace it.</string>
     <string name="diag_software">Software</string>
     <string name="diag_capability_query_failed">Capability query failed</string>
     <string name="diag_transfer_check_failed">Transfer function check failed</string>
-    <string name="diag_hlg_transfer">HLG pass</string>
-    <string name="diag_pq_transfer">PQ pass</string>
+    <string name="diag_hlg_transfer">HLG passthrough</string>
+    <string name="diag_pq_transfer">PQ passthrough</string>
 
     <!-- Quick action labels -->
     <string name="quick_btn_mic">Mic</string>
@@ -2300,7 +2300,7 @@ Tap again to replace it.</string>
     <string name="perf_stats_item_decode_latency">⏱ Decode latency (normal: under 15 ms)</string>
     <string name="perf_stats_item_host_latency">🖥 Host processing latency</string>
     <string name="perf_stats_item_battery">🔋 Battery level</string>
-    <string name="perf_stats_item_one_percent_low">📉 1% low FPS (smoothness)</string>
+    <string name="perf_stats_item_one_percent_low" formatted="false">📉 1% low FPS (smoothness)</string>
     <string name="perf_stats_item_clock">Clock</string>
     <string name="mic_icon_color_gradient_blue">Blue gradient</string>
     <string name="mic_icon_color_gradient_purple">Purple gradient</string>
@@ -2421,7 +2421,15 @@ Tap again to replace it.</string>
     <string name="summary_fec_fixed">Your fixed percentage takes priority on a compatible host. Applied on the next connection.</string>
     <string name="numeric_parameter_range">Enter a valid value from %1$s to %2$s %3$s.</string>
     <string name="pyrowave_negotiation_fallback">PyroWave negotiation failed. Falling back to %1$s.</string>
-    <string-array name="host_gamepad_selection_names"><item>Automatic</item><item>Follow host settings</item><item>Xbox 360</item><item>DualShock 4</item><item>DualSense</item></string-array>
+    <string name="host_gamepad_selection_auto">Automatic</string>
+    <string name="host_gamepad_selection_follow_host">Follow host settings</string>
+    <string-array name="host_gamepad_selection_names" translatable="false">
+        <item>@string/host_gamepad_selection_auto</item>
+        <item>@string/host_gamepad_selection_follow_host</item>
+        <item>Xbox 360</item>
+        <item>DualShock 4</item>
+        <item>DualSense</item>
+    </string-array>
     <string-array name="host_gamepad_selection_values" translatable="false"><item>automatic</item><item>host</item><item>x360</item><item>ds4</item><item>ds5</item></string-array>
     <string name="display_native_resolution_description">Follow the target display · %1$s</string>
     <string name="display_choice_unavailable">Unavailable on this device</string>
@@ -2452,7 +2460,12 @@ Tap again to replace it.</string>
     <string name="summary_native_device_haptics_requires_output">Requires DualSense emulation on the host, Enhanced IR, Device or Coordinated output, and device vibration strength above zero. Reconnect to apply.</string>
     <string name="title_ds5_simulation_mode">DualSense vibration simulation</string>
     <string name="summary_ds5_simulation_mode">Legacy keeps the existing rumble feel. Enhanced IR separates continuous vibration and short impacts. Requires compatible Sunshine with DualSense emulation on the host. Native controller passthrough takes priority. Reconnect to apply.</string>
-    <string-array name="ds5_simulation_mode_names"><item>Legacy simulation</item><item>Enhanced IR</item></string-array>
+    <string name="ds5_simulation_mode_legacy">Legacy simulation</string>
+    <string name="ds5_simulation_mode_enhanced_ir">Enhanced IR</string>
+    <string-array name="ds5_simulation_mode_names" translatable="false">
+        <item>@string/ds5_simulation_mode_legacy</item>
+        <item>@string/ds5_simulation_mode_enhanced_ir</item>
+    </string-array>
     <string-array name="ds5_simulation_mode_values" translatable="false"><item>legacy</item><item>ir_v3</item></string-array>
     <!-- Host fingerprint unlock -->
     <string name="quick_btn_unlock_host">Fingerprint unlock</string>

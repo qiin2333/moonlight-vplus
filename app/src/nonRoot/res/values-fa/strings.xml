@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="summary_optimize_hardware_touchpad">سازگارسازی ورودی بومی تاچ‌پد را برای تاچ‌پد صفحه‌کلید تبلت فعال کنید. نیازی به دسترسی روت نیست. نسخهٔ Foundation Sunshine و فعال کردن گزینهٔ «Adapt Native Touchpad» لازم است. فقط روی برخی تبلت‌های Xiaomi آزمایش شده است.</string>
+</resources>
