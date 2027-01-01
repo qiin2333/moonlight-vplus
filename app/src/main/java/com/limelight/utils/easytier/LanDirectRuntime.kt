@@ -84,6 +84,7 @@ internal object LanDirectRuntime {
     class Use internal constructor(internal val instance: String) : AutoCloseable {
         fun retain(): Use? = retainUse(this)
         override fun close() = releaseUse(this)
+        internal fun closeNow() = releaseUse(this, keepWarm = false)
     }
 
     private data class Active(val enrollment: LanEnrollmentRecord, val hostCert: X509Certificate,
@@ -91,7 +92,9 @@ internal object LanDirectRuntime {
                               val socketFactory: SSLSocketFactory) {
         @Volatile var retired = false
         var pendingOpens = 0
+        var probe: Result.Connected? = null
         val owners = LanDirectOwners<Use>()
+        val occupied: Boolean get() = !retired && !owners.isParked
         val port: Int get() = enrollment.httpPort
     }
 
@@ -114,10 +117,12 @@ internal object LanDirectRuntime {
     private val publishedInstance = MutableStateFlow<String?>(null)
     val activeInstance = publishedInstance.asStateFlow()
 
+    fun parkedHost(): String? = active?.takeIf { !it.retired && it.owners.isParked }?.enrollment?.hostUuid
+
     // Called under the native lock, with publicationLock also held for promotion.
     private fun setActive(path: Active?) {
         active = path
-        publishedInstance.value = path?.instance
+        publishedInstance.value = path?.takeIf { it.occupied }?.instance
     }
 
     /** Called while the host service has validated the current pairing. */
@@ -125,7 +130,7 @@ internal object LanDirectRuntime {
         val uuid = host.uuid ?: return null
         val certificate = host.serverCert ?: return null
         return synchronized(publicationLock) {
-            if (preflight && (active != null || opening.any { !it.preflight })) return@synchronized null
+            if (preflight && (active?.occupied == true || opening.any { !it.preflight })) return@synchronized null
             if (!preflight) opening.filter { it.preflight }.forEach { it.retired = true }
             OpenAttempt(host, uuid, certificate, preflight).also { opening.add(it) }
         }
@@ -152,7 +157,7 @@ internal object LanDirectRuntime {
     /** No address is returned for any other host, even if its ports match. */
     fun activeAddress(host: ComputerDetails, instance: String? = null): ComputerDetails.AddressTuple? {
         val path = active ?: return null
-        if (path.retired || path.enrollment.hostUuid != host.uuid || path.hostCert != host.serverCert ||
+        if (!path.occupied || path.enrollment.hostUuid != host.uuid || path.hostCert != host.serverCert ||
             (instance != null && path.instance != instance)) return null
         return ComputerDetails.AddressTuple(LanDirectConfig.LOOPBACK, path.port)
     }
@@ -207,11 +212,28 @@ internal object LanDirectRuntime {
         path.owners.retain(use) { Use(path.instance) }
     }
 
-    private fun releaseUse(use: Use) {
-        val path = synchronized(publicationLock) {
-            active?.takeIf { it.instance == use.instance && it.owners.release(use) && retireIfIdle(it) }
+    private fun releaseUse(use: Use, keepWarm: Boolean = true) {
+        synchronized(publicationLock) {
+            val path = active?.takeIf { it.instance == use.instance } ?: return
+            if (!path.owners.release(use) || path.retired) return
+            if (keepWarm) park(path)
+            else if (retireIfIdle(path)) cleanupScope.launch { cleanupRetired(path) }
         }
-        if (path != null) cleanupScope.launch { cleanupRetired(path) }
+    }
+
+    // Called under publicationLock. Only connect() may publish this route again.
+    private fun park(path: Active) {
+        val ticket = path.owners.park(path.pendingOpens) ?: return
+        publishedInstance.value = null
+        cleanupScope.launch {
+            delay(LanDirectOwners.BACKGROUND_GRACE_MS)
+            val stop = synchronized(lock) {
+                synchronized(publicationLock) {
+                    path.owners.canExpire(ticket) && retireIfIdle(path)
+                }
+            }
+            if (stop) cleanupRetired(path)
+        }
     }
 
     /** A reconnect verifies the actual route and the pinned host on the current network. */
@@ -231,6 +253,25 @@ internal object LanDirectRuntime {
         }
     }
 
+    private fun publishConnected(attempt: OpenAttempt, path: Active): Result {
+        val result = Result.Connected(throughDirectConnection(attempt.host, path.port), path.instance)
+        return publishIfCurrent(attempt) {
+            if (path.retired) return@publishIfCurrent Result.Failed
+            if (attempt.preflight) {
+                if (active === path) setActive(null)
+                path.probe = result
+                warmed = path
+            } else {
+                if (warmed === path) warmed = null
+                path.probe = null
+                path.pendingOpens++
+            }
+            path.owners.resume()
+            if (!attempt.preflight) setActive(path)
+            result
+        } ?: Result.Failed
+    }
+
     @WorkerThread
     fun connect(context: Context, attempt: OpenAttempt, onColdStart: () -> Unit = {}): Result = synchronized(lock) {
         if (invitation != null) return@synchronized Result.Busy
@@ -238,11 +279,9 @@ internal object LanDirectRuntime {
         if (!isFeatureEnabled()) return@synchronized Result.Failed
         // A probe or another host must never preempt a user's live route.
         val currentActive = active
-        if (currentActive != null && !currentActive.retired &&
+        if (currentActive != null && currentActive.occupied &&
             (attempt.preflight || currentActive.enrollment.hostUuid != attempt.uuid ||
                 currentActive.hostCert != attempt.certificate)) return@synchronized Result.Busy
-        if (attempt.preflight && active != null) return@synchronized Result.Failed
-        val host = attempt.host
         val hostUuid = attempt.uuid
         val hostCert = attempt.certificate
         val application = context.applicationContext
@@ -257,24 +296,16 @@ internal object LanDirectRuntime {
                 val attemptNetwork = LanEnrollmentNetwork.activeNetwork(connectivity) ?: return@synchronized Result.Failed
                 val current = active ?: warmed
                 if (current != null && !current.retired && current.enrollment == record && current.hostCert == hostCert &&
-                    current.network == attemptNetwork && hasDirectRoute(current) &&
+                    current.network == attemptNetwork &&
+                    hasNonOverlappingNetwork(connectivity, attemptNetwork, record.clientVirtualIpv4) &&
+                    hasDirectRoute(current) &&
                     acceptsPinnedHost(current.socketFactory, current.port) &&
                     LanEnrollmentNetwork.activeNetwork(connectivity) == attemptNetwork && hasDirectRoute(current)) {
-                    val result = Result.Connected(throughDirectConnection(host, current.port), current.instance)
-                    return@synchronized publishIfCurrent(attempt) {
-                        if (current.retired) Result.Failed else {
-                            if (!attempt.preflight) {
-                                if (warmed === current) warmed = null
-                                setActive(current)
-                                current.pendingOpens++
-                            }
-                            result
-                        }
-                    } ?: Result.Failed
+                    return@synchronized publishConnected(attempt, current)
                 }
-                if (attempt.shouldStop() || active?.retired == false) return@synchronized Result.Failed
+                if (attempt.shouldStop() || active?.occupied == true) return@synchronized Result.Failed
                 onColdStart()
-                if (!stopWarmedLocked() || (!attempt.preflight && !stopLocked()) || !isVerifiedNativeRuntime(application) ||
+                if (!stopWarmedLocked() || !stopLocked() || !isVerifiedNativeRuntime(application) ||
                     !hasNonOverlappingNetwork(connectivity, attemptNetwork, record.clientVirtualIpv4) ||
                     LanEnrollmentNetwork.activeNetwork(connectivity) != attemptNetwork) {
                     return@synchronized Result.Failed
@@ -300,16 +331,7 @@ internal object LanDirectRuntime {
                         startInstance()
                     }
                     if (!verified) return@synchronized Result.Failed
-                    val result = Result.Connected(throughDirectConnection(host, path.port), path.instance)
-                    publishIfCurrent(attempt) {
-                        if (attempt.preflight) {
-                            warmed = path
-                        } else {
-                            path.pendingOpens++
-                            setActive(path)
-                        }
-                        result
-                    } ?: Result.Failed
+                    publishConnected(attempt, path)
                 } finally {
                     if (active !== path && warmed !== path) {
                         attempt.recordFailure()
@@ -345,13 +367,29 @@ internal object LanDirectRuntime {
     fun recoverManualProbeSlot(): ProbeSlot = synchronized(lock) {
         if (invitation != null) return@synchronized ProbeSlot.BUSY
         val current = active ?: return@synchronized ProbeSlot.AVAILABLE
-        if (!current.retired) return@synchronized ProbeSlot.BUSY
+        if (current.occupied) return@synchronized ProbeSlot.BUSY
+        if (!current.retired) return@synchronized ProbeSlot.AVAILABLE
         if (stopLocked()) ProbeSlot.AVAILABLE else ProbeSlot.CLEANUP_FAILED
     }
 
     @WorkerThread
-    fun releasePreflight(connection: Result.Connected) = synchronized(lock) {
-        if (warmed?.instance == connection.instance) stopWarmedLocked()
+    fun releasePreflight(connection: Result.Connected, keepWarm: Boolean) {
+        synchronized(lock) {
+            // A recreated host list may already have claimed the same native instance.
+            val path = warmed?.takeIf { it.probe === connection } ?: return
+            if (keepWarm) {
+                synchronized(publicationLock) {
+                    if (!path.retired && active == null) {
+                        path.probe = null
+                        park(path)
+                        setActive(path)
+                        warmed = null
+                        return
+                    }
+                }
+            }
+            stopWarmedLocked()
+        }
     }
 
     fun hasWarmRoute(record: LanEnrollmentRecord, network: Network): Boolean =
@@ -361,7 +399,7 @@ internal object LanDirectRuntime {
     fun isPreflightReady(connection: Result.Connected, network: Network): Boolean {
         return try {
             val path = synchronized(lock) {
-                warmed?.takeIf { it.instance == connection.instance && !it.retired &&
+                warmed?.takeIf { it.probe === connection && !it.retired &&
                     it.network == network && hasDirectRoute(it) }
             } ?: return false
             if (!acceptsPinnedHost(path.socketFactory, path.port)) return false
@@ -430,7 +468,9 @@ internal object LanDirectRuntime {
 
     private fun stopLocked(): Boolean {
         val current = active ?: return true
-        if (!current.retired || !deleteNativeInstance(current.instance)) return false
+        if (current.occupied) return false
+        current.retired = true
+        if (!deleteNativeInstance(current.instance)) return false
         current.credentialFile.delete()
         setActive(null)
         return true
@@ -484,7 +524,7 @@ internal object LanDirectRuntime {
         val app = context.applicationContext
         val connectivity = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val network = requireNotNull(LanEnrollmentNetwork.activeNetwork(connectivity))
-        check(isFeatureEnabled() && invitation == null && active?.retired != false &&
+        check(isFeatureEnabled() && invitation == null && active?.occupied != true &&
             isVerifiedNativeRuntime(app) && hasNonOverlappingNetwork(connectivity, network, invite.config.clientVirtualIpv4) &&
             stopWarmedLocked() && stopLocked())
         val instance = "vplus-lan-${UUID.randomUUID()}"

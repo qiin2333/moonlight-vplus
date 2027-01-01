@@ -44,6 +44,7 @@ internal class LanDirectPreflight(
     private var eligible = emptyMap<String, X509Certificate>()
     private var job: Job? = null
     private var delayedStop: Job? = null
+    private var exiting = false
     private val paused = MutableStateFlow(false)
     private var opened: OpenedRoute? = null
     private var pending: PendingProbe? = null
@@ -51,7 +52,6 @@ internal class LanDirectPreflight(
     companion object {
         private const val PREFS = "remote_preflight"
         private const val LAST_HOST = "last_host"
-        private const val BACKGROUND_GRACE_MS = 30_000L
 
         internal fun retryDelayMs(round: Int) = when (round) {
             0 -> 5_000L
@@ -186,7 +186,7 @@ internal class LanDirectPreflight(
         if (delayedStop != null || (job?.isActive != true && opened == null)) return
         paused.value = true
         delayedStop = scope.launch {
-            delay(BACKGROUND_GRACE_MS)
+            delay(LanDirectOwners.BACKGROUND_GRACE_MS)
             delayedStop = null
             stop()
         }
@@ -198,6 +198,12 @@ internal class LanDirectPreflight(
         job?.cancel()
         requestedProbe.value = null
         if (!keepOpened) releaseOpened()
+    }
+
+    // Back finishes PcView, so its coroutine scope cannot own the grace timer.
+    fun exit() {
+        exiting = true
+        stop()
     }
 
     /** Keep the same authenticated instance across navigation to AppView or Game and back. */
@@ -213,7 +219,7 @@ internal class LanDirectPreflight(
         val previous = opened ?: return
         if (previous.uuid == exceptUuid) return
         opened = null
-        previous.use.close()
+        if (exiting) previous.use.close() else previous.use.closeNow()
     }
 
     fun updateHost(host: ComputerDetails) {
@@ -283,10 +289,12 @@ internal class LanDirectPreflight(
             // The fresh probe already checked TLS. Let an opener claim it before the next check.
             var verified = justVerified
             while (true) {
+                paused.first { !it }
                 if (!verified && !isReady()) {
                     showWarm(false)
                     val recovered = listOf(1_000L, 3_000L, 8_000L).any { backoff ->
                         delay(backoff)
+                        paused.first { !it }
                         isReady()
                     }
                     if (!recovered) {
@@ -349,6 +357,8 @@ internal class LanDirectPreflight(
                         if (retry != null && retry.uuid != held.uuid) releaseOpened()
                         else {
                             while (opened === held) {
+                                paused.first { !it }
+                                if (opened !== held) break
                                 val host = binder.getComputerSnapshot(held.uuid)
                                 if (currentNetwork == null || host?.serverCert != held.certificate ||
                                     host.pairState == PairState.NOT_PAIRED ||
@@ -394,7 +404,8 @@ internal class LanDirectPreflight(
                 while (eligible.isNotEmpty()) {
                     val manual = retry?.takeIf { !it.automatic && !it.handled }
                     val hosts = if (manual == null) eligible else eligible.filterKeys { it == manual.uuid }
-                    for ((uuid, certificate) in probeOrder(hosts, retry?.uuid ?: lastHost)) {
+                    val preferred = retry?.uuid ?: LanDirectRuntime.parkedHost() ?: lastHost
+                    for ((uuid, certificate) in probeOrder(hosts, preferred)) {
                         if (attempted[uuid] == certificate) continue
                         paused.first { !it }
                         if (LanEnrollmentNetwork.activeNetwork(connectivity) != currentNetwork) return@collectLatest
@@ -449,7 +460,8 @@ internal class LanDirectPreflight(
     }
 
     private suspend fun release(connection: LanDirectRuntime.Result.Connected) {
-        withContext(NonCancellable + Dispatchers.IO) { LanDirectRuntime.releasePreflight(connection) }
+        val keepWarm = exiting
+        withContext(NonCancellable + Dispatchers.IO) { LanDirectRuntime.releasePreflight(connection, keepWarm) }
     }
 
     private fun enrolledHosts(hosts: Map<String, X509Certificate>): EnrollmentCheck {
