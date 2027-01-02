@@ -1,0 +1,22 @@
+<resources>
+    <string name="pen_binding_title">펜 측면 버튼</string>
+    <string name="pen_binding_summary">각 측면 버튼에 키, 키 조합 또는 단축키 휠을 지정하세요.</string>
+    <string name="pen_binding_first">첫 번째 버튼</string>
+    <string name="pen_binding_second">두 번째 버튼</string>
+    <string name="pen_binding_pressed">누르는 중</string>
+    <string name="pen_binding_released">뗌</string>
+    <string name="pen_binding_unknown">아직 감지되지 않음</string>
+    <string name="pen_binding_test">버튼 테스트</string>
+    <string name="pen_binding_reset">기본값 복원</string>
+    <string name="pen_binding_hint">펜촉을 화면에 가까이 대고 측면 버튼을 누르세요. 테스트 중에는 PC에 입력을 보내지 않습니다.</string>
+    <string name="pen_binding_back">뒤로</string>
+    <string name="pen_binding_cancel">취소</string>
+    <string name="pen_binding_native">기본 동작</string>
+    <string name="pen_binding_key">키보드 키</string>
+    <string name="pen_binding_mouse">마우스 버튼</string>
+    <string name="pen_binding_chord">키 조합</string>
+    <string name="pen_binding_wheel">단축키 휠</string>
+    <string name="pen_binding_save">저장</string>
+    <string name="pen_binding_clear">지우기</string>
+    <string name="pen_binding_wheel_hint">위에서 시계 방향 순서입니다. 측면 버튼을 누른 채 펜으로 선택하고 놓으세요. 가운데로 돌아와 놓으면 취소됩니다.</string>
+</resources>

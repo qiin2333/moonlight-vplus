@@ -3789,6 +3789,14 @@ class StreamSettings : ThemedAppCompatActivity() {
                         true
                     }
 
+            findPreference<Preference>("pen_side_bindings")!!.onPreferenceClickListener =
+                    Preference.OnPreferenceClickListener { preference ->
+                        showSettingsChoiceDialog(preference, openedWithHardwareFocus = true) { _, dismissed ->
+                            PenBindingsDialog(requireContext()).open(dismissed)
+                        }
+                        true
+                    }
+
             findPreference<Preference>("controller_mouse_settings")!!.onPreferenceClickListener =
                     Preference.OnPreferenceClickListener {
                         startActivity(Intent(requireActivity(), ControllerMouseSettingsActivity::class.java))

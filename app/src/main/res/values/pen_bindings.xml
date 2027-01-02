@@ -1,0 +1,23 @@
+<resources>
+    <string name="pen_binding_title">Stylus side buttons</string>
+    <string name="pen_binding_summary">Choose keys, combinations or a shortcut wheel for each side button.</string>
+    <string name="pen_binding_first">First button</string>
+    <string name="pen_binding_second">Second button</string>
+    <string name="pen_binding_pressed">Pressed</string>
+    <string name="pen_binding_released">Released</string>
+    <string name="pen_binding_unknown">Not detected yet</string>
+    <string name="pen_binding_test">Test buttons</string>
+    <string name="pen_binding_reset">Restore defaults</string>
+    <string name="pen_binding_hint">Bring the tip close to the screen and press a side button. Testing sends nothing to the PC.</string>
+    <string name="pen_binding_back">Back</string>
+    <string name="pen_binding_cancel">Cancel</string>
+    <string name="pen_binding_native">Default behavior</string>
+    <string name="pen_binding_key">Keyboard key</string>
+    <string name="pen_binding_mouse">Mouse button</string>
+    <string name="pen_binding_chord">Key combination</string>
+    <string name="pen_binding_wheel">Shortcut wheel</string>
+    <string name="pen_binding_save">Save</string>
+    <string name="pen_binding_clear">Clear</string>
+    <string name="pen_binding_wheel_hint">Clockwise from the top. Hold the side button, point to a sector and release. Return to the center to cancel.</string>
+    <string name="pen_binding_status" translatable="false">%1$s　%2$s %3$s\n%4$s</string>
+</resources>

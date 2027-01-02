@@ -43,6 +43,7 @@ import com.limelight.nvstream.http.PairingManager
 import com.limelight.nvstream.http.PairStateTrust
 import com.limelight.nvstream.http.HttpRequestDeadline
 import com.limelight.nvstream.input.MouseButtonPacket
+import com.limelight.nvstream.input.PenKeyOutput
 import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.utils.HdrCapabilityHelper
 
@@ -690,15 +691,32 @@ open class NvConnection(
         }
     }
 
+    private val penKeys = PenKeyOutput(
+        keyboard = { key, direction, modifiers, flags ->
+            MoonBridge.sendKeyboardInput(key, direction, modifiers, flags)
+        },
+        mouse = { button, down ->
+            MoonBridge.sendMouseButton(if (down) MouseButtonPacket.PRESS_EVENT else MouseButtonPacket.RELEASE_EVENT, button)
+        }
+    )
+
+    internal fun pressPenKeys(owner: Any, value: String) {
+        if (!isMonkey && !stopped) penKeys.press(owner, value)
+    }
+
+    internal fun releasePenKeys(owner: Any) {
+        if (!isMonkey && !stopped) penKeys.release(owner)
+    }
+
     open fun sendMouseButtonDown(mouseButton: Byte) {
         if (!isMonkey) {
-            MoonBridge.sendMouseButton(MouseButtonPacket.PRESS_EVENT, mouseButton)
+            penKeys.button(mouseButton, true)
         }
     }
 
     open fun sendMouseButtonUp(mouseButton: Byte) {
         if (!isMonkey) {
-            MoonBridge.sendMouseButton(MouseButtonPacket.RELEASE_EVENT, mouseButton)
+            penKeys.button(mouseButton, false)
         }
     }
 
@@ -729,8 +747,12 @@ open class NvConnection(
 
     fun sendKeyboardInput(keyMap: Short, keyDirection: Byte, modifier: Byte, flags: Byte) {
         if (!isMonkey) {
-            MoonBridge.sendKeyboardInput(keyMap, keyDirection, modifier, flags)
+            penKeys.key(keyMap, keyDirection, modifier, flags)
         }
+    }
+
+    internal fun sendVirtualKey(keyMap: Short, direction: Byte, modifier: Byte, flags: Byte) {
+        if (!isMonkey) penKeys.key(keyMap, direction, modifier, flags, fromVirtual = true)
     }
 
     fun sendMouseScroll(scrollClicks: Byte) {

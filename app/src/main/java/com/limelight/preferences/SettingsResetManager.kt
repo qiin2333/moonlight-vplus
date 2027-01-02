@@ -3,6 +3,7 @@ package com.limelight.preferences
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.preference.PreferenceManager
+import com.limelight.PenSettings
 import com.limelight.R
 import com.limelight.binding.input.virtual_controller.OscSettingsButtonStore
 import com.limelight.utils.ConfigurationSyncManager
@@ -143,6 +144,7 @@ internal object SettingsResetManager {
         "microphone_button_position",
         "microphone_initial_state",
         "keyboard_settings",
+        PenSettings.FILE_NAME,
         "game_menu_prefs",
         OscSettingsButtonStore.PREFERENCES_NAME
     )

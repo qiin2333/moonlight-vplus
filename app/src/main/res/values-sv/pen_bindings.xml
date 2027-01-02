@@ -1,0 +1,22 @@
+<resources>
+    <string name="pen_binding_title">Pennans sidoknappar</string>
+    <string name="pen_binding_summary">Välj en tangent, en tangentkombination eller ett genvägshjul för varje sidoknapp.</string>
+    <string name="pen_binding_first">Första knappen</string>
+    <string name="pen_binding_second">Andra knappen</string>
+    <string name="pen_binding_pressed">Nedtryckt</string>
+    <string name="pen_binding_released">Släppt</string>
+    <string name="pen_binding_unknown">Inte upptäckt än</string>
+    <string name="pen_binding_test">Testa knappar</string>
+    <string name="pen_binding_reset">Återställ standardvärden</string>
+    <string name="pen_binding_hint">Håll spetsen nära skärmen och tryck på en sidoknapp. Testet skickar inget till datorn.</string>
+    <string name="pen_binding_back">Tillbaka</string>
+    <string name="pen_binding_cancel">Avbryt</string>
+    <string name="pen_binding_native">Standardbeteende</string>
+    <string name="pen_binding_key">Tangent</string>
+    <string name="pen_binding_mouse">Musknapp</string>
+    <string name="pen_binding_chord">Tangentkombination</string>
+    <string name="pen_binding_wheel">Genvägshjul</string>
+    <string name="pen_binding_save">Spara</string>
+    <string name="pen_binding_clear">Rensa</string>
+    <string name="pen_binding_wheel_hint">Medurs uppifrån. Håll in sidoknappen, peka på ett fält och släpp. Återgå till mitten för att avbryta.</string>
+</resources>

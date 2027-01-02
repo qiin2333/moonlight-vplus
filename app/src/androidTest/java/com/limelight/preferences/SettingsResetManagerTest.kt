@@ -9,6 +9,9 @@ import androidx.lifecycle.ViewModelStore
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.limelight.PenBinding
+import com.limelight.PenSettings
+import com.limelight.PenType
 import com.limelight.utils.ConfigurationSyncManager
 import com.limelight.utils.ConfigurationSyncScheduler
 import java.io.File
@@ -129,6 +132,10 @@ class SettingsResetManagerTest {
                 .putStringSet(TouchPointerPresetPreferences.DELETED_IDS_KEY, setOf("old-preset"))
                 .putString(TouchPointerPresetPreferences.ACTIVE_PRESET_ID_KEY, "selected").commit()
         }
+        val pen = PenSettings(context)
+        pen.save(0, PenBinding(PenType.MOUSE, "m3"))
+        pen.save(1, PenBinding.wheel(List(8) { "k113+k54" }))
+        assertTrue(pen.load().all { it.type != PenType.NATIVE })
         val clearedStores = listOf("app_last_settings", "touchpad_input", "performance_overlay",
             "jitter_monitor_overlay", "FloatBallPrefs", "microphone_button_position",
             "microphone_initial_state", "keyboard_settings", "game_menu_prefs", "osc_settings_button")
@@ -151,6 +158,7 @@ class SettingsResetManagerTest {
                 "string_screen_ds5_touchpad_zone_rect").forEach {
                 assertEquals("Device default differs for $it", baselineDefaults[it], defaults.all[it])
             }
+            assertEquals(List(2) { PenBinding() }, pen.load())
             assertEquals(preservedDefaults, defaults.all.filterKeys { it in preservedDefaultKeys })
             libraryStores.forEach { assertEquals("keep-$it", context.prefs(it).getString("saved-data", null)) }
             assertEquals("saved-pairing-key", pairingFile.readText())

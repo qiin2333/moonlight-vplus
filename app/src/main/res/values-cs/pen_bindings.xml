@@ -1,0 +1,22 @@
+<resources>
+    <string name="pen_binding_title">Boční tlačítka pera</string>
+    <string name="pen_binding_summary">Pro každé boční tlačítko vyberte klávesu, kombinaci kláves nebo kruh zkratek.</string>
+    <string name="pen_binding_first">První tlačítko</string>
+    <string name="pen_binding_second">Druhé tlačítko</string>
+    <string name="pen_binding_pressed">Stisknuto</string>
+    <string name="pen_binding_released">Uvolněno</string>
+    <string name="pen_binding_unknown">Zatím nezjištěno</string>
+    <string name="pen_binding_test">Vyzkoušet tlačítka</string>
+    <string name="pen_binding_reset">Obnovit výchozí nastavení</string>
+    <string name="pen_binding_hint">Přibližte hrot k obrazovce a stiskněte boční tlačítko. Při testu se do počítače nic neposílá.</string>
+    <string name="pen_binding_back">Zpět</string>
+    <string name="pen_binding_cancel">Zrušit</string>
+    <string name="pen_binding_native">Výchozí chování</string>
+    <string name="pen_binding_key">Klávesa</string>
+    <string name="pen_binding_mouse">Tlačítko myši</string>
+    <string name="pen_binding_chord">Kombinace kláves</string>
+    <string name="pen_binding_wheel">Kruh zkratek</string>
+    <string name="pen_binding_save">Uložit</string>
+    <string name="pen_binding_clear">Vymazat</string>
+    <string name="pen_binding_wheel_hint">Shora po směru hodinových ručiček. Podržte boční tlačítko, ukažte na výseč a uvolněte. Pro zrušení se vraťte do středu.</string>
+</resources>

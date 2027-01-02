@@ -86,7 +86,6 @@ class KeyboardTranslator : InputManager.InputDeviceListener {
     fun translate(keycode: Int, deviceId: Int): Short {
         @Suppress("NAME_SHADOWING")
         var keycode = keycode
-        val translated: Int
 
         // If a device ID was provided, look up the keyboard mapping
         if (deviceId >= 0) {
@@ -101,71 +100,7 @@ class KeyboardTranslator : InputManager.InputDeviceListener {
             }
         }
 
-        // This is a poor man's mapping between Android key codes
-        // and Windows VK_* codes. For all defined VK_ codes, see:
-        // https://msdn.microsoft.com/en-us/library/windows/desktop/dd375731(v=vs.85).aspx
-        if (keycode in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9) {
-            translated = (keycode - KeyEvent.KEYCODE_0) + VK_0
-        } else if (keycode in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z) {
-            translated = (keycode - KeyEvent.KEYCODE_A) + VK_A
-        } else if (keycode in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9) {
-            translated = (keycode - KeyEvent.KEYCODE_NUMPAD_0) + VK_NUMPAD0
-        } else if (keycode in KeyEvent.KEYCODE_F1..KeyEvent.KEYCODE_F12) {
-            translated = (keycode - KeyEvent.KEYCODE_F1) + VK_F1
-        } else {
-            translated = when (keycode) {
-                KeyEvent.KEYCODE_ALT_LEFT -> 0xA4
-                KeyEvent.KEYCODE_ALT_RIGHT -> 0xA5
-                KeyEvent.KEYCODE_BACKSLASH -> 0xdc
-                KeyEvent.KEYCODE_CAPS_LOCK -> VK_CAPS_LOCK
-                KeyEvent.KEYCODE_CLEAR -> VK_CLEAR
-                KeyEvent.KEYCODE_COMMA -> 0xbc
-                KeyEvent.KEYCODE_CTRL_LEFT -> VK_LCONTROL
-                KeyEvent.KEYCODE_CTRL_RIGHT -> 0xA3
-                KeyEvent.KEYCODE_DEL -> VK_BACK_SPACE
-                KeyEvent.KEYCODE_ENTER -> 0x0d
-                KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_EQUALS -> 0xbb
-                KeyEvent.KEYCODE_ESCAPE -> VK_ESCAPE
-                KeyEvent.KEYCODE_FORWARD_DEL -> 0x2e
-                KeyEvent.KEYCODE_INSERT -> 0x2d
-                KeyEvent.KEYCODE_LEFT_BRACKET -> 0xdb
-                KeyEvent.KEYCODE_META_LEFT -> VK_LWIN
-                KeyEvent.KEYCODE_META_RIGHT -> 0x5c
-                KeyEvent.KEYCODE_MENU -> 0x5d
-                KeyEvent.KEYCODE_MINUS -> 0xbd
-                KeyEvent.KEYCODE_MOVE_END -> VK_END
-                KeyEvent.KEYCODE_MOVE_HOME -> VK_HOME
-                KeyEvent.KEYCODE_NUM_LOCK -> VK_NUM_LOCK
-                KeyEvent.KEYCODE_PAGE_DOWN -> VK_PAGE_DOWN
-                KeyEvent.KEYCODE_PAGE_UP -> VK_PAGE_UP
-                KeyEvent.KEYCODE_PERIOD -> 0xbe
-                KeyEvent.KEYCODE_RIGHT_BRACKET -> 0xdd
-                KeyEvent.KEYCODE_SCROLL_LOCK -> VK_SCROLL_LOCK
-                KeyEvent.KEYCODE_SEMICOLON -> 0xba
-                KeyEvent.KEYCODE_SHIFT_LEFT -> VK_LSHIFT
-                KeyEvent.KEYCODE_SHIFT_RIGHT -> 0xA1
-                KeyEvent.KEYCODE_SLASH -> 0xbf
-                KeyEvent.KEYCODE_SPACE -> VK_SPACE
-                // Android defines this as SysRq/PrntScrn
-                KeyEvent.KEYCODE_SYSRQ -> VK_PRINTSCREEN
-                KeyEvent.KEYCODE_TAB -> VK_TAB
-                KeyEvent.KEYCODE_DPAD_LEFT -> VK_LEFT
-                KeyEvent.KEYCODE_DPAD_RIGHT -> VK_RIGHT
-                KeyEvent.KEYCODE_DPAD_UP -> VK_UP
-                KeyEvent.KEYCODE_DPAD_DOWN -> VK_DOWN
-                KeyEvent.KEYCODE_GRAVE -> VK_BACK_QUOTE
-                KeyEvent.KEYCODE_APOSTROPHE -> 0xde
-                KeyEvent.KEYCODE_BREAK -> VK_PAUSE
-                KeyEvent.KEYCODE_NUMPAD_DIVIDE -> 0x6F
-                KeyEvent.KEYCODE_NUMPAD_MULTIPLY -> 0x6A
-                KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> 0x6D
-                KeyEvent.KEYCODE_NUMPAD_ADD -> 0x6B
-                KeyEvent.KEYCODE_NUMPAD_DOT -> 0x6E
-                else -> return 0
-            }
-        }
-
-        return ((KEY_PREFIX.toInt() shl 8) or translated).toShort()
+        return translateVirtual(keycode)
     }
 
     override fun onInputDeviceAdded(index: Int) {
@@ -193,6 +128,75 @@ class KeyboardTranslator : InputManager.InputDeviceListener {
     }
 
     companion object {
+        internal fun translateVirtual(keycode: Int): Short {
+            val translated: Int
+            // This is a poor man's mapping between Android key codes
+            // and Windows VK_* codes. For all defined VK_ codes, see:
+            // https://msdn.microsoft.com/en-us/library/windows/desktop/dd375731(v=vs.85).aspx
+            if (keycode in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9) {
+                translated = (keycode - KeyEvent.KEYCODE_0) + VK_0
+            } else if (keycode in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z) {
+                translated = (keycode - KeyEvent.KEYCODE_A) + VK_A
+            } else if (keycode in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9) {
+                translated = (keycode - KeyEvent.KEYCODE_NUMPAD_0) + VK_NUMPAD0
+            } else if (keycode in KeyEvent.KEYCODE_F1..KeyEvent.KEYCODE_F12) {
+                translated = (keycode - KeyEvent.KEYCODE_F1) + VK_F1
+            } else {
+                translated = when (keycode) {
+                    KeyEvent.KEYCODE_ALT_LEFT -> 0xA4
+                    KeyEvent.KEYCODE_ALT_RIGHT -> 0xA5
+                    KeyEvent.KEYCODE_BACKSLASH -> 0xdc
+                    KeyEvent.KEYCODE_CAPS_LOCK -> VK_CAPS_LOCK
+                    KeyEvent.KEYCODE_CLEAR -> VK_CLEAR
+                    KeyEvent.KEYCODE_COMMA -> 0xbc
+                    KeyEvent.KEYCODE_CTRL_LEFT -> VK_LCONTROL
+                    KeyEvent.KEYCODE_CTRL_RIGHT -> 0xA3
+                    KeyEvent.KEYCODE_DEL -> VK_BACK_SPACE
+                    KeyEvent.KEYCODE_ENTER -> 0x0d
+                    KeyEvent.KEYCODE_PLUS, KeyEvent.KEYCODE_EQUALS -> 0xbb
+                    KeyEvent.KEYCODE_ESCAPE -> VK_ESCAPE
+                    KeyEvent.KEYCODE_FORWARD_DEL -> 0x2e
+                    KeyEvent.KEYCODE_INSERT -> 0x2d
+                    KeyEvent.KEYCODE_LEFT_BRACKET -> 0xdb
+                    KeyEvent.KEYCODE_META_LEFT -> VK_LWIN
+                    KeyEvent.KEYCODE_META_RIGHT -> 0x5c
+                    KeyEvent.KEYCODE_MENU -> 0x5d
+                    KeyEvent.KEYCODE_MINUS -> 0xbd
+                    KeyEvent.KEYCODE_MOVE_END -> VK_END
+                    KeyEvent.KEYCODE_MOVE_HOME -> VK_HOME
+                    KeyEvent.KEYCODE_NUM_LOCK -> VK_NUM_LOCK
+                    KeyEvent.KEYCODE_PAGE_DOWN -> VK_PAGE_DOWN
+                    KeyEvent.KEYCODE_PAGE_UP -> VK_PAGE_UP
+                    KeyEvent.KEYCODE_PERIOD -> 0xbe
+                    KeyEvent.KEYCODE_RIGHT_BRACKET -> 0xdd
+                    KeyEvent.KEYCODE_SCROLL_LOCK -> VK_SCROLL_LOCK
+                    KeyEvent.KEYCODE_SEMICOLON -> 0xba
+                    KeyEvent.KEYCODE_SHIFT_LEFT -> VK_LSHIFT
+                    KeyEvent.KEYCODE_SHIFT_RIGHT -> 0xA1
+                    KeyEvent.KEYCODE_SLASH -> 0xbf
+                    KeyEvent.KEYCODE_SPACE -> VK_SPACE
+                    // Android defines this as SysRq/PrntScrn
+                    KeyEvent.KEYCODE_SYSRQ -> VK_PRINTSCREEN
+                    KeyEvent.KEYCODE_TAB -> VK_TAB
+                    KeyEvent.KEYCODE_DPAD_LEFT -> VK_LEFT
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> VK_RIGHT
+                    KeyEvent.KEYCODE_DPAD_UP -> VK_UP
+                    KeyEvent.KEYCODE_DPAD_DOWN -> VK_DOWN
+                    KeyEvent.KEYCODE_GRAVE -> VK_BACK_QUOTE
+                    KeyEvent.KEYCODE_APOSTROPHE -> 0xde
+                    KeyEvent.KEYCODE_BREAK -> VK_PAUSE
+                    KeyEvent.KEYCODE_NUMPAD_DIVIDE -> 0x6F
+                    KeyEvent.KEYCODE_NUMPAD_MULTIPLY -> 0x6A
+                    KeyEvent.KEYCODE_NUMPAD_SUBTRACT -> 0x6D
+                    KeyEvent.KEYCODE_NUMPAD_ADD -> 0x6B
+                    KeyEvent.KEYCODE_NUMPAD_DOT -> 0x6E
+                    else -> return 0
+                }
+            }
+
+            return ((KEY_PREFIX.toInt() shl 8) or translated).toShort()
+        }
+
         private const val KEY_PREFIX: Short = 0x80.toShort()
 
         const val VK_0 = 48

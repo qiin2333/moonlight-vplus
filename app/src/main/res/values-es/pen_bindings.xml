@@ -1,0 +1,22 @@
+<resources>
+    <string name="pen_binding_title">Botones laterales del lápiz</string>
+    <string name="pen_binding_summary">Elige una tecla, una combinación o una rueda de atajos para cada botón lateral.</string>
+    <string name="pen_binding_first">Primer botón</string>
+    <string name="pen_binding_second">Segundo botón</string>
+    <string name="pen_binding_pressed">Pulsado</string>
+    <string name="pen_binding_released">Suelto</string>
+    <string name="pen_binding_unknown">Sin detectar</string>
+    <string name="pen_binding_test">Probar botones</string>
+    <string name="pen_binding_reset">Restaurar valores predeterminados</string>
+    <string name="pen_binding_hint">Acerca la punta a la pantalla y pulsa un botón lateral. La prueba no envía nada al PC.</string>
+    <string name="pen_binding_back">Volver</string>
+    <string name="pen_binding_cancel">Cancelar</string>
+    <string name="pen_binding_native">Comportamiento predeterminado</string>
+    <string name="pen_binding_key">Tecla del teclado</string>
+    <string name="pen_binding_mouse">Botón del ratón</string>
+    <string name="pen_binding_chord">Combinación de teclas</string>
+    <string name="pen_binding_wheel">Rueda de atajos</string>
+    <string name="pen_binding_save">Guardar</string>
+    <string name="pen_binding_clear">Borrar</string>
+    <string name="pen_binding_wheel_hint">Desde arriba en sentido horario. Mantén pulsado el botón lateral, apunta a un sector y suelta. Vuelve al centro para cancelar.</string>
+</resources>

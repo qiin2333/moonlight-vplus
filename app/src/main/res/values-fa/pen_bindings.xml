@@ -1,0 +1,22 @@
+<resources>
+    <string name="pen_binding_title">دکمه‌های کناری قلم</string>
+    <string name="pen_binding_summary">برای هر دکمهٔ کناری یک کلید، ترکیب کلیدها یا چرخ میان‌برها انتخاب کنید.</string>
+    <string name="pen_binding_first">دکمهٔ اول</string>
+    <string name="pen_binding_second">دکمهٔ دوم</string>
+    <string name="pen_binding_pressed">فشرده</string>
+    <string name="pen_binding_released">رها شده</string>
+    <string name="pen_binding_unknown">هنوز شناسایی نشده</string>
+    <string name="pen_binding_test">آزمایش دکمه‌ها</string>
+    <string name="pen_binding_reset">بازگردانی پیش‌فرض‌ها</string>
+    <string name="pen_binding_hint">نوک قلم را به صفحه نزدیک کنید و دکمهٔ کناری را فشار دهید. هنگام آزمایش چیزی به رایانه فرستاده نمی‌شود.</string>
+    <string name="pen_binding_back">بازگشت</string>
+    <string name="pen_binding_cancel">لغو</string>
+    <string name="pen_binding_native">رفتار پیش‌فرض</string>
+    <string name="pen_binding_key">کلید صفحه‌کلید</string>
+    <string name="pen_binding_mouse">دکمهٔ ماوس</string>
+    <string name="pen_binding_chord">ترکیب کلیدها</string>
+    <string name="pen_binding_wheel">چرخ میان‌برها</string>
+    <string name="pen_binding_save">ذخیره</string>
+    <string name="pen_binding_clear">پاک کردن</string>
+    <string name="pen_binding_wheel_hint">از بالا در جهت عقربه‌های ساعت. دکمهٔ کناری را نگه دارید، یک بخش را نشانه بگیرید و رها کنید. برای لغو به مرکز برگردید.</string>
+</resources>
