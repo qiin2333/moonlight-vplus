@@ -1465,7 +1465,7 @@ class GameMenu(
                 touchpadSensitivity = touchpadSensitivityController.snapshot(),
                 desktopMouseSpeed = desktopMouseSpeed(),
                 customKeys = getSavedCustomKeys(),
-                usbForwardingEnabled = true, // Keep setup and unavailable reasons discoverable.
+                usbForwardingEnabled = game.usbHostManager != null,
                 pageLayout = pageLayout,
                 initialFocusOptionKey = SPECIAL_KEY_ADD_FOCUS_KEY.takeIf {
                     pageLayout == GameMenuPageLayout.SPECIAL_KEYS

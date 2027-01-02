@@ -110,6 +110,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.hardware.usb.UsbManager
 import android.content.res.Configuration
 import android.graphics.Point
 import android.graphics.Rect
@@ -225,6 +226,11 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     var displayedFailureDialog = false
     val connected: Boolean
         get() = streamSession.isConnected
+    internal val usbHostManager: UsbManager?
+        get() = if (packageManager.hasSystemFeature(PackageManager.FEATURE_USB_HOST)) {
+            getSystemService(USB_SERVICE) as? UsbManager
+        } else null
+
     private var usbForwarding: UsbForwardingController? = null
     private var usbForwardingCreationPending = false
     private val usbForwardingReadyActions = mutableListOf<(UsbForwardingController) -> Unit>()
@@ -242,6 +248,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private fun withUsbForwarding(action: (UsbForwardingController) -> Unit) {
         if (!connected || !usbForeground || isFinishing || isDestroyed) return
         if (usbForwarding == null) {
+            val manager = usbHostManager ?: return
             val previousCleanup = UsbForwardingController.previousCleanup()
             if (!previousCleanup.isDone || previousCleanup.isFailed) {
                 usbForwardingReadyActions.add(action)
@@ -268,7 +275,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                 return
             }
             val streamConnection = conn ?: return
-            usbForwarding = UsbForwardingController(this, intent.getStringExtra(EXTRA_HOST) ?: "",
+            usbForwarding = UsbForwardingController(this, manager, intent.getStringExtra(EXTRA_HOST) ?: "",
                 cert, PlatformBinding.getCryptoProvider(this), hostId, usbAutoShareSession) {
                 if (conn === streamConnection) streamConnection.createNvHttp() else null
             }
@@ -835,9 +842,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             initializeControllerManager()
         }
 
-        if (prefConfig.usbDriver || prefConfig.dualSenseWirelessBridge || packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_USB_HOST)) {
-            bindUsbDriverService()
-        }
+        bindUsbDriverService()
 
         if (decoderRenderer?.isAvcSupported() != true) {
             if (progressOverlay != null) {
@@ -1288,6 +1293,11 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     /** Bind or re-bind the USB driver service with the current controllerHandler. */
     private fun bindUsbDriverService() {
         usbDriverServiceManager?.stopAndUnbind()
+        // Waveform discovery also uses this service when gamepad takeover is disabled.
+        if (usbHostManager == null) {
+            usbDriverServiceManager = null
+            return
+        }
         usbDriverServiceManager = UsbDriverServiceManager(this, this)
         usbDriverServiceManager?.controllerHandler = controllerHandler
         usbDriverServiceManager?.bind()
@@ -1834,11 +1844,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         audioVibrationService?.controllerHandler = controllerHandler
         bindAudioHapticsTouchArbitration()
 
-        if (prefConfig.usbDriver || prefConfig.dualSenseWirelessBridge || packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_USB_HOST)) {
-            bindUsbDriverService()
-        } else {
-            usbDriverServiceManager?.refreshListener()
-        }
+        bindUsbDriverService()
 
         touchInputHandler.initTouchContexts(conn!!, streamView, prefConfig)
 
