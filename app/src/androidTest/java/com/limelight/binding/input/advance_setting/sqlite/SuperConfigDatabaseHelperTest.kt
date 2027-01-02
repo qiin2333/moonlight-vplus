@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
+import androidx.core.content.edit
+import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.limelight.binding.input.advance_setting.element.Element
@@ -12,6 +14,7 @@ import com.limelight.binding.input.advance_setting.element.CrownEditHistoryManag
 import com.limelight.binding.input.advance_setting.ai.CrownAiProfileMemory
 import com.limelight.binding.input.advance_setting.element.DigitalCommonButton
 import com.limelight.binding.input.advance_setting.config.PageConfigController
+import com.limelight.binding.input.advance_setting.share.CrownProfileSchema
 import com.limelight.utils.MathUtils
 import org.json.JSONArray
 import org.json.JSONObject
@@ -218,6 +221,33 @@ class SuperConfigDatabaseHelperTest {
                 assertEquals(0, helper.mergeConfig(payload, 42))
                 assertEquals(sensitivity.toLong(), helper.queryConfigAttribute(42, sensitivityKey, -1L))
                 assertEquals(wheel.toLong(), helper.queryConfigAttribute(42, wheelKey, -1L))
+            }
+        }
+    }
+
+    @Test
+    fun pointerOverrideRoundTripsThroughStandaloneAndBackupImportsUnderNewIds() {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
+        SuperConfigDatabaseHelper(context).use { helper ->
+            val source = requireNotNull(helper.createGeneratedConfig("Pointer", listOf(DigitalCommonButton.getInitialInfo())))
+            val sourceKey = CrownProfileSchema.pointerPreferenceKey(source)
+            try {
+                for (mode in listOf("OFF", "ON", null)) {
+                    prefs.edit { putString(sourceKey, mode) }
+                    val payload = helper.exportConfig(source)
+                    prefs.edit { remove(sourceKey) }
+                    for (backup in listOf(false, true)) {
+                        val previous = helper.queryAllConfigIds().toSet()
+                        val result = if (backup) helper.importConfigForBackup(payload) else helper.importConfig(payload)
+                        assertEquals(0, result)
+                        val imported = helper.queryAllConfigIds().single { it !in previous }
+                        assertEquals(mode, prefs.getString(CrownProfileSchema.pointerPreferenceKey(imported), null))
+                        assertFalse(prefs.contains(sourceKey))
+                    }
+                }
+            } finally {
+                val ids = helper.queryAllConfigIds()
+                prefs.edit { ids.forEach { remove(CrownProfileSchema.pointerPreferenceKey(it)) } }
             }
         }
     }

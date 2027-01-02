@@ -32,6 +32,8 @@ import com.limelight.binding.input.advance_setting.CrownConfigChoice
 import com.limelight.binding.input.advance_setting.CrownThumbnailView
 import com.limelight.binding.input.advance_setting.element.DigitalMovableButton
 import com.limelight.binding.input.advance_setting.share.CrownProfileSchema
+import com.limelight.binding.input.advance_setting.share.CrownProfileSchema.pointerPreferenceKey
+import com.limelight.utils.ConfigurationSyncScheduler
 import com.limelight.binding.input.advance_setting.share.CrownProfileShareManager
 import com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
 import com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
@@ -339,6 +341,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         toggle.setOnCheckedChangeListener { _, checked ->
             preferences.edit { putString(pointerPreferenceKey, if (checked) "ON" else "OFF") }
             pointer.configure(game, checked)
+            ConfigurationSyncScheduler.requestSyncSoon(context)
         }
     }
 
@@ -640,8 +643,6 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         private val PROFILE_NAME_PATTERN = Regex("^.{1,10}$")
         private const val CURRENT_CONFIG_KEY = "current_config_id"
 
-        private fun pointerPreferenceKey(id: Long) = "crown_pointer_mode_$id"
-
         /** Sync assigns a new local ID even for profiles that aren't currently selected. */
         internal fun replaceLocalProfile(prefs: SharedPreferences, oldId: Long, newId: Long?) {
             if (oldId == newId) return
@@ -650,6 +651,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
             val selected = prefs.getLong(CURRENT_CONFIG_KEY, 0L) == oldId
             prefs.edit {
                 if (selected) putLong(CURRENT_CONFIG_KEY, newId ?: 0L)
+                // Keep an explicit local choice, otherwise retain the imported override.
                 if (newId != null && pointerMode != null) putString(pointerPreferenceKey(newId), pointerMode)
                 remove(oldKey)
             }

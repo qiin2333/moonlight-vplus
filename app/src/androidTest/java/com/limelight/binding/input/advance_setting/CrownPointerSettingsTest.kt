@@ -33,6 +33,8 @@ class CrownPointerSettingsTest {
                 putLong("current_config_id", 1L)
                 putString("crown_pointer_mode_1", "OFF")
                 putString("crown_pointer_mode_2", "ON")
+                putString("crown_pointer_mode_11", "ON")
+                putString("crown_pointer_mode_14", "OFF")
             }
             PageConfigController.replaceLocalProfile(prefs, 2L, 12L)
             assertEquals(1L, prefs.getLong("current_config_id", -1L))
@@ -44,6 +46,8 @@ class CrownPointerSettingsTest {
             assertFalse(prefs.contains("crown_pointer_mode_1"))
             PageConfigController.replaceLocalProfile(prefs, 3L, 13L)
             assertFalse(prefs.contains("crown_pointer_mode_13"))
+            PageConfigController.replaceLocalProfile(prefs, 4L, 14L)
+            assertEquals("OFF", prefs.getString("crown_pointer_mode_14", null))
             PageConfigController.replaceLocalProfile(prefs, 11L, null)
             assertEquals(0L, prefs.getLong("current_config_id", -1L))
             assertFalse(prefs.contains("crown_pointer_mode_11"))
