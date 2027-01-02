@@ -370,7 +370,11 @@ internal class PenBindingsDialog(context: Context) :
         return testing
     }
 
-    override fun dispatchTouchEvent(event: MotionEvent) = observe(event) || super.dispatchTouchEvent(event)
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        // Probe button state without stealing tip taps from the local Back row.
+        observe(event)
+        return super.dispatchTouchEvent(event)
+    }
 
     private var confirmTarget: View? = null
     private var controller: Int? = null

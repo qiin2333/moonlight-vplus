@@ -11,7 +11,11 @@ import androidx.core.content.edit
 
 internal class PenSettings(context: Context) {
     // Never persist a Crown layout ID, element reference or localized display name.
-    private val prefs = context.getSharedPreferences("pen_bindings", Context.MODE_PRIVATE)
+    companion object {
+        const val FILE_NAME = "pen_bindings"
+    }
+
+    private val prefs = context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
     fun load(): List<PenBinding> {
         val entries = prefs.all
         return List(2) { PenBinding.decode(entries["side$it"] as? String) }
@@ -54,11 +58,11 @@ internal class PenEvents(val buttons: PenButtons, private val leave: (Int) -> Un
         val second = MotionEvent.BUTTON_STYLUS_SECONDARY
         val mask = (if (state and first != 0) 1 else 0) or (if (state and second != 0) 2 else 0)
         val action = event.actionMasked
-        val visible = when {
+        when {
             action == MotionEvent.ACTION_CANCEL ||
-                (Build.VERSION.SDK_INT >= 33 && event.flags and MotionEvent.FLAG_CANCELED != 0) -> {
+                (Build.VERSION.SDK_INT >= 33 && event.flags and MotionEvent.FLAG_CANCELED != 0 &&
+                    event.getToolType(event.actionIndex) != MotionEvent.TOOL_TYPE_FINGER) -> {
                 cancel(id)
-                buttons.visible(id, mask)
             }
             action == MotionEvent.ACTION_HOVER_EXIT -> {
                 // The framework also sends HOVER_EXIT just before the tip lands.
@@ -69,7 +73,6 @@ internal class PenEvents(val buttons: PenButtons, private val leave: (Int) -> Un
                     buttons.cancel(id)
                     leave(id)
                 }.also { handler.postDelayed(it, 100L) }
-                buttons.visible(id, mask)
             }
             else -> {
                 if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN ||
@@ -86,10 +89,10 @@ internal class PenEvents(val buttons: PenButtons, private val leave: (Int) -> Un
         }
         var filtered = state
         // Some devices expose only the legacy mouse alias alongside a stylus KeyEvent.
-        if ((mask and 1 != 0 && visible and 1 == 0) || buttons.held(id, 0)?.type?.let { it != PenType.NATIVE } == true) {
+        if (buttons.mapped(id, 0)) {
             filtered = filtered and (first or MotionEvent.BUTTON_SECONDARY).inv()
         }
-        if ((mask and 2 != 0 && visible and 2 == 0) || buttons.held(id, 1)?.type?.let { it != PenType.NATIVE } == true) {
+        if (buttons.mapped(id, 1)) {
             filtered = filtered and (second or MotionEvent.BUTTON_TERTIARY).inv()
         }
         return filtered

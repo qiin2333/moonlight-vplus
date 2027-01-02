@@ -64,6 +64,7 @@ internal class PenButtons(private val send: (Int, Int, PenBinding, PenEdge) -> U
         var keys = 0
         var motion = 0
         var blocked = 0
+        var blockedMapped = 0
         val active = arrayOfNulls<PenBinding>(2)
         val down get() = keys or motion
     }
@@ -73,7 +74,12 @@ internal class PenButtons(private val send: (Int, Int, PenBinding, PenEdge) -> U
     fun tracking(id: Int) = devices[id]?.let { it.down != 0 || it.blocked != 0 } == true
     fun pressed(side: Int) = devices.values.any { it.active[side] != null }
     fun held(id: Int, side: Int) = devices[id]?.active?.get(side)
-    fun mapped(id: Int, side: Int) = (held(id, side) ?: bindings[side]).type != PenType.NATIVE
+    fun mapped(id: Int, side: Int): Boolean {
+        val device = devices[id]
+        val bit = 1 shl side
+        if (device != null && device.blocked and bit != 0) return device.blockedMapped and bit != 0
+        return (held(id, side) ?: bindings[side]).type != PenType.NATIVE
+    }
     fun mouse(id: Int) = devices[id]?.active?.any { it?.usesMouse == true } == true
 
     fun key(id: Int, side: Int, down: Boolean, repeat: Boolean = false, enabled: Boolean = true): Boolean {
@@ -122,6 +128,9 @@ internal class PenButtons(private val send: (Int, Int, PenBinding, PenEdge) -> U
     fun cancel(id: Int? = null) {
         for ((deviceId, device) in devices) {
             if (id != null && deviceId != id) continue
+            // A cancelled key may still report a mouse alias. Keep its original
+            // routing even if preferences change before the physical release.
+            device.blockedMapped = device.down and visible(deviceId, device.down).inv()
             device.blocked = device.down
             for (side in 0..1) {
                 val binding = device.active[side] ?: continue

@@ -7,6 +7,37 @@ import android.view.MotionEvent
 import android.view.View
 import com.limelight.nvstream.jni.MoonBridge
 
+/** A locally captured tip must not resume a host stroke midway through a contact. */
+internal class PenContacts {
+    private val down = mutableSetOf<Int>()
+    private val draining = mutableSetOf<Int>()
+
+    fun draining(id: Int) = id in draining
+
+    fun begin(id: Int) {
+        down.add(id)
+        draining.remove(id)
+    }
+
+    fun claim(id: Int) {
+        if (id in down) draining.add(id)
+    }
+
+    fun end(id: Int) {
+        down.remove(id)
+        draining.remove(id)
+    }
+
+    fun cancel(id: Int?, offline: Boolean) {
+        // Device removal and session teardown cannot deliver a matching tip-up.
+        if (id != null) end(id)
+        else if (offline) {
+            down.clear()
+            draining.clear()
+        }
+    }
+}
+
 /** Stream side of the standalone pen bindings. Does not construct a Crown controller. */
 internal class PenStream(
     private val game: Game,
@@ -21,8 +52,7 @@ internal class PenStream(
     private val points = mutableMapOf<Int, Point>()
     private val events = PenEvents(buttons) { id -> points.remove(id) }
     private val pending = mutableMapOf<Owner, PenBinding>()
-    private val contacts = mutableSetOf<Int>()
-    private val draining = mutableSetOf<Int>()
+    private val contacts = PenContacts()
     private var wheelOwner: Owner? = null
     private var wheelOrigin: Point? = null
     private var wheel: PenWheel? = null
@@ -43,18 +73,17 @@ internal class PenStream(
     /** null means the local wheel or mouse drag owns this sample. */
     fun motion(view: View?, event: MotionEvent): Int? {
         val id = event.deviceId
-        if (buttons.bindings.all { it.type == PenType.NATIVE } && !buttons.tracking(id) && id !in draining) return event.buttonState
+        if (buttons.bindings.all { it.type == PenType.NATIVE } && !buttons.tracking(id) && !contacts.draining(id)) return event.buttonState
         val enabled = game.acceptsPenBindings()
         val action = event.actionMasked
-        val owned = local(id) || id in draining
         val index = (0 until event.pointerCount).firstOrNull {
             event.getToolType(it) == MotionEvent.TOOL_TYPE_STYLUS || event.getToolType(it) == MotionEvent.TOOL_TYPE_ERASER
         } ?: return event.buttonState
         val contact = index == event.actionIndex
         if (contact && (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN)) {
-            contacts.add(id)
-            draining.remove(id)
+            contacts.begin(id)
         }
+        val owned = local(id) || contacts.draining(id)
         points.remove(id)
         if (enabled && view != null && action != MotionEvent.ACTION_CANCEL && action != MotionEvent.ACTION_HOVER_EXIT &&
             (owned || buttons.bindings.any { it.type == PenType.WHEEL || it.usesMouse })) {
@@ -79,12 +108,11 @@ internal class PenStream(
                 pending[owner]?.let { begin(owner, it) }
             }
         }
-        val consume = owned || local(id) || id in draining
-        if (consume && id in contacts) draining.add(id)
-        if (contact && (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP ||
-                action == MotionEvent.ACTION_CANCEL)) {
-            contacts.remove(id)
-            draining.remove(id)
+        val consume = owned || local(id)
+        if (consume) contacts.claim(id)
+        if (action == MotionEvent.ACTION_CANCEL ||
+            (contact && (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP))) {
+            contacts.end(id)
         }
         return if (consume) null else filtered
     }
@@ -108,7 +136,7 @@ internal class PenStream(
             }
             pending.remove(owner)
             // Retire a native stroke or a compatibility click before taking the pen locally.
-            if (owner.id in contacts) draining.add(owner.id)
+            contacts.claim(owner.id)
             releasePointer(owner.id)
             game.conn?.sendPenEvent(MoonBridge.LI_TOUCH_EVENT_CANCEL_ALL, MoonBridge.LI_TOOL_TYPE_UNKNOWN,
                 0, 0f, 0f, 0f, 0f, 0f, MoonBridge.LI_ROT_UNKNOWN, MoonBridge.LI_TILT_UNKNOWN)
@@ -164,15 +192,8 @@ internal class PenStream(
                 handler.removeCallbacks(tap)
                 tap.run()
             }
-            if (id == null) {
-                points.clear()
-                contacts.clear()
-                draining.clear()
-            } else {
-                points.remove(id)
-                contacts.remove(id)
-                draining.remove(id)
-            }
+            if (id == null) points.clear() else points.remove(id)
+            contacts.cancel(id, offline)
         } finally {
             disconnected = false
         }

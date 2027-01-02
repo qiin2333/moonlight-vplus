@@ -416,7 +416,21 @@ class TouchInputHandler(private val game: Game) {
         val eventSource = event.source
         val hasStylusTool = eventHasStylusTool(event)
         // One physical edge per batch, shared by native pen and mouse fallback.
-        val pointerButtons = if (hasStylusTool) penStream.motion(view, event) ?: return true else event.buttonState
+        val pointerButtons = if (hasStylusTool) {
+            penStream.motion(view, event) ?: run {
+                // A locally owned pen must not swallow another pointer's release.
+                // Only finger pointers enter this second pass, so no pen edge can repeat.
+                val fingers = event.fingerContacts()
+                if (fingers != null) {
+                    try {
+                        handleMotionEvent(view, fingers)
+                    } finally {
+                        fingers.recycle()
+                    }
+                }
+                return true
+            }
+        } else event.buttonState
         if (!game.grabbedInput) return threeFingerPanZoom.isDrainingSequence(event)
 
         if (view != null && hasStylusTool && trySendPenEvent(view, event, pointerButtons)) {
@@ -2164,8 +2178,8 @@ class TouchInputHandler(private val game: Game) {
         navigationButtons.releaseAll()
     }
 
-    fun releasePointerInput() {
-        penStream.cancel()
+    fun releasePointerInput(offline: Boolean = false) {
+        penStream.cancel(offline = offline)
         cancelNonRootTouchpad()
         releaseDesktopMouseButtons()
     }
@@ -2199,7 +2213,7 @@ class TouchInputHandler(private val game: Game) {
         desktopMousePosition = DesktopMousePosition()
         keyboardGestureDownTime = null
         // Contact ownership and the negotiated touchpad protocol belong to this connection.
-        releasePointerInput()
+        releasePointerInput(offline = true)
         hardwareTouchpadGesture = HardwareTouchpadGesture(rightButton::updateTouchpad)
         nonRootTouchpadHandler = NonRootTouchpadHandler(
             pointerSpeedPercent = { game.prefConfig.hardwareTouchpadPointerSpeedPercent },

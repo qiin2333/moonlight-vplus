@@ -1,5 +1,6 @@
 package com.limelight
 
+import android.view.MotionEvent
 import com.limelight.binding.input.advance_setting.element.CrownChord
 import com.limelight.binding.input.advance_setting.element.WheelPadGeometry
 import org.junit.Assert.*
@@ -102,6 +103,69 @@ class PenBindingTest {
         assertFalse(pen.tracking(7))
         assertEquals(1, pen.motion(7, 1))
         assertEquals(listOf("7/0/k62/DOWN", "7/0/k62/UP"), events)
+    }
+
+    @Test fun cancelledKeyOnlySideKeepsItsAliasBlockedUntilPhysicalRelease() {
+        pen.bindings = listOf(space, PenBinding())
+        pen.key(1, 0, true)
+        pen.cancel()
+        pen.bindings = listOf(PenBinding(), space)
+        pen.cancel()
+        pen.motion(1, 0)
+        assertNull(pen.held(1, 0))
+        assertTrue(pen.mapped(1, 0))
+        assertTrue(pen.key(1, 0, false))
+        assertFalse(pen.mapped(1, 0))
+        assertEquals(listOf("1/0/k62/DOWN", "1/0/k62/CANCEL"), events)
+    }
+
+    @Test fun cancelledNativeSideStaysNativeUntilRelease() {
+        pen.motion(2, 2)
+        pen.cancel()
+        pen.bindings = listOf(space, space)
+        assertEquals(2, pen.motion(2, 2))
+        pen.motion(2, 0)
+        assertEquals(0, pen.motion(2, 2))
+    }
+
+    @Test fun localContactDrainsAfterLiveCancelButNewDownStartsFresh() {
+        val tips = PenContacts()
+        tips.begin(1)
+        tips.begin(2)
+        tips.claim(1)
+        tips.cancel(null, offline = false)
+        assertTrue(tips.draining(1))
+        assertFalse(tips.draining(2))
+        tips.end(1)
+        assertFalse(tips.draining(1))
+        tips.begin(1)
+        tips.claim(1)
+        tips.cancel(null, offline = false)
+        tips.begin(1)
+        assertFalse(tips.draining(1))
+    }
+
+    @Test fun disconnectAndRemovalForgetOnlyTheAffectedContacts() {
+        val tips = PenContacts()
+        for (id in 1..2) {
+            tips.begin(id)
+            tips.claim(id)
+        }
+        tips.cancel(1, offline = false)
+        assertFalse(tips.draining(1))
+        assertTrue(tips.draining(2))
+        tips.cancel(null, offline = true)
+        assertFalse(tips.draining(2))
+    }
+
+    @Test fun mixedFingerTransitionsUseOnlyRemainingFingerIndices() {
+        assertEquals(MotionEvent.ACTION_UP, fingerAction(MotionEvent.ACTION_POINTER_UP, 0, 1, false))
+        assertEquals(MotionEvent.ACTION_DOWN, fingerAction(MotionEvent.ACTION_POINTER_DOWN, 0, 1, false))
+        assertEquals(MotionEvent.ACTION_CANCEL, fingerAction(MotionEvent.ACTION_POINTER_UP, 0, 1, true))
+        assertEquals(MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT),
+            fingerAction(MotionEvent.ACTION_POINTER_UP, 1, 2, false))
+        assertNull(fingerAction(MotionEvent.ACTION_POINTER_UP, -1, 2, false))
+        assertNull(fingerAction(MotionEvent.ACTION_MOVE, -1, 0, false))
     }
 
     @Test fun lateRepeatAfterFocusRecoveryDoesNotPress() {
