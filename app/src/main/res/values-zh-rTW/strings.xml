@@ -673,6 +673,8 @@
     <string name="pacing_experimental_low_latency">超低延遲（實驗性）</string>
     <string name="title_checkbox_sync_touch_event_with_display">按顯示更新節奏提交觸控事件</string>
     <string name="summary_checkbox_sync_touch_event_with_display">將觸控更新按本機螢幕更新節奏批次提交，可能使輸入更穩定，也可能增加輸入延遲。</string>
+    <string name="title_show_stylus_mode_in_menu">在串流選單中顯示觸控筆模式</string>
+    <string name="summary_show_stylus_mode_in_menu">在串流返回選單中顯示觸控筆模式切換入口。</string>
     <string name="title_force_mtk_max_operating_rate">強制聯發科解碼器最高運作速率（實驗性）</string>
     <string name="summary_force_mtk_max_operating_rate">僅用於聯發科解碼器的相容性選項。在部分裝置上可能降低延遲，也可能在其他裝置上造成嚴重延遲；除非正在排查已知聯發科解碼問題，否則請保持關閉。</string>
     <string name="title_hevc_low_latency_mode">HEVC 低延遲解碼</string>

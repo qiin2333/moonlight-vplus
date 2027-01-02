@@ -13,6 +13,12 @@ import android.view.ViewConfiguration
 import android.widget.Toast
 import androidx.annotation.RequiresApi
 import com.limelight.binding.input.DesktopMousePosition
+import com.limelight.binding.input.PanZoomTouchCancellation
+import com.limelight.binding.input.StylusInterceptResult
+import com.limelight.binding.input.StylusMappingController
+import com.limelight.binding.input.StylusMappingMode
+import com.limelight.binding.input.computePanZoomTouchCancellation
+import com.limelight.binding.input.dispatchFilteredFingerEvent
 import com.limelight.binding.input.touch.AbsoluteTouchContext
 import com.limelight.binding.input.touch.EnhancedTouchGestureRouteOwner
 import com.limelight.binding.input.touch.NativeTouchContext
@@ -400,7 +406,20 @@ class TouchInputHandler(private val game: Game) {
     )
     private val screenDs5ClickHandler = Handler(Looper.getMainLooper())
     private var screenDs5ClickReleaseCallback: Runnable? = null
+    private val stylusMappingController: StylusMappingController by lazy {
+        StylusMappingController(game, this)
+    }
     // ---- 公共入口 ----
+
+    /** Stylus mapping mode is applied live without reconnecting. */
+    fun setStylusMappingMode(mode: StylusMappingMode) {
+        stylusMappingController.setMode(mode)
+    }
+
+    /** Cancel any active stylus timers/buttons/contacts on focus loss, menus and lifecycle pause. */
+    fun releaseStylusMapping(reason: String) {
+        stylusMappingController.releaseAll(reason)
+    }
 
     @RequiresApi(Build.VERSION_CODES.O)
     fun handleMotionEvent(view: View?, event: MotionEvent): Boolean {
@@ -412,10 +431,8 @@ class TouchInputHandler(private val game: Game) {
                 resetOutsideStreamTouchScroll()
             }
         }
-        if (threeFingerPanZoom.handleOwnedEvent(event)) return true
-        val eventSource = event.source
         val hasStylusTool = eventHasStylusTool(event)
-        // One physical edge per batch, shared by native pen and mouse fallback.
+        // One physical edge per batch, shared by native pen, stylus mapping and mouse fallback.
         val pointerButtons = if (hasStylusTool) {
             penStream.motion(view, event) ?: run {
                 // A locally owned pen must not swallow another pointer's release.
@@ -431,7 +448,50 @@ class TouchInputHandler(private val game: Game) {
                 return true
             }
         } else event.buttonState
-        if (!game.grabbedInput) return threeFingerPanZoom.isDrainingSequence(event)
+        if (!game.grabbedInput) {
+            if (threeFingerPanZoom.handleOwnedEvent(event)) return true
+            return threeFingerPanZoom.isDrainingSequence(event)
+        }
+
+        when (val intercept = stylusMappingController.handleMotionEvent(view, event)) {
+            StylusInterceptResult.NotApplicable -> {
+                if (threeFingerPanZoom.handleOwnedEvent(event)) return true
+            }
+            StylusInterceptResult.Consumed -> return true
+            is StylusInterceptResult.FingerOnly -> {
+                return try {
+                    // Forward the same finger-only event to an owned three-finger pan/zoom
+                    // gesture so a mixed pen event does not cancel or drain it.
+                    dispatchFilteredFingerEvent(
+                        intercept.event,
+                        handleOwnedGesture = { filtered ->
+                            threeFingerPanZoom.handleOwnedEvent(filtered)
+                        },
+                        handleCore = { filtered ->
+                            handleMotionEventCore(
+                                view,
+                                filtered,
+                                hasStylusTool = false,
+                                pointerButtons = filtered.buttonState
+                            )
+                        }
+                    )
+                } finally {
+                    intercept.event.recycle()
+                }
+            }
+        }
+        return handleMotionEventCore(view, event, hasStylusTool, pointerButtons)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private fun handleMotionEventCore(
+        view: View?,
+        event: MotionEvent,
+        hasStylusTool: Boolean,
+        pointerButtons: Int
+    ): Boolean {
+        val eventSource = event.source
 
         if (view != null && hasStylusTool && trySendPenEvent(view, event, pointerButtons)) {
             return true
@@ -1304,7 +1364,7 @@ class TouchInputHandler(private val game: Game) {
         return getStreamViewRelativeNormalizedXY(view, rawX, rawY)
     }
 
-    private fun getStreamViewRelativeNormalizedXY(view: View?, rawX: Float, rawY: Float): FloatArray {
+    internal fun getStreamViewRelativeNormalizedXY(view: View?, rawX: Float, rawY: Float): FloatArray {
         val activeStreamView = game.activeStreamView ?: return floatArrayOf(0f, 0f)
 
         if (game.externalDisplayManager != null && game.externalDisplayManager?.isUsingExternalDisplay() == true) {
@@ -1327,7 +1387,13 @@ class TouchInputHandler(private val game: Game) {
         )
     }
 
-    private fun getStreamViewNormalizedContactArea(event: MotionEvent, pointerIndex: Int): FloatArray {
+    internal fun getStreamViewRelativeNormalizedXYForPointer(view: View?, event: MotionEvent, pointerIndex: Int): FloatArray =
+        getStreamViewRelativeNormalizedXY(view, event, pointerIndex)
+
+    internal fun getRotationDegreesForPointer(event: MotionEvent, pointerIndex: Int): Short =
+        TouchInputHandler.getRotationDegrees(event, pointerIndex)
+
+    internal fun getStreamViewNormalizedContactArea(event: MotionEvent, pointerIndex: Int): FloatArray {
         val orientation = if (event.device == null || event.device.getMotionRange(MotionEvent.AXIS_ORIENTATION, event.source) == null) {
             (Math.PI / 4).toFloat()
         } else {
@@ -2193,13 +2259,43 @@ class TouchInputHandler(private val game: Game) {
             context?.setPointerCount(0)
         }
         if (enhancedTouchRouteOwner.ownsContinuation()) {
-            game.conn?.sendTouchEvent(
-                MoonBridge.LI_TOUCH_EVENT_CANCEL_ALL, 0,
-                0f, 0f, 0f, 0f, 0f, MoonBridge.LI_ROT_UNKNOWN
-            )
+            when (val cancellation = computePanZoomTouchCancellation(
+                fingerPointerIds = nativeTouchPointerMap.keys,
+                stylusHostPointerIds = stylusMappingController.activeNativeTouchHostPointerIds()
+            )) {
+                PanZoomTouchCancellation.CancelAll -> {
+                    game.conn?.sendTouchEvent(
+                        MoonBridge.LI_TOUCH_EVENT_CANCEL_ALL, 0,
+                        0f, 0f, 0f, 0f, 0f, MoonBridge.LI_ROT_UNKNOWN
+                    )
+                }
+                is PanZoomTouchCancellation.CancelPointers -> {
+                    // Active stylus touch pointers share the host touch channel; cancel only
+                    // finger-owned pointers so the pen contact stays alive.
+                    val conn = game.conn
+                    for (hostPointerId in cancellation.pointerIds) {
+                        conn?.sendTouchEvent(
+                            MoonBridge.LI_TOUCH_EVENT_CANCEL, hostPointerId,
+                            0f, 0f, 0f, 0f, 0f, MoonBridge.LI_ROT_UNKNOWN
+                        )
+                    }
+                }
+            }
         }
         enhancedTouchRouteOwner.finish()
         nativeTouchPointerMap.clear()
+    }
+
+    internal fun createTouchButtonSender(conn: NvConnection): (Byte, Boolean) -> Unit {
+        val source = Any()
+        return { button, down ->
+            if (game.conn === conn) {
+                when (button) {
+                    MouseButtonPacket.BUTTON_LEFT -> leftButton.updateTouch(source, down)
+                    MouseButtonPacket.BUTTON_RIGHT -> rightButton.updateTouch(source, down)
+                }
+            }
+        }
     }
 
     /**
@@ -2217,25 +2313,15 @@ class TouchInputHandler(private val game: Game) {
         )
         systemScrollX.reset()
         systemScrollY.reset()
-        fun touchButtonSender(): (Byte, Boolean) -> Unit {
-            val source = Any()
-            return { button, down ->
-                if (game.conn === conn) {
-                    when (button) {
-                        MouseButtonPacket.BUTTON_LEFT -> leftButton.updateTouch(source, down)
-                        MouseButtonPacket.BUTTON_RIGHT -> rightButton.updateTouch(source, down)
-                    }
-                }
-            }
-        }
         for (i in 0 until TOUCH_CONTEXT_LENGTH) {
-            absoluteTouchContextMap[i] = AbsoluteTouchContext(conn, i, streamView, touchButtonSender())
+            absoluteTouchContextMap[i] = AbsoluteTouchContext(conn, i, streamView, createTouchButtonSender(conn))
             relativeTouchContextMap[i] = RelativeTouchContext(
-                conn, i, streamView, prefConfig, rightButton::beginTimedTap, touchButtonSender()
+                conn, i, streamView, prefConfig, rightButton::beginTimedTap, createTouchButtonSender(conn)
             )
         }
         touchContextMap = if (!prefConfig.touchscreenTrackpad) absoluteTouchContextMap else relativeTouchContextMap
         game.touchpadInputSettings.apply()
+        stylusMappingController.resetForConnection(prefConfig.stylusMappingMode)
     }
 
     companion object {
@@ -2275,15 +2361,15 @@ class TouchInputHandler(private val game: Game) {
             }
         }
 
-        private fun getRotationDegrees(event: MotionEvent, pointerIndex: Int): Short {
-            val dev = event.device
-            if (dev?.getMotionRange(MotionEvent.AXIS_ORIENTATION, event.source) != null) {
-                var rotationDegrees = Math.toDegrees(event.getOrientation(pointerIndex).toDouble()).toInt().toShort()
-                if (rotationDegrees < 0) rotationDegrees = (rotationDegrees + 360).toShort()
-                return rotationDegrees
-            }
-            return MoonBridge.LI_ROT_UNKNOWN
+    internal fun getRotationDegrees(event: MotionEvent, pointerIndex: Int): Short {
+        val dev = event.device
+        if (dev?.getMotionRange(MotionEvent.AXIS_ORIENTATION, event.source) != null) {
+            var rotationDegrees = Math.toDegrees(event.getOrientation(pointerIndex).toDouble()).toInt().toShort()
+            if (rotationDegrees < 0) rotationDegrees = (rotationDegrees + 360).toShort()
+            return rotationDegrees
         }
+        return MoonBridge.LI_ROT_UNKNOWN
+    }
 
         private fun polarToCartesian(r: Float, theta: Float): FloatArray =
             floatArrayOf((r * cos(theta)), (r * sin(theta)))
