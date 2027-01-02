@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicReference
 class WaveformSoftwareDeviceTest {
     private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
     private val context get() = instrumentation.targetContext
-    private val usb get() = context.getSystemService(Context.USB_SERVICE) as UsbManager
+    private val usb get() = context.getSystemService(Context.USB_SERVICE) as? UsbManager
 
     @Test fun nativeBridgeLoadsAndRejectsInputWithoutStreaming() {
         MoonBridge.getHostFeatureFlags() // Resolves the installed ABI's JNI library and symbol.
@@ -33,18 +33,20 @@ class WaveformSoftwareDeviceTest {
     }
 
     @Test fun realUsbEnumerationDoesNotInventAWaveformDevice() {
-        val devices = usb.deviceList.values
+        val manager = usb
+        val devices = manager?.deviceList?.values.orEmpty()
         Log.i("WaveformDeviceTest", "USB host devices=${devices.size}")
         for (device in devices) {
             val candidates = HapticBackendRegistry().discover(UsbWaveformBackends.identity(device))
             Log.i("WaveformDeviceTest", "VID=${device.vendorId} PID=${device.productId} candidates=${candidates.size}")
             assertTrue(candidates.none { it.capability.availability == HapticAvailability.READY })
         }
-        if (devices.isEmpty()) assertFalse(UsbWaveformBackends.hasEligibleController(usb, true))
+        if (devices.isEmpty()) assertFalse(UsbWaveformBackends.hasEligibleController(manager, true))
     }
 
     @Test fun usbServiceCanStartAndStopRepeatedlyWithoutHardware() {
-        assumeTrue("This test must not claim physical USB devices", usb.deviceList.isEmpty())
+        // Exercise service creation both without a USB service and with an empty USB bus.
+        assumeTrue("This test must not claim physical USB devices", usb?.deviceList.isNullOrEmpty())
         val connected = CountDownLatch(1)
         val binder = AtomicReference<UsbDriverService.UsbDriverBinder>()
         val connection = object : ServiceConnection {
