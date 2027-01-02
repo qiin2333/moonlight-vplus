@@ -606,6 +606,7 @@ std::atomic<int32_t> g_multiplierMode{static_cast<int32_t>(MultiplierMode::k2x)}
 std::atomic<bool> g_zeroPacerEnabled{true};
 std::atomic<int32_t> g_activeMultiplier{2};
 std::atomic<int32_t> g_internalFramegenWidth{864};
+std::atomic<int32_t> g_upscaleMode{kUpscaleModeFsr1};
 std::atomic<int32_t> g_presentMode{0};
 std::atomic<int32_t> g_slowLsfgThresholdMs{18};
 std::atomic<bool> g_allowHighInputBypass{false};
@@ -1336,33 +1337,25 @@ VkExtent2D chooseFramegenExtent(uint32_t streamWidth,
         return extent;
     }
 
-    // Apply configured internal framegen width across all target frame rates
-    // (60 / 90 / 120 / 144fps) so 2x/3x/4x quality presets take effect uniformly.
-    // Upper cap raised to 3840 so native 1440p / 2656p / 4K ZeroFG can run at 100%
-    // and skip FSR1 (fg == present).
-    constexpr uint32_t kExtentAlignment = 2;
     const int32_t configured = g_internalFramegenWidth.load(std::memory_order_acquire);
-    if (configured <= 0) {
-        return VkExtent2D{streamWidth, streamHeight};
-    }
-    const uint32_t configuredWidth = static_cast<uint32_t>(
-        std::clamp(configured, 320, 3840));
-    if (configuredWidth >= streamWidth) {
-        return VkExtent2D{streamWidth, streamHeight};
-    }
-    const uint32_t internalWidth = alignDown(configuredWidth, kExtentAlignment);
-    if (internalWidth >= kExtentAlignment &&
-        streamWidth > internalWidth) {
-        const uint32_t scaledHeight = static_cast<uint32_t>(
-            (static_cast<uint64_t>(streamHeight) * internalWidth +
-             (static_cast<uint64_t>(streamWidth) / 2U)) /
-            streamWidth);
-        extent.width = internalWidth;
-        extent.height = std::max(kExtentAlignment,
-                                 alignDown(scaledHeight, kExtentAlignment));
-    }
+    const PureExtent2D pure = computeInternalExtentPure(streamWidth, streamHeight, configured);
+    return VkExtent2D{pure.width, pure.height};
+}
 
-    return extent;
+bool canBlitLinear(VkPhysicalDevice physicalDevice, VkFormat srcFmt, VkFormat dstFmt) {
+    if (physicalDevice == VK_NULL_HANDLE || vkGetPhysicalDeviceFormatProperties == nullptr) {
+        return false;
+    }
+    VkFormatProperties srcProps{};
+    vkGetPhysicalDeviceFormatProperties(physicalDevice, srcFmt, &srcProps);
+    const VkFormatFeatureFlags srcRequired =
+        VK_FORMAT_FEATURE_BLIT_SRC_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
+    if ((srcProps.optimalTilingFeatures & srcRequired) != srcRequired) {
+        return false;
+    }
+    VkFormatProperties dstProps{};
+    vkGetPhysicalDeviceFormatProperties(physicalDevice, dstFmt, &dstProps);
+    return (dstProps.optimalTilingFeatures & VK_FORMAT_FEATURE_BLIT_DST_BIT) != 0;
 }
 
 bool readBridgeLinearEnabled() {
@@ -3561,6 +3554,19 @@ void setSwapchainPresentModes(int32_t sdrMode, int32_t hdrMode) {
     }
 }
 
+void setUpscaleMode(int32_t mode) {
+    const int32_t clamped =
+        mode == kUpscaleModeBilinear ? kUpscaleModeBilinear : kUpscaleModeFsr1;
+    std::lock_guard<std::mutex> lock(g_contextMutex);
+    const int32_t prev = g_upscaleMode.exchange(clamped, std::memory_order_acq_rel);
+    setSharedUpscaleMode(clamped);
+    if (prev != clamped) {
+        LOGI("setUpscaleMode: %s -> %s",
+             prev == kUpscaleModeBilinear ? "bilinear" : "fsr1",
+             clamped == kUpscaleModeBilinear ? "bilinear" : "fsr1");
+    }
+}
+
 std::string probeZeroFgSelfTest() {
     try {
         const VulkanDriverConfigSnapshot cfg = getVulkanDriverConfigSnapshot();
@@ -3746,6 +3752,7 @@ void setTuningConfig(int32_t internalWidth,
 
     std::lock_guard<std::mutex> lock(g_contextMutex);
     const int32_t prevWidth = g_internalFramegenWidth.exchange(clampedWidth, std::memory_order_acq_rel);
+    setSharedInternalWidth(clampedWidth);
     const int32_t prevMode = g_presentMode.exchange(clampedPresentMode, std::memory_order_acq_rel);
     const int32_t prevSlow = g_slowLsfgThresholdMs.exchange(clampedSlowThreshold, std::memory_order_acq_rel);
     const int32_t prevQueue = g_presentQueueMax.exchange(clampedQueueMax, std::memory_order_acq_rel);
@@ -5261,6 +5268,11 @@ bool submitGpuFrameToSwapchainLocked(SwapchainFrameKind kind,
         LOGW("stage3.3c: vkAcquireNextImageKHR OUT_OF_DATE");
         return false;
     }
+    if (acqRes == VK_ERROR_SURFACE_LOST_KHR) {
+        g_swapchainNeedsRecreate.store(true, std::memory_order_release);
+        LOGI("stage3.3c: vkAcquireNextImageKHR surface lost (teardown)");
+        return false;
+    }
     if (acqRes == VK_TIMEOUT || acqRes == VK_NOT_READY) {
         const uint64_t t = g_swapchainAcquireTimeouts.fetch_add(1, std::memory_order_relaxed) + 1;
         if (t == 1 || (t % 60) == 0) {
@@ -5599,12 +5611,16 @@ bool submitGpuFrameToSwapchainLocked(SwapchainFrameKind kind,
             }
             g_context->zerofgOutputInitialized = true;
 
-            if (!needFsr) {
+            const bool wantBilinear =
+                (g_upscaleMode.load(std::memory_order_acquire) == kUpscaleModeBilinear);
+            const bool useBilinear =
+                needFsr && wantBilinear && canBlitLinear(g_vk->physicalDevice, g_context->vkFormat, dstFmt);
+            if (!needFsr || useBilinear) {
                 recordCopyOrBlitToSwapchain(
                     cmd, g_context->lsfgOutputImage, VK_IMAGE_LAYOUT_GENERAL,
                     g_context->width, g_context->height, g_context->vkFormat,
                     false, g_vk->queueFamilyIndex, dstImage, dstW, dstH, dstFmt);
-                effectiveTag = "interp";
+                effectiveTag = useBilinear ? "interp-lin" : "interp";
             } else if (g_context->upscalePipeline != VK_NULL_HANDLE &&
                        g_context->upscaleRcasPipeline != VK_NULL_HANDLE) {
                 const bool rcasDirect =
@@ -6031,57 +6047,108 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
     };
     vkBeginCommandBuffer(cmd, &cmdBi);
 
-    // 3. acquire barriers:
+    // 3. acquire + WAR/WAW barriers:
     //  - decoder image: MediaCodec/ImageReader 外部队列 → 我方 queue family；
-    //  - current LSFG input image: LSFG 外部队列 → 我方 queue family。
-    // input 首次写入时旧内容不保留；之后它会由 LSFG release 回 GENERAL/EXTERNAL。
-    VkImageMemoryBarrier barriers[3]{};
-    barriers[0].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-    barriers[0].srcAccessMask = 0;
-    barriers[0].dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
-    barriers[0].oldLayout = decoderImport.layoutInitialized
-        ? VK_IMAGE_LAYOUT_GENERAL
-        : VK_IMAGE_LAYOUT_UNDEFINED;
-    barriers[0].newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-    barriers[0].srcQueueFamilyIndex = VK_QUEUE_FAMILY_FOREIGN_EXT;
-    barriers[0].dstQueueFamilyIndex = g_vk->queueFamilyIndex;
-    barriers[0].image = decoderImage;
-    barriers[0].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-
-    barriers[1].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-    barriers[1].srcAccessMask = 0;
-    barriers[1].dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
-    barriers[1].oldLayout = g_context->inputInitialized[slot]
-        ? VK_IMAGE_LAYOUT_GENERAL
-        : VK_IMAGE_LAYOUT_UNDEFINED;
-    barriers[1].newLayout = VK_IMAGE_LAYOUT_GENERAL;
+    //  - ZeroFG 路径：等待同队列在途 compute/transfer 读取完成后再覆写 inputImage / realOutputImage；
+    //  - LSFG 路径：保留外部队列 acquire 语义。
     if (g_context->usingZeroFg) {
-        barriers[1].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-        barriers[1].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        VkImageMemoryBarrier decoderBarrier{};
+        decoderBarrier.sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+        decoderBarrier.srcAccessMask = 0;
+        decoderBarrier.dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+        decoderBarrier.oldLayout = decoderImport.layoutInitialized
+            ? VK_IMAGE_LAYOUT_GENERAL
+            : VK_IMAGE_LAYOUT_UNDEFINED;
+        decoderBarrier.newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        decoderBarrier.srcQueueFamilyIndex = VK_QUEUE_FAMILY_FOREIGN_EXT;
+        decoderBarrier.dstQueueFamilyIndex = g_vk->queueFamilyIndex;
+        decoderBarrier.image = decoderImage;
+        decoderBarrier.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+
+        vkCmdPipelineBarrier(cmd,
+                             VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                             VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                             0,
+                             0, nullptr,
+                             0, nullptr,
+                             1U, &decoderBarrier);
+
+        VkImageMemoryBarrier dstBarriers[2]{};
+        dstBarriers[0].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+        dstBarriers[0].srcAccessMask = g_context->inputInitialized[slot]
+            ? (VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_READ_BIT)
+            : 0U;
+        dstBarriers[0].dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+        dstBarriers[0].oldLayout = g_context->inputInitialized[slot]
+            ? VK_IMAGE_LAYOUT_GENERAL
+            : VK_IMAGE_LAYOUT_UNDEFINED;
+        dstBarriers[0].newLayout = VK_IMAGE_LAYOUT_GENERAL;
+        dstBarriers[0].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        dstBarriers[0].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        dstBarriers[0].image = inputImage;
+        dstBarriers[0].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+
+        dstBarriers[1].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+        dstBarriers[1].srcAccessMask = 0;
+        dstBarriers[1].dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+        dstBarriers[1].oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        dstBarriers[1].newLayout = VK_IMAGE_LAYOUT_GENERAL;
+        dstBarriers[1].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        dstBarriers[1].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        dstBarriers[1].image = realOutputImage;
+        dstBarriers[1].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+
+        vkCmdPipelineBarrier(cmd,
+                             VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+                             VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                             0,
+                             0, nullptr,
+                             0, nullptr,
+                             skipRealOutputPass ? 1U : 2U, dstBarriers);
     } else {
+        VkImageMemoryBarrier barriers[3]{};
+        barriers[0].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+        barriers[0].srcAccessMask = 0;
+        barriers[0].dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+        barriers[0].oldLayout = decoderImport.layoutInitialized
+            ? VK_IMAGE_LAYOUT_GENERAL
+            : VK_IMAGE_LAYOUT_UNDEFINED;
+        barriers[0].newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        barriers[0].srcQueueFamilyIndex = VK_QUEUE_FAMILY_FOREIGN_EXT;
+        barriers[0].dstQueueFamilyIndex = g_vk->queueFamilyIndex;
+        barriers[0].image = decoderImage;
+        barriers[0].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+
+        barriers[1].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+        barriers[1].srcAccessMask = 0;
+        barriers[1].dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+        barriers[1].oldLayout = g_context->inputInitialized[slot]
+            ? VK_IMAGE_LAYOUT_GENERAL
+            : VK_IMAGE_LAYOUT_UNDEFINED;
+        barriers[1].newLayout = VK_IMAGE_LAYOUT_GENERAL;
         barriers[1].srcQueueFamilyIndex = VK_QUEUE_FAMILY_EXTERNAL;
         barriers[1].dstQueueFamilyIndex = g_vk->queueFamilyIndex;
+        barriers[1].image = inputImage;
+        barriers[1].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+
+        barriers[2].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+        barriers[2].srcAccessMask = 0;
+        barriers[2].dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+        barriers[2].oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        barriers[2].newLayout = VK_IMAGE_LAYOUT_GENERAL;
+        barriers[2].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        barriers[2].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        barriers[2].image = realOutputImage;
+        barriers[2].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+
+        vkCmdPipelineBarrier(cmd,
+                             VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                             VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                             0,
+                             0, nullptr,
+                             0, nullptr,
+                             skipRealOutputPass ? 2U : 3U, barriers);
     }
-    barriers[1].image = inputImage;
-    barriers[1].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-
-    barriers[2].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-    barriers[2].srcAccessMask = 0;
-    barriers[2].dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
-    barriers[2].oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    barriers[2].newLayout = VK_IMAGE_LAYOUT_GENERAL;
-    barriers[2].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barriers[2].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-    barriers[2].image = realOutputImage;
-    barriers[2].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-
-    vkCmdPipelineBarrier(cmd,
-                         VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
-                         VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-                         0,
-                         0, nullptr,
-                         0, nullptr,
-                         skipRealOutputPass ? 2U : 3U, barriers);
 
     // 4. dispatch。
     vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, g_context->pipeline);
@@ -6350,7 +6417,11 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
             lsfgWaitIdleMs = totalRingWaitMs;
             dispatchAcqWaitMs = totalAcqBackpressureMs;
             if (logThisFrame) {
-                LOGI("zerofg: batch mult=%dx gen=%d/%d zeropacer=%d path=vk-swapchain(%s) fg=%ux%u fsr=%d "
+                const char* scalerName = !needFsr
+                    ? "native"
+                    : (g_upscaleMode.load(std::memory_order_acquire) == kUpscaleModeBilinear
+                        ? "bilinear" : "fsr1");
+                LOGI("zerofg: batch mult=%dx gen=%d/%d zeropacer=%d path=vk-swapchain(%s) fg=%ux%u scaler=%s "
                      "dtRealMs=%.2f slotMs=%.2f record=%lldms ringWait=%lldms acqWait=%lldms gpuMs=%.2f "
                      "acq=%lldus sub=%lldus q=%d drop=%llu timeout=%llu bridgeMs=%lld",
                      desiredGenCount + 1,
@@ -6360,7 +6431,7 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
                      presentModeName(g_swapchain.presentMode),
                      g_context->width,
                      g_context->height,
-                     static_cast<int>(needFsr),
+                     scalerName,
                      g_adaptive.realIntervalEmaNs / 1'000'000.0,
                      static_cast<double>(batchSlotInterval.count()) / 1'000'000.0,
                      static_cast<long long>(lsfgPresentMs),
@@ -6662,8 +6733,12 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
              static_cast<long long>(enqueueMs));
     }
     if (logThisFrame || (totalMs - dispatchAcqWaitMs) >= kSlowFrameMs) {
+        const char* dispatchScaler = !needFsr
+            ? "native"
+            : (g_upscaleMode.load(std::memory_order_acquire) == kUpscaleModeBilinear
+                ? "bilinear" : "fsr1");
         LOGI("stage3.3e: dispatch total count=%llu bypass=0 validInterp=%d showInterp=%d cadenceBreak=%d "
-             "interpSuppress=%u path=%s fsr=%d total=%lldms "
+             "interpSuppress=%u path=%s scaler=%s total=%lldms "
              "fence=%lldms lsfgPresent=%lldms lsfgWaitIdle=%lldms upscale=%lldms enqueue=%lldms inputEma=%.1f",
              static_cast<unsigned long long>(g_context->dispatchCount),
              static_cast<int>(hasValidInterp),
@@ -6671,7 +6746,7 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
              static_cast<int>(cadenceBreak),
              interpSuppressBefore,
              swapchainActive ? "vk-swapchain" : "ahb-cpu",
-             static_cast<int>(needFsr),
+             dispatchScaler,
              static_cast<long long>(totalMs),
              static_cast<long long>(waitFenceMs),
              static_cast<long long>(lsfgPresentMs),

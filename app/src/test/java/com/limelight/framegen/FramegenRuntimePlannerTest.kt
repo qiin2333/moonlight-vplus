@@ -349,6 +349,41 @@ class FramegenRuntimePlannerTest {
         )
     }
 
+    @Test
+    fun upscaleMode_defaultsToFsr1AndSupportsBilinearOverride() {
+        val emptyPrefs = inMemoryPrefs(emptyMap())
+        assertEquals(FramegenSettings.UPSCALE_MODE_FSR1, FramegenSettings.upscaleMode(emptyPrefs))
+        assertEquals(FramegenSettings.UPSCALE_MODE_CODE_FSR1, FramegenSettings.upscaleModeCode(emptyPrefs))
+
+        val bilinearPrefs = inMemoryPrefs(
+            mapOf(
+                FramegenSettings.PREF_ENABLED to true,
+                FramegenSettings.PREF_BACKEND to FramegenSettings.BACKEND_ZEROFG,
+                FramegenSettings.PREF_UPSCALE_MODE to FramegenSettings.UPSCALE_MODE_BILINEAR
+            )
+        )
+        assertEquals(FramegenSettings.UPSCALE_MODE_BILINEAR, FramegenSettings.upscaleMode(bilinearPrefs))
+        assertEquals(FramegenSettings.UPSCALE_MODE_CODE_BILINEAR, FramegenSettings.upscaleModeCode(bilinearPrefs))
+
+        val cfg = FramegenRuntimePlanner.buildConfigForStream(
+            prefs = bilinearPrefs,
+            width = 2560,
+            height = 1440,
+            inputFps = 60,
+            inputHdrEnabled = false,
+            inputHdrMode = MoonBridge.HDR_MODE_SDR,
+            inputHdrFullRange = false,
+            maxDisplayFps = 120,
+            isReady = true
+        )
+        assertNotNull(cfg)
+        assertEquals(FramegenSettings.UPSCALE_MODE_CODE_BILINEAR, cfg!!.upscaleModeCode)
+
+        val invalidPrefs = inMemoryPrefs(mapOf(FramegenSettings.PREF_UPSCALE_MODE to "invalid"))
+        assertEquals(FramegenSettings.UPSCALE_MODE_FSR1, FramegenSettings.upscaleMode(invalidPrefs))
+        assertEquals(FramegenSettings.UPSCALE_MODE_CODE_FSR1, FramegenSettings.upscaleModeCode(invalidPrefs))
+    }
+
     private fun inMemoryPrefs(initial: Map<String, Any?>): SharedPreferences =
         object : SharedPreferences {
             private val values = initial.toMutableMap()

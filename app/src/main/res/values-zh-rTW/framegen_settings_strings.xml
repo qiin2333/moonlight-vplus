@@ -36,6 +36,10 @@
     <string name="summary_framegen_hdr_present_mode">HDR 幀生成時的交換鏈呈遞模式。預設使用 MAILBOX 低延遲；如部分平板出現卡頓、掉幀或異常鎖 80 幀，可切換為 FIFO。</string>
     <string name="framegen_swapchain_mode_mailbox">MAILBOX（低延遲）</string>
     <string name="framegen_swapchain_mode_fifo">FIFO（VSync 穩幀）</string>
+    <string name="title_framegen_upscale_mode">插幀縮放演算法</string>
+    <string name="summary_framegen_upscale_mode">內部縮放低於原生解析度時的插幀放大演算法。FSR1 更銳利；雙線性更省 GPU 算力，適合 4K 或舊裝置。</string>
+    <string name="framegen_upscale_mode_fsr1">FSR1（EASU + RCAS，更銳利）</string>
+    <string name="framegen_upscale_mode_bilinear">雙線性（低開銷，省電省算力）</string>
     <string name="title_framegen_vulkan_driver_mode">Vulkan 驅動</string>
     <string name="framegen_vulkan_driver_mode_system">系統預設</string>
     <string name="framegen_vulkan_driver_mode_turnip">自訂 Turnip（實驗性）</string>

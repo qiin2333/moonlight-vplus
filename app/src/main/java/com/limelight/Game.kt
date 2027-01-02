@@ -3853,6 +3853,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             config.sdrPresentModeCode,
             config.hdrPresentModeCode
         )
+        FramegenInterceptor.configureUpscaleMode(config.upscaleModeCode)
         if (config.losslessDllPath.isNotBlank()) {
             FramegenInterceptor.configureLosslessDllPath(config.losslessDllPath)
         }
@@ -4100,6 +4101,18 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             val zeroPacerEnabled = FramegenSettings.isZeroPacerEnabled(prefs)
             val sdrPresentModeCode = FramegenSettings.sdrPresentModeCode(prefs)
             val hdrPresentModeCode = FramegenSettings.hdrPresentModeCode(prefs)
+            val upscaleModeCode = FramegenSettings.upscaleModeCode(prefs)
+            val internalWidth = FramegenSettings.resolveInternalWidth(prefs, prefConfig.width)
+            val presentMode = if (prefs.getBoolean(FramegenSettings.PREF_PRESENT_REAL_FIRST, false)) 1 else 0
+            val slowThresholdMs = prefs.getInt(
+                FramegenSettings.PREF_SLOW_THRESHOLD_MS,
+                FramegenSettings.DEFAULT_SLOW_THRESHOLD_MS
+            )
+            val targetQueueMax = FramegenSettings.resolveQueueMax(
+                FramegenSettings.DEFAULT_PRESENT_QUEUE_MAX,
+                targetMode,
+                true
+            )
             prefs.edit()
                 .putBoolean(FramegenSettings.PREF_ENABLED, true)
                 .putString(FramegenSettings.PREF_MULTIPLIER_MODE, targetMode)
@@ -4114,7 +4127,15 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                     sdrPresentModeCode,
                     hdrPresentModeCode
                 )
+                FramegenInterceptor.configureUpscaleMode(upscaleModeCode)
                 FramegenInterceptor.configureOutputFrameRate(targetFps)
+                FramegenInterceptor.configureTuning(
+                    internalWidth,
+                    presentMode,
+                    slowThresholdMs,
+                    targetQueueMax,
+                    false
+                )
             }
             decoderRenderer?.setPyrowaveFramegenEnabled(true)
             updateWindowRefreshRateHint(targetFps)
@@ -4224,6 +4245,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         val zeroPacerEnabled = FramegenSettings.isZeroPacerEnabled(prefs)
         val sdrPresentModeCode = FramegenSettings.sdrPresentModeCode(prefs)
         val hdrPresentModeCode = FramegenSettings.hdrPresentModeCode(prefs)
+        val upscaleModeCode = FramegenSettings.upscaleModeCode(prefs)
         val internalWidth = FramegenSettings.resolveInternalWidth(prefs, prefConfig.width)
         val presentMode = if (prefs.getBoolean(FramegenSettings.PREF_PRESENT_REAL_FIRST, false)) 1 else 0
         val slowThresholdMs = prefs.getInt(
@@ -4249,6 +4271,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                         sdrPresentModeCode,
                         hdrPresentModeCode
                     )
+                    FramegenInterceptor.configureUpscaleMode(upscaleModeCode)
                     FramegenInterceptor.configureOutputFrameRate(targetFps)
                     FramegenInterceptor.configureTuning(
                         internalWidth,

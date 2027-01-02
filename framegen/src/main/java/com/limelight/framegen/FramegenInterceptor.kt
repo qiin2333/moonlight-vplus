@@ -117,6 +117,8 @@ class FramegenInterceptor {
         const val MULTIPLIER_3X = 1
         const val MULTIPLIER_4X = 2
         const val MULTIPLIER_ADAPTIVE = 3
+        const val UPSCALE_MODE_FSR1 = 0
+        const val UPSCALE_MODE_BILINEAR = 1
 
         @JvmStatic
         fun configureVulkanDriver(
@@ -202,6 +204,18 @@ class FramegenInterceptor {
                 )
             } catch (t: Throwable) {
                 Log.w(TAG, "failed to configure framegen swapchain present modes", t)
+            }
+        }
+
+        @JvmStatic
+        fun configureUpscaleMode(mode: Int) {
+            if (!isAvailable()) return
+            try {
+                nativeSetUpscaleMode(
+                    if (mode == UPSCALE_MODE_BILINEAR) UPSCALE_MODE_BILINEAR else UPSCALE_MODE_FSR1
+                )
+            } catch (t: Throwable) {
+                Log.w(TAG, "failed to configure framegen upscale mode", t)
             }
         }
 
@@ -453,6 +467,9 @@ class FramegenInterceptor {
 
         @JvmStatic
         private external fun nativeSetSwapchainPresentModes(sdrMode: Int, hdrMode: Int)
+
+        @JvmStatic
+        private external fun nativeSetUpscaleMode(mode: Int)
 
         @JvmStatic
         private external fun nativeSetLosslessDllPath(dllPath: String)

@@ -5,6 +5,7 @@
 #include <zerofg/zerofg.h>
 
 #include "framegen_pipeline.hpp"
+#include "framegen_pure_logic.hpp"
 
 #include <array>
 #include <chrono>
@@ -18,6 +19,9 @@ static_assert(kZeroFgFrameContextCount <= 8, "ZeroFG requires frame_context_coun
 
 constexpr int32_t kSwapchainModeMailbox = 0;
 constexpr int32_t kSwapchainModeFifo = 1;
+
+constexpr int32_t kUpscaleModeFsr1 = 0;
+constexpr int32_t kUpscaleModeBilinear = 1;
 
 struct ZeroFgDeviceCaps {
     uint32_t effectiveApiVersion{VK_API_VERSION_1_1};
@@ -43,6 +47,8 @@ struct SharedZeroFgConfig {
     int32_t sdrSwapchainMode{kSwapchainModeMailbox};
     int32_t hdrSwapchainMode{kSwapchainModeMailbox};
     int32_t outputFrameRate{0};
+    int32_t internalWidth{864};
+    int32_t upscaleMode{kUpscaleModeFsr1};
 };
 
 zerofg::Capabilities buildZeroFgCapabilities(const ZeroFgDeviceCaps& caps);
@@ -66,25 +72,6 @@ int32_t resolveZeroFgGenCount(int32_t multiplierMode, int32_t targetFps, double 
 std::array<float, 3> computeZeroFgPhases(int32_t genCount);
 
 int64_t monotonicNowNs();
-
-struct ArrivalIntervalFilter {
-    static constexpr double kMinDtNs = 4'000'000.0;
-    static constexpr double kMaxDtNs = 150'000'000.0;
-    static constexpr double kInBandLowFactor = 0.70;
-    static constexpr double kInBandHighFactor = 1.35;
-    static constexpr double kSteadyKeepWeight = 0.85;
-    static constexpr double kSteadyNewWeight = 0.15;
-    static constexpr uint32_t kOutlierConfirmCount = 3;
-
-    double emaNs{0.0};
-    double inputFpsEma{0.0};
-    int8_t outlierDir{0};
-    uint32_t outlierStreak{0};
-    uint64_t skippedCount{0};
-
-    void reset() noexcept;
-    bool update(double dtNs) noexcept;
-};
 
 std::chrono::nanoseconds computeZeroPacerSlotInterval(
     bool pacerEnabled,
@@ -113,6 +100,12 @@ void setSharedSwapchainPresentModes(int32_t sdrMode, int32_t hdrMode);
 
 int32_t getSharedOutputFrameRate();
 void setSharedOutputFrameRate(int32_t fps);
+
+int32_t getSharedInternalWidth();
+void setSharedInternalWidth(int32_t internalWidth);
+
+int32_t getSharedUpscaleMode();
+void setSharedUpscaleMode(int32_t upscaleMode);
 
 uint64_t getSharedConfigEpoch();
 void bumpSharedConfigEpoch();

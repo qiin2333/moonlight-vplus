@@ -14,6 +14,7 @@ data class FramegenRuntimeConfig(
     val zeroPacerEnabled: Boolean,
     val sdrPresentModeCode: Int,
     val hdrPresentModeCode: Int,
+    val upscaleModeCode: Int,
     val losslessDllPath: String,
     val inputFps: Int,
     val presentationFps: Int,
@@ -166,6 +167,7 @@ object FramegenRuntimePlanner {
         val zeroPacerEnabled = FramegenSettings.isZeroPacerEnabled(prefs)
         val sdrPresentModeCode = FramegenSettings.sdrPresentModeCode(prefs)
         val hdrPresentModeCode = FramegenSettings.hdrPresentModeCode(prefs)
+        val upscaleModeCode = FramegenSettings.upscaleModeCode(prefs)
 
         return FramegenRuntimeConfig(
             backend = FramegenSettings.selectedBackend(prefs),
@@ -175,6 +177,7 @@ object FramegenRuntimePlanner {
             zeroPacerEnabled = zeroPacerEnabled,
             sdrPresentModeCode = sdrPresentModeCode,
             hdrPresentModeCode = hdrPresentModeCode,
+            upscaleModeCode = upscaleModeCode,
             losslessDllPath = dllPath,
             inputFps = inputFps,
             presentationFps = if (regularEnabled) {

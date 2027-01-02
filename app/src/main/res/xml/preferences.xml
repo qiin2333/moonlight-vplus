@@ -334,6 +334,13 @@
             android:summary="@string/summary_framegen_quality_preset"
             android:entries="@array/framegen_quality_preset_names"
             android:entryValues="@array/framegen_quality_preset_values" />
+        <ListPreference
+            android:key="list_framegen_upscale_mode"
+            android:title="@string/title_framegen_upscale_mode"
+            android:summary="@string/summary_framegen_upscale_mode"
+            android:entries="@array/framegen_upscale_mode_names"
+            android:entryValues="@array/framegen_upscale_mode_values"
+            android:defaultValue="fsr1" />
         <PreferenceScreen
             android:key="settings_frame_generation"
             android:title="@string/settings_page_frame_generation_title"

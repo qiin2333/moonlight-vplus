@@ -10,6 +10,7 @@ object FramegenSettings {
     const val PREF_ZEROPACER_ENABLED = "checkbox_framegen_zeropacer_enabled"
     const val PREF_SDR_PRESENT_MODE = "list_framegen_sdr_present_mode"
     const val PREF_HDR_PRESENT_MODE = "list_framegen_hdr_present_mode"
+    const val PREF_UPSCALE_MODE = "list_framegen_upscale_mode"
     const val PREF_ENABLED = "checkbox_framegen_enabled"
     const val PREF_ADAPTIVE_ENABLED = "checkbox_framegen_adaptive_enabled"
     const val PREF_QUALITY_PRESET = "list_framegen_quality_preset"
@@ -53,6 +54,10 @@ object FramegenSettings {
     const val SWAPCHAIN_MODE_FIFO = "fifo"
     const val SWAPCHAIN_MODE_CODE_MAILBOX = 0
     const val SWAPCHAIN_MODE_CODE_FIFO = 1
+    const val UPSCALE_MODE_FSR1 = "fsr1"
+    const val UPSCALE_MODE_BILINEAR = "bilinear"
+    const val UPSCALE_MODE_CODE_FSR1 = 0
+    const val UPSCALE_MODE_CODE_BILINEAR = 1
     const val MAX_PRESENTATION_FPS = 144
 
     const val QUALITY_PERFORMANCE = "performance"
@@ -148,6 +153,18 @@ object FramegenSettings {
 
     fun hdrPresentModeCode(prefs: SharedPreferences): Int =
         swapchainPresentModeCode(hdrPresentMode(prefs))
+
+    fun upscaleMode(prefs: SharedPreferences): String =
+        when (prefs.getString(PREF_UPSCALE_MODE, UPSCALE_MODE_FSR1)) {
+            UPSCALE_MODE_BILINEAR -> UPSCALE_MODE_BILINEAR
+            else -> UPSCALE_MODE_FSR1
+        }
+
+    fun upscaleModeCode(mode: String): Int =
+        if (mode == UPSCALE_MODE_BILINEAR) UPSCALE_MODE_CODE_BILINEAR else UPSCALE_MODE_CODE_FSR1
+
+    fun upscaleModeCode(prefs: SharedPreferences): Int =
+        upscaleModeCode(upscaleMode(prefs))
 
     fun vulkanDriverMode(prefs: SharedPreferences): String =
         when (prefs.getString(PREF_VULKAN_DRIVER_MODE, VULKAN_DRIVER_MODE_SYSTEM)) {
