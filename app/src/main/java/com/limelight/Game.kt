@@ -552,6 +552,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     var usbDriverServiceManager: UsbDriverServiceManager? = null
     var externalDisplayManager: ExternalDisplayManager? = null
     private lateinit var targetDisplayResolver: TargetDisplayResolver
+    private val picoStreamWindow = PicoStreamWindow.createIfSupported()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -2359,6 +2360,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         // 会话真正结束(finish)时丢弃未消费的暂存画面;recreate() 重建不在此列
         if (isFinishing) {
             StreamReconnectBackdrop.clear()
+            if (!isChangingConfigurations) picoStreamWindow?.restore(this)
         }
         if (::streamConnectionListener.isInitialized) {
             MoonBridge.detachConnectionListener(streamConnectionListener)
@@ -3553,6 +3555,13 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     }
 
     private fun updateStreamViewSize(width: Int, height: Int, forceFixedSize: Boolean) {
+        if (picoStreamWindow != null && !destroying && !isFinishing && !prefConfig.stretchVideo &&
+            !targetDisplayResolver.isExternalDisplaySelected() &&
+            (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !isInPictureInPictureMode)
+        ) {
+            picoStreamWindow.fit(this, width, height)
+        }
+
         val screenSize = Point()
         currentTargetDisplay.getRealSize(screenSize)
 
