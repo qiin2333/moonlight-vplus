@@ -306,6 +306,30 @@
                     style="@style/CrownSectionLabel" />
 
                 <LinearLayout
+                    android:id="@+id/page_edit_add_mouse_stick_center"
+                    style="@style/CrownEditActionRow"
+                    android:contentDescription="@string/crown_mouse_stick_center">
+                    <TextView style="@style/CrownEditActionLabel" android:maxLines="2" android:text="@string/crown_mouse_center_action" />
+                    <ImageView style="@style/CrownEditActionArrow" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/page_edit_add_mouse_stick"
+                    style="@style/CrownEditActionRow"
+                    android:contentDescription="@string/crown_mouse_stick">
+                    <TextView style="@style/CrownEditActionLabel" android:maxLines="2" android:text="@string/crown_mouse_handle_action" />
+                    <ImageView style="@style/CrownEditActionArrow" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/page_edit_add_mouse_pad"
+                    style="@style/CrownEditActionRow"
+                    android:contentDescription="@string/crown_mouse_pad">
+                    <TextView style="@style/CrownEditActionLabel" android:text="@string/crown_mouse_pad" />
+                    <ImageView style="@style/CrownEditActionArrow" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:id="@+id/page_edit_add_analog_stick"
                     style="@style/CrownEditActionRow"
                     android:contentDescription="@string/layout_page_edit_text_e0cc1">

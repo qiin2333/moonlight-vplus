@@ -10,4 +10,15 @@
         android:layout_height="match_parent"
         android:layout_gravity="center" />
 
+    <com.limelight.binding.input.advance_setting.CrownPointerView
+        android:id="@+id/crown_pointer"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:clickable="false"
+        android:focusable="false"
+        android:importantForAccessibility="no"
+        android:elevation="8dp"
+        android:src="@drawable/arrow"
+        android:visibility="gone" />
+
 </FrameLayout>

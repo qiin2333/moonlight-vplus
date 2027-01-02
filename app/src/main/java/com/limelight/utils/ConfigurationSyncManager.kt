@@ -1586,7 +1586,7 @@ class ConfigurationSyncManager(private val context: Context) {
                     replacements[configId] = null
                     helper.deleteConfig(configId)
                     existingConfigIds.remove(configId)
-                    replaceSelectedCrownConfig(configId, null)
+                    replaceLocalCrownConfig(configId, null)
                     stateEditor.remove(crownProfileIdByConfigKey(configId))
                     imported++
                 }
@@ -1633,7 +1633,7 @@ class ConfigurationSyncManager(private val context: Context) {
                     replacements[replacedConfigId] = importedConfigId
                     helper.deleteConfig(replacedConfigId)
                     existingConfigIds.remove(replacedConfigId)
-                    replaceSelectedCrownConfig(replacedConfigId, importedConfigId)
+                    replaceLocalCrownConfig(replacedConfigId, importedConfigId)
                     stateEditor.remove(crownProfileIdByConfigKey(replacedConfigId))
                 }
                 existingConfigIds.add(importedConfigId)
@@ -2057,12 +2057,10 @@ class ConfigurationSyncManager(private val context: Context) {
         }
     }
 
-    private fun replaceSelectedCrownConfig(oldConfigId: Long, newConfigId: Long?) {
-        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-        if (prefs.getLong(CURRENT_CROWN_CONFIG_ID_KEY, 0L) != oldConfigId) return
-        prefs.edit()
-            .putLong(CURRENT_CROWN_CONFIG_ID_KEY, newConfigId ?: 0L)
-            .apply()
+    private fun replaceLocalCrownConfig(oldConfigId: Long, newConfigId: Long?) {
+        PageConfigController.replaceLocalProfile(
+            PreferenceManager.getDefaultSharedPreferences(context), oldConfigId, newConfigId
+        )
     }
 
     private fun normalizedCrownProfile(profile: JSONObject, fallbackDeviceId: String): JSONObject? {
@@ -3189,7 +3187,6 @@ class ConfigurationSyncManager(private val context: Context) {
         private const val APP_LAST_SETTINGS_PREFS = "app_last_settings"
         private const val APP_VIEW_PREFS = "AppView"
         private const val CUSTOM_RESOLUTIONS_PREFS = "custom_resolutions"
-        private const val CURRENT_CROWN_CONFIG_ID_KEY = "current_config_id"
         private const val HIDDEN_APPS_PREFS = "HiddenApps"
         private const val PAIR_NAME_PREFS = "pair_name_map"
         private const val SCENE_CONFIGS_PREFS = "SceneConfigs"

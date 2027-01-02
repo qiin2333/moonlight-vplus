@@ -3,6 +3,7 @@ package com.limelight.binding.input.advance_setting.config
 import android.app.AlertDialog
 import android.content.ContentValues
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.SystemClock
 import android.preference.PreferenceManager
 import android.database.sqlite.SQLiteException
@@ -19,6 +20,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.widget.SwitchCompat
+import androidx.core.content.edit
 import com.limelight.utils.AppDialogStyler
 import com.limelight.utils.AppSwitchStyle
 
@@ -28,7 +30,10 @@ import com.limelight.binding.input.advance_setting.ControllerManager
 import com.limelight.binding.input.advance_setting.CrownConfigChoiceFactory
 import com.limelight.binding.input.advance_setting.CrownConfigChoice
 import com.limelight.binding.input.advance_setting.CrownThumbnailView
+import com.limelight.binding.input.advance_setting.element.DigitalMovableButton
 import com.limelight.binding.input.advance_setting.share.CrownProfileSchema
+import com.limelight.binding.input.advance_setting.share.CrownProfileSchema.pointerPreferenceKey
+import com.limelight.utils.ConfigurationSyncScheduler
 import com.limelight.binding.input.advance_setting.share.CrownProfileShareManager
 import com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
 import com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
@@ -82,9 +87,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
                             return
                         }
                         controllerManager.superConfigDatabaseHelper!!.deleteConfig(currentConfigId)
-                        if (preferences.getLong(CURRENT_CONFIG_KEY, 0L) == currentConfigId) {
-                            preferences.edit().putLong(CURRENT_CONFIG_KEY, 0L).apply()
-                        }
+                        replaceLocalProfile(preferences, currentConfigId, null)
                         sessionConfigId = null
                         loadAllConfigToSpinner()
                         loadCurrentConfig()
@@ -293,6 +296,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         loadButtonVibrator()
         loadEnhancedTouch()
         controllerManager.elementController!!.loadAllElement(currentConfigId)
+        bindPointerControls()
         val headerSubtitle = pageConfig.findViewById<TextView>(R.id.crown_page_subtitle)
         val currentName = getCurrentConfigName()
         headerSubtitle.text = currentName
@@ -318,6 +322,26 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         } else {
             pageConfig.findViewById<View>(R.id.rename_config_button).setVisibility(View.VISIBLE)
             pageConfig.findViewById<View>(R.id.delete_config_button).setVisibility(View.VISIBLE)
+        }
+    }
+
+    internal fun bindPointerControls() {
+        val game = context as? Game ?: return
+        val pointer = controllerManager.pointer ?: return
+        val toggle = pageConfig.findViewById<SwitchCompat>(R.id.crown_pointer_enabled)
+        val byDefault = controllerManager.elementController?.elements?.any {
+            it is DigitalMovableButton && it.isDedicatedMouseControl
+        } == true
+        val pointerPreferenceKey = pointerPreferenceKey(currentConfigId)
+        val enabled = preferences.getString(pointerPreferenceKey, null)?.let { it != "OFF" } ?: byDefault
+        AppSwitchStyle.apply(toggle)
+        toggle.setOnCheckedChangeListener(null)
+        toggle.isChecked = enabled
+        pointer.configure(game, enabled)
+        toggle.setOnCheckedChangeListener { _, checked ->
+            preferences.edit { putString(pointerPreferenceKey, if (checked) "ON" else "OFF") }
+            pointer.configure(game, checked)
+            ConfigurationSyncScheduler.requestSyncSoon(context)
         }
     }
 
@@ -618,6 +642,24 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
     companion object {
         private val PROFILE_NAME_PATTERN = Regex("^.{1,10}$")
         private const val CURRENT_CONFIG_KEY = "current_config_id"
+
+        /** Sync assigns a new local ID even for profiles that aren't currently selected. */
+        internal fun replaceLocalProfile(prefs: SharedPreferences, oldId: Long, newId: Long?) {
+            if (oldId == newId) return
+            val oldKey = pointerPreferenceKey(oldId)
+            val pointerMode = prefs.getString(oldKey, null)
+            val selected = prefs.getLong(CURRENT_CONFIG_KEY, 0L) == oldId
+            prefs.edit {
+                if (selected) putLong(CURRENT_CONFIG_KEY, newId ?: 0L)
+                // The winning profile was already imported. Only legacy/automatic profiles
+                // without an explicit choice inherit the previous local override.
+                if (newId != null && pointerMode != null && !prefs.contains(pointerPreferenceKey(newId))) {
+                    putString(pointerPreferenceKey(newId), pointerMode)
+                }
+                remove(oldKey)
+            }
+        }
+
         const val COLUMN_STRING_CONFIG_NAME = CrownProfileSchema.CONFIG_NAME_KEY
         const val COLUMN_BOOLEAN_TOUCH_ENABLE = "touch_enable"
         const val COLUMN_BOOLEAN_TOUCH_MODE = "touch_mode"

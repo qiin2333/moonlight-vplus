@@ -43,6 +43,7 @@ import com.limelight.nvstream.http.PairingManager
 import com.limelight.nvstream.http.PairStateTrust
 import com.limelight.nvstream.http.HttpRequestDeadline
 import com.limelight.nvstream.input.MouseButtonPacket
+import com.limelight.nvstream.input.MousePositionOwner
 import com.limelight.nvstream.input.PenKeyOutput
 import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.utils.HdrCapabilityHelper
@@ -119,6 +120,7 @@ open class NvConnection(
 
     internal fun requestStop() {
         stopped = true
+        mousePositionOwner.clear()
     }
 
     fun stop() {
@@ -673,21 +675,42 @@ open class NvConnection(
         }.start()
     }
 
+    internal val mousePositionOwner = MousePositionOwner()
+
     fun sendMouseMove(deltaX: Short, deltaY: Short) {
         if (!isMonkey) {
-            MoonBridge.sendMouseMove(deltaX, deltaY)
+            mousePositionOwner.sendRelative(deltaX, deltaY) {
+                MoonBridge.sendMouseMove(deltaX, deltaY)
+            }
         }
     }
 
     open fun sendMousePosition(x: Short, y: Short, referenceWidth: Short, referenceHeight: Short) {
         if (!isMonkey) {
-            MoonBridge.sendMousePosition(x, y, referenceWidth, referenceHeight)
+            mousePositionOwner.sendAbsolute(x, y, referenceWidth, referenceHeight) {
+                MoonBridge.sendMousePosition(x, y, referenceWidth, referenceHeight)
+            }
+        }
+    }
+
+    internal fun sendOverlayMouseMove(
+        dx: Float, dy: Float, width: Int, height: Int, overlay: Runnable
+    ) {
+        if (!isMonkey) {
+            mousePositionOwner.sendOverlayMove(overlay, dx, dy) { position ->
+                MoonBridge.sendMousePosition(
+                    position.pixelX(width).toShort(), position.pixelY(height).toShort(),
+                    width.toShort(), height.toShort()
+                )
+            }
         }
     }
 
     fun sendMouseMoveAsMousePosition(deltaX: Short, deltaY: Short, referenceWidth: Short, referenceHeight: Short) {
         if (!isMonkey) {
-            MoonBridge.sendMouseMoveAsMousePosition(deltaX, deltaY, referenceWidth, referenceHeight)
+            mousePositionOwner.sendRelative(deltaX, deltaY) {
+                MoonBridge.sendMouseMoveAsMousePosition(deltaX, deltaY, referenceWidth, referenceHeight)
+            }
         }
     }
 

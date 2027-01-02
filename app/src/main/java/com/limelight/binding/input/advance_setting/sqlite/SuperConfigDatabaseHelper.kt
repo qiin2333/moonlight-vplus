@@ -6,6 +6,8 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.util.Log
+import androidx.core.content.edit
+import androidx.preference.PreferenceManager
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonDeserializationContext
@@ -19,6 +21,7 @@ import com.limelight.binding.input.advance_setting.DirectConfigTransfer
 import com.limelight.binding.input.advance_setting.ai.CrownAiProfileMemory
 import com.limelight.binding.input.advance_setting.config.PageConfigController
 import com.limelight.binding.input.advance_setting.element.Element
+import com.limelight.binding.input.advance_setting.share.CrownProfileSchema
 import com.limelight.utils.ConfigurationSyncScheduler
 import com.limelight.utils.MathUtils
 import java.lang.reflect.Type
@@ -28,6 +31,7 @@ class SuperConfigDatabaseHelper(context: Context?) :
     SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION) {
 
     private val appContext = requireNotNull(context).applicationContext
+    private val preferences = PreferenceManager.getDefaultSharedPreferences(appContext)
     private val writableDataBase = writableDatabase
     private val readableDataBase = readableDatabase
 
@@ -411,7 +415,10 @@ class SuperConfigDatabaseHelper(context: Context?) :
             if (cursor.moveToFirst()) cursor.readContentValues() else ContentValues()
         }
         val gson = configGson()
-        return gson.toJson(ExportFile(DATABASE_VERSION, gson.toJson(settings), gson.toJson(elements.toTypedArray())))
+        val profile = gson.toJsonTree(settings).asJsonObject
+        val key = CrownProfileSchema.pointerPreferenceKey(configId)
+        CrownProfileSchema.writePointerOverride(profile, preferences.getString(key, null))
+        return gson.toJson(ExportFile(DATABASE_VERSION, gson.toJson(profile), gson.toJson(elements.toTypedArray())))
     }
 
     fun importConfig(configString: String): Int = importConfig(configString, false)
@@ -428,16 +435,23 @@ class SuperConfigDatabaseHelper(context: Context?) :
         }
         if (!hasValidChecksum(exportFile)) return -2
         val settings: ContentValues
+        val pointerMode: String?
         val elements: Array<ContentValues>
         try {
             if (!upgradeExportedConfig(exportFile, gson)) return -3
-            settings = gson.fromJson(exportFile.settings, ContentValues::class.java) ?: return -1
+            val profile = gson.fromJson(exportFile.settings, JsonObject::class.java) ?: return -1
+            pointerMode = CrownProfileSchema.takePointerOverride(profile)
+            settings = gson.fromJson(profile, ContentValues::class.java) ?: return -1
             elements = gson.fromJson(exportFile.elements, Array<ContentValues>::class.java) ?: return -1
             sanitizeDirectConfigActions(elements, fromBackup)
         } catch (_: Exception) {
             return -1
         }
-        val committed = writeConfigTransaction {
+        val committed = writeConfigTransaction(afterCommit = {
+            // insertNewConfig assigned the new ID. Never trust the source device's ID.
+            val localId = settings.getAsLong(PageConfigController.COLUMN_LONG_CONFIG_ID)
+            preferences.edit { putString(CrownProfileSchema.pointerPreferenceKey(localId), pointerMode) }
+        }) {
             val newConfigId = insertNewConfig(settings)
             insertImportedElements(newConfigId, elements)
         }
@@ -468,7 +482,7 @@ class SuperConfigDatabaseHelper(context: Context?) :
     }
 
     /** Notify sync only after the complete profile write commits. */
-    private inline fun writeConfigTransaction(write: () -> Unit): Boolean {
+    private inline fun writeConfigTransaction(afterCommit: () -> Unit = {}, write: () -> Unit): Boolean {
         try {
             writableDataBase.beginTransaction()
             try {
@@ -481,6 +495,7 @@ class SuperConfigDatabaseHelper(context: Context?) :
             Log.e("CrownConfig", "Failed to write Crown configuration", error)
             return false
         }
+        afterCommit()
         notifyConfigSyncChanged()
         return true
     }

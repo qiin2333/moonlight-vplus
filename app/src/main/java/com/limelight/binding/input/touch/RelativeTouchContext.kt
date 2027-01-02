@@ -52,19 +52,18 @@ class RelativeTouchContext(
 
     private val handler: Handler = Handler(Looper.getMainLooper())
 
-    // 仅鼠标移动
-    // 动态读取 Game 中的“仅鼠标移动”状态
-    private val isMouseMoveOnlyEnabled: Boolean
+    private val game: Game?
         get() {
             var context = targetView.context
             while (context is android.content.ContextWrapper) {
-                if (context is Game) {
-                    return context.isMouseMoveOnlyEnabled
-                }
+                if (context is Game) return context
                 context = context.baseContext
             }
-            return (context as? Game)?.isMouseMoveOnlyEnabled == true
+            return null
         }
+
+    private val isMouseMoveOnlyEnabled get() = game?.isMouseMoveOnlyEnabled == true
+    private val crownPointer get() = game?.takeIf { it.conn === conn }?.controllerManager?.pointer
 
     // 网络发送代理方法
     private val forwardedButtonsDown = HashSet<Byte>()
@@ -579,6 +578,10 @@ class RelativeTouchContext(
 
     /** Sends a drag movement using the same cursor mode as ordinary touch movement. */
     private fun sendDragMove(deltaX: Int, deltaY: Int) {
+        if (crownPointer?.swipe(
+                deltaX.toFloat() / Game.REFERENCE_HORIZ_RES,
+                deltaY.toFloat() / Game.REFERENCE_VERT_RES
+            ) == true) return
         val renderer = localCursorRenderer
         if (renderer != null && this.enableLocalCursorRendering) {
             renderer.updateCursorPosition(deltaX.toFloat(), deltaY.toFloat())

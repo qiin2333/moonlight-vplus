@@ -2132,12 +2132,7 @@ class CrownStoreActivity : ThemedAppCompatActivity() {
     private fun deleteLocalProfile(configId: Long, profileName: String) {
         runCatching {
             helper.deleteConfig(configId)
-            val prefs = PreferenceManager.getDefaultSharedPreferences(this)
-            if (prefs.getLong(CURRENT_CROWN_CONFIG_ID_KEY, DEFAULT_CROWN_CONFIG_ID) == configId) {
-                prefs.edit {
-                    putLong(CURRENT_CROWN_CONFIG_ID_KEY, DEFAULT_CROWN_CONFIG_ID)
-                }
-            }
+            PageConfigController.replaceLocalProfile(PreferenceManager.getDefaultSharedPreferences(this), configId, null)
         }.onSuccess {
             onLocalProfilesChanged()
             Toast.makeText(

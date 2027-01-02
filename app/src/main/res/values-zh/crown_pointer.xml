@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crown_pointer_title">虚拟鼠标指针</string>
+    <string name="crown_pointer_summary">在本机显示鼠标摇杆和触控板控制的箭头。</string>
+    <string name="crown_mouse_stick_center">鼠标摇杆（长按中心）</string>
+    <string name="crown_mouse_stick">鼠标摇杆（右上角手柄）</string>
+    <string name="crown_mouse_center_action">鼠标摇杆\n长按中心</string>
+    <string name="crown_mouse_handle_action">鼠标摇杆\n右上角手柄</string>
+    <string name="crown_mouse_stick_center_hint">推动摇杆移动指针，轻点中心单击左键。长按中心，外圈亮起后拖动，可临时挪动摇杆。</string>
+    <string name="crown_mouse_center_move_hint">长按摇杆中心，外圈亮起后拖动。</string>
+    <string name="crown_mouse_pad">虚拟触控板</string>
+    <string name="crown_mouse_stick_hint">推动摇杆移动指针，轻点中心单击左键。长按右上角的四向箭头，外圈亮起后拖动，可临时挪动摇杆。</string>
+    <string name="crown_mouse_move_hint">长按摇杆右上角的四向箭头，外圈亮起后拖动。</string>
+    <string name="crown_mouse_pad_hint">滑动移动指针，轻点单击，长按后滑动可拖拽。</string>
+    <string name="crown_mouse_speed">指针速度</string>
+</resources>
