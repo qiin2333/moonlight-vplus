@@ -391,6 +391,7 @@ class TouchInputHandler(private val game: Game) {
     private val systemScrollX = TouchpadScrollScaler()
     private val systemScrollY = TouchpadScrollScaler()
     private val penPointerCoords = MotionEvent.PointerCoords()
+    internal val penStream = PenStream(game, ::getStreamViewRelativeNormalizedXY, ::releasePointerButtons)
     private val screenDs5PressureClickDetector = ScreenDs5PressureClickDetector()
     private var screenDs5PressurePointerId = MotionEvent.INVALID_POINTER_ID
     private val screenDs5ClickGestureDetector = ScreenDs5ClickGestureDetector(
@@ -412,12 +413,13 @@ class TouchInputHandler(private val game: Game) {
             }
         }
         if (threeFingerPanZoom.handleOwnedEvent(event)) return true
-        if (!game.grabbedInput) return threeFingerPanZoom.isDrainingSequence(event)
-
         val eventSource = event.source
         val hasStylusTool = eventHasStylusTool(event)
+        // One physical edge per batch, shared by native pen and mouse fallback.
+        val pointerButtons = if (hasStylusTool) penStream.motion(view, event) ?: return true else event.buttonState
+        if (!game.grabbedInput) return threeFingerPanZoom.isDrainingSequence(event)
 
-        if (view != null && hasStylusTool && trySendPenEvent(view, event)) {
+        if (view != null && hasStylusTool && trySendPenEvent(view, event, pointerButtons)) {
             return true
         }
         if (threeFingerPanZoom.isDrainingSequence(event)) return true
@@ -573,7 +575,7 @@ class TouchInputHandler(private val game: Game) {
                     else updateMousePosition(view, event)
                 }
 
-                val buttonState = hardwareTouchpadGesture.mouseButtons(event.deviceId, event.buttonState)
+                val buttonState = hardwareTouchpadGesture.mouseButtons(event.deviceId, pointerButtons)
                 updateMouseButtons(event, buttonState)
                 if (!touchpadOwnsMotion && event.actionMasked == MotionEvent.ACTION_SCROLL) {
                     sendMouseScroll(event)
@@ -606,7 +608,7 @@ class TouchInputHandler(private val game: Game) {
                         event.getToolType(0) == MotionEvent.TOOL_TYPE_ERASER)) ||
                 eventSource == 12290
             ) {
-                var buttonState = hardwareTouchpadGesture.mouseButtons(event.deviceId, event.buttonState)
+                var buttonState = hardwareTouchpadGesture.mouseButtons(event.deviceId, pointerButtons)
 
                 if (eventSource == 12290) {
                     buttonState = when (event.actionMasked) {
@@ -1392,6 +1394,7 @@ class TouchInputHandler(private val game: Game) {
         event: MotionEvent,
         eventType: Byte,
         toolType: Byte,
+        buttonState: Int,
         pointerIndex: Int,
         historyPosition: Int = CURRENT_MOTION_SAMPLE
     ): Boolean {
@@ -1403,10 +1406,10 @@ class TouchInputHandler(private val game: Game) {
         }
 
         var penButtons: Byte = 0
-        if (event.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY != 0) {
+        if (buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY != 0) {
             penButtons = (penButtons.toInt() or MoonBridge.LI_PEN_BUTTON_PRIMARY.toInt()).toByte()
         }
-        if (event.buttonState and MotionEvent.BUTTON_STYLUS_SECONDARY != 0) {
+        if (buttonState and MotionEvent.BUTTON_STYLUS_SECONDARY != 0) {
             penButtons = (penButtons.toInt() or MoonBridge.LI_PEN_BUTTON_SECONDARY.toInt()).toByte()
         }
 
@@ -1427,7 +1430,7 @@ class TouchInputHandler(private val game: Game) {
         ) != MoonBridge.LI_ERR_UNSUPPORTED
     }
 
-    private fun trySendPenEvent(view: View, event: MotionEvent): Boolean {
+    private fun trySendPenEvent(view: View, event: MotionEvent, buttonState: Int): Boolean {
         val eventType = getLiTouchTypeFromEvent(event)
         if (eventType < 0) return false
 
@@ -1442,7 +1445,7 @@ class TouchInputHandler(private val game: Game) {
                     if (historyPosition == CURRENT_MOTION_SAMPLE && game.prefConfig.enableEnhancedTouch) {
                         nativeTouchPointerMap[event.getPointerId(pointerIndex)]?.updatePointerCoords(event, pointerIndex)
                     }
-                    sendPenEventForPointer(view, event, eventType, toolType, pointerIndex, historyPosition)
+                    sendPenEventForPointer(view, event, eventType, toolType, buttonState, pointerIndex, historyPosition)
                 }
             }
             return sentAllSamples && handledStylusEvent
@@ -1471,7 +1474,7 @@ class TouchInputHandler(private val game: Game) {
                     }
                 }
             }
-            return sendPenEventForPointer(view, event, eventType, toolType, event.actionIndex)
+            return sendPenEventForPointer(view, event, eventType, toolType, buttonState, event.actionIndex)
         }
     }
 
@@ -2075,6 +2078,7 @@ class TouchInputHandler(private val game: Game) {
     }
 
     internal fun onPointerDeviceRemoved(deviceId: Int) {
+        penStream.cancel(deviceId)
         releasePointerButtons(deviceId)
         if (::hardwareTouchpadGesture.isInitialized && hardwareTouchpadGesture.ownsDevice(deviceId)) {
             cancelNonRootTouchpad()
@@ -2161,6 +2165,7 @@ class TouchInputHandler(private val game: Game) {
     }
 
     fun releasePointerInput() {
+        penStream.cancel()
         cancelNonRootTouchpad()
         releaseDesktopMouseButtons()
     }

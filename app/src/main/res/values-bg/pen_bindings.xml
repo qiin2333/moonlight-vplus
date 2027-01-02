@@ -1,0 +1,22 @@
+<resources>
+    <string name="pen_binding_title">Странични бутони на писалката</string>
+    <string name="pen_binding_summary">Изберете клавиш, комбинация или колело за бърз достъп за всеки страничен бутон.</string>
+    <string name="pen_binding_first">Първи бутон</string>
+    <string name="pen_binding_second">Втори бутон</string>
+    <string name="pen_binding_pressed">Натиснат</string>
+    <string name="pen_binding_released">Отпуснат</string>
+    <string name="pen_binding_unknown">Още не е открит</string>
+    <string name="pen_binding_test">Проба на бутоните</string>
+    <string name="pen_binding_reset">Възстановяване по подразбиране</string>
+    <string name="pen_binding_hint">Доближете върха до екрана и натиснете страничен бутон. При пробата не се изпраща нищо към компютъра.</string>
+    <string name="pen_binding_back">Назад</string>
+    <string name="pen_binding_cancel">Отказ</string>
+    <string name="pen_binding_native">По подразбиране</string>
+    <string name="pen_binding_key">Клавиш от клавиатурата</string>
+    <string name="pen_binding_mouse">Бутон на мишката</string>
+    <string name="pen_binding_chord">Клавишна комбинация</string>
+    <string name="pen_binding_wheel">Колело за бърз достъп</string>
+    <string name="pen_binding_save">Запазване</string>
+    <string name="pen_binding_clear">Изчистване</string>
+    <string name="pen_binding_wheel_hint">Отгоре по часовниковата стрелка. Задръжте страничния бутон, посочете сектор и отпуснете. Върнете се в центъра за отказ.</string>
+</resources>

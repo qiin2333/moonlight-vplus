@@ -1,0 +1,22 @@
+<resources>
+    <string name="pen_binding_title">Boutons latéraux du stylet</string>
+    <string name="pen_binding_summary">Attribuez une touche, une combinaison ou une roue de raccourcis à chaque bouton latéral.</string>
+    <string name="pen_binding_first">Premier bouton</string>
+    <string name="pen_binding_second">Deuxième bouton</string>
+    <string name="pen_binding_pressed">Enfoncé</string>
+    <string name="pen_binding_released">Relâché</string>
+    <string name="pen_binding_unknown">Pas encore détecté</string>
+    <string name="pen_binding_test">Tester les boutons</string>
+    <string name="pen_binding_reset">Rétablir les valeurs par défaut</string>
+    <string name="pen_binding_hint">Approchez la pointe de l’écran et appuyez sur un bouton latéral. Le test n’envoie rien au PC.</string>
+    <string name="pen_binding_back">Retour</string>
+    <string name="pen_binding_cancel">Annuler</string>
+    <string name="pen_binding_native">Comportement par défaut</string>
+    <string name="pen_binding_key">Touche du clavier</string>
+    <string name="pen_binding_mouse">Bouton de souris</string>
+    <string name="pen_binding_chord">Combinaison de touches</string>
+    <string name="pen_binding_wheel">Roue de raccourcis</string>
+    <string name="pen_binding_save">Enregistrer</string>
+    <string name="pen_binding_clear">Effacer</string>
+    <string name="pen_binding_wheel_hint">Depuis le haut, dans le sens horaire. Maintenez le bouton latéral, pointez un secteur et relâchez. Revenez au centre pour annuler.</string>
+</resources>

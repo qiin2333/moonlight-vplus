@@ -1872,6 +1872,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     override fun onResume() {
         super.onResume()
+        if (::touchInputHandler.isInitialized) touchInputHandler.penStream.reload()
         // Extreme Resume can keep the connection alive and skip prepareConnection().
         if (connected) {
             val latest = PreferenceConfiguration.readPreferences(this, currentTargetDisplay)
@@ -2008,6 +2009,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         )
     ) {
         if (inPictureInPicture) {
+            if (::touchInputHandler.isInitialized) touchInputHandler.penStream.cancel()
             val pendingSnapshot = pendingPipExitSnapshot
             if (pendingSnapshot != null) {
                 cancelPendingPipOverlayRestore()
@@ -2453,6 +2455,11 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         super.onPause()
     }
 
+    internal fun acceptsPenBindings(): Boolean =
+        grabbedInput && connected && streamInForeground && !destroying && !isFinishing && !isChangingResolution &&
+            (hasWindowFocus() || externalStreamView?.hasWindowFocus() == true) && !hasLocalInputOverlay() &&
+            (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !isInPictureInPictureMode)
+
     private fun hasLocalInputOverlay(): Boolean =
         activeGameMenu?.isShowing() == true || Dialog.hasVisibleDialog() ||
             crownConfigHasFocus || crownInputDialog?.isShowing == true || hostUnlockController?.isOverlayVisible == true
@@ -2484,6 +2491,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         updateControllerWindowFocus(overlayVisible)
         val intercepting = streamInForeground && !overlayVisible
         streamAcceptsPointer = intercepting
+        if (!intercepting && ::touchInputHandler.isInitialized) touchInputHandler.penStream.cancel()
         reconcileAbsoluteMouseLock()
         if (!intercepting && ::keyboardInputHandler.isInitialized) {
             resetVirtualKeyboardInput()
@@ -2886,12 +2894,14 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (usbForwarding?.consumes(event.device) == true) return true
+        if (::touchInputHandler.isInitialized && touchInputHandler.penStream.key(event)) return true
         if (isCrownNavigationKey(keyCode)) return super.onKeyDown(keyCode, event)
         return keyboardInputHandler.handleKeyDown(event) || super.onKeyDown(keyCode, event)
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         if (usbForwarding?.consumes(event.device) == true) return true
+        if (::touchInputHandler.isInitialized && touchInputHandler.penStream.key(event)) return true
         if (isCrownNavigationKey(keyCode)) return super.onKeyUp(keyCode, event)
         return keyboardInputHandler.handleKeyUp(event) || super.onKeyUp(keyCode, event)
     }
@@ -3123,6 +3133,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
      * 后台恢复保留保活服务，Surface 销毁和 onStop 的先后顺序不影响该决定。
      */
     private fun stopConnection(reason: StreamStopReason) {
+        if (reason == StreamStopReason.CONNECTION_TERMINATED && ::touchInputHandler.isInitialized) {
+            touchInputHandler.penStream.cancel(offline = true)
+        }
         suspendAbsoluteMouseLock()
         if (::notificationOverlayManager.isInitialized) notificationOverlayManager.reset()
         if (::touchInputHandler.isInitialized) {

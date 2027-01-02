@@ -1,0 +1,22 @@
+<resources>
+    <string name="pen_binding_title">Πλαϊνά κουμπιά γραφίδας</string>
+    <string name="pen_binding_summary">Επιλέξτε πλήκτρο, συνδυασμό πλήκτρων ή τροχό συντομεύσεων για κάθε πλαϊνό κουμπί.</string>
+    <string name="pen_binding_first">Πρώτο κουμπί</string>
+    <string name="pen_binding_second">Δεύτερο κουμπί</string>
+    <string name="pen_binding_pressed">Πατημένο</string>
+    <string name="pen_binding_released">Ελεύθερο</string>
+    <string name="pen_binding_unknown">Δεν εντοπίστηκε ακόμη</string>
+    <string name="pen_binding_test">Δοκιμή κουμπιών</string>
+    <string name="pen_binding_reset">Επαναφορά προεπιλογών</string>
+    <string name="pen_binding_hint">Πλησιάστε τη μύτη στην οθόνη και πατήστε ένα πλαϊνό κουμπί. Η δοκιμή δεν στέλνει τίποτα στον υπολογιστή.</string>
+    <string name="pen_binding_back">Πίσω</string>
+    <string name="pen_binding_cancel">Ακύρωση</string>
+    <string name="pen_binding_native">Προεπιλεγμένη συμπεριφορά</string>
+    <string name="pen_binding_key">Πλήκτρο πληκτρολογίου</string>
+    <string name="pen_binding_mouse">Κουμπί ποντικιού</string>
+    <string name="pen_binding_chord">Συνδυασμός πλήκτρων</string>
+    <string name="pen_binding_wheel">Τροχός συντομεύσεων</string>
+    <string name="pen_binding_save">Αποθήκευση</string>
+    <string name="pen_binding_clear">Εκκαθάριση</string>
+    <string name="pen_binding_wheel_hint">Δεξιόστροφα από πάνω. Κρατήστε το πλαϊνό κουμπί, δείξτε έναν τομέα και αφήστε το. Επιστρέψτε στο κέντρο για ακύρωση.</string>
+</resources>

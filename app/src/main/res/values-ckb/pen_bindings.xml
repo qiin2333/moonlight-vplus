@@ -1,0 +1,22 @@
+<resources>
+    <string name="pen_binding_title">دوگمەکانی لای پێنووس</string>
+    <string name="pen_binding_summary">بۆ هەر دوگمەیەکی لا کلیلێک، تێکەڵەیەک یان بازنەی کورتەڕێکان هەڵبژێرە.</string>
+    <string name="pen_binding_first">دوگمەی یەکەم</string>
+    <string name="pen_binding_second">دوگمەی دووەم</string>
+    <string name="pen_binding_pressed">داگیراوە</string>
+    <string name="pen_binding_released">بەردراوە</string>
+    <string name="pen_binding_unknown">هێشتا نەدۆزراوەتەوە</string>
+    <string name="pen_binding_test">تاقیکردنەوەی دوگمەکان</string>
+    <string name="pen_binding_reset">گەڕانەوە بۆ بنەڕەت</string>
+    <string name="pen_binding_hint">نووکی پێنووس نزیک بکەرەوە لە شاشەکە و دوگمەیەکی لا دابگرە. لە تاقیکردنەوەدا هیچ بۆ کۆمپیوتەر نانێردرێت.</string>
+    <string name="pen_binding_back">گەڕانەوە</string>
+    <string name="pen_binding_cancel">هەڵوەشاندنەوە</string>
+    <string name="pen_binding_native">ڕەفتاری بنەڕەتی</string>
+    <string name="pen_binding_key">کلیلی تەختەکلیل</string>
+    <string name="pen_binding_mouse">دوگمەی ماوس</string>
+    <string name="pen_binding_chord">تێکەڵەی کلیلەکان</string>
+    <string name="pen_binding_wheel">بازنەی کورتەڕێکان</string>
+    <string name="pen_binding_save">پاشەکەوتکردن</string>
+    <string name="pen_binding_clear">پاککردنەوە</string>
+    <string name="pen_binding_wheel_hint">لە سەرەوە بە ئاراستەی کاتژمێر. دوگمەی لا ڕابگرە و بەشێک دیاری بکە و بەری بدە. بۆ هەڵوەشاندنەوە بگەڕێوە ناوەڕاست.</string>
+</resources>

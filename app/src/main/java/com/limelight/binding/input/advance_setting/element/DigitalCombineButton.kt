@@ -89,11 +89,7 @@ class DigitalCombineButton(attributesMap: Map<String, Any>,
     private var digitalCombineButton: DigitalCombineButton? = null
 
     private var listener: DigitalCombineButtonListener? = null
-    private var value1SendHandler: ElementController.SendEventHandler? = null
-    private var value2SendHandler: ElementController.SendEventHandler? = null
-    private var value3SendHandler: ElementController.SendEventHandler? = null
-    private var value4SendHandler: ElementController.SendEventHandler? = null
-    private var value5SendHandler: ElementController.SendEventHandler? = null
+    private val handlers = MutableList<ElementController.SendEventHandler?>(CrownChord.MAX_KEYS) { null }
     private var text: String?
     private var value1: String?
     private var value2: String?
@@ -181,18 +177,14 @@ class DigitalCombineButton(attributesMap: Map<String, Any>,
             textSizePercent = 25
         }
 
-        value1SendHandler = controller.getSendEventHandler(value1)
-        value2SendHandler = controller.getSendEventHandler(value2)
-        value3SendHandler = controller.getSendEventHandler(value3)
-        value4SendHandler = controller.getSendEventHandler(value4)
-        value5SendHandler = controller.getSendEventHandler(value5)
+        handlers[0] = controller.getSendEventHandler(value1)
+        handlers[1] = controller.getSendEventHandler(value2)
+        handlers[2] = controller.getSendEventHandler(value3)
+        handlers[3] = controller.getSendEventHandler(value4)
+        handlers[4] = controller.getSendEventHandler(value5)
         listener = object : DigitalCombineButtonListener {
             override fun onClick() {
-                value1SendHandler!!.sendEvent(true)
-                value2SendHandler!!.sendEvent(true)
-                value3SendHandler!!.sendEvent(true)
-                value4SendHandler!!.sendEvent(true)
-                value5SendHandler!!.sendEvent(true)
+                CrownChord.dispatch(handlers, true) { it!!.sendEvent(true) }
             }
 
             override fun onLongClick() {
@@ -201,11 +193,7 @@ class DigitalCombineButton(attributesMap: Map<String, Any>,
             override fun onRelease() {
                 // Release combinations in reverse order so modifiers remain held
                 // until every non-modifier key has been released.
-                value5SendHandler!!.sendEvent(false)
-                value4SendHandler!!.sendEvent(false)
-                value3SendHandler!!.sendEvent(false)
-                value2SendHandler!!.sendEvent(false)
-                value1SendHandler!!.sendEvent(false)
+                CrownChord.dispatch(handlers, false) { it!!.sendEvent(false) }
             }
         }
     }
@@ -559,27 +547,27 @@ class DigitalCombineButton(attributesMap: Map<String, Any>,
 
     protected fun setElementValue1(value1: String?) {
         this.value1 = value1
-        value1SendHandler = elementController.getSendEventHandler(value1)
+        handlers[0] = elementController.getSendEventHandler(value1)
     }
 
     protected fun setElementValue2(value2: String?) {
         this.value2 = value2
-        value2SendHandler = elementController.getSendEventHandler(value2)
+        handlers[1] = elementController.getSendEventHandler(value2)
     }
 
     protected fun setElementValue3(value3: String?) {
         this.value3 = value3
-        value3SendHandler = elementController.getSendEventHandler(value3)
+        handlers[2] = elementController.getSendEventHandler(value3)
     }
 
     protected fun setElementValue4(value4: String?) {
         this.value4 = value4
-        value4SendHandler = elementController.getSendEventHandler(value4)
+        handlers[3] = elementController.getSendEventHandler(value4)
     }
 
     protected fun setElementValue5(value5: String?) {
         this.value5 = value5
-        value5SendHandler = elementController.getSendEventHandler(value5)
+        handlers[4] = elementController.getSendEventHandler(value5)
     }
 
     fun setElementRadius(radius: Int) {

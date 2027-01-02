@@ -1,0 +1,22 @@
+<resources>
+    <string name="pen_binding_title">Kalemin yan düğmeleri</string>
+    <string name="pen_binding_summary">Her yan düğme için bir tuş, tuş birleşimi veya kısayol çarkı seçin.</string>
+    <string name="pen_binding_first">Birinci düğme</string>
+    <string name="pen_binding_second">İkinci düğme</string>
+    <string name="pen_binding_pressed">Basılı</string>
+    <string name="pen_binding_released">Bırakıldı</string>
+    <string name="pen_binding_unknown">Henüz algılanmadı</string>
+    <string name="pen_binding_test">Düğmeleri dene</string>
+    <string name="pen_binding_reset">Varsayılanlara dön</string>
+    <string name="pen_binding_hint">Kalemin ucunu ekrana yaklaştırıp yan düğmeye basın. Deneme sırasında bilgisayara hiçbir şey gönderilmez.</string>
+    <string name="pen_binding_back">Geri</string>
+    <string name="pen_binding_cancel">İptal</string>
+    <string name="pen_binding_native">Varsayılan davranış</string>
+    <string name="pen_binding_key">Klavye tuşu</string>
+    <string name="pen_binding_mouse">Fare düğmesi</string>
+    <string name="pen_binding_chord">Tuş birleşimi</string>
+    <string name="pen_binding_wheel">Kısayol çarkı</string>
+    <string name="pen_binding_save">Kaydet</string>
+    <string name="pen_binding_clear">Temizle</string>
+    <string name="pen_binding_wheel_hint">Üstten başlayarak saat yönünde. Yan düğmeyi basılı tutun, bir dilimi işaretleyip bırakın. İptal için merkeze dönün.</string>
+</resources>

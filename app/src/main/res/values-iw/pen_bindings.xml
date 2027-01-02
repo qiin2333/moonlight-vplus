@@ -1,0 +1,22 @@
+<resources>
+    <string name="pen_binding_title">לחצני הצד של העט</string>
+    <string name="pen_binding_summary">לכל לחצן צד ניתן לבחור מקש, צירוף מקשים או גלגל קיצורים.</string>
+    <string name="pen_binding_first">לחצן ראשון</string>
+    <string name="pen_binding_second">לחצן שני</string>
+    <string name="pen_binding_pressed">לחוץ</string>
+    <string name="pen_binding_released">משוחרר</string>
+    <string name="pen_binding_unknown">טרם זוהה</string>
+    <string name="pen_binding_test">בדיקת לחצנים</string>
+    <string name="pen_binding_reset">שחזור ברירות המחדל</string>
+    <string name="pen_binding_hint">יש לקרב את חוד העט למסך וללחוץ על לחצן צד. במהלך הבדיקה לא נשלח דבר למחשב.</string>
+    <string name="pen_binding_back">חזרה</string>
+    <string name="pen_binding_cancel">ביטול</string>
+    <string name="pen_binding_native">ברירת המחדל</string>
+    <string name="pen_binding_key">מקש מקלדת</string>
+    <string name="pen_binding_mouse">לחצן עכבר</string>
+    <string name="pen_binding_chord">צירוף מקשים</string>
+    <string name="pen_binding_wheel">גלגל קיצורים</string>
+    <string name="pen_binding_save">שמירה</string>
+    <string name="pen_binding_clear">ניקוי</string>
+    <string name="pen_binding_wheel_hint">מלמעלה בכיוון השעון. יש להחזיק את לחצן הצד, להצביע על פלח ולשחרר. לביטול יש לחזור למרכז.</string>
+</resources>

@@ -1,0 +1,22 @@
+<resources>
+    <string name="pen_binding_title">手写笔侧键</string>
+    <string name="pen_binding_summary">为两颗侧键分别设置按键、组合键或快捷轮盘。</string>
+    <string name="pen_binding_first">第一侧键</string>
+    <string name="pen_binding_second">第二侧键</string>
+    <string name="pen_binding_pressed">按下中</string>
+    <string name="pen_binding_released">已松开</string>
+    <string name="pen_binding_unknown">尚未检测到</string>
+    <string name="pen_binding_test">试按侧键</string>
+    <string name="pen_binding_reset">恢复默认</string>
+    <string name="pen_binding_hint">让笔尖靠近屏幕，再按一下侧键。试按时，电脑不会收到按键。</string>
+    <string name="pen_binding_back">返回</string>
+    <string name="pen_binding_cancel">取消</string>
+    <string name="pen_binding_native">默认行为</string>
+    <string name="pen_binding_key">键盘按键</string>
+    <string name="pen_binding_mouse">鼠标按键</string>
+    <string name="pen_binding_chord">组合按键</string>
+    <string name="pen_binding_wheel">快捷轮盘</string>
+    <string name="pen_binding_save">保存</string>
+    <string name="pen_binding_clear">清空</string>
+    <string name="pen_binding_wheel_hint">从正上方顺时针排列。按住侧键，移动笔尖选中扇区，松开执行。移回中心松开可取消。</string>
+</resources>
