@@ -43,6 +43,7 @@ import com.limelight.nvstream.http.PairingManager
 import com.limelight.nvstream.http.PairStateTrust
 import com.limelight.nvstream.http.HttpRequestDeadline
 import com.limelight.nvstream.input.MouseButtonPacket
+import com.limelight.nvstream.input.MousePositionOwner
 import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.utils.HdrCapabilityHelper
 
@@ -118,6 +119,7 @@ open class NvConnection(
 
     internal fun requestStop() {
         stopped = true
+        mousePositionOwner.movedBy()
     }
 
     fun stop() {
@@ -672,20 +674,31 @@ open class NvConnection(
         }.start()
     }
 
+    internal val mousePositionOwner = MousePositionOwner()
+
     fun sendMouseMove(deltaX: Short, deltaY: Short) {
         if (!isMonkey) {
+            mousePositionOwner.relativeMove(deltaX, deltaY)
             MoonBridge.sendMouseMove(deltaX, deltaY)
         }
     }
 
     open fun sendMousePosition(x: Short, y: Short, referenceWidth: Short, referenceHeight: Short) {
+        sendMousePosition(x, y, referenceWidth, referenceHeight, null)
+    }
+
+    internal fun sendMousePosition(
+        x: Short, y: Short, referenceWidth: Short, referenceHeight: Short, overlay: Runnable?
+    ) {
         if (!isMonkey) {
+            mousePositionOwner.movedBy(overlay)
             MoonBridge.sendMousePosition(x, y, referenceWidth, referenceHeight)
         }
     }
 
     fun sendMouseMoveAsMousePosition(deltaX: Short, deltaY: Short, referenceWidth: Short, referenceHeight: Short) {
         if (!isMonkey) {
+            mousePositionOwner.relativeMove(deltaX, deltaY)
             MoonBridge.sendMouseMoveAsMousePosition(deltaX, deltaY, referenceWidth, referenceHeight)
         }
     }

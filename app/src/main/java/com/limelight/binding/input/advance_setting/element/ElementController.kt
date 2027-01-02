@@ -3810,7 +3810,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     fun sendMouseEvent(mouseId: Int, down: Boolean) {
         val activeGame = game ?: return
-        if (down) controllerManager.pointer?.syncBeforeClick()
         activeGame.mouseButtonEvent(mouseId, down)
         mouseEventRunnableMap[mouseId]?.let { handler.removeCallbacks(it) }
         val runnable = Runnable {

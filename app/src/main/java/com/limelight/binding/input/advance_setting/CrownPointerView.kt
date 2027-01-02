@@ -17,11 +17,13 @@ class CrownPointerView(context: Context, attrs: AttributeSet) :
     private var game: Game? = null
     private var cursorOverlay: CursorView? = null
     private val motion = CrownPointerMotion()
+    private val onPositionLost = Runnable { postInvalidateOnAnimation() }
     private val point = FloatArray(2)
     private var enabledForProfile = false
     private var editing = false
 
     internal fun configure(game: Game, enabled: Boolean) {
+        releasePosition()
         this.game = game
         cursorOverlay = game.findViewById(R.id.cursorOverlay)
         enabledForProfile = enabled
@@ -47,16 +49,19 @@ class CrownPointerView(context: Context, attrs: AttributeSet) :
     }
 
     override fun onDetachedFromWindow() {
-        cursorOverlay?.setCrownPointerVisible(false)
+        releasePosition()
         viewTreeObserver.removeOnPreDrawListener(this)
         super.onDetachedFromWindow()
     }
 
     override fun onVisibilityChanged(changedView: View, visibility: Int) {
         super.onVisibilityChanged(changedView, visibility)
-        if (visibility != VISIBLE) {
-            cursorOverlay?.setCrownPointerVisible(false)
-        }
+        if (visibility != VISIBLE) releasePosition()
+    }
+
+    private fun releasePosition() {
+        game?.conn?.mousePositionOwner?.release(onPositionLost)
+        cursorOverlay?.setCrownPointerVisible(false)
     }
 
     private fun activeGame(): Game? = game?.takeIf {
@@ -65,7 +70,9 @@ class CrownPointerView(context: Context, attrs: AttributeSet) :
     }
 
     override fun onPreDraw(): Boolean {
-        val stream = activeGame()?.streamView
+        val active = activeGame()
+        if (active == null) releasePosition()
+        val stream = active?.takeIf { it.conn?.mousePositionOwner?.owns(onPositionLost) == true }?.streamView
         cursorOverlay?.setCrownPointerVisible(stream != null)
         alpha = if (stream == null) 0f else 1f
         if (stream != null) {
@@ -83,21 +90,16 @@ class CrownPointerView(context: Context, attrs: AttributeSet) :
 
     internal fun swipe(dx: Float, dy: Float): Boolean {
         val active = activeGame() ?: return false
+        val conn = active.conn ?: return false
+        // A tap or zero-speed stick must not claim the initial center or a stale position.
+        if (!dx.isFinite() || !dy.isFinite() || (dx == 0f && dy == 0f)) return true
         motion.move(dx, dy)
-        sendPosition(active)
-        return true
-    }
-
-    internal fun syncBeforeClick() {
-        activeGame()?.let { sendPosition(it) }
-    }
-
-    private fun sendPosition(active: Game) {
         val stream = active.streamView
-        active.conn?.sendMousePosition(
+        conn.sendMousePosition(
             motion.pixelX(stream.width).toShort(), motion.pixelY(stream.height).toShort(),
-            stream.width.toShort(), stream.height.toShort()
+            stream.width.toShort(), stream.height.toShort(), onPositionLost
         )
         invalidate()
+        return true
     }
 }

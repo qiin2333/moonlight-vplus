@@ -70,7 +70,6 @@ class RelativeTouchContext(
 
     private fun sendMouseButtonDownProxy(button: Byte) {
         if (isMouseMoveOnlyEnabled) return
-        crownPointer?.syncBeforeClick()
         forwardedButtonsDown += button
         sendButton(button, true)
     }
@@ -319,7 +318,6 @@ class RelativeTouchContext(
             if (buttonIndex == MouseButtonPacket.BUTTON_RIGHT) {
                 lastTapUpTime = 0
                 if (isMouseMoveOnlyEnabled) return
-                crownPointer?.syncBeforeClick()
                 val release = beginRightTap() ?: return
                 if (!handler.postDelayed(release, SYNTHETIC_CLICK_HOLD_MS)) release.run()
             } else if (prefConfig.enableDoubleClickDrag) {
