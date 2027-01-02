@@ -2,4 +2,5 @@
 <resources>
     <string name="game_menu_touchpad_sensitivity">Чувствительность тачпада</string>
     <string name="game_menu_touchpad_scroll_speed">Скорость прокрутки двумя пальцами</string>
+    <string name="game_menu_touchpad_motion_smoothing">Сглаживание движения тачпада (0 — выкл.)</string>
 </resources>

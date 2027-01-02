@@ -2,4 +2,5 @@
 <resources>
     <string name="game_menu_touchpad_sensitivity">Touchpad sensitivity</string>
     <string name="game_menu_touchpad_scroll_speed">Two-finger scrolling speed</string>
+    <string name="game_menu_touchpad_motion_smoothing">Touchpad motion smoothing (0 = off)</string>
 </resources>

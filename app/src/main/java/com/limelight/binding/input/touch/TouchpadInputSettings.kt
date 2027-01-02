@@ -28,6 +28,12 @@ internal class TouchpadInputSettings(private val game: Game) {
         if (persist) save()
     }
 
+    fun setMotionSmoothing(percent: Int, persist: Boolean = true) {
+        values = values.copy(motionSmoothing = percent.coerceIn(0, 100))
+        apply()
+        if (persist) save()
+    }
+
     fun setWheelSpeed(speed: Int) {
         values = values.copy(wheelSpeed = speed.coerceIn(1, 100))
         apply()
@@ -39,6 +45,7 @@ internal class TouchpadInputSettings(private val game: Game) {
             (context as? RelativeTouchContext)?.apply {
                 adjustMsense(values.sensitivity / 100.0)
                 adjustScrollSpeed(values.scrollSpeed)
+                adjustMotionSmoothing(values.motionSmoothing)
             }
         }
         ElementController.setMouseScrollRepeatInterval(120 - values.wheelSpeed)
