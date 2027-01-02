@@ -74,6 +74,14 @@ internal class PenButtons(private val send: (Int, Int, PenBinding, PenEdge) -> U
     fun tracking(id: Int) = devices[id]?.let { it.down != 0 || it.blocked != 0 } == true
     fun pressed(side: Int) = devices.values.any { it.active[side] != null }
     fun held(id: Int, side: Int) = devices[id]?.active?.get(side)
+    fun shouldTrackKey(id: Int, side: Int): Boolean {
+        if (mapped(id, side) || held(id, side) != null) return true
+        // Cancellation clears the binding, but a dual-reported native press
+        // still needs its KeyEvent release to unblock this side.
+        val keys = devices[id]?.keys ?: return false
+        return keys and (1 shl side) != 0
+    }
+
     fun mapped(id: Int, side: Int): Boolean {
         val device = devices[id]
         val bit = 1 shl side

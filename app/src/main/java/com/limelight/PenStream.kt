@@ -23,6 +23,12 @@ internal class PenContacts {
         if (id in down) draining.add(id)
     }
 
+    fun consume(id: Int, owned: Boolean): Boolean {
+        if (owned) claim(id)
+        // Activation can claim this tip even if another pen owns the wheel.
+        return owned || draining(id)
+    }
+
     fun end(id: Int) {
         down.remove(id)
         draining.remove(id)
@@ -64,7 +70,7 @@ internal class PenStream(
 
     fun key(event: KeyEvent): Boolean {
         val side = event.penSide() ?: return false
-        if (!buttons.mapped(event.deviceId, side) && buttons.held(event.deviceId, side) == null) return false
+        if (!buttons.shouldTrackKey(event.deviceId, side)) return false
         return events.key(event, side, game.acceptsPenBindings())
     }
 
@@ -108,8 +114,7 @@ internal class PenStream(
                 pending[owner]?.let { begin(owner, it) }
             }
         }
-        val consume = owned || local(id)
-        if (consume) contacts.claim(id)
+        val consume = contacts.consume(id, owned || local(id))
         if (action == MotionEvent.ACTION_CANCEL ||
             (contact && (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP))) {
             contacts.end(id)

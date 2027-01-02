@@ -128,6 +128,42 @@ class PenBindingTest {
         assertEquals(0, pen.motion(2, 2))
     }
 
+    @Test fun cancelledDualReportedNativeKeyCanBeReboundAfterRelease() {
+        pen.bindings = listOf(PenBinding(), space)
+        assertFalse(pen.shouldTrackKey(1, 0))
+        assertEquals(1, pen.motion(1, 1))
+        assertTrue(pen.shouldTrackKey(1, 0))
+        assertFalse(pen.key(1, 0, true))
+        pen.cancel()
+        pen.motion(1, 0)
+        assertFalse(pen.shouldTrackKey(2, 0))
+        assertTrue(pen.shouldTrackKey(1, 0))
+        assertFalse(pen.key(1, 0, false))
+        assertFalse(pen.tracking(1))
+
+        pen.bindings = listOf(ctrlZ, space)
+        assertEquals(0, pen.motion(1, 1))
+        pen.motion(1, 0)
+        assertEquals(listOf("1/0/k113+k54/DOWN", "1/0/k113+k54/UP"), events)
+    }
+
+    @Test fun secondPenClaimDuringWheelActivationConsumesTheEntireContact() {
+        val tips = PenContacts()
+        tips.begin(1)
+        assertTrue(tips.consume(1, owned = true))
+        tips.begin(2)
+        val ownedBefore = tips.draining(2)
+        assertFalse(ownedBefore)
+        tips.claim(2) // The second pen cannot acquire the already open wheel.
+        assertTrue(tips.consume(2, ownedBefore)) // DOWN
+        assertTrue(tips.consume(2, owned = false)) // MOVE
+        assertTrue(tips.consume(2, owned = false)) // UP
+        tips.end(2)
+        assertTrue(tips.draining(1))
+        tips.begin(2)
+        assertFalse(tips.consume(2, owned = false))
+    }
+
     @Test fun localContactDrainsAfterLiveCancelButNewDownStartsFresh() {
         val tips = PenContacts()
         tips.begin(1)
