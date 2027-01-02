@@ -224,10 +224,12 @@ class DigitalCombineButton(attributesMap: Map<String, Any>,
             canvas, w, h, density, text, value1,
             textSizePercent, normalTextColor, pressedTextColor, pressProgress
         )
-        surfaceRenderer.drawCombineBadge(
-            canvas, w, h, density,
-            CrownMaterialTheme.mixColor(normalTextColor, pressedTextColor, pressProgress)
-        )
+        if (elementController.displaySettings.showComboBadge) {
+            surfaceRenderer.drawCombineBadge(
+                canvas, w, h, density,
+                CrownMaterialTheme.mixColor(normalTextColor, pressedTextColor, pressProgress)
+            )
+        }
 
         val mode = elementController.getMode()
         if (mode === ElementController.Mode.Select ||

@@ -7,6 +7,8 @@
     <string name="crown_theme_section">Material Theme</string>
     <string name="crown_theme_applied">Applied %1$s theme</string>
     <string name="crown_idle_fade_switch">Idle auto-fade</string>
+    <string name="crown_show_combo_badge">Show ∞ badge (combo buttons)</string>
+    <string name="crown_show_hidden_stick_cap">Show caps on hidden sticks</string>
     <string name="crown_idle_fade_summary">Dim buttons after 3 seconds without touching a quick control. Touch a quick control to restore brightness.</string>
     <string name="crown_bundle_canvas_too_small">The canvas is too small for a template</string>
     <string name="crown_expand_toolbar">Expand editing toolbar</string>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crown_show_combo_badge">Tampilkan tanda ∞ (tombol kombinasi)</string>
+    <string name="crown_show_hidden_stick_cap">Tampilkan kepala stik tersembunyi</string>
+</resources>
