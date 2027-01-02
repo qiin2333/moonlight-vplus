@@ -33,6 +33,19 @@ class OrientationManager(
     /** 上次已知的旋转方向：-1=未知, 0=竖屏, 1=横屏 */
     private var lastRotation = -1
 
+    /**
+     * 主机面板的原生朝向（横屏=true）。连接时先把主机强制回原生朝向，再用强制后的
+     * 分辨率估计，避免上一次会话遗留的旋转状态误导估计。null=尚未估计。
+     */
+    private var hostNativeIsLandscape: Boolean? = null
+
+    /** 本会话是否已把主机强制回原生朝向。确认前暂缓方向对齐，防止读到旋转中的旧分辨率。 */
+    private var nativeOrientationForced = false
+
+    /** 本会话最近一次收到的主机分辨率，用于原生朝向估计。 */
+    private var lastServerWidth = 0
+    private var lastServerHeight = 0
+
     /** 是否正在处理服务端主动推送的旋转（防止回环通知） */
     var isServerInitiatedRotation = false
         private set
@@ -98,32 +111,100 @@ class OrientationManager(
     }
 
     /**
+     * 流连接建立时调用。先把主机强制回原生朝向（angle=0 恒为原生），确认后再对齐到
+     * 客户端方向。这样无论上次会话把主机留在什么朝向，本次连接都能得到正确的原生朝向估计。
+     */
+    fun onConnectionEstablished() {
+        val conn = connection ?: return
+        conn.rotateDisplay(0, object : NvConnection.DisplayRotationCallback {
+            override fun onSuccess(angle: Int) {
+                nativeOrientationForced = true
+                alignToOrientation()
+            }
+
+            override fun onFailure(errorMessage: String) {
+                LimeLog.warning("OrientationManager: failed to force native orientation: $errorMessage")
+            }
+        })
+    }
+
+    /**
      * 首次收到服务端分辨率时调用。
      * - rotableScreen=true：检查客户端物理方向是否匹配服务端，不匹配则通知服务端
      * - rotableScreen=false：若服务端方向与用户配置不匹配，重置服务端旋转
      */
     fun syncOrientationOnFirstFrame(serverWidth: Int, serverHeight: Int) {
+        lastServerWidth = serverWidth
+        lastServerHeight = serverHeight
         if (lastRotation != -1 || !connected) return
-        val conn = connection ?: return
+        alignToOrientation()
+    }
+
+    /**
+     * 主机已强制回原生朝向后，把主机对齐到客户端当前方向。原生朝向用强制后的分辨率估计。
+     */
+    private fun alignToOrientation() {
+        if (!connected || lastRotation != -1) return
+        if (!nativeOrientationForced) return
+        if (lastServerWidth <= 0 || lastServerHeight <= 0) return
+
+        hostNativeIsLandscape = lastServerWidth > lastServerHeight
+        val serverIsLandscape = lastServerWidth > lastServerHeight
 
         if (rotableScreen) {
-            checkAndSyncOrientation(serverWidth, serverHeight)
+            val display = displayProvider() ?: return
+            val size = android.graphics.Point()
+            display.getRealSize(size)
+            val clientIsLandscape = size.x > size.y
+            lastRotation = if (clientIsLandscape) 1 else 0
+            if (clientIsLandscape != serverIsLandscape) {
+                // 初始对齐直接发送（不经防抖），避免紧随的 onServerResolutionChanged 取消待执行旋转。
+                sendOrientation(clientIsLandscape, debounce = false)
+            }
         } else {
             val configIsLandscape = originalWidth > originalHeight
-            val serverIsLandscape = serverWidth > serverHeight
             lastRotation = if (configIsLandscape) 1 else 0
             if (configIsLandscape != serverIsLandscape) {
-                val angle = if (configIsLandscape) 0 else 90
-                LimeLog.info("OrientationManager: server orientation mismatch, resetting to ${if (configIsLandscape) "landscape" else "portrait"}")
-                conn.rotateDisplay(angle, object : NvConnection.DisplayRotationCallback {
-                    override fun onSuccess(angle: Int) {
-                        LimeLog.info("Display rotation reset to $angle degrees")
-                    }
-                    override fun onFailure(errorMessage: String) {
-                        LimeLog.warning("Failed to reset display rotation: $errorMessage")
-                    }
-                })
+                sendOrientation(configIsLandscape, debounce = false)
             }
+        }
+    }
+
+    /**
+     * 客户端方向对应的旋转角。主机按“相对自身原生朝向”的绝对角应用，因此横屏原生主机
+     * 与竖屏原生主机（如 Legion Go）的映射相反。未估计时回退到旧映射（横屏→0）。
+     */
+    private fun angleForClientOrientation(clientIsLandscape: Boolean): Int {
+        val nativeIsLandscape = hostNativeIsLandscape ?: true
+        return if (clientIsLandscape == nativeIsLandscape) 0 else 90
+    }
+
+    /**
+     * 把目标朝向换算成旋转角并发送。debounce=true 走 3 秒防抖（物理旋转），
+     * false 直接发送（连接时的初始对齐）。
+     */
+    private fun sendOrientation(desiredIsLandscape: Boolean, debounce: Boolean) {
+        val conn = connection ?: return
+        val angle = angleForClientOrientation(desiredIsLandscape)
+        val send = Runnable {
+            LimeLog.info("OrientationManager: rotate to $angle degrees")
+            conn.rotateDisplay(angle, object : NvConnection.DisplayRotationCallback {
+                override fun onSuccess(angle: Int) {
+                    LimeLog.info("Display rotated to $angle degrees")
+                }
+
+                override fun onFailure(errorMessage: String) {
+                    LimeLog.warning("Failed to rotate display: $errorMessage")
+                }
+            })
+            if (debounce) pendingRotationRunnable = null
+        }
+        if (debounce) {
+            pendingRotationRunnable?.let { handler.removeCallbacks(it) }
+            pendingRotationRunnable = send
+            handler.postDelayed(send, ROTATION_DEBOUNCE_MS)
+        } else {
+            send.run()
         }
     }
 
@@ -154,6 +235,10 @@ class OrientationManager(
      */
     fun reset() {
         lastRotation = -1
+        hostNativeIsLandscape = null
+        nativeOrientationForced = false
+        lastServerWidth = 0
+        lastServerHeight = 0
         isServerInitiatedRotation = false
         pendingRotationRunnable?.let { handler.removeCallbacks(it) }
         pendingRotationRunnable = null
@@ -170,38 +255,6 @@ class OrientationManager(
     // ──────────────────────────────────────────────
     // 内部实现
     // ──────────────────────────────────────────────
-
-    /**
-     * 检查客户端物理方向与服务端方向是否一致，不一致时通知服务端。
-     */
-    private fun checkAndSyncOrientation(serverWidth: Int, serverHeight: Int) {
-        val display = displayProvider()
-        if (display == null) {
-            LimeLog.warning("checkAndSyncOrientation: display is null")
-            return
-        }
-
-        val size = android.graphics.Point()
-        display.getRealSize(size)
-
-        val clientIsLandscape = size.x > size.y
-        val serverIsLandscape = serverWidth > serverHeight
-
-        LimeLog.info("checkAndSyncOrientation: client=${size.x}x${size.y}" +
-                " (${if (clientIsLandscape) "landscape" else "portrait"})" +
-                ", server=${serverWidth}x${serverHeight}" +
-                " (${if (serverIsLandscape) "landscape" else "portrait"})")
-
-        if (clientIsLandscape != serverIsLandscape) {
-            LimeLog.info("checkAndSyncOrientation: mismatch detected, notifying server")
-            handleRotationChange()
-        } else {
-            LimeLog.info("checkAndSyncOrientation: orientation matches")
-            if (lastRotation == -1) {
-                lastRotation = if (clientIsLandscape) 1 else 0
-            }
-        }
-    }
 
     /**
      * 检测物理旋转变化，通知服务端同步分辨率。
@@ -229,22 +282,6 @@ class OrientationManager(
             else -> lastRotation = currentOrientation
         }
 
-        val angle = if (isLandscape) 0 else 90
-
-        pendingRotationRunnable?.let { handler.removeCallbacks(it) }
-        val runnable = Runnable {
-            LimeLog.info("handleRotationChange: notifying server, angle=$angle")
-            conn.rotateDisplay(angle, object : NvConnection.DisplayRotationCallback {
-                override fun onSuccess(angle: Int) {
-                    LimeLog.info("Display rotated to $angle degrees")
-                }
-                override fun onFailure(errorMessage: String) {
-                    LimeLog.warning("Failed to rotate display: $errorMessage")
-                }
-            })
-            pendingRotationRunnable = null
-        }
-        pendingRotationRunnable = runnable
-        handler.postDelayed(runnable, ROTATION_DEBOUNCE_MS)
+        sendOrientation(isLandscape, debounce = true)
     }
 }

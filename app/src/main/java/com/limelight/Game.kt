@@ -3114,6 +3114,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         conn?.let(::adoptResumedApp)
         refreshMetaKeyCaptureState()
         orientationManager.connected = true
+        orientationManager.onConnectionEstablished()
         updatePipAutoEnter()
         return true
     }
