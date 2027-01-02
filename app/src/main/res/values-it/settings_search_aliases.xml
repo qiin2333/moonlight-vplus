@@ -38,4 +38,16 @@
     <string-array name="settings_search_alias_speakers">
         <item>altoparlanti</item>
     </string-array>
+    <string-array name="settings_search_alias_frame_generation">
+        <item>interpolazione dei fotogrammi</item>
+        <item>frame gen</item>
+    </string-array>
+    <string-array name="settings_search_alias_multi_controller">
+        <item>multigiocatore locale</item>
+        <item>co-op</item>
+    </string-array>
+    <string-array name="settings_search_alias_performance_overlay">
+        <item>contatore FPS</item>
+        <item>HUD</item>
+    </string-array>
 </resources>

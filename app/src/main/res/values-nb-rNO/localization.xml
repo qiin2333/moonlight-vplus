@@ -39,9 +39,7 @@
     <string name="keyboard_tab_main">Hoved</string>
     <string name="keyboard_tab_nav">Nav.</string>
     <string name="keyboard_tab_num">Tall</string>
-    <string name="keyboard_tab_mini">Mini</string>
     <string name="keyboard_hide">Skjul</string>
-    <string name="keyboard_size">Størrelse</string>
     <string name="keyboard_opacity">Dekkevne</string>
     <string name="direction_up_label">↑ OPP</string>
     <string name="direction_left_label">← VENSTRE</string>
@@ -106,7 +104,6 @@
     <string name="address_manual">Manuell adresse</string>
     <string name="address_ipv6">IPv6-nettverk</string>
     <string name="crown_delete_prefix">"Slett: "</string>
-    <string name="keyboard_full">Full</string>
     <string name="easytier_nat_other">Annen type (%1$d)</string>
     <string name="hdr_diagnostic_hdr10_plus">HDR10+ (metadata oppdaget)</string>
     <string name="hdr_diagnostic_dolby">Dolby Vision (forhandlet)</string>

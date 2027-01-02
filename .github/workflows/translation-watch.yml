@@ -1,0 +1,90 @@
+name: Translation Watch
+
+on:
+  schedule:
+    - cron: '17 22 * * *' # 06:17 Asia/Shanghai
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: translation-watch-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    if: github.event_name == 'workflow_dispatch' || !github.event.repository.fork
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    env:
+      INPUTS: |
+        /app/src/main/res/values*/*.xml
+        /app/src/nonRoot/res/values*/*.xml
+        /app/src/root/res/values*/*.xml
+        /scripts/ci/*translation*.py
+        /.github/workflows/translation-watch.yml
+        /docs/localization-guidelines.md
+    steps:
+      - name: Find the last successful scheduled run
+        id: baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          previous="$(gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/translation-watch.yml/runs" \
+            -f branch="$DEFAULT_BRANCH" -f event=schedule -f status=success -F per_page=1 \
+            --jq '.workflow_runs[0] | if . then [.head_sha, .run_number] | @tsv else "" end')"
+          read -r sha number <<< "$previous"
+          if [[ "$GITHUB_EVENT_NAME" == schedule && ( "$sha" == "$GITHUB_SHA" || "${number:-0}" -gt "$GITHUB_RUN_NUMBER" ) ]]; then
+            echo "Default branch unchanged or run superseded. Skipped before checkout." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "check=true" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v5
+        if: steps.baseline.outputs.check == 'true'
+        with:
+          path: current
+          sparse-checkout: ${{ env.INPUTS }}
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - uses: actions/checkout@v5
+        if: steps.baseline.outputs.sha != ''
+        with:
+          path: previous
+          ref: ${{ steps.baseline.outputs.sha }}
+          sparse-checkout: ${{ env.INPUTS }}
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Test translation rules and issue lifecycle
+        if: steps.baseline.outputs.check == 'true'
+        run: python3 -B -m unittest discover -s current/scripts/ci -p 'test_translation*.py'
+
+      - name: Check translations and reconcile the tracking issue
+        if: steps.baseline.outputs.check == 'true'
+        env:
+          GH_TOKEN: ${{ github.event_name == 'schedule' && github.token || '' }}
+          PREVIOUS: ${{ steps.baseline.outputs.sha }}
+        run: |
+          set -euo pipefail
+          args=(--root current --report translation-report.json)
+          if [[ -n "$PREVIOUS" ]]; then args+=(--previous previous); fi
+          if [[ "$GITHUB_EVENT_NAME" == schedule ]]; then args+=(--publish); fi
+          python3 -B current/scripts/ci/translation_watch.py "${args[@]}"
+
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('translation-report.json') != ''
+        with:
+          name: translation-report
+          path: translation-report.json
+          retention-days: 30
+          overwrite: true

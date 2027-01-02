@@ -25,7 +25,6 @@
     <string name="mic_test_rms">RMS 电平</string>
     <string name="mic_test_peak">峰值电平</string>
     <string name="mic_test_record">录音</string>
-    <string name="mic_test_recording">录音 %1$d/15 秒</string>
     <string name="mic_test_stop_recording">结束录音</string>
     <string name="mic_test_play">播放</string>
     <string name="mic_test_playing">播放中</string>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="stream_network_unstable">Нестабильное соединение</string>
+    <string name="app_last_settings_row_video">Видео</string>
+    <string name="app_last_settings_row_audio">Звук</string>
+    <string name="app_last_settings_hdr_on">HDR вкл.</string>
+    <string name="app_last_settings_hdr_off">HDR выкл.</string>
+    <string name="app_last_settings_mic_on">Микрофон вкл., %1$d кбит/с</string>
+    <string name="app_last_settings_mic_off">Микрофон выкл.</string>
+    <string name="app_last_settings_card_bitrate">Битрейт</string>
+    <string name="app_last_settings_card_display">Экран</string>
+    <string name="app_last_settings_card_audio_haptics">Вибрация по звуку</string>
+    <string name="pacing_label_precise_sync">Точная синхронизация</string>
+    <string name="pacing_label_low_latency">Низкая задержка</string>
+    <string name="pacing_label_balanced">Баланс</string>
+    <string name="pacing_label_smooth">Плавность</string>
+    <string name="mic_status_debug">Разрешение: %1$b, трансляция существует: %2$b, доступно: %3$b, активно: %4$b</string>
+</resources>

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_invite_paste">הזנת קישור להזמנה לגישה מרחוק</string>
+    <string name="remote_invite_link">קישור להזמנה</string>
+    <string name="remote_invite_empty">אין טקסט של הזמנה בלוח.</string>
+    <string name="remote_invite_invalid">ההזמנה לא תקינה. יש להעתיק את הקישור המלא מתוך Sunshine.</string>
+    <string name="remote_invite_expired">תוקף ההזמנה פג. יש לבדוק את השעה בשני המכשירים ולבקש הזמנה חדשה.</string>
+    <string name="remote_invite_registering">הגישה מרחוק מוגדרת כעת…</string>
+    <string name="remote_invite_clock">יש לבדוק את התאריך והשעה בשני המכשירים ולסרוק שוב.</string>
+    <string name="remote_invite_identity_changed">זהות המחשב המארח השתנתה. תחילה יש לאמת את השינוי מול בעלי המחשב. רק לאחר שווידאתם שהחיבור בטוח, הסירו את המחשב השמור ובצעו צימוד מחדש.</string>
+    <string name="remote_invite_opening">הגישה מרחוק מוכנה. רשימת היישומים נפתחת…</string>
+    <string name="remote_invite_saved_retry">הגדרות הגישה מרחוק נשמרו. יש לבדוק את חיבור הרשת בשני המכשירים ולנסות שוב. אין צורך לסרוק שוב.</string>
+    <string name="remote_invite_retry">הצימוד נשמר. לנסות שוב להגדיר גישה מרחוק באמצעות ההזמנה הזו?</string>
+    <string name="remote_invite_source">יש להשתמש במחשב מארח מהימן</string>
+    <string name="remote_invite_select">חיבור למחשב מרוחק</string>
+    <string name="remote_invite_pair_host">לבצע צימוד עם „%1$s” ולהגדיר גישה מרחוק?</string>
+    <string name="remote_invite_connect_host">להתחבר למחשב „%1$s” שכבר בוצע איתו צימוד?</string>
+    <string name="remote_invite_pin">יש להזין את קוד ה־PIN הבא בלוח הבקרה של Sunshine במחשב ולאשר את הצימוד.\n\n%1$s</string>
+    <string name="remote_invite_approve">יש לוודא שהקוד בלוח הבקרה של Sunshine במחשב המארח תואם לקוד %1$s ואז לאשר את המכשיר הזה.</string>
+    <string name="remote_invite_unsupported">הגרסה או המכשיר אינם תומכים בהזמנות לגישה מרחוק.</string>
+    <string name="remote_invite_failed">הצימוד מרחוק נכשל. יש לבדוק את החיבור ולבקש הזמנה חדשה.</string>
+    <string name="remote_invite_enrollment_failed">הצימוד הצליח, אך הגישה מרחוק לא הופעלה. יש לבקש הזמנה חדשה כדי לנסות שוב.</string>
+    <string name="lan_direct_connect_title">מתבצע חיבור</string>
+    <string name="lan_direct_connect_message">נוצר חיבור מרחוק…</string>
+    <string name="lan_direct_connect_failed">כרגע אי אפשר להתחבר למחשב המארח הזה</string>
+    <string name="lan_direct_busy">חיבור מרחוק כבר נמצא בשימוש. יש לסגור את השידור הנוכחי או את רשימת היישומים ולנסות שוב.</string>
+    <string name="lan_direct_retry_probe">בדיקה חוזרת של החיבור מרחוק</string>
+    <string name="lan_direct_forget">הסרת החיבור מרחוק</string>
+    <string name="lan_direct_forget_message">להסיר מהמכשיר הזה את פרטי ההזדהות לחיבור מרחוק אל „%1$s”? הצימוד ברשת המקומית והרשאת הגישה במחשב המארח יישמרו. כדי להתחבר שוב מרחוק תידרש הזמנה חדשה.</string>
+    <string name="lan_direct_forgotten">החיבור מרחוק הוסר. הצימוד ברשת המקומית נשמר.</string>
+    <string name="lan_direct_forget_failed">הסרת החיבור מרחוק נכשלה. יש לנסות שוב.</string>
+    <string name="lan_direct_retry_permission">יש לוודא שהמחשב המארח אינו במצב שינה וששני המכשירים מחוברים לאינטרנט. יש לבדוק שהמחשב המארח עדיין מאפשר למכשיר הזה להתחבר מרחוק.</string>
+    <string name="lan_direct_retry_action">ניסיון חוזר</string>
+    <string name="lan_direct_retry_open_list">ניסיון נוסף לפתוח את רשימת היישומים</string>
+    <string name="lan_direct_retry_message">יש לוודא ששני המכשירים מחוברים לרשת ושהמחשב המארח אינו במצב שינה. אפשר גם לנסות רשת אחרת.</string>
+    <string name="lan_direct_probe_running">החיבור מרחוק נבדק…</string>
+    <string name="lan_direct_probe_ready">החיבור מרחוק מוכן</string>
+    <string name="lan_direct_active_route">חיבור מרחוק</string>
+    <string name="lan_direct_status_ready">הגישה מרחוק מופעלת</string>
+    <string name="easytier_remote_streaming_tip">יש לסרוק את ההזמנה לגישה מרחוק של Sunshine או להדביק את הקישור שלה. לאחר האישור, יש להקיש על המחשב המארח כדי להתחבר מרחוק.</string>
+    <string name="lan_enrollment_approval_title">לאפשר למכשיר הזה להתחבר מרחוק</string>
+    <string name="invite_page_subtitle">יש להדביק את קישור ההזמנה ששיתפו בעלי המחשב המארח.</string>
+</resources>

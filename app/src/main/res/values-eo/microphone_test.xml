@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title_mic_test">Testi mikrofonon</string>
+    <string name="summary_mic_test">Kapti sonon de la loka mikrofono kaj vidi ĝian ondformon sen komenci elsendon.</string>
+</resources>

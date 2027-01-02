@@ -28,6 +28,22 @@ import java.net.SocketTimeoutException
 import javax.net.ssl.SSLHandshakeException
 
 class HostRouteProbeTest {
+    @Test fun directSelectionInvalidatesOldPollAndOnlyOwnsItsAppListEndpoint() {
+        val live = hostAt(primary, 4810)
+        val tuple = PollingTuple(live, null)
+        val old = RouteInspection(tuple, ComputerDetails(live), 1, tuple.pairStateEpoch)
+        val oldKey = pollKeyFor(live, tuple, 1)
+        val endpoint = RouteEndpoint(LanDirectConfig.LOOPBACK, 47989)
+        val selection = DirectSelection("warm", endpoint.asTuple())
+        tuple.publishVerifiedDirect(selection, 100L)
+        assertFalse(old.isCurrentIn(listOf(tuple), 1))
+        assertNotEquals(oldKey.pairEpoch, tuple.pairStateEpoch)
+        assertTrue(tuple.selectionForAppList(endpoint) === selection)
+        assertNull(tuple.selectionForAppList(primary))
+        assertEquals(47984, live.httpsPort)
+        assertEquals(100L, tuple.lastSuccessfulPollMs)
+    }
+
     @Test fun onlyTransportErrorsQualifyForAppListRecovery() {
         assertTrue(ConnectException().isAppListTransportFailure())
         assertTrue(IOException(SocketTimeoutException()).isAppListTransportFailure())
@@ -88,6 +104,42 @@ class HostRouteProbeTest {
         assertEquals(listOf(primary.asTuple()), live.availableAddresses)
         assertEquals(ComputerDetails.State.UNKNOWN, live.state)
         assertFalse(live.pairStateTrusted)
+    }
+
+    @Test fun delayedPollCannotUndoRediscoveryOrRestoreObsoleteProbeCandidates() {
+        val live = hostAt(primary, 4810).apply {
+            localAddress = activeAddress
+            remoteAddress = RouteEndpoint("old.example", 4800).asTuple()
+            ipv6Address = RouteEndpoint("2001:db8::1", 4800).asTuple()
+            addAvailableAddress(activeAddress)
+        }
+        val tuple = PollingTuple(live, null)
+        val pending = pollKeyFor(live, tuple, 1)
+        val delayed = ComputerDetails(live).apply {
+            runningGameId = 7
+            pairState = PairState.PAIRED
+            recordRoute(HostRoute(primary, sources = setOf(RouteSource.LOCAL)))
+        }
+        val newer = hostAt(secondary, 4910).apply {
+            localAddress = activeAddress
+            remoteAddress = RouteEndpoint("new.example", 4900).asTuple()
+            ipv6Address = RouteEndpoint("2001:db8::2", 4900).asTuple()
+            addAvailableAddress(activeAddress)
+        }
+        tuple.publishRediscovery(newer)
+        assertTrue(pending.supersededByDiscovery)
+        live.update(pending.reconcileReply(delayed, live))
+        tuple.refreshRoutePortVersions()
+        assertEquals(newer.localAddress, live.localAddress)
+        assertEquals(newer.remoteAddress, live.remoteAddress)
+        assertEquals(newer.ipv6Address, live.ipv6Address)
+        assertEquals(newer.activeAddress, live.activeAddress)
+        assertEquals(newer.httpsPort, live.httpsPort)
+        assertEquals(newer.availableAddresses, live.availableAddresses)
+        assertEquals(newer.knownRoutes(), live.knownRoutes())
+        assertEquals(PairState.PAIRED, live.pairState)
+        assertEquals(7, live.runningGameId)
+        assertEquals(primary.asTuple(), delayed.activeAddress)
     }
 
     @Test fun delayedPollAndReplayPreserveTheLatestPortForEachEndpoint() {

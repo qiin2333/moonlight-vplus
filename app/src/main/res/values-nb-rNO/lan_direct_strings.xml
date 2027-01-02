@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_invite_paste">Lim inn invitasjonslenke for fjerntilgang</string>
+    <string name="remote_invite_link">Invitasjonslenke</string>
+    <string name="remote_invite_empty">Utklippstavlen inneholder ingen invitasjon.</string>
+    <string name="remote_invite_invalid">Ugyldig invitasjon. Kopier hele lenken fra Sunshine.</string>
+    <string name="remote_invite_expired">Invitasjonen er utløpt. Sjekk klokken på begge enhetene og be om en ny invitasjon.</string>
+    <string name="remote_invite_registering">Konfigurerer fjerntilgang…</string>
+    <string name="remote_invite_clock">Sjekk dato og klokkeslett på begge enhetene og skann på nytt.</string>
+    <string name="remote_invite_identity_changed">Vertens identitet er endret. Få først bekreftet endringen av eieren. Når du vet at det er trygt, kan du fjerne den lagrede verten og pare på nytt.</string>
+    <string name="remote_invite_opening">Fjerntilgang er klar. Åpner applisten…</string>
+    <string name="remote_invite_saved_retry">Fjerntilgang er aktivert. Sjekk nettverket på begge enhetene og prøv igjen uten å skanne på nytt.</string>
+    <string name="remote_invite_retry">Paringen er lagret. Vil du prøve å aktivere fjerntilgang igjen med denne invitasjonen?</string>
+    <string name="remote_invite_source">Bruk en vert du stoler på</string>
+    <string name="remote_invite_select">Koble til en ekstern PC</string>
+    <string name="remote_invite_pair_host">Vil du pare med «%1$s» og aktivere fjerntilgang?</string>
+    <string name="remote_invite_connect_host">Vil du koble til den parede PC-en «%1$s»?</string>
+    <string name="remote_invite_pin">Skriv inn denne PIN-koden i Sunshine-kontrollpanelet på PC-en og bekreft paringen.\n\n%1$s</string>
+    <string name="remote_invite_approve">Sjekk at koden %1$s stemmer i Sunshine-kontrollpanelet på verten, og godkjenn denne enheten.</string>
+    <string name="remote_invite_unsupported">Denne versjonen eller enheten støtter ikke invitasjoner til fjerntilgang.</string>
+    <string name="remote_invite_failed">Fjernparing mislyktes. Sjekk tilkoblingen og be om en ny invitasjon.</string>
+    <string name="remote_invite_enrollment_failed">Paringen lyktes, men fjerntilgang ble ikke aktivert. Be om en ny invitasjon og prøv igjen.</string>
+    <string name="lan_direct_connect_title">Kobler til</string>
+    <string name="lan_direct_connect_message">Oppretter fjerntilkobling…</string>
+    <string name="lan_direct_connect_failed">Får ikke kontakt med verten nå</string>
+    <string name="lan_direct_busy">En fjerntilkobling er allerede i bruk. Avslutt strømmingen eller lukk applisten og prøv igjen.</string>
+    <string name="lan_direct_retry_probe">Sjekk fjerntilkoblingen på nytt</string>
+    <string name="lan_direct_forget">Fjern fjerntilkobling</string>
+    <string name="lan_direct_forget_message">Vil du fjerne påloggingsinformasjonen for fjerntilgang til «%1$s» fra denne enheten? Paringen på lokalnettet og tillatelsen på verten beholdes. Du trenger en ny invitasjon for å koble til eksternt igjen.</string>
+    <string name="lan_direct_forgotten">Fjerntilkoblingen er fjernet. Paringen på lokalnettet er beholdt.</string>
+    <string name="lan_direct_forget_failed">Kunne ikke fjerne fjerntilkoblingen. Prøv igjen.</string>
+    <string name="lan_direct_retry_permission">Sjekk at verten er våken og begge enhetene er på nett. Sjekk også at verten fortsatt tillater fjerntilkoblinger fra denne enheten.</string>
+    <string name="lan_direct_retry_action">Prøv igjen</string>
+    <string name="lan_direct_retry_open_list">Prøv å åpne applisten igjen</string>
+    <string name="lan_direct_retry_message">Sjekk at begge enhetene er på nett og verten er våken. Du kan også prøve et annet nettverk.</string>
+    <string name="lan_direct_probe_running">Sjekker fjerntilkoblingen…</string>
+    <string name="lan_direct_probe_ready">Fjerntilkoblingen er klar</string>
+    <string name="lan_direct_active_route">Fjerntilkobling</string>
+    <string name="lan_direct_status_ready">Fjerntilgang er aktivert</string>
+    <string name="easytier_remote_streaming_tip">Skann invitasjonen til fjerntilgang fra Sunshine eller lim inn lenken. Når tilgangen er godkjent, trykker du på verten for å koble til eksternt.</string>
+    <string name="lan_enrollment_approval_title">Tillat fjerntilgang for denne enheten</string>
+    <string name="invite_page_subtitle">Lim inn lenken som eieren av verten delte.</string>
+</resources>

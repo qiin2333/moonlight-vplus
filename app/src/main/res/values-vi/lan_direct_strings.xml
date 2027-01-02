@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_invite_paste">Nhập liên kết mời truy cập từ xa</string>
+    <string name="remote_invite_link">Liên kết mời</string>
+    <string name="remote_invite_empty">Bộ nhớ tạm không có nội dung lời mời.</string>
+    <string name="remote_invite_invalid">Lời mời không hợp lệ. Hãy sao chép toàn bộ liên kết từ Sunshine.</string>
+    <string name="remote_invite_expired">Lời mời đã hết hạn. Hãy kiểm tra giờ trên cả hai thiết bị rồi yêu cầu lời mời mới.</string>
+    <string name="remote_invite_registering">Đang thiết lập truy cập từ xa…</string>
+    <string name="remote_invite_clock">Kiểm tra ngày giờ trên cả hai thiết bị rồi quét lại.</string>
+    <string name="remote_invite_identity_changed">Danh tính máy chủ đã thay đổi. Hãy xác minh với chủ máy trước. Chỉ xóa máy chủ đã lưu và ghép đôi lại sau khi xác nhận an toàn.</string>
+    <string name="remote_invite_opening">Đã bật truy cập từ xa. Đang mở danh sách ứng dụng…</string>
+    <string name="remote_invite_saved_retry">Đã lưu cài đặt truy cập từ xa. Hãy kiểm tra mạng trên cả hai thiết bị rồi thử lại mà không cần quét lại.</string>
+    <string name="remote_invite_retry">Vẫn giữ ghép đôi. Bạn có muốn thử thiết lập lại quyền truy cập từ xa bằng lời mời này không?</string>
+    <string name="remote_invite_source">Dùng máy chủ đáng tin cậy</string>
+    <string name="remote_invite_select">Kết nối với PC từ xa</string>
+    <string name="remote_invite_pair_host">Ghép đôi với “%1$s” và thiết lập truy cập từ xa?</string>
+    <string name="remote_invite_connect_host">Kết nối với PC “%1$s” đã ghép đôi?</string>
+    <string name="remote_invite_pin">Nhập mã PIN sau vào bảng điều khiển Sunshine trên PC rồi xác nhận ghép đôi.\n\n%1$s</string>
+    <string name="remote_invite_approve">Kiểm tra xem mã cấp quyền trên bảng điều khiển Sunshine của máy chủ có khớp với %1$s không, rồi phê duyệt thiết bị này.</string>
+    <string name="remote_invite_unsupported">Phiên bản hoặc thiết bị này không hỗ trợ lời mời truy cập từ xa.</string>
+    <string name="remote_invite_failed">Ghép đôi từ xa thất bại. Hãy kiểm tra kết nối và yêu cầu lời mời mới.</string>
+    <string name="remote_invite_enrollment_failed">Đã ghép đôi nhưng chưa bật được truy cập từ xa. Hãy yêu cầu lời mời mới để thử lại.</string>
+    <string name="lan_direct_connect_title">Đang kết nối</string>
+    <string name="lan_direct_connect_message">Đang thiết lập kết nối từ xa…</string>
+    <string name="lan_direct_connect_failed">Hiện không thể kết nối với máy chủ này</string>
+    <string name="lan_direct_busy">Kết nối từ xa đang được sử dụng. Hãy dừng phiên phát trực tuyến hoặc đóng danh sách ứng dụng rồi thử lại.</string>
+    <string name="lan_direct_retry_probe">Kiểm tra lại kết nối từ xa</string>
+    <string name="lan_direct_forget">Xóa kết nối từ xa</string>
+    <string name="lan_direct_forget_message">Xóa thông tin xác thực truy cập từ xa của “%1$s” khỏi thiết bị này? Ghép đôi qua LAN và quyền do máy chủ cấp vẫn được giữ nguyên. Bạn cần lời mời mới để kết nối từ xa trở lại.</string>
+    <string name="lan_direct_forgotten">Đã xóa kết nối từ xa. Vẫn giữ ghép đôi qua LAN.</string>
+    <string name="lan_direct_forget_failed">Không thể xóa kết nối từ xa. Hãy thử lại.</string>
+    <string name="lan_direct_retry_permission">Đảm bảo máy chủ không ở chế độ ngủ và cả hai thiết bị đều trực tuyến. Kiểm tra xem máy chủ có còn cho phép thiết bị này kết nối từ xa không.</string>
+    <string name="lan_direct_retry_action">Thử lại</string>
+    <string name="lan_direct_retry_open_list">Thử mở lại danh sách ứng dụng</string>
+    <string name="lan_direct_retry_message">Kiểm tra kết nối mạng của cả hai thiết bị và đảm bảo máy chủ đang hoạt động. Bạn cũng có thể thử mạng khác.</string>
+    <string name="lan_direct_probe_running">Đang kiểm tra kết nối từ xa…</string>
+    <string name="lan_direct_probe_ready">Kết nối từ xa đã sẵn sàng</string>
+    <string name="lan_direct_active_route">Kết nối từ xa</string>
+    <string name="lan_direct_status_ready">Đã bật truy cập từ xa</string>
+    <string name="easytier_remote_streaming_tip">Quét lời mời truy cập từ xa của Sunshine hoặc dán liên kết mời. Sau khi được phê duyệt, hãy chạm vào máy chủ để kết nối từ xa.</string>
+    <string name="lan_enrollment_approval_title">Cho phép thiết bị này truy cập từ xa</string>
+    <string name="invite_page_subtitle">Dán liên kết mời do chủ máy chia sẻ.</string>
+</resources>

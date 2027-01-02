@@ -38,4 +38,16 @@
     <string-array name="settings_search_alias_speakers">
         <item>بڵندگۆکان</item>
     </string-array>
+    <string-array name="settings_search_alias_frame_generation">
+        <item>زیادکردنی فرەیم</item>
+        <item>frame gen</item>
+    </string-array>
+    <string-array name="settings_search_alias_multi_controller">
+        <item>یاریی چەندکەسی ناوخۆیی</item>
+        <item>co-op</item>
+    </string-array>
+    <string-array name="settings_search_alias_performance_overlay">
+        <item>ژمێرەری FPS</item>
+        <item>HUD</item>
+    </string-array>
 </resources>

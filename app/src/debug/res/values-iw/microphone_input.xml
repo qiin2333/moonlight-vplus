@@ -25,7 +25,6 @@
     <string name="mic_test_rms">רמת RMS</string>
     <string name="mic_test_peak">רמת שיא</string>
     <string name="mic_test_record">הקלטה</string>
-    <string name="mic_test_recording">הקלטה %1$d/15 שנ׳</string>
     <string name="mic_test_stop_recording">עצירת הקלטה</string>
     <string name="mic_test_play">השמעה</string>
     <string name="mic_test_playing">מתנגן</string>

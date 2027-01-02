@@ -134,7 +134,14 @@ class NvHTTP(
         val endpoint: String,
         val minBytes: Long,
         val maxBytes: Long
-    )
+    ) {
+        internal fun followUpBytes(initial: Long, elapsedNanos: Long): Long {
+            if (elapsedNanos <= 0 || elapsedNanos >= 1_000_000_000L) return 0
+            val remaining = minOf(maxBytes, MAX_NETWORK_PROBE_BYTES) - initial
+            val target = initial * 1_000_000_000L / elapsedNanos
+            return minOf(target, remaining).takeIf { it >= minBytes } ?: 0
+        }
+    }
 
     data class NetworkProbeMeasurement(
         val bandwidthMbps: Double,
@@ -1154,6 +1161,7 @@ class NvHTTP(
             val call = probeClient.newCall(Request.Builder().url(capabilityUrl).get().build())
             activeNetworkProbeCall.set(call)
             try {
+                if (Thread.currentThread().isInterrupted) throw InterruptedException()
                 call.execute().use {
                     val body = it.body.string()
                     if (!it.isSuccessful) {
@@ -1173,52 +1181,67 @@ class NvHTTP(
         if (caps.minBytes > MAX_NETWORK_PROBE_BYTES) {
             throw NetworkProbeException("invalid_capabilities")
         }
-        val sampleBytes = caps.maxBytes.coerceAtMost(MAX_NETWORK_PROBE_BYTES)
+        val limit = minOf(caps.maxBytes, MAX_NETWORK_PROBE_BYTES)
         val nonce = UUID.randomUUID().toString()
         val endpoint = caps.endpoint.trimStart('/')
-        val probeUrl = getHttpsUrl(true).newBuilder()
-            .addPathSegments(endpoint)
-            .addQueryParameter("bytes", sampleBytes.toString())
-            .addQueryParameter("nonce", nonce)
-            .build()
+        fun sample(sampleBytes: Long, offset: Long, total: Long): Double {
+            val probeUrl = getHttpsUrl(true).newBuilder()
+                .addPathSegments(endpoint)
+                .addQueryParameter("bytes", sampleBytes.toString())
+                .addQueryParameter("nonce", nonce)
+                .build()
 
-        val call = probeClient.newCall(Request.Builder().url(probeUrl).get().build())
-        var receivedBytes = 0L
-        var bodyDurationSeconds = 0.0
-        activeNetworkProbeCall.set(call)
-        try {
-            call.execute().use {
-                if (!it.isSuccessful) {
-                    throw parseNetworkProbeError(it.code, it.body.string())
-                }
-                if (it.header("X-Bandwidth-Probe-Version") != "1" ||
-                    it.header("X-Bandwidth-Probe-Nonce") != nonce
-                ) {
-                    throw NetworkProbeException("invalid_response")
-                }
+            val call = probeClient.newCall(Request.Builder().url(probeUrl).get().build())
+            var receivedBytes = 0L
+            val bodyDurationSeconds: Double
+            activeNetworkProbeCall.set(call)
+            try {
+                if (Thread.currentThread().isInterrupted) throw InterruptedException()
+                call.execute().use {
+                    if (!it.isSuccessful) {
+                        throw parseNetworkProbeError(it.code, it.body.string())
+                    }
+                    if (it.header("X-Bandwidth-Probe-Version") != "1" ||
+                        it.header("X-Bandwidth-Probe-Nonce") != nonce
+                    ) {
+                        throw NetworkProbeException("invalid_response")
+                    }
 
-                val probeStartedAt = System.nanoTime()
-                val buffer = ByteArray(DEFAULT_NETWORK_PROBE_BUFFER_BYTES)
-                val stream = it.body.byteStream()
-                while (true) {
-                    if (Thread.currentThread().isInterrupted) throw InterruptedException()
-                    val count = stream.read(buffer)
-                    if (count < 0) break
-                    receivedBytes += count
-                    progress?.invoke(receivedBytes, sampleBytes)
+                    val probeStartedAt = System.nanoTime()
+                    val buffer = ByteArray(DEFAULT_NETWORK_PROBE_BUFFER_BYTES)
+                    val stream = it.body.byteStream()
+                    while (true) {
+                        if (Thread.currentThread().isInterrupted) throw InterruptedException()
+                        val count = stream.read(buffer)
+                        if (count < 0) break
+                        receivedBytes += count
+                        progress?.invoke(offset + receivedBytes, total)
+                    }
+                    bodyDurationSeconds = (System.nanoTime() - probeStartedAt) / 1_000_000_000.0
                 }
-                bodyDurationSeconds = (System.nanoTime() - probeStartedAt) / 1_000_000_000.0
+            } finally {
+                activeNetworkProbeCall.compareAndSet(call, null)
             }
-        } finally {
-            activeNetworkProbeCall.compareAndSet(call, null)
+
+            if (receivedBytes != sampleBytes) {
+                throw NetworkProbeException("incomplete_response")
+            }
+            if (bodyDurationSeconds <= 0.0) {
+                throw NetworkProbeException("invalid_duration")
+            }
+            return bodyDurationSeconds
         }
 
-        if (receivedBytes != sampleBytes) {
-            throw NetworkProbeException("incomplete_response")
-        }
-        if (bodyDurationSeconds <= 0.0) {
-            throw NetworkProbeException("invalid_duration")
-        }
+        // Both requests share one Sunshine session. Include round-trip time when sizing the second.
+        val initial = (128L * 1024).coerceIn(caps.minBytes, limit)
+        val started = System.nanoTime()
+        val firstDuration = sample(initial, 0, limit)
+        val elapsed = System.nanoTime() - started
+        val followUp = caps.followUpBytes(initial, elapsed)
+        val receivedBytes = initial + followUp
+        val bodyDurationSeconds = firstDuration +
+            if (followUp > 0) sample(followUp, initial, receivedBytes) else 0.0
+        progress?.invoke(receivedBytes, receivedBytes)
 
         // Drop the first request because it includes connection establishment and TLS setup.
         val steadySamples = latencySamples.drop(1).ifEmpty { latencySamples }

@@ -3,7 +3,6 @@
     <!-- PC view menu entries -->
     <string name="pcview_menu_app_list">Ver lista de juegos</string>
     <string name="pcview_menu_pair_pc">Emparejar con PC</string>
-    <string name="pcview_menu_unpair_pc">Desemparejar</string>
     <string name="pcview_menu_send_wol">Enviar petición Wake-On-LAN</string>
     <string name="pcview_menu_delete_pc">Eliminar PC</string>
     <!-- Pair messages -->
@@ -17,7 +16,6 @@
     <!-- WOL messages -->
     <string name="wol_pc_online">Ordenador encendido</string>
     <string name="wol_no_mac">No se puede activar el PC porque no hay ninguna dirección MAC almacenada</string>
-    <string name="wol_waking_pc">Iniciando PC…</string>
     <string name="wol_waking_msg">Puede tomar algunos segundos iniciar tu PC.
 	    Si no se inicia asegúrate que está configurado correctamente para Wake-On-LAN.
     </string>
@@ -47,7 +45,6 @@
     <string name="conn_terminated_title">Conexión finalizada</string>
     <string name="conn_terminated_msg">La conexión ha finalizado.</string>
     <!-- General strings -->
-    <string name="ip_hint">Dirección IP del host del ordenador</string>
     <string name="yes">Si</string>
     <string name="no">No</string>
     <string name="lost_connection">Conexión perdida</string>
@@ -58,13 +55,21 @@
     <string name="applist_menu_cancel">Cancelar</string>
     <string name="applist_refresh_title">Lista de aplicaciones</string>
     <string name="applist_refresh_msg">Actualizando lista de aplicaciones…</string>
-    <string name="applist_refresh_error_title">Error</string>
-    <string name="applist_refresh_error_msg">Error al cargar lista de aplicaciones</string>
     <string name="applist_quit_app">Cerrando</string>
     <string name="applist_quit_success">Cerrado satisfactoriamente</string>
     <string name="applist_quit_fail">Error al cerrar</string>
     <string name="applist_quit_confirmation">¿Estás seguro que deseas quitar la aplicación en ejecución? Todo dato sin salvar se perderá.</string>
     <!-- Add computer manually activity -->
+    <string name="title_add_pc_choose">Añadir equipo</string>
+    <string name="addpc_manual">Introducir dirección IP</string>
+    <string name="addpc_manual_description">Usa la dirección IP del equipo anfitrión</string>
+    <string name="addpc_qr_scan">Escanear código QR</string>
+    <string name="qr_scan_prompt">Escanea el código QR de la interfaz web de Foundation Sunshine</string>
+    <string name="qr_invalid_code">Código QR no reconocido</string>
+    <string name="qr_pairing">Emparejando mediante QR…</string>
+    <string name="qr_pair_success">¡Emparejamiento completado!</string>
+    <string name="addpc_back">Atrás</string>
+    <string name="addpc_action_connect">Conectar</string>
     <string name="title_add_pc">Añadir PC manualmente</string>
     <string name="msg_add_pc">Conectando al PC…</string>
     <string name="addpc_fail">Imposible conectar al ordenador indicado. Asegurate que los puertos necesarios están permitidos a través del firewall.</string>
@@ -81,8 +86,8 @@
     <string name="title_checkbox_disable_warnings">Desactivar mensajes de advertencia</string>
     <string name="summary_checkbox_disable_warnings">Desactivar mensajes de advertencia en pantalla durante la transmisión</string>
     <string name="category_audio_settings">Ajustes del audio</string>
-    <string name="title_checkbox_multi_controller">Soporte para múltiples mandos</string>
-    <string name="summary_checkbox_multi_controller">Si no está marcado, todos los mandos aparecen como uno solo</string>
+    <string name="title_checkbox_multi_controller">Asignar cada mando a un jugador distinto</string>
+    <string name="summary_checkbox_multi_controller">El equipo anfitrión reconoce cada mando conectado por separado. Si desactivas esta opción, los reconoce todos como uno solo.</string>
     <string name="title_seekbar_deadzone">Ajustar zona muerta del stick analógico</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">Driver para mando Xbox 360/One</string>
@@ -98,11 +103,10 @@
     <string name="title_checkbox_small_icon_mode">Usar iconos pequeños</string>
     <string name="summary_checkbox_small_icon_mode">Usar iconos pequeños en las entradas de cuadrículas para permitir más entradas en la pantalla</string>
     <string name="category_host_settings">Configuración de servidor</string>
-    <string name="title_checkbox_enable_sops">Optimizar configuración del juego</string>
-    <string name="summary_checkbox_enable_sops">Permitir que GFE modifique la configuración del juego para una transmisión óptima</string>
+    <string name="title_checkbox_enable_sops">Optimizar automáticamente la configuración del juego</string>
+    <string name="summary_checkbox_enable_sops">Permite que Foundation Sunshine ajuste los juegos compatibles del equipo anfitrión a la resolución y la calidad de transmisión solicitadas. También puede mejorar la captura de imagen con DLSS Frame Generation activado.</string>
     <string name="title_checkbox_host_audio">Reproducir audio en PC</string>
     <string name="summary_checkbox_host_audio">Reproducir audio en el ordenador y en este dispositivo</string>
-    <string name="category_advanced_settings">Configuración avanzada</string>
     <string name="title_video_format">Cambiar la configuración del códec</string>
     <string name="summary_video_format">¿No sabes cuál elegir? Usa Automático. HEVC se recomienda para la mayoría de dispositivos modernos y suele equilibrar calidad de imagen, ancho de banda y HDR; AV1 puede ahorrar ancho de banda si ambos extremos lo admiten, pero en algunos dispositivos puede tener mayor latencia de decodificación; H.264 ofrece la mejor compatibilidad, pero necesita más ancho de banda y no admite HDR.</string>
     <!-- Array strings -->
@@ -136,21 +140,13 @@
 \nSi estas intentado transmitir mediante Internet, instala en tu pc la Moonlight Internet Hosting Tool y ejecuta el Internet Streaming Tester incluido para comprobar la conexión de tu PC a internet.</string>
     <string name="nettest_text_blocked">La conexión de red actual de tu dispositivo esta bloqueando Moonlight. La Transmisión mediante Internet puede no funcionar mientras estés conectado a esta red.</string>
     <string name="pair_already_in_progress">Emparejamiento ya en progreso</string>
-    <string name="title_audio_config_list">Configuración de Sonido Envolvente</string>
+    <string name="title_audio_config_list">Distribución de los altavoces</string>
     <string name="title_decoding_reset">Reiniciar Opciones de Video</string>
     <string name="no_video_received_error">No se recibe video desde el equipo anfitrión.</string>
-    <string name="applist_details_id">ID de Aplicación:</string>
     <string name="pacing_latency">Baja latencia (respuesta más rápida)</string>
     <string name="pacing_precise_sync">Ritmo de fotogramas preciso (recomendado)</string>
     <string name="pacing_balanced">Equilibrado (latencia y fluidez)</string>
     <string name="pacing_smoothness">Fluidez primero (mayor latencia)</string>
-    <string name="perf_overlay_decoder">Decodificador: %1$s</string>
-    <string name="perf_overlay_incomingfps">Tasa de cuadros obtenida de la red: %1$.2f FPS</string>
-    <string name="perf_overlay_renderingfps">Tasa de Cuadros Renderizada: %1$.2f FPS</string>
-    <string name="perf_overlay_netdrops">Cuadros perdidos por tu conexión de internet: %1$.2f%%</string>
-    <string name="perf_overlay_netlatency">Latencia promedio de red:%1$d ms (variación: %2$d ms)</string>
-    <string name="perf_overlay_dectime">Tiempo promedio de descodificado: %1$.2f ms</string>
-    <string name="perf_overlay_streamdetails">Transmisión video: %1$s %2$.2f FPS</string>
     <string name="title_fps_list">Tasa de cuadros en el video</string>
     <string name="summary_fps_list">Incrementar para una experiencia mas fluida en la transmisión. Disminuir para una mejoría en el rendimiento en dispositivos de gama de entrada.</string>
     <string name="summary_reset_osc">Reiniciar toda la configuración a las predeterminadas de tamaño y posición para los controles en pantalla</string>
@@ -166,7 +162,7 @@
     <string name="title_troubleshooting">Guía de Solución de Errores</string>
     <string name="resolution_1080p">1080p</string>
     <string name="summary_frame_pacing">Elige cómo se sincronizan los fotogramas de vídeo. El ritmo preciso puede usar marcas de tiempo de vídeo (PTS) y se recomienda para la mayoría de dispositivos.</string>
-    <string name="pacing_balanced_alt">Limitar FPS de salida (hasta la frecuencia de actualización)</string>
+    <string name="pacing_balanced_alt">Equilibrado con límite de FPS</string>
     <string name="audioconf_51surround">5.1 Sonido Envolvente</string>
     <string name="audioconf_stereo">Estéreo</string>
     <string name="check_ports_msg">Revisa la configuración de tu firewall, así como, las reglas de redireccionamiento para él(los) puerto(s):</string>
@@ -182,7 +178,6 @@
     <string name="title_details">Detalles</string>
     <string name="applist_menu_details">Ver Detalles</string>
     <string name="applist_menu_scut">Crear Acceso Directo</string>
-    <string name="applist_menu_tv_channel">Agregar al Canal</string>
     <string name="applist_menu_hide_app">Esconder Aplicación</string>
     <string name="applist_connect_msg">Conectando al Equipo…</string>
     <string name="summary_checkbox_mouse_nav_buttons">Activar esta opción puede desconfigurar la función de clic derecho en algunos dispositivos inestables</string>
@@ -194,7 +189,7 @@
 \n
 \nEs posible que tu monitor no admita la configuración de pantalla necesaria. Si es así, puede intentar configurar un monitor virtual. Por último, si tu dispositivo o PC anfitrión no soporta streaming a una resolución o frecuencia de refresco específica, lamentablemente no tienes suerte.</string>
     <string name="resolution_prefix_native">Nativo</string>
-    <string name="summary_audio_config_list">Activar sonido envolvente de 5.1 o 7.1 canales para sistemas de teatro en casa</string>
+    <string name="summary_audio_config_list">Solicita al equipo anfitrión audio estéreo, 5.1, 7.1 o 7.1.4. El audio 7.1.4 requiere Android 12 o posterior y un equipo de salida compatible. Con el paso directo de audio activado, el límite es 5.1, salvo con Opus, que se decodifica localmente.</string>
     <string name="summary_checkbox_enable_audiofx">Permitir funcionar efectos de sonido durante la transmisión, pero podría incrementar la latencia del sonido</string>
     <string name="summary_checkbox_usb_bind_all">Usar el controlador de USB de Moonlight para todos los mandos soportados, incluso si el control de Xbox se encuentra presente</string>
     <string name="title_checkbox_mouse_nav_buttons">Activar los botones atrás y adelante del ratón</string>
@@ -221,10 +216,8 @@
     <string name="summary_osc_opacity">Hacer los controles en pantalla más/menos transparentes</string>
     <string name="dialog_title_osc_opacity">Cambiar opacidad</string>
     <string name="summary_checkbox_enable_pip">Permite que la transmisión sea vista (pero no controlable) mientras se usa la multitarea</string>
-    <string name="title_disable_frame_drop">Nunca disminuir cuadros</string>
-    <string name="summary_disable_frame_drop">Puede reducir micro-tartamudeos (Stuttering) en algunos dispositivos , pero puede incrementar latencia</string>
     <string name="title_enable_hdr">Activar HDR (Alto Rango Dinámico)</string>
-    <string name="summary_enable_hdr">Transmite en HDR cuando el juego y la GPU del PC lo admitan. HDR requiere una GPU compatible con la codificación HEVC Main 10.</string>
+    <string name="summary_enable_hdr">Activa la transmisión en HDR si el juego, el codificador del equipo anfitrión y este dispositivo lo admiten. El interruptor de HDR del menú de transmisión controla el HDR de Windows.</string>
     <string name="title_enable_post_stream_toast">Mostrar mensajes sobre latencia mientras se transmite</string>
     <string name="category_help">Ayuda</string>
     <string name="title_setup_guide">Guía para la Configuración</string>
@@ -246,7 +239,6 @@
     <string name="title_checkbox_gamepad_motion_sensors">Permitir el uso de los sensores de movimiento del gamepad</string>
     <string name="videoformat_av1always">Preferir AV1</string>
     <string name="videoformat_h264always">Prefiero H.264</string>
-    <string name="perf_overlay_hostprocessinglatency">Latencia de procesamiento del host mín/máx/promedio: %1$.1f/%2$.1f/%3$.1f ms</string>
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">Fuerza la entrada del touchpad del gamepad para controlar el ratón del host, incluso cuando se emula un gamepad con touchpad.</string>
     <string name="title_checkbox_gamepad_touchpad_as_mouse">Controla siempre el ratón con el touchpad</string>
     <string name="summary_checkbox_gamepad_motion_sensors">Permite a los hosts compatibles solicitar datos de los sensores de movimiento al emular un gamepad con los sensores de movimiento. La desactivación puede reducir ligeramente el consumo de energía y el uso de la red si los sensores de movimiento no se utilizan en el juego.</string>
@@ -257,15 +249,13 @@
     <string name="analogscroll_right">Joystick analógico derecho</string>
     <string name="analogscroll_left">Joystick analógico izquierdo</string>
     <string name="error_code_prefix">Código del error:</string>
-    <string name="title_seekbar_vibrate_fallback_strength">Ajustar la intensidad del ruido emulado</string>
+    <string name="title_seekbar_vibrate_fallback_strength">Intensidad de vibración del dispositivo</string>
     <string name="summary_seekbar_vibrate_fallback_strength">Amplifica o reduce la intensidad de la vibración de tu dispositivo</string>
     <string name="suffix_seekbar_vibrate_fallback_strength">%</string>
-
 
     <!-- 新添加的翻译 -->
     <string name="about_dialog_close">Cerrar</string>
     <string name="about_dialog_description">Moonlight V+ es una versión mejorada del cliente Android de Moonlight, que proporciona una mejor experiencia de transmisión con características adicionales.</string>
-    <string name="about_dialog_github">GitHub</string>
     <string name="about_dialog_project_info">Basado en el proyecto Moonlight-Android, mejorado por el equipo V+</string>
     <string name="about_dialog_qq">Unirse al Grupo QQ</string>
     <string name="about_dialog_thanks">¡Gracias por usar Moonlight V+! Si te gusta, por favor danos una estrella en GitHub.</string>
@@ -282,7 +272,6 @@
     <string name="crown_mode_normal">Modo Normal</string>
     <string name="crown_switch_to_crown">Cambiar a Modo Crown</string>
     <string name="crown_switch_to_normal">Cambiar a Modo Normal</string>
-    <string name="crown_toggle_button">Crown</string>
     <string name="dialog_button_cancel">CANCELAR</string>
     <string name="dialog_button_clear">LIMPIAR</string>
     <string name="dialog_button_delete">ELIMINAR</string>
@@ -293,16 +282,11 @@
     <string name="dialog_title_add_custom_key">Agregar botones personalizados</string>
     <string name="dialog_title_background_image_api">API de Imagen de Fondo</string>
     <string name="dialog_title_enhanced_touch_zone_divider" formatted="false">Menos del 50% significa dividir desde un punto a la izquierda, más del 50% significa derecha</string>
-    <string name="dialog_title_fixed_x_velocity">Establecer velocidad X (horizontal) fija en píxeles. Establecer 0 para deshabilitar velocidad x fija.</string>
-    <string name="dialog_title_pointer_velocity_factor">Establecer factor de velocidad del puntero para la zona de toque mejorada. Establecer 100% para deshabilitar</string>
+    <string name="dialog_title_pointer_velocity_factor" formatted="false">Establecer factor de velocidad del puntero para la zona de toque mejorada. Establecer 100% para deshabilitar</string>
     <string name="dialog_title_select_keys_to_delete">Seleccionar el botón a eliminar</string>
     <string name="dialog_virtual_keyboard_hint">Haz clic en las teclas para crear una combinación</string>
-    <string name="game_menu_adjust_bitrate">Ajustar Tasa de Bits</string>
     <string name="game_menu_bitrate_adjustment_failed">Error al ajustar tasa de bits</string>
     <string name="game_menu_bitrate_adjustment_success">Tasa de bits ajustada exitosamente a %d Mbps</string>
-    <string name="game_menu_bitrate_custom">Tasa de Bits Personalizada</string>
-    <string name="game_menu_bitrate_range">Rango de Tasa de Bits:</string>
-    <string name="game_menu_bitrate_range_value">0.5 - 200 Mbps</string>
     <string name="game_menu_cancel">Cancelar</string>
     <string name="game_menu_configure_crown_function">Configurar Función Crown</string>
     <string name="game_menu_configure_settings">Cambiar de configuración</string>
@@ -312,17 +296,8 @@
     <string name="game_menu_edit_mode">Editar distribución de botones</string>
     <string name="game_menu_ok">OK</string>
     <string name="game_menu_send_keys">Enviar tecla(s) especial(es)</string>
-    <string name="game_menu_send_keys_alt_home">Enviar ALT + HOME (Alternar RTSS)</string>
-    <string name="game_menu_send_keys_ctrl_v">Enviar CTRL + V (Pegar Portapapeles)</string>
-    <string name="game_menu_send_keys_esc">Enviar ESC (Menú)</string>
-    <string name="game_menu_send_keys_f11">Enviar F11 (Alternar Pantalla Completa)</string>
-    <string name="game_menu_send_keys_shift_tab">Enviar SHIFT + TAB (Abrir Superposición de Steam)</string>
-    <string name="game_menu_send_keys_win">Enviar WIN (Alternar Menú Inicio de Windows)</string>
-    <string name="game_menu_send_keys_win_d">Enviar WIN + D (Cambiar a Escritorio)</string>
-    <string name="game_menu_send_keys_win_g">Enviar WIN + G (Abrir Barra de Juegos Xbox)</string>
     <string name="game_menu_switch_touch_mode">Método de control</string>
     <string name="game_menu_control">Control</string>
-    <string name="game_menu_toggle_all_keyboard">Alternar Teclado de PC</string>
     <string name="game_menu_toggle_elements_visibility">Mostrar/Ocultar Teclas Virtuales</string>
     <string name="game_menu_toggle_host_keyboard">Alternar Teclado del Host</string>
     <string name="game_menu_toggle_keyboard">Alternar Teclado en Pantalla</string>
@@ -388,15 +363,13 @@
     <string name="perf_battery_info_content">Batería Actual: %1$d%%\nEstado: %2$s\n\nConsejo: Un nivel bajo de batería puede afectar la experiencia de juego, se recomienda conectar el cargador</string>
     <string name="resolution_already_exists">Esta resolución ya existe</string>
     <string name="suffix_enhanced_touch_zone_divider">%</string>
-    <string name="suffix_fixed_x_velocity">píxeles</string>
     <string name="suffix_pointer_velocity_factor">%</string>
     <string name="suffix_seekbar_flat_region_pixels">píxeles</string>
     <string name="suffix_seekbar_keyboard_toggle_fingers_native_touch"> </string>
     <string name="suffix_seekbar_mic_bitrate_kbps">kbps</string>
-    <string name="summary_about_mode">Ver información de la aplicación y detalles del proyecto</string>
     <string name="summary_background_image_api">Ingresa una API de imagen de fondo personalizada, o una URL de imagen única. Deja vacío para ver imágenes aleatorias</string>
     <string name="summary_check_for_updates">Verificar si hay una nueva versión disponible</string>
-    <string name="summary_checkbox_enable_enhanced_touch">	</string>
+    <string name="summary_checkbox_enable_enhanced_touch">Ajuste heredado que se guarda según el modo de control del puntero elegido.</string>
     <string name="summary_checkbox_enable_esc_menu">Cuando está habilitado, presionar doble ESC abre el menú de retorno de transmisión, una sola presión de ESC se pasa al host</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Toca la pantalla de la transmisión con varios dedos a la vez para mostrar u ocultar el teclado en pantalla de Android. Funciona en los modos de toque directo y panel táctil.</string>
     <string name="summary_checkbox_enable_mic">Enviar el audio del micrófono de este dispositivo al host. Requiere Foundation Sunshine 2025.0720 o posterior.</string>
@@ -412,10 +385,6 @@
     <string name="summary_enable_analytics">Ayudar a mejorar la aplicación compartiendo estadísticas de uso anónimas</string>
     <string name="summary_enable_perf_overlay">Mostrar información de rendimiento de transmisión en tiempo real mientras transmites</string>
     <string name="summary_enhanced_touch_zone_divider" formatted="false">Define dónde dividir zonas de toque nativo y toque mejorado, menos del 50% significa dividir desde un punto a la izquierda, más del 50% significa derecha</string>
-    <string name="summary_export_super_config">Exportar archivo de configuración de botones personalizados y configuraciones de transmisión</string>
-    <string name="summary_fixed_x_velocity">Establecer velocidad X (horizontal) fija. Establecer 0 para deshabilitar modo de velocidad x fija. Mayor que 0 significa deshabilitar factor de velocidad horizontal para usar velocidad fija en su lugar.</string>
-    <string name="summary_import_super_config">Importar archivo de configuración de botones personalizados y configuraciones de transmisión</string>
-    <string name="summary_merge_super_config">Fusionar botones de configuración nuevos en configuración existente</string>
     <string name="summary_perf_overlay_display_items">Seleccionar elementos de información para mostrar en la superposición de rendimiento</string>
     <string name="summary_perf_overlay_orientation">Elegir la orientación de visualización para estadísticas de rendimiento</string>
     <string name="summary_perf_overlay_position">Elegir arriba/abajo para orientación horizontal, o cuatro posiciones de esquina para orientación vertical</string>
@@ -446,11 +415,10 @@
     <string name="tip_virtual_display">💡 Consejo: La función de pantalla virtual puede crear espacios de pantalla independientes, especialmente adecuada para escenarios de multi-tarea, haciendo la transmisión más flexible~</string>
     <string name="tip_volume_keys">💡 Consejo: Usar WiFi de 5GHz proporciona una mejor experiencia, ¡velocidades súper rápidas~</string>
     <string name="tip_wallpaper_change">💡 Consejo: La opción de API de fondo de pantalla puede establecer la API para fuentes de fondo de pantalla aleatorias, o una dirección de imagen única</string>
-    <string name="title_about_mode">Acerca de</string>
     <string name="title_background_image_api">API de Imagen de Fondo</string>
     <string name="title_checkbox_enable_enhanced_touch">Habilitar toque mejorado</string>
     <string name="title_checkbox_enable_esc_menu">Permitir tecla ESC para abrir menú de retorno</string>
-    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Habilitar alternar teclado en modo de toque multi-punto </string>
+    <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Gesto con varios dedos para mostrar u ocultar el teclado</string>
     <string name="title_checkbox_enable_mic">Activar micrófono</string>
     <string name="title_list_mic_initial_state">Estado inicial del micrófono</string>
     <string name="title_checkbox_enhanced_touch_on_which_side">Invertir zona de toque mejorada</string>
@@ -461,8 +429,6 @@
     <string name="title_enable_analytics">Habilitar Análisis</string>
     <string name="title_enable_perf_overlay">Mostrar estadísticas de rendimiento mientras transmites</string>
     <string name="title_enhanced_touch_zone_divider">Divisor de zona de toque mejorada</string>
-    <string name="title_fixed_x_velocity">Establecer velocidad X (horizontal) fija</string>
-    <string name="title_import_super_config">Importar Configuración</string>
     <string name="title_moonlight_vplus_pc_download">Descarga de Moonlight V+ PC</string>
     <string name="title_perf_overlay_display_items">Elementos de Visualización de Superposición de Rendimiento</string>
     <string name="title_perf_overlay_orientation">Orientación de Superposición de Rendimiento</string>
@@ -477,8 +443,8 @@
     <string name="title_seekbar_scale">Escala de Resolución del Host</string>
     <string name="title_show_guide_button">Mostrar Botón de Guía</string>
     <string name="title_use_external_display">Usar Pantalla Externa</string>
-    <string name="toast_back_key_menu_switch_1">La configuración de función crown ha sido salida</string>
-    <string name="toast_back_key_menu_switch_2">Entrado en la configuración de función crown</string>
+    <string name="toast_back_key_menu_switch_1">Has salido de la configuración de Crown</string>
+    <string name="toast_back_key_menu_switch_2">Has entrado en la configuración de Crown</string>
     <string name="toast_custom_key_saved">El botón personalizado \'%s\' ha sido guardado</string>
     <string name="toast_elements_hidden">Botón virtual oculto</string>
     <string name="toast_elements_visible">Botón virtual mostrado</string>
@@ -650,8 +616,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d añadidas, %2$d actualizadas</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">Captura local del ratón mejorada</string>
-    <string name="absolute_mouse_lock_summary">El ratón no activa el gesto atrás ni la barra de notificaciones. Ctrl+Alt+Shift+L alterna el bloqueo.</string>
+    <string name="absolute_mouse_lock">Modo de captura del ratón</string>
+    <string name="absolute_mouse_lock_summary">Ctrl+Alt+Shift+L cambia temporalmente la captura.</string>
     <string name="absolute_mouse_lock_failed">No se pudo capturar el ratón. Se usará el puntero del sistema.</string>
     <string name="game_menu_external_mouse_desktop_summary">Activado: el ratón es más directo. Desactívalo en juegos que controlan la cámara. Atajo: Ctrl+Alt+Shift+M</string>
     <string name="crown_store_card_author">Autor: %1$s</string>
@@ -662,4 +628,7 @@
     <string name="quick_btn_host_keyboard">Teclado del host</string>
     <string name="float_ball_action_open_keyboard">Teclado en pantalla de V+</string>
     <string name="quick_btn_local_keyboard">Teclado local</string>
+    <string name="dialog_button_close">Cerrar</string>
+    <string name="crown_store_tab_mine">Mis perfiles de Crown</string>
+    <string name="message_crown_share_import_preview_only">Solo se modificarán los datos del perfil de Crown.</string>
 </resources>

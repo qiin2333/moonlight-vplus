@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="partnership_title">Colaborări</string>
+    <string name="partnership_summary">Căutăm parteneri pentru retransmisia fluxurilor și accelerarea rețelei</string>
+    <string name="partnership_message">Foundation Sunshine acceptă momentan doar conexiuni P2P directe. Nodurile publice ajută dispozitivele să se găsească, dar nu retransmit datele fluxului.\n\nDorim să aplicăm împreună cu partenerii noștri tehnicile de optimizare a rutelor și de retransmisie folosite pentru accelerarea jocurilor online. Scopul este să conectăm dispozitivele chiar și atunci când conexiunea directă eșuează și să reducem latența între rețele.\n\nDacă aveți experiență în acest domeniu sau doriți să susțineți proiectul, vă invităm să ne trimiteți ideile prin e-mail.\n\nE-mail de contact: %1$s</string>
+    <string name="partnership_copy">Copiază adresa</string>
+    <string name="partnership_copy_error">Copierea a eșuat. Notați adresa de mai sus.</string>
+</resources>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">外接鼠标指针速度</string>
+    <string name="desktop_mouse_speed_summary">仅在鼠标被限制在串流窗口内时生效。能移出窗口时，请在系统设置中调整指针速度。</string>
+    <string name="absolute_mouse_lock">鼠标捕获模式</string>
+    <string name="absolute_mouse_lock_summary">按 Ctrl+Alt+Shift+L 可临时切换捕获状态。</string>
+    <string name="mouse_capture_auto">自动</string>
+    <string name="mouse_capture_always">始终捕获</string>
+    <string name="mouse_capture_never">始终关闭</string>
+    <string name="mouse_capture_auto_description">屏幕旋转时捕获鼠标，分屏时释放。</string>
+    <string name="mouse_capture_always_description">将鼠标限制在串流窗口内，避免误触系统界面。</string>
+    <string name="mouse_capture_never_description">允许鼠标移出窗口。部分设备旋转屏幕后，鼠标移动方向可能不正确。</string>
+</resources>

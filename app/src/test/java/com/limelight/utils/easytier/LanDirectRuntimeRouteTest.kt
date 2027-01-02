@@ -16,6 +16,90 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LanDirectRuntimeRouteTest {
+    @Test
+    fun failedEnrollmentCanRecoverWithoutChangingThePairedCertificates() {
+        val cert = HeldCertificate.Builder().build().certificate
+        val hosts = mapOf("ready" to cert, "missing" to cert, "locked" to cert)
+        val partial = LanDirectPreflight.checkEnrollments(hosts) { id, _ ->
+            if (id == "locked") throw java.io.IOException()
+            id == "ready"
+        }
+        assertEquals(setOf("ready"), partial.enrolled.keys)
+        assertNull(partial.checked)
+
+        val recovered = LanDirectPreflight.checkEnrollments(hosts) { id, _ -> id != "missing" }
+        assertEquals(setOf("ready", "locked"), recovered.enrolled.keys)
+        assertEquals(hosts, recovered.checked)
+    }
+
+    @Test
+    fun lateBackgroundHandshakeMayFinishWithoutExtendingForegroundTimeout() {
+        val probe = newProbe()
+        try {
+            assertTrue(probe.canFinishVerification(20_500L))
+            assertFalse(probe.canFinishVerification(22_000L))
+            probe.foregroundWaiter = Any()
+            assertTrue(probe.canFinishVerification(64_999L))
+            assertFalse(probe.canFinishVerification(65_000L))
+            probe.retired = true
+            assertFalse(probe.canFinishVerification(1_000L))
+        } finally {
+            LanDirectRuntime.endOpen(probe)
+        }
+    }
+
+    @Test
+    fun aKnownNatTypeDoesNotImplyADirectConnection() {
+        val stun = JSONObject().put("udp_nat_type", 0)
+        val info = JSONObject().put("my_node_info", JSONObject().put("stun_info", stun))
+        assertFalse(LanDirectRuntime.observeRoute(info, "10.4.2.1").udpNatKnown)
+        stun.put("udp_nat_type", 3)
+        val state = LanDirectRuntime.observeRoute(info, "10.4.2.1")
+        assertTrue(state.udpNatKnown)
+        assertFalse(state.directHostRoute)
+    }
+
+    @Test
+    fun failedRoundsBackOffWithoutWaitingForAnotherNetworkChange() {
+        assertEquals(listOf(5_000L, 20_000L, 60_000L, 60_000L),
+            (0..3).map { LanDirectPreflight.retryDelayMs(it) })
+    }
+
+    @Test
+    fun onlyForegroundDiscoveryWithoutProgressMayRestartWithinTheOriginalBudget() {
+        val probe = newProbe()
+        try {
+            assertFalse(probe.shouldRestartDiscovery(20_000L, false, false))
+            probe.foregroundWaiter = Any()
+            assertFalse(probe.shouldRestartDiscovery(19_999L, false, false))
+            assertTrue(probe.shouldRestartDiscovery(20_000L, false, false))
+            assertFalse(probe.shouldRestartDiscovery(20_000L, true, false))
+            assertFalse(probe.shouldRestartDiscovery(20_000L, false, true))
+            assertFalse(probe.shouldRestartDiscovery(65_000L, false, false))
+            probe.retired = true
+            assertFalse(probe.shouldRestartDiscovery(20_000L, false, false))
+        } finally {
+            LanDirectRuntime.endOpen(probe)
+        }
+    }
+
+    @Test
+    fun lastSuccessfulHostMovesFirstWithoutAddingMissingHosts() {
+        val cert = HeldCertificate.Builder().build().certificate
+        val hosts = linkedMapOf("a" to cert, "b" to cert, "c" to cert)
+        fun order(id: String?) = LanDirectPreflight.probeOrder(hosts, id).map { it.key }
+        assertEquals(listOf("c", "a", "b"), order("c"))
+        assertEquals(hosts.keys.toList(), order(null))
+        assertEquals(hosts.keys.toList(), order("removed"))
+    }
+
+    @Test
+    fun prioritizingATapDoesNotSendManualRetryFeedback() {
+        val request = LanDirectPreflight.Retry("host", automatic = true)
+        request.report(LanDirectPreflight.ManualResult.FAILED, null) { _, _ -> error("duplicate feedback") }
+        assertTrue(request.handled)
+    }
+
     private val target = "10.4.2.1"
     private val targetInteger = (10L shl 24) or (4L shl 16) or (2L shl 8) or 1L
 

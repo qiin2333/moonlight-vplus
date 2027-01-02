@@ -130,7 +130,7 @@ class GroupButton(attributesMap: Map<String, Any>,
     private var centralYNumberSeekbar: NumberSeekbar? = null
     private var selectMode = false
 
-    private var movable = false
+    private var dragCenters: Map<Element, Pair<Int, Int>> = emptyMap()
     private var layoutComplete = true
     private var resizeXBorder = true
     private var resizeYBorder = true
@@ -338,7 +338,7 @@ class GroupButton(attributesMap: Map<String, Any>,
         listener!!.onLongClick()
         if (elementController.getMode() === ElementController.Mode.Normal && movableInNormalMode) {
             elementController.buttonVibrator()
-            movable = true
+            dragCenters = elementController.dragCenters(listOf(this))
             if (childPositionAttributeFollow) {
                 for (element in childElementList) {
                     element.setAlpha(0.5f)
@@ -348,11 +348,25 @@ class GroupButton(attributesMap: Map<String, Any>,
         }
     }
 
-    private fun onReleaseCallback() {
-        // notify listeners
-        listener!!.onRelease()
-        // We may be called for a release without a prior click
+    private fun finishDrag(commit: Boolean) {
+        val centers = dragCenters
+        dragCenters = emptyMap()
+        for ((element, start) in centers) {
+            if (element.getElementCentralX() == start.first && element.getElementCentralY() == start.second) continue
+            if (commit) {
+                element.persistCrownPosition(start.first, start.second)
+            } else {
+                element.applySnappedCentralPosition(start.first, start.second)
+                element.updatePage()
+            }
+        }
+        positionFollowers().forEach { it.alpha = 1f }
+    }
+
+    override fun releaseLatchedInput() {
         elementController.getHandler().removeCallbacks(longClickRunnable)
+        isPressed = false
+        if (dragCenters.isNotEmpty()) finishDrag(commit = false)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -362,8 +376,6 @@ class GroupButton(attributesMap: Map<String, Any>,
             ElementController.Mode.Normal -> when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     elementController.buttonVibrator()
-                    resizeXBorder = true
-                    resizeYBorder = true
                     lastX = event.x
                     lastY = event.y
                     isPressed = true
@@ -373,7 +385,7 @@ class GroupButton(attributesMap: Map<String, Any>,
                 }
 
                 MotionEvent.ACTION_MOVE -> {
-                    if (movable) {
+                    if (dragCenters.isNotEmpty()) {
                         val deltaX = event.x - lastX
                         val deltaY = event.y - lastY
                         //小位移算作点击
@@ -381,26 +393,28 @@ class GroupButton(attributesMap: Map<String, Any>,
 
                         if (layoutComplete) {
                             layoutComplete = false
-                            setElementCentralX(this@GroupButton.x.toInt() + width / 2 + deltaX.toInt())
-                            setElementCentralY(this@GroupButton.y.toInt() + height / 2 + deltaY.toInt())
+                            val start = dragCenters.getValue(this)
+                            val x = elementController.editGridHandle(getElementCentralX() + deltaX.toInt())
+                            val y = elementController.editGridHandle(getElementCentralY() + deltaY.toInt())
+                            elementController.moveDragCenters(dragCenters, x - start.first, y - start.second)
                         }
-                        updatePage()
                     }
                     return true
                 }
 
-                MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_UP -> {
+                MotionEvent.ACTION_CANCEL -> {
+                    releaseLatchedInput()
+                    invalidate()
+                    return true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!isPressed) return true
                     isPressed = false
-                    if (movable) {
-                        if (childPositionAttributeFollow) {
-                            for (element in childElementList) {
-                                element.setAlpha(1f)
-                            }
-                        }
-                        movable = false
-                        save()
+                    elementController.getHandler().removeCallbacks(longClickRunnable)
+                    if (dragCenters.isNotEmpty()) {
+                        finishDrag(commit = true)
                     } else {
-                        onReleaseCallback()
+                        listener!!.onRelease()
                     }
                     invalidate()
                     return true
@@ -429,7 +443,22 @@ class GroupButton(attributesMap: Map<String, Any>,
         saveHierarchy()
     }
 
-    // 一个只保存自己的方法
+    private fun saveVisibility() {
+        val values = ContentValues()
+        values.put(COLUMN_INT_CHILD_VISIBILITY, childVisibility)
+        if (crownExtraBoolean("userHasManuallySet") != userHasManuallySet) {
+            // The current canvas may have changed both the pixel bounds and the in-memory anchors.
+            val stored = elementController.captureSnapshot(this) ?: return
+            val raw = stored.getAsString(COLUMN_STRING_EXTRA_ATTRIBUTES)
+            val extras = if (raw.isNullOrBlank()) JsonObject() else
+                runCatching { JsonParser.parseString(raw).asJsonObject }.getOrNull() ?: JsonObject()
+            extras.addProperty("userHasManuallySet", userHasManuallySet)
+            values.put(COLUMN_STRING_EXTRA_ATTRIBUTES, extras.toString())
+            setCrownExtra("userHasManuallySet", userHasManuallySet)
+        }
+        elementController.updateElement(elementId!!, values)
+    }
+
     private fun saveSelfOnly() {
         // 保存当前 GroupButton 自身的状态 ---
         val contentValues = ContentValues()
@@ -547,7 +576,7 @@ class GroupButton(attributesMap: Map<String, Any>,
         childVisibleSwitch.isChecked = childVisibility == CHILD_VISIBLE
         childVisibleSwitch.setOnCheckedChangeListener { buttonView, isChecked ->
             setElementChildVisibility(if (isChecked) CHILD_VISIBLE else CHILD_INVISIBLE)
-            save()
+            saveVisibility()
         }
 
         centralXNumberSeekbar!!.setProgressMin(centralXMin)
@@ -808,7 +837,7 @@ class GroupButton(attributesMap: Map<String, Any>,
         // 3. 直接对当前按键执行状态切换并保存
         // 命令发起者自身必须无条件执行
         setElementChildVisibility(targetVisibility)
-        saveSelfOnly()
+        saveVisibility()
 
         // 4. 创建一个 visited 集合，并将自己加入，防止在复杂的嵌套中产生循环
         val visited = HashSet<Element>()
@@ -846,8 +875,7 @@ class GroupButton(attributesMap: Map<String, Any>,
 
         if (shouldExecute) {
             setElementChildVisibility(commandVisibility)
-            // 调用只保存自己的方法，避免覆盖子孙状态
-            saveSelfOnly()
+            saveVisibility()
 
             for (child in childElementList) {
                 if (child is GroupButton) {

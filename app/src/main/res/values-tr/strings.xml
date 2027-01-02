@@ -4,13 +4,12 @@
     <string name="title_checkbox_touchscreen_trackpad">Dokunmatik ekranı trackpad olarak kullan</string>
     <string name="category_input_settings">Girdi Ayarları</string>
     <string name="summary_language_list">Moonlight için kullanılacak olan dil</string>
-    <string name="ip_hint">GeForce PC\'nin IP adresi</string>
     <string name="title_details">Detaylar</string>
     <string name="dialog_title_osc_opacity">Opaklığı değiştir</string>
     <string name="conn_error_title">Bağlantı Hatası</string>
     <string name="conn_starting">Başlatılıyor</string>
     <string name="conn_error_msg">Başlatma başarısız</string>
-    <string name="summary_audio_config_list">Ev-sinema sistemleri için 5.1 yada 7.1 surround sesi etkinleştir</string>
+    <string name="summary_audio_config_list">Ana bilgisayardan stereo, 5.1, 7.1 veya 7.1.4 ses iste. 7.1.4 için Android 12 veya üzeri ve uyumlu ses çıkış donanımı gerekir. Ses geçişi açıkken, cihazda çözülen Opus dışında ses en fazla 5.1 kanalla sınırlıdır.</string>
     <string name="title_checkbox_host_audio">Sesleri bilgisayarda çal</string>
     <string name="suffix_seekbar_bitrate_mbps">Mbps</string>
     <string name="error_pc_offline">Bilgisayar çevrimdışı</string>
@@ -25,7 +24,6 @@
     <string name="pcview_menu_details">Detayları Görüntüle</string>
     <string name="pcview_menu_test_network">Ağ Bağlantısını Test Et</string>
     <string name="pcview_menu_delete_pc">PC\'yi sil</string>
-    <string name="pcview_menu_unpair_pc">Eşleştirmeyi kaldır</string>
     <string name="pcview_menu_pair_pc">PC ile eşle</string>
     <string name="pcview_menu_app_list">Bütün Uygulamaları Göster</string>
     <string name="pcview_menu_header_unknown">Yenileniyor</string>
@@ -52,8 +50,7 @@
     <string name="pair_pairing_msg">Lütfen hedef bilgisayarda aşağıdaki PIN kodunu girin:</string>
     <string name="pair_already_in_progress">Eşleştirme zaten devam ediyor</string>
     <string name="wol_pc_online">Bilgisayar çevrimiçi</string>
-    <string name="wol_no_mac">GFE bir MAC adresi göndermediği için bilgisayar uyandırılamıyor</string>
-    <string name="wol_waking_pc">Bilgisayar uyandırılıyor…</string>
+    <string name="wol_no_mac">Kayıtlı MAC adresi olmadığı için bilgisayar uyandırılamıyor</string>
     <string name="wol_fail">Yerel Ağda Uyandırma paketleri gönderilemedi</string>
     <string name="wol_waking_msg">Bilgisayarınızın uyanması birkaç saniye sürebilir. Eğer uyanmazsa, Yerel Ağda Uyandırma için doğru şekilde yapılandırıldığından emin olun.</string>
     <string name="unpair_fail">Eşleşme kaldırılamadı</string>
@@ -61,8 +58,8 @@
     <string name="nettest_text_success">Ağınız Moonlight\'ı engelliyor gibi görünmüyor. Bağlanmakta hala sorun yaşıyorsanız, bilgisayarınızın güvenlik duvarı ayarlarını kontrol edin.
 \n
 \nİnternet üzerinden yayın yapmaya çalışıyorsanız, Moonlight İnternet Barındırma Aracını bilgisayarınıza yükleyin ve bilgisayarınızın internet bağlantısını kontrol etmek için birlikte verilen İnternet Akış Test Cihazını çalıştırın.</string>
-    <string name="title_checkbox_multi_controller">Otomatik oyun kumandası varlığı algılama</string>
-    <string name="summary_checkbox_multi_controller">Bu seçeneğin işaretinin kaldırılması bir oyun kumandasının her zaman mevcut olmasını zorlar</string>
+    <string name="title_checkbox_multi_controller">Her oyuncuya ayrı bir oyun kumandası ata</string>
+    <string name="summary_checkbox_multi_controller">Ana bilgisayar bağlı her oyun kumandasını ayrı ayrı tanır. Bu seçeneği kapatırsanız tüm kumandaları tek bir kumanda olarak görür.</string>
     <string name="title_seekbar_deadzone">Analog çubuk ölü bölgesini ayarlama</string>
     <string name="summary_checkbox_xb1_driver">Yerel Xbox oyun kumandası desteği olmayan cihazlar için yerleşik USB sürücüsünü etkinleştirir</string>
     <string name="title_checkbox_mouse_nav_buttons">Geri ve ileri fare düğmelerini etkinleştirme</string>
@@ -90,28 +87,29 @@
     <string name="lost_connection">Bilgisayar ile bağlantı kesildi</string>
     <string name="help">Yardım</string>
     <string name="delete_pc_msg">Bu bilgisayarı silmek istediğinizden emin misiniz\?</string>
-    <string name="perf_overlay_streamdetails">Video akışı: %1$s %2$.2f FPS</string>
-    <string name="perf_overlay_decoder">Kod çözücü: %1$s</string>
-    <string name="perf_overlay_incomingfps">Ağdan gelen kare hızı: %1$.2f FPS</string>
-    <string name="perf_overlay_renderingfps">İşleme kare hızı: %1$.2f FPS</string>
-    <string name="perf_overlay_netdrops">Ağ bağlantınız tarafından düşen kare sayısı: %1$.2f%%</string>
-    <string name="perf_overlay_dectime">Ortalama kod çözme süresi: %1$.2f ms</string>
     <string name="applist_menu_resume">Oturumu sürdür</string>
     <string name="applist_menu_quit">Oturumu sonlandır</string>
     <string name="applist_menu_quit_and_start">Mevcut oyundan çık ve başla</string>
     <string name="applist_menu_cancel">İptal</string>
     <string name="applist_menu_details">Detayları göster</string>
     <string name="applist_menu_scut">Kısayol oluştur</string>
-    <string name="applist_menu_tv_channel">Kanala ekle</string>
     <string name="applist_menu_hide_app">Uygulamayı gizle</string>
     <string name="applist_refresh_title">Uygulama listesi</string>
     <string name="applist_quit_success">Başarıyla çıkıldı</string>
-    <string name="applist_refresh_error_msg">Uygulama listesi alınamadı</string>
     <string name="applist_quit_app">Çıkılıyor</string>
     <string name="applist_quit_fail">Çıkılamadı</string>
     <string name="applist_quit_confirmation">Çalışan uygulamadan çıkmak istediğinizden emin misiniz\? Kaydedilmemiş tüm veriler kaybolacaktır.</string>
-    <string name="applist_details_id">Uygulama kimliği:</string>
     <string name="msg_add_pc">Bilgisayara bağlanıyor…</string>
+    <string name="title_add_pc_choose">Bilgisayar ekle</string>
+    <string name="addpc_manual">IP adresi gir</string>
+    <string name="addpc_manual_description">Ana bilgisayarın IP adresini kullanın</string>
+    <string name="addpc_qr_scan">QR kodunu tara</string>
+    <string name="qr_scan_prompt">Foundation Sunshine web arayüzündeki QR kodunu tarayın</string>
+    <string name="qr_invalid_code">QR kodu tanınmadı</string>
+    <string name="qr_pairing">QR koduyla eşleştiriliyor…</string>
+    <string name="qr_pair_success">Eşleştirme başarılı!</string>
+    <string name="addpc_back">Geri</string>
+    <string name="addpc_action_connect">Bağlan</string>
     <string name="addpc_success">Bilgisayar başarıyla eklendi</string>
     <string name="addpc_fail">Belirtilen bilgisayara bağlanılamıyor. Gerekli bağlantı noktalarına güvenlik duvarı üzerinden izin verildiğinden emin olun.</string>
     <string name="addpc_unknown_host">Bilgisayar adresi çözümlenemiyor. Adreste yazım hatası yapmadığınızdan emin olun.</string>
@@ -128,13 +126,12 @@
     <string name="conn_client_latency_hw">donanım kod çözücü gecikmesi:</string>
     <string name="pcview_menu_send_wol">Yerel Ağda Uyandırma isteği gönder</string>
     <string name="applist_refresh_msg">Uygulamalar yenileniyor…</string>
-    <string name="applist_refresh_error_title">Hata</string>
     <string name="title_add_pc">Bilgisayarı manuel olarak Ekle</string>
     <string name="title_resolution_list">Video çözünürlüğü</string>
     <string name="summary_fps_list">Daha akıcı bir video akışı için artırın. Düşük uçlu cihazlarda daha iyi performans için azaltın.</string>
     <string name="resolution_prefix_native">Yerel</string>
     <string name="category_audio_settings">Ses Ayarları</string>
-    <string name="title_audio_config_list">Çevresel ses yapılandırması</string>
+    <string name="title_audio_config_list">Hoparlör düzeni</string>
     <string name="summary_seekbar_deadzone">Not: Bazı oyunlar Moonlight\'ın kullanmak üzere yapılandırıldığından daha büyük bir ölü bölge uygulayabilir.</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">Xbox 360/One USB oyun kumandası sürücüsü</string>
@@ -148,7 +145,6 @@
     <string name="title_decoding_reset">Video Ayarlarını Sıfırla</string>
     <string name="applist_connect_msg">Bilgisayara bağlanıyor…</string>
     <string name="no">Hayır</string>
-    <string name="perf_overlay_netlatency">Ortalama ağ gecikmesi: %1$d ms (varyans: %2$d ms)</string>
     <string name="addpc_wrong_sitelocal">Bu adres doğru görünmüyor. İnternet üzerinden akış için yönlendiricinizin genel IP adresini kullanmanız gerekir.</string>
     <string name="text_native_res_dialog">Yerel çözünürlük modları GeForce Experience tarafından resmi olarak desteklenmez, bu nedenle ana ekran çözünürlüğünüzü kendisi ayarlamaz. Oyun içindeyken manuel olarak ayarlamanız gerekecektir.
 \n
@@ -329,8 +325,8 @@
     <string name="special_key_import_result">%1$d eklendi, %2$d güncellendi</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">Hızlı başlat: %1$s</string>
-    <string name="absolute_mouse_lock">Gelişmiş yerel fare yakalama</string>
-    <string name="absolute_mouse_lock_summary">Fare geri hareketini veya bildirim çubuğunu tetiklemez. Ctrl+Alt+Shift+L kilidi açıp kapatır.</string>
+    <string name="absolute_mouse_lock">Fare yakalama modu</string>
+    <string name="absolute_mouse_lock_summary">Ctrl+Alt+Shift+L yakalamayı geçici olarak değiştirir.</string>
     <string name="absolute_mouse_lock_failed">Fare kilitlenemedi. Sistem işaretçisi kullanılıyor.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Çoklu parmak klavye kısayolu</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Android ekran klavyesini göstermek veya gizlemek için akışa aynı anda birkaç parmakla dokunun. Doğrudan dokunma ve dokunmatik yüzey modlarında çalışır.</string>
@@ -345,4 +341,8 @@
     <string name="quick_btn_host_keyboard">Ana bilgisayar klavyesi</string>
     <string name="quick_btn_local_keyboard">Yerel klavye</string>
     <string name="float_ball_action_open_keyboard">V+ ekran klavyesi</string>
+    <string name="dialog_button_close">Kapat</string>
+    <string name="copy_success">İçerik panoya kopyalandı</string>
+    <string name="crown_store_tab_mine">Crown profillerim</string>
+    <string name="message_crown_share_import_preview_only">Yalnızca Crown profil verileri değiştirilecek.</string>
 </resources>

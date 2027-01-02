@@ -38,4 +38,16 @@
     <string-array name="settings_search_alias_speakers">
         <item>hoparlörler</item>
     </string-array>
+    <string-array name="settings_search_alias_frame_generation">
+        <item>kare interpolasyonu</item>
+        <item>frame gen</item>
+    </string-array>
+    <string-array name="settings_search_alias_multi_controller">
+        <item>yerel çok oyunculu</item>
+        <item>co-op</item>
+    </string-array>
+    <string-array name="settings_search_alias_performance_overlay">
+        <item>FPS sayacı</item>
+        <item>HUD</item>
+    </string-array>
 </resources>

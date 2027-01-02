@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_invite_paste">Въведете връзка към покана за отдалечен достъп</string>
+    <string name="remote_invite_link">Връзка към поканата</string>
+    <string name="remote_invite_empty">В клипборда няма текст на покана.</string>
+    <string name="remote_invite_invalid">Невалидна покана. Копирайте цялата връзка от Sunshine.</string>
+    <string name="remote_invite_expired">Поканата е изтекла. Проверете часа на двете устройства и поискайте нова покана.</string>
+    <string name="remote_invite_registering">Настройване на отдалечен достъп…</string>
+    <string name="remote_invite_clock">Проверете датата и часа на двете устройства и сканирайте отново.</string>
+    <string name="remote_invite_identity_changed">Идентичността на хоста се е променила. Първо потвърдете промяната със собственика на хоста. Едва след като се уверите, че е безопасно, премахнете запазения хост и повторете сдвояването.</string>
+    <string name="remote_invite_opening">Отдалеченият достъп е настроен. Отваряне на списъка с приложения…</string>
+    <string name="remote_invite_saved_retry">Настройките за отдалечен достъп са запазени. Проверете мрежовата връзка на двете устройства и опитайте отново. Не е нужно да сканирате повторно.</string>
+    <string name="remote_invite_retry">Сдвояването е запазено. Да се направи ли нов опит за настройване на отдалечен достъп с тази покана?</string>
+    <string name="remote_invite_source">Използвайте доверен хост</string>
+    <string name="remote_invite_select">Свързване с отдалечен компютър</string>
+    <string name="remote_invite_pair_host">Да се извърши ли сдвояване с „%1$s“ и да се настрои ли отдалечен достъп?</string>
+    <string name="remote_invite_connect_host">Да се установи ли връзка със сдвоения компютър „%1$s“?</string>
+    <string name="remote_invite_pin">Въведете този PIN в контролния панел на Sunshine на компютъра и потвърдете сдвояването.\n\n%1$s</string>
+    <string name="remote_invite_approve">Сравнете кода %1$s с този в контролния панел на Sunshine на хоста и разрешете достъпа на това устройство.</string>
+    <string name="remote_invite_unsupported">Тази версия или устройството не поддържа покани за отдалечен достъп.</string>
+    <string name="remote_invite_failed">Неуспешно отдалечено сдвояване. Проверете връзката и поискайте нова покана.</string>
+    <string name="remote_invite_enrollment_failed">Сдвояването е успешно, но отдалеченият достъп не е настроен. Поискайте нова покана и опитайте отново.</string>
+    <string name="lan_direct_connect_title">Свързване</string>
+    <string name="lan_direct_connect_message">Установяване на отдалечена връзка…</string>
+    <string name="lan_direct_connect_failed">Хостът в момента е недостъпен</string>
+    <string name="lan_direct_busy">Вече се използва отдалечена връзка. Прекратете излъчването или затворете списъка с приложения и опитайте отново.</string>
+    <string name="lan_direct_retry_probe">Повторна проверка на отдалечената връзка</string>
+    <string name="lan_direct_forget">Премахване на отдалечената връзка</string>
+    <string name="lan_direct_forget_message">Да се премахнат ли от това устройство данните за удостоверяване за отдалечен достъп до „%1$s“? Сдвояването в локалната мрежа и разрешението на хоста ще се запазят. За повторно отдалечено свързване ще ви трябва нова покана.</string>
+    <string name="lan_direct_forgotten">Отдалечената връзка е премахната. Сдвояването в локалната мрежа е запазено.</string>
+    <string name="lan_direct_forget_failed">Отдалечената връзка не можа да бъде премахната. Опитайте отново.</string>
+    <string name="lan_direct_retry_permission">Уверете се, че хостът не е в спящ режим, двете устройства са онлайн и хостът все още разрешава отдалечени връзки от това устройство.</string>
+    <string name="lan_direct_retry_action">Нов опит</string>
+    <string name="lan_direct_retry_open_list">Повторно отваряне на списъка с приложения</string>
+    <string name="lan_direct_retry_message">Проверете дали двете устройства са онлайн и дали хостът не е в спящ режим. Можете да опитате и с друга мрежа.</string>
+    <string name="lan_direct_probe_running">Проверка на отдалечената връзка…</string>
+    <string name="lan_direct_probe_ready">Отдалечената връзка е готова</string>
+    <string name="lan_direct_active_route">Отдалечена връзка</string>
+    <string name="lan_direct_status_ready">Отдалеченият достъп е активиран</string>
+    <string name="easytier_remote_streaming_tip">Сканирайте кода на поканата за отдалечен достъп от Sunshine или поставете връзката към нея. След одобрение докоснете хоста, за да се свържете отдалечено.</string>
+    <string name="lan_enrollment_approval_title">Разрешаване на отдалечен достъп за това устройство</string>
+    <string name="invite_page_subtitle">Поставете връзката, споделена от собственика на хоста.</string>
+</resources>

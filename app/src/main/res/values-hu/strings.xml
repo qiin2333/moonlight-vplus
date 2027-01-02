@@ -2,19 +2,16 @@
 <resources>
     <string name="summary_enable_post_stream_toast">Késleltetési információs üzenet megjelenítése az adatfolyam vége után</string>
     <string name="title_enable_post_stream_toast">A késleltetési üzenet megjelenítése streaming után</string>
-    <string name="summary_enable_hdr">Streaming HDR, amikor a játék és a PC GPU támogatja. A HDR-hez GTX 1000 sorozatú vagy újabb verzió szükséges.</string>
+    <string name="summary_enable_hdr">HDR-streamelés engedélyezése, ha a játék, a gazdagép kódolója és ez az eszköz is támogatja. A stream menüjében lévő HDR-kapcsoló a Windows HDR funkcióját vezérli.</string>
     <string name="title_enable_hdr">HDR engedélyezése</string>
     <string name="summary_video_format">Nem tudja, mit válasszon? Válassza az Automatikus lehetőséget. A legtöbb modern eszközhöz a HEVC ajánlott, mert általában jól egyensúlyoz a képminőség, a sávszélesség és a HDR között; az AV1 mindkét oldali támogatás esetén sávszélességet takaríthat meg, de egyes eszközökön nagyobb dekódolási késleltetést okozhat; a H.264 kompatibilitása a legjobb, de több sávszélességet igényel és nem támogatja a HDR-t.</string>
-    <string name="title_video_format">Módosítsa a Kodek beállításait</string>
-    <string name="summary_disable_frame_drop">Csökkentheti a mikrodadogást egyes eszközökön, de növelheti a késést</string>
-    <string name="title_disable_frame_drop">Soha ne ejtse le a kereteket</string>
+    <string name="title_video_format">Videokodek</string>
     <string name="summary_checkbox_disable_warnings">Streaming közben tiltsa le a képernyőn megjelenő csatlakozási figyelmeztető üzeneteket</string>
     <string name="title_checkbox_disable_warnings">Tiltsa le a figyelmeztető üzeneteket</string>
-    <string name="category_advanced_settings">További beállítások</string>
     <string name="summary_checkbox_host_audio">Hang lejátszása a számítógépről és az eszközről</string>
     <string name="title_checkbox_host_audio">Hang lejátszása PC-n</string>
-    <string name="summary_checkbox_enable_sops">Engedje meg, hogy a GFE módosítsa a játék beállításait az optimális streaming érdekében</string>
-    <string name="title_checkbox_enable_sops">Optimalizálja a játék beállításait</string>
+    <string name="summary_checkbox_enable_sops">A Foundation Sunshine a gazdagépen futó támogatott játékok beállításait a streamhez kért felbontáshoz és minőséghez igazítja. Ez bekapcsolt DLSS Frame Generation mellett a képrögzítést is javíthatja.</string>
+    <string name="title_checkbox_enable_sops">Játékbeállítások automatikus optimalizálása</string>
     <string name="category_host_settings">Gazdabeállítások</string>
     <string name="summary_checkbox_small_icon_mode">Az alkalmazásrács kisebbik rajza lehetővé teszi, hogy több alkalmazás is látható legyen a képernyőn</string>
     <string name="title_checkbox_small_icon_mode">Használjon kis dobozos rajzokat</string>
@@ -46,13 +43,13 @@
     <string name="title_checkbox_xb1_driver">Xbox 360 / One USB játékvezérlő</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_seekbar_deadzone">Állítsa be az analóg bot holtzónáját</string>
-    <string name="summary_checkbox_multi_controller">Ennek az opciónak a bejelölése arra kényszeríti a játéktáblát, hogy mindig jelen legyen</string>
-    <string name="title_checkbox_multi_controller">Automatikus gamepad jelenlét-észlelés</string>
+    <string name="summary_checkbox_multi_controller">A számítógép külön érzékeli a csatlakoztatott kontrollereket. Ha kikapcsolja ezt a beállítást, az összes kontrollert egyként kezeli.</string>
+    <string name="title_checkbox_multi_controller">Külön kontroller minden játékosnak</string>
     <string name="summary_checkbox_touchscreen_trackpad">Ha engedélyezve van, az érintőképernyő úgy működik, mint egy trackpad. Ha le van tiltva, az érintőképernyő közvetlenül vezérli az egér kurzort.</string>
     <string name="title_checkbox_touchscreen_trackpad">Használja az érintőképernyőt trackpadként</string>
     <string name="category_input_settings">Bemeneti beállítások</string>
-    <string name="summary_audio_config_list">Engedélyezze az 5.1 vagy 7.1 térhatású hangot házimozi rendszerekhez</string>
-    <string name="title_audio_config_list">Térhatású hang konfigurációja</string>
+    <string name="summary_audio_config_list">Sztereó, 5.1, 7.1 vagy 7.1.4 csatornás hang kérése a gazdagéptől. A 7.1.4 használatához Android 12 vagy újabb rendszer és kompatibilis hangkimeneti eszköz szükséges. Bekapcsolt hangtovábbítás esetén a felső határ 5.1, kivéve a helyben dekódolt Opus hangot.</string>
+    <string name="title_audio_config_list">Hangszórók elrendezése</string>
     <string name="resolution_prefix_native">Natív</string>
     <string name="category_audio_settings">Hangbeállítások</string>
     <string name="title_checkbox_stretch_video">Nyújtsa a videót teljes képernyősre</string>
@@ -72,6 +69,16 @@
     <string name="summary_resolution_list">Növelje a kép tisztaságának növelése érdekében. Csökkenjen a jobb teljesítmény érdekében az alsó kategóriás eszközökön és a lassabb hálózatokon.</string>
     <string name="title_resolution_list">Videó felbontás</string>
     <string name="category_basic_settings">Alapbeállítások</string>
+    <string name="title_add_pc_choose">Számítógép hozzáadása</string>
+    <string name="addpc_manual">IP-cím megadása</string>
+    <string name="addpc_manual_description">Használja a gazdagép IP-címét</string>
+    <string name="addpc_qr_scan">QR-kód beolvasása</string>
+    <string name="qr_scan_prompt">Olvassa be a QR-kódot a Foundation Sunshine webes felületéről</string>
+    <string name="qr_invalid_code">Ismeretlen QR-kód</string>
+    <string name="qr_pairing">Párosítás QR-kóddal…</string>
+    <string name="qr_pair_success">Sikeres párosítás!</string>
+    <string name="addpc_back">Vissza</string>
+    <string name="addpc_action_connect">Csatlakozás</string>
     <string name="addpc_wrong_sitelocal">Ez a cím nem tűnik megfelelőnek. Az interneten történő streaminghez az PCnyilvános IP-címét kell használnia.</string>
     <string name="addpc_enter_ip">Meg kell adnia egy IP-címet</string>
     <string name="addpc_unknown_host">Nem sikerült feloldani a PC-címet. Győződjön meg arról, hogy nem hibázott a címben.</string>
@@ -79,38 +86,26 @@
     <string name="addpc_fail">Nem sikerült csatlakozni a megadott számítógéphez. Győződjön meg arról, hogy a szükséges portok engedélyezve vannak a tűzfalon keresztül.</string>
     <string name="msg_add_pc">Csatlakozás a számítógéphez…</string>
     <string name="title_add_pc">Számítógép hozzáadása manuálisan</string>
-    <string name="applist_details_id">Alkalmazásazonosító:</string>
     <string name="applist_quit_confirmation">Biztosan kilép a futó alkalmazásból\? Minden nem mentett adat elvész.</string>
     <string name="applist_quit_fail">Nem sikerült kilépni</string>
     <string name="applist_quit_success">Sikeresen kiléptél</string>
     <string name="applist_quit_app">Kilépés</string>
-    <string name="applist_refresh_error_msg">Nem sikerült betölteni az alkalmazások listáját</string>
-    <string name="applist_refresh_error_title">Hiba</string>
     <string name="applist_refresh_msg">Alkalmazás lista frissítése…</string>
     <string name="applist_refresh_title">Alkalmazás lista</string>
     <string name="applist_menu_quit">Kilépés a játékból</string>
     <string name="applist_menu_resume">Visszalépés a játékba</string>
     <string name="applist_menu_hide_app">Alkalmazás elrejtése</string>
-    <string name="applist_menu_tv_channel">Hozzáadás a csatornához</string>
     <string name="applist_menu_scut">Parancsikon létrehozása</string>
     <string name="applist_menu_details">Részletek megtekintése</string>
     <string name="applist_menu_cancel">Mégse</string>
     <string name="applist_menu_quit_and_start">Lépjen ki az aktuális játékból és indítsa el</string>
     <string name="applist_connect_msg">Csatlakozás a számítógéphez…</string>
-    <string name="perf_overlay_dectime">Átlagos dekódolási idő:%1$.2f ms</string>
-    <string name="perf_overlay_netlatency">Átlagos hálózati késés:%1$d ms (szórás:%2$d ms)</string>
-    <string name="perf_overlay_netdrops">A hálózati kapcsolat miatt elesett keretek:%1$.2f%%</string>
-    <string name="perf_overlay_renderingfps">Képkockasebesség megjelenítése:%1$.2f FPS</string>
-    <string name="perf_overlay_incomingfps">Bejövő képkockasebesség a hálózatról:%1$.2f FPS</string>
-    <string name="perf_overlay_decoder">Dekóder:%1$s</string>
-    <string name="perf_overlay_streamdetails">Videófolyam:%1$s %2$.2f FPS</string>
     <string name="delete_pc_msg">Biztosan törli ezt a számítógépet\?</string>
     <string name="help">Segítség</string>
     <string name="title_details">Részletek</string>
     <string name="lost_connection">Megszakadt a kapcsolat a PC-vel</string>
     <string name="no">Nem</string>
     <string name="yes">Igen</string>
-    <string name="ip_hint">A számítógép IP-címe</string>
     <string name="conn_terminated_msg">A kapcsolat megszakadt</string>
     <string name="conn_terminated_title">A kapcsolat megszűnt</string>
     <string name="conn_error_msg">Nem sikerült elindítani</string>
@@ -145,7 +140,6 @@
     <string name="unpairing">Párosítás megszüntetése…</string>
     <string name="wol_fail">Nem sikerült elküldeni a Wake-On-LAN csomagokat</string>
     <string name="wol_waking_msg">Néhány másodpercbe telhet, mire a számítógép felébred. Ha nem, ellenőrizze, hogy megfelelően van-e konfigurálva a Wake-On-LAN számára.</string>
-    <string name="wol_waking_pc">PC elindítása…</string>
     <string name="wol_no_mac">Nem lehet felébreszteni a számítógépet, mert nincs tárolt MAC-cím</string>
     <string name="wol_pc_online">A számítógép elérhető</string>
     <string name="pair_already_in_progress">A párosítás már folyamatban van</string>
@@ -174,7 +168,6 @@
     <string name="pcview_menu_details">Részletek megtekintése</string>
     <string name="pcview_menu_delete_pc">PC törlése</string>
     <string name="pcview_menu_send_wol">Wake-On-LAN kérés küldése</string>
-    <string name="pcview_menu_unpair_pc">Lecsatlakoztat</string>
     <string name="pcview_menu_pair_pc">PC csatlakoztatása</string>
     <string name="pcview_menu_app_list">Összes alkalmazás megtekintése</string>
     <string name="pcview_menu_header_unknown">Újratöltés</string>
@@ -205,7 +198,7 @@
     <string name="title_checkbox_gamepad_motion_sensors">Gamepad mozgásérzékelők használatának engedélyezése</string>
     <string name="resolution_720p">720p</string>
     <string name="videoformat_auto">Automatikus (ajánlott)</string>
-    <string name="pacing_balanced_alt">Kimeneti FPS korlátozása (nem haladhatja meg a kijelző frissítési frekvenciáját)</string>
+    <string name="pacing_balanced_alt">Kiegyensúlyozott FPS-korláttal</string>
     <string name="frame_conversion_error">A fogadó számítógép végzetes videokódolási hibát jelentett.
 \n
 \nPróbálja meg letiltani a HDR módot, megváltoztatni a streaming felbontást, vagy megváltoztatni a host PC kijelzőjének felbontását.</string>
@@ -232,7 +225,6 @@
     <string name="pair_pairing_help">Ha a számítógépen Sunshine fut, lépj a Sunshine webes felhasználói felületére a PIN-kód megadásához.</string>
     <string name="title_setup_guide">Telepítési útmutató</string>
     <string name="title_checkbox_gamepad_touchpad_as_mouse">Az egeret mindig az érintőpaddal vezérelje</string>
-    <string name="perf_overlay_hostprocessinglatency">Host feldolgozási késleltetés min/max/átlag: %1$.1f/%2$.1f/%3$.1f ms</string>
     <string name="pacing_latency">Alacsony késleltetés (gyorsabb reakció)</string>
     <string name="pacing_precise_sync">Pontos képkockaütemezés (ajánlott)</string>
     <string name="pacing_experimental_low_latency">Ultraalacsony késleltetés (kísérleti)</string>
@@ -385,8 +377,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d hozzáadva, %2$d frissítve</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">Helyi egérrögzítés fejlesztése</string>
-    <string name="absolute_mouse_lock_summary">Az egér nem indít vissza-gesztust vagy értesítési sávot. Ctrl+Alt+Shift+L kapcsolja.</string>
+    <string name="absolute_mouse_lock">Egérbefogás módja</string>
+    <string name="absolute_mouse_lock_summary">A Ctrl+Alt+Shift+L ideiglenesen váltja a befogást.</string>
     <string name="absolute_mouse_lock_failed">Az egér rögzítése sikertelen. A rendszermutató lesz használatban.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Többujjas billentyűzet-parancs</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Érintse meg egyszerre több ujjal a streamet az Android képernyő-billentyűzet megjelenítéséhez vagy elrejtéséhez. Közvetlen érintés és érintőpad módban is működik.</string>
@@ -401,4 +393,8 @@
     <string name="quick_btn_host_keyboard">Gazdag&#xE9;p billenty&#x171;zete</string>
     <string name="quick_btn_local_keyboard">Helyi billenty&#x171;zet</string>
     <string name="float_ball_action_open_keyboard">V+ k&#xE9;perny&#x151;-billenty&#x171;zet</string>
+    <string name="dialog_button_close">Bezárás</string>
+    <string name="copy_success">A tartalom a vágólapra másolva</string>
+    <string name="crown_store_tab_mine">Saját Crown-profilok</string>
+    <string name="message_crown_share_import_preview_only">Csak a Crown-profil adatai módosulnak.</string>
 </resources>

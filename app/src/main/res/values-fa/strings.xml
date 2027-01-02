@@ -1,5 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="title_add_pc_choose">افزودن رایانه</string>
+    <string name="addpc_manual">وارد کردن نشانی IP</string>
+    <string name="addpc_manual_description">از نشانی IP رایانهٔ میزبان استفاده کنید</string>
+    <string name="addpc_qr_scan">اسکن کد QR</string>
+    <string name="qr_scan_prompt">کد QR را از رابط وب Foundation Sunshine اسکن کنید</string>
+    <string name="qr_invalid_code">کد QR شناسایی نشد</string>
+    <string name="qr_pairing">در حال جفت‌سازی با کد QR…</string>
+    <string name="qr_pair_success">جفت‌سازی انجام شد!</string>
+    <string name="addpc_back">بازگشت</string>
+    <string name="addpc_action_connect">اتصال</string>
+    <string name="pair_pairing_title">جفت‌سازی</string>
+    <string name="pair_incorrect_pin">پین نادرست است</string>
+    <string name="error_manager_not_running">سرویس ComputerManager در حال اجرا نیست. چند ثانیه صبر کنید یا برنامه را دوباره اجرا کنید.</string>
     <string name="title_config_sync_backup_password">گذرواژهٔ رمزگذاری پشتیبان</string>
     <string name="category_help">راهنما</string>
     <string name="title_document_handbook">مستندات</string>
@@ -151,8 +164,8 @@
     <string name="special_key_import_result">%1$d افزوده، %2$d به‌روزرسانی شد</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">اجرای سریع: %1$s</string>
-    <string name="absolute_mouse_lock">بهینه‌سازی گرفتن محلی ماوس</string>
-    <string name="absolute_mouse_lock_summary">ماوس حرکت بازگشت و پنل اعلان را فعال نمی‌کند. Ctrl+Alt+Shift+L آن را روشن یا خاموش می‌کند.</string>
+    <string name="absolute_mouse_lock">حالت مهار ماوس</string>
+    <string name="absolute_mouse_lock_summary">Ctrl+Alt+Shift+L مهار ماوس را موقتاً تغییر می‌دهد.</string>
     <string name="absolute_mouse_lock_failed">محدود کردن ماوس ممکن نشد. نشانگر سیستم استفاده می‌شود.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">میانبر چندلمسی صفحه‌کلید</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">برای نمایش یا پنهان کردن صفحه‌کلید روی صفحه Android، هم‌زمان با چند انگشت روی استریم ضربه بزنید. در حالت‌های لمس مستقیم و تاچ‌پد کار می‌کند.</string>
@@ -168,4 +181,8 @@
     <string name="quick_btn_host_keyboard">صفحه‌کلید میزبان</string>
     <string name="quick_btn_local_keyboard">&#x635;&#x641;&#x62d;&#x647;&#x200c;&#x6a9;&#x644;&#x6cc;&#x62f; &#x645;&#x62d;&#x644;&#x6cc;</string>
     <string name="float_ball_action_open_keyboard">&#x635;&#x641;&#x62d;&#x647;&#x200c;&#x6a9;&#x644;&#x6cc;&#x62f; &#x631;&#x648;&#x6cc; &#x635;&#x641;&#x62d;&#x647; V+</string>
+    <string name="dialog_button_close">بستن</string>
+    <string name="copy_success">محتوا در کلیپ‌بورد کپی شد</string>
+    <string name="crown_store_tab_mine">پروفایل‌های Crown من</string>
+    <string name="message_crown_share_import_preview_only">فقط داده‌های پروفایل Crown تغییر می‌کنند.</string>
 </resources>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="partnership_title">合作聯絡</string>
+    <string name="partnership_summary">尋找串流中繼與網路加速合作夥伴</string>
+    <string name="partnership_message">Foundation Sunshine 目前僅支援 P2P 直連。公共節點協助裝置找到彼此，不轉送串流資料。\n\n我們希望與合作夥伴一起，將遊戲加速器常用的路線最佳化與中繼技術應用於遠端串流，讓無法直連的裝置也能建立連線，讓跨網路串流更流暢。\n\n如果您有網路加速或串流中繼的經驗，或有意支持這個專案，歡迎來信聊聊您的想法。\n\n聯絡信箱：%1$s</string>
+    <string name="partnership_copy">複製信箱</string>
+    <string name="partnership_copy_error">複製失敗，請記下上方信箱。</string>
+</resources>

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_invite_paste">Lipește linkul de invitație pentru acces la distanță</string>
+    <string name="remote_invite_link">Link de invitație</string>
+    <string name="remote_invite_empty">Clipboardul nu conține nicio invitație.</string>
+    <string name="remote_invite_invalid">Invitație nevalidă. Copiază linkul complet din Sunshine.</string>
+    <string name="remote_invite_expired">Invitația a expirat. Verifică ora pe ambele dispozitive și cere o invitație nouă.</string>
+    <string name="remote_invite_registering">Se configurează accesul la distanță…</string>
+    <string name="remote_invite_clock">Verifică data și ora pe ambele dispozitive, apoi scanează din nou.</string>
+    <string name="remote_invite_identity_changed">Identitatea gazdei s-a schimbat. Cere mai întâi confirmarea proprietarului gazdei. După ce te asiguri că totul este în regulă, elimină gazda salvată și repetă asocierea.</string>
+    <string name="remote_invite_opening">Accesul la distanță este activ. Se deschide lista de aplicații…</string>
+    <string name="remote_invite_saved_retry">Accesul la distanță este activ. Verifică rețeaua pe ambele dispozitive și încearcă din nou. Nu trebuie să scanezi iar.</string>
+    <string name="remote_invite_retry">Asocierea s-a păstrat. Încerci din nou să configurezi accesul la distanță cu această invitație?</string>
+    <string name="remote_invite_source">Folosește o gazdă de încredere</string>
+    <string name="remote_invite_select">Conectare la un PC la distanță</string>
+    <string name="remote_invite_pair_host">Vrei să te asociezi cu „%1$s” și să configurezi accesul la distanță?</string>
+    <string name="remote_invite_connect_host">Te conectezi la PC-ul asociat „%1$s”?</string>
+    <string name="remote_invite_pin">Introdu acest PIN în panoul de control Sunshine de pe PC și confirmă asocierea.\n\n%1$s</string>
+    <string name="remote_invite_approve">Verifică dacă în panoul de control Sunshine de pe gazdă apare codul %1$s, apoi autorizează acest dispozitiv.</string>
+    <string name="remote_invite_unsupported">Această versiune sau acest dispozitiv nu acceptă invitații pentru acces la distanță.</string>
+    <string name="remote_invite_failed">Asocierea la distanță a eșuat. Verifică conexiunea și cere o invitație nouă.</string>
+    <string name="remote_invite_enrollment_failed">Asocierea a reușit, dar accesul la distanță nu a fost activat. Cere o invitație nouă și încearcă din nou.</string>
+    <string name="lan_direct_connect_title">Conectare</string>
+    <string name="lan_direct_connect_message">Se stabilește conexiunea la distanță…</string>
+    <string name="lan_direct_connect_failed">Gazda nu este disponibilă momentan</string>
+    <string name="lan_direct_busy">O conexiune la distanță este deja în uz. Oprește transmisia sau închide lista de aplicații, apoi încearcă din nou.</string>
+    <string name="lan_direct_retry_probe">Verifică din nou conexiunea la distanță</string>
+    <string name="lan_direct_forget">Elimină conexiunea la distanță</string>
+    <string name="lan_direct_forget_message">Ștergi de pe acest dispozitiv datele de autentificare pentru accesul la distanță la „%1$s”? Asocierea în rețeaua locală și autorizarea pe gazdă se păstrează. Pentru a te reconecta de la distanță, ai nevoie de o invitație nouă.</string>
+    <string name="lan_direct_forgotten">Conexiunea la distanță a fost eliminată. Asocierea în rețeaua locală s-a păstrat.</string>
+    <string name="lan_direct_forget_failed">Nu s-a putut elimina conexiunea la distanță. Încearcă din nou.</string>
+    <string name="lan_direct_retry_permission">Verifică dacă gazda a ieșit din modul de repaus și ambele dispozitive sunt online. Asigură-te că gazda permite în continuare conexiuni la distanță de pe acest dispozitiv.</string>
+    <string name="lan_direct_retry_action">Reîncearcă</string>
+    <string name="lan_direct_retry_open_list">Încearcă din nou să deschizi lista de aplicații</string>
+    <string name="lan_direct_retry_message">Verifică dacă ambele dispozitive sunt online și gazda a ieșit din modul de repaus. Poți încerca și altă rețea.</string>
+    <string name="lan_direct_probe_running">Se verifică conexiunea la distanță…</string>
+    <string name="lan_direct_probe_ready">Conexiunea la distanță este pregătită</string>
+    <string name="lan_direct_active_route">Conexiune la distanță</string>
+    <string name="lan_direct_status_ready">Accesul la distanță este activat</string>
+    <string name="easytier_remote_streaming_tip">Scanează invitația Sunshine pentru acces la distanță sau lipește linkul acesteia. După aprobare, atinge gazda pentru a te conecta de la distanță.</string>
+    <string name="lan_enrollment_approval_title">Permite accesul la distanță de pe acest dispozitiv</string>
+    <string name="invite_page_subtitle">Lipește linkul trimis de proprietarul gazdei.</string>
+</resources>

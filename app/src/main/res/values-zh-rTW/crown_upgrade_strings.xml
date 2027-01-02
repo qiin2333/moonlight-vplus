@@ -7,6 +7,8 @@
     <string name="crown_theme_section">質感主題</string>
     <string name="crown_theme_applied">已套用「%1$s」質感</string>
     <string name="crown_idle_fade_switch">閒置自動淡化</string>
+    <string name="crown_show_combo_badge">顯示 ∞ 標記（組合按鍵）</string>
+    <string name="crown_show_hidden_stick_cap">顯示隱藏搖桿的搖桿帽</string>
     <string name="crown_idle_fade_summary">3 秒未觸碰快捷控制項時淡化，觸碰快捷控制項後恢復顯示</string>
     <string name="crown_bind_unsupported">此控制項不支援快速綁定</string>
     <string name="crown_bundle_canvas_too_small">畫布太小，無法加入範本</string>
@@ -36,7 +38,7 @@
     <string name="crown_brush_cancelled">已取消樣式刷</string>
 
     <string name="crown_popover_size">尺寸大小</string>
-    <string name="crown_popover_opacity">整體透明</string>
+    <string name="crown_popover_opacity">整體不透明度</string>
     <string name="crown_popover_aspect_lock">等比鎖定</string>
     <string name="crown_popover_radius">圓角</string>
     <string name="crown_radius_sharp">直角</string>
@@ -57,9 +59,6 @@
     <string name="crown_multi_layout_col">排成直列</string>
     <string name="crown_multi_layout_grid">規整網格</string>
     <string name="crown_multi_sync_style">同步主樣式</string>
-    <string name="crown_fill_qwer">Q-W-E-R</string>
-    <string name="crown_fill_f1f4">F1-F4</string>
-    <string name="crown_fill_abxy">A-B-X-Y</string>
     <string name="crown_multi_fill_applied">已依序填入 %1$d 個按鍵</string>
     <string name="crown_multi_same_size">統一尺寸</string>
     <string name="crown_multi_center_h">水平置中</string>

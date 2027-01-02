@@ -869,12 +869,25 @@
                     android:title="@string/title_checkbox_absolute_mouse_mode"
                     android:summary="@string/summary_checkbox_absolute_mouse_mode"
                     android:defaultValue="false" />
-                <CheckBoxPreference
-                    android:key="checkbox_absolute_mouse_lock"
+                <ListPreference
+                    android:key="list_mouse_capture_mode"
                     android:title="@string/absolute_mouse_lock"
                     android:summary="@string/absolute_mouse_lock_summary"
+                    android:entries="@array/mouse_capture_names"
+                    android:entryValues="@array/mouse_capture_values"
                     android:dependency="checkbox_absolute_mouse_mode"
-                    android:defaultValue="false" />
+                    android:defaultValue="auto" />
+                <com.limelight.preferences.SeekBarPreference
+                    android:key="seekbar_desktop_mouse_speed"
+                    android:dependency="checkbox_absolute_mouse_mode"
+                    android:title="@string/desktop_mouse_speed"
+                    android:summary="@string/desktop_mouse_speed_summary"
+                    android:dialogMessage="@string/desktop_mouse_speed_summary"
+                    android:text="@string/suffix_hardware_touchpad_pointer_speed"
+                    seekbar:min="50"
+                    seekbar:step="10"
+                    android:max="300"
+                    android:defaultValue="100" />
                 <ListPreference
                     android:key="list_mouse_axis_correction"
                     android:title="@string/title_list_mouse_axis_correction"
@@ -1141,7 +1154,7 @@
             android:dialogTitle="@string/dialog_title_background_image_api"
             android:dialogMessage="@string/dialog_message_background_image_api"
             android:defaultValue="" />
-        <com.limelight.preferences.LocalImagePickerPreference
+        <Preference
             android:key="local_image_picker"
             android:title="@string/title_local_image_picker"
             android:summary="@string/summary_local_image_picker" />
@@ -1368,6 +1381,10 @@
         <Preference
             android:key="about_us"
             android:title="@string/title_about_us" />
+        <Preference
+            android:key="partnership"
+            android:title="@string/partnership_title"
+            android:summary="@string/partnership_summary" />
         <Preference
             android:key="open_source_notices"
             android:title="@string/open_source_title"

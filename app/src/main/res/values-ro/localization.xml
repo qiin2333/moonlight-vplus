@@ -39,9 +39,7 @@
     <string name="keyboard_tab_main">Principal</string>
     <string name="keyboard_tab_nav">Navig.</string>
     <string name="keyboard_tab_num">Num.</string>
-    <string name="keyboard_tab_mini">Mini</string>
     <string name="keyboard_hide">Ascunde</string>
-    <string name="keyboard_size">Dimensiune</string>
     <string name="keyboard_opacity">Opacitate</string>
     <string name="direction_up_label">↑ SUS</string>
     <string name="direction_left_label">← STÂNGA</string>
@@ -106,7 +104,6 @@
     <string name="address_manual">Adresă manuală</string>
     <string name="address_ipv6">Rețea IPv6</string>
     <string name="crown_delete_prefix">"Șterge: "</string>
-    <string name="keyboard_full">Completă</string>
     <string name="easytier_nat_other">Alt tip (%1$d)</string>
     <string name="hdr_diagnostic_hdr10_plus">HDR10+ (metadate detectate)</string>
     <string name="hdr_diagnostic_dolby">Dolby Vision (negociat)</string>

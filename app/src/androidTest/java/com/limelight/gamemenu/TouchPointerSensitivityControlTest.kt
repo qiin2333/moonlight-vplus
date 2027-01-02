@@ -9,12 +9,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
@@ -30,6 +32,45 @@ import com.limelight.R
 class TouchPointerSensitivityControlTest {
     @get:Rule
     val composeTestRule = createComposeRule()
+
+    @Test
+    fun desktopMouseSpeedAdjustsByTenAndCommitsOnRelease() {
+        var percent = 100
+        var commits = 0
+        lateinit var inputMode: InputModeManager
+        composeTestRule.setContent {
+            inputMode = LocalInputModeManager.current
+            DesktopMouseSpeedControl(
+                state = DesktopMouseSpeedState(100, enabled = true),
+                onChange = { percent = it },
+                onFinished = { commits++ },
+                onSliderGesture = {}
+            )
+        }
+        composeTestRule.runOnIdle { inputMode.requestInputMode(InputMode.Keyboard) }
+        composeTestRule.onNodeWithTag("desktopMouseSpeed").requestFocus().assertIsFocused()
+            .performKeyInput { pressKey(Key.DirectionRight) }
+        composeTestRule.runOnIdle {
+            assertEquals(110, percent)
+            assertEquals(1, commits)
+        }
+    }
+
+    @Test
+    fun desktopMouseSpeedExplainsSystemPointerWhenDisabled() {
+        lateinit var hint: String
+        composeTestRule.setContent {
+            hint = androidx.compose.ui.res.stringResource(R.string.desktop_mouse_speed_summary)
+            DesktopMouseSpeedControl(
+                state = DesktopMouseSpeedState(150, enabled = false),
+                onChange = { error("Disabled slider changed speed") },
+                onFinished = {},
+                onSliderGesture = {}
+            )
+        }
+        composeTestRule.onNodeWithTag("desktopMouseSpeed").assertIsNotEnabled()
+        composeTestRule.onNodeWithText(hint).assertExists()
+    }
 
     @Test
     fun touchpadParametersHaveSeparateSlidersAndVerticalNavigation() {

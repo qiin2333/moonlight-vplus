@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_invite_paste">Inserir link de convite para acesso remoto</string>
+    <string name="remote_invite_link">Link de convite</string>
+    <string name="remote_invite_empty">Não há convite na área de transferência.</string>
+    <string name="remote_invite_invalid">Convite inválido. Copie o link completo do Sunshine.</string>
+    <string name="remote_invite_expired">Convite expirado. Verifique a hora nos dois dispositivos e solicite um novo convite.</string>
+    <string name="remote_invite_registering">Configurando o acesso remoto…</string>
+    <string name="remote_invite_clock">Verifique a data e a hora nos dois dispositivos e escaneie o convite novamente.</string>
+    <string name="remote_invite_identity_changed">A identidade do computador anfitrião mudou. Confirme primeiro a alteração com o proprietário. Só depois da confirmação, remova o computador salvo e refaça o pareamento.</string>
+    <string name="remote_invite_opening">Acesso remoto ativado. Abrindo a lista de aplicativos…</string>
+    <string name="remote_invite_saved_retry">Acesso remoto ativado. Verifique a conexão dos dois dispositivos e tente novamente sem escanear o convite outra vez.</string>
+    <string name="remote_invite_retry">Pareamento mantido. Tentar configurar o acesso remoto novamente com este convite?</string>
+    <string name="remote_invite_source">Usar um computador confiável</string>
+    <string name="remote_invite_select">Conectar a um PC remoto</string>
+    <string name="remote_invite_pair_host">Parear com “%1$s” e configurar o acesso remoto?</string>
+    <string name="remote_invite_connect_host">Conectar ao PC já pareado “%1$s”?</string>
+    <string name="remote_invite_pin">Digite este PIN no painel de controle do Sunshine no PC e confirme o pareamento.\n\n%1$s</string>
+    <string name="remote_invite_approve">Verifique se o código no painel de controle do Sunshine no computador anfitrião corresponde a %1$s e autorize este dispositivo.</string>
+    <string name="remote_invite_unsupported">Esta versão ou este dispositivo não oferece suporte a convites para acesso remoto.</string>
+    <string name="remote_invite_failed">Falha no pareamento remoto. Verifique a conexão e solicite um novo convite.</string>
+    <string name="remote_invite_enrollment_failed">Pareamento concluído, mas o acesso remoto não foi ativado. Solicite um novo convite para tentar novamente.</string>
+    <string name="lan_direct_connect_title">Conectando</string>
+    <string name="lan_direct_connect_message">Estabelecendo conexão remota…</string>
+    <string name="lan_direct_connect_failed">Não foi possível acessar este computador no momento</string>
+    <string name="lan_direct_busy">Já há uma conexão remota em uso. Encerre a transmissão ou feche a lista de aplicativos e tente novamente.</string>
+    <string name="lan_direct_retry_probe">Verificar a conexão remota novamente</string>
+    <string name="lan_direct_forget">Remover conexão remota</string>
+    <string name="lan_direct_forget_message">Remover deste dispositivo as credenciais de acesso remoto a “%1$s”? O pareamento na rede local e a autorização no computador anfitrião serão mantidos. Será necessário um novo convite para se conectar remotamente outra vez.</string>
+    <string name="lan_direct_forgotten">Conexão remota removida. Pareamento na rede local mantido.</string>
+    <string name="lan_direct_forget_failed">Não foi possível remover a conexão remota. Tente novamente.</string>
+    <string name="lan_direct_retry_permission">Verifique se o computador anfitrião está fora do modo de suspensão, se os dois dispositivos estão online e se o anfitrião ainda permite o acesso remoto deste dispositivo.</string>
+    <string name="lan_direct_retry_action">Tentar novamente</string>
+    <string name="lan_direct_retry_open_list">Tentar abrir a lista de aplicativos novamente</string>
+    <string name="lan_direct_retry_message">Verifique se os dois dispositivos estão online e se o computador anfitrião está fora do modo de suspensão. Você também pode testar outra rede.</string>
+    <string name="lan_direct_probe_running">Verificando a conexão remota…</string>
+    <string name="lan_direct_probe_ready">Conexão remota pronta</string>
+    <string name="lan_direct_active_route">Conexão remota</string>
+    <string name="lan_direct_status_ready">Acesso remoto ativado</string>
+    <string name="easytier_remote_streaming_tip">Escaneie o convite do Sunshine para acesso remoto ou cole o link. Após a autorização, toque no computador anfitrião para se conectar remotamente.</string>
+    <string name="lan_enrollment_approval_title">Permitir acesso remoto deste dispositivo</string>
+    <string name="invite_page_subtitle">Cole o link de convite compartilhado pelo proprietário do computador anfitrião.</string>
+</resources>

@@ -5,7 +5,6 @@
     <string name="scut_not_paired">מחשב לא מצורף</string>
     <string name="help_loading_msg">טוען עמוד עזרה…</string>
     <string name="pcview_menu_header_online">פעיל</string>
-    <string name="pcview_menu_unpair_pc">הסר אימות</string>
     <string name="pcview_menu_details">הראה פרטים</string>
     <string name="nettest_text_waiting">מונלייט בודק את הרשת שלך ובודק אם ישנם פורטים הכרחיים חסומים
 \n
@@ -32,7 +31,7 @@
 \n</string>
     <string name="nettest_text_blocked">חיבור הרשת הנוכחי חוסם את מונלייט. הזרמה על גבי האינטרנט אינה אפשרית כל עוד מונלייט מחובר לרשת הנוכחית.</string>
     <string name="pair_pc_offline">מחשב לא פעיל</string>
-    <string name="pair_pairing_title">מחבר</string>
+    <string name="pair_pairing_title">צימוד</string>
     <string name="pair_pairing_msg">אנא הזן את הקוד PIN הבא במחשב המארח:</string>
     <string name="pair_pairing_help">אם המחשב המארח פועל על Sunshine, נווט אל דף הניהול על מנת להזין קוד PIN.</string>
     <string name="pair_incorrect_pin">קוד PIN שגוי</string>
@@ -51,12 +50,7 @@
     <string name="conn_client_latency">מהירות פיענוח פריים ממוצעת:</string>
     <string name="conn_error_title">שגיאת חיבור</string>
     <string name="conn_terminated_msg">החיבור הופסק</string>
-    <string name="ip_hint">כתובת IP של המחשב המארח</string>
     <string name="title_details">פרטים</string>
-    <string name="perf_overlay_decoder">מפענח: %1$s</string>
-    <string name="perf_overlay_incomingfps">פריימים לשניה מהרשת: %1$.2f FPS</string>
-    <string name="perf_overlay_netdrops">פריימים שנפלו בחיבור רשת: %1$.2f%%</string>
-    <string name="perf_overlay_dectime">זמן פענוח ממוצע: %1$.2f ms</string>
     <string name="applist_connect_msg">מתחבר למחשב…</string>
     <string name="applist_menu_resume">חזור לשידור</string>
     <string name="applist_menu_quit_and_start">סגור משחק נוכחי והתחל</string>
@@ -64,7 +58,16 @@
     <string name="applist_menu_scut">צור קיצור דרך</string>
     <string name="applist_quit_app">יוצא</string>
     <string name="applist_quit_success">יציאה הושלמה בהצלחה</string>
-    <string name="applist_details_id">מספר אפליקציה:</string>
+    <string name="title_add_pc_choose">הוספת מחשב</string>
+    <string name="addpc_manual">הזנת כתובת IP</string>
+    <string name="addpc_manual_description">יש להשתמש בכתובת ה־IP של המחשב המארח</string>
+    <string name="addpc_qr_scan">סריקת קוד QR</string>
+    <string name="qr_scan_prompt">יש לסרוק את קוד ה־QR מממשק האינטרנט של Foundation Sunshine</string>
+    <string name="qr_invalid_code">קוד ה־QR לא זוהה</string>
+    <string name="qr_pairing">מתבצע צימוד באמצעות קוד QR…</string>
+    <string name="qr_pair_success">הצימוד הצליח!</string>
+    <string name="addpc_back">חזרה</string>
+    <string name="addpc_action_connect">התחברות</string>
     <string name="title_add_pc">הוספת מחשב ידנית</string>
     <string name="addpc_enter_ip">חייב להכניס כתובת IP</string>
     <string name="category_basic_settings">הגדרות בסיסיות</string>
@@ -78,7 +81,6 @@
     <string name="pairing">מאמת…</string>
     <string name="pair_pc_ingame">מחשב באמצע משחק. נא לצאת מהמשחק לפני ביצוע חיבור.</string>
     <string name="pair_already_in_progress">פעולת החיבור מתבצעת</string>
-    <string name="wol_waking_pc">מעיר מחשב…</string>
     <string name="error_manager_not_running">שירות \"ניהול-מחשב\" לא פעיל. אנא חכה כמה שניות להפעלה מחדש של האפליקציה.</string>
     <string name="title_decoding_reset">הגדרות וידיאו אופסו</string>
     <string name="error_404">GFE החזיר שגיאת 404. אנא וודא שהמחשב עם כרטיס מסך נתמך. שימוש בתוכנת חיבור מרוחק יכולה לגרום לשגיאה זו. נסה להפעיל מחדש את המחשב או להתקין GFE.</string>
@@ -107,18 +109,12 @@
     <string name="yes">כן</string>
     <string name="no">לא</string>
     <string name="help">עזרה</string>
-    <string name="perf_overlay_streamdetails">הזרמת וידיאו: %1$s %2$.2f FPS</string>
-    <string name="perf_overlay_renderingfps">פריימים מרונדרים: %1$.2f FPS</string>
     <string name="applist_menu_hide_app">הסתר אפליקציה</string>
-    <string name="perf_overlay_netlatency">מהירות תגובה ממוצעת: %1$d ms (שונות: %2$d ms)</string>
     <string name="applist_menu_quit">הפסק שידור</string>
     <string name="applist_menu_cancel">בטל</string>
-    <string name="applist_refresh_error_msg">נכשל להשיג רשימת אפליקציות</string>
     <string name="applist_quit_fail">יציאה נכשלה</string>
-    <string name="applist_menu_tv_channel">הוסף לערוץ</string>
     <string name="applist_refresh_title">רשימת אפליקציות</string>
     <string name="applist_refresh_msg">מרענן אפליקציות…</string>
-    <string name="applist_refresh_error_title">שגיאה</string>
     <string name="applist_quit_confirmation">אתה בטוח שאתה רוצה לסגור את האפליקציה הנוכחית\? מידע שלא נשמר ייאבד.</string>
     <string name="msg_add_pc">מתחבר למחשב…</string>
     <string name="addpc_unknown_host">נכשל לאתר כתובת מחשב. נא לוודא שאין שגיאה בכתובת.</string>
@@ -133,7 +129,7 @@
 \n
 \nהמכשיר שלך כנראה ואינו תומך ברזולוציה טבעית.</string>
     <string name="summary_seekbar_bitrate">קצב סיביות גבוה יותר משפר את איכות התמונה אך משתמש ברוחב פס רב יותר; קצב נמוך יותר מתאים לרשתות איטיות או לא יציבות. אם הזרמת הווידאו מקרטעת, הנמיכו תחילה את קצב הסיביות; אם הרשת יציבה אך התמונה אינה חדה, העלו אותו; עבור 1080p60 התחילו בערך ב־10–20 Mbps.</string>
-    <string name="summary_audio_config_list">הפעל קול היקפי בהגדרת 5.1 או 7.1 עבור מערכות קולנוע ביתי</string>
+    <string name="summary_audio_config_list">בקשת שמע בסטריאו, 5.1, 7.1 או 7.1.4 מהמחשב המארח. שמע בתצורת 7.1.4 דורש Android 12 ומעלה וציוד פלט שמע תואם. כשהעברת שמע ישירה מופעלת, השמע מוגבל ל־5.1, למעט Opus שמפוענח במכשיר.</string>
     <string name="summary_checkbox_enable_audiofx">אפשר לאפקטי סאונד לפעול בזמן הזרמה, יגרום להשהיית אודיו</string>
     <string name="conn_hardware_latency">זמן פענוח ממוצע:</string>
     <string name="summary_fps_list">הגבר להזרמת וידיאו חלקה יותר. הנמך לביצועים ויציבות במכשירים חלשים.</string>
@@ -142,7 +138,7 @@
     <string name="title_checkbox_stretch_video">מתחית וידיאו למסך מלא</string>
     <string name="resolution_prefix_native">טבעי</string>
     <string name="category_audio_settings">הגדרות אודיו</string>
-    <string name="title_audio_config_list">הגדרת קול היקפי (Surround sound)</string>
+    <string name="title_audio_config_list">פריסת רמקולים</string>
     <string name="title_checkbox_enable_audiofx">הפעל תמיכה באקולייזר</string>
     <string name="category_input_settings">הגדרות קלט</string>
     <string name="title_checkbox_touchscreen_trackpad">השתמש במסך מגע כמשטח מגע</string>
@@ -297,8 +293,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d נוספו, %2$d עודכנו</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">לכידת עכבר מקומית משופרת</string>
-    <string name="absolute_mouse_lock_summary">העכבר לא מפעיל את מחוות החזרה או את סרגל ההתראות. Ctrl+Alt+Shift+L מפעיל או משביט את הנעילה.</string>
+    <string name="absolute_mouse_lock">מצב לכידת העכבר</string>
+    <string name="absolute_mouse_lock_summary">Ctrl+Alt+Shift+L משנה את מצב הלכידה באופן זמני.</string>
     <string name="absolute_mouse_lock_failed">לא ניתן לנעול את העכבר. ייעשה שימוש במצביע המערכת.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">קיצור מקלדת רב-אצבעי</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">הקש במספר אצבעות בו-זמנית על השידור כדי להציג או להסתיר את מקלדת המסך של Android. פועל במצבי מגע ישיר ומשטח מגע.</string>
@@ -314,4 +310,8 @@
     <string name="quick_btn_host_keyboard">&#x5de;&#x5e7;&#x5dc;&#x5d3;&#x5ea; &#x5d4;&#x5de;&#x5e1;&#x5da; &#x5e9;&#x5dc; &#x5d4;&#x5de;&#x5d7;&#x5e9;&#x5d1; &#x5d4;&#x5de;&#x5d0;&#x5e8;&#x5d7;</string>
     <string name="quick_btn_local_keyboard">&#x5de;&#x5e7;&#x5dc;&#x5d3;&#x5ea; &#x5de;&#x5e7;&#x5d5;&#x5de;&#x5d9;&#x5ea;</string>
     <string name="float_ball_action_open_keyboard">&#x5de;&#x5e7;&#x5dc;&#x5d3;&#x5ea; &#x5de;&#x5e1;&#x5da; &#x5e9;&#x5dc; V+</string>
+    <string name="dialog_button_close">סגירה</string>
+    <string name="copy_success">התוכן הועתק ללוח</string>
+    <string name="crown_store_tab_mine">פרופילי Crown שלי</string>
+    <string name="message_crown_share_import_preview_only">רק נתוני פרופיל Crown ישתנו.</string>
 </resources>

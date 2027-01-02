@@ -30,4 +30,21 @@ class ControllerInputFocusTest {
         assertFalse(focus.accepts(15))
         assertTrue(focus.accepts(51))
     }
+
+    @Test fun missedGainRequiresForegroundWindowWithoutOverlay() {
+        val focus = ControllerInputFocus(initiallyFocused = false)
+        fun reconcile(fg: Boolean, window: Boolean, overlay: Boolean) {
+            focus.recoverIfNeeded(fg, { window }, { overlay }) { focus.update(true, 100) }
+        }
+        reconcile(false, true, false)
+        reconcile(true, false, false)
+        reconcile(true, true, true)
+        assertFalse(focus.focused)
+        reconcile(true, true, false)
+        assertFalse(focus.accepts(99))
+        assertTrue(focus.accepts(101))
+        focus.recoverIfNeeded(true, { error("unexpected window lookup") }, { false }) {
+            error("already focused")
+        }
+    }
 }

@@ -25,7 +25,6 @@
     <string name="mic_test_rms">RMS düzeyi</string>
     <string name="mic_test_peak">Tepe düzeyi</string>
     <string name="mic_test_record">Kaydet</string>
-    <string name="mic_test_recording">Kayıt %1$d/15 sn</string>
     <string name="mic_test_stop_recording">Kaydı durdur</string>
     <string name="mic_test_play">Oynat</string>
     <string name="mic_test_playing">Oynatılıyor</string>

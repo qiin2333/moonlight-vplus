@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crown_direct_config_action">Ŝanĝi rekte al agordo</string>
+    <string name="crown_direct_config_target">Ŝanĝi al %1$s</string>
+    <string name="crown_direct_config_unavailable">Agordo nedisponebla (malŝaltita)</string>
+    <string name="crown_direct_config_self">Jam aktiva agordo, ŝanĝo nenecesa</string>
+    <string name="crown_direct_config_current">Nuna</string>
+    <string name="crown_direct_config_subtitle">La ŝanĝo efikas tuj kaj inkluzivas la agordojn de tuŝo kaj vibrado.</string>
+    <string name="crown_direct_config_no_other">Neniu alia agordo disponeblas</string>
+</resources>

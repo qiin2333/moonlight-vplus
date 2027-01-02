@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_invite_paste">Saisir le lien d’invitation à l’accès à distance</string>
+    <string name="remote_invite_link">Lien d’invitation</string>
+    <string name="remote_invite_empty">Le presse-papiers ne contient aucune invitation.</string>
+    <string name="remote_invite_invalid">Invitation non valide. Copiez le lien complet depuis Sunshine.</string>
+    <string name="remote_invite_expired">Invitation expirée. Vérifiez l’heure sur les deux appareils et demandez une nouvelle invitation.</string>
+    <string name="remote_invite_registering">Configuration de l’accès à distance…</string>
+    <string name="remote_invite_clock">Vérifiez la date et l’heure sur les deux appareils, puis scannez à nouveau l’invitation.</string>
+    <string name="remote_invite_identity_changed">L’identité de l’hôte a changé. Vérifiez d’abord ce changement auprès du propriétaire de l’hôte. Une fois le changement confirmé, supprimez l’hôte enregistré et recommencez l’appariement.</string>
+    <string name="remote_invite_opening">Accès à distance activé. Ouverture de la liste des applications…</string>
+    <string name="remote_invite_saved_retry">Accès à distance activé. Vérifiez la connexion réseau des deux appareils et réessayez sans rescanner l’invitation.</string>
+    <string name="remote_invite_retry">Appariement conservé. Réessayer de configurer l’accès à distance avec cette invitation ?</string>
+    <string name="remote_invite_source">Utiliser un hôte de confiance</string>
+    <string name="remote_invite_select">Se connecter à un PC distant</string>
+    <string name="remote_invite_pair_host">S’apparier avec « %1$s » et configurer l’accès à distance ?</string>
+    <string name="remote_invite_connect_host">Se connecter au PC déjà apparié « %1$s » ?</string>
+    <string name="remote_invite_pin">Saisissez ce code PIN dans le panneau de configuration de Sunshine sur le PC et confirmez l’appariement.\n\n%1$s</string>
+    <string name="remote_invite_approve">Vérifiez que le code affiché dans le panneau de configuration de Sunshine sur l’hôte est bien %1$s, puis autorisez cet appareil.</string>
+    <string name="remote_invite_unsupported">Cette version ou cet appareil ne prend pas en charge les invitations à l’accès à distance.</string>
+    <string name="remote_invite_failed">Échec de l’appariement à distance. Vérifiez la connexion et demandez une nouvelle invitation.</string>
+    <string name="remote_invite_enrollment_failed">Appariement réussi, mais l’accès à distance n’a pas été activé. Demandez une nouvelle invitation pour réessayer.</string>
+    <string name="lan_direct_connect_title">Connexion</string>
+    <string name="lan_direct_connect_message">Établissement de la connexion à distance…</string>
+    <string name="lan_direct_connect_failed">Hôte momentanément inaccessible</string>
+    <string name="lan_direct_busy">Une connexion à distance est déjà active. Arrêtez la diffusion ou fermez la liste des applications, puis réessayez.</string>
+    <string name="lan_direct_retry_probe">Revérifier la connexion à distance</string>
+    <string name="lan_direct_forget">Supprimer la connexion à distance</string>
+    <string name="lan_direct_forget_message">Supprimer de cet appareil les identifiants d’accès à distance à « %1$s » ? L’appariement sur le réseau local et l’autorisation sur l’hôte seront conservés. Une nouvelle invitation sera nécessaire pour vous reconnecter à distance.</string>
+    <string name="lan_direct_forgotten">Connexion à distance supprimée. Appariement sur le réseau local conservé.</string>
+    <string name="lan_direct_forget_failed">Impossible de supprimer la connexion à distance. Réessayez.</string>
+    <string name="lan_direct_retry_permission">Vérifiez que l’hôte est sorti de veille, que les deux appareils sont en ligne et que l’hôte autorise toujours cet appareil à se connecter à distance.</string>
+    <string name="lan_direct_retry_action">Réessayer</string>
+    <string name="lan_direct_retry_open_list">Réessayer d’ouvrir la liste des applications</string>
+    <string name="lan_direct_retry_message">Vérifiez que les deux appareils sont en ligne et que l’hôte est sorti de veille. Vous pouvez aussi essayer un autre réseau.</string>
+    <string name="lan_direct_probe_running">Vérification de la connexion à distance…</string>
+    <string name="lan_direct_probe_ready">Connexion à distance prête</string>
+    <string name="lan_direct_active_route">Connexion à distance</string>
+    <string name="lan_direct_status_ready">Accès à distance activé</string>
+    <string name="easytier_remote_streaming_tip">Scannez l’invitation Sunshine pour l’accès à distance ou collez son lien. Une fois l’accès autorisé, touchez l’hôte pour vous connecter à distance.</string>
+    <string name="lan_enrollment_approval_title">Autoriser l’accès à distance pour cet appareil</string>
+    <string name="invite_page_subtitle">Collez le lien d’invitation partagé par le propriétaire de l’hôte.</string>
+</resources>

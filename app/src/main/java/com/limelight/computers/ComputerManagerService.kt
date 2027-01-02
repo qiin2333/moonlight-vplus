@@ -37,6 +37,7 @@ import com.limelight.utils.ServerHelper
 import com.limelight.utils.easytier.LanDirectConfig
 import com.limelight.utils.easytier.isTemporaryDirectEndpoint
 import com.limelight.utils.easytier.LanDirectRuntime
+import com.limelight.utils.easytier.LanDirectPreflight
 import com.limelight.utils.easytier.LanEnrolledHostRoute
 import com.limelight.utils.easytier.LanEnrollmentNetwork
 import com.limelight.utils.easytier.LanEnrollmentStore
@@ -177,6 +178,7 @@ class ComputerManagerService : Service() {
             val reply = pollRead.reply
             synchronized(hostWrites) {
                 if (!isPollCurrent(key)) return false
+                if (key.supersededByDiscovery && (reply == null || newPc)) return false
                 val uuid = reply?.uuid ?: details.uuid ?: return false
                 if (newPc) {
                     if ((lastRemoval[uuid] ?: 0L) > addedAt) return false
@@ -193,7 +195,7 @@ class ComputerManagerService : Service() {
                     val stored = dbManager.getComputerByUUID(uuid)
                     val live = existing?.tuple?.computer ?: details
                     val updated = synchronized(pollingTuples) {
-                        val reconciled = reply.withCurrentPollPorts(key.expectedPorts, live, key.portVersions)
+                        val reconciled = key.reconcileReply(reply, live)
                         ComputerDetails(details).apply { update(PairStateTrust.sanitizePollResult(live, reconciled)) }
                     }
                     for (addr in updated.availableAddresses) {
@@ -201,7 +203,7 @@ class ComputerManagerService : Service() {
                         if (endpoint in advertised) updated.recordRoute(HostRoute(endpoint, sources = setOf(RouteSource.MDNS)))
                     }
                     val merged = stored?.also { it.update(updated) } ?: updated
-                    if (merged.canRefreshRemoteAddressWithStun) {
+                    if (!key.supersededByDiscovery && merged.canRefreshRemoteAddressWithStun) {
                         cachedStunAddress(updated)?.let(merged::updateStunRemoteAddress)
                     }
                     if (!dbManager.updateComputer(merged, allowInsert = newPc)) return false
@@ -523,21 +525,17 @@ class ComputerManagerService : Service() {
             val uuid = attempt.uuid
             val tuple = synchronized(pollingTuples) { pollingTuples.firstOrNull { it.computer.uuid == uuid } }
                 ?: return false
-            synchronized(tuple.networkLock) {
+            // Serialize with the poll commit, not its socket wait. The new epoch rejects late replies.
+            synchronized(hostWrites) {
                 synchronized(pollingTuples) {
                     if (attempt.retired || Thread.currentThread().isInterrupted || tuple !in pollingTuples) return false
+                    if (attempt.host.routeNetworkGeneration != networkGeneration.get()) return false
                     val current = tuple.computer
                     val direct = LanDirectRuntime.activeAddress(current, connection.instance) ?: return false
                     if (current.serverCert == null || current.serverCert != verified.serverCert ||
                         verified.uuid != uuid || verified.state != ComputerDetails.State.ONLINE ||
                         verified.activeAddress != direct) return false
-                    tuple.pairStateEpoch++
-                    current.state = ComputerDetails.State.ONLINE
-                    current.activeAddress = direct
-                    current.httpsPort = direct.port + LanDirectConfig.HTTPS_OFFSET
-                    tuple.directSelection = DirectSelection(connection.instance, direct)
-                    tuple.lastSuccessfulPollMs = SystemClock.elapsedRealtime()
-                    tuple.refreshRoutePortVersions()
+                    tuple.publishVerifiedDirect(DirectSelection(connection.instance, direct), SystemClock.elapsedRealtime())
                 }
                 recentPollResults.keys.removeAll { it.uuid == uuid }
                 endpointProbes.invalidate { it.uuid == uuid }
@@ -733,8 +731,7 @@ class ComputerManagerService : Service() {
         synchronized(pollingTuples) {
             for (tuple in pollingTuples) {
                 if (tuple.computer.uuid == details.uuid) {
-                    tuple.computer.update(details)
-                    tuple.refreshRoutePortVersions()
+                    tuple.publishRediscovery(details)
                     if (pollingActive && tuple.job == null) {
                         startPollingJob(tuple)
                     }
@@ -1607,13 +1604,17 @@ class ComputerManagerService : Service() {
                     var client: NvHTTP? = null
                     try {
                         runInterruptible {
-                            val appList = synchronized(request.tuple.networkLock) {
+                            val direct = request.tuple.selectionForAppList(route.endpoint)
+                            val started = SystemClock.elapsedRealtime()
+                            val appList = synchronized(direct ?: request.tuple.networkLock) {
                                 if (!isCurrent(request)) return@runInterruptible
+                                if (direct != null && !direct.isCurrentFor(request.host)) return@runInterruptible
                                 getHttpClient(request, route).also { client = it }.getAppListRaw()
                             }
                             val list: List<NvApp> = NvHTTP.getAppListByReader(StringReader(appList))
                             synchronized(hostWrites) {
                                 if (!isCurrent(request)) return@runInterruptible
+                                if (direct != null && !direct.isCurrentFor(request.host)) return@runInterruptible
                                 if (list.isEmpty()) {
                                     LimeLog.warning("Empty app list received from $uuid")
                                     emptyAppListResponses++
@@ -1621,6 +1622,10 @@ class ComputerManagerService : Service() {
                                 if (appList.isNotEmpty() && (list.isNotEmpty() || emptyAppListResponses >= EMPTY_LIST_THRESHOLD)) {
                                     if (list.isNotEmpty()) emptyAppListResponses = 0
                                     // Publishing can make AppView replace this poller. Queue success first.
+                                    if (!receivedAppList && direct != null) {
+                                        LanDirectPreflight.rememberConnectedHost(applicationContext, uuid)
+                                        LimeLog.info("Remote app list loaded in ${SystemClock.elapsedRealtime() - started} ms")
+                                    }
                                     if (!receivedAppList && onInitialRead != null) {
                                         request.host.serverCert?.let { onInitialRead(InitialAppListRead.Loaded(it)) }
                                     }
@@ -1737,8 +1742,33 @@ internal data class PollKey(
     val network: Int, val tuple: PollingTuple?, val pairEpoch: Long, val uuid: String?, val certificate: X509Certificate?,
     val ipv6Disabled: Boolean, val routes: Map<RouteEndpoint, Int>,
     val expectedPorts: Map<RouteEndpoint, Int>, val portVersions: Map<RouteEndpoint, Long>,
-    val directInstance: String? = null
-)
+    val directInstance: String? = null,
+    val discoveryRevision: Long = tuple?.discoveryRevision ?: 0L
+) {
+    val supersededByDiscovery: Boolean
+        get() = tuple != null && discoveryRevision != tuple.discoveryRevision
+
+    fun reconcileReply(reply: ComputerDetails, live: ComputerDetails): ComputerDetails {
+        val result = reply.withCurrentPollPorts(expectedPorts, live, portVersions)
+        if (!supersededByDiscovery) return result
+
+        // Keep host metadata, but never attribute a delayed response to the new endpoint.
+        if (result.activeAddress != live.activeAddress || result.httpsPort != live.httpsPort) {
+            result.serverInfoTrustedByCert = false
+            result.pairStateTrusted = false
+        }
+        result.localAddress = live.localAddress
+        result.remoteAddress = live.remoteAddress
+        result.remoteAddressFromStun = live.remoteAddressFromStun
+        result.externalPort = live.externalPort
+        result.ipv6Address = live.ipv6Address
+        result.activeAddress = live.activeAddress
+        result.httpsPort = live.httpsPort
+        result.availableAddresses = ArrayList(live.availableAddresses)
+        result.savedRoutes = live.savedRoutes
+        return result
+    }
+}
 
 internal fun pollKeyFor(details: ComputerDetails, tuple: PollingTuple?, generation: Int): PollKey {
     val routes = details.knownRoutes().associate { it.endpoint to it.httpsPort }
@@ -1824,7 +1854,34 @@ class PollingTuple(
     val computer: ComputerDetails,
     var job: kotlinx.coroutines.Job?
 ) {
+    internal var discoveryRevision = 0L
+        private set
+
+    internal fun publishRediscovery(details: ComputerDetails) {
+        if (computer.localAddress != details.localAddress || computer.remoteAddress != details.remoteAddress ||
+            computer.remoteAddressFromStun != details.remoteAddressFromStun || computer.ipv6Address != details.ipv6Address ||
+            computer.activeAddress != details.activeAddress || computer.availableAddresses != details.availableAddresses) {
+            discoveryRevision++
+        }
+        computer.update(details)
+        refreshRoutePortVersions()
+    }
+
     @Volatile internal var directSelection: DirectSelection? = null
+    internal fun selectionForAppList(endpoint: RouteEndpoint) =
+        directSelection?.takeIf { it.address == endpoint.asTuple() }
+
+    // Called under hostWrites and pollingTuples after the runtime and host identity checks.
+    internal fun publishVerifiedDirect(selection: DirectSelection, nowMs: Long) {
+        pairStateEpoch++
+        computer.state = ComputerDetails.State.ONLINE
+        computer.activeAddress = selection.address
+        computer.httpsPort = selection.address.port + LanDirectConfig.HTTPS_OFFSET
+        directSelection = selection
+        lastSuccessfulPollMs = nowMs
+        refreshRoutePortVersions()
+    }
+
     internal var publishedPorts: Map<RouteEndpoint, Int> = emptyMap()
         private set
 
@@ -1836,6 +1893,9 @@ class PollingTuple(
     // from their own read, including when an endpoint changes away from and back to its old port.
     internal fun refreshRoutePortVersions() {
         val ports = computer.knownRoutes().associate { it.endpoint to it.httpsPort }
+        if (computer.savedRoutes.any { it.endpoint !in ports }) {
+            computer.savedRoutes = computer.savedRoutes.filter { it.endpoint in ports }
+        }
         if (ports == publishedPorts) return
         val versions = computer.routePortVersions.toMutableMap()
         val revision = nextPortVersion.incrementAndGet()

@@ -9,7 +9,6 @@
     <!-- PC view menu entries -->
     <string name="pcview_menu_app_list">모든 게임 보기</string>
     <string name="pcview_menu_pair_pc">PC와 페어링</string>
-    <string name="pcview_menu_unpair_pc">페어링 해제</string>
     <string name="pcview_menu_send_wol">Wake-On-LAN request 보내기</string>
     <string name="pcview_menu_delete_pc">PC 삭제</string>
     <!-- Pair messages -->
@@ -24,7 +23,6 @@
     <!-- WOL messages -->
     <string name="wol_pc_online">컴퓨터가 온라인 상태입니다</string>
     <string name="wol_no_mac">저장된 MAC 주소가 없기 때문에 PC를 켤 수 없습니다.</string>
-    <string name="wol_waking_pc">PC를 깨우는 중…</string>
     <string name="wol_waking_msg">PC를 켜는 데에 약간의 시간이 걸립니다. PC가 켜지지 않으면, Wake-On-Lan이 설정되어있는지 확인하세요.</string>
     <string name="wol_fail">Wake-On-LAN 패킷을 보내는 데에 실패했습니다</string>
     <!-- Unpair messages -->
@@ -52,7 +50,6 @@
     <string name="conn_terminated_title">연결 종료 됨</string>
     <string name="conn_terminated_msg">연결이 종료되었습니다</string>
     <!-- General strings -->
-    <string name="ip_hint">호스트 PC의 IP 주소</string>
     <string name="yes">예</string>
     <string name="no">아니오</string>
     <string name="lost_connection">PC 연결 끊김</string>
@@ -65,13 +62,21 @@
     <string name="applist_menu_cancel">취소</string>
     <string name="applist_refresh_title">앱 리스트</string>
     <string name="applist_refresh_msg">앱 로드 중…</string>
-    <string name="applist_refresh_error_title">오류</string>
-    <string name="applist_refresh_error_msg">앱 리스트를 얻는데 실패함</string>
     <string name="applist_quit_app">종료중</string>
     <string name="applist_quit_success">종료됨</string>
     <string name="applist_quit_fail">종료 실패</string>
     <string name="applist_quit_confirmation">실행되고 있는 앱을 종료하길 원하시나요\? 모든 저장되지 않은 데이터가 삭제됩니다.</string>
     <!-- Add computer manually activity -->
+    <string name="title_add_pc_choose">PC 추가</string>
+    <string name="addpc_manual">IP 주소 입력</string>
+    <string name="addpc_manual_description">호스트 PC의 IP 주소를 사용합니다</string>
+    <string name="addpc_qr_scan">QR 코드 스캔</string>
+    <string name="qr_scan_prompt">Foundation Sunshine 웹 화면에 표시된 QR 코드를 스캔하세요</string>
+    <string name="qr_invalid_code">QR 코드를 인식할 수 없습니다</string>
+    <string name="qr_pairing">QR 코드로 페어링 중…</string>
+    <string name="qr_pair_success">페어링이 완료되었습니다</string>
+    <string name="addpc_back">뒤로</string>
+    <string name="addpc_action_connect">연결</string>
     <string name="title_add_pc">수동으로 PC 추가</string>
     <string name="msg_add_pc">PC에 연결 중…</string>
     <string name="addpc_fail">지정된 컴퓨터에 연결하는 데에 실패했습니다. PC의 방화벽과 적절한 포트 설정을 확인하세요.</string>
@@ -88,8 +93,8 @@
     <string name="title_checkbox_disable_warnings">경고 메세지 끄기</string>
     <string name="summary_checkbox_disable_warnings">화면 상의 연결 경고 메세지를 스트리밍 중에 비활성화합니다.</string>
     <string name="category_audio_settings">오디오 설정</string>
-    <string name="title_checkbox_multi_controller">자동 컨트롤러 유무 감지</string>
-    <string name="summary_checkbox_multi_controller">이 옵션을 선택 취소하면 컨트롤러가 항상 표시됩니다</string>
+    <string name="title_checkbox_multi_controller">컨트롤러를 각 플레이어에게 따로 할당</string>
+    <string name="summary_checkbox_multi_controller">호스트가 연결된 컨트롤러를 각각 별도로 인식합니다. 끄면 모든 컨트롤러를 하나로 인식합니다.</string>
     <string name="title_seekbar_deadzone">아날로그 스틱 데드존 설정</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">Xbox 360/One 컨트롤러 드라이버</string>
@@ -103,20 +108,19 @@
     <string name="title_checkbox_small_icon_mode">작은 아이콘 사용</string>
     <string name="summary_checkbox_small_icon_mode">한 화면에서 더 많은 게임을 볼 수 있게 게임을 더 작게 표시합니다</string>
     <string name="category_host_settings">호스트 설정</string>
-    <string name="title_checkbox_enable_sops">게임 설정 최적화</string>
-    <string name="summary_checkbox_enable_sops">최적의 스트리밍을 위해 Geforce Experience가 게임 설정을 수정하도록 허용합니다.</string>
+    <string name="title_checkbox_enable_sops">게임 설정 자동 최적화</string>
+    <string name="summary_checkbox_enable_sops">Foundation Sunshine이 호스트에서 지원되는 게임의 설정을 요청한 스트리밍 해상도와 화질에 맞게 조정하도록 허용합니다. DLSS Frame Generation이 켜져 있을 때 영상 캡처 성능도 향상될 수 있습니다.</string>
     <string name="title_checkbox_host_audio">PC에서 소리 재생</string>
     <string name="summary_checkbox_host_audio">이 장치와 컴퓨터에서 소리를 재생합니다.</string>
-    <string name="category_advanced_settings">고급 설정</string>
-    <string name="title_video_format">코덱 설정 변경</string>
+    <string name="title_video_format">비디오 코덱</string>
     <string name="summary_video_format">무엇을 선택해야 할지 모르겠다면 자동을 사용하세요. 대부분의 최신 기기에는 HEVC를 권장하며 화질, 대역폭, HDR의 균형이 좋습니다. 양쪽 모두 지원하면 AV1은 같은 화질에서 대역폭을 절약할 수 있지만 일부 기기에서는 디코딩 지연이 더 클 수 있습니다. H.264는 호환성이 가장 좋지만 더 많은 대역폭이 필요하고 HDR을 지원하지 않습니다.</string>
     <string name="suffix_osc_opacity">%</string>
     <string name="title_checkbox_enable_pip">PIP모드 활성화</string>
     <string name="summary_checkbox_touchscreen_trackpad">활성화시 터치 스크린이 트랙 패드처럼 작동합니다. 비활성화 된 경우 터치 스크린처럼 작동합니다.</string>
     <string name="title_checkbox_touchscreen_trackpad">터치 스크린을 트랙 패드로 사용하기</string>
     <string name="category_input_settings">입력 설정</string>
-    <string name="summary_audio_config_list">홈 시어터 시스템을 위한 5.1 또는 7.1 서라운드 사운드 활성화</string>
-    <string name="title_audio_config_list">서라운드 사운드 설정</string>
+    <string name="summary_audio_config_list">호스트에 스테레오, 5.1, 7.1 또는 7.1.4 채널 오디오를 요청합니다. 7.1.4 채널 오디오를 사용하려면 Android 12 이상이 설치되어 있어야 하며 호환되는 오디오 출력 장비도 필요합니다. 오디오 패스스루를 켜면 기기에서 디코딩하는 Opus를 제외하고 최대 5.1채널로 제한됩니다.</string>
+    <string name="title_audio_config_list">스피커 배치</string>
     <string name="resolution_prefix_native">네이티브</string>
     <string name="summary_fps_list">높을수록 화면이 더 부드러워집니다. 저사양 기기에서는 낮추는것이 좋습니다.</string>
     <string name="title_fps_list">FPS 설정</string>
@@ -129,16 +133,9 @@
 \n모니터가 필요한 디스플레이 구성을 지원하지 않을 경우 가상 모니터 설정을 시도할 수 있습니다. 장치나 호스트 PC가 특정 해상도나 새로 고침 빈도로 스트리밍을 지원하지 않을 수 있습니다.</string>
     <string name="title_native_res_dialog">네이티브 해상도 주의사항</string>
     <string name="addpc_wrong_sitelocal">주소가 잘못된 것 같습니다. 인터넷을 통해 스트리밍하려면 라우터의 공용 IP 주소를 사용해야합니다.</string>
-    <string name="applist_details_id">앱 ID:</string>
     <string name="applist_menu_hide_app">게임 숨기기</string>
     <string name="applist_menu_scut">바로가기 만들기</string>
     <string name="applist_menu_details">세부사항</string>
-    <string name="perf_overlay_dectime">평균 디코딩 시간 : %1$.2f ms</string>
-    <string name="perf_overlay_netlatency">평균 네트워크 지연 시간 : %1$d ms (편차 : %2$d ms)</string>
-    <string name="perf_overlay_netdrops">네트워크에 의해 손실 된 프레임 : %1$.2f%%</string>
-    <string name="perf_overlay_renderingfps">렌더링 프레임속도 : %1$.2f FPS</string>
-    <string name="perf_overlay_incomingfps">네트워크를 통해 받은 프레임속도: %1$.2f FPS</string>
-    <string name="perf_overlay_decoder">디코더:%1$s</string>
     <string name="delete_pc_msg">이 PC를 삭제 하시겠습니까\?</string>
     <string name="title_details">세부정보</string>
     <string name="check_ports_msg">다음 포트의 방화벽 및 포트 포워딩 설정을 확인하십시오:</string>
@@ -174,15 +171,12 @@
     <string name="pcview_menu_details">PC 세부정보</string>
     <string name="scut_pc_not_found">PC를 찾을 수 없음</string>
     <string name="suffix_seekbar_bitrate_mbps">Mbps</string>
-    <string name="applist_menu_tv_channel">채널 추가하기</string>
     <string name="scut_invalid_uuid">PC를 사용할 수 없음</string>
     <string name="scut_invalid_app_id">앱을 사용할 수 없음</string>
     <string name="summary_enable_post_stream_toast">스트림 종료 후 지연시간 정보 표시</string>
     <string name="title_enable_post_stream_toast">스트리밍 후 지연시간 정보 표시</string>
-    <string name="summary_enable_hdr">게임 및 PC의 GPU가 HDR을 지원하는 경우 HDR을 활성화합니다. HDR에는 GTX 1000 시리즈 또는 그 이상의 GPU가 필요합니다.</string>
+    <string name="summary_enable_hdr">게임, 호스트 인코더 및 이 기기가 모두 HDR을 지원하면 HDR 스트리밍을 활성화합니다. 스트리밍 메뉴의 HDR 스위치로 Windows HDR을 켜거나 끌 수 있습니다.</string>
     <string name="title_enable_hdr">HDR활성화</string>
-    <string name="summary_disable_frame_drop">일부 장치에서 미세한 끊김 현상을 줄일 수 있지만 지연 시간이 늘어날 수 있습니다.</string>
-    <string name="title_disable_frame_drop">프레임드랍 최적화</string>
     <string name="summary_checkbox_enable_pip">PIP모드를 사용하는 중에 화면은 볼 수 있지만 제어는 할 수 없습니다</string>
     <string name="dialog_title_osc_opacity">투명도 조절</string>
     <string name="summary_osc_opacity">가상컨트롤러의 투명도를 조절할 수 있습니다</string>
@@ -199,7 +193,6 @@
     <string name="title_checkbox_mouse_nav_buttons">마우스 사이드버튼 활성화</string>
     <string name="summary_checkbox_usb_bind_all">Xbox 컨트롤러를 기본으로 지원하는 경우에도 지원되는 모든 컨트롤러에 Moonlight의 USB 드라이버를 사용합니다</string>
     <string name="title_checkbox_usb_bind_all">기본 Xbox 컨트롤러 지원 무시</string>
-    <string name="perf_overlay_streamdetails">비디오 스트림 : %1$s %2$.2f FPS</string>
     <string name="unable_to_pin_shortcut">현재 런처에서는 바로가기 생성이 불가능합니다.</string>
     <!-- Array strings -->
     <string name="videoformat_auto">자동 (권장)</string>
@@ -223,11 +216,12 @@
     <string name="pacing_precise_sync">정밀 프레임 처리(권장)</string>
     <string name="pacing_experimental_low_latency">초저지연(실험적)</string>
     <string name="pacing_balanced">균형(지연 시간과 부드러움)</string>
-    <string name="pacing_balanced_alt">출력 FPS 제한(디스플레이 주사율 이하)</string>
+    <string name="pacing_balanced_alt">균형 모드(FPS 제한)</string>
     <string name="title_checkbox_enable_audiofx">시스템 이퀄라이저 지원 활성화</string>
     <string name="summary_checkbox_enable_audiofx">스트리밍중 오디오 효과가 작동하도록 하지만 오디오 지연시간이 증가할 수 있습니다.</string>
     <string name="title_checkbox_absolute_mouse_mode">원격 데스크톱 마우스 모드</string>
     <string name="summary_checkbox_absolute_mouse_mode">켜면 마우스 조작이 더 부드럽습니다. 게임에서 시점을 돌릴 때는 끄세요. 단축키: Ctrl+Alt+Shift+M</string>
+    <string name="summary_optimize_hardware_touchpad_system_pointer">시스템 마우스 포인터를 사용하고 있습니다. 터치패드의 멀티터치 제스처를 사용하려면 ‘원격 데스크톱 마우스 모드’를 끄세요.</string>
     <string name="audioconf_51surround">5.1 서라운드 사운드</string>
     <string name="audioconf_71surround">7.1 서라운드 사운드</string>
     <string name="title_frame_pacing">비디오 프레임 처리방식</string>
@@ -245,7 +239,6 @@
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">터치패드로 컨트롤러를 에뮬레이션하는 경우에도 호스트 마우스를 제어하기 위해 컨트롤러 터치패드 입력을 강제합니다.</string>
     <string name="pcview_menu_eol">NVIDIA GameStream 지원 종료</string>
     <string name="pair_pairing_help">호스트 PC에서 Sunshine을 실행 중인 경우 Sunshine 웹 UI로 이동하여 PIN을 입력합니다.</string>
-    <string name="perf_overlay_hostprocessinglatency">호스트 처리 대기 시간 최소/최대/평균: %1$.1f/%2$.1f/%3$.1f ms</string>
     <string name="fps_suffix_fps">FPS</string>
     <string name="category_gamepad_settings">컨트롤러 설정</string>
     <string name="title_checkbox_gamepad_touchpad_as_mouse">항상 터치패드로 마우스 제어</string>
@@ -430,9 +423,11 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d개 추가, %2$d개 업데이트</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">로컬 마우스 캡처 개선</string>
-    <string name="absolute_mouse_lock_summary">마우스로 뒤로 가기 제스처나 알림을 실수로 실행하지 않습니다. Ctrl+Alt+Shift+L 전환</string>
+    <string name="absolute_mouse_lock">마우스 캡처 모드</string>
+    <string name="absolute_mouse_lock_summary">Ctrl+Alt+Shift+L로 캡처를 일시적으로 전환합니다.</string>
     <string name="absolute_mouse_lock_failed">마우스를 고정할 수 없어 시스템 포인터를 사용합니다.</string>
+    <string name="title_hardware_touchpad_axis_correction">터치패드 스와이프 방향 보정</string>
+    <string name="summary_hardware_touchpad_axis_correction">오른쪽으로 밀면 포인터가 아래로 움직이거나 위로 밀면 오른쪽으로 움직일 때 켜세요.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">멀티핑거 키보드 단축키</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">스트림 화면을 여러 손가락으로 동시에 탭하여 Android 화상 키보드를 표시하거나 숨깁니다. 직접 터치 및 터치패드 모드에서 모두 작동합니다.</string>
     <string name="title_seekbar_keyboard_toggle_fingers_native_touch">키보드 제스처 손가락 수</string>
@@ -446,4 +441,10 @@
     <string name="quick_btn_host_keyboard">&#xd638;&#xc2a4;&#xd2b8; &#xd654;&#xba74; &#xd0a4;&#xbcf4;&#xb4dc;</string>
     <string name="quick_btn_local_keyboard">로컬 키보드</string>
     <string name="float_ball_action_open_keyboard">V+ &#xd654;&#xba74; &#xd0a4;&#xbcf4;&#xb4dc;</string>
+    <string name="title_float_ball_triple_click_action">세 번 탭 동작</string>
+    <string name="summary_float_ball_triple_click_action">플로팅 볼을 세 번 탭하면 실행할 동작입니다.</string>
+    <string name="dialog_button_close">닫기</string>
+    <string name="copy_success">클립보드에 복사했습니다</string>
+    <string name="crown_store_tab_mine">내 Crown</string>
+    <string name="message_crown_share_import_preview_only">Crown 프로필 데이터만 변경됩니다.</string>
 </resources>

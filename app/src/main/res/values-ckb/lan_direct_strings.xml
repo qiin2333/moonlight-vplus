@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_invite_paste">بەستەری بانگهێشتی دەستگەیشتن لە دوورەوە بنووسە</string>
+    <string name="remote_invite_link">بەستەری بانگهێشت</string>
+    <string name="remote_invite_empty">لە کلیپبۆرددا دەقی بانگهێشت نییە.</string>
+    <string name="remote_invite_invalid">بانگهێشتەکە نادروستە. تەواوی بەستەرەکە لە Sunshine کۆپی بکە.</string>
+    <string name="remote_invite_expired">کاتی بانگهێشتەکە بەسەرچووە. کاتژمێری هەردوو ئامێرەکە بپشکنە و داوای بانگهێشتێکی نوێ بکە.</string>
+    <string name="remote_invite_registering">دەستگەیشتن لە دوورەوە ڕێک دەخرێت…</string>
+    <string name="remote_invite_clock">بەروار و کاتژمێری هەردوو ئامێرەکە بپشکنە و دووبارە سکان بکە.</string>
+    <string name="remote_invite_identity_changed">ناسنامەی خانەخوێ گۆڕاوە. سەرەتا لەگەڵ خاوەنی خانەخوێ دڵنیا ببەوە کە گۆڕانەکە ڕاستە. کاتێک دڵنیا بوویتەوە کە سەلامەتە، خانەخوێی پاشەکەوتکراو بسڕەوە و دووبارە جووتی بکە.</string>
+    <string name="remote_invite_opening">دەستگەیشتن لە دوورەوە ئامادەیە. لیستی بەرنامەکان دەکرێتەوە…</string>
+    <string name="remote_invite_saved_retry">ڕێکخستنەکانی دەستگەیشتن لە دوورەوە پاشەکەوت کران. تۆڕی هەردوو ئامێرەکە بپشکنە و دووبارە هەوڵ بدەوە. پێویست ناکات دووبارە سکان بکەیت.</string>
+    <string name="remote_invite_retry">جووتکردنەکە پارێزرا. بەم بانگهێشتە دووبارە هەوڵی ڕێکخستنی دەستگەیشتن لە دوورەوە بدرێتەوە؟</string>
+    <string name="remote_invite_source">خانەخوێیەکی متمانەپێکراو بەکاربهێنە</string>
+    <string name="remote_invite_select">پەیوەندی بە کۆمپیوتەرێکی دوورەوە</string>
+    <string name="remote_invite_pair_host">لەگەڵ «%1$s» جووت بکرێت و دەستگەیشتن لە دوورەوە ڕێک بخرێت؟</string>
+    <string name="remote_invite_connect_host">پەیوەندی بە «%1$s» بکرێت کە پێشتر جووت کراوە؟</string>
+    <string name="remote_invite_pin">لە پانێڵی کۆنترۆڵی Sunshine لەسەر کۆمپیوتەرەکە ئەم PIN ـە بنووسە و جووتکردنەکە پشتڕاست بکەرەوە.\n\n%1$s</string>
+    <string name="remote_invite_approve">لە پانێڵی کۆنترۆڵی Sunshine لەسەر خانەخوێ دڵنیا ببەوە کە کۆدەکە لەگەڵ %1$s یەک دەگرێتەوە، پاشان ڕێگە بەم ئامێرە بدە.</string>
+    <string name="remote_invite_unsupported">ئەم وەشانە یان ئامێرە پشتگیری لە بانگهێشتی دەستگەیشتن لە دوورەوە ناکات.</string>
+    <string name="remote_invite_failed">جووتکردن لە دوورەوە سەرکەوتوو نەبوو. پەیوەندییەکە بپشکنە و داوای بانگهێشتێکی نوێ بکە.</string>
+    <string name="remote_invite_enrollment_failed">جووتکردن سەرکەوتوو بوو، بەڵام دەستگەیشتن لە دوورەوە چالاک نەکرا. بۆ هەوڵدانەوە داوای بانگهێشتێکی نوێ بکە.</string>
+    <string name="lan_direct_connect_title">پەیوەندی دەکرێت</string>
+    <string name="lan_direct_connect_message">پەیوەندی لە دوورەوە دادەمەزرێت…</string>
+    <string name="lan_direct_connect_failed">ئێستا ناتوانرێت پەیوەندی بەم خانەخوێیە بکرێت</string>
+    <string name="lan_direct_busy">پەیوەندییەک لە دوورەوە لە بەکارهێناندایە. پەخشی ئێستا یان لیستی بەرنامەکان دابخە و دووبارە هەوڵ بدەوە.</string>
+    <string name="lan_direct_retry_probe">پشکنینەوەی پەیوەندی لە دوورەوە</string>
+    <string name="lan_direct_forget">سڕینەوەی پەیوەندی لە دوورەوە</string>
+    <string name="lan_direct_forget_message">زانیارییەکانی سەلماندنی ناسنامە بۆ پەیوەندیکردن بە «%1$s» لە دوورەوە لەم ئامێرە بسڕدرێنەوە؟ جووتکردن لە تۆڕی ناوخۆیی و مۆڵەتی دەستگەیشتن لەسەر خانەخوێ دەپارێزرێن. بۆ پەیوەندیکردنەوە لە دوورەوە پێویستت بە بانگهێشتێکی نوێ دەبێت.</string>
+    <string name="lan_direct_forgotten">پەیوەندی لە دوورەوە سڕایەوە. جووتکردن لە تۆڕی ناوخۆیی پارێزرا.</string>
+    <string name="lan_direct_forget_failed">پەیوەندی لە دوورەوە نەسڕایەوە. دووبارە هەوڵ بدەوە.</string>
+    <string name="lan_direct_retry_permission">دڵنیا ببەوە کە خانەخوێ لە دۆخی خەودا نییە و هەردوو ئامێرەکە ئۆنلاینن. بپشکنە کە خانەخوێ هێشتا ڕێگە بەم ئامێرە دەدات لە دوورەوە پەیوەندی بکات.</string>
+    <string name="lan_direct_retry_action">دووبارە هەوڵ بدەوە</string>
+    <string name="lan_direct_retry_open_list">دووبارە هەوڵی کردنەوەی لیستی بەرنامەکان بدەوە</string>
+    <string name="lan_direct_retry_message">دڵنیا ببەوە کە هەردوو ئامێرەکە بە تۆڕەوە بەستراون و خانەخوێ لە دۆخی خەودا نییە. دەتوانیت تۆڕێکی تریش تاقی بکەیتەوە.</string>
+    <string name="lan_direct_probe_running">پەیوەندی لە دوورەوە دەپشکنرێت…</string>
+    <string name="lan_direct_probe_ready">پەیوەندی لە دوورەوە ئامادەیە</string>
+    <string name="lan_direct_active_route">پەیوەندی لە دوورەوە</string>
+    <string name="lan_direct_status_ready">دەستگەیشتن لە دوورەوە چالاکە</string>
+    <string name="easytier_remote_streaming_tip">بانگهێشتی دەستگەیشتن لە دوورەوەی Sunshine سکان بکە یان بەستەرەکەی بلکێنە. دوای ڕەزامەندی، بۆ پەیوەندیکردن لە دوورەوە دەست لە خانەخوێ بدە.</string>
+    <string name="lan_enrollment_approval_title">ڕێگە بەم ئامێرە بدە لە دوورەوە پەیوەندی بکات</string>
+    <string name="invite_page_subtitle">بەستەری ئەو بانگهێشتە بلکێنە کە خاوەنی خانەخوێ ناردوویەتی.</string>
+</resources>

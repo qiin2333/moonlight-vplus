@@ -9,7 +9,6 @@
     <!-- PC view menu entries -->
     <string name="pcview_menu_app_list">Vedi Tutte le Applicazioni</string>
     <string name="pcview_menu_pair_pc">Accoppia PC</string>
-    <string name="pcview_menu_unpair_pc">Disaccoppia PC</string>
     <string name="pcview_menu_send_wol">Invia richiesta Wake-On-LAN</string>
     <string name="pcview_menu_delete_pc">Rimuovi PC</string>
     <!-- Pair messages -->
@@ -24,7 +23,6 @@
     <!-- WOL messages -->
     <string name="wol_pc_online">PC già avviato</string>
     <string name="wol_no_mac">Impossibile risvegliare il PC perché non è stato salvato nessun indirizzo MAC</string>
-    <string name="wol_waking_pc">Risveglio PC…</string>
     <string name="wol_waking_msg">Il PC potrebbe impiegare qualche secondo per risvegliarsi.
         Se non succede niente, assicurati che l\'opzione Wake-On-LAN sia configurata correttamente.
     </string>
@@ -59,7 +57,6 @@
     <string name="conn_terminated_title">Connessione interrotta</string>
     <string name="conn_terminated_msg">La connessione è stata interrotta</string>
     <!-- General strings -->
-    <string name="ip_hint">Indirizzo IP del PC</string>
     <string name="yes">Sì</string>
     <string name="no">No</string>
     <string name="lost_connection">Connessione con il PC persa</string>
@@ -72,13 +69,21 @@
     <string name="applist_menu_cancel">Annulla</string>
     <string name="applist_refresh_title">Lista applicazioni</string>
     <string name="applist_refresh_msg">Aggiornamento lista in corso…</string>
-    <string name="applist_refresh_error_title">Errore</string>
-    <string name="applist_refresh_error_msg">Ricezione lista applicazioni fallita</string>
     <string name="applist_quit_app">Chiusura in corso</string>
     <string name="applist_quit_success">Sessione chiusa con successo</string>
     <string name="applist_quit_fail">Chiusura sessione fallita</string>
     <string name="applist_quit_confirmation">Sei sicuro di voler chiudere l\'applicazione avviata? Tutti i dati non salvati saranno persi.</string>
     <!-- Add computer manually activity -->
+    <string name="title_add_pc_choose">Aggiungi computer</string>
+    <string name="addpc_manual">Inserisci indirizzo IP</string>
+    <string name="addpc_manual_description">Usa l’indirizzo IP del PC host</string>
+    <string name="addpc_qr_scan">Scansiona codice QR</string>
+    <string name="qr_scan_prompt">Scansiona il codice QR dall’interfaccia web di Foundation Sunshine</string>
+    <string name="qr_invalid_code">Codice QR non riconosciuto</string>
+    <string name="qr_pairing">Accoppiamento tramite codice QR…</string>
+    <string name="qr_pair_success">Accoppiamento riuscito!</string>
+    <string name="addpc_back">Indietro</string>
+    <string name="addpc_action_connect">Connetti</string>
     <string name="title_add_pc">Aggiungi PC manualmente</string>
     <string name="msg_add_pc">Connessione al PC in corso…</string>
     <string name="addpc_fail">Impossibile connettersi al PC specificato. Assicurati che le porte nel firewall del PC siano configurate correttamente.</string>
@@ -98,8 +103,8 @@
     <string name="title_checkbox_enable_pip">Abilita modalità spettatore Picture-in-Picture</string>
     <string name="summary_checkbox_enable_pip">Permette di osservare (ma non di controllare) la stream in multitasking</string>
     <string name="category_audio_settings">Impostazioni audio</string>
-    <string name="title_checkbox_multi_controller">Supporto a più controller</string>
-    <string name="summary_checkbox_multi_controller">Quando disabilitato, tutti i controller appaiono come uno solo</string>
+    <string name="title_checkbox_multi_controller">Assegna ogni controller a un giocatore diverso</string>
+    <string name="summary_checkbox_multi_controller">Il PC host riconosce separatamente ogni controller collegato. Se disattivi questa opzione, li riconosce tutti come un unico controller.</string>
     <string name="title_seekbar_deadzone">Regola i punti morti degli stick analogici</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">Driver del controller Xbox 360/One</string>
@@ -122,17 +127,14 @@
     <string name="title_checkbox_small_icon_mode">Usa icone piccole</string>
     <string name="summary_checkbox_small_icon_mode">Usa icone piccole nella griglia per avere più oggetti a schermo</string>
     <string name="category_host_settings">Impostazioni del PC host</string>
-    <string name="title_checkbox_enable_sops">Ottimizza le impostazioni dei giochi</string>
-    <string name="summary_checkbox_enable_sops">Permetti a GFE di modificare le impostazioni dei giochi per uno streaming ottimale</string>
+    <string name="title_checkbox_enable_sops">Ottimizza automaticamente le impostazioni dei giochi</string>
+    <string name="summary_checkbox_enable_sops">Consenti a Foundation Sunshine di adattare le impostazioni dei giochi supportati sul PC host alla risoluzione e alla qualità richieste per lo streaming. Questa opzione può anche migliorare la cattura video quando DLSS Frame Generation è attivo.</string>
     <string name="title_checkbox_host_audio">Riproduci audio sul PC</string>
     <string name="summary_checkbox_host_audio">Riproduce l\'audio sul PC e su questo dispositivo</string>
-    <string name="category_advanced_settings">Impostazioni avanzate</string>
-    <string name="title_disable_frame_drop">Non saltare i fotogrammi</string>
-    <string name="summary_disable_frame_drop">Potrebbe ridurre il micro-stuttering su alcuni dispositivi, ma può aumentare la latenza</string>
-    <string name="title_video_format">Modifica impostazioni del codec</string>
+    <string name="title_video_format">Codec video</string>
     <string name="summary_video_format">Non sai quale scegliere? Usa Automatico. HEVC è consigliato per la maggior parte dei dispositivi moderni e offre in genere un buon equilibrio tra qualità dell’immagine, banda e HDR; AV1 può ridurre il consumo di banda se supportato da entrambi i lati, ma su alcuni dispositivi può avere una latenza di decodifica maggiore; H.264 offre la compatibilità migliore, ma richiede più banda e non supporta HDR.</string>
     <string name="title_enable_hdr">Abilita HDR</string>
-    <string name="summary_enable_hdr">Utilizza l\'HDR quando il gioco e la scheda video del PC lo supportano. L\'HDR richiede una scheda video col supporto dell\'encoding HEVC Main 10.</string>
+    <string name="summary_enable_hdr">Abilita lo streaming in HDR se il gioco, l\'encoder del PC host e questo dispositivo lo supportano. L\'interruttore HDR nel menu dello streaming controlla l\'HDR di Windows.</string>
     <string name="suffix_osc_opacity">%</string>
     <string name="pcview_menu_header_online">Online</string>
     <string name="scut_pc_not_found">PC non trovato</string>
@@ -146,13 +148,8 @@
     <string name="delete_pc_msg">Sei sicuro di voler rimuovere questo PC\?</string>
     <string name="applist_menu_hide_app">Nascondi App</string>
     <string name="applist_menu_scut">Crea Collegamento</string>
-    <string name="applist_menu_tv_channel">Aggiungi al Canale</string>
     <string name="applist_menu_details">Mostra Dettagli</string>
     <string name="summary_fps_list">Aumentare per uno streaming video più fluido. Diminuire per prestazioni migliori su dispositivi di fascia più bassa.</string>
-    <string name="applist_details_id">ID Applicazione:</string>
-    <string name="perf_overlay_decoder">Decoder: %1$s</string>
-    <string name="perf_overlay_dectime">Tempo medio di decodifica: %1$.2f ms</string>
-    <string name="perf_overlay_streamdetails">Flusso video: %1$s %2$.2f FPS</string>
     <string name="nettest_title_waiting">Prova della Connessione di Rete</string>
     <string name="nettest_text_waiting">Moonlight sta testando la tua connessione di rete per controllare se ogni porta richiesta sia bloccata.
 \n
@@ -162,9 +159,9 @@
     <string name="nettest_text_success">La tua rete non sembra bloccare Moonlight. Se hai ancora problemi di connessione, controlla le impostazioni del firewall del PC.
 \n
 \nSe stai cercando di trasmettere via Internet, installa il Moonlight Internet Hosting Tool sul tuo PC ed avvia il Test per la trasmissione via Internet incluso per controllare la connessione ad Internet del tuo PC.</string>
-    <string name="title_audio_config_list">Configurazione suono surround</string>
+    <string name="title_audio_config_list">Disposizione degli altoparlanti</string>
     <string name="title_checkbox_touchscreen_trackpad">Usa lo schermo touch come un trackpad</string>
-    <string name="summary_audio_config_list">Abilita il sourround 5.1 o 7.1 per sistemi home-theater</string>
+    <string name="summary_audio_config_list">Richiedi al PC host audio stereo, 5.1, 7.1 o 7.1.4. Per il formato 7.1.4 servono Android 12 o versioni successive e dispositivi di uscita audio compatibili. Con il passthrough audio attivo, il limite è 5.1, tranne per Opus, che viene decodificato localmente.</string>
     <string name="title_fps_list">Frame rate video</string>
     <string name="summary_checkbox_touchscreen_trackpad">Se abilitato, lo schermo touch si comporta come un trackpad. Se disabilitato, lo schermo touch controlla direttamente il cursore del mouse.</string>
     <string name="title_checkbox_mouse_nav_buttons">Abilita i bottoni avanti e indietro del mouse</string>
@@ -217,13 +214,9 @@
 \nNon saremo responsabili per qualsiasi problema risultante dalla creazione di una risoluzione personalizzata sul tuo PC.
 \n
 \nPuò capitare che il tuo monitor potrebbe non supportare una risoluzione dello schermo richiesta. In questo caso, prova a impostare un monitor virtuale. Infine, se il tuo dispositivo o PC sorgente non supportano la trasmissione ad una specifica risoluzione dello schermo o della frequenza di aggiornamento, sfortunatamente non ci sono altre soluzioni.</string>
-    <string name="perf_overlay_incomingfps">Frame rate in ingresso dalla rete: %1$.2f FPS</string>
-    <string name="perf_overlay_renderingfps">Frame rate renderizzato: %1$.2f FPS</string>
-    <string name="perf_overlay_netdrops">Frame scartati dalla tua connessione di rete: %1$.2f%%</string>
-    <string name="perf_overlay_netlatency">Latenza media della rete: %1$d ms (varianza: %2$d ms)</string>
     <string name="category_help">Aiuto</string>
     <string name="title_setup_guide">Guida configurazione</string>
-    <string name="pacing_balanced_alt">Limita gli FPS in uscita (fino alla frequenza di aggiornamento)</string>
+    <string name="pacing_balanced_alt">Bilanciato con limite di FPS</string>
     <string name="summary_seekbar_deadzone">Nota: Alcuni giochi possono imporre una deadzone più grande di quella che Moonlight è configurato per utilizzare.</string>
     <string name="title_checkbox_absolute_mouse_mode">Modalità mouse desktop remoto</string>
     <string name="summary_checkbox_absolute_mouse_mode">Attivo: il mouse è più diretto. Disattivalo nei giochi che controllano la visuale. Scorciatoia: Ctrl+Alt+Shift+M</string>
@@ -255,7 +248,6 @@
     <string name="title_checkbox_gamepad_motion_fallback">Emula il supporto dei sensori giroscopici del gamepad</string>
     <string name="pair_pairing_help">Se il tuo PC host sta eseguendo Sunshine, vai nella pagina web locale di Sunshine ed inserisci il PIN.</string>
     <string name="title_checkbox_gamepad_touchpad_as_mouse">Controlla sempre il mouse col touchpad</string>
-    <string name="perf_overlay_hostprocessinglatency">Latenza di codifica da parte dell\'host min/max/average: %1$.1f/%2$.1f/%3$.1f ms</string>
     <string name="title_screen_combination_mode">Combinazione schermi</string>
     <string name="summary_screen_combination_mode">Controllo display Foundation Sunshine</string>
     <string name="screen_combination_mode_dialog_subtitle">Si applica al controllo display Foundation Sunshine</string>
@@ -420,8 +412,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d aggiunti, %2$d aggiornati</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">Cattura locale del mouse migliorata</string>
-    <string name="absolute_mouse_lock_summary">Il mouse non attiva il gesto indietro né la barra delle notifiche. Ctrl+Alt+Shift+L alterna il blocco.</string>
+    <string name="absolute_mouse_lock">Modalità di cattura del mouse</string>
+    <string name="absolute_mouse_lock_summary">Ctrl+Alt+Shift+L cambia temporaneamente la cattura.</string>
     <string name="absolute_mouse_lock_failed">Impossibile catturare il mouse. Verrà usato il puntatore di sistema.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Scorciatoia tastiera multi-dito</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Tocca contemporaneamente con più dita sullo streaming per mostrare o nascondere la tastiera su schermo Android. Funziona in modalità tocco diretto e touchpad.</string>
@@ -436,4 +428,8 @@
     <string name="quick_btn_host_keyboard">Tastiera host</string>
     <string name="quick_btn_local_keyboard">Tastiera locale</string>
     <string name="float_ball_action_open_keyboard">Tastiera su schermo V+</string>
+    <string name="dialog_button_close">Chiudi</string>
+    <string name="copy_success">Contenuto copiato negli appunti</string>
+    <string name="crown_store_tab_mine">I miei profili Crown</string>
+    <string name="message_crown_share_import_preview_only">Verranno modificati solo i dati del profilo Crown.</string>
 </resources>

@@ -101,6 +101,10 @@ class ElementController(private val controllerManager: ControllerManager, layout
     var materialTheme: CrownMaterialTheme = CrownMaterialTheme.current(context)
     private val historyManager = CrownEditHistoryManager()
     private val multiSelection = LinkedHashSet<Element>()
+    private val preferences = PreferenceManager.getDefaultSharedPreferences(context)
+    internal val displaySettings = CrownDisplaySettings(preferences) {
+        elementList.forEach { it.invalidate() }
+    }
     private val floatingToolbarController = CrownFloatingToolbarController(context, this)
 
     private var safeAreaEnabled: Boolean = CrownMaterialTheme.isSafeAreaEnabled(context)
@@ -139,7 +143,6 @@ class ElementController(private val controllerManager: ControllerManager, layout
             handleMarqueeFinished(left, top, right, bottom)
         }
         this.bottomViewAmount = elementsLayout.childCount
-        val preferences = PreferenceManager.getDefaultSharedPreferences(context)
         this.alignmentSnapEnabled = preferences.getBoolean(PREF_CROWN_ALIGNMENT_SNAP_ENABLED, true)
         this.gridSnapVisible = alignmentSnapEnabled
         initEditPage()
@@ -483,6 +486,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 setIdleFadeEnabled(isChecked)
             }
         }
+        displaySettings.bind(pageEdit)
         compactEditAddRows()
     }
 
@@ -822,6 +826,9 @@ class ElementController(private val controllerManager: ControllerManager, layout
                     oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int
                 ) {
                     if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) {
+                        if (mode == Mode.Normal) {
+                            elementList.forEach { (it as? GroupButton)?.releaseLatchedInput() }
+                        }
                         applyStoredAnchors()
                     }
                 }
@@ -2505,18 +2512,23 @@ class ElementController(private val controllerManager: ControllerManager, layout
         floatingToolbarController.refresh()
     }
 
-    fun onBeginElementDrag(element: Element) {
-        val isBatch = multiSelectMode && element in multiSelection
+    internal fun dragCenters(roots: Collection<Element>): Map<Element, Pair<Int, Int>> {
         val moving = linkedSetOf<Element>()
         fun collect(el: Element) {
             if (el !in elementList || !moving.add(el)) return
             (el as? GroupButton)?.positionFollowers()?.forEach(::collect)
         }
-        if (isBatch) multiSelection.forEach(::collect) else collect(element)
-        if (isBatch || moving.size > 1) {
+        roots.forEach(::collect)
+        return moving.associateWith { it.getElementCentralX() to it.getElementCentralY() }
+    }
+
+    fun onBeginElementDrag(element: Element) {
+        val isBatch = multiSelectMode && element in multiSelection
+        val centers = dragCenters(if (isBatch) multiSelection else listOf(element))
+        if (isBatch || centers.size > 1) {
             val db = controllerManager.superConfigDatabaseHelper
             multiDragBeforeSnapshot = db?.let { historyManager.captureConfigSnapshot(it, currentConfigId) }
-            multiDragStartCenters = moving.associateWith { Pair(it.getElementCentralX(), it.getElementCentralY()) }
+            multiDragStartCenters = centers
         } else {
             multiDragBeforeSnapshot = null
             multiDragStartCenters = emptyMap()
@@ -2592,21 +2604,26 @@ class ElementController(private val controllerManager: ControllerManager, layout
             }
         }
 
-        // Keep each member's offset from the others, including linked group children.
-        val minDx = multiDragStartCenters.maxOf { (el, start) -> minOf(0, el.centralXMin - start.first) }
-        val maxDx = multiDragStartCenters.minOf { (el, start) -> maxOf(0, el.centralXMax - start.first) }
-        val minDy = multiDragStartCenters.maxOf { (el, start) -> minOf(0, el.centralYMin - start.second) }
-        val maxDy = multiDragStartCenters.minOf { (el, start) -> maxOf(0, el.centralYMax - start.second) }
-        val clampedDx = adjustedDx.coerceIn(minDx, maxDx)
-        val clampedDy = adjustedDy.coerceIn(minDy, maxDy)
+        val (clampedDx, clampedDy) = moveDragCenters(multiDragStartCenters, adjustedDx, adjustedDy)
         updateAlignmentGuides(
             if (clampedDx == adjustedDx) xGuide else EditGridView.NO_GUIDE,
             if (clampedDy == adjustedDy) yGuide else EditGridView.NO_GUIDE
         )
-        for ((el, start) in multiDragStartCenters) {
+    }
+
+    internal fun moveDragCenters(centers: Map<Element, Pair<Int, Int>>, dx: Int, dy: Int): Pair<Int, Int> {
+        // Keep each member's offset from the others, including linked group children.
+        val minDx = centers.maxOf { (el, start) -> minOf(0, el.centralXMin - start.first) }
+        val maxDx = centers.minOf { (el, start) -> maxOf(0, el.centralXMax - start.first) }
+        val minDy = centers.maxOf { (el, start) -> minOf(0, el.centralYMin - start.second) }
+        val maxDy = centers.minOf { (el, start) -> maxOf(0, el.centralYMax - start.second) }
+        val clampedDx = dx.coerceIn(minDx, maxDx)
+        val clampedDy = dy.coerceIn(minDy, maxDy)
+        for ((el, start) in centers) {
             el.applySnappedCentralPosition(start.first + clampedDx, start.second + clampedDy)
             el.updatePage()
         }
+        return clampedDx to clampedDy
     }
 
     fun saveMultiSelection() {

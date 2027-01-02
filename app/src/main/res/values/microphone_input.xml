@@ -23,7 +23,6 @@
     <string name="mic_test_rms">RMS level</string>
     <string name="mic_test_peak">Peak level</string>
     <string name="mic_test_record">Record</string>
-    <string name="mic_test_recording">Recording %1$d/15s</string>
     <string name="mic_test_stop_recording">Stop recording</string>
     <string name="mic_test_play">Play</string>
     <string name="mic_test_playing">Playing</string>

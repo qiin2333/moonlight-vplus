@@ -5,12 +5,11 @@
     <string name="pacing_latency">Ниска латентност (по-бърза реакция)</string>
     <string name="pacing_precise_sync">Прецизен ритъм на кадрите (препоръчително)</string>
     <string name="pacing_experimental_low_latency">Свръхниска латентност (експериментално)</string>
-    <string name="pacing_balanced_alt">Ограничаване на изходния FPS (до честотата на опресняване)</string>
+    <string name="pacing_balanced_alt">Балансиран режим с ограничение на FPS</string>
     <string name="pacing_smoothness">Плавността е на първо място (по-висока латентност)</string>
     <string name="conn_metered">Предупреждение: Вашата активна мрежова връзка се измерва!</string>
     <string name="conn_client_latency_hw">латентност на хардуерния декодер:</string>
     <string name="conn_hardware_latency">Средна латентност на хардуерно декодиране:</string>
-    <string name="ip_hint">IP адрес на GeForce PC</string>
     <string name="pcview_menu_send_wol">Изпращане на Wake-On-LAN заявка</string>
     <string name="pcview_menu_delete_pc">Изтрий компютъра</string>
     <string name="pcview_menu_test_network">Тестване на мрежовата връзка</string>
@@ -21,7 +20,6 @@
     <string name="pair_pc_offline">Компютърът е офлайн</string>
     <string name="pair_pc_ingame">Компютърът в момента е в игра. Трябва да затворите играта преди сдвояване.</string>
     <string name="pair_pairing_title">Сдвояване</string>
-    <string name="wol_waking_pc">Събуждащ се компютъра…</string>
     <string name="unpair_fail">Неуспешно раздвояване</string>
     <string name="unpair_error">Устройството не беше сдвоено</string>
     <string name="error_pc_offline">Компютърът е офлайн</string>
@@ -47,7 +45,6 @@
     <string name="pcview_menu_pair_pc">Сдвояване с компютър</string>
     <string name="pcview_menu_header_offline">Извън линия</string>
     <string name="pcview_menu_app_list">Вижте Всички Приложения</string>
-    <string name="pcview_menu_unpair_pc">Раздвояване</string>
     <string name="nettest_text_waiting">Moonlight тества вашата мрежова връзка, за да определи дали NVIDIA GameStream е блокиран.
 \n
 \nТова може да отнеме няколко секунди…</string>
@@ -64,7 +61,7 @@
     <string name="pair_fail">Неуспешно сдвояване</string>
     <string name="pair_already_in_progress">Сдвояването вече е в ход</string>
     <string name="wol_pc_online">Компютърът е онлайн</string>
-    <string name="wol_no_mac">Компютърът не може да бъде събуден, защото GFE не изпрати MAC адрес</string>
+    <string name="wol_no_mac">Компютърът не може да бъде събуден, защото няма запазен MAC адрес</string>
     <string name="wol_fail">Неуспешно изпращане на Wake-On-LAN пакети</string>
     <string name="wol_waking_msg">Може да отнеме няколко секунди, докато вашият компютър се събуди. Ако не стане, уверете се, че е конфигуриран правилно за Wake-On-LAN.</string>
     <string name="unpairing">Раздвояване…</string>
@@ -81,7 +78,7 @@
     <string name="audioconf_71surround">7.1 съраунд звук</string>
     <string name="audioconf_51surround">5.1 съраунд звук</string>
     <string name="videoformat_auto">Автоматично</string>
-    <string name="videoformat_hevcalways">Винаги използване на HEVC (може да крашне)</string>
+    <string name="videoformat_hevcalways">Предпочитане на HEVC</string>
     <string name="summary_frame_pacing">Изберете ритъма на видео кадрите. Прецизният ритъм може да използва времеви маркери (PTS) и се препоръчва за повечето устройства.</string>
     <string name="title_frame_pacing">Стъпка на видео кадрите</string>
     <string name="pacing_balanced">Балансирано (латентност и плавност)</string>
@@ -96,14 +93,7 @@
     <string name="lost_connection">Загубена връзка с компютър</string>
     <string name="title_details">Подробности</string>
     <string name="delete_pc_msg">Сигурни ли сте, че искате да изтриете този компютър\?</string>
-    <string name="perf_overlay_streamdetails">Видео поток: %1$s %2$.2f FPS</string>
-    <string name="perf_overlay_decoder">Декодер: %1$s</string>
-    <string name="perf_overlay_netdrops">Кадри, пропуснати от вашата мрежова връзка: %1$.2f%%</string>
-    <string name="perf_overlay_incomingfps">Входяща честота на кадрите от мрежата: %1$.2f FPS</string>
-    <string name="perf_overlay_netlatency">Средно забавяне на мрежата: %1$d ms (variance: %2$d ms)</string>
     <string name="applist_connect_msg">Свързване с компютъра…</string>
-    <string name="perf_overlay_renderingfps">Кадрова честота на изобразяване: %1$.2f FPS</string>
-    <string name="perf_overlay_dectime">Средно време за декодиране: %1$.2f ms</string>
     <string name="applist_menu_quit">Прекратяване на сесията</string>
     <string name="msg_add_pc">Свързване към компютъра…</string>
     <string name="applist_menu_resume">Възобновяване на сесията</string>
@@ -111,14 +101,20 @@
     <string name="applist_menu_cancel">Отказ</string>
     <string name="applist_menu_details">Виж детайлите</string>
     <string name="applist_menu_scut">Създаване на пряк път</string>
-    <string name="applist_refresh_error_title">Грешка</string>
-    <string name="applist_menu_tv_channel">Добавяне към канал</string>
-    <string name="applist_refresh_error_msg">Неуспешно получаване на списък с приложения</string>
     <string name="applist_quit_success">Успешно изключване</string>
     <string name="applist_quit_app">Изключване</string>
     <string name="applist_quit_fail">Неуспешно изключване</string>
-    <string name="applist_details_id">ID на приложението:</string>
     <string name="applist_quit_confirmation">Сигурни ли сте, че искате да затворите работещото приложение\? Всички незапазени данни ще бъдат загубени.</string>
+    <string name="title_add_pc_choose">Добавяне на компютър</string>
+    <string name="addpc_manual">Въвеждане на IP адрес</string>
+    <string name="addpc_manual_description">Използвайте IP адреса на компютъра домакин</string>
+    <string name="addpc_qr_scan">Сканиране на QR код</string>
+    <string name="qr_scan_prompt">Сканирайте QR кода от уеб интерфейса на Foundation Sunshine</string>
+    <string name="qr_invalid_code">Неразпознат QR код</string>
+    <string name="qr_pairing">Сдвояване чрез QR код…</string>
+    <string name="qr_pair_success">Успешно сдвояване!</string>
+    <string name="addpc_back">Назад</string>
+    <string name="addpc_action_connect">Свързване</string>
     <string name="title_add_pc">Ръчно добавяне на компютър</string>
     <string name="addpc_fail">Неуспешна връзка с посочения компютър. Уверете се, че необходимите портове са разрешени през защитната стена.</string>
     <string name="category_basic_settings">Основни настройки</string>
@@ -129,16 +125,16 @@
     <string name="summary_fps_list">Увеличете за по-плавен видео поток. Намалете за по-добра производителност на устройства от по-нисък клас.</string>
     <string name="title_seekbar_bitrate">Видео битрейт</string>
     <string name="suffix_seekbar_bitrate_mbps">Mbps</string>
-    <string name="title_audio_config_list">Конфигурация на съраунд звук</string>
-    <string name="summary_audio_config_list">Активиране на 5.1 или 7.1 съраунд звук за системи за домашно кино</string>
+    <string name="title_audio_config_list">Разположение на високоговорителите</string>
+    <string name="summary_audio_config_list">Заявка към хоста за стереозвук или звук във формат 5.1, 7.1 или 7.1.4. За 7.1.4 са необходими Android 12 или по-нова версия и съвместимо оборудване за извеждане на звук. При включено директно предаване звукът е ограничен до 5.1, освен при локално декодиране на Opus.</string>
     <string name="summary_seekbar_bitrate">По-високият битрейт подобрява качеството на изображението, но използва повече честотна лента; по-ниският е по-подходящ за бавни или нестабилни мрежи. Намалете го първо при насичане, а го увеличете, когато мрежата е стабилна, но изображението е неясно; за 1080p60 започнете с около 10–20 Mbps.</string>
     <string name="title_checkbox_enable_audiofx">Активиране на поддръжката на системния еквалайзер</string>
     <string name="title_checkbox_stretch_video">Разтегляне на видеото на цял екран</string>
     <string name="category_audio_settings">Аудио настройки</string>
     <string name="category_input_settings">Настройки за въвеждане</string>
     <string name="title_checkbox_touchscreen_trackpad">Използване на сензорния екран като тракпад</string>
-    <string name="title_checkbox_multi_controller">Автоматично откриване на наличен контролер</string>
-    <string name="summary_checkbox_multi_controller">Премахването на отметката от тази опция принуждава контролер винаги да присъства</string>
+    <string name="title_checkbox_multi_controller">Отделен контролер за всеки играч</string>
+    <string name="summary_checkbox_multi_controller">Компютърът разпознава всеки свързан контролер поотделно. Изключете опцията, за да ги обедините в един.</string>
     <string name="title_screen_combination_mode">Комбинация на екрани</string>
     <string name="summary_screen_combination_mode">Управление на дисплеите на Foundation Sunshine</string>
     <string name="screen_combination_mode_dialog_subtitle">Отнася се за управлението на дисплеите на Foundation Sunshine</string>
@@ -306,8 +302,8 @@
     <string name="special_key_import_result">Добавени: %1$d, обновени: %2$d</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">Бързо стартиране: %1$s</string>
-    <string name="absolute_mouse_lock">Подобрено локално прихващане на мишката</string>
-    <string name="absolute_mouse_lock_summary">Мишката не задейства жеста за връщане и лентата с известия. Ctrl+Alt+Shift+L превключва заключването.</string>
+    <string name="absolute_mouse_lock">Режим на прихващане на мишката</string>
+    <string name="absolute_mouse_lock_summary">Ctrl+Alt+Shift+L временно превключва прихващането.</string>
     <string name="absolute_mouse_lock_failed">Мишката не можа да бъде заключена. Използва се системният показалец.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Мултитъч пряк път за клавиатура</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Докоснете едновременно с няколко пръста върху потока, за да покажете или скриете екранната клавиатура на Android. Работи в режимите за директно докосване и тъчпад.</string>
@@ -323,4 +319,8 @@
     <string name="quick_btn_host_keyboard">&#x41a;&#x43b;&#x430;&#x432;&#x438;&#x430;&#x442;&#x443;&#x440;&#x430; &#x43d;&#x430; &#x445;&#x43e;&#x441;&#x442;&#x430;</string>
     <string name="quick_btn_local_keyboard">&#x41b;&#x43e;&#x43a;&#x430;&#x43b;&#x43d;&#x430; &#x43a;&#x43b;&#x430;&#x432;&#x438;&#x430;&#x442;&#x443;&#x440;&#x430;</string>
     <string name="float_ball_action_open_keyboard">&#x415;&#x43a;&#x440;&#x430;&#x43d;&#x43d;&#x430; &#x43a;&#x43b;&#x430;&#x432;&#x438;&#x430;&#x442;&#x443;&#x440;&#x430; V+</string>
+    <string name="dialog_button_close">Затваряне</string>
+    <string name="copy_success">Съдържанието е копирано в клипборда</string>
+    <string name="crown_store_tab_mine">Моите профили Crown</string>
+    <string name="message_crown_share_import_preview_only">Ще се променят само данните на профила Crown.</string>
 </resources>

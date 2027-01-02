@@ -34,6 +34,7 @@ import com.limelight.binding.input.touch.AbsoluteTouchContext
 import com.limelight.binding.input.touchpad.ScreenDs5Touchpad
 import com.limelight.binding.input.touchpad.TouchpadPointerSpeed
 import com.limelight.binding.input.touchpad.TouchpadRole
+import com.limelight.preferences.MouseCaptureMode
 import com.limelight.binding.input.touch.NativeTouchContext
 import com.limelight.binding.input.touch.RelativeTouchContext
 import com.limelight.binding.input.touch.TouchContext
@@ -321,8 +322,16 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     lateinit var inputCaptureProvider: InputCaptureProvider
     var grabbedInput = true
     var cursorVisible = false
+    private var temporaryMouseCapture: Boolean? = null
+    private val configuredMouseCapture: Boolean
+        get() = ::prefConfig.isInitialized && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            prefConfig.mouseCaptureMode.shouldCapture(
+                multiWindow = isInMultiWindowMode,
+                rotated = streamDisplayRotated(),
+                hasMouse = ::hasMouseInputDevice
+            )
     internal val absoluteMouseLockEnabled: Boolean
-        get() = ::prefConfig.isInitialized && prefConfig.absoluteMouseLockEnabled
+        get() = temporaryMouseCapture ?: configuredMouseCapture
     private var lockCaptureRequested = false
     internal var absoluteMouseLocked = false
         private set
@@ -343,17 +352,21 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                 inputCaptureProvider is AndroidNativePointerCaptureProvider &&
                 !externalCaptureProviderReady && externalStreamView == null
 
-    internal fun setAbsoluteMouseLock(enabled: Boolean) {
+    internal fun toggleTemporaryMouseCapture() {
         if (!supportsAbsoluteMouseLock || !prefConfig.usesSystemMousePointer) return
-        prefConfig.absoluteMouseLockEnabled = enabled
-        defaultPreferences().edit()
-            .putBoolean(PreferenceConfiguration.ABSOLUTE_MOUSE_LOCK_PREF_STRING, enabled)
-            .apply()
+        temporaryMouseCapture = !absoluteMouseLockEnabled
         reconcileAbsoluteMouseLock()
     }
 
-    private fun wantsPointerLock() =
-        absoluteMouseLockEnabled || (streamDisplayRotated() && hasMouseInputDevice())
+    internal fun setMouseCaptureMode(mode: MouseCaptureMode) {
+        if (!supportsAbsoluteMouseLock || !prefConfig.usesSystemMousePointer) return
+        temporaryMouseCapture = null
+        prefConfig.mouseCaptureMode = mode
+        defaultPreferences().edit()
+            .putString(PreferenceConfiguration.MOUSE_CAPTURE_MODE_PREF_STRING, mode.value)
+            .apply()
+        reconcileAbsoluteMouseLock()
+    }
 
     private fun needsRawTouchpadCapture(): Boolean {
         val roles = sequence {
@@ -374,19 +387,21 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         InputDevice.getDeviceIds().any { id ->
             InputDevice.getDevice(id)?.let { device ->
                 (device.supportsSource(InputDevice.SOURCE_MOUSE) ||
-                    device.supportsSource(InputDevice.SOURCE_MOUSE_RELATIVE)) &&
+                    (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                        device.supportsSource(InputDevice.SOURCE_MOUSE_RELATIVE))) &&
                     !device.supportsSource(InputDevice.SOURCE_TOUCHPAD)
             } == true
         }
 
-    private fun wantsLockCapture() = connected && wantsPointerLock() && supportsAbsoluteMouseLock &&
+    private fun wantsLockCapture() = connected && absoluteMouseLockEnabled && supportsAbsoluteMouseLock &&
             prefConfig.usesSystemMousePointer && grabbedInput && !destroying &&
             streamAcceptsPointer && streamView.hasWindowFocus() &&
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !isInPictureInPictureMode
 
     private val lockCaptureTimeout = Runnable {
         if (lockCaptureRequested && !absoluteMouseLocked) {
-            val reportFailure = wantsLockCapture() && absoluteMouseLockEnabled
+            val reportFailure = wantsLockCapture() &&
+                (temporaryMouseCapture == true || prefConfig.mouseCaptureMode == MouseCaptureMode.ALWAYS)
             suspendAbsoluteMouseLock()
             if (reportFailure) {
                 Toast.makeText(this, R.string.absolute_mouse_lock_failed, Toast.LENGTH_SHORT).show()
@@ -395,7 +410,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     }
 
     private fun reconcileAbsoluteMouseLock() {
-        if (!wantsPointerLock() && !lockCaptureRequested) return
+        activeGameMenu?.refreshDesktopMouseSpeed()
         if (!wantsLockCapture()) {
             suspendAbsoluteMouseLock()
         } else if (!lockCaptureRequested) {
@@ -638,6 +653,10 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         }
 
         streamView = findViewById(R.id.surfaceView)
+        // A dialog can return focus to the view without another Activity focus callback.
+        streamView.viewTreeObserver.addOnWindowFocusChangeListener { focused ->
+            if (focused) recoverControllerWindowFocus()
+        }
         streamView.viewTreeObserver.addOnGlobalFocusChangeListener { _, _ ->
             val focused = controllerManager?.pageConfigController?.hasNavigationFocus() == true
             if (focused != crownConfigHasFocus) {
@@ -1778,27 +1797,22 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     }
 
     internal fun refreshInputPreferencesForReconnect() {
+        temporaryMouseCapture = null
         val latest = PreferenceConfiguration.readPreferences(this, currentTargetDisplay)
-        refreshDesktopMouseMode(
-            latest.absoluteMouseMode, latest.absoluteMouseLockEnabled,
-            connectionRetained = false,
-            externalMouseSelected = latest.enableNativeMousePointer
-        )
+        refreshDesktopMouseMode(latest, connectionRetained = false)
         prefConfig.refreshControllerMotionPreferencesFrom(latest)
         prefConfig.refreshHardwareTouchpadPreferencesFrom(latest)
         prefConfig.nativeTouchFingersToToggleKeyboard = latest.nativeTouchFingersToToggleKeyboard
         prefConfig.stylusMappingMode = latest.stylusMappingMode
     }
 
-    private fun refreshDesktopMouseMode(
-        enabled: Boolean, lockEnabled: Boolean,
-        connectionRetained: Boolean,
-        externalMouseSelected: Boolean = prefConfig.enableNativeMousePointer
-    ) {
-        prefConfig.absoluteMouseLockEnabled = lockEnabled
+    private fun refreshDesktopMouseMode(latest: PreferenceConfiguration, connectionRetained: Boolean) {
+        prefConfig.desktopMouseSpeedPercent = latest.desktopMouseSpeedPercent
+        if (prefConfig.mouseCaptureMode != latest.mouseCaptureMode) temporaryMouseCapture = null
+        prefConfig.mouseCaptureMode = latest.mouseCaptureMode
         val previousMode = prefConfig.externalMouseMode
-        prefConfig.enableNativeMousePointer = externalMouseSelected
-        prefConfig.absoluteMouseMode = enabled
+        prefConfig.enableNativeMousePointer = latest.enableNativeMousePointer
+        prefConfig.absoluteMouseMode = latest.absoluteMouseMode
         if (prefConfig.externalMouseMode == previousMode) {
             if (connectionRetained) reconcileAbsoluteMouseLock()
             return
@@ -1880,11 +1894,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         // Extreme Resume can keep the connection alive and skip prepareConnection().
         if (connected) {
             val latest = PreferenceConfiguration.readPreferences(this, currentTargetDisplay)
-            refreshDesktopMouseMode(
-                latest.absoluteMouseMode, latest.absoluteMouseLockEnabled,
-                connectionRetained = true,
-                externalMouseSelected = latest.enableNativeMousePointer
-            )
+            refreshDesktopMouseMode(latest, connectionRetained = true)
             prefConfig.nativeTouchFingersToToggleKeyboard = latest.nativeTouchFingersToToggleKeyboard
             prefConfig.stylusMappingMode = latest.stylusMappingMode
             if (::touchInputHandler.isInitialized) {
@@ -2346,6 +2356,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     @Deprecated("Deprecated in Java")
     override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean) {
         super.onMultiWindowModeChanged(isInMultiWindowMode)
+        reconcileAbsoluteMouseLock()
         if (isInMultiWindowMode) {
             window.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
             decoderRenderer?.notifyVideoBackground()
@@ -2473,6 +2484,16 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private fun hasLocalInputOverlay(): Boolean =
         activeGameMenu?.isShowing() == true || Dialog.hasVisibleDialog() ||
             crownConfigHasFocus || crownInputDialog?.isShowing == true || hostUnlockController?.isOverlayVisible == true
+
+    internal fun recoverControllerWindowFocus() {
+        if (!::controllerHandler.isInitialized || destroying || isFinishing) return
+        controllerHandler.systemInputFocus.recoverIfNeeded(
+            foreground = streamInForeground,
+            windowFocused = { hasWindowFocus() || externalStreamView?.hasWindowFocus() == true },
+            overlayVisible = ::hasLocalInputOverlay,
+            sync = { updateControllerWindowFocus() }
+        )
+    }
 
     private fun updateControllerWindowFocus(overlayVisible: Boolean = hasLocalInputOverlay()) {
         if (!::controllerHandler.isInitialized) return
@@ -4169,6 +4190,8 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             if (activeGameMenu === dismissedMenu) {
                 activeGameMenu = null
                 updateKeyboardInterception()
+                // Dismiss may run before the window manager finishes handing focus back.
+                streamView.postOnAnimation { recoverControllerWindowFocus() }
             }
             if (::controllerHandler.isInitialized) {
                 controllerHandler.onExternalGameMenuDismissed()

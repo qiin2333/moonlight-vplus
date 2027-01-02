@@ -39,9 +39,7 @@
     <string name="keyboard_tab_main">Hoofd</string>
     <string name="keyboard_tab_nav">Nav.</string>
     <string name="keyboard_tab_num">Num.</string>
-    <string name="keyboard_tab_mini">Mini</string>
     <string name="keyboard_hide">Verbergen</string>
-    <string name="keyboard_size">Grootte</string>
     <string name="keyboard_opacity">Dekking</string>
     <string name="direction_up_label">↑ OMHOOG</string>
     <string name="direction_left_label">← LINKS</string>
@@ -106,7 +104,6 @@
     <string name="address_manual">Handmatig adres</string>
     <string name="address_ipv6">IPv6-netwerk</string>
     <string name="crown_delete_prefix">"Verwijderen: "</string>
-    <string name="keyboard_full">Volledig</string>
     <string name="easytier_nat_other">Ander type (%1$d)</string>
     <string name="hdr_diagnostic_hdr10_plus">HDR10+ (metadata waargenomen)</string>
     <string name="hdr_diagnostic_dolby">Dolby Vision (onderhandeld)</string>

@@ -38,4 +38,16 @@
     <string-array name="settings_search_alias_speakers">
         <item>loa</item>
     </string-array>
+    <string-array name="settings_search_alias_frame_generation">
+        <item>nội suy khung hình</item>
+        <item>frame gen</item>
+    </string-array>
+    <string-array name="settings_search_alias_multi_controller">
+        <item>nhiều người chơi cục bộ</item>
+        <item>co-op</item>
+    </string-array>
+    <string-array name="settings_search_alias_performance_overlay">
+        <item>bộ đếm FPS</item>
+        <item>HUD</item>
+    </string-array>
 </resources>

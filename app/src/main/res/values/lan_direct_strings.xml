@@ -20,12 +20,16 @@
     <string name="remote_invite_unsupported">This build or device does not support remote invitations.</string>
     <string name="remote_invite_failed">Remote pairing failed. Check the connection and request a new invitation.</string>
     <string name="remote_invite_enrollment_failed">Paired, but remote access was not set up. Request a new invitation to retry.</string>
-    <string name="pc_p2p_badge" translatable="false">P2P</string>
     <string name="lan_direct_connect_title">Connecting</string>
     <string name="lan_direct_connect_message">Establishing a remote connection…</string>
     <string name="lan_direct_connect_failed">Can’t reach this host right now</string>
     <string name="lan_direct_busy">A remote connection is already in use. Close the current stream or app list, then try again.</string>
     <string name="lan_direct_retry_probe">Retry remote connection check</string>
+    <string name="lan_direct_forget">Forget remote connection</string>
+    <string name="lan_direct_forget_message">Remove the remote credentials for %1$s from this device? LAN pairing and access on the host will be kept. You will need a new invitation to reconnect remotely.</string>
+    <string name="lan_direct_forgotten">Remote connection removed. LAN pairing kept.</string>
+    <string name="lan_direct_forget_failed">Could not remove the remote connection. Try again.</string>
+    <string name="lan_direct_retry_permission">Check that the host is awake and both devices are online. Also check that the host still allows remote connections from this device.</string>
     <string name="lan_direct_retry_action">Retry</string>
     <string name="lan_direct_retry_open_list">Retry opening the app list</string>
     <string name="lan_direct_retry_message">Check that both devices are connected and the host is awake. You can also try another network.</string>
@@ -35,4 +39,5 @@
     <string name="lan_direct_status_ready">Remote access is enabled</string>
     <string name="easytier_remote_streaming_tip">Scan a Sunshine remote invitation or paste its link. Once approved, tap the host to connect remotely.</string>
     <string name="lan_enrollment_approval_title">Allow remote access</string>
+    <string name="invite_page_subtitle">Paste the link shared by the host owner.</string>
 </resources>

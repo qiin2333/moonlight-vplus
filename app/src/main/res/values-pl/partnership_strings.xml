@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="partnership_title">Współpraca</string>
+    <string name="partnership_summary">Partnerzy do przekazywania strumieni i przyspieszania połączeń</string>
+    <string name="partnership_message">Foundation Sunshine obsługuje obecnie tylko bezpośrednie połączenia P2P. Węzły publiczne pomagają urządzeniom się odnaleźć, ale nie przekazują strumieni.\n\nChcielibyśmy wspólnie z partnerami zastosować w streamingu optymalizację tras i węzły pośredniczące znane z usług przyspieszających gry online. Chcemy umożliwić połączenie, gdy bezpośrednia droga jest niedostępna, i zmniejszyć opóźnienia między sieciami.\n\nJeśli zajmujesz się tą dziedziną lub masz pomysł, jak wesprzeć projekt, chętnie o tym porozmawiamy.\n\nE-mail kontaktowy: %1$s</string>
+    <string name="partnership_copy">Kopiuj adres e-mail</string>
+    <string name="partnership_copy_error">Nie udało się skopiować adresu. Zapisz go ręcznie.</string>
+</resources>

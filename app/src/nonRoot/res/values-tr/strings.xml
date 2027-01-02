@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="summary_optimize_hardware_touchpad">Tablet klavyesinin dokunmatik yüzeyi için yerel dokunmatik yüzey giriş uyarlamasını etkinleştirir. Root izni gerekmez. Foundation Sunshine sürümü ve “Adapt Native Touchpad” seçeneğinin etkin olması gerekir. Yalnızca bazı Xiaomi tabletlerde test edilmiştir.</string>
+</resources>

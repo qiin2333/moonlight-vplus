@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_invite_paste">Wprowadź link z zaproszeniem do zdalnego dostępu</string>
+    <string name="remote_invite_link">Link z zaproszeniem</string>
+    <string name="remote_invite_empty">W schowku nie ma treści zaproszenia.</string>
+    <string name="remote_invite_invalid">Nieprawidłowe zaproszenie. Skopiuj cały link z Sunshine.</string>
+    <string name="remote_invite_expired">Zaproszenie wygasło. Sprawdź godzinę na obu urządzeniach i poproś o nowe zaproszenie.</string>
+    <string name="remote_invite_registering">Konfigurowanie zdalnego dostępu…</string>
+    <string name="remote_invite_clock">Sprawdź datę i godzinę na obu urządzeniach i ponownie zeskanuj kod.</string>
+    <string name="remote_invite_identity_changed">Tożsamość hosta uległa zmianie. Najpierw potwierdź zmianę u właściciela hosta. Dopiero gdy upewnisz się, że to bezpieczne, usuń zapisany host i sparuj urządzenia ponownie.</string>
+    <string name="remote_invite_opening">Zdalny dostęp jest gotowy. Otwieranie listy aplikacji…</string>
+    <string name="remote_invite_saved_retry">Zapisano ustawienia zdalnego dostępu. Sprawdź połączenie sieciowe obu urządzeń i spróbuj ponownie. Nie musisz ponownie skanować kodu.</string>
+    <string name="remote_invite_retry">Zachowano parowanie. Ponowić konfigurację zdalnego dostępu za pomocą tego zaproszenia?</string>
+    <string name="remote_invite_source">Korzystaj z zaufanego hosta</string>
+    <string name="remote_invite_select">Połącz ze zdalnym komputerem</string>
+    <string name="remote_invite_pair_host">Sparować z komputerem „%1$s” i skonfigurować zdalny dostęp?</string>
+    <string name="remote_invite_connect_host">Połączyć ze sparowanym komputerem „%1$s”?</string>
+    <string name="remote_invite_pin">Wpisz ten PIN w panelu sterowania Sunshine na komputerze i potwierdź parowanie.\n\n%1$s</string>
+    <string name="remote_invite_approve">Porównaj kod %1$s z kodem w panelu sterowania Sunshine na hoście i zezwól temu urządzeniu na dostęp.</string>
+    <string name="remote_invite_unsupported">Ta wersja lub to urządzenie nie obsługuje zaproszeń do zdalnego dostępu.</string>
+    <string name="remote_invite_failed">Zdalne parowanie nie powiodło się. Sprawdź połączenie i poproś o nowe zaproszenie.</string>
+    <string name="remote_invite_enrollment_failed">Sparowano urządzenia, ale nie skonfigurowano zdalnego dostępu. Poproś o nowe zaproszenie i spróbuj ponownie.</string>
+    <string name="lan_direct_connect_title">Łączenie</string>
+    <string name="lan_direct_connect_message">Nawiązywanie połączenia zdalnego…</string>
+    <string name="lan_direct_connect_failed">Host jest chwilowo niedostępny</string>
+    <string name="lan_direct_busy">Połączenie zdalne jest już używane. Zakończ transmisję lub zamknij listę aplikacji i spróbuj ponownie.</string>
+    <string name="lan_direct_retry_probe">Sprawdź ponownie połączenie zdalne</string>
+    <string name="lan_direct_forget">Usuń połączenie zdalne</string>
+    <string name="lan_direct_forget_message">Usunąć z tego urządzenia dane uwierzytelniające do zdalnego połączenia z „%1$s”? Parowanie w sieci lokalnej i uprawnienia na hoście zostaną zachowane. Do ponownego połączenia zdalnego będzie potrzebne nowe zaproszenie.</string>
+    <string name="lan_direct_forgotten">Usunięto połączenie zdalne. Zachowano parowanie w sieci lokalnej.</string>
+    <string name="lan_direct_forget_failed">Nie udało się usunąć połączenia zdalnego. Spróbuj ponownie.</string>
+    <string name="lan_direct_retry_permission">Upewnij się, że host nie jest uśpiony, oba urządzenia są w sieci, a host nadal zezwala na zdalne połączenia z tego urządzenia.</string>
+    <string name="lan_direct_retry_action">Spróbuj ponownie</string>
+    <string name="lan_direct_retry_open_list">Spróbuj ponownie otworzyć listę aplikacji</string>
+    <string name="lan_direct_retry_message">Sprawdź, czy oba urządzenia są w sieci i czy host nie jest uśpiony. Możesz też spróbować użyć innej sieci.</string>
+    <string name="lan_direct_probe_running">Sprawdzanie połączenia zdalnego…</string>
+    <string name="lan_direct_probe_ready">Połączenie zdalne jest gotowe</string>
+    <string name="lan_direct_active_route">Połączenie zdalne</string>
+    <string name="lan_direct_status_ready">Zdalny dostęp jest włączony</string>
+    <string name="easytier_remote_streaming_tip">Zeskanuj kod zaproszenia do zdalnego dostępu z Sunshine lub wklej link. Po zatwierdzeniu dotknij hosta, aby połączyć się zdalnie.</string>
+    <string name="lan_enrollment_approval_title">Zezwól temu urządzeniu na zdalny dostęp</string>
+    <string name="invite_page_subtitle">Wklej link udostępniony przez właściciela hosta.</string>
+</resources>

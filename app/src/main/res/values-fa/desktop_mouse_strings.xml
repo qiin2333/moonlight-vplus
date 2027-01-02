@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">سرعت ماوس خارجی</string>
+    <string name="desktop_mouse_speed_summary">فقط هنگام مهار ماوس اعمال می‌شود. در غیر این صورت سرعت نشانگر را در تنظیمات اندروید تغییر دهید.</string>
+    <string name="mouse_capture_auto">خودکار</string>
+    <string name="mouse_capture_always">همیشه مهار شود</string>
+    <string name="mouse_capture_never">هرگز مهار نشود</string>
+    <string name="mouse_capture_auto_description">هنگام چرخش صفحه ماوس مهار و در صفحهٔ تقسیم‌شده آزاد می‌شود.</string>
+    <string name="mouse_capture_always_description">نشانگر در پنجرهٔ پخش می‌ماند.</string>
+    <string name="mouse_capture_never_description">نشانگر می‌تواند از پنجره خارج شود. پس از چرخش ممکن است جهت حرکت اشتباه باشد.</string>
+</resources>

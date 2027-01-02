@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="quick_start_load_app_list_first">Ainda não há apps em cache. Abrindo a lista de apps para carregá-los primeiro.</string>
+    <string name="game_menu_controller_mouse">Mouse pelo controle</string>
+    <string name="game_menu_adaptive_bitrate_tip">Ajusta a taxa de bits automaticamente conforme a perda de pacotes e a latência, priorizando o controle pelo servidor Sunshine. A taxa adaptativa parte da taxa base e varia em torno dela. O modo ABR selecionado define os limites mínimo e máximo.</string>
+    <string name="start_wheel_item_mouse">Mouse</string>
+    <string name="start_wheel_item_disconnect">Desconectar</string>
+    <string name="start_wheel_disconnecting">Desconectando da transmissão</string>
+    <string name="start_wheel_toast_perf_floating">Estatísticas na tela: flutuantes</string>
+    <string name="start_wheel_toast_perf_locked">Estatísticas na tela: fixas</string>
+    <string name="start_wheel_toast_perf_hidden">Estatísticas na tela: ocultas</string>
+    <string name="summary_list_float_ball_position">Posicione o botão flutuante na borda da tela. Se arrastá-lo, a nova posição valerá até você escolher outra predefinição.</string>
+    <string name="summary_seekbar_float_ball_auto_hide_delay">Tempo até o botão flutuante se ocultar automaticamente na borda da tela</string>
+    <string name="title_float_ball_long_click_action">Ação ao manter pressionado</string>
+    <string name="summary_float_ball_long_click_action">Ação executada ao manter o botão flutuante pressionado.</string>
+    <string name="game_menu_touch_pointer_speed_summary">Afeta apenas a zona de controle do ponteiro no toque direto dividido. A nova velocidade vale para os próximos gestos.</string>
+    <string name="game_menu_touch_pointer_saved_presets">Predefinições salvas</string>
+    <string name="game_menu_touch_pointer_manage_presets">Gerenciar predefinições</string>
+    <string name="game_menu_touch_pointer_no_presets">Nenhuma predefinição salva</string>
+    <string name="game_menu_touch_pointer_preset_limit">É possível salvar até 12 predefinições</string>
+    <string name="game_menu_touch_pointer_presets_deleted">Predefinições excluídas: %1$d</string>
+    <string name="game_menu_touch_pointer_delete_presets">Excluir predefinições</string>
+    <string name="game_menu_display_settings">Configurações de exibição</string>
+    <string name="appview_quick_settings_title">Configurações rápidas</string>
+    <string name="game_menu_audio_haptics_reset">Redefinir ajustes da vibração por áudio</string>
+    <string name="game_menu_audio_haptics_pending_restart">Salvo · vale na próxima transmissão</string>
+    <string name="game_menu_audio_haptics_route_gamepad_short">Controle</string>
+    <string name="easytier_quick_tile">Ativar bloco do ET nas configurações rápidas</string>
+    <string name="quick_btn_controller">Controle</string>
+    <string name="quick_btn_remote_mouse">Mouse remoto</string>
+    <string name="feature_guide_quick_actions_body">Mantenha um atalho pressionado para adicioná-lo, removê-lo ou mudar sua posição. Organize seus favoritos para não se atrapalhar na próxima vez.</string>
+    <string name="float_ball_appearance">Tela</string>
+    <string name="float_ball_settings_disabled_summary">Ative o botão flutuante para ajustar sua posição e suas ações.</string>
+</resources>

@@ -25,7 +25,6 @@
     <string name="mic_test_rms">Nível RMS</string>
     <string name="mic_test_peak">Nível de pico</string>
     <string name="mic_test_record">Gravar</string>
-    <string name="mic_test_recording">A gravar %1$d/15 s</string>
     <string name="mic_test_stop_recording">Parar gravação</string>
     <string name="mic_test_play">Reproduzir</string>
     <string name="mic_test_playing">A reproduzir</string>

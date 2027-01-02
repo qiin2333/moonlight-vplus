@@ -11,7 +11,6 @@
 \nUjistěte se, že na hostitelském počítači neběží žádný obsah chráněný DRM. Můžete také zkusit restartovat hostitelský PC.
 \n
 \nPokud problém přetrvává, zkuste přeinstalovat ovladače GPU a GeForce Experience.</string>
-    <string name="wol_waking_pc">Probouzení PC…</string>
     <string name="nettest_text_success">Vypadá to, že vaše síť Moonlight neblokuje. Pokud máte i tak potíže s připojením, zkontrolujte nastavení firewallu vašeho PC.
 \n
 \nPokud se pokoušíte streamovat po internetu, nainstalujte si na svůj počítač Moonlight Internet Hosting Tool a spusťte přiložený program Internet Streaming Tester pro kontrolu vašeho připojení k Internetu.</string>
@@ -37,33 +36,38 @@
     <string name="no_video_received_error">Od hostitele nebylo přijato žádné video.</string>
     <string name="no_frame_received_error">Vaše připojení k síti není dost rychlé. Zkuste snížit datový tok videa nebo použijte rychlejší připojení.</string>
     <string name="applist_menu_hide_app">Skrýt aplikaci</string>
+    <string name="title_add_pc_choose">Přidat počítač</string>
+    <string name="addpc_manual">Zadat IP adresu</string>
+    <string name="addpc_manual_description">Použijte IP adresu hostitelského počítače</string>
+    <string name="addpc_qr_scan">Naskenovat QR kód</string>
+    <string name="qr_scan_prompt">Naskenujte QR kód z webového rozhraní Foundation Sunshine</string>
+    <string name="qr_invalid_code">Nerozpoznaný QR kód</string>
+    <string name="qr_pairing">Párování pomocí QR kódu…</string>
+    <string name="qr_pair_success">Párování proběhlo úspěšně!</string>
+    <string name="addpc_back">Zpět</string>
+    <string name="addpc_action_connect">Připojit</string>
     <string name="title_add_pc">Přidat PC ručně</string>
-    <string name="title_audio_config_list">Konfigurace prostorového zvuku</string>
+    <string name="title_audio_config_list">Rozmístění reproduktorů</string>
     <string name="applist_menu_quit">Ukončit</string>
     <string name="applist_menu_quit_and_start">Ukončit současnou hru a spustit</string>
     <string name="applist_menu_cancel">Zrušit</string>
-    <string name="applist_menu_tv_channel">Přidat do kanálu</string>
     <string name="applist_refresh_title">Seznam aplikací</string>
     <string name="applist_menu_resume">Pokračovat</string>
     <string name="applist_menu_details">Zobrazit detaily</string>
     <string name="applist_menu_scut">Vytvořit zkratku</string>
     <string name="addpc_success">Počítač přidán úspěšně</string>
-    <string name="applist_details_id">ID aplikace:</string>
     <string name="addpc_fail">K zadanému počítači se nepodařilo připojit. Ujistěte se, že jsou ve firewallu povoleny nezbytné porty.</string>
     <string name="addpc_enter_ip">Musíte zadat IP adresu</string>
     <string name="title_native_res_dialog">Varování pro nativní rozlišení</string>
     <string name="title_seekbar_deadzone">Upravit deadzone analogových páček</string>
     <string name="check_ports_msg">Zkontrolujte svůj firewall a pravidla přesměrování pro tyto porty:</string>
     <string name="conn_terminated_msg">Spojení bylo ukončeno</string>
-    <string name="ip_hint">IP adresa GeForce PC</string>
     <string name="conn_hardware_latency">Průměrné zpoždění hardwarového dekodéru:</string>
     <string name="conn_client_latency">Průměrné zpoždění při dekódování snímků:</string>
-    <string name="perf_overlay_netlatency">Průměrné zpoždění sítě: %1$d ms (odchylka: %2$d ms)</string>
-    <string name="perf_overlay_dectime">Průměrný čas pro dekódování: %1$.2f ms</string>
     <string name="applist_connect_msg">Připojování k PC…</string>
     <string name="title_checkbox_touchscreen_trackpad">Použít dotykový displej jako trackpad</string>
-    <string name="title_checkbox_multi_controller">Automatická detekce připojení herního ovladače</string>
-    <string name="summary_checkbox_multi_controller">Odškrtnutí této možnosti vynutí, aby byl herní ovladač vždy připojen</string>
+    <string name="title_checkbox_multi_controller">Každý ovladač pro jiného hráče</string>
+    <string name="summary_checkbox_multi_controller">Počítač rozpozná každý připojený ovladač samostatně. Po vypnutí této možnosti bude všechny ovladače považovat za jeden.</string>
     <string name="summary_checkbox_xb1_driver">Povolí zabudovaný USB ovladač pro zařízení bez nativní podpory pro Xbox ovladač</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="summary_seekbar_deadzone">Poznámka: Některé hry mohou vynutit větší deadzone, než jaká je nastavena v Moonlightu.</string>
@@ -81,7 +85,6 @@
     <string name="title_checkbox_disable_warnings">Zakázat varovací zprávy</string>
     <string name="category_help">Nápověda</string>
     <string name="summary_checkbox_disable_warnings">Zakáže varování o pomalém připojení během streamování</string>
-    <string name="title_disable_frame_drop">Nezahazovat snímky</string>
     <string name="resolution_4k">4K</string>
     <string name="title_troubleshooting">Průvodce řešením problémů</string>
     <string name="summary_troubleshooting">Zobrazit tipy pro diagnózu a opravu běžných problémů se streamováním</string>
@@ -105,7 +108,6 @@
     <string name="pcview_menu_header_unknown">Obnovování</string>
     <string name="pcview_menu_app_list">Zobrazit všechny aplikace</string>
     <string name="pcview_menu_pair_pc">Spárovat s PC</string>
-    <string name="pcview_menu_unpair_pc">Zrušit párování</string>
     <string name="pcview_menu_send_wol">Poslat Wake-On-LAN požadavek</string>
     <string name="pcview_menu_delete_pc">Smazat PC</string>
     <string name="pcview_menu_test_network">Otestovat připojení k síti</string>
@@ -124,7 +126,7 @@
     <string name="pair_fail">Párování selhalo</string>
     <string name="pair_already_in_progress">Párování již probíhá</string>
     <string name="wol_pc_online">Počítač je online</string>
-    <string name="wol_no_mac">Nezdařilo se probudit PC, protože GFE nezaslalo MAC adresu</string>
+    <string name="wol_no_mac">Počítač nelze probudit, protože není uložena žádná MAC adresa</string>
     <string name="title_decoding_reset">Reset nastavení videa</string>
     <string name="unable_to_pin_shortcut">Váš současný launcher neumožňuje vytváření zástupců.</string>
     <string name="conn_establishing_msg">Připojování</string>
@@ -137,11 +139,7 @@
     <string name="no">Ne</string>
     <string name="lost_connection">Připojení k PC bylo ztraceno</string>
     <string name="title_details">Detaily</string>
-    <string name="perf_overlay_renderingfps">Vykreslovací snímková frekvence: %1$.2f FPS</string>
-    <string name="perf_overlay_netdrops">Snímky zahozeny vašim připojením: %1$.2f%%</string>
     <string name="applist_refresh_msg">Obnovování aplikací…</string>
-    <string name="applist_refresh_error_title">Chyba</string>
-    <string name="applist_refresh_error_msg">Nezdařilo se získat seznam aplikací</string>
     <string name="applist_quit_app">Ukončování</string>
     <string name="applist_quit_success">Úspěšně ukončeno</string>
     <string name="applist_quit_fail">Ukončení se nezdařilo</string>
@@ -152,21 +150,20 @@
     <string name="category_basic_settings">Základní nastavení</string>
     <string name="title_resolution_list">Rozlišení videa</string>
     <string name="summary_resolution_list">Zvyšte přo zlepšení ostrosti obrazu. Snižte pro lepší výkon na levnějších zařízeních nebo pomalejších sítích.</string>
-    <string name="summary_audio_config_list">Povolit 5.1 nebo 7.1 prostorový zvuk pro systémy domácího kina</string>
+    <string name="summary_audio_config_list">Vyžádat od hostitelského počítače stereofonní zvuk nebo zvuk 5.1, 7.1 či 7.1.4. Zvuk 7.1.4 vyžaduje Android 12 nebo novější a kompatibilní výstupní zařízení. Při zapnutém přímém přenosu zvuku je limitem 5.1. Výjimkou je místně dekódovaný zvuk Opus.</string>
     <string name="summary_checkbox_touchscreen_trackpad">Pokud je povoleno, dotykový displej funguje jako trackpad. Pokud je zakázáno, dotykový displej ovládá kurzor myši přímo.</string>
     <string name="title_reset_osc">Vymazat uložené rozložení ovladače na obrazovce</string>
     <string name="summary_reset_osc">Resetuje všechna nastavení ovladače na obrazovce na jejich výchozí velikost a pozici</string>
-    <string name="category_advanced_settings">Pokročilá nastavení</string>
     <string name="title_checkbox_reduce_refresh_rate">Povolit snížení obnovovací frekvence</string>
     <string name="summary_checkbox_reduce_refresh_rate">Menší obnovovací frekvence displeje může šetřit energii výměnou za zvýšení zpoždění videa</string>
     <string name="title_checkbox_mouse_nav_buttons">Povolit tlačítka myši zpět a vpřed</string>
     <string name="summary_checkbox_mouse_nav_buttons">Povolení této možnosti může na některých pochybných zařízeních rozbít klikání pravým tlačítkem</string>
-    <string name="summary_checkbox_flip_face_buttons">Přehodí tlačítka A/B a X/Y na herním ovladači a instrukcích na obrazovce</string>
+    <string name="summary_checkbox_flip_face_buttons">Prohodí tlačítka A a B i X a Y na fyzických ovladačích i na obrazovce.</string>
     <string name="toast_reset_osc_success">Ovladač na obrazovce resetován</string>
     <string name="dialog_title_reset_osc">Reset rozložení</string>
     <string name="dialog_text_reset_osc">Jste si jisti, že chcete smazat vaše uložené rozložení ovladače\?</string>
     <string name="title_checkbox_enable_pip">Povolit sledovací rezim obraz-v-obraze</string>
-    <string name="summary_checkbox_enable_sops">Povolit GFE měnit herní nastavení pro optimální streamování</string>
+    <string name="summary_checkbox_enable_sops">Povolit aplikaci Foundation Sunshine upravit nastavení podporovaných her na hostitelském počítači podle požadovaného rozlišení a kvality streamu. Může také zlepšit zachytávání obrazu při zapnuté funkci DLSS Frame Generation.</string>
     <string name="title_checkbox_host_audio">Přehrávat zvuk na PC</string>
     <string name="summary_checkbox_host_audio">Přehraje zvuk z počítače a tohoto zařízení</string>
     <string name="title_enable_post_stream_toast">Zobrazit informace o zpoždění po streamování</string>
@@ -175,7 +172,7 @@
     <string name="summary_privacy_policy">Zobrazit zásady ochrany osobních údajů Moonlightu</string>
     <string name="resolution_360p">360p</string>
     <string name="resolution_480p">480p</string>
-    <string name="pacing_balanced_alt">Omezit výstupní FPS (do obnovovací frekvence displeje)</string>
+    <string name="pacing_balanced_alt">Vyvážený režim s omezením FPS</string>
     <string name="scut_deleted_pc">PC smazán</string>
     <string name="scut_not_paired">PC nespárován</string>
     <string name="scut_pc_not_found">PC nenalezen</string>
@@ -186,9 +183,6 @@
     <string name="wol_fail">Nezdařilo se odeslat Wake-On-LAN pakety</string>
     <string name="help">Nápověda</string>
     <string name="delete_pc_msg">Určitě chcete smazat tento PC\?</string>
-    <string name="perf_overlay_streamdetails">Video stream: %1$s %2$.2f FPS</string>
-    <string name="perf_overlay_decoder">Dekodér: %1$s</string>
-    <string name="perf_overlay_incomingfps">Příchozí snímková frekvence po síti: %1$.2f FPS</string>
     <string name="text_native_res_dialog">GeForce Experience oficiálně nepodporuje nativní rozlišení a proto nenastaví rozlišení displeje vašeho hostitelského PC. Musíte jej nastavit ručně ve hře.
 \n
 \nPokud v NVIDIA Control Panelu vytvoříte vlastní rozlišení pro vaše zařízení, prosím ujistěte se, že jste si přečetli a že chápete varování od NVIDIE ohledně možného poškození monitoru, nestability PC a dalších možných problémů.
@@ -213,13 +207,12 @@
     <string name="title_checkbox_small_icon_mode">Použít malý box art</string>
     <string name="summary_checkbox_small_icon_mode">Díky menšímu box artu v seznamu aplikací uvidíte na obrazovce více aplikací naráz</string>
     <string name="category_host_settings">Nastavení hostitele</string>
-    <string name="title_checkbox_enable_sops">Optimalizovat herní nastavení</string>
-    <string name="summary_disable_frame_drop">Může na některých zařízeních snížit mikrozádrhy, ale může zvýšit zpoždění</string>
-    <string name="title_video_format">Změnit nastavení HEVC</string>
+    <string name="title_checkbox_enable_sops">Automaticky optimalizovat herní nastavení</string>
+    <string name="title_video_format">Videokodek</string>
     <string name="summary_video_format">Nejste si jistí, co zvolit? Použijte možnost Automaticky. HEVC doporučujeme pro většinu moderních zařízení a obvykle dobře vyvažuje kvalitu obrazu, datový tok a HDR; AV1 může při podpoře na obou stranách ušetřit datový tok, ale na některých zařízeních může mít vyšší latenci dekódování; H.264 má nejlepší kompatibilitu, potřebuje však více dat a nepodporuje HDR.</string>
     <string name="title_enable_hdr">Povolit HDR</string>
-    <string name="summary_enable_hdr">Streamovat v HDR, pokud jej hra a GPU počítače podporují. HDR vyžaduje GPU GTX 1000 nebo novější.</string>
-    <string name="videoformat_hevcalways">Vždy použít HEVC (může padat)</string>
+    <string name="summary_enable_hdr">Povolit streamování v HDR, pokud ho podporuje hra, kodér na hostitelském počítači i toto zařízení. Přepínač HDR v nabídce streamu ovládá HDR ve Windows.</string>
+    <string name="videoformat_hevcalways">Upřednostnit HEVC</string>
     <string name="title_frame_pacing">Frame pacing videa</string>
     <string name="summary_frame_pacing">Zvolte, jak nastavit tempo video snímků. Přesné tempo může používat časová razítka videa (PTS) a doporučuje se pro většinu zařízení.</string>
     <string name="pacing_latency">Nízké zpoždění (rychlejší odezva)</string>
@@ -389,8 +382,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Přidáno: %1$d, aktualizováno: %2$d</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">Vylepšené místní zachytávání myši</string>
-    <string name="absolute_mouse_lock_summary">Myš nespustí gesto zpět ani panel oznámení. Ctrl+Alt+Shift+L přepíná.</string>
+    <string name="absolute_mouse_lock">Režim zachycení myši</string>
+    <string name="absolute_mouse_lock_summary">Ctrl+Alt+Shift+L dočasně přepne zachycení.</string>
     <string name="absolute_mouse_lock_failed">Myš se nepodařilo zachytit. Použije se systémový ukazatel.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Vícedotyková zkratka klávesnice</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Klepnutím několika prsty najednou na stream zobrazíte nebo skryjete klávesnici Android na obrazovce. Funguje v režimech přímého dotyku a touchpadu.</string>
@@ -405,4 +398,8 @@
     <string name="quick_btn_host_keyboard">Kl&#xE1;vesnice hostitele</string>
     <string name="quick_btn_local_keyboard">M&#xED;stn&#xED; kl&#xE1;vesnice</string>
     <string name="float_ball_action_open_keyboard">Kl&#xE1;vesnice V+ na obrazovce</string>
+    <string name="dialog_button_close">Zavřít</string>
+    <string name="copy_success">Obsah byl zkopírován do schránky</string>
+    <string name="crown_store_tab_mine">Moje profily Crown</string>
+    <string name="message_crown_share_import_preview_only">Změní se pouze data profilu Crown.</string>
 </resources>

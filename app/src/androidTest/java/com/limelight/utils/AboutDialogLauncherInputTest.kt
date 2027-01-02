@@ -115,6 +115,38 @@ class AboutDialogLauncherInputTest {
     }
 
     @Test
+    fun partnershipRemainsAboveAboutAfterRotation() {
+        activityRule.scenario.onActivity { AboutDialogLauncher.show(it) }
+        waitForIdle()
+        sendKey(KeyEvent.KEYCODE_DPAD_DOWN)
+        sendKey(KeyEvent.KEYCODE_DPAD_DOWN)
+        sendKey(KeyEvent.KEYCODE_BUTTON_A)
+        val original = requireNotNull(AboutDialogLauncher.dialogSnapshot())
+        val originalChild = requireNotNull(original.partnership)
+        assertTrue(originalChild.isShowing)
+
+        activityRule.scenario.onActivity { activity ->
+            val config = Configuration(activity.resources.configuration)
+            config.orientation = if (config.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+                Configuration.ORIENTATION_PORTRAIT
+            } else {
+                Configuration.ORIENTATION_LANDSCAPE
+            }
+            AboutDialogLauncher.onConfigurationChanged(activity, config)
+        }
+        waitForIdle()
+
+        val restored = requireNotNull(AboutDialogLauncher.dialogSnapshot())
+        val child = requireNotNull(restored.partnership)
+        assertFalse(originalChild.isShowing)
+        assertTrue(child.isShowing)
+        sendKey(KeyEvent.KEYCODE_BUTTON_B)
+        assertFalse(child.isShowing)
+        assertTrue(requireNotNull(restored.main).isShowing)
+        assertEquals(original.mainFocusIndex, AboutDialogLauncher.dialogSnapshot()?.mainFocusIndex)
+    }
+
+    @Test
     fun ownerConfigurationChangeRecreatesDialogsAndRestoresFocus() {
         lateinit var original: AboutDialogLauncher.DialogSnapshot
         activityRule.scenario.onActivity { AboutDialogLauncher.show(it) }

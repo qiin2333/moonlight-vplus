@@ -3,10 +3,12 @@ package com.limelight.utils.easytier
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
+import com.limelight.LimeLog
 import com.limelight.binding.PlatformBinding
 import com.limelight.computers.ComputerManagerService
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.PairingManager.PairState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
@@ -30,25 +33,76 @@ internal class LanDirectPreflight(
     private val scope: CoroutineScope,
     private val foregroundOpen: StateFlow<Boolean>,
     private val onManualResult: (uuid: String, result: ManualResult) -> Unit,
+    private val onEnrolled: (Map<String, X509Certificate>) -> Unit,
+    private val onProbing: (String?) -> Unit,
     private val onReady: (ComputerDetails?) -> Unit
 ) {
     private val app = context.applicationContext
-    private val candidates = MutableStateFlow<Map<String, X509Certificate>>(emptyMap())
+    private data class Candidate(val certificate: X509Certificate, val needsProbe: Boolean)
+    private val candidates = MutableStateFlow<Map<String, Candidate>>(emptyMap())
     private val requestedProbe = MutableStateFlow<Retry?>(null)
     private var eligible = emptyMap<String, X509Certificate>()
     private var job: Job? = null
+    private var delayedStop: Job? = null
+    private var exiting = false
+    private val paused = MutableStateFlow(false)
     private var opened: OpenedRoute? = null
     private var pending: PendingProbe? = null
 
+    companion object {
+        private const val PREFS = "remote_preflight"
+        private const val LAST_HOST = "last_host"
+
+        internal fun retryDelayMs(round: Int) = when (round) {
+            0 -> 5_000L
+            1 -> 20_000L
+            else -> 60_000L
+        }
+
+        fun rememberConnectedHost(context: Context, uuid: String) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(LAST_HOST, uuid).apply()
+        }
+
+        internal fun probeOrder(hosts: Map<String, X509Certificate>, preferred: String?) =
+            hosts.entries.sortedByDescending { it.key == preferred }
+
+        internal fun checkEnrollments(
+            hosts: Map<String, X509Certificate>,
+            read: (String, X509Certificate) -> Boolean
+        ): EnrollmentCheck {
+            var complete = true
+            val enrolled = hosts.filter { (uuid, certificate) ->
+                try {
+                    read(uuid, certificate)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    complete = false
+                    false
+                } catch (_: LinkageError) {
+                    complete = false
+                    false
+                }
+            }
+            return EnrollmentCheck(enrolled, if (complete) hosts else null)
+        }
+    }
+
+    internal data class EnrollmentCheck(
+        val enrolled: Map<String, X509Certificate>,
+        val checked: Map<String, X509Certificate>?
+    )
+
     enum class ManualResult { READY, FAILED, BUSY }
 
-    internal class Retry(val uuid: String) {
+    internal class Retry(val uuid: String, val automatic: Boolean = false) {
         var handled = false
             private set
 
         fun report(result: ManualResult, probe: PendingProbe?, notify: (String, ManualResult) -> Unit) {
             if (handled) return
             handled = true
+            if (automatic) return
             if (probe?.deferFeedback(uuid) { notify(uuid, result) } != true) notify(uuid, result)
         }
     }
@@ -108,13 +162,16 @@ internal class LanDirectPreflight(
 
     private data class Inputs(
         val network: Network?,
-        val candidates: Map<String, X509Certificate>,
+        val candidates: Map<String, Candidate>,
         val enrollmentRevisions: Map<String, Long>,
         val retry: Retry?,
         val occupancy: Occupancy
     )
 
     fun start(binder: ComputerManagerService.ComputerManagerBinder) {
+        delayedStop?.cancel()
+        delayedStop = null
+        paused.value = false
         if (job?.isActive == true) return
         val previous = job
         job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
@@ -125,10 +182,28 @@ internal class LanDirectPreflight(
         }
     }
 
+    fun pause() {
+        if (delayedStop != null || (job?.isActive != true && opened == null)) return
+        paused.value = true
+        delayedStop = scope.launch {
+            delay(LanDirectOwners.BACKGROUND_GRACE_MS)
+            delayedStop = null
+            stop()
+        }
+    }
+
     fun stop(keepOpened: Boolean = false) {
+        delayedStop?.cancel()
+        delayedStop = null
         job?.cancel()
         requestedProbe.value = null
         if (!keepOpened) releaseOpened()
+    }
+
+    // Back finishes PcView, so its coroutine scope cannot own the grace timer.
+    fun exit() {
+        exiting = true
+        stop()
     }
 
     /** Keep the same authenticated instance across navigation to AppView or Game and back. */
@@ -144,15 +219,17 @@ internal class LanDirectPreflight(
         val previous = opened ?: return
         if (previous.uuid == exceptUuid) return
         opened = null
-        previous.use.close()
+        if (exiting) previous.use.close() else previous.use.closeNow()
     }
 
     fun updateHost(host: ComputerDetails) {
         val uuid = host.uuid ?: return
-        val cert = LanEnrolledHostRoute.probeCertificate(host)
+        val candidate = host.serverCert?.takeUnless { host.pairState == PairState.NOT_PAIRED }?.let {
+            Candidate(it, LanEnrolledHostRoute.probeCertificate(host) != null)
+        }
         val current = candidates.value
-        if (current[uuid] != cert) {
-            candidates.value = if (cert == null) current - uuid else current + (uuid to cert)
+        if (current[uuid] != candidate) {
+            candidates.value = if (candidate == null) current - uuid else current + (uuid to candidate)
         }
     }
 
@@ -170,11 +247,23 @@ internal class LanDirectPreflight(
         requestedProbe.value = Retry(uuid)
     }
 
+    fun prioritize(host: ComputerDetails) {
+        val uuid = host.uuid ?: return
+        if (!canRetry(host) || pending?.matches(host) == true) return
+        val queued = requestedProbe.value
+        if (queued != null && !queued.handled && (!queued.automatic || queued.uuid == uuid)) return
+        requestedProbe.value = Retry(uuid, automatic = true)
+    }
+
     private suspend fun collect(binder: ComputerManagerService.ComputerManagerBinder) {
+        val lastHost = withContext(Dispatchers.IO) {
+            app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(LAST_HOST, null)
+        }
         val connectivity = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         val attempted = mutableMapOf<String, X509Certificate>()
         var network: Network? = null
         var enrollmentRevisions = emptyMap<String, Long>()
+        var enrollments = EnrollmentCheck(emptyMap(), null)
         var warm: LanDirectRuntime.Result.Connected? = null
         var warmVisible = false
 
@@ -200,10 +289,12 @@ internal class LanDirectPreflight(
             // The fresh probe already checked TLS. Let an opener claim it before the next check.
             var verified = justVerified
             while (true) {
+                paused.first { !it }
                 if (!verified && !isReady()) {
                     showWarm(false)
                     val recovered = listOf(1_000L, 3_000L, 8_000L).any { backoff ->
                         delay(backoff)
+                        paused.first { !it }
                         isReady()
                     }
                     if (!recovered) {
@@ -233,13 +324,24 @@ internal class LanDirectPreflight(
                 val changedEnrollments = inputs.enrollmentRevisions.filter { (uuid, revision) ->
                     enrollmentRevisions[uuid] != revision
                 }.keys
+                val paired = inputs.candidates.mapValues { it.value.certificate }
+                if (paired != enrollments.checked || changedEnrollments.isNotEmpty()) {
+                    enrollments = withContext(Dispatchers.IO) { enrolledHosts(paired) }
+                    onEnrolled(enrollments.enrolled)
+                }
                 enrollmentRevisions = inputs.enrollmentRevisions
+                eligible = enrollments.enrolled.filterKeys { inputs.candidates[it]?.needsProbe == true }
                 attempted.keys.removeAll(changedEnrollments)
-                attempted.keys.retainAll(inputs.candidates.keys)
+                attempted.keys.retainAll(eligible.keys)
                 val ready = warm?.details
                 if (ready != null && (ready.uuid in changedEnrollments ||
-                    inputs.candidates[ready.uuid] != ready.serverCert)) clearWarm()
-                val retry = inputs.retry?.takeUnless { it.handled }
+                    eligible[ready.uuid] != ready.serverCert)) clearWarm()
+                val retry = inputs.retry?.takeUnless { it.handled }?.takeIf {
+                    if (it.uuid in eligible) true else {
+                        it.report(ManualResult.FAILED, pending, onManualResult)
+                        false
+                    }
+                }
                 val currentNetwork = inputs.network
                 fun reportManualResult(result: ManualResult) {
                     retry?.report(result, pending, onManualResult)
@@ -255,6 +357,8 @@ internal class LanDirectPreflight(
                         if (retry != null && retry.uuid != held.uuid) releaseOpened()
                         else {
                             while (opened === held) {
+                                paused.first { !it }
+                                if (opened !== held) break
                                 val host = binder.getComputerSnapshot(held.uuid)
                                 if (currentNetwork == null || host?.serverCert != held.certificate ||
                                     host.pairState == PairState.NOT_PAIRED ||
@@ -290,52 +394,63 @@ internal class LanDirectPreflight(
                     return@collectLatest
                 }
 
-                eligible = withContext(Dispatchers.IO) { enrolledHosts(inputs.candidates) }
                 if (retry != null) {
-                    if (retry.uuid !in eligible) {
-                        reportManualResult(ManualResult.FAILED)
-                        return@collectLatest
-                    }
+                    if (retry.automatic) warm?.details?.uuid?.let { attempted.remove(it) }
                     clearWarm()
                     attempted.remove(retry.uuid)
                 }
                 monitorWarm(currentNetwork)
-                val hosts = if (retry == null) eligible else eligible.filterKeys { it == retry.uuid }
-                for ((uuid, certificate) in hosts) {
-                    if (attempted[uuid] == certificate) continue
-                    val attempt = binder.beginVerifiedDirectOpen(uuid, certificate, preflight = true)
-                    if (attempt == null) {
-                        reportManualResult(ManualResult.FAILED)
-                        continue
-                    }
-                    var connected: LanDirectRuntime.Result.Connected? = null
-                    var success: Boolean? = null
-                    val probe = PendingProbe(attempt, enrollmentRevisions[uuid])
-                    pending = probe
-                    try {
-                        val result = runInterruptible(Dispatchers.IO) {
-                            LanDirectRuntime.connect(app, attempt).also {
-                                if (it == LanDirectRuntime.Result.Failed) attempt.recordFailure()
-                                connected = it as? LanDirectRuntime.Result.Connected
+                var round = 0
+                while (eligible.isNotEmpty()) {
+                    val manual = retry?.takeIf { !it.automatic && !it.handled }
+                    val hosts = if (manual == null) eligible else eligible.filterKeys { it == manual.uuid }
+                    val preferred = retry?.uuid ?: LanDirectRuntime.parkedHost() ?: lastHost
+                    for ((uuid, certificate) in probeOrder(hosts, preferred)) {
+                        if (attempted[uuid] == certificate) continue
+                        paused.first { !it }
+                        if (LanEnrollmentNetwork.activeNetwork(connectivity) != currentNetwork) return@collectLatest
+                        val attempt = binder.beginVerifiedDirectOpen(uuid, certificate, preflight = true)
+                        if (attempt == null) {
+                            reportManualResult(ManualResult.FAILED)
+                            continue
+                        }
+                        var connected: LanDirectRuntime.Result.Connected? = null
+                        var success: Boolean? = null
+                        val probe = PendingProbe(attempt, enrollmentRevisions[uuid])
+                        pending = probe
+                        try {
+                            LimeLog.info("Remote preflight started (round=${round + 1})")
+                            onProbing(uuid)
+                            val result = runInterruptible(Dispatchers.IO) {
+                                LanDirectRuntime.connect(app, attempt).also {
+                                    if (it == LanDirectRuntime.Result.Failed) attempt.recordFailure()
+                                    connected = it as? LanDirectRuntime.Result.Connected
+                                }
                             }
+                            if (attempt.retired || currentNetwork != LanEnrollmentNetwork.activeNetwork(connectivity)) continue
+                            if (result == LanDirectRuntime.Result.Busy) {
+                                reportManualResult(ManualResult.BUSY)
+                                return@collectLatest
+                            }
+                            // Cancellation or a network change never counts as a completed attempt.
+                            attempted[uuid] = certificate
+                            success = connected != null
+                            reportManualResult(if (success) ManualResult.READY else ManualResult.FAILED)
+                            warm = connected
+                        } finally {
+                            onProbing(null)
+                            pending = null
+                            LanDirectRuntime.endOpen(attempt)
+                            probe.finish(success)
+                            if (warm !== connected) connected?.let { release(it) }
                         }
-                        if (attempt.retired || currentNetwork != LanEnrollmentNetwork.activeNetwork(connectivity)) continue
-                        if (result == LanDirectRuntime.Result.Busy) {
-                            reportManualResult(ManualResult.BUSY)
-                            return@collectLatest
-                        }
-                        // Cancellation or a network change never counts as a completed attempt.
-                        attempted[uuid] = certificate
-                        success = connected != null
-                        reportManualResult(if (success) ManualResult.READY else ManualResult.FAILED)
-                        warm = connected
-                    } finally {
-                        pending = null
-                        LanDirectRuntime.endOpen(attempt)
-                        probe.finish(success)
-                        if (warm !== connected) connected?.let { release(it) }
+                        monitorWarm(currentNetwork, justVerified = true)
+                        if (connected != null) round = 0
                     }
-                    monitorWarm(currentNetwork, justVerified = true)
+                    val backoff = retryDelayMs(round++)
+                    LimeLog.info("Remote preflight will retry in $backoff ms while in foreground")
+                    delay(backoff)
+                    attempted.clear()
                 }
             }
         } finally {
@@ -345,26 +460,23 @@ internal class LanDirectPreflight(
     }
 
     private suspend fun release(connection: LanDirectRuntime.Result.Connected) {
-        withContext(NonCancellable + Dispatchers.IO) { LanDirectRuntime.releasePreflight(connection) }
+        val keepWarm = exiting
+        withContext(NonCancellable + Dispatchers.IO) { LanDirectRuntime.releasePreflight(connection, keepWarm) }
     }
 
-    private fun enrolledHosts(hosts: Map<String, X509Certificate>): Map<String, X509Certificate> {
-        if (hosts.isEmpty()) return emptyMap()
+    private fun enrolledHosts(hosts: Map<String, X509Certificate>): EnrollmentCheck {
+        if (hosts.isEmpty()) return EnrollmentCheck(emptyMap(), hosts)
         val clientCert = try {
             PlatformBinding.getCryptoProvider(app).getClientCertificate()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
-            return emptyMap()
+            return EnrollmentCheck(emptyMap(), null)
         } catch (_: LinkageError) {
-            return emptyMap()
+            return EnrollmentCheck(emptyMap(), null)
         }
-        return hosts.filter { (uuid, certificate) ->
-            try {
-                LanEnrollmentStore.read(app, uuid, certificate, clientCert) != null
-            } catch (_: Exception) {
-                false
-            } catch (_: LinkageError) {
-                false
-            }
+        return checkEnrollments(hosts) { uuid, certificate ->
+            LanEnrollmentStore.read(app, uuid, certificate, clientCert) != null
         }
     }
 }

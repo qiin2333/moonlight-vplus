@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="error_framegen_directory_create_failed">Ne eblis krei la dosierujon por bildogenerado</string>
+    <string name="error_framegen_dll_open_failed">Ne eblis malfermi la elektitan DLL-dosieron</string>
+    <string name="error_framegen_dll_empty">La elektita DLL-dosiero estas malplena</string>
+</resources>

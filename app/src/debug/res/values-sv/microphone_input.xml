@@ -25,7 +25,6 @@
     <string name="mic_test_rms">RMS-nivå</string>
     <string name="mic_test_peak">Toppnivå</string>
     <string name="mic_test_record">Spela in</string>
-    <string name="mic_test_recording">Spelar in %1$d/15 sek.</string>
     <string name="mic_test_stop_recording">Stoppa inspelning</string>
     <string name="mic_test_play">Spela upp</string>
     <string name="mic_test_playing">Spelar upp</string>

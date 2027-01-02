@@ -21,7 +21,6 @@
     <string name="mic_test_rms">RMS 音量</string>
     <string name="mic_test_peak">峰值音量</string>
     <string name="mic_test_record">錄音</string>
-    <string name="mic_test_recording">錄音中 %1$d/30 秒</string>
     <string name="mic_test_stop_recording">結束錄音</string>
     <string name="mic_test_play">播放</string>
     <string name="mic_test_playing">播放中</string>

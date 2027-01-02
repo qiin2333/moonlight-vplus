@@ -39,9 +39,7 @@
     <string name="keyboard_tab_main">主鍵盤</string>
     <string name="keyboard_tab_nav">導覽</string>
     <string name="keyboard_tab_num">數字</string>
-    <string name="keyboard_tab_mini">迷你</string>
     <string name="keyboard_hide">隱藏</string>
-    <string name="keyboard_size">大小</string>
     <string name="keyboard_opacity">不透明度</string>
     <string name="direction_up_label">↑ 上</string>
     <string name="direction_left_label">← 左</string>
@@ -106,7 +104,6 @@
     <string name="address_manual">手動設定</string>
     <string name="address_ipv6">IPv6 網路</string>
     <string name="crown_delete_prefix">是否刪除：</string>
-    <string name="keyboard_full">完整</string>
     <string name="easytier_nat_other">其他類型（%1$d）</string>
     <string name="hdr_diagnostic_hdr10_plus">HDR10+（已觀察到中繼資料）</string>
     <string name="hdr_diagnostic_dolby">杜比視界（已協商）</string>

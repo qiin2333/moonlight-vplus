@@ -9,10 +9,49 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsResourceHygieneTest {
+    private val primaryTranslations = listOf("values-zh-rCN", "values-zh-rTW", "values-eo")
+
+    // Esperanto inherits fixed labels, units, format-only values and intentional wordplay.
+    // Keep ordinary setting descriptions subject to the same coverage checks as before.
+    private val sharedEsperantoKeys = setOf(
+        "addpc_page_title", "settings_crown_info_tooltip",
+        "sponsor_github_title", "sponsor_github_summary", "sponsor_wechat_title", "sponsor_wechat_summary",
+        "category_crown_features", "audio_codec_ac3", "audio_codec_eac3", "audio_codec_pcm",
+        "hdr_mode_hdr10", "hdr_mode_hlg", "controller_diag_group_direction",
+        "controller_mouse_speed_percent", "custom_resolution_pixels_format",
+        "game_menu_card_list_separator", "settings_search_match_separator", "fps_suffix_fps",
+    )
+
+    private fun usesSharedText(directory: String, name: String): Boolean =
+        directory == "values-eo" && (name in sharedEsperantoKeys ||
+            name.startsWith("suffix_") || resolutionLabel.matches(name))
+
+    private val resolutionLabel = Regex("(?:custom_resolution_tag|resolution)_[0-9]+[pk]")
+
     private val resourceDir: File by lazy {
         listOf(File("src/main/res"), File("app/src/main/res"))
             .firstOrNull(File::isDirectory)
             ?: error("Unable to locate app/src/main/res")
+    }
+
+    @Test
+    fun storedPreferenceValuesAreNotTranslatable() {
+        val preferences = parse(File(resourceDir, "xml/preferences.xml"))
+        val entryValues = preferences.getElementsByTagName("*").asElementSequence()
+            .map { it.getAttributeNS(ANDROID_NAMESPACE, "entryValues") }
+            .filter { it.startsWith("@array/") }
+            .map { it.removePrefix("@array/") }
+            .toSet()
+        assertTrue(entryValues.isNotEmpty())
+
+        val arrays = File(resourceDir, "values").listFiles().orEmpty()
+            .filter { it.extension == "xml" }
+            .flatMap { parse(it).getElementsByTagName("string-array").asElementSequence().toList() }
+            .associateBy { it.getAttribute("name") }
+        entryValues.forEach { name ->
+            assertEquals("Stored preference values must not be translated: $name",
+                "false", arrays[name]?.getAttribute("translatable"))
+        }
     }
 
     @Test
@@ -39,13 +78,13 @@ class SettingsResourceHygieneTest {
             }
             .toSet()
 
-        listOf("values", "values-zh-rCN", "values-zh-rTW", "values-ru").forEach { directory ->
+        (listOf("values") + primaryTranslations).forEach { directory ->
             val valuesByName = stringValues(directory)
             referencedText.forEach { name ->
                 val value = valuesByName[name]
                 if (directory == "values") {
                     assertNotNull("Missing default string: $name", value)
-                } else if (!name.startsWith("suffix_")) {
+                } else if (!name.startsWith("suffix_") && !usesSharedText(directory, name)) {
                     assertNotNull("$directory is missing settings text $name", value)
                 }
                 if (value != null) {
@@ -68,7 +107,7 @@ class SettingsResourceHygieneTest {
     }
 
     @Test
-    fun englishAndRussianCoverSettingsChoicesAndDynamicMessages() {
+    fun englishAndEsperantoCoverSettingsChoicesAndDynamicMessages() {
         fun resources(directory: String) = File(resourceDir, directory).listFiles().orEmpty()
             .filter { it.isFile && it.extension == "xml" }
             .flatMap { parse(it).documentElement.childNodes.asElementSequence().toList() }
@@ -76,7 +115,7 @@ class SettingsResourceHygieneTest {
             .associateBy { it.getAttribute("name") }
 
         val defaults = resources("values")
-        val russian = resources("values-ru")
+        val esperanto = resources("values-eo")
         val referenced = linkedSetOf<String>()
         val referencePattern = Regex("@(?:string|array)/([A-Za-z0-9_]+)")
         fun collectReferences(text: String) {
@@ -131,15 +170,38 @@ class SettingsResourceHygieneTest {
             .filter { it.tagName == "string" && it.getAttribute("translatable") != "false" }
             .forEach { original ->
                 val name = original.getAttribute("name")
-                val translated = russian[name]
-                assertNotNull("Missing Russian settings text: $name", translated)
+                val translated = esperanto[name]
+                if (translated == null && usesSharedText("values-eo", name)) return@forEach
+                assertNotNull("Missing Esperanto settings text: $name", translated)
                 if (!name.startsWith("suffix_")) {
                     assertTrue("Blank English settings text: $name", original.textContent.isNotBlank())
-                    assertTrue("Blank Russian settings text: $name", translated!!.textContent.isNotBlank())
+                    assertTrue("Blank Esperanto settings text: $name", translated!!.textContent.isNotBlank())
                 }
                 if (original.getAttribute("formatted") != "false") {
-                    assertEquals("Russian settings formatting mismatch: $name",
+                    assertEquals("Esperanto settings formatting mismatch: $name",
                         formats(original.textContent), formats(translated!!.textContent))
+                }
+            }
+    }
+
+    @Test
+    fun partnershipDialogAndItsActionsCoverEveryLocale() {
+        val keys = setOf(
+            "partnership_title", "partnership_summary", "partnership_message",
+            "partnership_copy", "partnership_copy_error", "dialog_button_close", "copy_success"
+        )
+        val placeholder = Regex("%(?:\\d+\\$)?[a-zA-Z]")
+        val defaults = stringValues("values")
+        resourceDir.listFiles().orEmpty()
+            .filter { it.name.startsWith("values-") && (File(it, "strings.xml").isFile || it.name == "values-zh") }
+            .forEach { directory ->
+                val localized = stringValues(directory.name)
+                for (key in keys) {
+                    val value = localized[key].orEmpty()
+                    assertTrue("${directory.name}: missing $key", value.isNotBlank())
+                    assertEquals("${directory.name}: formatting mismatch in $key",
+                        placeholder.findAll(defaults.getValue(key)).map { it.value }.toList(),
+                        placeholder.findAll(value).map { it.value }.toList())
                 }
             }
     }
@@ -297,10 +359,11 @@ class SettingsResourceHygieneTest {
                 .map { it.textContent.trim().removePrefix("@string/") }
                 .toList()
         }.toSet()
-        listOf("values-zh-rCN", "values-zh-rTW", "values-ru").forEach { directory ->
+        primaryTranslations.forEach { directory ->
             val localizedValues = stringValues(directory)
             localizedLabelNames.forEach { name ->
-                assertTrue("$directory is missing settings list label $name", name in localizedValues)
+                assertTrue("$directory is missing settings list label $name",
+                    name in localizedValues || usesSharedText(directory, name))
             }
         }
     }

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_invite_paste">Masukkan tautan undangan akses jarak jauh</string>
+    <string name="remote_invite_link">Tautan undangan</string>
+    <string name="remote_invite_empty">Tidak ada teks undangan di papan klip.</string>
+    <string name="remote_invite_invalid">Undangan tidak valid. Salin tautan lengkap dari Sunshine.</string>
+    <string name="remote_invite_expired">Undangan kedaluwarsa. Periksa waktu di kedua perangkat, lalu minta undangan baru.</string>
+    <string name="remote_invite_registering">Menyiapkan akses jarak jauh…</string>
+    <string name="remote_invite_clock">Periksa tanggal dan waktu di kedua perangkat, lalu pindai lagi.</string>
+    <string name="remote_invite_identity_changed">Identitas host berubah. Konfirmasikan dahulu kepada pemilik host. Setelah dipastikan aman, hapus host yang tersimpan dan pasangkan ulang.</string>
+    <string name="remote_invite_opening">Akses jarak jauh siap. Membuka daftar aplikasi…</string>
+    <string name="remote_invite_saved_retry">Pengaturan akses jarak jauh tersimpan. Periksa jaringan kedua perangkat dan coba lagi tanpa memindai ulang.</string>
+    <string name="remote_invite_retry">Pemasangan tetap tersimpan. Coba siapkan lagi akses jarak jauh dengan undangan ini?</string>
+    <string name="remote_invite_source">Gunakan host tepercaya</string>
+    <string name="remote_invite_select">Hubungkan ke PC jarak jauh</string>
+    <string name="remote_invite_pair_host">Pasangkan dengan “%1$s” dan siapkan akses jarak jauh?</string>
+    <string name="remote_invite_connect_host">Hubungkan ke PC “%1$s” yang sudah dipasangkan?</string>
+    <string name="remote_invite_pin">Masukkan PIN berikut di panel kontrol Sunshine pada PC, lalu konfirmasi pemasangan.\n\n%1$s</string>
+    <string name="remote_invite_approve">Pastikan kode otorisasi di panel kontrol Sunshine pada host cocok dengan %1$s, lalu izinkan perangkat ini.</string>
+    <string name="remote_invite_unsupported">Versi atau perangkat ini tidak mendukung undangan akses jarak jauh.</string>
+    <string name="remote_invite_failed">Pemasangan jarak jauh gagal. Periksa koneksi dan minta undangan baru.</string>
+    <string name="remote_invite_enrollment_failed">Perangkat sudah dipasangkan, tetapi akses jarak jauh belum aktif. Minta undangan baru untuk mencoba lagi.</string>
+    <string name="lan_direct_connect_title">Menghubungkan</string>
+    <string name="lan_direct_connect_message">Membuat koneksi jarak jauh…</string>
+    <string name="lan_direct_connect_failed">Host ini belum dapat dijangkau</string>
+    <string name="lan_direct_busy">Koneksi jarak jauh sedang digunakan. Hentikan streaming atau tutup daftar aplikasi, lalu coba lagi.</string>
+    <string name="lan_direct_retry_probe">Periksa lagi koneksi jarak jauh</string>
+    <string name="lan_direct_forget">Hapus koneksi jarak jauh</string>
+    <string name="lan_direct_forget_message">Hapus kredensial akses jarak jauh untuk “%1$s” dari perangkat ini? Pemasangan melalui LAN dan izin dari host tetap berlaku. Anda perlu undangan baru untuk terhubung lagi dari jarak jauh.</string>
+    <string name="lan_direct_forgotten">Koneksi jarak jauh dihapus. Pemasangan melalui LAN tetap tersimpan.</string>
+    <string name="lan_direct_forget_failed">Gagal menghapus koneksi jarak jauh. Coba lagi.</string>
+    <string name="lan_direct_retry_permission">Pastikan host tidak dalam mode tidur dan kedua perangkat online. Pastikan juga host masih mengizinkan akses jarak jauh dari perangkat ini.</string>
+    <string name="lan_direct_retry_action">Coba lagi</string>
+    <string name="lan_direct_retry_open_list">Coba buka lagi daftar aplikasi</string>
+    <string name="lan_direct_retry_message">Periksa koneksi jaringan kedua perangkat dan pastikan host aktif. Anda juga bisa mencoba jaringan lain.</string>
+    <string name="lan_direct_probe_running">Memeriksa koneksi jarak jauh…</string>
+    <string name="lan_direct_probe_ready">Koneksi jarak jauh siap</string>
+    <string name="lan_direct_active_route">Koneksi jarak jauh</string>
+    <string name="lan_direct_status_ready">Akses jarak jauh aktif</string>
+    <string name="easytier_remote_streaming_tip">Pindai undangan akses jarak jauh dari Sunshine atau tempel tautannya. Setelah disetujui, ketuk host untuk terhubung dari jarak jauh.</string>
+    <string name="lan_enrollment_approval_title">Izinkan akses jarak jauh dari perangkat ini</string>
+    <string name="invite_page_subtitle">Tempel tautan undangan yang dibagikan pemilik host.</string>
+</resources>

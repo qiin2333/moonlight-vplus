@@ -25,7 +25,6 @@
     <string name="mic_test_rms">Livello RMS</string>
     <string name="mic_test_peak">Livello di picco</string>
     <string name="mic_test_record">Registra</string>
-    <string name="mic_test_recording">Registrazione %1$d/15 s</string>
     <string name="mic_test_stop_recording">Ferma registrazione</string>
     <string name="mic_test_play">Riproduci</string>
     <string name="mic_test_playing">Riproduzione</string>

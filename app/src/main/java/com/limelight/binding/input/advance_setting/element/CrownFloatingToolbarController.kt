@@ -11,6 +11,7 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -952,6 +953,9 @@ class CrownFloatingToolbarController(
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
                 .apply { bottomMargin = dp(4) }
         )
+
+        LayoutInflater.from(context).inflate(R.layout.crown_display_switches, themePopover, true)
+        elementController.displaySettings.bind(themePopover)
 
         // Safe area toggle row
         safeAreaSwitch = SwitchCompat(context).apply {

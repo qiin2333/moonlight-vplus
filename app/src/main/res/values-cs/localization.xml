@@ -39,9 +39,7 @@
     <string name="keyboard_tab_main">Hlavní</string>
     <string name="keyboard_tab_nav">Navig.</string>
     <string name="keyboard_tab_num">Num.</string>
-    <string name="keyboard_tab_mini">Mini</string>
     <string name="keyboard_hide">Skrýt</string>
-    <string name="keyboard_size">Velikost</string>
     <string name="keyboard_opacity">Průhlednost</string>
     <string name="direction_up_label">↑ NAHORU</string>
     <string name="direction_left_label">← VLEVO</string>
@@ -106,7 +104,6 @@
     <string name="address_manual">Ruční adresa</string>
     <string name="address_ipv6">Síť IPv6</string>
     <string name="crown_delete_prefix">"Odstranit: "</string>
-    <string name="keyboard_full">Celá</string>
     <string name="easytier_nat_other">Jiný typ (%1$d)</string>
     <string name="hdr_diagnostic_hdr10_plus">HDR10+ (zjištěny metadata)</string>
     <string name="hdr_diagnostic_dolby">Dolby Vision (vyjednáno)</string>

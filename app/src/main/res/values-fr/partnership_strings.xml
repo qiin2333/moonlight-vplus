@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="partnership_title">Partenariats</string>
+    <string name="partnership_summary">Partenaires pour le relais des flux et l’accélération réseau</string>
+    <string name="partnership_message">Foundation Sunshine prend actuellement en charge uniquement les connexions P2P directes. Les nœuds publics aident les appareils à se trouver sans relayer les flux.\n\nAvec nos partenaires, nous aimerions adapter au streaming les techniques d’optimisation des itinéraires et de relais utilisées dans les jeux en ligne. L’objectif est de permettre la connexion quand le lien direct échoue et de réduire la latence entre les réseaux.\n\nSi vous travaillez dans ce domaine ou avez des idées pour soutenir le projet, nous serions ravis d’en discuter avec vous.\n\nAdresse de contact : %1$s</string>
+    <string name="partnership_copy">Copier l’adresse</string>
+    <string name="partnership_copy_error">Échec de la copie. Notez l’adresse ci-dessus.</string>
+</resources>

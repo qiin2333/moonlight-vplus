@@ -39,9 +39,7 @@
     <string name="keyboard_tab_main">Utama</string>
     <string name="keyboard_tab_nav">Navig.</string>
     <string name="keyboard_tab_num">Angka</string>
-    <string name="keyboard_tab_mini">Mini</string>
     <string name="keyboard_hide">Sembunyikan</string>
-    <string name="keyboard_size">Ukuran</string>
     <string name="keyboard_opacity">Opasitas</string>
     <string name="direction_up_label">↑ ATAS</string>
     <string name="direction_left_label">← KIRI</string>
@@ -106,7 +104,6 @@
     <string name="address_manual">Alamat manual</string>
     <string name="address_ipv6">Jaringan IPv6</string>
     <string name="crown_delete_prefix">"Hapus: "</string>
-    <string name="keyboard_full">Penuh</string>
     <string name="easytier_nat_other">Tipe lain (%1$d)</string>
     <string name="hdr_diagnostic_hdr10_plus">HDR10+ (metadata terdeteksi)</string>
     <string name="hdr_diagnostic_dolby">Dolby Vision (dinegosiasikan)</string>

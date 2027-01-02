@@ -38,4 +38,16 @@
     <string-array name="settings_search_alias_speakers">
         <item>ηχεία</item>
     </string-array>
+    <string-array name="settings_search_alias_frame_generation">
+        <item>παρεμβολή καρέ</item>
+        <item>frame gen</item>
+    </string-array>
+    <string-array name="settings_search_alias_multi_controller">
+        <item>τοπικό παιχνίδι πολλών παικτών</item>
+        <item>co-op</item>
+    </string-array>
+    <string-array name="settings_search_alias_performance_overlay">
+        <item>μετρητής FPS</item>
+        <item>HUD</item>
+    </string-array>
 </resources>

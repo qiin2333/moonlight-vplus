@@ -2,15 +2,12 @@
 <resources>
     <string name="summary_enable_post_stream_toast">Hiển thị một thông báo thông tin độ trễ sau khi kết thúc stream</string>
     <string name="title_enable_post_stream_toast">Hiện thông báo độ trễ sau khi stream</string>
-    <string name="summary_enable_hdr">Stream HDR khi trò chơi và GPU của PC hỗ trợ nó. HDR yêu cầu GPU GTX series 1000 hoặc mới hơn.</string>
+    <string name="summary_enable_hdr">Bật phát trực tuyến HDR khi trò chơi, bộ mã hóa trên máy chủ và thiết bị này đều hỗ trợ HDR. Công tắc HDR trong trình đơn phát trực tuyến điều khiển chế độ HDR của Windows.</string>
     <string name="title_enable_hdr">Bật HDR</string>
     <string name="summary_video_format">Không biết nên chọn gì? Hãy dùng Tự động. HEVC được khuyên dùng cho hầu hết thiết bị hiện đại và thường cân bằng tốt giữa chất lượng hình ảnh, băng thông và HDR. AV1 có thể tiết kiệm băng thông khi cả hai đầu đều hỗ trợ, nhưng có thể gây độ trễ giải mã cao hơn trên một số thiết bị. H.264 tương thích tốt nhất, nhưng cần nhiều băng thông hơn và không hỗ trợ HDR.</string>
-    <string name="title_video_format">Thay đổi cài đặt HEVC</string>
-    <string name="summary_disable_frame_drop">Có thể làm giảm sự khựng nhỏ trên một số thiết bị, nhưng có thể làm tăng độ trễ</string>
-    <string name="title_disable_frame_drop">Không bao giờ giảm khung hình</string>
+    <string name="title_video_format">Codec video</string>
     <string name="summary_checkbox_disable_warnings">Tắt các thông báo cảnh báo kết nối trên màn hình trong khi stream</string>
     <string name="title_checkbox_disable_warnings">Tắt các thông báo cảnh báo</string>
-    <string name="category_advanced_settings">Cài đặt nâng cao</string>
     <string name="summary_checkbox_host_audio">Phát âm thanh từ máy tính và thiết bị này</string>
     <string name="title_checkbox_host_audio">Phát âm thanh trên PC</string>
     <string name="summary_checkbox_small_icon_mode">Bìa nhỏ trong lưới ứng dụng cho phép hiển thị nhiều ứng dụng hơn trên màn hình</string>
@@ -43,13 +40,13 @@
     <string name="title_checkbox_xb1_driver">Driver tay cầm điều khiển USB Xbox 360/One</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_seekbar_deadzone">Điều chỉnh vùng chết của cần analog</string>
-    <string name="summary_checkbox_multi_controller">Việc không đánh dấu sẽ buộc một tay cầm điều khiển luôn có mặt</string>
-    <string name="title_checkbox_multi_controller">Tự động phát hiện sự có mặt của tay cầm điều khiển</string>
+    <string name="summary_checkbox_multi_controller">Máy chủ nhận diện riêng từng tay cầm được kết nối. Khi tắt tùy chọn này, máy chủ sẽ coi tất cả tay cầm là một.</string>
+    <string name="title_checkbox_multi_controller">Gán mỗi tay cầm cho một người chơi khác nhau</string>
     <string name="summary_checkbox_touchscreen_trackpad">Nếu bật, màn hình cảm ứng hoạt động như một trackpad. Nếu tắt, màn hình cảm ứng trực tiếp điều khiển con trỏ chuột.</string>
     <string name="title_checkbox_touchscreen_trackpad">Sử dụng màn hình cảm ứng làm trackpad</string>
     <string name="category_input_settings">Cài đặt đầu vào</string>
-    <string name="summary_audio_config_list">Bật âm thanh bao quanh 5.1 hoặc 7.1 cho các hệ thống rạp phim tại nhà</string>
-    <string name="title_audio_config_list">Thiết lập âm thanh bao quanh</string>
+    <string name="summary_audio_config_list">Yêu cầu máy chủ truyền âm thanh stereo, 5.1, 7.1 hoặc 7.1.4. Định dạng 7.1.4 yêu cầu Android 12 trở lên và thiết bị đầu ra âm thanh tương thích. Khi bật chế độ truyền âm thanh trực tiếp, giới hạn là 5.1, ngoại trừ Opus được giải mã trên thiết bị.</string>
+    <string name="title_audio_config_list">Bố trí loa</string>
     <string name="category_audio_settings">Cài đặt âm thanh</string>
     <string name="resolution_prefix_native">Gốc</string>
     <string name="title_checkbox_stretch_video">Kéo giãn video ra toàn màn hình</string>
@@ -69,6 +66,16 @@
     <string name="summary_resolution_list">Tăng để cải thiện độ rõ của hình ảnh. Giảm để có hiệu năng tốt hơn trên các thiết bị tầm thấp hơn và các mạng chậm hơn.</string>
     <string name="title_resolution_list">Độ phân giải video</string>
     <string name="category_basic_settings">Cài đặt cơ bản</string>
+    <string name="title_add_pc_choose">Thêm máy tính</string>
+    <string name="addpc_manual">Nhập địa chỉ IP</string>
+    <string name="addpc_manual_description">Dùng địa chỉ IP của máy chủ</string>
+    <string name="addpc_qr_scan">Quét mã QR</string>
+    <string name="qr_scan_prompt">Quét mã QR trên giao diện web Foundation Sunshine</string>
+    <string name="qr_invalid_code">Không nhận dạng được mã QR</string>
+    <string name="qr_pairing">Đang ghép đôi bằng mã QR…</string>
+    <string name="qr_pair_success">Đã ghép đôi thành công!</string>
+    <string name="addpc_back">Quay lại</string>
+    <string name="addpc_action_connect">Kết nối</string>
     <string name="addpc_wrong_sitelocal">Địa chỉ đó trông không đúng. Bạn phải sử dụng địa chỉ IP công khai của router để stream qua Internet.</string>
     <string name="addpc_enter_ip">Bạn phải nhập một địa chỉ IP</string>
     <string name="addpc_unknown_host">Không thể xử lý địa chỉ PC. Hãy chắc chắn là bạn không mắc lỗi chính tả trong địa chỉ.</string>
@@ -76,17 +83,13 @@
     <string name="addpc_fail">Không thể kết nối đến máy tính được chỉ định. Hãy chắc chắn là các cổng được yêu cầu được cho phép qua tường lửa.</string>
     <string name="msg_add_pc">Đang kết nối đến PC…</string>
     <string name="title_add_pc">Thêm PC thủ công</string>
-    <string name="applist_details_id">ID ứng dụng:</string>
     <string name="applist_quit_confirmation">Bạn có chắc bạn muốn thoát ứng dụng đang chạy không\? Tất cả dữ liệu chưa được lưu sẽ bị mất.</string>
     <string name="applist_quit_fail">Thoát thất bại</string>
     <string name="applist_quit_success">Thoát thành công</string>
     <string name="applist_quit_app">Đang thoát</string>
-    <string name="applist_refresh_error_msg">Lấy danh sách ứng dụng thất bại</string>
-    <string name="applist_refresh_error_title">Lỗi</string>
     <string name="applist_refresh_msg">Đang làm mới các ứng dụng…</string>
     <string name="applist_refresh_title">Danh sách ứng dụng</string>
     <string name="applist_menu_hide_app">Ẩn ứng dụng</string>
-    <string name="applist_menu_tv_channel">Thêm vào kênh</string>
     <string name="applist_menu_scut">Tạo lối tắt</string>
     <string name="applist_menu_details">Xem chi tiết</string>
     <string name="applist_menu_cancel">Huỷ</string>
@@ -94,14 +97,8 @@
     <string name="applist_menu_quit">Thoát phiên làm việc</string>
     <string name="applist_menu_resume">Tiếp tục phiên làm việc</string>
     <string name="applist_connect_msg">Đang kết nối đến PC…</string>
-    <string name="perf_overlay_decoder">Trình giải mã: %1$s</string>
-    <string name="perf_overlay_incomingfps">Tốc độ khung hình đang đến từ mạng: %1$.2f FPS</string>
-    <string name="perf_overlay_renderingfps">Tốc độ khung hình kết xuất: %1$.2f FPS</string>
-    <string name="perf_overlay_netdrops">Khung hình bị giảm bởi kết nối mạng: %1$.2f%%</string>
-    <string name="perf_overlay_dectime">Thời gian giải mã trung bình: %1$.2f ms</string>
     <string name="delete_pc_msg">Bạn có chắc bạn muốn xoá PC này không\?</string>
     <string name="yes">Có</string>
-    <string name="ip_hint">Địa chỉ IP của PC GeForce</string>
     <string name="conn_terminated_msg">Kết nối đã bị chấm dứt</string>
     <string name="conn_terminated_title">Kết nối bị chấm dứt</string>
     <string name="conn_error_msg">Bắt đầu thất bại</string>
@@ -131,8 +128,8 @@
     <string name="error_unknown_host">Xử lý máy chủ thất bại</string>
     <string name="error_manager_not_running">Dịch vụ ComputerManager đang không chạy. Vui lòng đợi một vài giây hoặc khởi động lại ứng dụng.</string>
     <string name="error_pc_offline">Máy tính đang ngoại tuyến</string>
-    <string name="summary_checkbox_enable_sops">Cho phép GFE sửa đổi cài đặt trò chơi để stream tối ưu</string>
-    <string name="title_checkbox_enable_sops">Tối ưu hoá cài đặt trò chơi</string>
+    <string name="summary_checkbox_enable_sops">Cho phép Foundation Sunshine điều chỉnh các trò chơi được hỗ trợ trên máy chủ cho phù hợp với độ phân giải và chất lượng phát trực tuyến đã yêu cầu. Tùy chọn này cũng có thể cải thiện khả năng thu hình khi bật DLSS Frame Generation.</string>
+    <string name="title_checkbox_enable_sops">Tự động tối ưu hoá cài đặt trò chơi</string>
     <string name="category_host_settings">Cài đặt chủ</string>
     <string name="help">Trợ giúp</string>
     <string name="title_details">Chi tiết</string>
@@ -145,8 +142,7 @@
     <string name="unpairing">Đang huỷ ghép đôi…</string>
     <string name="wol_fail">Gửi các gói Wake-On-LAN thất bại</string>
     <string name="wol_waking_msg">PC của bạn có thể sẽ mất một vài giây để thức giấc. Nếu nó không thức giấc, hãy chắc chắn là nó được thiết lập đúng cho Wake-On-LAN.</string>
-    <string name="wol_waking_pc">Đang đánh thức PC…</string>
-    <string name="wol_no_mac">Không thể đánh thức PC vì GFE đã không gửi một địa chỉ MAC</string>
+    <string name="wol_no_mac">Không thể đánh thức PC vì chưa lưu địa chỉ MAC</string>
     <string name="wol_pc_online">Máy tính đang trực tuyến</string>
     <string name="pair_already_in_progress">Việc ghép đôi đang được thực hiện rồi</string>
     <string name="pair_fail">Ghép đôi thất bại</string>
@@ -174,7 +170,6 @@
     <string name="pcview_menu_test_network">Thử nghiệm kết nối mạng</string>
     <string name="pcview_menu_delete_pc">Xoá PC</string>
     <string name="pcview_menu_send_wol">Gửi yêu cầu Wake-On-LAN</string>
-    <string name="pcview_menu_unpair_pc">Huỷ ghép đôi</string>
     <string name="pcview_menu_pair_pc">Ghép đôi với PC</string>
     <string name="pcview_menu_app_list">Xem tất cả ứng dụng</string>
     <string name="pcview_menu_header_unknown">Đang làm mới</string>
@@ -187,14 +182,12 @@
     <string name="scut_pc_not_found">Không tìm thấy PC</string>
     <string name="scut_not_paired">PC chưa được ghép đôi</string>
     <string name="scut_deleted_pc">PC đã bị xoá</string>
-    <string name="perf_overlay_netlatency">Độ trễ mạng trung bình: %1$d ms (sai số: %2$d ms)</string>
-    <string name="perf_overlay_streamdetails">Tốc độ khung hình: %1$s %2$.2f FPS</string>
     <string name="title_frame_pacing">Nhịp độ khung hình video</string>
     <string name="summary_frame_pacing">Chọn cách điều chỉnh nhịp khung hình video. Nhịp khung hình chính xác có thể dùng dấu thời gian video (PTS) và được khuyến nghị cho hầu hết thiết bị.</string>
     <string name="pacing_latency">Độ trễ thấp (phản hồi nhanh hơn)</string>
     <string name="pacing_precise_sync">Nhịp khung hình chính xác (khuyến nghị)</string>
     <string name="pacing_experimental_low_latency">Độ trễ siêu thấp (thử nghiệm)</string>
-    <string name="pacing_balanced_alt">Giới hạn FPS đầu ra (không vượt quá tần số quét màn hình)</string>
+    <string name="pacing_balanced_alt">Cân bằng có giới hạn FPS</string>
     <string name="pacing_balanced">Cân bằng (độ trễ và độ mượt)</string>
     <string name="pacing_smoothness">Ưu tiên độ mượt (độ trễ cao hơn)</string>
     <string name="resolution_480p">480p</string>
@@ -206,7 +199,7 @@
     <string name="audioconf_stereo">Stereo</string>
     <string name="audioconf_51surround">Âm thanh vòm 5.1</string>
     <string name="audioconf_71surround">Âm thanh vòm 7.1</string>
-    <string name="videoformat_hevcalways">Luôn sử dụng HEVC (có thể gây crash)</string>
+    <string name="videoformat_hevcalways">Ưu tiên HEVC</string>
     <string name="frame_conversion_error">PC chủ đã gặp lỗi mã hoá video nghiêm trọng.
 \n
 \nHãy thử tắt chế độ HDR, đổi độ phân giải stream, hoặc đổi độ phân giải màn hình PC chủ.</string>
@@ -362,8 +355,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Đã thêm %1$d, cập nhật %2$d</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">Tối ưu bắt giữ chuột cục bộ</string>
-    <string name="absolute_mouse_lock_summary">Chuột không kích hoạt cử chỉ quay lại hay thanh thông báo. Ctrl+Alt+Shift+L để chuyển đổi.</string>
+    <string name="absolute_mouse_lock">Chế độ khóa chuột</string>
+    <string name="absolute_mouse_lock_summary">Ctrl+Alt+Shift+L tạm thời bật hoặc tắt khóa chuột.</string>
     <string name="absolute_mouse_lock_failed">Không thể khóa chuột. Đang dùng con trỏ hệ thống.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Phím tắt bàn phím đa ngón</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Chạm đồng thời bằng nhiều ngón tay lên luồng phát để hiện hoặc ẩn bàn phím trên màn hình Android. Hoạt động ở chế độ chạm trực tiếp và bàn di chuột.</string>
@@ -379,4 +372,8 @@
     <string name="quick_btn_host_keyboard">B&#xE0;n ph&#xED;m m&#xE1;y ch&#x1EE7;</string>
     <string name="quick_btn_local_keyboard">B&#xE0;n ph&#xED;m c&#x1EE5;c b&#x1ED9;</string>
     <string name="float_ball_action_open_keyboard">B&#xE0;n ph&#xED;m &#x1EA3;o V+</string>
+    <string name="dialog_button_close">Đóng</string>
+    <string name="copy_success">Đã sao chép nội dung vào bảng nhớ tạm</string>
+    <string name="crown_store_tab_mine">Hồ sơ Crown của tôi</string>
+    <string name="message_crown_share_import_preview_only">Chỉ dữ liệu hồ sơ Crown sẽ thay đổi.</string>
 </resources>
