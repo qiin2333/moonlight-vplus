@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">Скорост на външната мишка</string>
+    <string name="desktop_mouse_speed_summary">Прилага се при прихваната мишка. Иначе променете скоростта на показалеца в настройките на Android.</string>
+    <string name="mouse_capture_auto">Автоматично</string>
+    <string name="mouse_capture_always">Винаги прихващай</string>
+    <string name="mouse_capture_never">Никога не прихващай</string>
+    <string name="mouse_capture_auto_description">Прихващане при завъртян екран и освобождаване при разделен екран.</string>
+    <string name="mouse_capture_always_description">Задържане на показалеца в прозореца на потока.</string>
+    <string name="mouse_capture_never_description">Показалецът може да напуска прозореца. След завъртане посоката може да е грешна.</string>
+</resources>

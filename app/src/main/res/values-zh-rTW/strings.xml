@@ -34,7 +34,6 @@
     <!-- PC view menu entries -->
     <string name="pcview_menu_app_list">檢視遊戲清單</string>
     <string name="pcview_menu_pair_pc"> 和電腦配對 </string>
-    <string name="pcview_menu_unpair_pc"> 取消配對 </string>
     <string name="pcview_menu_send_wol">傳送 Wake-On-LAN 要求</string>
     <string name="pcview_menu_delete_pc"> 刪除電腦 </string>
     <string name="pcview_menu_details">檢視詳細資料</string>
@@ -50,7 +49,6 @@
     <!-- WOL messages -->
     <string name="wol_pc_online">電腦已上線</string>
     <string name="wol_no_mac">無法喚醒電腦，因為沒有已儲存的 MAC 位址</string>
-    <string name="wol_waking_pc">正在喚醒電腦…</string>
     <string name="wol_waking_msg">喚醒電腦需要一些時間。如果電腦沒有喚醒，請確保 Wake-On-LAN 設定無誤。</string>
     <string name="wol_fail">無法傳送 Wake-On-LAN 資料包</string>
     <!-- Unpair messages -->
@@ -82,7 +80,6 @@
     <string name="conn_terminated_title">連線已終止</string>
     <string name="conn_terminated_msg">連線已終止</string>
     <!-- General strings -->
-    <string name="ip_hint">主機電腦的 IP 位址</string>
     <string name="searching_pc_title">正在搜尋主機…</string>
     <string name="yes">確定</string>
     <string name="no">取消</string>
@@ -90,11 +87,7 @@
     <string name="title_details">詳細資料</string>
     <string name="help">說明</string>
     <string name="delete_pc_msg"> 你確定要刪除這台電腦？ </string>
-    <string name="perf_overlay_decoder">解碼器：%1$s</string>
-    <string name="perf_overlay_incomingfps">網路接收影格速率：%1$.2f FPS</string>
-    <string name="perf_overlay_renderingfps">轉譯影格速率：%1$.2f FPS</string>
-    <string name="perf_overlay_netdrops">網路丟失影格：%1$.2f%%</string>
-    <string name="perf_overlay_dectime">平均解碼時間：%1$.2f ms</string>
+    <string name="delete_pc_failed">刪除電腦失敗，請重試。</string>
     <!-- AppList activity -->
     <string name="applist_connect_msg">正在連線電腦…</string>
     <string name="applist_menu_resume">繼續工作階段</string>
@@ -103,19 +96,25 @@
     <string name="applist_menu_cancel"> 取消 </string>
     <string name="applist_menu_details">檢視詳細資料</string>
     <string name="applist_menu_scut">建立捷徑</string>
-    <string name="applist_menu_tv_channel">新增至頻道</string>
     <string name="applist_refresh_title">遊戲清單</string>
     <string name="applist_refresh_msg">正在重新整理…</string>
-    <string name="applist_refresh_error_title"> 錯誤 </string>
-    <string name="applist_refresh_error_msg">無法取得遊戲清單</string>
     <string name="quick_start_load_app_list_first">尚未快取應用程式，正在先開啟應用程式清單載入</string>
     <string name="error_desktop_special_app_unsupported">目前主機不支援桌面快速啟動。請先開啟應用程式清單載入一次，或升級 Foundation Sunshine。</string>
     <string name="applist_quit_app">正在結束</string>
     <string name="applist_quit_success">成功結束</string>
     <string name="applist_quit_fail">無法結束</string>
     <string name="applist_quit_confirmation">您確定要結束執行中的遊戲？所有未儲存的資料將丟失。</string>
-    <string name="applist_details_id">App ID：</string>
     <!-- Add computer manually activity -->
+    <string name="title_add_pc_choose">新增電腦</string>
+    <string name="addpc_manual">輸入 IP 位址</string>
+    <string name="addpc_manual_description">使用主機的 IP 位址</string>
+    <string name="addpc_qr_scan">掃描 QR 碼</string>
+    <string name="qr_scan_prompt">掃描 Foundation Sunshine 網頁介面上的 QR 碼</string>
+    <string name="qr_invalid_code">無法辨識 QR 碼</string>
+    <string name="qr_pairing">正在透過 QR 碼配對…</string>
+    <string name="qr_pair_success">配對成功！</string>
+    <string name="addpc_back">返回</string>
+    <string name="addpc_action_connect">連線</string>
     <string name="title_add_pc">手動新增電腦</string>
     <string name="msg_add_pc">正在連線電腦…</string>
     <string name="addpc_fail">無法連線至指定電腦。請確保必要通訊埠未被防火牆封鎖。</string>
@@ -154,7 +153,7 @@
     <string name="mic_button_position_bottom_center">中下</string>
     <string name="mic_button_position_bottom_right">右下</string>
     <string name="title_audio_config_list">揚聲器配置</string>
-    <string name="summary_audio_config_list">向主機請求立體聲、5.1、7.1 或 7.1.4 音訊。7.1.4 需要 Android 12 或更新版本及相容的輸出裝置。</string>
+    <string name="summary_audio_config_list">向主機請求立體聲、5.1、7.1 或 7.1.4 音訊。7.1.4 需要 Android 12 或更新版本及相容的輸出裝置。啟用音訊直通後，除由本機解碼的 Opus 外，其他編碼最多支援 5.1 聲道。</string>
     <string name="category_input_settings">輸入</string>
     <string name="title_checkbox_touchscreen_trackpad">將觸控式螢幕作為觸控板使用</string>
     <string name="summary_checkbox_touchscreen_trackpad">如果啟用，則將觸控式螢幕作為觸控板使用。 如果停用，則觸控式螢幕直接控制滑鼠游標。</string>
@@ -206,8 +205,6 @@
     <string name="controller_diag_unknown_device">未知手把</string>
     <string name="controller_diag_connection">連線方式</string>
     <string name="controller_diag_stream_path">預測路徑</string>
-    <string name="controller_diag_vid_pid">VID:PID</string>
-    <string name="controller_diag_connection_usb">USB</string>
     <string name="controller_diag_connection_wireless">藍牙／無線</string>
     <string name="controller_diag_connection_builtin">裝置內建</string>
     <string name="controller_diag_path_system">Android 系統輸入</string>
@@ -305,8 +302,8 @@
     <string name="dialog_text_reset_osc">確定要刪除已儲存的螢幕虛擬手把按鈕版面配置嗎？</string>
     <string name="toast_reset_osc_success">螢幕虛擬手把按鈕版面配置已重設</string>
     <string name="category_ui_settings">介面</string>
-    <string name="title_game_menu_opacity">返回選單透明度</string>
-    <string name="game_menu_opacity_button">調整返回選單透明度，目前 %1$d%%</string>
+    <string name="title_game_menu_opacity">返回選單不透明度</string>
+    <string name="game_menu_opacity_button">調整返回選單不透明度，目前 %1$d%%</string>
     <string name="title_language_list">語言</string>
     <string name="summary_language_list">選擇 Moonlight 顯示的語言</string>
     <string name="title_checkbox_small_icon_mode">使用小封面</string>
@@ -316,9 +313,6 @@
     <string name="summary_checkbox_enable_sops">讓主機上的 Foundation Sunshine 按請求的串流解析度和畫質調整支援的遊戲，並可改善 DLSS 幀生成（插幀）時的畫面擷取。</string>
     <string name="title_checkbox_host_audio">在電腦上播放音訊</string>
     <string name="summary_checkbox_host_audio">在電腦和本裝置同時輸出音訊</string>
-    <string name="category_advanced_settings">進階設定</string>
-    <string name="title_disable_frame_drop">永不丟失影格</string>
-    <string name="summary_disable_frame_drop">可能會減少在一些裝置上的卡頓，但會增加延時</string>
     <string name="title_video_format">視訊編解碼器</string>
     <string name="summary_video_format">不確定怎麼選？請使用自動。大多數現代裝置建議使用 HEVC，通常能兼顧畫質、頻寬與 HDR；主機和裝置都支援時，AV1 可在相同畫質下節省頻寬，但部分裝置的解碼延遲可能更高；H.264 相容性最好，但需要更多頻寬且不支援 HDR；PyroWave 會在相容的 Sunshine 主機上使用實驗性 Vulkan 路徑，顏色範圍跟隨目前設定，且不支援幀生成。</string>
     <string name="title_enable_hdr">啟用 HDR</string>
@@ -375,8 +369,6 @@
     <string name="easytier_auto_start">開啟 Moonlight 時啟動手動組網</string>
     <string name="easytier_tile_name">手動組網 (EasyTier)</string>
     <string name="pcview_menu_header_online">線上</string>
-    <string name="perf_overlay_netlatency">平均網路延時：%1$d ms (抖動：%2$d ms)</string>
-    <string name="perf_overlay_streamdetails">視訊串流：%1$s %2$.2f FPS</string>
     <!-- Array strings -->
     <string name="audioconf_stereo">立體聲</string>
     <string name="audioconf_51surround">5.1 環場音效</string>
@@ -395,7 +387,7 @@
     <string name="pacing_balanced">平衡（兼顧延遲與流暢）</string>
     <string name="pacing_smoothness">流暢優先（延遲可能較高）</string>
     <string name="pacing_latency">低延遲（優先回應速度）</string>
-    <string name="pacing_balanced_alt">限制輸出影格率（不超過螢幕更新率）</string>
+    <string name="pacing_balanced_alt">平衡（限制影格率）</string>
     <string name="category_help">說明</string>
     <string name="title_troubleshooting">疑難排解指南</string>
     <string name="summary_setup_guide">檢視關於如何設定你的遊戲電腦以進行串流的指示</string>
@@ -429,7 +421,6 @@
     <string name="title_checkbox_gamepad_touchpad_as_mouse">一律使用觸摸板控制滑鼠</string>
     <string name="summary_checkbox_gamepad_motion_sensors">在使用動態感測器模擬手把時啟用支援的主機以要求動態感測器資料，若動態感測器未在遊戲中使用，停用後可能會輕微降低電力和網路使用量。</string>
     <string name="videoformat_h264always">偏好 H.264</string>
-    <string name="perf_overlay_hostprocessinglatency">主機處理延遲最小值/最大值/平均值：%1$.1f/%2$.1f/%3$.1f ms</string>
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">強制手把觸摸板輸入以控制主機滑鼠，即使在使用觸摸板模擬手把時。</string>
     <string name="title_checkbox_gamepad_motion_sensors">一律使用手把動態感測器</string>
     <string name="videoformat_av1always">偏好 AV1</string>
@@ -464,14 +455,6 @@
     <string name="summary_float_ball_triple_click_action">三擊懸浮球時執行的動作</string>
     <string name="title_float_ball_long_click_action">長按動作</string>
     <string name="summary_float_ball_long_click_action">長按懸浮球時執行的動作</string>
-    <string name="title_float_ball_swipe_up_action">向上滑動動作</string>
-    <string name="summary_float_ball_swipe_up_action">向上滑動懸浮球時執行的動作</string>
-    <string name="title_float_ball_swipe_down_action">向下滑動動作</string>
-    <string name="summary_float_ball_swipe_down_action">向下滑動懸浮球時執行的動作</string>
-    <string name="title_float_ball_swipe_left_action">向左滑動動作</string>
-    <string name="summary_float_ball_swipe_left_action">向左滑動懸浮球時執行的動作</string>
-    <string name="title_float_ball_swipe_right_action">向右滑動動作</string>
-    <string name="summary_float_ball_swipe_right_action">向右滑動懸浮球時執行的動作</string>
 
     <!-- 懸浮球動作選項 -->
     <string name="float_ball_action_none">無動作</string>
@@ -507,9 +490,9 @@
     <string name="summary_framegen_adaptive_enabled">網路丟幀或實際幀率不穩時，啟用插幀補償到接近目前目標幀率；不要求串流幀率設為 60 FPS。</string>
     <string name="title_framegen_quality_preset">插幀畫質</string>
     <string name="summary_framegen_quality_preset">按串流解析度比例縮放插幀渲染解析度。</string>
-    <string name="framegen_quality_performance">性能優先（25%，推薦）</string>
-    <string name="framegen_quality_balanced">均衡（50%）</string>
-    <string name="framegen_quality_clarity">清晰優先（75%）</string>
+    <string name="framegen_quality_performance" formatted="false">性能優先（25%，推薦）</string>
+    <string name="framegen_quality_balanced" formatted="false">均衡（50%）</string>
+    <string name="framegen_quality_clarity" formatted="false">清晰優先（75%）</string>
     <string name="framegen_quality_custom">自訂</string>
     <string name="title_framegen_selftest">檢查裝置支援</string>
     <string name="summary_framegen_selftest">插幀無法啟用或畫面異常時使用。</string>
@@ -686,7 +669,6 @@
     <string name="summary_config_sync_select_directory_none">選擇用於雙向設定同步的資料夾，也可以選擇雲端資料夾。</string>
     <string name="title_config_sync_background_sync">自動同步設定</string>
     <string name="summary_config_sync_background_sync">與所選資料夾雙向合併變更；屬於這台裝置的較新外部設定可能會被自動套用。</string>
-    <string name="title_config_sync_status">自動同步狀態</string>
     <string name="summary_config_sync_status_disabled">自動設定同步未開啟。</string>
     <string name="pacing_experimental_low_latency">超低延遲（實驗性）</string>
     <string name="title_checkbox_sync_touch_event_with_display">按顯示更新節奏提交觸控事件</string>
@@ -737,7 +719,7 @@
     <string name="dialog_title_enhanced_touch_zone_divider" formatted="false">低於 50% 從左邊緣計算，高於 50% 從右邊緣計算。</string>
     <string name="title_pointer_velocity_factor">指標區速度</string>
     <string name="summary_pointer_velocity_factor" formatted="false">縮放指標控制區內的指標位移；100% 保持原始速度。</string>
-    <string name="dialog_title_pointer_velocity_factor">縮放指標區位移；100% 保持原始速度。</string>
+    <string name="dialog_title_pointer_velocity_factor" formatted="false">縮放指標區位移；100% 保持原始速度。</string>
     <string name="title_enable_hdr_high_brightness">HDR 使用螢幕最高亮度</string>
     <string name="summary_enable_hdr_high_brightness">HDR 串流期間把本機螢幕設為最高亮度，這會增加耗電與發熱。</string>
     <string name="title_hdr_mode">HDR 格式</string>
@@ -884,7 +866,7 @@
     <string name="perf_stats_item_decode_latency">⏱ 解碼延遲（正常低於 15 ms）</string>
     <string name="perf_stats_item_host_latency">🖥 主機處理延遲</string>
     <string name="perf_stats_item_battery">🔋 電量</string>
-    <string name="perf_stats_item_one_percent_low">📉 1% 低影格率（流暢度）</string>
+    <string name="perf_stats_item_one_percent_low" formatted="false">📉 1% 低影格率（流暢度）</string>
     <string name="perf_stats_item_clock">時鐘</string>
     <string name="mic_icon_color_gradient_blue">藍色漸層</string>
     <string name="mic_icon_color_gradient_purple">紫色漸層</string>
@@ -1117,11 +1099,11 @@
     <string name="waveform_test_cancel">停止觸覺測試</string>
     <string name="title_host_gamepad_selection">主機虛擬控制器</string>
     <string name="summary_host_gamepad_selection">選擇向 Sunshine 請求的控制器類型，對所有玩家生效。自動模式會為已辨識的波形控制器或螢幕觸控板請求 DS5。變更後請重新串流。</string>
-    <string-array name="host_gamepad_selection_names"><item>自動</item><item>遵循主機設定</item><item>Xbox 360</item><item>DualShock 4</item><item>DualSense</item></string-array>
+    <string name="host_gamepad_selection_auto">自動</string>
+    <string name="host_gamepad_selection_follow_host">遵循主機設定</string>
     <string name="settings_search_hint">搜尋設定項…</string>
     <string name="settings_search_close">關閉搜尋</string>
     <string name="settings_search_clear">清除搜尋</string>
-    <string name="settings_search_no_results">沒有符合的設定</string>
     <string name="settings_search_open_category">在分類中查看</string>
     <string name="settings_search_contains">包含：%1$s</string>
     <string name="settings_search_match_separator">、</string>
@@ -1202,7 +1184,8 @@
     <string name="mic_status_debug">權限: %1$b, 串流存在: %2$b, 可用: %3$b, 啟用: %4$b</string>
     <string name="title_ds5_simulation_mode">DualSense 震動模擬</string>
     <string name="summary_ds5_simulation_mode">傳統模擬沿用現有效果；IR 增強分別還原持續震動和清脆短點。需相容的 Sunshine，且主機模擬 DualSense；原生手把直通優先。重新連線後生效。</string>
-    <string-array name="ds5_simulation_mode_names"><item>傳統模擬</item><item>IR 增強</item></string-array>
+    <string name="ds5_simulation_mode_legacy">傳統模擬</string>
+    <string name="ds5_simulation_mode_enhanced_ir">IR 增強</string>
     <string name="title_native_device_haptics">原生裝置觸覺（實驗）</string>
     <string name="summary_native_device_haptics">依裝置能力使用原生觸覺；部分裝置僅支援輕重短點，持續與混合效果沿用原有輸出。可能增加震動延遲。重新連線後生效。</string>
     <string name="summary_native_device_haptics_requires_output">需主機模擬 DualSense、選擇 IR 增強及裝置或協同輸出，並將裝置震動強度設為大於零。重新連線後生效。</string>
@@ -1324,8 +1307,8 @@
     <string name="special_key_import_result">新增 %1$d 個，更新 %2$d 個</string>
     <!-- Special key panel: list edit hint -->
     <string name="crown_store_my_empty_message">可以在這裡匯入設定檔，或在串流中開啟「Crown → 切換配置 → 佈局」並新增。</string>
-    <string name="absolute_mouse_lock">本地滑鼠擷取最佳化</string>
-    <string name="absolute_mouse_lock_summary">滑鼠不會誤觸返回手勢和通知欄。Ctrl+Alt+Shift+L 切換</string>
+    <string name="absolute_mouse_lock">滑鼠擷取模式</string>
+    <string name="absolute_mouse_lock_summary">按 Ctrl+Alt+Shift+L 可暫時切換擷取狀態。</string>
     <string name="absolute_mouse_lock_failed">滑鼠擷取失敗，已恢復系統指標。</string>
     <string name="game_menu_external_mouse_desktop_summary">開啟時滑鼠操作更跟手，玩遊戲轉視角時請關閉。快捷鍵切換：Ctrl+Alt+Shift+M</string>
     <string name="crown_store_card_author">作者：%1$s</string>
@@ -1341,4 +1324,8 @@
     <string name="stylus_key_picker_title_down">選擇筆身下滑按鍵</string>
     <string name="quick_btn_host_keyboard">主機螢幕鍵盤</string>
     <string name="quick_btn_local_keyboard">本機輸入法</string>
+    <string name="dialog_button_close">關閉</string>
+    <string name="copy_success">內容已複製到剪貼簿</string>
+    <string name="crown_store_tab_mine">我的 Crown</string>
+    <string name="message_crown_share_import_preview_only">只會變更 Crown 設定檔的資料。</string>
 </resources>

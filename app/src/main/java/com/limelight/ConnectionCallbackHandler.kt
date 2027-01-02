@@ -226,6 +226,10 @@ class ConnectionCallbackHandler(private val game: Game) {
             }
         }.start()
 
+        if (game.shouldNotifySdr10Fallback()) {
+            game.runOnUiThread { Toast.makeText(game, R.string.sdr10_fallback, Toast.LENGTH_LONG).show() }
+        }
+
         // Prepare the output pipeline when HDR is expected. This is intentionally separate from
         // the host setHdrMode callback so diagnostics don't claim HDR before the stream activates.
         val appSupportsHdr = game.intent.getBooleanExtra(Game.EXTRA_APP_HDR, false)

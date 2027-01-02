@@ -66,7 +66,8 @@ class EasyTierVpnService : VpnService() {
 
     private fun failStart(token: Long, failure: Throwable) {
         Log.w(CHANNEL, "Unable to start ET", failure)
-        Toast.makeText(this, R.string.easytier_start_failed, Toast.LENGTH_LONG).show()
+        val message = (failure as? EasyTierController.ConfigException)?.userMessage ?: getString(R.string.easytier_start_failed)
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         if (shutdown()) sessions.finish(token)
     }
 

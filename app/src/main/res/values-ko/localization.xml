@@ -39,9 +39,7 @@
     <string name="keyboard_tab_main">메인</string>
     <string name="keyboard_tab_nav">내비</string>
     <string name="keyboard_tab_num">숫자</string>
-    <string name="keyboard_tab_mini">미니</string>
     <string name="keyboard_hide">숨기기</string>
-    <string name="keyboard_size">크기</string>
     <string name="keyboard_opacity">불투명도</string>
     <string name="direction_up_label">↑ 위</string>
     <string name="direction_left_label">← 왼쪽</string>
@@ -106,7 +104,6 @@
     <string name="address_manual">수동 주소</string>
     <string name="address_ipv6">IPv6 네트워크</string>
     <string name="crown_delete_prefix">"삭제: "</string>
-    <string name="keyboard_full">전체</string>
     <string name="easytier_nat_other">기타 유형 (%1$d)</string>
     <string name="hdr_diagnostic_hdr10_plus">HDR10+ (메타데이터 감지됨)</string>
     <string name="hdr_diagnostic_dolby">Dolby Vision (협상됨)</string>

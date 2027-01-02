@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title_enable_10bit">Ŝalti 10-bitan videokodadon</string>
+    <string name="summary_enable_10bit">Redukti videblajn kolorstriojn en SDR per HEVC aŭ AV1. Necesas kongruaj gastiganto kaj malkodilo. HDR aŭtomate uzas 10 bitojn.</string>
+    <string name="sdr10_fallback">10-bita SDR ne disponeblas. 8-bita SDR estas uzata.</string>
+</resources>

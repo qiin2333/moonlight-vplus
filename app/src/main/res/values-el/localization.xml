@@ -39,9 +39,7 @@
     <string name="keyboard_tab_main">Κύρια</string>
     <string name="keyboard_tab_nav">Πλοήγ.</string>
     <string name="keyboard_tab_num">Αριθ.</string>
-    <string name="keyboard_tab_mini">Μίνι</string>
     <string name="keyboard_hide">Απόκρυψη</string>
-    <string name="keyboard_size">Μέγεθος</string>
     <string name="keyboard_opacity">Αδιαφάνεια</string>
     <string name="direction_up_label">↑ ΠΑΝΩ</string>
     <string name="direction_left_label">← ΑΡΙΣΤΕΡΑ</string>
@@ -106,7 +104,6 @@
     <string name="address_manual">Χειροκίνητη διεύθυνση</string>
     <string name="address_ipv6">Δίκτυο IPv6</string>
     <string name="crown_delete_prefix">"Διαγραφή: "</string>
-    <string name="keyboard_full">Πλήρες</string>
     <string name="easytier_nat_other">Άλλος τύπος (%1$d)</string>
     <string name="hdr_diagnostic_hdr10_plus">HDR10+ (εντοπίστηκαν μεταδεδομένα)</string>
     <string name="hdr_diagnostic_dolby">Dolby Vision (διαπραγματεύτηκε)</string>

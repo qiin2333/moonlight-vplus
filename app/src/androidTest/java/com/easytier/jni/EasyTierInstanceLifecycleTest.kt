@@ -38,6 +38,8 @@ class EasyTierInstanceLifecycleTest {
         p2p_only = true
         enable_encryption = true
         disable_relay_data = true
+        [secure_mode]
+        enabled = true
         [experimental_strict_data]
         advertise_v1 = true
         require_v1 = true
@@ -116,10 +118,12 @@ class EasyTierInstanceLifecycleTest {
             for (flag in listOf("no_tun", "p2p_only", "enable_encryption", "disable_relay_data")) {
                 assertRejected(directConfig.replace("$flag = true", "$flag = false"), transportError)
             }
-            assertRejected(
-                directConfig.replace("require_v1 = true", "require_v1 = false"),
-                "Strict direct transport requires v1 and enrolled peer keys",
-            )
+            for (flag in listOf("advertise_v1", "require_v1")) {
+                assertRejected(
+                    directConfig.replace("$flag = true", "$flag = false"),
+                    "Strict direct transport requires v1 and enrolled peer keys",
+                )
+            }
         } finally {
             runCatching { StrictEasyTierJNI.deleteNetworkInstance(name) }
         }

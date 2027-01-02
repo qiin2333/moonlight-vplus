@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">Snelheid van externe muis</string>
+    <string name="desktop_mouse_speed_summary">Geldt wanneer de muis is vergrendeld. Pas anders de aanwijzersnelheid aan in de Android-instellingen.</string>
+    <string name="mouse_capture_auto">Automatisch</string>
+    <string name="mouse_capture_always">Altijd vergrendelen</string>
+    <string name="mouse_capture_never">Nooit vergrendelen</string>
+    <string name="mouse_capture_auto_description">Vergrendel bij een gedraaid scherm en ontgrendel bij een gesplitst scherm.</string>
+    <string name="mouse_capture_always_description">Houd de aanwijzer binnen het streamingvenster.</string>
+    <string name="mouse_capture_never_description">De aanwijzer kan het venster verlaten. Na het draaien kan de bewegingsrichting onjuist zijn.</string>
+</resources>

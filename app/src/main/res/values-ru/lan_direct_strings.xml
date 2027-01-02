@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_invite_paste">Введите ссылку-приглашение для удалённого доступа</string>
+    <string name="remote_invite_link">Ссылка-приглашение</string>
+    <string name="remote_invite_empty">В буфере обмена нет текста приглашения.</string>
+    <string name="remote_invite_invalid">Приглашение недействительно. Скопируйте ссылку из Sunshine целиком.</string>
+    <string name="remote_invite_expired">Срок действия приглашения истёк. Проверьте время на обоих устройствах и запросите новое приглашение.</string>
+    <string name="remote_invite_registering">Настройка удалённого доступа…</string>
+    <string name="remote_invite_clock">Проверьте дату и время на обоих устройствах и повторите сканирование.</string>
+    <string name="remote_invite_identity_changed">Идентификатор хоста изменился. Сначала уточните причину у владельца хоста. Только убедившись в безопасности, удалите сохранённый хост и повторите сопряжение.</string>
+    <string name="remote_invite_opening">Удалённый доступ настроен. Открываем список приложений…</string>
+    <string name="remote_invite_saved_retry">Настройки удалённого доступа сохранены. Проверьте сеть на обоих устройствах и повторите попытку. Сканировать код заново не нужно.</string>
+    <string name="remote_invite_retry">Сопряжение сохранено. Повторить настройку удалённого доступа по этому приглашению?</string>
+    <string name="remote_invite_source">Используйте доверенный хост</string>
+    <string name="remote_invite_select">Подключиться к удалённому ПК</string>
+    <string name="remote_invite_pair_host">Выполнить сопряжение с «%1$s» и настроить удалённый доступ?</string>
+    <string name="remote_invite_connect_host">Подключиться к сопряжённому ПК «%1$s»?</string>
+    <string name="remote_invite_pin">Введите этот PIN в панели управления Sunshine на ПК и подтвердите сопряжение.\n\n%1$s</string>
+    <string name="remote_invite_approve">Сверьте код %1$s в панели управления Sunshine на хосте и разрешите доступ этому устройству.</string>
+    <string name="remote_invite_unsupported">Эта сборка или устройство не поддерживает приглашения для удалённого доступа.</string>
+    <string name="remote_invite_failed">Не удалось выполнить удалённое сопряжение. Проверьте подключение и запросите новое приглашение.</string>
+    <string name="remote_invite_enrollment_failed">Сопряжение выполнено, но удалённый доступ не настроен. Запросите новое приглашение и повторите попытку.</string>
+    <string name="lan_direct_connect_title">Подключение</string>
+    <string name="lan_direct_connect_message">Установка удалённого соединения…</string>
+    <string name="lan_direct_connect_failed">Хост временно недоступен</string>
+    <string name="lan_direct_busy">Удалённое соединение уже используется. Завершите трансляцию или закройте список приложений и повторите попытку.</string>
+    <string name="lan_direct_retry_probe">Повторить проверку удалённого соединения</string>
+    <string name="lan_direct_forget">Забыть удалённое подключение</string>
+    <string name="lan_direct_forget_message">Удалить с этого устройства учётные данные для удалённого доступа к «%1$s»? Сопряжение в локальной сети и разрешение на хосте сохранятся. Для повторного удалённого подключения понадобится новое приглашение.</string>
+    <string name="lan_direct_forgotten">Данные удалённого подключения удалены. Сопряжение в локальной сети сохранено.</string>
+    <string name="lan_direct_forget_failed">Не удалось удалить данные удалённого подключения. Повторите попытку.</string>
+    <string name="lan_direct_retry_permission">Убедитесь, что хост не в спящем режиме, оба устройства в сети и хост по-прежнему разрешает удалённое подключение с этого устройства.</string>
+    <string name="lan_direct_retry_action">Повторить</string>
+    <string name="lan_direct_retry_open_list">Снова открыть список приложений</string>
+    <string name="lan_direct_retry_message">Убедитесь, что оба устройства в сети и хост не в спящем режиме. Попробуйте другую сеть.</string>
+    <string name="lan_direct_probe_running">Проверка удалённого соединения…</string>
+    <string name="lan_direct_probe_ready">Удалённое соединение готово</string>
+    <string name="lan_direct_active_route">Удалённое соединение</string>
+    <string name="lan_direct_status_ready">Удалённый доступ включён</string>
+    <string name="lan_enrollment_approval_title">Разрешить удалённый доступ этому устройству</string>
+    <string name="invite_page_subtitle">Вставьте ссылку от владельца хоста.</string>
+</resources>

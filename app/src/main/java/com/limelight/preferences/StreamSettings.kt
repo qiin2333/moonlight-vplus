@@ -47,6 +47,7 @@ import android.widget.Toast
 import android.view.animation.AnimationUtils
 
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.view.ViewCompat
@@ -1218,6 +1219,35 @@ class StreamSettings : ThemedAppCompatActivity() {
     }
 
     class SettingsFragment : PreferenceFragmentCompat() {
+        private var backgroundImport: Job? = null
+        private val backgroundPicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode != RESULT_OK) return@registerForActivityResult
+            val uri = result.data?.data ?: return@registerForActivityResult
+            val app = requireContext().applicationContext
+            backgroundImport?.cancel()
+            backgroundImport = viewLifecycleOwner.lifecycleScope.launch {
+                try {
+                    val destination = File(app.filesDir, LocalBackgroundImage.FILE_NAME)
+                    val saved = LocalBackgroundImage.replace(
+                        destination,
+                        open = { app.contentResolver.openInputStream(uri) },
+                        stillSelected = { BackgroundSource.current(app) === BackgroundSource.Local },
+                    )
+                    if (!saved) return@launch
+                    PreferenceManager.getDefaultSharedPreferences(app).edit {
+                        putString(BackgroundSource.KEY_LOCAL_PATH, destination.absolutePath)
+                    }
+                    BackgroundSource.setActivePreservingExtras(app, BackgroundSource.Local)
+                    Toast.makeText(app, R.string.toast_background_image_saved, Toast.LENGTH_SHORT).show()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    LimeLog.warning("Background import failed: ${e.javaClass.simpleName}")
+                    Toast.makeText(app, R.string.toast_image_save_failed, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
         private companion object {
             private const val SCREEN_COMBINATION_MODE_PREF_KEY = "list_screen_combination_mode"
             private const val BACKGROUND_STREAM_BEHAVIOR_PREF_KEY = "list_background_stream_behavior"
@@ -1508,9 +1538,11 @@ class StreamSettings : ThemedAppCompatActivity() {
             val values = pref.entryValues?.map(CharSequence::toString) ?: return
             if (entries.size != values.size) return
             val displayPref = pref as? DisplayChoicePreference
-            val screenDescriptions = if (pref.key == SCREEN_COMBINATION_MODE_PREF_KEY) {
-                resources.getStringArray(R.array.screen_combination_mode_descriptions)
-            } else null
+            val screenDescriptions = when (pref.key) {
+                SCREEN_COMBINATION_MODE_PREF_KEY -> resources.getStringArray(R.array.screen_combination_mode_descriptions)
+                PreferenceConfiguration.MOUSE_CAPTURE_MODE_PREF_STRING -> resources.getStringArray(R.array.mouse_capture_descriptions)
+                else -> null
+            }
             val actions = values.mapIndexed { index, value ->
                 val enabled = displayPref == null || value in displayPref.enabledValues
                 val description = listOfNotNull(
@@ -3401,9 +3433,18 @@ class StreamSettings : ThemedAppCompatActivity() {
                 }
             setupAdaptiveBitratePresentation()
 
-            // 为 LocalImagePickerPreference 设置 Fragment 实例，确保 onActivityResult 回调正确
-            val localImagePicker = findPreference<LocalImagePickerPreference>("local_image_picker")
-            localImagePicker?.setFragment(this)
+            findPreference<Preference>("local_image_picker")?.setOnPreferenceClickListener {
+                val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                    type = "image/*"
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                }
+                try {
+                    backgroundPicker.launch(Intent.createChooser(intent, getString(R.string.title_local_image_picker)))
+                } catch (e: RuntimeException) {
+                    Toast.makeText(requireContext(), R.string.toast_image_picker_open_failed, Toast.LENGTH_SHORT).show()
+                }
+                true
+            }
 
             // Route API URL changes through BackgroundSource so source state,
             // cache invalidation, and the live refresh stay atomic.
@@ -3446,7 +3487,8 @@ class StreamSettings : ThemedAppCompatActivity() {
             // Hide remote desktop mouse mode on pre-Oreo (which doesn't have pointer capture)
             // and NVIDIA SHIELD devices (which support raw mouse input in pointer capture mode)
             if (!PreferenceConfiguration.supportsDesktopMouseMode(requireContext()) || com.limelight.BuildConfig.ROOT_BUILD) {
-                findPreference<Preference>(PreferenceConfiguration.ABSOLUTE_MOUSE_LOCK_PREF_STRING)?.let { it.parent?.removePreference(it) }
+                findPreference<Preference>(PreferenceConfiguration.MOUSE_CAPTURE_MODE_PREF_STRING)?.let { it.parent?.removePreference(it) }
+                findPreference<Preference>(PreferenceConfiguration.DESKTOP_MOUSE_SPEED_PREF_STRING)?.let { it.parent?.removePreference(it) }
             }
             if (!PreferenceConfiguration.supportsDesktopMouseMode(requireContext())) {
                 findPreference<Preference>(PreferenceConfiguration.ABSOLUTE_MOUSE_MODE_PREF_STRING)?.let { it.parent?.removePreference(it) }
@@ -3779,6 +3821,11 @@ class StreamSettings : ThemedAppCompatActivity() {
                         true
                     }
 
+            findPreference<Preference>("partnership")?.setOnPreferenceClickListener {
+                PartnershipDialog.show(requireActivity())
+                true
+            }
+
             findPreference<Preference>("open_source_notices")!!.onPreferenceClickListener =
                     Preference.OnPreferenceClickListener {
                         OpenSourceNoticesActivity.open(requireActivity())
@@ -3979,12 +4026,6 @@ class StreamSettings : ThemedAppCompatActivity() {
                         }
                     }
                 }
-            }
-
-            // 处理本地图片选择
-            if (requestCode == LocalImagePickerPreference.PICK_IMAGE_REQUEST && resultCode == RESULT_OK) {
-                val pickerPreference = LocalImagePickerPreference.instance
-                pickerPreference?.handleImagePickerResult(data)
             }
         }
 
@@ -4248,6 +4289,21 @@ class StreamSettings : ThemedAppCompatActivity() {
 
         /** Reapplies preference presentation derived from the changed stored value. */
         private fun refreshSettingsPresentation(changedKey: String? = null) {
+            if (changedKey == null || changedKey == PreferenceConfiguration.VIDEO_FORMAT_PREF_STRING ||
+                changedKey == PreferenceConfiguration.ENABLE_HDR_PREF_STRING ||
+                changedKey == PreferenceConfiguration.ENABLE_10BIT_PREF_STRING) {
+                val prefs = preferenceManager.sharedPreferences
+                val supported = PreferenceConfiguration.getVideoFormatValue(prefs).supportsSdr10
+                val hdr = prefs?.getBoolean(PreferenceConfiguration.ENABLE_HDR_PREF_STRING, false) == true &&
+                    findPreference<Preference>(PreferenceConfiguration.ENABLE_HDR_PREF_STRING) != null
+                findPreference<CheckBoxPreference>(PreferenceConfiguration.ENABLE_10BIT_PREF_STRING)?.apply {
+                    // Display the effective value without replacing the stored SDR preference.
+                    isPersistent = false
+                    isChecked = supported && (hdr || prefs?.getBoolean(key, false) == true)
+                    isPersistent = true
+                    isEnabled = supported && !hdr
+                }
+            }
             if (changedKey == null || changedKey in setOf(
                     "list_ds5_simulation_mode", "list_host_gamepad_selection",
                     PreferenceConfiguration.GAME_RUMBLE_MODE_PREF_STRING,
@@ -4314,9 +4370,10 @@ class StreamSettings : ThemedAppCompatActivity() {
                 refreshXiaomiStylusGestureSummaries()
             }
             if (changedKey == null || changedKey == BackgroundSource.KEY_SOURCE) {
-                updateBackgroundPreferenceVisibility(
-                    BackgroundSource.current(requireContext()).prefValue
-                )
+                val source = BackgroundSource.current(requireContext())
+                if (source !== BackgroundSource.Local) backgroundImport?.cancel()
+                findPreference<ListPreference>(BackgroundSource.KEY_SOURCE)?.value = source.prefValue
+                updateBackgroundPreferenceVisibility(source.prefValue)
             }
             refreshFeaturePageVisibility(preferenceScreen)
             updateFeaturePageSummaries()

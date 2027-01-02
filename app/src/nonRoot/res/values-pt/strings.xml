@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="summary_optimize_hardware_touchpad">Ativa a adaptação da entrada nativa do touchpad do teclado do tablet. Não requer acesso root. Exige a versão Foundation Sunshine e a opção \"Adapt Native Touchpad\" ativada. Testado apenas em alguns tablets Xiaomi.</string>
+</resources>

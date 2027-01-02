@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="usb_forward_enable">Проброс USB</string>
-    <string name="usb_forward_enable_description">Только для этого ПК. Устройства передаются после выбора.</string>
     <string name="usb_forward_on">Вкл.</string>
     <string name="usb_forward_off">Выкл.</string>
     <string name="usb_forward_disabled">Проброс USB для этого ПК отключён.</string>
@@ -23,7 +21,6 @@
     <string name="usb_forward_failed">Проброс USB остановлен. Проверьте ПК и связь.</string>
     <string name="usb_forward_unconfigured">Сначала выполните сопряжение с ПК.</string>
     <string name="usb_forward_target">Передать на: %1$s</string>
-    <string name="usb_forward_usage">Переданные устройства заняты ПК. После трансляции они возвращаются сюда. Одновременно можно передать одно USB-устройство.</string>
     <string name="usb_forward_empty">USB-устройств нет. Подключите устройство напрямую или через USB-концентратор.</string>
     <string name="usb_forward_local">Доступно на этом устройстве</string>
     <string name="usb_forward_share">Передать на ПК</string>
@@ -54,5 +51,5 @@
     <string name="usb_type_generic">USB-устройство</string>
     <string name="usb_forward_auto_title">Автоматически подключать к этому компьютеру</string>
     <string name="usb_forward_auto_type_hint">Нет серийного номера: запоминается тип устройства. Одинаковые устройства подключайте вручную.</string>
-    <string name="usb_forward_auto_ambiguous">Обнаружены одинаковые USB-устройства. Подключите нужное устройство к компьютеру вручную.</string>
+    <string name="usb_forward_auto_ambiguous">Обнаружены одинаковые USB-устройства. Вручную выберите «Передать на ПК» для нужного устройства.</string>
 </resources>

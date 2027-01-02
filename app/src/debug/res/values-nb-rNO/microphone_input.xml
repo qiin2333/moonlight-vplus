@@ -25,7 +25,6 @@
     <string name="mic_test_rms">RMS-nivå</string>
     <string name="mic_test_peak">Toppnivå</string>
     <string name="mic_test_record">Ta opp</string>
-    <string name="mic_test_recording">Tar opp %1$d/15 sek.</string>
     <string name="mic_test_stop_recording">Stopp opptak</string>
     <string name="mic_test_play">Spill av</string>
     <string name="mic_test_playing">Spiller av</string>

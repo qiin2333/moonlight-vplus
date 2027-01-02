@@ -201,7 +201,7 @@ class KeyboardInputHandler(private val game: Game) {
                         }
                     }
                     KeyEvent.KEYCODE_M -> game.toggleExternalMouseDesktopMode()
-                    KeyEvent.KEYCODE_L -> game.setAbsoluteMouseLock(!game.absoluteMouseLockEnabled)
+                    KeyEvent.KEYCODE_L -> game.toggleTemporaryMouseCapture()
                 }
             }
             if (Looper.myLooper() == Looper.getMainLooper()) action.run() else handler.post(action)
@@ -465,6 +465,7 @@ class KeyboardInputHandler(private val game: Game) {
         var handled = false
 
         if (ControllerHandler.isGameControllerDevice(event.device)) {
+            game.recoverControllerWindowFocus()
             val generation = accessibilityReleaseGeneration
             handled = game.controllerHandler.handleButtonDown(event) == true
             if (handled && game.isEventFromAccessibilityService && event.repeatCount == 0) {
@@ -642,6 +643,7 @@ class KeyboardInputHandler(private val game: Game) {
 
         var handled = false
         if (ControllerHandler.isGameControllerDevice(event.device)) {
+            game.recoverControllerWindowFocus()
             handled = game.controllerHandler.handleButtonUp(event) == true
         }
 

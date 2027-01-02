@@ -25,7 +25,6 @@
     <string name="mic_test_rms">Nivel RMS</string>
     <string name="mic_test_peak">Nivel maxim</string>
     <string name="mic_test_record">Înregistrează</string>
-    <string name="mic_test_recording">Înregistrare %1$d/15 sec.</string>
     <string name="mic_test_stop_recording">Oprește înregistrarea</string>
     <string name="mic_test_play">Redă</string>
     <string name="mic_test_playing">Se redă</string>

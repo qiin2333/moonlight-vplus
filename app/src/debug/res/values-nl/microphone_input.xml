@@ -25,7 +25,6 @@
     <string name="mic_test_rms">RMS-niveau</string>
     <string name="mic_test_peak">Piekwaarde</string>
     <string name="mic_test_record">Opnemen</string>
-    <string name="mic_test_recording">Opname %1$d/15 s</string>
     <string name="mic_test_stop_recording">Opname stoppen</string>
     <string name="mic_test_play">Afspelen</string>
     <string name="mic_test_playing">Wordt afgespeeld</string>

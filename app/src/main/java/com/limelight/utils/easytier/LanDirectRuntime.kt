@@ -65,6 +65,13 @@ internal object LanDirectRuntime {
         private fun budget(waiter: Any?) = if (preflight && waiter == null) PREFLIGHT_TIMEOUT_MS else CONNECT_TIMEOUT_MS
         val timeoutMs: Long get() = budget(foregroundWaiter)
 
+        // Only a handshake started before the discovery deadline may finish in this window.
+        internal fun canFinishVerification(elapsedMs: Long): Boolean =
+            !retired && elapsedMs < minOf(timeoutMs + 2L * SOCKET_TIMEOUT_MS, CONNECT_TIMEOUT_MS)
+
+        internal fun shouldRestartDiscovery(elapsedMs: Long, sawPeer: Boolean, sawHostRoute: Boolean): Boolean =
+            !retired && !sawPeer && !sawHostRoute && elapsedMs in PREFLIGHT_TIMEOUT_MS until timeoutMs
+
         // Sample the owner and its budget together. Cleanup may outlive the opener that timed out.
         internal fun hasRouteBudget(elapsedMs: Long): Boolean {
             val waiter = foregroundWaiter
@@ -77,6 +84,7 @@ internal object LanDirectRuntime {
     class Use internal constructor(internal val instance: String) : AutoCloseable {
         fun retain(): Use? = retainUse(this)
         override fun close() = releaseUse(this)
+        internal fun closeNow() = releaseUse(this, keepWarm = false)
     }
 
     private data class Active(val enrollment: LanEnrollmentRecord, val hostCert: X509Certificate,
@@ -84,7 +92,9 @@ internal object LanDirectRuntime {
                               val socketFactory: SSLSocketFactory) {
         @Volatile var retired = false
         var pendingOpens = 0
+        var probe: Result.Connected? = null
         val owners = LanDirectOwners<Use>()
+        val occupied: Boolean get() = !retired && !owners.isParked
         val port: Int get() = enrollment.httpPort
     }
 
@@ -103,13 +113,16 @@ internal object LanDirectRuntime {
     private val opening = mutableSetOf<OpenAttempt>()
     @Volatile private var active: Active? = null
     @Volatile private var warmed: Active? = null
+    private var invitation: InviteRoute? = null
     private val publishedInstance = MutableStateFlow<String?>(null)
     val activeInstance = publishedInstance.asStateFlow()
+
+    fun parkedHost(): String? = active?.takeIf { !it.retired && it.owners.isParked }?.enrollment?.hostUuid
 
     // Called under the native lock, with publicationLock also held for promotion.
     private fun setActive(path: Active?) {
         active = path
-        publishedInstance.value = path?.instance
+        publishedInstance.value = path?.takeIf { it.occupied }?.instance
     }
 
     /** Called while the host service has validated the current pairing. */
@@ -117,7 +130,7 @@ internal object LanDirectRuntime {
         val uuid = host.uuid ?: return null
         val certificate = host.serverCert ?: return null
         return synchronized(publicationLock) {
-            if (preflight && (active != null || opening.any { !it.preflight })) return@synchronized null
+            if (preflight && (active?.occupied == true || opening.any { !it.preflight })) return@synchronized null
             if (!preflight) opening.filter { it.preflight }.forEach { it.retired = true }
             OpenAttempt(host, uuid, certificate, preflight).also { opening.add(it) }
         }
@@ -144,7 +157,7 @@ internal object LanDirectRuntime {
     /** No address is returned for any other host, even if its ports match. */
     fun activeAddress(host: ComputerDetails, instance: String? = null): ComputerDetails.AddressTuple? {
         val path = active ?: return null
-        if (path.retired || path.enrollment.hostUuid != host.uuid || path.hostCert != host.serverCert ||
+        if (!path.occupied || path.enrollment.hostUuid != host.uuid || path.hostCert != host.serverCert ||
             (instance != null && path.instance != instance)) return null
         return ComputerDetails.AddressTuple(LanDirectConfig.LOOPBACK, path.port)
     }
@@ -199,11 +212,28 @@ internal object LanDirectRuntime {
         path.owners.retain(use) { Use(path.instance) }
     }
 
-    private fun releaseUse(use: Use) {
-        val path = synchronized(publicationLock) {
-            active?.takeIf { it.instance == use.instance && it.owners.release(use) && retireIfIdle(it) }
+    private fun releaseUse(use: Use, keepWarm: Boolean = true) {
+        synchronized(publicationLock) {
+            val path = active?.takeIf { it.instance == use.instance } ?: return
+            if (!path.owners.release(use) || path.retired) return
+            if (keepWarm) park(path)
+            else if (retireIfIdle(path)) cleanupScope.launch { cleanupRetired(path) }
         }
-        if (path != null) cleanupScope.launch { cleanupRetired(path) }
+    }
+
+    // Called under publicationLock. Only connect() may publish this route again.
+    private fun park(path: Active) {
+        val ticket = path.owners.park(path.pendingOpens) ?: return
+        publishedInstance.value = null
+        cleanupScope.launch {
+            delay(LanDirectOwners.BACKGROUND_GRACE_MS)
+            val stop = synchronized(lock) {
+                synchronized(publicationLock) {
+                    path.owners.canExpire(ticket) && retireIfIdle(path)
+                }
+            }
+            if (stop) cleanupRetired(path)
+        }
     }
 
     /** A reconnect verifies the actual route and the pinned host on the current network. */
@@ -223,17 +253,35 @@ internal object LanDirectRuntime {
         }
     }
 
+    private fun publishConnected(attempt: OpenAttempt, path: Active): Result {
+        val result = Result.Connected(throughDirectConnection(attempt.host, path.port), path.instance)
+        return publishIfCurrent(attempt) {
+            if (path.retired) return@publishIfCurrent Result.Failed
+            if (attempt.preflight) {
+                if (active === path) setActive(null)
+                path.probe = result
+                warmed = path
+            } else {
+                if (warmed === path) warmed = null
+                path.probe = null
+                path.pendingOpens++
+            }
+            path.owners.resume()
+            if (!attempt.preflight) setActive(path)
+            result
+        } ?: Result.Failed
+    }
+
     @WorkerThread
     fun connect(context: Context, attempt: OpenAttempt, onColdStart: () -> Unit = {}): Result = synchronized(lock) {
+        if (invitation != null) return@synchronized Result.Busy
         if (attempt.shouldStop()) return@synchronized Result.Failed
         if (!isFeatureEnabled()) return@synchronized Result.Failed
         // A probe or another host must never preempt a user's live route.
         val currentActive = active
-        if (currentActive != null && !currentActive.retired &&
+        if (currentActive != null && currentActive.occupied &&
             (attempt.preflight || currentActive.enrollment.hostUuid != attempt.uuid ||
                 currentActive.hostCert != attempt.certificate)) return@synchronized Result.Busy
-        if (attempt.preflight && active != null) return@synchronized Result.Failed
-        val host = attempt.host
         val hostUuid = attempt.uuid
         val hostCert = attempt.certificate
         val application = context.applicationContext
@@ -242,30 +290,22 @@ internal object LanDirectRuntime {
             val record = LanEnrollmentStore.read(application, hostUuid, hostCert, crypto.getClientCertificate())
                 ?: return@synchronized Result.Failed
             val pin = LanEnrollmentProof.decodeHex(record.hostCertificateSha256)
-            val tls = EnrollmentTlsTrust.create(pin, arrayOf(EnrollmentTlsTrust.clientKeyManager(crypto)))
+            val tls by lazy { EnrollmentTlsTrust.create(pin, arrayOf(EnrollmentTlsTrust.clientKeyManager(crypto))) }
             try {
                 val connectivity = application.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
                 val attemptNetwork = LanEnrollmentNetwork.activeNetwork(connectivity) ?: return@synchronized Result.Failed
                 val current = active ?: warmed
                 if (current != null && !current.retired && current.enrollment == record && current.hostCert == hostCert &&
-                    current.network == attemptNetwork && hasDirectRoute(current) &&
-                    acceptsPinnedHost(tls.context.socketFactory, current.port) &&
+                    current.network == attemptNetwork &&
+                    hasNonOverlappingNetwork(connectivity, attemptNetwork, record.clientVirtualIpv4) &&
+                    hasDirectRoute(current) &&
+                    acceptsPinnedHost(current.socketFactory, current.port) &&
                     LanEnrollmentNetwork.activeNetwork(connectivity) == attemptNetwork && hasDirectRoute(current)) {
-                    val result = Result.Connected(throughDirectConnection(host, current.port), current.instance)
-                    return@synchronized publishIfCurrent(attempt) {
-                        if (current.retired) Result.Failed else {
-                            if (!attempt.preflight) {
-                                if (warmed === current) warmed = null
-                                setActive(current)
-                                current.pendingOpens++
-                            }
-                            result
-                        }
-                    } ?: Result.Failed
+                    return@synchronized publishConnected(attempt, current)
                 }
-                if (attempt.shouldStop() || active?.retired == false) return@synchronized Result.Failed
+                if (attempt.shouldStop() || active?.occupied == true) return@synchronized Result.Failed
                 onColdStart()
-                if (!stopWarmedLocked() || (!attempt.preflight && !stopLocked()) || !isVerifiedNativeRuntime(application) ||
+                if (!stopWarmedLocked() || !stopLocked() || !isVerifiedNativeRuntime(application) ||
                     !hasNonOverlappingNetwork(connectivity, attemptNetwork, record.clientVirtualIpv4) ||
                     LanEnrollmentNetwork.activeNetwork(connectivity) != attemptNetwork) {
                     return@synchronized Result.Failed
@@ -275,36 +315,23 @@ internal object LanDirectRuntime {
                 val path = Active(record, hostCert, instance, file, attemptNetwork, tls.context.socketFactory)
                 var startAttempted = false
                 try {
-                    val publicKey = Base64.toBase64String(LanEnrollmentProof.decodeHex(record.hostPublicKeyHex))
-                    val credentials = LanDirectConfig.trustedHostsFile(publicKey, System.currentTimeMillis() / 1000)
-                    val output = file.startWrite()
-                    try {
-                        output.write(credentials.toByteArray(Charsets.UTF_8))
-                        file.finishWrite(output)
-                    } catch (e: Exception) {
-                        file.failWrite(output)
-                        throw e
-                    }
-                    val started = LanEnrollmentStore.withPrivateKey(application, record) { privateKey ->
+                    writeTrustedHost(file, record.hostPublicKeyHex)
+                    fun startInstance() = LanEnrollmentStore.withPrivateKey(application, record) { privateKey ->
                         val config = LanDirectConfig.render(instance, record, privateKey, file.baseFile.absolutePath)
-                        if (attempt.shouldStop()) return@withPrivateKey false
+                        if (attempt.shouldStop() || LanEnrollmentNetwork.activeNetwork(connectivity) != attemptNetwork) {
+                            return@withPrivateKey false
+                        }
                         startAttempted = true
                         StrictEasyTierJNI.runNetworkInstance(config) == 0
                     }
-                    if (!started) return@synchronized Result.Failed
-                    if (!awaitPinnedHost(tls.context.socketFactory, path, connectivity, attemptNetwork, attempt)) {
-                        return@synchronized Result.Failed
+                    if (!startInstance()) return@synchronized Result.Failed
+                    val verified = awaitPinnedHost(path, connectivity, attempt) {
+                        if (!deleteNativeInstance(instance)) return@awaitPinnedHost false
+                        startAttempted = false
+                        startInstance()
                     }
-                    val result = Result.Connected(throughDirectConnection(host, path.port), path.instance)
-                    publishIfCurrent(attempt) {
-                        if (attempt.preflight) {
-                            warmed = path
-                        } else {
-                            path.pendingOpens++
-                            setActive(path)
-                        }
-                        result
-                    } ?: Result.Failed
+                    if (!verified) return@synchronized Result.Failed
+                    publishConnected(attempt, path)
                 } finally {
                     if (active !== path && warmed !== path) {
                         attempt.recordFailure()
@@ -338,21 +365,41 @@ internal object LanDirectRuntime {
 
     @WorkerThread
     fun recoverManualProbeSlot(): ProbeSlot = synchronized(lock) {
+        if (invitation != null) return@synchronized ProbeSlot.BUSY
         val current = active ?: return@synchronized ProbeSlot.AVAILABLE
-        if (!current.retired) return@synchronized ProbeSlot.BUSY
+        if (current.occupied) return@synchronized ProbeSlot.BUSY
+        if (!current.retired) return@synchronized ProbeSlot.AVAILABLE
         if (stopLocked()) ProbeSlot.AVAILABLE else ProbeSlot.CLEANUP_FAILED
     }
 
     @WorkerThread
-    fun releasePreflight(connection: Result.Connected) = synchronized(lock) {
-        if (warmed?.instance == connection.instance) stopWarmedLocked()
+    fun releasePreflight(connection: Result.Connected, keepWarm: Boolean) {
+        synchronized(lock) {
+            // A recreated host list may already have claimed the same native instance.
+            val path = warmed?.takeIf { it.probe === connection } ?: return
+            if (keepWarm) {
+                synchronized(publicationLock) {
+                    if (!path.retired && active == null) {
+                        path.probe = null
+                        park(path)
+                        setActive(path)
+                        warmed = null
+                        return
+                    }
+                }
+            }
+            stopWarmedLocked()
+        }
     }
+
+    fun hasWarmRoute(record: LanEnrollmentRecord, network: Network): Boolean =
+        warmed?.let { !it.retired && it.enrollment == record && it.network == network } == true
 
     @WorkerThread
     fun isPreflightReady(connection: Result.Connected, network: Network): Boolean {
         return try {
             val path = synchronized(lock) {
-                warmed?.takeIf { it.instance == connection.instance && !it.retired &&
+                warmed?.takeIf { it.probe === connection && !it.retired &&
                     it.network == network && hasDirectRoute(it) }
             } ?: return false
             if (!acceptsPinnedHost(path.socketFactory, path.port)) return false
@@ -399,13 +446,13 @@ internal object LanDirectRuntime {
         LimeLog.warning("Could not stop the retired EasyTier direct instance")
     }
 
-    /** Withdraw a removed pairing immediately, and stop only its instance off the caller's thread. */
-    fun retire(hostUuid: String, hostCert: X509Certificate?, scope: CoroutineScope) {
+    /** A null certificate retires all bindings of a deleted host. A refresh targets one binding. */
+    fun retire(hostUuid: String, hostCert: X509Certificate?, scope: CoroutineScope = cleanupScope) {
         val path = synchronized(publicationLock) {
             opening.forEach { attempt ->
-                if (attempt.uuid == hostUuid && attempt.certificate == hostCert) attempt.retired = true
+                if (attempt.uuid == hostUuid && (hostCert == null || attempt.certificate == hostCert)) attempt.retired = true
             }
-            listOfNotNull(active, warmed).filter { it.enrollment.hostUuid == hostUuid && it.hostCert == hostCert }
+            listOfNotNull(active, warmed).filter { it.enrollment.hostUuid == hostUuid && (hostCert == null || it.hostCert == hostCert) }
                 .onEach { it.retired = true }
         }
         if (path.isEmpty()) return
@@ -421,10 +468,115 @@ internal object LanDirectRuntime {
 
     private fun stopLocked(): Boolean {
         val current = active ?: return true
-        if (!current.retired || !deleteNativeInstance(current.instance)) return false
+        if (current.occupied) return false
+        current.retired = true
+        if (!deleteNativeInstance(current.instance)) return false
         current.credentialFile.delete()
         setActive(null)
         return true
+    }
+
+    private fun writeTrustedHost(file: AtomicFile, hostPublicKeyHex: String) {
+        val publicKey = Base64.toBase64String(LanEnrollmentProof.decodeHex(hostPublicKeyHex))
+        val credentials = LanDirectConfig.trustedHostsFile(publicKey, System.currentTimeMillis() / 1000)
+        val output = file.startWrite()
+        try {
+            output.write(credentials.toByteArray(Charsets.UTF_8))
+            file.finishWrite(output)
+        } catch (e: Exception) {
+            file.failWrite(output)
+            throw e
+        }
+    }
+
+    class InviteRoute internal constructor(
+        val uuid: String, val config: LanEnrollmentProtocol.Configuration,
+        internal val instance: String, internal val file: AtomicFile,
+        internal val connectivity: ConnectivityManager, internal val network: Network,
+        internal val expiresAt: Long,
+    ) {
+        val address = ComputerDetails.AddressTuple(LanDirectConfig.LOOPBACK, config.httpPort)
+        val httpsPort = config.httpPort + LanDirectConfig.HTTPS_OFFSET
+
+        internal fun isConnected(): Boolean = synchronized(lock) {
+            check(invitation === this && System.currentTimeMillis() / 1000 < expiresAt &&
+                LanEnrollmentNetwork.activeNetwork(connectivity) == network &&
+                hasNonOverlappingNetwork(connectivity, network, config.clientVirtualIpv4))
+            val raw = StrictEasyTierJNI.collectNetworkInfos(256) ?: return@synchronized false
+            val info = JSONObject(raw).optJSONObject("map")?.optJSONObject(instance)
+            observeRoute(info, config.hostVirtualIpv4).directHostRoute
+        }
+
+        fun requireCurrent() = check(isConnected())
+
+        fun verifyGrant(grant: LanEnrollmentProtocol.Configuration) {
+            requireCurrent()
+            require(grant.networkName == config.networkName && grant.hostPublicKeyHex == config.hostPublicKeyHex &&
+                grant.hostVirtualIpv4 == config.hostVirtualIpv4 && grant.httpPort == config.httpPort &&
+                grant.clientPublicKeyHex != config.clientPublicKeyHex && grant.clientPrivateKeyHex.isNotEmpty())
+        }
+    }
+
+    // The caller owns the route until registration finishes or the UI is dismissed.
+    // It is never published as an app-list or stream route.
+    @WorkerThread
+    fun startInvitation(context: Context, invite: LanEnrollmentProtocol.Invitation): InviteRoute = synchronized(lock) {
+        val app = context.applicationContext
+        val connectivity = app.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val network = requireNotNull(LanEnrollmentNetwork.activeNetwork(connectivity))
+        check(isFeatureEnabled() && invitation == null && active?.occupied != true &&
+            isVerifiedNativeRuntime(app) && hasNonOverlappingNetwork(connectivity, network, invite.config.clientVirtualIpv4) &&
+            stopWarmedLocked() && stopLocked())
+        val instance = "vplus-lan-${UUID.randomUUID()}"
+        val file = AtomicFile(File(app.noBackupFilesDir, "$instance-public-host.json"))
+        val route = InviteRoute(invite.uuid, invite.config.copy(clientPrivateKeyHex = ""), instance, file,
+            connectivity, network, invite.expiresAt)
+        var attempted = false
+        try {
+            writeTrustedHost(file, invite.config.hostPublicKeyHex)
+            val toml = LanDirectConfig.renderInvitation(instance, invite.config, file.baseFile.absolutePath)
+            check(System.currentTimeMillis() / 1000 < invite.expiresAt)
+            attempted = true
+            check(StrictEasyTierJNI.runNetworkInstance(toml) == 0)
+            invitation = route
+            route
+        } finally {
+            if (invitation !== route) {
+                if (attempted) {
+                    invitation = route
+                    finishInvitation(route)
+                } else file.delete()
+            }
+        }
+    }
+
+    @WorkerThread
+    fun awaitInvitation(route: InviteRoute) {
+        val until = SystemClock.elapsedRealtime() + CONNECT_TIMEOUT_MS
+        while (!route.isConnected()) {
+            check(SystemClock.elapsedRealtime() < until)
+            Thread.sleep(ROUTE_POLL_INTERVAL_MS)
+        }
+    }
+
+    private fun stopInvitation(route: InviteRoute): Boolean = synchronized(lock) {
+        if (invitation !== route) return@synchronized true
+        if (!deleteNativeInstance(route.instance)) return@synchronized false
+        invitation = null
+        route.file.delete()
+        true
+    }
+
+    @WorkerThread
+    fun finishInvitation(route: InviteRoute) {
+        if (stopInvitation(route)) return
+        cleanupScope.launch {
+            var interval = 1000L
+            while (!stopInvitation(route)) {
+                delay(interval)
+                interval = (interval * 2).coerceAtMost(30_000L)
+            }
+        }
     }
 
     private fun deleteNativeInstance(instance: String): Boolean =
@@ -441,11 +593,14 @@ internal object LanDirectRuntime {
             httpsPort = port + LanDirectConfig.HTTPS_OFFSET
         }
 
-    private fun awaitPinnedHost(socketFactory: SSLSocketFactory, path: Active,
-                                connectivity: ConnectivityManager, attemptNetwork: Network, attempt: OpenAttempt): Boolean {
+    private fun awaitPinnedHost(path: Active, connectivity: ConnectivityManager, attempt: OpenAttempt,
+                                restartDiscovery: () -> Boolean): Boolean {
+        val attemptNetwork = path.network
         val started = SystemClock.elapsedRealtime()
-        // A foreground waiter extends this attempt's original budget, without restarting the core.
+        // Joining a probe and retrying discovery both use the original deadline.
         fun deadline() = started + attempt.timeoutMs
+        var restarted = false
+        var sawUdpNat = false
         var sawPeer = false
         var sawHostRoute = false
         var sawDirectRoute = false
@@ -456,26 +611,36 @@ internal object LanDirectRuntime {
                 return false
             }
             val state = routeObservation(path)
-            val elapsed = (SystemClock.elapsedRealtime() - started) / 1000
+            val elapsedMs = SystemClock.elapsedRealtime() - started
+            if (!sawUdpNat && state.udpNatKnown) {
+                sawUdpNat = true
+                LimeLog.info("EasyTier first reported a UDP NAT type after ${elapsedMs} ms")
+            }
+            if (!restarted && attempt.shouldRestartDiscovery(elapsedMs,
+                    sawPeer || state.peerConnected, sawHostRoute || state.hostRoute)) {
+                restarted = true
+                LimeLog.info("EasyTier discovery made no progress, retrying within the original deadline")
+                if (!restartDiscovery()) return false
+                continue
+            }
             if (state.peerConnected && !sawPeer) {
                 sawPeer = true
-                LimeLog.info("EasyTier observed a peer connection after ${elapsed}s")
+                LimeLog.info("EasyTier observed a peer connection after ${elapsedMs} ms")
             }
             if (state.hostRoute && !sawHostRoute) {
                 sawHostRoute = true
-                LimeLog.info("EasyTier learned the Sunshine route after ${elapsed}s")
+                LimeLog.info("EasyTier learned the Sunshine route after ${elapsedMs} ms")
             }
             if (state.directHostRoute) {
                 if (!sawDirectRoute) {
                     sawDirectRoute = true
-                    LimeLog.info("EasyTier observed a direct Sunshine route after ${elapsed}s")
+                    LimeLog.info("EasyTier observed a direct Sunshine route after ${elapsedMs} ms")
                 }
-                if (SystemClock.elapsedRealtime() < deadline() && acceptsPinnedHost(socketFactory, path.port) &&
-                    LanEnrollmentNetwork.activeNetwork(connectivity) == attemptNetwork && SystemClock.elapsedRealtime() < deadline() &&
+                if (SystemClock.elapsedRealtime() < deadline() && acceptsPinnedHost(path.socketFactory, path.port) &&
+                    LanEnrollmentNetwork.activeNetwork(connectivity) == attemptNetwork &&
                     hasDirectRoute(path) && LanEnrollmentNetwork.activeNetwork(connectivity) == attemptNetwork &&
-                    SystemClock.elapsedRealtime() < deadline()) {
-                    val seconds = (SystemClock.elapsedRealtime() - started) / 1000
-                    LimeLog.info("EasyTier verified a direct route and paired Sunshine TLS after ${seconds}s")
+                    !attempt.shouldStop() && attempt.canFinishVerification(SystemClock.elapsedRealtime() - started)) {
+                    LimeLog.info("EasyTier verified a direct route and paired Sunshine TLS after ${SystemClock.elapsedRealtime() - started} ms")
                     return true
                 }
             }
@@ -500,7 +665,8 @@ internal object LanDirectRuntime {
         return observeRoute(network, path.enrollment.hostVirtualIpv4)
     }
 
-    internal data class RouteObservation(val peerConnected: Boolean, val hostRoute: Boolean, val directHostRoute: Boolean)
+    internal data class RouteObservation(val peerConnected: Boolean, val hostRoute: Boolean, val directHostRoute: Boolean,
+                                         val udpNatKnown: Boolean = false)
 
     /** Reads only public routing state; callers must never log the JSON snapshot. */
     internal fun observeRoute(info: JSONObject?, hostIpv4: String): RouteObservation {
@@ -525,7 +691,9 @@ internal object LanDirectRuntime {
                 if (id == route.optLong("next_hop_peer_id", -2)) directHostRoute = true
             }
         }
-        return RouteObservation(peerConnected, hostRoute, directHostRoute)
+        val udpNatKnown = (info.optJSONObject("my_node_info")?.optJSONObject("stun_info")
+            ?.optInt("udp_nat_type", 0) ?: 0) > 0
+        return RouteObservation(peerConnected, hostRoute, directHostRoute, udpNatKnown)
     }
 
     private fun acceptsPinnedHost(socketFactory: SSLSocketFactory, port: Int): Boolean {

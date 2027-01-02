@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">Vitesse de la souris externe</string>
+    <string name="desktop_mouse_speed_summary">Ce réglage s’applique quand la souris est capturée. Sinon, réglez la vitesse du pointeur dans les paramètres Android.</string>
+    <string name="mouse_capture_auto">Automatique</string>
+    <string name="mouse_capture_always">Toujours capturer</string>
+    <string name="mouse_capture_never">Ne jamais capturer</string>
+    <string name="mouse_capture_auto_description">Capturer en cas de rotation et libérer en écran partagé.</string>
+    <string name="mouse_capture_always_description">Maintenir le pointeur dans la fenêtre de streaming.</string>
+    <string name="mouse_capture_never_description">Le pointeur peut sortir de la fenêtre. Le sens de déplacement peut être incorrect après rotation.</string>
+</resources>

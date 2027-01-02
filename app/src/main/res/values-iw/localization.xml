@@ -39,9 +39,7 @@
     <string name="keyboard_tab_main">ראשי</string>
     <string name="keyboard_tab_nav">ניווט</string>
     <string name="keyboard_tab_num">מספרים</string>
-    <string name="keyboard_tab_mini">מיני</string>
     <string name="keyboard_hide">הסתר</string>
-    <string name="keyboard_size">גודל</string>
     <string name="keyboard_opacity">אטימות</string>
     <string name="direction_up_label">↑ למעלה</string>
     <string name="direction_left_label">← שמאלה</string>
@@ -106,7 +104,6 @@
     <string name="address_manual">כתובת ידנית</string>
     <string name="address_ipv6">רשת IPv6</string>
     <string name="crown_delete_prefix">"מחיקה: "</string>
-    <string name="keyboard_full">מלאה</string>
     <string name="easytier_nat_other">סוג אחר (%1$d)</string>
     <string name="hdr_diagnostic_hdr10_plus">HDR10+ (התגלו מטא-נתונים)</string>
     <string name="hdr_diagnostic_dolby">Dolby Vision (הוסכם)</string>

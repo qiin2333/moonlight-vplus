@@ -7,7 +7,7 @@ import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.preferences.PreferenceConfiguration
 import kotlin.math.roundToInt
 
-class NonRootTouchpadHandler(
+internal class NonRootTouchpadHandler(
     private val pointerSpeedPercent: () -> Int = {
         PreferenceConfiguration.DEFAULT_HARDWARE_TOUCHPAD_POINTER_SPEED
     },
@@ -18,22 +18,30 @@ class NonRootTouchpadHandler(
     private var deviceWidthMm: Short = DEFAULT_TOUCHPAD_WIDTH_MM.toShort()
     private var deviceHeightMm: Short = DEFAULT_TOUCHPAD_HEIGHT_MM.toShort()
 
-    fun handleMotionEvent(event: MotionEvent, conn: NvConnection?): Boolean {
-        if (!isHardwareTouchpadEvent(event) || conn == null) {
-            return false
-        }
+    fun isRightClickCorner(event: MotionEvent): Boolean {
+        val device = event.device ?: return false
+        if (!usesRightClickCorner(device.vendorId, device.productId)) return false
+        val info = DeviceInfo.from(event) ?: return false
+        val (x, y) = info.position(event.x, event.y, swapAxes)
+        val (width, height) = TouchpadAxisCorrection.deviceSizeMm(info.widthMm, info.heightMm, swapAxes)
+        return inClickCorner(x, y, width, height)
+    }
 
+    fun handleMotionEvent(event: MotionEvent, conn: NvConnection?, primaryDown: Boolean): Boolean {
+        if (conn == null) return false
         val deviceInfo = DeviceInfo.from(event) ?: return false
         val speedPercent = pointerSpeedPercent()
+        val width = deviceInfo.widthMm.takeIf { it > 0 } ?: DEFAULT_TOUCHPAD_WIDTH_MM
+        val height = deviceInfo.heightMm.takeIf { it > 0 } ?: DEFAULT_TOUCHPAD_HEIGHT_MM
         val (widthMm, heightMm) = TouchpadAxisCorrection.deviceSizeMm(
-            TouchpadPointerSpeed.scaledSizeMm(deviceInfo.widthMm.toInt(), speedPercent),
-            TouchpadPointerSpeed.scaledSizeMm(deviceInfo.heightMm.toInt(), speedPercent),
+            TouchpadPointerSpeed.scaledSizeMm(width, speedPercent),
+            TouchpadPointerSpeed.scaledSizeMm(height, speedPercent),
             swapAxes
         )
         deviceWidthMm = widthMm.toShort()
         deviceHeightMm = heightMm.toShort()
 
-        val buttonState = touchpadButtonState(event)
+        val buttonState: Byte = if (primaryDown) MoonBridge.SS_TOUCHPAD_BUTTON_PRIMARY else 0
         return when (event.actionMasked) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 sendStateChangeFrame(conn, event, deviceInfo, event.actionIndex, true, buttonState)
@@ -56,8 +64,16 @@ class NonRootTouchpadHandler(
         }
     }
 
-    fun cancelAll(conn: NvConnection?): Boolean = conn == null ||
-        sendContacts(conn, listOf(Contact(MoonBridge.LI_TOUCH_EVENT_CANCEL_ALL, 0, 0f, 0f, 0f)), 0)
+    fun cancelAll(conn: NvConnection?): Boolean {
+        if (conn == null) return true
+        // The single-event path cancels all active pointer IDs on Sunshine.
+        val result = conn.sendTouchpadEvent(
+            MoonBridge.LI_TOUCH_EVENT_CANCEL_ALL, 0, 0f, 0f, 0f, 0f, 0f,
+            MoonBridge.LI_ROT_UNKNOWN, deviceWidthMm, deviceHeightMm, 0
+        )
+        if (result != MoonBridge.LI_ERR_UNSUPPORTED) return result == 0
+        return sendContacts(conn, listOf(Contact(MoonBridge.LI_TOUCH_EVENT_CANCEL_ALL, 0, 0f, 0f, 0f)), 0)
+    }
 
     private fun sendMoveFrames(
         conn: NvConnection,
@@ -108,7 +124,6 @@ class NonRootTouchpadHandler(
                 null
             )
         }
-
         return contacts.isNotEmpty() && sendContacts(conn, contacts, buttonState)
     }
 
@@ -175,11 +190,7 @@ class NonRootTouchpadHandler(
             event.getHistoricalPressure(pointerIndex, historyIndex)
         }
 
-        val (contactX, contactY) = TouchpadAxisCorrection.apply(
-            normalize(x, deviceInfo.xRange),
-            normalize(y, deviceInfo.yRange),
-            swapAxes
-        )
+        val (contactX, contactY) = deviceInfo.position(x, y, swapAxes)
         contacts.add(
             Contact(
                 eventType,
@@ -249,9 +260,12 @@ class NonRootTouchpadHandler(
         val xRange: InputDevice.MotionRange,
         val yRange: InputDevice.MotionRange,
         val pressureRange: InputDevice.MotionRange?,
-        val widthMm: Short,
-        val heightMm: Short
+        val widthMm: Int,
+        val heightMm: Int
     ) {
+        fun position(x: Float, y: Float, swapAxes: Boolean) =
+            TouchpadAxisCorrection.apply(normalize(x, xRange), normalize(y, yRange), swapAxes)
+
         companion object {
             fun from(event: MotionEvent): DeviceInfo? {
                 val device = event.device ?: return null
@@ -268,16 +282,16 @@ class NonRootTouchpadHandler(
                     xRange,
                     yRange,
                     pressureRange,
-                    computePhysicalSizeMm(xRange, DEFAULT_TOUCHPAD_WIDTH_MM).toShort(),
-                    computePhysicalSizeMm(yRange, DEFAULT_TOUCHPAD_HEIGHT_MM).toShort()
+                    computePhysicalSizeMm(xRange),
+                    computePhysicalSizeMm(yRange)
                 )
             }
 
-            private fun computePhysicalSizeMm(range: InputDevice.MotionRange, fallback: Int): Int {
+            private fun computePhysicalSizeMm(range: InputDevice.MotionRange): Int {
                 val span = range.max - range.min + 1f
                 val resolution = range.resolution
                 if (span <= 0f || resolution <= 0f) {
-                    return fallback
+                    return 0
                 }
 
                 var mm = span / resolution
@@ -286,7 +300,7 @@ class NonRootTouchpadHandler(
                 }
 
                 if (mm < MIN_TOUCHPAD_MM || mm > MAX_TOUCHPAD_MM) {
-                    return fallback
+                    return 0
                 }
 
                 return mm.roundToInt().coerceIn(MIN_TOUCHPAD_MM, MAX_TOUCHPAD_MM)
@@ -301,22 +315,14 @@ class NonRootTouchpadHandler(
         private const val MIN_TOUCHPAD_MM = 40
         private const val MAX_TOUCHPAD_MM = 200
 
-        fun isHardwareTouchpadEvent(event: MotionEvent): Boolean {
-            if ((event.source and InputDevice.SOURCE_TOUCHPAD) != InputDevice.SOURCE_TOUCHPAD) {
-                return false
-            }
+        internal fun usesRightClickCorner(vendorId: Int, productId: Int): Boolean =
+            vendorId == 0x09C6 && productId == 0x0511
 
-            val deviceSources = event.device?.sources ?: return true
-            return (deviceSources and InputDevice.SOURCE_JOYSTICK) != InputDevice.SOURCE_JOYSTICK &&
-                (deviceSources and InputDevice.SOURCE_GAMEPAD) != InputDevice.SOURCE_GAMEPAD
-        }
-
-        private fun touchpadButtonState(event: MotionEvent): Byte {
-            var state = 0
-            if ((event.buttonState and MotionEvent.BUTTON_PRIMARY) != 0) {
-                state = state or MoonBridge.SS_TOUCHPAD_BUTTON_PRIMARY.toInt()
-            }
-            return state.toByte()
+        internal fun inClickCorner(x: Float, y: Float, widthMm: Int, heightMm: Int): Boolean {
+            // Android's click zone is measured in millimetres, before pointer speed scaling.
+            fun nearEdge(position: Float, sizeMm: Int) =
+                if (sizeMm > 0) (1f - position) * sizeMm < 20f else position > 0.8f
+            return nearEdge(x, widthMm) && nearEdge(y, heightMm)
         }
 
         private fun normalize(value: Float, range: InputDevice.MotionRange): Float {

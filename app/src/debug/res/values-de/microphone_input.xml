@@ -25,7 +25,6 @@
     <string name="mic_test_rms">RMS-Pegel</string>
     <string name="mic_test_peak">Spitzenpegel</string>
     <string name="mic_test_record">Aufnehmen</string>
-    <string name="mic_test_recording">Aufnahme %1$d/15 s</string>
     <string name="mic_test_stop_recording">Aufnahme stoppen</string>
     <string name="mic_test_play">Wiedergeben</string>
     <string name="mic_test_playing">Wiedergabe</string>

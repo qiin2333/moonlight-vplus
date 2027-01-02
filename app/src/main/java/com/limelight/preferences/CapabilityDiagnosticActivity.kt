@@ -580,8 +580,13 @@ class CapabilityDiagnosticActivity : ThemedComponentActivity() {
 
         val sysBr = HdrCapabilityHelper.getSystemBrightness(this)
         if (sysBr >= 0) {
-            card.keyValue(tr(R.string.diag_current_brightness), "$sysBr/255 (${String.format("%.0f%%", sysBr / 255f * 100)})")
-            plainTextReport.append("  ").append(tr(R.string.diag_system_brightness)).append(": ").append(sysBr).append("/255\n")
+            val maxSysBr = HdrCapabilityHelper.getSystemBrightnessMaximum()
+            card.keyValue(
+                    tr(R.string.diag_current_brightness),
+                    "$sysBr/$maxSysBr (${String.format("%.0f%%", sysBr / maxSysBr.toFloat() * 100)})"
+            )
+            plainTextReport.append("  ").append(tr(R.string.diag_system_brightness)).append(": ")
+                    .append(sysBr).append("/").append(maxSysBr).append("\n")
         }
         val autoBr = HdrCapabilityHelper.isAutoBrightnessEnabled(this)
         card.keyValue(tr(R.string.diag_auto_brightness), tr(if (autoBr) R.string.diag_enabled else R.string.diag_disabled))

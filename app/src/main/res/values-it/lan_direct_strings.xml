@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_invite_paste">Inserisci il link di invito per l’accesso remoto</string>
+    <string name="remote_invite_link">Link di invito</string>
+    <string name="remote_invite_empty">Nessun invito negli appunti.</string>
+    <string name="remote_invite_invalid">Invito non valido. Copia il link completo da Sunshine.</string>
+    <string name="remote_invite_expired">Invito scaduto. Controlla l’ora su entrambi i dispositivi e richiedi un nuovo invito.</string>
+    <string name="remote_invite_registering">Configurazione dell’accesso remoto…</string>
+    <string name="remote_invite_clock">Controlla la data e l’ora su entrambi i dispositivi, poi scansiona di nuovo l’invito.</string>
+    <string name="remote_invite_identity_changed">L’identità dell’host è cambiata. Verifica prima la modifica con il proprietario dell’host. Solo dopo la conferma, rimuovi l’host salvato e ripeti l’accoppiamento.</string>
+    <string name="remote_invite_opening">Accesso remoto attivato. Apertura dell’elenco delle app…</string>
+    <string name="remote_invite_saved_retry">Accesso remoto attivato. Controlla la connessione di entrambi i dispositivi e riprova senza scansionare di nuovo l’invito.</string>
+    <string name="remote_invite_retry">Accoppiamento mantenuto. Riprovare a configurare l’accesso remoto con questo invito?</string>
+    <string name="remote_invite_source">Usa un host attendibile</string>
+    <string name="remote_invite_select">Connetti a un PC remoto</string>
+    <string name="remote_invite_pair_host">Eseguire l’accoppiamento con «%1$s» e configurare l’accesso remoto?</string>
+    <string name="remote_invite_connect_host">Connettersi al PC già accoppiato «%1$s»?</string>
+    <string name="remote_invite_pin">Inserisci questo PIN nel pannello di controllo di Sunshine sul PC e conferma l’accoppiamento.\n\n%1$s</string>
+    <string name="remote_invite_approve">Verifica che il codice nel pannello di controllo di Sunshine sull’host corrisponda a %1$s e autorizza questo dispositivo.</string>
+    <string name="remote_invite_unsupported">Questa versione o questo dispositivo non supporta gli inviti per l’accesso remoto.</string>
+    <string name="remote_invite_failed">Accoppiamento remoto non riuscito. Controlla la connessione e richiedi un nuovo invito.</string>
+    <string name="remote_invite_enrollment_failed">Accoppiamento riuscito, ma l’accesso remoto non è stato attivato. Richiedi un nuovo invito per riprovare.</string>
+    <string name="lan_direct_connect_title">Connessione in corso</string>
+    <string name="lan_direct_connect_message">Connessione remota in corso…</string>
+    <string name="lan_direct_connect_failed">Host al momento non raggiungibile</string>
+    <string name="lan_direct_busy">Una connessione remota è già in uso. Interrompi lo streaming o chiudi l’elenco delle app e riprova.</string>
+    <string name="lan_direct_retry_probe">Ricontrolla la connessione remota</string>
+    <string name="lan_direct_forget">Rimuovi connessione remota</string>
+    <string name="lan_direct_forget_message">Rimuovere da questo dispositivo le credenziali di accesso remoto a «%1$s»? L’accoppiamento sulla rete locale e l’autorizzazione sull’host verranno mantenuti. Per riconnetterti da remoto servirà un nuovo invito.</string>
+    <string name="lan_direct_forgotten">Connessione remota rimossa. Accoppiamento sulla rete locale mantenuto.</string>
+    <string name="lan_direct_forget_failed">Impossibile rimuovere la connessione remota. Riprova.</string>
+    <string name="lan_direct_retry_permission">Verifica che l’host non sia in sospensione, che entrambi i dispositivi siano online e che l’host consenta ancora l’accesso remoto da questo dispositivo.</string>
+    <string name="lan_direct_retry_action">Riprova</string>
+    <string name="lan_direct_retry_open_list">Riprova ad aprire l’elenco delle app</string>
+    <string name="lan_direct_retry_message">Verifica che entrambi i dispositivi siano online e che l’host non sia in sospensione. Puoi anche provare un’altra rete.</string>
+    <string name="lan_direct_probe_running">Verifica della connessione remota…</string>
+    <string name="lan_direct_probe_ready">Connessione remota pronta</string>
+    <string name="lan_direct_active_route">Connessione remota</string>
+    <string name="lan_direct_status_ready">Accesso remoto attivato</string>
+    <string name="easytier_remote_streaming_tip">Scansiona l’invito di Sunshine per l’accesso remoto o incolla il link. Una volta autorizzato l’accesso, tocca l’host per connetterti da remoto.</string>
+    <string name="lan_enrollment_approval_title">Consenti l’accesso remoto da questo dispositivo</string>
+    <string name="invite_page_subtitle">Incolla il link di invito condiviso dal proprietario dell’host.</string>
+</resources>

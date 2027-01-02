@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">Rychlost externí myši</string>
+    <string name="desktop_mouse_speed_summary">Platí při zachycení myši. Jinak upravte rychlost ukazatele v nastavení systému Android.</string>
+    <string name="mouse_capture_auto">Automaticky</string>
+    <string name="mouse_capture_always">Vždy zachytit</string>
+    <string name="mouse_capture_never">Nikdy nezachytit</string>
+    <string name="mouse_capture_auto_description">Zachytit při otočení obrazovky a uvolnit při rozdělení obrazovky.</string>
+    <string name="mouse_capture_always_description">Udržovat ukazatel v okně streamu.</string>
+    <string name="mouse_capture_never_description">Ukazatel může opustit okno. Po otočení může být směr pohybu nesprávný.</string>
+</resources>

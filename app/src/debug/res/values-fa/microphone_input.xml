@@ -25,7 +25,6 @@
     <string name="mic_test_rms">سطح RMS</string>
     <string name="mic_test_peak">سطح اوج</string>
     <string name="mic_test_record">ضبط</string>
-    <string name="mic_test_recording">ضبط %1$d/15 ثانیه</string>
     <string name="mic_test_stop_recording">توقف ضبط</string>
     <string name="mic_test_play">پخش</string>
     <string name="mic_test_playing">در حال پخش</string>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crown_device_actions">Agoj</string>
+    <string name="crown_device_keyboard">Klavaro</string>
+    <string name="crown_device_mouse">Muso</string>
+    <string name="crown_device_gamepad">Ludregilo</string>
+</resources>

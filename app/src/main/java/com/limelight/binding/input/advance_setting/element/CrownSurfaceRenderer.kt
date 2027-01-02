@@ -268,15 +268,39 @@ class CrownSurfaceRenderer {
         density: Float,
         color: Int
     ) {
+        val alpha = combineBadgeAlpha(color)
+        if (alpha == 0) return
         val r = (1.7f * density).coerceAtLeast(1.5f)
         val cy = height * 0.80f
         val cx = width * 0.5f
         strokePaint.shader = null
         strokePaint.style = Paint.Style.STROKE
         strokePaint.strokeWidth = (1f * density).coerceAtLeast(1f)
-        strokePaint.color = withAlpha(color, 0xCC)
+        strokePaint.color = withAlpha(color, alpha)
         canvas.drawCircle(cx - r * 0.85f, cy, r, strokePaint)
         canvas.drawCircle(cx + r * 0.85f, cy, r, strokePaint)
+    }
+
+    fun drawHiddenStick(
+        canvas: Canvas, cx: Float, cy: Float, knobX: Float, knobY: Float,
+        outerRadius: Float, deadZoneRadius: Float, capRadius: Float,
+        thickPx: Float, density: Float,
+        normalColor: Int, pressedColor: Int, backgroundColor: Int,
+        pressProgress: Float, editing: Boolean, showCap: Boolean, theme: CrownMaterialTheme?
+    ) {
+        // Material backdrops and direction glows have their own alpha. Skip them too.
+        if (!editing && isStickTransparent(normalColor, pressedColor, backgroundColor)) return
+        drawStickBase(
+            canvas, cx, cy, outerRadius, deadZoneRadius, thickPx, density,
+            normalColor, pressedColor, backgroundColor, pressProgress,
+            editing, knobX - cx, knobY - cy, theme
+        )
+        if (showCap) {
+            drawStickCap(
+                canvas, knobX, knobY, capRadius, thickPx, density,
+                normalColor, pressedColor, pressProgress, theme
+            )
+        }
     }
 
     fun drawStickBase(
@@ -1127,6 +1151,11 @@ class CrownSurfaceRenderer {
     }
 
     companion object {
+        internal fun combineBadgeAlpha(color: Int): Int = ((color ushr 24) * 0xCC + 127) / 255
+
+        internal fun isStickTransparent(normal: Int, pressed: Int, background: Int): Boolean =
+            (normal or pressed or background) ushr 24 == 0
+
         const val ICON_SCROLL_UP = "scroll_up"
         const val ICON_SCROLL_DOWN = "scroll_down"
         const val ICON_MOUSE_LEFT = "mouse_left"

@@ -1,8 +1,16 @@
 package com.limelight.nvstream.http
 
 import com.limelight.LimeLog
+import java.security.cert.X509Certificate
 
 internal object PairStateTrust {
+    fun acceptPairing(host: ComputerDetails, certificate: X509Certificate) {
+        host.serverCert = certificate
+        host.pairState = PairingManager.PairState.PAIRED
+        host.serverInfoTrustedByCert = false
+        host.pairStateTrusted = false
+    }
+
     fun sanitizePollResult(
         current: ComputerDetails,
         polled: ComputerDetails,
@@ -37,6 +45,17 @@ internal object PairStateTrust {
         return details.state == ComputerDetails.State.ONLINE &&
                 details.pairState == PairingManager.PairState.NOT_PAIRED &&
                 details.pairStateTrusted
+    }
+
+    fun lostPairing(current: ComputerDetails, polled: ComputerDetails): Boolean =
+        current.serverCert != null && current.uuid != null && current.uuid == polled.uuid &&
+                current.pairState != PairingManager.PairState.NOT_PAIRED && isTrustedNotPaired(polled)
+
+    /** A saved pin authenticates the host, but the host may have removed this device. */
+    fun invitationNeedsPin(host: ComputerDetails, hasSavedCertificate: Boolean): Boolean {
+        if (!hasSavedCertificate || isTrustedNotPaired(host)) return true
+        check(host.serverInfoTrustedByCert && host.pairStateTrusted && host.pairState == PairingManager.PairState.PAIRED)
+        return false
     }
 
     fun resolvePairState(

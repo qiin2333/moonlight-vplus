@@ -38,4 +38,16 @@
     <string-array name="settings_search_alias_speakers">
         <item>динаміки</item>
     </string-array>
+    <string-array name="settings_search_alias_frame_generation">
+        <item>інтерполяція кадрів</item>
+        <item>frame gen</item>
+    </string-array>
+    <string-array name="settings_search_alias_multi_controller">
+        <item>локальна гра для кількох гравців</item>
+        <item>co-op</item>
+    </string-array>
+    <string-array name="settings_search_alias_performance_overlay">
+        <item>лічильник FPS</item>
+        <item>HUD</item>
+    </string-array>
 </resources>

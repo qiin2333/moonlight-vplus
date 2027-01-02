@@ -641,7 +641,8 @@ class InvisibleDigitalStick(attributesMap: Map<String, Any>,
         }
 
         val mode = elementController.getMode()
-        if (mode === ElementController.Mode.Edit || mode === ElementController.Mode.Select) {
+        val editing = mode !== ElementController.Mode.Normal
+        if (editing) {
             if (mode === ElementController.Mode.Select ||
                 (!elementController.isSelectedElement(this) &&
                     !elementController.isInMultiSelection(this))) {
@@ -650,34 +651,20 @@ class InvisibleDigitalStick(attributesMap: Map<String, Any>,
                 paintEdit.color = if (mode === ElementController.Mode.Edit) 0x55FFFFFF else editColor
                 canvas.drawRoundRect(rect, 16f * density, 16f * density, paintEdit)
             }
-            val cx = w * 0.5f
-            val cy = h * 0.5f
-            surfaceRenderer.drawStickBase(
-                canvas, cx, cy, outerR, radius_dead_zone, thick.toFloat(), density,
-                normalColor, pressedColor, backgroundColor, 0f,
-                true, 0f, 0f, currentMaterialTheme
-            )
-            surfaceRenderer.drawStickCap(
-                canvas, cx, cy, maxOf(radius_analog_stick, outerR * 0.27f),
-                thick.toFloat(), density, normalColor, pressedColor, 0f, currentMaterialTheme
-            )
         }
 
-        if (!isPressed) return
-
-        val isMoving = stick_state === InvisibleDigitalStick.STICK_STATE.MOVED_IN_DEAD_ZONE ||
-            stick_state === InvisibleDigitalStick.STICK_STATE.MOVED_ACTIVE
-        val knobX = if (isMoving) position_stick_x else circleCenterX
-        val knobY = if (isMoving) position_stick_y else circleCenterY
-        val activeProgress = if (isMoving) 0.88f else 0.55f
-        surfaceRenderer.drawStickBase(
-            canvas, circleCenterX, circleCenterY, outerR, radius_dead_zone, thick.toFloat(), density,
-            normalColor, pressedColor, backgroundColor, activeProgress,
-            false, knobX - circleCenterX, knobY - circleCenterY, currentMaterialTheme
-        )
-        surfaceRenderer.drawStickCap(
-            canvas, knobX, knobY, maxOf(radius_analog_stick, outerR * 0.27f),
-            thick.toFloat(), density, normalColor, pressedColor, activeProgress, currentMaterialTheme
+        if (!editing && !isPressed) return
+        val cx = if (editing) w * 0.5f else circleCenterX
+        val cy = if (editing) h * 0.5f else circleCenterY
+        val isMoving = !editing && (stick_state === STICK_STATE.MOVED_IN_DEAD_ZONE ||
+            stick_state === STICK_STATE.MOVED_ACTIVE)
+        surfaceRenderer.drawHiddenStick(
+            canvas, cx, cy, if (isMoving) position_stick_x else cx, if (isMoving) position_stick_y else cy,
+            outerR, radius_dead_zone, maxOf(radius_analog_stick, outerR * 0.27f),
+            thick.toFloat(), density, normalColor, pressedColor, backgroundColor,
+            pressProgress = if (editing) 0f else if (isMoving) 0.88f else 0.55f,
+            editing = editing, showCap = elementController.displaySettings.showHiddenStickCap,
+            theme = currentMaterialTheme
         )
     }
 

@@ -25,7 +25,6 @@
     <string name="mic_test_rms">Уровень RMS</string>
     <string name="mic_test_peak">Пиковый уровень</string>
     <string name="mic_test_record">Запись</string>
-    <string name="mic_test_recording">Запись %1$d/15 с</string>
     <string name="mic_test_stop_recording">Остановить запись</string>
     <string name="mic_test_play">Воспроизвести</string>
     <string name="mic_test_playing">Воспроизведение</string>

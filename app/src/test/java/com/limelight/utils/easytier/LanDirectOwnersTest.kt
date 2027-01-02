@@ -5,6 +5,42 @@ import org.junit.Test
 
 class LanDirectOwnersTest {
     @Test
+    fun idleGraceIsSharedAndStartsOnlyAfterTheLastOwnerAndLaunch() {
+        assertEquals(60_000L, LanDirectOwners.BACKGROUND_GRACE_MS)
+        val owners = LanDirectOwners<Any>()
+        val stream = owners.acquire(Any())
+        assertNull(owners.park(0))
+        owners.reserve("next", Any())
+        assertTrue(owners.release(stream))
+        assertNull(owners.park(0))
+        val next = requireNotNull(owners.claim("next"))
+        assertNull(owners.park(0))
+        assertTrue(owners.release(next))
+        assertNull(owners.park(1))
+        val timeout = requireNotNull(owners.park(0))
+        assertTrue(owners.isParked)
+        assertNull(owners.park(0))
+        assertTrue(owners.canExpire(timeout))
+    }
+
+    @Test
+    fun returningAndLeavingAgainCannotExpireTheNewGracePeriod() {
+        val owners = LanDirectOwners<Any>()
+        val first = requireNotNull(owners.park(0))
+        owners.resume()
+        assertFalse(owners.canExpire(first))
+        val use = owners.acquire(Any())
+        assertFalse(owners.isParked)
+        assertTrue(owners.release(use))
+        val second = requireNotNull(owners.park(0))
+        assertFalse(owners.canExpire(first))
+        assertTrue(owners.canExpire(second))
+        owners.reserve("new-launch", Any())
+        assertFalse(owners.canExpire(second))
+        assertFalse(owners.isParked)
+    }
+
+    @Test
     fun appListStaysUsableAfterTheStreamAndItsShutdownFinish() {
         val owners = LanDirectOwners<Any>()
         owners.reserve("list", Any())

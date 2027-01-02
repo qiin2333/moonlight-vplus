@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="partnership_title">제휴 문의</string>
+    <string name="partnership_summary">스트리밍 중계 및 네트워크 가속 파트너 모집</string>
+    <string name="partnership_message">현재 Foundation Sunshine은 P2P 직접 연결만 지원합니다. 공용 노드는 기기가 서로를 찾도록 도와주며 스트리밍 데이터는 중계하지 않습니다.\n\n파트너와 함께 게임 가속 서비스의 경로 최적화 및 중계 기술을 원격 스트리밍에 적용하고자 합니다. 직접 연결이 어려운 환경에서도 연결할 수 있도록 하고 네트워크 간 지연을 줄이는 것이 목표입니다.\n\n이 분야에서 일하시거나 프로젝트를 지원할 아이디어가 있으시다면 편하게 연락해 주세요.\n\n문의 이메일: %1$s</string>
+    <string name="partnership_copy">이메일 복사</string>
+    <string name="partnership_copy_error">복사하지 못했습니다. 위 이메일 주소를 적어 두세요.</string>
+</resources>

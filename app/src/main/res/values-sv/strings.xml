@@ -12,7 +12,6 @@
     <string name="pcview_menu_header_unknown">Uppdaterar</string>
     <string name="pcview_menu_app_list">Visa alla appar</string>
     <string name="pcview_menu_pair_pc">Para ihop med PC</string>
-    <string name="pcview_menu_unpair_pc">Koppla bort</string>
     <string name="pcview_menu_send_wol">Skicka begäran om Wake-On-LAN</string>
     <string name="pcview_menu_delete_pc">Radera PC</string>
     <string name="pcview_menu_test_network">Testa nätverksanslutning</string>
@@ -24,7 +23,7 @@
 \nDetta kan ta några sekunder…</string>
     <string name="pair_pc_ingame">Datorn är för närvarande i ett spel. Du måste stänga spelet innan fogning.</string>
     <string name="pairing">Fogar…</string>
-    <string name="pair_pairing_title">Fogning</string>
+    <string name="pair_pairing_title">Parkoppling</string>
     <string name="pair_pairing_msg">Ange följande PIN-kod på måldatorn:</string>
     <string name="pair_pairing_help">Om värddatorn kör Sunshine går du till Sunshine-webbgränssnittet för att ange PIN-koden.</string>
     <string name="pair_incorrect_pin">Felaktig PIN-kod</string>
@@ -32,7 +31,6 @@
     <string name="pair_already_in_progress">Fogning redan i utveckling</string>
     <string name="wol_pc_online">Datorn är online</string>
     <string name="wol_no_mac">Det går inte att väcka datorn eftersom det inte finns någon lagrad MAC-adress</string>
-    <string name="wol_waking_pc">Väcker dator…</string>
     <string name="wol_waking_msg">Det kan ta några sekunder innan datorn vaknar upp. Om den inte gör det, kontrollera att den är korrekt konfigurerad för Wake-On-LAN.</string>
     <string name="wol_fail">Misslyckades med att skicka Wake-On-LAN-paket</string>
     <string name="unpairing">Bortkopplar…</string>
@@ -66,12 +64,6 @@
     <string name="title_details">Detaljer</string>
     <string name="help">Hjälp</string>
     <string name="delete_pc_msg">Är du säker på att du vill ta bort den här datorn\?</string>
-    <string name="perf_overlay_streamdetails">Videoström: %1$s %2$.2f FPS</string>
-    <string name="perf_overlay_decoder">Avkodare: %1$s</string>
-    <string name="perf_overlay_incomingfps">Inkommande bildfrekvens från nätverket: %1$.2f FPS</string>
-    <string name="perf_overlay_renderingfps">Renderingens bildfrekvens: %1$.2f FPS</string>
-    <string name="perf_overlay_netdrops">Ramar som tappats av din nätverksanslutning: %1$.2f%%</string>
-    <string name="perf_overlay_dectime">Genomsnittlig avkodningstid: %1$.2f ms</string>
     <string name="applist_connect_msg">Fogar till dator…</string>
     <string name="applist_menu_resume">Återuppta session</string>
     <string name="applist_menu_quit">Avsluta session</string>
@@ -79,21 +71,27 @@
     <string name="applist_menu_cancel">Avbryt</string>
     <string name="applist_menu_details">Visa detaljer</string>
     <string name="applist_menu_scut">Skapa genväg</string>
-    <string name="applist_menu_tv_channel">Lägg till i kanal</string>
     <string name="applist_menu_hide_app">Dölj appen</string>
     <string name="applist_refresh_title">Applista</string>
     <string name="applist_refresh_msg">Friskar upp appar…</string>
-    <string name="applist_refresh_error_title">Fel</string>
-    <string name="applist_refresh_error_msg">Misslyckades att få app lista</string>
     <string name="applist_quit_app">Avslutar</string>
     <string name="applist_quit_success">Framgångsrikt avslutad</string>
     <string name="applist_quit_confirmation">Är du säker på att du vill avsluta den pågående appen\? Alla osparade datamatrial kommer att gå förlorade.</string>
+    <string name="title_add_pc_choose">Lägg till dator</string>
+    <string name="addpc_manual">Ange IP-adress</string>
+    <string name="addpc_manual_description">Använd värddatorns IP-adress</string>
+    <string name="addpc_qr_scan">Skanna QR-kod</string>
+    <string name="qr_scan_prompt">Skanna QR-koden i webbgränssnittet för Foundation Sunshine</string>
+    <string name="qr_invalid_code">QR-koden känns inte igen</string>
+    <string name="qr_pairing">Parkopplar via QR-kod…</string>
+    <string name="qr_pair_success">Parkopplingen lyckades!</string>
+    <string name="addpc_back">Tillbaka</string>
+    <string name="addpc_action_connect">Anslut</string>
     <string name="title_add_pc">Lägg till en dator manuellt</string>
     <string name="msg_add_pc">Fogar till datorn…</string>
     <string name="addpc_fail">Det går inte att foga till den angivna datorn. Kontrollera att de nödvändiga portarna tillåts genom brandväggen.</string>
     <string name="addpc_success">Lyckades lägga till dator</string>
     <string name="addpc_unknown_host">Det går inte att lösa PC-adressen. Kontrollera att du inte har skrivit fel i adressen.</string>
-    <string name="applist_details_id">Applikations identitet:</string>
     <string name="addpc_enter_ip">Du måste ange en IP-adress</string>
     <string name="addpc_wrong_sitelocal">Den adressen ser inte rätt ut. Du måste använda routerns offentliga IP-adress för att streama via Internet.</string>
     <string name="category_basic_settings">Grundinställningar</string>
@@ -105,12 +103,12 @@
     <string name="suffix_seekbar_bitrate_mbps">Mbit/s</string>
     <string name="resolution_prefix_native">Ursprung</string>
     <string name="category_audio_settings">Ljudinställningar</string>
-    <string name="title_audio_config_list">Konfiguration av surroundljud</string>
+    <string name="title_audio_config_list">Högtalarlayout</string>
     <string name="title_checkbox_enable_audiofx">Aktivera stöd för systemets equalizer</string>
     <string name="category_input_settings">Inmatningsinställningar</string>
     <string name="title_checkbox_touchscreen_trackpad">Använd pekskärmen som en styrplatta</string>
     <string name="summary_checkbox_touchscreen_trackpad">Om den är aktiverad fungerar pekskärmen som en styrplatta. Om den är inaktiverad styr pekskärmen direkt muspekaren.</string>
-    <string name="title_checkbox_multi_controller">Automatiskt upptäckande av närvarande spelkontroll</string>
+    <string name="title_checkbox_multi_controller">En handkontroll per spelare</string>
     <string name="summary_seekbar_deadzone">Observera: Vissa spel kan kräva en större dödzon än vad Moonlight är konfigurerat för att använda.</string>
     <string name="title_seekbar_deadzone">Jämka analogstickans dödzon</string>
     <string name="suffix_seekbar_deadzone">%</string>
@@ -136,20 +134,17 @@
     <string name="title_checkbox_small_icon_mode">Använd liten omslagskonst</string>
     <string name="summary_checkbox_small_icon_mode">Mindre lådor i appgallret gör att fler appar syns på skärmen</string>
     <string name="category_host_settings">Värdinställningar</string>
-    <string name="title_checkbox_enable_sops">Optimera spelinställningarna</string>
-    <string name="summary_checkbox_enable_sops">Tillåt GFE att ändra spelinställningar för optimal strömning</string>
+    <string name="title_checkbox_enable_sops">Optimera spelinställningarna automatiskt</string>
+    <string name="summary_checkbox_enable_sops">Låt Foundation Sunshine anpassa spel som stöds på värddatorn till önskad upplösning och kvalitet för strömmen. Det kan även förbättra bildinsamlingen när DLSS Frame Generation är aktiverat.</string>
     <string name="title_checkbox_host_audio">Spela upp ljud på datorn</string>
     <string name="summary_checkbox_host_audio">Spela upp ljud från datorn och den här enheten</string>
-    <string name="category_advanced_settings">Utvecklade inställningar</string>
     <string name="title_checkbox_reduce_refresh_rate">Tillåt minskning av uppdateringsfrekvensen</string>
     <string name="title_checkbox_disable_warnings">Ta bort varningsmedelanden</string>
     <string name="summary_checkbox_disable_warnings">Ta bort varningsmeddelanden om inmatning på skärmen när du strömmar</string>
-    <string name="title_disable_frame_drop">Tappa aldrig bildramar</string>
-    <string name="summary_disable_frame_drop">Kan minska mikrohack på vissa enheter, men kan öka latensen</string>
     <string name="title_video_format">Ändra codec-inställningar</string>
     <string name="summary_video_format">Osäker på vad du ska välja? Använd Automatiskt. HEVC rekommenderas för de flesta moderna enheter och ger vanligtvis en bra balans mellan bildkvalitet, bandbredd och HDR. AV1 kan spara bandbredd när båda sidor stöder det, men kan ge högre avkodningsfördröjning på vissa enheter. H.264 har bäst kompatibilitet, men kräver mer bandbredd och stöder inte HDR.</string>
     <string name="title_enable_hdr">Sätt på HDR</string>
-    <string name="summary_enable_hdr">Strömma HDR när spelet och datorns GPU stöder det. HDR kräver en GPU med stöd för HEVC Main 10-kodning.</string>
+    <string name="summary_enable_hdr">Aktivera HDR-strömning om spelet, värddatorns kodare och den här enheten stöder HDR. HDR-reglaget i strömningsmenyn styr HDR i Windows.</string>
     <string name="title_full_range">Tvinga video med fullt omfång</string>
     <string name="summary_enable_post_stream_toast">Visa ett meddelande med information om latens när strömmen avslutas</string>
     <string name="category_help">Hjälp</string>
@@ -171,7 +166,7 @@
     <string name="pacing_precise_sync">Exakt bildrutestyrning (rekommenderas)</string>
     <string name="pacing_experimental_low_latency">Ultralåg latens (experimentellt)</string>
     <string name="pacing_balanced">Balanserad (latens och jämnhet)</string>
-    <string name="pacing_balanced_alt">Begränsa utgående FPS (upp till skärmens uppdateringsfrekvens)</string>
+    <string name="pacing_balanced_alt">Balanserat med FPS-gräns</string>
     <string name="pacing_smoothness">Jämnhet först (högre latens)</string>
     <string name="nettest_title_done">Nätverkstestet fullföljt</string>
     <string name="nettest_text_failure">Din enhets aktuella nätverksanslutning verkar blockera Moonlight. Streaming via Internet kanske inte fungerar när du är ansluten till det här nätverket.
@@ -194,8 +189,6 @@
     <string name="frame_conversion_error">Värddatorn rapporterade ett allvarligt fel i videokodningen.
 \n
 \nFörsök att inaktivera HDR-läget, ändra streamingupplösningen eller ändra värddatorns skärmupplösning.</string>
-    <string name="ip_hint">IP-adress för värddatorn</string>
-    <string name="perf_overlay_netlatency">Genomsnittlig nätverksfördröjning: %1$d ms (varians: %2$d ms)</string>
     <string name="applist_quit_fail">Misslyckades att avsluta</string>
     <string name="title_native_res_dialog">Varning för ursprunglig upplösning</string>
     <string name="text_native_res_dialog">Inbyggd upplösning och/eller FPS kanske inte stöds av streamingservern. Du kommer förmodligen att behöva konfigurera ett matchande anpassat visningsläge för värddatorn manuellt.
@@ -207,9 +200,9 @@
 \nDet kan vara så att din bildskärm inte stöder en nödvändig bildskärmskonfiguration. Om så är fallet kan du försöka ställa in en virtuell skärm. Slutligen, om din enhet eller värddator inte stöder streaming med en specifik upplösning eller uppdateringsfrekvens, har du tyvärr ingen tur.</string>
     <string name="summary_seekbar_bitrate">Högre bithastighet förbättrar bildkvaliteten men använder mer bandbredd; lägre bithastighet passar bättre för långsamma eller instabila nätverk. Sänk den först om streamingen hackar och höj den när nätverket är stabilt men bilden är för oskarp; börja runt 10–20 Mbps för 1080p60.</string>
     <string name="title_checkbox_stretch_video">Sträck ut videon till helskärm</string>
-    <string name="summary_audio_config_list">Aktivera 5.1 eller 7.1 surroundljud för hemmabiosystem</string>
+    <string name="summary_audio_config_list">Begär stereoljud, 5.1, 7.1 eller 7.1.4 från värddatorn. För 7.1.4 krävs Android 12 eller senare och kompatibel ljudutrustning för uppspelning. När direktöverföring av ljud är aktiverad är gränsen 5.1, förutom för Opus som avkodas lokalt.</string>
     <string name="summary_checkbox_enable_audiofx">Ljudeffekter kan fungera under streaming, men kan öka ljudfördröjningen</string>
-    <string name="summary_checkbox_multi_controller">Om du avmarkerar det här alternativet tvingas en spelplatta att alltid finnas med</string>
+    <string name="summary_checkbox_multi_controller">Värddatorn känner igen varje ansluten handkontroll separat. Om du stänger av alternativet behandlas alla handkontroller som en enda.</string>
     <string name="summary_checkbox_usb_bind_all">Använd Moonlights USB-drivrutin för alla gamepads som stöds, även om det finns stöd för Xbox-kontroller i original</string>
     <string name="summary_checkbox_mouse_nav_buttons">Om du lägger till det här alternativet kan högerklickandet gå sönder på vissa felaktiga enheter</string>
     <string name="title_checkbox_show_onscreen_controls">Visa kontrollerna på skärmen</string>
@@ -232,7 +225,6 @@
     <string name="videoformat_av1always">Föredra AV1</string>
     <string name="videoformat_hevcalways">Föredra HEVC</string>
     <string name="videoformat_h264always">Föredra H.264</string>
-    <string name="perf_overlay_hostprocessinglatency">Värdbearbetningsfördröjning min/max/genomsnitt: %1$.1f/%2$.1f/%3$.1f ms</string>
     <string name="title_checkbox_gamepad_touchpad_as_mouse">Styr alltid musen med pekplatta</string>
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">Tvingar indata från spelkontroll pekplattan att styra värdmusen, även när man emulerar en spelkontroll med en pekplatta.</string>
     <string name="summary_checkbox_gamepad_motion_sensors">Aktiverar stöd för värden att begära rörelsesensor data när du emulerar en spelkontroll med rörelsesensorer. Inaktivering kan minska ström och nätverksanvändningen något om rörelsesensorer inte används i spelet.</string>
@@ -242,7 +234,7 @@
     <string name="title_checkbox_gamepad_motion_fallback">Emulera spelkontroll rörelsesensor stöd</string>
     <string name="error_code_prefix">Felkod:</string>
     <string name="analogscroll_left">Vänster analogspak</string>
-    <string name="title_seekbar_vibrate_fallback_strength">Justera intensiteten på emulerat skakande</string>
+    <string name="title_seekbar_vibrate_fallback_strength">Enhetens vibrationsstyrka</string>
     <string name="summary_seekbar_vibrate_fallback_strength">Förstärk eller reducera vibrationsintensiteten på din enhet</string>
     <string name="analogscroll_right">Höger analogspak</string>
     <string name="suffix_seekbar_vibrate_fallback_strength">%</string>
@@ -410,8 +402,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Lade till %1$d, uppdaterade %2$d</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">Förbättrad lokal musfångst</string>
-    <string name="absolute_mouse_lock_summary">Musen utlöser inte tillbaka-gesten eller aviseringsfältet. Ctrl+Alt+Shift+L slår om.</string>
+    <string name="absolute_mouse_lock">Låsning av muspekaren</string>
+    <string name="absolute_mouse_lock_summary">Ctrl+Alt+Shift+L växlar låsningen tillfälligt.</string>
     <string name="absolute_mouse_lock_failed">Det gick inte att låsa musen. Systempekaren används.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Flerfingersgenväg för tangentbord</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Tryck med flera fingrar samtidigt på strömmen för att visa eller dölja Android-skärmtangentbordet. Fungerar i lägena direktpekning och pekplatta.</string>
@@ -426,4 +418,8 @@
     <string name="quick_btn_host_keyboard">V&#xE4;rddatorns tangentbord</string>
     <string name="quick_btn_local_keyboard">Lokalt tangentbord</string>
     <string name="float_ball_action_open_keyboard">V+:s sk&#xE4;rmtangentbord</string>
+    <string name="dialog_button_close">Stäng</string>
+    <string name="copy_success">Innehållet har kopierats till urklipp</string>
+    <string name="crown_store_tab_mine">Mina Crown-profiler</string>
+    <string name="message_crown_share_import_preview_only">Endast uppgifterna i Crown-profilen ändras.</string>
 </resources>

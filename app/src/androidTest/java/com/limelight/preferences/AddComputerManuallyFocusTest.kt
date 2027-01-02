@@ -18,6 +18,18 @@ class AddComputerManuallyFocusTest {
     val activityRule = ActivityScenarioRule(AddComputerManually::class.java)
 
     @Test
+    fun partnershipIsReachableFromBackAndReturnsFocusToTheForm() {
+        activityRule.scenario.onActivity { activity ->
+            val back = activity.findViewById<View>(R.id.backButton)
+            val contact = activity.findViewById<View>(R.id.partnershipButton)
+            val host = activity.findViewById<View>(R.id.hostTextView)
+            assertSame(contact, back.focusSearch(View.FOCUS_RIGHT))
+            assertSame(back, contact.focusSearch(View.FOCUS_LEFT))
+            assertSame(host, contact.focusSearch(View.FOCUS_DOWN))
+        }
+    }
+
+    @Test
     fun connectingButtonRemainsAValidExplicitFocusTarget() {
         activityRule.scenario.onActivity { activity ->
             val host = activity.findViewById<EditText>(R.id.hostTextView)

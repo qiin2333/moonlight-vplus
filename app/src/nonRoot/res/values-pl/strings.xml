@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="summary_optimize_hardware_touchpad">Włącz dostosowanie natywnego wejścia płytki dotykowej klawiatury tabletu. Nie wymaga uprawnień roota. Wymaga wersji Foundation Sunshine i włączenia opcji „Dostosuj natywną płytkę dotykową” (Adapt Native Touchpad). Przetestowano tylko na wybranych tabletach Xiaomi.</string>
+</resources>

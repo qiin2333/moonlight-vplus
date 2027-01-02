@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="delete_pc_failed">Не удалось удалить этот ПК. Попробуйте ещё раз.</string>
+    <string name="about_dialog_open_source_action">Лицензии</string>
+    <string name="settings_search_clear">Очистить поиск</string>
+    <string name="stats_precise_sync">[Точная синхронизация: отрисовано %1$d, получено %2$d, пропущено %3$.1f%%]</string>
+</resources>

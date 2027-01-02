@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="partnership_title">Samarbeten</string>
+    <string name="partnership_summary">Vi söker partner för strömningsreläer och nätverksacceleration</string>
+    <string name="partnership_message">Foundation Sunshine stöder för närvarande bara direkta P2P-anslutningar. Offentliga noder hjälper enheterna att hitta varandra men vidarebefordrar inga strömmar.\n\nVi vill tillsammans med partner använda ruttoptimering och reläer från onlinespel för fjärrströmning. Målet är att göra det möjligt att ansluta när en direktanslutning inte fungerar och att minska fördröjningen mellan nätverk.\n\nArbetar du inom området eller har du idéer om hur du kan stödja projektet? Vi hör gärna från dig.\n\nE-post för kontakt: %1$s</string>
+    <string name="partnership_copy">Kopiera e-postadress</string>
+    <string name="partnership_copy_error">Det gick inte att kopiera. Skriv ned adressen ovan.</string>
+</resources>

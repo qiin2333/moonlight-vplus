@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">Tốc độ chuột ngoài</string>
+    <string name="desktop_mouse_speed_summary">Áp dụng khi chuột bị khóa. Nếu không, hãy chỉnh tốc độ con trỏ trong phần cài đặt Android.</string>
+    <string name="mouse_capture_auto">Tự động</string>
+    <string name="mouse_capture_always">Luôn khóa</string>
+    <string name="mouse_capture_never">Không bao giờ khóa</string>
+    <string name="mouse_capture_auto_description">Khóa khi xoay màn hình và mở khóa khi chia đôi màn hình.</string>
+    <string name="mouse_capture_always_description">Giữ con trỏ trong cửa sổ phát trực tuyến.</string>
+    <string name="mouse_capture_never_description">Con trỏ có thể ra ngoài cửa sổ. Hướng di chuyển có thể bị sai sau khi xoay màn hình.</string>
+</resources>

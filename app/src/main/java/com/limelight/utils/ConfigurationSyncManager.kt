@@ -25,6 +25,7 @@ import com.limelight.computers.ComputerManagerService
 import com.limelight.preferences.BackgroundSource
 import com.limelight.preferences.CustomResolutionsStore
 import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.preferences.MouseCaptureMode
 import com.limelight.preferences.TouchPointerPresetPreferences
 import com.limelight.preferences.TouchpadInputPreferences
 import com.limelight.nvstream.http.ComputerDetails
@@ -344,7 +345,8 @@ class ConfigurationSyncManager(private val context: Context) {
             applyPreferences(
                 SECTION_DEFAULT_PREFERENCES,
                 PreferenceManager.getDefaultSharedPreferences(context),
-                valuesFromSection(sections.optJSONObject(SECTION_DEFAULT_PREFERENCES)),
+                valuesFromSection(sections.optJSONObject(SECTION_DEFAULT_PREFERENCES))
+                    ?.also(::normalizeMouseCaptureBackup),
                 PORTABLE_DEFAULT_PREF_KEYS
             ) + applyPreferences(
                 SECTION_TOUCH_POINTER_PRESETS,
@@ -1167,6 +1169,15 @@ class ConfigurationSyncManager(private val context: Context) {
             if (allowedKeys == null || key in allowedKeys) {
                 keys.add(key)
             }
+        }
+
+        // Restore an untouched default without making it a new edit or tracking it as a deletion.
+        val styleKey = OscSettingsButtonStore.STYLE_KEY
+        if (sectionName == SECTION_DEFAULT_PREFERENCES && styleKey !in keys &&
+            (allowedKeys == null || styleKey in allowedKeys)) {
+            output.put(styleKey, typedValue(TYPE_STRING, OscSettingsButtonStore.DEFAULT_STYLE)
+                .put(KEY_UPDATED_AT, 0L)
+                .put(KEY_UPDATED_BY, localDeviceId))
         }
 
         for (key in keys) {
@@ -2102,6 +2113,21 @@ class ConfigurationSyncManager(private val context: Context) {
     }
 
     companion object {
+        internal fun normalizeMouseCaptureBackup(values: JSONObject) {
+            val legacyKey = PreferenceConfiguration.ABSOLUTE_MOUSE_LOCK_PREF_STRING
+            val modeKey = PreferenceConfiguration.MOUSE_CAPTURE_MODE_PREF_STRING
+            val legacy = values.optJSONObject(legacyKey) ?: return
+            val type = legacy.optString(KEY_TYPE)
+            if (type != TYPE_BOOLEAN && type != TYPE_DELETED) return
+            values.remove(legacyKey)
+            if (values.has(modeKey)) return
+            if (type == TYPE_BOOLEAN) {
+                val mode = MouseCaptureMode.resolve(null, legacy.optBoolean(KEY_VALUE))
+                legacy.put(KEY_TYPE, TYPE_STRING).put(KEY_VALUE, mode.value)
+            }
+            values.put(modeKey, legacy)
+        }
+
         private data class SyncPackageMetadata(
             val deviceId: String,
             val backupDeviceKey: String,
@@ -3356,6 +3382,7 @@ class ConfigurationSyncManager(private val context: Context) {
             PreferenceConfiguration.METERED_BITRATE_PREF_STRING,
             "checkbox_absolute_mouse_mode",
             PreferenceConfiguration.ABSOLUTE_MOUSE_LOCK_PREF_STRING,
+            PreferenceConfiguration.MOUSE_CAPTURE_MODE_PREF_STRING,
             "list_mouse_axis_correction",
             "checkbox_audio_vibration",
             "checkbox_background_audio",
@@ -3371,6 +3398,7 @@ class ConfigurationSyncManager(private val context: Context) {
             "checkbox_enable_enhanced_touch",
             "checkbox_enable_esc_menu",
             "checkbox_enable_float_ball",
+            "checkbox_enable_10bit",
             "checkbox_enable_hdr",
             "checkbox_enable_hdr_high_brightness",
             "checkbox_hdr_brightness_override",
@@ -3411,6 +3439,7 @@ class ConfigurationSyncManager(private val context: Context) {
             "checkbox_only_show_L3R3",
             "checkbox_optimize_hardware_touchpad",
             "list_osc_layout",
+            OscSettingsButtonStore.STYLE_KEY,
             "checkbox_reduce_refresh_rate",
             "checkbox_reverse_resolution",
             "checkbox_resume_stream",
@@ -3482,6 +3511,7 @@ class ConfigurationSyncManager(private val context: Context) {
             "pref_enable_double_click_drag",
             "pref_enable_local_cursor_rendering",
             "seekbar_hardware_touchpad_pointer_speed",
+            "seekbar_desktop_mouse_speed",
             "seekbar_audio_vibration_strength",
             "seekbar_bitrate_kbps",
             "seekbar_fec_percentage",

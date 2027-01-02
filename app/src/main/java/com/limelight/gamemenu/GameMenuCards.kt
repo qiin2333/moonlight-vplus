@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.limelight.utils.AppSlider
+import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.utils.handleSliderDpad
 import com.limelight.CustomKeyData
 import com.limelight.R
@@ -205,6 +206,49 @@ internal fun GameMenuCard(
             }
             content()
         }
+    }
+}
+
+@Composable
+internal fun DesktopMouseSpeedControl(
+    state: DesktopMouseSpeedState,
+    onChange: (Int) -> Unit,
+    onFinished: () -> Unit,
+    onSliderGesture: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val range = PreferenceConfiguration.DESKTOP_MOUSE_SPEED_RANGE
+    val hapticFeedback = LocalGameMenuHapticFeedback.current
+    GameMenuCard(
+        title = stringResource(R.string.desktop_mouse_speed),
+        status = stringResource(R.string.game_menu_touch_pointer_speed_value, state.percent)
+    ) {
+        AppSlider(
+            value = state.percent.toFloat(),
+            enabled = state.enabled,
+            keyStep = 10f,
+            steps = (range.last - range.first) / 10 - 1,
+            valueRange = range.first.toFloat()..range.last.toFloat(),
+            onValueChange = { value ->
+                val percent = value.roundToInt().coerceIn(range)
+                if (percent != state.percent) {
+                    onChange(percent)
+                    hapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                }
+            },
+            onValueChangeFinished = onFinished,
+            modifier = modifier.testTag("desktopMouseSpeed")
+                .fillMaxWidth()
+                .height(GameMenuSliderSpec.height)
+                .gamepadFocusOutline(GameMenuControlShape)
+                .then(if (state.enabled) Modifier.lockParentScrollDuringGesture(onSliderGesture) else Modifier)
+        )
+        if (!state.enabled) Text(
+            text = stringResource(R.string.desktop_mouse_speed_summary),
+            color = colorResource(R.color.game_menu_text_secondary),
+            fontSize = 10.sp,
+            lineHeight = 14.sp
+        )
     }
 }
 

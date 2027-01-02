@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_invite_paste">Εισαγάγετε τον σύνδεσμο πρόσκλησης για απομακρυσμένη πρόσβαση</string>
+    <string name="remote_invite_link">Σύνδεσμος πρόσκλησης</string>
+    <string name="remote_invite_empty">Δεν υπάρχει κείμενο πρόσκλησης στο πρόχειρο.</string>
+    <string name="remote_invite_invalid">Μη έγκυρη πρόσκληση. Αντιγράψτε ολόκληρο τον σύνδεσμο από το Sunshine.</string>
+    <string name="remote_invite_expired">Η πρόσκληση έληξε. Ελέγξτε την ώρα και στις δύο συσκευές και ζητήστε νέα πρόσκληση.</string>
+    <string name="remote_invite_registering">Ρύθμιση απομακρυσμένης πρόσβασης…</string>
+    <string name="remote_invite_clock">Ελέγξτε την ημερομηνία και την ώρα και στις δύο συσκευές και σαρώστε ξανά.</string>
+    <string name="remote_invite_identity_changed">Η ταυτότητα του υπολογιστή άλλαξε. Επιβεβαιώστε πρώτα την αλλαγή με τον κάτοχό του. Μόλις βεβαιωθείτε ότι είναι ασφαλές, αφαιρέστε τον αποθηκευμένο υπολογιστή και επαναλάβετε τη σύζευξη.</string>
+    <string name="remote_invite_opening">Η απομακρυσμένη πρόσβαση είναι έτοιμη. Άνοιγμα λίστας εφαρμογών…</string>
+    <string name="remote_invite_saved_retry">Η απομακρυσμένη πρόσβαση αποθηκεύτηκε. Ελέγξτε τη σύνδεση δικτύου και στις δύο συσκευές και δοκιμάστε ξανά χωρίς νέα σάρωση.</string>
+    <string name="remote_invite_retry">Η σύζευξη διατηρήθηκε. Να γίνει νέα προσπάθεια ρύθμισης απομακρυσμένης πρόσβασης με αυτή την πρόσκληση;</string>
+    <string name="remote_invite_source">Χρησιμοποιήστε υπολογιστή που εμπιστεύεστε</string>
+    <string name="remote_invite_select">Σύνδεση σε απομακρυσμένο υπολογιστή</string>
+    <string name="remote_invite_pair_host">Να γίνει σύζευξη με τον υπολογιστή «%1$s» και ρύθμιση απομακρυσμένης πρόσβασης;</string>
+    <string name="remote_invite_connect_host">Να γίνει σύνδεση στον ήδη συζευγμένο υπολογιστή «%1$s»;</string>
+    <string name="remote_invite_pin">Εισαγάγετε το παρακάτω PIN στον πίνακα ελέγχου του Sunshine στον υπολογιστή και επιβεβαιώστε τη σύζευξη.\n\n%1$s</string>
+    <string name="remote_invite_approve">Βεβαιωθείτε ότι ο κωδικός στον πίνακα ελέγχου του Sunshine στον υπολογιστή είναι %1$s και εγκρίνετε αυτή τη συσκευή.</string>
+    <string name="remote_invite_unsupported">Αυτή η έκδοση ή συσκευή δεν υποστηρίζει προσκλήσεις για απομακρυσμένη πρόσβαση.</string>
+    <string name="remote_invite_failed">Η απομακρυσμένη σύζευξη απέτυχε. Ελέγξτε τη σύνδεση και ζητήστε νέα πρόσκληση.</string>
+    <string name="remote_invite_enrollment_failed">Η σύζευξη ολοκληρώθηκε, αλλά η απομακρυσμένη πρόσβαση δεν ενεργοποιήθηκε. Ζητήστε νέα πρόσκληση για να δοκιμάσετε ξανά.</string>
+    <string name="lan_direct_connect_title">Σύνδεση σε εξέλιξη</string>
+    <string name="lan_direct_connect_message">Δημιουργία απομακρυσμένης σύνδεσης…</string>
+    <string name="lan_direct_connect_failed">Ο υπολογιστής δεν είναι διαθέσιμος αυτή τη στιγμή</string>
+    <string name="lan_direct_busy">Χρησιμοποιείται ήδη μια απομακρυσμένη σύνδεση. Κλείστε την τρέχουσα ροή ή τη λίστα εφαρμογών και δοκιμάστε ξανά.</string>
+    <string name="lan_direct_retry_probe">Επανέλεγχος απομακρυσμένης σύνδεσης</string>
+    <string name="lan_direct_forget">Κατάργηση απομακρυσμένης σύνδεσης</string>
+    <string name="lan_direct_forget_message">Να αφαιρεθούν από αυτή τη συσκευή τα διαπιστευτήρια απομακρυσμένης πρόσβασης για τον υπολογιστή «%1$s»; Η σύζευξη στο τοπικό δίκτυο και η εξουσιοδότηση στον υπολογιστή θα διατηρηθούν. Για νέα απομακρυσμένη σύνδεση θα χρειαστείτε νέα πρόσκληση.</string>
+    <string name="lan_direct_forgotten">Η απομακρυσμένη σύνδεση καταργήθηκε. Η σύζευξη στο τοπικό δίκτυο διατηρήθηκε.</string>
+    <string name="lan_direct_forget_failed">Η κατάργηση της απομακρυσμένης σύνδεσης απέτυχε. Δοκιμάστε ξανά.</string>
+    <string name="lan_direct_retry_permission">Βεβαιωθείτε ότι ο υπολογιστής δεν είναι σε αναστολή λειτουργίας και ότι και οι δύο συσκευές είναι συνδεδεμένες στο διαδίκτυο. Ελέγξτε αν ο υπολογιστής εξακολουθεί να επιτρέπει απομακρυσμένες συνδέσεις από αυτή τη συσκευή.</string>
+    <string name="lan_direct_retry_action">Δοκιμή ξανά</string>
+    <string name="lan_direct_retry_open_list">Νέα προσπάθεια ανοίγματος της λίστας εφαρμογών</string>
+    <string name="lan_direct_retry_message">Ελέγξτε ότι και οι δύο συσκευές είναι συνδεδεμένες στο δίκτυο και ο υπολογιστής δεν είναι σε αναστολή λειτουργίας. Μπορείτε επίσης να δοκιμάσετε άλλο δίκτυο.</string>
+    <string name="lan_direct_probe_running">Έλεγχος απομακρυσμένης σύνδεσης…</string>
+    <string name="lan_direct_probe_ready">Η απομακρυσμένη σύνδεση είναι έτοιμη</string>
+    <string name="lan_direct_active_route">Απομακρυσμένη σύνδεση</string>
+    <string name="lan_direct_status_ready">Η απομακρυσμένη πρόσβαση είναι ενεργή</string>
+    <string name="easytier_remote_streaming_tip">Σαρώστε την πρόσκληση απομακρυσμένης πρόσβασης του Sunshine ή επικολλήστε τον σύνδεσμό της. Μετά την έγκριση, πατήστε στον υπολογιστή για απομακρυσμένη σύνδεση.</string>
+    <string name="lan_enrollment_approval_title">Να επιτρέπεται σε αυτή τη συσκευή να συνδέεται απομακρυσμένα</string>
+    <string name="invite_page_subtitle">Επικολλήστε τον σύνδεσμο πρόσκλησης που μοιράστηκε ο κάτοχος του υπολογιστή.</string>
+</resources>

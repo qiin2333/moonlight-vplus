@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="mouse_capture_values" translatable="false">
+        <item>auto</item>
+        <item>always</item>
+        <item>never</item>
+    </string-array>
+    <string-array name="mouse_capture_names" translatable="false">
+        <item>@string/mouse_capture_auto</item>
+        <item>@string/mouse_capture_always</item>
+        <item>@string/mouse_capture_never</item>
+    </string-array>
+    <string-array name="mouse_capture_descriptions" translatable="false">
+        <item>@string/mouse_capture_auto_description</item>
+        <item>@string/mouse_capture_always_description</item>
+        <item>@string/mouse_capture_never_description</item>
+    </string-array>
+</resources>

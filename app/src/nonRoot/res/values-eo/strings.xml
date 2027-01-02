@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="summary_optimize_hardware_touchpad">Ŝalti adaptadon de denaska tuŝplata enigo por la tuŝplato de tabulkomputila klavaro. Ne necesas root-permesoj. Necesas uzi la version Foundation Sunshine kaj ŝalti la opcion \"Adapt Native Touchpad\". Testita nur sur kelkaj tabulkomputiloj Xiaomi.</string>
+</resources>

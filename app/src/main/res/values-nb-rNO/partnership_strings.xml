@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="partnership_title">Samarbeid</string>
+    <string name="partnership_summary">Vi søker partnere for videresending av strømmer og nettverksakselerasjon</string>
+    <string name="partnership_message">Foundation Sunshine støtter foreløpig bare direkte P2P-tilkoblinger. Offentlige noder hjelper enhetene med å finne hverandre, men videresender ikke strømmedata.\n\nVi vil samarbeide med partnere om å bruke ruteoptimalisering og reléteknologi fra nettspill til fjernstrømming. Målet er å få enheter til å koble seg til når direkte tilkobling mislykkes, og redusere forsinkelsen mellom nettverk.\n\nHar du erfaring på området eller lyst til å støtte prosjektet? Send oss gjerne ideene dine på e-post.\n\nE-post: %1$s</string>
+    <string name="partnership_copy">Kopier e-postadresse</string>
+    <string name="partnership_copy_error">Kunne ikke kopiere. Noter adressen ovenfor.</string>
+</resources>

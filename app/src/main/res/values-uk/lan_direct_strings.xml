@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_invite_paste">Введіть посилання на запрошення для віддаленого доступу</string>
+    <string name="remote_invite_link">Посилання на запрошення</string>
+    <string name="remote_invite_empty">У буфері обміну немає тексту запрошення.</string>
+    <string name="remote_invite_invalid">Запрошення недійсне. Скопіюйте повне посилання із Sunshine.</string>
+    <string name="remote_invite_expired">Термін дії запрошення минув. Перевірте час на обох пристроях і попросіть нове запрошення.</string>
+    <string name="remote_invite_registering">Налаштування віддаленого доступу…</string>
+    <string name="remote_invite_clock">Перевірте дату й час на обох пристроях і повторіть сканування.</string>
+    <string name="remote_invite_identity_changed">Ідентифікатор хоста змінився. Спершу уточніть причину у власника хоста. Лише переконавшись, що це безпечно, видаліть збережений хост і створіть пару знову.</string>
+    <string name="remote_invite_opening">Віддалений доступ налаштовано. Відкриваємо список програм…</string>
+    <string name="remote_invite_saved_retry">Налаштування віддаленого доступу збережено. Перевірте мережу на обох пристроях і повторіть спробу. Сканувати код знову не потрібно.</string>
+    <string name="remote_invite_retry">Пару збережено. Повторити налаштування віддаленого доступу за цим запрошенням?</string>
+    <string name="remote_invite_source">Використовуйте надійний хост</string>
+    <string name="remote_invite_select">Підключитися до віддаленого ПК</string>
+    <string name="remote_invite_pair_host">Створити пару з «%1$s» і налаштувати віддалений доступ?</string>
+    <string name="remote_invite_connect_host">Підключитися до ПК «%1$s», з яким уже створено пару?</string>
+    <string name="remote_invite_pin">Введіть цей PIN на панелі керування Sunshine на ПК і підтвердьте створення пари.\n\n%1$s</string>
+    <string name="remote_invite_approve">Звірте код %1$s на панелі керування Sunshine на хості й дозвольте доступ цьому пристрою.</string>
+    <string name="remote_invite_unsupported">Ця версія або пристрій не підтримує запрошення для віддаленого доступу.</string>
+    <string name="remote_invite_failed">Не вдалося створити пару віддалено. Перевірте з’єднання й попросіть нове запрошення.</string>
+    <string name="remote_invite_enrollment_failed">Пару створено, але віддалений доступ не налаштовано. Попросіть нове запрошення й повторіть спробу.</string>
+    <string name="lan_direct_connect_title">Підключення</string>
+    <string name="lan_direct_connect_message">Встановлення віддаленого з’єднання…</string>
+    <string name="lan_direct_connect_failed">Хост тимчасово недоступний</string>
+    <string name="lan_direct_busy">Віддалене з’єднання вже використовується. Завершіть трансляцію або закрийте список програм і повторіть спробу.</string>
+    <string name="lan_direct_retry_probe">Ще раз перевірити віддалене з’єднання</string>
+    <string name="lan_direct_forget">Видалити віддалене з’єднання</string>
+    <string name="lan_direct_forget_message">Видалити з цього пристрою облікові дані для віддаленого доступу до «%1$s»? Пара в локальній мережі й дозвіл на хості збережуться. Для повторного віддаленого підключення знадобиться нове запрошення.</string>
+    <string name="lan_direct_forgotten">Віддалене з’єднання видалено. Пару в локальній мережі збережено.</string>
+    <string name="lan_direct_forget_failed">Не вдалося видалити віддалене з’єднання. Повторіть спробу.</string>
+    <string name="lan_direct_retry_permission">Переконайтеся, що хост не в режимі сну, обидва пристрої в мережі й хост досі дозволяє віддалене підключення з цього пристрою.</string>
+    <string name="lan_direct_retry_action">Повторити</string>
+    <string name="lan_direct_retry_open_list">Знову відкрити список програм</string>
+    <string name="lan_direct_retry_message">Переконайтеся, що обидва пристрої в мережі й хост не в режимі сну. Можна також спробувати іншу мережу.</string>
+    <string name="lan_direct_probe_running">Перевірка віддаленого з’єднання…</string>
+    <string name="lan_direct_probe_ready">Віддалене з’єднання готове</string>
+    <string name="lan_direct_active_route">Віддалене з’єднання</string>
+    <string name="lan_direct_status_ready">Віддалений доступ увімкнено</string>
+    <string name="easytier_remote_streaming_tip">Відскануйте запрошення Sunshine для віддаленого доступу або вставте посилання на нього. Після схвалення торкніться хоста, щоб підключитися віддалено.</string>
+    <string name="lan_enrollment_approval_title">Дозволити віддалений доступ цьому пристрою</string>
+    <string name="invite_page_subtitle">Вставте посилання від власника хоста.</string>
+</resources>

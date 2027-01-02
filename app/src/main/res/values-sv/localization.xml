@@ -39,9 +39,7 @@
     <string name="keyboard_tab_main">Huvud</string>
     <string name="keyboard_tab_nav">Nav.</string>
     <string name="keyboard_tab_num">Num.</string>
-    <string name="keyboard_tab_mini">Mini</string>
     <string name="keyboard_hide">Dölj</string>
-    <string name="keyboard_size">Storlek</string>
     <string name="keyboard_opacity">Opacitet</string>
     <string name="direction_up_label">↑ UPP</string>
     <string name="direction_left_label">← VÄNSTER</string>
@@ -106,7 +104,6 @@
     <string name="address_manual">Manuell adress</string>
     <string name="address_ipv6">IPv6-nätverk</string>
     <string name="crown_delete_prefix">"Ta bort: "</string>
-    <string name="keyboard_full">Fullständig</string>
     <string name="easytier_nat_other">Annan typ (%1$d)</string>
     <string name="hdr_diagnostic_hdr10_plus">HDR10+ (metadata observerad)</string>
     <string name="hdr_diagnostic_dolby">Dolby Vision (förhandlad)</string>

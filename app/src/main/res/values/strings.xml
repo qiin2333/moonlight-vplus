@@ -20,13 +20,11 @@
 
     <!-- Widget strings -->
     <string name="widget_name">Game List</string>
-    <string name="widget_configure_title">Select Computer</string>
     <string name="widget_no_apps">No apps found</string>
     <string name="widget_tap_to_refresh">Tap to refresh</string>
     <string name="widget_configure_prompt">Choose a computer to display games from:</string>
 
     <string name="pcview_menu_pair_pc">Pair with PC</string>
-    <string name="pcview_menu_unpair_pc">Unpair</string>
     <string name="pcview_menu_send_wol">Send Wake-On-LAN request</string>
     <string name="pcview_menu_delete_pc">Delete PC</string>
     <string name="pcview_menu_test_network">Test Network Connection</string>
@@ -76,7 +74,6 @@
     <!-- WOL messages -->
     <string name="wol_pc_online">Computer is online</string>
     <string name="wol_no_mac">Unable to wake PC because there is no stored MAC address</string>
-    <string name="wol_waking_pc">Waking PC…</string>
     <string name="wol_waking_msg">It may take a few seconds for your PC to wake up.
 	    If it doesn\'t, make sure it\'s configured properly for Wake-On-LAN.
     </string>
@@ -130,7 +127,6 @@
     <string name="copy_details">Copy Details</string>
 
     <!-- General strings -->
-    <string name="ip_hint">IP address of host PC</string>
     <string name="searching_pc_title">SEARCHING FOR HOSTS…</string>
     <string name="yes">Yes</string>
     <string name="no">No</string>
@@ -138,15 +134,8 @@
     <string name="title_details">Details</string>
     <string name="help">Help</string>
     <string name="delete_pc_msg">Are you sure you want to delete this PC?</string>
+    <string name="delete_pc_failed">Could not delete this PC. Please try again.</string>
     <string name="stream_network_unstable">Unstable network</string>
-    <string name="perf_overlay_streamdetails">Video stream: %1$s %2$.2f FPS</string>
-    <string name="perf_overlay_decoder">Decoder: %1$s</string>
-    <string name="perf_overlay_incomingfps">Incoming frame rate from network: %1$.2f FPS</string>
-    <string name="perf_overlay_renderingfps">Rendering frame rate: %1$.2f FPS</string>
-    <string name="perf_overlay_hostprocessinglatency">Host processing latency min/max/average: %1$.1f/%2$.1f/%3$.1f ms</string>
-    <string name="perf_overlay_netdrops">Frames dropped by your network connection: %1$.2f%%</string>
-    <string name="perf_overlay_netlatency">Average network latency: %1$d ms (variance: %2$d ms)</string>
-    <string name="perf_overlay_dectime">Average decoding time: %1$.2f ms</string>
 
     <!-- AppList activity -->
     <string name="applist_connect_msg">Connecting to PC…</string>
@@ -158,12 +147,9 @@
     <string name="applist_menu_cancel">Cancel</string>
     <string name="applist_menu_details">View Details</string>
     <string name="applist_menu_scut">Create Shortcut</string>
-    <string name="applist_menu_tv_channel">Add to Channel</string>
     <string name="applist_menu_hide_app">Hide App</string>
     <string name="applist_refresh_title">App List</string>
     <string name="applist_refresh_msg">Refreshing apps…</string>
-    <string name="applist_refresh_error_title">Error</string>
-    <string name="applist_refresh_error_msg">Failed to get app list</string>
     <string name="quick_start_load_app_list_first">No cached apps yet. Opening the app list to load them first.</string>
     <string name="error_desktop_special_app_unsupported">This host does not support Desktop quick start. Open the app list once to load cached apps, or update Foundation Sunshine.</string>
     <string name="error_vdd_unsupported">This host does not support virtual display streaming.</string>
@@ -172,7 +158,6 @@
     <string name="applist_quit_success">Successfully quit</string>
     <string name="applist_quit_fail">Failed to quit</string>
     <string name="applist_quit_confirmation">Are you sure you want to quit the running app? All unsaved data will be lost.</string>
-    <string name="applist_details_id">App ID:</string>
 
     <!-- In Game menu -->
     <string name="game_menu_title">🍥🍬 V+ Game Menu</string>
@@ -184,7 +169,6 @@
     <string name="perf_overlay_locked">Pinned</string>
     <string name="game_menu_toggle_virtual_controller">Virtual Controller</string>
     <string name="game_menu_toggle_host_keyboard">Toggle Host On-Screen Keyboard</string>
-    <string name="game_menu_toggle_all_keyboard">Toggle PC Keyboard</string>
     <string name="game_menu_toggle_mouse_on">Controller mouse on</string>
     <string name="game_menu_toggle_mouse_off">Gamepad controls restored</string>
     <string name="game_menu_controller_mouse">Controller Mouse</string>
@@ -212,22 +196,10 @@
     <string name="game_menu_disconnect_and_quit">Quit Game and Disconnect</string>
     <string name="game_menu_cancel">Cancel</string>
     <string name="game_menu_send_keys">Special Keys</string>
-    <string name="game_menu_send_keys_esc">Esc (Menu)</string>
-    <string name="game_menu_send_keys_f11">F11 (Toggle Full Screen)</string>
-    <string name="game_menu_send_keys_ctrl_v">Ctrl+V (Paste)</string>
-    <string name="game_menu_send_keys_win">Win (Open Start Menu)</string>
-    <string name="game_menu_send_keys_win_d">Win+D (Show Desktop)</string>
-    <string name="game_menu_send_keys_win_g">Win+G (Open Xbox Game Bar)</string>
-    <string name="game_menu_send_keys_shift_tab">Shift+Tab (Open Steam Overlay)</string>
-    <string name="game_menu_send_keys_alt_home">Alt+Home (Toggle RTSS)</string>
-    <string name="game_menu_adjust_bitrate">Adjust Bitrate</string>
-    <string name="game_menu_bitrate_custom">Custom Bitrate</string>
     <string name="game_menu_bitrate_adjustment_success">Bitrate set to %d Mbps</string>
     <string name="game_menu_bitrate_adjustment_failed">Couldn\'t adjust bitrate</string>
     <string name="game_menu_ok">OK</string>
     <string name="custom_list_save">Save</string>
-    <string name="game_menu_bitrate_range">Bitrate Range:</string>
-    <string name="game_menu_bitrate_range_value">0.5 - 200 Mbps</string>
 
     <!-- Add computer manually activity -->
     <string name="title_add_pc">Add PC Manually</string>
@@ -251,7 +223,7 @@
     <string name="addpc_page_subtitle">Fill host and port into the brackets, then summon a Sunshine host.</string>
     <string name="addpc_address_label">Connection formula</string>
     <string name="addpc_host_hint">IP or domain</string>
-    <string name="addpc_port_hint">47989</string>
+    <string name="addpc_port_hint" translatable="false">47989</string>
     <string name="addpc_formula_brace" translatable="false">⏟</string>
     <string name="addpc_host_annotation">host address</string>
     <string name="addpc_port_annotation">port</string>
@@ -327,7 +299,7 @@
     <string name="category_audio_settings">Audio</string>
     <string name="category_microphone_settings">Microphone</string>
     <string name="title_audio_config_list">Speaker layout</string>
-    <string name="summary_audio_config_list">Request stereo, 5.1, 7.1, or 7.1.4 audio from the host. 7.1.4 requires Android 12 or later and compatible output equipment.</string>
+    <string name="summary_audio_config_list">Request stereo, 5.1, 7.1, or 7.1.4 audio from the host. 7.1.4 requires Android 12 or later and compatible output equipment. With passthrough enabled, audio is limited to 5.1 unless Opus is decoded locally.</string>
     <string name="title_checkbox_enable_audiofx">Use system audio effects</string>
     <string name="summary_checkbox_enable_audiofx">Allow equalizers and other system effects for audio decoded by Moonlight. Passthrough audio bypasses these effects and this option may add latency.</string>
     <string name="title_checkbox_enable_spatializer">Enable spatial audio (Android 13+)</string>
@@ -424,8 +396,8 @@
     <string name="controller_diag_unknown_device">Unknown controller</string>
     <string name="controller_diag_connection">Connection</string>
     <string name="controller_diag_stream_path">Predicted path</string>
-    <string name="controller_diag_vid_pid">VID:PID</string>
-    <string name="controller_diag_connection_usb">USB</string>
+    <string name="controller_diag_vid_pid" translatable="false">VID:PID</string>
+    <string name="controller_diag_connection_usb" translatable="false">USB</string>
     <string name="controller_diag_connection_wireless">Bluetooth/wireless</string>
     <string name="controller_diag_connection_builtin">Built-in</string>
     <string name="controller_diag_path_system">Android system input</string>
@@ -470,7 +442,7 @@
     <string name="controller_diag_visual_status_live_path">LIVE · %1$s</string>
     <string name="controller_diag_visual_status_releasing">RELEASING</string>
     <string name="controller_diag_visual_path_system">SYSTEM</string>
-    <string name="controller_diag_visual_path_usb">USB</string>
+    <string name="controller_diag_visual_path_usb" translatable="false">USB</string>
     <string name="controller_diag_tab_shortcuts">Shortcuts</string>
     <string name="controller_diag_shortcut_menu_title">Game menu</string>
     <string name="controller_diag_shortcut_menu_system">Hold Start. When the wheel appears, hold D-pad Up, then release Start to open the menu.</string>
@@ -585,12 +557,8 @@
     <string name="suffix_enhanced_touch_zone_divider">%</string>
     <string name="title_pointer_velocity_factor">Pointer-zone speed</string>
     <string name="summary_pointer_velocity_factor" formatted="false">Scale pointer movement inside the pointer-control zone. 100% keeps the original speed.</string>
-    <string name="dialog_title_pointer_velocity_factor">Scale pointer-zone movement; 100% keeps the original speed.</string>
+    <string name="dialog_title_pointer_velocity_factor" formatted="false">Scale pointer-zone movement; 100% keeps the original speed.</string>
     <string name="suffix_pointer_velocity_factor">%</string>
-    <string name="title_fixed_x_velocity">Set fixed X (horizontal) velocity</string>
-    <string name="summary_fixed_x_velocity">Set fixed X (horizontal) velocity. Set 0 to disable fixed x velocity mode. Larger than 0 means disable horizontal velocity factor to use fixed velocity instead.</string>
-    <string name="dialog_title_fixed_x_velocity">Set fixed X (horizontal) velocity in pixels. Set 0 to disable fixed x velocity.</string>
-    <string name="suffix_fixed_x_velocity">pixels</string>
 
     <string name="category_on_screen_controls_settings">On-screen gamepad</string>
     <string name="title_checkbox_show_onscreen_controls">Show on-screen controls</string>
@@ -624,14 +592,6 @@
     <string name="summary_float_ball_triple_click_action">Action performed when the floating ball is tapped three times.</string>
     <string name="title_float_ball_long_click_action">Long-press action</string>
     <string name="summary_float_ball_long_click_action">Action performed when the floating ball is held down.</string>
-    <string name="title_float_ball_swipe_up_action">Swipe Up Action</string>
-    <string name="summary_float_ball_swipe_up_action">Action performed when swiping float ball upward</string>
-    <string name="title_float_ball_swipe_down_action">Swipe Down Action</string>
-    <string name="summary_float_ball_swipe_down_action">Action performed when swiping float ball downward</string>
-    <string name="title_float_ball_swipe_left_action">Swipe Left Action</string>
-    <string name="summary_float_ball_swipe_left_action">Action performed when swiping float ball leftward</string>
-    <string name="title_float_ball_swipe_right_action">Swipe Right Action</string>
-    <string name="summary_float_ball_swipe_right_action">Action performed when swiping float ball rightward</string>
 
     <!-- Float Ball Action Options -->
     <string name="float_ball_action_none">No Action</string>
@@ -639,16 +599,12 @@
     <string name="float_ball_action_open_menu">Show Game Menu</string>
     <string name="float_ball_action_toggle_visibility">Toggle Float Ball Visibility</string>
     <string name="float_ball_action_show_perf_overlay">Show Performance Overlay</string>
-    <string name="float_ball_action_screenshot">Take Screenshot</string>
-    <string name="float_ball_action_lock_screen">Lock Screen</string>
 
     <string name="category_ui_settings">Interface</string>
     <string name="category_backup_restore">Settings backup</string>
     <string name="category_display_behavior">Display</string>
     <string name="title_checkbox_enable_pip">Picture-in-Picture (view only)</string>
     <string name="summary_checkbox_enable_pip">Allows the stream to be viewed (but not controlled) while multitasking</string>
-    <string name="title_checkbox_enable_background_audio">Background Audio Mode</string>
-    <string name="summary_checkbox_enable_background_audio">Hide the entire window and play audio in background, allowing you to use other apps while listening</string>
     <string name="title_language_list">Language</string>
     <string name="summary_language_list">Language to use for Moonlight</string>
     <string name="title_checkbox_small_icon_mode">Use small box art</string>
@@ -657,9 +613,6 @@
     <string name="summary_config_sync_export">Save your settings, layouts, computer pairing, and Crown profiles so you can restore them later on this device</string>
     <string name="title_config_sync_import">Restore from a backup file</string>
     <string name="summary_config_sync_import">Bring back settings, layouts, computer pairing, and Crown profiles from a backup made on this device</string>
-    <string name="title_config_sync_auto_snapshot">Keep a safety copy on this device</string>
-    <string name="summary_config_sync_auto_snapshot">Moonlight updates a private backup when your settings, layouts, or paired computers change</string>
-    <string name="title_config_sync_snapshot_now">Update safety copy now</string>
     <string name="summary_config_sync_snapshot_never">No safety copy has been saved yet</string>
     <string name="summary_config_sync_snapshot_latest">Last safety copy: %1$s (%2$d KB)</string>
     <string name="title_config_sync_select_directory">Backup folder</string>
@@ -668,11 +621,8 @@
     <string name="title_config_sync_backup_password">Backup password</string>
     <string name="summary_config_sync_backup_password_missing">Set a password before saving backups to the chosen folder</string>
     <string name="summary_config_sync_backup_password_set">A password is saved for backups in the chosen folder</string>
-    <string name="title_config_sync_external_snapshot">Save copies to chosen folder</string>
-    <string name="summary_config_sync_external_snapshot">Keep an encrypted backup in the folder you selected, including cloud folders</string>
     <string name="title_config_sync_background_sync">Automatic settings sync</string>
     <string name="summary_config_sync_background_sync">Merge changes both ways with the selected folder. Newer external settings for this device may be applied automatically.</string>
-    <string name="title_config_sync_status">Automatic sync status</string>
     <string name="summary_config_sync_status_disabled">Automatic settings sync is off</string>
     <string name="summary_config_sync_status_never">Automatic backup has not run yet</string>
     <string name="summary_config_sync_status_success">Last check: %1$s. Found backup: %2$s. Restored anything: %3$s. Saved latest copy: %4$s.</string>
@@ -681,7 +631,6 @@
     <string name="config_sync_status_no">no</string>
     <string name="title_config_sync_import_external_snapshot">Restore latest backup from folder</string>
     <string name="summary_config_sync_import_external_snapshot">Preview the backup in the chosen folder before restoring it</string>
-    <string name="message_config_sync_import">This will restore settings, Crown profiles, and paired computers that belong to this device.</string>
     <string name="message_config_sync_import_preview">Backup from: %1$s\n\nSettings: %2$d\nApp presets: %3$d\nCustom resolutions: %4$d\nScene presets: %5$d\nApp list preferences: %6$d\nHidden app lists: %7$d\nCrown profiles: %8$d\nPaired computers: %9$d\nDevice pairing identity: %10$s\n\nRestoring will only apply data that belongs to this device.</string>
     <string name="message_config_sync_backup_password_export">Choose a password for this backup. You will need it if you reinstall Moonlight or clear app data.</string>
     <string name="message_config_sync_backup_password_external">Choose a password for backups in the selected folder. Moonlight can remember it on this device, but you still need to keep it somewhere safe.</string>
@@ -735,11 +684,8 @@
     <string name="screen_combination_mode_action_close">Close</string>
     <string name="screen_combination_mode_selected">Selected</string>
 
-    <string name="category_advanced_settings">Advanced Settings</string>
     <string name="title_checkbox_disable_warnings">Hide stream warning notifications</string>
     <string name="summary_checkbox_disable_warnings">Hide connection-quality warning overlays during a stream</string>
-    <string name="title_disable_frame_drop">Never drop frames</string>
-    <string name="summary_disable_frame_drop">May reduce micro-stuttering on some devices, but can increase latency</string>
     <string name="title_video_format">Video codec</string>
     <string name="summary_video_format">Not sure what to choose? Use Auto. HEVC is recommended for most modern devices and usually balances image quality, bandwidth, and HDR; AV1 can save bandwidth when both ends support it, but may have higher decoding latency on some devices; H.264 has the best compatibility, but needs more bandwidth and does not support HDR.</string>
     <string name="title_enable_hdr">Enable HDR</string>
@@ -765,7 +711,7 @@
     <string name="title_enable_perf_overlay">Show performance stats while streaming</string>
     <string name="summary_enable_perf_overlay">Display real-time stream performance information while streaming</string>
     <string name="title_enable_jitter_monitor">Show jitter monitor chart</string>
-    <string name="summary_enable_jitter_monitor">Overlay a real-time present-interval jitter chart (judder%, jitter, histogram) while streaming. No performance impact when disabled.</string>
+    <string name="summary_enable_jitter_monitor" formatted="false">Overlay a real-time present-interval jitter chart (judder%, jitter, histogram) while streaming. No performance impact when disabled.</string>
     <string name="jitter_monitor_empty_title">Waiting for frame data</string>
     <string name="jitter_monitor_empty_message">The chart will appear after playback samples arrive</string>
     <string name="title_perf_overlay_orientation">Performance stats layout</string>
@@ -813,8 +759,6 @@
     <string name="summary_troubleshooting">View tips for diagnosing and fixing common streaming issues</string>
     <string name="title_privacy_policy">Privacy policy</string>
     <string name="summary_privacy_policy">View Moonlight\'s privacy policy</string>
-    <string name="title_about_mode">About</string>
-    <string name="summary_about_mode">View app information and project details</string>
     
     <!-- About dialog strings -->
     <string name="about_dialog_description">Moonlight V+ is an enhanced client built for Foundation Sunshine, delivering a smoother game-streaming experience.</string>
@@ -861,7 +805,7 @@
     <string name="about_dialog_ecosystem_mac_title" translatable="false">Moonlight macOS Enhanced</string>
     <string name="about_dialog_ecosystem_mac_platform" translatable="false">Apple Silicon · Intel</string>
     <string name="about_dialog_ecosystem_mac_description">An enhanced Moonlight client optimized for a native macOS experience.</string>
-    <string name="about_dialog_github">GitHub</string>
+    <string name="about_dialog_github" translatable="false">GitHub</string>
     <string name="about_dialog_qq">Join QQ Group</string>
     <string name="about_dialog_close">Close</string>
     <string name="about_dialog_no_browser">No external browser is available</string>
@@ -879,7 +823,6 @@
     <string name="resolution_1080p">1080p</string>
     <string name="resolution_1440p">1440p</string>
     <string name="resolution_4k">4K</string>
-
 
     <string name="audioconf_stereo">Stereo</string>
     <string name="audioconf_51surround">5.1 Surround Sound</string>
@@ -922,10 +865,6 @@
     <string name="category_crown_features">Crown</string>
     <string name="title_crown_super_features">Crown profiles enabled</string>
     <string name="summary_crown_super_features">A virtual on-screen button solution. Switch on-screen buttons, quick actions, touch mode, and vibration feedback settings together as named profiles.</string>
-    <string name="summary_export_super_config">Export custom button and streaming settings configuration file</string>
-    <string name="title_import_super_config">Import Configuration</string>
-    <string name="summary_import_super_config">Import custom button and streaming settings configuration file</string>
-    <string name="summary_merge_super_config">Merge new configuration buttons into existing configuration</string>
     <string name="title_crown_config_management">Manage Crown profiles</string>
     <string name="summary_crown_config_management">Select, import, export, or merge profiles here. Create a profile during a stream under Crown → Switch Config → Layout.</string>
     <string name="crown_profile_created">Created %1$s. Select it to switch profiles.</string>
@@ -935,8 +874,6 @@
     <string name="summary_crown_store_view">Browse layouts, previews, and community profiles.</string>
     <string name="title_crown_import_package">Import a Crown package</string>
     <string name="summary_crown_import_package">Restore a shared Crown package from this device.</string>
-    <string name="crown_config_action_import">Import Configuration</string>
-    <string name="crown_config_action_export">Export Configuration</string>
     <string name="crown_config_action_import_legacy">Import Legacy .mdat</string>
     <string name="crown_config_no_profiles">No Crown profiles available</string>
     <string name="title_crown_store_view">Crown Market</string>
@@ -967,7 +904,6 @@
     <string name="crown_store_try_another_search">Try another name, game, author, or tag.</string>
     <string name="crown_store_action_import_profile">Import profile</string>
     <string name="crown_store_action_report_profile">Report</string>
-    <string name="crown_store_action_edit_publish">Add Details and Submit</string>
     <string name="crown_store_action_publish_profile">Submit</string>
     <string name="crown_store_action_export_share">Pack to Share</string>
     <string name="crown_store_action_export_legacy_short">Legacy .mdat</string>
@@ -1079,7 +1015,6 @@
     <string name="toast_crown_config_version_unsupported">Crown configuration version is not supported</string>
     
     <!-- Crown feature toggle -->
-    <string name="crown_toggle_button">Crown</string>
     <string name="crown_mode_normal">Crown Off</string>
     <string name="crown_mode_crown">Crown On</string>
     <string name="crown_switch_to_normal">Disable Crown</string>
@@ -1379,10 +1314,9 @@
     <string name="gyro_invert_y_axis">Invert Y</string>
     <string name="gyro_sensitivity">Sensitivity</string>
     <string name="gyro_activation_always">Always On</string>
-    <string name="gyro_activation_left_trigger">LT (L2)</string>
-    <string name="gyro_activation_right_trigger">RT (R2)</string>
+    <string name="gyro_activation_left_trigger" translatable="false">LT (L2)</string>
+    <string name="gyro_activation_right_trigger" translatable="false">RT (R2)</string>
     <string name="gyro_mouse_mode_label">Mouse Mode</string>
-    <string name="gyro_controller_access_failed">Failed to access controller</string>
     <string name="gyro_no_controller_detected">No controller detected. Gyro has been disabled.</string>
 
     <!-- Accessibility service -->
@@ -1417,9 +1351,8 @@
     <string name="perf_host_latency_info">Host latency represents the time for the game host to process frames.\n\nLatency Range:\n• &lt;5ms: Strong host performance\n• 5-10ms: Good host performance\n• 10-20ms: Fair host performance\n• &gt;20ms: Weak host performance\n\nInfluencing Factors:\n• Host hardware performance\n• Game load\n• Background program usage\n\nVer.V+:\n• Indicates version information\n• Displayed when no host latency data available</string>
 
     <!-- Performance Overlay Info Dialogs - 1% Low FPS -->
-    <string name="perf_one_percent_low_title">📉 1% Low Frame Rate</string>
-    <string name="perf_one_percent_low_info">1%Low FPS measures frame rate smoothness using the 99th percentile frame interval.\n\nHow it works:\n• Records intervals between rendered frames\n• Sorts to find the slowest 1%% of frame times\n• Converts to FPS: 1000 / P99 interval\n\nInterpretation:\n• Close to rendered FPS: Very smooth\n• 70-90%% of rendered FPS: Minor stuttering\n• Below 70%%: Noticeable stuttering\n\nUse this to detect micro-stuttering that average FPS cannot reveal.</string>
-
+    <string name="perf_one_percent_low_title" formatted="false">📉 1% Low Frame Rate</string>
+    <string name="perf_one_percent_low_info" formatted="false">1%Low FPS measures frame rate smoothness using the 99th percentile frame interval.\n\nHow it works:\n• Records intervals between rendered frames\n• Sorts to find the slowest 1% of frame times\n• Converts to FPS: 1000 / P99 interval\n\nInterpretation:\n• Close to rendered FPS: Very smooth\n• 70-90% of rendered FPS: Minor stuttering\n• Below 70%: Noticeable stuttering\n\nUse this to detect micro-stuttering that average FPS cannot reveal.</string>
 
     <!-- Performance Overlay Info Dialogs - Battery Information -->
     <string name="perf_battery_info_title">🔋 Battery Information</string>
@@ -1466,7 +1399,6 @@
     <string name="app_last_settings_card_waveform">Waveform</string>
 
     <!-- Setting detail strings -->
-    <string name="setting_gyro_sensitivity">Gyroscope: %1$.1fx</string>
 
     <!-- Time format strings -->
     <string name="time_just_now">Just now</string>
@@ -1483,7 +1415,6 @@
     <string name="image_save_failed_with_error">Image save failed: %1$s</string>
     <string name="config_save_failed">Configuration save failed</string>
     <string name="scene_config_applied">Applied scene %1$d configuration: %2$dx%3$d@%4$dFPS %5$.2fMbps %6$s HDR %7$s</string>
-    <string name="scene_not_configured">Scene %1$d not configured</string>
     <string name="scene_empty_title">Scene %1$d is empty</string>
     <string name="scene_empty_message">Save the current quality and display settings to Scene %1$d so this shortcut can be used next time?</string>
     <string name="scene_configured_content_description">Scene %1$d saved. Tap to apply, long press to overwrite.</string>
@@ -1501,7 +1432,6 @@
 
     <string name="pcview_press_back_again_to_exit">Press Back again to exit</string>
     <string name="save_to_scene">Save to Scene %1$d</string>
-    <string name="overwrite_current_config">Overwrite current configuration?</string>
     <string name="overwrite_scene_config">Save the current quality and display settings to Scene %1$d? This will overwrite the saved scene.</string>
     <string name="save_current_config_to_scene">SAVE CURRENT</string>
     <string name="scene_saved_successfully">Scene %1$d saved successfully</string>
@@ -1566,9 +1496,9 @@
     <string name="summary_framegen_adaptive_enabled">During packet loss or unstable frame delivery, use frame generation to stay near the current target FPS. This does not require setting stream FPS to 60.</string>
     <string name="title_framegen_quality_preset">Frame generation quality</string>
     <string name="summary_framegen_quality_preset">Scale frame generation resolution from the stream size.</string>
-    <string name="framegen_quality_performance">Performance (25%, recommended)</string>
-    <string name="framegen_quality_balanced">Balanced (50%)</string>
-    <string name="framegen_quality_clarity">Clarity (75%)</string>
+    <string name="framegen_quality_performance" formatted="false">Performance (25%, recommended)</string>
+    <string name="framegen_quality_balanced" formatted="false">Balanced (50%)</string>
+    <string name="framegen_quality_clarity" formatted="false">Clarity (75%)</string>
     <string name="framegen_quality_custom">Custom</string>
     <string name="title_framegen_selftest">Check device support</string>
     <string name="summary_framegen_selftest">Use this if frame generation cannot be enabled or the picture looks wrong.</string>
@@ -1603,7 +1533,6 @@ Tap again to replace it.</string>
     <string name="settings_search_hint">Search settings…</string>
     <string name="settings_search_close">Close search</string>
     <string name="settings_search_clear">Clear search</string>
-    <string name="settings_search_no_results">No matching settings</string>
     <string name="settings_search_open_category">View in category</string>
     <string name="settings_search_contains">Includes: %1$s</string>
     <string name="settings_search_match_separator">", "</string>
@@ -1721,7 +1650,6 @@ Tap again to replace it.</string>
     <string name="appview_display_selection_title">Displays</string>
     <string name="appview_display_selection_default">Default</string>
 
-
     <!-- Layout hardcoded Chinese strings (auto-extracted) -->
     <string name="layout_capability_diagnostic_text_a5e80">Capability Detection</string>
     <string name="layout_capability_diagnostic_text_41b60">HDR · Decoder · Display</string>
@@ -1733,12 +1661,7 @@ Tap again to replace it.</string>
     <string name="layout_pc_view_cd_4b18b">Scene 5</string>
     <string name="layout_config_item_text_c8ce4">Rename</string>
     <string name="layout_config_item_text_2f4aa">Delete</string>
-    <string name="layout_custom_dialog_text_6d521">Sleep</string>
-    <string name="layout_custom_dialog_text_c3992">Exit</string>
     <string name="layout_details_dialog_text_4bcc9">Details</string>
-    <string name="layout_dlg_easytier_panel_text_7ae64">Network Status</string>
-    <string name="layout_dlg_easytier_panel_text_5117b">Edit Configuration</string>
-    <string name="layout_dlg_easytier_panel_cd_4f8d4">Refresh Status</string>
     <string name="layout_dlg_easytier_panel_text_7095b">Network Name</string>
     <string name="layout_dlg_easytier_panel_hint_99c30">e.g. easytier</string>
     <string name="layout_dlg_easytier_panel_text_89d10">Network Secret</string>
@@ -1748,7 +1671,6 @@ Tap again to replace it.</string>
     <string name="layout_dlg_easytier_panel_hint_388a0">e.g. udp://0.0.0.0:11010</string>
     <string name="layout_dlg_easytier_panel_text_89168">Peers (one per line)</string>
     <string name="layout_dlg_easytier_panel_hint_eabff">e.g. tcp://1.2.3.4:11010</string>
-    <string name="layout_dlg_easytier_panel_text_537e0">Advanced Feature Flags</string>
     <string name="layout_dlg_easytier_panel_text_e7e21">Core Network Behavior</string>
     <string name="layout_dlg_easytier_panel_text_4ad29">Use Smoltcp</string>
     <string name="layout_dlg_easytier_panel_text_6785a">Latency Priority</string>
@@ -1776,10 +1698,6 @@ Tap again to replace it.</string>
     <string name="layout_dlg_iperf3_test_hint_2c7ff">e.g. 100M, 1G</string>
     <string name="layout_dlg_iperf3_test_text_f2f61">Additional iPerf3 Parameters (Optional)</string>
     <string name="layout_dlg_iperf3_test_hint_9a865">e.g. -f M</string>
-    <string name="layout_dlg_peer_info_item_text_f5873">Virtual IP:</string>
-    <string name="layout_dlg_peer_info_item_text_e960e">NAT Type:</string>
-    <string name="layout_dlg_peer_info_item_text_9d9a3">Latency:</string>
-    <string name="layout_dlg_peer_info_item_text_681b4">Traffic (Rx/Tx):</string>
     <string name="layout_game_menu_super_empty_text_fac9d">Create super commands in Foundation Sunshine.</string>
     <string name="game_menu_super_commands">Super Commands</string>
     <string name="layout_item_key_value_text_0952a">Section 1</string>
@@ -1907,7 +1825,6 @@ Tap again to replace it.</string>
     <string name="crown_alignment_snap_disabled">Alignment snapping disabled</string>
     <string name="layout_page_window_text_625fb">Cancel</string>
 
-
     <!-- Clean page section headers (auto-extracted from _clean layouts) -->
     <string name="page_section_basic_info">Basic Info</string>
     <string name="page_section_basic_settings">Basic Settings</string>
@@ -1991,7 +1908,6 @@ Tap again to replace it.</string>
     <string name="game_menu_off">Off</string>
     <string name="toast_local_cursor_enabled">Low-latency local cursor enabled</string>
     <string name="toast_local_cursor_disabled">Low-latency local cursor disabled</string>
-    <string name="toast_crown_not_enabled">Crown is off</string>
     <string name="game_menu_toggle_touch">Touch Input</string>
     <string name="ds5_touchpad_active_title">DS5 touchpad active</string>
     <string name="ds5_touchpad_active_subtitle_zone">Double-tap to click · Hold the second tap to hold</string>
@@ -2002,7 +1918,6 @@ Tap again to replace it.</string>
     <string name="toast_ds5_touchpad_off">DS5 touchpad off</string>
     <string name="toast_touch_enabled">Touch enabled</string>
     <string name="toast_touch_disabled">Touch disabled</string>
-    <string name="toast_cannot_access_controller">Cannot access controller</string>
     <string name="toast_adjusting_bitrate">Adjusting bitrate…</string>
     <string name="dialog_button_ok">OK</string>
     <string name="dialog_button_close">Close</string>
@@ -2043,10 +1958,9 @@ Tap again to replace it.</string>
     <string name="update_new_version_title">New Version Available</string>
     <string name="update_btn_browser_download">Browser Download</string>
     <string name="update_btn_direct_download">Direct Download</string>
-    <string name="toast_cannot_get_install_permission">Cannot obtain install permission</string>
+    <string name="workshop_skip">Skip this version</string>
     <string name="update_btn_later">Later</string>
     <string name="toast_update_skipped_version">Skipped v%s. Use “Check for Updates” to enable again.</string>
-    <string name="toast_update_sha256_mismatch">Update file integrity check failed (SHA256 mismatch). Aborted for safety.</string>
     <string name="toast_update_integrity_mismatch">Update download did not match the APK. Please switch networks or use browser download.</string>
     <string name="toast_check_update_in_progress">Already checking, please wait…</string>
     <string name="toast_need_install_permission">Install permission needed for auto-update</string>
@@ -2073,7 +1987,6 @@ Tap again to replace it.</string>
     <string name="toast_image_picker_open_failed">Cannot open image picker</string>
     <string name="toast_background_image_saved">Background image set</string>
     <string name="toast_image_save_failed">Could not save image. Try again.</string>
-    <string name="toast_image_pick_cancelled">Image selection cancelled</string>
     <string name="toast_background_image_reset">Default background restored</string>
     <string name="bitrate_haptic_mode_all">Haptics: every step</string>
     <string name="bitrate_haptic_mode_key_nodes">Haptics: milestones</string>
@@ -2229,7 +2142,7 @@ Tap again to replace it.</string>
     <string name="diag_edid_brightness_missing">Driver did not report EDID brightness</string>
     <string name="diag_edid_brightness_incomplete">Incomplete EDID brightness: peak reported, black level/full-frame missing</string>
     <string name="diag_hdr_brightness_host_fallback">Brightness not reported; the host selects its fallback</string>
-    <string name="diag_hdr_brightness_estimated">Includes rough estimates: HDR/SDR ratio × 300 nits; unknown full-frame brightness uses 20% of peak and unknown black level uses 0.001 nits</string>
+    <string name="diag_hdr_brightness_estimated" formatted="false">Includes rough estimates: HDR/SDR ratio × 300 nits; unknown full-frame brightness uses 20% of peak and unknown black level uses 0.001 nits</string>
     <string name="diag_edid_ratio_conflict">EDID peak %1$s with HDR/SDR ratio %2$s× implies an SDR white of only %3$s; the driver likely underreports — set the peak manually if the panel is brighter</string>
     <string name="diag_hdr_panel_high">High-end HDR panel ≥1000 nits</string>
     <string name="diag_hdr_panel_mid">Midrange HDR panel</string>
@@ -2252,19 +2165,19 @@ Tap again to replace it.</string>
     <string name="diag_software">Software</string>
     <string name="diag_capability_query_failed">Capability query failed</string>
     <string name="diag_transfer_check_failed">Transfer function check failed</string>
-    <string name="diag_hlg_transfer">HLG pass</string>
-    <string name="diag_pq_transfer">PQ pass</string>
+    <string name="diag_hlg_transfer">HLG passthrough</string>
+    <string name="diag_pq_transfer">PQ passthrough</string>
 
     <!-- Quick action labels -->
     <string name="quick_btn_mic">Mic</string>
     <string name="quick_btn_sleep">Sleep</string>
     <string name="quick_btn_quit">Quit</string>
-    <string name="quick_btn_win">Win</string>
-    <string name="quick_btn_esc">Esc</string>
-    <string name="quick_btn_hdr">HDR</string>
-    <string name="quick_btn_tab">Tab</string>
-    <string name="quick_btn_alt_tab">Alt+Tab</string>
-    <string name="quick_btn_alt_f4">Alt+F4</string>
+    <string name="quick_btn_win" translatable="false">Win</string>
+    <string name="quick_btn_esc" translatable="false">Esc</string>
+    <string name="quick_btn_hdr" translatable="false">HDR</string>
+    <string name="quick_btn_tab" translatable="false">Tab</string>
+    <string name="quick_btn_alt_tab" translatable="false">Alt+Tab</string>
+    <string name="quick_btn_alt_f4" translatable="false">Alt+F4</string>
     <string name="quick_btn_pc_keys">PC Keys</string>
     <string name="quick_btn_local_keyboard">Local KB</string>
     <string name="quick_btn_controller">Gamepad</string>
@@ -2399,7 +2312,7 @@ Tap again to replace it.</string>
     <string name="perf_stats_item_decode_latency">⏱ Decode latency (normal: under 15 ms)</string>
     <string name="perf_stats_item_host_latency">🖥 Host processing latency</string>
     <string name="perf_stats_item_battery">🔋 Battery level</string>
-    <string name="perf_stats_item_one_percent_low">📉 1% low FPS (smoothness)</string>
+    <string name="perf_stats_item_one_percent_low" formatted="false">📉 1% low FPS (smoothness)</string>
     <string name="perf_stats_item_clock">Clock</string>
     <string name="mic_icon_color_gradient_blue">Blue gradient</string>
     <string name="mic_icon_color_gradient_purple">Purple gradient</string>
@@ -2520,8 +2433,16 @@ Tap again to replace it.</string>
     <string name="summary_fec_fixed">Your fixed percentage takes priority on a compatible host. Applied on the next connection.</string>
     <string name="numeric_parameter_range">Enter a valid value from %1$s to %2$s %3$s.</string>
     <string name="pyrowave_negotiation_fallback">PyroWave negotiation failed. Falling back to %1$s.</string>
-    <string-array name="host_gamepad_selection_names"><item>Automatic</item><item>Follow host settings</item><item>Xbox 360</item><item>DualShock 4</item><item>DualSense</item></string-array>
-    <string-array name="host_gamepad_selection_values"><item>automatic</item><item>host</item><item>x360</item><item>ds4</item><item>ds5</item></string-array>
+    <string name="host_gamepad_selection_auto">Automatic</string>
+    <string name="host_gamepad_selection_follow_host">Follow host settings</string>
+    <string-array name="host_gamepad_selection_names" translatable="false">
+        <item>@string/host_gamepad_selection_auto</item>
+        <item>@string/host_gamepad_selection_follow_host</item>
+        <item>Xbox 360</item>
+        <item>DualShock 4</item>
+        <item>DualSense</item>
+    </string-array>
+    <string-array name="host_gamepad_selection_values" translatable="false"><item>automatic</item><item>host</item><item>x360</item><item>ds4</item><item>ds5</item></string-array>
     <string name="display_native_resolution_description">Follow the target display · %1$s</string>
     <string name="display_choice_unavailable">Unavailable on this device</string>
     <string name="display_custom_resolution_action">Manage resolutions…</string>
@@ -2551,7 +2472,12 @@ Tap again to replace it.</string>
     <string name="summary_native_device_haptics_requires_output">Requires DualSense emulation on the host, Enhanced IR, Device or Coordinated output, and device vibration strength above zero. Reconnect to apply.</string>
     <string name="title_ds5_simulation_mode">DualSense vibration simulation</string>
     <string name="summary_ds5_simulation_mode">Legacy keeps the existing rumble feel. Enhanced IR separates continuous vibration and short impacts. Requires compatible Sunshine with DualSense emulation on the host. Native controller passthrough takes priority. Reconnect to apply.</string>
-    <string-array name="ds5_simulation_mode_names"><item>Legacy simulation</item><item>Enhanced IR</item></string-array>
+    <string name="ds5_simulation_mode_legacy">Legacy simulation</string>
+    <string name="ds5_simulation_mode_enhanced_ir">Enhanced IR</string>
+    <string-array name="ds5_simulation_mode_names" translatable="false">
+        <item>@string/ds5_simulation_mode_legacy</item>
+        <item>@string/ds5_simulation_mode_enhanced_ir</item>
+    </string-array>
     <string-array name="ds5_simulation_mode_values" translatable="false"><item>legacy</item><item>ir_v3</item></string-array>
     <!-- Host fingerprint unlock -->
     <string name="quick_btn_unlock_host">Fingerprint unlock</string>
@@ -2656,8 +2582,8 @@ Tap again to replace it.</string>
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Added %1$d, updated %2$d</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">Improved local mouse capture</string>
-    <string name="absolute_mouse_lock_summary">The mouse cannot trigger Android gestures or the notification shade. Ctrl+Alt+Shift+L toggles it.</string>
+    <string name="absolute_mouse_lock">Mouse capture mode</string>
+    <string name="absolute_mouse_lock_summary">Ctrl+Alt+Shift+L temporarily toggles capture.</string>
     <string name="absolute_mouse_lock_failed">Mouse capture unavailable. Using the system pointer.</string>
     <string name="quick_btn_host_keyboard">Host on-screen keyboard</string>
 </resources>

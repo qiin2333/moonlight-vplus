@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="desktop_mouse_speed">Rapido de ekstera muso</string>
+    <string name="desktop_mouse_speed_summary">Validas dum la muso estas kaptita. Alikaze ĝustigu la rapidon de la montrilo en la agordoj de Android.</string>
+    <string name="mouse_capture_auto">Aŭtomate</string>
+    <string name="mouse_capture_always">Ĉiam kapti</string>
+    <string name="mouse_capture_never">Neniam kapti</string>
+    <string name="mouse_capture_auto_description">Kapti sur turnitaj ekranoj. Liberigi ĉe dividita ekrano.</string>
+    <string name="mouse_capture_always_description">Teni la montrilon ene de la elsendofenestro.</string>
+    <string name="mouse_capture_never_description">Permesi al la montrilo forlasi la fenestron. Post turno la direkto eble estos malĝusta.</string>
+</resources>

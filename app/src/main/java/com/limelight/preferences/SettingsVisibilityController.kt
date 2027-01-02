@@ -20,6 +20,7 @@ private val searchAliasResources = mapOf(
     "checkbox_enable_keyboard_toggle_in_native_touch" to R.array.settings_search_alias_on_screen_keyboard,
     "list_native_mouse_mode_preset" to R.array.settings_search_alias_pointer,
     "seekbar_hardware_touchpad_pointer_speed" to R.array.settings_search_alias_pointer_speed,
+    PreferenceConfiguration.DESKTOP_MOUSE_SPEED_PREF_STRING to R.array.settings_search_alias_pointer_speed,
     "pointer_velocity_factor" to R.array.settings_search_alias_pointer_speed,
     PreferenceConfiguration.BITRATE_PREF_STRING to R.array.settings_search_alias_bitrate,
     "checkbox_adaptive_bitrate" to R.array.settings_search_alias_bitrate,
@@ -35,6 +36,9 @@ private val searchAliasResources = mapOf(
     "checkbox_clipboard_sync_text" to R.array.settings_search_alias_clipboard,
     "checkbox_clipboard_sync_image" to R.array.settings_search_alias_clipboard,
     "list_audio_config" to R.array.settings_search_alias_speakers,
+    "checkbox_framegen_enabled" to R.array.settings_search_alias_frame_generation,
+    "checkbox_multi_controller" to R.array.settings_search_alias_multi_controller,
+    "checkbox_enable_perf_overlay" to R.array.settings_search_alias_performance_overlay,
 )
 
 /** Coordinates runtime eligibility with temporary search filtering. */

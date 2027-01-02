@@ -3,7 +3,6 @@
     <!-- PC view menu entries -->
     <string name="pcview_menu_app_list">Toon Spel Lijst</string>
     <string name="pcview_menu_pair_pc">Koppel met PC</string>
-    <string name="pcview_menu_unpair_pc">Ontkoppelen</string>
     <string name="pcview_menu_send_wol">Stuur Wake-On-LAN aanvraag</string>
     <string name="pcview_menu_delete_pc">Verwijder PC</string>
     <!-- Pair messages -->
@@ -16,8 +15,7 @@
     <string name="pair_fail">Koppelen mislukt</string>
     <!-- WOL messages -->
     <string name="wol_pc_online">Computer is online</string>
-    <string name="wol_no_mac">Het is niet mogelijk om de PC uit slaapstand te halen, omdat GFE geen MAC adres heeft verstuurd</string>
-    <string name="wol_waking_pc">PC uit slaapstand halen…</string>
+    <string name="wol_no_mac">Kan de pc niet wekken omdat er geen MAC-adres is opgeslagen</string>
     <string name="wol_waking_msg"> Het kan even duren voordat de PC reageert.
     Als dit niet gebeurt controleer de Wake-On-LAN instellingen.
   </string>
@@ -47,7 +45,6 @@
     <string name="conn_terminated_title">Verbinding beëindigd</string>
     <string name="conn_terminated_msg">De verbinding is beëindigd</string>
     <!-- General strings -->
-    <string name="ip_hint">IP adres van GeForce PC</string>
     <string name="yes">Ja</string>
     <string name="no">Nee</string>
     <string name="lost_connection">Verbinding met PC verloren</string>
@@ -58,13 +55,21 @@
     <string name="applist_menu_cancel">Annuleer</string>
     <string name="applist_refresh_title">App Lijst</string>
     <string name="applist_refresh_msg">Apps Verversen…</string>
-    <string name="applist_refresh_error_title">Fout</string>
-    <string name="applist_refresh_error_msg">App lijst ophalen mislukt</string>
     <string name="applist_quit_app">Stoppen</string>
     <string name="applist_quit_success">Succesvol gestopt</string>
     <string name="applist_quit_fail">Stoppen mislukt</string>
     <string name="applist_quit_confirmation">Weet je het zeker dat je de app wilt sluiten? Alle niet-opgeslagen gegevens gaan verloren.</string>
     <!-- Add computer manually activity -->
+    <string name="title_add_pc_choose">Computer toevoegen</string>
+    <string name="addpc_manual">IP-adres invoeren</string>
+    <string name="addpc_manual_description">Gebruik het IP-adres van de hostcomputer</string>
+    <string name="addpc_qr_scan">QR-code scannen</string>
+    <string name="qr_scan_prompt">Scan de QR-code in de webinterface van Foundation Sunshine</string>
+    <string name="qr_invalid_code">QR-code niet herkend</string>
+    <string name="qr_pairing">Koppelen via QR-code…</string>
+    <string name="qr_pair_success">Koppelen gelukt!</string>
+    <string name="addpc_back">Terug</string>
+    <string name="addpc_action_connect">Verbinden</string>
     <string name="title_add_pc">Voeg handmatig PC toe</string>
     <string name="msg_add_pc">Verbinding maken met PC…</string>
     <string name="addpc_fail">Verbinden mislukt. Controleer of de benodigde poorten openstaan in de firewall.</string>
@@ -81,8 +86,8 @@
     <string name="title_checkbox_disable_warnings">Verberg waarschuwingsberichten</string>
     <string name="summary_checkbox_disable_warnings">Verberg on-screen verbindingswaarschuwingen tijdens het streamen</string>
     <string name="category_audio_settings">Geluidsinstellingen</string>
-    <string name="title_checkbox_multi_controller">Multi-gamepad support</string>
-    <string name="summary_checkbox_multi_controller">Deze optie uitvinken zorgt ervoor dat er altijd een gamepad beschikbaar is</string>
+    <string name="title_checkbox_multi_controller">Elke controller aan een andere speler toewijzen</string>
+    <string name="summary_checkbox_multi_controller">De host herkent elke aangesloten controller afzonderlijk. Schakel deze optie uit om alle controllers als één controller te gebruiken.</string>
     <string name="title_seekbar_deadzone">Pas analoge dode zone aan</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">Xbox 360/One controller stuurprogramma</string>
@@ -96,12 +101,11 @@
     <string name="title_checkbox_small_icon_mode">Gebruik kleine iconen</string>
     <string name="summary_checkbox_small_icon_mode">Gebruik kleine iconen in kolom onderdelen zodat meer items tegelijk zichtbaar worden</string>
     <string name="category_host_settings">Host Instellingen</string>
-    <string name="title_checkbox_enable_sops">Optimaliseer spel instellingen</string>
-    <string name="summary_checkbox_enable_sops">Sta GFE toe om spel instellingen te veranderen voor een optimale stream</string>
+    <string name="title_checkbox_enable_sops">Spelinstellingen automatisch optimaliseren</string>
+    <string name="summary_checkbox_enable_sops">Laat Foundation Sunshine ondersteunde spellen op de host aanpassen aan de gevraagde resolutie en kwaliteit van de stream. Dit kan ook de beeldopname verbeteren als DLSS Frame Generation is ingeschakeld.</string>
     <string name="title_checkbox_host_audio">Speel audio af op PC</string>
     <string name="summary_checkbox_host_audio">Speel audio af op de computer en op dit apparaat</string>
-    <string name="category_advanced_settings">Geavanceerde Instellingen</string>
-    <string name="title_video_format">Verander HEVC instellingen</string>
+    <string name="title_video_format">Videocodec</string>
     <string name="summary_video_format">Weet je niet wat je moet kiezen? Gebruik Automatisch. HEVC wordt aanbevolen voor de meeste moderne apparaten en biedt meestal een goede balans tussen beeldkwaliteit, bandbreedte en HDR. AV1 kan bandbreedte besparen als beide kanten het ondersteunen, maar kan op sommige apparaten meer decodeervertraging geven. H.264 is het meest compatibel, maar vereist meer bandbreedte en ondersteunt geen HDR.</string>
     <string name="suffix_osc_opacity">%</string>
     <string name="message_decoding_error">Moonlight is gecrasht door een compatibiliteitsprobleem met de video decoder van dit toestel. Zorg ervoor dat GeForce Experience bijgewerkt is naar de laatste versie op uw PC. Probeer de streamingsinstellingen te wijzigen bij blijvende crashes.</string>
@@ -144,11 +148,10 @@
     <string name="applist_menu_details">Details Bekijken</string>
     <string name="applist_menu_scut">Snelkoppeling Maken</string>
     <string name="applist_menu_hide_app">App Verbergen</string>
-    <string name="applist_details_id">App ID:</string>
     <string name="title_fps_list">Video frame rate</string>
     <string name="suffix_seekbar_bitrate_mbps">Mbps</string>
     <string name="resolution_prefix_native">Oorspronkelijk</string>
-    <string name="title_audio_config_list">Surround sound configuratie</string>
+    <string name="title_audio_config_list">Luidsprekeropstelling</string>
     <string name="category_input_settings">Invoerinstellingen</string>
     <string name="title_checkbox_touchscreen_trackpad">Gebruik het touchscreen als een trackpad</string>
     <string name="summary_osc_opacity">Maak de on-screen besturingselementen minder of meer transparant</string>
@@ -159,21 +162,16 @@
     <string name="dialog_title_reset_osc">Reset Layout</string>
     <string name="toast_reset_osc_success">On-screen controle-elementen naar fabrieksinstellingen zetten</string>
     <string name="title_checkbox_enable_pip">Scherm-in-Scherm toeschouwermodus inschakelen</string>
-    <string name="title_disable_frame_drop">Frames nooit overslaan</string>
-    <string name="summary_disable_frame_drop">Kan micro-stotteren op sommige toestellen verminderen, maar kan vertraging verhogen</string>
     <string name="title_enable_hdr">HDR Inschakelen</string>
-    <string name="summary_enable_hdr">Stream HDR als het spel en de GPU van de PC dit ondersteund. HDR vereist een GTX 1000-reeks GPU of later.</string>
+    <string name="summary_enable_hdr">Schakel HDR-streaming in als het spel, de encoder van de host en dit apparaat HDR ondersteunen. Met de HDR-schakelaar in het streammenu zet je HDR in Windows aan of uit.</string>
     <string name="title_details">Details</string>
     <string name="delete_pc_msg">Bent u zeker dat u deze PC wilt verwijderen\?</string>
     <string name="help">Help</string>
-    <string name="perf_overlay_streamdetails">Video stream: %1$s %2$.2f FPS</string>
-    <string name="perf_overlay_incomingfps">Binnenkomende frame rate van het netwerk: %1$.2f FPS</string>
     <string name="early_termination_error">Er is iets misgegaan op de host PC bij het starten van de stream.
 \n
 \nControleer of u geen DRM-beschermde inhoud heeft geopend op uw host PC. U kan ook de host PC proberen opnieuw op te starten.
 \n
 \nAls het probleem blijft duren, probeer uw GPU drivers en GeForce Experience opnieuw te installeren.</string>
-    <string name="perf_overlay_netlatency">Gemiddelde netwerkvertraging: %1$d ms (variantie: %2$d ms)</string>
     <string name="addpc_wrong_sitelocal">Dat adres lijkt niet te kloppen. U moet het publieke IP-adres van uw router gebruiken om te kunnen streamen over het Internet.</string>
     <string name="title_native_res_dialog">Oorspronkelijke Resolutie Waarschuwing</string>
     <string name="text_native_res_dialog">Oorspronkelijke resolutiemodes zijn niet officieel ondersteund door GeForce Experience, hierdoor zal de resolutie van uw host display niet automatisch ingesteld worden. U zal het manueel moeten instellen in het spel.
@@ -184,7 +182,7 @@
 \n
 \nTot slot, uw apparaat of host PC ondersteunt mogelijk streamen met oorspronkelijke resoluties niet. Als het niet werkt op uw toestel heeft u spijtig genoeg gewoon pech.</string>
     <string name="summary_fps_list">Verhogen voor een vloeiendere video stream. Verlagen voor betere prestaties op minder krachtige apparaten.</string>
-    <string name="summary_audio_config_list">5.1 of 7.1 surround sound inschakelen voor home-cinema systemen</string>
+    <string name="summary_audio_config_list">Vraag de host om stereogeluid of 5.1-, 7.1- of 7.1.4-audio. Voor 7.1.4 zijn Android 12 of hoger en compatibele uitvoerapparatuur vereist. Bij ingeschakelde audiodoorgifte geldt een limiet van 5.1, behalve voor lokaal gedecodeerde Opus-audio.</string>
     <string name="summary_checkbox_touchscreen_trackpad">Wanneer ingeschakeld functioneert het touchscreen als een trackpad. Wanneer uitgeschakeld bedient het touchscreen rechtstreeks de muiscursor.</string>
     <string name="summary_checkbox_usb_bind_all">Gebruik Moonlight\'s USB driver voor alle ondersteunde gamepads, zelfs als een standaard Xbox controller aanwezig is</string>
     <string name="dialog_text_reset_osc">Bent u zeker dat u uw opgeslagen on-screen controle-elementen wilt verwijderen\?</string>
@@ -198,13 +196,8 @@
     <string name="title_enable_post_stream_toast">Vertragingsbericht tonen na het streamen</string>
     <string name="summary_enable_post_stream_toast">Toon een informatiebericht van de vertraging na de stream beëindigd is</string>
     <string name="help_loading_title">Hulpwijzer</string>
-    <string name="perf_overlay_decoder">Decoder: %1$s</string>
-    <string name="perf_overlay_renderingfps">Rendering frame rate: %1$.2f FPS</string>
-    <string name="perf_overlay_netdrops">Frames overgeslagen door uw netwerkverbinding: %1$.2f%%</string>
-    <string name="perf_overlay_dectime">Gemiddelde decodeertijd: %1$.2f ms</string>
-    <string name="applist_menu_tv_channel">Toevoegen aan Kanaal</string>
     <!-- Array strings -->
-    <string name="videoformat_hevcalways">Gebruik HEVC altijd (mogelijkheid tot crashes)</string>
+    <string name="videoformat_hevcalways">Voorkeur voor HEVC</string>
     <string name="title_config_sync_backup_password">Wachtwoord voor back-upversleuteling</string>
     <string name="category_help">Help</string>
     <string name="title_document_handbook">Documentatie</string>
@@ -355,8 +348,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d toegevoegd, %2$d bijgewerkt</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">Verbeterde lokale muiscapture</string>
-    <string name="absolute_mouse_lock_summary">De muis activeert het terug-gebaren en het meldingspaneel niet. Ctrl+Alt+Shift+L schakelt het om.</string>
+    <string name="absolute_mouse_lock">Muisvergrendeling</string>
+    <string name="absolute_mouse_lock_summary">Ctrl+Alt+Shift+L schakelt de vergrendeling tijdelijk om.</string>
     <string name="absolute_mouse_lock_failed">De muis kon niet worden vastgezet. De systeemaanwijzer wordt gebruikt.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Meervoudige vinger-toetsenbordsnelkoppeling</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Tik met meerdere vingers tegelijk op de stream om het Android-schermtoetsenbord weer te geven of te verbergen. Werkt in directe aanraak- en touchpadmodus.</string>
@@ -372,4 +365,8 @@
     <string name="quick_btn_host_keyboard">Toetsenbord van host</string>
     <string name="quick_btn_local_keyboard">Lokaal toetsenbord</string>
     <string name="float_ball_action_open_keyboard">V+-schermtoetsenbord</string>
+    <string name="dialog_button_close">Sluiten</string>
+    <string name="copy_success">Inhoud naar het klembord gekopieerd</string>
+    <string name="crown_store_tab_mine">Mijn Crown-profielen</string>
+    <string name="message_crown_share_import_preview_only">Alleen de gegevens van het Crown-profiel worden gewijzigd.</string>
 </resources>

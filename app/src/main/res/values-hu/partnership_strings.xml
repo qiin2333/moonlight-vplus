@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="partnership_title">Együttműködés</string>
+    <string name="partnership_summary">Partnereket keresünk a közvetítések továbbításához és a hálózat gyorsításához</string>
+    <string name="partnership_message">A Foundation Sunshine jelenleg csak közvetlen P2P-kapcsolatokat támogat. A nyilvános csomópontok segítenek az eszközöknek megtalálni egymást, de nem továbbítják a közvetítést.\n\nPartnereinkkel az online játékok gyorsítására használt útvonal-optimalizálási és adattovábbítási megoldásokat szeretnénk alkalmazni a távoli közvetítésben. Így akkor is létrejöhetne a kapcsolat, ha a közvetlen csatlakozás nem sikerül, és csökkenhetne a hálózatok közötti késleltetés.\n\nHa van tapasztalata ezen a területen, vagy támogatná a projektet, írja meg nekünk ötleteit.\n\nKapcsolattartási e-mail-cím: %1$s</string>
+    <string name="partnership_copy">E-mail-cím másolása</string>
+    <string name="partnership_copy_error">A másolás sikertelen. Jegyezze fel a fenti címet.</string>
+</resources>

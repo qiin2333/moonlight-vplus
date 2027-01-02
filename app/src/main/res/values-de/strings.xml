@@ -12,7 +12,6 @@
     <!-- PC view menu entries -->
     <string name="pcview_menu_app_list">Alle Apps anzeigen</string>
     <string name="pcview_menu_pair_pc">Mit Host koppeln</string>
-    <string name="pcview_menu_unpair_pc">Kopplung trennen</string>
     <string name="pcview_menu_send_wol">Wake-On-LAN Anfrage senden</string>
     <string name="pcview_menu_delete_pc">Host löschen</string>
     <string name="pcview_menu_test_network">Netzwerkverbindung testen</string>
@@ -43,8 +42,7 @@
     <string name="pair_already_in_progress">Koppeln bereits im Gange</string>
     <!-- WOL messages -->
     <string name="wol_pc_online">Host ist online</string>
-    <string name="wol_no_mac">Host konnte nicht aufgeweckt werden, da GFE keine MAC-Adresse gesendet hat</string>
-    <string name="wol_waking_pc">Host wird aufgeweckt…</string>
+    <string name="wol_no_mac">Der PC kann nicht aufgeweckt werden, da keine MAC-Adresse gespeichert ist</string>
     <string name="wol_waking_msg">Es kann einige Momente dauern deinen Host aufzuwecken. Sollte dies fehlschlagen, stelle bitte sicher, dass Wake-On-LAN korrekt konfiguriert ist.</string>
     <string name="wol_fail">Senden der Wake-On-LAN Pakete ist fehlgeschlagen</string>
     <!-- Unpair messages -->
@@ -79,18 +77,12 @@
     <string name="conn_terminated_title">Verbindung beendet</string>
     <string name="conn_terminated_msg">Die Verbindung wurde beendet</string>
     <!-- General strings -->
-    <string name="ip_hint">IP-Adresse des GeForce Hosts</string>
     <string name="yes">Ja</string>
     <string name="no">Nein</string>
     <string name="lost_connection">Verbindung zum Host verloren</string>
     <string name="title_details">Details</string>
     <string name="help">Hilfe</string>
     <string name="delete_pc_msg">Bist du sicher, dass du diesen Host löschen möchtest\?</string>
-    <string name="perf_overlay_decoder">Decoder: %1$s</string>
-    <string name="perf_overlay_incomingfps">Bildwiederholrate der Netzwerkübertragung: %1$.2f FPS</string>
-    <string name="perf_overlay_renderingfps">Wiedergabe-Bildwiederholungsrate: %1$.2f FPS</string>
-    <string name="perf_overlay_netdrops">Wegen Netzwerkübertragung ausgelassene Frames: %1$.2f%%</string>
-    <string name="perf_overlay_dectime">Durchschnittliche Dekodierungszeit: %1$.2f ms</string>
     <!-- AppList activity -->
     <string name="applist_connect_msg">Verbinde mit Host…</string>
     <string name="applist_menu_resume">Sitzung wiederherstellen</string>
@@ -99,18 +91,24 @@
     <string name="applist_menu_cancel">Abbrechen</string>
     <string name="applist_menu_details">Details anzeigen</string>
     <string name="applist_menu_scut">Shortcut erstellen</string>
-    <string name="applist_menu_tv_channel">Zu Kanal hinzufügen</string>
     <string name="applist_menu_hide_app">App ausblenden</string>
     <string name="applist_refresh_title">App Liste</string>
     <string name="applist_refresh_msg">Apps aktualisieren…</string>
-    <string name="applist_refresh_error_title">Fehler</string>
-    <string name="applist_refresh_error_msg">Die App-Liste konnte nicht geladen werden</string>
     <string name="applist_quit_app">Beenden</string>
     <string name="applist_quit_success">Erfolgreich beendet</string>
     <string name="applist_quit_fail">Beenden fehlgeschlagen</string>
     <string name="applist_quit_confirmation">Bist du sicher, dass du die laufende App schließen möchtest\? Ungespeicherte Daten gehen verloren.</string>
-    <string name="applist_details_id">App ID:</string>
     <!-- Add computer manually activity -->
+    <string name="title_add_pc_choose">Computer hinzufügen</string>
+    <string name="addpc_manual">IP-Adresse eingeben</string>
+    <string name="addpc_manual_description">IP-Adresse des Host-PCs verwenden</string>
+    <string name="addpc_qr_scan">QR-Code scannen</string>
+    <string name="qr_scan_prompt">QR-Code aus der Weboberfläche von Foundation Sunshine scannen</string>
+    <string name="qr_invalid_code">QR-Code nicht erkannt</string>
+    <string name="qr_pairing">Kopplung per QR-Code…</string>
+    <string name="qr_pair_success">Erfolgreich gekoppelt!</string>
+    <string name="addpc_back">Zurück</string>
+    <string name="addpc_action_connect">Verbinden</string>
     <string name="title_add_pc">Host manuell hinzufügen</string>
     <string name="msg_add_pc">Verbinde zum Host…</string>
     <string name="addpc_fail">Verbindung fehlgeschlagen. Stelle sicher, dass die benötigten Ports von deiner Firewall nicht gesperrt sind.</string>
@@ -129,13 +127,13 @@
     <string name="suffix_seekbar_bitrate_mbps">Mbit/s</string>
     <string name="title_checkbox_stretch_video">Video auf Vollbildschirm strecken</string>
     <string name="category_audio_settings">Audio Einstellungen</string>
-    <string name="title_audio_config_list">Surround Sound Konfiguration </string>
-    <string name="summary_audio_config_list">Aktivieren von 5.1- oder 7.1-Surround-Sound für Heimkinosysteme</string>
+    <string name="title_audio_config_list">Lautsprecheranordnung</string>
+    <string name="summary_audio_config_list">Stereo-, 5.1-, 7.1- oder 7.1.4-Ton vom Host anfordern. 7.1.4 erfordert Android 12 oder höher und kompatible Ausgabegeräte. Bei aktiviertem Audio-Passthrough sind maximal 5.1 Kanäle möglich, außer bei lokal dekodiertem Opus.</string>
     <string name="category_input_settings">Controller Einstellungen</string>
     <string name="title_checkbox_touchscreen_trackpad">Touchscreen als Trackpad</string>
     <string name="summary_checkbox_touchscreen_trackpad">Wenn aktiviert, verhält sich der Touchscreen wie ein Trackpad. Wenn es deaktiviert ist, steuert der Touchscreen den Mauszeiger direkt.</string>
-    <string name="title_checkbox_multi_controller">Automatische Controller Erkennung</string>
-    <string name="summary_checkbox_multi_controller">Abwählen dieser Option erzwingt dass immer ein Controller präsent ist</string>
+    <string name="title_checkbox_multi_controller">Controller einzelnen Spielern zuweisen</string>
+    <string name="summary_checkbox_multi_controller">Der Host erkennt jeden angeschlossenen Controller einzeln. Ist die Option deaktiviert, erkennt er alle Controller als einen einzigen.</string>
     <string name="title_seekbar_deadzone">Deadzone des Analogsticks</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">Xbox 360/One Controller Treiber</string>
@@ -167,19 +165,16 @@
     <string name="title_checkbox_small_icon_mode">Verwende kleine Cover</string>
     <string name="summary_checkbox_small_icon_mode">Verwende kleine Cover in der Rasteransicht, um mehr gleichzeitig anzeigen zu können</string>
     <string name="category_host_settings">Host Einstellungen</string>
-    <string name="title_checkbox_enable_sops">Spieleinstellungen optimieren</string>
-    <string name="summary_checkbox_enable_sops">GFE erlauben, die Spieleinstellungen für ein optimales Streaming zu ändern</string>
+    <string name="title_checkbox_enable_sops">Spieleinstellungen automatisch optimieren</string>
+    <string name="summary_checkbox_enable_sops">Foundation Sunshine erlauben, unterstützte Spiele auf dem Host an die gewünschte Auflösung und Qualität des Streams anzupassen. Dies kann auch die Bilderfassung bei aktivierter DLSS Frame Generation verbessern.</string>
     <string name="title_checkbox_host_audio">Audio auf dem Host wiedergeben</string>
     <string name="summary_checkbox_host_audio">Audio auf dem Host und auf diesem Gerät wiedergeben</string>
-    <string name="category_advanced_settings">Erweiterte Einstellungen</string>
-    <string name="title_disable_frame_drop">Nie Frames Überspringen</string>
     <string name="title_checkbox_disable_warnings">Warnhinweise deaktivieren</string>
     <string name="summary_checkbox_disable_warnings">On-Screen Warnmeldungen während des Streaming deaktivieren</string>
-    <string name="summary_disable_frame_drop">Kann das Mikro-Ruckeln auf einigen Geräten reduzieren, allerdings erhöht dies gleichzeitig die Latenz</string>
-    <string name="title_video_format">HEVC Einstellungen ändern</string>
+    <string name="title_video_format">Videocodec</string>
     <string name="summary_video_format">Unsicher, was du wählen sollst? Verwende „Automatisch“. HEVC wird für die meisten modernen Geräte empfohlen und bietet meist ein gutes Gleichgewicht aus Bildqualität, Bandbreite und HDR; AV1 kann bei Unterstützung auf beiden Seiten Bandbreite sparen, verursacht auf manchen Geräten aber eine höhere Dekodierlatenz; H.264 ist am kompatibelsten, benötigt jedoch mehr Bandbreite und unterstützt kein HDR.</string>
     <string name="title_enable_hdr">HDR aktivieren</string>
-    <string name="summary_enable_hdr">HDR-Streaming sofern dies von der Host-GPU unterstützt wird. HDR erfordert eine GPU der GTX 1000 Serie oder neuer.</string>
+    <string name="summary_enable_hdr">HDR-Streaming aktivieren, wenn das Spiel, der Encoder des Hosts und dieses Gerät HDR unterstützen. Der HDR-Schalter im Streaming-Menü steuert HDR unter Windows.</string>
     <string name="title_enable_post_stream_toast">Zeige Latenz-Informationen nach dem Streaming</string>
     <string name="summary_enable_post_stream_toast">Anzeige einer Informationsmeldung über die Latenz nach dem Ende des Streams</string>
     <string name="resolution_prefix_native">Nativ</string>
@@ -202,7 +197,7 @@
     <string name="pcview_menu_header_online">Online</string>
     <!-- Array strings -->
     <string name="videoformat_auto">Automatisch</string>
-    <string name="videoformat_hevcalways">Immer HEVC verwenden (könnte Crashes verursachen)</string>
+    <string name="videoformat_hevcalways">HEVC bevorzugen</string>
     <string name="title_frame_pacing">Video Frame-Pacing</string>
     <string name="summary_frame_pacing">Lege fest, wie Videobilder getaktet werden. Die präzise Bildausgabe kann Videozeitstempel (PTS) verwenden und wird für die meisten Geräte empfohlen.</string>
     <string name="pacing_latency">Niedrige Latenz (schnellere Reaktion)</string>
@@ -210,7 +205,6 @@
     <string name="pacing_experimental_low_latency">Ultraniedrige Latenz (experimentell)</string>
     <string name="pacing_balanced">Ausgeglichen (Latenz und flüssige Wiedergabe)</string>
     <string name="pacing_smoothness">Flüssige Wiedergabe zuerst (höhere Latenz)</string>
-    <string name="perf_overlay_streamdetails">Video Stream: %1$s %2$.2f FPS</string>
     <string name="resolution_360p">360p</string>
     <string name="resolution_1080p">1080p</string>
     <string name="resolution_1440p">1440p</string>
@@ -218,11 +212,10 @@
     <string name="audioconf_stereo">Stereo</string>
     <string name="audioconf_51surround">5.1 Surround Sound</string>
     <string name="audioconf_71surround">7.1 Surround Sound</string>
-    <string name="perf_overlay_netlatency">Durchschnittliche Netzwerklatenz: %1$d ms (Abweichung: %2$d ms)</string>
     <string name="resolution_480p">480p</string>
     <string name="resolution_720p">720p</string>
     <string name="summary_troubleshooting">Tipps zur Diagnose und Behebung häufiger Streaming-Probleme anzeigen</string>
-    <string name="pacing_balanced_alt">Ausgabe-FPS begrenzen (bis zur Bildwiederholrate)</string>
+    <string name="pacing_balanced_alt">Ausgewogen mit FPS-Limit</string>
     <string name="summary_checkbox_absolute_mouse_mode">Ein: Die Maus fühlt sich direkter an. Für Spiele mit Kamerasteuerung ausschalten. Kürzel: Ctrl+Alt+Shift+M</string>
     <string name="title_troubleshooting">Anleitung zur Fehlersuche</string>
     <string name="title_privacy_policy">Datenschutzbestimmungen</string>
@@ -239,14 +232,13 @@
     <string name="frame_conversion_error">Der Host-PC hat einen schwerwiegenden Videocodierungsfehler gemeldet.
 \n
 \nVersuchen Sie, den HDR-Modus zu deaktivieren, die Streaming-Auflösung zu ändern oder die Bildschirmauflösung des Host-PCs zu ändern.</string>
-    <string name="videoformat_av1always">Immer AV1 verwenden</string>
+    <string name="videoformat_av1always">AV1 bevorzugen</string>
     <string name="title_checkbox_gamepad_motion_sensors">Erlaube Benutzen von Gamepad Bewegungssensoren</string>
-    <string name="videoformat_h264always">Immer H.264 verwenden</string>
+    <string name="videoformat_h264always">H.264 bevorzugen</string>
     <string name="fps_suffix_fps">FPS</string>
     <string name="category_gamepad_settings">Gamepad Einstellungen</string>
     <string name="pair_pairing_help">Wenn dein Host PC Sunshine verwendet, navigiere zur Sunshine Web UI und gebe dort die PIN ein.</string>
     <string name="title_checkbox_gamepad_touchpad_as_mouse">Die Maus immer mit dem Touchpad steuern</string>
-    <string name="perf_overlay_hostprocessinglatency">Host Verarbeitungslatenz min/max/avg: %1$.1f/%2$.1f/%3$.1f ms</string>
     <string name="analogscroll_right">Rechter Analogstick</string>
     <string name="analogscroll_left">Linker Analogstick</string>
     <string name="title_screen_combination_mode">Displaykombination</string>
@@ -413,8 +405,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">%1$d hinzugefügt, %2$d aktualisiert</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">Verbesserte lokale Mauserfassung</string>
-    <string name="absolute_mouse_lock_summary">Die Maus löst keine Zurück-Geste und kein Benachrichtigungsfeld aus. Ctrl+Alt+Shift+L schaltet um.</string>
+    <string name="absolute_mouse_lock">Mauszeigerbindung</string>
+    <string name="absolute_mouse_lock_summary">Ctrl+Alt+Shift+L schaltet die Bindung vorübergehend um.</string>
     <string name="absolute_mouse_lock_failed">Die Maus konnte nicht erfasst werden. Der Systemzeiger wird verwendet.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Mehrfinger-Tastaturkurzbefehl</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Tippen Sie mit mehreren Fingern gleichzeitig auf den Stream, um die Android-Bildschirmtastatur ein- oder auszublenden. Funktioniert im Direktberührungs- und Touchpad-Modus.</string>
@@ -429,4 +421,8 @@
     <string name="quick_btn_host_keyboard">Host-Tastatur</string>
     <string name="quick_btn_local_keyboard">Lokale Tastatur</string>
     <string name="float_ball_action_open_keyboard">V+-Bildschirmtastatur</string>
+    <string name="dialog_button_close">Schließen</string>
+    <string name="copy_success">Inhalt in die Zwischenablage kopiert</string>
+    <string name="crown_store_tab_mine">Meine Crown-Profile</string>
+    <string name="message_crown_share_import_preview_only">Nur die Daten des Crown-Profils werden geändert.</string>
 </resources>

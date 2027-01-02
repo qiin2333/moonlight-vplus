@@ -25,7 +25,6 @@
     <string name="mic_test_rms">RMS-szint</string>
     <string name="mic_test_peak">Csúcsszint</string>
     <string name="mic_test_record">Felvétel</string>
-    <string name="mic_test_recording">Felvétel %1$d/15 mp</string>
     <string name="mic_test_stop_recording">Felvétel leállítása</string>
     <string name="mic_test_play">Lejátszás</string>
     <string name="mic_test_playing">Lejátszás</string>

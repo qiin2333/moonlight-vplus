@@ -1,5 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="title_add_pc_choose">زیادکردنی کۆمپیوتەر</string>
+    <string name="addpc_manual">ناونیشانی IP بنووسە</string>
+    <string name="addpc_manual_description">ناونیشانی IPی کۆمپیوتەری میواندار بەکاربهێنە</string>
+    <string name="addpc_qr_scan">کۆدی QR سکان بکە</string>
+    <string name="qr_scan_prompt">کۆدی QR لە ڕووکاری وێبی Foundation Sunshine سکان بکە</string>
+    <string name="qr_invalid_code">کۆدی QR نەناسراوە</string>
+    <string name="qr_pairing">جووتکردن بە کۆدی QR…</string>
+    <string name="qr_pair_success">بە سەرکەوتوویی جووت کرا!</string>
+    <string name="addpc_back">گەڕانەوە</string>
+    <string name="addpc_action_connect">پەیوەندی ببەستە</string>
+    <string name="pair_pairing_title">جووتکردن</string>
+    <string name="pair_incorrect_pin">PIN هەڵەیە</string>
+    <string name="error_manager_not_running">خزمەتگوزاریی ComputerManager کار ناکات. تکایە چەند چرکەیەک چاوەڕێ بکە یان بەرنامەکە دووبارە بکەرەوە.</string>
     <string name="title_config_sync_backup_password">وشەی نهێنیی کۆدکردنی پاڵپشت</string>
     <string name="category_help">یارمەتی</string>
     <string name="title_document_handbook">بەڵگەنامەکان</string>
@@ -151,8 +164,8 @@
     <string name="special_key_import_result">%1$d زیادکران، %2$d نوێکرانهوە</string>
     <!-- Special key panel: list edit hint -->
     <string name="pc_avatar_quick_start">دەستپێکردنی خێرا: %1$s</string>
-    <string name="absolute_mouse_lock">باشترکردنی گرتنەوەی ماوسی ناوخۆیی</string>
-    <string name="absolute_mouse_lock_summary">ماوس جوڵەی گەڕانەوە و تەختەی ئاگانامەکان چالاک ناکات. Ctrl+Alt+Shift+L دەیکاتە نێوان کارا و ناکارا.</string>
+    <string name="absolute_mouse_lock">دۆخی گرتنی ماوس</string>
+    <string name="absolute_mouse_lock_summary">Ctrl+Alt+Shift+L بە کاتی گرتنی ماوس دەگۆڕێت.</string>
     <string name="absolute_mouse_lock_failed">بەستنەوەی ماوس سەرکەوتوو نەبوو. نیشاندەری سیستەم بەکاردێت.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">قەدبڕی تەختەکلیل بە چەند پەنجە</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">بە چەند پەنجەیەک پێکەوە لەسەر پەخشەکە دەست لێبدە بۆ پیشاندان یان شاردنەوەی تەختەکلیلی سەر شاشەی Android. لە دۆخەکانی دەستلێدانی ڕاستەوخۆ و تەچپاددا کاردەکات.</string>
@@ -168,4 +181,8 @@
     <string name="quick_btn_host_keyboard">کیبۆردی کۆمپیوتەری ڕاژە</string>
     <string name="quick_btn_local_keyboard">کیبۆردی ناوخۆیی</string>
     <string name="float_ball_action_open_keyboard">کیبۆردی سەرشاشەی V+</string>
+    <string name="dialog_button_close">داخستن</string>
+    <string name="copy_success">ناوەڕۆکەکە بۆ کلیپبۆرد کۆپی کرا</string>
+    <string name="crown_store_tab_mine">پرۆفایلەکانی Crownی من</string>
+    <string name="message_crown_share_import_preview_only">تەنها داتاکانی پرۆفایلی Crown دەگۆڕدرێن.</string>
 </resources>

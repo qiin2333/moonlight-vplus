@@ -12,7 +12,6 @@
     <!-- PC view menu entries -->
     <string name="pcview_menu_app_list">Vezi lista de jocuri</string>
     <string name="pcview_menu_pair_pc">Împerechează PC-ul</string>
-    <string name="pcview_menu_unpair_pc">Desperechează</string>
     <string name="pcview_menu_send_wol">Trimite o cerere Wake-On-LAN</string>
     <string name="pcview_menu_delete_pc">Șterge PC</string>
     <string name="pcview_menu_details">Vezi detalii</string>
@@ -20,15 +19,14 @@
     <string name="pairing">Se împerechează…</string>
     <string name="pair_pc_offline">PC-ul nu este accesibil</string>
     <string name="pair_pc_ingame">PC-ul rulează un joc acum. Trebuie să închizi jocul pentru a-l putea împerechea.</string>
-    <string name="pair_pairing_title">Se împerechează</string>
+    <string name="pair_pairing_title">Asociere</string>
     <string name="pair_pairing_msg">Te rugăm să introduci urmatorul PIN în PC-ul pe care îl împerechezi:</string>
     <string name="pair_incorrect_pin">PIN-ul este greșit</string>
     <string name="pair_fail">Împerecherea a eșuat</string>
     <string name="pair_already_in_progress">Împerecherea este deja în curs</string>
     <!-- WOL messages -->
     <string name="wol_pc_online">PC-ul este accesibil</string>
-    <string name="wol_no_mac">Nu s-a putut porni PC-ul deoarece GFE nu a comunicat o adresa MAC</string>
-    <string name="wol_waking_pc">Se pornește PC-ul…</string>
+    <string name="wol_no_mac">Nu se poate trezi PC-ul deoarece nu există nicio adresă MAC salvată</string>
     <string name="wol_waking_msg">Poate dura puțin până PC-ul pornește. Dacă nu pornește, verifică dacă este configurat corect pentru Wake-On-LAN.</string>
     <string name="wol_fail">Nu s-au putut trimite pachetele Wake-On-LAN</string>
     <!-- Unpair messages -->
@@ -63,18 +61,12 @@
     <string name="conn_terminated_title">Conexiunea închisă</string>
     <string name="conn_terminated_msg">Conexiunea a fost terminată</string>
     <!-- General strings -->
-    <string name="ip_hint">Adresa IP a PC-ului cu GFE</string>
     <string name="yes">Da</string>
     <string name="no">Nu</string>
     <string name="lost_connection">S-a pierdut conexiunea catre PC</string>
     <string name="title_details">Detalii</string>
     <string name="help">Ajutor</string>
     <string name="delete_pc_msg">Sigur dorești să ștergi acest PC?</string>
-    <string name="perf_overlay_decoder">Decodor: %1$s</string>
-    <string name="perf_overlay_incomingfps">Rata cadrelor primite din rețea: %1$.2f FPS</string>
-    <string name="perf_overlay_renderingfps">Rata de afisare a cadrelor: %1$.2f FPS</string>
-    <string name="perf_overlay_netdrops">Cadre pierdute de rețea: %1$.2f%%</string>
-    <string name="perf_overlay_dectime">Timpul mediu de decodare: %1$.2f ms</string>
     <!-- AppList activity -->
     <string name="applist_connect_msg">Se conectează la PC…</string>
     <string name="applist_menu_resume">Continuă Sesiunea</string>
@@ -83,17 +75,23 @@
     <string name="applist_menu_cancel">Anulează</string>
     <string name="applist_menu_details">Vezi detalii</string>
     <string name="applist_menu_scut">Creează o scurtătură</string>
-    <string name="applist_menu_tv_channel">Adaugă la canal</string>
     <string name="applist_refresh_title">Lista de aplicații</string>
     <string name="applist_refresh_msg">Reîmprospătare aplicații…</string>
-    <string name="applist_refresh_error_title">Eroare</string>
-    <string name="applist_refresh_error_msg">Nu s-a putut obține lista de aplicații</string>
     <string name="applist_quit_app">Închidere în curs</string>
     <string name="applist_quit_success">Închis cu succes</string>
     <string name="applist_quit_fail">Nu s-a putut închide lista</string>
     <string name="applist_quit_confirmation">Sigur dorești să închizi aplicația curentă? Toate datele nesalvate vor fi pierdute.</string>
-    <string name="applist_details_id">ID-ul aplicației:</string>
     <!-- Add computer manually activity -->
+    <string name="title_add_pc_choose">Adaugă un computer</string>
+    <string name="addpc_manual">Introdu adresa IP</string>
+    <string name="addpc_manual_description">Folosește adresa IP a computerului gazdă</string>
+    <string name="addpc_qr_scan">Scanează codul QR</string>
+    <string name="qr_scan_prompt">Scanează codul QR din interfața web Foundation Sunshine</string>
+    <string name="qr_invalid_code">Cod QR nerecunoscut</string>
+    <string name="qr_pairing">Asociere prin cod QR…</string>
+    <string name="qr_pair_success">Asociere reușită!</string>
+    <string name="addpc_back">Înapoi</string>
+    <string name="addpc_action_connect">Conectare</string>
     <string name="title_add_pc">Adaugă PC manual</string>
     <string name="msg_add_pc">Conectare în curs…</string>
     <string name="addpc_fail">Nu s-a putut efectua conectarea la adresa introdusă. Asigurăte ca porturile nu sunt blocate in firewall.</string>
@@ -115,11 +113,11 @@
     <string name="title_checkbox_enable_pip">Activează modul Picture-In-Picture</string>
     <string name="summary_checkbox_enable_pip">Permite vizualizarea (dar nu și controlul) când efectuezi multitasking</string>
     <string name="category_audio_settings">Setări Audio</string>
-    <string name="title_audio_config_list">Configurarea sunetului surround</string>
-    <string name="summary_audio_config_list">Activeaza sunetul 5.1 sau 7.1 pentru sisteme home-theater</string>
+    <string name="title_audio_config_list">Configurația difuzoarelor</string>
+    <string name="summary_audio_config_list">Solicită de la gazdă sunet stereo, 5.1, 7.1 sau 7.1.4. Pentru 7.1.4 sunt necesare Android 12 sau o versiune ulterioară și echipamente de ieșire audio compatibile. Cu transmisia audio directă activată, limita este 5.1, cu excepția formatului Opus, decodat local.</string>
     <string name="category_input_settings">Setări de control</string>
-    <string name="title_checkbox_multi_controller">Detectează automat prezența controllerelor.</string>
-    <string name="summary_checkbox_multi_controller">Dezactivarea acestei opțiuni implică prezența constantă a unui controller</string>
+    <string name="title_checkbox_multi_controller">Câte un controler pentru fiecare jucător</string>
+    <string name="summary_checkbox_multi_controller">Calculatorul gazdă recunoaște separat fiecare controler conectat. Dacă dezactivați opțiunea, toate controlerele sunt recunoscute ca unul singur.</string>
     <string name="title_seekbar_deadzone">Zona moartă a stickului analogic</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">Driver pentru controllerele de Xbox 360/One</string>
@@ -147,22 +145,19 @@
     <string name="title_checkbox_small_icon_mode">Folosește iconițe mici</string>
     <string name="summary_checkbox_small_icon_mode">Iconițele folosite în grile vor fi mici pentru a încăpea mai multe odata</string>
     <string name="category_host_settings">Setările PC-ului gazdă</string>
-    <string name="title_checkbox_enable_sops">Optimizarea setărilor de joc</string>
-    <string name="summary_checkbox_enable_sops">Permite GFE să modifice setările jocurilor pentru experiența optimă</string>
+    <string name="title_checkbox_enable_sops">Optimizează automat setările jocurilor</string>
+    <string name="summary_checkbox_enable_sops">Permite aplicației Foundation Sunshine să ajusteze setările jocurilor compatibile de pe gazdă în funcție de rezoluția și calitatea solicitate pentru transmisie. Poate îmbunătăți și captura când este activată funcția DLSS Frame Generation.</string>
     <string name="title_checkbox_host_audio">Redă audio si pe PC</string>
     <string name="summary_checkbox_host_audio">Sunetul se va auzi atat pe acest dispozitiv cât și pe PC</string>
-    <string name="category_advanced_settings">Setări avansate</string>
-    <string name="title_disable_frame_drop">Nu pierde cadre intenționat</string>
-    <string name="summary_disable_frame_drop">Poate să reducă micro-stuttering pe anumite device-uri, dar s-ar putea să crească latența</string>
-    <string name="title_video_format">Modifica setările HEVC</string>
+    <string name="title_video_format">Codec video</string>
     <string name="summary_video_format">Nu știți ce să alegeți? Folosiți opțiunea Automat. HEVC este recomandat pentru majoritatea dispozitivelor moderne și oferă de obicei un echilibru bun între calitatea imaginii, lățimea de bandă și HDR. AV1 poate economisi lățime de bandă dacă este acceptat de ambele părți, dar pe unele dispozitive poate avea o latență de decodare mai mare. H.264 are cea mai bună compatibilitate, dar necesită mai multă lățime de bandă și nu acceptă HDR.</string>
     <string name="title_enable_hdr">Activează HDR</string>
-    <string name="summary_enable_hdr">Folosește HDR daca aplicația si placa video suportă. Necesită o placa video seria GTX 1000 sau mai nouă.</string>
+    <string name="summary_enable_hdr">Activează transmisia HDR dacă jocul, codificatorul gazdei și acest dispozitiv acceptă HDR. Comutatorul HDR din meniul transmisiei controlează modul HDR din Windows.</string>
     <!-- Array strings -->
     <string name="audioconf_stereo">Stereo</string>
     <string name="audioconf_51surround">Sunet Surround 5.1</string>
     <string name="audioconf_71surround">Sunet Surround 7.1</string>
-    <string name="videoformat_hevcalways">Folosește HEVC mereu (se poate bloca)</string>
+    <string name="videoformat_hevcalways">Preferă HEVC</string>
     <string name="title_config_sync_backup_password">Parolă de criptare a copiei de rezervă</string>
     <string name="category_help">Ajutor</string>
     <string name="title_document_handbook">Documentație</string>
@@ -313,8 +308,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Adăugate: %1$d, actualizate: %2$d</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">Capturare locală a mouse-ului îmbunătățită</string>
-    <string name="absolute_mouse_lock_summary">Mouse-ul nu declanșează gestul înapoi sau bara de notificări. Ctrl+Alt+Shift+L comută blocarea.</string>
+    <string name="absolute_mouse_lock">Mod de capturare a mouse-ului</string>
+    <string name="absolute_mouse_lock_summary">Ctrl+Alt+Shift+L comută temporar capturarea.</string>
     <string name="absolute_mouse_lock_failed">Mouse-ul nu a putut fi capturat. Se folosește indicatorul sistemului.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Scurtătură tastatură multi-deget</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Atingeți cu mai multe degete simultan pe flux pentru a afișa sau ascunde tastatura pe ecran Android. Funcționează în modurile atingere directă și touchpad.</string>
@@ -330,4 +325,8 @@
     <string name="quick_btn_host_keyboard">Tastatura gazdei</string>
     <string name="quick_btn_local_keyboard">Tastatur&#x103; local&#x103;</string>
     <string name="float_ball_action_open_keyboard">Tastatur&#x103; virtual&#x103; V+</string>
+    <string name="dialog_button_close">Închide</string>
+    <string name="copy_success">Conținut copiat în clipboard</string>
+    <string name="crown_store_tab_mine">Profilurile mele Crown</string>
+    <string name="message_crown_share_import_preview_only">Vor fi modificate numai datele profilului Crown.</string>
 </resources>

@@ -1,6 +1,4 @@
 <resources>
-    <string name="usb_forward_enable">USB forwarding</string>
-    <string name="usb_forward_enable_description">Enable for this computer only. Devices are shared only after you select them.</string>
     <string name="usb_forward_on">On</string>
     <string name="usb_forward_off">Off</string>
     <string name="usb_forward_disabled">USB forwarding is off for this computer.</string>
@@ -22,7 +20,6 @@
     <string name="usb_forward_failed">USB forwarding stopped. Check the host and connection.</string>
     <string name="usb_forward_unconfigured">Pair with this host before using USB forwarding.</string>
     <string name="usb_forward_target">Share with: %1$s</string>
-    <string name="usb_forward_usage">Shared devices are reserved for the computer. Ending the stream returns them to this device.</string>
     <string name="usb_forward_empty">No USB devices found. Connect a device directly or through a USB hub.</string>
     <string name="usb_forward_local">Available on this device</string>
     <string name="usb_forward_share">Share with computer</string>

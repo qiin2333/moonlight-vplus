@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_invite_paste">Uzaktan erişim davet bağlantısını girin</string>
+    <string name="remote_invite_link">Davet bağlantısı</string>
+    <string name="remote_invite_empty">Panoda davet metni yok.</string>
+    <string name="remote_invite_invalid">Geçersiz davet. Sunshine üzerinden bağlantının tamamını kopyalayın.</string>
+    <string name="remote_invite_expired">Davetin süresi doldu. İki cihazın da saatini kontrol edip yeni bir davet isteyin.</string>
+    <string name="remote_invite_registering">Uzaktan erişim ayarlanıyor…</string>
+    <string name="remote_invite_clock">İki cihazda da tarih ve saati kontrol edip kodu yeniden tarayın.</string>
+    <string name="remote_invite_identity_changed">Ana bilgisayarın kimliği değişti. Önce bilgisayarın sahibinden doğrulama alın. Güvenli olduğundan emin olunca kayıtlı bilgisayarı kaldırıp yeniden eşleştirin.</string>
+    <string name="remote_invite_opening">Uzaktan erişim hazır. Uygulama listesi açılıyor…</string>
+    <string name="remote_invite_saved_retry">Uzaktan erişim kaydedildi. İki cihazın da ağ bağlantısını kontrol edip yeniden deneyin. Kodu tekrar taramanız gerekmez.</string>
+    <string name="remote_invite_retry">Eşleştirme korundu. Bu davetle uzaktan erişimi ayarlamayı yeniden denemek ister misiniz?</string>
+    <string name="remote_invite_source">Güvendiğiniz bir ana bilgisayar kullanın</string>
+    <string name="remote_invite_select">Uzak bilgisayara bağlan</string>
+    <string name="remote_invite_pair_host">“%1$s” ile eşleştirip uzaktan erişimi ayarlamak istiyor musunuz?</string>
+    <string name="remote_invite_connect_host">Eşleştirilmiş “%1$s” bilgisayarına bağlanmak istiyor musunuz?</string>
+    <string name="remote_invite_pin">Bilgisayardaki Sunshine kontrol paneline aşağıdaki PIN kodunu girip eşleştirmeyi onaylayın.\n\n%1$s</string>
+    <string name="remote_invite_approve">Ana bilgisayardaki Sunshine kontrol panelinde %1$s kodunu karşılaştırıp bu cihaza izin verin.</string>
+    <string name="remote_invite_unsupported">Bu sürüm veya cihaz uzaktan erişim davetlerini desteklemiyor.</string>
+    <string name="remote_invite_failed">Uzaktan eşleştirme başarısız oldu. Bağlantıyı kontrol edip yeni bir davet isteyin.</string>
+    <string name="remote_invite_enrollment_failed">Eşleştirme tamamlandı ancak uzaktan erişim etkinleştirilemedi. Yeniden denemek için yeni bir davet isteyin.</string>
+    <string name="lan_direct_connect_title">Bağlanıyor</string>
+    <string name="lan_direct_connect_message">Uzak bağlantı kuruluyor…</string>
+    <string name="lan_direct_connect_failed">Şu anda bu ana bilgisayara ulaşılamıyor</string>
+    <string name="lan_direct_busy">Bir uzak bağlantı zaten kullanımda. Mevcut yayını veya uygulama listesini kapatıp yeniden deneyin.</string>
+    <string name="lan_direct_retry_probe">Uzak bağlantıyı yeniden kontrol et</string>
+    <string name="lan_direct_forget">Uzak bağlantıyı kaldır</string>
+    <string name="lan_direct_forget_message">“%1$s” için uzaktan erişim kimlik bilgileri bu cihazdan kaldırılsın mı? Yerel ağ eşleştirmesi ve ana bilgisayarda verilen izin korunur. Yeniden uzaktan bağlanmak için yeni bir davet gerekir.</string>
+    <string name="lan_direct_forgotten">Uzak bağlantı kaldırıldı. Yerel ağ eşleştirmesi korundu.</string>
+    <string name="lan_direct_forget_failed">Uzak bağlantı kaldırılamadı. Yeniden deneyin.</string>
+    <string name="lan_direct_retry_permission">Ana bilgisayarın uyku modunda olmadığından ve iki cihazın da çevrimiçi olduğundan emin olun. Ana bilgisayarın bu cihazdan uzak bağlantılara hâlâ izin verdiğini kontrol edin.</string>
+    <string name="lan_direct_retry_action">Yeniden dene</string>
+    <string name="lan_direct_retry_open_list">Uygulama listesini açmayı yeniden dene</string>
+    <string name="lan_direct_retry_message">İki cihazın da ağa bağlı olduğundan ve ana bilgisayarın uyku modunda olmadığından emin olun. Başka bir ağ da deneyebilirsiniz.</string>
+    <string name="lan_direct_probe_running">Uzak bağlantı kontrol ediliyor…</string>
+    <string name="lan_direct_probe_ready">Uzak bağlantı hazır</string>
+    <string name="lan_direct_active_route">Uzak bağlantı</string>
+    <string name="lan_direct_status_ready">Uzaktan erişim etkin</string>
+    <string name="easytier_remote_streaming_tip">Sunshine uzaktan erişim davetini tarayın veya bağlantısını yapıştırın. Onaydan sonra uzaktan bağlanmak için ana bilgisayara dokunun.</string>
+    <string name="lan_enrollment_approval_title">Bu cihaza uzaktan erişim izni ver</string>
+    <string name="invite_page_subtitle">Ana bilgisayar sahibinin paylaştığı davet bağlantısını yapıştırın.</string>
+</resources>

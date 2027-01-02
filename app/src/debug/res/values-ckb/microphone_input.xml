@@ -25,7 +25,6 @@
     <string name="mic_test_rms">ئاستی RMS</string>
     <string name="mic_test_peak">ئاستی لووتکە</string>
     <string name="mic_test_record">تۆمارکردن</string>
-    <string name="mic_test_recording">تۆمارکردن %1$d/15 چرکە</string>
     <string name="mic_test_stop_recording">وەستاندنی تۆمارکردن</string>
     <string name="mic_test_play">پەخشکردن</string>
     <string name="mic_test_playing">لە پەخشکردندایە</string>

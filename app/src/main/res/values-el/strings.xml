@@ -13,7 +13,6 @@
     <string name="pcview_menu_header_unknown">Ανανέωση</string>
     <string name="pcview_menu_app_list">Προβολή όλων των εφαρμογών</string>
     <string name="pcview_menu_pair_pc">Σύζευξη με υπολογιστή</string>
-    <string name="pcview_menu_unpair_pc">Κατάργηση ζεύξης</string>
     <string name="pcview_menu_send_wol">Αποστολή αιτήματος Wake-On-LAN</string>
     <string name="nettest_title_waiting">Δοκιμή σύνδεσης δικτύου</string>
     <string name="nettest_title_done">Ολοκληρώθηκε η δοκιμή δικτύου</string>
@@ -27,7 +26,6 @@
     <string name="pair_incorrect_pin">Λανθασμένο PIN</string>
     <string name="pair_already_in_progress">Η σύζευξη βρίσκεται ήδη σε εξέλιξη</string>
     <string name="wol_pc_online">Ο υπολογιστής είναι συνδεδεμένος</string>
-    <string name="wol_waking_pc">Αφύπνιση υπολογιστή…</string>
     <string name="wol_waking_msg">Μπορεί να χρειαστούν μερικά δευτερόλεπτα για να αφυπνισθεί ο υπολογιστής σας. Αν δεν το κάνει, βεβαιωθείτε ότι έχει ρυθμιστεί σωστά για Wake-On-LAN.</string>
     <string name="scut_invalid_app_id">Η παρεχόμενη εφαρμογή δεν είναι έγκυρη</string>
     <string name="scut_invalid_uuid">Ο παρεχόμενος υπολογιστής δεν είναι έγκυρος</string>
@@ -36,11 +34,8 @@
 \n
 \nΟι ακόλουθες θύρες δικτύου αποκλείστηκαν:
 \n</string>
-    <string name="perf_overlay_netlatency">Μέσος λανθάνων χρόνος δικτύου: %1$d MS (διακύμανση: %2$d ms)</string>
     <string name="applist_menu_hide_app">Απόκρυψη εφαρμογής</string>
     <string name="applist_refresh_title">Λίστα εφαρμογών</string>
-    <string name="applist_refresh_error_title">Σφάλμα</string>
-    <string name="applist_refresh_error_msg">Απέτυχε η λήψη λίστας εφαρμογών</string>
     <string name="applist_quit_fail">Αποτυχία διακοπής</string>
     <string name="applist_quit_confirmation">Είστε σίγουροι ότι θέλετε να τερματίσετε την τρέχουσα εφαρμογή; Όλα τα μη αποθηκευμένα δεδομένα θα χαθούν.</string>
     <string name="dialog_text_reset_osc">Είστε βέβαιοι ότι θέλετε να διαγράψετε την αποθηκευμένη διάταξη στοιχείων ελέγχου στην οθόνη;</string>
@@ -62,14 +57,19 @@
     <string name="conn_hardware_latency">Μέση καθυστέρηση αποκωδικοποίησης υλικού:</string>
     <string name="conn_starting">Εκκίνηση</string>
     <string name="conn_terminated_msg">Η σύνδεση τερματίστηκε</string>
-    <string name="ip_hint">Διεύθυνση IP του υπολογιστή GeForce</string>
     <string name="yes">Ναί</string>
-    <string name="perf_overlay_streamdetails">Ροή βίντεο: %1$s %2$.2f FPS</string>
-    <string name="perf_overlay_decoder">Αποκωδικοποιητής: %1$s</string>
-    <string name="perf_overlay_incomingfps">Ρυθμός εισερχόμενων καρέ από το δίκτυο: %1$.2f FPS</string>
     <string name="applist_menu_cancel">Ακύρωση</string>
-    <string name="applist_menu_tv_channel">Προσθήκη στο κανάλι</string>
     <string name="applist_refresh_msg">Ανανέωση εφαρμογών…</string>
+    <string name="title_add_pc_choose">Προσθήκη υπολογιστή</string>
+    <string name="addpc_manual">Εισαγωγή διεύθυνσης IP</string>
+    <string name="addpc_manual_description">Χρησιμοποιήστε τη διεύθυνση IP του κεντρικού υπολογιστή</string>
+    <string name="addpc_qr_scan">Σάρωση κωδικού QR</string>
+    <string name="qr_scan_prompt">Σαρώστε τον κωδικό QR από το περιβάλλον ιστού του Foundation Sunshine</string>
+    <string name="qr_invalid_code">Μη αναγνωρίσιμος κωδικός QR</string>
+    <string name="qr_pairing">Σύζευξη μέσω QR…</string>
+    <string name="qr_pair_success">Η σύζευξη ολοκληρώθηκε!</string>
+    <string name="addpc_back">Πίσω</string>
+    <string name="addpc_action_connect">Σύνδεση</string>
     <string name="addpc_success">Ο υπολογιστής προστέθηκε με επιτυχία</string>
     <string name="addpc_unknown_host">Αδυναμία επίλυσης διεύθυνσης υπολογιστή. Βεβαιωθείτε ότι δεν κάνατε τυπογραφικό λάθος στη διεύθυνση.</string>
     <string name="title_fps_list">Ρυθμός καρέ βίντεο</string>
@@ -80,7 +80,7 @@
     <string name="title_checkbox_stretch_video">Επέκταση βίντεο σε πλήρη οθόνη</string>
     <string name="resolution_prefix_native">Εγγενής</string>
     <string name="category_audio_settings">Ρυθμίσεις ήχου</string>
-    <string name="title_audio_config_list">Ρύθμιση παραμέτρων ήχου surround</string>
+    <string name="title_audio_config_list">Διάταξη ηχείων</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">Πρόγραμμα οδήγησης για Xbox 360/One USB gamepad</string>
     <string name="summary_checkbox_xb1_driver">Ενεργοποιεί ένα ενσωματωμένο πρόγραμμα οδήγησης USB για συσκευές χωρίς εγγενή υποστήριξη χειριστηρίου Xbox</string>
@@ -111,7 +111,7 @@
 \n
 \nΑυτό μπορεί να πάρει μερικά δευτερόλεπτα…</string>
     <string name="pair_fail">Η σύζευξη απέτυχε</string>
-    <string name="wol_no_mac">Δεν είναι δυνατή η αφύπνιση του υπολογιστή επειδή το GFE δεν έστειλε διεύθυνση MAC</string>
+    <string name="wol_no_mac">Δεν είναι δυνατή η αφύπνιση του υπολογιστή επειδή δεν υπάρχει αποθηκευμένη διεύθυνση MAC</string>
     <string name="wol_fail">Απέτυχε η αποστολή πακέτων Wake-On-LAN</string>
     <string name="unpairing">Κατάργηση σύζευξης…</string>
     <string name="unpair_success">Καταργήθηκε η σύζευξη με επιτυχία</string>
@@ -122,9 +122,8 @@
     <string name="summary_checkbox_host_audio">Αναπαραγωγή ήχου από τον υπολογιστή και αυτή τη συσκευή</string>
     <string name="title_checkbox_disable_warnings">Απενεργοποίηση προειδοποιητικών μηνυμάτων</string>
     <string name="summary_checkbox_disable_warnings">Απενεργοποίηση των προειδοποιητικών μηνυμάτων σύνδεσης στην οθόνη κατά τη ροή</string>
-    <string name="summary_disable_frame_drop">Μπορεί να μειώσει το micro-stuttering σε ορισμένες συσκευές, αλλά μπορεί να αυξήσει την καθυστέρηση</string>
     <string name="title_enable_hdr">Ενεργοποίηση HDR</string>
-    <string name="summary_enable_hdr">Μεταδώστε HDR όταν το παιχνίδι και η GPU του υπολογιστή το υποστηρίζουν. Το HDR απαιτεί GPU της σειράς GTX 1000 ή νεότερη.</string>
+    <string name="summary_enable_hdr">Ενεργοποίηση ροής HDR όταν την υποστηρίζουν το παιχνίδι, ο κωδικοποιητής του κεντρικού υπολογιστή και αυτή η συσκευή. Ο διακόπτης HDR στο μενού ροής ελέγχει το HDR των Windows.</string>
     <string name="summary_enable_post_stream_toast">Εμφάνιση ενός μηνύματος πληροφοριών καθυστέρησης μετά το τέλος της ροής</string>
     <string name="scut_deleted_pc">Ο υπολογιστής διαγράφηκε</string>
     <string name="scut_pc_not_found">Ο υπολογιστής δεν βρέθηκε</string>
@@ -135,12 +134,10 @@
 \nΑν το πρόβλημα παραμένει, δοκιμάστε να επανεγκαταστήσετε τα προγράμματα οδήγησης της κάρτας γραφικών και το GeForce Experience.</string>
     <string name="conn_terminated_title">Η σύνδεση τερματίστηκε</string>
     <string name="help">Βοήθεια</string>
-    <string name="perf_overlay_netdrops">Πλαίσια που απορρίπτονται από τη σύνδεση δικτύου σας: %1$.2f%%</string>
     <string name="applist_quit_app">Εγκατάλειψη</string>
     <string name="msg_add_pc">Σύνδεση στον υπολογιστή…</string>
     <string name="error_404">Το GFE επέστρεψε ένα σφάλμα HTTP 404. Βεβαιωθείτε ότι ο υπολογιστής σας χρησιμοποιεί μια υποστηριζόμενη κάρτα γραφικών. Η χρήση λογισμικού απομακρυσμένης επιφάνειας εργασίας μπορεί επίσης να προκαλέσει αυτό το σφάλμα. Δοκιμάστε την επανεκκίνηση του υπολογιστή σας ή την επανεγκατάσταση του GFE.</string>
     <string name="video_decoder_init_failed">Απέτυχε η προετοιμασία του αποκωδικοποιητή βίντεο. Η συσκευή σας ενδέχεται να μην υποστηρίζει την επιλεγμένη ανάλυση ή ρυθμό καρέ.</string>
-    <string name="perf_overlay_dectime">Μέσος χρόνος αποκωδικοποίησης: %1$.2f ms</string>
     <string name="title_add_pc">Προσθήκη υπολογιστή χειροκίνητα</string>
     <string name="lost_connection">Χάθηκε η σύνδεση με τον υπολογιστή</string>
     <string name="title_details">Λεπτομέρειες</string>
@@ -154,18 +151,17 @@
     <string name="applist_connect_msg">Σύνδεση σε υπολογιστή…</string>
     <string name="applist_menu_quit_and_start">Τερματισμός τρέχοντος παιχνιδιού και έναρξη</string>
     <string name="summary_checkbox_touchscreen_trackpad">Εάν είναι ενεργοποιημένη, η οθόνη αφής λειτουργεί σαν trackpad. Εάν είναι απενεργοποιημένη, η οθόνη αφής ελέγχει απευθείας τον κέρσορα του ποντικιού.</string>
-    <string name="title_checkbox_multi_controller">Αυτόματη ανίχνευση παρουσίας gamepad</string>
+    <string name="title_checkbox_multi_controller">Ξεχωριστό χειριστήριο για κάθε παίκτη</string>
     <string name="applist_menu_details">Προβολή λεπτομερειών</string>
     <string name="applist_quit_success">Επιτυχής έξοδος</string>
     <string name="applist_menu_scut">Δημιουργία συντόμευσης</string>
-    <string name="applist_details_id">Αναγνωριστικό εφαρμογής:</string>
     <string name="addpc_fail">Αδυναμία σύνδεσης με τον καθορισμένο υπολογιστή. Βεβαιωθείτε ότι οι απαιτούμενες θύρες επιτρέπονται μέσω του τείχους προστασίας.</string>
     <string name="addpc_enter_ip">Πρέπει να εισαγάγετε μια διεύθυνση IP</string>
     <string name="title_resolution_list">Ανάλυση βίντεο</string>
-    <string name="summary_audio_config_list">Ενεργοποίηση ήχου surround 5.1 ή 7.1 για συστήματα οικιακού κινηματογράφου</string>
+    <string name="summary_audio_config_list">Ζητήστε στερεοφωνικό ήχο ή ήχο 5.1, 7.1 ή 7.1.4 από τον κεντρικό υπολογιστή. Για ήχο 7.1.4 απαιτούνται Android 12 ή νεότερη έκδοση και συμβατός εξοπλισμός εξόδου ήχου. Με ενεργή την απευθείας μεταφορά ήχου, το όριο είναι 5.1, εκτός αν το Opus αποκωδικοποιείται τοπικά.</string>
     <string name="category_input_settings">Ρυθμίσεις εισόδου</string>
     <string name="title_checkbox_touchscreen_trackpad">Χρήση της οθόνης αφής ως trackpad</string>
-    <string name="summary_checkbox_multi_controller">Η απενεργοποίηση αυτής της επιλογής αναγκάζει ένα gamepad να είναι πάντα παρόν</string>
+    <string name="summary_checkbox_multi_controller">Ο υπολογιστής αναγνωρίζει κάθε συνδεδεμένο χειριστήριο ξεχωριστά. Αν απενεργοποιήσετε την επιλογή, τα αναγνωρίζει όλα ως ένα.</string>
     <string name="category_basic_settings">Βασικές ρυθμίσεις</string>
     <string name="summary_resolution_list">Αυξήστε για να βελτιώσετε την ευκρίνεια της εικόνας. Μειώστε για καλύτερη απόδοση σε συσκευές χαμηλότερων επιδόσεων και σε πιο αργά δίκτυα.</string>
     <string name="title_native_res_dialog">Προειδοποίηση εγγενούς ανάλυσης</string>
@@ -182,10 +178,9 @@
     <string name="title_checkbox_show_onscreen_controls">Εμφάνιση στοιχείων ελέγχου στην οθόνη</string>
     <string name="title_reset_osc">Εκκαθάριση αποθηκευμένης διάταξης στοιχείων ελέγχου στην οθόνη</string>
     <string name="dialog_title_osc_opacity">Αλλαγή αδιαφάνειας</string>
-    <string name="title_checkbox_enable_sops">Βελτιστοποίηση ρυθμίσεων παιχνιδιού</string>
-    <string name="summary_checkbox_enable_sops">Επιτρέψτε στη GFE να τροποποιήσει τις ρυθμίσεις του παιχνιδιού για βέλτιστη ροή</string>
-    <string name="category_advanced_settings">Προηγμένες ρυθμίσεις</string>
-    <string name="title_video_format">Αλλαγή ρυθμίσεων HEVC</string>
+    <string name="title_checkbox_enable_sops">Αυτόματη βελτιστοποίηση ρυθμίσεων παιχνιδιού</string>
+    <string name="summary_checkbox_enable_sops">Επιτρέψτε στο Foundation Sunshine να προσαρμόζει τα υποστηριζόμενα παιχνίδια στον κεντρικό υπολογιστή στην επιθυμητή ανάλυση και ποιότητα ροής. Αυτό μπορεί επίσης να βελτιώσει την καταγραφή εικόνας όταν είναι ενεργή η λειτουργία DLSS Frame Generation.</string>
+    <string name="title_video_format">Κωδικοποιητής βίντεο</string>
     <string name="title_enable_post_stream_toast">Εμφάνιση μηνύματος λανθάνοντος χρόνου μετά τη ροή</string>
     <string name="summary_video_format">Δεν είστε σίγουροι τι να επιλέξετε; Χρησιμοποιήστε την επιλογή «Αυτόματα». Το HEVC συνιστάται για τις περισσότερες σύγχρονες συσκευές και συνήθως ισορροπεί ποιότητα εικόνας, εύρος ζώνης και HDR· το AV1 μπορεί να εξοικονομήσει εύρος ζώνης όταν υποστηρίζεται και από τις δύο πλευρές, αλλά σε ορισμένες συσκευές μπορεί να έχει μεγαλύτερη καθυστέρηση αποκωδικοποίησης· το H.264 έχει την καλύτερη συμβατότητα, αλλά χρειάζεται περισσότερο εύρος ζώνης και δεν υποστηρίζει HDR.</string>
     <string name="error_code_prefix">Κωδικός σφάλματος:</string>
@@ -344,8 +339,8 @@
     <!-- Special key panel: import result stats -->
     <string name="special_key_import_result">Προστέθηκαν %1$d, ενημερώθηκαν %2$d</string>
     <!-- Special key panel: list edit hint -->
-    <string name="absolute_mouse_lock">Βελτιωμένη τοπική σύλληψη ποντικιού</string>
-    <string name="absolute_mouse_lock_summary">Το ποντίκι δεν ενεργοποιεί τη χειρονομία επιστροφής ούτε τη γραμμή ειδοποιήσεων. Το Ctrl+Alt+Shift+L εναλλάσσει το κλείδωμα.</string>
+    <string name="absolute_mouse_lock">Λειτουργία δέσμευσης ποντικιού</string>
+    <string name="absolute_mouse_lock_summary">Το Ctrl+Alt+Shift+L αλλάζει προσωρινά τη δέσμευση.</string>
     <string name="absolute_mouse_lock_failed">Η δέσμευση του ποντικιού απέτυχε. Χρησιμοποιείται ο δείκτης του συστήματος.</string>
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">Συντόμευση πληκτρολογίου πολλαπλής αφής</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">Αγγίξτε ταυτόχρονα με πολλά δάχτυλα τη ροή για να εμφανίσετε ή να αποκρύψετε το πληκτρολόγιο οθόνης Android. Λειτουργεί στις λειτουργίες άμεσης αφής και επιφάνειας αφής.</string>
@@ -361,4 +356,8 @@
     <string name="quick_btn_host_keyboard">&#x3a0;&#x3bb;&#x3b7;&#x3ba;&#x3c4;&#x3c1;&#x3bf;&#x3bb;&#x3cc;&#x3b3;&#x3b9;&#x3bf; &#x3c5;&#x3c0;&#x3bf;&#x3bb;&#x3bf;&#x3b3;&#x3b9;&#x3c3;&#x3c4;&#x3ae;</string>
     <string name="quick_btn_local_keyboard">&#x3a4;&#x3bf;&#x3c0;&#x3b9;&#x3ba;&#x3cc; &#x3c0;&#x3bb;&#x3b7;&#x3ba;&#x3c4;&#x3c1;&#x3bf;&#x3bb;&#x3cc;&#x3b3;&#x3b9;&#x3bf;</string>
     <string name="float_ball_action_open_keyboard">&#x3a0;&#x3bb;&#x3b7;&#x3ba;&#x3c4;&#x3c1;&#x3bf;&#x3bb;&#x3cc;&#x3b3;&#x3b9;&#x3bf; &#x3bf;&#x3b8;&#x3cc;&#x3bd;&#x3b7;&#x3c2; V+</string>
+    <string name="dialog_button_close">Κλείσιμο</string>
+    <string name="copy_success">Το περιεχόμενο αντιγράφηκε στο πρόχειρο</string>
+    <string name="crown_store_tab_mine">Τα προφίλ μου στο Crown</string>
+    <string name="message_crown_share_import_preview_only">Θα αλλάξουν μόνο τα δεδομένα του προφίλ Crown.</string>
 </resources>

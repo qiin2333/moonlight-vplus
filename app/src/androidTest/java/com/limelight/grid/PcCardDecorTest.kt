@@ -7,7 +7,6 @@ import android.graphics.drawable.StateListDrawable
 import android.view.ContextThemeWrapper
 import android.view.View
 import android.widget.FrameLayout
-import android.widget.TextView
 import androidx.core.content.ContextCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -87,7 +86,7 @@ class PcCardDecorTest {
         }
     }
 
-    @Test fun recycledCardShowsP2pOnlyForItsVerifiedDirectRoute() {
+    @Test fun recycledCardDistinguishesEnrollmentProbingAndVerifiedRoute() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val certificate = instrumentation.context.assets.open("enrollment/test-only-server-cert.pem").use {
             CertificateFactory.getInstance("X.509").generateCertificate(it) as X509Certificate
@@ -105,8 +104,33 @@ class PcCardDecorTest {
             adapter.addComputer(PcView.ComputerObject(host))
             val parent = FrameLayout(themed)
             val card = adapter.getView(0, null, parent)
-            val badge = card.findViewById<TextView>(R.id.grid_p2p_badge)
+            val badge = card.findViewById<View>(R.id.grid_p2p_badge)
+            val footer = card.findViewById<View>(R.id.grid_card_footer)
+            val icon = card.findViewById<View>(R.id.grid_remote_icon)
+            val progress = card.findViewById<View>(R.id.grid_remote_probe)
             assertEquals(View.GONE, badge.visibility)
+
+            adapter.setEnrolledHosts(mapOf("p2p-fixture" to certificate))
+            adapter.getView(0, card, parent)
+            assertEquals(View.VISIBLE, footer.visibility)
+            assertEquals(View.VISIBLE, badge.visibility)
+            assertEquals(View.VISIBLE, icon.visibility)
+            assertEquals(View.GONE, progress.visibility)
+            assertTrue(card.contentDescription.contains(context.getString(R.string.lan_direct_status_ready)))
+            adapter.setProbingHost("p2p-fixture")
+            adapter.getView(0, card, parent)
+            assertEquals(View.VISIBLE, footer.visibility)
+            assertEquals(View.VISIBLE, badge.visibility)
+            assertEquals(View.VISIBLE, progress.visibility)
+            assertEquals(View.GONE, icon.visibility)
+            assertEquals(View.INVISIBLE, card.findViewById<View>(R.id.grid_spinner).visibility)
+            assertTrue(card.contentDescription.contains(context.getString(R.string.lan_direct_probe_running)))
+            host.uuid = "different-host"
+            adapter.getView(0, card, parent)
+            assertEquals(View.GONE, progress.visibility)
+            assertEquals(View.GONE, badge.visibility)
+            host.uuid = "p2p-fixture"
+            adapter.setProbingHost(null)
 
             val loopback = ComputerDetails.AddressTuple(LanDirectConfig.LOOPBACK, 47989)
             adapter.setVerifiedDirectHost(ComputerDetails(host).apply {
@@ -115,8 +139,9 @@ class PcCardDecorTest {
             })
             adapter.getView(0, card, parent)
             assertEquals(View.VISIBLE, badge.visibility)
-            assertEquals("P2P", badge.text.toString())
-            assertTrue(card.contentDescription.contains(context.getString(R.string.lan_direct_active_route)))
+            assertEquals(View.VISIBLE, icon.visibility)
+            assertEquals(View.GONE, progress.visibility)
+            assertTrue(card.contentDescription.contains(context.getString(R.string.lan_direct_probe_ready)))
 
             host.uuid = "different-host"
             adapter.getView(0, card, parent)
@@ -124,6 +149,9 @@ class PcCardDecorTest {
             host.uuid = "p2p-fixture"
 
             host.state = ComputerDetails.State.ONLINE
+            adapter.getView(0, card, parent)
+            assertTrue(card.contentDescription.contains(context.getString(R.string.lan_direct_status_ready)))
+            adapter.setEnrolledHosts(emptyMap())
             val ordinaryAddresses = listOf(
                 "192.168.1.42", // LAN discovery
                 "198.51.100.42", // Public IPv4
