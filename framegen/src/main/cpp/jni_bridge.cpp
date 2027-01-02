@@ -208,6 +208,12 @@ Java_com_limelight_framegen_FramegenInterceptor_nativeSetSwapchainPresentModes(
 }
 
 extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_framegen_FramegenInterceptor_nativeSetUpscaleMode(
+        JNIEnv * /* env */, jclass /* clazz */, jint mode) {
+    FramegenPipeline::setUpscaleMode(static_cast<int32_t>(mode));
+}
+
+extern "C" JNIEXPORT void JNICALL
 Java_com_limelight_framegen_FramegenInterceptor_nativeSetLosslessDllPath(
         JNIEnv *env, jclass /* clazz */, jstring jDllPath) {
     if (jDllPath == nullptr) {

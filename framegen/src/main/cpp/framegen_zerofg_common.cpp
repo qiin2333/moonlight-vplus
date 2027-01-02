@@ -22,6 +22,8 @@ std::atomic<bool> g_sharedZeroPacerEnabled{true};
 std::atomic<int32_t> g_sharedSdrSwapchainMode{kSwapchainModeMailbox};
 std::atomic<int32_t> g_sharedHdrSwapchainMode{kSwapchainModeMailbox};
 std::atomic<int32_t> g_sharedOutputFrameRate{0};
+std::atomic<int32_t> g_sharedInternalWidth{864};
+std::atomic<int32_t> g_sharedUpscaleMode{kUpscaleModeFsr1};
 std::atomic<uint64_t> g_sharedConfigEpoch{1};
 
 std::atomic<bool> g_pyrowaveStatsActive{false};
@@ -179,51 +181,6 @@ int64_t monotonicNowNs() {
     return static_cast<int64_t>(ts.tv_sec) * 1'000'000'000LL + static_cast<int64_t>(ts.tv_nsec);
 }
 
-void ArrivalIntervalFilter::reset() noexcept {
-    *this = ArrivalIntervalFilter{};
-}
-
-bool ArrivalIntervalFilter::update(double dtNs) noexcept {
-    if (!(dtNs >= kMinDtNs && dtNs <= kMaxDtNs)) {
-        outlierDir = 0;
-        outlierStreak = 0;
-        skippedCount += 1;
-        return false;
-    }
-    if (emaNs <= 0.0) {
-        emaNs = dtNs;
-        inputFpsEma = 1'000'000'000.0 / emaNs;
-        outlierDir = 0;
-        outlierStreak = 0;
-        return true;
-    }
-    const double low = emaNs * kInBandLowFactor;
-    const double high = emaNs * kInBandHighFactor;
-    if (dtNs >= low && dtNs <= high) {
-        outlierDir = 0;
-        outlierStreak = 0;
-        emaNs = emaNs * kSteadyKeepWeight + dtNs * kSteadyNewWeight;
-        inputFpsEma = 1'000'000'000.0 / emaNs;
-        return true;
-    }
-    const int8_t dir = (dtNs < low) ? -1 : 1;
-    if (dir == outlierDir) {
-        outlierStreak += 1;
-    } else {
-        outlierDir = dir;
-        outlierStreak = 1;
-    }
-    if (outlierStreak < kOutlierConfirmCount) {
-        skippedCount += 1;
-        return false;
-    }
-    emaNs = dtNs;
-    inputFpsEma = 1'000'000'000.0 / emaNs;
-    outlierDir = 0;
-    outlierStreak = 0;
-    return true;
-}
-
 std::chrono::nanoseconds computeZeroPacerSlotInterval(
     bool pacerEnabled,
     int32_t totalFramesInBatch,
@@ -231,26 +188,8 @@ std::chrono::nanoseconds computeZeroPacerSlotInterval(
     int32_t activeMult,
     double realIntervalEmaNs,
     double inputFpsEma) {
-    if (!pacerEnabled) {
-        return std::chrono::nanoseconds::zero();
-    }
-    const int32_t safeN = std::max(1, totalFramesInBatch);
-    double dtRealNs = realIntervalEmaNs;
-    if (dtRealNs <= 0.0) {
-        if (inputFpsEma > 1.0) {
-            dtRealNs = 1'000'000'000.0 / inputFpsEma;
-        } else if (targetFps > 0) {
-            const int32_t safeMult = std::max(1, activeMult);
-            dtRealNs = (1'000'000'000.0 * static_cast<double>(safeMult)) /
-                       static_cast<double>(std::clamp(targetFps, 1, 240));
-        } else {
-            return std::chrono::nanoseconds::zero();
-        }
-    }
-    const int64_t rawSlotNs = static_cast<int64_t>(dtRealNs / static_cast<double>(safeN));
-    const int64_t minSlotNs = 1'000'000'000LL / 240; // ~4.17ms floor
-    const int64_t maxSlotNs = 50'000'000LL;          // 50ms ceiling
-    return std::chrono::nanoseconds(std::clamp(rawSlotNs, minSlotNs, maxSlotNs));
+    return computeZeroPacerSlotIntervalPure(
+        pacerEnabled, totalFramesInBatch, targetFps, activeMult, realIntervalEmaNs, inputFpsEma);
 }
 
 int64_t pacePresenterFrame(std::chrono::steady_clock::time_point& nextPresentAt,
@@ -345,6 +284,31 @@ void setSharedOutputFrameRate(int32_t fps) {
     bumpSharedConfigEpoch();
 }
 
+int32_t getSharedInternalWidth() {
+    return g_sharedInternalWidth.load(std::memory_order_acquire);
+}
+
+void setSharedInternalWidth(int32_t internalWidth) {
+    const int32_t clamped = std::clamp(internalWidth, 0, 3840);
+    const int32_t prev = g_sharedInternalWidth.exchange(clamped, std::memory_order_acq_rel);
+    if (prev != clamped) {
+        bumpSharedConfigEpoch();
+    }
+}
+
+int32_t getSharedUpscaleMode() {
+    return g_sharedUpscaleMode.load(std::memory_order_acquire);
+}
+
+void setSharedUpscaleMode(int32_t upscaleMode) {
+    const int32_t clamped =
+        upscaleMode == kUpscaleModeBilinear ? kUpscaleModeBilinear : kUpscaleModeFsr1;
+    const int32_t prev = g_sharedUpscaleMode.exchange(clamped, std::memory_order_acq_rel);
+    if (prev != clamped) {
+        bumpSharedConfigEpoch();
+    }
+}
+
 uint64_t getSharedConfigEpoch() {
     return g_sharedConfigEpoch.load(std::memory_order_acquire);
 }
@@ -362,6 +326,8 @@ SharedZeroFgConfig readSharedZeroFgConfig() {
     cfg.sdrSwapchainMode = g_sharedSdrSwapchainMode.load(std::memory_order_acquire);
     cfg.hdrSwapchainMode = g_sharedHdrSwapchainMode.load(std::memory_order_acquire);
     cfg.outputFrameRate = g_sharedOutputFrameRate.load(std::memory_order_acquire);
+    cfg.internalWidth = g_sharedInternalWidth.load(std::memory_order_acquire);
+    cfg.upscaleMode = g_sharedUpscaleMode.load(std::memory_order_acquire);
     return cfg;
 }
 

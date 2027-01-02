@@ -36,4 +36,8 @@
     <string name="summary_framegen_hdr_present_mode">Swapchain present mode for HDR frame generation. Defaults to MAILBOX for lowest latency; switch to FIFO if you see stutter, drops, or an 80 fps cap on some tablets.</string>
     <string name="framegen_swapchain_mode_mailbox">MAILBOX (low latency)</string>
     <string name="framegen_swapchain_mode_fifo">FIFO (VSync paced)</string>
+    <string name="title_framegen_upscale_mode">Scaled framegen upscaler</string>
+    <string name="summary_framegen_upscale_mode">Algorithm used to upscale interpolated frames when internal resolution is below native. FSR1 is sharper; Bilinear saves GPU cost on 4K/older devices.</string>
+    <string name="framegen_upscale_mode_fsr1">FSR1 (EASU + RCAS, sharper)</string>
+    <string name="framegen_upscale_mode_bilinear">Bilinear (fast, lower GPU load)</string>
 </resources>

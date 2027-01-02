@@ -52,6 +52,7 @@ int32_t getBackend();
 void setMultiplierMode(int32_t mode);
 void setZeroPacerEnabled(bool enabled);
 void setSwapchainPresentModes(int32_t sdrMode, int32_t hdrMode);
+void setUpscaleMode(int32_t mode);
 void setHdrMode(int32_t mode, bool fullRange);
 void setHdrMetadata(const uint8_t* bytes, size_t size);
 void setOutputFrameRate(int32_t fps);

@@ -628,6 +628,14 @@
         <item>fifo</item>
     </string-array>
 
+    <string-array name="framegen_upscale_mode_names">
+        <item>@string/framegen_upscale_mode_fsr1</item>
+        <item>@string/framegen_upscale_mode_bilinear</item>
+    </string-array>
+    <string-array name="framegen_upscale_mode_values" translatable="false">
+        <item>fsr1</item>
+        <item>bilinear</item>
+    </string-array>
     <string-array name="framegen_quality_preset_names">
         <item>@string/framegen_quality_performance</item>
         <item>@string/framegen_quality_balanced</item>
