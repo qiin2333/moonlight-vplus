@@ -154,7 +154,7 @@ class PenBindingTest {
         tips.begin(2)
         val ownedBefore = tips.draining(2)
         assertFalse(ownedBefore)
-        tips.claim(2) // The second pen cannot acquire the already open wheel.
+        tips.claimAll(2) {} // The second pen cannot acquire the already open wheel.
         assertTrue(tips.consume(2, ownedBefore)) // DOWN
         assertTrue(tips.consume(2, owned = false)) // MOVE
         assertTrue(tips.consume(2, owned = false)) // UP
@@ -162,6 +162,44 @@ class PenBindingTest {
         assertTrue(tips.draining(1))
         tips.begin(2)
         assertFalse(tips.consume(2, owned = false))
+    }
+
+    @Test fun hoveringPenCancelsEveryActiveTipUntilLiftOrFreshDown() {
+        val tips = PenContacts()
+        val released = mutableListOf<Int>()
+        tips.begin(1)
+        tips.begin(2)
+        assertFalse(tips.consume(1, owned = false))
+        assertFalse(tips.consume(2, owned = false))
+
+        tips.claimAll(3) { released.add(it) }
+        assertEquals(listOf(1, 2, 3), released.sorted())
+        assertFalse(tips.draining(3))
+        assertTrue(tips.consume(1, owned = false)) // MOVE after host cancellation
+        assertTrue(tips.consume(1, owned = false)) // UP
+        tips.end(1)
+        assertFalse(tips.draining(1))
+        assertTrue(tips.draining(2))
+        tips.begin(2) // Fresh DOWN replaces a cancelled contact whose UP was lost.
+        assertFalse(tips.consume(2, owned = false))
+    }
+
+    @Test fun globalCancelReleasesOnlyPenPointersAndDoesNotDuplicateTheTrigger() {
+        val tips = PenContacts()
+        val clicks = mutableListOf<Boolean>()
+        val button = PointerButton { clicks.add(it) }
+        for (id in 1..3) button.updatePointer(id, held = true)
+        tips.begin(1)
+        tips.begin(2)
+        val released = mutableListOf<Int>()
+        tips.claimAll(2) { id ->
+            released.add(id)
+            button.updatePointer(id, held = false, tip = false)
+        }
+        assertEquals(listOf(1, 2), released.sorted())
+        assertEquals(listOf(true), clicks) // A separate physical mouse is still down.
+        button.updatePointer(3, held = false)
+        assertEquals(listOf(true, false), clicks)
     }
 
     @Test fun localContactDrainsAfterLiveCancelButNewDownStartsFresh() {

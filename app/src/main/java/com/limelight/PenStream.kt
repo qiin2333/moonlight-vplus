@@ -23,6 +23,14 @@ internal class PenContacts {
         if (id in down) draining.add(id)
     }
 
+    fun claimAll(triggerId: Int, releasePointer: (Int) -> Unit) {
+        // CANCEL_ALL retires every tip, even when the initiating pen is hovering.
+        // Their UP events will be consumed, so release compatibility clicks now.
+        draining.addAll(down)
+        releasePointer(triggerId)
+        for (id in down) if (id != triggerId) releasePointer(id)
+    }
+
     fun consume(id: Int, owned: Boolean): Boolean {
         if (owned) claim(id)
         // Activation can claim this tip even if another pen owns the wheel.
@@ -132,6 +140,14 @@ internal class PenStream(
         return true
     }
 
+    fun cancelHostPens(triggerId: Int): Boolean {
+        contacts.claimAll(triggerId, releasePointer)
+        return game.conn?.sendPenEvent(
+            MoonBridge.LI_TOUCH_EVENT_CANCEL_ALL, MoonBridge.LI_TOOL_TYPE_UNKNOWN, 0,
+            0f, 0f, 0f, 0f, 0f, MoonBridge.LI_ROT_UNKNOWN, MoonBridge.LI_TILT_UNKNOWN
+        ) != MoonBridge.LI_ERR_UNSUPPORTED
+    }
+
     private fun begin(owner: Owner, binding: PenBinding) {
         if (binding.type == PenType.WHEEL || binding.usesMouse) {
             val point = points[owner.id]
@@ -140,11 +156,7 @@ internal class PenStream(
                 return
             }
             pending.remove(owner)
-            // Retire a native stroke or a compatibility click before taking the pen locally.
-            contacts.claim(owner.id)
-            releasePointer(owner.id)
-            game.conn?.sendPenEvent(MoonBridge.LI_TOUCH_EVENT_CANCEL_ALL, MoonBridge.LI_TOOL_TYPE_UNKNOWN,
-                0, 0f, 0f, 0f, 0f, 0f, MoonBridge.LI_ROT_UNKNOWN, MoonBridge.LI_TILT_UNKNOWN)
+            cancelHostPens(owner.id)
             if (binding.type == PenType.WHEEL) {
                 if (wheelOwner == null) {
                     wheelOwner = owner

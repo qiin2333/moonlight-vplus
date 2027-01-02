@@ -1464,11 +1464,7 @@ class TouchInputHandler(private val game: Game) {
             }
             return sentAllSamples && handledStylusEvent
         } else if (event.actionMasked == MotionEvent.ACTION_CANCEL) {
-            return game.conn?.sendPenEvent(
-                MoonBridge.LI_TOUCH_EVENT_CANCEL_ALL, MoonBridge.LI_TOOL_TYPE_UNKNOWN, 0,
-                0f, 0f, 0f, 0f, 0f,
-                MoonBridge.LI_ROT_UNKNOWN, MoonBridge.LI_TILT_UNKNOWN
-            ) != MoonBridge.LI_ERR_UNSUPPORTED
+            return penStream.cancelHostPens(event.deviceId)
         } else {
             val toolType = convertToolTypeToStylusToolType(event, event.actionIndex)
             if (toolType == MoonBridge.LI_TOOL_TYPE_UNKNOWN) return false
