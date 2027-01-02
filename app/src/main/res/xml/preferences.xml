@@ -722,6 +722,11 @@
         android:key="category_input_settings"
         android:order="8"
         android:layout="@layout/preference_category_material">
+        <Preference
+            android:key="pen_side_bindings"
+            android:title="@string/pen_binding_title"
+            android:summary="@string/pen_binding_summary"
+            android:persistent="false" />
         <ListPreference
             android:key="list_native_mouse_mode_preset"
             android:title="@string/title_list_native_mouse_mode_preset"

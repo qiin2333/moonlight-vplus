@@ -388,9 +388,9 @@ class WheelPad(attributesMap: Map<String, Any>,
             return handlers
         }
 
-        val keyValues = value.split("+")
+        val keyValues = CrownChord.split(value)
         for (singleKeyValue in keyValues) {
-            val handler = elementController.getSendEventHandler(singleKeyValue.trim())
+            val handler = elementController.getSendEventHandler(singleKeyValue)
             if (handler != null) {
                 handlers.add(handler)
             }
@@ -1238,15 +1238,11 @@ class WheelPad(attributesMap: Map<String, Any>,
                     val value = segmentValues[activeIndex]
                     val handlers = getHandlersForValueNow(value)
 
-                    for (handler in handlers) {
-                        handler.sendEvent(true)
-                    }
+                    CrownChord.dispatch(handlers, true) { it.sendEvent(true) }
 
                     if (!handlers.isEmpty()) {
                         elementController.getHandler().postDelayed({
-                            for (i in handlers.indices.reversed()) {
-                                handlers[i].sendEvent(false)
-                            }
+                            CrownChord.dispatch(handlers, false) { it.sendEvent(false) }
                         }, 30L)
                     }
                 }

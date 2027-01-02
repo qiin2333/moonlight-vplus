@@ -1,0 +1,22 @@
+<resources>
+    <string name="pen_binding_title">Боковые кнопки пера</string>
+    <string name="pen_binding_summary">Назначьте каждой боковой кнопке клавишу, сочетание клавиш или колесо команд.</string>
+    <string name="pen_binding_first">Первая кнопка</string>
+    <string name="pen_binding_second">Вторая кнопка</string>
+    <string name="pen_binding_pressed">Нажата</string>
+    <string name="pen_binding_released">Отпущена</string>
+    <string name="pen_binding_unknown">Ещё не обнаружена</string>
+    <string name="pen_binding_test">Проверить кнопки</string>
+    <string name="pen_binding_reset">Вернуть настройки по умолчанию</string>
+    <string name="pen_binding_hint">Поднесите перо к экрану и нажмите боковую кнопку. При проверке ввод на ПК не передаётся.</string>
+    <string name="pen_binding_back">Назад</string>
+    <string name="pen_binding_cancel">Отмена</string>
+    <string name="pen_binding_native">По умолчанию</string>
+    <string name="pen_binding_key">Клавиша клавиатуры</string>
+    <string name="pen_binding_mouse">Кнопка мыши</string>
+    <string name="pen_binding_chord">Сочетание клавиш</string>
+    <string name="pen_binding_wheel">Колесо команд</string>
+    <string name="pen_binding_save">Сохранить</string>
+    <string name="pen_binding_clear">Очистить</string>
+    <string name="pen_binding_wheel_hint">По часовой стрелке сверху. Удерживая боковую кнопку, укажите сектор и отпустите. Для отмены вернитесь в центр.</string>
+</resources>

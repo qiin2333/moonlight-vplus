@@ -36,6 +36,7 @@ import java.util.concurrent.Executors
  * blocking native cleanup is serialized behind export on the worker. */
 internal class UsbForwardingController(
     private val game: Game,
+    private val manager: UsbManager,
     private val host: String,
     private val pinned: X509Certificate,
     private val crypto: LimelightCryptoProvider,
@@ -87,7 +88,6 @@ internal class UsbForwardingController(
         var inputLease: ControllerHandler.UsbForwardingLease? = null
     }
 
-    private val manager = game.getSystemService(Context.USB_SERVICE) as UsbManager
     private val backend = UsbIpBackend(game)
     private val preferences = game.getSharedPreferences("usb_forwarding_hosts", Context.MODE_PRIVATE)
     private val preferenceKey = "enabled_$hostId"

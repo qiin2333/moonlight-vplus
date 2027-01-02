@@ -1,0 +1,22 @@
+<resources>
+    <string name="pen_binding_title">A toll oldalsó gombjai</string>
+    <string name="pen_binding_summary">Minden oldalsó gombhoz billentyűt, billentyűkombinációt vagy gyorsmenüt rendelhet.</string>
+    <string name="pen_binding_first">Első gomb</string>
+    <string name="pen_binding_second">Második gomb</string>
+    <string name="pen_binding_pressed">Lenyomva</string>
+    <string name="pen_binding_released">Felengedve</string>
+    <string name="pen_binding_unknown">Még nem észlelhető</string>
+    <string name="pen_binding_test">Gombok tesztelése</string>
+    <string name="pen_binding_reset">Alapértékek visszaállítása</string>
+    <string name="pen_binding_hint">Vigye a toll hegyét a képernyő közelébe, és nyomjon meg egy oldalsó gombot. A teszt nem küld adatot a számítógépre.</string>
+    <string name="pen_binding_back">Vissza</string>
+    <string name="pen_binding_cancel">Mégse</string>
+    <string name="pen_binding_native">Alapértelmezett működés</string>
+    <string name="pen_binding_key">Billentyű</string>
+    <string name="pen_binding_mouse">Egérgomb</string>
+    <string name="pen_binding_chord">Billentyűkombináció</string>
+    <string name="pen_binding_wheel">Gyorsmenü</string>
+    <string name="pen_binding_save">Mentés</string>
+    <string name="pen_binding_clear">Törlés</string>
+    <string name="pen_binding_wheel_hint">Felülről az óramutató járása szerint. Tartsa lenyomva az oldalsó gombot, mutasson egy körcikkre, majd engedje fel. A megszakításhoz térjen vissza középre.</string>
+</resources>

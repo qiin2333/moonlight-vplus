@@ -1,0 +1,22 @@
+<resources>
+    <string name="pen_binding_title">Nút bên của bút cảm ứng</string>
+    <string name="pen_binding_summary">Chọn một phím, tổ hợp phím hoặc vòng phím tắt cho từng nút bên.</string>
+    <string name="pen_binding_first">Nút thứ nhất</string>
+    <string name="pen_binding_second">Nút thứ hai</string>
+    <string name="pen_binding_pressed">Đang nhấn</string>
+    <string name="pen_binding_released">Đã nhả</string>
+    <string name="pen_binding_unknown">Chưa phát hiện</string>
+    <string name="pen_binding_test">Thử nút</string>
+    <string name="pen_binding_reset">Khôi phục mặc định</string>
+    <string name="pen_binding_hint">Đưa đầu bút lại gần màn hình rồi nhấn nút bên. Khi thử, máy tính sẽ không nhận phím nào.</string>
+    <string name="pen_binding_back">Quay lại</string>
+    <string name="pen_binding_cancel">Hủy</string>
+    <string name="pen_binding_native">Hành vi mặc định</string>
+    <string name="pen_binding_key">Phím bàn phím</string>
+    <string name="pen_binding_mouse">Nút chuột</string>
+    <string name="pen_binding_chord">Tổ hợp phím</string>
+    <string name="pen_binding_wheel">Vòng phím tắt</string>
+    <string name="pen_binding_save">Lưu</string>
+    <string name="pen_binding_clear">Xóa</string>
+    <string name="pen_binding_wheel_hint">Theo chiều kim đồng hồ từ trên cùng. Giữ nút bên, trỏ vào một vùng rồi nhả. Quay về giữa để hủy.</string>
+</resources>

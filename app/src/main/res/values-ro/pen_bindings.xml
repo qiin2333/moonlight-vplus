@@ -1,0 +1,22 @@
+<resources>
+    <string name="pen_binding_title">Butoanele laterale ale stiloului</string>
+    <string name="pen_binding_summary">Alege o tastă, o combinație de taste sau o roată de comenzi rapide pentru fiecare buton lateral.</string>
+    <string name="pen_binding_first">Primul buton</string>
+    <string name="pen_binding_second">Al doilea buton</string>
+    <string name="pen_binding_pressed">Apăsat</string>
+    <string name="pen_binding_released">Eliberat</string>
+    <string name="pen_binding_unknown">Încă nedetectat</string>
+    <string name="pen_binding_test">Testează butoanele</string>
+    <string name="pen_binding_reset">Restabilește valorile implicite</string>
+    <string name="pen_binding_hint">Apropie vârful de ecran și apasă un buton lateral. Testul nu trimite nimic la PC.</string>
+    <string name="pen_binding_back">Înapoi</string>
+    <string name="pen_binding_cancel">Anulează</string>
+    <string name="pen_binding_native">Comportament implicit</string>
+    <string name="pen_binding_key">Tastă</string>
+    <string name="pen_binding_mouse">Buton de mouse</string>
+    <string name="pen_binding_chord">Combinație de taste</string>
+    <string name="pen_binding_wheel">Roată de comenzi rapide</string>
+    <string name="pen_binding_save">Salvează</string>
+    <string name="pen_binding_clear">Șterge</string>
+    <string name="pen_binding_wheel_hint">De sus, în sens orar. Ține apăsat butonul lateral, indică un sector și eliberează. Revino în centru pentru a anula.</string>
+</resources>

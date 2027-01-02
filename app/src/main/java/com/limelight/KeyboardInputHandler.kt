@@ -694,9 +694,9 @@ class KeyboardInputHandler(private val game: Game) {
                 return
             }
             if (buttonDown) {
-                game.conn?.sendKeyboardInput(keyMap, KeyboardPacket.KEY_DOWN, getModifierState(), 0.toByte())
+                game.conn?.sendVirtualKey(keyMap, KeyboardPacket.KEY_DOWN, getModifierState(), 0.toByte())
             } else {
-                game.conn?.sendKeyboardInput(keyMap, KeyboardPacket.KEY_UP, getModifierState(), 0.toByte())
+                game.conn?.sendVirtualKey(keyMap, KeyboardPacket.KEY_UP, getModifierState(), 0.toByte())
             }
         }
     }

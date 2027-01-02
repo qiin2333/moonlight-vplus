@@ -111,6 +111,7 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.hardware.usb.UsbManager
 import android.content.res.Configuration
 import android.graphics.Point
 import android.graphics.Rect
@@ -227,6 +228,11 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     var displayedFailureDialog = false
     val connected: Boolean
         get() = streamSession.isConnected
+    internal val usbHostManager: UsbManager?
+        get() = if (packageManager.hasSystemFeature(PackageManager.FEATURE_USB_HOST)) {
+            getSystemService(USB_SERVICE) as? UsbManager
+        } else null
+
     private var usbForwarding: UsbForwardingController? = null
     private var usbForwardingCreationPending = false
     private val usbForwardingReadyActions = mutableListOf<(UsbForwardingController) -> Unit>()
@@ -244,6 +250,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     private fun withUsbForwarding(action: (UsbForwardingController) -> Unit) {
         if (!connected || !usbForeground || isFinishing || isDestroyed) return
         if (usbForwarding == null) {
+            val manager = usbHostManager ?: return
             val previousCleanup = UsbForwardingController.previousCleanup()
             if (!previousCleanup.isDone || previousCleanup.isFailed) {
                 usbForwardingReadyActions.add(action)
@@ -270,7 +277,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
                 return
             }
             val streamConnection = conn ?: return
-            usbForwarding = UsbForwardingController(this, intent.getStringExtra(EXTRA_HOST) ?: "",
+            usbForwarding = UsbForwardingController(this, manager, intent.getStringExtra(EXTRA_HOST) ?: "",
                 cert, PlatformBinding.getCryptoProvider(this), hostId, usbAutoShareSession) {
                 if (conn === streamConnection) streamConnection.createNvHttp() else null
             }
@@ -852,9 +859,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             initializeControllerManager()
         }
 
-        if (prefConfig.usbDriver || prefConfig.dualSenseWirelessBridge || packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_USB_HOST)) {
-            bindUsbDriverService()
-        }
+        bindUsbDriverService()
 
         if (decoderRenderer?.isAvcSupported() != true) {
             if (progressOverlay != null) {
@@ -1306,6 +1311,11 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
     /** Bind or re-bind the USB driver service with the current controllerHandler. */
     private fun bindUsbDriverService() {
         usbDriverServiceManager?.stopAndUnbind()
+        // Waveform discovery also uses this service when gamepad takeover is disabled.
+        if (usbHostManager == null) {
+            usbDriverServiceManager = null
+            return
+        }
         usbDriverServiceManager = UsbDriverServiceManager(this, this)
         usbDriverServiceManager?.controllerHandler = controllerHandler
         usbDriverServiceManager?.bind()
@@ -1854,11 +1864,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         audioVibrationService?.controllerHandler = controllerHandler
         bindAudioHapticsTouchArbitration()
 
-        if (prefConfig.usbDriver || prefConfig.dualSenseWirelessBridge || packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_USB_HOST)) {
-            bindUsbDriverService()
-        } else {
-            usbDriverServiceManager?.refreshListener()
-        }
+        bindUsbDriverService()
 
         touchInputHandler.initTouchContexts(conn!!, streamView, prefConfig)
 
@@ -1892,6 +1898,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     override fun onResume() {
         super.onResume()
+        if (::touchInputHandler.isInitialized) touchInputHandler.penStream.reload()
         // Extreme Resume can keep the connection alive and skip prepareConnection().
         if (connected) {
             val latest = PreferenceConfiguration.readPreferences(this, currentTargetDisplay)
@@ -2033,6 +2040,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         )
     ) {
         if (inPictureInPicture) {
+            if (::touchInputHandler.isInitialized) touchInputHandler.penStream.cancel()
             val pendingSnapshot = pendingPipExitSnapshot
             if (pendingSnapshot != null) {
                 cancelPendingPipOverlayRestore()
@@ -2483,6 +2491,11 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         super.onPause()
     }
 
+    internal fun acceptsPenBindings(): Boolean =
+        grabbedInput && connected && streamInForeground && !destroying && !isFinishing && !isChangingResolution &&
+            (hasWindowFocus() || externalStreamView?.hasWindowFocus() == true) && !hasLocalInputOverlay() &&
+            (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !isInPictureInPictureMode)
+
     private fun hasLocalInputOverlay(): Boolean =
         activeGameMenu?.isShowing() == true || Dialog.hasVisibleDialog() ||
             crownConfigHasFocus || crownInputDialog?.isShowing == true || hostUnlockController?.isOverlayVisible == true
@@ -2514,6 +2527,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         updateControllerWindowFocus(overlayVisible)
         val intercepting = streamInForeground && !overlayVisible
         streamAcceptsPointer = intercepting
+        if (!intercepting && ::touchInputHandler.isInitialized) touchInputHandler.penStream.cancel()
         reconcileAbsoluteMouseLock()
         if (!intercepting && ::keyboardInputHandler.isInitialized) {
             resetVirtualKeyboardInput()
@@ -2917,12 +2931,14 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (usbForwarding?.consumes(event.device) == true) return true
+        if (::touchInputHandler.isInitialized && touchInputHandler.penStream.key(event)) return true
         if (isCrownNavigationKey(keyCode)) return super.onKeyDown(keyCode, event)
         return keyboardInputHandler.handleKeyDown(event) || super.onKeyDown(keyCode, event)
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
         if (usbForwarding?.consumes(event.device) == true) return true
+        if (::touchInputHandler.isInitialized && touchInputHandler.penStream.key(event)) return true
         if (isCrownNavigationKey(keyCode)) return super.onKeyUp(keyCode, event)
         return keyboardInputHandler.handleKeyUp(event) || super.onKeyUp(keyCode, event)
     }
@@ -3154,6 +3170,9 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
      * 后台恢复保留保活服务，Surface 销毁和 onStop 的先后顺序不影响该决定。
      */
     private fun stopConnection(reason: StreamStopReason) {
+        if (reason == StreamStopReason.CONNECTION_TERMINATED && ::touchInputHandler.isInitialized) {
+            touchInputHandler.penStream.cancel(offline = true)
+        }
         suspendAbsoluteMouseLock()
         if (::notificationOverlayManager.isInitialized) notificationOverlayManager.reset()
         if (::touchInputHandler.isInitialized) {

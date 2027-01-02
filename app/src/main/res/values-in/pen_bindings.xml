@@ -1,0 +1,22 @@
+<resources>
+    <string name="pen_binding_title">Tombol samping stilus</string>
+    <string name="pen_binding_summary">Pilih tombol, kombinasi tombol, atau roda pintasan untuk setiap tombol samping.</string>
+    <string name="pen_binding_first">Tombol pertama</string>
+    <string name="pen_binding_second">Tombol kedua</string>
+    <string name="pen_binding_pressed">Ditekan</string>
+    <string name="pen_binding_released">Dilepas</string>
+    <string name="pen_binding_unknown">Belum terdeteksi</string>
+    <string name="pen_binding_test">Uji tombol</string>
+    <string name="pen_binding_reset">Pulihkan setelan bawaan</string>
+    <string name="pen_binding_hint">Dekatkan ujung pena ke layar dan tekan tombol samping. Pengujian tidak mengirim apa pun ke PC.</string>
+    <string name="pen_binding_back">Kembali</string>
+    <string name="pen_binding_cancel">Batal</string>
+    <string name="pen_binding_native">Perilaku bawaan</string>
+    <string name="pen_binding_key">Tombol papan ketik</string>
+    <string name="pen_binding_mouse">Tombol mouse</string>
+    <string name="pen_binding_chord">Kombinasi tombol</string>
+    <string name="pen_binding_wheel">Roda pintasan</string>
+    <string name="pen_binding_save">Simpan</string>
+    <string name="pen_binding_clear">Kosongkan</string>
+    <string name="pen_binding_wheel_hint">Searah jarum jam dari atas. Tahan tombol samping, arahkan ke bagian yang diinginkan, lalu lepaskan. Kembali ke tengah untuk membatalkan.</string>
+</resources>
