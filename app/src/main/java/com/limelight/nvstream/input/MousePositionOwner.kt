@@ -8,13 +8,23 @@ internal class MousePositionOwner {
 
     fun owns(overlay: Runnable) = owner.get() === overlay
 
-    fun relativeMove(dx: Short, dy: Short) {
-        if (dx.toInt() != 0 || dy.toInt() != 0) movedBy()
+    // The evdev and UI threads must publish ownership and enqueue the native
+    // packet in the same order. Keep view reads and release independent of I/O.
+    inline fun sendRelative(dx: Short, dy: Short, send: () -> Unit) = synchronized(this) {
+        if (dx.toInt() != 0 || dy.toInt() != 0) clear()
+        send()
     }
+
+    inline fun sendPosition(overlay: Runnable?, send: () -> Unit) = synchronized(this) {
+        setOwner(overlay)
+        send()
+    }
+
+    fun clear() = setOwner(null)
 
     // Mouse packets can come from input threads. Notify the displaced overlay once,
     // even when no UI frame is otherwise pending (e.g. an external USB mouse).
-    fun movedBy(overlay: Runnable? = null) {
+    private fun setOwner(overlay: Runnable?) {
         if (owner.get() === overlay) return
         val previous = owner.getAndSet(overlay)
         if (previous !== overlay) previous?.run()

@@ -12,39 +12,56 @@ class MousePositionOwnerTest {
 
     @Test fun firstClickHasNoLocalOwnerAndExternalAbsolutePositionRevokesOwnership() {
         assertFalse(cursor.owns(crown))
-        cursor.movedBy(crown)
-        cursor.movedBy(crown)
+        cursor.sendPosition(crown) {}
+        cursor.sendPosition(crown) {}
         assertTrue(cursor.owns(crown))
         assertEquals(0, redraws)
-        cursor.movedBy()
+        cursor.sendPosition(null) {}
         assertFalse(cursor.owns(crown))
-        cursor.movedBy()
+        cursor.sendPosition(null) {}
         assertEquals(1, redraws)
-        cursor.movedBy(crown)
+        cursor.sendPosition(crown) {}
         assertTrue(cursor.owns(crown))
     }
 
     @Test fun relativeMovementOnEitherAxisReleasesButZeroDeltaDoesNot() {
-        cursor.movedBy(crown)
-        cursor.relativeMove(0, 0)
+        cursor.sendPosition(crown) {}
+        cursor.sendRelative(0, 0) {}
         assertTrue(cursor.owns(crown))
-        cursor.relativeMove(-1, 0)
+        cursor.sendRelative(-1, 0) {}
         assertFalse(cursor.owns(crown))
-        cursor.movedBy(crown)
-        cursor.relativeMove(0, 1)
+        cursor.sendPosition(crown) {}
+        cursor.sendRelative(0, 1) {}
         assertFalse(cursor.owns(crown))
         assertEquals(2, redraws)
     }
 
     @Test fun oldViewCannotReleaseAnotherOverlayOrAnotherConnection() {
         val next = Runnable {}
-        cursor.movedBy(crown)
-        cursor.movedBy(next)
+        cursor.sendPosition(crown) {}
+        cursor.sendPosition(next) {}
         cursor.release(crown)
         assertTrue(cursor.owns(next))
         assertFalse(MousePositionOwner().owns(next))
         cursor.release(next)
         assertFalse(cursor.owns(next))
         assertEquals(1, redraws)
+    }
+
+    @Test fun bothMovementPathsHoldTheSameLockThroughOwnershipChangeAndSend() {
+        val overlay = Runnable { assertTrue(Thread.holdsLock(cursor)) }
+        cursor.sendPosition(overlay) {
+            assertTrue(Thread.holdsLock(cursor))
+            assertTrue(cursor.owns(overlay))
+        }
+        cursor.sendRelative(1, 0) {
+            assertTrue(Thread.holdsLock(cursor))
+            assertFalse(cursor.owns(overlay))
+        }
+        cursor.sendPosition(overlay) {}
+        cursor.sendPosition(null) {
+            assertTrue(Thread.holdsLock(cursor))
+            assertFalse(cursor.owns(overlay))
+        }
     }
 }

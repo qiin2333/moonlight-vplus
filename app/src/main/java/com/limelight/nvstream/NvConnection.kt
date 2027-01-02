@@ -119,7 +119,7 @@ open class NvConnection(
 
     internal fun requestStop() {
         stopped = true
-        mousePositionOwner.movedBy()
+        mousePositionOwner.clear()
     }
 
     fun stop() {
@@ -678,8 +678,9 @@ open class NvConnection(
 
     fun sendMouseMove(deltaX: Short, deltaY: Short) {
         if (!isMonkey) {
-            mousePositionOwner.relativeMove(deltaX, deltaY)
-            MoonBridge.sendMouseMove(deltaX, deltaY)
+            mousePositionOwner.sendRelative(deltaX, deltaY) {
+                MoonBridge.sendMouseMove(deltaX, deltaY)
+            }
         }
     }
 
@@ -691,15 +692,17 @@ open class NvConnection(
         x: Short, y: Short, referenceWidth: Short, referenceHeight: Short, overlay: Runnable?
     ) {
         if (!isMonkey) {
-            mousePositionOwner.movedBy(overlay)
-            MoonBridge.sendMousePosition(x, y, referenceWidth, referenceHeight)
+            mousePositionOwner.sendPosition(overlay) {
+                MoonBridge.sendMousePosition(x, y, referenceWidth, referenceHeight)
+            }
         }
     }
 
     fun sendMouseMoveAsMousePosition(deltaX: Short, deltaY: Short, referenceWidth: Short, referenceHeight: Short) {
         if (!isMonkey) {
-            mousePositionOwner.relativeMove(deltaX, deltaY)
-            MoonBridge.sendMouseMoveAsMousePosition(deltaX, deltaY, referenceWidth, referenceHeight)
+            mousePositionOwner.sendRelative(deltaX, deltaY) {
+                MoonBridge.sendMouseMoveAsMousePosition(deltaX, deltaY, referenceWidth, referenceHeight)
+            }
         }
     }
 
