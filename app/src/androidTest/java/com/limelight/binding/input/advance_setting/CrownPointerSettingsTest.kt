@@ -11,6 +11,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.limelight.KeyboardTestScenario
 import com.limelight.R
+import com.limelight.binding.input.advance_setting.config.PageConfigController
 import com.limelight.binding.input.advance_setting.element.AnalogStick
 import com.limelight.binding.input.advance_setting.element.DigitalMovableButton
 import com.limelight.binding.input.advance_setting.element.ElementController
@@ -23,6 +24,35 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class CrownPointerSettingsTest {
+    @Test fun syncTransfersOverridesIndependentlyOfSelectionAndCleansUpDeletedProfiles() {
+        val context = InstrumentationRegistry.getInstrumentation().context
+        val prefs = context.getSharedPreferences("crown_pointer_replacement_test", 0)
+        try {
+            prefs.edit {
+                clear()
+                putLong("current_config_id", 1L)
+                putString("crown_pointer_mode_1", "OFF")
+                putString("crown_pointer_mode_2", "ON")
+            }
+            PageConfigController.replaceLocalProfile(prefs, 2L, 12L)
+            assertEquals(1L, prefs.getLong("current_config_id", -1L))
+            assertEquals("ON", prefs.getString("crown_pointer_mode_12", null))
+            assertFalse(prefs.contains("crown_pointer_mode_2"))
+            PageConfigController.replaceLocalProfile(prefs, 1L, 11L)
+            assertEquals(11L, prefs.getLong("current_config_id", -1L))
+            assertEquals("OFF", prefs.getString("crown_pointer_mode_11", null))
+            assertFalse(prefs.contains("crown_pointer_mode_1"))
+            PageConfigController.replaceLocalProfile(prefs, 3L, 13L)
+            assertFalse(prefs.contains("crown_pointer_mode_13"))
+            PageConfigController.replaceLocalProfile(prefs, 11L, null)
+            assertEquals(0L, prefs.getLong("current_config_id", -1L))
+            assertFalse(prefs.contains("crown_pointer_mode_11"))
+            assertEquals("ON", prefs.getString("crown_pointer_mode_12", null))
+        } finally {
+            prefs.edit { clear() }
+        }
+    }
+
     @Test fun handleVariantMovesOnlyFromHandle() = checkReposition(useHandle = true)
 
     @Test fun centerVariantMovesFromCenter() = checkReposition(useHandle = false)

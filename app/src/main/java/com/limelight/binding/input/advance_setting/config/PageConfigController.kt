@@ -3,6 +3,7 @@ package com.limelight.binding.input.advance_setting.config
 import android.app.AlertDialog
 import android.content.ContentValues
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.SystemClock
 import android.preference.PreferenceManager
 import android.database.sqlite.SQLiteException
@@ -84,10 +85,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
                             return
                         }
                         controllerManager.superConfigDatabaseHelper!!.deleteConfig(currentConfigId)
-                        preferences.edit { remove(pointerPreferenceKey) }
-                        if (preferences.getLong(CURRENT_CONFIG_KEY, 0L) == currentConfigId) {
-                            preferences.edit().putLong(CURRENT_CONFIG_KEY, 0L).apply()
-                        }
+                        replaceLocalProfile(preferences, currentConfigId, null)
                         sessionConfigId = null
                         loadAllConfigToSpinner()
                         loadCurrentConfig()
@@ -325,8 +323,6 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         }
     }
 
-    private val pointerPreferenceKey get() = "crown_pointer_mode_$currentConfigId"
-
     internal fun bindPointerControls() {
         val game = context as? Game ?: return
         val pointer = controllerManager.pointer ?: return
@@ -334,6 +330,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         val byDefault = controllerManager.elementController?.elements?.any {
             it is DigitalMovableButton && it.isDedicatedMouseControl
         } == true
+        val pointerPreferenceKey = pointerPreferenceKey(currentConfigId)
         val enabled = preferences.getString(pointerPreferenceKey, null)?.let { it != "OFF" } ?: byDefault
         AppSwitchStyle.apply(toggle)
         toggle.setOnCheckedChangeListener(null)
@@ -642,6 +639,22 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
     companion object {
         private val PROFILE_NAME_PATTERN = Regex("^.{1,10}$")
         private const val CURRENT_CONFIG_KEY = "current_config_id"
+
+        private fun pointerPreferenceKey(id: Long) = "crown_pointer_mode_$id"
+
+        /** Sync assigns a new local ID even for profiles that aren't currently selected. */
+        internal fun replaceLocalProfile(prefs: SharedPreferences, oldId: Long, newId: Long?) {
+            if (oldId == newId) return
+            val oldKey = pointerPreferenceKey(oldId)
+            val pointerMode = prefs.getString(oldKey, null)
+            val selected = prefs.getLong(CURRENT_CONFIG_KEY, 0L) == oldId
+            prefs.edit {
+                if (selected) putLong(CURRENT_CONFIG_KEY, newId ?: 0L)
+                if (newId != null && pointerMode != null) putString(pointerPreferenceKey(newId), pointerMode)
+                remove(oldKey)
+            }
+        }
+
         const val COLUMN_STRING_CONFIG_NAME = CrownProfileSchema.CONFIG_NAME_KEY
         const val COLUMN_BOOLEAN_TOUCH_ENABLE = "touch_enable"
         const val COLUMN_BOOLEAN_TOUCH_MODE = "touch_mode"
