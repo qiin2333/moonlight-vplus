@@ -221,6 +221,11 @@ class StylusMappingReviewFixesTest {
         val key = PreferenceConfiguration.SHOW_STYLUS_MODE_IN_MENU_PREF_STRING
         assertEquals("checkbox_show_stylus_mode_in_menu", key)
         assertTrue(ConfigurationSyncManager.isPortableDefaultPreferenceKey(key))
+        assertTrue(
+            ConfigurationSyncManager.isPortableDefaultPreferenceKey(
+                PreferenceConfiguration.STYLUS_MAPPING_MODE_PREF_STRING,
+            )
+        )
         assertFalse(key in PreferenceConfiguration.nonXmlResetPreferenceKeys)
 
         val mainDir = listOf(File("src/main"), File("app/src/main")).first(File::isDirectory)

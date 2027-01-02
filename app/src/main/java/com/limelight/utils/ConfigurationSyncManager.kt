@@ -3456,6 +3456,7 @@ class ConfigurationSyncManager(private val context: Context) {
             "checkbox_show_onscreen_controls",
             "checkbox_show_onscreen_keyboard",
             PreferenceConfiguration.SHOW_STYLUS_MODE_IN_MENU_PREF_STRING,
+            PreferenceConfiguration.STYLUS_MAPPING_MODE_PREF_STRING,
             "checkbox_small_icon_mode",
             "checkbox_shizuku_keyboard_accessibility",
             "checkbox_special_key_map",
