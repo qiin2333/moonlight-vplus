@@ -1,22 +1,6 @@
 package com.limelight.binding.input.advance_setting
 
 import kotlin.math.hypot
-import kotlin.math.roundToInt
-
-/** Keep the hotspot in video coordinates across rotation, resizing and zoom. */
-internal class CrownPointerMotion {
-    private var x = 0.5f
-    private var y = 0.5f
-
-    fun pixelX(width: Int) = (x * (width - 1).coerceAtLeast(0)).roundToInt()
-    fun pixelY(height: Int) = (y * (height - 1).coerceAtLeast(0)).roundToInt()
-
-    fun move(dx: Float, dy: Float) {
-        if (!dx.isFinite() || !dy.isFinite()) return
-        x = (x + dx).coerceIn(0f, 1f)
-        y = (y + dy).coerceIn(0f, 1f)
-    }
-}
 
 /** Touch displacement and velocity in screen coordinates, independent of gamepad axes. */
 internal class MouseStickMotion {

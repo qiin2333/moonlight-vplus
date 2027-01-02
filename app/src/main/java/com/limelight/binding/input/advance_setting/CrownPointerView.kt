@@ -16,7 +16,6 @@ class CrownPointerView(context: Context, attrs: AttributeSet) :
 
     private var game: Game? = null
     private var cursorOverlay: CursorView? = null
-    private val motion = CrownPointerMotion()
     private val onPositionLost = Runnable { postInvalidateOnAnimation() }
     private val point = FloatArray(2)
     private var enabledForProfile = false
@@ -72,12 +71,13 @@ class CrownPointerView(context: Context, attrs: AttributeSet) :
     override fun onPreDraw(): Boolean {
         val active = activeGame()
         if (active == null) releasePosition()
-        val stream = active?.takeIf { it.conn?.mousePositionOwner?.owns(onPositionLost) == true }?.streamView
-        cursorOverlay?.setCrownPointerVisible(stream != null)
-        alpha = if (stream == null) 0f else 1f
-        if (stream != null) {
-            point[0] = motion.pixelX(stream.width).toFloat()
-            point[1] = motion.pixelY(stream.height).toFloat()
+        val stream = active?.streamView
+        val visible = stream != null && active.conn?.mousePositionOwner?.readOverlayPosition(
+            onPositionLost, stream.width, stream.height, point
+        ) == true
+        cursorOverlay?.setCrownPointerVisible(visible)
+        alpha = if (visible) 1f else 0f
+        if (visible && stream != null) {
             // The Crown layer fills the stream parent. Include letterboxing, pan and zoom.
             stream.matrix.mapPoints(point)
             val left = stream.left + point[0] - width * (6f / 24f)
@@ -93,12 +93,8 @@ class CrownPointerView(context: Context, attrs: AttributeSet) :
         val conn = active.conn ?: return false
         // A tap or zero-speed stick must not claim the initial center or a stale position.
         if (!dx.isFinite() || !dy.isFinite() || (dx == 0f && dy == 0f)) return true
-        motion.move(dx, dy)
         val stream = active.streamView
-        conn.sendMousePosition(
-            motion.pixelX(stream.width).toShort(), motion.pixelY(stream.height).toShort(),
-            stream.width.toShort(), stream.height.toShort(), onPositionLost
-        )
+        conn.sendOverlayMouseMove(dx, dy, stream.width, stream.height, onPositionLost)
         invalidate()
         return true
     }

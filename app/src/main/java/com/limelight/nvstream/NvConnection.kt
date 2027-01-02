@@ -685,15 +685,22 @@ open class NvConnection(
     }
 
     open fun sendMousePosition(x: Short, y: Short, referenceWidth: Short, referenceHeight: Short) {
-        sendMousePosition(x, y, referenceWidth, referenceHeight, null)
+        if (!isMonkey) {
+            mousePositionOwner.sendAbsolute(x, y, referenceWidth, referenceHeight) {
+                MoonBridge.sendMousePosition(x, y, referenceWidth, referenceHeight)
+            }
+        }
     }
 
-    internal fun sendMousePosition(
-        x: Short, y: Short, referenceWidth: Short, referenceHeight: Short, overlay: Runnable?
+    internal fun sendOverlayMouseMove(
+        dx: Float, dy: Float, width: Int, height: Int, overlay: Runnable
     ) {
         if (!isMonkey) {
-            mousePositionOwner.sendPosition(overlay) {
-                MoonBridge.sendMousePosition(x, y, referenceWidth, referenceHeight)
+            mousePositionOwner.sendOverlayMove(overlay, dx, dy) { position ->
+                MoonBridge.sendMousePosition(
+                    position.pixelX(width).toShort(), position.pixelY(height).toShort(),
+                    width.toShort(), height.toShort()
+                )
             }
         }
     }

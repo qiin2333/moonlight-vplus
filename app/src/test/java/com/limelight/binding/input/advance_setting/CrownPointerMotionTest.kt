@@ -1,12 +1,13 @@
 package com.limelight.binding.input.advance_setting
 
+import com.limelight.nvstream.input.OverlayMousePosition
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CrownPointerMotionTest {
     @Test fun swipeKeepsSubpixelMotionAndResizesWithVideo() {
-        val pointer = CrownPointerMotion()
+        val pointer = OverlayMousePosition()
         assertEquals(960, pointer.pixelX(1920))
         assertEquals(540, pointer.pixelY(1080))
         repeat(100) { pointer.move(0.001f, -0.002f) }
@@ -17,7 +18,7 @@ class CrownPointerMotionTest {
     }
 
     @Test fun clampsToLastAddressablePixelWithoutEdgeOvershoot() {
-        val pointer = CrownPointerMotion()
+        val pointer = OverlayMousePosition()
         pointer.move(-10f, 20f)
         assertEquals(0, pointer.pixelX(1920))
         assertEquals(1079, pointer.pixelY(1080))
@@ -29,7 +30,7 @@ class CrownPointerMotionTest {
 
     @Test fun holdingMouseStickIsFrameRateIndependentAndUpMovesUp() {
         for (step in listOf(5L, 10L, 20L, 40L)) {
-            val pointer = CrownPointerMotion()
+            val pointer = OverlayMousePosition()
             val stick = MouseStickMotion()
             stick.setDisplacement(0f, -1f)
             repeat((200 / step).toInt()) {
