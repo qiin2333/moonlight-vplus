@@ -441,6 +441,8 @@
     <string name="summary_checkbox_remote_ime_auto_show">Kiam tekstokampo ricevas fokuson ĉe la elsendanta PC, aŭtomate malfermi la lokan klavaron (Android 11 kaj pli novaj versioj). Tuŝgestoj sur la video daŭre regas la foran PC.</string>
     <string name="title_checkbox_sync_touch_event_with_display">Sinkronigi la sendadon de tuŝoj kun la ekranrefreŝigo</string>
     <string name="summary_checkbox_sync_touch_event_with_display">Sendi tuŝajn ĝisdatigojn en grupoj laŭ la refreŝiga ritmo de la loka ekrano. Tio povas reguligi la sendadon sed ankaŭ prokrasti la enigon.</string>
+    <string name="title_show_stylus_mode_in_menu">Montri grifelreĝimon en flua menuo</string>
+    <string name="summary_show_stylus_mode_in_menu">Montri la ŝaltilon de grifelreĝimo en la enflua reen-menuo.</string>
     <string name="title_seekbar_long_press_flat_region">Radiuso de stabiligo dum longa premo</string>
     <string name="summary_seekbar_long_press_flat_region">Dum fingro restas ene de ĉi tiu radiuso, daŭre sendi ĝian komencan pozicion por redukti tremadon dum longa premo sur la tuta ekrano. Agordu al 0 por malŝalti.</string>
     <string name="suffix_seekbar_flat_region_pixels">pixels</string>

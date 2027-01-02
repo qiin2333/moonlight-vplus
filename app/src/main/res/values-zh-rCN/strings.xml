@@ -271,6 +271,8 @@
 
     <string name="title_checkbox_sync_touch_event_with_display">按显示刷新节奏提交触控事件</string>
     <string name="summary_checkbox_sync_touch_event_with_display">将触控更新按本机屏幕刷新节奏批量提交，可能使输入更稳定，也可能增加输入延迟。</string>
+    <string name="title_show_stylus_mode_in_menu">在串流菜单中显示触控笔模式</string>
+    <string name="summary_show_stylus_mode_in_menu">在串流返回菜单中显示触控笔模式切换入口。</string>
 
     <string name="title_checkbox_enable_keyboard_toggle_in_native_touch">多指键盘快捷手势</string>
     <string name="summary_checkbox_enable_keyboard_toggle_in_native_touch">同时用多根手指轻触串流画面，显示或隐藏 Android 屏幕键盘。直接触控和触控板模式均可使用。</string>

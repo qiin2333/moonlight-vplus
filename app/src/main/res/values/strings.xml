@@ -511,6 +511,8 @@
 
     <string name="title_checkbox_sync_touch_event_with_display">Align touch delivery with display refresh</string>
     <string name="summary_checkbox_sync_touch_event_with_display">Batch touch updates to the local display refresh cadence. This may improve consistency but can add input delay.</string>
+    <string name="title_show_stylus_mode_in_menu">Show stylus mode in stream menu</string>
+    <string name="summary_show_stylus_mode_in_menu">Show the stylus mode switcher in the in-stream back menu.</string>
 
     <string name="title_seekbar_long_press_flat_region">Long-press stabilization radius</string>
     <string name="summary_seekbar_long_press_flat_region">While a finger stays inside this radius, keep sending its initial position to reduce long-press jitter across the whole screen. Set to 0 to disable.</string>

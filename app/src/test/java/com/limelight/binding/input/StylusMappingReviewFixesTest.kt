@@ -1,11 +1,16 @@
 package com.limelight.binding.input
 
+import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.utils.ConfigurationSyncManager
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.w3c.dom.Element
 
 class StylusMappingReviewFixesTest {
     @Test
@@ -209,5 +214,33 @@ class StylusMappingReviewFixesTest {
         state.onCancel()
         assertFalse(state.contactActive)
         assertFalse(state.hasPendingPulse())
+    }
+
+    @Test
+    fun showStylusModeInMenuPreferenceMatchesXmlAndSyncPolicy() {
+        val key = PreferenceConfiguration.SHOW_STYLUS_MODE_IN_MENU_PREF_STRING
+        assertEquals("checkbox_show_stylus_mode_in_menu", key)
+        assertTrue(ConfigurationSyncManager.isPortableDefaultPreferenceKey(key))
+        assertFalse(key in PreferenceConfiguration.nonXmlResetPreferenceKeys)
+
+        val mainDir = listOf(File("src/main"), File("app/src/main")).first(File::isDirectory)
+        val document = DocumentBuilderFactory.newInstance()
+            .apply { isNamespaceAware = true }
+            .newDocumentBuilder()
+            .parse(File(mainDir, "res/xml/preferences.xml"))
+        val androidNs = "http://schemas.android.com/apk/res/android"
+        val checkboxes = document.getElementsByTagName("CheckBoxPreference")
+        val matches = (0 until checkboxes.length)
+            .map { checkboxes.item(it) as Element }
+            .filter { it.getAttributeNS(androidNs, "key") == key }
+
+        assertEquals(1, matches.size)
+        val pref = matches.single()
+        assertEquals("false", pref.getAttributeNS(androidNs, "defaultValue"))
+        assertEquals("@string/title_show_stylus_mode_in_menu", pref.getAttributeNS(androidNs, "title"))
+        assertEquals("@string/summary_show_stylus_mode_in_menu", pref.getAttributeNS(androidNs, "summary"))
+        val parentCategory = pref.parentNode as Element
+        assertEquals("PreferenceCategory", parentCategory.tagName)
+        assertEquals("category_settings_input_touch", parentCategory.getAttributeNS(androidNs, "key"))
     }
 }

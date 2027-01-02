@@ -833,6 +833,11 @@
                     android:title="@string/title_checkbox_sync_touch_event_with_display"
                     android:summary="@string/summary_checkbox_sync_touch_event_with_display"
                     android:defaultValue="false" />
+                <CheckBoxPreference
+                    android:key="checkbox_show_stylus_mode_in_menu"
+                    android:title="@string/title_show_stylus_mode_in_menu"
+                    android:summary="@string/summary_show_stylus_mode_in_menu"
+                    android:defaultValue="false" />
             </PreferenceCategory>
             <PreferenceCategory
                 android:key="category_settings_input_mouse"

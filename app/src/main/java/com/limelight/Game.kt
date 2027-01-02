@@ -1804,6 +1804,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
         prefConfig.refreshHardwareTouchpadPreferencesFrom(latest)
         prefConfig.nativeTouchFingersToToggleKeyboard = latest.nativeTouchFingersToToggleKeyboard
         prefConfig.stylusMappingMode = latest.stylusMappingMode
+        prefConfig.showStylusModeInMenu = latest.showStylusModeInMenu
     }
 
     private fun refreshDesktopMouseMode(latest: PreferenceConfiguration, connectionRetained: Boolean) {
@@ -1897,6 +1898,7 @@ class Game : ThemedComponentActivity(), SurfaceHolder.Callback,
             refreshDesktopMouseMode(latest, connectionRetained = true)
             prefConfig.nativeTouchFingersToToggleKeyboard = latest.nativeTouchFingersToToggleKeyboard
             prefConfig.stylusMappingMode = latest.stylusMappingMode
+            prefConfig.showStylusModeInMenu = latest.showStylusModeInMenu
             if (::touchInputHandler.isInitialized) {
                 touchInputHandler.setStylusMappingMode(latest.stylusMappingMode)
             }

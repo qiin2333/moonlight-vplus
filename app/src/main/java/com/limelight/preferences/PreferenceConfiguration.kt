@@ -118,6 +118,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
     //自定义按键映射
     var enableCustomKeyMap = false
     var stylusMappingMode = StylusMappingMode.NATIVE
+    var showStylusModeInMenu = false
     var enableShizukuAccessibility = false
     //修复鼠标中键识别
     var fixMouseMiddle = false
@@ -675,6 +676,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         copy.forceMtkMaxOperatingRate = this.forceMtkMaxOperatingRate
         copy.hevcLowLatencyMode = this.hevcLowLatencyMode
         copy.stylusMappingMode = this.stylusMappingMode
+        copy.showStylusModeInMenu = this.showStylusModeInMenu
         copy.enableDoubleClickDrag = this.enableDoubleClickDrag
         copy.enableLocalCursorRendering = this.enableLocalCursorRendering
         copy.optimizeHardwareTouchpad = this.optimizeHardwareTouchpad
@@ -707,6 +709,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
         // ---- Private pref key constants ----
         // ---- Stylus mapping mode ----
         const val STYLUS_MAPPING_MODE_PREF_STRING = StylusMappingMode.PREF_KEY
+        const val SHOW_STYLUS_MODE_IN_MENU_PREF_STRING = "checkbox_show_stylus_mode_in_menu"
 
         private const val ENABLE_DOUBLE_CLICK_DRAG_PREF_STRING = "pref_enable_double_click_drag"
         private const val DOUBLE_TAP_TIME_THRESHOLD_PREF_STRING = "seekbar_double_tap_time_threshold"
@@ -1720,6 +1723,7 @@ class PreferenceConfiguration internal constructor(val supportsDesktopMouseMode:
             config.stylusMappingMode = StylusMappingMode.parse(
                 prefs.getString(STYLUS_MAPPING_MODE_PREF_STRING, StylusMappingMode.NATIVE.prefValue)
             )
+            config.showStylusModeInMenu = prefs.getBoolean(SHOW_STYLUS_MODE_IN_MENU_PREF_STRING, false)
             config.enableShizukuAccessibility = prefs.getBoolean("checkbox_shizuku_keyboard_accessibility", false)
             config.fixMouseMiddle = prefs.getBoolean("checkbox_mouse_middle", false)
             config.fixMouseWheel = prefs.getBoolean("checkbox_mouse_wheel", false)
