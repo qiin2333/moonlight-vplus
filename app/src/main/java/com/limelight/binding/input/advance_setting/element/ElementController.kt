@@ -426,6 +426,12 @@ class ElementController(private val controllerManager: ControllerManager, layout
             DigitalMovableButton.getInitialInfo())
         bindAddElementButton(R.id.page_edit_add_pad,
             DigitalPad.getInitialInfo())
+        bindAddElementButton(R.id.page_edit_add_mouse_stick_center,
+            DigitalMovableButton.mouseStickInfo(dp(112), useHandle = false))
+        bindAddElementButton(R.id.page_edit_add_mouse_stick,
+            DigitalMovableButton.mouseStickInfo(dp(112), useHandle = true))
+        bindAddElementButton(R.id.page_edit_add_mouse_pad,
+            DigitalMovableButton.mousePadInfo(dp(168), dp(100)))
         bindAddElementButton(R.id.page_edit_add_analog_stick,
             AnalogStick.getInitialInfo())
         bindAddElementButton(R.id.page_edit_add_digital_stick,
@@ -507,6 +513,9 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 R.id.page_edit_add_digital_combine_button,
                 R.id.page_edit_add_pad,
                 R.id.page_edit_add_digital_stick,
+                R.id.page_edit_add_mouse_stick_center,
+                R.id.page_edit_add_mouse_stick,
+                R.id.page_edit_add_mouse_pad,
                 R.id.page_edit_add_analog_stick,
                 R.id.page_edit_add_invisible_analog_stick,
                 R.id.page_edit_add_invisible_digital_stick,
@@ -606,6 +615,10 @@ class ElementController(private val controllerManager: ControllerManager, layout
             val after = historyManager.captureConfigSnapshot(dbHelper, currentConfigId)
             historyManager.commitFullConfig(before, after, created.elementId)
             setSelectedElement(created)
+            when (viewId) {
+                R.id.page_edit_add_mouse_stick_center -> showToast(context.getString(R.string.crown_mouse_center_move_hint))
+                R.id.page_edit_add_mouse_stick -> showToast(context.getString(R.string.crown_mouse_move_hint))
+            }
             controllerManager.superPagesController?.let { pages ->
                 pages.openNewPage(pages.pageNull)
             }
@@ -648,7 +661,12 @@ class ElementController(private val controllerManager: ControllerManager, layout
             CrownTemplateBundles.BundleType.MOBA -> context.getString(R.string.crown_bundle_moba)
             CrownTemplateBundles.BundleType.DESKTOP -> context.getString(R.string.crown_bundle_desktop)
         }
-        showToast(context.getString(R.string.crown_bundle_added, label))
+        val added = context.getString(R.string.crown_bundle_added, label)
+        if (bundleType == CrownTemplateBundles.BundleType.DESKTOP) {
+            showToast(added + "\n" + context.getString(R.string.crown_mouse_move_hint))
+        } else {
+            showToast(added)
+        }
     }
 
     private fun findSmartSpawnCenter(targetW: Int, targetH: Int): Pair<Int, Int> {
@@ -827,7 +845,12 @@ class ElementController(private val controllerManager: ControllerManager, layout
                 ) {
                     if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) {
                         if (mode == Mode.Normal) {
-                            elementList.forEach { (it as? GroupButton)?.releaseLatchedInput() }
+                            elementList.forEach {
+                                when (it) {
+                                    is GroupButton -> it.releaseLatchedInput()
+                                    is DigitalMovableButton -> it.resetMouseStickPosition()
+                                }
+                            }
                         }
                         applyStoredAnchors()
                     }
@@ -2114,6 +2137,8 @@ class ElementController(private val controllerManager: ControllerManager, layout
             elementList.forEach { it.releaseLatchedInput() }
         }
         this.mode = mode
+        if (mode == Mode.Normal && game != null) controllerManager.pageConfigController?.bindPointerControls()
+        controllerManager.pointer?.setEditing(mode != Mode.Normal)
         when (mode) {
             Mode.Normal -> {
                 selectedElement = null
@@ -3785,6 +3810,7 @@ class ElementController(private val controllerManager: ControllerManager, layout
 
     fun sendMouseEvent(mouseId: Int, down: Boolean) {
         val activeGame = game ?: return
+        if (down) controllerManager.pointer?.syncBeforeClick()
         activeGame.mouseButtonEvent(mouseId, down)
         mouseEventRunnableMap[mouseId]?.let { handler.removeCallbacks(it) }
         val runnable = Runnable {

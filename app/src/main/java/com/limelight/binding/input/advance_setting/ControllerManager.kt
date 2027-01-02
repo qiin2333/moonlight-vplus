@@ -14,6 +14,7 @@ class ControllerManager(layout: FrameLayout, context: Context) {
     private val advanceSettingView: FrameLayout?
     private val fatherLayout: FrameLayout?
     private val virtualElementsLayer: FrameLayout?
+    internal val pointer: CrownPointerView?
     private var virtualElementsVisibilityBeforeKeyboard: Int? = null
     var pageConfigController: PageConfigController? = null
         get() {
@@ -109,6 +110,7 @@ class ControllerManager(layout: FrameLayout, context: Context) {
     init {
         advanceSettingView = layout.findViewById<FrameLayout?>(R.id.advance_setting_view)
         virtualElementsLayer = advanceSettingView?.findViewById(R.id.layer_2_element)
+        pointer = virtualElementsLayer?.findViewById(R.id.crown_pointer)
         this.fatherLayout = layout
         this.context = context
         pageSuperMenuController = PageSuperMenuController(context, this)

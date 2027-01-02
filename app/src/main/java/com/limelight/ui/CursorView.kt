@@ -26,6 +26,7 @@ class CursorView : View {
     private var cursorY = -100f
     private var inputWantsCursor = false
     private var hostCursorVisible = false
+    private var crownPointerVisible = false
     private val paint = Paint()
 
     constructor(context: Context) : super(context) {
@@ -95,8 +96,14 @@ class CursorView : View {
         invalidate()
     }
 
+    fun setCrownPointerVisible(visible: Boolean) {
+        if (crownPointerVisible == visible) return
+        crownPointerVisible = visible
+        updateVisibility()
+    }
+
     private fun updateVisibility() {
-        visibility = if (inputWantsCursor && hostCursorVisible) VISIBLE else GONE
+        visibility = if (inputWantsCursor && hostCursorVisible && !crownPointerVisible) VISIBLE else GONE
     }
 
     override fun onDraw(canvas: Canvas) {

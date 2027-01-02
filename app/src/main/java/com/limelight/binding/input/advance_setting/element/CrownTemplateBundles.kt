@@ -215,6 +215,16 @@ object CrownTemplateBundles {
             }
 
             BundleType.DESKTOP -> {
+                val stick = DigitalMovableButton.mouseStickInfo(dpPx(112))
+                val pad = DigitalMovableButton.mousePadInfo(dpPx(158), dpPx(96))
+                for ((control, centerX) in listOf(stick to 0.16f, pad to 0.59f)) {
+                    theme.applyColorsToContentValues(control)
+                    val width = control.getAsInteger(Element.COLUMN_INT_ELEMENT_WIDTH)
+                    val height = control.getAsInteger(Element.COLUMN_INT_ELEMENT_HEIGHT)
+                    control.put(Element.COLUMN_INT_ELEMENT_CENTRAL_X, clampX((w * centerX).roundToInt(), width))
+                    control.put(Element.COLUMN_INT_ELEMENT_CENTRAL_Y, clampY((h * 0.76f).roundToInt(), height))
+                    created.add(insertElement(control))
+                }
                 addButton("LMB", "m1", 0.82f, 0.74f, 52, widthDp = 64, heightDp = 48, roundPill = false)
                 addButton("RMB", "m3", 0.91f, 0.74f, 52, widthDp = 64, heightDp = 48, roundPill = false)
                 addButton("↑", "SU", 0.91f, 0.56f, 44)

@@ -27,8 +27,19 @@
             <include layout="@layout/crown_inspector_preview" />
 
             
+            <TextView
+                android:id="@+id/mouse_control_hint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:padding="10dp"
+                android:textColor="@color/crown_text_secondary"
+                android:textSize="13sp"
+                android:visibility="gone" />
+
             <!-- 基础信息卡片 -->
             <LinearLayout
+                android:id="@+id/movable_binding_card"
                 android:orientation="vertical"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -338,6 +349,7 @@
             
             <!-- 文字设置卡片 -->
             <LinearLayout
+                android:id="@+id/movable_text_card"
                 android:orientation="vertical"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"

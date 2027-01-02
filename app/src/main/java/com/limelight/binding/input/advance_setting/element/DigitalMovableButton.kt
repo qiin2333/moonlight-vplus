@@ -19,7 +19,6 @@ import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
 
 import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
 
 import com.limelight.Game
 import com.limelight.R
@@ -29,7 +28,6 @@ import com.limelight.binding.input.advance_setting.superpage.ElementEditText
 import com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
 import com.limelight.binding.input.advance_setting.superpage.SuperPageLayout
 
-import java.lang.reflect.Type
 import java.util.HashMap
 
 /**
@@ -44,6 +42,27 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
     companion object {
         // --- 定义用于存储 JSON 属性的新列名 ---
         const val COLUMN_STRING_EXTRA_ATTRIBUTES = "extra_attributes"
+
+        // Use the existing movable-button storage so copy, undo and layout export preserve the control.
+        private const val MOUSE_CONTROL = "crownMouseControl"
+        private const val STICK_HANDLE = "crownMouseStickHandle"
+        private const val STICK = "stick"
+        private const val PAD = "pad"
+
+        fun mouseStickInfo(size: Int, useHandle: Boolean = true) = mouseInfo(STICK, size, size, useHandle)
+
+        fun mousePadInfo(width: Int, height: Int) = mouseInfo(PAD, width, height)
+
+        private fun mouseInfo(kind: String, width: Int, height: Int, useHandle: Boolean = false) = getInitialInfo().apply {
+            put(COLUMN_STRING_ELEMENT_TEXT, "")
+            put(COLUMN_STRING_ELEMENT_VALUE, LEFT_MOUSE_VALUE)
+            put(COLUMN_INT_ELEMENT_WIDTH, width)
+            put(COLUMN_INT_ELEMENT_HEIGHT, height)
+            put(COLUMN_INT_ELEMENT_RADIUS, if (kind == STICK) width / 2 else height / 6)
+            val extras = mutableMapOf<String, Any>(MOUSE_CONTROL to kind, "isTrackpadMode" to (kind == PAD))
+            if (kind == STICK) extras[STICK_HANDLE] = useHandle
+            put(COLUMN_STRING_EXTRA_ATTRIBUTES, Gson().toJson(extras))
+        }
 
         // --- 触控板逻辑所需的常量 ---
         private const val DRAG_TIME_THRESHOLD = 300
@@ -119,6 +138,21 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
     private val game: Game?
 
     private var enableTouch = 0 // 0 = 按钮, 1 = 摇杆。
+    private val kind = crownExtraString(MOUSE_CONTROL)
+    internal val isDedicatedMouseControl = kind == STICK || kind == PAD
+    // Layouts saved before the two add actions always had a relocation handle.
+    private val useStickHandle = kind == STICK && crownExtraBoolean(STICK_HANDLE) != false
+    private val mouseStick = if (kind == STICK) CrownMouseStick(this, touchController,
+        useHandle = useStickHandle,
+        showMoveHint = {
+            elementController.showToast(context.getString(
+                if (useStickHandle) R.string.crown_mouse_move_hint else R.string.crown_mouse_center_move_hint))
+        }
+    ) {
+        elementController.buttonVibrator()
+        listener?.onClick()
+        handler.postDelayed({ listener?.onRelease() }, 50)
+    } else null
     private var isTrackpadMode = false
 
     // --- 用于在触控板模式下临时存储原始键值 ---
@@ -194,28 +228,12 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         val modeObj = attributesMap.get(COLUMN_INT_ELEMENT_MODE)
         this.enableTouch = if (modeObj != null) (modeObj as Long).toInt() else 0
 
-        // --- 读取并解析新的 extra_attributes JSON 列 ---
-        val extraAttrObj = attributesMap.get(COLUMN_STRING_EXTRA_ATTRIBUTES)
-        if (extraAttrObj is String) {
-            val json = extraAttrObj as String
-            // 使用 try-catch 块防止因 JSON 格式错误导致崩溃
-            try {
-                val gson = Gson()
-                // 定义要解析的目标类型
-                val type: Type = object : TypeToken<Map<String, Any>>() {}.type
-                val extraAttrs: Map<String, Any>? = gson.fromJson(json, type)
-
-                if (extraAttrs != null && extraAttrs.containsKey("isTrackpadMode")) {
-                    // Gson 可能会将 JSON 的布尔值解析为 Boolean 对象
-                    val trackpadValue = extraAttrs["isTrackpadMode"]
-                    if (trackpadValue is Boolean) {
-                        this.isTrackpadMode = trackpadValue
-                    }
-                }
-            } catch (e: Exception) {
-                // 如果 JSON 格式错误，打印错误日志并使用默认值继续运行
-                e.printStackTrace()
-            }
+        isTrackpadMode = kind == PAD || (kind != STICK && crownExtraBoolean("isTrackpadMode") == true)
+        if (isDedicatedMouseControl) {
+            enableTouch = 0
+            value = LEFT_MOUSE_VALUE
+            text = ""
+            contentDescription = getCrownInspectorTitle()
         }
 
         // 读取文本颜色等属性
@@ -270,14 +288,28 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         val h = height.toFloat()
         val pressProgress = getPressVisualProgress()
 
-        surfaceRenderer.drawButtonSurface(
-            canvas, w, h, radius.toFloat(), thick.toFloat(), density,
-            normalColor, pressedColor, backgroundColor, pressProgress, currentMaterialTheme
-        )
-        drawCrownButtonContent(
-            canvas, w, h, density, text, if (isTrackpadMode) LEFT_MOUSE_VALUE else value,
-            textSizePercent, normalTextColor, pressedTextColor, pressProgress
-        )
+        if (mouseStick != null) {
+            mouseStick.draw(canvas, normalColor, pressedColor, backgroundColor,
+                if (isPressed) pressedTextColor else normalTextColor, thick)
+        } else {
+            surfaceRenderer.drawButtonSurface(
+                canvas, w, h, radius.toFloat(), thick.toFloat(), density,
+                normalColor, pressedColor, backgroundColor, pressProgress, currentMaterialTheme
+            )
+            if (kind == PAD) {
+                paintBorder.color = if (isPressed) pressedColor else normalColor
+                paintBorder.strokeWidth = (minOf(w, h) * 0.012f).coerceAtLeast(1f)
+                canvas.drawLine(w * 0.1f, h * 0.74f, w * 0.9f, h * 0.74f, paintBorder)
+                canvas.drawLine(w * 0.5f, h * 0.74f, w * 0.5f, h * 0.94f, paintBorder)
+                paintBackground.color = normalTextColor
+                for (i in -1..1) canvas.drawCircle(w * 0.5f + i * h * 0.085f, h * 0.39f, h * 0.016f, paintBackground)
+            } else {
+                drawCrownButtonContent(
+                    canvas, w, h, density, text, if (isTrackpadMode) LEFT_MOUSE_VALUE else value,
+                    textSizePercent, normalTextColor, pressedTextColor, pressProgress
+                )
+            }
+        }
 
         val mode = elementController.getMode()
         if (mode === ElementController.Mode.Select ||
@@ -314,7 +346,44 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         elementController.getHandler().removeCallbacks(longClickRunnable)
     }
 
+    override fun isAspectRatioLockedDefault() = kind == STICK || super.isAspectRatioLockedDefault()
+
+    internal fun resetMouseStickPosition() {
+        mouseStick?.resetPosition()
+    }
+
+    override fun onModeChanged(newMode: ElementController.Mode) {
+        super.onModeChanged(newMode)
+        if (newMode != ElementController.Mode.Normal) resetMouseStickPosition()
+    }
+
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        super.onVisibilityChanged(changedView, visibility)
+        if (visibility != VISIBLE) mouseStick?.cancel()
+    }
+
+    override fun onDetachedFromWindow() {
+        mouseStick?.cancel()
+        super.onDetachedFromWindow()
+    }
+
+    override fun releaseLatchedInput() {
+        mouseStick?.cancel()
+        if (kind == PAD) {
+            handler.removeCallbacks(dragTimerRunnable)
+            if (confirmedDrag) listener?.onRelease()
+            confirmedDrag = false
+            isPressed = false
+        }
+    }
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        if (!hasWindowFocus) releaseLatchedInput()
+    }
+
     override fun onElementTouchEvent(event: MotionEvent): Boolean {
+        mouseStick?.let { return it.handle(event, sense) }
         if (isTrackpadMode) {
             return handleTrackpadTouchEvent(event)
         } else if (enableTouch == 1) {
@@ -358,7 +427,8 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
                 handler.removeCallbacks(dragTimerRunnable)
                 if (confirmedDrag) {
                     listener!!.onRelease()
-                } else if (!confirmedMove) {
+                    confirmedDrag = false
+                } else if (!confirmedMove && action == MotionEvent.ACTION_UP) {
                     elementController.buttonVibrator()
                     listener!!.onClick()
                     handler.postDelayed({ listener!!.onRelease() }, 50)
@@ -481,7 +551,11 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
     }
 
     override fun getCrownInspectorTitle(): String {
-        return context.getString(R.string.layout_page_digital_movable_button_text_e279e)
+        return context.getString(when (kind) {
+            STICK -> if (useStickHandle) R.string.crown_mouse_stick else R.string.crown_mouse_stick_center
+            PAD -> R.string.crown_mouse_pad
+            else -> R.string.layout_page_digital_movable_button_text_e279e
+        })
     }
 
     override fun getInfoPage(): SuperPageLayout {
@@ -586,6 +660,20 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         val normalTextColorElementEditText = digitalMovableButtonPage.findViewById<ElementEditText>(R.id.page_digital_movable_button_normal_text_color)
         val pressedTextColorElementEditText = digitalMovableButtonPage.findViewById<ElementEditText>(R.id.page_digital_movable_button_pressed_text_color)
 
+        if (isDedicatedMouseControl) {
+            digitalMovableButtonPage.findViewById<View>(R.id.movable_binding_card).visibility = View.GONE
+            digitalMovableButtonPage.findViewById<View>(R.id.movable_text_card).visibility = View.GONE
+            digitalMovableButtonPage.findViewById<TextView>(R.id.mouse_control_hint).apply {
+                visibility = View.VISIBLE
+                setText(when {
+                    kind == PAD -> R.string.crown_mouse_pad_hint
+                    useStickHandle -> R.string.crown_mouse_stick_hint
+                    else -> R.string.crown_mouse_stick_center_hint
+                })
+            }
+            senseNumberSeekbar.setTitle(context.getString(R.string.crown_mouse_speed))
+            if (kind == STICK) radiusNumberSeekbar.visibility = View.GONE
+        }
         textElementEditText.setTextWithNoTextChangedCallBack(text!!)
         textElementEditText.setOnTextChangedListener { text ->
             setElementText(text)
@@ -898,9 +986,10 @@ class DigitalMovableButton(attributesMap: Map<String, Any>,
         updatePage()
     }
 
-    override fun supportsPrimaryKeyBinding(): Boolean = !isTrackpadMode
+    override fun supportsPrimaryKeyBinding(): Boolean = !isTrackpadMode && !isDedicatedMouseControl
 
     override fun bindPrimaryKey(valueTag: String, label: String) {
+        if (isDedicatedMouseControl) return
         if (!isTrackpadMode) {
             setElementValue(valueTag)
         }

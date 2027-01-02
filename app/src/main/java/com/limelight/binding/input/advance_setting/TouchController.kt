@@ -48,8 +48,23 @@ class TouchController(
         game?.setEnhancedTouch(enableRelativeTouch)
     }
 
+    internal fun moveMouseStick(motion: MouseStickMotion) {
+        val active = game ?: return
+        val video = active.activeStreamView ?: return
+        if (!active.connected || video.width <= 1 || video.height <= 1) return
+        if (controllerManager.pointer?.swipe(motion.dx * video.height / video.width, motion.dy) == true) return
+        val x = motion.relativeX()
+        val y = motion.relativeY()
+        if (x != 0 || y != 0) active.mouseMove(x, y)
+    }
+
     fun mouseMove(deltaX: Float, deltaY: Float, sense: Double) {
         val activeGame = game ?: return
+        if (touchView.width <= 0 || touchView.height <= 0) return
+        if (controllerManager.pointer?.swipe(
+                deltaX / touchView.width * sense.toFloat(),
+                deltaY / touchView.height * sense.toFloat()
+            ) == true) return
         val preDeltaX = deltaX
         val preDeltaY = deltaY
         xFactor = Game.REFERENCE_HORIZ_RES / touchView.width.toDouble() * sense

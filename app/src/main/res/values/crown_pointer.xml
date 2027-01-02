@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crown_pointer_title">Virtual mouse pointer</string>
+    <string name="crown_pointer_summary">Show a local arrow for mouse controls and trackpad gestures.</string>
+    <string name="crown_mouse_stick_center">Mouse stick (hold center)</string>
+    <string name="crown_mouse_stick">Mouse stick (handle)</string>
+    <string name="crown_mouse_center_action">Mouse stick\nHold center</string>
+    <string name="crown_mouse_handle_action">Mouse stick\nTop-right handle</string>
+    <string name="crown_mouse_stick_center_hint">Push to move the pointer. Tap the center to left-click. Hold the center until the ring lights up, then drag to reposition the stick temporarily.</string>
+    <string name="crown_mouse_center_move_hint">Hold the center of the mouse stick. Drag when the ring lights up.</string>
+    <string name="crown_mouse_pad">Virtual trackpad</string>
+    <string name="crown_mouse_stick_hint">Push to move the pointer. Tap the center to left-click. To reposition the stick temporarily, hold the four-way arrow at the top right, then drag when the ring lights up.</string>
+    <string name="crown_mouse_move_hint">Hold the top-right arrow on the mouse stick. Drag when the ring lights up.</string>
+    <string name="crown_mouse_pad_hint">Swipe to move, tap to click, or hold and drag.</string>
+    <string name="crown_mouse_speed">Pointer speed</string>
+</resources>

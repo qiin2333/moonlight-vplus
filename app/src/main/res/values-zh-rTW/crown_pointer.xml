@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crown_pointer_title">虛擬滑鼠游標</string>
+    <string name="crown_pointer_summary">在本機顯示滑鼠搖桿和觸控板控制的箭頭。</string>
+    <string name="crown_mouse_stick_center">滑鼠搖桿（長按中心）</string>
+    <string name="crown_mouse_stick">滑鼠搖桿（右上角把手）</string>
+    <string name="crown_mouse_center_action">滑鼠搖桿\n長按中心</string>
+    <string name="crown_mouse_handle_action">滑鼠搖桿\n右上角把手</string>
+    <string name="crown_mouse_stick_center_hint">推動搖桿移動游標，輕點中心按一下左鍵。長按中心，外圈亮起後拖曳，可暫時移動搖桿。</string>
+    <string name="crown_mouse_center_move_hint">長按搖桿中心，外圈亮起後拖曳。</string>
+    <string name="crown_mouse_pad">虛擬觸控板</string>
+    <string name="crown_mouse_stick_hint">推動搖桿移動游標，輕點中心按一下左鍵。長按右上角的四向箭頭，外圈亮起後拖曳，可暫時移動搖桿。</string>
+    <string name="crown_mouse_move_hint">長按搖桿右上角的四向箭頭，外圈亮起後拖曳。</string>
+    <string name="crown_mouse_pad_hint">滑動移動游標，輕點按一下，長按後滑動可拖曳。</string>
+    <string name="crown_mouse_speed">游標速度</string>
+</resources>

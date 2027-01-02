@@ -19,6 +19,7 @@ import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.widget.SwitchCompat
+import androidx.core.content.edit
 import com.limelight.utils.AppDialogStyler
 import com.limelight.utils.AppSwitchStyle
 
@@ -28,6 +29,7 @@ import com.limelight.binding.input.advance_setting.ControllerManager
 import com.limelight.binding.input.advance_setting.CrownConfigChoiceFactory
 import com.limelight.binding.input.advance_setting.CrownConfigChoice
 import com.limelight.binding.input.advance_setting.CrownThumbnailView
+import com.limelight.binding.input.advance_setting.element.DigitalMovableButton
 import com.limelight.binding.input.advance_setting.share.CrownProfileSchema
 import com.limelight.binding.input.advance_setting.share.CrownProfileShareManager
 import com.limelight.binding.input.advance_setting.superpage.NumberSeekbar
@@ -82,6 +84,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
                             return
                         }
                         controllerManager.superConfigDatabaseHelper!!.deleteConfig(currentConfigId)
+                        preferences.edit { remove(pointerPreferenceKey) }
                         if (preferences.getLong(CURRENT_CONFIG_KEY, 0L) == currentConfigId) {
                             preferences.edit().putLong(CURRENT_CONFIG_KEY, 0L).apply()
                         }
@@ -293,6 +296,7 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         loadButtonVibrator()
         loadEnhancedTouch()
         controllerManager.elementController!!.loadAllElement(currentConfigId)
+        bindPointerControls()
         val headerSubtitle = pageConfig.findViewById<TextView>(R.id.crown_page_subtitle)
         val currentName = getCurrentConfigName()
         headerSubtitle.text = currentName
@@ -318,6 +322,26 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
         } else {
             pageConfig.findViewById<View>(R.id.rename_config_button).setVisibility(View.VISIBLE)
             pageConfig.findViewById<View>(R.id.delete_config_button).setVisibility(View.VISIBLE)
+        }
+    }
+
+    private val pointerPreferenceKey get() = "crown_pointer_mode_$currentConfigId"
+
+    internal fun bindPointerControls() {
+        val game = context as? Game ?: return
+        val pointer = controllerManager.pointer ?: return
+        val toggle = pageConfig.findViewById<SwitchCompat>(R.id.crown_pointer_enabled)
+        val byDefault = controllerManager.elementController?.elements?.any {
+            it is DigitalMovableButton && it.isDedicatedMouseControl
+        } == true
+        val enabled = preferences.getString(pointerPreferenceKey, null)?.let { it != "OFF" } ?: byDefault
+        AppSwitchStyle.apply(toggle)
+        toggle.setOnCheckedChangeListener(null)
+        toggle.isChecked = enabled
+        pointer.configure(game, enabled)
+        toggle.setOnCheckedChangeListener { _, checked ->
+            preferences.edit { putString(pointerPreferenceKey, if (checked) "ON" else "OFF") }
+            pointer.configure(game, checked)
         }
     }
 
