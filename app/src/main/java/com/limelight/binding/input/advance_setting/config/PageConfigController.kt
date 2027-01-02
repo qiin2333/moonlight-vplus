@@ -651,8 +651,11 @@ class PageConfigController(private val controllerManager: ControllerManager, pri
             val selected = prefs.getLong(CURRENT_CONFIG_KEY, 0L) == oldId
             prefs.edit {
                 if (selected) putLong(CURRENT_CONFIG_KEY, newId ?: 0L)
-                // Keep an explicit local choice, otherwise retain the imported override.
-                if (newId != null && pointerMode != null) putString(pointerPreferenceKey(newId), pointerMode)
+                // The winning profile was already imported. Only legacy/automatic profiles
+                // without an explicit choice inherit the previous local override.
+                if (newId != null && pointerMode != null && !prefs.contains(pointerPreferenceKey(newId))) {
+                    putString(pointerPreferenceKey(newId), pointerMode)
+                }
                 remove(oldKey)
             }
         }
