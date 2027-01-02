@@ -19,6 +19,7 @@ enum class MultiplierMode : int32_t {
     k3x = 1,
     k4x = 2,
     kAdaptive = 3,
+    k1x = 4,
 };
 
 struct StatsSnapshot {
@@ -58,6 +59,8 @@ void setMultiplierMode(int32_t mode);
 void setZeroPacerEnabled(bool enabled);
 void setSwapchainPresentModes(int32_t sdrMode, int32_t hdrMode);
 void setUpscaleMode(int32_t mode);
+void setPureUpscaleOnly(bool enabled);
+void setGlobalUpscaleEnabled(bool enabled);
 void setHdrMode(int32_t mode, bool fullRange);
 void setHdrMetadata(const uint8_t* bytes, size_t size);
 void setOutputFrameRate(int32_t fps);

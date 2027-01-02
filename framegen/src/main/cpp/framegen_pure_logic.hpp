@@ -47,13 +47,45 @@ inline PureExtent2D computeInternalExtentPure(uint32_t streamWidth,
 
 inline constexpr int32_t kPureUpscaleModeFsr1 = 0;
 inline constexpr int32_t kPureUpscaleModeBilinear = 1;
+inline constexpr int32_t kPureUpscaleModeSgsr1 = 2;
 
-// Decide whether PyroWave ZeroFG should apply FSR1 (EASU+RCAS) when upscaling
-// interpolated frames from fgWidth to swapchainWidth.
-// When ZeroFG already runs at >= native stream width (1x clarity on a higher-res
-// display), real frames are linearly sampled to swapchain without RCAS sharpening;
-// matching them with linear blit prevents alternating sharp/unsharpened frames.
-inline bool shouldUsePyrowaveFsrUpscalePure(uint32_t streamWidth,
+struct PureSgsrPushConstants {
+    float viewportInfo[4]{};
+    uint32_t dstSize[2]{};
+    float edgeThreshold{8.0F / 255.0F};
+    float edgeSharpness{2.0F};
+};
+
+inline uint32_t computeSgsrDispatchGroupCountPure(uint32_t pixels) noexcept {
+    constexpr uint32_t kWorkGroupDim = 8;
+    return (pixels + (kWorkGroupDim - 1U)) / kWorkGroupDim;
+}
+
+inline PureSgsrPushConstants buildSgsrPushConstantsPure(uint32_t srcWidth,
+                                                        uint32_t srcHeight,
+                                                        uint32_t dstWidth,
+                                                        uint32_t dstHeight,
+                                                        float edgeThreshold = 8.0F / 255.0F,
+                                                        float edgeSharpness = 2.0F) noexcept {
+    const float safeSrcW = static_cast<float>(std::max(srcWidth, 1U));
+    const float safeSrcH = static_cast<float>(std::max(srcHeight, 1U));
+    PureSgsrPushConstants pc{};
+    pc.viewportInfo[0] = 1.0F / safeSrcW;
+    pc.viewportInfo[1] = 1.0F / safeSrcH;
+    pc.viewportInfo[2] = safeSrcW;
+    pc.viewportInfo[3] = safeSrcH;
+    pc.dstSize[0] = std::max(dstWidth, 1U);
+    pc.dstSize[1] = std::max(dstHeight, 1U);
+    pc.edgeThreshold = std::max(edgeThreshold, 0.0F);
+    pc.edgeSharpness = std::clamp(edgeSharpness, 0.0F, 4.0F);
+    return pc;
+}
+
+// Decide whether PyroWave ZeroFG should apply spatial upscaling (SGSR1 / FSR1)
+// when upscaling interpolated frames from fgWidth to swapchainWidth.
+// Real frames now also go through the same spatial upscaler when stream < swapchain,
+// so 1x clarity (fgWidth >= streamWidth) keeps full real/interp sharpness parity.
+inline bool shouldUsePyrowaveFsrUpscalePure(uint32_t /*streamWidth*/,
                                             uint32_t fgWidth,
                                             uint32_t swapchainWidth,
                                             int32_t upscaleMode) noexcept {
@@ -63,10 +95,30 @@ inline bool shouldUsePyrowaveFsrUpscalePure(uint32_t streamWidth,
     if (upscaleMode == kPureUpscaleModeBilinear) {
         return false;
     }
-    if (streamWidth > 0 && fgWidth >= streamWidth) {
+    return true;
+}
+
+// Decide whether PyroWave 1x direct output (zerofg=off) should run fused
+// YUV->stream_rgb -> SGSR1/FSR1 -> swapchain spatial upscaling.
+inline bool shouldUsePyrowaveDirectUpscalePure(uint32_t streamWidth,
+                                               uint32_t streamHeight,
+                                               uint32_t swapchainWidth,
+                                               uint32_t swapchainHeight,
+                                               bool globalUpscaleEnabled,
+                                               int32_t upscaleMode,
+                                               bool isNativeVivid) noexcept {
+    if (!globalUpscaleEnabled || isNativeVivid) {
         return false;
     }
-    return true;
+    if (upscaleMode != kPureUpscaleModeSgsr1 && upscaleMode != kPureUpscaleModeFsr1) {
+        return false;
+    }
+    if (streamWidth == 0 || streamHeight == 0 || swapchainWidth == 0 || swapchainHeight == 0) {
+        return false;
+    }
+    constexpr uint32_t kMinUpscaleDeltaPx = 16;
+    return (swapchainWidth >= streamWidth + kMinUpscaleDeltaPx) ||
+           (swapchainHeight >= streamHeight + kMinUpscaleDeltaPx);
 }
 
 struct ArrivalIntervalFilter {

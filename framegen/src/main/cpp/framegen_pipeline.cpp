@@ -15,6 +15,7 @@
 #include "extract/extract.hpp"
 #include "extract/trans.hpp"
 #include "fsr_upscaler.hpp"
+#include "sgsr_upscaler.hpp"
 #include "pyrowave_hdr_metadata.h"
 #include "pyrowave_hdr_presentation.hpp"
 
@@ -268,6 +269,7 @@ struct ContextResources {
     bool realOutputNeedsForeignAcquire{false};
     int64_t lastBridgeMs{-1};
     bool usingZeroFg{false};
+    bool pureUpscaleOnly{false};
     std::unique_ptr<zerofg::Interpolator> zerofgInterpolator;
     zerofg::Backend zerofgBackend{zerofg::Backend::kAuto};
     VkCommandBuffer zerofgCmd{VK_NULL_HANDLE};
@@ -512,6 +514,22 @@ struct SwapchainState {
     std::vector<VkSemaphore> renderDoneSems;
     VkDescriptorPool rcasDsPool{VK_NULL_HANDLE};
     std::vector<VkDescriptorSet> rcasDsSets;
+    VkImage fsrMidImage{VK_NULL_HANDLE};
+    VkDeviceMemory fsrMidMemory{VK_NULL_HANDLE};
+    VkImageView fsrMidView{VK_NULL_HANDLE};
+    VkImage fallbackOutImage{VK_NULL_HANDLE};
+    VkDeviceMemory fallbackOutMemory{VK_NULL_HANDLE};
+    VkImageView fallbackOutView{VK_NULL_HANDLE};
+    VkShaderModule rcasShaderModule{VK_NULL_HANDLE};
+    VkPipeline rcasPipeline{VK_NULL_HANDLE};
+    VkShaderModule sgsrShaderModule{VK_NULL_HANDLE};
+    VkPipeline sgsrPipeline{VK_NULL_HANDLE};
+    VkDescriptorSet easuInterpDs{VK_NULL_HANDLE};
+    VkDescriptorSet easuInputDs[2]{VK_NULL_HANDLE, VK_NULL_HANDLE};
+    VkDescriptorSet easuRealDs{VK_NULL_HANDLE};
+    std::vector<VkDescriptorSet> sgsrInterpDsSets;
+    std::vector<VkDescriptorSet> sgsrInputDsSets[2];
+    std::vector<VkDescriptorSet> sgsrRealDsSets;
     std::chrono::steady_clock::time_point lastRecreateAttempt{};
 };
 
@@ -607,6 +625,15 @@ std::atomic<bool> g_zeroPacerEnabled{true};
 std::atomic<int32_t> g_activeMultiplier{2};
 std::atomic<int32_t> g_internalFramegenWidth{864};
 std::atomic<int32_t> g_upscaleMode{kUpscaleModeFsr1};
+std::atomic<bool> g_pureUpscaleOnly{false};
+
+const char* upscaleModeName(int32_t mode) {
+    switch (mode) {
+        case kUpscaleModeBilinear: return "bilinear";
+        case kUpscaleModeSgsr1: return "sgsr1";
+        default: return "fsr1";
+    }
+}
 std::atomic<int32_t> g_presentMode{0};
 std::atomic<int32_t> g_slowLsfgThresholdMs{18};
 std::atomic<bool> g_allowHighInputBypass{false};
@@ -1648,7 +1675,16 @@ bool hasDeviceExtension(VkPhysicalDevice physicalDevice, const char* extName) {
 
 bool probeVulkanAhbSupport() {
     std::lock_guard<std::recursive_mutex> loaderLock(vulkanLoaderMutex());
-    const VulkanLoaderResult loader = acquireVulkanLoader(VulkanDriverRole::kMediaCodec);
+    const bool forceSystem = g_pureUpscaleOnly.load(std::memory_order_acquire);
+    VulkanLoaderResult loader{};
+    if (forceSystem) {
+        loader.gipa = acquireSystemVulkanGipa();
+        loader.source = VulkanDriverSource::kSystem;
+        loader.sourceLabel = "System (pure-upscale-1x)";
+        loader.fallbackReason = loader.gipa != nullptr ? "" : "system-libvulkan-missing";
+    } else {
+        loader = acquireVulkanLoader(VulkanDriverRole::kMediaCodec);
+    }
     if (loader.gipa == nullptr || !activateGlobalVolk(loader)) {
         LOGE("stage3.2 probe: Vulkan loader init failed (%s)", loader.fallbackReason.c_str());
         return false;
@@ -1723,9 +1759,18 @@ bool probeVulkanAhbSupport() {
 // inside bootstrapContext() so we never pay for it if framegen is off.
 std::unique_ptr<VulkanContext> buildVulkanContext(
         VulkanDriverRole role = VulkanDriverRole::kMediaCodec,
-        bool requireMediaCodecExts = true) {
+        bool requireMediaCodecExts = true,
+        bool forceSystemDriver = false) {
     std::lock_guard<std::recursive_mutex> loaderLock(vulkanLoaderMutex());
-    const VulkanLoaderResult loader = acquireVulkanLoader(role);
+    VulkanLoaderResult loader{};
+    if (forceSystemDriver) {
+        loader.gipa = acquireSystemVulkanGipa();
+        loader.source = VulkanDriverSource::kSystem;
+        loader.sourceLabel = "System (pure-upscale-1x)";
+        loader.fallbackReason = loader.gipa != nullptr ? "" : "system-libvulkan-missing";
+    } else {
+        loader = acquireVulkanLoader(role);
+    }
     if (loader.gipa == nullptr || !activateGlobalVolk(loader)) {
         throw std::runtime_error(
             std::string("Vulkan loader init failed: ") + loader.fallbackReason);
@@ -2169,11 +2214,14 @@ bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int heigh
     const uint32_t streamHeight = height > 0
         ? static_cast<uint32_t>(height)
         : decoderDesc.height;
-    const VkExtent2D desiredFgExtent = chooseFramegenExtent(
-        streamWidth,
-        streamHeight,
-        decoderDesc.width,
-        decoderDesc.height);
+    const bool desiredPureUpscaleOnly = g_pureUpscaleOnly.load(std::memory_order_acquire);
+    const VkExtent2D desiredFgExtent = desiredPureUpscaleOnly
+        ? VkExtent2D{streamWidth, streamHeight}
+        : chooseFramegenExtent(
+              streamWidth,
+              streamHeight,
+              decoderDesc.width,
+              decoderDesc.height);
 
     const int32_t desiredHdrMode = g_hdrMode.load(std::memory_order_acquire);
     const bool desiredHdrFullRange = g_hdrFullRange.load(std::memory_order_acquire);
@@ -2182,6 +2230,7 @@ bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int heigh
 
     if (stateAfterLock == ContextBootState::kReady) {
         if (g_context != nullptr &&
+            g_context->pureUpscaleOnly == desiredPureUpscaleOnly &&
             g_context->width == desiredFgExtent.width &&
             g_context->height == desiredFgExtent.height &&
             g_context->presentWidth == streamWidth &&
@@ -2192,8 +2241,10 @@ bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int heigh
             g_appliedTuningEpoch.store(tuningEpochLocked, std::memory_order_release);
             return true;
         }
-        LOGI("stage3.2 hot-rebuild: fgExtent %ux%u -> %ux%u present=%ux%u -> %ux%u "
+        LOGI("stage3.2 hot-rebuild: pureUpscale=%d->%d fgExtent %ux%u -> %ux%u present=%ux%u -> %ux%u "
              "hdr=%d/%d/%d -> %d/%d/%d internalWidth=%d targetFps=%d",
+             g_context != nullptr ? static_cast<int>(g_context->pureUpscaleOnly) : 0,
+             static_cast<int>(desiredPureUpscaleOnly),
              g_context != nullptr ? g_context->width : 0U,
              g_context != nullptr ? g_context->height : 0U,
              desiredFgExtent.width, desiredFgExtent.height,
@@ -2211,7 +2262,7 @@ bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int heigh
 
         g_activeSwapchainEpoch.store(0, std::memory_order_release);
         stopPresenterThread();
-        const bool hadLsfg = g_context != nullptr && !g_context->usingZeroFg;
+        const bool hadLsfg = g_context != nullptr && !g_context->usingZeroFg && !g_context->pureUpscaleOnly;
         if (g_vk != nullptr && g_vk->device != VK_NULL_HANDLE) {
             std::lock_guard<std::mutex> qLock(g_vkQueueMutex);
             vkDeviceWaitIdle(g_vk->device);
@@ -2246,40 +2297,57 @@ bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int heigh
              g_outputFrameRate.load(std::memory_order_acquire),
              g_internalFramegenWidth.load(std::memory_order_acquire));
 
+        if (desiredPureUpscaleOnly && g_vk != nullptr && g_vk->driverSource != VulkanDriverSource::kSystem) {
+            if (g_vk->device != VK_NULL_HANDLE) {
+                std::lock_guard<std::mutex> qLock(g_vkQueueMutex);
+                vkDeviceWaitIdle(g_vk->device);
+            }
+            g_vk.reset();
+        }
         if (g_vk == nullptr) {
             const auto cfg = getVulkanDriverConfigSnapshot();
             const bool wantBridgeForContext =
+                !desiredPureUpscaleOnly &&
                 cfg.mode == VulkanDriverMode::kTurnip &&
                 cfg.scope == VulkanDriverScope::kPyroWaveAndMediaCodec &&
                 g_backend.load(std::memory_order_acquire) == static_cast<int32_t>(Backend::kZeroFg);
             const auto t0 = std::chrono::steady_clock::now();
-            g_vk = buildVulkanContext(VulkanDriverRole::kMediaCodec, !wantBridgeForContext);
+            g_vk = buildVulkanContext(
+                VulkanDriverRole::kMediaCodec,
+                !wantBridgeForContext,
+                desiredPureUpscaleOnly);
             const auto t1 = std::chrono::steady_clock::now();
-            LOGI("stage3.2 bootstrap timing: buildVulkan=%lldms total=%lldms wantBridge=%d",
+            LOGI("stage3.2 bootstrap timing: buildVulkan=%lldms total=%lldms wantBridge=%d pureUpscale=%d",
                  static_cast<long long>(elapsedMs(t0, t1)),
                  static_cast<long long>(elapsedMs(bootStart, t1)),
-                 static_cast<int>(wantBridgeForContext));
+                 static_cast<int>(wantBridgeForContext),
+                 static_cast<int>(desiredPureUpscaleOnly));
         } else {
-            LOGI("stage3.2 bootstrap timing: buildVulkan=reuse total=%lldms",
-                 static_cast<long long>(elapsedMs(bootStart, std::chrono::steady_clock::now())));
+            LOGI("stage3.2 bootstrap timing: buildVulkan=reuse total=%lldms pureUpscale=%d",
+                 static_cast<long long>(elapsedMs(bootStart, std::chrono::steady_clock::now())),
+                 static_cast<int>(desiredPureUpscaleOnly));
         }
 
         const bool useZeroFg =
+            !desiredPureUpscaleOnly &&
             g_backend.load(std::memory_order_acquire) == static_cast<int32_t>(Backend::kZeroFg);
         const bool useDualDriverBridge =
+            !desiredPureUpscaleOnly &&
             useZeroFg &&
             g_vk != nullptr &&
             g_vk->driverSource == VulkanDriverSource::kTurnip;
         const bool bridgeLinear = useDualDriverBridge ? readBridgeLinearEnabled() : true;
         const uint64_t ahbUsage = ownedColorAhbUsage(useDualDriverBridge, bridgeLinear);
 
-        if (!useZeroFg) {
+        if (!useZeroFg && !desiredPureUpscaleOnly) {
             const auto extractStart = std::chrono::steady_clock::now();
             Extract::extractShaders();
             const auto extractEnd = std::chrono::steady_clock::now();
             LOGI("stage3.2 bootstrap timing: extractShaders=%lldms total=%lldms",
                  static_cast<long long>(elapsedMs(extractStart, extractEnd)),
                  static_cast<long long>(elapsedMs(bootStart, extractEnd)));
+        } else if (desiredPureUpscaleOnly) {
+            LOGI("stage3.2 bootstrap: pureUpscale=1 (1x Vulkan 1.1); skipping ZeroFG/LSFG");
         } else {
             LOGI("stage3.2 bootstrap: ZeroFG backend selected; skipping Lossless.dll extractShaders");
         }
@@ -2287,6 +2355,7 @@ bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int heigh
         // 先创建本侧 owned AHB 共享上下文。
         auto resources = std::make_unique<ContextResources>();
         resources->usingZeroFg = useZeroFg;
+        resources->pureUpscaleOnly = desiredPureUpscaleOnly;
         resources->usingDualDriverBridge = useDualDriverBridge;
         resources->bridgeLinearEnabled = bridgeLinear;
         resources->ownedAhbUsage = ahbUsage;
@@ -2305,7 +2374,7 @@ bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int heigh
         resources->presentVkFormat = resources->vkFormat;
         if (resources->hdrPassthrough) {
             resources->windowDataspace = hdrDataspaceForMode(hdrMode, hdrFullRange);
-            if (useZeroFg) {
+            if (useZeroFg || desiredPureUpscaleOnly) {
                 resources->ahbFormat = AHARDWAREBUFFER_FORMAT_R10G10B10A2_UNORM;
                 resources->vkFormat = VK_FORMAT_A2B10G10R10_UNORM_PACK32;
                 resources->presentAhbFormat = AHARDWAREBUFFER_FORMAT_R10G10B10A2_UNORM;
@@ -2401,7 +2470,9 @@ bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int heigh
             }
         }
 
-        if (useZeroFg) {
+        if (desiredPureUpscaleOnly) {
+            LOGI("stage3.2 bootstrap: pureUpscale=1 skipping ZeroFG/LSFG interpolator init");
+        } else if (useZeroFg) {
             const auto zfgStart = std::chrono::steady_clock::now();
             zerofg::Backend chosenBackend = zerofg::Backend::kAuto;
             zerofg::Status zfgStatus = zerofg::Status::kSuccess;
@@ -2596,22 +2667,21 @@ bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int heigh
 
         g_context = std::move(resources);
 
-        // Build FSR1 EASU+RCAS pipelines eagerly when fg != present so both dual-driver bridge
-        // and non-bridge paths (vk-swapchain rcasDirect AND ahb-cpu) have them ready immediately.
-        if (g_context->width != g_context->presentWidth ||
-            g_context->height != g_context->presentHeight) {
-            if (!ensureUpscalePipelineLocked()) {
-                LOGW("stage3.3u: eager ensureUpscalePipelineLocked failed during bootstrap (bridge=%d)",
-                     static_cast<int>(g_context->usingDualDriverBridge));
-            }
+        // Build upscale pipelines eagerly so swapchain-extent SGSR1/FSR1 descriptors
+        // can reuse upscaleDsLayout/upscalePipelineLayout/upscalePipeline immediately.
+        if (!ensureUpscalePipelineLocked()) {
+            LOGW("stage3.3u: eager ensureUpscalePipelineLocked failed during bootstrap (bridge=%d pureUpscale=%d)",
+                 static_cast<int>(g_context->usingDualDriverBridge),
+                 static_cast<int>(g_context->pureUpscaleOnly));
         }
 
         // 之前这里调一次 LSFG presentContext 做 smoke，但会让 LSFG 内部 frameIdx 起点变成 1，
         // 与本侧 pingPongIndex 起点 0 错位（slot mismatch，3.3b 的插帧会读到错误 slot）。
         // 删掉 smoke：3.3b 的真实 dispatch+presentContext 已经覆盖了 LSFG 调用路径。
 
-        LOGI("stage3.2 bootstrap ok: backend=%s context=%d outputs=%zu",
-             g_context->usingZeroFg ? "zerofg" : "lsfg",
+        LOGI("stage3.2 bootstrap ok: backend=%s pureUpscale=%d context=%d outputs=%zu",
+             g_context->pureUpscaleOnly ? "upscale-1x" : (g_context->usingZeroFg ? "zerofg" : "lsfg"),
+             static_cast<int>(g_context->pureUpscaleOnly),
              g_context->contextId,
              g_context->outputs.size());
 
@@ -2622,8 +2692,9 @@ bool ensureContextBootstrapped(AHardwareBuffer* decoderAhb, int width, int heigh
         unsetenv("DISABLE_LSFG"); // NOLINT(concurrency-mt-unsafe)
         LOGE("stage3.2 bootstrap failed: %s", e.what());
         const bool wasLsfg =
-            g_context != nullptr ? !g_context->usingZeroFg
-                                 : g_backend.load(std::memory_order_acquire) != static_cast<int32_t>(Backend::kZeroFg);
+            g_context != nullptr ? (!g_context->usingZeroFg && !g_context->pureUpscaleOnly)
+                                 : (!desiredPureUpscaleOnly &&
+                                    g_backend.load(std::memory_order_acquire) != static_cast<int32_t>(Backend::kZeroFg));
         if (wasLsfg) {
             LSFG_3_1::finalize();
         }
@@ -2743,6 +2814,54 @@ void destroySwapchainResourcesLocked(VkDevice device) {
             g_swapchain.rcasDsPool = VK_NULL_HANDLE;
         }
         g_swapchain.rcasDsSets.clear();
+        g_swapchain.easuInterpDs = VK_NULL_HANDLE;
+        g_swapchain.easuInputDs[0] = VK_NULL_HANDLE;
+        g_swapchain.easuInputDs[1] = VK_NULL_HANDLE;
+        g_swapchain.easuRealDs = VK_NULL_HANDLE;
+        g_swapchain.sgsrInterpDsSets.clear();
+        g_swapchain.sgsrInputDsSets[0].clear();
+        g_swapchain.sgsrInputDsSets[1].clear();
+        g_swapchain.sgsrRealDsSets.clear();
+        if (g_swapchain.sgsrPipeline != VK_NULL_HANDLE) {
+            vkDestroyPipeline(device, g_swapchain.sgsrPipeline, nullptr);
+            g_swapchain.sgsrPipeline = VK_NULL_HANDLE;
+        }
+        if (g_swapchain.sgsrShaderModule != VK_NULL_HANDLE) {
+            vkDestroyShaderModule(device, g_swapchain.sgsrShaderModule, nullptr);
+            g_swapchain.sgsrShaderModule = VK_NULL_HANDLE;
+        }
+        if (g_swapchain.rcasPipeline != VK_NULL_HANDLE) {
+            vkDestroyPipeline(device, g_swapchain.rcasPipeline, nullptr);
+            g_swapchain.rcasPipeline = VK_NULL_HANDLE;
+        }
+        if (g_swapchain.rcasShaderModule != VK_NULL_HANDLE) {
+            vkDestroyShaderModule(device, g_swapchain.rcasShaderModule, nullptr);
+            g_swapchain.rcasShaderModule = VK_NULL_HANDLE;
+        }
+        if (g_swapchain.fsrMidView != VK_NULL_HANDLE) {
+            vkDestroyImageView(device, g_swapchain.fsrMidView, nullptr);
+            g_swapchain.fsrMidView = VK_NULL_HANDLE;
+        }
+        if (g_swapchain.fsrMidImage != VK_NULL_HANDLE) {
+            vkDestroyImage(device, g_swapchain.fsrMidImage, nullptr);
+            g_swapchain.fsrMidImage = VK_NULL_HANDLE;
+        }
+        if (g_swapchain.fsrMidMemory != VK_NULL_HANDLE) {
+            vkFreeMemory(device, g_swapchain.fsrMidMemory, nullptr);
+            g_swapchain.fsrMidMemory = VK_NULL_HANDLE;
+        }
+        if (g_swapchain.fallbackOutView != VK_NULL_HANDLE) {
+            vkDestroyImageView(device, g_swapchain.fallbackOutView, nullptr);
+            g_swapchain.fallbackOutView = VK_NULL_HANDLE;
+        }
+        if (g_swapchain.fallbackOutImage != VK_NULL_HANDLE) {
+            vkDestroyImage(device, g_swapchain.fallbackOutImage, nullptr);
+            g_swapchain.fallbackOutImage = VK_NULL_HANDLE;
+        }
+        if (g_swapchain.fallbackOutMemory != VK_NULL_HANDLE) {
+            vkFreeMemory(device, g_swapchain.fallbackOutMemory, nullptr);
+            g_swapchain.fallbackOutMemory = VK_NULL_HANDLE;
+        }
         for (auto sem : g_swapchain.renderDoneSems) {
             if (sem != VK_NULL_HANDLE) {
                 vkDestroySemaphore(device, sem, nullptr);
@@ -2844,78 +2963,200 @@ void destroySwapchainLocked(bool clearFailedFlag) {
 void ensureSwapchainRcasDescriptorsLocked() {
     if (g_vk == nullptr || g_context == nullptr ||
         g_swapchain.swapchain == VK_NULL_HANDLE ||
-        !g_swapchain.supportsStorage ||
-        g_context->upscaleDsLayout == VK_NULL_HANDLE ||
-        g_context->fsrIntermediateView == VK_NULL_HANDLE ||
-        g_context->rgbaSampler == VK_NULL_HANDLE ||
-        g_swapchain.format != g_context->presentVkFormat ||
-        g_swapchain.extent.width != g_context->presentWidth ||
-        g_swapchain.extent.height != g_context->presentHeight ||
+        g_swapchain.extent.width == 0 ||
+        g_swapchain.extent.height == 0 ||
         g_swapchain.views.empty() ||
         !g_swapchain.rcasDsSets.empty()) {
+        return;
+    }
+    if (!ensureUpscalePipelineLocked()) {
+        return;
+    }
+    if (g_context->upscaleDsLayout == VK_NULL_HANDLE ||
+        g_context->upscalePipelineLayout == VK_NULL_HANDLE ||
+        g_context->rgbaSampler == VK_NULL_HANDLE) {
         return;
     }
 
     VkDevice device = g_vk->device;
     const uint32_t count = static_cast<uint32_t>(g_swapchain.views.size());
+    const VkFormat midFmt = g_context->hdrPassthrough
+        ? VK_FORMAT_R16G16B16A16_SFLOAT
+        : VK_FORMAT_R8G8B8A8_UNORM;
+
+    try {
+        if (g_swapchain.fsrMidImage == VK_NULL_HANDLE) {
+            auto mid = createDeviceColorImage(
+                device, g_vk->memProps,
+                g_swapchain.extent.width, g_swapchain.extent.height,
+                midFmt);
+            g_swapchain.fsrMidImage = mid.image;
+            g_swapchain.fsrMidMemory = mid.memory;
+            g_swapchain.fsrMidView = mid.view;
+        }
+        if (!g_swapchain.supportsStorage && g_swapchain.fallbackOutImage == VK_NULL_HANDLE) {
+            auto fb = createDeviceColorImage(
+                device, g_vk->memProps,
+                g_swapchain.extent.width, g_swapchain.extent.height,
+                g_swapchain.format);
+            g_swapchain.fallbackOutImage = fb.image;
+            g_swapchain.fallbackOutMemory = fb.memory;
+            g_swapchain.fallbackOutView = fb.view;
+        }
+    } catch (const std::exception& e) {
+        LOGW("stage3.3c: swapchain upscale image alloc failed: %s", e.what());
+        return;
+    }
+
+    auto createSwapchainComputePipe = [&](const uint32_t* code, size_t size,
+                                          VkShaderModule* outMod, VkPipeline* outPipe,
+                                          const char* name) {
+        if (*outPipe != VK_NULL_HANDLE) return;
+        VkShaderModuleCreateInfo smCi{
+            .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
+            .pNext = nullptr,
+            .flags = 0,
+            .codeSize = size,
+            .pCode = code,
+        };
+        if (vkCreateShaderModule(device, &smCi, nullptr, outMod) != VK_SUCCESS) {
+            LOGW("stage3.3c: vkCreateShaderModule(%s) failed", name);
+            return;
+        }
+        VkComputePipelineCreateInfo pipeCi{
+            .sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO,
+            .pNext = nullptr,
+            .flags = 0,
+            .stage = {
+                .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO,
+                .pNext = nullptr,
+                .flags = 0,
+                .stage = VK_SHADER_STAGE_COMPUTE_BIT,
+                .module = *outMod,
+                .pName = "main",
+                .pSpecializationInfo = nullptr,
+            },
+            .layout = g_context->upscalePipelineLayout,
+            .basePipelineHandle = VK_NULL_HANDLE,
+            .basePipelineIndex = -1,
+        };
+        if (vkCreateComputePipelines(device, VK_NULL_HANDLE, 1, &pipeCi, nullptr, outPipe) != VK_SUCCESS) {
+            LOGW("stage3.3c: vkCreateComputePipelines(%s) failed", name);
+            vkDestroyShaderModule(device, *outMod, nullptr);
+            *outMod = VK_NULL_HANDLE;
+            *outPipe = VK_NULL_HANDLE;
+        }
+    };
+
+    const auto rcasBlob = FsrUpscaler::rcasShaderForOutputFormat(g_swapchain.format);
+    createSwapchainComputePipe(rcasBlob.code, rcasBlob.size,
+                               &g_swapchain.rcasShaderModule, &g_swapchain.rcasPipeline,
+                               rcasBlob.name);
+    const auto sgsrBlob = SgsrUpscaler::shaderForOutputFormat(g_swapchain.format);
+    createSwapchainComputePipe(sgsrBlob.code, sgsrBlob.size,
+                               &g_swapchain.sgsrShaderModule, &g_swapchain.sgsrPipeline,
+                               sgsrBlob.name);
+
+    // Total descriptor sets: count (RCAS) + 4 (EASU sources) + 4*count (SGSR1 sources).
+    const uint32_t totalSets = count + 4U + (count * 4U);
     VkDescriptorPoolSize poolSizes[2]{
-        {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, count},
-        {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, count},
+        {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, totalSets},
+        {VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, totalSets},
     };
     VkDescriptorPoolCreateInfo dpCi{
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
         .pNext = nullptr,
         .flags = 0,
-        .maxSets = count,
+        .maxSets = totalSets,
         .poolSizeCount = 2,
         .pPoolSizes = poolSizes,
     };
     if (vkCreateDescriptorPool(device, &dpCi, nullptr, &g_swapchain.rcasDsPool) != VK_SUCCESS) {
-        LOGW("stage3.3c: swapchain RCAS descriptor pool failed; falling back to blit");
+        LOGW("stage3.3c: swapchain upscale descriptor pool failed; falling back to blit");
         return;
     }
-    std::vector<VkDescriptorSetLayout> layouts(count, g_context->upscaleDsLayout);
-    g_swapchain.rcasDsSets.resize(count, VK_NULL_HANDLE);
+    std::vector<VkDescriptorSetLayout> layouts(totalSets, g_context->upscaleDsLayout);
+    std::vector<VkDescriptorSet> allSets(totalSets, VK_NULL_HANDLE);
     VkDescriptorSetAllocateInfo dsAi{
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
         .pNext = nullptr,
         .descriptorPool = g_swapchain.rcasDsPool,
-        .descriptorSetCount = count,
+        .descriptorSetCount = totalSets,
         .pSetLayouts = layouts.data(),
     };
-    if (vkAllocateDescriptorSets(device, &dsAi, g_swapchain.rcasDsSets.data()) != VK_SUCCESS) {
-        LOGW("stage3.3c: swapchain RCAS descriptor alloc failed; falling back to blit");
+    if (vkAllocateDescriptorSets(device, &dsAi, allSets.data()) != VK_SUCCESS) {
+        LOGW("stage3.3c: swapchain upscale descriptor alloc failed; falling back to blit");
         vkDestroyDescriptorPool(device, g_swapchain.rcasDsPool, nullptr);
         g_swapchain.rcasDsPool = VK_NULL_HANDLE;
-        g_swapchain.rcasDsSets.clear();
         return;
     }
-    const VkDescriptorImageInfo srcInfo{
-        g_context->rgbaSampler,
-        g_context->fsrIntermediateView,
-        VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-    };
-    for (uint32_t i = 0; i < count; ++i) {
+
+    auto bindPair = [&](VkDescriptorSet set, VkImageView srcView, VkImageView dstView) {
+        if (set == VK_NULL_HANDLE || srcView == VK_NULL_HANDLE || dstView == VK_NULL_HANDLE) {
+            return;
+        }
+        const VkDescriptorImageInfo srcInfo{
+            g_context->rgbaSampler,
+            srcView,
+            VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+        };
         const VkDescriptorImageInfo dstInfo{
             VK_NULL_HANDLE,
-            g_swapchain.views[i],
+            dstView,
             VK_IMAGE_LAYOUT_GENERAL,
         };
         VkWriteDescriptorSet writes[2]{};
         writes[0].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-        writes[0].dstSet = g_swapchain.rcasDsSets[i];
+        writes[0].dstSet = set;
         writes[0].dstBinding = 0;
         writes[0].descriptorCount = 1;
         writes[0].descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
         writes[0].pImageInfo = &srcInfo;
         writes[1].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
-        writes[1].dstSet = g_swapchain.rcasDsSets[i];
+        writes[1].dstSet = set;
         writes[1].dstBinding = 1;
         writes[1].descriptorCount = 1;
         writes[1].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE;
         writes[1].pImageInfo = &dstInfo;
         vkUpdateDescriptorSets(device, 2, writes, 0, nullptr);
+    };
+
+    size_t cursor = 0;
+    g_swapchain.rcasDsSets.assign(allSets.begin() + cursor, allSets.begin() + cursor + count);
+    cursor += count;
+    g_swapchain.easuInterpDs = allSets[cursor++];
+    g_swapchain.easuInputDs[0] = allSets[cursor++];
+    g_swapchain.easuInputDs[1] = allSets[cursor++];
+    g_swapchain.easuRealDs = allSets[cursor++];
+    g_swapchain.sgsrInterpDsSets.assign(allSets.begin() + cursor, allSets.begin() + cursor + count);
+    cursor += count;
+    g_swapchain.sgsrInputDsSets[0].assign(allSets.begin() + cursor, allSets.begin() + cursor + count);
+    cursor += count;
+    g_swapchain.sgsrInputDsSets[1].assign(allSets.begin() + cursor, allSets.begin() + cursor + count);
+    cursor += count;
+    g_swapchain.sgsrRealDsSets.assign(allSets.begin() + cursor, allSets.begin() + cursor + count);
+
+    bindPair(g_swapchain.easuInterpDs, g_context->lsfgOutputView, g_swapchain.fsrMidView);
+    bindPair(g_swapchain.easuInputDs[0], g_context->input0View, g_swapchain.fsrMidView);
+    bindPair(g_swapchain.easuInputDs[1], g_context->input1View, g_swapchain.fsrMidView);
+    bindPair(g_swapchain.easuRealDs, g_context->realOutputView, g_swapchain.fsrMidView);
+
+    for (uint32_t i = 0; i < count; ++i) {
+        VkImageView outView = g_swapchain.supportsStorage
+            ? g_swapchain.views[i]
+            : g_swapchain.fallbackOutView;
+        bindPair(g_swapchain.rcasDsSets[i], g_swapchain.fsrMidView, outView);
+        bindPair(g_swapchain.sgsrInterpDsSets[i], g_context->lsfgOutputView, outView);
+        bindPair(g_swapchain.sgsrInputDsSets[0][i], g_context->input0View, outView);
+        bindPair(g_swapchain.sgsrInputDsSets[1][i], g_context->input1View, outView);
+        bindPair(g_swapchain.sgsrRealDsSets[i], g_context->realOutputView, outView);
     }
+    LOGI("stage3.3c: swapchain upscale ready extent=%ux%u fmt=%d storage=%d sgsr=%d rcas=%d",
+         g_swapchain.extent.width, g_swapchain.extent.height,
+         static_cast<int>(g_swapchain.format),
+         static_cast<int>(g_swapchain.supportsStorage),
+         static_cast<int>(g_swapchain.sgsrPipeline != VK_NULL_HANDLE),
+         static_cast<int>(g_swapchain.rcasPipeline != VK_NULL_HANDLE));
 }
 
 std::string readPresentModePreference() {
@@ -3556,14 +3797,33 @@ void setSwapchainPresentModes(int32_t sdrMode, int32_t hdrMode) {
 
 void setUpscaleMode(int32_t mode) {
     const int32_t clamped =
-        mode == kUpscaleModeBilinear ? kUpscaleModeBilinear : kUpscaleModeFsr1;
+        mode == kUpscaleModeBilinear ? kUpscaleModeBilinear :
+        mode == kUpscaleModeSgsr1 ? kUpscaleModeSgsr1 :
+        kUpscaleModeFsr1;
     std::lock_guard<std::mutex> lock(g_contextMutex);
     const int32_t prev = g_upscaleMode.exchange(clamped, std::memory_order_acq_rel);
     setSharedUpscaleMode(clamped);
     if (prev != clamped) {
         LOGI("setUpscaleMode: %s -> %s",
-             prev == kUpscaleModeBilinear ? "bilinear" : "fsr1",
-             clamped == kUpscaleModeBilinear ? "bilinear" : "fsr1");
+             upscaleModeName(prev),
+             upscaleModeName(clamped));
+    }
+}
+
+void setPureUpscaleOnly(bool enabled) {
+    std::lock_guard<std::mutex> lock(g_contextMutex);
+    const bool prev = g_pureUpscaleOnly.exchange(enabled, std::memory_order_acq_rel);
+    if (prev != enabled) {
+        g_tuningEpoch.fetch_add(1, std::memory_order_acq_rel);
+        LOGI("setPureUpscaleOnly: %d -> %d", static_cast<int>(prev), static_cast<int>(enabled));
+    }
+}
+
+void setGlobalUpscaleEnabled(bool enabled) {
+    const bool prev = isSharedGlobalUpscaleEnabled();
+    setSharedGlobalUpscaleEnabled(enabled);
+    if (prev != enabled) {
+        LOGI("setGlobalUpscaleEnabled: %d -> %d", static_cast<int>(prev), static_cast<int>(enabled));
     }
 }
 
@@ -5036,6 +5296,299 @@ DecoderAhbImport* createDecoderImportLocked(
     return &cached;
 }
 
+void recordCopyOrBlitToSwapchain(VkCommandBuffer cmd,
+                                 VkImage srcImage,
+                                 VkImageLayout srcOldLayout,
+                                 uint32_t srcW,
+                                 uint32_t srcH,
+                                 VkFormat srcFmt,
+                                 bool srcFromExternal,
+                                 uint32_t localQueueFamily,
+                                 VkImage dstImage,
+                                 uint32_t dstW,
+                                 uint32_t dstH,
+                                 VkFormat dstFmt);
+
+enum class UpscaleSrcKind : uint8_t {
+    kInterp = 0,
+    kInput0 = 1,
+    kInput1 = 2,
+    kRealOutput = 3,
+};
+
+// Records single-pass SGSR1 or two-pass FSR1 (EASU+RCAS) directly into g_swapchain.extent,
+// falling back to linear blit when mode is bilinear or pipelines are unavailable.
+const char* recordSpatialUpscaleToSwapchainLocked(
+        VkCommandBuffer cmd,
+        VkImage srcImg,
+        uint32_t srcW,
+        uint32_t srcH,
+        VkFormat srcFmt,
+        UpscaleSrcKind srcKind,
+        uint32_t imgIdx,
+        VkImage dstImage,
+        uint32_t dstW,
+        uint32_t dstH,
+        VkFormat dstFmt,
+        int32_t upscaleMode,
+        bool externalAcquireFromLsfg) {
+    const bool directToSwapchain = g_swapchain.supportsStorage;
+    VkImage outImg = directToSwapchain ? dstImage : g_swapchain.fallbackOutImage;
+
+    auto pickSgsrDs = [&]() -> VkDescriptorSet {
+        switch (srcKind) {
+            case UpscaleSrcKind::kInterp:
+                return imgIdx < g_swapchain.sgsrInterpDsSets.size()
+                    ? g_swapchain.sgsrInterpDsSets[imgIdx] : VK_NULL_HANDLE;
+            case UpscaleSrcKind::kInput0:
+                return imgIdx < g_swapchain.sgsrInputDsSets[0].size()
+                    ? g_swapchain.sgsrInputDsSets[0][imgIdx] : VK_NULL_HANDLE;
+            case UpscaleSrcKind::kInput1:
+                return imgIdx < g_swapchain.sgsrInputDsSets[1].size()
+                    ? g_swapchain.sgsrInputDsSets[1][imgIdx] : VK_NULL_HANDLE;
+            case UpscaleSrcKind::kRealOutput:
+                return imgIdx < g_swapchain.sgsrRealDsSets.size()
+                    ? g_swapchain.sgsrRealDsSets[imgIdx] : VK_NULL_HANDLE;
+        }
+        return VK_NULL_HANDLE;
+    };
+
+    auto pickEasuDs = [&]() -> VkDescriptorSet {
+        switch (srcKind) {
+            case UpscaleSrcKind::kInterp: return g_swapchain.easuInterpDs;
+            case UpscaleSrcKind::kInput0: return g_swapchain.easuInputDs[0];
+            case UpscaleSrcKind::kInput1: return g_swapchain.easuInputDs[1];
+            case UpscaleSrcKind::kRealOutput: return g_swapchain.easuRealDs;
+        }
+        return VK_NULL_HANDLE;
+    };
+
+    const VkAccessFlags prevSharedAccess =
+        VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT |
+        VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
+
+    const VkDescriptorSet sgsrDs = pickSgsrDs();
+    if (upscaleMode == kUpscaleModeSgsr1 &&
+        g_swapchain.sgsrPipeline != VK_NULL_HANDLE &&
+        sgsrDs != VK_NULL_HANDLE &&
+        outImg != VK_NULL_HANDLE) {
+        VkImageMemoryBarrier pre[2]{};
+        pre[0].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+        pre[0].srcAccessMask = externalAcquireFromLsfg ? 0U : prevSharedAccess;
+        pre[0].dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+        pre[0].oldLayout = VK_IMAGE_LAYOUT_GENERAL;
+        pre[0].newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        pre[0].srcQueueFamilyIndex = externalAcquireFromLsfg ? VK_QUEUE_FAMILY_EXTERNAL : VK_QUEUE_FAMILY_IGNORED;
+        pre[0].dstQueueFamilyIndex = externalAcquireFromLsfg ? g_vk->queueFamilyIndex : VK_QUEUE_FAMILY_IGNORED;
+        pre[0].image = srcImg;
+        pre[0].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+
+        pre[1].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+        pre[1].srcAccessMask = directToSwapchain ? 0U : prevSharedAccess;
+        pre[1].dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+        pre[1].oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        pre[1].newLayout = VK_IMAGE_LAYOUT_GENERAL;
+        pre[1].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        pre[1].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        pre[1].image = outImg;
+        pre[1].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+
+        vkCmdPipelineBarrier(
+            cmd,
+            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+            0, 0, nullptr, 0, nullptr, 2, pre);
+
+        const SgsrUpscaler::PushConstants pc = SgsrUpscaler::buildPushConstants(
+            srcW, srcH, dstW, dstH);
+        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, g_swapchain.sgsrPipeline);
+        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE,
+                                g_context->upscalePipelineLayout, 0, 1, &sgsrDs, 0, nullptr);
+        vkCmdPushConstants(cmd, g_context->upscalePipelineLayout,
+                           VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(pc), &pc);
+        vkCmdDispatch(cmd,
+                      SgsrUpscaler::dispatchGroupCount(dstW),
+                      SgsrUpscaler::dispatchGroupCount(dstH), 1);
+
+        VkImageMemoryBarrier restoreSrc{
+            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+            .pNext = nullptr,
+            .srcAccessMask = VK_ACCESS_SHADER_READ_BIT,
+            .dstAccessMask = externalAcquireFromLsfg ? 0U : (VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT),
+            .oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+            .newLayout = VK_IMAGE_LAYOUT_GENERAL,
+            .srcQueueFamilyIndex = externalAcquireFromLsfg ? g_vk->queueFamilyIndex : VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = externalAcquireFromLsfg ? VK_QUEUE_FAMILY_EXTERNAL : VK_QUEUE_FAMILY_IGNORED,
+            .image = srcImg,
+            .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1},
+        };
+        vkCmdPipelineBarrier(
+            cmd,
+            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+            0, 0, nullptr, 0, nullptr, 1, &restoreSrc);
+
+        if (directToSwapchain) {
+            VkImageMemoryBarrier dstPost{
+                .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                .pNext = nullptr,
+                .srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT,
+                .dstAccessMask = 0,
+                .oldLayout = VK_IMAGE_LAYOUT_GENERAL,
+                .newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+                .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .image = dstImage,
+                .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1},
+            };
+            vkCmdPipelineBarrier(
+                cmd,
+                VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+                0, 0, nullptr, 0, nullptr, 1, &dstPost);
+        } else {
+            recordCopyOrBlitToSwapchain(
+                cmd, outImg, VK_IMAGE_LAYOUT_GENERAL,
+                dstW, dstH, dstFmt, false, g_vk->queueFamilyIndex, dstImage, dstW, dstH, dstFmt);
+        }
+        return "sgsr1";
+    }
+
+    const VkDescriptorSet easuDs = pickEasuDs();
+    if (upscaleMode == kUpscaleModeFsr1 &&
+        g_context->upscalePipeline != VK_NULL_HANDLE &&
+        g_swapchain.rcasPipeline != VK_NULL_HANDLE &&
+        easuDs != VK_NULL_HANDLE &&
+        imgIdx < g_swapchain.rcasDsSets.size() &&
+        g_swapchain.fsrMidImage != VK_NULL_HANDLE &&
+        outImg != VK_NULL_HANDLE) {
+        VkImageMemoryBarrier fsrPre[3]{};
+        fsrPre[0].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+        fsrPre[0].srcAccessMask = externalAcquireFromLsfg ? 0U : prevSharedAccess;
+        fsrPre[0].dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
+        fsrPre[0].oldLayout = VK_IMAGE_LAYOUT_GENERAL;
+        fsrPre[0].newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+        fsrPre[0].srcQueueFamilyIndex = externalAcquireFromLsfg ? VK_QUEUE_FAMILY_EXTERNAL : VK_QUEUE_FAMILY_IGNORED;
+        fsrPre[0].dstQueueFamilyIndex = externalAcquireFromLsfg ? g_vk->queueFamilyIndex : VK_QUEUE_FAMILY_IGNORED;
+        fsrPre[0].image = srcImg;
+        fsrPre[0].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+
+        fsrPre[1].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+        fsrPre[1].srcAccessMask = prevSharedAccess;
+        fsrPre[1].dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+        fsrPre[1].oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        fsrPre[1].newLayout = VK_IMAGE_LAYOUT_GENERAL;
+        fsrPre[1].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        fsrPre[1].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        fsrPre[1].image = g_swapchain.fsrMidImage;
+        fsrPre[1].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+
+        fsrPre[2].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
+        fsrPre[2].srcAccessMask = directToSwapchain ? 0U : prevSharedAccess;
+        fsrPre[2].dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+        fsrPre[2].oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        fsrPre[2].newLayout = VK_IMAGE_LAYOUT_GENERAL;
+        fsrPre[2].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        fsrPre[2].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
+        fsrPre[2].image = outImg;
+        fsrPre[2].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+
+        vkCmdPipelineBarrier(
+            cmd,
+            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+            0, 0, nullptr, 0, nullptr, 3, fsrPre);
+
+        const FsrUpscaler::EasuPushConstants easuConstants = FsrUpscaler::buildEasuConstants(
+            srcW, srcH, dstW, dstH);
+        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, g_context->upscalePipeline);
+        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE,
+                                g_context->upscalePipelineLayout, 0, 1, &easuDs, 0, nullptr);
+        vkCmdPushConstants(cmd, g_context->upscalePipelineLayout,
+                           VK_SHADER_STAGE_COMPUTE_BIT, 0,
+                           sizeof(easuConstants), &easuConstants);
+        const uint32_t gx = FsrUpscaler::dispatchGroupCount(dstW);
+        const uint32_t gy = FsrUpscaler::dispatchGroupCount(dstH);
+        vkCmdDispatch(cmd, gx, gy, 1);
+
+        VkImageMemoryBarrier rcasBarrier{
+            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+            .pNext = nullptr,
+            .srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT,
+            .dstAccessMask = VK_ACCESS_SHADER_READ_BIT,
+            .oldLayout = VK_IMAGE_LAYOUT_GENERAL,
+            .newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+            .image = g_swapchain.fsrMidImage,
+            .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1},
+        };
+        vkCmdPipelineBarrier(
+            cmd,
+            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+            0, 0, nullptr, 0, nullptr, 1, &rcasBarrier);
+
+        const FsrUpscaler::RcasPushConstants rcasConstants = FsrUpscaler::buildRcasConstants();
+        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, g_swapchain.rcasPipeline);
+        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE,
+                                g_context->upscalePipelineLayout, 0, 1,
+                                &g_swapchain.rcasDsSets[imgIdx], 0, nullptr);
+        vkCmdPushConstants(cmd, g_context->upscalePipelineLayout,
+                           VK_SHADER_STAGE_COMPUTE_BIT, 0,
+                           sizeof(rcasConstants), &rcasConstants);
+        vkCmdDispatch(cmd, gx, gy, 1);
+
+        VkImageMemoryBarrier restoreSrc{
+            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+            .pNext = nullptr,
+            .srcAccessMask = VK_ACCESS_SHADER_READ_BIT,
+            .dstAccessMask = externalAcquireFromLsfg ? 0U : (VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT),
+            .oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+            .newLayout = VK_IMAGE_LAYOUT_GENERAL,
+            .srcQueueFamilyIndex = externalAcquireFromLsfg ? g_vk->queueFamilyIndex : VK_QUEUE_FAMILY_IGNORED,
+            .dstQueueFamilyIndex = externalAcquireFromLsfg ? VK_QUEUE_FAMILY_EXTERNAL : VK_QUEUE_FAMILY_IGNORED,
+            .image = srcImg,
+            .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1},
+        };
+        vkCmdPipelineBarrier(
+            cmd,
+            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+            0, 0, nullptr, 0, nullptr, 1, &restoreSrc);
+
+        if (directToSwapchain) {
+            VkImageMemoryBarrier dstPost{
+                .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                .pNext = nullptr,
+                .srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT,
+                .dstAccessMask = 0,
+                .oldLayout = VK_IMAGE_LAYOUT_GENERAL,
+                .newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+                .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .image = dstImage,
+                .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1},
+            };
+            vkCmdPipelineBarrier(
+                cmd,
+                VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+                0, 0, nullptr, 0, nullptr, 1, &dstPost);
+        } else {
+            recordCopyOrBlitToSwapchain(
+                cmd, outImg, VK_IMAGE_LAYOUT_GENERAL,
+                dstW, dstH, dstFmt, false, g_vk->queueFamilyIndex, dstImage, dstW, dstH, dstFmt);
+        }
+        return "fsr1";
+    }
+
+    recordCopyOrBlitToSwapchain(
+        cmd, srcImg, VK_IMAGE_LAYOUT_GENERAL, srcW, srcH, srcFmt,
+        externalAcquireFromLsfg, g_vk->queueFamilyIndex, dstImage, dstW, dstH, dstFmt);
+    return "bilinear";
+}
+
 enum class SwapchainFrameKind : uint8_t {
     kReal = 0,
     kZeroFgInterp = 1,
@@ -5186,9 +5739,11 @@ bool submitGpuFrameToSwapchainLocked(SwapchainFrameKind kind,
                 const double gpuMs =
                     static_cast<double>(timestamps[1] - timestamps[0]) *
                     static_cast<double>(g_vk->timestampPeriodNs) / 1'000'000.0;
-                if (slot.isInterp && gpuMs >= 0.0 && gpuMs < 500.0) {
+                if ((slot.isInterp || g_context->pureUpscaleOnly) && gpuMs >= 0.0 && gpuMs < 500.0) {
                     g_context->lastGpuInterpMs = gpuMs;
-                    recordLsfgCostLocked(static_cast<int64_t>(std::llround(gpuMs)), false);
+                    if (slot.isInterp) {
+                        recordLsfgCostLocked(static_cast<int64_t>(std::llround(gpuMs)), false);
+                    }
                 }
             }
             slot.queryPending = false;
@@ -5393,6 +5948,9 @@ bool submitGpuFrameToSwapchainLocked(SwapchainFrameKind kind,
         const uint32_t srcW = !needFsr ? g_context->width : g_context->presentWidth;
         const uint32_t srcH = !needFsr ? g_context->height : g_context->presentHeight;
         const VkFormat srcFmt = !needFsr ? g_context->vkFormat : g_context->presentVkFormat;
+        const UpscaleSrcKind srcKind = !needFsr
+            ? ((curSlot == 0) ? UpscaleSrcKind::kInput0 : UpscaleSrcKind::kInput1)
+            : UpscaleSrcKind::kRealOutput;
         if (g_context->usingDualDriverBridge) {
             bool& needsAcq = !needFsr
                 ? g_context->inputNeedsForeignAcquire[curSlot]
@@ -5418,9 +5976,23 @@ bool submitGpuFrameToSwapchainLocked(SwapchainFrameKind kind,
                 needsAcq = false;
             }
         }
-        recordCopyOrBlitToSwapchain(
-            cmd, realSrc, VK_IMAGE_LAYOUT_GENERAL, srcW, srcH, srcFmt,
-            !needFsr && !g_context->usingZeroFg, g_vk->queueFamilyIndex, dstImage, dstW, dstH, dstFmt);
+        const int32_t upscaleMode = g_upscaleMode.load(std::memory_order_acquire);
+        const bool srcSmallerThanSwapchain = (srcW < dstW || srcH < dstH);
+        const bool useSpatialUpscale =
+            srcSmallerThanSwapchain &&
+            (upscaleMode == kUpscaleModeSgsr1 || upscaleMode == kUpscaleModeFsr1);
+        const bool externalAcquireFromLsfg =
+            !needFsr && !g_context->usingZeroFg && !g_context->pureUpscaleOnly;
+        if (useSpatialUpscale) {
+            effectiveTag = recordSpatialUpscaleToSwapchainLocked(
+                cmd, realSrc, srcW, srcH, srcFmt, srcKind,
+                imgIdx, dstImage, dstW, dstH, dstFmt, upscaleMode,
+                externalAcquireFromLsfg);
+        } else {
+            recordCopyOrBlitToSwapchain(
+                cmd, realSrc, VK_IMAGE_LAYOUT_GENERAL, srcW, srcH, srcFmt,
+                externalAcquireFromLsfg, g_vk->queueFamilyIndex, dstImage, dstW, dstH, dstFmt);
+        }
     } else if (kind == SwapchainFrameKind::kZeroFgInterp) {
         const VkImageUsageFlags inputUsage =
             VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
@@ -5611,154 +6183,37 @@ bool submitGpuFrameToSwapchainLocked(SwapchainFrameKind kind,
             }
             g_context->zerofgOutputInitialized = true;
 
-            const bool wantBilinear =
-                (g_upscaleMode.load(std::memory_order_acquire) == kUpscaleModeBilinear);
+            const int32_t upscaleMode = g_upscaleMode.load(std::memory_order_acquire);
+            const bool needSwapchainUpscale =
+                needFsr || (g_context->width < dstW || g_context->height < dstH);
+            const bool wantBilinear = (upscaleMode == kUpscaleModeBilinear);
             const bool useBilinear =
-                needFsr && wantBilinear && canBlitLinear(g_vk->physicalDevice, g_context->vkFormat, dstFmt);
-            if (!needFsr || useBilinear) {
+                needSwapchainUpscale && wantBilinear &&
+                canBlitLinear(g_vk->physicalDevice, g_context->vkFormat, dstFmt);
+            if (!needSwapchainUpscale || useBilinear) {
                 recordCopyOrBlitToSwapchain(
                     cmd, g_context->lsfgOutputImage, VK_IMAGE_LAYOUT_GENERAL,
                     g_context->width, g_context->height, g_context->vkFormat,
                     false, g_vk->queueFamilyIndex, dstImage, dstW, dstH, dstFmt);
                 effectiveTag = useBilinear ? "interp-lin" : "interp";
-            } else if (g_context->upscalePipeline != VK_NULL_HANDLE &&
-                       g_context->upscaleRcasPipeline != VK_NULL_HANDLE) {
-                const bool rcasDirect =
-                    (dstFmt == g_context->presentVkFormat) &&
-                    (imgIdx < g_swapchain.rcasDsSets.size());
-                VkImage rcasDstImg = rcasDirect ? dstImage : g_context->interpOutputImage;
-                VkDescriptorSet rcasSet = rcasDirect
-                    ? g_swapchain.rcasDsSets[imgIdx]
-                    : g_context->upscaleRcasDsSet;
-
-                VkImageMemoryBarrier fsrPre[3]{};
-                fsrPre[0].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-                fsrPre[0].srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT;
-                fsrPre[0].dstAccessMask = VK_ACCESS_SHADER_READ_BIT;
-                fsrPre[0].oldLayout = VK_IMAGE_LAYOUT_GENERAL;
-                fsrPre[0].newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-                fsrPre[0].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-                fsrPre[0].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-                fsrPre[0].image = g_context->lsfgOutputImage;
-                fsrPre[0].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-
-                fsrPre[1].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-                fsrPre[1].srcAccessMask = prevSharedAccess;
-                fsrPre[1].dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
-                fsrPre[1].oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-                fsrPre[1].newLayout = VK_IMAGE_LAYOUT_GENERAL;
-                fsrPre[1].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-                fsrPre[1].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-                fsrPre[1].image = g_context->fsrIntermediateImage;
-                fsrPre[1].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-
-                fsrPre[2].sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER;
-                fsrPre[2].srcAccessMask = rcasDirect ? 0U : prevSharedAccess;
-                fsrPre[2].dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
-                fsrPre[2].oldLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-                fsrPre[2].newLayout = VK_IMAGE_LAYOUT_GENERAL;
-                fsrPre[2].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-                fsrPre[2].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
-                fsrPre[2].image = rcasDstImg;
-                fsrPre[2].subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-
-                vkCmdPipelineBarrier(
-                    cmd,
-                    VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
-                    VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-                    0, 0, nullptr, 0, nullptr, 3, fsrPre);
-
-                const FsrUpscaler::EasuPushConstants easuConstants = FsrUpscaler::buildEasuConstants(
-                    g_context->width, g_context->height,
-                    g_context->presentWidth, g_context->presentHeight);
-                vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, g_context->upscalePipeline);
-                vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE,
-                                        g_context->upscalePipelineLayout, 0, 1,
-                                        &g_context->upscaleDsSet, 0, nullptr);
-                vkCmdPushConstants(cmd, g_context->upscalePipelineLayout,
-                                   VK_SHADER_STAGE_COMPUTE_BIT, 0,
-                                   sizeof(easuConstants), &easuConstants);
-                const uint32_t gx = FsrUpscaler::dispatchGroupCount(g_context->presentWidth);
-                const uint32_t gy = FsrUpscaler::dispatchGroupCount(g_context->presentHeight);
-                vkCmdDispatch(cmd, gx, gy, 1);
-
-                VkImageMemoryBarrier rcasBarrier{
-                    .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
-                    .pNext = nullptr,
-                    .srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT,
-                    .dstAccessMask = VK_ACCESS_SHADER_READ_BIT,
-                    .oldLayout = VK_IMAGE_LAYOUT_GENERAL,
-                    .newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-                    .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-                    .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-                    .image = g_context->fsrIntermediateImage,
-                    .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1},
-                };
-                vkCmdPipelineBarrier(
-                    cmd,
-                    VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-                    VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-                    0, 0, nullptr, 0, nullptr, 1, &rcasBarrier);
-
-                const FsrUpscaler::RcasPushConstants rcasConstants = FsrUpscaler::buildRcasConstants();
-                vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, g_context->upscaleRcasPipeline);
-                vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE,
-                                        g_context->upscalePipelineLayout, 0, 1,
-                                        &rcasSet, 0, nullptr);
-                vkCmdPushConstants(cmd, g_context->upscalePipelineLayout,
-                                   VK_SHADER_STAGE_COMPUTE_BIT, 0,
-                                   sizeof(rcasConstants), &rcasConstants);
-                vkCmdDispatch(cmd, gx, gy, 1);
-
-                VkImageMemoryBarrier restoreSrc{
-                    .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
-                    .pNext = nullptr,
-                    .srcAccessMask = VK_ACCESS_SHADER_READ_BIT,
-                    .dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT,
-                    .oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-                    .newLayout = VK_IMAGE_LAYOUT_GENERAL,
-                    .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-                    .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-                    .image = g_context->lsfgOutputImage,
-                    .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1},
-                };
-                vkCmdPipelineBarrier(
-                    cmd,
-                    VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-                    VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
-                    0, 0, nullptr, 0, nullptr, 1, &restoreSrc);
-
-                if (rcasDirect) {
-                    VkImageMemoryBarrier dstPost{
-                        .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
-                        .pNext = nullptr,
-                        .srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT,
-                        .dstAccessMask = 0,
-                        .oldLayout = VK_IMAGE_LAYOUT_GENERAL,
-                        .newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
-                        .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-                        .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-                        .image = dstImage,
-                        .subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1},
-                    };
-                    vkCmdPipelineBarrier(
-                        cmd,
-                        VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-                        VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
-                        0, 0, nullptr, 0, nullptr, 1, &dstPost);
-                } else {
-                    recordCopyOrBlitToSwapchain(
-                        cmd, g_context->interpOutputImage, VK_IMAGE_LAYOUT_GENERAL,
-                        g_context->presentWidth, g_context->presentHeight, g_context->presentVkFormat,
-                        false, g_vk->queueFamilyIndex, dstImage, dstW, dstH, dstFmt);
-                }
-                effectiveTag = "interp-up";
             } else {
-                recordCopyOrBlitToSwapchain(
-                    cmd, g_context->lsfgOutputImage, VK_IMAGE_LAYOUT_GENERAL,
-                    g_context->width, g_context->height, g_context->vkFormat,
-                    false, g_vk->queueFamilyIndex, dstImage, dstW, dstH, dstFmt);
-                effectiveTag = "interp";
+                const char* usedScaler = recordSpatialUpscaleToSwapchainLocked(
+                    cmd,
+                    g_context->lsfgOutputImage,
+                    g_context->width,
+                    g_context->height,
+                    g_context->vkFormat,
+                    UpscaleSrcKind::kInterp,
+                    imgIdx,
+                    dstImage,
+                    dstW,
+                    dstH,
+                    dstFmt,
+                    upscaleMode,
+                    false);
+                effectiveTag = (std::strcmp(usedScaler, "sgsr1") == 0)
+                    ? "interp-sgsr1"
+                    : (std::strcmp(usedScaler, "fsr1") == 0 ? "interp-fsr1" : "interp-lin");
             }
         }
     } else {
@@ -5995,10 +6450,12 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
     const VkImageView decoderView = decoderImport.view;
     const VkImage inputImage = (slot == 0) ? g_context->input0Image : g_context->input1Image;
     const VkImage realOutputImage = g_context->realOutputImage;
+    const bool pureUpscale = g_context->pureUpscaleOnly;
     const bool swapchainActive = ensureSwapchainLocked();
-    const bool needFsr = (g_context->width != g_context->presentWidth ||
-                          g_context->height != g_context->presentHeight);
-    const bool skipRealOutputPass = swapchainActive && !needFsr;
+    const bool needFsr = !pureUpscale &&
+        (g_context->width != g_context->presentWidth ||
+         g_context->height != g_context->presentHeight);
+    const bool skipRealOutputPass = pureUpscale || (swapchainActive && !needFsr);
 
     if (bridgeMode) {
         // Producer already converted decoderAhb into input{slot} (and realOutput if !skipRealOutputPass)
@@ -6188,7 +6645,7 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
     releaseBarriers[0].dstAccessMask = 0;
     releaseBarriers[0].oldLayout = VK_IMAGE_LAYOUT_GENERAL;
     releaseBarriers[0].newLayout = VK_IMAGE_LAYOUT_GENERAL;
-    if (g_context->usingZeroFg) {
+    if (g_context->usingZeroFg || pureUpscale) {
         releaseBarriers[0].srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
         releaseBarriers[0].dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED;
     } else {
@@ -6269,6 +6726,36 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
              static_cast<long long>(waitFenceMs));
     }
     } // end non-bridge Turnip YUV->RGBA compute pass
+
+    // Pure spatial upscale 1x fast path: single-frame YUV->RGB -> SGSR1/FSR1 -> Swapchain,
+    // skipping ZeroFG/LSFG, ZeroPacer, and 2-frame buffering for minimal latency.
+    if (pureUpscale) {
+        g_activeMultiplier.store(1, std::memory_order_release);
+        const int32_t upMode = g_upscaleMode.load(std::memory_order_acquire);
+        if (swapchainActive && ensureSubmitSlotsLocked()) {
+            submitGpuFrameToSwapchainLocked(
+                SwapchainFrameKind::kReal, slot, slot, 0.0F, /*needFsr=*/false,
+                g_context->dispatchCount, 0, std::chrono::nanoseconds::zero(),
+                "upscale-1x", logThisFrame, nullptr, nullptr, nullptr);
+            if (logThisFrame) {
+                LOGI("upscale1x: pureUpscale=1 upscale=%s src=%ux%u dst=%ux%u path=vk-swapchain(%s) "
+                     "fenceMs=%lld gpuMs=%.2f driver=%s",
+                     upscaleModeName(upMode),
+                     g_context->width, g_context->height,
+                     g_swapchain.extent.width, g_swapchain.extent.height,
+                     presentModeName(g_swapchain.presentMode),
+                     static_cast<long long>(waitFenceMs),
+                     g_context->lastGpuInterpMs,
+                     vulkanDriverSourceName(g_vk->driverSource));
+            }
+        } else {
+            enqueueAhbToPresenterLocked(
+                (slot == 0) ? g_context->input0.get() : g_context->input1.get(),
+                "upscale-1x-fallback", g_context->dispatchCount, 0);
+        }
+        g_context->pingPongIndex ^= 1U;
+        return true;
+    }
 
     // 阶段 3.3b：input AHB 内容已就绪，请求 LSFG 用 input0/input1 生成中间帧到 output AHB。
     // LSFG 内部按调用次数 frameIdx % 2 选 input slot，与本侧 pingPongIndex 对齐。
@@ -6417,10 +6904,12 @@ bool dispatchYuvToRgbaLocked(DecoderAhbImport& decoderImport,
             lsfgWaitIdleMs = totalRingWaitMs;
             dispatchAcqWaitMs = totalAcqBackpressureMs;
             if (logThisFrame) {
-                const char* scalerName = !needFsr
+                const bool anyUpscale = needFsr ||
+                    g_context->width < g_swapchain.extent.width ||
+                    g_context->height < g_swapchain.extent.height;
+                const char* scalerName = !anyUpscale
                     ? "native"
-                    : (g_upscaleMode.load(std::memory_order_acquire) == kUpscaleModeBilinear
-                        ? "bilinear" : "fsr1");
+                    : upscaleModeName(g_upscaleMode.load(std::memory_order_acquire));
                 LOGI("zerofg: batch mult=%dx gen=%d/%d zeropacer=%d path=vk-swapchain(%s) fg=%ux%u scaler=%s "
                      "dtRealMs=%.2f slotMs=%.2f record=%lldms ringWait=%lldms acqWait=%lldms gpuMs=%.2f "
                      "acq=%lldus sub=%lldus q=%d drop=%llu timeout=%llu bridgeMs=%lld",

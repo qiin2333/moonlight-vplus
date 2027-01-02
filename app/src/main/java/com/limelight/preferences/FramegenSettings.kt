@@ -11,6 +11,7 @@ object FramegenSettings {
     const val PREF_SDR_PRESENT_MODE = "list_framegen_sdr_present_mode"
     const val PREF_HDR_PRESENT_MODE = "list_framegen_hdr_present_mode"
     const val PREF_UPSCALE_MODE = "list_framegen_upscale_mode"
+    const val PREF_GLOBAL_UPSCALE_ENABLED = "checkbox_framegen_global_upscale_enabled"
     const val PREF_ENABLED = "checkbox_framegen_enabled"
     const val PREF_ADAPTIVE_ENABLED = "checkbox_framegen_adaptive_enabled"
     const val PREF_QUALITY_PRESET = "list_framegen_quality_preset"
@@ -46,18 +47,22 @@ object FramegenSettings {
     const val MULTIPLIER_3X = "3x"
     const val MULTIPLIER_4X = "4x"
     const val MULTIPLIER_ADAPTIVE = "adaptive"
+    const val MULTIPLIER_1X = "1x"
     const val MULTIPLIER_CODE_2X = 0
     const val MULTIPLIER_CODE_3X = 1
     const val MULTIPLIER_CODE_4X = 2
     const val MULTIPLIER_CODE_ADAPTIVE = 3
+    const val MULTIPLIER_CODE_1X = 4
     const val SWAPCHAIN_MODE_MAILBOX = "mailbox"
     const val SWAPCHAIN_MODE_FIFO = "fifo"
     const val SWAPCHAIN_MODE_CODE_MAILBOX = 0
     const val SWAPCHAIN_MODE_CODE_FIFO = 1
     const val UPSCALE_MODE_FSR1 = "fsr1"
     const val UPSCALE_MODE_BILINEAR = "bilinear"
+    const val UPSCALE_MODE_SGSR1 = "sgsr1"
     const val UPSCALE_MODE_CODE_FSR1 = 0
     const val UPSCALE_MODE_CODE_BILINEAR = 1
+    const val UPSCALE_MODE_CODE_SGSR1 = 2
     const val MAX_PRESENTATION_FPS = 144
 
     const val QUALITY_PERFORMANCE = "performance"
@@ -105,6 +110,7 @@ object FramegenSettings {
 
     fun multiplierModeCode(mode: String): Int =
         when (mode) {
+            MULTIPLIER_1X -> MULTIPLIER_CODE_1X
             MULTIPLIER_3X -> MULTIPLIER_CODE_3X
             MULTIPLIER_4X -> MULTIPLIER_CODE_4X
             MULTIPLIER_ADAPTIVE -> MULTIPLIER_CODE_ADAPTIVE
@@ -156,15 +162,26 @@ object FramegenSettings {
 
     fun upscaleMode(prefs: SharedPreferences): String =
         when (prefs.getString(PREF_UPSCALE_MODE, UPSCALE_MODE_FSR1)) {
-            UPSCALE_MODE_BILINEAR -> UPSCALE_MODE_BILINEAR
+            UPSCALE_MODE_SGSR1 -> UPSCALE_MODE_SGSR1
+            UPSCALE_MODE_BILINEAR, "off" -> UPSCALE_MODE_BILINEAR
             else -> UPSCALE_MODE_FSR1
         }
 
     fun upscaleModeCode(mode: String): Int =
-        if (mode == UPSCALE_MODE_BILINEAR) UPSCALE_MODE_CODE_BILINEAR else UPSCALE_MODE_CODE_FSR1
+        when (mode) {
+            UPSCALE_MODE_SGSR1 -> UPSCALE_MODE_CODE_SGSR1
+            UPSCALE_MODE_BILINEAR, "off" -> UPSCALE_MODE_CODE_BILINEAR
+            else -> UPSCALE_MODE_CODE_FSR1
+        }
 
     fun upscaleModeCode(prefs: SharedPreferences): Int =
         upscaleModeCode(upscaleMode(prefs))
+
+    fun isGlobalUpscaleEnabled(prefs: SharedPreferences): Boolean =
+        prefs.getBoolean(PREF_GLOBAL_UPSCALE_ENABLED, false)
+
+    fun isSpatialUpscalerSelected(prefs: SharedPreferences): Boolean =
+        upscaleMode(prefs) != UPSCALE_MODE_BILINEAR
 
     fun vulkanDriverMode(prefs: SharedPreferences): String =
         when (prefs.getString(PREF_VULKAN_DRIVER_MODE, VULKAN_DRIVER_MODE_SYSTEM)) {

@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import com.limelight.LimeLog
 import com.limelight.nvstream.HdrModePolicy
 import com.limelight.nvstream.jni.MoonBridge
+import com.limelight.preferences.DeveloperUnlockSettings
 import com.limelight.preferences.FramegenSettings
 
 data class FramegenRuntimeConfig(
@@ -26,26 +27,88 @@ data class FramegenRuntimeConfig(
     val internalWidth: Int,
     val presentMode: Int,
     val slowFrameThresholdMs: Int,
-    val presentQueueMax: Int
+    val presentQueueMax: Int,
+    val pureUpscaleOnly: Boolean = false
 )
 
 object FramegenRuntimePlanner {
     internal const val MAX_DOUBLING_INPUT_FPS = 60
+    internal const val MIN_UPSCALE_DELTA_PX = 16
+
+    fun computeContentDisplaySize(
+        streamWidth: Int,
+        streamHeight: Int,
+        screenWidth: Int,
+        screenHeight: Int,
+        stretchVideo: Boolean
+    ): Pair<Int, Int> {
+        if (streamWidth <= 0 || streamHeight <= 0 || screenWidth <= 0 || screenHeight <= 0) {
+            return 0 to 0
+        }
+        if (stretchVideo) {
+            return screenWidth to screenHeight
+        }
+        val scale = minOf(
+            screenWidth.toDouble() / streamWidth.toDouble(),
+            screenHeight.toDouble() / streamHeight.toDouble()
+        )
+        val contentW = (streamWidth * scale).toInt().coerceIn(1, screenWidth)
+        val contentH = (streamHeight * scale).toInt().coerceIn(1, screenHeight)
+        return contentW to contentH
+    }
+
+    fun needsSpatialUpscale(
+        streamWidth: Int,
+        streamHeight: Int,
+        contentWidth: Int,
+        contentHeight: Int
+    ): Boolean {
+        if (streamWidth <= 0 || streamHeight <= 0 || contentWidth <= 0 || contentHeight <= 0) {
+            return false
+        }
+        return (contentWidth - streamWidth >= MIN_UPSCALE_DELTA_PX) ||
+            (contentHeight - streamHeight >= MIN_UPSCALE_DELTA_PX)
+    }
+
+    fun shouldUsePureUpscale(
+        prefs: SharedPreferences,
+        width: Int,
+        height: Int,
+        contentWidth: Int,
+        contentHeight: Int,
+        isReady: Boolean = FramegenInterceptor.isAvailable() && DeveloperUnlockSettings.isUnlocked(prefs)
+    ): Boolean {
+        if (!isReady) {
+            return false
+        }
+        return FramegenSettings.isGlobalUpscaleEnabled(prefs) &&
+            FramegenSettings.isSpatialUpscalerSelected(prefs) &&
+            FramegenSettings.isCaptureResolutionSupported(width, height) &&
+            needsSpatialUpscale(width, height, contentWidth, contentHeight)
+    }
 
     fun shouldUse(
         prefs: SharedPreferences,
         width: Int,
         height: Int,
         inputFps: Int,
-        inputHdrEnabled: Boolean = false
-    ): Boolean = shouldUseForEvaluation(
-        prefs = prefs,
-        width = width,
-        height = height,
-        inputFps = inputFps,
-        inputHdrEnabled = inputHdrEnabled,
-        isReady = ready(prefs)
-    )
+        inputHdrEnabled: Boolean = false,
+        contentWidth: Int = 0,
+        contentHeight: Int = 0
+    ): Boolean {
+        if (shouldUseForEvaluation(
+                prefs = prefs,
+                width = width,
+                height = height,
+                inputFps = inputFps,
+                inputHdrEnabled = inputHdrEnabled,
+                isReady = ready(prefs)
+            )
+        ) {
+            return true
+        }
+        return shouldUsePureUpscale(prefs, width, height, contentWidth, contentHeight)
+    }
 
     internal fun shouldUseForEvaluation(
         prefs: SharedPreferences,
@@ -112,7 +175,9 @@ object FramegenRuntimePlanner {
         inputHdrEnabled: Boolean,
         inputHdrMode: Int,
         inputHdrFullRange: Boolean,
-        maxDisplayFps: Int = FramegenSettings.MAX_PRESENTATION_FPS
+        maxDisplayFps: Int = FramegenSettings.MAX_PRESENTATION_FPS,
+        contentWidth: Int = 0,
+        contentHeight: Int = 0
     ): FramegenRuntimeConfig? = buildConfigForStream(
         prefs = prefs,
         width = width,
@@ -122,7 +187,10 @@ object FramegenRuntimePlanner {
         inputHdrMode = inputHdrMode,
         inputHdrFullRange = inputHdrFullRange,
         maxDisplayFps = maxDisplayFps,
-        isReady = ready(prefs)
+        isReady = ready(prefs),
+        contentWidth = contentWidth,
+        contentHeight = contentHeight,
+        isPureUpscaleReady = FramegenInterceptor.isAvailable() && DeveloperUnlockSettings.isUnlocked(prefs)
     )
 
     internal fun buildConfigForStream(
@@ -134,15 +202,23 @@ object FramegenRuntimePlanner {
         inputHdrMode: Int,
         inputHdrFullRange: Boolean,
         maxDisplayFps: Int = FramegenSettings.MAX_PRESENTATION_FPS,
-        isReady: Boolean = ready(prefs)
+        isReady: Boolean = ready(prefs),
+        contentWidth: Int = 0,
+        contentHeight: Int = 0,
+        isPureUpscaleReady: Boolean = isReady
     ): FramegenRuntimeConfig? {
-        if (!isReady) {
-            return null
-        }
-
-        val regularEnabled = regularRequested(prefs, inputFps)
-        val adaptiveEnabled = FramegenSettings.isAdaptiveEnabled(prefs)
-        if (!regularEnabled && !adaptiveEnabled) {
+        val regularEnabled = isReady && regularRequested(prefs, inputFps)
+        val adaptiveEnabled = isReady && FramegenSettings.isAdaptiveEnabled(prefs)
+        val pureUpscaleRequested = !regularEnabled && !adaptiveEnabled &&
+            shouldUsePureUpscale(
+                prefs = prefs,
+                width = width,
+                height = height,
+                contentWidth = contentWidth,
+                contentHeight = contentHeight,
+                isReady = isPureUpscaleReady
+            )
+        if (!regularEnabled && !adaptiveEnabled && !pureUpscaleRequested) {
             return null
         }
 
@@ -152,6 +228,40 @@ object FramegenRuntimePlanner {
                     "exceeds ${FramegenSettings.MAX_CAPTURE_PIXELS} pixels"
             )
             return null
+        }
+
+        val sdrPresentModeCode = FramegenSettings.sdrPresentModeCode(prefs)
+        val hdrPresentModeCode = FramegenSettings.hdrPresentModeCode(prefs)
+        val upscaleModeCode = FramegenSettings.upscaleModeCode(prefs)
+
+        if (pureUpscaleRequested) {
+            return FramegenRuntimeConfig(
+                backend = FramegenSettings.BACKEND_ZEROFG,
+                backendCode = FramegenSettings.BACKEND_CODE_ZEROFG,
+                multiplierMode = FramegenSettings.MULTIPLIER_1X,
+                multiplierModeCode = FramegenSettings.MULTIPLIER_CODE_1X,
+                zeroPacerEnabled = false,
+                sdrPresentModeCode = sdrPresentModeCode,
+                hdrPresentModeCode = hdrPresentModeCode,
+                upscaleModeCode = upscaleModeCode,
+                losslessDllPath = "",
+                inputFps = inputFps,
+                presentationFps = inputFps,
+                inputHdrEnabled = inputHdrEnabled,
+                inputHdrMode = if (inputHdrEnabled) {
+                    HdrModePolicy.toProtocolMode(inputHdrMode)
+                } else {
+                    MoonBridge.HDR_MODE_SDR
+                },
+                inputHdrFullRange = inputHdrEnabled && inputHdrFullRange,
+                adaptiveEnabled = false,
+                allowAdaptiveWithoutDoubling = false,
+                internalWidth = width,
+                presentMode = 0,
+                slowFrameThresholdMs = FramegenSettings.DEFAULT_SLOW_THRESHOLD_MS,
+                presentQueueMax = FramegenSettings.DEFAULT_PRESENT_QUEUE_MAX,
+                pureUpscaleOnly = true
+            )
         }
 
         val useZeroFg = FramegenSettings.isZeroFgBackend(prefs)
@@ -165,9 +275,6 @@ object FramegenRuntimePlanner {
         val multiplierMode = FramegenSettings.multiplierMode(prefs)
         val multiplierModeCode = FramegenSettings.multiplierModeCode(multiplierMode)
         val zeroPacerEnabled = FramegenSettings.isZeroPacerEnabled(prefs)
-        val sdrPresentModeCode = FramegenSettings.sdrPresentModeCode(prefs)
-        val hdrPresentModeCode = FramegenSettings.hdrPresentModeCode(prefs)
-        val upscaleModeCode = FramegenSettings.upscaleModeCode(prefs)
 
         return FramegenRuntimeConfig(
             backend = FramegenSettings.selectedBackend(prefs),
@@ -211,7 +318,8 @@ object FramegenRuntimePlanner {
                 FramegenSettings.DEFAULT_PRESENT_QUEUE_MAX,
                 multiplierMode,
                 useZeroFg
-            )
+            ),
+            pureUpscaleOnly = false
         )
     }
 

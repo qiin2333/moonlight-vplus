@@ -2,6 +2,7 @@
 #include "framegen_vulkan_loader.hpp"
 #include "framegen_zerofg_common.hpp"
 #include "fsr_upscaler.hpp"
+#include "sgsr_upscaler.hpp"
 
 #include <android/data_space.h>
 #include <android/log.h>
@@ -282,6 +283,7 @@ struct PyrowaveVulkanDecoder::impl {
     VkExtent2D swapchain_extent{};
     VkPresentModeKHR swapchain_present_mode{VK_PRESENT_MODE_FIFO_KHR};
     std::uint32_t raw_min_image_count{2};
+    bool swapchain_supports_storage{false};
     bool swapchain_supports_transfer_dst{false};
     bool swapchain_hdr_metadata_applied{false};
     std::vector<VkImage> swapchain_images;
@@ -307,8 +309,11 @@ struct PyrowaveVulkanDecoder::impl {
     int32_t applied_multiplier_mode{static_cast<int32_t>(MultiplierMode::k2x)};
     int32_t applied_internal_width{864};
     int32_t applied_upscale_mode{kUpscaleModeFsr1};
+    bool applied_global_upscale_enabled{false};
     VkExtent2D fg_extent{};
     bool fg_scaled{false};
+    bool real_rgb_separate{false};
+    bool real_rgb_at_stream_extent{false};
     const char *zerofg_fallback_reason{"disabled"};
     std::unique_ptr<zerofg::Interpolator> zerofg_interpolator;
     zerofg::Backend zerofg_backend{zerofg::Backend::kAuto};
@@ -323,15 +328,28 @@ struct PyrowaveVulkanDecoder::impl {
     image_t fg_interp_out{};
     bool fg_interp_out_initialized{false};
     image_t fsr_mid{};
+    image_t direct_stream_rgb{};
+    VkDescriptorPool direct_convert_pool{VK_NULL_HANDLE};
+    VkDescriptorSet direct_convert_ds{VK_NULL_HANDLE};
     VkShaderModule fsr_easu_shader{VK_NULL_HANDLE};
     VkShaderModule fsr_rcas_shader{VK_NULL_HANDLE};
+    VkShaderModule sgsr_shader{VK_NULL_HANDLE};
     VkDescriptorSetLayout fsr_ds_layout{VK_NULL_HANDLE};
     VkPipelineLayout fsr_pipeline_layout{VK_NULL_HANDLE};
     VkPipeline fsr_easu_pipeline{VK_NULL_HANDLE};
     VkPipeline fsr_rcas_pipeline{VK_NULL_HANDLE};
+    VkPipeline sgsr_pipeline{VK_NULL_HANDLE};
     VkDescriptorPool fsr_ds_pool{VK_NULL_HANDLE};
     VkDescriptorSet fsr_easu_ds{VK_NULL_HANDLE};
     std::vector<VkDescriptorSet> fsr_rcas_ds_sets;
+    std::vector<VkDescriptorSet> sgsr_ds_sets;
+    VkDescriptorSet direct_easu_ds{VK_NULL_HANDLE};
+    std::vector<VkDescriptorSet> direct_sgsr_ds_sets;
+    std::array<VkDescriptorSet, kRgbRingSize> real_easu_ds{};
+    std::array<std::vector<VkDescriptorSet>, kRgbRingSize> real_sgsr_ds_sets{};
+    std::uint64_t direct_upscale_frames{0};
+    double direct_gpu_ms_sum{0.0};
+    std::uint32_t direct_gpu_ms_samples{0};
     std::size_t rgb_write_cursor{0};
     int prev_rgb_index{-1};
     std::uint64_t frame_sequence{0};
@@ -1086,6 +1104,7 @@ struct PyrowaveVulkanDecoder::impl {
         if (caps.maxImageCount != 0) image_count = std::min(image_count, caps.maxImageCount);
 
         VkImageUsageFlags image_usage = VK_IMAGE_USAGE_STORAGE_BIT;
+        swapchain_supports_storage = true;
         swapchain_supports_transfer_dst =
             (caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_DST_BIT) != 0;
         if (swapchain_supports_transfer_dst) {
@@ -1568,32 +1587,124 @@ struct PyrowaveVulkanDecoder::impl {
         return true;
     }
 
+    bool is_stream_smaller_than_swapchain() const noexcept {
+        const std::uint32_t sw = static_cast<std::uint32_t>(std::max(0, width));
+        const std::uint32_t sh = static_cast<std::uint32_t>(std::max(0, height));
+        return sw > 0u && sh > 0u &&
+               (swapchain_extent.width >= sw + 16u || swapchain_extent.height >= sh + 16u);
+    }
+
+    bool want_direct_upscale() const noexcept {
+        return swapchain_supports_storage &&
+               shouldUsePyrowaveDirectUpscalePure(
+                   static_cast<uint32_t>(std::max(0, width)),
+                   static_cast<uint32_t>(std::max(0, height)),
+                   swapchain_extent.width,
+                   swapchain_extent.height,
+                   applied_global_upscale_enabled,
+                   applied_upscale_mode,
+                   dynamic_presentation == moonlight::pyrowave::dynamic_hdr_presentation::native_vivid);
+    }
+
     void destroy_upscale_resources() noexcept {
         destroy_handle(device, fsr_ds_pool, vkDestroyDescriptorPool);
         fsr_easu_ds = VK_NULL_HANDLE;
         fsr_rcas_ds_sets.clear();
+        sgsr_ds_sets.clear();
+        direct_easu_ds = VK_NULL_HANDLE;
+        direct_sgsr_ds_sets.clear();
+        real_easu_ds.fill(VK_NULL_HANDLE);
+        for (auto &sets : real_sgsr_ds_sets) sets.clear();
+        destroy_handle(device, direct_convert_pool, vkDestroyDescriptorPool);
+        direct_convert_ds = VK_NULL_HANDLE;
         destroy_handle(device, fsr_easu_pipeline, vkDestroyPipeline);
         destroy_handle(device, fsr_rcas_pipeline, vkDestroyPipeline);
+        destroy_handle(device, sgsr_pipeline, vkDestroyPipeline);
         destroy_handle(device, fsr_pipeline_layout, vkDestroyPipelineLayout);
         destroy_handle(device, fsr_ds_layout, vkDestroyDescriptorSetLayout);
         destroy_handle(device, fsr_easu_shader, vkDestroyShaderModule);
         destroy_handle(device, fsr_rcas_shader, vkDestroyShaderModule);
+        destroy_handle(device, sgsr_shader, vkDestroyShaderModule);
         destroy_image(device, fsr_mid);
         destroy_image(device, fg_interp_out);
+        destroy_image(device, direct_stream_rgb);
         fg_interp_out_initialized = false;
+        direct_upscale_frames = 0;
+        direct_gpu_ms_sum = 0.0;
+        direct_gpu_ms_samples = 0;
     }
 
     bool create_upscale_resources() {
         destroy_upscale_resources();
-        if (!fg_scaled) {
+        const bool need_interp_out = fg_scaled && (zerofg_interpolator != nullptr);
+        const bool need_direct_rgb = is_stream_smaller_than_swapchain() && swapchain_supports_storage;
+        const bool need_real_upscale =
+            real_rgb_separate && real_rgb_at_stream_extent &&
+            (real_rgb_ring[0].view != VK_NULL_HANDLE);
+        if (!swapchain_supports_storage || (!need_interp_out && !need_direct_rgb && !need_real_upscale)) {
             return true;
         }
-        const VkImageUsageFlags fg_out_usage =
-            VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT |
-            VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-        if (!create_device_image(fg_extent, swapchain_format, fg_out_usage,
-                                 fg_interp_out, "pyrowave-fg-interp-out")) {
-            return false;
+        if (need_interp_out) {
+            const VkImageUsageFlags fg_out_usage =
+                VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT |
+                VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
+            if (!create_device_image(fg_extent, swapchain_format, fg_out_usage,
+                                     fg_interp_out, "pyrowave-fg-interp-out")) {
+                return false;
+            }
+        }
+        if (need_direct_rgb) {
+            const VkExtent2D stream_ext{
+                static_cast<std::uint32_t>(std::max(1, width)),
+                static_cast<std::uint32_t>(std::max(1, height)),
+            };
+            const VkImageUsageFlags direct_usage =
+                VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT;
+            if (!create_device_image(stream_ext, swapchain_format, direct_usage,
+                                     direct_stream_rgb, "pyrowave-direct-stream-rgb")) {
+                LOGW("PyroWave 1x upscale: direct_stream_rgb alloc failed; keeping direct shader");
+            } else if (descriptor_layout != VK_NULL_HANDLE) {
+                VkDescriptorPoolSize conv_sizes[3] = {
+                    { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 3 },
+                    { VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, 1 },
+                    { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1 },
+                };
+                VkDescriptorPoolCreateInfo conv_pool_ci{
+                    .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
+                    .maxSets = 1,
+                    .poolSizeCount = hdr_mode != 0 ? 3U : 2U,
+                    .pPoolSizes = conv_sizes,
+                };
+                if (vkCreateDescriptorPool(device, &conv_pool_ci, nullptr, &direct_convert_pool) == VK_SUCCESS) {
+                    VkDescriptorSetAllocateInfo conv_ai{
+                        .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
+                        .descriptorPool = direct_convert_pool,
+                        .descriptorSetCount = 1,
+                        .pSetLayouts = &descriptor_layout,
+                    };
+                    if (vkAllocateDescriptorSets(device, &conv_ai, &direct_convert_ds) == VK_SUCCESS) {
+                        VkDescriptorImageInfo sources[3]{};
+                        for (std::size_t i = 0; i < 3; ++i) {
+                            sources[i] = { sampler, planes[i].view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+                        }
+                        const VkDescriptorImageInfo dst{ VK_NULL_HANDLE, direct_stream_rgb.view, VK_IMAGE_LAYOUT_GENERAL };
+                        const VkDescriptorBufferInfo mapping_info{ mapping_buffer, 0, sizeof(moonlight::pyrowave::dynamic_hdr_mapping) };
+                        VkWriteDescriptorSet writes[5]{};
+                        for (std::uint32_t b = 0; b < 3; ++b) {
+                            writes[b] = { .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = direct_convert_ds,
+                                .dstBinding = b, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+                                .pImageInfo = &sources[b] };
+                        }
+                        writes[3] = { .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = direct_convert_ds,
+                            .dstBinding = 3, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
+                            .pImageInfo = &dst };
+                        writes[4] = { .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = direct_convert_ds,
+                            .dstBinding = 4, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
+                            .pBufferInfo = &mapping_info };
+                        vkUpdateDescriptorSets(device, hdr_mode != 0 ? 5U : 4U, writes, 0, nullptr);
+                    }
+                }
+            }
         }
         const VkFormat mid_fmt = hdr_mode != 0
             ? VK_FORMAT_R16G16B16A16_SFLOAT
@@ -1601,11 +1712,12 @@ struct PyrowaveVulkanDecoder::impl {
         if (!create_device_image(swapchain_extent, mid_fmt,
                                  VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
                                  fsr_mid, "pyrowave-fsr-mid")) {
-            return false;
+            return !need_interp_out;
         }
 
         const auto easu_blob = FsrUpscaler::easuShaderForIntermediateFormat(mid_fmt);
         const auto rcas_blob = FsrUpscaler::rcasShaderForOutputFormat(swapchain_format);
+        const auto sgsr_blob = SgsrUpscaler::shaderForOutputFormat(swapchain_format);
         VkShaderModuleCreateInfo easu_sm{
             .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
             .codeSize = easu_blob.size,
@@ -1616,10 +1728,19 @@ struct PyrowaveVulkanDecoder::impl {
             .codeSize = rcas_blob.size,
             .pCode = rcas_blob.code,
         };
+        VkShaderModuleCreateInfo sgsr_sm{
+            .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
+            .codeSize = sgsr_blob.size,
+            .pCode = sgsr_blob.code,
+        };
         if (vkCreateShaderModule(device, &easu_sm, nullptr, &fsr_easu_shader) != VK_SUCCESS ||
             vkCreateShaderModule(device, &rcas_sm, nullptr, &fsr_rcas_shader) != VK_SUCCESS) {
-            LOGW("PyroWave ZeroFG: FSR1 shader module creation failed; bilinear fallback only");
+            LOGW("PyroWave upscale: FSR1 shader module creation failed; bilinear fallback only");
             return true;
+        }
+        if (vkCreateShaderModule(device, &sgsr_sm, nullptr, &sgsr_shader) != VK_SUCCESS) {
+            LOGW("PyroWave upscale: SGSR1 shader module creation failed; FSR1/bilinear only");
+            sgsr_shader = VK_NULL_HANDLE;
         }
 
         VkDescriptorSetLayoutBinding bindings[2]{};
@@ -1661,12 +1782,22 @@ struct PyrowaveVulkanDecoder::impl {
             !create_pipe(fsr_rcas_shader, fsr_rcas_pipeline)) {
             destroy_handle(device, fsr_easu_pipeline, vkDestroyPipeline);
             destroy_handle(device, fsr_rcas_pipeline, vkDestroyPipeline);
-            LOGW("PyroWave ZeroFG: FSR1 pipeline creation failed; bilinear fallback only");
+            LOGW("PyroWave upscale: FSR1 pipeline creation failed; bilinear fallback only");
             return true;
+        }
+        if (sgsr_shader != VK_NULL_HANDLE && !create_pipe(sgsr_shader, sgsr_pipeline)) {
+            destroy_handle(device, sgsr_pipeline, vkDestroyPipeline);
+            LOGW("PyroWave upscale: SGSR1 pipeline creation failed; FSR1/bilinear only");
         }
 
         const auto sw_count = static_cast<std::uint32_t>(swapchain_views.size());
-        const std::uint32_t total_sets = 1u + sw_count;
+        const bool has_interp = (fg_interp_out.view != VK_NULL_HANDLE);
+        const bool has_direct = (direct_stream_rgb.view != VK_NULL_HANDLE && direct_convert_ds != VK_NULL_HANDLE);
+        std::uint32_t total_sets = sw_count; // fsr_rcas_ds_sets
+        if (has_interp) total_sets += 1u + sw_count;
+        if (has_direct) total_sets += 1u + sw_count;
+        if (need_real_upscale) total_sets += static_cast<std::uint32_t>(kRgbRingSize) * (1u + sw_count);
+
         VkDescriptorPoolSize pool_sizes[2]{
             { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, total_sets },
             { VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, total_sets },
@@ -1691,35 +1822,57 @@ struct PyrowaveVulkanDecoder::impl {
         if (vkAllocateDescriptorSets(device, &ds_ai, sets.data()) != VK_SUCCESS) {
             return true;
         }
-        fsr_easu_ds = sets[0];
-        fsr_rcas_ds_sets.assign(sets.begin() + 1, sets.end());
 
-        // EASU: fg_interp_out -> fsr_mid
-        {
-            VkDescriptorImageInfo src_info{ sampler, fg_interp_out.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
-            VkDescriptorImageInfo dst_info{ VK_NULL_HANDLE, fsr_mid.view, VK_IMAGE_LAYOUT_GENERAL };
+        auto bind_pair = [&](VkDescriptorSet ds, VkImageView src_view, VkImageView dst_view) {
+            VkDescriptorImageInfo src_info{ sampler, src_view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
+            VkDescriptorImageInfo dst_info{ VK_NULL_HANDLE, dst_view, VK_IMAGE_LAYOUT_GENERAL };
             VkWriteDescriptorSet writes[2]{};
-            writes[0] = { .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = fsr_easu_ds,
+            writes[0] = { .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = ds,
                 .dstBinding = 0, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
                 .pImageInfo = &src_info };
-            writes[1] = { .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = fsr_easu_ds,
+            writes[1] = { .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = ds,
                 .dstBinding = 1, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
                 .pImageInfo = &dst_info };
             vkUpdateDescriptorSets(device, 2, writes, 0, nullptr);
+        };
+
+        std::size_t cursor = 0;
+        // RCAS: fsr_mid -> swapchain_views[i] (shared across interp, real, and 1x direct)
+        fsr_rcas_ds_sets.assign(sets.begin() + cursor, sets.begin() + cursor + sw_count);
+        cursor += sw_count;
+        for (std::size_t i = 0; i < fsr_rcas_ds_sets.size(); ++i) {
+            bind_pair(fsr_rcas_ds_sets[i], fsr_mid.view, swapchain_views[i]);
         }
-        // RCAS: fsr_mid -> swapchain_views[i]
-        {
-            VkDescriptorImageInfo src_info{ sampler, fsr_mid.view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
-            for (std::size_t i = 0; i < fsr_rcas_ds_sets.size(); ++i) {
-                VkDescriptorImageInfo dst_info{ VK_NULL_HANDLE, swapchain_views[i], VK_IMAGE_LAYOUT_GENERAL };
-                VkWriteDescriptorSet writes[2]{};
-                writes[0] = { .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = fsr_rcas_ds_sets[i],
-                    .dstBinding = 0, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-                    .pImageInfo = &src_info };
-                writes[1] = { .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, .dstSet = fsr_rcas_ds_sets[i],
-                    .dstBinding = 1, .descriptorCount = 1, .descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE,
-                    .pImageInfo = &dst_info };
-                vkUpdateDescriptorSets(device, 2, writes, 0, nullptr);
+
+        if (has_interp) {
+            fsr_easu_ds = sets[cursor++];
+            bind_pair(fsr_easu_ds, fg_interp_out.view, fsr_mid.view);
+            sgsr_ds_sets.assign(sets.begin() + cursor, sets.begin() + cursor + sw_count);
+            cursor += sw_count;
+            for (std::size_t i = 0; i < sgsr_ds_sets.size(); ++i) {
+                bind_pair(sgsr_ds_sets[i], fg_interp_out.view, swapchain_views[i]);
+            }
+        }
+
+        if (has_direct) {
+            direct_easu_ds = sets[cursor++];
+            bind_pair(direct_easu_ds, direct_stream_rgb.view, fsr_mid.view);
+            direct_sgsr_ds_sets.assign(sets.begin() + cursor, sets.begin() + cursor + sw_count);
+            cursor += sw_count;
+            for (std::size_t i = 0; i < direct_sgsr_ds_sets.size(); ++i) {
+                bind_pair(direct_sgsr_ds_sets[i], direct_stream_rgb.view, swapchain_views[i]);
+            }
+        }
+
+        if (need_real_upscale) {
+            for (std::size_t r = 0; r < kRgbRingSize; ++r) {
+                real_easu_ds[r] = sets[cursor++];
+                bind_pair(real_easu_ds[r], real_rgb_ring[r].view, fsr_mid.view);
+                real_sgsr_ds_sets[r].assign(sets.begin() + cursor, sets.begin() + cursor + sw_count);
+                cursor += sw_count;
+                for (std::size_t i = 0; i < real_sgsr_ds_sets[r].size(); ++i) {
+                    bind_pair(real_sgsr_ds_sets[r][i], real_rgb_ring[r].view, swapchain_views[i]);
+                }
             }
         }
         return true;
@@ -1737,6 +1890,8 @@ struct PyrowaveVulkanDecoder::impl {
         destroy_handle(device, descriptor_pool_rgb, vkDestroyDescriptorPool);
         descriptor_sets_rgb.clear();
         descriptor_sets_real_rgb.clear();
+        real_rgb_separate = false;
+        real_rgb_at_stream_extent = false;
         destroy_upscale_resources();
     }
 
@@ -1747,25 +1902,32 @@ struct PyrowaveVulkanDecoder::impl {
             swapchain_format == VK_FORMAT_UNDEFINED) {
             return false;
         }
+        real_rgb_at_stream_extent = is_stream_smaller_than_swapchain() && swapchain_supports_storage;
+        real_rgb_separate = fg_scaled || real_rgb_at_stream_extent;
+        const VkExtent2D real_extent = real_rgb_at_stream_extent
+            ? VkExtent2D{ static_cast<std::uint32_t>(std::max(1, width)),
+                          static_cast<std::uint32_t>(std::max(1, height)) }
+            : swapchain_extent;
         const VkImageUsageFlags fg_usage =
             VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_SAMPLED_BIT |
             VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT;
         const VkImageUsageFlags real_usage =
-            VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+            VK_IMAGE_USAGE_STORAGE_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT |
+            (real_rgb_at_stream_extent ? VK_IMAGE_USAGE_SAMPLED_BIT : 0u);
         for (std::size_t i = 0; i < kRgbRingSize; ++i) {
             if (!create_device_image(fg_extent, swapchain_format, fg_usage,
                                      rgb_ring[i], "pyrowave-fg-rgb-ring")) {
                 return false;
             }
-            if (fg_scaled) {
-                if (!create_device_image(swapchain_extent, swapchain_format, real_usage,
+            if (real_rgb_separate) {
+                if (!create_device_image(real_extent, swapchain_format, real_usage,
                                          real_rgb_ring[i], "pyrowave-real-rgb-ring")) {
                     return false;
                 }
             }
         }
         const auto fg_set_count = static_cast<std::uint32_t>(kRgbRingSize);
-        const std::uint32_t total_sets = fg_scaled ? (fg_set_count * 2u) : fg_set_count;
+        const std::uint32_t total_sets = real_rgb_separate ? (fg_set_count * 2u) : fg_set_count;
         VkDescriptorPoolSize sizes[3] = {
             { VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 3 * total_sets },
             { VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, total_sets },
@@ -1792,7 +1954,7 @@ struct PyrowaveVulkanDecoder::impl {
             return log_vulkan_failure("vkAllocateDescriptorSets(rgb-ring)", VK_ERROR_OUT_OF_HOST_MEMORY);
         }
         descriptor_sets_rgb.assign(all_sets.begin(), all_sets.begin() + fg_set_count);
-        if (fg_scaled) {
+        if (real_rgb_separate) {
             descriptor_sets_real_rgb.assign(all_sets.begin() + fg_set_count, all_sets.end());
         }
         VkDescriptorImageInfo sources[3]{};
@@ -1818,12 +1980,9 @@ struct PyrowaveVulkanDecoder::impl {
         };
         for (std::size_t i = 0; i < kRgbRingSize; ++i) {
             bind_ring_set(descriptor_sets_rgb[i], rgb_ring[i].view);
-            if (fg_scaled) {
+            if (real_rgb_separate) {
                 bind_ring_set(descriptor_sets_real_rgb[i], real_rgb_ring[i].view);
             }
-        }
-        if (fg_scaled && !create_upscale_resources()) {
-            return false;
         }
         return true;
     }
@@ -2067,14 +2226,20 @@ struct PyrowaveVulkanDecoder::impl {
     }
 
     const char *effective_scaler_name() const noexcept {
-        if (!fg_scaled) {
+        if (!zerofg_active.load(std::memory_order_acquire)) {
+            if (!want_direct_upscale()) {
+                return "native";
+            }
+            return applied_upscale_mode == kUpscaleModeSgsr1 ? "sgsr1" : "fsr1";
+        }
+        if (!fg_scaled && !real_rgb_at_stream_extent) {
             return "native";
         }
         if (applied_upscale_mode == kUpscaleModeBilinear) {
             return "bilinear";
         }
-        if (!want_fsr_upscale()) {
-            return "bilinear-1x";
+        if (applied_upscale_mode == kUpscaleModeSgsr1) {
+            return "sgsr1";
         }
         return "fsr1";
     }
@@ -2084,6 +2249,7 @@ struct PyrowaveVulkanDecoder::impl {
         const SharedZeroFgConfig shared = readSharedZeroFgConfig();
         applied_internal_width = shared.internalWidth;
         applied_upscale_mode = shared.upscaleMode;
+        applied_global_upscale_enabled = shared.globalUpscaleEnabled;
         const PureExtent2D pure_fg = computeInternalExtentPure(
             swapchain_extent.width, swapchain_extent.height, shared.internalWidth);
         fg_extent = { pure_fg.width, pure_fg.height };
@@ -2137,12 +2303,20 @@ struct PyrowaveVulkanDecoder::impl {
                 setPyrowaveZeroFgStatsActive(true);
             }
         }
+        if (!create_upscale_resources() && zerofg_active.load(std::memory_order_acquire) && fg_scaled) {
+            LOGW("PyroWave ZeroFG: upscale resource creation failed; falling back to direct output");
+            destroy_zerofg_locked();
+            zerofg_fallback_reason = "upscale-resources-failed";
+            (void)create_upscale_resources();
+        }
         const char *scaler_name = effective_scaler_name();
-        LOGI("PyroWave pipeline ready: %ux%u fg=%ux%u scaler=%s hdr=%d dynFmt=%d dynPres=%s fmt=%d cs=%d "
+        LOGI("PyroWave pipeline ready: %ux%u stream=%dx%d fg=%ux%u scaler=%s globalUp=%d hdr=%d dynFmt=%d dynPres=%s fmt=%d cs=%d "
              "presentMode=%s imgCount=%zu min=%u maxInFlight=%u tsQuery=%d transferDst=%d "
              "extFmtSup=%d extFmtEn=%d sync2=%d zerofg=%s reason=%s hdrMeta=%d",
              swapchain_extent.width, swapchain_extent.height,
+             width, height,
              fg_extent.width, fg_extent.height, scaler_name,
+             applied_global_upscale_enabled ? 1 : 0,
              hdr_mode, dynamic_hdr_format,
              dynamic_presentation == moonlight::pyrowave::dynamic_hdr_presentation::native_vivid
                  ? "native-vivid"
@@ -2180,6 +2354,7 @@ struct PyrowaveVulkanDecoder::impl {
         swapchain_views.clear();
         destroy_handle(device, swapchain, vkDestroySwapchainKHR);
         swapchain_images.clear();
+        swapchain_supports_storage = false;
         if (!create_swapchain()) {
             LOGW("PyroWave swapchain recreate failed at create_swapchain");
             return false;
@@ -2297,9 +2472,212 @@ struct PyrowaveVulkanDecoder::impl {
         return true;
     }
 
-    bool record_rgb_to_swapchain(VkCommandBuffer cmd, int rgb_index, VkImage dst_image) {
-        VkImage src_image = fg_scaled ? real_rgb_ring[rgb_index].image : rgb_ring[rgb_index].image;
-        const VkImageLayout src_idle_layout = fg_scaled
+    bool record_rgb_to_swapchain(VkCommandBuffer cmd, int rgb_index, std::uint32_t img_idx, VkImage dst_image) {
+        if (real_rgb_separate && real_rgb_at_stream_extent) {
+            VkImage src_image = real_rgb_ring[rgb_index].image;
+            const std::uint32_t src_w = static_cast<std::uint32_t>(std::max(1, width));
+            const std::uint32_t src_h = static_cast<std::uint32_t>(std::max(1, height));
+            const bool want_sgsr =
+                applied_upscale_mode == kUpscaleModeSgsr1 &&
+                sgsr_pipeline != VK_NULL_HANDLE &&
+                img_idx < real_sgsr_ds_sets[rgb_index].size();
+            const bool want_fsr =
+                applied_upscale_mode == kUpscaleModeFsr1 &&
+                fsr_easu_pipeline != VK_NULL_HANDLE &&
+                fsr_rcas_pipeline != VK_NULL_HANDLE &&
+                real_easu_ds[rgb_index] != VK_NULL_HANDLE &&
+                img_idx < fsr_rcas_ds_sets.size();
+            if (want_sgsr) {
+                VkImageMemoryBarrier dst_pre{
+                    .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                    .srcAccessMask = 0,
+                    .dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT,
+                    .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+                    .newLayout = VK_IMAGE_LAYOUT_GENERAL,
+                    .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                    .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                    .image = dst_image,
+                    .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
+                };
+                vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT,
+                                     VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0,
+                                     0, nullptr, 0, nullptr, 1, &dst_pre);
+                const auto sgsr_pc = SgsrUpscaler::buildPushConstants(
+                    src_w, src_h, swapchain_extent.width, swapchain_extent.height);
+                vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, sgsr_pipeline);
+                vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE,
+                                        fsr_pipeline_layout, 0, 1,
+                                        &real_sgsr_ds_sets[rgb_index][img_idx], 0, nullptr);
+                vkCmdPushConstants(cmd, fsr_pipeline_layout, VK_SHADER_STAGE_COMPUTE_BIT,
+                                   0, sizeof(sgsr_pc), &sgsr_pc);
+                vkCmdDispatch(cmd,
+                              SgsrUpscaler::dispatchGroupCount(swapchain_extent.width),
+                              SgsrUpscaler::dispatchGroupCount(swapchain_extent.height), 1);
+                VkImageMemoryBarrier dst_post{
+                    .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                    .srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT,
+                    .dstAccessMask = 0,
+                    .oldLayout = VK_IMAGE_LAYOUT_GENERAL,
+                    .newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+                    .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                    .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                    .image = dst_image,
+                    .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
+                };
+                vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                                     VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0,
+                                     0, nullptr, 0, nullptr, 1, &dst_post);
+                return true;
+            }
+            if (want_fsr) {
+                VkImageMemoryBarrier fsr_pre[2]{};
+                fsr_pre[0] = {
+                    .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                    .srcAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT,
+                    .dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT,
+                    .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+                    .newLayout = VK_IMAGE_LAYOUT_GENERAL,
+                    .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                    .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                    .image = fsr_mid.image,
+                    .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
+                };
+                fsr_pre[1] = {
+                    .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                    .srcAccessMask = 0,
+                    .dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT,
+                    .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+                    .newLayout = VK_IMAGE_LAYOUT_GENERAL,
+                    .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                    .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                    .image = dst_image,
+                    .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
+                };
+                vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                                     VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0,
+                                     0, nullptr, 0, nullptr, 2, fsr_pre);
+                const auto easu_pc = FsrUpscaler::buildEasuConstants(
+                    src_w, src_h, swapchain_extent.width, swapchain_extent.height);
+                vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, fsr_easu_pipeline);
+                vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE,
+                                        fsr_pipeline_layout, 0, 1,
+                                        &real_easu_ds[rgb_index], 0, nullptr);
+                vkCmdPushConstants(cmd, fsr_pipeline_layout, VK_SHADER_STAGE_COMPUTE_BIT,
+                                   0, sizeof(easu_pc), &easu_pc);
+                const std::uint32_t gx = FsrUpscaler::dispatchGroupCount(swapchain_extent.width);
+                const std::uint32_t gy = FsrUpscaler::dispatchGroupCount(swapchain_extent.height);
+                vkCmdDispatch(cmd, gx, gy, 1);
+
+                VkImageMemoryBarrier rcas_barrier{
+                    .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                    .srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT,
+                    .dstAccessMask = VK_ACCESS_SHADER_READ_BIT,
+                    .oldLayout = VK_IMAGE_LAYOUT_GENERAL,
+                    .newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                    .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                    .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                    .image = fsr_mid.image,
+                    .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
+                };
+                vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                                     VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0,
+                                     0, nullptr, 0, nullptr, 1, &rcas_barrier);
+
+                const auto rcas_pc = FsrUpscaler::buildRcasConstants();
+                vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, fsr_rcas_pipeline);
+                vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE,
+                                        fsr_pipeline_layout, 0, 1,
+                                        &fsr_rcas_ds_sets[img_idx], 0, nullptr);
+                vkCmdPushConstants(cmd, fsr_pipeline_layout, VK_SHADER_STAGE_COMPUTE_BIT,
+                                   0, sizeof(rcas_pc), &rcas_pc);
+                vkCmdDispatch(cmd, gx, gy, 1);
+
+                VkImageMemoryBarrier dst_post{
+                    .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                    .srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT,
+                    .dstAccessMask = 0,
+                    .oldLayout = VK_IMAGE_LAYOUT_GENERAL,
+                    .newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+                    .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                    .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                    .image = dst_image,
+                    .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
+                };
+                vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                                     VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0,
+                                     0, nullptr, 0, nullptr, 1, &dst_post);
+                return true;
+            }
+            // Bilinear blit fallback from stream-resolution real_rgb_ring -> swapchain
+            VkImageMemoryBarrier blit_pre[2]{};
+            blit_pre[0] = {
+                .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                .srcAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_READ_BIT,
+                .dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT,
+                .oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                .newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .image = src_image,
+                .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
+            };
+            blit_pre[1] = {
+                .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                .srcAccessMask = 0,
+                .dstAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT,
+                .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+                .newLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .image = dst_image,
+                .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
+            };
+            vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                 VK_PIPELINE_STAGE_TRANSFER_BIT, 0,
+                                 0, nullptr, 0, nullptr, 2, blit_pre);
+            VkImageBlit blit_region{};
+            blit_region.srcSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
+            blit_region.srcOffsets[0] = { 0, 0, 0 };
+            blit_region.srcOffsets[1] = { static_cast<std::int32_t>(src_w), static_cast<std::int32_t>(src_h), 1 };
+            blit_region.dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 };
+            blit_region.dstOffsets[0] = { 0, 0, 0 };
+            blit_region.dstOffsets[1] = {
+                static_cast<std::int32_t>(swapchain_extent.width),
+                static_cast<std::int32_t>(swapchain_extent.height), 1 };
+            vkCmdBlitImage(cmd,
+                           src_image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                           dst_image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                           1, &blit_region, VK_FILTER_LINEAR);
+            VkImageMemoryBarrier blit_post[2]{};
+            blit_post[0] = {
+                .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                .srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT,
+                .dstAccessMask = VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT,
+                .oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                .newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .image = src_image,
+                .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
+            };
+            blit_post[1] = {
+                .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                .srcAccessMask = VK_ACCESS_TRANSFER_WRITE_BIT,
+                .dstAccessMask = 0,
+                .oldLayout = VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+                .newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+                .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .image = dst_image,
+                .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
+            };
+            vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                                 VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT | VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+                                 0, 0, nullptr, 0, nullptr, 2, blit_post);
+            return true;
+        }
+        VkImage src_image = real_rgb_separate ? real_rgb_ring[rgb_index].image : rgb_ring[rgb_index].image;
+        const VkImageLayout src_idle_layout = real_rgb_separate
             ? VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL
             : VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
         VkImageMemoryBarrier pre[2]{};
@@ -2341,7 +2719,7 @@ struct PyrowaveVulkanDecoder::impl {
         post[0] = {
             .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
             .srcAccessMask = VK_ACCESS_TRANSFER_READ_BIT,
-            .dstAccessMask = fg_scaled ? VK_ACCESS_TRANSFER_READ_BIT : VK_ACCESS_SHADER_READ_BIT,
+            .dstAccessMask = real_rgb_separate ? VK_ACCESS_TRANSFER_READ_BIT : VK_ACCESS_SHADER_READ_BIT,
             .oldLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
             .newLayout = src_idle_layout,
             .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
@@ -2404,6 +2782,7 @@ struct PyrowaveVulkanDecoder::impl {
             fg_scale_changed;
         const bool mult_changed = shared.multiplierMode != applied_multiplier_mode;
         const bool upscale_changed = shared.upscaleMode != applied_upscale_mode;
+        const bool global_upscale_changed = shared.globalUpscaleEnabled != applied_global_upscale_enabled;
 
         if (need_swapchain_recreate) {
             const char *reason =
@@ -2412,10 +2791,13 @@ struct PyrowaveVulkanDecoder::impl {
                 fg_scale_changed ? "internal-scale-change" :
                 wanted_zerofg ? "zerofg-enable" : "zerofg-disable";
             (void)recreate_swapchain_and_zerofg_locked(reason);
-        } else if (mult_changed || upscale_changed) {
-            if (upscale_changed) {
+        } else if (mult_changed || upscale_changed || global_upscale_changed) {
+            if (upscale_changed || global_upscale_changed) {
                 applied_upscale_mode = shared.upscaleMode;
-                LOGI("PyroWave ZeroFG live upscale mode -> %s", effective_scaler_name());
+                applied_global_upscale_enabled = shared.globalUpscaleEnabled;
+                LOGI("PyroWave live upscale config -> mode=%s globalUp=%d",
+                     effective_scaler_name(),
+                     applied_global_upscale_enabled ? 1 : 0);
             }
             if (mult_changed) {
                 applied_multiplier_mode = shared.multiplierMode;
@@ -2509,10 +2891,12 @@ struct PyrowaveVulkanDecoder::impl {
             .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
         };
         std::uint32_t pre_barrier_count = 4u;
-        if (fg_scaled) {
+        if (real_rgb_separate) {
             barriers[4] = {
                 .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
-                .srcAccessMask = real_rgb_initialized[curr_rgb] ? VK_ACCESS_TRANSFER_READ_BIT : 0u,
+                .srcAccessMask = real_rgb_initialized[curr_rgb]
+                    ? static_cast<VkAccessFlags>(VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT)
+                    : VkAccessFlags{0u},
                 .dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT,
                 .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
                 .newLayout = VK_IMAGE_LAYOUT_GENERAL,
@@ -2523,7 +2907,7 @@ struct PyrowaveVulkanDecoder::impl {
             };
             pre_barrier_count = 5u;
         }
-        vkCmdPipelineBarrier(convert_cmd, plane_write_stage | VK_PIPELINE_STAGE_TRANSFER_BIT,
+        vkCmdPipelineBarrier(convert_cmd, plane_write_stage | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
                              VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0,
                              0, nullptr, 0, nullptr, pre_barrier_count, barriers.data());
         vkCmdBindPipeline(convert_cmd, VK_PIPELINE_BIND_POINT_COMPUTE, conversion_pipeline);
@@ -2547,10 +2931,14 @@ struct PyrowaveVulkanDecoder::impl {
             vkCmdWriteTimestamp(convert_cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, convert_query_pool, 0);
         }
         vkCmdDispatch(convert_cmd, (fg_extent.width + 7) / 8, (fg_extent.height + 7) / 8, 1);
-        if (fg_scaled) {
+        if (real_rgb_separate) {
+            const VkExtent2D real_disp = real_rgb_at_stream_extent
+                ? VkExtent2D{ static_cast<std::uint32_t>(std::max(1, width)),
+                              static_cast<std::uint32_t>(std::max(1, height)) }
+                : swapchain_extent;
             vkCmdBindDescriptorSets(convert_cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline_layout,
                                     0, 1, &descriptor_sets_real_rgb[curr_rgb], 0, nullptr);
-            vkCmdDispatch(convert_cmd, (swapchain_extent.width + 7) / 8, (swapchain_extent.height + 7) / 8, 1);
+            vkCmdDispatch(convert_cmd, (real_disp.width + 7) / 8, (real_disp.height + 7) / 8, 1);
         }
         if (use_conv_query) {
             vkCmdWriteTimestamp(convert_cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, convert_query_pool, 1);
@@ -2582,13 +2970,17 @@ struct PyrowaveVulkanDecoder::impl {
             .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
         };
         std::uint32_t post_barrier_count = 4u;
-        if (fg_scaled) {
+        if (real_rgb_separate) {
             post_convert[4] = {
                 .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
                 .srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT,
-                .dstAccessMask = VK_ACCESS_TRANSFER_READ_BIT,
+                .dstAccessMask = real_rgb_at_stream_extent
+                    ? static_cast<VkAccessFlags>(VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_TRANSFER_READ_BIT)
+                    : static_cast<VkAccessFlags>(VK_ACCESS_TRANSFER_READ_BIT),
                 .oldLayout = VK_IMAGE_LAYOUT_GENERAL,
-                .newLayout = VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
+                .newLayout = real_rgb_at_stream_extent
+                    ? VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL
+                    : VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL,
                 .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
                 .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
                 .image = real_rgb_ring[curr_rgb].image,
@@ -2625,7 +3017,7 @@ struct PyrowaveVulkanDecoder::impl {
         convert_submitted = true;
         convert_query_pending = use_conv_query;
         rgb_initialized[curr_rgb] = true;
-        if (fg_scaled) {
+        if (real_rgb_separate) {
             real_rgb_initialized[curr_rgb] = true;
         }
         const auto convert_t1 = std::chrono::steady_clock::now();
@@ -2948,16 +3340,93 @@ struct PyrowaveVulkanDecoder::impl {
                     }
                     fg_interp_out_initialized = true;
 
+                    const bool can_sgsr =
+                        sgsr_pipeline != VK_NULL_HANDLE &&
+                        img_idx < sgsr_ds_sets.size();
                     const bool can_fsr =
                         fsr_easu_pipeline != VK_NULL_HANDLE &&
                         fsr_rcas_pipeline != VK_NULL_HANDLE &&
                         fsr_easu_ds != VK_NULL_HANDLE &&
                         img_idx < fsr_rcas_ds_sets.size();
                     const bool want_fsr = want_fsr_upscale();
+                    const bool use_sgsr =
+                        want_fsr && applied_upscale_mode == kUpscaleModeSgsr1 && can_sgsr;
                     const bool use_bilinear =
-                        (!want_fsr && can_blit_linear(swapchain_format, swapchain_format)) || !can_fsr;
+                        (!want_fsr && can_blit_linear(swapchain_format, swapchain_format)) ||
+                        (!use_sgsr && !can_fsr);
 
-                    if (use_bilinear) {
+                    if (use_sgsr) {
+                        VkImageMemoryBarrier sgsr_pre[2]{};
+                        sgsr_pre[0] = {
+                            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                            .srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT,
+                            .dstAccessMask = VK_ACCESS_SHADER_READ_BIT,
+                            .oldLayout = VK_IMAGE_LAYOUT_GENERAL,
+                            .newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                            .image = fg_interp_out.image,
+                            .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
+                        };
+                        sgsr_pre[1] = {
+                            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                            .srcAccessMask = 0,
+                            .dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT,
+                            .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+                            .newLayout = VK_IMAGE_LAYOUT_GENERAL,
+                            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                            .image = dst_img,
+                            .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
+                        };
+                        vkCmdPipelineBarrier(
+                            cmd,
+                            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+                            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                            0, 0, nullptr, 0, nullptr, 2, sgsr_pre);
+
+                        const auto sgsr_pc = SgsrUpscaler::buildPushConstants(
+                            fg_extent.width, fg_extent.height,
+                            swapchain_extent.width, swapchain_extent.height);
+                        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, sgsr_pipeline);
+                        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE,
+                                                fsr_pipeline_layout, 0, 1, &sgsr_ds_sets[img_idx], 0, nullptr);
+                        vkCmdPushConstants(cmd, fsr_pipeline_layout, VK_SHADER_STAGE_COMPUTE_BIT,
+                                           0, sizeof(sgsr_pc), &sgsr_pc);
+                        const std::uint32_t gx = SgsrUpscaler::dispatchGroupCount(swapchain_extent.width);
+                        const std::uint32_t gy = SgsrUpscaler::dispatchGroupCount(swapchain_extent.height);
+                        vkCmdDispatch(cmd, gx, gy, 1);
+
+                        VkImageMemoryBarrier sgsr_post[2]{};
+                        sgsr_post[0] = {
+                            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                            .srcAccessMask = VK_ACCESS_SHADER_READ_BIT,
+                            .dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT | VK_ACCESS_TRANSFER_WRITE_BIT,
+                            .oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                            .newLayout = VK_IMAGE_LAYOUT_GENERAL,
+                            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                            .image = fg_interp_out.image,
+                            .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
+                        };
+                        sgsr_post[1] = {
+                            .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                            .srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT,
+                            .dstAccessMask = 0,
+                            .oldLayout = VK_IMAGE_LAYOUT_GENERAL,
+                            .newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+                            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                            .image = dst_img,
+                            .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
+                        };
+                        vkCmdPipelineBarrier(
+                            cmd,
+                            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT |
+                                VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT,
+                            0, 0, nullptr, 0, nullptr, 2, sgsr_post);
+                    } else if (use_bilinear) {
                         VkImageMemoryBarrier blit_pre[2]{};
                         blit_pre[0] = {
                             .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
@@ -3141,7 +3610,7 @@ struct PyrowaveVulkanDecoder::impl {
                     }
                 }
             } else {
-                record_rgb_to_swapchain(cmd, curr_rgb, dst_img);
+                record_rgb_to_swapchain(cmd, curr_rgb, img_idx, dst_img);
             }
             if (use_frame_query) {
                 vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, frame_query_pool, query_base + 1u);
@@ -3403,6 +3872,26 @@ struct PyrowaveVulkanDecoder::impl {
         if (begin_result != VK_SUCCESS) {
             return submit_failure_after_decode("begin-command-buffer", begin_result, length);
         }
+        const bool can_direct_sgsr =
+            applied_upscale_mode == kUpscaleModeSgsr1 &&
+            sgsr_pipeline != VK_NULL_HANDLE &&
+            image_index < direct_sgsr_ds_sets.size();
+        const bool can_direct_fsr =
+            applied_upscale_mode == kUpscaleModeFsr1 &&
+            fsr_easu_pipeline != VK_NULL_HANDLE &&
+            fsr_rcas_pipeline != VK_NULL_HANDLE &&
+            direct_easu_ds != VK_NULL_HANDLE &&
+            image_index < fsr_rcas_ds_sets.size();
+        const bool use_direct_upscale =
+            want_direct_upscale() &&
+            direct_stream_rgb.image != VK_NULL_HANDLE &&
+            direct_convert_ds != VK_NULL_HANDLE &&
+            (can_direct_sgsr || can_direct_fsr);
+        const bool use_direct_query = use_direct_upscale && (convert_query_pool != VK_NULL_HANDLE);
+        if (use_direct_query) {
+            vkCmdResetQueryPool(command_buffer, convert_query_pool, 0, 2);
+            vkCmdWriteTimestamp(command_buffer, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, convert_query_pool, 0);
+        }
         if (dynamic_hdr_format != DYNAMIC_HDR_FORMAT_NONE &&
             dynamic_presentation == moonlight::pyrowave::dynamic_hdr_presentation::application_mapped) {
             VkMemoryBarrier metadata_visibility{.sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER,
@@ -3424,16 +3913,6 @@ struct PyrowaveVulkanDecoder::impl {
                 .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .image = planes[i].image,
                 .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 } };
         }
-        barriers[3] = { .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .srcAccessMask = 0,
-            .dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT, .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
-            .newLayout = VK_IMAGE_LAYOUT_GENERAL, .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .image = swapchain_images[image_index],
-            .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 } };
-        vkCmdPipelineBarrier(command_buffer, plane_write_stage,
-                             VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 0, nullptr, 0, nullptr,
-                             static_cast<std::uint32_t>(barriers.size()), barriers.data());
-        vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, conversion_pipeline);
-        vkCmdBindDescriptorSets(command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline_layout, 0, 1, &descriptor_sets[image_index], 0, nullptr);
         const shader_constants constants{
             .scale_x = 1.0F,
             .scale_y = 1.0F,
@@ -3446,23 +3925,146 @@ struct PyrowaveVulkanDecoder::impl {
             .saturation = dynamic_scene.hdr10plus.saturation_weight,
             .padding = 0.0F,
         };
-        vkCmdPushConstants(command_buffer, pipeline_layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(constants), &constants);
-        vkCmdDispatch(command_buffer, (swapchain_extent.width + 7) / 8, (swapchain_extent.height + 7) / 8, 1);
-        VkImageMemoryBarrier output_barrier{ .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
-            .srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT, .dstAccessMask = 0,
-            .oldLayout = VK_IMAGE_LAYOUT_GENERAL, .newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
-            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
-            .image = swapchain_images[image_index], .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 } };
-        vkCmdPipelineBarrier(command_buffer, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-                             VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, nullptr, 0, nullptr, 1, &output_barrier);
-        for (std::size_t i = 0; i < 3; ++i) {
-            barriers[i].srcAccessMask = VK_ACCESS_SHADER_READ_BIT;
-            barriers[i].dstAccessMask = plane_write_access;
-            barriers[i].oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
-            barriers[i].newLayout = VK_IMAGE_LAYOUT_GENERAL;
+        if (use_direct_upscale) {
+            // Fused 1x spatial upscale inside the same command buffer (single vkQueueSubmit):
+            // YUV -> direct_stream_rgb (stream size) -> SGSR1 / FSR1 -> swapchain_images[image_index].
+            barriers[3] = { .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .srcAccessMask = 0,
+                .dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT, .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+                .newLayout = VK_IMAGE_LAYOUT_GENERAL, .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .image = direct_stream_rgb.image,
+                .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 } };
+            vkCmdPipelineBarrier(command_buffer, plane_write_stage,
+                                 VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 0, nullptr, 0, nullptr,
+                                 static_cast<std::uint32_t>(barriers.size()), barriers.data());
+            vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, conversion_pipeline);
+            vkCmdBindDescriptorSets(command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline_layout,
+                                    0, 1, &direct_convert_ds, 0, nullptr);
+            vkCmdPushConstants(command_buffer, pipeline_layout, VK_SHADER_STAGE_COMPUTE_BIT,
+                               0, sizeof(constants), &constants);
+            const std::uint32_t src_w = static_cast<std::uint32_t>(std::max(1, width));
+            const std::uint32_t src_h = static_cast<std::uint32_t>(std::max(1, height));
+            vkCmdDispatch(command_buffer, (src_w + 7u) / 8u, (src_h + 7u) / 8u, 1);
+
+            // Restore YUV planes + prepare direct_stream_rgb & swapchain (+ fsr_mid for FSR1).
+            std::array<VkImageMemoryBarrier, 6> mid_barriers{};
+            for (std::size_t i = 0; i < 3; ++i) {
+                mid_barriers[i] = { .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                    .srcAccessMask = VK_ACCESS_SHADER_READ_BIT, .dstAccessMask = plane_write_access,
+                    .oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, .newLayout = VK_IMAGE_LAYOUT_GENERAL,
+                    .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                    .image = planes[i].image, .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 } };
+            }
+            mid_barriers[3] = { .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                .srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT, .dstAccessMask = VK_ACCESS_SHADER_READ_BIT,
+                .oldLayout = VK_IMAGE_LAYOUT_GENERAL, .newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .image = direct_stream_rgb.image, .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 } };
+            mid_barriers[4] = { .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                .srcAccessMask = 0, .dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT,
+                .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED, .newLayout = VK_IMAGE_LAYOUT_GENERAL,
+                .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .image = swapchain_images[image_index], .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 } };
+            std::uint32_t mid_count = 5u;
+            if (can_direct_fsr) {
+                mid_barriers[5] = { .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                    .srcAccessMask = 0, .dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT,
+                    .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED, .newLayout = VK_IMAGE_LAYOUT_GENERAL,
+                    .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                    .image = fsr_mid.image, .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 } };
+                mid_count = 6u;
+            }
+            vkCmdPipelineBarrier(command_buffer, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                                 plane_write_stage | VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0,
+                                 0, nullptr, 0, nullptr, mid_count, mid_barriers.data());
+
+            if (can_direct_sgsr) {
+                const auto sgsr_pc = SgsrUpscaler::buildPushConstants(
+                    src_w, src_h, swapchain_extent.width, swapchain_extent.height);
+                vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, sgsr_pipeline);
+                vkCmdBindDescriptorSets(command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE,
+                                        fsr_pipeline_layout, 0, 1,
+                                        &direct_sgsr_ds_sets[image_index], 0, nullptr);
+                vkCmdPushConstants(command_buffer, fsr_pipeline_layout, VK_SHADER_STAGE_COMPUTE_BIT,
+                                   0, sizeof(sgsr_pc), &sgsr_pc);
+                vkCmdDispatch(command_buffer,
+                              SgsrUpscaler::dispatchGroupCount(swapchain_extent.width),
+                              SgsrUpscaler::dispatchGroupCount(swapchain_extent.height), 1);
+            } else {
+                const auto easu_pc = FsrUpscaler::buildEasuConstants(
+                    src_w, src_h, swapchain_extent.width, swapchain_extent.height);
+                vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, fsr_easu_pipeline);
+                vkCmdBindDescriptorSets(command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE,
+                                        fsr_pipeline_layout, 0, 1, &direct_easu_ds, 0, nullptr);
+                vkCmdPushConstants(command_buffer, fsr_pipeline_layout, VK_SHADER_STAGE_COMPUTE_BIT,
+                                   0, sizeof(easu_pc), &easu_pc);
+                const std::uint32_t gx = FsrUpscaler::dispatchGroupCount(swapchain_extent.width);
+                const std::uint32_t gy = FsrUpscaler::dispatchGroupCount(swapchain_extent.height);
+                vkCmdDispatch(command_buffer, gx, gy, 1);
+
+                VkImageMemoryBarrier rcas_barrier{
+                    .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                    .srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT,
+                    .dstAccessMask = VK_ACCESS_SHADER_READ_BIT,
+                    .oldLayout = VK_IMAGE_LAYOUT_GENERAL,
+                    .newLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                    .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                    .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                    .image = fsr_mid.image,
+                    .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
+                };
+                vkCmdPipelineBarrier(command_buffer, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                                     VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0,
+                                     0, nullptr, 0, nullptr, 1, &rcas_barrier);
+
+                const auto rcas_pc = FsrUpscaler::buildRcasConstants();
+                vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, fsr_rcas_pipeline);
+                vkCmdBindDescriptorSets(command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE,
+                                        fsr_pipeline_layout, 0, 1,
+                                        &fsr_rcas_ds_sets[image_index], 0, nullptr);
+                vkCmdPushConstants(command_buffer, fsr_pipeline_layout, VK_SHADER_STAGE_COMPUTE_BIT,
+                                   0, sizeof(rcas_pc), &rcas_pc);
+                vkCmdDispatch(command_buffer, gx, gy, 1);
+            }
+
+            VkImageMemoryBarrier output_barrier{ .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                .srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT, .dstAccessMask = 0,
+                .oldLayout = VK_IMAGE_LAYOUT_GENERAL, .newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+                .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .image = swapchain_images[image_index], .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 } };
+            vkCmdPipelineBarrier(command_buffer, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                                 VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, nullptr, 0, nullptr, 1, &output_barrier);
+            if (use_direct_query) {
+                vkCmdWriteTimestamp(command_buffer, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, convert_query_pool, 1);
+            }
+        } else {
+            barriers[3] = { .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, .srcAccessMask = 0,
+                .dstAccessMask = VK_ACCESS_SHADER_WRITE_BIT, .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+                .newLayout = VK_IMAGE_LAYOUT_GENERAL, .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .image = swapchain_images[image_index],
+                .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 } };
+            vkCmdPipelineBarrier(command_buffer, plane_write_stage,
+                                 VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 0, nullptr, 0, nullptr,
+                                 static_cast<std::uint32_t>(barriers.size()), barriers.data());
+            vkCmdBindPipeline(command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, conversion_pipeline);
+            vkCmdBindDescriptorSets(command_buffer, VK_PIPELINE_BIND_POINT_COMPUTE, pipeline_layout, 0, 1, &descriptor_sets[image_index], 0, nullptr);
+            vkCmdPushConstants(command_buffer, pipeline_layout, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof(constants), &constants);
+            vkCmdDispatch(command_buffer, (swapchain_extent.width + 7) / 8, (swapchain_extent.height + 7) / 8, 1);
+            VkImageMemoryBarrier output_barrier{ .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER,
+                .srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT, .dstAccessMask = 0,
+                .oldLayout = VK_IMAGE_LAYOUT_GENERAL, .newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+                .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED, .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+                .image = swapchain_images[image_index], .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 } };
+            vkCmdPipelineBarrier(command_buffer, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                                 VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, 0, 0, nullptr, 0, nullptr, 1, &output_barrier);
+            for (std::size_t i = 0; i < 3; ++i) {
+                barriers[i].srcAccessMask = VK_ACCESS_SHADER_READ_BIT;
+                barriers[i].dstAccessMask = plane_write_access;
+                barriers[i].oldLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
+                barriers[i].newLayout = VK_IMAGE_LAYOUT_GENERAL;
+            }
+            vkCmdPipelineBarrier(command_buffer, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                                 plane_write_stage, 0, 0, nullptr, 0, nullptr, 3, barriers.data());
         }
-        vkCmdPipelineBarrier(command_buffer, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
-                             plane_write_stage, 0, 0, nullptr, 0, nullptr, 3, barriers.data());
         const auto end_result = vkEndCommandBuffer(command_buffer);
         if (end_result != VK_SUCCESS) {
             return submit_failure_after_decode("end-command-buffer", end_result, length);
@@ -3499,6 +4101,40 @@ struct PyrowaveVulkanDecoder::impl {
         decode_signal_pending = false;
         const auto fence_result = vkWaitForFences(device, 1, &submit_fence, VK_TRUE, kGpuWaitTimeoutNs);
         if (fence_result != VK_SUCCESS) return submit_failure("wait-submit-fence", fence_result, length);
+        if (use_direct_upscale) {
+            double frame_gpu_ms = -1.0;
+            if (use_direct_query && timestamp_period_ns > 0.0F) {
+                std::uint64_t ts[2]{0, 0};
+                if (vkGetQueryPoolResults(device, convert_query_pool, 0, 2,
+                                          sizeof(ts), ts, sizeof(std::uint64_t),
+                                          VK_QUERY_RESULT_64_BIT) == VK_SUCCESS &&
+                    ts[1] >= ts[0]) {
+                    const double ms = static_cast<double>(ts[1] - ts[0]) *
+                                      static_cast<double>(timestamp_period_ns) / 1'000'000.0;
+                    if (ms >= 0.0 && ms < 500.0) {
+                        frame_gpu_ms = ms;
+                        direct_gpu_ms_sum += ms;
+                        direct_gpu_ms_samples += 1u;
+                    }
+                }
+            }
+            direct_upscale_frames += 1u;
+            if (direct_upscale_frames == 1u || (direct_upscale_frames % 60u) == 0u) {
+                const double avg_gpu_ms = direct_gpu_ms_samples > 0u
+                    ? (direct_gpu_ms_sum / static_cast<double>(direct_gpu_ms_samples))
+                    : frame_gpu_ms;
+                LOGI("PyroWave upscale1x: upscale=%s src=%dx%d dst=%ux%u fmt=%d mode=%s gpuMs=%.2f driver=%s",
+                     can_direct_sgsr ? "sgsr1" : "fsr1",
+                     width, height,
+                     swapchain_extent.width, swapchain_extent.height,
+                     static_cast<int>(swapchain_format),
+                     present_mode_name(swapchain_present_mode),
+                     avg_gpu_ms,
+                     vulkanDriverSourceName(loader_result.source));
+                direct_gpu_ms_sum = 0.0;
+                direct_gpu_ms_samples = 0;
+            }
+        }
         const auto reset_fence_result = vkResetFences(device, 1, &submit_fence);
         if (reset_fence_result != VK_SUCCESS) {
             return submit_failure("reset-submit-fence", reset_fence_result, length);

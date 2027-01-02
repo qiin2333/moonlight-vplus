@@ -1,0 +1,5 @@
+#version 450
+
+#define SGSR_OUTPUT_FORMAT rgb10_a2
+#define SGSR_CLAMP_OUTPUT 1
+#include "sgsr1_common.glsl"

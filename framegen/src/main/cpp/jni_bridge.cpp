@@ -266,6 +266,18 @@ Java_com_limelight_framegen_FramegenInterceptor_nativeSetUpscaleMode(
 }
 
 extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_framegen_FramegenInterceptor_nativeSetPureUpscaleOnly(
+        JNIEnv * /* env */, jclass /* clazz */, jboolean enabled) {
+    FramegenPipeline::setPureUpscaleOnly(enabled == JNI_TRUE);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_framegen_FramegenInterceptor_nativeSetGlobalUpscaleEnabled(
+        JNIEnv * /* env */, jclass /* clazz */, jboolean enabled) {
+    FramegenPipeline::setGlobalUpscaleEnabled(enabled == JNI_TRUE);
+}
+
+extern "C" JNIEXPORT void JNICALL
 Java_com_limelight_framegen_FramegenInterceptor_nativeSetLosslessDllPath(
         JNIEnv *env, jclass /* clazz */, jstring jDllPath) {
     if (jDllPath == nullptr) {

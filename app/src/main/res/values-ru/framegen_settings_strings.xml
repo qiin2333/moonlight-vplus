@@ -36,10 +36,13 @@
     <string name="summary_framegen_hdr_present_mode">Режим цепочки буферов для генерации кадров в HDR. По умолчанию MAILBOX для минимальной задержки; переключитесь на FIFO при рывках, пропусках или ограничении 80 fps на некоторых планшетах.</string>
     <string name="framegen_swapchain_mode_mailbox">MAILBOX (низкая задержка)</string>
     <string name="framegen_swapchain_mode_fifo">FIFO (по VSync)</string>
-    <string name="title_framegen_upscale_mode">Масштабирование генерации кадров</string>
-    <string name="summary_framegen_upscale_mode">Алгоритм апскейла при внутреннем масштабе ниже 100%%. FSR1 чётче; билинейный снижает нагрузку на GPU на 4K и старых устройствах.</string>
-    <string name="framegen_upscale_mode_fsr1">FSR1 (EASU + RCAS, чётче)</string>
-    <string name="framegen_upscale_mode_bilinear">Билинейный (быстрее, меньше нагрузка GPU)</string>
+    <string name="title_framegen_upscale_mode">Пространственный апскейлер</string>
+    <string name="summary_framegen_upscale_mode">Алгоритм масштабирования для генерации кадров и глобального 1× апскейла. FSR 1 чётче; SGSR 1 однопроходный и энергоэффективный; билинейный минимизирует нагрузку GPU.</string>
+    <string name="framegen_upscale_mode_fsr1">AMD FSR 1 (EASU + RCAS, чётче)</string>
+    <string name="framegen_upscale_mode_sgsr1">Snapdragon GSR 1 (однопроходный, экономичный)</string>
+    <string name="framegen_upscale_mode_bilinear">Билинейный (выкл. / мин. нагрузка GPU)</string>
+    <string name="title_framegen_global_upscale_enabled">Глобальный апскейл (1× без генерации кадров)</string>
+    <string name="summary_framegen_global_upscale_enabled">Применять SGSR 1 / FSR 1 для MediaCodec и PyroWave при выключенной генерации кадров, если разрешение потока ниже экрана. Автоматически пропускается при нативном разрешении, Dolby Vision или нативном HDR Vivid.</string>
     <string name="title_framegen_vulkan_driver_mode">Драйвер Vulkan</string>
     <string name="framegen_vulkan_driver_mode_system">Системный по умолчанию</string>
     <string name="framegen_vulkan_driver_mode_turnip">Пользовательский Turnip (эксп.)</string>

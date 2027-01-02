@@ -6,6 +6,7 @@ import com.limelight.preferences.FramegenSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -382,6 +383,152 @@ class FramegenRuntimePlannerTest {
         val invalidPrefs = inMemoryPrefs(mapOf(FramegenSettings.PREF_UPSCALE_MODE to "invalid"))
         assertEquals(FramegenSettings.UPSCALE_MODE_FSR1, FramegenSettings.upscaleMode(invalidPrefs))
         assertEquals(FramegenSettings.UPSCALE_MODE_CODE_FSR1, FramegenSettings.upscaleModeCode(invalidPrefs))
+
+        val sgsrPrefs = inMemoryPrefs(
+            mapOf(
+                FramegenSettings.PREF_ENABLED to true,
+                FramegenSettings.PREF_BACKEND to FramegenSettings.BACKEND_ZEROFG,
+                FramegenSettings.PREF_UPSCALE_MODE to FramegenSettings.UPSCALE_MODE_SGSR1
+            )
+        )
+        assertEquals(FramegenSettings.UPSCALE_MODE_SGSR1, FramegenSettings.upscaleMode(sgsrPrefs))
+        assertEquals(FramegenSettings.UPSCALE_MODE_CODE_SGSR1, FramegenSettings.upscaleModeCode(sgsrPrefs))
+        val sgsrCfg = FramegenRuntimePlanner.buildConfigForStream(
+            prefs = sgsrPrefs,
+            width = 2560,
+            height = 1440,
+            inputFps = 60,
+            inputHdrEnabled = false,
+            inputHdrMode = MoonBridge.HDR_MODE_SDR,
+            inputHdrFullRange = false,
+            maxDisplayFps = 120,
+            isReady = true
+        )
+        assertNotNull(sgsrCfg)
+        assertEquals(FramegenSettings.UPSCALE_MODE_CODE_SGSR1, sgsrCfg!!.upscaleModeCode)
+        assertFalse(sgsrCfg.pureUpscaleOnly)
+
+        val legacyOffPrefs = inMemoryPrefs(mapOf(FramegenSettings.PREF_UPSCALE_MODE to "off"))
+        assertEquals(FramegenSettings.UPSCALE_MODE_BILINEAR, FramegenSettings.upscaleMode(legacyOffPrefs))
+        assertEquals(FramegenSettings.UPSCALE_MODE_CODE_BILINEAR, FramegenSettings.upscaleModeCode(legacyOffPrefs))
+    }
+
+    @Test
+    fun pureUpscale1x_requiresExplicitSwitch_uncapsFps_andSkipsNativeResolution() {
+        // Default global upscale switch is false — never hijacks existing users.
+        val defaultPrefs = inMemoryPrefs(emptyMap())
+        assertFalse(FramegenSettings.isGlobalUpscaleEnabled(defaultPrefs))
+        assertNull(
+            FramegenRuntimePlanner.buildConfigForStream(
+                prefs = defaultPrefs,
+                width = 2560,
+                height = 1440,
+                inputFps = 120,
+                inputHdrEnabled = false,
+                inputHdrMode = MoonBridge.HDR_MODE_SDR,
+                inputHdrFullRange = false,
+                isReady = false,
+                contentWidth = 3408,
+                contentHeight = 1917,
+                isPureUpscaleReady = true
+            )
+        )
+
+        // Explicit global upscale enabled + SGSR1 on 1440p -> 3408x1917 at 120fps and 144fps.
+        val sgsr1xPrefs = inMemoryPrefs(
+            mapOf(
+                FramegenSettings.PREF_ENABLED to false,
+                FramegenSettings.PREF_GLOBAL_UPSCALE_ENABLED to true,
+                FramegenSettings.PREF_UPSCALE_MODE to FramegenSettings.UPSCALE_MODE_SGSR1
+            )
+        )
+        for (fps in listOf(60, 90, 120, 144)) {
+            val cfg = FramegenRuntimePlanner.buildConfigForStream(
+                prefs = sgsr1xPrefs,
+                width = 2560,
+                height = 1440,
+                inputFps = fps,
+                inputHdrEnabled = true,
+                inputHdrMode = MoonBridge.HDR_MODE_HDR10,
+                inputHdrFullRange = true,
+                isReady = false,
+                contentWidth = 3408,
+                contentHeight = 1917,
+                isPureUpscaleReady = true
+            )
+            assertNotNull("pureUpscale 1x should work at ${fps}fps", cfg)
+            assertTrue(cfg!!.pureUpscaleOnly)
+            assertEquals(fps, cfg.presentationFps)
+            assertEquals(FramegenSettings.MULTIPLIER_CODE_1X, cfg.multiplierModeCode)
+            assertEquals(FramegenSettings.UPSCALE_MODE_CODE_SGSR1, cfg.upscaleModeCode)
+            assertFalse(cfg.zeroPacerEnabled)
+            assertEquals(2560, cfg.internalWidth)
+        }
+
+        // Native or downsampled stream (stream >= content) automatically skips pure upscale 1x.
+        assertNull(
+            FramegenRuntimePlanner.buildConfigForStream(
+                prefs = sgsr1xPrefs,
+                width = 3408,
+                height = 1917,
+                inputFps = 120,
+                inputHdrEnabled = false,
+                inputHdrMode = MoonBridge.HDR_MODE_SDR,
+                inputHdrFullRange = false,
+                isReady = false,
+                contentWidth = 3408,
+                contentHeight = 1917,
+                isPureUpscaleReady = true
+            )
+        )
+        assertNull(
+            FramegenRuntimePlanner.buildConfigForStream(
+                prefs = sgsr1xPrefs,
+                width = 3840,
+                height = 2160,
+                inputFps = 60,
+                inputHdrEnabled = false,
+                inputHdrMode = MoonBridge.HDR_MODE_SDR,
+                inputHdrFullRange = false,
+                isReady = false,
+                contentWidth = 3408,
+                contentHeight = 1917,
+                isPureUpscaleReady = true
+            )
+        )
+
+        // Bilinear mode does not arm pure upscale 1x interception.
+        val bilinear1xPrefs = inMemoryPrefs(
+            mapOf(
+                FramegenSettings.PREF_GLOBAL_UPSCALE_ENABLED to true,
+                FramegenSettings.PREF_UPSCALE_MODE to FramegenSettings.UPSCALE_MODE_BILINEAR
+            )
+        )
+        assertNull(
+            FramegenRuntimePlanner.buildConfigForStream(
+                prefs = bilinear1xPrefs,
+                width = 1920,
+                height = 1080,
+                inputFps = 120,
+                inputHdrEnabled = false,
+                inputHdrMode = MoonBridge.HDR_MODE_SDR,
+                inputHdrFullRange = false,
+                isReady = false,
+                contentWidth = 3408,
+                contentHeight = 1917,
+                isPureUpscaleReady = true
+            )
+        )
+
+        // Content display size helper: 16:9 stream on 3408x2272 tablet -> 3408x1917 (letterboxed), 3408x2272 (stretched).
+        assertEquals(
+            3408 to 1917,
+            FramegenRuntimePlanner.computeContentDisplaySize(2560, 1440, 3408, 2272, stretchVideo = false)
+        )
+        assertEquals(
+            3408 to 2272,
+            FramegenRuntimePlanner.computeContentDisplaySize(2560, 1440, 3408, 2272, stretchVideo = true)
+        )
     }
 
     private fun inMemoryPrefs(initial: Map<String, Any?>): SharedPreferences =

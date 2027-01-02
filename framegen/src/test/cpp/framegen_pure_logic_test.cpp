@@ -44,27 +44,49 @@ void testInternalExtent() {
 void testPyrowaveFsrUpscaleDecision() {
     using FramegenPipeline::kPureUpscaleModeBilinear;
     using FramegenPipeline::kPureUpscaleModeFsr1;
+    using FramegenPipeline::kPureUpscaleModeSgsr1;
+    using FramegenPipeline::shouldUsePyrowaveDirectUpscalePure;
     using FramegenPipeline::shouldUsePyrowaveFsrUpscalePure;
 
-    // 2K stream (2560) on 3408 tablet at 1x clarity (fg=2560) -> match real frames via bilinear
-    check(!shouldUsePyrowaveFsrUpscalePure(2560, 2560, 3408, kPureUpscaleModeFsr1),
-          "1x native clarity on high-res screen must skip FSR1 to match real frames");
+    // 2K stream (2560) on 3408 tablet at 1x clarity (fg=2560): real frames also upscale now -> allow spatial upscale
+    check(shouldUsePyrowaveFsrUpscalePure(2560, 2560, 3408, kPureUpscaleModeFsr1),
+          "1x native clarity on high-res screen uses FSR1 with real-frame parity");
+    check(shouldUsePyrowaveFsrUpscalePure(2560, 2560, 3408, kPureUpscaleModeSgsr1),
+          "1x native clarity on high-res screen uses SGSR1 with real-frame parity");
 
-    // 1080p stream (1920) on 3408 tablet at 1x clarity (fg=1920) -> match real frames via bilinear
-    check(!shouldUsePyrowaveFsrUpscalePure(1920, 1920, 3408, kPureUpscaleModeFsr1),
-          "1080p 1x on high-res screen must skip FSR1");
+    // 1080p stream (1920) on 3408 tablet at 1x clarity (fg=1920) -> allow spatial upscale
+    check(shouldUsePyrowaveFsrUpscalePure(1920, 1920, 3408, kPureUpscaleModeFsr1),
+          "1080p 1x on high-res screen uses FSR1");
 
     // 2K stream (2560) on 3408 tablet at 0.75x clarity (fg=1920) -> use FSR1 when enabled
     check(shouldUsePyrowaveFsrUpscalePure(2560, 1920, 3408, kPureUpscaleModeFsr1),
           "downscaled fg < streamWidth uses FSR1 when selected");
 
-    // Explicit bilinear switch always disables FSR1
+    // Explicit bilinear switch always disables FSR1/SGSR1
     check(!shouldUsePyrowaveFsrUpscalePure(2560, 1920, 3408, kPureUpscaleModeBilinear),
           "explicit bilinear disables FSR1");
 
     // Native 1:1 swapchain (fg == swapchain) -> no upscaling needed
     check(!shouldUsePyrowaveFsrUpscalePure(3408, 3408, 3408, kPureUpscaleModeFsr1),
           "native 1:1 swapchain skips FSR1");
+
+    // PyroWave 1x direct upscale predicate
+    check(shouldUsePyrowaveDirectUpscalePure(2560, 1440, 3408, 1917, true, kPureUpscaleModeSgsr1, false),
+          "pyrowave 1x SGSR1 1440p->3408x1917 enabled");
+    check(shouldUsePyrowaveDirectUpscalePure(1280, 720, 1920, 1080, true, kPureUpscaleModeFsr1, false),
+          "pyrowave 1x FSR1 720p->1080p enabled");
+    check(!shouldUsePyrowaveDirectUpscalePure(2560, 1440, 3408, 1917, false, kPureUpscaleModeSgsr1, false),
+          "pyrowave 1x disabled when globalUpscaleEnabled=false");
+    check(!shouldUsePyrowaveDirectUpscalePure(2560, 1440, 3408, 1917, true, kPureUpscaleModeBilinear, false),
+          "pyrowave 1x disabled when mode=bilinear");
+    check(!shouldUsePyrowaveDirectUpscalePure(2560, 1440, 3408, 1917, true, kPureUpscaleModeSgsr1, true),
+          "pyrowave 1x skipped for native HDR Vivid");
+    check(!shouldUsePyrowaveDirectUpscalePure(3408, 1917, 3408, 1917, true, kPureUpscaleModeSgsr1, false),
+          "pyrowave 1x skipped at native 1:1 resolution");
+    check(!shouldUsePyrowaveDirectUpscalePure(3840, 2160, 3408, 1917, true, kPureUpscaleModeSgsr1, false),
+          "pyrowave 1x skipped when downsampling");
+    check(!shouldUsePyrowaveDirectUpscalePure(2560, 1440, 2568, 1448, true, kPureUpscaleModeSgsr1, false),
+          "pyrowave 1x skipped within <16px alignment delta");
 }
 
 void testArrivalIntervalFilter() {
@@ -115,6 +137,27 @@ void testZeroPacerAndPaceStep() {
     check(s3.wasReset && s3.sleepNs == 0 && s3.nextDeadlineNs == 138'333'333, "late pace reset");
 }
 
+void testSgsrConstantsAndDispatch() {
+    using FramegenPipeline::buildSgsrPushConstantsPure;
+    using FramegenPipeline::computeSgsrDispatchGroupCountPure;
+    using FramegenPipeline::kPureUpscaleModeSgsr1;
+    using FramegenPipeline::shouldUsePyrowaveFsrUpscalePure;
+
+    // 1440p -> 3408x1917 tablet
+    const auto pc = buildSgsrPushConstantsPure(2560, 1440, 3408, 1917);
+    check(std::fabs(pc.viewportInfo[0] - (1.0F / 2560.0F)) < 1e-7F, "sgsr invSrcW");
+    check(std::fabs(pc.viewportInfo[1] - (1.0F / 1440.0F)) < 1e-7F, "sgsr invSrcH");
+    check(std::fabs(pc.viewportInfo[2] - 2560.0F) < 1e-3F, "sgsr srcW");
+    check(std::fabs(pc.viewportInfo[3] - 1440.0F) < 1e-3F, "sgsr srcH");
+    check(pc.dstSize[0] == 3408 && pc.dstSize[1] == 1917, "sgsr dstSize");
+    check(std::fabs(pc.edgeThreshold - (8.0F / 255.0F)) < 1e-6F, "sgsr default edgeThreshold 8/255");
+    check(std::fabs(pc.edgeSharpness - 2.0F) < 1e-6F, "sgsr default edgeSharpness 2.0");
+    check(computeSgsrDispatchGroupCountPure(3408) == 426, "sgsr dispatch X (3408/8)");
+    check(computeSgsrDispatchGroupCountPure(1917) == 240, "sgsr dispatch Y (ceil(1917/8))");
+    check(shouldUsePyrowaveFsrUpscalePure(2560, 1920, 3408, kPureUpscaleModeSgsr1),
+          "pyrowave downscaled fg uses SGSR1 when selected");
+}
+
 } // namespace
 
 int main() {
@@ -122,6 +165,7 @@ int main() {
     testPyrowaveFsrUpscaleDecision();
     testArrivalIntervalFilter();
     testZeroPacerAndPaceStep();
+    testSgsrConstantsAndDispatch();
     if (g_failures > 0) {
         std::cerr << g_failures << " test(s) failed\n";
         return EXIT_FAILURE;

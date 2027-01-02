@@ -341,6 +341,11 @@
             android:entries="@array/framegen_upscale_mode_names"
             android:entryValues="@array/framegen_upscale_mode_values"
             android:defaultValue="fsr1" />
+        <CheckBoxPreference
+            android:key="checkbox_framegen_global_upscale_enabled"
+            android:title="@string/title_framegen_global_upscale_enabled"
+            android:summary="@string/summary_framegen_global_upscale_enabled"
+            android:defaultValue="false" />
         <PreferenceScreen
             android:key="settings_frame_generation"
             android:title="@string/settings_page_frame_generation_title"

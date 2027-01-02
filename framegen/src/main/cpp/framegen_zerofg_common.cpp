@@ -24,6 +24,7 @@ std::atomic<int32_t> g_sharedHdrSwapchainMode{kSwapchainModeMailbox};
 std::atomic<int32_t> g_sharedOutputFrameRate{0};
 std::atomic<int32_t> g_sharedInternalWidth{864};
 std::atomic<int32_t> g_sharedUpscaleMode{kUpscaleModeFsr1};
+std::atomic<bool> g_sharedGlobalUpscaleEnabled{false};
 std::atomic<uint64_t> g_sharedConfigEpoch{1};
 
 std::atomic<bool> g_pyrowaveStatsActive{false};
@@ -305,9 +306,22 @@ int32_t getSharedUpscaleMode() {
 
 void setSharedUpscaleMode(int32_t upscaleMode) {
     const int32_t clamped =
-        upscaleMode == kUpscaleModeBilinear ? kUpscaleModeBilinear : kUpscaleModeFsr1;
+        upscaleMode == kUpscaleModeBilinear ? kUpscaleModeBilinear :
+        upscaleMode == kUpscaleModeSgsr1 ? kUpscaleModeSgsr1 :
+        kUpscaleModeFsr1;
     const int32_t prev = g_sharedUpscaleMode.exchange(clamped, std::memory_order_acq_rel);
     if (prev != clamped) {
+        bumpSharedConfigEpoch();
+    }
+}
+
+bool isSharedGlobalUpscaleEnabled() {
+    return g_sharedGlobalUpscaleEnabled.load(std::memory_order_acquire);
+}
+
+void setSharedGlobalUpscaleEnabled(bool enabled) {
+    const bool prev = g_sharedGlobalUpscaleEnabled.exchange(enabled, std::memory_order_acq_rel);
+    if (prev != enabled) {
         bumpSharedConfigEpoch();
     }
 }
@@ -331,6 +345,7 @@ SharedZeroFgConfig readSharedZeroFgConfig() {
     cfg.outputFrameRate = g_sharedOutputFrameRate.load(std::memory_order_acquire);
     cfg.internalWidth = g_sharedInternalWidth.load(std::memory_order_acquire);
     cfg.upscaleMode = g_sharedUpscaleMode.load(std::memory_order_acquire);
+    cfg.globalUpscaleEnabled = g_sharedGlobalUpscaleEnabled.load(std::memory_order_acquire);
     return cfg;
 }
 

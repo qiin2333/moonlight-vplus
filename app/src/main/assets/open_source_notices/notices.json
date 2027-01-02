@@ -200,6 +200,14 @@
     "licenseFile": "pyrowave-LICENSE.txt"
   },
   {
+    "id": "snapdragon-gsr",
+    "name": "Snapdragon Game Super Resolution (SGSR v1)",
+    "version": "v1 (compute shader)",
+    "url": "https://github.com/SnapdragonStudios/snapdragon-gsr",
+    "license": "BSD-3-Clause",
+    "licenseFile": "sgsr1-LICENSE.txt"
+  },
+  {
     "id": "spdlog",
     "name": "spdlog",
     "version": "1.15.3",

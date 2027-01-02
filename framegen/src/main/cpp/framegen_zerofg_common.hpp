@@ -22,6 +22,7 @@ constexpr int32_t kSwapchainModeFifo = 1;
 
 constexpr int32_t kUpscaleModeFsr1 = 0;
 constexpr int32_t kUpscaleModeBilinear = 1;
+constexpr int32_t kUpscaleModeSgsr1 = 2;
 
 struct ZeroFgDeviceCaps {
     uint32_t effectiveApiVersion{VK_API_VERSION_1_1};
@@ -49,6 +50,7 @@ struct SharedZeroFgConfig {
     int32_t outputFrameRate{0};
     int32_t internalWidth{864};
     int32_t upscaleMode{kUpscaleModeFsr1};
+    bool globalUpscaleEnabled{false};
 };
 
 zerofg::Capabilities buildZeroFgCapabilities(const ZeroFgDeviceCaps& caps);
@@ -106,6 +108,9 @@ void setSharedInternalWidth(int32_t internalWidth);
 
 int32_t getSharedUpscaleMode();
 void setSharedUpscaleMode(int32_t upscaleMode);
+
+bool isSharedGlobalUpscaleEnabled();
+void setSharedGlobalUpscaleEnabled(bool enabled);
 
 uint64_t getSharedConfigEpoch();
 void bumpSharedConfigEpoch();

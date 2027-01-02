@@ -99,6 +99,7 @@ add_library(moonlight-framegen SHARED
     pyrowave_vulkan_decoder.cpp
     pyrowave_dynamic_hdr.cpp
     fsr_upscaler.cpp
+    sgsr_upscaler.cpp
     "${LSFGVK_ROOT}/src/config/config.cpp"
     "${LSFGVK_ROOT}/src/extract/extract.cpp"
     "${LSFGVK_ROOT}/src/extract/trans.cpp")
@@ -172,6 +173,9 @@ framegen_compile_shader(rgba_fsr_easu16f)
 framegen_compile_shader(rgba_fsr_rcas)
 framegen_compile_shader(rgba_fsr_rcas16f)
 framegen_compile_shader(rgba_fsr_rcas10a2)
+framegen_compile_shader(sgsr1_rgba8)
+framegen_compile_shader(sgsr1_rgb10a2)
+framegen_compile_shader(sgsr1_rgba16f)
 
 target_include_directories(moonlight-framegen PRIVATE "${SHADER_GEN_DIR}")
 

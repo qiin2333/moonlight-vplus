@@ -117,8 +117,10 @@ class FramegenInterceptor {
         const val MULTIPLIER_3X = 1
         const val MULTIPLIER_4X = 2
         const val MULTIPLIER_ADAPTIVE = 3
+        const val MULTIPLIER_1X = 4
         const val UPSCALE_MODE_FSR1 = 0
         const val UPSCALE_MODE_BILINEAR = 1
+        const val UPSCALE_MODE_SGSR1 = 2
 
         @JvmStatic
         fun configureVulkanDriver(
@@ -211,11 +213,34 @@ class FramegenInterceptor {
         fun configureUpscaleMode(mode: Int) {
             if (!isAvailable()) return
             try {
-                nativeSetUpscaleMode(
-                    if (mode == UPSCALE_MODE_BILINEAR) UPSCALE_MODE_BILINEAR else UPSCALE_MODE_FSR1
-                )
+                val clamped = when (mode) {
+                    UPSCALE_MODE_BILINEAR -> UPSCALE_MODE_BILINEAR
+                    UPSCALE_MODE_SGSR1 -> UPSCALE_MODE_SGSR1
+                    else -> UPSCALE_MODE_FSR1
+                }
+                nativeSetUpscaleMode(clamped)
             } catch (t: Throwable) {
                 Log.w(TAG, "failed to configure framegen upscale mode", t)
+            }
+        }
+
+        @JvmStatic
+        fun configurePureUpscaleOnly(enabled: Boolean) {
+            if (!isAvailable()) return
+            try {
+                nativeSetPureUpscaleOnly(enabled)
+            } catch (t: Throwable) {
+                Log.w(TAG, "failed to configure framegen pure upscale mode", t)
+            }
+        }
+
+        @JvmStatic
+        fun configureGlobalUpscaleEnabled(enabled: Boolean) {
+            if (!isAvailable()) return
+            try {
+                nativeSetGlobalUpscaleEnabled(enabled)
+            } catch (t: Throwable) {
+                Log.w(TAG, "failed to configure global upscale enabled", t)
             }
         }
 
@@ -470,6 +495,12 @@ class FramegenInterceptor {
 
         @JvmStatic
         private external fun nativeSetUpscaleMode(mode: Int)
+
+        @JvmStatic
+        private external fun nativeSetPureUpscaleOnly(enabled: Boolean)
+
+        @JvmStatic
+        private external fun nativeSetGlobalUpscaleEnabled(enabled: Boolean)
 
         @JvmStatic
         private external fun nativeSetLosslessDllPath(dllPath: String)
