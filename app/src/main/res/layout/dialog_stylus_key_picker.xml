@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/custom_key_editor_scrim"
+    android:clickable="true"
+    android:focusable="false">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:fadeScrollbars="false"
+        android:fillViewport="true"
+        android:focusable="false"
+        android:descendantFocusability="afterDescendants"
+        android:overScrollMode="ifContentScrolls"
+        android:scrollbars="vertical">
+
+        <LinearLayout
+            android:id="@+id/dialog_content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingLeft="64dp"
+            android:paddingTop="20dp"
+            android:paddingRight="64dp"
+            android:paddingBottom="20dp">
+
+            <TextView
+                android:id="@+id/text_view_stylus_key_title"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="4dp"
+                android:gravity="center"
+                android:textColor="?attr/appAccent"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/text_view_stylus_key_current"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:gravity="center"
+                android:textColor="?attr/appAccent"
+                android:textSize="14sp" />
+
+            <FrameLayout
+                android:id="@+id/keyboard_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp">
+
+                <include
+                    layout="@layout/keyboard_key_picker"
+                    android:layout_width="match_parent"
+                    android:layout_height="280dp" />
+            </FrameLayout>
+
+            <Button
+                android:id="@+id/button_stylus_key_cancel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/app_button_background"
+                android:minWidth="100dp"
+                android:padding="8dp"
+                android:text="@string/dialog_button_cancel"
+                android:textColor="?attr/appAccent"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </ScrollView>
+</FrameLayout>

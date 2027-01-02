@@ -1354,6 +1354,16 @@
     <string name="summary_shizuku_authorized">Rajtigita.</string>
     <string name="title_special_key_map">Ŝparklavoj de Moonlight</string>
     <string name="summary_special_key_map">Home funkcias kiel Esc, Esc+cifero/simbolo kiel F1-F12 kaj Esc+Q malfermas la elsendan menuon. La komando por ekrankopio en Android faras ekrankopion en Windows. La komandoj antaŭa/ludi-paŭzi/sekva de Android funkcias kiel F5/F10/F11.</string>
+    <string name="title_xiaomi_stylus_gesture_map">Glitmapado de Xiaomi Focus Pen Pro</string>
+    <string name="summary_xiaomi_stylus_gesture_map">Registriĝas ĉe HyperOS Pencil Engine dum elsendo por ke supren- kaj malsupren-glitgestoj sur la grifelkorpo estu senditaj al la gastiganto kiel klavaraj klavoj.</string>
+    <string name="title_xiaomi_stylus_slide_up_key">Klavo por suprenglito</string>
+    <string name="summary_xiaomi_stylus_slide_up_key">Klavo sendata al la gastiganto dum suprenglito sur la grifelkorpo.</string>
+    <string name="title_xiaomi_stylus_slide_down_key">Klavo por malsuprenglito</string>
+    <string name="summary_xiaomi_stylus_slide_down_key">Klavo sendata al la gastiganto dum malsuprenglito sur la grifelkorpo.</string>
+    <string name="stylus_key_current_summary">Nuna klavo: %1$s</string>
+    <string name="stylus_key_picker_current">Nuna: %1$s</string>
+    <string name="stylus_key_picker_title_up">Elekti klavon por suprenglito</string>
+    <string name="stylus_key_picker_title_down">Elekti klavon por malsuprenglito</string>
     <string name="title_fix_mouse_middle">Korekti la funkciadon de la meza musbutono</string>
     <string name="summary_fix_mouse_middle">Iuj aparatoj povas interpreti la mezan musbutonon kiel la reirklavon. Ŝaltu ĉi tion por provi solvi la problemon.</string>
     <string name="title_fix_mouse_wheel">Korekti la funkciadon de la loka musrado</string>

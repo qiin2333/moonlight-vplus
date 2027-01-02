@@ -22,6 +22,7 @@
     <string name="settings_section_input_touch">Tuŝo</string>
     <string name="settings_section_input_mouse">Muso</string>
     <string name="settings_section_input_keyboard">Klavaro</string>
+    <string name="settings_section_input_stylus">Grifelgestoj</string>
     <string name="settings_section_gamepad_controls">Regiloj</string>
     <string name="settings_section_gamepad_players">Ludantoj</string>
     <string name="settings_section_gamepad_motion">Movregado</string>

@@ -75,6 +75,12 @@
 
     <queries>
         <package android:name="com.tencent.mm" />
+        <!-- HyperOS 手写笔引擎（小米焦点触控笔 Pro 侧滑手势） -->
+        <package android:name="com.xiaomi.touchservice" />
+        <package android:name="com.miui.handwriting" />
+        <intent>
+            <action android:name="com.xiaomi.touchservice.PencilEngineService" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.BROWSABLE" />
