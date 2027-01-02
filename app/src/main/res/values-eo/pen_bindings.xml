@@ -1,0 +1,22 @@
+<resources>
+    <string name="pen_binding_title">Flankaj butonoj de la grifelo</string>
+    <string name="pen_binding_summary">Elektu klavon, klavkombinon aŭ radmenuon por ĉiu flanka butono.</string>
+    <string name="pen_binding_first">Unua butono</string>
+    <string name="pen_binding_second">Dua butono</string>
+    <string name="pen_binding_pressed">Premata</string>
+    <string name="pen_binding_released">Liberigita</string>
+    <string name="pen_binding_unknown">Ankoraŭ ne detektita</string>
+    <string name="pen_binding_test">Provi butonojn</string>
+    <string name="pen_binding_reset">Restarigi defaŭltojn</string>
+    <string name="pen_binding_hint">Proksimigu la pinton al la ekrano kaj premu flankan butonon. Dum la provo nenio estas sendata al la komputilo.</string>
+    <string name="pen_binding_back">Reen</string>
+    <string name="pen_binding_cancel">Nuligi</string>
+    <string name="pen_binding_native">Defaŭlta konduto</string>
+    <string name="pen_binding_key">Klavara klavo</string>
+    <string name="pen_binding_mouse">Musbutono</string>
+    <string name="pen_binding_chord">Klavkombino</string>
+    <string name="pen_binding_wheel">Radmenuo de ŝparvojoj</string>
+    <string name="pen_binding_save">Konservi</string>
+    <string name="pen_binding_clear">Vakigi</string>
+    <string name="pen_binding_wheel_hint">La sektoroj komenciĝas supre kaj sekvas la horloĝan direkton. Tenu la flankan butonon premata, montru al sektoro kaj liberigu la butonon. Por nuligi, revenu al la centro antaŭ ol liberigi ĝin.</string>
+</resources>

@@ -324,7 +324,7 @@ class StreamActionExecutor(
 
         var modifier: Byte = 0
         for (key in keys) {
-            conn.sendKeyboardInput(key, KeyboardPacket.KEY_DOWN, modifier, 0)
+            conn.sendVirtualKey(key, KeyboardPacket.KEY_DOWN, modifier, 0)
             modifier = (modifier.toInt() or KeyModifier.getModifier(key).toInt()).toByte()
         }
 
@@ -334,7 +334,7 @@ class StreamActionExecutor(
             for (pos in keys.indices.reversed()) {
                 val key = keys[pos]
                 mod = (mod.toInt() and KeyModifier.getModifier(key).toInt().inv()).toByte()
-                conn.sendKeyboardInput(key, KeyboardPacket.KEY_UP, mod, 0)
+                conn.sendVirtualKey(key, KeyboardPacket.KEY_UP, mod, 0)
             }
             afterRelease?.invoke()
         }, KEY_UP_DELAY)

@@ -1016,7 +1016,7 @@ class UsbDriverService : Service(), UsbDriverListener {
 
     override fun onCreate() {
         sessionLock.withLock { forwardingServices.add(this) }
-        this.usbManager = getSystemService(Context.USB_SERVICE) as UsbManager
+        this.usbManager = getSystemService(Context.USB_SERVICE) as? UsbManager
         this.prefConfig = PreferenceConfiguration.readPreferences(this)
     }
 

@@ -1,0 +1,22 @@
+<resources>
+    <string name="pen_binding_title">Seitentasten des Stifts</string>
+    <string name="pen_binding_summary">Jede Seitentaste mit einer Taste, einer Tastenkombination oder einem Schnellwahlrad belegen.</string>
+    <string name="pen_binding_first">Erste Taste</string>
+    <string name="pen_binding_second">Zweite Taste</string>
+    <string name="pen_binding_pressed">Gedrückt</string>
+    <string name="pen_binding_released">Losgelassen</string>
+    <string name="pen_binding_unknown">Noch nicht erkannt</string>
+    <string name="pen_binding_test">Tasten testen</string>
+    <string name="pen_binding_reset">Standard wiederherstellen</string>
+    <string name="pen_binding_hint">Stiftspitze nahe an den Bildschirm halten und eine Seitentaste drücken. Beim Test wird nichts an den PC gesendet.</string>
+    <string name="pen_binding_back">Zurück</string>
+    <string name="pen_binding_cancel">Abbrechen</string>
+    <string name="pen_binding_native">Standardverhalten</string>
+    <string name="pen_binding_key">Tastaturtaste</string>
+    <string name="pen_binding_mouse">Maustaste</string>
+    <string name="pen_binding_chord">Tastenkombination</string>
+    <string name="pen_binding_wheel">Schnellwahlrad</string>
+    <string name="pen_binding_save">Speichern</string>
+    <string name="pen_binding_clear">Leeren</string>
+    <string name="pen_binding_wheel_hint">Von oben im Uhrzeigersinn. Seitentaste halten, auf ein Feld zeigen und loslassen. Zum Abbrechen zur Mitte zurückkehren.</string>
+</resources>

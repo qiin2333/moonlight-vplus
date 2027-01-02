@@ -1,0 +1,22 @@
+<resources>
+    <string name="pen_binding_title">觸控筆側鍵</string>
+    <string name="pen_binding_summary">為兩個側鍵分別指定按鍵、組合鍵或快捷輪盤。</string>
+    <string name="pen_binding_first">第一側鍵</string>
+    <string name="pen_binding_second">第二側鍵</string>
+    <string name="pen_binding_pressed">按下中</string>
+    <string name="pen_binding_released">已放開</string>
+    <string name="pen_binding_unknown">尚未偵測到</string>
+    <string name="pen_binding_test">試按側鍵</string>
+    <string name="pen_binding_reset">還原預設值</string>
+    <string name="pen_binding_hint">讓筆尖靠近螢幕，再按一下側鍵。試按時，電腦不會收到按鍵。</string>
+    <string name="pen_binding_back">返回</string>
+    <string name="pen_binding_cancel">取消</string>
+    <string name="pen_binding_native">預設行為</string>
+    <string name="pen_binding_key">鍵盤按鍵</string>
+    <string name="pen_binding_mouse">滑鼠按鍵</string>
+    <string name="pen_binding_chord">組合鍵</string>
+    <string name="pen_binding_wheel">快捷輪盤</string>
+    <string name="pen_binding_save">儲存</string>
+    <string name="pen_binding_clear">清除</string>
+    <string name="pen_binding_wheel_hint">從正上方順時針排列。按住側鍵，移動筆尖選取區域，放開執行。移回中心放開可取消。</string>
+</resources>

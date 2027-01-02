@@ -1,0 +1,22 @@
+<resources>
+    <string name="pen_binding_title">Бічні кнопки пера</string>
+    <string name="pen_binding_summary">Призначте кожній бічній кнопці клавішу, сполучення клавіш або колесо команд.</string>
+    <string name="pen_binding_first">Перша кнопка</string>
+    <string name="pen_binding_second">Друга кнопка</string>
+    <string name="pen_binding_pressed">Натиснута</string>
+    <string name="pen_binding_released">Відпущена</string>
+    <string name="pen_binding_unknown">Ще не виявлено</string>
+    <string name="pen_binding_test">Перевірити кнопки</string>
+    <string name="pen_binding_reset">Відновити типові значення</string>
+    <string name="pen_binding_hint">Наблизьте кінчик пера до екрана й натисніть бічну кнопку. Під час перевірки на ПК нічого не надсилається.</string>
+    <string name="pen_binding_back">Назад</string>
+    <string name="pen_binding_cancel">Скасувати</string>
+    <string name="pen_binding_native">Типова дія</string>
+    <string name="pen_binding_key">Клавіша клавіатури</string>
+    <string name="pen_binding_mouse">Кнопка миші</string>
+    <string name="pen_binding_chord">Сполучення клавіш</string>
+    <string name="pen_binding_wheel">Колесо команд</string>
+    <string name="pen_binding_save">Зберегти</string>
+    <string name="pen_binding_clear">Очистити</string>
+    <string name="pen_binding_wheel_hint">За годинниковою стрілкою згори. Утримуйте бічну кнопку, вкажіть сектор і відпустіть. Для скасування поверніться в центр.</string>
+</resources>

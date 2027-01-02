@@ -1,0 +1,22 @@
+<resources>
+    <string name="pen_binding_title">ペンのサイドボタン</string>
+    <string name="pen_binding_summary">各サイドボタンにキー、キーの組み合わせ、ショートカットホイールを割り当てます。</string>
+    <string name="pen_binding_first">第1ボタン</string>
+    <string name="pen_binding_second">第2ボタン</string>
+    <string name="pen_binding_pressed">押下中</string>
+    <string name="pen_binding_released">離しました</string>
+    <string name="pen_binding_unknown">未検出</string>
+    <string name="pen_binding_test">ボタンをテスト</string>
+    <string name="pen_binding_reset">初期設定に戻す</string>
+    <string name="pen_binding_hint">ペン先を画面に近づけてサイドボタンを押してください。テスト中は PC に入力を送りません。</string>
+    <string name="pen_binding_back">戻る</string>
+    <string name="pen_binding_cancel">キャンセル</string>
+    <string name="pen_binding_native">既定の動作</string>
+    <string name="pen_binding_key">キーボードのキー</string>
+    <string name="pen_binding_mouse">マウスボタン</string>
+    <string name="pen_binding_chord">キーの組み合わせ</string>
+    <string name="pen_binding_wheel">ショートカットホイール</string>
+    <string name="pen_binding_save">保存</string>
+    <string name="pen_binding_clear">消去</string>
+    <string name="pen_binding_wheel_hint">上から時計回りです。サイドボタンを押したままペン先で選び、離すと実行します。中央に戻すとキャンセルできます。</string>
+</resources>

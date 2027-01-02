@@ -1,0 +1,22 @@
+<resources>
+    <string name="pen_binding_title">Sideknapper på pennen</string>
+    <string name="pen_binding_summary">Velg en tast, en tastekombinasjon eller et snarveihjul for hver sideknapp.</string>
+    <string name="pen_binding_first">Første knapp</string>
+    <string name="pen_binding_second">Andre knapp</string>
+    <string name="pen_binding_pressed">Trykket inn</string>
+    <string name="pen_binding_released">Sluppet</string>
+    <string name="pen_binding_unknown">Ikke registrert ennå</string>
+    <string name="pen_binding_test">Test knapper</string>
+    <string name="pen_binding_reset">Gjenopprett standardvalg</string>
+    <string name="pen_binding_hint">Hold spissen nær skjermen og trykk på en sideknapp. Testen sender ingenting til PC-en.</string>
+    <string name="pen_binding_back">Tilbake</string>
+    <string name="pen_binding_cancel">Avbryt</string>
+    <string name="pen_binding_native">Standardfunksjon</string>
+    <string name="pen_binding_key">Tastaturtast</string>
+    <string name="pen_binding_mouse">Museknapp</string>
+    <string name="pen_binding_chord">Tastekombinasjon</string>
+    <string name="pen_binding_wheel">Snarveihjul</string>
+    <string name="pen_binding_save">Lagre</string>
+    <string name="pen_binding_clear">Tøm</string>
+    <string name="pen_binding_wheel_hint">Med klokken fra toppen. Hold sideknappen inne, pek på et felt og slipp. Gå tilbake til midten for å avbryte.</string>
+</resources>

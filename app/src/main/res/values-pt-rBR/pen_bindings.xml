@@ -1,0 +1,22 @@
+<resources>
+    <string name="pen_binding_title">Botões laterais da caneta</string>
+    <string name="pen_binding_summary">Escolha uma tecla, uma combinação de teclas ou uma roda de atalhos para cada botão lateral.</string>
+    <string name="pen_binding_first">Primeiro botão</string>
+    <string name="pen_binding_second">Segundo botão</string>
+    <string name="pen_binding_pressed">Pressionado</string>
+    <string name="pen_binding_released">Solto</string>
+    <string name="pen_binding_unknown">Ainda não detectado</string>
+    <string name="pen_binding_test">Testar botões</string>
+    <string name="pen_binding_reset">Restaurar padrões</string>
+    <string name="pen_binding_hint">Aproxime a ponta da tela e pressione um botão lateral. O teste não envia nada ao PC.</string>
+    <string name="pen_binding_back">Voltar</string>
+    <string name="pen_binding_cancel">Cancelar</string>
+    <string name="pen_binding_native">Comportamento padrão</string>
+    <string name="pen_binding_key">Tecla do teclado</string>
+    <string name="pen_binding_mouse">Botão do mouse</string>
+    <string name="pen_binding_chord">Combinação de teclas</string>
+    <string name="pen_binding_wheel">Roda de atalhos</string>
+    <string name="pen_binding_save">Salvar</string>
+    <string name="pen_binding_clear">Limpar</string>
+    <string name="pen_binding_wheel_hint">No sentido horário a partir do topo. Segure o botão lateral, aponte para um setor e solte. Volte ao centro para cancelar.</string>
+</resources>

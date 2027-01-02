@@ -1,0 +1,8 @@
+<resources>
+    <!-- Maldekstra, meza, dekstra. Distinguish the two M labels in the diagram. -->
+    <string name="crown_key_mouse_left_short">Md</string>
+    <string name="crown_key_mouse_middle_short">Mz</string>
+    <string name="crown_key_mouse_right_short">D</string>
+    <string name="crown_key_scroll_up_short">R↑</string>
+    <string name="crown_key_scroll_down_short">R↓</string>
+</resources>

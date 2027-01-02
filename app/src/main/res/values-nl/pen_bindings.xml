@@ -1,0 +1,22 @@
+<resources>
+    <string name="pen_binding_title">Zijknoppen van de pen</string>
+    <string name="pen_binding_summary">Kies voor elke zijknop een toets, toetsencombinatie of snelkeuzewiel.</string>
+    <string name="pen_binding_first">Eerste knop</string>
+    <string name="pen_binding_second">Tweede knop</string>
+    <string name="pen_binding_pressed">Ingedrukt</string>
+    <string name="pen_binding_released">Losgelaten</string>
+    <string name="pen_binding_unknown">Nog niet gedetecteerd</string>
+    <string name="pen_binding_test">Knoppen testen</string>
+    <string name="pen_binding_reset">Standaardwaarden herstellen</string>
+    <string name="pen_binding_hint">Houd de punt dicht bij het scherm en druk op een zijknop. De test stuurt niets naar de pc.</string>
+    <string name="pen_binding_back">Terug</string>
+    <string name="pen_binding_cancel">Annuleren</string>
+    <string name="pen_binding_native">Standaardgedrag</string>
+    <string name="pen_binding_key">Toetsenbordtoets</string>
+    <string name="pen_binding_mouse">Muisknop</string>
+    <string name="pen_binding_chord">Toetsencombinatie</string>
+    <string name="pen_binding_wheel">Snelkeuzewiel</string>
+    <string name="pen_binding_save">Opslaan</string>
+    <string name="pen_binding_clear">Wissen</string>
+    <string name="pen_binding_wheel_hint">Vanaf boven met de klok mee. Houd de zijknop ingedrukt, wijs een vak aan en laat los. Ga terug naar het midden om te annuleren.</string>
+</resources>

@@ -1,0 +1,22 @@
+<resources>
+    <string name="pen_binding_title">Przyciski boczne rysika</string>
+    <string name="pen_binding_summary">Przypisz klawisz, kombinację klawiszy lub koło skrótów do każdego przycisku bocznego.</string>
+    <string name="pen_binding_first">Pierwszy przycisk</string>
+    <string name="pen_binding_second">Drugi przycisk</string>
+    <string name="pen_binding_pressed">Wciśnięty</string>
+    <string name="pen_binding_released">Zwolniony</string>
+    <string name="pen_binding_unknown">Jeszcze nie wykryto</string>
+    <string name="pen_binding_test">Testuj przyciski</string>
+    <string name="pen_binding_reset">Przywróć domyślne</string>
+    <string name="pen_binding_hint">Zbliż końcówkę do ekranu i naciśnij przycisk boczny. Test nie wysyła nic do komputera.</string>
+    <string name="pen_binding_back">Wstecz</string>
+    <string name="pen_binding_cancel">Anuluj</string>
+    <string name="pen_binding_native">Działanie domyślne</string>
+    <string name="pen_binding_key">Klawisz klawiatury</string>
+    <string name="pen_binding_mouse">Przycisk myszy</string>
+    <string name="pen_binding_chord">Kombinacja klawiszy</string>
+    <string name="pen_binding_wheel">Koło skrótów</string>
+    <string name="pen_binding_save">Zapisz</string>
+    <string name="pen_binding_clear">Wyczyść</string>
+    <string name="pen_binding_wheel_hint">Od góry zgodnie z ruchem wskazówek zegara. Przytrzymaj przycisk boczny, wskaż sektor i zwolnij. Wróć do środka, aby anulować.</string>
+</resources>
